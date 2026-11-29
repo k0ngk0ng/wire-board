@@ -1,0 +1,439 @@
+import { useEffect, useRef, useState } from "react";
+import type { BoardProps } from "../../../web/src/game-api/module";
+import { useGameController } from "../../../web/src/controllers/use-game-controller";
+import { FootballAudio } from "./audio";
+import {
+  BTN_LOFT,
+  BTN_PASS,
+  BTN_SHOOT,
+  BTN_SPRINT,
+  BTN_SWITCH,
+  BTN_THROUGH,
+  InputChannel,
+  NEUTRAL_INPUT,
+} from "./input";
+import { EventCursor, FootballPredictor } from "./prediction";
+import { Radar } from "./Radar";
+import { FootballRenderer } from "./renderer";
+import { TouchControls } from "./TouchControls";
+import { EVENT_BANNER, EVENT_FEED, type GameInput, type View } from "./types";
+import "./style.css";
+
+type Metrics = {
+  inputs: { at: number; type: string; trusted: boolean }[];
+  responses: { inputAt: number; visibleAt: number; type: string }[];
+  frames: number[];
+};
+
+type FootballCanvas = HTMLCanvasElement & {
+  __footballFrame?: Record<string, unknown>;
+  __footballMetrics?: Metrics;
+};
+
+const ACTION_BITS: Record<string, number> = {
+  pass: BTN_PASS,
+  through: BTN_THROUGH,
+  loft: BTN_LOFT,
+  shoot: BTN_SHOOT,
+  sprint: BTN_SPRINT,
+  switch: BTN_SWITCH,
+};
+
+function formatClock(view: View): string {
+  const totalSeconds = Math.floor(view.matchClockFrame / 60);
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function halfLabel(view: View): string {
+  if (view.phase === "countdown") return "准备开球";
+  if (view.phase === "halftime") return "中场休息";
+  if (view.finished) return "终场";
+  if (view.half === 3) return "金球加时";
+  return view.half === 1 ? "上半场" : "下半场";
+}
+
+function setPieceHint(view: View, seat: number): string {
+  const sideName = view.setPieceSide === 0 ? "蓝队" : "红队";
+  const yours = seat === view.setPieceSide ? "（按传球或移动开出）" : "";
+  if (view.phase === "kickoff") return `${sideName}中圈开球${yours}`;
+  if (view.phase === "throw_in") return `${sideName}界外球${yours}`;
+  if (view.phase === "corner") return `${sideName}角球${yours}`;
+  if (view.phase === "goal_kick") return `${sideName}门球${yours}`;
+  return "";
+}
+
+export function Board(props: BoardProps<View>) {
+  const latest = useRef(props);
+  latest.current = props;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<FootballCanvas>(null);
+  const rendererRef = useRef<FootballRenderer | null>(null);
+  const audioRef = useRef<FootballAudio | null>(null);
+  const predictorRef = useRef(new FootballPredictor());
+  const eventCursorRef = useRef(new EventCursor());
+  const channelRef = useRef<InputChannel | null>(null);
+  const touchMoveRef = useRef({ x: 0, y: 0 });
+  const touchButtonsRef = useRef(0);
+  const touchCancelRef = useRef(false);
+  const lastCancelVer = useRef(0);
+  const wasEnabled = useRef(false);
+  const readySent = useRef(false);
+  const metricsRef = useRef<Metrics>({ inputs: [], responses: [], frames: [] });
+  const pendingResponse = useRef<{ at: number; type: string; x: number; y: number; charge: number } | undefined>(undefined);
+  const sampleInputRef = useRef<(forceCancel?: boolean) => void>(() => {});
+
+  const [hud, setHud] = useState({
+    charge: 0,
+    stamina: 1000,
+    feed: "经典实况键位：方向键移动 · X/S 短传/紧逼 · D 射门/协防 · A 长传/铲球 · W 直塞/出击 · E 冲刺 · Q 切人",
+    banner: "",
+    bannerUntil: 0,
+  });
+  const [notice, setNotice] = useState("");
+
+  const { room, data } = props;
+  const seat = room.you;
+  const identity = `${room.id}:${data.epoch}:${seat}:${room.seats[seat]?.id ?? "watch"}`;
+
+  function canControl(): boolean {
+    const cur = latest.current;
+    return (
+      readySent.current &&
+      !cur.busy &&
+      !cur.clock.paused &&
+      !document.hidden &&
+      !cur.room.spectating &&
+      cur.room.you >= 0 &&
+      cur.room.you < 2 &&
+      !cur.room.seats[cur.room.you]?.autoPlay &&
+      !cur.room.seats[cur.room.you]?.left &&
+      !cur.data.finished &&
+      cur.data.canAct &&
+      (cur.inputWindow ?? 0) > 0
+    );
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const at = performance.now();
+      metricsRef.current.inputs.push({ at, type: event.code, trusted: event.isTrusted });
+      if (metricsRef.current.inputs.length > 256) metricsRef.current.inputs.shift();
+      if (canControl()) {
+        const cur = predictorRef.current.sample(at, latest.current.room.you);
+        const me = cur.players.find(p => p.id === cur.controlled[latest.current.room.you]);
+        if (me) pendingResponse.current = { at, type: event.code, x: me.x, y: me.y, charge: me.charge };
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+
+  const controller = useGameController({
+    gameId: "football",
+    userId: room.seats[seat]?.id ?? room.seats[0]?.id ?? "",
+    scope: identity,
+    root: rootRef,
+    enabled: canControl,
+    changed: () => sampleInputRef.current(false),
+    error: setNotice,
+  });
+
+  if (!channelRef.current) {
+    channelRef.current = new InputChannel(
+      action => latest.current.act({ ...action }),
+      setNotice,
+    );
+  }
+
+  useEffect(() => {
+    const now = performance.now();
+    predictorRef.current.sync(data, now);
+    const fresh = eventCursorRef.current.consume(data.epoch, data.events ?? [], Boolean(data.recover));
+    if (fresh.length > 0) {
+      let lastFeed = "";
+      let banner = "";
+      for (const ev of fresh) {
+        audioRef.current?.play(ev.kind, `${data.epoch}:${ev.id}`);
+        if (EVENT_FEED[ev.kind]) lastFeed = EVENT_FEED[ev.kind];
+        if (EVENT_BANNER[ev.kind]) {
+          banner = ev.kind === "goal" ? `${ev.side === 0 ? "蓝队" : "红队"}${EVENT_BANNER[ev.kind]}` : EVENT_BANNER[ev.kind];
+        }
+      }
+      if (lastFeed || banner) {
+        setHud(prev => ({
+          ...prev,
+          feed: lastFeed || prev.feed,
+          banner: banner || prev.banner,
+          bannerUntil: banner ? performance.now() + 2100 : prev.bannerUntil,
+        }));
+      }
+    }
+  }, [data]);
+
+  useEffect(() => {
+    let alive = true;
+    const canvas = canvasRef.current;
+    const stage = stageRef.current;
+    if (!canvas || !stage) return;
+
+    const soundEngine = new FootballAudio(latest.current.audio);
+    audioRef.current = soundEngine;
+
+    let renderer: FootballRenderer;
+    try {
+      renderer = new FootballRenderer(canvas, latest.current.data.options.stadium);
+    } catch {
+      latest.current.onLoadError?.("WebGL 赛场渲染器初始化失败，请刷新重试");
+      soundEngine.dispose();
+      audioRef.current = null;
+      return;
+    }
+    rendererRef.current = renderer;
+    const rect = stage.getBoundingClientRect();
+    renderer.resize(rect.width, rect.height);
+    predictorRef.current.sync(latest.current.data, performance.now());
+    renderer.render(latest.current.data, latest.current.room.you);
+
+    const observer = new ResizeObserver(() => {
+      const box = stage.getBoundingClientRect();
+      renderer.resize(box.width, box.height);
+    });
+    observer.observe(stage);
+
+    void soundEngine.prepare().finally(() => {
+      if (!alive) return;
+      readySent.current = true;
+      latest.current.onReady?.();
+    });
+
+    const onBlur = () => {
+      touchMoveRef.current = { x: 0, y: 0 };
+      touchButtonsRef.current = 0;
+      touchCancelRef.current = true;
+      sampleInputRef.current(true);
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        audioRef.current?.stop();
+        onBlur();
+      }
+    };
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    let rafId = 0;
+    let lastHudAt = 0;
+    const loop = () => {
+      if (!alive) return;
+      const now = performance.now();
+      sampleInputRef.current(false);
+      const curSeat = latest.current.room.you;
+      const frameView = predictorRef.current.sample(now, curSeat);
+      renderer.render(frameView, curSeat);
+      metricsRef.current.frames.push(now);
+      if (metricsRef.current.frames.length > 240) metricsRef.current.frames.shift();
+      const me = curSeat >= 0 && curSeat < 2 ? frameView.players.find(p => p.id === frameView.controlled[curSeat]) : undefined;
+      if (pendingResponse.current && me && (me.x !== pendingResponse.current.x || me.y !== pendingResponse.current.y || me.charge !== pendingResponse.current.charge)) {
+        metricsRef.current.responses.push({
+          inputAt: pendingResponse.current.at,
+          visibleAt: now,
+          type: pendingResponse.current.type,
+        });
+        if (metricsRef.current.responses.length > 128) metricsRef.current.responses.shift();
+        pendingResponse.current = undefined;
+      }
+      canvas.__footballFrame = {
+        frame: frameView.frame,
+        phase: frameView.phase,
+        score: frameView.score,
+        ball: frameView.ball,
+        controlled: frameView.controlled,
+        localPlayer: me ?? null,
+        enabled: canControl(),
+        inputWindow: latest.current.inputWindow ?? 0,
+        controllerReady: Boolean(controller.current),
+        appliedSeq: curSeat >= 0 && curSeat < 2 ? latest.current.data.appliedSeq[curSeat] : 0,
+      };
+      canvas.__footballMetrics = metricsRef.current;
+
+      if (now - lastHudAt > 50) {
+        lastHudAt = now;
+        const charge = me?.charge ?? 0;
+        const stamina = me?.stamina ?? 1000;
+        setHud(prev => {
+          const nextBanner = prev.bannerUntil > now ? prev.banner : "";
+          if (prev.charge === charge && prev.stamina === stamina && prev.banner === nextBanner) return prev;
+          return { ...prev, charge, stamina, banner: nextBanner };
+        });
+      }
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+
+    return () => {
+      alive = false;
+      readySent.current = false;
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVisibility);
+      renderer.dispose();
+      rendererRef.current = null;
+      soundEngine.dispose();
+      audioRef.current = null;
+    };
+  }, [data.options.stadium]);
+
+  sampleInputRef.current = (forceCancel = false) => {
+    const now = performance.now();
+    const cur = latest.current;
+    const enabled = canControl();
+    const curSeat = cur.room.you;
+    channelRef.current?.update({
+      identity: `${cur.room.id}:${cur.data.epoch}:${curSeat}:${cur.room.seats[curSeat]?.id ?? "watch"}`,
+      epoch: cur.data.epoch,
+      receivedSeq: curSeat >= 0 && curSeat < 2 ? cur.data.receivedSeq[curSeat] : 0,
+      enabled,
+      window: cur.inputWindow ?? 0,
+    });
+    if (wasEnabled.current && !enabled) {
+      touchMoveRef.current = { x: 0, y: 0 };
+      touchButtonsRef.current = 0;
+      controller.current?.clear();
+      const rel = channelRef.current?.release();
+      if (rel) predictorRef.current.push(rel, now);
+    }
+    wasEnabled.current = enabled;
+
+    const sampled = controller.current?.sample(now) ?? new Set<string>();
+    let cancelled = forceCancel || touchCancelRef.current;
+    touchCancelRef.current = false;
+    if (controller.current && controller.current.cancelVersion !== lastCancelVer.current) {
+      lastCancelVer.current = controller.current.cancelVersion;
+      cancelled = true;
+    }
+
+    if (!enabled) return;
+
+    if (cancelled) {
+      const rel = channelRef.current?.release();
+      if (rel) predictorRef.current.push(rel, now);
+      return;
+    }
+
+    const values = controller.current?.values;
+    const axisLevel = (id: string) =>
+      sampled.has(id) ? Math.round((values?.get(id) ?? 1) * 1000) : 0;
+    const moveX = Math.max(-1000, Math.min(1000, axisLevel("right") - axisLevel("left") + touchMoveRef.current.x));
+    const moveY = Math.max(-1000, Math.min(1000, axisLevel("down") - axisLevel("up") + touchMoveRef.current.y));
+    let buttons = touchButtonsRef.current;
+    for (const [id, bit] of Object.entries(ACTION_BITS)) {
+      if (sampled.has(id)) buttons |= bit;
+    }
+    const nextInput: GameInput = { moveX, moveY, buttons, cancel: false };
+    const sent = channelRef.current?.push(nextInput);
+    if (sent) {
+      predictorRef.current.push(sent, now);
+    } else if (
+      nextInput.moveX === NEUTRAL_INPUT.moveX &&
+      nextInput.moveY === NEUTRAL_INPUT.moveY &&
+      nextInput.buttons === NEUTRAL_INPUT.buttons
+    ) {
+      return;
+    }
+  };
+
+  const hint = setPieceHint(data, seat);
+  const chargePercent = Math.min(100, Math.round((hud.charge / 60) * 100));
+  const staminaPercent = Math.max(0, Math.min(100, Math.round(hud.stamina / 10)));
+  const attackArrow = seat >= 0 && seat < 2 ? (data.attackDir[seat] > 0 ? "进攻方向 →" : "← 进攻方向") : "";
+  const ownerPlayer = data.ball.owner >= 0 ? data.players.find(p => p.id === data.ball.owner) : undefined;
+  const defending = seat >= 0 && seat < 2 && Boolean(ownerPlayer && ownerPlayer.side !== seat);
+
+  return (
+    <div ref={rootRef} className="fb-board">
+      <div ref={stageRef} className="fb-stage">
+        <canvas
+          ref={canvasRef}
+          tabIndex={0}
+          data-game-focus="true"
+          className="fb-canvas"
+          aria-label="绿茵足球赛场"
+          onPointerDown={() => canvasRef.current?.focus({ preventScroll: true })}
+        />
+
+        <div className="fb-scoreboard" data-fullscreen-protected="true" aria-live="polite">
+          <span className="fb-team fb-team-home">
+            {room.seats[0]?.name ? `蓝 · ${room.seats[0].name}` : "蓝队"}
+          </span>
+          <strong className="fb-score-digits" data-football-score>
+            {data.score[0]} — {data.score[1]}
+          </strong>
+          <span className="fb-team fb-team-away">
+            {room.seats[1]?.name ? `红 · ${room.seats[1].name}` : "红队"}
+          </span>
+          <span className="fb-clock">
+            <em>{halfLabel(data)}</em>
+            <time>{formatClock(data)}</time>
+          </span>
+        </div>
+
+        {(hud.banner || hint) && (
+          <div className="fb-banner" role="status">
+            {hud.banner || hint}
+          </div>
+        )}
+
+        {hud.charge > 0 && (
+          <div className="fb-charge" role="status" aria-label="射门蓄力">
+            <span>射门力度</span>
+            <div className="fb-charge-track">
+              <div
+                className={`fb-charge-fill${chargePercent >= 75 ? " high" : chargePercent >= 45 ? " mid" : ""}`}
+                style={{ width: `${chargePercent}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {seat >= 0 && seat < 2 && !room.spectating && (
+          <div className="fb-status-pill" data-fullscreen-protected="true">
+            <span className="fb-attack-dir">{attackArrow}</span>
+            <div className="fb-stamina" aria-label="体力">
+              <span>体力</span>
+              <div className="fb-stamina-track">
+                <div className="fb-stamina-fill" style={{ width: `${staminaPercent}%` }} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        <Radar view={data} seat={seat} />
+
+        <TouchControls
+          disabled={!canControl()}
+          defending={defending}
+          onMove={(x, y) => {
+            touchMoveRef.current = { x, y };
+            sampleInputRef.current(false);
+          }}
+          onButtons={(mask, cancel) => {
+            touchButtonsRef.current = mask;
+            touchCancelRef.current = cancel;
+            sampleInputRef.current(cancel);
+          }}
+        />
+      </div>
+
+      <footer className="fb-footer">
+        <span className="fb-keys-hint">
+          <kbd>方向键</kbd>移动 <kbd>X/S</kbd>短传/紧逼 <kbd>D</kbd>射门/协防 <kbd>A</kbd>长传/铲球 <kbd>W</kbd>直塞/出击 <kbd>E</kbd>冲刺 <kbd>Q</kbd>切人
+        </span>
+        <span className="fb-event-hint">{notice || hud.feed}</span>
+      </footer>
+    </div>
+  );
+}

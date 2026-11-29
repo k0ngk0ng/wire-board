@@ -41,6 +41,7 @@
 | 征服时代 | [conquest.md](rules/conquest.md) |
 | 魂斗罗 | [contra.md](rules/contra.md) |
 | 斗地主 | [doudizhu.md](rules/doudizhu.md) |
+| 绿茵足球 | [football.md](rules/football.md) |
 | 疯狂坦克 | [fortressblue.md](rules/fortressblue.md) |
 | 五子棋 | [gomoku.md](rules/gomoku.md) |
 | 掼蛋 | [guandan.md](rules/guandan.md) |

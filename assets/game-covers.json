@@ -50,6 +50,11 @@
       "path": "/game-covers/doudizhu.png",
       "width": 480
     },
+    "football": {
+      "height": 285,
+      "path": "/game-covers/football.png",
+      "width": 480
+    },
     "fortressblue": {
       "height": 285,
       "path": "/game-covers/fortressblue.png",

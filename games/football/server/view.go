@@ -1,0 +1,173 @@
+package football
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/k0ngk0ng/wire-board/games/football/engine"
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+)
+
+type PlayerView struct {
+	ID         int    `json:"id"`
+	Side       int    `json:"side"`
+	Role       string `json:"role"`
+	X          int    `json:"x"`
+	Y          int    `json:"y"`
+	VX         int    `json:"vx"`
+	VY         int    `json:"vy"`
+	FacingX    int    `json:"facingX"`
+	FacingY    int    `json:"facingY"`
+	Action     string `json:"action"`
+	ActionTick int    `json:"actionTick"`
+	Charge     int    `json:"charge"`
+	Stamina    int    `json:"stamina"`
+	DiveDir    int    `json:"diveDir"`
+}
+
+type View struct {
+	Schema           int                 `json:"schema"`
+	Epoch            string              `json:"epoch"`
+	ServerAt         int64               `json:"serverAt"`
+	StartAt          int64               `json:"startAt"`
+	Frame            int64               `json:"frame"`
+	MatchClockFrame  int64               `json:"matchClockFrame"`
+	Half             int                 `json:"half"`
+	HalfFrames       int64               `json:"halfFrames"`
+	OvertimeEndFrame int64               `json:"overtimeEndFrame"`
+	Phase            string              `json:"phase"`
+	PhaseUntil       int64               `json:"phaseUntil"`
+	KickoffSide      int                 `json:"kickoffSide"`
+	SetPieceSide     int                 `json:"setPieceSide"`
+	SetPieceX        int                 `json:"setPieceX"`
+	SetPieceY        int                 `json:"setPieceY"`
+	AttackDir        [2]int              `json:"attackDir"`
+	Options          engine.Options      `json:"options"`
+	Players          []PlayerView        `json:"players"`
+	Ball             engine.Ball         `json:"ball"`
+	Controlled       [2]int              `json:"controlled"`
+	Score            [2]int              `json:"score"`
+	Stats            [2]engine.TeamStats `json:"stats"`
+	ReceivedSeq      [2]int64            `json:"receivedSeq"`
+	AppliedSeq       [2]int64            `json:"appliedSeq"`
+	Events           []engine.Event      `json:"events"`
+	EventID          int64               `json:"eventId"`
+	LastScorer       int                 `json:"lastScorer"`
+	Finished         bool                `json:"finished"`
+	You              int                 `json:"you"`
+	CanAct           bool                `json:"canAct"`
+	Recover          bool                `json:"recover,omitempty"`
+}
+
+func projection(state *matchState, seat int) View {
+	w := &state.World
+	players := make([]PlayerView, len(w.Players))
+	for i, p := range w.Players {
+		players[i] = PlayerView{
+			ID:         p.ID,
+			Side:       p.Side,
+			Role:       p.Role,
+			X:          p.X,
+			Y:          p.Y,
+			VX:         p.VX,
+			VY:         p.VY,
+			FacingX:    p.FacingX,
+			FacingY:    p.FacingY,
+			Action:     p.Action,
+			ActionTick: p.ActionTick,
+			Charge:     p.Charge,
+			Stamina:    p.Stamina,
+			DiveDir:    p.DiveDir,
+		}
+	}
+	events := append([]engine.Event{}, w.Events...)
+	if events == nil {
+		events = []engine.Event{}
+	}
+	return View{
+		Schema:           1,
+		Epoch:            state.Epoch,
+		ServerAt:         state.BaseAt + w.Frame*1000/engine.FPS,
+		StartAt:          state.BaseAt,
+		Frame:            w.Frame,
+		MatchClockFrame:  w.MatchClockFrame,
+		Half:             w.Half,
+		HalfFrames:       w.HalfFrames,
+		OvertimeEndFrame: w.OvertimeEndFrame,
+		Phase:            w.Phase,
+		PhaseUntil:       w.PhaseUntil,
+		KickoffSide:      w.KickoffSide,
+		SetPieceSide:     w.SetPieceSide,
+		SetPieceX:        w.SetPieceX,
+		SetPieceY:        w.SetPieceY,
+		AttackDir:        w.AttackDir,
+		Options:          w.Options,
+		Players:          players,
+		Ball:             w.Ball,
+		Controlled:       w.Controlled,
+		Score:            w.Score,
+		Stats:            w.Stats,
+		ReceivedSeq:      [2]int64{w.Inputs[0].ReceivedSeq, w.Inputs[1].ReceivedSeq},
+		AppliedSeq:       [2]int64{w.Inputs[0].AppliedSeq, w.Inputs[1].AppliedSeq},
+		Events:           events,
+		EventID:          w.EventID,
+		LastScorer:       w.LastScorer,
+		Finished:         w.Finished,
+		You:              seat,
+		CanAct:           seat >= 0 && seat < 2 && !w.Finished,
+	}
+}
+
+func project(match gameapi.Match, seat int) (any, error) {
+	state, err := decode(match)
+	if err != nil {
+		return nil, err
+	}
+	view := projection(state, seat)
+	if len(view.Events) > 16 {
+		view.Events = view.Events[len(view.Events)-16:]
+	}
+	return view, nil
+}
+
+func syncSnapshot(match gameapi.Match, seat int) (any, error) {
+	state, err := decode(match)
+	if err != nil {
+		return nil, err
+	}
+	view := projection(state, seat)
+	view.Recover = true
+	return view, nil
+}
+
+func streamView(match gameapi.Match, seat int, cursor string) (gameapi.StreamViewResult, error) {
+	state, err := decode(match)
+	if err != nil {
+		return gameapi.StreamViewResult{}, err
+	}
+	view := projection(state, seat)
+	parts := strings.Split(cursor, ":")
+	lastEvent := int64(0)
+	if len(parts) == 3 && parts[0] == state.Epoch {
+		lastEvent, err = strconv.ParseInt(parts[2], 10, 64)
+		if err != nil || lastEvent > view.EventID {
+			view.Recover = true
+			lastEvent = view.EventID
+		}
+		if len(view.Events) > 0 && lastEvent < view.Events[0].ID-1 {
+			view.Recover = true
+		}
+	} else if cursor != "" {
+		view.Recover = true
+	}
+	fresh := make([]engine.Event, 0, len(view.Events))
+	for _, ev := range view.Events {
+		if ev.ID > lastEvent {
+			fresh = append(fresh, ev)
+		}
+	}
+	view.Events = fresh
+	nextCursor := fmt.Sprintf("%s:%d:%d", state.Epoch, view.Frame, view.EventID)
+	return gameapi.StreamViewResult{Data: view, Cursor: nextCursor}, nil
+}
