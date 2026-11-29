@@ -1,0 +1,95 @@
+{
+  "layout": "game",
+  "actions": [
+    {
+      "id": "up",
+      "label": "向上移动",
+      "keys": ["ArrowUp"],
+      "gamepad": [
+        { "type": "button", "index": 12 },
+        { "type": "axis", "index": 1, "direction": -1 }
+      ],
+      "continuous": true
+    },
+    {
+      "id": "down",
+      "label": "向下移动",
+      "keys": ["ArrowDown"],
+      "gamepad": [
+        { "type": "button", "index": 13 },
+        { "type": "axis", "index": 1, "direction": 1 }
+      ],
+      "continuous": true
+    },
+    {
+      "id": "left",
+      "label": "向左移动",
+      "keys": ["ArrowLeft"],
+      "gamepad": [
+        { "type": "button", "index": 14 },
+        { "type": "axis", "index": 0, "direction": -1 }
+      ],
+      "continuous": true
+    },
+    {
+      "id": "right",
+      "label": "向右移动",
+      "keys": ["ArrowRight"],
+      "gamepad": [
+        { "type": "button", "index": 15 },
+        { "type": "axis", "index": 0, "direction": 1 }
+      ],
+      "continuous": true
+    },
+    {
+      "id": "pass",
+      "label": "短传／紧逼",
+      "keys": ["KeyX", "KeyS"],
+      "gamepad": [
+        { "type": "button", "index": 0 }
+      ]
+    },
+    {
+      "id": "shoot",
+      "label": "射门／协防",
+      "keys": ["KeyD"],
+      "gamepad": [
+        { "type": "button", "index": 2 }
+      ],
+      "continuous": true
+    },
+    {
+      "id": "loft",
+      "label": "长传／铲球",
+      "keys": ["KeyA"],
+      "gamepad": [
+        { "type": "button", "index": 1 }
+      ]
+    },
+    {
+      "id": "through",
+      "label": "直塞／门将出击",
+      "keys": ["KeyW"],
+      "gamepad": [
+        { "type": "button", "index": 3 }
+      ]
+    },
+    {
+      "id": "sprint",
+      "label": "加速冲刺",
+      "keys": ["KeyE"],
+      "gamepad": [
+        { "type": "button", "index": 5 }
+      ],
+      "continuous": true
+    },
+    {
+      "id": "switch",
+      "label": "切换球员",
+      "keys": ["KeyQ"],
+      "gamepad": [
+        { "type": "button", "index": 4 }
+      ]
+    }
+  ]
+}
