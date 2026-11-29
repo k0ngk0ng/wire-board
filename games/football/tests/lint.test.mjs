@@ -1,19 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inspectCSSSource, inspectGoBatch, inspectJSONSource, inspectScriptSource, runLint } from "../build/lint.mjs";
+import { inspectCSSSource, inspectGoBatch, inspectJSONSource, inspectScriptLexical, inspectScriptSource, runLint } from "../build/lint.mjs";
 
 test("football script lint accepts clean business typescript and rejects violations", () => {
-  assert.deepEqual(
-    inspectScriptSource("games/football/web/prediction.ts", "export function stepSpeed(v: number, target: number): number { return v < target ? v + 18 : target; }\n", "typescript"),
-    [],
-  );
-  const bad = inspectScriptSource(
-    "games/football/web/prediction.ts",
-    "// forbidden comment\nconst bad_name: any = 1.5 + Math.random();\nconst a = new AudioContext();\nconst b = '.local/other/out';\n",
-    "typescript",
-  );
-  for (const expected of ["no-comments", "camel-case-binding", "no-any", "integer-business-number", "platform-audio-only", "local-output-directory"]) {
-    assert.ok(bad.includes(expected), `expected ${expected} in ${JSON.stringify(bad)}`);
+  const clean = "export function stepSpeed(v: number, target: number): number { return v < target ? v + 18 : target; }\n";
+  const dirty = "// forbidden comment\nconst bad_name: any = 1.5 + Math.random();\nconst a = new AudioContext();\nconst b = '.local/other/out';\n";
+  for (const inspect of [inspectScriptSource, inspectScriptLexical]) {
+    assert.deepEqual(inspect("games/football/web/prediction.ts", clean, "typescript"), []);
+    const bad = inspect("games/football/web/prediction.ts", dirty, "typescript");
+    for (const expected of ["no-comments", "camel-case-binding", "no-any", "integer-business-number", "platform-audio-only", "local-output-directory"]) {
+      assert.ok(bad.includes(expected), `expected ${expected} in ${JSON.stringify(bad)}`);
+    }
   }
 });
 
@@ -39,4 +36,6 @@ test("football css and json lint validate conventions", () => {
 test("football workspace lint passes on current files", () => {
   const report = runLint();
   assert.equal(report.passed, true, JSON.stringify(report.findings, null, 2));
+  const lexicalReport = runLint({ lexicalOnly: true });
+  assert.equal(lexicalReport.passed, true, JSON.stringify(lexicalReport.findings, null, 2));
 });
