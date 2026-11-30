@@ -22,17 +22,18 @@ function sampleView(overrides = {}) {
     setPieceX: 0,
     setPieceY: 0,
     attackDir: [1, -1],
-    options: { format: "5v5", matchSeconds: 180, stadium: "day", difficulty: "normal", overtime: "draw" },
+    options: { format: "11v11", matchSeconds: 180, stadium: "day", difficulty: "normal", overtime: "draw" },
     players: [
-      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0 },
-      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0 },
+      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
     ],
-    ball: { x: 480, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 0, lastTouch: 0, lastTouchSide: 0, controlLockPlayer: -1, controlLockUntil: 0 },
+    ball: { x: 480, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 0, lastTouch: 0, lastTouchSide: 0, controlLockPlayer: -1, controlLockUntil: 0, passTarget: -1, passTargetX: 0, passTargetY: 0, passKind: "", passFrom: -1 },
+    referee: { x: 0, y: -9000, vx: 0, vy: 0, facingX: 0, facingY: 1000, action: "idle", card: "" },
     controlled: [0, 1],
     score: [0, 0],
     stats: [
-      { shots: 0, shotsOnTarget: 0, passes: 0, tackles: 0, saves: 0, possessionTicks: 0 },
-      { shots: 0, shotsOnTarget: 0, passes: 0, tackles: 0, saves: 0, possessionTicks: 0 },
+      { shots: 0, shotsOnTarget: 0, passes: 0, tackles: 0, saves: 0, possessionTicks: 0, fouls: 0, yellowCards: 0, redCards: 0 },
+      { shots: 0, shotsOnTarget: 0, passes: 0, tackles: 0, saves: 0, possessionTicks: 0, fouls: 0, yellowCards: 0, redCards: 0 },
     ],
     receivedSeq: [0, 0],
     appliedSeq: [0, 0],
@@ -68,7 +69,7 @@ test("input channel preserves short press edges, enforces release shape, and can
   assert.equal(sent.length, 3);
 });
 
-test("football predictor responds immediately to local move, sprint, charge, and cancel before server ACK", () => {
+test("football predictor responds immediately to local move, sprint, charge, keeper box clamping, and fallen lockout", () => {
   const predictor = new FootballPredictor();
   const base = sampleView();
   predictor.sync(base, 0);
@@ -95,10 +96,34 @@ test("football predictor responds immediately to local move, sprint, charge, and
   assert.equal(faked.players[0].charge, 0);
 
   const defPredictor = new FootballPredictor();
-  defPredictor.sync(sampleView({ ball: { x: 10000, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 1, lastTouch: 1, lastTouchSide: 1, controlLockPlayer: -1, controlLockUntil: 0 } }), 0);
+  defPredictor.sync(sampleView({ ball: { x: 10000, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 1, lastTouch: 1, lastTouchSide: 1, controlLockPlayer: -1, controlLockUntil: 0, passTarget: -1, passTargetX: 0, passTargetY: 0, passKind: "", passFrom: -1 } }), 0);
   defPredictor.push({ seq: 1, moveX: 0, moveY: 0, buttons: BTN_PASS, cancel: false }, 0);
   const pressing = defPredictor.sample(167, 0);
   assert.ok(pressing.players[0].x > 400, `expected local PES defense press toward ball, got x=${pressing.players[0].x}`);
+
+  const keeperPredictor = new FootballPredictor();
+  keeperPredictor.sync(sampleView({
+    players: [
+      { id: 0, side: 0, role: "keeper", x: -37000, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 10 },
+      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+    ],
+    ball: { x: -36520, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 0, lastTouch: 0, lastTouchSide: 0, controlLockPlayer: -1, controlLockUntil: 0, passTarget: -1, passTargetX: 0, passTargetY: 0, passKind: "", passFrom: -1 },
+  }), 0);
+  keeperPredictor.push({ seq: 1, moveX: 1000, moveY: 0, buttons: 0, cancel: false }, 0);
+  const keeperMoved = keeperPredictor.sample(280, 0);
+  assert.ok(keeperMoved.players[0].x <= -36000, `expected keeper holding ball to stay inside penalty box (<= -36000), got ${keeperMoved.players[0].x}`);
+
+  const fallenPredictor = new FootballPredictor();
+  fallenPredictor.sync(sampleView({
+    players: [
+      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "fallen", actionTick: 5, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+    ],
+    ball: { x: 10000, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 1, lastTouch: 1, lastTouchSide: 1, controlLockPlayer: -1, controlLockUntil: 0, passTarget: -1, passTargetX: 0, passTargetY: 0, passKind: "", passFrom: -1 },
+  }), 0);
+  fallenPredictor.push({ seq: 1, moveX: 1000, moveY: 0, buttons: BTN_SPRINT, cancel: false }, 0);
+  const fallenSample = fallenPredictor.sample(167, 0);
+  assert.equal(fallenSample.players[0].x, 0);
 });
 
 test("event cursor deduplicates replayed snapshots and resets on epoch change", () => {

@@ -4,20 +4,21 @@ import { BTN_LOFT, BTN_PASS, BTN_SHOOT, BTN_SPRINT, BTN_SWITCH, BTN_THROUGH } fr
 type TouchControlsProps = {
   disabled: boolean;
   defending: boolean;
+  keeperHolding: boolean;
   onMove: (x: number, y: number) => void;
   onButtons: (mask: number, cancel: boolean) => void;
 };
 
 const ACTIONS = [
-  { id: "switch", offense: "切人", defense: "切人", bit: BTN_SWITCH, tone: "utility" },
-  { id: "through", offense: "直塞", defense: "出击", bit: BTN_THROUGH, tone: "secondary" },
-  { id: "sprint", offense: "冲刺", defense: "冲刺", bit: BTN_SPRINT, tone: "accent" },
-  { id: "loft", offense: "长传", defense: "铲球", bit: BTN_LOFT, tone: "secondary" },
-  { id: "pass", offense: "短传", defense: "紧逼", bit: BTN_PASS, tone: "primary" },
-  { id: "shoot", offense: "射门", defense: "协防", bit: BTN_SHOOT, tone: "shoot" },
+  { id: "switch", offense: "切人", defense: "切人", keeper: "切人", bit: BTN_SWITCH, tone: "utility" },
+  { id: "through", offense: "直塞", defense: "出击", keeper: "抛球", bit: BTN_THROUGH, tone: "secondary" },
+  { id: "sprint", offense: "冲刺", defense: "冲刺", keeper: "加速", bit: BTN_SPRINT, tone: "accent" },
+  { id: "loft", offense: "长传", defense: "铲球", keeper: "大脚", bit: BTN_LOFT, tone: "secondary" },
+  { id: "pass", offense: "短传", defense: "紧逼", keeper: "手抛", bit: BTN_PASS, tone: "primary" },
+  { id: "shoot", offense: "射门", defense: "协防", keeper: "开球", bit: BTN_SHOOT, tone: "shoot" },
 ] as const;
 
-export function TouchControls({ disabled, defending, onMove, onButtons }: TouchControlsProps) {
+export function TouchControls({ disabled, defending, keeperHolding, onMove, onButtons }: TouchControlsProps) {
   const padRef = useRef<HTMLDivElement>(null);
   const padPointer = useRef<number | null>(null);
   const heldButtons = useRef(new Map<number, number>());
@@ -122,7 +123,7 @@ export function TouchControls({ disabled, defending, onMove, onButtons }: TouchC
             onPointerCancel={onActionEnd(true)}
             onLostPointerCapture={onActionEnd(true)}
           >
-            {defending ? action.defense : action.offense}
+            {keeperHolding ? action.keeper : defending ? action.defense : action.offense}
           </button>
         ))}
       </div>

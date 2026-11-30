@@ -34,11 +34,13 @@ func stepFrame(s *State) {
 		if s.Frame >= s.PhaseUntil {
 			s.Phase = "kickoff"
 			s.PhaseUntil = s.Frame + KickoffAutoFrame
+			s.Referee.Action = "whistle"
 			emitEvent(s, "whistle", -1, s.KickoffSide, 0, 0)
 		}
 		return
 	case "goal":
 		stepBallInNet(s)
+		stepReferee(s)
 		if s.Frame >= s.PhaseUntil {
 			if s.Half == 3 {
 				s.Finished = true
@@ -51,11 +53,31 @@ func stepFrame(s *State) {
 		}
 		return
 	case "halftime":
+		stepReferee(s)
 		if s.Frame >= s.PhaseUntil {
 			s.Half = 2
 			s.AttackDir = [2]int{-1, 1}
 			s.setupKickoff(1, "kickoff", s.Frame+KickoffAutoFrame)
 			emitEvent(s, "whistle", -1, 1, 0, 0)
+		}
+		return
+	case "foul":
+		for i := range s.Players {
+			p := &s.Players[i]
+			if p.Action == "fallen" && p.ActionTick > 0 {
+				progressPlayerAction(s, p)
+			}
+		}
+		stepReferee(s)
+		if s.Frame >= s.PhaseUntil {
+			if s.FoulIsPenalty {
+				spotX := s.AttackDir[s.FoulSide] * (PitchHalfX - PenaltySpotDist)
+				s.setupSetPiece("penalty", s.FoulSide, spotX, 0)
+				emitEvent(s, "penalty", -1, s.FoulSide, spotX, 0)
+			} else {
+				s.setupSetPiece("free_kick", s.FoulSide, s.FoulSpotX, s.FoulSpotY)
+				emitEvent(s, "free_kick", -1, s.FoulSide, s.FoulSpotX, s.FoulSpotY)
+			}
 		}
 		return
 	}
@@ -64,13 +86,17 @@ func stepFrame(s *State) {
 	if s.Phase == "kickoff" && s.Frame >= s.PhaseUntil {
 		s.Phase = "play"
 		s.PhaseUntil = 0
-	} else if (s.Phase == "throw_in" || s.Phase == "corner" || s.Phase == "goal_kick") && s.Frame >= s.PhaseUntil {
+	} else if (s.Phase == "throw_in" || s.Phase == "corner" || s.Phase == "goal_kick" || s.Phase == "free_kick" || s.Phase == "penalty") && s.Frame >= s.PhaseUntil {
+		prevPhase := s.Phase
 		s.Phase = "play"
 		s.PhaseUntil = 0
 		if s.Ball.Owner >= 0 {
 			taker := &s.Players[s.Ball.Owner]
 			kind := "pass"
-			if taker.Role == "keeper" {
+			if prevPhase == "penalty" {
+				kind = "shot"
+				taker.Charge = 30
+			} else if taker.Role == "keeper" {
 				kind = "loft"
 			}
 			startKickAction(s, taker, kind, taker.FacingX, taker.FacingY)
@@ -79,6 +105,9 @@ func stepFrame(s *State) {
 
 	for seat := range 2 {
 		applySeatInput(s, seat, active[seat], prevButtons[seat])
+		if s.Phase == "foul" {
+			return
+		}
 	}
 
 	pressHelper := [2]int{-1, -1}
@@ -91,7 +120,7 @@ func stepFrame(s *State) {
 				bestDist := int64(1 << 62)
 				for i := range s.Players {
 					p := &s.Players[i]
-					if p.Side != side || p.Role == "keeper" || i == s.Controlled[side] {
+					if p.Side != side || p.Role == "keeper" || p.SentOff || p.Action == "fallen" || i == s.Controlled[side] {
 						continue
 					}
 					d := distSq(p.X, p.Y, s.Ball.X, s.Ball.Y)
@@ -110,6 +139,9 @@ func stepFrame(s *State) {
 
 	for i := range s.Players {
 		p := &s.Players[i]
+		if p.SentOff {
+			continue
+		}
 		if i == s.Controlled[p.Side] {
 			continue
 		}
@@ -118,6 +150,9 @@ func stepFrame(s *State) {
 		}
 		if p.ActionTick > 0 {
 			progressPlayerAction(s, p)
+			if s.Phase == "foul" {
+				return
+			}
 			continue
 		}
 		if p.Role == "keeper" {
@@ -127,8 +162,20 @@ func stepFrame(s *State) {
 		}
 	}
 
+	for side := range 2 {
+		ctrl := s.Controlled[side]
+		if ctrl >= 0 && ctrl < len(s.Players) && s.Players[ctrl].Role == "keeper" && s.Ball.Owner != ctrl && s.Phase == "play" {
+			ownGoalX := -s.AttackDir[side] * PitchHalfX
+			oppOwns := s.Ball.Owner >= 0 && s.Players[s.Ball.Owner].Side != side
+			if oppOwns || (s.Ball.PassTarget < 0 && absInt(s.Ball.X-ownGoalX) > 20000) {
+				switchPlayer(s, side, true)
+			}
+		}
+	}
+
 	separatePlayers(s)
 	stepBall(s)
+	stepReferee(s)
 
 	if s.Ball.Owner >= 0 {
 		s.Stats[s.Players[s.Ball.Owner].Side].PossessionTicks++
@@ -143,6 +190,7 @@ func checkClockTransitions(s *State) {
 	if s.Half == 1 && s.MatchClockFrame >= s.HalfFrames {
 		s.Phase = "halftime"
 		s.PhaseUntil = s.Frame + HalftimeFrames
+		s.Referee.Action = "whistle"
 		emitEvent(s, "halftime", -1, -1, 0, 0)
 		return
 	}
@@ -156,17 +204,108 @@ func checkClockTransitions(s *State) {
 		}
 		s.Finished = true
 		s.Phase = "finished"
+		s.Referee.Action = "whistle"
 		emitEvent(s, "fulltime", -1, -1, 0, 0)
 		return
 	}
 	if s.Half == 3 && s.MatchClockFrame >= s.OvertimeEndFrame {
 		s.Finished = true
 		s.Phase = "finished"
+		s.Referee.Action = "whistle"
 		emitEvent(s, "fulltime", -1, -1, 0, 0)
 	}
 }
 
+func stepReferee(s *State) {
+	ref := &s.Referee
+	var targetX, targetY int
+	if s.Phase == "foul" {
+		targetX = clampInt(s.FoulSpotX-2400, -PitchHalfX+4000, PitchHalfX-4000)
+		targetY = clampInt(s.FoulSpotY-2600, -PitchHalfY+3000, PitchHalfY-3000)
+	} else {
+		offsetX := -7000
+		if s.Ball.X < 0 {
+			offsetX = 7000
+		}
+		offsetY := -11500
+		if s.Ball.Y < -8000 {
+			offsetY = 11500
+		}
+		targetX = clampInt(s.Ball.X+offsetX, -PitchHalfX+8000, PitchHalfX-8000)
+		targetY = clampInt(s.Ball.Y+offsetY, -PitchHalfY+5000, PitchHalfY-5000)
+	}
+	dx := targetX - ref.X
+	dy := targetY - ref.Y
+	d2 := distSq(ref.X, ref.Y, targetX, targetY)
+	if d2 > int64(1100)*int64(1100) {
+		mx, my := scaledVector(dx, dy, 1000)
+		speed := 98
+		if s.Phase == "foul" {
+			speed = 128
+		}
+		ref.VX = approachInt(ref.VX, mx*speed/1000, 14)
+		ref.VY = approachInt(ref.VY, my*speed/1000, 14)
+		ref.X = clampInt(ref.X+ref.VX, -PitchHalfX+2500, PitchHalfX-2500)
+		ref.Y = clampInt(ref.Y+ref.VY, -PitchHalfY+2500, PitchHalfY-2500)
+		if s.Phase != "foul" {
+			ref.Action = "run"
+			ref.Card = ""
+		}
+	} else {
+		ref.VX = approachInt(ref.VX, 0, 14)
+		ref.VY = approachInt(ref.VY, 0, 14)
+		ref.X = clampInt(ref.X+ref.VX, -PitchHalfX+2500, PitchHalfX-2500)
+		ref.Y = clampInt(ref.Y+ref.VY, -PitchHalfY+2500, PitchHalfY-2500)
+		if s.Phase == "foul" {
+			if s.FoulCard != "" {
+				ref.Action = "card"
+				ref.Card = s.FoulCard
+			} else {
+				ref.Action = "whistle"
+				ref.Card = ""
+			}
+		} else if s.Phase == "play" {
+			ref.Action = "idle"
+			ref.Card = ""
+		}
+	}
+	lookX, lookY := s.Ball.X-ref.X, s.Ball.Y-ref.Y
+	if s.Phase == "foul" && s.FoulActor >= 0 && s.FoulActor < len(s.Players) {
+		lookX = s.Players[s.FoulActor].X - ref.X
+		lookY = s.Players[s.FoulActor].Y - ref.Y
+	}
+	fx, fy := scaledVector(lookX, lookY, 1000)
+	if fx != 0 || fy != 0 {
+		ref.FacingX = fx
+		ref.FacingY = fy
+	}
+}
+
 func stepTeammateAI(s *State, p *Player, pressing bool) {
+	if s.Phase == "play" && s.Ball.Owner == -1 && s.Ball.PassTarget == p.ID {
+		var tx, ty int
+		if s.Ball.PassKind == "through" {
+			toSpotDot := int64(s.Ball.PassTargetX-s.Ball.X)*int64(s.Ball.VX) + int64(s.Ball.PassTargetY-s.Ball.Y)*int64(s.Ball.VY)
+			ballToSpot := distSq(s.Ball.X, s.Ball.Y, s.Ball.PassTargetX, s.Ball.PassTargetY)
+			if toSpotDot > 0 && ballToSpot > int64(4500)*int64(4500) {
+				tx = s.Ball.PassTargetX
+				ty = s.Ball.PassTargetY
+			} else {
+				tx = s.Ball.X + s.Ball.VX*5
+				ty = s.Ball.Y + s.Ball.VY*5
+			}
+		} else {
+			tx = s.Ball.X + s.Ball.VX*4
+			ty = s.Ball.Y + s.Ball.VY*4
+		}
+		tx = clampInt(tx, -PitchHalfX+1200, PitchHalfX-1200)
+		ty = clampInt(ty, -PitchHalfY+1200, PitchHalfY-1200)
+		mx, my := scaledVector(tx-p.X, ty-p.Y, 1000)
+		needSprint := s.Ball.PassKind == "through" || distSq(p.X, p.Y, tx, ty) > int64(1800)*int64(1800)
+		movePlayer(s, p, mx, my, needSprint && p.Stamina > 120)
+		return
+	}
+
 	if pressing {
 		attemptStandingPoke(s, p)
 		if s.Ball.Owner == p.ID {
@@ -179,37 +318,47 @@ func stepTeammateAI(s *State, p *Player, pressing bool) {
 		movePlayer(s, p, mx, my, needSprint)
 		return
 	}
+
 	dir := s.AttackDir[p.Side]
 	baseX := p.HomeX * dir
 	baseY := p.HomeY * dir
 	ownerSide := -1
 	if s.Ball.Owner >= 0 {
 		ownerSide = s.Players[s.Ball.Owner].Side
+	} else if s.Ball.PassTarget >= 0 || s.Ball.LastTouchSide >= 0 {
+		ownerSide = s.Ball.LastTouchSide
 	}
 	targetX := baseX + (s.Ball.X-baseX)*45/100
-	targetY := baseY + (s.Ball.Y-baseY)*30/100
+	targetY := baseY + (s.Ball.Y-baseY)*28/100
 	if ownerSide == p.Side {
 		switch p.Role {
 		case "forward":
-			targetX = clampInt(s.Ball.X+dir*16000, -PitchHalfX+5000, PitchHalfX-5000)
-		case "support":
-			targetX = clampInt(s.Ball.X+dir*10000, -PitchHalfX+6000, PitchHalfX-6000)
-			if p.HomeY*dir < 0 {
-				targetY = clampInt(s.Ball.Y-14000, -PitchHalfY+4000, PitchHalfY-4000)
-			} else {
-				targetY = clampInt(s.Ball.Y+14000, -PitchHalfY+4000, PitchHalfY-4000)
-			}
+			targetX = clampInt(s.Ball.X+dir*17500, -PitchHalfX+4500, PitchHalfX-4500)
+			targetY = clampInt(baseY+(s.Ball.Y-baseY)*25/100, -14000, 14000)
+		case "winger":
+			targetX = clampInt(s.Ball.X+dir*16000, -PitchHalfX+4500, PitchHalfX-4500)
+			targetY = clampInt(baseY+(s.Ball.Y-baseY)*20/100, -PitchHalfY+3500, PitchHalfY-3500)
+		case "midfielder":
+			targetX = clampInt(s.Ball.X+dir*7500+baseX/5, -PitchHalfX+7500, PitchHalfX-7500)
+			targetY = clampInt(baseY+(s.Ball.Y-baseY)*35/100, -PitchHalfY+4500, PitchHalfY-4500)
 		case "defender":
-			targetX = clampInt(baseX+dir*14000, -PitchHalfX+10000, PitchHalfX-10000)
+			targetX = clampInt(baseX+dir*12000+(s.Ball.X-baseX)*28/100, -PitchHalfX+9500, PitchHalfX-14000)
+			targetY = clampInt(baseY+(s.Ball.Y-baseY)*28/100, -PitchHalfY+4500, PitchHalfY-4500)
 		}
 	} else {
 		ownGoalX := -dir * PitchHalfX
-		targetX = (ownGoalX + s.Ball.X*2) / 3
-		if p.Role == "defender" {
-			targetX = (ownGoalX*2 + s.Ball.X) / 3
-		}
-		if p.Role == "forward" {
-			targetX = clampInt(s.Ball.X-dir*4000, -PitchHalfX+8000, PitchHalfX-8000)
+		switch p.Role {
+		case "defender":
+			targetX = clampInt((ownGoalX*2+s.Ball.X)/3+dir*2500, -PitchHalfX+7500, PitchHalfX-7500)
+			targetY = clampInt(baseY*65/100+s.Ball.Y*35/100, -PitchHalfY+4500, PitchHalfY-4500)
+		case "midfielder":
+			targetX = clampInt((ownGoalX+s.Ball.X*2)/3, -PitchHalfX+11000, PitchHalfX-11000)
+			targetY = clampInt(baseY*60/100+s.Ball.Y*40/100, -PitchHalfY+4500, PitchHalfY-4500)
+		case "winger":
+			targetX = clampInt(s.Ball.X-dir*4000, -PitchHalfX+9000, PitchHalfX-9000)
+			targetY = clampInt(baseY*75/100+s.Ball.Y*25/100, -PitchHalfY+4000, PitchHalfY-4000)
+		case "forward":
+			targetX = clampInt(s.Ball.X+dir*3000, -PitchHalfX+12000, PitchHalfX-12000)
 		}
 	}
 	targetX = clampInt(targetX, -PitchHalfX+3000, PitchHalfX-3000)
@@ -226,7 +375,7 @@ func stepTeammateAI(s *State, p *Player, pressing bool) {
 		return
 	}
 	mx, my := scaledVector(dx, dy, 1000)
-	needSprint := distSq(p.X, p.Y, targetX, targetY) > int64(14000)*int64(14000) && p.Stamina > 350
+	needSprint := distSq(p.X, p.Y, targetX, targetY) > int64(13000)*int64(13000) && p.Stamina > 320
 	movePlayer(s, p, mx, my, needSprint)
 	if s.Phase != "play" {
 		enforceSetPieceDistance(s, p)
@@ -237,23 +386,13 @@ func stepKeeperAI(s *State, p *Player, rush bool) {
 	dir := s.AttackDir[p.Side]
 	ownGoalX := -dir * PitchHalfX
 	if s.Ball.Owner == p.ID {
-		p.KeeperHold++
-		p.DiveDir = 0
-		movePlayer(s, p, 0, 0, false)
-		p.FacingX = dir * 1000
-		p.FacingY = 0
-		if p.KeeperHold >= 28 {
-			p.KeeperHold = 0
-			startKickAction(s, p, "loft", dir*1000, clampInt(s.Players[s.Controlled[p.Side]].Y-p.Y, -600, 600))
-		}
+		s.Controlled[p.Side] = p.ID
 		return
 	}
 	p.KeeperHold = 0
-	if p.DiveDir != 0 && s.Ball.Owner != -1 {
-		p.DiveDir = 0
-	}
+
 	if rush && absInt(s.Ball.X-ownGoalX) <= 32000 {
-		if s.Ball.Owner >= 0 && s.Players[s.Ball.Owner].Side != p.Side && distSq(p.X, p.Y, s.Ball.X, s.Ball.Y) <= int64(980)*int64(980) {
+		if s.Ball.Owner >= 0 && s.Players[s.Ball.Owner].Side != p.Side && distSq(p.X, p.Y, s.Ball.X, s.Ball.Y) <= int64(1020)*int64(1020) {
 			victim := &s.Players[s.Ball.Owner]
 			victim.Charge = 0
 			if victim.ActionTick < 0 {
@@ -265,11 +404,14 @@ func stepKeeperAI(s *State, p *Player, rush bool) {
 			s.Ball.LastTouchSide = p.Side
 			s.Ball.ControlLockPlayer = victim.ID
 			s.Ball.ControlLockUntil = s.Frame + 22
+			clearBallPass(&s.Ball)
+			p.KeeperHold = 1
+			s.Controlled[p.Side] = p.ID
 			s.Stats[p.Side].Saves++
 			emitEvent(s, "save", p.ID, p.Side, p.X, p.Y)
 			return
 		}
-		distFromGoal := clampInt((s.Ball.X-ownGoalX)*dir, 1800, 24000)
+		distFromGoal := clampInt((s.Ball.X-ownGoalX)*dir, 1800, 22000)
 		targetX := ownGoalX + dir*distFromGoal
 		targetY := clampInt(s.Ball.Y, -16000, 16000)
 		p.DiveDir = 0
@@ -277,25 +419,47 @@ func stepKeeperAI(s *State, p *Player, rush bool) {
 		movePlayer(s, p, mx, my, true)
 		return
 	}
-	ballApproaching := s.Ball.Owner == -1 && (s.Ball.VX*dir < -180) && absInt(s.Ball.X-ownGoalX) < 28000
-	targetX := ownGoalX + dir*2600
-	targetY := clampInt(s.Ball.Y*65/100, -GoalHalfY+350, GoalHalfY-350)
+
+	keeperLineX := ownGoalX + dir*2200
+	ballApproaching := s.Ball.Owner == -1 && (s.Ball.VX*dir < -140) && absInt(s.Ball.X-ownGoalX) < 62000
 	if ballApproaching && s.Ball.VX != 0 {
-		ticksToLine := (targetX - s.Ball.X) / s.Ball.VX
-		if ticksToLine > 0 && ticksToLine < 40 {
-			predY := clampInt(s.Ball.Y+s.Ball.VY*ticksToLine, -GoalHalfY+200, GoalHalfY-200)
-			targetY = predY
-			if absInt(predY-p.Y) > 600 {
-				if predY > p.Y {
-					p.DiveDir = 1
-				} else {
-					p.DiveDir = -1
+		ticksToLine := (keeperLineX - s.Ball.X) / s.Ball.VX
+		if ticksToLine >= 1 && ticksToLine <= 26 {
+			predY := s.Ball.Y + s.Ball.VY*ticksToLine
+			predZ := s.Ball.Z + s.Ball.VZ*ticksToLine - Gravity*ticksToLine*(ticksToLine-1)/2
+			if absInt(predY) <= GoalHalfY+950 && predZ <= GoalHeight+700 {
+				clampedPredY := clampInt(predY, -GoalHalfY+120, GoalHalfY-120)
+				diffY := clampedPredY - p.Y
+				if absInt(diffY) > 520 && ticksToLine <= 22 && p.ActionTick == 0 {
+					p.Action = "dive"
+					p.ActionTick = 1
+					if diffY > 0 {
+						p.DiveDir = 1
+					} else {
+						p.DiveDir = -1
+					}
+					p.DiveTargetY = clampedPredY
+					progressPlayerAction(s, p)
+					return
 				}
+				mx, my := scaledVector(keeperLineX-p.X, clampedPredY-p.Y, 1000)
+				movePlayer(s, p, mx, my, true)
+				p.FacingX = dir * 1000
+				p.FacingY = 0
+				return
 			}
 		}
-	} else {
-		p.DiveDir = 0
 	}
+
+	if s.Ball.Owner == -1 && absInt(s.Ball.X-ownGoalX) < 14500 && absInt(s.Ball.Y) < 15000 && absInt(s.Ball.VX) < 340 && absInt(s.Ball.VY) < 340 {
+		mx, my := scaledVector(s.Ball.X-p.X, s.Ball.Y-p.Y, 1000)
+		movePlayer(s, p, mx, my, true)
+		return
+	}
+
+	depth := clampInt(1600+(34000-absInt(s.Ball.X-ownGoalX))/9, 1600, 4600)
+	targetX := ownGoalX + dir*depth
+	targetY := clampInt(s.Ball.Y*GoalHalfY/21000, -GoalHalfY+350, GoalHalfY-350)
 	dx := targetX - p.X
 	dy := targetY - p.Y
 	if distSq(p.X, p.Y, targetX, targetY) < int64(250)*int64(250) {
@@ -305,7 +469,7 @@ func stepKeeperAI(s *State, p *Player, rush bool) {
 		return
 	}
 	mx, my := scaledVector(dx, dy, 1000)
-	movePlayer(s, p, mx, my, ballApproaching)
+	movePlayer(s, p, mx, my, false)
 	p.FacingX = dir * 1000
 	p.FacingY = 0
 }
@@ -314,9 +478,15 @@ func separatePlayers(s *State) {
 	minDist := 680
 	minDistSq := int64(minDist) * int64(minDist)
 	for i := range s.Players {
+		a := &s.Players[i]
+		if a.SentOff {
+			continue
+		}
 		for j := i + 1; j < len(s.Players); j++ {
-			a := &s.Players[i]
 			b := &s.Players[j]
+			if b.SentOff {
+				continue
+			}
 			dx := b.X - a.X
 			dy := b.Y - a.Y
 			d2 := int64(dx)*int64(dx) + int64(dy)*int64(dy)
@@ -383,7 +553,11 @@ func stepBall(s *State) {
 		owner := &s.Players[b.Owner]
 		b.X = owner.X + owner.FacingX*DribbleOffset/1000
 		b.Y = owner.Y + owner.FacingY*DribbleOffset/1000
-		b.Z = BallRadius
+		if owner.Role == "keeper" && owner.KeeperHold > 0 {
+			b.Z = 1050
+		} else {
+			b.Z = BallRadius
+		}
 		b.VX = owner.VX
 		b.VY = owner.VY
 		b.VZ = 0
@@ -422,10 +596,16 @@ func stepBall(s *State) {
 	}
 
 	if checkGoalFrameCollision(s, prevX, prevY, prevZ) {
+		clearBallPass(b)
+		return
+	}
+
+	if checkBallCapture(s, prevX, prevY) {
 		return
 	}
 
 	if goalEnd := IsGoal(b.X, b.Y, b.Z); goalEnd != 0 {
+		clearBallPass(b)
 		scoringSide := 0
 		if s.AttackDir[0] != goalEnd {
 			scoringSide = 1
@@ -442,10 +622,6 @@ func stepBall(s *State) {
 		}
 		s.Phase = "goal"
 		s.PhaseUntil = s.Frame + GoalPauseFrames
-		return
-	}
-
-	if checkBallCapture(s) {
 		return
 	}
 
@@ -517,25 +693,55 @@ func checkGoalFrameCollision(s *State, prevX, prevY, prevZ int) bool {
 	return false
 }
 
-func checkBallCapture(s *State) bool {
+func pointSegDistSq(px, py, x1, y1, x2, y2 int) int64 {
+	dx := int64(x2 - x1)
+	dy := int64(y2 - y1)
+	lenSq := dx*dx + dy*dy
+	if lenSq == 0 {
+		return distSq(px, py, x1, y1)
+	}
+	tNum := int64(px-x1)*dx + int64(py-y1)*dy
+	if tNum <= 0 {
+		return distSq(px, py, x1, y1)
+	}
+	if tNum >= lenSq {
+		return distSq(px, py, x2, y2)
+	}
+	cx := x1 + int(dx*tNum/lenSq)
+	cy := y1 + int(dy*tNum/lenSq)
+	return distSq(px, py, cx, cy)
+}
+
+func checkBallCapture(s *State, prevX, prevY int) bool {
 	b := &s.Ball
+	ballSpeed := int(isqrt(int64(b.VX)*int64(b.VX) + int64(b.VY)*int64(b.VY)))
 	bestID := -1
 	bestDist := int64(1 << 62)
 	for i := range s.Players {
 		p := &s.Players[i]
+		if p.SentOff || p.Action == "fallen" {
+			continue
+		}
 		if b.ControlLockPlayer == p.ID && s.Frame < b.ControlLockUntil {
 			continue
 		}
-		reachXY := 740
+		reachXY := 760
 		reachZ := 1350
 		if p.Role == "keeper" {
-			reachXY = 1080
-			reachZ = 2280
+			if p.Action == "dive" {
+				reachXY = 1480
+				reachZ = 2420
+			} else {
+				reachXY = 1080
+				reachZ = 2280
+			}
+		} else if ballSpeed > 860 && b.PassTarget != p.ID {
+			reachXY = 520
 		}
 		if b.Z > reachZ {
 			continue
 		}
-		d2 := distSq(p.X, p.Y, b.X, b.Y)
+		d2 := pointSegDistSq(p.X, p.Y, prevX, prevY, b.X, b.Y)
 		if d2 <= int64(reachXY)*int64(reachXY) && d2 < bestDist {
 			bestDist = d2
 			bestID = i
@@ -545,19 +751,64 @@ func checkBallCapture(s *State) bool {
 		return false
 	}
 	catcher := &s.Players[bestID]
-	wasFastShot := catcher.Role == "keeper" && b.LastTouchSide != catcher.Side && (absInt(b.VX) > 380 || absInt(b.VY) > 380)
+	if catcher.Role != "keeper" && ballSpeed > 900 && b.PassTarget != catcher.ID {
+		nx, ny := scaledVector(b.X-catcher.X, b.Y-catcher.Y, 1000)
+		if nx == 0 && ny == 0 {
+			nx = -s.AttackDir[b.LastTouchSide] * 1000
+		}
+		b.VX = nx * 360 / 1000
+		b.VY = ny * 360 / 1000
+		b.VZ = 90
+		b.LastTouch = catcher.ID
+		b.LastTouchSide = catcher.Side
+		b.ControlLockPlayer = catcher.ID
+		b.ControlLockUntil = s.Frame + 10
+		clearBallPass(b)
+		emitEvent(s, "bounce", catcher.ID, catcher.Side, b.X, b.Y)
+		return true
+	}
+
+	wasFastShot := catcher.Role == "keeper" && b.LastTouchSide != catcher.Side && ballSpeed > 380
+	if catcher.Role == "keeper" && catcher.Action == "dive" && ballSpeed > 920 && bestDist > int64(820)*int64(820) {
+		dir := s.AttackDir[catcher.Side]
+		parryY := catcher.DiveDir
+		if parryY == 0 {
+			parryY = 1
+		}
+		b.Owner = -1
+		b.LastTouch = catcher.ID
+		b.LastTouchSide = catcher.Side
+		b.ControlLockPlayer = catcher.ID
+		b.ControlLockUntil = s.Frame + 14
+		clearBallPass(b)
+		b.VX = dir * 340
+		b.VY = parryY * 440
+		b.VZ = 140
+		s.Stats[catcher.Side].Saves++
+		emitEvent(s, "save", catcher.ID, catcher.Side, catcher.X, catcher.Y)
+		return true
+	}
+
 	b.Owner = catcher.ID
 	b.LastTouch = catcher.ID
 	b.LastTouchSide = catcher.Side
 	b.VX = 0
 	b.VY = 0
 	b.VZ = 0
-	b.Z = BallRadius
-	if wasFastShot {
-		s.Stats[catcher.Side].Saves++
-		emitEvent(s, "save", catcher.ID, catcher.Side, catcher.X, catcher.Y)
-	}
-	if catcher.Role != "keeper" {
+	clearBallPass(b)
+	if catcher.Role == "keeper" {
+		b.Z = 1050
+		catcher.KeeperHold = 1
+		catcher.DiveDir = 0
+		catcher.Action = "idle"
+		catcher.ActionTick = 0
+		s.Controlled[catcher.Side] = catcher.ID
+		if wasFastShot {
+			s.Stats[catcher.Side].Saves++
+			emitEvent(s, "save", catcher.ID, catcher.Side, catcher.X, catcher.Y)
+		}
+	} else {
+		b.Z = BallRadius
 		s.Controlled[catcher.Side] = catcher.ID
 	}
 	return true
@@ -566,6 +817,7 @@ func checkBallCapture(s *State) bool {
 func checkOutOfBounds(s *State) {
 	b := &s.Ball
 	if absInt(b.Y) > PitchHalfY+BallRadius {
+		clearBallPass(b)
 		awardSide := 1 - b.LastTouchSide
 		if awardSide < 0 || awardSide > 1 {
 			awardSide = 0
@@ -580,6 +832,7 @@ func checkOutOfBounds(s *State) {
 		return
 	}
 	if absInt(b.X) > PitchHalfX+BallRadius {
+		clearBallPass(b)
 		endSign := 1
 		if b.X < 0 {
 			endSign = -1

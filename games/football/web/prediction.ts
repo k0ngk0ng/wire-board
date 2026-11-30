@@ -4,6 +4,9 @@ import type { GameInput, MatchEvent, PlayerState, View } from "./types.ts";
 const FPS = 60;
 const PITCH_HALF_X = 52500;
 const PITCH_HALF_Y = 34000;
+const PENALTY_BOX_DEPTH = 16500;
+const PENALTY_BOX_HALF_Y = 20160;
+const GOAL_HALF_Y = 3660;
 const DRIBBLE_OFFSET = 480;
 const BALL_RADIUS = 110;
 const ACCEL_STEP = 18;
@@ -11,6 +14,7 @@ const DRIBBLE_SPEED = 105;
 const DRIBBLE_SPRINT = 155;
 const OFF_BALL_SPEED = 114;
 const OFF_BALL_SPRINT = 166;
+const KEEPER_HOLD_SPEED = 88;
 const CHARGE_SPEED = 45;
 const MAX_CHARGE = 60;
 const MAX_STAMINA = 1000;
@@ -94,7 +98,7 @@ export class FootballPredictor {
   sync(view: View, nowMs: number) {
     const prev = this.base;
     const seat = view.you;
-    if (!prev || prev.epoch !== view.epoch || view.recover || view.phase !== "play") {
+    if (!prev || prev.epoch !== view.epoch || view.recover || (view.phase !== "play" && view.phase !== "penalty")) {
       this.pending = [];
     } else if (seat >= 0 && seat < 2) {
       const ackSeq = view.appliedSeq[seat];
@@ -135,6 +139,7 @@ export class FootballPredictor {
 
     const remoteFrames = clampInt(dtFrames, 0, 3);
     for (const player of players) {
+      if (player.sentOff) continue;
       if (seat >= 0 && seat < 2 && player.id === controlled[seat]) continue;
       if (base.phase === "play") {
         player.x = clampInt(player.x + player.vx * remoteFrames, -PITCH_HALF_X, PITCH_HALF_X);
@@ -162,10 +167,17 @@ export class FootballPredictor {
       }
     }
 
-    if (seat >= 0 && seat < 2 && (base.phase === "play" || (base.phase === "kickoff" && base.kickoffSide === seat))) {
+    const canPredictLocal =
+      seat >= 0 &&
+      seat < 2 &&
+      (base.phase === "play" ||
+        (base.phase === "kickoff" && base.kickoffSide === seat) ||
+        (base.phase === "penalty" && base.setPieceSide !== seat));
+
+    if (canPredictLocal) {
       const localId = controlled[seat];
       const local = players.find(player => player.id === localId);
-      if (local) {
+      if (local && !local.sentOff && local.action !== "fallen" && local.action !== "dive") {
         const framesToStep = Math.max(dtFrames, this.pending.length > 0 ? 1 : 0);
         let activeInput = this.pending.length > 0 ? this.pending[0].input : this.latestInput;
         let pendingIdx = 0;
@@ -184,29 +196,32 @@ export class FootballPredictor {
             activeInput = NEUTRAL_INPUT;
           } else {
             const hasBall = ball.owner === local.id;
+            const keeperHolding = local.role === "keeper" && hasBall;
             const pressedPass = (activeInput.buttons & BTN_PASS) !== 0 && (prevBtns & BTN_PASS) === 0;
             const pressedShoot = (activeInput.buttons & BTN_SHOOT) !== 0 && (prevBtns & BTN_SHOOT) === 0;
-            if (local.actionTick < 0 && local.action === "shot" && pressedPass) {
-              local.charge = 0;
-              local.action = "idle";
-              local.actionTick = 0;
-            } else if (hasBall && (pressedShoot || (local.actionTick < 0 && (activeInput.buttons & BTN_SHOOT) !== 0))) {
-              local.action = "shot";
-              local.actionTick = -1;
-              if (local.charge < MAX_CHARGE) local.charge += 1;
-            } else if (local.actionTick < 0 && (activeInput.buttons & BTN_SHOOT) === 0) {
-              local.actionTick = 1;
+            if (!keeperHolding) {
+              if (local.actionTick < 0 && local.action === "shot" && pressedPass) {
+                local.charge = 0;
+                local.action = "idle";
+                local.actionTick = 0;
+              } else if (hasBall && (pressedShoot || (local.actionTick < 0 && (activeInput.buttons & BTN_SHOOT) !== 0))) {
+                local.action = "shot";
+                local.actionTick = -1;
+                if (local.charge < MAX_CHARGE) local.charge += 1;
+              } else if (local.actionTick < 0 && (activeInput.buttons & BTN_SHOOT) === 0) {
+                local.actionTick = 1;
+              }
             }
-            let maxSpeed = hasBall ? DRIBBLE_SPEED : OFF_BALL_SPEED;
-            const sprintSpeed = hasBall ? DRIBBLE_SPRINT : OFF_BALL_SPRINT;
-            let sprint = (activeInput.buttons & BTN_SPRINT) !== 0;
+            let maxSpeed = keeperHolding ? KEEPER_HOLD_SPEED : hasBall ? DRIBBLE_SPEED : OFF_BALL_SPEED;
+            const sprintSpeed = keeperHolding ? KEEPER_HOLD_SPEED : hasBall ? DRIBBLE_SPRINT : OFF_BALL_SPRINT;
+            let sprint = !keeperHolding && (activeInput.buttons & BTN_SPRINT) !== 0;
             if (local.actionTick < 0 && local.charge > 0) {
               maxSpeed = CHARGE_SPEED;
               sprint = false;
             }
-            let mx = activeInput.moveX;
+            let mx = base.phase === "penalty" ? 0 : activeInput.moveX;
             let my = activeInput.moveY;
-            if (!hasBall && (activeInput.buttons & BTN_PASS) !== 0 && local.actionTick === 0) {
+            if (!hasBall && local.role !== "keeper" && (activeInput.buttons & BTN_PASS) !== 0 && local.actionTick === 0) {
               const [bx, by] = scaledVector(ball.x - local.x, ball.y - local.y, 1000);
               if (mx === 0 && my === 0) {
                 mx = bx;
@@ -244,13 +259,26 @@ export class FootballPredictor {
             local.vy = approachInt(local.vy, targetVy, ACCEL_STEP);
             local.x = clampInt(local.x + local.vx, -PITCH_HALF_X, PITCH_HALF_X);
             local.y = clampInt(local.y + local.vy, -PITCH_HALF_Y, PITCH_HALF_Y);
+            if (keeperHolding) {
+              const ownGoalX = -base.attackDir[seat] * PITCH_HALF_X;
+              if (ownGoalX < 0) {
+                local.x = clampInt(local.x, -PITCH_HALF_X + 400, -PITCH_HALF_X + PENALTY_BOX_DEPTH);
+              } else {
+                local.x = clampInt(local.x, PITCH_HALF_X - PENALTY_BOX_DEPTH, PITCH_HALF_X - 400);
+              }
+              local.y = clampInt(local.y, -PENALTY_BOX_HALF_Y + 400, PENALTY_BOX_HALF_Y - 400);
+            } else if (base.phase === "penalty") {
+              local.y = clampInt(local.y, -GOAL_HALF_Y + 350, GOAL_HALF_Y - 350);
+              local.facingX = base.attackDir[seat] * 1000;
+              local.facingY = 0;
+            }
             if (local.actionTick === 0) {
               local.action = local.vx !== 0 || local.vy !== 0 ? "run" : "idle";
             }
             if (ball.owner === local.id) {
               ball.x = local.x + Math.trunc((local.facingX * DRIBBLE_OFFSET) / 1000);
               ball.y = local.y + Math.trunc((local.facingY * DRIBBLE_OFFSET) / 1000);
-              ball.z = BALL_RADIUS;
+              ball.z = keeperHolding ? 1050 : BALL_RADIUS;
               ball.vx = local.vx;
               ball.vy = local.vy;
               ball.vz = 0;

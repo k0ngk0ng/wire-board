@@ -49,6 +49,7 @@ function formatClock(view: View): string {
 function halfLabel(view: View): string {
   if (view.phase === "countdown") return "准备开球";
   if (view.phase === "halftime") return "中场休息";
+  if (view.phase === "foul") return "裁判判罚";
   if (view.finished) return "终场";
   if (view.half === 3) return "金球加时";
   return view.half === 1 ? "上半场" : "下半场";
@@ -56,6 +57,20 @@ function halfLabel(view: View): string {
 
 function setPieceHint(view: View, seat: number): string {
   const sideName = view.setPieceSide === 0 ? "蓝队" : "红队";
+  if (view.phase === "foul") {
+    const cardLabel = view.foulCard === "red" ? " · 红牌罚下！" : view.foulCard === "yellow" ? " · 黄牌警告" : "";
+    const kindLabel = view.foulIsPenalty ? "禁区犯规 · 点球" : "犯规 · 任意球";
+    return `${kindLabel}${cardLabel}`;
+  }
+  if (view.phase === "penalty") {
+    if (seat === view.setPieceSide) return `${sideName}点球（上下瞄角 · 按 D 射门）`;
+    if (seat >= 0 && seat < 2) return `防守点球（上下移动 · 按 A/X 飞扑）`;
+    return `${sideName}点球`;
+  }
+  if (view.phase === "free_kick") {
+    const yours = seat === view.setPieceSide ? "（方向瞄准 · D 射门 / X 传球）" : "";
+    return `${sideName}任意球${yours}`;
+  }
   const yours = seat === view.setPieceSide ? "（按传球或移动开出）" : "";
   if (view.phase === "kickoff") return `${sideName}中圈开球${yours}`;
   if (view.phase === "throw_in") return `${sideName}界外球${yours}`;
@@ -88,7 +103,7 @@ export function Board(props: BoardProps<View>) {
   const [hud, setHud] = useState({
     charge: 0,
     stamina: 1000,
-    feed: "经典实况键位：方向键移动 · X/S 短传/紧逼 · D 射门/协防 · A 长传/铲球 · W 直塞/出击 · E 冲刺 · Q 切人",
+    feed: "11v11 全场：方向键移动 · X/S 短传/紧逼 · D 射门/协防 · A 长传/铲倒 · W 身后直塞/出击 · E 冲刺 · Q 切人",
     banner: "",
     bannerUntil: 0,
   });
@@ -159,7 +174,10 @@ export function Board(props: BoardProps<View>) {
         audioRef.current?.play(ev.kind, `${data.epoch}:${ev.id}`);
         if (EVENT_FEED[ev.kind]) lastFeed = EVENT_FEED[ev.kind];
         if (EVENT_BANNER[ev.kind]) {
-          banner = ev.kind === "goal" ? `${ev.side === 0 ? "蓝队" : "红队"}${EVENT_BANNER[ev.kind]}` : EVENT_BANNER[ev.kind];
+          banner =
+            ev.kind === "goal" || ev.kind === "yellow_card" || ev.kind === "red_card"
+              ? `${ev.side === 0 ? "蓝队" : "红队"}${EVENT_BANNER[ev.kind]}`
+              : EVENT_BANNER[ev.kind];
         }
       }
       if (lastFeed || banner) {
@@ -249,6 +267,8 @@ export function Board(props: BoardProps<View>) {
         frame: frameView.frame,
         phase: frameView.phase,
         score: frameView.score,
+        playerCount: frameView.players.length,
+        hasReferee: Boolean(frameView.referee),
         ball: frameView.ball,
         controlled: frameView.controlled,
         localPlayer: me ?? null,
@@ -346,7 +366,9 @@ export function Board(props: BoardProps<View>) {
     }
   };
 
-  const hint = setPieceHint(data, seat);
+  const localPlayer = seat >= 0 && seat < 2 ? data.players.find(p => p.id === data.controlled[seat]) : undefined;
+  const keeperHolding = Boolean(localPlayer && localPlayer.role === "keeper" && data.ball.owner === localPlayer.id && data.phase === "play");
+  const hint = setPieceHint(data, seat) || (keeperHolding ? "门将持球：方向走位 · X 短传 · W 抛球 · A/D 大脚开球" : "");
   const chargePercent = Math.min(100, Math.round((hud.charge / 60) * 100));
   const staminaPercent = Math.max(0, Math.min(100, Math.round(hud.stamina / 10)));
   const attackArrow = seat >= 0 && seat < 2 ? (data.attackDir[seat] > 0 ? "进攻方向 →" : "← 进攻方向") : "";
@@ -416,6 +438,7 @@ export function Board(props: BoardProps<View>) {
         <TouchControls
           disabled={!canControl()}
           defending={defending}
+          keeperHolding={keeperHolding}
           onMove={(x, y) => {
             touchMoveRef.current = { x, y };
             sampleInputRef.current(false);
@@ -430,7 +453,7 @@ export function Board(props: BoardProps<View>) {
 
       <footer className="fb-footer">
         <span className="fb-keys-hint">
-          <kbd>方向键</kbd>移动 <kbd>X/S</kbd>短传/紧逼 <kbd>D</kbd>射门/协防 <kbd>A</kbd>长传/铲球 <kbd>W</kbd>直塞/出击 <kbd>E</kbd>冲刺 <kbd>Q</kbd>切人
+          <kbd>方向键</kbd>移动 <kbd>X/S</kbd>短传/紧逼 <kbd>D</kbd>射门/协防 <kbd>A</kbd>长传/铲倒 <kbd>W</kbd>直塞/出击 <kbd>E</kbd>冲刺 <kbd>Q</kbd>切人
         </span>
         <span className="fb-event-hint">{notice || hud.feed}</span>
       </footer>

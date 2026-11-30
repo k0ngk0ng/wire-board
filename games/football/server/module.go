@@ -82,7 +82,7 @@ func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
 
 func decode(match gameapi.Match) (*matchState, error) {
 	var state matchState
-	if json.Unmarshal(match.Data, &state) != nil || state.Schema != 1 || len(state.Epoch) != 24 || state.BaseAt <= 0 || len(state.World.Players) < 6 {
+	if json.Unmarshal(match.Data, &state) != nil || state.Schema != 1 || len(state.Epoch) != 24 || state.BaseAt <= 0 || len(state.World.Players) != 22 {
 		return nil, errors.New("足球比赛状态无法恢复")
 	}
 	return &state, nil

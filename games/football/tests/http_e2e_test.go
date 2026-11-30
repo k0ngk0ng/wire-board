@@ -225,7 +225,7 @@ func TestFootballHTTPStreamInputAutoplayAndTwoHumanEligibility(t *testing.T) {
 		"kind":     "football",
 		"name":     "绿茵双人测试",
 		"capacity": 2,
-		"options":  map[string]any{"format": "3v3", "matchSeconds": 120, "stadium": "day", "difficulty": "normal", "overtime": "draw"},
+		"options":  map[string]any{"format": "11v11", "matchSeconds": 120, "stadium": "day", "difficulty": "normal", "overtime": "draw"},
 	}, 201)
 	roomID := created["id"].(string)
 	p1.request("POST", "/api/rooms/"+roomID, map[string]any{"type": "join", "version": p0.room()["version"], "nonce": "fb-p1-join"}, 200)
@@ -333,7 +333,7 @@ func TestFootballHTTPStreamInputAutoplayAndTwoHumanEligibility(t *testing.T) {
 		"kind":     "football",
 		"name":     "绿茵人机房",
 		"capacity": 2,
-		"options":  map[string]any{"format": "3v3", "matchSeconds": 120},
+		"options":  map[string]any{"format": "11v11", "matchSeconds": 120},
 	}, 201)
 	botHost.command("add_bot", nil, 200)
 	botHost.command("ready", nil, 200)

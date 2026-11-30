@@ -10,6 +10,9 @@ export const CUE_NAMES = [
   "save",
   "bounce",
   "whistle",
+  "foul",
+  "yellow_card",
+  "red_card",
   "halftime",
   "fulltime",
   "goal",
@@ -112,6 +115,22 @@ function makeGoalCheer(): Float64Array {
   return out;
 }
 
+function makeCardTone(severe: boolean): Float64Array {
+  const duration = severe ? 0.52 : 0.34;
+  const count = Math.floor(duration * SAMPLE_RATE);
+  const out = new Float64Array(count);
+  let crowd = 0;
+  for (let i = 0; i < count; i += 1) {
+    const t = i / SAMPLE_RATE;
+    const env = Math.min(1, t / 0.02) * Math.exp(-t * (severe ? 3.5 : 5.5));
+    const f1 = severe ? 220 : 440;
+    const f2 = severe ? 277.18 : 554.37;
+    crowd = crowd * 0.9 + pseudoNoise(i) * 0.1;
+    out[i] = ((Math.sin(2 * Math.PI * f1 * t) * 0.45 + Math.sin(2 * Math.PI * f2 * t) * 0.3) * env + crowd * env * 0.35) * 0.55;
+  }
+  return out;
+}
+
 function makePostClang(): Float64Array {
   const duration = 0.52;
   const count = Math.floor(duration * SAMPLE_RATE);
@@ -130,7 +149,7 @@ function makePostClang(): Float64Array {
 }
 
 function makeSlide(): Float64Array {
-  const duration = 0.24;
+  const duration = 0.28;
   const count = Math.floor(duration * SAMPLE_RATE);
   const out = new Float64Array(count);
   let lp = 0;
@@ -138,7 +157,7 @@ function makeSlide(): Float64Array {
     const t = i / SAMPLE_RATE;
     const env = Math.sin((Math.PI * t) / duration);
     lp = lp * 0.76 + pseudoNoise(i) * 0.24;
-    out[i] = lp * env * 0.42;
+    out[i] = lp * env * 0.48;
   }
   return out;
 }
@@ -148,12 +167,15 @@ export function buildCueWavs(): Record<CueName, Uint8Array<ArrayBuffer>> {
     pass: encodeMonoWav(makeKick(0.11, 210, 72, 0.44, 0.22)),
     through: encodeMonoWav(makeKick(0.12, 235, 78, 0.48, 0.26)),
     loft: encodeMonoWav(makeKick(0.15, 190, 88, 0.46, 0.18)),
-    shot: encodeMonoWav(makeKick(0.19, 175, 48, 0.65, 0.34)),
+    shot: encodeMonoWav(makeKick(0.21, 185, 44, 0.72, 0.38)),
     tackle: encodeMonoWav(makeSlide()),
     post: encodeMonoWav(makePostClang()),
-    save: encodeMonoWav(makeKick(0.14, 155, 58, 0.52, 0.3)),
+    save: encodeMonoWav(makeKick(0.16, 155, 54, 0.56, 0.32)),
     bounce: encodeMonoWav(makeKick(0.08, 165, 68, 0.26, 0.1)),
     whistle: encodeMonoWav(makeWhistle([[0.01, 0.26]])),
+    foul: encodeMonoWav(makeWhistle([[0.01, 0.16], [0.2, 0.48]])),
+    yellow_card: encodeMonoWav(makeCardTone(false)),
+    red_card: encodeMonoWav(makeCardTone(true)),
     halftime: encodeMonoWav(makeWhistle([[0.01, 0.16], [0.22, 0.52]])),
     fulltime: encodeMonoWav(makeWhistle([[0.01, 0.14], [0.2, 0.34], [0.42, 0.85]])),
     goal: encodeMonoWav(makeGoalCheer()),
@@ -182,7 +204,7 @@ export class FootballAudio {
   play(kind: string, playbackID: string) {
     if (this.disposed) return;
     const mapped: CueName | undefined =
-      kind === "overtime" || kind === "corner" || kind === "goal_kick" || kind === "throw_in"
+      kind === "overtime" || kind === "corner" || kind === "goal_kick" || kind === "throw_in" || kind === "free_kick" || kind === "penalty"
         ? "whistle"
         : (CUE_NAMES as readonly string[]).includes(kind)
           ? (kind as CueName)

@@ -231,7 +231,7 @@ func main() {
       const fsBtn = [...document.querySelectorAll('button')].find(b => /全屏/.test(b.getAttribute('aria-label') || b.textContent || ''));
       return { selects, hasFullscreenInWaiting: Boolean(fsBtn) };
     })()`);
-    recordCheck("waiting-room-options-and-no-fullscreen", waitingCheck.selects.length === 5 && !waitingCheck.hasFullscreenInWaiting, waitingCheck);
+    recordCheck("waiting-room-options-and-no-fullscreen", waitingCheck.selects.length === 4 && !waitingCheck.hasFullscreenInWaiting, waitingCheck);
     await browser("screenshot", path.join(outDir, "waiting-room.png"));
     report.screenshots.waitingRoom = ".local/football/verification/waiting-room.png";
 
@@ -305,6 +305,8 @@ func main() {
         playSnapshot.scoreboardRect &&
         playSnapshot.scoreboardRect.w > 120 &&
         playSnapshot.frame?.phase === "play" &&
+        playSnapshot.frame?.playerCount === 22 &&
+        playSnapshot.frame?.hasReferee === true &&
         playSnapshot.frame?.appliedSeq >= 1 &&
         playSnapshot.responseLatenciesMs.length >= 1 &&
         playSnapshot.mediaNow === mediaBeforePlay,
@@ -349,7 +351,7 @@ func main() {
       const dlg = document.querySelector('[role="dialog"], dialog[open]');
       return dlg && /绿茵/.test(dlg.textContent || '') ? dlg.textContent : false;
     })()`, 5000);
-    recordCheck("rules-modal-matches-game", /方向键/.test(rulesText) && /金球加时/.test(rulesText) && /D 蓄力射门/.test(rulesText) && /A 长传/.test(rulesText), { length: rulesText.length });
+    recordCheck("rules-modal-matches-game", /11v11/.test(rulesText) && /方向键/.test(rulesText) && /金球加时/.test(rulesText) && /D 蓄力射门/.test(rulesText) && /门将/.test(rulesText) && /点球/.test(rulesText), { length: rulesText.length });
     await evaluate(`(() => {
       const closeBtn = document.querySelector('[role="dialog"] button[aria-label="关闭"], dialog[open] button');
       closeBtn?.click();

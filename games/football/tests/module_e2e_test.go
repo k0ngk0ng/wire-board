@@ -39,7 +39,16 @@ func stepToPlay(t *testing.T, state *engine.State) {
 	engine.Advance(state, state.Frame+1)
 }
 
-func TestFootballConfigureValidation(t *testing.T) {
+func findRoleIndex(state *engine.State, side int, role string) int {
+	for i := range state.Players {
+		if state.Players[i].Side == side && state.Players[i].Role == role {
+			return i
+		}
+	}
+	return -1
+}
+
+func TestFootballConfigureValidationAnd11v11Formation(t *testing.T) {
 	module := game.Module()
 	if err := module.Validate(); err != nil {
 		t.Fatal(err)
@@ -58,11 +67,14 @@ func TestFootballConfigureValidation(t *testing.T) {
 	if err = json.Unmarshal(validRaw, &defaults); err != nil {
 		t.Fatal(err)
 	}
-	if defaults.Format != "5v5" || defaults.MatchSeconds != 180 || defaults.Stadium != "day" || defaults.Difficulty != "normal" || defaults.Overtime != "draw" {
+	if defaults.Format != "11v11" || defaults.MatchSeconds != 180 || defaults.Stadium != "day" || defaults.Difficulty != "normal" || defaults.Overtime != "draw" {
 		t.Fatalf("unexpected defaults: %+v", defaults)
 	}
 	invalidCases := []map[string]any{
-		{"format": "11v11"},
+		{"format": "3v3"},
+		{"format": "5v5"},
+		{"format": "7v7"},
+		{"format": "9v9"},
 		{"matchSeconds": 999},
 		{"stadium": "snow"},
 		{"difficulty": "impossible"},
@@ -73,6 +85,27 @@ func TestFootballConfigureValidation(t *testing.T) {
 		if _, err := module.Configure(2, encodeJSON(t, bad)); err == nil {
 			t.Fatalf("expected invalid options error for %+v", bad)
 		}
+	}
+	state, err := engine.New(engine.DefaultOptions(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(state.Players) != 22 {
+		t.Fatalf("expected 22 players for 11v11, got %d", len(state.Players))
+	}
+	counts := [2]int{}
+	keepers := [2]int{}
+	for _, p := range state.Players {
+		counts[p.Side]++
+		if p.Role == "keeper" {
+			keepers[p.Side]++
+		}
+	}
+	if counts[0] != 11 || counts[1] != 11 || keepers[0] != 1 || keepers[1] != 1 {
+		t.Fatalf("expected 11 players and 1 keeper per side, counts=%v keepers=%v", counts, keepers)
+	}
+	if state.Referee.Action == "" {
+		t.Fatalf("expected initialized referee, got %+v", state.Referee)
 	}
 }
 
@@ -131,161 +164,417 @@ func TestFootballDemoFeelMovementAndStamina(t *testing.T) {
 	}
 }
 
-func TestFootballActionsPassThroughLoftShotCancelTackle(t *testing.T) {
-	state, err := engine.New(engine.DefaultOptions(), 7)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stepToPlay(t, state)
-	carrier := state.Controlled[0]
-	state.Ball.Owner = carrier
-	_ = engine.QueueInput(state, 0, engine.Input{Seq: 10, MoveX: 1000, Buttons: engine.BtnShoot})
-	for range 25 {
-		engine.Advance(state, state.Frame+1)
-	}
-	if state.Players[carrier].Charge != 25 {
-		t.Fatalf("expected charge 25, got %d", state.Players[carrier].Charge)
-	}
-	if state.Players[carrier].VX > 45 {
-		t.Fatalf("expected charging speed <= 45, got %d", state.Players[carrier].VX)
-	}
-	_ = engine.QueueInput(state, 0, engine.Input{Seq: 11, Cancel: true})
-	engine.Advance(state, state.Frame+10)
-	if state.Players[carrier].Charge != 0 || state.Ball.Owner != carrier {
-		t.Fatalf("expected cancel to clear charge without shooting: charge=%d owner=%d", state.Players[carrier].Charge, state.Ball.Owner)
-	}
-	_ = engine.QueueInput(state, 0, engine.Input{Seq: 12, MoveX: 1000, Buttons: engine.BtnShoot})
-	for range 15 {
-		engine.Advance(state, state.Frame+1)
-	}
-	if state.Players[carrier].Charge < 10 {
-		t.Fatalf("expected shot charge before fake shot, got %d", state.Players[carrier].Charge)
-	}
-	_ = engine.QueueInput(state, 0, engine.Input{Seq: 13, MoveX: 1000, Buttons: engine.BtnShoot | engine.BtnPass})
-	engine.Advance(state, state.Frame+2)
-	_ = engine.QueueInput(state, 0, engine.Input{Seq: 14, MoveX: 1000, Buttons: 0})
-	engine.Advance(state, state.Frame+6)
-	if state.Players[carrier].Charge != 0 || state.Ball.Owner != carrier {
-		t.Fatalf("expected PES fake shot (pass while charging shoot) to cancel shot and keep ball: charge=%d owner=%d", state.Players[carrier].Charge, state.Ball.Owner)
-	}
-	_ = engine.QueueInput(state, 0, engine.Input{Seq: 15, MoveX: 1000, Buttons: engine.BtnShoot})
-	for range 30 {
-		engine.Advance(state, state.Frame+1)
-	}
-	_ = engine.QueueInput(state, 0, engine.Input{Seq: 16, MoveX: 1000, Buttons: 0})
-	engine.Advance(state, state.Frame+8)
-	if state.Ball.Owner != -1 || state.Ball.VX <= 700 || state.Ball.Z <= engine.BallRadius {
-		t.Fatalf("expected launched charged shot, ball=%+v", state.Ball)
+func TestFootballLongRangeShotAccuracyAndScoring(t *testing.T) {
+	cases := []struct {
+		name     string
+		startX   int
+		startY   int
+		moveX    int
+		moveY    int
+		charge   int
+		wantMinY int
+		wantMaxY int
+		mustGoal bool
+	}{
+		{name: "midfieldCenterLongBanger", startX: -2000, startY: 0, moveX: 1000, moveY: 0, charge: 54, wantMinY: -700, wantMaxY: 700, mustGoal: true},
+		{name: "ownHalf60mScreamer", startX: -8500, startY: 8000, moveX: 1000, moveY: -1000, charge: 58, wantMinY: -3400, wantMaxY: -1700, mustGoal: true},
+		{name: "40mDiagonalBottomCorner", startX: 12000, startY: -11000, moveX: 1000, moveY: 1000, charge: 46, wantMinY: 1700, wantMaxY: 3400, mustGoal: true},
+		{name: "28mOnlyUpTopCorner", startX: 24500, startY: 4000, moveX: 0, moveY: -1000, charge: 32, wantMinY: -3400, wantMaxY: -1700, mustGoal: true},
+		{name: "25mFacingBackStillTargetsGoal", startX: 27500, startY: 0, moveX: -1000, moveY: 0, charge: 30, wantMinY: -700, wantMaxY: 700, mustGoal: true},
 	}
 
-	loftState, err := engine.New(engine.DefaultOptions(), 9)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stepToPlay(t, loftState)
-	_ = engine.QueueInput(loftState, 0, engine.Input{Seq: 20, MoveX: 1000, Buttons: engine.BtnLoft})
-	engine.Advance(loftState, loftState.Frame+1)
-	_ = engine.QueueInput(loftState, 0, engine.Input{Seq: 21, MoveX: 1000, Buttons: 0})
-	peakZ := 0
-	bounced := false
-	prevVZ := 0
-	for range 80 {
-		engine.Advance(loftState, loftState.Frame+1)
-		if loftState.Ball.Z > peakZ {
-			peakZ = loftState.Ball.Z
+	for idx, tc := range cases {
+		state, err := engine.New(engine.DefaultOptions(), uint64(100+idx))
+		if err != nil {
+			t.Fatal(err)
 		}
-		if prevVZ < -40 && loftState.Ball.VZ > 0 {
-			bounced = true
+		stepToPlay(t, state)
+		shooter := state.Controlled[0]
+		for i := range state.Players {
+			if i == shooter {
+				state.Players[i].X = tc.startX
+				state.Players[i].Y = tc.startY
+				state.Players[i].VX = 0
+				state.Players[i].VY = 0
+				state.Players[i].FacingX = 1000
+				state.Players[i].FacingY = 0
+			} else if state.Players[i].Role == "keeper" {
+				state.Players[i].Y = 18000
+			} else {
+				state.Players[i].X = -46000
+				state.Players[i].Y = -28000
+			}
 		}
-		prevVZ = loftState.Ball.VZ
-	}
-	if peakZ < 1500 || !bounced {
-		t.Fatalf("expected loft peak >= 1500 and bounce, peakZ=%d bounced=%v", peakZ, bounced)
-	}
+		state.Ball.Owner = shooter
+		state.Ball.X = tc.startX + engine.DribbleOffset
+		state.Ball.Y = tc.startY
+		state.Ball.Z = engine.BallRadius
 
+		seq := state.Inputs[0].ReceivedSeq + 1
+		_ = engine.QueueInput(state, 0, engine.Input{Seq: seq, MoveX: tc.moveX, MoveY: tc.moveY, Buttons: engine.BtnShoot})
+		for range tc.charge {
+			engine.Advance(state, state.Frame+1)
+		}
+		_ = engine.QueueInput(state, 0, engine.Input{Seq: seq + 1, MoveX: tc.moveX, MoveY: tc.moveY, Buttons: 0})
+		kicked := false
+		projectedY := 0
+		for range 120 {
+			engine.Advance(state, state.Frame+1)
+			if !kicked && state.Ball.Owner == -1 {
+				kicked = true
+				if state.Ball.VX <= 0 {
+					t.Fatalf("%s: expected positive VX toward right goal, got vx=%d", tc.name, state.Ball.VX)
+				}
+				toGoalX := engine.PitchHalfX - state.Ball.X
+				projectedY = state.Ball.Y + int(int64(toGoalX)*int64(state.Ball.VY)/int64(state.Ball.VX))
+			}
+			if state.Score[0] > 0 {
+				break
+			}
+		}
+		if !kicked {
+			t.Fatalf("%s: shot was never kicked", tc.name)
+		}
+		if projectedY < tc.wantMinY || projectedY > tc.wantMaxY {
+			t.Fatalf("%s: projectedY at goal line = %d, want [%d, %d]", tc.name, projectedY, tc.wantMinY, tc.wantMaxY)
+		}
+		if tc.mustGoal && state.Score[0] != 1 {
+			t.Fatalf("%s: expected long shot to reach and score on target, ball=%+v score=%v", tc.name, state.Ball, state.Score)
+		}
+	}
+}
+
+func TestFootballPassWaitsForReceptionAndThroughBallWorks(t *testing.T) {
 	passState, err := engine.New(engine.DefaultOptions(), 11)
 	if err != nil {
 		t.Fatal(err)
 	}
 	stepToPlay(t, passState)
-	initialActor := passState.Controlled[0]
-	_ = engine.QueueInput(passState, 0, engine.Input{Seq: 30, MoveX: 0, MoveY: -1000, Buttons: engine.BtnPass})
-	engine.Advance(passState, passState.Frame+1)
-	_ = engine.QueueInput(passState, 0, engine.Input{Seq: 31})
-	engine.Advance(passState, passState.Frame+10)
-	if passState.Ball.Owner == initialActor {
-		t.Fatal("expected ball released on pass")
-	}
-	if passState.Controlled[0] == initialActor {
-		t.Fatal("expected control to switch toward pass target")
-	}
-
-	tackleState, err := engine.New(engine.DefaultOptions(), 13)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stepToPlay(t, tackleState)
-	blueID := tackleState.Controlled[0]
-	redID := tackleState.Controlled[1]
-	tackleState.Players[blueID].X = 0
-	tackleState.Players[blueID].Y = 0
-	tackleState.Players[blueID].FacingX = 1000
-	tackleState.Players[blueID].FacingY = 0
-	tackleState.Ball.Owner = blueID
-	tackleState.Ball.X = engine.DribbleOffset
-	tackleState.Ball.Y = 0
-	tackleState.Ball.Z = engine.BallRadius
-	tackleState.Players[redID].X = 950
-	tackleState.Players[redID].Y = 0
-	tackleState.Players[redID].FacingX = -1000
-	tackleState.Players[redID].FacingY = 0
-	_ = engine.QueueInput(tackleState, 1, engine.Input{Seq: 1, MoveX: -1000, Buttons: engine.BtnLoft})
-	engine.Advance(tackleState, tackleState.Frame+10)
-	if tackleState.Ball.Owner == blueID {
-		t.Fatal("expected PES loft/circle slide tackle on defense to dispossess blue carrier")
-	}
-	if tackleState.Ball.ControlLockPlayer != blueID || tackleState.Ball.ControlLockUntil <= tackleState.Frame {
-		t.Fatalf("expected control lock on tackled player %d, got player=%d until=%d frame=%d", blueID, tackleState.Ball.ControlLockPlayer, tackleState.Ball.ControlLockUntil, tackleState.Frame)
-	}
-
-	pesDefense, err := engine.New(engine.DefaultOptions(), 17)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stepToPlay(t, pesDefense)
-	bCarrier := pesDefense.Controlled[0]
-	rDefender := pesDefense.Controlled[1]
-	pesDefense.Players[bCarrier].X = 28000
-	pesDefense.Players[bCarrier].Y = 0
-	pesDefense.Ball.Owner = bCarrier
-	pesDefense.Ball.X = 28480
-	pesDefense.Ball.Y = 0
-	pesDefense.Players[rDefender].X = 31000
-	pesDefense.Players[rDefender].Y = 0
-	var rKeeperIdx int
-	var rHelperIdx int
-	for i := range pesDefense.Players {
-		if pesDefense.Players[i].Side == 1 && pesDefense.Players[i].Role == "keeper" {
-			rKeeperIdx = i
-		} else if pesDefense.Players[i].Side == 1 && i != rDefender {
-			rHelperIdx = i
+	passerID := passState.Controlled[0]
+	receiverID := 1
+	for i := range passState.Players {
+		if i == passerID {
+			passState.Players[i].X = 0
+			passState.Players[i].Y = 0
+			passState.Players[i].FacingX = 1000
+			passState.Players[i].FacingY = 0
+		} else if i == receiverID {
+			passState.Players[i].X = 12000
+			passState.Players[i].Y = 0
+			passState.Players[i].VX = 0
+			passState.Players[i].VY = 0
+		} else if passState.Players[i].Side == 1 && passState.Players[i].Role != "keeper" {
+			passState.Players[i].X = 40000
+			passState.Players[i].Y = 25000
+		} else if passState.Players[i].Role != "keeper" {
+			passState.Players[i].X = -30000
+			passState.Players[i].Y = -20000
 		}
 	}
-	pesDefense.Players[rHelperIdx].X = 35000
-	pesDefense.Players[rHelperIdx].Y = 4000
-	startKeeperX := pesDefense.Players[rKeeperIdx].X
-	startHelperX := pesDefense.Players[rHelperIdx].X
-	startDefX := pesDefense.Players[rDefender].X
-	_ = engine.QueueInput(pesDefense, 1, engine.Input{Seq: 1, MoveX: 0, MoveY: 0, Buttons: engine.BtnPass | engine.BtnShoot | engine.BtnThrough})
-	engine.Advance(pesDefense, pesDefense.Frame+18)
-	if pesDefense.Players[rDefender].X >= startDefX-300 {
-		t.Fatalf("expected PES pass-button hold on defense to auto-press toward carrier: start=%d now=%d", startDefX, pesDefense.Players[rDefender].X)
+	passState.Ball.Owner = passerID
+	seq := passState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(passState, 0, engine.Input{Seq: seq, MoveX: 1000, MoveY: 0, Buttons: engine.BtnPass})
+	engine.Advance(passState, passState.Frame+1)
+	_ = engine.QueueInput(passState, 0, engine.Input{Seq: seq + 1, MoveX: 0, MoveY: 1000, Buttons: 0})
+	engine.Advance(passState, passState.Frame+6)
+	if passState.Ball.Owner != -1 {
+		t.Fatalf("expected ball in flight after pass, owner=%d", passState.Ball.Owner)
 	}
-	if pesDefense.Players[rHelperIdx].X >= startHelperX-300 {
-		t.Fatalf("expected PES shoot-button hold on defense to call teammate press: start=%d now=%d", startHelperX, pesDefense.Players[rHelperIdx].X)
+	if passState.Controlled[0] != passerID {
+		t.Fatalf("expected control to remain on passer %d while ball is in flight, switched early to %d", passerID, passState.Controlled[0])
 	}
-	if pesDefense.Players[rKeeperIdx].X >= startKeeperX-300 {
-		t.Fatalf("expected PES through-button hold on defense to rush goalkeeper out: start=%d now=%d", startKeeperX, pesDefense.Players[rKeeperIdx].X)
+	if passState.Ball.PassTarget != receiverID {
+		t.Fatalf("expected pass target %d, got %d", receiverID, passState.Ball.PassTarget)
+	}
+	caught := false
+	for range 70 {
+		engine.Advance(passState, passState.Frame+1)
+		if passState.Ball.Owner == receiverID {
+			caught = true
+			break
+		}
+	}
+	if !caught {
+		t.Fatalf("expected receiver %d to cleanly trap pass even while user holds orthogonal direction, ball=%+v receiver=(%d,%d)", receiverID, passState.Ball, passState.Players[receiverID].X, passState.Players[receiverID].Y)
+	}
+	if passState.Controlled[0] != receiverID {
+		t.Fatalf("expected control to switch to receiver %d upon catching ball, got %d", receiverID, passState.Controlled[0])
+	}
+
+	throughState, err := engine.New(engine.DefaultOptions(), 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, throughState)
+	midID := 4
+	strikerID := 0
+	throughState.Controlled[0] = midID
+	for i := range throughState.Players {
+		if i == midID {
+			throughState.Players[i].X = 2000
+			throughState.Players[i].Y = 0
+			throughState.Players[i].FacingX = 1000
+			throughState.Players[i].FacingY = 0
+		} else if i == strikerID {
+			throughState.Players[i].X = 15000
+			throughState.Players[i].Y = -2000
+			throughState.Players[i].VX = 0
+			throughState.Players[i].VY = 0
+		} else if throughState.Players[i].Side == 1 && throughState.Players[i].Role != "keeper" {
+			throughState.Players[i].X = 16000
+			throughState.Players[i].Y = 9000
+		} else if throughState.Players[i].Role != "keeper" {
+			throughState.Players[i].X = -32000
+			throughState.Players[i].Y = 20000
+		}
+	}
+	throughState.Ball.Owner = midID
+	tSeq := throughState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(throughState, 0, engine.Input{Seq: tSeq, MoveX: 1000, MoveY: 0, Buttons: engine.BtnThrough})
+	engine.Advance(throughState, throughState.Frame+1)
+	_ = engine.QueueInput(throughState, 0, engine.Input{Seq: tSeq + 1, MoveX: 0, MoveY: 0, Buttons: 0})
+	engine.Advance(throughState, throughState.Frame+6)
+	if throughState.Ball.Owner != -1 || throughState.Ball.PassKind != "through" || throughState.Ball.PassTarget != strikerID {
+		t.Fatalf("expected active through ball to striker %d, ball=%+v", strikerID, throughState.Ball)
+	}
+	if throughState.Ball.PassTargetX <= 18500 {
+		t.Fatalf("expected through ball lead ahead of runner (15000), got targetX=%d", throughState.Ball.PassTargetX)
+	}
+	runnerStartX := throughState.Players[strikerID].X
+	caughtThrough := false
+	for range 90 {
+		engine.Advance(throughState, throughState.Frame+1)
+		if throughState.Ball.Owner == strikerID {
+			caughtThrough = true
+			break
+		}
+	}
+	if !caughtThrough {
+		t.Fatalf("expected striker to sprint onto through ball and receive it, striker=(%d,%d) ball=%+v", throughState.Players[strikerID].X, throughState.Players[strikerID].Y, throughState.Ball)
+	}
+	if throughState.Players[strikerID].X <= runnerStartX+3500 {
+		t.Fatalf("expected striker to advance significantly behind defense, startX=%d endX=%d", runnerStartX, throughState.Players[strikerID].X)
+	}
+	if throughState.Controlled[0] != strikerID {
+		t.Fatalf("expected control to switch to striker %d upon receiving through ball, got %d", strikerID, throughState.Controlled[0])
+	}
+}
+
+func TestFootballKeeperDiveAndPlayerControl(t *testing.T) {
+	diveState, err := engine.New(engine.DefaultOptions(), 19)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, diveState)
+	redKeeper := findRoleIndex(diveState, 1, "keeper")
+	diveState.Players[redKeeper].X = 50200
+	diveState.Players[redKeeper].Y = 0
+	diveState.Players[redKeeper].VX = 0
+	diveState.Players[redKeeper].VY = 0
+	for i := range diveState.Players {
+		if i != redKeeper {
+			diveState.Players[i].X = -35000
+			diveState.Players[i].Y = -20000
+		}
+	}
+	diveState.Ball.Owner = -1
+	diveState.Ball.LastTouchSide = 0
+	diveState.Ball.X = 32000
+	diveState.Ball.Y = 2100
+	diveState.Ball.Z = 600
+	diveState.Ball.VX = 920
+	diveState.Ball.VY = 0
+	diveState.Ball.VZ = 40
+	sawDive := false
+	maxDiveVY := 0
+	for range 30 {
+		engine.Advance(diveState, diveState.Frame+1)
+		k := diveState.Players[redKeeper]
+		if k.Action == "dive" && k.DiveDir == 1 {
+			sawDive = true
+		}
+		if k.VY > maxDiveVY {
+			maxDiveVY = k.VY
+		}
+	}
+	if !sawDive || maxDiveVY <= engine.OffBallSprint {
+		t.Fatalf("expected keeper real diving save impulse (>%d), sawDive=%v maxDiveVY=%d keeper=%+v", engine.OffBallSprint, sawDive, maxDiveVY, diveState.Players[redKeeper])
+	}
+	if diveState.Stats[1].Saves == 0 {
+		t.Fatalf("expected diving keeper to register a save, stats=%+v score=%v ball=%+v", diveState.Stats[1], diveState.Score, diveState.Ball)
+	}
+
+	ctrlState, err := engine.New(engine.DefaultOptions(), 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, ctrlState)
+	blueKeeper := findRoleIndex(ctrlState, 0, "keeper")
+	ctrlState.Players[blueKeeper].X = -50000
+	ctrlState.Players[blueKeeper].Y = 0
+	ctrlState.Ball.Owner = -1
+	ctrlState.Ball.LastTouchSide = 1
+	ctrlState.Ball.X = -49400
+	ctrlState.Ball.Y = 0
+	ctrlState.Ball.Z = 500
+	ctrlState.Ball.VX = -240
+	ctrlState.Ball.VY = 0
+	ctrlState.Ball.VZ = 0
+	engine.Advance(ctrlState, ctrlState.Frame+5)
+	if ctrlState.Ball.Owner != blueKeeper {
+		t.Fatalf("expected blue keeper %d to catch ball, owner=%d", blueKeeper, ctrlState.Ball.Owner)
+	}
+	if ctrlState.Controlled[0] != blueKeeper {
+		t.Fatalf("expected seat 0 to take control of keeper %d after catch, controlled=%d", blueKeeper, ctrlState.Controlled[0])
+	}
+	seq := ctrlState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(ctrlState, 0, engine.Input{Seq: seq, MoveX: 1000, MoveY: 1000, Buttons: 0})
+	engine.Advance(ctrlState, ctrlState.Frame+65)
+	if ctrlState.Ball.Owner != blueKeeper {
+		t.Fatalf("expected player-controlled keeper to keep ball beyond old 28-frame auto-kick, owner=%d", ctrlState.Ball.Owner)
+	}
+	if ctrlState.Players[blueKeeper].X <= -48000 || ctrlState.Players[blueKeeper].Y <= 1000 {
+		t.Fatalf("expected player to walk keeper inside box, pos=(%d,%d)", ctrlState.Players[blueKeeper].X, ctrlState.Players[blueKeeper].Y)
+	}
+	_ = engine.QueueInput(ctrlState, 0, engine.Input{Seq: seq + 1, MoveX: 1000, MoveY: 0, Buttons: engine.BtnLoft})
+	engine.Advance(ctrlState, ctrlState.Frame+1)
+	_ = engine.QueueInput(ctrlState, 0, engine.Input{Seq: seq + 2, MoveX: 1000, MoveY: 0, Buttons: 0})
+	engine.Advance(ctrlState, ctrlState.Frame+12)
+	if ctrlState.Ball.Owner == blueKeeper || ctrlState.Ball.VX <= 200 {
+		t.Fatalf("expected player-triggered keeper punt downfield, ball=%+v", ctrlState.Ball)
+	}
+}
+
+func TestFootballSlideTackleKnockdownFoulsCardsAndReferee(t *testing.T) {
+	cleanState, err := engine.New(engine.DefaultOptions(), 33)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, cleanState)
+	blueID := cleanState.Controlled[0]
+	redID := cleanState.Controlled[1]
+	cleanState.Players[blueID].X = 0
+	cleanState.Players[blueID].Y = 0
+	cleanState.Players[blueID].FacingX = 1000
+	cleanState.Players[blueID].FacingY = 0
+	cleanState.Ball.Owner = blueID
+	cleanState.Ball.X = engine.DribbleOffset
+	cleanState.Ball.Y = 0
+	cleanState.Players[redID].X = 1050
+	cleanState.Players[redID].Y = 0
+	cleanState.Players[redID].FacingX = -1000
+	cleanState.Players[redID].FacingY = 0
+	_ = engine.QueueInput(cleanState, 1, engine.Input{Seq: 1, MoveX: -1000, Buttons: engine.BtnLoft})
+	engine.Advance(cleanState, cleanState.Frame+10)
+	if cleanState.Ball.Owner == blueID {
+		t.Fatal("expected clean front slide tackle to dispossess carrier")
+	}
+	if cleanState.Players[blueID].Action != "fallen" {
+		t.Fatalf("expected slide-tackled player to fall down (fallen), got action=%s", cleanState.Players[blueID].Action)
+	}
+	if cleanState.Phase != "play" {
+		t.Fatalf("expected clean front ball-first slide tackle not to trigger foul, phase=%s", cleanState.Phase)
+	}
+	engine.Advance(cleanState, cleanState.Frame+55)
+	if cleanState.Players[blueID].Action == "fallen" {
+		t.Fatal("expected fallen player to recover after FallenTicks")
+	}
+
+	pressState, err := engine.New(engine.DefaultOptions(), 34)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, pressState)
+	pb := pressState.Controlled[0]
+	pr := pressState.Controlled[1]
+	pressState.Players[pb].X = 0
+	pressState.Players[pb].Y = 0
+	pressState.Ball.Owner = pb
+	pressState.Players[pr].X = 720
+	pressState.Players[pr].Y = 0
+	_ = engine.QueueInput(pressState, 1, engine.Input{Seq: 1, Buttons: engine.BtnPass})
+	engine.Advance(pressState, pressState.Frame+3)
+	if pressState.Ball.Owner != pr {
+		t.Fatalf("expected standing press poke to win ball cleanly, owner=%d", pressState.Ball.Owner)
+	}
+	if pressState.Players[pb].Action == "fallen" || pressState.Phase != "play" {
+		t.Fatalf("standing press must not knock victim down or commit foul, action=%s phase=%s", pressState.Players[pb].Action, pressState.Phase)
+	}
+
+	foulState, err := engine.New(engine.DefaultOptions(), 35)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, foulState)
+	fb := foulState.Controlled[0]
+	fr := foulState.Controlled[1]
+	foulState.Players[fb].X = 12000
+	foulState.Players[fb].Y = 0
+	foulState.Players[fb].FacingX = 1000
+	foulState.Players[fb].FacingY = 0
+	foulState.Ball.Owner = fb
+	foulState.Ball.X = 12480
+	foulState.Ball.Y = 0
+	foulState.Players[fr].X = 11100
+	foulState.Players[fr].Y = 0
+	foulState.Players[fr].FacingX = 1000
+	foulState.Players[fr].FacingY = 0
+	_ = engine.QueueInput(foulState, 1, engine.Input{Seq: 1, MoveX: 1000, Buttons: engine.BtnLoft})
+	engine.Advance(foulState, foulState.Frame+10)
+	if foulState.Phase != "foul" {
+		t.Fatalf("expected slide tackle from behind to trigger foul phase, got %s", foulState.Phase)
+	}
+	if foulState.Players[fb].Action != "fallen" {
+		t.Fatalf("expected fouled victim to be knocked down, got %s", foulState.Players[fb].Action)
+	}
+	if foulState.Stats[1].Fouls < 1 || foulState.Stats[1].YellowCards < 1 || foulState.Players[fr].YellowCards != 1 {
+		t.Fatalf("expected foul and yellow card recorded, stats=%+v player=%+v", foulState.Stats[1], foulState.Players[fr])
+	}
+	if foulState.Referee.Card != "yellow" {
+		t.Fatalf("expected referee to show yellow card, ref=%+v", foulState.Referee)
+	}
+	engine.Advance(foulState, foulState.PhaseUntil+1)
+	if foulState.Phase != "free_kick" || foulState.SetPieceSide != 0 {
+		t.Fatalf("expected free_kick for blue after foul pause, phase=%s side=%d", foulState.Phase, foulState.SetPieceSide)
+	}
+
+	penState, err := engine.New(engine.DefaultOptions(), 36)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, penState)
+	pBlue := penState.Controlled[0]
+	pRed := penState.Controlled[1]
+	penState.Players[pRed].YellowCards = 1
+	penState.Players[pBlue].X = 43000
+	penState.Players[pBlue].Y = 2000
+	penState.Players[pBlue].FacingX = 1000
+	penState.Players[pBlue].FacingY = 0
+	penState.Ball.Owner = pBlue
+	penState.Ball.X = 43480
+	penState.Ball.Y = 2000
+	penState.Players[pRed].X = 42150
+	penState.Players[pRed].Y = 2000
+	penState.Players[pRed].FacingX = 1000
+	penState.Players[pRed].FacingY = 0
+	_ = engine.QueueInput(penState, 1, engine.Input{Seq: 1, MoveX: 1000, Buttons: engine.BtnLoft})
+	engine.Advance(penState, penState.Frame+10)
+	if penState.Phase != "foul" || !penState.FoulIsPenalty {
+		t.Fatalf("expected penalty foul inside box, phase=%s isPen=%v", penState.Phase, penState.FoulIsPenalty)
+	}
+	if !penState.Players[pRed].SentOff || penState.Stats[1].RedCards != 1 {
+		t.Fatalf("expected second yellow to send offender off, player=%+v stats=%+v", penState.Players[pRed], penState.Stats[1])
+	}
+	engine.Advance(penState, penState.PhaseUntil+1)
+	if penState.Phase != "penalty" || penState.SetPieceSide != 0 {
+		t.Fatalf("expected penalty kick phase for blue, phase=%s side=%d", penState.Phase, penState.SetPieceSide)
+	}
+	redKeeper := findRoleIndex(penState, 1, "keeper")
+	if penState.Controlled[1] != redKeeper {
+		t.Fatalf("expected defending seat 1 to control keeper %d during penalty, controlled=%d", redKeeper, penState.Controlled[1])
+	}
+	if penState.Ball.X != 41500 || penState.Ball.Y != 0 {
+		t.Fatalf("expected penalty ball at (41500, 0), got (%d, %d)", penState.Ball.X, penState.Ball.Y)
 	}
 }
 
@@ -412,10 +701,116 @@ func TestFootballGoalBoundariesPostAndSetPieces(t *testing.T) {
 	}
 }
 
+func TestFootballBotBylineShootingAndFull11v11Match(t *testing.T) {
+	bylineState, err := engine.New(engine.Options{Format: "11v11", MatchSeconds: 180, Stadium: "day", Difficulty: "hard", Overtime: "draw"}, 51)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, bylineState)
+	carrier := bylineState.Controlled[0]
+	bylineState.Players[carrier].X = 50400
+	bylineState.Players[carrier].Y = 3800
+	bylineState.Players[carrier].FacingX = 1000
+	bylineState.Players[carrier].FacingY = 0
+	bylineState.Ball.Owner = carrier
+	bylineState.Ball.X = 50880
+	bylineState.Ball.Y = 3800
+	for i := range bylineState.Players {
+		if bylineState.Players[i].Side == 1 && bylineState.Players[i].Role != "keeper" {
+			bylineState.Players[i].X = 10000
+			bylineState.Players[i].Y = 20000
+		}
+	}
+	shotTaken := false
+	for range 60 {
+		inp := engine.BotInput(bylineState, 0)
+		_ = engine.QueueInput(bylineState, 0, inp)
+		engine.Advance(bylineState, bylineState.Frame+1)
+		if bylineState.Stats[0].Shots > 0 {
+			shotTaken = true
+			break
+		}
+	}
+	if !shotTaken {
+		t.Fatalf("expected bot near opponent goal line to shoot promptly instead of wiggling, pos=(%d,%d) stats=%+v", bylineState.Players[carrier].X, bylineState.Players[carrier].Y, bylineState.Stats[0])
+	}
+
+	module := game.Module()
+	base := time.Unix(1700001000, 0)
+	match, err := module.Start(gameapi.Context{Players: 2, Now: base, Automated: []bool{true, true}}, encodeJSON(t, map[string]any{"format": "11v11", "matchSeconds": 120, "difficulty": "hard"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := base
+	actionsApplied := 0
+	for step := 0; step < 5200 && match.Result == nil; step++ {
+		now = now.Add(34 * time.Millisecond)
+		for seat := range 2 {
+			rawAction, err := module.BotAction(gameapi.Context{Actor: seat, Players: 2, Now: now, Automated: []bool{true, true}}, match)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rawAction) > 0 {
+				match, err = module.Apply(gameapi.Context{Actor: seat, Players: 2, Now: now, InputReceivedAt: now, Automated: []bool{true, true}}, match, rawAction)
+				if err != nil {
+					t.Fatal(err)
+				}
+				actionsApplied++
+			}
+		}
+		match, err = module.OnTimer(gameapi.Context{Actor: -1, Players: 2, Now: now, Automated: []bool{true, true}}, match)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if step == 400 {
+			reclaimed, err := module.Reclaim(gameapi.Context{Actor: 0, Players: 2, Now: now, Automated: []bool{true, true}}, match)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored, err := module.Restore(gameapi.Context{Actor: -1, Players: 2, Now: now}, reclaimed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			match = restored
+		}
+	}
+	if match.Result == nil {
+		t.Fatal("11v11 bot match did not finish")
+	}
+	if err := module.ValidateMatch(match, 2); err != nil {
+		t.Fatal(err)
+	}
+	if actionsApplied < 50 {
+		t.Fatalf("expected active bot gameplay in 11v11, got %d actions", actionsApplied)
+	}
+	rawView, err := module.View(match, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finalView := rawView.(game.View)
+	totalShots := finalView.Stats[0].Shots + finalView.Stats[1].Shots
+	if totalShots < 2 {
+		t.Fatalf("expected active shooting in 11v11 bot match, stats=%+v", finalView.Stats)
+	}
+	outDir := filepath.Join("..", "..", "..", ".local", "football", "verification")
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outDir, "bot-matches.json"), append(encodeJSON(t, map[string]any{
+		"passed": true,
+		"format": "11v11",
+		"scores": match.Result.Scores,
+		"draw":   match.Result.Draw,
+		"stats":  finalView.Stats,
+	}), '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestFootballHalftimeDrawAndGoldenGoal(t *testing.T) {
 	module := game.Module()
 	base := time.Unix(1700000000, 0)
-	match, err := module.Start(gameapi.Context{Players: 2, Now: base}, encodeJSON(t, map[string]any{"format": "3v3", "matchSeconds": 120, "overtime": "draw"}))
+	match, err := module.Start(gameapi.Context{Players: 2, Now: base}, encodeJSON(t, map[string]any{"format": "11v11", "matchSeconds": 120, "overtime": "draw"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +845,7 @@ func TestFootballHalftimeDrawAndGoldenGoal(t *testing.T) {
 		t.Fatalf("expected explicit draw result, got %+v", match.Result)
 	}
 
-	goldenState, err := engine.New(engine.Options{Format: "3v3", MatchSeconds: 120, Stadium: "day", Difficulty: "normal", Overtime: "golden"}, 31)
+	goldenState, err := engine.New(engine.Options{Format: "11v11", MatchSeconds: 120, Stadium: "day", Difficulty: "normal", Overtime: "golden"}, 31)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -481,69 +876,6 @@ func TestFootballHalftimeDrawAndGoldenGoal(t *testing.T) {
 	engine.Advance(goldenState, goldenState.Frame+3)
 	if !goldenState.Finished || goldenState.Score[1] != 1 {
 		t.Fatalf("expected golden goal to immediately finish match for red, finished=%v score=%v", goldenState.Finished, goldenState.Score)
-	}
-}
-
-func TestFootballBotsCompleteAllFormatsAndReclaimRestore(t *testing.T) {
-	module := game.Module()
-	report := map[string]any{}
-	for _, format := range []string{"3v3", "5v5", "7v7"} {
-		base := time.Unix(1700001000, 0)
-		match, err := module.Start(gameapi.Context{Players: 2, Now: base, Automated: []bool{true, true}}, encodeJSON(t, map[string]any{"format": format, "matchSeconds": 120, "difficulty": "hard"}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		now := base
-		actionsApplied := 0
-		for step := 0; step < 5200 && match.Result == nil; step++ {
-			now = now.Add(34 * time.Millisecond)
-			for seat := range 2 {
-				rawAction, err := module.BotAction(gameapi.Context{Actor: seat, Players: 2, Now: now, Automated: []bool{true, true}}, match)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(rawAction) > 0 {
-					match, err = module.Apply(gameapi.Context{Actor: seat, Players: 2, Now: now, InputReceivedAt: now, Automated: []bool{true, true}}, match, rawAction)
-					if err != nil {
-						t.Fatal(err)
-					}
-					actionsApplied++
-				}
-			}
-			match, err = module.OnTimer(gameapi.Context{Actor: -1, Players: 2, Now: now, Automated: []bool{true, true}}, match)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if step == 400 {
-				reclaimed, err := module.Reclaim(gameapi.Context{Actor: 0, Players: 2, Now: now, Automated: []bool{true, true}}, match)
-				if err != nil {
-					t.Fatal(err)
-				}
-				restored, err := module.Restore(gameapi.Context{Actor: -1, Players: 2, Now: now}, reclaimed)
-				if err != nil {
-					t.Fatal(err)
-				}
-				match = restored
-			}
-		}
-		if match.Result == nil {
-			t.Fatalf("bot match %s did not finish", format)
-		}
-		if err := module.ValidateMatch(match, 2); err != nil {
-			t.Fatal(err)
-		}
-		if actionsApplied < 20 {
-			t.Fatalf("expected active bot gameplay in %s, got %d actions", format, actionsApplied)
-		}
-		report[format] = map[string]any{"scores": match.Result.Scores, "draw": match.Result.Draw, "winners": match.Result.Winners, "actionsApplied": actionsApplied}
-	}
-
-	outDir := filepath.Join("..", "..", "..", ".local", "football", "verification")
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(outDir, "bot-matches.json"), append(encodeJSON(t, map[string]any{"passed": true, "formats": report}), '\n'), 0o644); err != nil {
-		t.Fatal(err)
 	}
 }
 

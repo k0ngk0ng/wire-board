@@ -10,20 +10,23 @@ import (
 )
 
 type PlayerView struct {
-	ID         int    `json:"id"`
-	Side       int    `json:"side"`
-	Role       string `json:"role"`
-	X          int    `json:"x"`
-	Y          int    `json:"y"`
-	VX         int    `json:"vx"`
-	VY         int    `json:"vy"`
-	FacingX    int    `json:"facingX"`
-	FacingY    int    `json:"facingY"`
-	Action     string `json:"action"`
-	ActionTick int    `json:"actionTick"`
-	Charge     int    `json:"charge"`
-	Stamina    int    `json:"stamina"`
-	DiveDir    int    `json:"diveDir"`
+	ID          int    `json:"id"`
+	Side        int    `json:"side"`
+	Role        string `json:"role"`
+	X           int    `json:"x"`
+	Y           int    `json:"y"`
+	VX          int    `json:"vx"`
+	VY          int    `json:"vy"`
+	FacingX     int    `json:"facingX"`
+	FacingY     int    `json:"facingY"`
+	Action      string `json:"action"`
+	ActionTick  int    `json:"actionTick"`
+	Charge      int    `json:"charge"`
+	Stamina     int    `json:"stamina"`
+	DiveDir     int    `json:"diveDir"`
+	YellowCards int    `json:"yellowCards"`
+	SentOff     bool   `json:"sentOff"`
+	KeeperHold  int    `json:"keeperHold"`
 }
 
 type View struct {
@@ -42,9 +45,12 @@ type View struct {
 	SetPieceSide     int                 `json:"setPieceSide"`
 	SetPieceX        int                 `json:"setPieceX"`
 	SetPieceY        int                 `json:"setPieceY"`
+	FoulCard         string              `json:"foulCard,omitempty"`
+	FoulIsPenalty    bool                `json:"foulIsPenalty,omitempty"`
 	AttackDir        [2]int              `json:"attackDir"`
 	Options          engine.Options      `json:"options"`
 	Players          []PlayerView        `json:"players"`
+	Referee          engine.Referee      `json:"referee"`
 	Ball             engine.Ball         `json:"ball"`
 	Controlled       [2]int              `json:"controlled"`
 	Score            [2]int              `json:"score"`
@@ -65,20 +71,23 @@ func projection(state *matchState, seat int) View {
 	players := make([]PlayerView, len(w.Players))
 	for i, p := range w.Players {
 		players[i] = PlayerView{
-			ID:         p.ID,
-			Side:       p.Side,
-			Role:       p.Role,
-			X:          p.X,
-			Y:          p.Y,
-			VX:         p.VX,
-			VY:         p.VY,
-			FacingX:    p.FacingX,
-			FacingY:    p.FacingY,
-			Action:     p.Action,
-			ActionTick: p.ActionTick,
-			Charge:     p.Charge,
-			Stamina:    p.Stamina,
-			DiveDir:    p.DiveDir,
+			ID:          p.ID,
+			Side:        p.Side,
+			Role:        p.Role,
+			X:           p.X,
+			Y:           p.Y,
+			VX:          p.VX,
+			VY:          p.VY,
+			FacingX:     p.FacingX,
+			FacingY:     p.FacingY,
+			Action:      p.Action,
+			ActionTick:  p.ActionTick,
+			Charge:      p.Charge,
+			Stamina:     p.Stamina,
+			DiveDir:     p.DiveDir,
+			YellowCards: p.YellowCards,
+			SentOff:     p.SentOff,
+			KeeperHold:  p.KeeperHold,
 		}
 	}
 	events := append([]engine.Event{}, w.Events...)
@@ -101,9 +110,12 @@ func projection(state *matchState, seat int) View {
 		SetPieceSide:     w.SetPieceSide,
 		SetPieceX:        w.SetPieceX,
 		SetPieceY:        w.SetPieceY,
+		FoulCard:         w.FoulCard,
+		FoulIsPenalty:    w.FoulIsPenalty,
 		AttackDir:        w.AttackDir,
 		Options:          w.Options,
 		Players:          players,
+		Referee:          w.Referee,
 		Ball:             w.Ball,
 		Controlled:       w.Controlled,
 		Score:            w.Score,
