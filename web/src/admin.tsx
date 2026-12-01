@@ -2,6 +2,7 @@ import { ResetPasswordField } from "./admin/password-field";
 import { WishContent } from "./admin/wish-content";
 import { GameSort } from "./admin/game-sort";
 import { reorderVisible } from "./admin/game-order";
+import { sortAdminUsers } from "./admin/user-sort";
 import { UserActivity } from "./admin/user-activity";
 import { RoomHistory, type HistoryTarget } from "./admin/room-history";
 import { Modal } from "./ui/board-host";
@@ -390,16 +391,13 @@ export function AdminDashboard({
   const filteredWishes = (data?.wishes || []).filter(
     (wish) => wishFilter === "all" || wish.status === wishFilter,
   );
-  const filtered = (data?.users || [])
-    .filter(
+  const filtered = sortAdminUsers(
+    (data?.users || []).filter(
       (u) =>
         (!onlineOnly || u.online) &&
         (!query || u.name.toLowerCase().includes(query.toLowerCase())),
-    )
-    .sort(
-      (a, b) =>
-        Number(b.online) - Number(a.online) || a.name.localeCompare(b.name),
-    );
+    ),
+  );
   return (
     <main className="admin-page">
       <div className="admin-heading">

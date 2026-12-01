@@ -234,7 +234,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.needAdmin(w, r); !ok {
 		return
 	}
-	rows, err := s.db.Query(`SELECT u.id,u.name,COALESCE(c.role,'player'),COALESCE(c.disabled,0),COALESCE(c.created_at,0),COALESCE(c.last_login,0),COALESCE(c.last_seen,0),COALESCE(a.registered_ip,''),COALESCE(a.last_login_ip,'') FROM users u LEFT JOIN user_controls c ON c.user_id=u.id LEFT JOIN user_access a ON a.user_id=u.id ORDER BY u.name`)
+	rows, err := s.db.Query(`SELECT u.id,u.name,COALESCE(c.role,'player'),COALESCE(c.disabled,0),COALESCE(c.created_at,0),COALESCE(c.last_login,0),COALESCE(c.last_seen,0),COALESCE(a.registered_ip,''),COALESCE(a.last_login_ip,'') FROM users u LEFT JOIN user_controls c ON c.user_id=u.id LEFT JOIN user_access a ON a.user_id=u.id ORDER BY COALESCE(c.created_at,0) DESC,u.rowid DESC`)
 	if err != nil {
 		fail(w, 500, "无法读取用户")
 		return
@@ -287,6 +287,9 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "无法读取用户")
 		return
 	}
+	sort.SliceStable(users, func(i, j int) bool {
+		return users[i].Online && !users[j].Online
+	})
 	rooms := []map[string]any{}
 	for _, room := range s.rooms {
 		if room.Status != "waiting" && room.Status != "playing" {

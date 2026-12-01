@@ -371,3 +371,66 @@ func TestAdminChangesPersistAndFailedAuditRollsBack(t *testing.T) {
 		t.Fatal("disabled account not restored")
 	}
 }
+
+func TestAdminUsersOrderOnlineFirstThenCreatedDesc(t *testing.T) {
+	s, ts, root := adminServer(t)
+	rootID := root.state()["user"].(map[string]any)["id"].(string)
+	registerWithTime := func(name string, createdAt int64) string {
+		c := newClient(t, ts.URL)
+		c.register(name)
+		id := c.state()["user"].(map[string]any)["id"].(string)
+		if _, err := s.db.Exec("UPDATE user_controls SET created_at=? WHERE user_id=?", createdAt, id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	if _, err := s.db.Exec("UPDATE user_controls SET created_at=? WHERE user_id=?", 50, rootID); err != nil {
+		t.Fatal(err)
+	}
+	firstID := registerWithTime("AlphaFirst", 100)
+	secondID := registerWithTime("ZetaSecond", 200)
+	thirdID := registerWithTime("BetaThird", 300)
+	fourthID := registerWithTime("OmegaFourth", 400)
+	fifthID := registerWithTime("GammaFifth", 400)
+
+	now := time.Now()
+	stale := now.Add(-5 * time.Minute)
+	s.mu.Lock()
+	s.presence[rootID] = now
+	s.presence[secondID] = now
+	s.presence[fourthID] = now
+	s.presence[firstID] = stale
+	s.presence[thirdID] = stale
+	s.presence[fifthID] = stale
+	s.mu.Unlock()
+
+	rawUsers := overview(t, root)["users"].([]any)
+	got := make([]string, 0, len(rawUsers))
+	for _, entry := range rawUsers {
+		got = append(got, entry.(map[string]any)["name"].(string))
+	}
+	want := []string{"OmegaFourth", "ZetaSecond", "RootKeeper", "GammaFifth", "BetaThird", "AlphaFirst"}
+	if len(got) != len(want) {
+		t.Fatalf("users length = %d (%v), want %d (%v)", len(got), got, len(want), want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("users order = %v, want %v", got, want)
+		}
+	}
+
+	s.mu.Lock()
+	s.presence[fifthID] = now
+	s.mu.Unlock()
+	rawUsers2 := overview(t, root)["users"].([]any)
+	got2 := make([]string, 0, len(rawUsers2))
+	for _, entry := range rawUsers2 {
+		got2 = append(got2, entry.(map[string]any)["name"].(string))
+	}
+	want2 := []string{"GammaFifth", "OmegaFourth", "ZetaSecond", "RootKeeper", "BetaThird", "AlphaFirst"}
+	for i := range want2 {
+		if got2[i] != want2[i] {
+			t.Fatalf("same-second online tie-break order = %v, want %v", got2, want2)
+		}
+	}
+}
