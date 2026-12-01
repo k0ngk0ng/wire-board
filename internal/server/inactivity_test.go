@@ -72,13 +72,31 @@ func TestInactiveWaitingRoomClosesWithoutHistory(t *testing.T) {
 	stopBotTicker(s)
 	a := newClient(t, ts.URL)
 	a.register("等待玩家")
+	b := newClient(t, ts.URL)
+	b.register("大厅观察者")
 	r := a.post("/api/rooms", map[string]any{"name": "空闲牌桌", "kind": "splendor", "capacity": 2}, 201)
 	id := r["id"].(string)
-	s.rooms[id].LastActive = time.Now().Add(-25 * time.Hour).Unix()
-	// An attempted late command expires the table before it can revive a stale game.
+	now := time.Now().Truncate(time.Second)
+
+	s.rooms[id].LastActive = now.Add(-10*time.Minute + time.Second).Unix()
+	idleTick(s, now)
+	if s.rooms[id].Status != "waiting" || len(b.state()["rooms"].([]any)) != 1 {
+		t.Fatal("waiting room closed before 10 minutes")
+	}
+
+	s.rooms[id].LastActive = now.Add(-10 * time.Minute).Unix()
 	a.command(r, "ready", nil, 409)
-	if current(a)["status"] != "closed" {
-		t.Fatal("waiting room not closed")
+	room := current(a)
+	if room["status"] != "closed" || room["closeReason"] != "waiting_timeout" {
+		t.Fatalf("waiting room not closed with waiting_timeout: status=%v closeReason=%v", room["status"], room["closeReason"])
+	}
+	if len(b.state()["rooms"].([]any)) != 0 {
+		t.Fatal("closed waiting room still advertised in lobby")
+	}
+	version := s.rooms[id].Version
+	idleTick(s, now.Add(20*time.Minute))
+	if s.rooms[id].Version != version {
+		t.Fatal("closed waiting room mutated again")
 	}
 	var count int
 	if err := s.db.QueryRow("SELECT count(*) FROM match_history").Scan(&count); err != nil || count != 0 {
@@ -87,6 +105,61 @@ func TestInactiveWaitingRoomClosesWithoutHistory(t *testing.T) {
 	a.command(current(a), "leave", nil, 200)
 	if len(s.rooms) != 0 {
 		t.Fatal("closed empty room retained")
+	}
+}
+
+func TestWaitingRoom10MinuteBoundaryRenewalRestartAndPlayingIsolation(t *testing.T) {
+	s, ts := setupServer(t)
+	stopBotTicker(s)
+	a := newClient(t, ts.URL)
+	a.register("建房玩家")
+	b := newClient(t, ts.URL)
+	b.register("观战聊天玩家")
+	r := a.post("/api/rooms", map[string]any{"name": "未开局房间", "kind": "splendor", "capacity": 2}, 201)
+	id := r["id"].(string)
+
+	nearly := time.Now().Truncate(time.Second).Add(-9 * time.Minute)
+	s.rooms[id].LastActive = nearly.Unix()
+	a.state()
+	b.state()
+	a.post("/api/rooms/"+id+"/chat", map[string]any{"text": "再等等", "nonce": randomID(12)}, 201)
+	if s.rooms[id].LastActive != nearly.Unix() {
+		t.Fatal("passive read or chat renewed waiting room deadline")
+	}
+
+	a.command(current(a), "ready", nil, 200)
+	if s.rooms[id].LastActive <= nearly.Unix() {
+		t.Fatal("waiting room command did not renew 10-minute deadline")
+	}
+	idleTick(s, nearly.Add(10*time.Minute))
+	if s.rooms[id].Status != "waiting" {
+		t.Fatal("active waiting room closed after command renewal")
+	}
+
+	past := time.Now().Truncate(time.Second).Add(-10 * time.Minute)
+	s.rooms[id].Updated = past.Unix()
+	s.rooms[id].LastActive = past.Unix()
+	if err := s.save(s.rooms[id]); err != nil {
+		t.Fatal(err)
+	}
+	ts.Close()
+	s.Close()
+	restarted, err := New(s.cfg, s.files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	stopBotTicker(restarted)
+	if restarted.rooms[id].Status != "closed" || restarted.rooms[id].CloseReason != "waiting_timeout" {
+		t.Fatalf("restarted server did not close 10m waiting room: status=%s reason=%s", restarted.rooms[id].Status, restarted.rooms[id].CloseReason)
+	}
+
+	s2, _, _, playingID := autoPlayTable(t, "splendor")
+	now2 := time.Now().Truncate(time.Second)
+	s2.rooms[playingID].LastActive = now2.Add(-15 * time.Minute).Unix()
+	idleTick(s2, now2)
+	if s2.rooms[playingID].Status != "playing" {
+		t.Fatal("started playing room closed at 15 minutes instead of 24 hours")
 	}
 }
 
@@ -177,17 +250,17 @@ func TestInactiveTimerRunsWithoutBrowser(t *testing.T) {
 	r := a.post("/api/rooms", map[string]any{"name": "无人牌桌", "kind": "splendor", "capacity": 2}, 201)
 	id := r["id"].(string)
 	s.mu.Lock()
-	s.rooms[id].LastActive = time.Now().Add(-25 * time.Hour).Unix()
+	s.rooms[id].LastActive = time.Now().Add(-10 * time.Minute).Unix()
 	s.mu.Unlock()
 	until := time.Now().Add(3 * time.Second)
 	for time.Now().Before(until) {
 		s.mu.Lock()
-		closed := s.rooms[id].Status == "closed"
+		closed := s.rooms[id].Status == "closed" && s.rooms[id].CloseReason == "waiting_timeout"
 		s.mu.Unlock()
 		if closed {
 			return
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	t.Fatal("background timer did not close abandoned room")
+	t.Fatal("background timer did not close abandoned waiting room after 10 minutes")
 }

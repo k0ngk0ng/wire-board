@@ -6,10 +6,14 @@ import (
 	"time"
 )
 
+const waitingRoomIdleLimit = 10 * time.Minute
 const roomIdleLimit = 24 * time.Hour
 const pausedRoomIdleLimit = 30 * 24 * time.Hour
 
 func (r *Room) inactiveLimit() time.Duration {
+	if r.Status == "waiting" {
+		return waitingRoomIdleLimit
+	}
 	if r.Status == "playing" && r.Module != nil && r.Module.Paused {
 		return pausedRoomIdleLimit
 	}
@@ -31,7 +35,11 @@ func (s *Server) expireIdleRooms(now time.Time) {
 		raw, _ := json.Marshal(room)
 		var next Room
 		_ = json.Unmarshal(raw, &next)
-		next.Status, next.CloseReason = "closed", "inactive"
+		reason := "inactive"
+		if room.Status == "waiting" {
+			reason = "waiting_timeout"
+		}
+		next.Status, next.CloseReason = "closed", reason
 		next.Loading = nil
 		next.TurnDeadline, next.BotAt = 0, 0
 		next.Updated = now.Unix()

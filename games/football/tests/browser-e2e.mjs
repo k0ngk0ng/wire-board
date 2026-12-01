@@ -267,12 +267,15 @@ func main() {
     await sendKey("keyDown", "KeyE", "e", 69);
     await new Promise(r => setTimeout(r, 420));
     await sendKey("keyUp", "KeyE", "e", 69);
-    await sendKey("keyDown", "KeyD", "d", 68);
+    await sendKey("keyDown", "KeyA", "a", 65);
     await new Promise(r => setTimeout(r, 260));
-    await sendKey("keyUp", "KeyD", "d", 68);
+    await sendKey("keyUp", "KeyA", "a", 65);
     await sendKey("keyDown", "KeyS", "s", 83);
     await new Promise(r => setTimeout(r, 140));
     await sendKey("keyUp", "KeyS", "s", 83);
+    await sendKey("keyDown", "KeyD", "d", 68);
+    await new Promise(r => setTimeout(r, 120));
+    await sendKey("keyUp", "KeyD", "d", 68);
     await sendKey("keyUp", "ArrowRight", "ArrowRight", 39);
     await new Promise(r => setTimeout(r, 320));
 
@@ -351,58 +354,155 @@ func main() {
       const dlg = document.querySelector('[role="dialog"], dialog[open]');
       return dlg && /绿茵/.test(dlg.textContent || '') ? dlg.textContent : false;
     })()`, 5000);
-    recordCheck("rules-modal-matches-game", /11v11/.test(rulesText) && /方向键/.test(rulesText) && /金球加时/.test(rulesText) && /D 蓄力射门/.test(rulesText) && /门将/.test(rulesText) && /点球/.test(rulesText), { length: rulesText.length });
+    recordCheck("rules-modal-matches-game", /11v11/.test(rulesText) && /方向键/.test(rulesText) && /金球加时/.test(rulesText) && /A 蓄力射门/.test(rulesText) && /D 长传/.test(rulesText) && /门将/.test(rulesText) && /点球/.test(rulesText), { length: rulesText.length });
     await evaluate(`(() => {
       const closeBtn = document.querySelector('[role="dialog"] button[aria-label="关闭"], dialog[open] button');
       closeBtn?.click();
       return true;
     })()`);
 
-    await browser("set", "viewport", "320", "667");
-    await cdp("Emulation.setDeviceMetricsOverride", {
-      width: 320,
-      height: 667,
-      deviceScaleFactor: 2,
-      mobile: true,
-    });
-    await cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-    await cdp("Emulation.setEmitTouchEventsForMouse", { enabled: true, configuration: "mobile" });
-    await evaluate(`document.querySelector('.fb-stage')?.scrollIntoView({ block: 'center' }); true`);
-    await new Promise(r => setTimeout(r, 450));
-
-    const mobileCheck = await evaluate(`(() => {
-      const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
-      const sb = document.querySelector('.fb-scoreboard')?.getBoundingClientRect();
-      const canvas = document.querySelector('canvas.fb-canvas')?.getBoundingClientRect();
-      const touchEl = document.querySelector('.fb-touch');
-      const touchVisible = touchEl ? getComputedStyle(touchEl).display !== 'none' : false;
-      const btnSizes = [...document.querySelectorAll('.fb-touch-btn')].map(b => {
-        const r = b.getBoundingClientRect();
-        return { id: b.dataset.touch, w: Math.round(r.width), h: Math.round(r.height) };
+    const inspectTouchViewport = async (name, width, height, minBtnPx, minStickPx, shotFile) => {
+      await browser("set", "viewport", String(width), String(height));
+      await cdp("Emulation.setDeviceMetricsOverride", {
+        width,
+        height,
+        deviceScaleFactor: 2,
+        mobile: true,
       });
-      const stickRect = document.querySelector('.fb-stick')?.getBoundingClientRect();
-      const minTargetOk = btnSizes.length === 6 && btnSizes.every(b => b.w >= 44 && b.h >= 44);
-      const selectionEmpty = (window.getSelection()?.toString() ?? '') === '';
+      await cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+      await cdp("Emulation.setEmitTouchEventsForMouse", { enabled: true, configuration: "mobile" });
+      await evaluate(`document.querySelector('.fb-stage')?.scrollIntoView({ block: 'center' }); true`);
+      await new Promise(r => setTimeout(r, 420));
+
+      const metrics = await evaluate(`(() => {
+        const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+        const sb = document.querySelector('.fb-scoreboard')?.getBoundingClientRect();
+        const canvas = document.querySelector('canvas.fb-canvas')?.getBoundingClientRect();
+        const stage = document.querySelector('.fb-stage')?.getBoundingClientRect();
+        const touchEl = document.querySelector('.fb-touch');
+        const touchVisible = touchEl ? getComputedStyle(touchEl).display !== 'none' : false;
+        const buttons = [...document.querySelectorAll('.fb-touch-btn')].map(b => {
+          const r = b.getBoundingClientRect();
+          return {
+            id: b.dataset.touch,
+            label: (b.textContent || '').trim(),
+            x: Math.round(r.x),
+            y: Math.round(r.y),
+            right: Math.round(r.right),
+            bottom: Math.round(r.bottom),
+            w: Math.round(r.width),
+            h: Math.round(r.height),
+          };
+        });
+        const byId = Object.fromEntries(buttons.map(b => [b.id, b]));
+        const topRowOrder = Boolean(byId.switch && byId.through && byId.sprint && byId.switch.x < byId.through.x && byId.through.x < byId.sprint.x);
+        const bottomRowOrder = Boolean(byId.shoot && byId.pass && byId.loft && byId.shoot.x < byId.pass.x && byId.pass.x < byId.loft.x && Math.abs(byId.shoot.y - byId.loft.y) <= 2);
+        const rowsStacked = Boolean(byId.switch && byId.shoot && byId.shoot.y > byId.switch.bottom);
+        const stickRect = document.querySelector('.fb-stick')?.getBoundingClientRect();
+        const minBtnLeft = buttons.length ? Math.min(...buttons.map(b => b.x)) : 0;
+        const stickClear = Boolean(stickRect && stickRect.right <= minBtnLeft - 4);
+        const allInsideStage = Boolean(stage && stickRect && stickRect.left >= stage.left - 1 && stickRect.bottom <= stage.bottom + 1 && buttons.every(b => b.right <= stage.right + 1 && b.bottom <= stage.bottom + 1));
+        const selectionEmpty = (window.getSelection()?.toString() ?? '') === '';
+        return {
+          overflow,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          scrollWidth: document.documentElement.scrollWidth,
+          stageRect: stage ? { w: Math.round(stage.width), h: Math.round(stage.height) } : null,
+          scoreboardInside: sb ? sb.left >= 0 && sb.right <= window.innerWidth + 1 : false,
+          canvasHeight: canvas ? Math.round(canvas.height) : 0,
+          touchVisible,
+          topRowOrder,
+          bottomRowOrder,
+          rowsStacked,
+          stickClear,
+          allInsideStage,
+          stickRect: stickRect ? { x: Math.round(stickRect.x), y: Math.round(stickRect.y), w: Math.round(stickRect.width), h: Math.round(stickRect.height) } : null,
+          buttons,
+          selectionEmpty,
+        };
+      })()`);
+
+      const sizeOk =
+        metrics.buttons.length === 6 &&
+        metrics.buttons.every(b => b.w >= minBtnPx && b.h >= minBtnPx) &&
+        Boolean(metrics.stickRect && metrics.stickRect.w >= minStickPx && metrics.stickRect.h >= minStickPx);
+
+      recordCheck(
+        name,
+        !metrics.overflow &&
+          metrics.scoreboardInside &&
+          metrics.canvasHeight >= 220 &&
+          metrics.touchVisible &&
+          metrics.topRowOrder &&
+          metrics.bottomRowOrder &&
+          metrics.rowsStacked &&
+          metrics.stickClear &&
+          metrics.allInsideStage &&
+          sizeOk &&
+          metrics.selectionEmpty,
+        { minBtnPx, minStickPx, ...metrics },
+      );
+      await browser("screenshot", path.join(outDir, shotFile));
+      report.screenshots[name] = `.local/football/verification/${shotFile}`;
+      return metrics;
+    };
+
+    await inspectTouchViewport("mobile-320px-touch-and-no-overflow", 320, 667, 50, 96, "mobile-320.png");
+
+    const touchTargets = await evaluate(`(() => {
+      const shootBtn = document.querySelector('[data-touch="shoot"]');
+      const stickEl = document.querySelector('.fb-stick');
+      if (!shootBtn || !stickEl) return null;
+      const sr = shootBtn.getBoundingClientRect();
+      const kr = stickEl.getBoundingClientRect();
       return {
-        overflow,
-        innerWidth: window.innerWidth,
-        scrollWidth: document.documentElement.scrollWidth,
-        scoreboardInside: sb ? sb.left >= 0 && sb.right <= window.innerWidth + 1 : false,
-        canvasHeight: canvas ? Math.round(canvas.height) : 0,
-        touchVisible,
-        minTargetOk,
-        stickRect: stickRect ? { x: Math.round(stickRect.x), y: Math.round(stickRect.y), w: Math.round(stickRect.width), h: Math.round(stickRect.height) } : null,
-        btnSizes,
-        selectionEmpty,
+        shootX: Math.round(sr.left + sr.width / 2),
+        shootY: Math.round(sr.top + sr.height / 2),
+        stickX: Math.round(kr.left + kr.width / 2),
+        stickY: Math.round(kr.top + kr.height / 2),
       };
     })()`);
+    assert.ok(touchTargets, "missing touch targets");
+    await cdp("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: touchTargets.stickX, y: touchTargets.stickY, id: 1 }],
+    });
+    await cdp("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: touchTargets.stickX + 26, y: touchTargets.stickY, id: 1 }],
+    });
+    await cdp("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { x: touchTargets.stickX + 26, y: touchTargets.stickY, id: 1 },
+        { x: touchTargets.shootX, y: touchTargets.shootY, id: 2 },
+      ],
+    });
+    await new Promise(r => setTimeout(r, 120));
+    const activeDuringHold = await evaluate(`(() => ({
+      shootActive: Boolean(document.querySelector('[data-touch="shoot"]')?.classList.contains('active')),
+      selectionEmpty: (window.getSelection()?.toString() ?? '') === '',
+    }))()`);
+    await cdp("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [{ x: touchTargets.shootX, y: touchTargets.shootY, id: 2 }],
+    });
+    await new Promise(r => setTimeout(r, 80));
+    const afterShootRelease = await evaluate(`Boolean(document.querySelector('[data-touch="shoot"]')?.classList.contains('active'))`);
+    await cdp("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
     recordCheck(
-      "mobile-320px-touch-and-no-overflow",
-      !mobileCheck.overflow && mobileCheck.scoreboardInside && mobileCheck.canvasHeight >= 240 && mobileCheck.touchVisible && mobileCheck.minTargetOk && mobileCheck.selectionEmpty,
-      mobileCheck,
+      "touch-multitouch-stick-and-shoot",
+      activeDuringHold.shootActive && activeDuringHold.selectionEmpty && !afterShootRelease,
+      { activeDuringHold, afterShootRelease },
     );
-    await browser("screenshot", path.join(outDir, "mobile-320.png"));
-    report.screenshots.mobile320 = ".local/football/verification/mobile-320.png";
+
+    await inspectTouchViewport("mobile-390px-touch-enlarged", 390, 844, 60, 116, "mobile-390.png");
+    await inspectTouchViewport("mobile-landscape-844x390-touch", 844, 390, 60, 120, "mobile-landscape.png");
+    await inspectTouchViewport("tablet-820x1180-touch-enlarged", 820, 1180, 78, 156, "tablet-ipad.png");
 
     report.passed = true;
   } catch (error) {

@@ -52,7 +52,7 @@
     {
       "id": "shoot",
       "label": "射门／协防",
-      "keys": ["KeyD"],
+      "keys": ["KeyA"],
       "gamepad": [
         { "type": "button", "index": 2 }
       ],
@@ -61,7 +61,7 @@
     {
       "id": "loft",
       "label": "长传／铲球",
-      "keys": ["KeyA"],
+      "keys": ["KeyD"],
       "gamepad": [
         { "type": "button", "index": 1 }
       ]

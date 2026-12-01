@@ -11,11 +11,11 @@ type TouchControlsProps = {
 
 const ACTIONS = [
   { id: "switch", offense: "切人", defense: "切人", keeper: "切人", bit: BTN_SWITCH, tone: "utility" },
-  { id: "through", offense: "直塞", defense: "出击", keeper: "抛球", bit: BTN_THROUGH, tone: "secondary" },
+  { id: "through", offense: "直塞", defense: "出击", keeper: "抛球", bit: BTN_THROUGH, tone: "through" },
   { id: "sprint", offense: "冲刺", defense: "冲刺", keeper: "加速", bit: BTN_SPRINT, tone: "accent" },
-  { id: "loft", offense: "长传", defense: "铲球", keeper: "大脚", bit: BTN_LOFT, tone: "secondary" },
-  { id: "pass", offense: "短传", defense: "紧逼", keeper: "手抛", bit: BTN_PASS, tone: "primary" },
   { id: "shoot", offense: "射门", defense: "协防", keeper: "开球", bit: BTN_SHOOT, tone: "shoot" },
+  { id: "pass", offense: "短传", defense: "紧逼", keeper: "手抛", bit: BTN_PASS, tone: "primary" },
+  { id: "loft", offense: "长传", defense: "铲球", keeper: "大脚", bit: BTN_LOFT, tone: "loft" },
 ] as const;
 
 export function TouchControls({ disabled, defending, keeperHolding, onMove, onButtons }: TouchControlsProps) {
@@ -51,7 +51,8 @@ export function TouchControls({ disabled, defending, keeperHolding, onMove, onBu
     const clamped = Math.min(dist, radius);
     const nx = (dx / dist) * (clamped / radius);
     const ny = (dy / dist) * (clamped / radius);
-    setKnob({ x: nx * 32, y: ny * 32 });
+    const travel = radius * 0.62;
+    setKnob({ x: nx * travel, y: ny * travel });
     onMove(Math.round(nx * 1000), Math.round(ny * 1000));
   };
 
@@ -91,7 +92,11 @@ export function TouchControls({ disabled, defending, keeperHolding, onMove, onBu
   };
 
   return (
-    <div className="fb-touch" aria-label="足球触屏控制">
+    <div
+      className="fb-touch"
+      aria-label="足球触屏控制"
+      onContextMenu={event => event.preventDefault()}
+    >
       <div
         ref={padRef}
         className="fb-stick"

@@ -63,12 +63,12 @@ function setPieceHint(view: View, seat: number): string {
     return `${kindLabel}${cardLabel}`;
   }
   if (view.phase === "penalty") {
-    if (seat === view.setPieceSide) return `${sideName}点球（上下瞄角 · 按 D 射门）`;
-    if (seat >= 0 && seat < 2) return `防守点球（上下移动 · 按 A/X 飞扑）`;
+    if (seat === view.setPieceSide) return `${sideName}点球（上下瞄角 · 按 A 射门）`;
+    if (seat >= 0 && seat < 2) return `防守点球（上下移动 · 按 D/X 飞扑）`;
     return `${sideName}点球`;
   }
   if (view.phase === "free_kick") {
-    const yours = seat === view.setPieceSide ? "（方向瞄准 · D 射门 / X 传球）" : "";
+    const yours = seat === view.setPieceSide ? "（方向瞄准 · A 射门 / X 传球）" : "";
     return `${sideName}任意球${yours}`;
   }
   const yours = seat === view.setPieceSide ? "（按传球或移动开出）" : "";
@@ -103,7 +103,7 @@ export function Board(props: BoardProps<View>) {
   const [hud, setHud] = useState({
     charge: 0,
     stamina: 1000,
-    feed: "11v11 全场：方向键移动 · X/S 短传/紧逼 · D 射门/协防 · A 长传/铲倒 · W 身后直塞/出击 · E 冲刺 · Q 切人",
+    feed: "11v11 全场：方向键移动 · X/S 短传/紧逼 · A 射门/协防 · D 长传/铲倒 · W 身后直塞/出击 · E 冲刺 · Q 切人",
     banner: "",
     bannerUntil: 0,
   });
@@ -453,7 +453,7 @@ export function Board(props: BoardProps<View>) {
 
       <footer className="fb-footer">
         <span className="fb-keys-hint">
-          <kbd>方向键</kbd>移动 <kbd>X/S</kbd>短传/紧逼 <kbd>D</kbd>射门/协防 <kbd>A</kbd>长传/铲倒 <kbd>W</kbd>直塞/出击 <kbd>E</kbd>冲刺 <kbd>Q</kbd>切人
+          <kbd>方向键</kbd>移动 <kbd>X/S</kbd>短传/紧逼 <kbd>A</kbd>射门/协防 <kbd>D</kbd>长传/铲倒 <kbd>W</kbd>直塞/出击 <kbd>E</kbd>冲刺 <kbd>Q</kbd>切人
         </span>
         <span className="fb-event-hint">{notice || hud.feed}</span>
       </footer>

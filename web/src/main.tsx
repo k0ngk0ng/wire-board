@@ -1142,9 +1142,11 @@ function App() {
                           ? "这款游戏已下架"
                           : room.closeReason === "admin"
                             ? "管理员已结束牌桌"
-                            : room.closeReason === "inactive"
-                              ? "牌桌已因闲置关闭"
-                              : "这张牌桌已结束"}
+                            : room.closeReason === "waiting_timeout"
+                              ? "房间未开始已自动关闭"
+                              : room.closeReason === "inactive"
+                                ? "牌桌已因闲置关闭"
+                                : "这张牌桌已结束"}
                     </h2>
                     <ClosedRoomDescription room={room} />
                     {room.result?.rated && (

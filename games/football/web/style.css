@@ -25,24 +25,6 @@
   box-shadow: 0 14px 40px #0004;
 }
 
-[data-room-fullscreen] .fb-board {
-  min-height: 0;
-  height: 100%;
-  gap: 0;
-}
-
-[data-room-fullscreen] .fb-stage {
-  aspect-ratio: auto;
-  max-height: none;
-  height: 100%;
-  border-radius: 0;
-  border: none;
-}
-
-[data-room-fullscreen] .fb-footer {
-  display: none;
-}
-
 .fb-canvas {
   position: absolute;
   inset: 0;
@@ -326,6 +308,14 @@
 }
 
 @media (pointer: coarse) {
+  .fb-stage {
+    container-type: inline-size;
+    --fb-touch-pad: clamp(7px, 2.4cqw, 24px);
+    --fb-btn-gap: clamp(5px, 1.8cqw, 14px);
+    --fb-btn-size: clamp(52px, 17cqw, 86px);
+    --fb-stick-size: clamp(98px, 32cqw, 172px);
+  }
+
   .fb-touch {
     display: flex;
     position: absolute;
@@ -333,15 +323,19 @@
     pointer-events: none;
     align-items: flex-end;
     justify-content: space-between;
-    padding: 14px;
-    gap: 12px;
+    padding: var(--fb-touch-pad)
+      max(var(--fb-touch-pad), env(safe-area-inset-right, 0px))
+      max(var(--fb-touch-pad), env(safe-area-inset-bottom, 0px))
+      max(var(--fb-touch-pad), env(safe-area-inset-left, 0px));
+    gap: 8px;
     z-index: 6;
   }
 
   .fb-stick {
     position: relative;
-    width: 118px;
-    height: 118px;
+    width: var(--fb-stick-size);
+    height: var(--fb-stick-size);
+    flex: none;
     pointer-events: auto;
     touch-action: none;
     display: flex;
@@ -351,57 +345,87 @@
 
   .fb-stick-ring {
     position: absolute;
-    inset: 4px;
+    inset: 3px;
     border-radius: 50%;
-    background: #102c2778;
-    border: 2px solid #efffdc66;
+    background: radial-gradient(circle at 50% 40%, #193e3694, #0d241f82 72%);
+    border: 2px solid #efffdc8c;
+    box-shadow: 0 6px 18px #0000004d, inset 0 2px 6px #ffffff1f;
   }
 
   .fb-stick-knob {
-    width: 48px;
-    height: 48px;
+    width: 42%;
+    height: 42%;
     border-radius: 50%;
-    background: #70e9f885;
-    border: 2px solid #f4fce8cc;
+    background: radial-gradient(circle at 40% 32%, #9ef2ffbf, #44adc4a6 78%);
+    border: 2px solid #f4fce8e0;
+    box-shadow: 0 4px 12px #00000059;
     pointer-events: none;
   }
 
   .fb-touch-actions {
     display: grid;
-    grid-template-columns: repeat(3, 52px);
-    gap: 6px;
+    grid-template-columns: repeat(3, var(--fb-btn-size));
+    gap: var(--fb-btn-gap);
+    flex: none;
     pointer-events: none;
   }
 
   .fb-touch-btn {
     pointer-events: auto;
     touch-action: none;
-    min-width: 48px;
-    min-height: 48px;
+    width: var(--fb-btn-size);
+    height: var(--fb-btn-size);
+    min-width: 52px;
+    min-height: 52px;
     border-radius: 50%;
-    border: 1.5px solid #efffdc80;
-    background: #102c279e;
-    color: #f6faeb;
+    border: 2px solid #efffdc99;
+    background: radial-gradient(circle at 50% 34%, #1f4b41b8, #102b25a6 78%);
+    color: #f8fceeff;
     font: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    padding: 4px;
+    font-size: clamp(13px, calc(var(--fb-btn-size) * 0.24), 19px);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-  }
-
-  .fb-touch-btn.active {
-    background: #2f7a62cc;
-    border-color: #e8ff9c;
+    box-shadow: 0 4px 14px #00000052, inset 0 2px 5px #ffffff24;
+    text-shadow: 0 1px 3px #00000080;
+    transition: transform 60ms, background 60ms, border-color 60ms, box-shadow 60ms;
   }
 
   .fb-touch-shoot {
-    border-color: #ff9d78cc;
-    background: #612620a8;
+    border-color: #ff9d78e6;
+    background: radial-gradient(circle at 50% 34%, #9c382cc4, #5e1d17b5 78%);
   }
 
   .fb-touch-primary {
-    border-color: #70e9f8cc;
-    background: #174659a8;
+    border-color: #70e9f8e6;
+    background: radial-gradient(circle at 50% 34%, #1e6680c4, #123e4fb5 78%);
+  }
+
+  .fb-touch-loft {
+    border-color: #f5d26ee6;
+    background: radial-gradient(circle at 50% 34%, #7a5c1cc4, #4a3710b5 78%);
+  }
+
+  .fb-touch-through {
+    border-color: #8be59ce6;
+    background: radial-gradient(circle at 50% 34%, #22643fc4, #143d27b5 78%);
+  }
+
+  .fb-touch-accent {
+    border-color: #d7f27ce6;
+    background: radial-gradient(circle at 50% 34%, #4e6920c4, #2f4013b5 78%);
+  }
+
+  .fb-touch-btn.active {
+    transform: scale(0.93);
+    background: radial-gradient(circle at 50% 34%, #45a888e0, #1f5c48d4 80%);
+    border-color: #f6ffad;
+    box-shadow: 0 0 18px #d7ff8a80, inset 0 2px 6px #ffffff40;
   }
 
   .fb-footer {
@@ -414,14 +438,22 @@
 
   .fb-radar {
     bottom: auto;
-    top: 56px;
+    top: 66px;
     transform: translateX(-50%) scale(0.76);
     transform-origin: top center;
     opacity: 0.85;
   }
 
   .fb-charge {
-    bottom: 175px;
+    bottom: calc(var(--fb-touch-pad) + var(--fb-btn-size) * 2 + var(--fb-btn-gap) + 14px);
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  .fb-stage {
+    aspect-ratio: auto;
+    height: clamp(360px, 64dvh, 720px);
+    max-height: none;
   }
 }
 
@@ -463,25 +495,25 @@
     padding: 5px 11px;
   }
 
-  .fb-touch {
-    padding: 8px;
-    gap: 8px;
+  .fb-radar {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 500px) {
+  .fb-board {
+    min-height: 240px;
   }
 
-  .fb-touch-actions {
-    grid-template-columns: repeat(3, 45px);
-    gap: 5px;
-  }
-
-  .fb-touch-btn {
-    min-width: 44px;
-    min-height: 44px;
-    font-size: 11px;
-  }
-
-  .fb-stick {
-    width: 96px;
-    height: 96px;
+  .fb-stage {
+    min-height: 240px;
+    height: min(84dvh, calc(100dvh - 44px));
+    max-height: none;
+    aspect-ratio: auto;
+    --fb-touch-pad: clamp(10px, 2.6dvh, 18px);
+    --fb-btn-gap: clamp(8px, 2.2dvh, 12px);
+    --fb-btn-size: clamp(60px, 16.5dvh, 74px);
+    --fb-stick-size: clamp(124px, 34dvh, 152px);
   }
 
   .fb-radar {
@@ -493,4 +525,23 @@
   .fb-radar {
     display: none;
   }
+}
+
+[data-room-fullscreen] .fb-board {
+  min-height: 0;
+  height: 100%;
+  gap: 0;
+}
+
+[data-room-fullscreen] .fb-stage {
+  aspect-ratio: auto;
+  max-height: none;
+  min-height: 0;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+}
+
+[data-room-fullscreen] .fb-footer {
+  display: none;
 }

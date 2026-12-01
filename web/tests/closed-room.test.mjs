@@ -47,6 +47,19 @@ test("expired paused room shows its actual 30-day retention policy", () => {
   assert.ok(!html.includes("24 小时"));
   evidence.push({ case: "paused retention expired", room, html });
 });
+test("expired waiting room shows its 10-minute unstarted closure policy", () => {
+  const room = {
+    status: "closed",
+    closeReason: "waiting_timeout",
+  };
+  const html = render(room);
+  assert.equal(
+    html,
+    "<p>未开始的房间连续 10 分钟无人操作，系统已自动关闭牌桌。</p>",
+  );
+  assert.ok(!html.includes("24 小时"));
+  evidence.push({ case: "waiting timeout expired", room, html });
+});
 test("normal and historical inactive rooms retain the 24-hour explanation", () => {
   for (const game of [undefined, {}, { paused: false }]) {
     const room = { status: "closed", closeReason: "inactive", game };
