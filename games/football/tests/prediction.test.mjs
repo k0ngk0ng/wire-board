@@ -21,11 +21,13 @@ function sampleView(overrides = {}) {
     setPieceSide: 0,
     setPieceX: 0,
     setPieceY: 0,
+    setPieceTaker: -1,
+    setPieceReady: true,
     attackDir: [1, -1],
-    options: { format: "11v11", matchSeconds: 180, stadium: "day", difficulty: "normal", overtime: "draw" },
+    options: { format: "11v11", matchSeconds: 180, gameSpeed: 100, stadium: "day", difficulty: "normal", overtime: "draw" },
     players: [
-      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
-      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
     ],
     ball: { x: 480, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 0, lastTouch: 0, lastTouchSide: 0, controlLockPlayer: -1, controlLockUntil: 0, passTarget: -1, passTargetX: 0, passTargetY: 0, passKind: "", passFrom: -1 },
     referee: { x: 0, y: -9000, vx: 0, vy: 0, facingX: 0, facingY: 1000, action: "idle", card: "" },
@@ -104,8 +106,8 @@ test("football predictor responds immediately to local move, sprint, charge, kee
   const keeperPredictor = new FootballPredictor();
   keeperPredictor.sync(sampleView({
     players: [
-      { id: 0, side: 0, role: "keeper", x: -37000, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 10 },
-      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 0, side: 0, role: "keeper", x: -37000, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 10 },
+      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
     ],
     ball: { x: -36520, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 0, lastTouch: 0, lastTouchSide: 0, controlLockPlayer: -1, controlLockUntil: 0, passTarget: -1, passTargetX: 0, passTargetY: 0, passKind: "", passFrom: -1 },
   }), 0);
@@ -116,14 +118,50 @@ test("football predictor responds immediately to local move, sprint, charge, kee
   const fallenPredictor = new FootballPredictor();
   fallenPredictor.sync(sampleView({
     players: [
-      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "fallen", actionTick: 5, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
-      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "fallen", actionTick: 5, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
     ],
     ball: { x: 10000, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 1, lastTouch: 1, lastTouchSide: 1, controlLockPlayer: -1, controlLockUntil: 0, passTarget: -1, passTargetX: 0, passTargetY: 0, passKind: "", passFrom: -1 },
   }), 0);
   fallenPredictor.push({ seq: 1, moveX: 1000, moveY: 0, buttons: BTN_SPRINT, cancel: false }, 0);
   const fallenSample = fallenPredictor.sample(167, 0);
   assert.equal(fallenSample.players[0].x, 0);
+});
+
+test("football predictor scales tick rate by gameSpeed and enforces realistic stamina exhaustion", () => {
+  const slow = new FootballPredictor();
+  slow.sync(sampleView({ options: { format: "11v11", matchSeconds: 180, gameSpeed: 50, stadium: "day", difficulty: "normal", overtime: "draw" } }), 0);
+  slow.push({ seq: 1, moveX: 1000, moveY: 0, buttons: 0, cancel: false }, 0);
+  const fast = new FootballPredictor();
+  fast.sync(sampleView({ options: { format: "11v11", matchSeconds: 180, gameSpeed: 100, stadium: "day", difficulty: "normal", overtime: "draw" } }), 0);
+  fast.push({ seq: 1, moveX: 1000, moveY: 0, buttons: 0, cancel: false }, 0);
+  const slowSample = slow.sample(200, 0);
+  const fastSample = fast.sample(200, 0);
+  assert.ok(slowSample.players[0].x > 0 && slowSample.players[0].x < fastSample.players[0].x, `expected 0.5x speed x (${slowSample.players[0].x}) < 1.0x speed x (${fastSample.players[0].x})`);
+
+  const tired = new FootballPredictor();
+  tired.sync(sampleView({
+    players: [
+      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 155, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 15, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+    ],
+  }), 0);
+  tired.push({ seq: 1, moveX: 1000, moveY: 0, buttons: BTN_SPRINT, cancel: false }, 0);
+  const exhaustedState = tired.sample(200, 0);
+  assert.equal(exhaustedState.players[0].stamina, 0);
+  assert.equal(exhaustedState.players[0].exhausted, true);
+  assert.ok(exhaustedState.players[0].vx <= 90, `expected winded player unable to sprint, got vx=${exhaustedState.players[0].vx}`);
+
+  const resting = new FootballPredictor();
+  resting.sync(sampleView({
+    players: [
+      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 180, exhausted: true, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+    ],
+  }), 0);
+  const rested = resting.sample(167, 0);
+  assert.ok(rested.players[0].stamina >= 200, `expected idle recovery to >=200, got ${rested.players[0].stamina}`);
+  assert.equal(rested.players[0].exhausted, false);
 });
 
 test("event cursor deduplicates replayed snapshots and resets on epoch change", () => {

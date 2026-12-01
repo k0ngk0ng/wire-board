@@ -30,20 +30,24 @@ const (
 	KeeperHoldSpeed  = 88
 	ChargeSpeed      = 45
 	Gravity          = 18
-	CountdownFrames  = 120
-	GoalPauseFrames  = 132
-	HalftimeFrames   = 150
-	FoulPauseFrames  = 96
-	KickoffAutoFrame = 180
-	SetPieceAuto     = 240
-	KeeperHoldLimit  = 360
-	FallenTicks      = 50
-	DiveTicks        = 32
-	OvertimeSeconds  = 60
-	ControlLockTicks = 26
-	PassLockTicks    = 10
-	MaxEvents        = 64
-	MaxPendingInputs = 32
+	CountdownFrames     = 120
+	GoalPauseFrames     = 132
+	HalftimeFrames      = 150
+	FoulPauseFrames     = 96
+	KickoffAutoFrame    = 180
+	SetPieceAuto        = 240
+	SetPieceApproachMax = 360
+	ShootoutPauseFrames = 84
+	ShootoutLiveLimit   = 150
+	KeeperHoldLimit     = 360
+	FallenTicks         = 50
+	DiveTicks           = 32
+	OvertimeSeconds     = 60
+	ControlLockTicks    = 26
+	PassLockTicks       = 10
+	MaxEvents           = 64
+	MaxPendingInputs    = 32
+	StaminaRecoverClear = 200
 )
 
 const (
@@ -59,6 +63,7 @@ const (
 type Options struct {
 	Format       string `json:"format"`
 	MatchSeconds int    `json:"matchSeconds"`
+	GameSpeed    int    `json:"gameSpeed"`
 	Stadium      string `json:"stadium"`
 	Difficulty   string `json:"difficulty"`
 	Overtime     string `json:"overtime"`
@@ -88,6 +93,7 @@ type Player struct {
 	ActionTick  int    `json:"actionTick"`
 	Charge      int    `json:"charge"`
 	Stamina     int    `json:"stamina"`
+	Exhausted   bool   `json:"exhausted,omitempty"`
 	DiveDir     int    `json:"diveDir"`
 	DiveTargetY int    `json:"diveTargetY,omitempty"`
 	AimX        int    `json:"aimX,omitempty"`
@@ -95,6 +101,20 @@ type Player struct {
 	KeeperHold  int    `json:"keeperHold,omitempty"`
 	YellowCards int    `json:"yellowCards,omitempty"`
 	SentOff     bool   `json:"sentOff,omitempty"`
+}
+
+type ShootoutState struct {
+	Round        int         `json:"round"`
+	Turn         int         `json:"turn"`
+	KickerSide   int         `json:"kickerSide"`
+	KickerID     int         `json:"kickerId"`
+	KeeperID     int         `json:"keeperId"`
+	Goals        [2]int      `json:"goals"`
+	KicksTaken   [2]int      `json:"kicksTaken"`
+	History      [2][]string `json:"history"`
+	LastOutcome  string      `json:"lastOutcome,omitempty"`
+	NextIndex    [2]int      `json:"nextIndex"`
+	ShotLaunched bool        `json:"shotLaunched"`
 }
 
 type Referee struct {
@@ -158,37 +178,40 @@ type SeatInput struct {
 }
 
 type State struct {
-	Frame            int64        `json:"frame"`
-	MatchClockFrame  int64        `json:"matchClockFrame"`
-	Half             int          `json:"half"`
-	HalfFrames       int64        `json:"halfFrames"`
-	OvertimeEndFrame int64        `json:"overtimeEndFrame"`
-	Phase            string       `json:"phase"`
-	PhaseUntil       int64        `json:"phaseUntil"`
-	KickoffSide      int          `json:"kickoffSide"`
-	SetPieceSide     int          `json:"setPieceSide"`
-	SetPieceX        int          `json:"setPieceX"`
-	SetPieceY        int          `json:"setPieceY"`
-	FoulSpotX        int          `json:"foulSpotX,omitempty"`
-	FoulSpotY        int          `json:"foulSpotY,omitempty"`
-	FoulSide         int          `json:"foulSide,omitempty"`
-	FoulActor        int          `json:"foulActor,omitempty"`
-	FoulCard         string       `json:"foulCard,omitempty"`
-	FoulIsPenalty    bool         `json:"foulIsPenalty,omitempty"`
-	AttackDir        [2]int       `json:"attackDir"`
-	Options          Options      `json:"options"`
-	Players          []Player     `json:"players"`
-	Referee          Referee      `json:"referee"`
-	Ball             Ball         `json:"ball"`
-	Controlled       [2]int       `json:"controlled"`
-	Score            [2]int       `json:"score"`
-	Stats            [2]TeamStats `json:"stats"`
-	Inputs           [2]SeatInput `json:"inputs"`
-	Events           []Event      `json:"events"`
-	EventID          int64        `json:"eventId"`
-	LastScorer       int          `json:"lastScorer"`
-	Finished         bool         `json:"finished"`
-	Seed             uint64       `json:"seed"`
+	Frame            int64          `json:"frame"`
+	MatchClockFrame  int64          `json:"matchClockFrame"`
+	Half             int            `json:"half"`
+	HalfFrames       int64          `json:"halfFrames"`
+	OvertimeEndFrame int64          `json:"overtimeEndFrame"`
+	Phase            string         `json:"phase"`
+	PhaseUntil       int64          `json:"phaseUntil"`
+	KickoffSide      int            `json:"kickoffSide"`
+	SetPieceSide     int            `json:"setPieceSide"`
+	SetPieceX        int            `json:"setPieceX"`
+	SetPieceY        int            `json:"setPieceY"`
+	SetPieceTaker    int            `json:"setPieceTaker"`
+	SetPieceReady    bool           `json:"setPieceReady"`
+	FoulSpotX        int            `json:"foulSpotX,omitempty"`
+	FoulSpotY        int            `json:"foulSpotY,omitempty"`
+	FoulSide         int            `json:"foulSide,omitempty"`
+	FoulActor        int            `json:"foulActor,omitempty"`
+	FoulCard         string         `json:"foulCard,omitempty"`
+	FoulIsPenalty    bool           `json:"foulIsPenalty,omitempty"`
+	Shootout         *ShootoutState `json:"shootout,omitempty"`
+	AttackDir        [2]int         `json:"attackDir"`
+	Options          Options        `json:"options"`
+	Players          []Player       `json:"players"`
+	Referee          Referee        `json:"referee"`
+	Ball             Ball           `json:"ball"`
+	Controlled       [2]int         `json:"controlled"`
+	Score            [2]int         `json:"score"`
+	Stats            [2]TeamStats   `json:"stats"`
+	Inputs           [2]SeatInput   `json:"inputs"`
+	Events           []Event        `json:"events"`
+	EventID          int64          `json:"eventId"`
+	LastScorer       int            `json:"lastScorer"`
+	Finished         bool           `json:"finished"`
+	Seed             uint64         `json:"seed"`
 }
 
 type slotTemplate struct {
@@ -197,10 +220,30 @@ type slotTemplate struct {
 	HomeY int
 }
 
+func EffectiveFPS(o Options) int {
+	speed := o.GameSpeed
+	if speed != 50 && speed != 75 && speed != 100 {
+		speed = 50
+	}
+	return FPS * speed / 100
+}
+
+func scaledFrames(base, speed int) int64 {
+	if speed != 50 && speed != 75 && speed != 100 {
+		speed = 50
+	}
+	v := base * speed / 100
+	if v < 1 {
+		v = 1
+	}
+	return int64(v)
+}
+
 func DefaultOptions() Options {
 	return Options{
 		Format:       "11v11",
 		MatchSeconds: 180,
+		GameSpeed:    50,
 		Stadium:      "day",
 		Difficulty:   "normal",
 		Overtime:     "draw",
@@ -214,14 +257,17 @@ func ValidateOptions(o Options) error {
 	if !slices.Contains([]int{120, 180, 300}, o.MatchSeconds) {
 		return errors.New("比赛时长可选 2 分钟、3 分钟或 5 分钟")
 	}
+	if !slices.Contains([]int{50, 75, 100}, o.GameSpeed) {
+		return errors.New("游戏速度可选 0.5x、0.75x 或 1.0x")
+	}
 	if !slices.Contains([]string{"day", "sunset", "night"}, o.Stadium) {
 		return errors.New("球场光照可选白天、黄昏或夜场")
 	}
 	if !slices.Contains([]string{"easy", "normal", "hard"}, o.Difficulty) {
-		return errors.New("电脑难度可选轻松、标准或进阶")
+		return errors.New("电脑难度可选简单、普通或困难")
 	}
-	if !slices.Contains([]string{"draw", "golden"}, o.Overtime) {
-		return errors.New("平局规则可选常规平局或金球加时")
+	if !slices.Contains([]string{"draw", "penalties", "golden"}, o.Overtime) {
+		return errors.New("平局规则可选不踢（平局）、点球大战或金球加时")
 	}
 	return nil
 }
@@ -263,20 +309,24 @@ func New(o Options, seed uint64) (*State, error) {
 			id++
 		}
 	}
+	effFPS := EffectiveFPS(o)
+	countdown := scaledFrames(CountdownFrames, o.GameSpeed)
 	state := &State{
-		Half:        1,
-		HalfFrames:  int64(o.MatchSeconds) * FPS / 2,
-		Phase:       "countdown",
-		PhaseUntil:  CountdownFrames,
-		KickoffSide: 0,
-		AttackDir:   [2]int{1, -1},
-		Options:     o,
-		Players:     players,
-		Events:      []Event{},
-		LastScorer:  -1,
-		Seed:        seed,
+		Half:          1,
+		HalfFrames:    int64(o.MatchSeconds) * int64(effFPS) / 2,
+		Phase:         "countdown",
+		PhaseUntil:    countdown,
+		KickoffSide:   0,
+		SetPieceTaker: -1,
+		SetPieceReady: true,
+		AttackDir:     [2]int{1, -1},
+		Options:       o,
+		Players:       players,
+		Events:        []Event{},
+		LastScorer:    -1,
+		Seed:          seed,
 	}
-	state.setupKickoff(0, "countdown", CountdownFrames)
+	state.setupKickoff(0, "countdown", countdown)
 	return state, nil
 }
 
@@ -346,6 +396,8 @@ func (s *State) setupKickoff(kickoffSide int, phase string, until int64) {
 	}
 	s.Controlled = firstOutfield
 	takerID := firstOutfield[kickoffSide]
+	s.SetPieceTaker = takerID
+	s.SetPieceReady = true
 	if takerID >= 0 {
 		taker := &s.Players[takerID]
 		dir := s.AttackDir[kickoffSide]
@@ -385,9 +437,73 @@ func (s *State) setupKickoff(kickoffSide int, phase string, until int64) {
 	}
 }
 
+func (s *State) setPieceFacing(phase string, side, spotX, spotY int) (int, int) {
+	goalX := s.AttackDir[side] * PitchHalfX
+	fx, fy := scaledVector(-spotX, -spotY, 1000)
+	if phase == "goal_kick" || phase == "penalty" {
+		fx, fy = s.AttackDir[side]*1000, 0
+	} else if phase == "free_kick" {
+		fx, fy = scaledVector(goalX-spotX, -spotY, 1000)
+	} else if phase == "throw_in" {
+		if spotY > 0 {
+			fx, fy = s.AttackDir[side]*500, -866
+		} else {
+			fx, fy = s.AttackDir[side]*500, 866
+		}
+	} else if phase == "corner" {
+		targetX := s.AttackDir[side] * (PitchHalfX - 10500)
+		fx, fy = scaledVector(targetX-spotX, -spotY, 1000)
+	}
+	if fx == 0 && fy == 0 {
+		fx = s.AttackDir[side] * 1000
+	}
+	return fx, fy
+}
+
+func (s *State) completeSetPieceArrival() {
+	takerID := s.SetPieceTaker
+	if takerID < 0 || takerID >= len(s.Players) {
+		return
+	}
+	taker := &s.Players[takerID]
+	fx, fy := s.setPieceFacing(s.Phase, s.SetPieceSide, s.SetPieceX, s.SetPieceY)
+	taker.VX = 0
+	taker.VY = 0
+	taker.Action = "idle"
+	taker.ActionTick = 0
+	taker.FacingX = fx
+	taker.FacingY = fy
+	if s.Phase == "throw_in" {
+		taker.X = clampInt(s.SetPieceX, -PitchHalfX+600, PitchHalfX-600)
+		if s.SetPieceY > 0 {
+			taker.Y = PitchHalfY
+		} else {
+			taker.Y = -PitchHalfY
+		}
+	} else {
+		taker.X = clampInt(s.SetPieceX-fx*DribbleOffset/1000, -PitchHalfX, PitchHalfX)
+		taker.Y = clampInt(s.SetPieceY-fy*DribbleOffset/1000, -PitchHalfY, PitchHalfY)
+	}
+	s.SetPieceReady = true
+	s.PhaseUntil = s.Frame + scaledFrames(SetPieceAuto, s.Options.GameSpeed)
+	s.Controlled[s.SetPieceSide] = takerID
+	s.Ball.Owner = takerID
+	s.Ball.LastTouch = takerID
+	s.Ball.LastTouchSide = s.SetPieceSide
+	s.Ball.X = s.SetPieceX
+	s.Ball.Y = s.SetPieceY
+	s.Ball.VX = 0
+	s.Ball.VY = 0
+	s.Ball.VZ = 0
+	if s.Phase == "throw_in" {
+		s.Ball.Z = 1950
+	} else {
+		s.Ball.Z = BallRadius
+	}
+}
+
 func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 	s.Phase = phase
-	s.PhaseUntil = s.Frame + SetPieceAuto
 	s.SetPieceSide = side
 	s.SetPieceX = spotX
 	s.SetPieceY = spotY
@@ -421,7 +537,55 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 	if takerID < 0 {
 		takerID = s.Controlled[side]
 	}
+	s.SetPieceTaker = takerID
 
+	if phase == "throw_in" || phase == "corner" {
+		s.SetPieceReady = false
+		s.PhaseUntil = s.Frame + SetPieceApproachMax
+		for i := range s.Players {
+			p := &s.Players[i]
+			p.VX = 0
+			p.VY = 0
+			p.Action = "idle"
+			p.ActionTick = 0
+			p.Charge = 0
+			p.DiveDir = 0
+			p.DiveTargetY = 0
+			p.KeeperHold = 0
+			if p.SentOff {
+				p.X = 0
+				p.Y = -PitchHalfY - 3200
+			}
+		}
+		taker := &s.Players[takerID]
+		if fx, fy := scaledVector(spotX-taker.X, spotY-taker.Y, 1000); fx != 0 || fy != 0 {
+			taker.FacingX = fx
+			taker.FacingY = fy
+		}
+		s.Controlled[side] = takerID
+		switchPlayer(s, 1-side, true, 0, 0)
+		s.Referee.Action = "whistle"
+		s.Referee.Card = ""
+		s.Ball = Ball{
+			X:                 spotX,
+			Y:                 spotY,
+			Z:                 BallRadius,
+			Owner:             -1,
+			LastTouch:         takerID,
+			LastTouchSide:     side,
+			ControlLockPlayer: -1,
+			ControlLockUntil:  0,
+			PassTarget:        -1,
+			PassFrom:          -1,
+		}
+		if distSq(taker.X, taker.Y, spotX, spotY) <= int64(750)*int64(750) {
+			s.completeSetPieceArrival()
+		}
+		return
+	}
+
+	s.SetPieceReady = true
+	s.PhaseUntil = s.Frame + scaledFrames(SetPieceAuto, s.Options.GameSpeed)
 	wallCount := 0
 	goalX := s.AttackDir[side] * PitchHalfX
 	needWall := phase == "free_kick" && distSq(spotX, spotY, goalX, 0) < int64(34000)*int64(34000)
@@ -477,19 +641,6 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 			}
 			p.FacingX = s.AttackDir[side] * 1000
 			p.FacingY = 0
-		} else if phase == "corner" {
-			if p.Side == side {
-				if p.Role == "defender" {
-					p.X = clampInt(p.HomeX*s.AttackDir[side]+s.AttackDir[side]*18000, -20000, 20000)
-					p.Y = p.HomeY * s.AttackDir[side] / 2
-				} else {
-					p.X = goalX - s.AttackDir[side]*(8500+(p.ID%3)*2600)
-					p.Y = clampInt(p.HomeY*s.AttackDir[side]/2, -10500, 10500)
-				}
-			} else {
-				p.X = goalX - s.AttackDir[side]*(6500+(p.ID%4)*2400)
-				p.Y = clampInt(p.HomeY*s.AttackDir[p.Side]/2, -11000, 11000)
-			}
 		} else if phase == "goal_kick" {
 			dir := s.AttackDir[p.Side]
 			p.X = p.HomeX * dir
@@ -529,46 +680,11 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 				p.X = clampInt(spotX+nx*minDist/1000, -PitchHalfX+1500, PitchHalfX-1500)
 				p.Y = clampInt(spotY+ny*minDist/1000, -PitchHalfY+1500, PitchHalfY-1500)
 			}
-		} else {
-			dx := p.X - spotX
-			dy := p.Y - spotY
-			d2 := distSq(p.X, p.Y, spotX, spotY)
-			minDist := 5500
-			if p.Side == side {
-				minDist = 4000
-			}
-			if d2 < int64(minDist)*int64(minDist) {
-				nx, ny := scaledVector(dx, dy, 1000)
-				if nx == 0 && ny == 0 {
-					nx = s.AttackDir[side] * 1000
-				}
-				p.X = clampInt(spotX+nx*minDist/1000, -PitchHalfX+1500, PitchHalfX-1500)
-				p.Y = clampInt(spotY+ny*minDist/1000, -PitchHalfY+1500, PitchHalfY-1500)
-			}
 		}
 	}
 
 	taker := &s.Players[takerID]
-	fx, fy := scaledVector(-spotX, -spotY, 1000)
-	if phase == "goal_kick" {
-		fx, fy = s.AttackDir[side]*1000, 0
-	} else if phase == "penalty" {
-		fx, fy = s.AttackDir[side]*1000, 0
-	} else if phase == "free_kick" {
-		fx, fy = scaledVector(goalX-spotX, -spotY, 1000)
-	} else if phase == "throw_in" {
-		if spotY > 0 {
-			fx, fy = s.AttackDir[side]*500, -866
-		} else {
-			fx, fy = s.AttackDir[side]*500, 866
-		}
-	} else if phase == "corner" {
-		targetX := s.AttackDir[side] * (PitchHalfX - 10500)
-		fx, fy = scaledVector(targetX-spotX, -spotY, 1000)
-	}
-	if fx == 0 && fy == 0 {
-		fx = s.AttackDir[side] * 1000
-	}
+	fx, fy := s.setPieceFacing(phase, side, spotX, spotY)
 	taker.X = clampInt(spotX-fx*DribbleOffset/1000, -PitchHalfX, PitchHalfX)
 	taker.Y = clampInt(spotY-fy*DribbleOffset/1000, -PitchHalfY, PitchHalfY)
 	taker.FacingX = fx
@@ -579,7 +695,7 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 			s.Controlled[1-side] = defKeeper
 		}
 	} else {
-		switchPlayer(s, 1-side, true)
+		switchPlayer(s, 1-side, true, 0, 0)
 	}
 	s.Referee.X = clampInt(spotX-s.AttackDir[side]*5000, -PitchHalfX+5000, PitchHalfX-5000)
 	s.Referee.Y = clampInt(spotY-10500, -PitchHalfY+4000, PitchHalfY-4000)
@@ -597,6 +713,129 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 		Owner:             takerID,
 		LastTouch:         takerID,
 		LastTouchSide:     side,
+		ControlLockPlayer: -1,
+		ControlLockUntil:  0,
+		PassTarget:        -1,
+		PassFrom:          -1,
+	}
+}
+
+func (s *State) pickShootoutKicker(side int) int {
+	candidates := make([]int, 0, 11)
+	for i := range s.Players {
+		p := &s.Players[i]
+		if p.Side == side && p.Role != "keeper" && !p.SentOff {
+			candidates = append(candidates, i)
+		}
+	}
+	if len(candidates) == 0 {
+		return findKeeperID(s, side)
+	}
+	idx := s.Shootout.NextIndex[side] % len(candidates)
+	s.Shootout.NextIndex[side]++
+	return candidates[idx]
+}
+
+func (s *State) setupShootout() {
+	s.Half = 4
+	s.Shootout = &ShootoutState{
+		Round:      1,
+		Turn:       0,
+		KickerSide: 0,
+		History:    [2][]string{{}, {}},
+	}
+	s.setupShootoutKick()
+	emitEvent(s, "shootout", -1, 0, PitchHalfX-PenaltySpotDist, 0)
+}
+
+func (s *State) setupShootoutKick() {
+	so := s.Shootout
+	kickerSide := so.KickerSide
+	defSide := 1 - kickerSide
+	s.AttackDir[kickerSide] = 1
+	s.AttackDir[defSide] = -1
+	kickerID := s.pickShootoutKicker(kickerSide)
+	keeperID := findKeeperID(s, defSide)
+	so.KickerID = kickerID
+	so.KeeperID = keeperID
+	so.ShotLaunched = false
+	so.LastOutcome = ""
+
+	spotX := PitchHalfX - PenaltySpotDist
+	s.Phase = "shootout_aim"
+	s.PhaseUntil = s.Frame + scaledFrames(SetPieceAuto, s.Options.GameSpeed)
+	s.SetPieceSide = kickerSide
+	s.SetPieceX = spotX
+	s.SetPieceY = 0
+	s.SetPieceTaker = kickerID
+	s.SetPieceReady = true
+	s.FoulCard = ""
+	s.FoulIsPenalty = true
+
+	blueSlot := 0
+	redSlot := 0
+	for i := range s.Players {
+		p := &s.Players[i]
+		p.VX = 0
+		p.VY = 0
+		p.Action = "idle"
+		p.ActionTick = 0
+		p.Charge = 0
+		p.DiveDir = 0
+		p.DiveTargetY = 0
+		p.AimX = 0
+		p.AimY = 0
+		p.KeeperHold = 0
+		p.Stamina = MaxStamina
+		p.Exhausted = false
+		if p.SentOff {
+			p.X = 0
+			p.Y = -PitchHalfY - 3200
+			continue
+		}
+		if i == kickerID {
+			p.X = spotX - DribbleOffset
+			p.Y = 0
+			p.FacingX = 1000
+			p.FacingY = 0
+			continue
+		}
+		if i == keeperID {
+			p.X = PitchHalfX - 450
+			p.Y = 0
+			p.FacingX = -1000
+			p.FacingY = 0
+			continue
+		}
+		if p.Side == 0 {
+			p.X = -2600 - (blueSlot/5)*1800
+			p.Y = -7000 + (blueSlot%5)*3500
+			blueSlot++
+		} else {
+			p.X = -2600 - (redSlot/5)*1800
+			p.Y = -7000 + (redSlot%5)*3500
+			redSlot++
+		}
+		p.FacingX = 1000
+		p.FacingY = 0
+	}
+	s.Controlled[kickerSide] = kickerID
+	s.Controlled[defSide] = keeperID
+	s.Referee = Referee{
+		X:       spotX - 3500,
+		Y:       -9500,
+		FacingX: 400,
+		FacingY: 916,
+		Action:  "whistle",
+		Card:    "",
+	}
+	s.Ball = Ball{
+		X:                 spotX,
+		Y:                 0,
+		Z:                 BallRadius,
+		Owner:             kickerID,
+		LastTouch:         kickerID,
+		LastTouchSide:     kickerSide,
 		ControlLockPlayer: -1,
 		ControlLockUntil:  0,
 		PassTarget:        -1,

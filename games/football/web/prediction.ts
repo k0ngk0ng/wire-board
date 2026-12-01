@@ -18,6 +18,7 @@ const KEEPER_HOLD_SPEED = 88;
 const CHARGE_SPEED = 45;
 const MAX_CHARGE = 60;
 const MAX_STAMINA = 1000;
+const STAMINA_RECOVER_CLEAR = 200;
 const MAX_PREDICT_FRAMES = 18;
 
 type PendingEntry = {
@@ -25,6 +26,11 @@ type PendingEntry = {
   input: GameInput;
   at: number;
 };
+
+function effectiveFPS(gameSpeed?: number): number {
+  const speed = gameSpeed === 50 || gameSpeed === 75 || gameSpeed === 100 ? gameSpeed : 50;
+  return Math.trunc((FPS * speed) / 100);
+}
 
 function clampInt(v: number, low: number, high: number): number {
   if (v < low) return low;
@@ -98,7 +104,12 @@ export class FootballPredictor {
   sync(view: View, nowMs: number) {
     const prev = this.base;
     const seat = view.you;
-    if (!prev || prev.epoch !== view.epoch || view.recover || (view.phase !== "play" && view.phase !== "penalty")) {
+    const keepPending =
+      view.phase === "play" ||
+      view.phase === "penalty" ||
+      view.phase === "shootout_aim" ||
+      view.phase === "shootout_live";
+    if (!prev || prev.epoch !== view.epoch || view.recover || !keepPending) {
       this.pending = [];
     } else if (seat >= 0 && seat < 2) {
       const ackSeq = view.appliedSeq[seat];
@@ -130,7 +141,8 @@ export class FootballPredictor {
     const base = this.base;
     if (!base) throw new Error("predictor not synchronized");
     const elapsedMs = Math.max(0, Math.trunc(nowMs) - this.syncedAt);
-    const dtFrames = clampInt(Math.trunc((elapsedMs * FPS) / 1000), 0, MAX_PREDICT_FRAMES);
+    const effFPS = effectiveFPS(base.options?.gameSpeed);
+    const dtFrames = clampInt(Math.trunc((elapsedMs * effFPS) / 1000), 0, MAX_PREDICT_FRAMES);
     if (dtFrames === 0 && this.pending.length === 0) return base;
 
     const players: PlayerState[] = base.players.map(player => ({ ...player }));
@@ -141,13 +153,13 @@ export class FootballPredictor {
     for (const player of players) {
       if (player.sentOff) continue;
       if (seat >= 0 && seat < 2 && player.id === controlled[seat]) continue;
-      if (base.phase === "play") {
+      if (base.phase === "play" || ((base.phase === "throw_in" || base.phase === "corner") && !base.setPieceReady)) {
         player.x = clampInt(player.x + player.vx * remoteFrames, -PITCH_HALF_X, PITCH_HALF_X);
         player.y = clampInt(player.y + player.vy * remoteFrames, -PITCH_HALF_Y, PITCH_HALF_Y);
       }
     }
 
-    if (ball.owner === -1 && base.phase === "play") {
+    if (ball.owner === -1 && (base.phase === "play" || base.phase === "shootout_live")) {
       for (let f = 0; f < remoteFrames; f += 1) {
         ball.x += ball.vx;
         ball.y += ball.vy;
@@ -167,12 +179,17 @@ export class FootballPredictor {
       }
     }
 
+    const shootoutDefending =
+      (base.phase === "shootout_aim" || base.phase === "shootout_live") &&
+      Boolean(base.shootout) &&
+      base.shootout!.kickerSide !== seat;
     const canPredictLocal =
       seat >= 0 &&
       seat < 2 &&
       (base.phase === "play" ||
         (base.phase === "kickoff" && base.kickoffSide === seat) ||
-        (base.phase === "penalty" && base.setPieceSide !== seat));
+        (base.phase === "penalty" && base.setPieceSide !== seat) ||
+        shootoutDefending);
 
     if (canPredictLocal) {
       const localId = controlled[seat];
@@ -219,7 +236,10 @@ export class FootballPredictor {
               maxSpeed = CHARGE_SPEED;
               sprint = false;
             }
-            let mx = base.phase === "penalty" ? 0 : activeInput.moveX;
+            if (local.exhausted) {
+              maxSpeed = Math.trunc((maxSpeed * 82) / 100);
+            }
+            let mx = base.phase === "penalty" || shootoutDefending ? 0 : activeInput.moveX;
             let my = activeInput.moveY;
             if (!hasBall && local.role !== "keeper" && (activeInput.buttons & BTN_PASS) !== 0 && local.actionTick === 0) {
               const [bx, by] = scaledVector(ball.x - local.x, ball.y - local.y, 1000);
@@ -232,12 +252,17 @@ export class FootballPredictor {
               }
             }
             const moving = mx !== 0 || my !== 0;
+            const tryingSprint = sprint && moving;
             let targetSpeed = maxSpeed;
-            if (sprint && moving && local.stamina > 0) {
+            if (tryingSprint && !local.exhausted && local.stamina > 0) {
               targetSpeed = local.stamina >= 120 ? sprintSpeed : maxSpeed + Math.trunc(((sprintSpeed - maxSpeed) * local.stamina) / 120);
-              local.stamina = clampInt(local.stamina - 3, 0, MAX_STAMINA);
-            } else {
-              local.stamina = clampInt(local.stamina + (moving ? 2 : 3), 0, MAX_STAMINA);
+              local.stamina = clampInt(local.stamina - 5, 0, MAX_STAMINA);
+              if (local.stamina === 0) local.exhausted = true;
+            } else if (!tryingSprint) {
+              local.stamina = clampInt(local.stamina + (moving ? 1 : 3), 0, MAX_STAMINA);
+              if (local.exhausted && local.stamina >= STAMINA_RECOVER_CLEAR) {
+                local.exhausted = false;
+              }
             }
             let targetVx = 0;
             let targetVy = 0;
@@ -267,6 +292,11 @@ export class FootballPredictor {
                 local.x = clampInt(local.x, PITCH_HALF_X - PENALTY_BOX_DEPTH, PITCH_HALF_X - 400);
               }
               local.y = clampInt(local.y, -PENALTY_BOX_HALF_Y + 400, PENALTY_BOX_HALF_Y - 400);
+            } else if (shootoutDefending) {
+              local.x = PITCH_HALF_X - 450;
+              local.y = clampInt(local.y, -GOAL_HALF_Y + 350, GOAL_HALF_Y - 350);
+              local.facingX = -1000;
+              local.facingY = 0;
             } else if (base.phase === "penalty") {
               local.y = clampInt(local.y, -GOAL_HALF_Y + 350, GOAL_HALF_Y - 350);
               local.facingX = base.attackDir[seat] * 1000;

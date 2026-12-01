@@ -4,7 +4,7 @@ import catalog from "./catalog";
 import { isReleaseAction } from "./input";
 import { Options } from "./Options";
 import { Rules } from "./Rules";
-import { DEFAULT_OPTIONS, type GameOptions, type View } from "./types";
+import { DEFAULT_OPTIONS, GAME_SPEED_NAMES, type GameOptions, type View } from "./types";
 
 function possessionPercent(data: View, seat: number): number {
   const total = data.stats[0].possessionTicks + data.stats[1].possessionTicks;
@@ -44,7 +44,12 @@ export default defineGame<View, GameOptions>({
         {room.seats[0]?.name ?? "蓝队"} {data.score[0]} : {data.score[1]} {room.seats[1]?.name ?? "红队"}
       </strong>
       <p className="fb-result-meta">
-        11v11 全场 · {data.half === 3 ? "金球加时" : "常规赛"}
+        11v11 全场 · {GAME_SPEED_NAMES[data.options?.gameSpeed ?? 50]} ·{" "}
+        {data.shootout
+          ? `点球大战 ${data.shootout.goals[0]} : ${data.shootout.goals[1]}`
+          : data.half === 3
+            ? "金球加时"
+            : "常规赛"}
       </p>
       <div className="fb-result-grid">
         {([0, 1] as const).map(side => (

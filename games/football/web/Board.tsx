@@ -40,7 +40,9 @@ const ACTION_BITS: Record<string, number> = {
 };
 
 function formatClock(view: View): string {
-  const totalSeconds = Math.floor(view.matchClockFrame / 60);
+  const speed = view.options?.gameSpeed ?? 50;
+  const effFPS = Math.max(1, Math.trunc((60 * speed) / 100));
+  const totalSeconds = Math.floor(view.matchClockFrame / effFPS);
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
@@ -51,12 +53,25 @@ function halfLabel(view: View): string {
   if (view.phase === "halftime") return "中场休息";
   if (view.phase === "foul") return "裁判判罚";
   if (view.finished) return "终场";
+  if (view.half === 4 || view.phase.startsWith("shootout")) return "点球大战";
   if (view.half === 3) return "金球加时";
   return view.half === 1 ? "上半场" : "下半场";
 }
 
 function setPieceHint(view: View, seat: number): string {
   const sideName = view.setPieceSide === 0 ? "蓝队" : "红队";
+  if (view.phase === "shootout_aim" || view.phase === "shootout_live" || view.phase === "shootout_pause") {
+    const so = view.shootout;
+    if (!so) return "点球大战";
+    const kickerTeam = so.kickerSide === 0 ? "蓝队" : "红队";
+    if (view.phase === "shootout_pause") {
+      const outcome = so.lastOutcome === "goal" ? "罚进！" : so.lastOutcome === "saved" ? "门将扑出！" : "偏出球门！";
+      return `第 ${so.round} 轮 · ${kickerTeam}${outcome}`;
+    }
+    if (seat === so.kickerSide) return `点球大战第 ${so.round} 轮 · ${kickerTeam}主罚（上下瞄角 · A 射门）`;
+    if (seat >= 0 && seat < 2) return `点球大战第 ${so.round} 轮 · 防守扑救（上下移动 · D/X 飞扑）`;
+    return `点球大战第 ${so.round} 轮 · ${kickerTeam}主罚`;
+  }
   if (view.phase === "foul") {
     const cardLabel = view.foulCard === "red" ? " · 红牌罚下！" : view.foulCard === "yellow" ? " · 黄牌警告" : "";
     const kindLabel = view.foulIsPenalty ? "禁区犯规 · 点球" : "犯规 · 任意球";
@@ -71,10 +86,18 @@ function setPieceHint(view: View, seat: number): string {
     const yours = seat === view.setPieceSide ? "（方向瞄准 · A 射门 / X 传球）" : "";
     return `${sideName}任意球${yours}`;
   }
+  if (view.phase === "throw_in") {
+    if (!view.setPieceReady) return `${sideName}界外球 · 球员跑向边线`;
+    const yours = seat === view.setPieceSide ? "（方向瞄准 · 按传球手抛）" : "";
+    return `${sideName}手抛界外球${yours}`;
+  }
+  if (view.phase === "corner") {
+    if (!view.setPieceReady) return `${sideName}角球 · 球员跑向角旗`;
+    const yours = seat === view.setPieceSide ? "（方向瞄准 · D 长传 / X 短传）" : "";
+    return `${sideName}角球${yours}`;
+  }
   const yours = seat === view.setPieceSide ? "（按传球或移动开出）" : "";
   if (view.phase === "kickoff") return `${sideName}中圈开球${yours}`;
-  if (view.phase === "throw_in") return `${sideName}界外球${yours}`;
-  if (view.phase === "corner") return `${sideName}角球${yours}`;
   if (view.phase === "goal_kick") return `${sideName}门球${yours}`;
   return "";
 }
@@ -268,6 +291,7 @@ export function Board(props: BoardProps<View>) {
         phase: frameView.phase,
         score: frameView.score,
         playerCount: frameView.players.length,
+        staminaBarCount: renderer.getStaminaBarCount(),
         hasReferee: Boolean(frameView.referee),
         ball: frameView.ball,
         controlled: frameView.controlled,
@@ -375,6 +399,15 @@ export function Board(props: BoardProps<View>) {
   const ownerPlayer = data.ball.owner >= 0 ? data.players.find(p => p.id === data.ball.owner) : undefined;
   const defending = seat >= 0 && seat < 2 && Boolean(ownerPlayer && ownerPlayer.side !== seat);
 
+  const staminaFillClass =
+    localPlayer?.exhausted || staminaPercent < 20
+      ? "fb-stamina-fill low"
+      : staminaPercent < 50
+        ? "fb-stamina-fill mid"
+        : "fb-stamina-fill";
+  const shootout = data.shootout;
+  const shootoutSlots = shootout ? Math.max(5, shootout.history[0].length, shootout.history[1].length) : 0;
+
   return (
     <div ref={rootRef} className="fb-board">
       <div ref={stageRef} className="fb-stage">
@@ -387,27 +420,51 @@ export function Board(props: BoardProps<View>) {
           onPointerDown={() => canvasRef.current?.focus({ preventScroll: true })}
         />
 
-        <div className="fb-scoreboard" data-fullscreen-protected="true" aria-live="polite">
-          <span className="fb-team fb-team-home">
-            {room.seats[0]?.name ? `蓝 · ${room.seats[0].name}` : "蓝队"}
-          </span>
-          <strong className="fb-score-digits" data-football-score>
-            {data.score[0]} — {data.score[1]}
-          </strong>
-          <span className="fb-team fb-team-away">
-            {room.seats[1]?.name ? `红 · ${room.seats[1].name}` : "红队"}
-          </span>
-          <span className="fb-clock">
-            <em>{halfLabel(data)}</em>
-            <time>{formatClock(data)}</time>
-          </span>
-        </div>
-
-        {(hud.banner || hint) && (
-          <div className="fb-banner" role="status">
-            {hud.banner || hint}
+        <div className="fb-hud-layer">
+          <div className="fb-scoreboard" data-fullscreen-protected="true" aria-live="polite">
+            <span className="fb-team fb-team-home">
+              {room.seats[0]?.name ? `蓝 · ${room.seats[0].name}` : "蓝队"}
+            </span>
+            <strong className="fb-score-digits" data-football-score>
+              {data.score[0]} — {data.score[1]}
+            </strong>
+            <span className="fb-team fb-team-away">
+              {room.seats[1]?.name ? `红 · ${room.seats[1].name}` : "红队"}
+            </span>
+            <span className="fb-clock">
+              <em>{halfLabel(data)}</em>
+              <time>{formatClock(data)}</time>
+            </span>
           </div>
-        )}
+
+          {shootout && (
+            <div className="fb-shootout-bar" aria-label="点球大战比分">
+              <div className="fb-shootout-dots">
+                {Array.from({ length: shootoutSlots }).map((_, idx) => {
+                  const res = shootout.history[0][idx];
+                  return <span key={`h-${idx}`} className={`fb-so-dot${res ? ` ${res}` : ""}`} />;
+                })}
+              </div>
+              <strong className="fb-shootout-score">
+                点球 {shootout.goals[0]} : {shootout.goals[1]}
+              </strong>
+              <div className="fb-shootout-dots">
+                {Array.from({ length: shootoutSlots }).map((_, idx) => {
+                  const res = shootout.history[1][idx];
+                  return <span key={`a-${idx}`} className={`fb-so-dot${res ? ` ${res}` : ""}`} />;
+                })}
+              </div>
+            </div>
+          )}
+
+          {(hud.banner || hint) && (
+            <div className="fb-banner" role="status">
+              {hud.banner || hint}
+            </div>
+          )}
+
+          <Radar view={data} seat={seat} />
+        </div>
 
         {hud.charge > 0 && (
           <div className="fb-charge" role="status" aria-label="射门蓄力">
@@ -425,15 +482,13 @@ export function Board(props: BoardProps<View>) {
           <div className="fb-status-pill" data-fullscreen-protected="true">
             <span className="fb-attack-dir">{attackArrow}</span>
             <div className="fb-stamina" aria-label="体力">
-              <span>体力</span>
+              <span>{localPlayer?.exhausted ? "疲惫" : "体力"}</span>
               <div className="fb-stamina-track">
-                <div className="fb-stamina-fill" style={{ width: `${staminaPercent}%` }} />
+                <div className={staminaFillClass} style={{ width: `${staminaPercent}%` }} />
               </div>
             </div>
           </div>
         )}
-
-        <Radar view={data} seat={seat} />
 
         <TouchControls
           disabled={!canControl()}
@@ -453,7 +508,7 @@ export function Board(props: BoardProps<View>) {
 
       <footer className="fb-footer">
         <span className="fb-keys-hint">
-          <kbd>方向键</kbd>移动 <kbd>X/S</kbd>短传/紧逼 <kbd>A</kbd>射门/协防 <kbd>D</kbd>长传/铲倒 <kbd>W</kbd>直塞/出击 <kbd>E</kbd>冲刺 <kbd>Q</kbd>切人
+          <kbd>方向键</kbd>移动 <kbd>X/S</kbd>短传/紧逼 <kbd>A</kbd>射门/协防 <kbd>D</kbd>长传/铲倒 <kbd>W</kbd>直塞/出击 <kbd>E</kbd>冲刺 <kbd>方向+Q</kbd>切人
         </span>
         <span className="fb-event-hint">{notice || hud.feed}</span>
       </footer>

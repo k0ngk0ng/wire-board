@@ -227,11 +227,26 @@ func main() {
 
     await waitFor(`!!document.querySelector('.fb-options')`);
     const waitingCheck = await evaluate(`(() => {
-      const selects = [...document.querySelectorAll('.fb-options select')].map(s => s.getAttribute('aria-label'));
+      const selects = [...document.querySelectorAll('.fb-options select')].map(s => ({
+        label: s.getAttribute('aria-label'),
+        value: s.value,
+        options: [...s.options].map(o => ({ value: o.value, text: o.textContent?.trim() })),
+      }));
       const fsBtn = [...document.querySelectorAll('button')].find(b => /全屏/.test(b.getAttribute('aria-label') || b.textContent || ''));
       return { selects, hasFullscreenInWaiting: Boolean(fsBtn) };
     })()`);
-    recordCheck("waiting-room-options-and-no-fullscreen", waitingCheck.selects.length === 4 && !waitingCheck.hasFullscreenInWaiting, waitingCheck);
+    const speedSel = waitingCheck.selects.find(s => s.label === "游戏速度");
+    const diffSel = waitingCheck.selects.find(s => s.label === "电脑难度");
+    const otSel = waitingCheck.selects.find(s => s.label === "平局规则");
+    recordCheck(
+      "waiting-room-options-and-no-fullscreen",
+      waitingCheck.selects.length === 5 &&
+        !waitingCheck.hasFullscreenInWaiting &&
+        speedSel?.value === "50" &&
+        Boolean(diffSel?.options.some(o => o.text === "简单") && diffSel?.options.some(o => o.text === "普通") && diffSel?.options.some(o => o.text === "困难")) &&
+        Boolean(otSel?.options.some(o => o.value === "penalties")),
+      waitingCheck,
+    );
     await browser("screenshot", path.join(outDir, "waiting-room.png"));
     report.screenshots.waitingRoom = ".local/football/verification/waiting-room.png";
 
@@ -285,6 +300,8 @@ func main() {
       const sb = document.querySelector('.fb-scoreboard');
       const sbRect = sb?.getBoundingClientRect();
       const sbStyle = sb ? getComputedStyle(sb) : null;
+      const radarRect = document.querySelector('.fb-radar')?.getBoundingClientRect();
+      const stageRect = document.querySelector('.fb-stage')?.getBoundingClientRect();
       const touchVisible = getComputedStyle(document.querySelector('.fb-touch')).display !== 'none';
       const metrics = canvas?.__footballMetrics;
       const latencies = (metrics?.responses ?? []).map(r => Math.round((r.visibleAt - r.inputAt) * 100) / 100);
@@ -294,6 +311,8 @@ func main() {
         score,
         scoreboardRect: sbRect ? { x: Math.round(sbRect.x), y: Math.round(sbRect.y), w: Math.round(sbRect.width), h: Math.round(sbRect.height) } : null,
         scoreboardColor: sbStyle ? { color: sbStyle.color, bg: sbStyle.backgroundColor } : null,
+        radarRect: radarRect ? { x: Math.round(radarRect.x), y: Math.round(radarRect.y), w: Math.round(radarRect.width), h: Math.round(radarRect.height) } : null,
+        stageRect: stageRect ? { w: Math.round(stageRect.width), h: Math.round(stageRect.height) } : null,
         touchVisibleOnDesktop: touchVisible,
         frameCount: metrics?.frames?.length ?? 0,
         nativeInputs: metrics?.inputs ?? [],
@@ -307,8 +326,11 @@ func main() {
         !playSnapshot.touchVisibleOnDesktop &&
         playSnapshot.scoreboardRect &&
         playSnapshot.scoreboardRect.w > 120 &&
+        playSnapshot.radarRect &&
+        playSnapshot.radarRect.w > 180 &&
         playSnapshot.frame?.phase === "play" &&
         playSnapshot.frame?.playerCount === 22 &&
+        playSnapshot.frame?.staminaBarCount === 22 &&
         playSnapshot.frame?.hasReferee === true &&
         playSnapshot.frame?.appliedSeq >= 1 &&
         playSnapshot.responseLatenciesMs.length >= 1 &&
@@ -319,6 +341,21 @@ func main() {
 
     await browser("screenshot", path.join(outDir, "desktop-match.png"));
     report.screenshots.desktopMatch = ".local/football/verification/desktop-match.png";
+
+    await browser("set", "viewport", "1760", "980");
+    await new Promise(r => setTimeout(r, 250));
+    const wideDesktopRadar = await evaluate(`(() => {
+      const r = document.querySelector('.fb-radar')?.getBoundingClientRect();
+      const s = document.querySelector('.fb-stage')?.getBoundingClientRect();
+      return { radarW: r ? Math.round(r.width) : 0, stageW: s ? Math.round(s.width) : 0 };
+    })()`);
+    recordCheck(
+      "desktop-radar-scales-proportionally",
+      wideDesktopRadar.stageW > (playSnapshot.stageRect?.w ?? 0) && wideDesktopRadar.radarW > (playSnapshot.radarRect?.w ?? 0) + 25,
+      { base: playSnapshot.radarRect, wide: wideDesktopRadar },
+    );
+    await browser("set", "viewport", "1280", "820");
+    await new Promise(r => setTimeout(r, 200));
 
     await evaluate(`(() => {
       const fsBtn = [...document.querySelectorAll('button')].find(b => /全屏/.test(b.getAttribute('aria-label') || ''));
@@ -354,14 +391,26 @@ func main() {
       const dlg = document.querySelector('[role="dialog"], dialog[open]');
       return dlg && /绿茵/.test(dlg.textContent || '') ? dlg.textContent : false;
     })()`, 5000);
-    recordCheck("rules-modal-matches-game", /11v11/.test(rulesText) && /方向键/.test(rulesText) && /金球加时/.test(rulesText) && /A 蓄力射门/.test(rulesText) && /D 长传/.test(rulesText) && /门将/.test(rulesText) && /点球/.test(rulesText), { length: rulesText.length });
+    recordCheck(
+      "rules-modal-matches-game",
+      /11v11/.test(rulesText) &&
+        /方向键/.test(rulesText) &&
+        /游戏速度/.test(rulesText) &&
+        /点球大战/.test(rulesText) &&
+        /A 蓄力射门/.test(rulesText) &&
+        /D 长传/.test(rulesText) &&
+        /切人/.test(rulesText) &&
+        /体力/.test(rulesText) &&
+        /手抛/.test(rulesText),
+      { length: rulesText.length },
+    );
     await evaluate(`(() => {
       const closeBtn = document.querySelector('[role="dialog"] button[aria-label="关闭"], dialog[open] button');
       closeBtn?.click();
       return true;
     })()`);
 
-    const inspectTouchViewport = async (name, width, height, minBtnPx, minStickPx, shotFile) => {
+    const inspectTouchViewport = async (name, width, height, minBtnPx, minStickPx, shotFile, expectRadar = false) => {
       await browser("set", "viewport", String(width), String(height));
       await cdp("Emulation.setDeviceMetricsOverride", {
         width,
@@ -375,14 +424,38 @@ func main() {
       await new Promise(r => setTimeout(r, 420));
 
       const metrics = await evaluate(`(() => {
+        const parseAlpha = bg => {
+          const m = /rgba\\(\\s*\\d+\\s*,\\s*\\d+\\s*,\\s*\\d+\\s*,\\s*([0-9.]+)\\s*\\)/.exec(bg || '');
+          if (m) return Number(m[1]);
+          return bg && bg !== 'transparent' ? 1 : 0;
+        };
         const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
         const sb = document.querySelector('.fb-scoreboard')?.getBoundingClientRect();
+        const radarEl = document.querySelector('.fb-radar');
+        const radarVisible = Boolean(radarEl && getComputedStyle(radarEl).display !== 'none');
+        const radar = radarVisible ? radarEl.getBoundingClientRect() : null;
+        const hudParent = document.querySelector('.fb-hud-layer') || document.querySelector('.fb-stage');
+        let probe = null;
+        let bannerEl = document.querySelector('.fb-banner');
+        if (!bannerEl && hudParent) {
+          probe = document.createElement('div');
+          probe.className = 'fb-banner';
+          probe.textContent = '角球：蓝队主罚';
+          hudParent.appendChild(probe);
+          bannerEl = probe;
+        }
+        const banner = bannerEl ? bannerEl.getBoundingClientRect() : null;
+        if (probe) probe.remove();
+        const rectsOverlap = (a, b) => Boolean(a && b && !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+        const hudOverlap = rectsOverlap(sb, radar) || rectsOverlap(sb, banner) || rectsOverlap(radar, banner);
+        const bannerBelowRadar = !radar || !banner || banner.top >= radar.bottom + 2;
         const canvas = document.querySelector('canvas.fb-canvas')?.getBoundingClientRect();
         const stage = document.querySelector('.fb-stage')?.getBoundingClientRect();
         const touchEl = document.querySelector('.fb-touch');
         const touchVisible = touchEl ? getComputedStyle(touchEl).display !== 'none' : false;
         const buttons = [...document.querySelectorAll('.fb-touch-btn')].map(b => {
           const r = b.getBoundingClientRect();
+          const st = getComputedStyle(b);
           return {
             id: b.dataset.touch,
             label: (b.textContent || '').trim(),
@@ -392,6 +465,7 @@ func main() {
             bottom: Math.round(r.bottom),
             w: Math.round(r.width),
             h: Math.round(r.height),
+            bgAlpha: parseAlpha(st.backgroundColor),
           };
         });
         const byId = Object.fromEntries(buttons.map(b => [b.id, b]));
@@ -402,6 +476,7 @@ func main() {
         const minBtnLeft = buttons.length ? Math.min(...buttons.map(b => b.x)) : 0;
         const stickClear = Boolean(stickRect && stickRect.right <= minBtnLeft - 4);
         const allInsideStage = Boolean(stage && stickRect && stickRect.left >= stage.left - 1 && stickRect.bottom <= stage.bottom + 1 && buttons.every(b => b.right <= stage.right + 1 && b.bottom <= stage.bottom + 1));
+        const buttonsTranslucent = buttons.length === 6 && buttons.every(b => b.bgAlpha > 0 && b.bgAlpha <= 0.35);
         const selectionEmpty = (window.getSelection()?.toString() ?? '') === '';
         return {
           overflow,
@@ -410,6 +485,11 @@ func main() {
           scrollWidth: document.documentElement.scrollWidth,
           stageRect: stage ? { w: Math.round(stage.width), h: Math.round(stage.height) } : null,
           scoreboardInside: sb ? sb.left >= 0 && sb.right <= window.innerWidth + 1 : false,
+          radarVisible,
+          radarRect: radar ? { x: Math.round(radar.x), y: Math.round(radar.y), w: Math.round(radar.width), h: Math.round(radar.height), bottom: Math.round(radar.bottom) } : null,
+          bannerRect: banner ? { y: Math.round(banner.y), h: Math.round(banner.height), bottom: Math.round(banner.bottom) } : null,
+          hudOverlap,
+          bannerBelowRadar,
           canvasHeight: canvas ? Math.round(canvas.height) : 0,
           touchVisible,
           topRowOrder,
@@ -417,6 +497,7 @@ func main() {
           rowsStacked,
           stickClear,
           allInsideStage,
+          buttonsTranslucent,
           stickRect: stickRect ? { x: Math.round(stickRect.x), y: Math.round(stickRect.y), w: Math.round(stickRect.width), h: Math.round(stickRect.height) } : null,
           buttons,
           selectionEmpty,
@@ -427,6 +508,7 @@ func main() {
         metrics.buttons.length === 6 &&
         metrics.buttons.every(b => b.w >= minBtnPx && b.h >= minBtnPx) &&
         Boolean(metrics.stickRect && metrics.stickRect.w >= minStickPx && metrics.stickRect.h >= minStickPx);
+      const radarOk = !expectRadar || (metrics.radarVisible && metrics.radarRect && metrics.radarRect.w >= 145 && !metrics.hudOverlap && metrics.bannerBelowRadar);
 
       recordCheck(
         name,
@@ -439,9 +521,12 @@ func main() {
           metrics.rowsStacked &&
           metrics.stickClear &&
           metrics.allInsideStage &&
+          metrics.buttonsTranslucent &&
+          !metrics.hudOverlap &&
+          radarOk &&
           sizeOk &&
           metrics.selectionEmpty,
-        { minBtnPx, minStickPx, ...metrics },
+        { minBtnPx, minStickPx, expectRadar, ...metrics },
       );
       await browser("screenshot", path.join(outDir, shotFile));
       report.screenshots[name] = `.local/football/verification/${shotFile}`;
@@ -502,7 +587,13 @@ func main() {
 
     await inspectTouchViewport("mobile-390px-touch-enlarged", 390, 844, 60, 116, "mobile-390.png");
     await inspectTouchViewport("mobile-landscape-844x390-touch", 844, 390, 60, 120, "mobile-landscape.png");
-    await inspectTouchViewport("tablet-820x1180-touch-enlarged", 820, 1180, 78, 156, "tablet-ipad.png");
+    const tabletPortrait = await inspectTouchViewport("tablet-820x1180-touch-enlarged", 820, 1180, 78, 156, "tablet-ipad.png", true);
+    const tabletLandscape = await inspectTouchViewport("tablet-landscape-1024x768-touch", 1024, 768, 78, 156, "tablet-landscape.png", true);
+    recordCheck(
+      "tablet-radar-scales-proportionally",
+      Boolean(tabletPortrait.radarRect && tabletLandscape.radarRect && tabletLandscape.radarRect.w > tabletPortrait.radarRect.w + 15),
+      { portrait: tabletPortrait.radarRect, landscape: tabletLandscape.radarRect },
+    );
 
     report.passed = true;
   } catch (error) {

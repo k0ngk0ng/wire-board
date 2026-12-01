@@ -23,6 +23,7 @@ type PlayerView struct {
 	ActionTick  int    `json:"actionTick"`
 	Charge      int    `json:"charge"`
 	Stamina     int    `json:"stamina"`
+	Exhausted   bool   `json:"exhausted"`
 	DiveDir     int    `json:"diveDir"`
 	YellowCards int    `json:"yellowCards"`
 	SentOff     bool   `json:"sentOff"`
@@ -30,44 +31,48 @@ type PlayerView struct {
 }
 
 type View struct {
-	Schema           int                 `json:"schema"`
-	Epoch            string              `json:"epoch"`
-	ServerAt         int64               `json:"serverAt"`
-	StartAt          int64               `json:"startAt"`
-	Frame            int64               `json:"frame"`
-	MatchClockFrame  int64               `json:"matchClockFrame"`
-	Half             int                 `json:"half"`
-	HalfFrames       int64               `json:"halfFrames"`
-	OvertimeEndFrame int64               `json:"overtimeEndFrame"`
-	Phase            string              `json:"phase"`
-	PhaseUntil       int64               `json:"phaseUntil"`
-	KickoffSide      int                 `json:"kickoffSide"`
-	SetPieceSide     int                 `json:"setPieceSide"`
-	SetPieceX        int                 `json:"setPieceX"`
-	SetPieceY        int                 `json:"setPieceY"`
-	FoulCard         string              `json:"foulCard,omitempty"`
-	FoulIsPenalty    bool                `json:"foulIsPenalty,omitempty"`
-	AttackDir        [2]int              `json:"attackDir"`
-	Options          engine.Options      `json:"options"`
-	Players          []PlayerView        `json:"players"`
-	Referee          engine.Referee      `json:"referee"`
-	Ball             engine.Ball         `json:"ball"`
-	Controlled       [2]int              `json:"controlled"`
-	Score            [2]int              `json:"score"`
-	Stats            [2]engine.TeamStats `json:"stats"`
-	ReceivedSeq      [2]int64            `json:"receivedSeq"`
-	AppliedSeq       [2]int64            `json:"appliedSeq"`
-	Events           []engine.Event      `json:"events"`
-	EventID          int64               `json:"eventId"`
-	LastScorer       int                 `json:"lastScorer"`
-	Finished         bool                `json:"finished"`
-	You              int                 `json:"you"`
-	CanAct           bool                `json:"canAct"`
-	Recover          bool                `json:"recover,omitempty"`
+	Schema           int                   `json:"schema"`
+	Epoch            string                `json:"epoch"`
+	ServerAt         int64                 `json:"serverAt"`
+	StartAt          int64                 `json:"startAt"`
+	Frame            int64                 `json:"frame"`
+	MatchClockFrame  int64                 `json:"matchClockFrame"`
+	Half             int                   `json:"half"`
+	HalfFrames       int64                 `json:"halfFrames"`
+	OvertimeEndFrame int64                 `json:"overtimeEndFrame"`
+	Phase            string                `json:"phase"`
+	PhaseUntil       int64                 `json:"phaseUntil"`
+	KickoffSide      int                   `json:"kickoffSide"`
+	SetPieceSide     int                   `json:"setPieceSide"`
+	SetPieceX        int                   `json:"setPieceX"`
+	SetPieceY        int                   `json:"setPieceY"`
+	SetPieceTaker    int                   `json:"setPieceTaker"`
+	SetPieceReady    bool                  `json:"setPieceReady"`
+	FoulCard         string                `json:"foulCard,omitempty"`
+	FoulIsPenalty    bool                  `json:"foulIsPenalty,omitempty"`
+	Shootout         *engine.ShootoutState `json:"shootout,omitempty"`
+	AttackDir        [2]int                `json:"attackDir"`
+	Options          engine.Options        `json:"options"`
+	Players          []PlayerView          `json:"players"`
+	Referee          engine.Referee        `json:"referee"`
+	Ball             engine.Ball           `json:"ball"`
+	Controlled       [2]int                `json:"controlled"`
+	Score            [2]int                `json:"score"`
+	Stats            [2]engine.TeamStats   `json:"stats"`
+	ReceivedSeq      [2]int64              `json:"receivedSeq"`
+	AppliedSeq       [2]int64              `json:"appliedSeq"`
+	Events           []engine.Event        `json:"events"`
+	EventID          int64                 `json:"eventId"`
+	LastScorer       int                   `json:"lastScorer"`
+	Finished         bool                  `json:"finished"`
+	You              int                   `json:"you"`
+	CanAct           bool                  `json:"canAct"`
+	Recover          bool                  `json:"recover,omitempty"`
 }
 
 func projection(state *matchState, seat int) View {
 	w := &state.World
+	effFPS := int64(engine.EffectiveFPS(w.Options))
 	players := make([]PlayerView, len(w.Players))
 	for i, p := range w.Players {
 		players[i] = PlayerView{
@@ -84,6 +89,7 @@ func projection(state *matchState, seat int) View {
 			ActionTick:  p.ActionTick,
 			Charge:      p.Charge,
 			Stamina:     p.Stamina,
+			Exhausted:   p.Exhausted,
 			DiveDir:     p.DiveDir,
 			YellowCards: p.YellowCards,
 			SentOff:     p.SentOff,
@@ -97,7 +103,7 @@ func projection(state *matchState, seat int) View {
 	return View{
 		Schema:           1,
 		Epoch:            state.Epoch,
-		ServerAt:         state.BaseAt + w.Frame*1000/engine.FPS,
+		ServerAt:         state.BaseAt + w.Frame*1000/effFPS,
 		StartAt:          state.BaseAt,
 		Frame:            w.Frame,
 		MatchClockFrame:  w.MatchClockFrame,
@@ -110,8 +116,11 @@ func projection(state *matchState, seat int) View {
 		SetPieceSide:     w.SetPieceSide,
 		SetPieceX:        w.SetPieceX,
 		SetPieceY:        w.SetPieceY,
+		SetPieceTaker:    w.SetPieceTaker,
+		SetPieceReady:    w.SetPieceReady,
 		FoulCard:         w.FoulCard,
 		FoulIsPenalty:    w.FoulIsPenalty,
+		Shootout:         w.Shootout,
 		AttackDir:        w.AttackDir,
 		Options:          w.Options,
 		Players:          players,

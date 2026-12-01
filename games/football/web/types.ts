@@ -1,9 +1,10 @@
 export type GameOptions = {
   format: "11v11";
   matchSeconds: 120 | 180 | 300;
+  gameSpeed: 50 | 75 | 100;
   stadium: "day" | "sunset" | "night";
   difficulty: "easy" | "normal" | "hard";
-  overtime: "draw" | "golden";
+  overtime: "draw" | "penalties" | "golden";
 };
 
 export type PlayerState = {
@@ -20,10 +21,25 @@ export type PlayerState = {
   actionTick: number;
   charge: number;
   stamina: number;
+  exhausted: boolean;
   diveDir: number;
   yellowCards: number;
   sentOff: boolean;
   keeperHold: number;
+};
+
+export type ShootoutState = {
+  round: number;
+  turn: number;
+  kickerSide: number;
+  kickerId: number;
+  keeperId: number;
+  goals: [number, number];
+  kicksTaken: [number, number];
+  history: [string[], string[]];
+  lastOutcome?: string;
+  nextIndex: [number, number];
+  shotLaunched: boolean;
 };
 
 export type RefereeState = {
@@ -94,8 +110,11 @@ export type View = {
   setPieceSide: number;
   setPieceX: number;
   setPieceY: number;
+  setPieceTaker: number;
+  setPieceReady: boolean;
   foulCard?: string;
   foulIsPenalty?: boolean;
+  shootout?: ShootoutState;
   attackDir: [number, number];
   options: GameOptions;
   players: PlayerState[];
@@ -131,9 +150,16 @@ export type WireInput = GameInput & {
 export const DEFAULT_OPTIONS: GameOptions = {
   format: "11v11",
   matchSeconds: 180,
+  gameSpeed: 50,
   stadium: "day",
   difficulty: "normal",
   overtime: "draw",
+};
+
+export const GAME_SPEED_NAMES: Record<GameOptions["gameSpeed"], string> = {
+  50: "0.5x 舒缓",
+  75: "0.75x 适中",
+  100: "1.0x 原速",
 };
 
 export const STADIUM_NAMES: Record<GameOptions["stadium"], string> = {
@@ -143,13 +169,14 @@ export const STADIUM_NAMES: Record<GameOptions["stadium"], string> = {
 };
 
 export const DIFFICULTY_NAMES: Record<GameOptions["difficulty"], string> = {
-  easy: "轻松",
-  normal: "标准",
-  hard: "进阶",
+  easy: "简单",
+  normal: "普通",
+  hard: "困难",
 };
 
 export const OVERTIME_NAMES: Record<GameOptions["overtime"], string> = {
-  draw: "常规平局",
+  draw: "不踢（平局）",
+  penalties: "点球大战",
   golden: "金球加时",
 };
 
@@ -157,6 +184,7 @@ export const EVENT_BANNER: Record<string, string> = {
   goal: "进球！",
   halftime: "中场休息 · 交换场地",
   overtime: "金球加时！先进球获胜",
+  shootout: "点球大战！",
   fulltime: "全场比赛结束",
   save: "门将飞身扑救！",
   post: "击中门框！",
@@ -186,7 +214,8 @@ export const EVENT_FEED: Record<string, string> = {
   yellow_card: "出示黄牌",
   red_card: "红牌罚下",
   free_kick: "任意球",
-  penalty: "点球大战",
+  penalty: "点球",
+  shootout: "进入点球大战",
   halftime: "半场换边",
   overtime: "金球加时",
   fulltime: "终场哨响",

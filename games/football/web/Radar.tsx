@@ -5,7 +5,7 @@ export function Radar({ view, seat }: { view: View; seat: number }) {
   const mapY = (mm: number) => ((mm + 34000) / 68000) * 86 + 4;
   return (
     <div className="fb-radar" aria-hidden="true">
-      <svg viewBox="0 0 148 94" width="148" height="94">
+      <svg viewBox="0 0 148 94">
         <rect x="4" y="4" width="140" height="86" rx="2" fill="#2d6741" stroke="#dfe9d2" strokeWidth="1.2" opacity="0.92" />
         <line x1="74" y1="4" x2="74" y2="90" stroke="#dfe9d2" strokeWidth="1" opacity="0.7" />
         <circle cx="74" cy="47" r="11" fill="none" stroke="#dfe9d2" strokeWidth="1" opacity="0.7" />

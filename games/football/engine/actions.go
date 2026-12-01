@@ -56,6 +56,8 @@ func actionTiming(kind string) (int, int) {
 		return 5, 22
 	case "loft":
 		return 7, 26
+	case "throw_in":
+		return 8, 22
 	case "shot":
 		return 6, 28
 	case "tackle":
@@ -69,8 +71,59 @@ func actionTiming(kind string) (int, int) {
 	}
 }
 
-func switchPlayer(s *State, side int, allowSame bool) {
+func switchPlayer(s *State, side int, allowSame bool, aimX, aimY int) {
 	current := s.Controlled[side]
+	if aimX != 0 || aimY != 0 {
+		dirX, dirY := scaledVector(aimX, aimY, 1000)
+		if dirX != 0 || dirY != 0 {
+			coneBest := -1
+			coneCost := int64(1 << 62)
+			halfBest := -1
+			halfCost := int64(1 << 62)
+			for i := range s.Players {
+				p := &s.Players[i]
+				if p.Side != side || p.Role == "keeper" || p.SentOff {
+					continue
+				}
+				if !allowSame && i == current {
+					continue
+				}
+				dx := p.X - s.Ball.X
+				dy := p.Y - s.Ball.Y
+				proj := int64(dx)*int64(dirX) + int64(dy)*int64(dirY)
+				if proj <= 0 {
+					continue
+				}
+				dist := isqrt(int64(dx)*int64(dx) + int64(dy)*int64(dy))
+				if dist == 0 {
+					continue
+				}
+				perp := int64(absInt(int((int64(dx)*int64(dirY) - int64(dy)*int64(dirX)) / 1000)))
+				nx, ny := scaledVector(dx, dy, 1000)
+				dot := int64(nx)*int64(dirX) + int64(ny)*int64(dirY)
+				if dot >= 780000 {
+					cost := dist + perp*2
+					if cost < coneCost {
+						coneCost = cost
+						coneBest = i
+					}
+				}
+				costHalf := dist + perp*3
+				if costHalf < halfCost {
+					halfCost = costHalf
+					halfBest = i
+				}
+			}
+			if coneBest >= 0 {
+				s.Controlled[side] = coneBest
+				return
+			}
+			if halfBest >= 0 {
+				s.Controlled[side] = halfBest
+				return
+			}
+		}
+	}
 	bestID := -1
 	bestDist := int64(1 << 62)
 	secondID := -1
@@ -321,6 +374,42 @@ func executeKick(s *State, p *Player) {
 			vz = 305
 		}
 		s.Stats[p.Side].Passes++
+	case "throw_in":
+		inwardY := aimY
+		if s.SetPieceY > 0 && inwardY > -200 {
+			inwardY = -800
+		} else if s.SetPieceY < 0 && inwardY < 200 {
+			inwardY = 800
+		}
+		receiver := findPassTarget(s, p, aimX, inwardY)
+		if receiver != nil && receiver.Role != "keeper" {
+			tx := receiver.X + receiver.VX*6
+			ty := receiver.Y + receiver.VY*6
+			dx := tx - p.X
+			dy := ty - p.Y
+			dist := int(isqrt(int64(dx)*int64(dx) + int64(dy)*int64(dy)))
+			dirX, dirY = scaledVector(dx, dy, 1000)
+			speed = clampInt(340+dist/65, 380, 560)
+			vz = clampInt(90+dist/260, 105, 160)
+			s.Ball.PassTarget = receiver.ID
+			s.Ball.PassTargetX = tx
+			s.Ball.PassTargetY = ty
+			s.Ball.PassKind = "pass"
+			s.Ball.PassFrom = p.ID
+		} else {
+			dirX, dirY = scaledVector(aimX, inwardY, 1000)
+			if dirX == 0 && dirY == 0 {
+				if s.SetPieceY > 0 {
+					dirX, dirY = s.AttackDir[p.Side]*500, -866
+				} else {
+					dirX, dirY = s.AttackDir[p.Side]*500, 866
+				}
+			}
+			speed = 440
+			vz = 120
+		}
+		s.Ball.Z = 1950
+		s.Stats[p.Side].Passes++
 	case "shot":
 		charge := clampInt(p.Charge, 1, MaxCharge)
 		goalX := s.AttackDir[p.Side] * PitchHalfX
@@ -371,7 +460,9 @@ func executeKick(s *State, p *Player) {
 	s.Ball.ControlLockUntil = s.Frame + PassLockTicks
 	s.Ball.X = p.X + dirX*DribbleOffset/1000
 	s.Ball.Y = p.Y + dirY*DribbleOffset/1000
-	if s.Ball.Z < BallRadius {
+	if p.Action == "throw_in" {
+		s.Ball.Z = 1950
+	} else if s.Ball.Z < BallRadius {
 		s.Ball.Z = BallRadius
 	}
 	s.Ball.VX = vx
@@ -379,7 +470,11 @@ func executeKick(s *State, p *Player) {
 	s.Ball.VZ = vz
 	p.FacingX = dirX
 	p.FacingY = dirY
-	emitEvent(s, p.Action, p.ID, p.Side, s.Ball.X, s.Ball.Y)
+	evKind := p.Action
+	if evKind == "throw_in" {
+		evKind = "pass"
+	}
+	emitEvent(s, evKind, p.ID, p.Side, s.Ball.X, s.Ball.Y)
 }
 
 func knockPlayerDown(victim *Player, dirX, dirY int) {
@@ -435,7 +530,7 @@ func triggerFoul(s *State, tackler, victim *Player, fromBehind, offBall bool) {
 		if activeOutfieldCount(s, tackler.Side) > 7 {
 			tackler.SentOff = true
 			if s.Controlled[tackler.Side] == tackler.ID {
-				switchPlayer(s, tackler.Side, false)
+				switchPlayer(s, tackler.Side, false, 0, 0)
 			}
 		}
 		s.Stats[tackler.Side].RedCards++
@@ -443,7 +538,7 @@ func triggerFoul(s *State, tackler, victim *Player, fromBehind, offBall bool) {
 	}
 
 	s.Phase = "foul"
-	s.PhaseUntil = s.Frame + FoulPauseFrames
+	s.PhaseUntil = s.Frame + scaledFrames(FoulPauseFrames, s.Options.GameSpeed)
 	s.FoulSpotX = clampInt(victim.X, -PitchHalfX+2000, PitchHalfX-2000)
 	s.FoulSpotY = clampInt(victim.Y, -PitchHalfY+2000, PitchHalfY-2000)
 	s.FoulSide = victim.Side
@@ -581,7 +676,7 @@ func applySeatInput(s *State, seat int, input Input, prevButtons int) {
 	}
 	p := &s.Players[controlledID]
 	if p.SentOff {
-		switchPlayer(s, seat, true)
+		switchPlayer(s, seat, true, 0, 0)
 		p = &s.Players[s.Controlled[seat]]
 	}
 	if s.Phase == "goal_kick" && s.SetPieceSide == seat && s.Ball.Owner >= 0 {
@@ -601,8 +696,80 @@ func applySeatInput(s *State, seat int, input Input, prevButtons int) {
 	}
 
 	if pressed&BtnSwitch != 0 && s.Phase == "play" && s.Ball.Owner != p.ID {
-		switchPlayer(s, seat, false)
+		switchPlayer(s, seat, false, input.MoveX, input.MoveY)
 		p = &s.Players[s.Controlled[seat]]
+	}
+
+	if s.Phase == "shootout_aim" || s.Phase == "shootout_live" {
+		if s.Shootout == nil {
+			return
+		}
+		if s.Shootout.KickerSide != seat {
+			if p.ActionTick > 0 {
+				progressPlayerAction(s, p)
+				return
+			}
+			if pressed&(BtnPass|BtnLoft|BtnShoot|BtnThrough) != 0 && input.MoveY != 0 {
+				p.Action = "dive"
+				p.ActionTick = 1
+				if input.MoveY > 0 {
+					p.DiveDir = 1
+				} else {
+					p.DiveDir = -1
+				}
+				p.DiveTargetY = clampInt(p.DiveDir*(GoalHalfY-300), -GoalHalfY+200, GoalHalfY-200)
+				progressPlayerAction(s, p)
+				return
+			}
+			movePlayer(s, p, 0, input.MoveY, false)
+			p.X = PitchHalfX - 450
+			p.Y = clampInt(p.Y, -GoalHalfY+350, GoalHalfY-350)
+			p.FacingX = -1000
+			p.FacingY = 0
+			return
+		}
+		if s.Phase == "shootout_live" {
+			if p.ActionTick > 0 {
+				progressPlayerAction(s, p)
+			}
+			return
+		}
+		autoDur := scaledFrames(SetPieceAuto, s.Options.GameSpeed)
+		grace := scaledFrames(8, s.Options.GameSpeed)
+		if s.Frame < s.PhaseUntil-autoDur+grace {
+			movePlayer(s, p, 0, 0, false)
+			return
+		}
+		if p.ActionTick < 0 && p.Action == "shot" {
+			if input.Buttons&BtnShoot != 0 {
+				if p.Charge < MaxCharge {
+					p.Charge++
+				}
+				return
+			}
+			s.Phase = "shootout_live"
+			s.PhaseUntil = s.Frame + scaledFrames(ShootoutLiveLimit, s.Options.GameSpeed)
+			s.Shootout.ShotLaunched = true
+			startKickAction(s, p, "shot", 1000, input.MoveY)
+			progressPlayerAction(s, p)
+			return
+		}
+		if pressed&BtnShoot != 0 {
+			p.Action = "shot"
+			p.ActionTick = -1
+			p.Charge = 12
+			return
+		}
+		if pressed&(BtnPass|BtnThrough|BtnLoft) != 0 {
+			s.Phase = "shootout_live"
+			s.PhaseUntil = s.Frame + scaledFrames(ShootoutLiveLimit, s.Options.GameSpeed)
+			s.Shootout.ShotLaunched = true
+			p.Charge = 26
+			startKickAction(s, p, "shot", 1000, input.MoveY)
+			progressPlayerAction(s, p)
+			return
+		}
+		return
 	}
 
 	if s.Phase == "penalty" {
@@ -630,7 +797,9 @@ func applySeatInput(s *State, seat int, input Input, prevButtons int) {
 			p.FacingY = 0
 			return
 		}
-		if s.Frame < s.PhaseUntil-SetPieceAuto+15 {
+		autoDur := scaledFrames(SetPieceAuto, s.Options.GameSpeed)
+		grace := scaledFrames(15, s.Options.GameSpeed)
+		if s.Frame < s.PhaseUntil-autoDur+grace {
 			movePlayer(s, p, 0, 0, false)
 			return
 		}
@@ -665,12 +834,78 @@ func applySeatInput(s *State, seat int, input Input, prevButtons int) {
 	}
 
 	if s.Phase == "kickoff" || s.Phase == "throw_in" || s.Phase == "corner" || s.Phase == "goal_kick" || s.Phase == "free_kick" {
+		if (s.Phase == "throw_in" || s.Phase == "corner") && !s.SetPieceReady {
+			if s.SetPieceSide == seat {
+				return
+			}
+			movePlayer(s, p, input.MoveX, input.MoveY, input.Buttons&BtnSprint != 0)
+			enforceSetPieceDistance(s, p)
+			return
+		}
 		if s.SetPieceSide != seat {
 			movePlayer(s, p, input.MoveX, input.MoveY, input.Buttons&BtnSprint != 0)
 			enforceSetPieceDistance(s, p)
 			return
 		}
-		if s.Phase != "kickoff" && s.Frame < s.PhaseUntil-SetPieceAuto+15 {
+		if s.Phase == "throw_in" {
+			if input.MoveX != 0 || input.MoveY != 0 {
+				inY := input.MoveY
+				if s.SetPieceY > 0 && inY > -200 {
+					inY = -200
+				} else if s.SetPieceY < 0 && inY < 200 {
+					inY = 200
+				}
+				fx, fy := scaledVector(input.MoveX, inY, 1000)
+				if fx != 0 || fy != 0 {
+					p.FacingX = fx
+					p.FacingY = fy
+				}
+			}
+			if pressed&(BtnPass|BtnThrough|BtnLoft|BtnShoot) != 0 {
+				aimX, aimY := input.MoveX, input.MoveY
+				if aimX == 0 && aimY == 0 {
+					aimX, aimY = p.FacingX, p.FacingY
+				}
+				s.Phase = "play"
+				s.PhaseUntil = 0
+				startKickAction(s, p, "throw_in", aimX, aimY)
+				progressPlayerAction(s, p)
+				return
+			}
+			movePlayer(s, p, 0, 0, false)
+			return
+		}
+		if s.Phase == "corner" {
+			if input.MoveX != 0 || input.MoveY != 0 {
+				fx, fy := scaledVector(input.MoveX, input.MoveY, 1000)
+				if fx != 0 || fy != 0 {
+					p.FacingX = fx
+					p.FacingY = fy
+				}
+			}
+			if pressed&(BtnPass|BtnThrough|BtnLoft|BtnShoot) != 0 {
+				aimX, aimY := input.MoveX, input.MoveY
+				if aimX == 0 && aimY == 0 {
+					aimX, aimY = p.FacingX, p.FacingY
+				}
+				s.Phase = "play"
+				s.PhaseUntil = 0
+				kind := "loft"
+				if pressed&BtnPass != 0 {
+					kind = "pass"
+				} else if pressed&BtnThrough != 0 {
+					kind = "through"
+				}
+				startKickAction(s, p, kind, aimX, aimY)
+				progressPlayerAction(s, p)
+				return
+			}
+			movePlayer(s, p, 0, 0, false)
+			return
+		}
+		autoDur := scaledFrames(SetPieceAuto, s.Options.GameSpeed)
+		grace := scaledFrames(15, s.Options.GameSpeed)
+		if s.Phase != "kickoff" && s.Frame < s.PhaseUntil-autoDur+grace {
 			movePlayer(s, p, 0, 0, false)
 			return
 		}
@@ -853,7 +1088,17 @@ func progressPlayerAction(s *State, p *Player) {
 		p.Y = clampInt(p.Y+p.VY, -PitchHalfY, PitchHalfY)
 	} else if p.Action == "dive" {
 		if p.ActionTick <= 16 {
-			diveSpeed := 248 - p.ActionTick*7
+			diveBase := 204
+			switch s.Options.Difficulty {
+			case "easy":
+				diveBase = 148
+			case "hard":
+				diveBase = 242
+			}
+			diveSpeed := diveBase - p.ActionTick*7
+			if diveSpeed < 20 {
+				diveSpeed = 20
+			}
 			p.VX = approachInt(p.VX, 0, AccelStep)
 			p.VY = p.DiveDir * diveSpeed
 		} else {
@@ -864,6 +1109,12 @@ func progressPlayerAction(s *State, p *Player) {
 		p.Y = clampInt(p.Y+p.VY, -PenaltyBoxHalfY+400, PenaltyBoxHalfY-400)
 		p.FacingX = s.AttackDir[p.Side] * 1000
 		p.FacingY = 0
+	} else if p.Action == "throw_in" {
+		p.VX = 0
+		p.VY = 0
+		if p.ActionTick == contactTick {
+			executeKick(s, p)
+		}
 	} else {
 		p.VX = approachInt(p.VX, 0, AccelStep)
 		p.VY = approachInt(p.VY, 0, AccelStep)
@@ -901,21 +1152,31 @@ func movePlayer(s *State, p *Player, moveX, moveY int, sprint bool) {
 		maxSpeed = ChargeSpeed
 		sprint = false
 	}
+	if p.Exhausted {
+		maxSpeed = maxSpeed * 82 / 100
+	}
 	targetSpeed := maxSpeed
 	moving := moveX != 0 || moveY != 0
-	if sprint && moving && p.Stamina > 0 {
+	tryingSprint := sprint && moving
+	if tryingSprint && !p.Exhausted && p.Stamina > 0 {
 		if p.Stamina >= 120 {
 			targetSpeed = sprintSpeed
 		} else {
 			targetSpeed = maxSpeed + (sprintSpeed-maxSpeed)*p.Stamina/120
 		}
-		p.Stamina = clampInt(p.Stamina-3, 0, MaxStamina)
-	} else {
-		recover := 2
+		p.Stamina = clampInt(p.Stamina-5, 0, MaxStamina)
+		if p.Stamina == 0 {
+			p.Exhausted = true
+		}
+	} else if !tryingSprint {
+		recover := 1
 		if !moving {
 			recover = 3
 		}
 		p.Stamina = clampInt(p.Stamina+recover, 0, MaxStamina)
+		if p.Exhausted && p.Stamina >= StaminaRecoverClear {
+			p.Exhausted = false
+		}
 	}
 	var targetVX, targetVY int
 	if moving {

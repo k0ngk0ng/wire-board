@@ -164,7 +164,8 @@ func onTimer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 	if err != nil {
 		return match, err
 	}
-	targetFrame := (ctx.Now.UnixMilli() - state.BaseAt) * engine.FPS / 1000
+	effFPS := int64(engine.EffectiveFPS(state.World.Options))
+	targetFrame := (ctx.Now.UnixMilli() - state.BaseAt) * effFPS / 1000
 	if targetFrame <= state.World.Frame {
 		return match, nil
 	}
