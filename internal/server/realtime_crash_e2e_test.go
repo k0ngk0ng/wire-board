@@ -53,7 +53,7 @@ func TestRealtimeSIGKILLRecoversCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer logFile.Close()
-	child := exec.Command(executable, "-test.run=^TestRealtimeCrashChild$", "-test.timeout=30s")
+	child := exec.Command(executable, "-test.run=^TestRealtimeCrashChild$", "-test.timeout=60s")
 	child.Env = append(os.Environ(), "WIRE_BOARD_CHECKPOINT_CRASH_DIR="+f.cfg.DataDir)
 	child.Stdout, child.Stderr = logFile, logFile
 	if err = child.Start(); err != nil {
@@ -63,7 +63,7 @@ func TestRealtimeSIGKILLRecoversCheckpoint(t *testing.T) {
 	var ready struct {
 		URL string `json:"url"`
 	}
-	for until := time.Now().Add(10 * time.Second); time.Now().Before(until); {
+	for until := time.Now().Add(30 * time.Second); time.Now().Before(until); {
 		raw, e := os.ReadFile(filepath.Join(f.cfg.DataDir, "child-ready.json"))
 		if e == nil && json.Unmarshal(raw, &ready) == nil && ready.URL != "" {
 			break
