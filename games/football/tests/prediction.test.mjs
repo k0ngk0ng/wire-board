@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BTN_PASS, BTN_SHOOT, BTN_SPRINT, InputChannel, NEUTRAL_INPUT, isReleaseAction } from "../web/input.ts";
 import { EventCursor, FootballPredictor } from "../web/prediction.ts";
-import { buildCueWavs, CUE_NAMES } from "../web/audio.ts";
+import { buildCueDataUrls, buildCueWavs, CUE_NAMES, FootballAudio } from "../web/audio.ts";
 
 function sampleView(overrides = {}) {
   return {
@@ -182,12 +182,98 @@ test("event cursor deduplicates replayed snapshots and resets on epoch change", 
   assert.equal(recovered.length, 0);
 });
 
-test("procedural football audio synthesizes valid riff wave buffers for all cues", () => {
+test("procedural football audio synthesizes valid riff wave buffers and CSP-safe inline data urls for all cues", async () => {
   const wavs = buildCueWavs();
+  const dataUrls = buildCueDataUrls();
+  const inlinePattern = /^data:audio\/wav;base64,[A-Za-z0-9+/=]+$/;
   for (const name of CUE_NAMES) {
     const bytes = wavs[name];
     assert.ok(bytes instanceof Uint8Array && bytes.length > 100, `missing wav for ${name}`);
     assert.equal(String.fromCharCode(...bytes.subarray(0, 4)), "RIFF");
     assert.equal(String.fromCharCode(...bytes.subarray(8, 12)), "WAVE");
+    const url = dataUrls[name];
+    assert.match(url, inlinePattern, `expected inline base64 data url for ${name} to satisfy CSP`);
+    assert.ok(url.length <= 2_800_000, `data url too large for ${name}: ${url.length}`);
   }
+
+  const prepareCalls = [];
+  const transientCalls = [];
+  const loopCalls = [];
+  let stopped = false;
+  const port = {
+    prepare: async sources => {
+      prepareCalls.push(sources);
+      return true;
+    },
+    transient: async (key, sources, options) => {
+      transientCalls.push({ key, sources, options });
+      return true;
+    },
+    loop: async (key, sources, options) => {
+      loopCalls.push({ key, sources, options });
+      return true;
+    },
+    stopLoop: () => {},
+    stop: () => {
+      stopped = true;
+    },
+  };
+  const audio = new FootballAudio(port);
+  await audio.prepare();
+  assert.ok(prepareCalls.length >= 1, "expected prepare called");
+  assert.ok(prepareCalls.every(list => list.length > 0 && list.length <= 8), "prepare batch must stay <= 8 per platform contract");
+  audio.startAmbience();
+  assert.equal(loopCalls.length, 1);
+  assert.match(loopCalls[0].sources[0], inlinePattern);
+  audio.play("shot", "e:1");
+  audio.play("yellow_card", "e:2");
+  audio.play("red_card", "e:3");
+  audio.play("goal", "e:4");
+  assert.equal(transientCalls.length, 4);
+  assert.ok(transientCalls.every(call => inlinePattern.test(call.sources[0])));
+  audio.dispose();
+  assert.equal(stopped, true);
+});
+
+test("input channel coalesces pure movement floods under network latency while prioritizing button edges", async () => {
+  const pendingResolvers = [];
+  const sent = [];
+  const channel = new InputChannel(action => {
+    sent.push(action);
+    return new Promise(resolve => pendingResolvers.push(resolve));
+  }, () => {});
+  channel.update({ identity: "r1:epoch-1:0:u0", epoch: "epoch-1", receivedSeq: 0, enabled: true, window: 6 });
+
+  channel.push({ moveX: 200, moveY: 0, buttons: 0, cancel: false });
+  channel.push({ moveX: 400, moveY: 0, buttons: 0, cancel: false });
+  channel.push({ moveX: 600, moveY: 0, buttons: 0, cancel: false });
+  channel.push({ moveX: 800, moveY: 0, buttons: 0, cancel: false });
+  channel.push({ moveX: 1000, moveY: 0, buttons: 0, cancel: false });
+  assert.equal(sent.length, 2, `expected pure movement to coalesce while 2 packets in flight, got ${sent.length}`);
+
+  channel.push({ moveX: 1000, moveY: 0, buttons: BTN_SHOOT, cancel: false });
+  assert.equal(sent.length, 3, "expected button press edge to dispatch immediately without waiting behind move jitter");
+  assert.equal(sent[2].buttons, BTN_SHOOT);
+
+  while (pendingResolvers.length > 0) {
+    pendingResolvers.shift()();
+    await Promise.resolve();
+  }
+  assert.ok(sent.some(a => a.moveX === 1000), "expected latest movement vector preserved");
+});
+
+test("football predictor extrapolates remote players and loose ball smoothly across network jitter windows", () => {
+  const predictor = new FootballPredictor();
+  predictor.sync(sampleView({
+    options: { format: "11v11", matchSeconds: 180, gameSpeed: 100, stadium: "day", difficulty: "normal", overtime: "draw" },
+    players: [
+      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 100, vy: 0, facingX: 1000, facingY: 0, action: "run", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+    ],
+    ball: { x: 2000, y: 0, z: 110, vx: 500, vy: 0, vz: 0, owner: -1, lastTouch: 0, lastTouchSide: 0, controlLockPlayer: -1, controlLockUntil: 0, passTarget: -1, passTargetX: 0, passTargetY: 0, passKind: "", passFrom: -1 },
+  }), 0);
+
+  const jittered = predictor.sample(120, 0);
+  assert.ok(jittered.players[1].x >= 10600, `expected remote extrapolation >= 6 frames during 120ms jitter, got x=${jittered.players[1].x}`);
+  assert.ok(jittered.ball.x >= 4600, `expected loose ball extrapolation across jitter window, got x=${jittered.ball.x}`);
 });

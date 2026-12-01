@@ -19,6 +19,11 @@ type Card struct {
 	Orient         string `json:"orient,omitempty"`
 	BonusCount     int    `json:"bonusCount,omitempty"`
 	SacrificeColor int    `json:"sacrificeColor,omitempty"`
+	PokemonID      string `json:"pokemonId,omitempty"`
+	PokemonName    string `json:"pokemonName,omitempty"`
+	Rarity         string `json:"rarity,omitempty"`
+	EvolvesTo      string `json:"evolvesTo,omitempty"`
+	EvolveCost     []int  `json:"evolveCost,omitempty"`
 	ID             int    `json:"id"`
 	Tier           int    `json:"tier"`
 	Points         int    `json:"points"`
@@ -32,6 +37,8 @@ type Noble struct {
 type GemPlayer struct {
 	TradingPosts []int   `json:"tradingPosts,omitempty"`
 	Eliminated   bool    `json:"eliminated,omitempty"`
+	Evolutions   int     `json:"evolutions,omitempty"`
+	Evolved      []Card  `json:"evolved,omitempty"`
 	Tokens       []int   `json:"tokens"`
 	Bonus        []int   `json:"bonus"`
 	Reserved     []Card  `json:"reserved"`
@@ -204,7 +211,7 @@ func (s *State) applySplendorStep(a Action) error {
 			p.Tokens[i] -= n
 			g.Bank[i] += n
 		}
-		s.Log = append(s.Log, fmt.Sprintf("玩家 %d 归还了 %s（持有 %d / 10 枚）", s.Turn+1, splendorGemSummary(a.Tokens), sum(p.Tokens)))
+		s.Log = append(s.Log, fmt.Sprintf("玩家 %d 归还了 %s（持有 %d / 10 枚）", s.Turn+1, splendorTokenSummary(g.Options.Pokemon, a.Tokens), sum(p.Tokens)))
 		s.recordSplendorTokens("return", a.Tokens)
 		s.gemAfter()
 		return nil
@@ -258,7 +265,7 @@ func (s *State) applySplendorStep(a Action) error {
 			p.Tokens[i] += n
 			g.Bank[i] -= n
 		}
-		s.Log = append(s.Log, fmt.Sprintf("玩家 %d 拿取了 %s（共 %d 枚）", s.Turn+1, splendorGemSummary(a.Tokens), total))
+		s.Log = append(s.Log, fmt.Sprintf("玩家 %d 拿取了 %s（共 %d 枚）", s.Turn+1, splendorTokenSummary(g.Options.Pokemon, a.Tokens), total))
 		s.recordSplendorTokens("take", a.Tokens)
 		if twos == 1 && p.hasPost(GemPostExtraToken) {
 			for color, n := range a.Tokens {
@@ -314,6 +321,9 @@ func (s *State) applySplendorStep(a Action) error {
 				return errors.New("卡牌已不在此处")
 			}
 		}
+		if a.Type == "reserve" && g.Options.Pokemon && c.gemPokemonUnreservable() {
+			return errors.New("稀有和传说宝可梦不能预留")
+		}
 		if !g.gemCardAccessible(c.ID, s.Turn) {
 			return errors.New("该卡牌由对手的要塞占据")
 		}
@@ -335,33 +345,54 @@ func (s *State) applySplendorStep(a Action) error {
 				source = "预留区"
 			}
 			payment := "无需支付宝石"
+			if g.Options.Pokemon {
+				payment = "无需支付精灵球"
+			}
 			if sum(pay) > 0 {
-				payment = "支付 " + splendorGemSummary(pay)
+				payment = "支付 " + splendorTokenSummary(g.Options.Pokemon, pay)
 			}
 			bonus := ""
 			if c.gemBonus() > 0 {
-				bonus = fmt.Sprintf("；永久%s +%d", splendorGemNames[c.Color], c.gemBonus())
+				colorName := splendorGemNames[c.Color]
+				if g.Options.Pokemon {
+					colorName = splendorPokemonBallNames[c.Color]
+				}
+				bonus = fmt.Sprintf("；永久%s +%d", colorName, c.gemBonus())
 			}
 			if len(discard) > 0 {
 				payment += fmt.Sprintf("；弃置发展卡×%d", len(discard))
 			}
-			detail = fmt.Sprintf("从%s购买了 %s；%s%s，当前 %d 分", source, splendorCardSummary(c), payment, bonus, p.Score)
+			verb := "购买"
+			if g.Options.Pokemon {
+				verb = "收服"
+			}
+			detail = fmt.Sprintf("从%s%s了 %s；%s%s，当前 %d 分", source, verb, splendorCardSummaryFor(g.Options.Pokemon, c), payment, bonus, p.Score)
 		} else {
-			// A blind reservation must never include the drawn card's identity,
-			// color, points or cost in the shared log.
 			if idx == -1 {
-				detail = fmt.Sprintf("从 %d 级牌堆盲预留了 1 张发展卡", c.Tier)
+				if g.Options.Pokemon {
+					detail = fmt.Sprintf("从 %d 级宝可梦牌堆盲预留了 1 张", c.Tier)
+				} else {
+					detail = fmt.Sprintf("从 %d 级牌堆盲预留了 1 张发展卡", c.Tier)
+				}
 			} else {
-				detail = "从市场预留了 " + splendorCardSummary(c)
+				detail = "从市场预留了 " + splendorCardSummaryFor(g.Options.Pokemon, c)
 			}
 			p.Reserved = append(p.Reserved, c)
 			if g.Bank[5] > 0 {
 				g.Bank[5]--
 				p.Tokens[5]++
 				s.recordSplendorTokens("gold", []int{0, 0, 0, 0, 0, 1})
-				detail += "；获得黄金×1"
+				if g.Options.Pokemon {
+					detail += "；获得大师球×1"
+				} else {
+					detail += "；获得黄金×1"
+				}
 			} else {
-				detail += "；黄金已空，未获得黄金"
+				if g.Options.Pokemon {
+					detail += "；大师球已空，未获得大师球"
+				} else {
+					detail += "；黄金已空，未获得黄金"
+				}
 			}
 		}
 		event := SplendorCardEvent{Action: a.Type, Source: "market", Tier: c.Tier, Orient: c.Orient != "", Slot: idx, Card: &c}
@@ -424,6 +455,14 @@ func eligible(p *GemPlayer, n Noble) bool {
 func (s *State) gemAfter() {
 	g := s.Splendor
 	p := &g.Players[s.Turn]
+	if g.Options.Pokemon {
+		if len(s.gemEvolveChoices()) > 0 {
+			s.Phase = "gem_evolve"
+			return
+		}
+		s.gemNext()
+		return
+	}
 	if g.Options.Cities {
 		s.gemTradingPostCheck()
 		return
@@ -450,7 +489,11 @@ func (s *State) gemAfter() {
 }
 func (s *State) gemNext() {
 	g := s.Splendor
-	trigger := !g.Players[s.Turn].Eliminated && g.Players[s.Turn].Score >= 15
+	winScore := 15
+	if g.Options.Pokemon {
+		winScore = gemPokemonWinScore
+	}
+	trigger := !g.Players[s.Turn].Eliminated && g.Players[s.Turn].Score >= winScore
 	if g.Options.Cities {
 		trigger = s.gemCityTrigger()
 	}
@@ -479,16 +522,25 @@ func (s *State) gemNext() {
 		if g.LastRound {
 			s.Finished = true
 			s.Phase = "finished"
-			best, cards := -1, 999
+			best, bestEvo, cards := -1, -1, 999
 			for i, p := range g.Players {
 				if p.Eliminated || (g.Options.Cities && len(g.gemCitiesFor(p)) == 0) {
 					continue
 				}
-				if p.Score > best || (p.Score == best && len(p.Cards) < cards) {
+				evo := 0
+				if g.Options.Pokemon {
+					evo = p.Evolutions
+				}
+				better := p.Score > best ||
+					(p.Score == best && evo > bestEvo) ||
+					(p.Score == best && evo == bestEvo && len(p.Cards) < cards)
+				tied := p.Score == best && evo == bestEvo && len(p.Cards) == cards
+				if better {
 					best = p.Score
+					bestEvo = evo
 					cards = len(p.Cards)
 					s.Winners = []int{i}
-				} else if p.Score == best && len(p.Cards) == cards {
+				} else if tied {
 					s.Winners = append(s.Winners, i)
 				}
 			}
@@ -545,11 +597,14 @@ func (s *State) gemHasMove() bool {
 	}
 	if len(p.Reserved) < 3 {
 		for i := range g.Decks {
+			if g.Options.Pokemon && i >= 3 {
+				continue
+			}
 			if len(g.Decks[i]) > 0 {
 				return true
 			}
 			for _, c := range g.Market[i] {
-				if c.ID > 0 && g.gemCardAccessible(c.ID, s.Turn) {
+				if c.ID > 0 && g.gemCardAccessible(c.ID, s.Turn) && (!g.Options.Pokemon || !c.gemPokemonUnreservable()) {
 					return true
 				}
 			}

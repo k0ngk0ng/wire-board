@@ -80,6 +80,9 @@ func (s *State) View(player int) map[string]any {
 		if s.Phase == "gem_conquest" {
 			g["conquestCard"] = s.gemConquestCard()
 		}
+		if s.Phase == "gem_evolve" {
+			g["evolveChoices"] = s.gemEvolveChoices()
+		}
 	}
 	remaining := make([]int, len(s.Splendor.Decks))
 	for i, deck := range s.Splendor.Decks {

@@ -96,6 +96,7 @@ func assertModernComponents(t *testing.T, state *game.State, initial []int) {
 	for _, p := range g.Players {
 		add(p.Cards)
 		add(p.Reserved)
+		add(p.Evolved)
 		bonus := make([]int, 5)
 		points := 3 * len(p.Nobles)
 		for _, c := range p.Cards {
@@ -126,6 +127,8 @@ func assertModernComponents(t *testing.T, state *game.State, initial []int) {
 	want := 90
 	if g.Options.Orient {
 		want = 120
+	} else if g.Options.Pokemon {
+		want = 100
 	}
 	if len(cards) != want || !slices.Equal(tokens, initial) {
 		t.Fatal("component loss", len(cards), tokens, initial)

@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { BTN_LOFT, BTN_PASS, BTN_SHOOT, BTN_SPRINT, BTN_SWITCH, BTN_THROUGH } from "./input";
 
 type TouchControlsProps = {
@@ -18,12 +18,25 @@ const ACTIONS = [
   { id: "loft", offense: "长传", defense: "铲球", keeper: "大脚", bit: BTN_LOFT, tone: "loft" },
 ] as const;
 
-export function TouchControls({ disabled, defending, keeperHolding, onMove, onButtons }: TouchControlsProps) {
+export const TouchControls = memo(function TouchControls({
+  disabled,
+  defending,
+  keeperHolding,
+  onMove,
+  onButtons,
+}: TouchControlsProps) {
   const padRef = useRef<HTMLDivElement>(null);
   const padPointer = useRef<number | null>(null);
+  const lastMove = useRef({ x: 0, y: 0 });
   const heldButtons = useRef(new Map<number, number>());
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const [activeMask, setActiveMask] = useState(0);
+
+  const emitMove = (x: number, y: number) => {
+    if (lastMove.current.x === x && lastMove.current.y === y) return;
+    lastMove.current = { x, y };
+    onMove(x, y);
+  };
 
   const emitButtons = (cancel: boolean) => {
     let mask = 0;
@@ -45,7 +58,7 @@ export function TouchControls({ disabled, defending, keeperHolding, onMove, onBu
     const dead = radius * 0.22;
     if (dist <= dead) {
       setKnob({ x: 0, y: 0 });
-      onMove(0, 0);
+      emitMove(0, 0);
       return;
     }
     const clamped = Math.min(dist, radius);
@@ -53,7 +66,9 @@ export function TouchControls({ disabled, defending, keeperHolding, onMove, onBu
     const ny = (dy / dist) * (clamped / radius);
     const travel = radius * 0.62;
     setKnob({ x: nx * travel, y: ny * travel });
-    onMove(Math.round(nx * 1000), Math.round(ny * 1000));
+    const qx = Math.max(-1000, Math.min(1000, Math.round((nx * 1000) / 50) * 50));
+    const qy = Math.max(-1000, Math.min(1000, Math.round((ny * 1000) / 50) * 50));
+    emitMove(qx, qy);
   };
 
   const onPadDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -74,7 +89,7 @@ export function TouchControls({ disabled, defending, keeperHolding, onMove, onBu
     if (padPointer.current !== event.pointerId) return;
     padPointer.current = null;
     setKnob({ x: 0, y: 0 });
-    onMove(0, 0);
+    emitMove(0, 0);
   };
 
   const onActionDown = (bit: number) => (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -134,4 +149,4 @@ export function TouchControls({ disabled, defending, keeperHolding, onMove, onBu
       </div>
     </div>
   );
-}
+});

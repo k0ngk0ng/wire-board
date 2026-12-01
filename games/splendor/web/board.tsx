@@ -16,6 +16,8 @@ import { SplendorMarket } from "./splendor-market";
 import { extraNobleName, nobleArtwork } from "./splendor-nobles";
 import { OrientCard } from "./splendor-orient-card";
 import { gemCanBuy, gemNames } from "./splendor-orient-state";
+import { PokeBallIcon, PokemonCard, SplendorPokemonCourt } from "./splendor-pokemon-art";
+import { pokemonBallNames, pokemonCanBuy, pokemonColors } from "./splendor-pokemon-state";
 import { SplendorPurchase } from "./splendor-purchase";
 import { SplendorTokenAnimation } from "./splendor-token-animation";
 export const gemDisplayOrder = [1, 2, 0, 4, 3, 5];
@@ -45,7 +47,9 @@ export function Gemstone({
     </svg>
   );
 }
-export function Cost({ cost }: { cost: number[] }) {
+export function Cost({ cost, pokemon = false }: { cost: number[]; pokemon?: boolean }) {
+  const palette = pokemon ? pokemonColors : gemColors;
+  const labels = pokemon ? pokemonBallNames : gemNames;
   return (
     <div className="costs">
       {cost.map(
@@ -55,10 +59,10 @@ export function Cost({ cost }: { cost: number[] }) {
               className={`cost color-${i}`}
               key={i}
               style={{
-                background: gemColors[i],
+                background: palette[i],
                 color: i === 1 ? "#46443a" : "white",
               }}
-              title={gemNames[i]}
+              title={labels[i]}
             >
               {n}
             </span>
@@ -79,6 +83,16 @@ export function DevCard({
   affordable?: boolean;
 }) {
   const assets = useContext(AssetsContext);
+  if (card.pokemonId) {
+    return (
+      <PokemonCard
+        card={card}
+        onClick={onClick}
+        selected={selected}
+        affordable={affordable}
+      />
+    );
+  }
   if (card.orient)
     return (
       <OrientCard
@@ -199,12 +213,17 @@ export function SplendorBoard({
       score: 0,
     },
     mine = !room.spectating && g.turn === room.you && !g.finished;
+  const isPokemon = Boolean(s.options?.pokemon);
+  const tokenNames = isPokemon ? pokemonBallNames : gemNames;
+  const tokenPalette = isPokemon ? pokemonColors : gemColors;
+  const renderIcon = (color: number, size = 23) =>
+    isPokemon ? <PokeBallIcon color={color} size={size} /> : <Gemstone color={color} size={size} />;
   const canAfford = (card: Card) =>
     mine &&
     g.phase === "turn" &&
     room.status === "playing" &&
     (!s.strongholds?.[card.id] || s.strongholds[card.id].player === room.you) &&
-    gemCanBuy(p, card);
+    (isPokemon ? pokemonCanBuy(p, card) : gemCanBuy(p, card));
   const [tokens, setTokens] = useState<number[]>(Array(6).fill(0));
   const [selected, setSelected] = useState<Card>();
   const [blindTier, setBlindTier] = useState<number>();
@@ -226,8 +245,8 @@ export function SplendorBoard({
   const taking = mine && g.phase === "turn",
     discard = mine && g.phase === "discard";
   return (
-    <div className={`splendor-board ${s.options?.orient ? "has-orient" : ""}`}>
-      <h2 className="sr-only">璀璨宝石游戏桌面</h2>
+    <div className={`splendor-board ${s.options?.orient ? "has-orient" : ""} ${isPokemon ? "is-pokemon" : ""}`}>
+      <h2 className="sr-only">{isPokemon ? "璀璨宝石：宝可梦扩展包游戏桌面" : "璀璨宝石游戏桌面"}</h2>
       <SplendorFullscreenPlayers room={room} />
       <div className="splendor-table">
       <SplendorMarket
@@ -246,7 +265,19 @@ export function SplendorBoard({
       />
       <aside className="splendor-sidebar">
       <div className="splendor-court">
-      {s.options?.cities ? (
+      {isPokemon ? (
+        <SplendorPokemonCourt
+          room={room}
+          renderCard={(c) => (
+            <DevCard
+              card={c}
+              affordable={canAfford(c)}
+              selected={selected?.id === c.id}
+              onClick={() => selectCard(c)}
+            />
+          )}
+        />
+      ) : s.options?.cities ? (
         <SplendorCities
           room={room}
           assets={assets}
@@ -284,13 +315,13 @@ export function SplendorBoard({
         renderCard={(card, onClick) => (
           <DevCard card={card} onClick={onClick} />
         )}
-        renderCost={(cost) => <Cost cost={cost} />}
-        renderGem={(color) => <Gemstone color={color} />}
+        renderCost={(cost) => <Cost cost={cost} pokemon={isPokemon} />}
+        renderGem={(color) => renderIcon(color, 23)}
       />
       </div>
       <div className="gem-bank">
         <div className="section-line">
-          <h3>公共宝石</h3>
+          <h3>{isPokemon ? "精灵球补给" : "公共宝石"}</h3>
           <small>三种各一枚，或同色两枚（该堆至少四枚）</small>
         </div>
         <div className="token-row">
@@ -309,21 +340,21 @@ export function SplendorBoard({
                     ),
                   )
                 }
-                aria-label={`拿取${gemNames[i]}，供应 ${n}，已选 ${tokens[i]}`}
+                aria-label={`拿取${tokenNames[i]}，供应 ${n}，已选 ${tokens[i]}`}
               >
                 <span
                   className={`token color-${i}`}
                   style={
                     {
-                      "--gem": gemColors[i],
+                      "--gem": tokenPalette[i],
                       backgroundPosition: `${i * 20}% 0`,
                     } as React.CSSProperties
                   }
                 >
-                  <Gemstone color={i} size={31} />
+                  {renderIcon(i, isPokemon ? 46 : 31)}
                 </span>
                 <b>{n}</b>
-                <small>{gemNames[i]}</small>
+                <small>{tokenNames[i]}</small>
                 {tokens[i] > 0 && (
                   <span className="token-picked">+{tokens[i]}</span>
                 )}
@@ -349,7 +380,7 @@ export function SplendorBoard({
             disabled={!taking || busy || tokens.every((n) => n === 0)}
             onClick={() => void act({ type: "take", tokens })}
           >
-            拿取宝石
+            {isPokemon ? "拿取精灵球" : "拿取宝石"}
             <Check size={16} />
           </button>
         </div>
@@ -357,20 +388,21 @@ export function SplendorBoard({
       {!room.spectating && (
         <div className="personal-area">
           <div className="section-line">
-            <h3>你的商会</h3>
+            <h3>{isPokemon ? "你的队伍" : "你的商会"}</h3>
             <button
               className="subtle"
               onClick={() => setCollection(!collection)}
             >
-              发展卡 {p.cards.length}
-              {!s.options?.cities && ` · 贵族 ${p.nobles.length}`}
+              {isPokemon
+                ? `宝可梦 ${p.cards.length} · 进化 ${p.evolutions ?? 0}`
+                : `发展卡 ${p.cards.length}${!s.options?.cities ? ` · 贵族 ${p.nobles.length}` : ""}`}
               <ChevronRight size={15} />
             </button>
           </div>
-          <div className="splendor-wallet" aria-label="你的宝石与永久折扣" data-fullscreen-protected>
+          <div className="splendor-wallet" aria-label={isPokemon ? "你的精灵球与永久折扣" : "你的宝石与永久折扣"} data-fullscreen-protected>
             <div className="wallet-caption">
               <span>
-                我的宝石 <small>永久折扣 / 手持筹码</small>
+                {isPokemon ? "我的精灵球" : "我的宝石"} <small>永久折扣 / 手持筹码</small>
               </span>
               <b>{p.tokens.reduce((sum, n) => sum + n, 0)} / 10</b>
             </div>
@@ -381,17 +413,17 @@ export function SplendorBoard({
                   className={`wallet-gem color-${i}`}
                   style={
                     {
-                      "--gem": gemColors[i],
-                      "--ink": i === 1 || i === 5 ? "#332d20" : "#fff",
+                      "--gem": tokenPalette[i],
+                      "--ink": i === 1 || (!isPokemon && i === 5) ? "#332d20" : "#fff",
                     } as React.CSSProperties
                   }
                 >
-                  <Gemstone color={i} size={24} />
+                  {renderIcon(i, 24)}
                   <div className="wallet-counts">
                     {i < 5 && (
                       <span
                         className={`wallet-discount ${p.bonus[i] ? "" : "empty"}`}
-                        title={`${gemNames[i]}永久折扣 ${p.bonus[i]}`}
+                        title={`${tokenNames[i]}永久折扣 ${p.bonus[i]}`}
                       >
                         <span
                           aria-hidden="true"
@@ -403,7 +435,7 @@ export function SplendorBoard({
                     )}
                     <span
                       className="wallet-held"
-                      title={`${gemNames[i]}筹码 ${p.tokens[i]}`}
+                      title={`${tokenNames[i]}筹码 ${p.tokens[i]}`}
                     >
                       <strong>{p.tokens[i]}</strong>
                       <span
@@ -420,7 +452,7 @@ export function SplendorBoard({
           </div>
           <div className="reserved">
             <span>
-              预留卡 <b>{p.reserved?.length || 0}/3</b>
+              {isPokemon ? "预留宝可梦" : "预留卡"} <b>{p.reserved?.length || 0}/3</b>
             </span>
             {p.reserved?.length ? (
               p.reserved.map((c) => (
@@ -433,7 +465,7 @@ export function SplendorBoard({
                 />
               ))
             ) : (
-              <p>预留心仪的发展卡，也能获得一枚黄金。</p>
+              <p>{isPokemon ? "预留 1–3 级宝可梦，同时获得一枚大师球。" : "预留心仪的发展卡，也能获得一枚黄金。"}</p>
             )}
           </div>
           {collection && (
@@ -441,7 +473,7 @@ export function SplendorBoard({
               {p.cards.map((c) => (
                 <DevCard key={c.id} card={c} />
               ))}
-              {p.nobles.map((n) => (
+              {!isPokemon && p.nobles.map((n) => (
                 <NobleCard key={n.id} noble={n} eligible onClick={() => {}} />
               ))}
             </div>
@@ -458,10 +490,10 @@ export function SplendorBoard({
       {discard && (
         <section
           className={`discard-panel ${discardOpen ? "" : "is-collapsed"}`}
-          aria-label="归还宝石"
+          aria-label={isPokemon ? "归还精灵球" : "归还宝石"}
         >
           <header>
-            <h3>请归还 {p.tokens.reduce((a, b) => a + b, 0) - 10} 枚宝石</h3>
+            <h3>请归还 {p.tokens.reduce((a, b) => a + b, 0) - 10} 枚{isPokemon ? "精灵球" : "宝石"}</h3>
             <button
               className="subtle"
               aria-expanded={discardOpen}
@@ -473,17 +505,17 @@ export function SplendorBoard({
           </header>
           {discardOpen && (
             <div id="discard-controls">
-              <p>回合结束时最多持有 10 枚，包括黄金。</p>
+              <p>回合结束时最多持有 10 枚，包括{isPokemon ? "大师球" : "黄金"}。</p>
               <div className="discard-list">
                 {p.tokens.map((n, i) => (
                   <div key={i}>
-                    <Gemstone color={i} />
+                    {renderIcon(i, 23)}
                     <span>
-                      {gemNames[i]} · 持有 {n}
+                      {tokenNames[i]} · 持有 {n}
                     </span>
                     <button
                       className="icon-button"
-                      aria-label={`减少归还${gemNames[i]}`}
+                      aria-label={`减少归还${tokenNames[i]}`}
                       disabled={tokens[i] === 0}
                       onClick={() =>
                         setTokens(tokens.map((v, c) => (c === i ? v - 1 : v)))
@@ -494,7 +526,7 @@ export function SplendorBoard({
                     <b>{tokens[i]}</b>
                     <button
                       className="icon-button"
-                      aria-label={`增加归还${gemNames[i]}`}
+                      aria-label={`增加归还${tokenNames[i]}`}
                       disabled={tokens[i] >= n}
                       onClick={() =>
                         setTokens(tokens.map((v, c) => (c === i ? v + 1 : v)))
@@ -514,7 +546,7 @@ export function SplendorBoard({
                 }
                 onClick={() => void act({ type: "discard", tokens })}
               >
-                归还所选宝石
+                {isPokemon ? "归还所选精灵球" : "归还所选宝石"}
               </button>
             </div>
           )}
@@ -526,7 +558,7 @@ export function SplendorBoard({
           <Modal
             className="gem-blind-reserve"
             initialFocus="[data-splendor-confirm]:not(:disabled)"
-            title={`确认盲预留 · ${blindTier >= 3 ? "东方 " : ""}${(blindTier % 3) + 1} 级牌堆`}
+            title={`确认盲预留 · ${blindTier >= 3 ? "东方 " : ""}${(blindTier % 3) + 1} 级${isPokemon ? "宝可梦" : ""}牌堆`}
             dismissible={!busy}
             onClose={() => setBlindTier(undefined)}
           >
@@ -535,13 +567,17 @@ export function SplendorBoard({
                 ? s.remaining[blindTier] === 1
                   ? "牌堆只剩一张发展卡，查看后预留这一张。"
                   : `查看 ${blindTier >= 3 ? "东方 " : ""}${(blindTier % 3) + 1} 级牌堆顶部两张发展卡，选择一张预留，另一张放回牌堆底部。`
-                : `随机预留一张 ${blindTier >= 3 ? "东方 " : ""}${(blindTier % 3) + 1} 级发展卡，确认前无法查看牌面。`}
+                : `随机预留一张 ${blindTier >= 3 ? "东方 " : ""}${(blindTier % 3) + 1} 级${isPokemon ? "宝可梦" : "发展卡"}，确认前无法查看牌面。`}
               这会使用本回合的行动。
             </p>
             <p>
               {s.bank[5] > 0
-                ? "同时获得 1 枚黄金。如果持有宝石超过 10 枚，需要归还多出的宝石。"
-                : "公共供应区没有黄金，本次仅预留卡牌。"}
+                ? isPokemon
+                  ? "同时获得 1 枚大师球。如果持有精灵球超过 10 枚，需要归还多出的精灵球。"
+                  : "同时获得 1 枚黄金。如果持有宝石超过 10 枚，需要归还多出的宝石。"
+                : isPokemon
+                  ? "公共供应区没有大师球，本次仅预留宝可梦。"
+                  : "公共供应区没有黄金，本次仅预留卡牌。"}
             </p>
             <div className="form-grid">
               <button
@@ -583,7 +619,7 @@ export function SplendorBoard({
           renderCard={(card, onClick) => (
             <DevCard card={card} onClick={onClick} />
           )}
-          renderCost={(cost) => <Cost cost={cost} />}
+          renderCost={(cost) => <Cost cost={cost} pokemon={isPokemon} />}
         />
       )}
       {taking && s.canPass && (
@@ -606,8 +642,8 @@ export function SplendorBoard({
       <SplendorTokenAnimation
         room={room}
         assets={assets}
-        colors={gemColors}
-        renderGem={(color) => <Gemstone color={color} size={26} />}
+        colors={tokenPalette}
+        renderGem={(color) => renderIcon(color, isPokemon ? 34 : 26)}
       />
     </div>
   );

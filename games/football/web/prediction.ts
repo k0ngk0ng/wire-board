@@ -149,7 +149,7 @@ export class FootballPredictor {
     const ball = { ...base.ball };
     const controlled: [number, number] = [base.controlled[0], base.controlled[1]];
 
-    const remoteFrames = clampInt(dtFrames, 0, 3);
+    const remoteFrames = clampInt(dtFrames, 0, 8);
     for (const player of players) {
       if (player.sentOff) continue;
       if (seat >= 0 && seat < 2 && player.id === controlled[seat]) continue;
@@ -161,8 +161,8 @@ export class FootballPredictor {
 
     if (ball.owner === -1 && (base.phase === "play" || base.phase === "shootout_live")) {
       for (let f = 0; f < remoteFrames; f += 1) {
-        ball.x += ball.vx;
-        ball.y += ball.vy;
+        ball.x = clampInt(ball.x + ball.vx, -PITCH_HALF_X - 2400, PITCH_HALF_X + 2400);
+        ball.y = clampInt(ball.y + ball.vy, -PITCH_HALF_Y - 1200, PITCH_HALF_Y + 1200);
         ball.z += ball.vz;
         if (ball.z > BALL_RADIUS || ball.vz > 0) {
           ball.vz -= 18;

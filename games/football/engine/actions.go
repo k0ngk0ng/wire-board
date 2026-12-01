@@ -512,11 +512,13 @@ func triggerFoul(s *State, tackler, victim *Player, fromBehind, offBall bool) {
 	dogso := fromBehind && defendersCloser == 0 && absInt(victim.X-ownGoalX) < 34000
 
 	card := ""
+	secondYellow := false
 	if dogso {
 		card = "red"
 	} else if fromBehind || inBox || offBall || tackler.YellowCards >= 1 {
 		if tackler.YellowCards >= 1 {
 			card = "red"
+			secondYellow = true
 		} else {
 			card = "yellow"
 		}
@@ -527,7 +529,12 @@ func triggerFoul(s *State, tackler, victim *Player, fromBehind, offBall bool) {
 		s.Stats[tackler.Side].YellowCards++
 		emitEvent(s, "yellow_card", tackler.ID, tackler.Side, victim.X, victim.Y)
 	} else if card == "red" {
-		if activeOutfieldCount(s, tackler.Side) > 7 {
+		if secondYellow {
+			tackler.YellowCards++
+			s.Stats[tackler.Side].YellowCards++
+			emitEvent(s, "yellow_card", tackler.ID, tackler.Side, victim.X, victim.Y)
+		}
+		if activeOutfieldCount(s, tackler.Side) > 1 {
 			tackler.SentOff = true
 			if s.Controlled[tackler.Side] == tackler.ID {
 				switchPlayer(s, tackler.Side, false, 0, 0)
@@ -538,19 +545,47 @@ func triggerFoul(s *State, tackler, victim *Player, fromBehind, offBall bool) {
 	}
 
 	s.Phase = "foul"
-	s.PhaseUntil = s.Frame + scaledFrames(FoulPauseFrames, s.Options.GameSpeed)
+	pauseFrames := FoulPauseFrames
+	if card != "" {
+		pauseFrames = FoulCardPauseFrames
+	}
+	s.PhaseUntil = s.Frame + scaledFrames(pauseFrames, s.Options.GameSpeed)
 	s.FoulSpotX = clampInt(victim.X, -PitchHalfX+2000, PitchHalfX-2000)
 	s.FoulSpotY = clampInt(victim.Y, -PitchHalfY+2000, PitchHalfY-2000)
 	s.FoulSide = victim.Side
 	s.FoulActor = tackler.ID
-	s.FoulCard = card
+	if secondYellow {
+		s.FoulCard = "second_yellow"
+	} else {
+		s.FoulCard = card
+	}
 	s.FoulIsPenalty = inBox
 	if card != "" {
+		if distSq(s.Referee.X, s.Referee.Y, s.FoulSpotX, s.FoulSpotY) > int64(3800)*int64(3800) {
+			rx, ry := scaledVector(s.Referee.X-tackler.X, s.Referee.Y-tackler.Y, 3000)
+			if rx == 0 && ry == 0 {
+				rx, ry = 0, -3000
+			}
+			s.Referee.X = clampInt(tackler.X+rx, -PitchHalfX+3000, PitchHalfX-3000)
+			s.Referee.Y = clampInt(tackler.Y+ry, -PitchHalfY+3000, PitchHalfY-3000)
+			s.Referee.VX = 0
+			s.Referee.VY = 0
+		}
+		fx, fy := scaledVector(tackler.X-s.Referee.X, tackler.Y-s.Referee.Y, 1000)
+		if fx != 0 || fy != 0 {
+			s.Referee.FacingX = fx
+			s.Referee.FacingY = fy
+		}
 		s.Referee.Action = "card"
+		if secondYellow {
+			s.Referee.Card = "yellow"
+		} else {
+			s.Referee.Card = card
+		}
 	} else {
 		s.Referee.Action = "whistle"
+		s.Referee.Card = ""
 	}
-	s.Referee.Card = card
 	emitEvent(s, "foul", tackler.ID, victim.Side, victim.X, victim.Y)
 }
 

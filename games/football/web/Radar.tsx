@@ -1,6 +1,7 @@
+import { memo } from "react";
 import type { View } from "./types";
 
-export function Radar({ view, seat }: { view: View; seat: number }) {
+export const Radar = memo(function Radar({ view, seat }: { view: View; seat: number }) {
   const mapX = (mm: number) => ((mm + 52500) / 105000) * 140 + 4;
   const mapY = (mm: number) => ((mm + 34000) / 68000) * 86 + 4;
   return (
@@ -77,4 +78,4 @@ export function Radar({ view, seat }: { view: View; seat: number }) {
       </svg>
     </div>
   );
-}
+});

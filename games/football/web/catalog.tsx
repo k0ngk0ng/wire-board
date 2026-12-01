@@ -1,4 +1,5 @@
 import { Cover } from "./Cover";
+import { mergeFootballStreamData } from "./stream-delta";
 
 export default {
   id: "football",
@@ -14,5 +15,6 @@ export default {
   ownsSounds: true,
   realtime: true,
   streamInputOnly: true,
+  mergeStreamData: mergeFootballStreamData,
   Cover,
 } as const;

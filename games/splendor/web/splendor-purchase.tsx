@@ -14,6 +14,15 @@ import {
   gemPaymentCards,
   gemPaymentError,
 } from "./splendor-orient-state";
+import {
+  pokemonBallNames,
+  pokemonCanReserve,
+  pokemonCardDescription,
+  pokemonCardName,
+  pokemonDefaultPayment,
+  pokemonNeedsMaster,
+  pokemonPaymentError,
+} from "./splendor-pokemon-state";
 
 export function SplendorPurchase({
   room,
@@ -38,17 +47,25 @@ export function SplendorPurchase({
   const g = room.game!,
     s = g.splendor!,
     p = s.players[room.you];
+  const isPokemon = Boolean(s.options?.pokemon);
+  const tokenLabels = isPokemon ? pokemonBallNames : gemNames;
+  const unitLabel = isPokemon ? "精灵球" : "宝石";
+  const wildLabel = isPokemon ? "大师球" : "黄金";
   const viewer = room.spectating || !p;
   const [open, setOpen] = useState(true);
   const [ids, setIDs] = useState<number[]>([]);
-  const [tokens, setTokens] = useState<number[]>(() =>
-    viewer ? Array(6).fill(0) : gemDefaultPayment(p, card),
-  );
+  const computeDefault = (nextIDs: number[] = [], spent?: number[]) =>
+    viewer
+      ? Array(6).fill(0)
+      : isPokemon
+        ? pokemonDefaultPayment(p, card, spent)
+        : gemDefaultPayment(p, card, nextIDs, spent);
+  const [tokens, setTokens] = useState<number[]>(() => computeDefault());
   useEffect(() => {
     setIDs([]);
     setOpen(true);
-    setTokens(viewer ? Array(6).fill(0) : gemDefaultPayment(p, card));
-  }, [card.id, room.version, room.you, viewer]);
+    setTokens(computeDefault());
+  }, [card.id, room.version, room.you, viewer, isPokemon]);
   const blocked =
     !!s.strongholds?.[card.id] && s.strongholds[card.id].player !== room.you;
   const available =
@@ -68,10 +85,15 @@ export function SplendorPurchase({
   const cost = card.cost.map((n, color) =>
     Math.max(0, n - (viewer ? 0 : p.bonus[color])),
   );
-  const choices = viewer ? [] : gemPaymentCards(p, card);
-  const sacrificed = card.orient === "sacrifice";
-  const error = viewer ? "" : gemPaymentError(p, card, tokens, ids);
+  const choices = viewer || isPokemon ? [] : gemPaymentCards(p, card);
+  const sacrificed = !isPokemon && card.orient === "sacrifice";
+  const error = viewer
+    ? ""
+    : isPokemon
+      ? pokemonPaymentError(p, card, tokens)
+      : gemPaymentError(p, card, tokens, ids);
   const selected = choices.filter((c) => ids.includes(c.id));
+  const canReserveThis = !isPokemon || pokemonCanReserve(card);
   const toggle = (id: number) => {
     const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
     setIDs(next);
@@ -80,7 +102,7 @@ export function SplendorPurchase({
   return createPortal(
     <Modal
       className={`gem-purchase-panel ${open ? "" : "is-collapsed"}`}
-      title={`${gemCardName(card)} · ${card.points} 分`}
+      title={`${isPokemon ? pokemonCardName(card) : gemCardName(card)} · ${card.points} 分`}
       onClose={onClose}
       dismissible={!busy}
       initialFocus={
@@ -106,11 +128,14 @@ export function SplendorPurchase({
           <div className="purchase-preview">
             {renderCard(card)}
             <div>
-              <p>{gemCardDescription(card)}</p>
+              <p>{isPokemon ? pokemonCardDescription(card) : gemCardDescription(card)}</p>
               {!sacrificed && (
                 <>
-                  <small>{viewer ? "购买费用" : "扣除永久折扣后的费用"}</small>
+                  <small>{viewer ? (isPokemon ? "收服费用" : "购买费用") : "扣除永久折扣后的费用"}</small>
                   {renderCost(cost)}
+                  {isPokemon && pokemonNeedsMaster(card) && (
+                    <small>必含大师球 × 1（不可折扣）</small>
+                  )}
                 </>
               )}
             </div>
@@ -123,27 +148,27 @@ export function SplendorPurchase({
                     (need, color) =>
                       need > 0 && (
                         <label key={color}>
-                          {gemNames[color]} · 需要 {need}
+                          {tokenLabels[color]} · 需要 {need}
                           <select
-                            aria-label={`支付${gemNames[color]}数量`}
+                            aria-label={`支付${tokenLabels[color]}数量`}
                             value={tokens[color]}
                             disabled={!acting || busy}
                             onChange={(e) => {
                               const next = [...tokens];
                               next[color] = Number(e.target.value);
-                              setTokens(gemDefaultPayment(p, card, ids, next));
+                              setTokens(computeDefault(ids, next));
                             }}
                           >
                             {Array.from(
                               { length: Math.min(need, p.tokens[color]) + 1 },
                               (_, n) => (
                                 <option key={n} value={n}>
-                                  {n} 枚宝石 +{" "}
+                                  {n} 枚{unitLabel} +{" "}
                                   {Math.ceil(
                                     (need - n) /
-                                      (p.tradingPosts?.includes(4) ? 2 : 1),
+                                      (!isPokemon && p.tradingPosts?.includes(4) ? 2 : 1),
                                   )}{" "}
-                                  枚黄金
+                                  枚{wildLabel}
                                 </option>
                               ),
                             )}
@@ -192,7 +217,7 @@ export function SplendorPurchase({
               ) : (
                 <div className="gem-payment-summary">
                   <p>
-                    实体黄金 {tokens[5]} 枚 / 持有 {p.tokens[5]} 枚
+                    {isPokemon ? "大师球" : "实体黄金"} {tokens[5]} 枚 / 持有 {p.tokens[5]} 枚
                     {ids.length > 0 && `；弃置 ${ids.length} 张黄金卡`}
                   </p>
                   {ids.length > 0 && (
@@ -254,9 +279,11 @@ export function SplendorPurchase({
                         ? "弃置黄金卡并购买"
                         : conquest
                           ? "确认征服并购买"
-                          : "购买卡牌"}
+                          : isPokemon
+                            ? "收服宝可梦"
+                            : "购买卡牌"}
                 </button>
-                {!conquest && !p.reserved?.some((c) => c.id === card.id) && (
+                {!conquest && canReserveThis && !p.reserved?.some((c) => c.id === card.id) && (
                   <button
                     className="outline"
                     disabled={
@@ -267,7 +294,7 @@ export function SplendorPurchase({
                     }
                     onClick={() => void act({ type: "reserve", card: card.id })}
                   >
-                    预留{s.bank[5] > 0 ? " · 黄金 +1" : ""}
+                    预留{s.bank[5] > 0 ? ` · ${wildLabel} +1` : ""}
                   </button>
                 )}
               </div>

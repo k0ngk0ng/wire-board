@@ -444,8 +444,13 @@ func stepReferee(s *State) {
 	ref := &s.Referee
 	var targetX, targetY int
 	if s.Phase == "foul" {
-		targetX = clampInt(s.FoulSpotX-2400, -PitchHalfX+4000, PitchHalfX-4000)
-		targetY = clampInt(s.FoulSpotY-2600, -PitchHalfY+3000, PitchHalfY-3000)
+		anchorX, anchorY := s.FoulSpotX, s.FoulSpotY
+		if s.FoulActor >= 0 && s.FoulActor < len(s.Players) {
+			anchorX = s.Players[s.FoulActor].X
+			anchorY = s.Players[s.FoulActor].Y
+		}
+		targetX = clampInt(anchorX-1900, -PitchHalfX+3000, PitchHalfX-3000)
+		targetY = clampInt(anchorY-1900, -PitchHalfY+2500, PitchHalfY-2500)
 	} else {
 		offsetX := -7000
 		if s.Ball.X < 0 {
@@ -461,14 +466,14 @@ func stepReferee(s *State) {
 	dx := targetX - ref.X
 	dy := targetY - ref.Y
 	d2 := distSq(ref.X, ref.Y, targetX, targetY)
-	if d2 > int64(1100)*int64(1100) {
+	if d2 > int64(900)*int64(900) {
 		mx, my := scaledVector(dx, dy, 1000)
 		speed := 98
 		if s.Phase == "foul" {
-			speed = 128
+			speed = 136
 		}
-		ref.VX = approachInt(ref.VX, mx*speed/1000, 14)
-		ref.VY = approachInt(ref.VY, my*speed/1000, 14)
+		ref.VX = approachInt(ref.VX, mx*speed/1000, 16)
+		ref.VY = approachInt(ref.VY, my*speed/1000, 16)
 		ref.X = clampInt(ref.X+ref.VX, -PitchHalfX+2500, PitchHalfX-2500)
 		ref.Y = clampInt(ref.Y+ref.VY, -PitchHalfY+2500, PitchHalfY-2500)
 		if s.Phase != "foul" {
@@ -476,20 +481,29 @@ func stepReferee(s *State) {
 			ref.Card = ""
 		}
 	} else {
-		ref.VX = approachInt(ref.VX, 0, 14)
-		ref.VY = approachInt(ref.VY, 0, 14)
+		ref.VX = approachInt(ref.VX, 0, 16)
+		ref.VY = approachInt(ref.VY, 0, 16)
 		ref.X = clampInt(ref.X+ref.VX, -PitchHalfX+2500, PitchHalfX-2500)
 		ref.Y = clampInt(ref.Y+ref.VY, -PitchHalfY+2500, PitchHalfY-2500)
-		if s.Phase == "foul" {
-			if s.FoulCard != "" {
-				ref.Action = "card"
-				ref.Card = s.FoulCard
-			} else {
-				ref.Action = "whistle"
-				ref.Card = ""
-			}
-		} else if s.Phase == "play" {
+		if s.Phase == "play" {
 			ref.Action = "idle"
+			ref.Card = ""
+		}
+	}
+	if s.Phase == "foul" {
+		if s.FoulCard == "second_yellow" {
+			ref.Action = "card"
+			halfDur := scaledFrames(FoulCardPauseFrames, s.Options.GameSpeed) / 2
+			if s.PhaseUntil-s.Frame > halfDur {
+				ref.Card = "yellow"
+			} else {
+				ref.Card = "red"
+			}
+		} else if s.FoulCard != "" {
+			ref.Action = "card"
+			ref.Card = s.FoulCard
+		} else {
+			ref.Action = "whistle"
 			ref.Card = ""
 		}
 	}

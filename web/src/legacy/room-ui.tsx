@@ -105,6 +105,8 @@ import {
   nobleArtwork,
 } from "../../../games/splendor/web/splendor-nobles";
 import { gemNames } from "../../../games/splendor/web/splendor-orient-state";
+import { PokeBallIcon } from "../../../games/splendor/web/splendor-pokemon-art";
+import { pokemonBallNames, pokemonColors } from "../../../games/splendor/web/splendor-pokemon-state";
 import { SplendorRules } from "../../../games/splendor/web/splendor-rules";
 import { gameName, isIndependentGame } from "../game-api/registry";
 import { PlayerName } from "../profiles";
@@ -1709,26 +1711,33 @@ export function LegacyPlayers({ room }: { room: Room }) {
               {g.splendor ? (
                 <div
                   className="player-gem-resources"
-                  aria-label={`${p.name}的宝石：上方永久折扣，下方现有筹码`}
+                  aria-label={`${p.name}的${g.splendor.options?.pokemon ? "精灵球" : "宝石"}：上方永久折扣，下方现有筹码`}
                 >
                   {gemDisplayOrder.map((c) => {
+                    const isPokemon = Boolean(g.splendor!.options?.pokemon);
+                    const names = isPokemon ? pokemonBallNames : gemNames;
+                    const palette = isPokemon ? pokemonColors : gemColors;
                     const { bonus, tokens } = g.splendor!.players[i];
                     const label =
                       c === 5
-                        ? `黄金筹码 ${tokens[c]}`
-                        : `${gemNames[c]}：永久折扣 ${bonus[c]}，现有筹码 ${tokens[c]}`;
+                        ? `${isPokemon ? "大师球" : "黄金筹码"} ${tokens[c]}`
+                        : `${names[c]}：永久折扣 ${bonus[c]}，现有筹码 ${tokens[c]}`;
                     return (
                       <span
                         key={c}
                         className={`player-gem-stack gem-color-${c} ${c === 5 ? "gold-only" : ""}`}
-                        style={{ "--gem": gemColors[c] } as React.CSSProperties}
+                        style={{ "--gem": palette[c] } as React.CSSProperties}
                         role="img"
                         aria-label={label}
                         title={label}
                       >
                         {c !== 5 && (
                           <span className="player-gem-card" aria-hidden="true">
-                            <Gemstone color={c} size={13} />
+                            {isPokemon ? (
+                              <PokeBallIcon color={c} size={13} />
+                            ) : (
+                              <Gemstone color={c} size={13} />
+                            )}
                             <b>{bonus[c]}</b>
                           </span>
                         )}
@@ -1740,7 +1749,7 @@ export function LegacyPlayers({ room }: { room: Room }) {
                             className="player-gold-label"
                             aria-hidden="true"
                           >
-                            黄金
+                            {isPokemon ? "大师球" : "黄金"}
                           </span>
                         )}
                       </span>
@@ -1922,9 +1931,13 @@ export function LegacyPlayers({ room }: { room: Room }) {
                   <div className="token-summary">
                     <span
                       className="token-total"
-                      title="当前持有的宝石总数，包含黄金；回合结束时最多保留 10 枚"
+                      title={
+                        g.splendor.options?.pokemon
+                          ? "当前持有的精灵球总数，包含大师球；回合结束时最多保留 10 枚"
+                          : "当前持有的宝石总数，包含黄金；回合结束时最多保留 10 枚"
+                      }
                     >
-                      宝石{" "}
+                      {g.splendor.options?.pokemon ? "精灵球" : "宝石"}{" "}
                       {g.splendor.players[i].tokens.reduce(
                         (sum, n) => sum + n,
                         0,
@@ -1955,7 +1968,15 @@ export function LegacyPlayers({ room }: { room: Room }) {
                     : "尚未达成城市"}
                 </div>
               )}
-              {g.splendor && !g.splendor.options?.cities && (
+              {g.splendor?.options?.pokemon && (
+                <div
+                  className="player-pokemon-evo"
+                  aria-label={`${p.name}的进化次数`}
+                >
+                  <span>进化 {g.splendor.players[i].evolutions ?? 0} 次</span>
+                </div>
+              )}
+              {g.splendor && !g.splendor.options?.cities && !g.splendor.options?.pokemon && (
                 <div
                   className="player-nobles"
                   aria-label={`${p.name}已获得的贵族`}

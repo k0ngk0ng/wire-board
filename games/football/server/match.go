@@ -27,7 +27,7 @@ func envelope(state *matchState, computer bool) (gameapi.Match, error) {
 	if !state.World.Finished {
 		effFPS := int64(engine.EffectiveFPS(state.World.Options))
 		stepFrames := int64(2)
-		if effFPS < engine.FPS {
+		if effFPS < 45 {
 			stepFrames = 1
 		}
 		match.Actors = []int{0, 1}

@@ -162,7 +162,7 @@ export function SplendorTokenAnimation({
   return createPortal(
     <div
       ref={layer}
-      className={`splendor-token-animation ${assets ? "with-artwork" : ""}`}
+      className={`splendor-token-animation ${assets ? "with-artwork" : ""} ${g.options?.pokemon ? "is-pokemon" : ""}`}
       aria-hidden="true"
       inert
       style={

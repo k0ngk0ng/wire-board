@@ -137,3 +137,44 @@ func TestSplendorPublicOrientHTTPCombinationGames(t *testing.T) {
 		}
 	}
 }
+
+func TestSplendorPokemonRoomAndArchive(t *testing.T) {
+	s, ts := setupServer(t)
+	stopBotTicker(s)
+	host, guest, watcher := newClient(t, ts.URL), newClient(t, ts.URL), newClient(t, ts.URL)
+	host.register("宝可梦训练家甲")
+	guest.register("宝可梦训练家乙")
+	watcher.register("宝可梦观战员")
+	room := host.post("/api/rooms", map[string]any{
+		"name":            "宝可梦对战",
+		"kind":            "splendor",
+		"capacity":        2,
+		"splendorOptions": game.SplendorOptions{Pokemon: true, Cities: true},
+	}, 201)
+	id := room["id"].(string)
+	guest.command(current(host), "join", nil, 200)
+	host.command(current(host), "ready", nil, 200)
+	guest.command(current(guest), "ready", nil, 200)
+	host.command(current(host), "start", nil, 200)
+	watcher.post("/api/rooms/"+id+"/watch", map[string]any{}, 200)
+
+	s.mu.Lock()
+	r := s.rooms[id]
+	g := r.Game.Splendor
+	raw, err := json.Marshal(r)
+	s.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !g.Options.Pokemon || g.Options.Cities || g.Catalog != "wire-board-pokemon-v1" || len(g.Market) != 5 || len(g.Nobles) != 0 {
+		t.Fatalf("unexpected pokemon room state: %+v catalog=%q market=%d", g.Options, g.Catalog, len(g.Market))
+	}
+	var restored Room
+	if err := json.Unmarshal(raw, &restored); err != nil {
+		t.Fatal(err)
+	}
+	if !restored.SplendorOptions.Pokemon || !restored.Game.Splendor.Options.Pokemon {
+		t.Fatalf("pokemon options lost on restore: %+v", restored.SplendorOptions)
+	}
+	runSplendorHTTPGame(t, s, ts, []*testClient{host, guest, watcher}, id)
+}

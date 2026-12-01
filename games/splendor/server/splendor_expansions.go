@@ -17,13 +17,14 @@ type SplendorOptions struct {
 	ExtraNobles  bool   `json:"extraNobles,omitempty"`
 	Orient       bool   `json:"orient,omitempty"`
 	Cities       bool   `json:"cities,omitempty"`
+	Pokemon      bool   `json:"pokemon,omitempty"`
 	Rules        string `json:"rules,omitempty"`
 	TradingPosts bool   `json:"tradingPosts,omitempty"`
 	Strongholds  bool   `json:"strongholds,omitempty"`
 }
 
 func (o SplendorOptions) expanded() bool {
-	return o.TradingPosts || o.Strongholds || o.Orient || o.Cities || o.ExtraNobles
+	return o.TradingPosts || o.Strongholds || o.Orient || o.Cities || o.ExtraNobles || o.Pokemon
 }
 
 func (o SplendorOptions) Validate() error {
@@ -36,6 +37,13 @@ func (o SplendorOptions) Validate() error {
 func NormalizeSplendorOptions(o SplendorOptions) (SplendorOptions, error) {
 	if err := o.Validate(); err != nil {
 		return o, err
+	}
+	if o.Pokemon {
+		o.Cities = false
+		o.Orient = false
+		o.TradingPosts = false
+		o.Strongholds = false
+		o.ExtraNobles = false
 	}
 	if o.Cities {
 		o.ExtraNobles = false
@@ -61,6 +69,10 @@ func NewSplendor(n int, options SplendorOptions) (*State, error) {
 		options.Rules = SplendorExpansionRules
 	}
 	s.Splendor.Options = options
+	if options.Pokemon {
+		s.Splendor.installPokemon()
+		return s, nil
+	}
 	if options.ExtraNobles {
 		nobles := append(Nobles(), SplendorExtraNobles()...)
 		shuffle(nobles)
@@ -209,13 +221,24 @@ func gemPayment(p GemPlayer, c Card, selected []int) ([]int, error) {
 		}
 		gold += (need - pay[color] + value - 1) / value
 	}
-	if len(selected) == 0 {
-		pay[5] = gold
+	mandatoryMaster := 0
+	if c.Rarity == GemPokemonLegendary {
+		mandatoryMaster = 1
+		if p.Tokens[5] < 1 {
+			return nil, errors.New("收服传说宝可梦必须支付至少 1 枚大师球")
+		}
 	}
-	if pay[5] != gold {
+	totalWild := gold + mandatoryMaster
+	if len(selected) == 0 {
+		pay[5] = totalWild
+	}
+	if pay[5] != totalWild {
+		if mandatoryMaster > 0 {
+			return nil, errors.New("收服传说宝可梦需支付 1 枚大师球并补足缺少的颜色")
+		}
 		return nil, errors.New("黄金必须恰好替代未支付的颜色宝石（增值时每枚用于同一颜色）")
 	}
-	if gold > p.Tokens[5] {
+	if totalWild > p.Tokens[5] {
 		return nil, errors.New("宝石不足以购买这张卡牌")
 	}
 	return pay, nil
@@ -380,6 +403,8 @@ func (s *State) gemExpansionAction(a Action) error {
 	g := s.Splendor
 	p := &g.Players[s.Turn]
 	switch s.Phase {
+	case "gem_evolve":
+		return s.gemPokemonEvolveAction(a)
 	case "gem_copy", "gem_free_card":
 		return s.gemOrientAction(a)
 	case "gem_post":
@@ -498,6 +523,38 @@ func (s *State) gemExpansionBot(player int) (Action, bool, error) {
 	p := g.Players[player]
 	choices := []botChoice{}
 	switch s.Phase {
+	case "gem_evolve":
+		for _, ch := range s.gemEvolveChoices() {
+			fromPoints, toPoints, fromBonus, toBonus := 0, 0, 0, 0
+			for _, owned := range p.Cards {
+				if owned.ID == ch.FromID {
+					fromPoints = owned.Points
+					fromBonus = owned.gemBonus()
+					break
+				}
+			}
+			for _, row := range g.Market {
+				for _, c := range row {
+					if c.ID == ch.ToID {
+						toPoints = c.Points
+						toBonus = c.gemBonus()
+					}
+				}
+			}
+			for _, c := range p.Reserved {
+				if c.ID == ch.ToID {
+					toPoints = c.Points
+					toBonus = c.gemBonus()
+				}
+			}
+			gain := toPoints - fromPoints
+			score := 100 + gain*220 + (toBonus-fromBonus)*80
+			if p.Score+gain >= gemPokemonWinScore {
+				score += 10000
+			}
+			choices = append(choices, botChoice{Action{Type: "gem_evolve", Card: ch.ToID, Target: ch.FromID}, score})
+		}
+		choices = append(choices, botChoice{Action{Type: "gem_evolve_skip"}, -10})
 	case "gem_copy":
 		for _, c := range p.Cards {
 			if c.gemBonus() > 0 && c.ID != g.Effects[0].Card {

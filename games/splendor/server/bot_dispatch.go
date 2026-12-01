@@ -52,11 +52,17 @@ func gemMissing(p GemPlayer, c Card, tokens []int) int {
 	for i, cost := range c.Cost {
 		need += (max(0, cost-p.Bonus[i]-tokens[i]) + value - 1) / value
 	}
+	if c.Rarity == GemPokemonLegendary {
+		need++
+	}
 	virtual := 0
 	for _, owned := range p.Cards {
 		if owned.Orient == GemOrientGold {
 			virtual += 2
 		}
+	}
+	if c.Rarity == GemPokemonLegendary && tokens[5] < 1 {
+		return max(1, need-tokens[5])
 	}
 	return max(0, need-tokens[5]-virtual)
 }
@@ -116,6 +122,10 @@ func (s *State) gemBot(player int) (Action, error) {
 		}
 		return s.botLegal(player, choices)
 	}
+	winTarget := 15
+	if g.Options.Pokemon {
+		winTarget = gemPokemonWinScore
+	}
 	choices := []botChoice{}
 	for _, c := range cards {
 		if a, ok := gemBestPurchase(p, c); ok {
@@ -128,8 +138,16 @@ func (s *State) gemBot(player int) (Action, error) {
 						score += 12
 					}
 				}
+				if g.Options.Pokemon {
+					score += (c.gemBonus() - 1) * 40
+					for _, owned := range p.Cards {
+						if len(owned.EvolveCost) == 5 && owned.EvolveCost[c.Color] > p.Bonus[c.Color] {
+							score += 24
+						}
+					}
+				}
 			}
-			if p.Score+c.Points >= 15 && !g.Options.Cities {
+			if p.Score+c.Points >= winTarget && !g.Options.Cities {
 				score += 10000
 			}
 			choices = append(choices, botChoice{a, score})
@@ -170,7 +188,7 @@ func (s *State) gemBot(player int) (Action, error) {
 	if len(p.Reserved) < 3 {
 		for _, row := range g.Market {
 			for _, c := range row {
-				if c.ID <= 0 || !g.gemCardAccessible(c.ID, player) {
+				if c.ID <= 0 || !g.gemCardAccessible(c.ID, player) || (g.Options.Pokemon && c.gemPokemonUnreservable()) {
 					continue
 				}
 				score := -80 - gemMissing(p, c, p.Tokens)*10 - len(p.Reserved)*30
@@ -183,6 +201,9 @@ func (s *State) gemBot(player int) (Action, error) {
 							score += 100
 						}
 					}
+					if g.Options.Pokemon && p.Tokens[5] == 0 && len(g.Market) > 4 && len(g.Market[4]) > 0 && gemMissing(p, g.Market[4][0], held) <= 2 {
+						score += 120
+					}
 				}
 				if c.ID == target.ID {
 					score += 60
@@ -193,7 +214,7 @@ func (s *State) gemBot(player int) (Action, error) {
 					}
 					if _, affordable := gemBestPurchase(opponent, c); affordable {
 						threat := c.Points * 55
-						if opponent.Score+c.Points >= 15 && !g.Options.Cities {
+						if opponent.Score+c.Points >= winTarget && !g.Options.Cities {
 							threat += 2000
 						}
 						score = max(score, threat-len(p.Reserved)*30)
@@ -203,6 +224,9 @@ func (s *State) gemBot(player int) (Action, error) {
 			}
 		}
 		for i, deck := range g.Decks {
+			if g.Options.Pokemon && i >= 3 {
+				continue
+			}
 			if len(deck) > 0 {
 				a := Action{Type: "reserve", Tier: i%3 + 1}
 				if i >= 3 {

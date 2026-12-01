@@ -1,10 +1,6 @@
 package football
 
 import (
-	"fmt"
-	"strconv"
-	"strings"
-
 	"github.com/k0ngk0ng/wire-board/games/football/engine"
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
@@ -48,6 +44,7 @@ type View struct {
 	SetPieceY        int                   `json:"setPieceY"`
 	SetPieceTaker    int                   `json:"setPieceTaker"`
 	SetPieceReady    bool                  `json:"setPieceReady"`
+	FoulActor        int                   `json:"foulActor"`
 	FoulCard         string                `json:"foulCard,omitempty"`
 	FoulIsPenalty    bool                  `json:"foulIsPenalty,omitempty"`
 	Shootout         *engine.ShootoutState `json:"shootout,omitempty"`
@@ -118,6 +115,7 @@ func projection(state *matchState, seat int) View {
 		SetPieceY:        w.SetPieceY,
 		SetPieceTaker:    w.SetPieceTaker,
 		SetPieceReady:    w.SetPieceReady,
+		FoulActor:        w.FoulActor,
 		FoulCard:         w.FoulCard,
 		FoulIsPenalty:    w.FoulIsPenalty,
 		Shootout:         w.Shootout,
@@ -168,19 +166,21 @@ func streamView(match gameapi.Match, seat int, cursor string) (gameapi.StreamVie
 		return gameapi.StreamViewResult{}, err
 	}
 	view := projection(state, seat)
-	parts := strings.Split(cursor, ":")
+	baseline, valid := readStreamCursor(cursor, seat)
+	recover := cursor != "" && !valid
+	if valid {
+		if baseline.Epoch != state.Epoch || baseline.Frame > view.Frame || baseline.EventID > view.EventID {
+			recover = true
+		}
+		if len(view.Events) > 0 && baseline.EventID < view.Events[0].ID-1 {
+			recover = true
+		}
+	}
 	lastEvent := int64(0)
-	if len(parts) == 3 && parts[0] == state.Epoch {
-		lastEvent, err = strconv.ParseInt(parts[2], 10, 64)
-		if err != nil || lastEvent > view.EventID {
-			view.Recover = true
-			lastEvent = view.EventID
-		}
-		if len(view.Events) > 0 && lastEvent < view.Events[0].ID-1 {
-			view.Recover = true
-		}
-	} else if cursor != "" {
-		view.Recover = true
+	if recover {
+		lastEvent = view.EventID
+	} else if valid {
+		lastEvent = baseline.EventID
 	}
 	fresh := make([]engine.Event, 0, len(view.Events))
 	for _, ev := range view.Events {
@@ -188,7 +188,25 @@ func streamView(match gameapi.Match, seat int, cursor string) (gameapi.StreamVie
 			fresh = append(fresh, ev)
 		}
 	}
+	if !valid && !recover && len(fresh) > 16 {
+		fresh = fresh[len(fresh)-16:]
+	}
+	nextCursor, err := makeStreamCursor(view)
+	if err != nil {
+		return gameapi.StreamViewResult{}, err
+	}
+	if valid && !recover {
+		delta, empty, ok := buildDelta(baseline, view, fresh)
+		if ok {
+			if empty && view.Frame == baseline.Frame && view.ServerAt == baseline.ServerAt && view.EventID == baseline.EventID && len(fresh) == 0 {
+				return gameapi.StreamViewResult{Cursor: cursor, Unchanged: true}, nil
+			}
+			return gameapi.StreamViewResult{Data: delta, Cursor: nextCursor}, nil
+		}
+		recover = true
+		fresh = []engine.Event{}
+	}
+	view.Recover = recover
 	view.Events = fresh
-	nextCursor := fmt.Sprintf("%s:%d:%d", state.Epoch, view.Frame, view.EventID)
 	return gameapi.StreamViewResult{Data: view, Cursor: nextCursor}, nil
 }

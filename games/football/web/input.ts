@@ -43,6 +43,7 @@ export class InputChannel {
   private inFlight = 0;
   private queued: WireInput[] = [];
   private lastSent: GameInput = { ...NEUTRAL_INPUT };
+  private lastFlushedButtons = 0;
 
   constructor(
     send: (action: WireInput) => Promise<void>,
@@ -59,6 +60,7 @@ export class InputChannel {
       this.seq = meta.receivedSeq;
       this.queued = [];
       this.lastSent = { ...NEUTRAL_INPUT };
+      this.lastFlushedButtons = 0;
     } else if (meta.receivedSeq > this.seq) {
       this.seq = meta.receivedSeq;
     }
@@ -66,6 +68,11 @@ export class InputChannel {
     this.enabled = meta.enabled;
     this.window = meta.window;
     this.flush();
+  }
+
+  private isPriority(wire: WireInput): boolean {
+    const edgeBits = BTN_PASS | BTN_THROUGH | BTN_LOFT | BTN_SWITCH;
+    return wire.cancel || (wire.buttons & edgeBits) !== 0 || wire.buttons !== this.lastFlushedButtons;
   }
 
   push(input: GameInput): WireInput | undefined {
@@ -100,12 +107,18 @@ export class InputChannel {
     } else {
       const edgeBits = BTN_PASS | BTN_THROUGH | BTN_LOFT | BTN_SWITCH;
       const lastQueued = this.queued[this.queued.length - 1];
+      const lastIsPureMove =
+        Boolean(lastQueued) &&
+        !lastQueued.cancel &&
+        (lastQueued.buttons & edgeBits) === 0 &&
+        lastQueued.buttons === this.lastFlushedButtons;
       if (
         lastQueued &&
         !lastQueued.cancel &&
-        (lastQueued.buttons & edgeBits) === 0 &&
-        (clamped.buttons & edgeBits) === 0 &&
-        (lastQueued.buttons & BTN_SHOOT) === (clamped.buttons & BTN_SHOOT)
+        ((lastIsPureMove && this.isPriority(wire)) ||
+          ((lastQueued.buttons & edgeBits) === 0 &&
+            (clamped.buttons & edgeBits) === 0 &&
+            (lastQueued.buttons & BTN_SHOOT) === (clamped.buttons & BTN_SHOOT)))
       ) {
         this.queued[this.queued.length - 1] = wire;
       } else {
@@ -130,6 +143,7 @@ export class InputChannel {
       cancel: true,
     };
     this.lastSent = { ...NEUTRAL_INPUT };
+    this.lastFlushedButtons = 0;
     this.queued = [wire];
     this.flush();
     return wire;
@@ -137,7 +151,12 @@ export class InputChannel {
 
   private flush() {
     while (this.inFlight < Math.max(1, this.window) && this.queued.length > 0 && this.window > 0) {
+      const head = this.queued[0];
+      if (this.inFlight >= 2 && !this.isPriority(head)) {
+        break;
+      }
       const next = this.queued.shift()!;
+      this.lastFlushedButtons = next.cancel ? 0 : next.buttons;
       this.inFlight += 1;
       void this.send(next)
         .catch((error: unknown) => {

@@ -3,7 +3,7 @@
   "directories": ["games/football"],
   "output": ".local/football/verification/lint",
   "externalResourceDirectory": "games/football/assets/public",
-  "businessTypeScript": ["input.ts", "prediction.ts"],
+  "businessTypeScript": ["input.ts", "prediction.ts", "stream-delta.ts"],
   "languages": {
     "go": { "extensions": [".go"], "filename": "^[a-z][a-z0-9_]*\\.go$", "comments": false },
     "typescript": { "extensions": [".ts", ".tsx"], "filename": "^(?:[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*\\.tsx?|[A-Z][A-Za-z0-9]*\\.tsx)$", "comments": false },

@@ -3,6 +3,8 @@ import { Castle, Crown, Landmark, Store, Sunrise } from "lucide-react";
 import type { Card, Room, SplendorOptions } from "./types";
 import type { Act } from "../../../web/src/types";
 import { gemOrientChoices } from "./splendor-orient-state";
+import { PokeBallIcon } from "./splendor-pokemon-art";
+import { pokemonEvolveChoices, pokemonRulesLabel } from "./splendor-pokemon-state";
 import "./splendor-expansions.css";
 import { splendorCityGroupingNote } from "./splendor-city-state";
 
@@ -16,6 +18,7 @@ export const gemPostNames = [
 ];
 
 export function splendorRulesLabel(options?: SplendorOptions) {
+  if (options?.pokemon) return pokemonRulesLabel(options);
   const names = [
     options?.cities && "城市",
     options?.tradingPosts && "贸易站",
@@ -38,8 +41,27 @@ export function SplendorOptionPicker({
   return (
     <fieldset className="gem-expansion-options" disabled={disabled}>
       <legend>璀璨宝石扩展</legend>
-      <p>可以单独加入，也可以组合游玩。更换规则后需要重新准备。</p>
+      <p>经典扩展可自由组合；宝可梦扩展包为独立主题模式。更换规则后需要重新准备。</p>
       <div>
+        <button
+          type="button"
+          data-splendor-option="pokemon"
+          aria-pressed={!!value?.pokemon}
+          className={value?.pokemon ? "selected" : ""}
+          onClick={() =>
+            onChange(
+              value?.pokemon
+                ? { pokemon: false }
+                : { pokemon: true },
+            )
+          }
+        >
+          <PokeBallIcon color={4} size={24} />
+          <span>
+            <strong>宝可梦扩展包</strong>
+            <small>精灵球、大师球、免费进化、稀有与传说宝可梦，18 分终局</small>
+          </span>
+        </button>
         {(
           [
             ["cities", "城市", "以城市目标替代贵族，改变获胜条件", Landmark],
@@ -56,11 +78,12 @@ export function SplendorOptionPicker({
           <button
             type="button"
             key={key}
-            aria-pressed={!!value?.[key]}
-            className={value?.[key] ? "selected" : ""}
+            aria-pressed={!!value?.[key] && !value?.pokemon}
+            className={value?.[key] && !value?.pokemon ? "selected" : ""}
             onClick={() =>
               onChange({
                 ...value,
+                pokemon: false,
                 [key]: !value?.[key],
                 ...(key === "cities" && !value?.cities
                   ? { extraNobles: false }
@@ -77,25 +100,27 @@ export function SplendorOptionPicker({
         ))}
         <button
           type="button"
-          className={value?.extraNobles && !value?.cities ? "selected" : ""}
-          disabled={!!value?.cities}
-          aria-pressed={!!value?.extraNobles && !value?.cities}
+          className={value?.extraNobles && !value?.cities && !value?.pokemon ? "selected" : ""}
+          disabled={!!value?.cities || !!value?.pokemon}
+          aria-pressed={!!value?.extraNobles && !value?.cities && !value?.pokemon}
           onClick={() =>
-            onChange({ ...value, extraNobles: !value?.extraNobles })
+            onChange({ ...value, pokemon: false, extraNobles: !value?.extraNobles })
           }
         >
           <Crown size={22} />
           <span>
             <strong>附赠贵族</strong>
             <small>
-              {value?.cities
-                ? "城市模式不使用贵族"
-                : "加入两盒附赠贵族，仍随机抽取人数＋1位"}
+              {value?.pokemon
+                ? "宝可梦模式使用进化替代贵族"
+                : value?.cities
+                  ? "城市模式不使用贵族"
+                  : "加入两盒附赠贵族，仍随机抽取人数＋1位"}
             </small>
           </span>
         </button>
       </div>
-      {value?.cities && <p>{splendorCityGroupingNote}</p>}
+      {value?.cities && !value?.pokemon && <p>{splendorCityGroupingNote}</p>}
     </fieldset>
   );
 }
@@ -165,6 +190,11 @@ export function SplendorExpansionBoard({
     setTarget(0);
   }, [g.phase, room.version, room.id, room.you]);
   const orientChoices = gemOrientChoices(room);
+  const evolveChoices = pokemonEvolveChoices(room);
+  const allVisibleCards = [
+    ...s.market.flat(),
+    ...(s.players[room.you]?.reserved ?? []),
+  ];
   const pending = mine && g.phase.startsWith("gem_");
   const rules = s.tradingPostRules || [];
   const actions = s.strongholdActions || [];
@@ -173,6 +203,7 @@ export function SplendorExpansionBoard({
     .filter((c) => c.id > 0 && actions.some((a) => a.card === c.id));
   const conquest = s.market.flat().find((c) => c.id === s.conquestCard);
   const title: Record<string, string> = {
+    gem_evolve: "宝可梦免费进化",
     gem_post: "选择一个贸易站",
     gem_token: "领取贸易站宝石",
     gem_reserve: "选择一张预留卡",
@@ -232,6 +263,47 @@ export function SplendorExpansionBoard({
           </header>
           {open && (
             <div className="gem-effect-content">
+              {g.phase === "gem_evolve" && (
+                <>
+                  <p>永久折扣已满足进化条件，本回合可免费进化一只宝可梦（不消耗精灵球，原形态收进图鉴计入平分决胜）。</p>
+                  <div className="pokemon-evolve-choices">
+                    {evolveChoices.map((ch) => {
+                      const targetCard = allVisibleCards.find((c) => c.id === ch.toId);
+                      return (
+                        <div key={`${ch.fromId}-${ch.toId}`} className="pokemon-evolve-card">
+                          <span className="pokemon-evolve-arrow">
+                            {ch.fromName} → {ch.toName}
+                          </span>
+                          {targetCard && renderCard(targetCard)}
+                          <button
+                            type="button"
+                            className="primary"
+                            data-card-acquire={ch.toId}
+                            disabled={busy}
+                            onClick={() =>
+                              void act({
+                                type: "gem_evolve",
+                                card: ch.toId,
+                                target: ch.fromId,
+                              })
+                            }
+                          >
+                            免费进化
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    className="outline wide"
+                    disabled={busy}
+                    onClick={() => void act({ type: "gem_evolve_skip" })}
+                  >
+                    本回合不进化
+                  </button>
+                </>
+              )}
               {(g.phase === "gem_copy" || g.phase === "gem_free_card") && (
                 <>
                   <p>

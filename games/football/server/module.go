@@ -43,6 +43,7 @@ func Module() gameapi.Module {
 		View:                   project,
 		Realtime:               true,
 		RealtimeDeadlineFrames: true,
+		RealtimeDeferredInput:  deferredInput,
 		StreamView:             streamView,
 		SyncSnapshot:           syncSnapshot,
 		OnTimer:                onTimer,
@@ -148,6 +149,14 @@ func acceptStale(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) 
 	}
 	_, err = validatedInput(ctx, state, raw)
 	return err == nil
+}
+
+func deferredInput(raw json.RawMessage) bool {
+	var action struct {
+		Type   string `json:"type"`
+		Cancel bool   `json:"cancel"`
+	}
+	return json.Unmarshal(raw, &action) == nil && action.Type == "input" && !action.Cancel
 }
 
 func isInputRelease(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {

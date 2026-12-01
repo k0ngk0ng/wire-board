@@ -176,8 +176,24 @@ func main() {
       socket.onopen = () => resolve();
       socket.onerror = err => reject(err);
     });
+    const wsDeltaSizes = [];
+    const wsFullSizes = [];
     socket.onmessage = ({ data }) => {
       const msg = JSON.parse(String(data));
+      if (msg.method === "Network.webSocketFrameReceived") {
+        const text = msg.params?.response?.payloadData;
+        if (typeof text === "string" && text.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed.type === "game" && parsed.game?.kind === "football") {
+              const bytes = Buffer.byteLength(text, "utf8");
+              if (parsed.game?.data?.schema === 2) wsDeltaSizes.push(bytes);
+              else if (parsed.game?.data?.schema === 1) wsFullSizes.push(bytes);
+            }
+          } catch {}
+        }
+        return;
+      }
       const entry = pending.get(msg.id);
       if (!entry) return;
       clearTimeout(entry.timer);
@@ -188,6 +204,7 @@ func main() {
     const targets = await cdp("Target.getTargets", {}, undefined);
     const pageTarget = targets.targetInfos.find(t => t.type === "page" && t.url.startsWith(baseUrl)) ?? targets.targetInfos.find(t => t.type === "page");
     attached = (await cdp("Target.attachToTarget", { targetId: pageTarget.targetId, flatten: true }, undefined)).sessionId;
+    await cdp("Network.enable");
 
     await waitFor(`!!document.querySelector('input[name="name"]')`);
     await evaluate(`(() => {
@@ -306,6 +323,10 @@ func main() {
       const metrics = canvas?.__footballMetrics;
       const latencies = (metrics?.responses ?? []).map(r => Math.round((r.visibleAt - r.inputAt) * 100) / 100);
       const mediaNow = performance.getEntriesByType('resource').filter(r => /\\.(png|webp|wav|mp3|ogg|flac)$/i.test(r.name)).length;
+      const spatialEl = document.querySelector('[data-platform-spatial]');
+      const spatialBuffers = Number(spatialEl?.dataset?.spatialBuffers ?? 0);
+      const spatialDecodedBytes = Number(spatialEl?.dataset?.spatialDecodedBytes ?? 0);
+      const spatialState = spatialEl?.dataset?.spatialState ?? '';
       return {
         frame: canvas?.__footballFrame ?? null,
         score,
@@ -318,6 +339,9 @@ func main() {
         nativeInputs: metrics?.inputs ?? [],
         responseLatenciesMs: latencies,
         mediaNow,
+        spatialBuffers,
+        spatialDecodedBytes,
+        spatialState,
       };
     })()`);
     recordCheck(
@@ -334,10 +358,21 @@ func main() {
         playSnapshot.frame?.hasReferee === true &&
         playSnapshot.frame?.appliedSeq >= 1 &&
         playSnapshot.responseLatenciesMs.length >= 1 &&
+        playSnapshot.spatialBuffers >= 1 &&
+        playSnapshot.spatialDecodedBytes > 0 &&
         playSnapshot.mediaNow === mediaBeforePlay,
       { ...playSnapshot, mediaBeforePlay },
     );
     report.metrics.desktop = playSnapshot;
+    const wsDeltaAvg = wsDeltaSizes.length > 0 ? Math.round(wsDeltaSizes.reduce((a, b) => a + b, 0) / wsDeltaSizes.length) : 0;
+    const wsDeltaMax = wsDeltaSizes.length > 0 ? Math.max(...wsDeltaSizes) : 0;
+    const wsFullMax = wsFullSizes.length > 0 ? Math.max(...wsFullSizes) : 0;
+    report.metrics.websocket = { deltaFrames: wsDeltaSizes.length, fullFrames: wsFullSizes.length, deltaAvgBytes: wsDeltaAvg, deltaMaxBytes: wsDeltaMax, fullMaxBytes: wsFullMax };
+    recordCheck(
+      "websocket-sparse-delta-payload",
+      wsDeltaSizes.length >= 10 && wsDeltaAvg > 0 && wsDeltaAvg < 1400 && wsDeltaMax < 2200 && (wsFullMax === 0 || wsDeltaAvg * 4 < wsFullMax),
+      report.metrics.websocket,
+    );
 
     await browser("screenshot", path.join(outDir, "desktop-match.png"));
     report.screenshots.desktopMatch = ".local/football/verification/desktop-match.png";
@@ -434,23 +469,16 @@ func main() {
         const radarEl = document.querySelector('.fb-radar');
         const radarVisible = Boolean(radarEl && getComputedStyle(radarEl).display !== 'none');
         const radar = radarVisible ? radarEl.getBoundingClientRect() : null;
-        const hudParent = document.querySelector('.fb-hud-layer') || document.querySelector('.fb-stage');
-        let probe = null;
-        let bannerEl = document.querySelector('.fb-banner');
-        if (!bannerEl && hudParent) {
-          probe = document.createElement('div');
-          probe.className = 'fb-banner';
-          probe.textContent = '角球：蓝队主罚';
-          hudParent.appendChild(probe);
-          bannerEl = probe;
-        }
-        const banner = bannerEl ? bannerEl.getBoundingClientRect() : null;
-        if (probe) probe.remove();
+        const bannerEl = document.querySelector('.fb-banner');
+        const bannerHiddenOnTouch = !bannerEl || getComputedStyle(bannerEl).display === 'none';
+        const tickerEl = document.querySelector('.fb-mobile-ticker');
+        const tickerVisible = Boolean(tickerEl && getComputedStyle(tickerEl).display !== 'none');
+        const ticker = tickerVisible ? tickerEl.getBoundingClientRect() : null;
         const rectsOverlap = (a, b) => Boolean(a && b && !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
-        const hudOverlap = rectsOverlap(sb, radar) || rectsOverlap(sb, banner) || rectsOverlap(radar, banner);
-        const bannerBelowRadar = !radar || !banner || banner.top >= radar.bottom + 2;
+        const hudOverlap = rectsOverlap(sb, radar);
         const canvas = document.querySelector('canvas.fb-canvas')?.getBoundingClientRect();
         const stage = document.querySelector('.fb-stage')?.getBoundingClientRect();
+        const tickerAtBottom = Boolean(ticker && stage && ticker.height >= 20 && ticker.top >= stage.bottom - 1 && ticker.left >= -1 && ticker.right <= window.innerWidth + 1 && !rectsOverlap(stage, ticker));
         const touchEl = document.querySelector('.fb-touch');
         const touchVisible = touchEl ? getComputedStyle(touchEl).display !== 'none' : false;
         const buttons = [...document.querySelectorAll('.fb-touch-btn')].map(b => {
@@ -483,13 +511,15 @@ func main() {
           innerWidth: window.innerWidth,
           innerHeight: window.innerHeight,
           scrollWidth: document.documentElement.scrollWidth,
-          stageRect: stage ? { w: Math.round(stage.width), h: Math.round(stage.height) } : null,
+          stageRect: stage ? { w: Math.round(stage.width), h: Math.round(stage.height), bottom: Math.round(stage.bottom) } : null,
           scoreboardInside: sb ? sb.left >= 0 && sb.right <= window.innerWidth + 1 : false,
           radarVisible,
           radarRect: radar ? { x: Math.round(radar.x), y: Math.round(radar.y), w: Math.round(radar.width), h: Math.round(radar.height), bottom: Math.round(radar.bottom) } : null,
-          bannerRect: banner ? { y: Math.round(banner.y), h: Math.round(banner.height), bottom: Math.round(banner.bottom) } : null,
+          bannerHiddenOnTouch,
+          tickerVisible,
+          tickerRect: ticker ? { y: Math.round(ticker.y), h: Math.round(ticker.height), bottom: Math.round(ticker.bottom) } : null,
+          tickerAtBottom,
           hudOverlap,
-          bannerBelowRadar,
           canvasHeight: canvas ? Math.round(canvas.height) : 0,
           touchVisible,
           topRowOrder,
@@ -508,7 +538,7 @@ func main() {
         metrics.buttons.length === 6 &&
         metrics.buttons.every(b => b.w >= minBtnPx && b.h >= minBtnPx) &&
         Boolean(metrics.stickRect && metrics.stickRect.w >= minStickPx && metrics.stickRect.h >= minStickPx);
-      const radarOk = !expectRadar || (metrics.radarVisible && metrics.radarRect && metrics.radarRect.w >= 145 && !metrics.hudOverlap && metrics.bannerBelowRadar);
+      const radarOk = !expectRadar || (metrics.radarVisible && metrics.radarRect && metrics.radarRect.w >= 145 && !metrics.hudOverlap);
 
       recordCheck(
         name,
@@ -516,6 +546,9 @@ func main() {
           metrics.scoreboardInside &&
           metrics.canvasHeight >= 220 &&
           metrics.touchVisible &&
+          metrics.bannerHiddenOnTouch &&
+          metrics.tickerVisible &&
+          metrics.tickerAtBottom &&
           metrics.topRowOrder &&
           metrics.bottomRowOrder &&
           metrics.rowsStacked &&

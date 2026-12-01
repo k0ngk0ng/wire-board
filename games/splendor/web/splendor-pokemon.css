@@ -1,0 +1,373 @@
+.splendor-board.is-pokemon {
+  background: linear-gradient(160deg, #e7f3ec 0%, #e5edf7 100%);
+  border-color: #b7d2c6;
+}
+
+.with-artwork .splendor-board.is-pokemon .pokemon-card .card-art,
+.with-artwork .splendor-card-animation.is-pokemon .pokemon-card .card-art,
+.with-artwork .gem-purchase-panel .pokemon-card .card-art,
+.with-artwork .gem-effect-panel .pokemon-card .card-art {
+  background-image: linear-gradient(165deg, var(--poke-bg1) 0%, var(--poke-bg2) 100%);
+  background-size: auto;
+  background-position: center;
+}
+
+.splendor-board.is-pokemon .pokemon-card .card-art,
+.splendor-card-animation.is-pokemon .pokemon-card .card-art,
+.gem-purchase-panel .pokemon-card .card-art,
+.gem-effect-panel .pokemon-card .card-art {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(165deg, var(--poke-bg1) 0%, var(--poke-bg2) 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 26% 6% 28%;
+  box-sizing: border-box;
+}
+
+.with-artwork .pokemon-card .card-art svg,
+.with-artwork .splendor-board.is-pokemon .token > svg,
+.with-artwork .splendor-token-animation.is-pokemon .token > svg,
+.with-artwork .splendor-board.is-pokemon .deck strong,
+.with-artwork .splendor-card-animation.is-pokemon .deck strong {
+  visibility: visible;
+}
+
+.with-artwork .splendor-board.is-pokemon .token,
+.with-artwork .splendor-token-animation.is-pokemon .token,
+.with-artwork .splendor-board.is-pokemon .wallet-token {
+  background-image: none;
+}
+
+.splendor-board.is-pokemon .gem-bank .token,
+.splendor-token-animation.is-pokemon .token {
+  background: transparent;
+  border: 0;
+  box-shadow: 0 3px 8px rgba(16, 24, 40, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splendor-board.is-pokemon .gem-bank .token > svg,
+.splendor-token-animation.is-pokemon .token > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.splendor-board.is-pokemon .wallet-token {
+  background: transparent;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splendor-board.is-pokemon .market .deck.pokemon-deck,
+.with-artwork .splendor-board.is-pokemon .market .deck.pokemon-deck,
+.with-artwork .splendor-card-animation.is-pokemon .deck.pokemon-deck {
+  background-image: linear-gradient(155deg, #2b4d82 0%, #1d355b 52%, #13233d 100%);
+  background-size: auto;
+  border-color: #f4d269;
+  color: #fff8de;
+}
+
+.splendor-board.is-pokemon .market .deck.pokemon-deck.tier-0,
+.with-artwork .splendor-board.is-pokemon .market .deck.pokemon-deck.tier-0 {
+  background-image: linear-gradient(155deg, #2d7d52 0%, #1b5638 100%);
+}
+
+.splendor-board.is-pokemon .market .deck.pokemon-deck.tier-1,
+.with-artwork .splendor-board.is-pokemon .market .deck.pokemon-deck.tier-1 {
+  background-image: linear-gradient(155deg, #c98624 0%, #8f5314 100%);
+}
+
+.splendor-board.is-pokemon .market .deck.pokemon-deck.tier-2,
+.with-artwork .splendor-board.is-pokemon .market .deck.pokemon-deck.tier-2 {
+  background-image: linear-gradient(155deg, #35589e 0%, #1e3168 100%);
+}
+
+.pokemon-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #fff8e7;
+}
+
+.pokemon-card.rarity-rare {
+  border-color: #f4cb54;
+  box-shadow: 0 4px 12px rgba(188, 134, 18, 0.35);
+}
+
+.pokemon-card.rarity-legendary {
+  border-color: #c58cff;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.44);
+}
+
+.pokemon-card .card-top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(16, 24, 40, 0.56) 0%, rgba(16, 24, 40, 0) 100%);
+}
+
+.pokemon-bonus-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.pokemon-bonus-mult {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 1px 3px;
+  border-radius: 6px;
+  background: #171c28;
+  color: #ffe26b;
+  border: 1px solid #ffe26b;
+}
+
+.pokemon-art svg {
+  width: 72%;
+  height: auto;
+  max-height: 76%;
+  flex: 0 1 auto;
+  filter: drop-shadow(0 3px 5px rgba(12, 20, 32, 0.3));
+}
+
+.pokemon-name-tag {
+  position: relative;
+  z-index: 2;
+  margin-top: 1px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(16, 24, 38, 0.76);
+  color: #fffef5;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-gold-label {
+  white-space: nowrap;
+}
+
+.pokemon-evolve-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: rgba(16, 24, 38, 0.82);
+  border: 1px solid rgba(255, 224, 118, 0.78);
+  color: #ffe26b;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pokemon-evolve-badge i {
+  font-style: normal;
+  font-size: 10px;
+}
+
+.pokemon-evolve-pip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.pokemon-card .cost.master-cost {
+  border: 1.5px solid #f6d8ff;
+  box-shadow: 0 0 6px rgba(124, 58, 237, 0.65);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pokemon-special-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.pokemon-special-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pokemon-special-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #27443a;
+  color: #ffe68e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pokemon-special-head.is-legendary {
+  background: #3d2169;
+  color: #f1d4ff;
+}
+
+.pokemon-special-head small {
+  font-size: 10px;
+  opacity: 0.9;
+}
+
+.pokemon-special-slot .dev-card {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 5 / 7;
+}
+
+.pokemon-special-slot .card-top {
+  height: 28px;
+  padding: 3px 4px;
+}
+
+.pokemon-special-slot .card-top strong {
+  font-size: 20px;
+}
+
+.pokemon-special-slot .card-top svg {
+  width: 21px;
+  height: 21px;
+}
+
+.pokemon-special-slot .dev-card > .costs {
+  grid-template-columns: repeat(var(--cost-columns, 2), 18px);
+  gap: 2px;
+  left: 3px;
+  bottom: 5px;
+}
+
+.pokemon-special-slot .dev-card .cost {
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+}
+
+.pokemon-special-slot .pokemon-name-tag {
+  font-size: 10px;
+  padding: 1px 4px;
+}
+
+.pokemon-evolve-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.pokemon-evolve-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 2px solid #c5b58a;
+  background: #fff9e8;
+}
+
+.pokemon-evolve-card .dev-card {
+  width: 112px;
+  height: auto;
+  aspect-ratio: 5 / 7;
+}
+
+.pokemon-evolve-arrow {
+  font-size: 12px;
+  font-weight: 700;
+  color: #324a3f;
+}
+
+.player-pokemon-evo {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding-top: 4px;
+  border-top: 1px solid #d5e4dc;
+  font-size: 11px;
+  font-weight: 700;
+  color: #365247;
+}
+
+@media (max-width: 850px) {
+  .pokemon-special-grid {
+    max-width: 224px;
+    margin: 0 auto;
+    gap: 8px;
+  }
+
+  .splendor-board.is-pokemon .pokemon-name-tag {
+    font-size: 9px;
+    padding: 0 3px;
+  }
+
+  .splendor-board.is-pokemon .pokemon-evolve-badge {
+    padding: 1px 3px;
+    bottom: 3px;
+    right: 2px;
+  }
+
+  .splendor-board.is-pokemon .pokemon-evolve-pip {
+    width: 13px;
+    height: 13px;
+    font-size: 9px;
+  }
+}
+
+[data-room-fullscreen] .splendor-board.is-pokemon .pokemon-special-grid {
+  max-width: 184px;
+  margin: 0 auto;
+  gap: 6px;
+}
+
+.splendor-board .reserved .pokemon-card .pokemon-name-tag {
+  font-size: 9px;
+  padding: 0 3px;
+}
+
+.splendor-board .reserved .pokemon-card .pokemon-evolve-badge {
+  display: none;
+}

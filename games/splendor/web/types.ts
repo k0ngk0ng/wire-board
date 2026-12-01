@@ -4,11 +4,23 @@ export type Card = {
     "gold" | "copy" | "copy_cascade" | "double" | "cascade" | "sacrifice";
   bonusCount?: number;
   sacrificeColor?: number;
+  pokemonId?: string;
+  pokemonName?: string;
+  rarity?: "rare" | "legendary";
+  evolvesTo?: string;
+  evolveCost?: number[];
   id: number;
   tier: number;
   points: number;
   color: number;
   cost: number[];
+};
+export type GemEvolveChoice = {
+  fromId: number;
+  toId: number;
+  fromName: string;
+  toName: string;
+  source: "market" | "reserved";
 };
 export type GemCity = {
   tile: number;
@@ -23,7 +35,7 @@ export type SplendorCardEvent = {
   orient?: boolean;
   id: number;
   player: number;
-  action: "buy" | "reserve" | "noble" | "free";
+  action: "buy" | "reserve" | "noble" | "free" | "evolve";
   source: "market" | "deck" | "reserved" | "nobles";
   tier: number;
   slot: number;
@@ -39,6 +51,8 @@ export type SplendorTokenEvent = {
 export type GemPlayer = {
   tradingPosts?: number[];
   eliminated?: boolean;
+  evolutions?: number;
+  evolved?: Card[];
   tokens: number[];
   bonus: number[];
   reserved?: Card[];
@@ -51,6 +65,7 @@ export type SplendorOptions = {
   extraNobles?: boolean;
   cities?: boolean;
   orient?: boolean;
+  pokemon?: boolean;
   rules?: string;
   tradingPosts?: boolean;
   strongholds?: boolean;
@@ -60,6 +75,7 @@ export type SplendorState = {
   cities?: GemCity[];
   cityEligibility?: number[][];
   options?: SplendorOptions;
+  evolveChoices?: GemEvolveChoice[];
   tradingPostRules?: {
     id: number;
     name: string;

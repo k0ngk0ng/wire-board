@@ -112,6 +112,7 @@ export type View = {
   setPieceY: number;
   setPieceTaker: number;
   setPieceReady: boolean;
+  foulActor?: number;
   foulCard?: string;
   foulIsPenalty?: boolean;
   shootout?: ShootoutState;

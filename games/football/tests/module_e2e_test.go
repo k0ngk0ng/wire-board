@@ -1,8 +1,10 @@
 package football_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -11,6 +13,15 @@ import (
 	game "github.com/k0ngk0ng/wire-board/games/football/server"
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
+
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Clean(filepath.Join(wd, "..", "..", ".."))
+}
 
 func encodeJSON(t *testing.T, value any) json.RawMessage {
 	t.Helper()
@@ -680,6 +691,88 @@ func TestFootballSlideTackleKnockdownFoulsCardsAndReferee(t *testing.T) {
 	}
 }
 
+func TestFootballSecondYellowDirectSendOffAndRefereeCloseUp(t *testing.T) {
+	st, err := engine.New(engine.DefaultOptions(), 77)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, st)
+	victimIdx := st.Controlled[0]
+	offenderIdx := st.Controlled[1]
+	sentCount := 0
+	for i := range st.Players {
+		if st.Players[i].Side == 1 && st.Players[i].Role != "keeper" && i != offenderIdx && sentCount < 4 {
+			st.Players[i].SentOff = true
+			sentCount++
+		}
+	}
+	st.Players[offenderIdx].YellowCards = 1
+	st.Referee.X = -40000
+	st.Referee.Y = -28000
+	st.Players[victimIdx].X = 12000
+	st.Players[victimIdx].Y = 0
+	st.Players[victimIdx].FacingX = 1000
+	st.Players[victimIdx].FacingY = 0
+	st.Ball.Owner = victimIdx
+	st.Ball.X = 12480
+	st.Ball.Y = 0
+	st.Players[offenderIdx].X = 11100
+	st.Players[offenderIdx].Y = 0
+	st.Players[offenderIdx].FacingX = 1000
+	st.Players[offenderIdx].FacingY = 0
+
+	_ = engine.QueueInput(st, 1, engine.Input{Seq: 1, MoveX: 1000, Buttons: engine.BtnLoft})
+	engine.Advance(st, st.Frame+10)
+
+	if st.Phase != "foul" {
+		t.Fatalf("expected foul phase, got %s", st.Phase)
+	}
+	if st.FoulCard != "second_yellow" {
+		t.Fatalf("expected second_yellow foulCard, got %q", st.FoulCard)
+	}
+	if st.FoulActor != offenderIdx {
+		t.Fatalf("expected foulActor=%d, got %d", offenderIdx, st.FoulActor)
+	}
+	if st.Players[offenderIdx].YellowCards != 2 || !st.Players[offenderIdx].SentOff {
+		t.Fatalf("expected second yellow to record 2 yellows and immediately send off offender even with 4 prior reds, got %+v", st.Players[offenderIdx])
+	}
+	if st.Controlled[1] == offenderIdx {
+		t.Fatalf("expected control switched away from sent-off player %d", offenderIdx)
+	}
+	if st.Stats[1].YellowCards < 1 || st.Stats[1].RedCards != 1 {
+		t.Fatalf("expected both yellow and red stats incremented on second yellow, got %+v", st.Stats[1])
+	}
+	dx := int64(st.Referee.X - st.FoulSpotX)
+	dy := int64(st.Referee.Y - st.FoulSpotY)
+	if dx*dx+dy*dy > int64(5000)*int64(5000) {
+		t.Fatalf("expected referee positioned near foul spot for close-up, ref=(%d,%d) spot=(%d,%d)", st.Referee.X, st.Referee.Y, st.FoulSpotX, st.FoulSpotY)
+	}
+	if st.Referee.Card != "yellow" {
+		t.Fatalf("expected referee to show second yellow first during close-up, got %q", st.Referee.Card)
+	}
+	engine.Advance(st, st.PhaseUntil-2)
+	if st.Referee.Card != "red" {
+		t.Fatalf("expected referee to switch from yellow to red card during second-yellow close-up, got %q", st.Referee.Card)
+	}
+
+	mod := game.Module()
+	rawMatch := encodeJSON(t, map[string]any{"schema": 1, "epoch": "0123456789abcdef01234567", "baseAt": int64(1000), "world": st})
+	rawView, err := mod.View(gameapi.Match{Data: rawMatch}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view struct {
+		FoulActor int    `json:"foulActor"`
+		FoulCard  string `json:"foulCard"`
+	}
+	if err := json.Unmarshal(encodeJSON(t, rawView), &view); err != nil {
+		t.Fatal(err)
+	}
+	if view.FoulActor != offenderIdx || view.FoulCard != "second_yellow" {
+		t.Fatalf("expected view to expose foulActor=%d and foulCard=second_yellow, got actor=%d card=%q", offenderIdx, view.FoulActor, view.FoulCard)
+	}
+}
+
 func TestFootballGoalBoundariesPostAndSetPieces(t *testing.T) {
 	if engine.IsGoal(engine.PitchHalfX+engine.BallRadius, 0, 500) != 0 {
 		t.Fatal("ball exactly on goal line boundary must not score")
@@ -1232,5 +1325,228 @@ func TestFootballInvalidInputsAndStreamRelease(t *testing.T) {
 	syncView, err := module.SyncSnapshot(match, 0)
 	if err != nil || !syncView.(game.View).Recover {
 		t.Fatalf("expected sync snapshot recover view, err=%v", err)
+	}
+}
+
+func TestFootballRealtimeDeferredInputAndSparseDeltaStream(t *testing.T) {
+	module := game.Module()
+	if module.RealtimeDeferredInput == nil {
+		t.Fatal("expected RealtimeDeferredInput to prevent per-input broadcast storms in 2-player matches")
+	}
+	if !module.RealtimeDeferredInput(encodeJSON(t, map[string]any{"type": "input", "epoch": "0123456789abcdef01234567", "seq": 1, "moveX": 1000, "moveY": 0, "buttons": 0, "cancel": false})) {
+		t.Fatal("expected ordinary movement input to be deferred until simulation tick")
+	}
+	if module.RealtimeDeferredInput(encodeJSON(t, map[string]any{"type": "input", "epoch": "0123456789abcdef01234567", "seq": 2, "moveX": 0, "moveY": 0, "buttons": 0, "cancel": true})) {
+		t.Fatal("expected cancel release input to broadcast immediately, not defer")
+	}
+	if module.RealtimeDeferredInput(encodeJSON(t, map[string]any{"type": "unknown"})) {
+		t.Fatal("expected unknown action not to defer")
+	}
+
+	base := time.Unix(1700003000, 0)
+	opts := encodeJSON(t, engine.Options{Format: "11v11", MatchSeconds: 120, GameSpeed: 50, Stadium: "day", Difficulty: "normal", Overtime: "penalties"})
+	match, err := module.Start(gameapi.Context{Players: 2, Now: base}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	init0, err := module.StreamView(match, 0, "")
+	if err != nil || init0.Unchanged || init0.Cursor == "" {
+		t.Fatalf("expected initial full stream snapshot for seat 0, err=%v unchanged=%v cursorLen=%d", err, init0.Unchanged, len(init0.Cursor))
+	}
+	full0, ok := init0.Data.(game.View)
+	if !ok || full0.Schema != 1 || len(full0.Players) != 22 {
+		t.Fatalf("expected schema 1 full view on empty cursor, got %T", init0.Data)
+	}
+	fullRaw, err := json.Marshal(full0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	same0, err := module.StreamView(match, 0, init0.Cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !same0.Unchanged || same0.Cursor != init0.Cursor {
+		t.Fatalf("expected Unchanged=true on identical match snapshot, got unchanged=%v", same0.Unchanged)
+	}
+
+	crossSeat, err := module.StreamView(match, 1, init0.Cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	crossView, ok := crossSeat.Data.(game.View)
+	if !ok || !crossView.Recover || crossView.You != 1 {
+		t.Fatalf("expected cross-seat cursor to trigger full recover view for seat 1, got %T", crossSeat.Data)
+	}
+
+	cursors := [2]string{init0.Cursor, ""}
+	init1, err := module.StreamView(match, 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursors[1] = init1.Cursor
+
+	type wireStep struct {
+		Packet   json.RawMessage `json:"packet"`
+		Expected game.View       `json:"expected"`
+	}
+	steps := make([]wireStep, 0, 120)
+	steps = append(steps, wireStep{Packet: fullRaw, Expected: full0})
+
+	now := base
+	seqs := [2]int64{0, 0}
+	deltaSizes := make([]int, 0, 100)
+	sawPlayDelta := false
+	for tick := 1; tick <= 140; tick++ {
+		if match.SystemDeadline > 0 {
+			now = time.UnixMilli(match.SystemDeadline)
+		} else {
+			now = now.Add(34 * time.Millisecond)
+		}
+		if tick >= 62 && tick%3 == 0 {
+			seqs[0]++
+			mx := 1000
+			my := 400
+			btns := engine.BtnSprint
+			if tick == 81 {
+				btns = engine.BtnPass
+			} else if tick == 96 {
+				btns = engine.BtnShoot
+			} else if tick == 105 {
+				btns = 0
+			}
+			in0 := encodeJSON(t, map[string]any{"type": "input", "epoch": full0.Epoch, "seq": seqs[0], "moveX": mx, "moveY": my, "buttons": btns, "cancel": false})
+			match, err = module.Apply(gameapi.Context{Actor: 0, Players: 2, Now: now, InputReceivedAt: now}, match, in0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seqs[1]++
+			in1 := encodeJSON(t, map[string]any{"type": "input", "epoch": full0.Epoch, "seq": seqs[1], "moveX": -1000, "moveY": -350, "buttons": engine.BtnPass, "cancel": false})
+			match, err = module.Apply(gameapi.Context{Actor: 1, Players: 2, Now: now, InputReceivedAt: now}, match, in1)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		match, err = module.OnTimer(gameapi.Context{Players: 2, Now: now}, match)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res0, err := module.StreamView(match, 0, cursors[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res0.Unchanged {
+			continue
+		}
+		cursors[0] = res0.Cursor
+		delta0, ok := res0.Data.(game.DeltaView)
+		if !ok || delta0.Schema != 2 {
+			t.Fatalf("tick %d: expected schema 2 DeltaView, got %T", tick, res0.Data)
+		}
+		rawDelta, err := json.Marshal(delta0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectedRaw, err := module.View(match, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectedView := expectedRaw.(game.View)
+		if expectedView.Phase == "play" {
+			sawPlayDelta = true
+			deltaSizes = append(deltaSizes, len(rawDelta))
+		}
+		steps = append(steps, wireStep{Packet: rawDelta, Expected: expectedView})
+
+		res1, err := module.StreamView(match, 1, cursors[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res1.Unchanged {
+			cursors[1] = res1.Cursor
+			if _, ok := res1.Data.(game.DeltaView); !ok {
+				t.Fatalf("tick %d: expected seat 1 DeltaView, got %T", tick, res1.Data)
+			}
+		}
+	}
+	if !sawPlayDelta || len(deltaSizes) < 30 {
+		t.Fatalf("expected >= 30 active-play delta frames, got %d", len(deltaSizes))
+	}
+	total := 0
+	maxSize := 0
+	for _, size := range deltaSizes {
+		total += size
+		if size > maxSize {
+			maxSize = size
+		}
+	}
+	avgSize := total / len(deltaSizes)
+	t.Logf("football stream payload bytes: full=%d activeDeltaAvg=%d activeDeltaMax=%d frames=%d", len(fullRaw), avgSize, maxSize, len(deltaSizes))
+	if avgSize*6 >= len(fullRaw) || avgSize > 900 || maxSize > 1600 {
+		t.Fatalf("delta payload too large: full=%d avg=%d max=%d (want avg<900, avg*6<full, max<=1600)", len(fullRaw), avgSize, maxSize)
+	}
+
+	var st struct {
+		Schema int          `json:"schema"`
+		Epoch  string       `json:"epoch"`
+		BaseAt int64        `json:"baseAt"`
+		World  engine.State `json:"world"`
+	}
+	if err := json.Unmarshal(match.Data, &st); err != nil {
+		t.Fatal(err)
+	}
+	st.World.Half = 2
+	st.World.AttackDir = [2]int{-1, 1}
+	st.World.MatchClockFrame = st.World.HalfFrames*2 - 1
+	engine.Advance(&st.World, st.World.Frame+4)
+	if st.World.Shootout == nil {
+		t.Fatalf("expected shootout entry, phase=%s half=%d", st.World.Phase, st.World.Half)
+	}
+	match.Data = encodeJSON(t, st)
+	soRes, err := module.StreamView(match, 0, cursors[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	soDelta, ok := soRes.Data.(game.DeltaView)
+	if !ok || soDelta.Schema != 2 {
+		t.Fatalf("expected DeltaView on shootout transition, got %T", soRes.Data)
+	}
+	soRaw, err := json.Marshal(soDelta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	soExpRaw, err := module.View(match, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps = append(steps, wireStep{Packet: soRaw, Expected: soExpRaw.(game.View)})
+
+	payload, err := json.Marshal(steps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { mergeFootballStreamData } from "./games/football/web/stream-delta.ts";
+const steps = JSON.parse(readFileSync(0, "utf8"));
+let current;
+for (let i = 0; i < steps.length; i += 1) {
+  const { packet, expected } = steps[i];
+  const prevEventId = current ? current.eventId : 0;
+  current = mergeFootballStreamData(current, packet);
+  const expEvents = i === 0 ? expected.events : (expected.events || []).filter(e => e.id > prevEventId);
+  const normalized = { ...expected, events: expEvents, recover: Boolean(expected.recover) };
+  const actual = { ...current, recover: Boolean(current.recover) };
+  assert.deepEqual(actual, normalized, "mismatch at step " + i + " frame=" + expected.frame);
+}
+`
+	cmd := exec.Command("node", "--experimental-strip-types", "--input-type=module", "-e", script)
+	cmd.Dir = repoRoot(t)
+	cmd.Stdin = bytes.NewReader(payload)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("cross-language Go->TS delta reconstruction failed: %v\n%s", err, string(out))
 	}
 }

@@ -14,6 +14,8 @@ type PlayerRig = {
   aimArrow: THREE.Mesh;
   staminaGroup: THREE.Group;
   staminaFill: THREE.Mesh;
+  cardBadge: THREE.Group;
+  cardBadgeFace: THREE.Mesh;
   shadow: THREE.Mesh;
   side: number;
   role: string;
@@ -117,6 +119,8 @@ export class FootballRenderer {
   private readonly aimGeo: THREE.ShapeGeometry;
   private readonly staminaTrackGeo: THREE.PlaneGeometry;
   private readonly staminaFillGeo: THREE.PlaneGeometry;
+  private readonly cardBadgeBorderGeo: THREE.PlaneGeometry;
+  private readonly cardBadgeFaceGeo: THREE.PlaneGeometry;
   private readonly sunLight: THREE.DirectionalLight;
   private readonly crowd: CrowdInfo;
   private readonly crowdDummy = new THREE.Object3D();
@@ -132,6 +136,8 @@ export class FootballRenderer {
   private readonly trailHistory: THREE.Vector3[] = [];
   private readonly camTarget = new THREE.Vector3(0, 0, 0);
   private readonly desiredTarget = new THREE.Vector3(0, 0, 0);
+  private readonly camPos = new THREE.Vector3(-2.6, 26.8, 39.5);
+  private readonly desiredCamPos = new THREE.Vector3(-2.6, 26.8, 39.5);
   private readonly kitHome: THREE.MeshStandardMaterial;
   private readonly kitAway: THREE.MeshStandardMaterial;
   private readonly kitKeeperHome: THREE.MeshStandardMaterial;
@@ -155,6 +161,9 @@ export class FootballRenderer {
   private readonly staminaHighMat: THREE.MeshBasicMaterial;
   private readonly staminaMidMat: THREE.MeshBasicMaterial;
   private readonly staminaLowMat: THREE.MeshBasicMaterial;
+  private readonly cardBorderMat: THREE.MeshBasicMaterial;
+  private readonly yellowCardBadgeMat: THREE.MeshBasicMaterial;
+  private readonly redCardBadgeMat: THREE.MeshBasicMaterial;
   private ballRotX = 0;
   private ballRotZ = 0;
   private lastBallX = 0;
@@ -167,24 +176,28 @@ export class FootballRenderer {
   private refVisZ = -9.8;
   private refVisInit = false;
   private cameraInitialized = false;
+  private closeUpActive = false;
   private width = 1;
   private height = 1;
+  private renderCount = 0;
+  private lastRenderAt = 0;
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, stadium: GameOptions["stadium"]) {
     const theme = THEMES[stadium] ?? THEMES.day;
+    const lowPower = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !lowPower,
       alpha: false,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.5 : 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = theme.exposure;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = lowPower ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
     this.scene.background = new THREE.Color(theme.sky);
     this.scene.fog = new THREE.Fog(theme.sky, theme.fogNear, theme.fogFar);
@@ -195,7 +208,7 @@ export class FootballRenderer {
     this.sunLight = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
     this.sunLight.position.set(theme.sunPos[0], theme.sunPos[1], theme.sunPos[2]);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
     this.sunLight.shadow.camera.left = -72;
     this.sunLight.shadow.camera.right = 72;
     this.sunLight.shadow.camera.top = 66;
@@ -227,6 +240,8 @@ export class FootballRenderer {
     this.aimGeo = this.trackGeo(new THREE.ShapeGeometry(aimShape));
     this.staminaTrackGeo = this.trackGeo(new THREE.PlaneGeometry(1.18, 0.22));
     this.staminaFillGeo = this.trackGeo(new THREE.PlaneGeometry(1.06, 0.13));
+    this.cardBadgeBorderGeo = this.trackGeo(new THREE.PlaneGeometry(0.36, 0.5));
+    this.cardBadgeFaceGeo = this.trackGeo(new THREE.PlaneGeometry(0.28, 0.42));
 
     this.kitHome = this.stdMat("#1c5dbb");
     this.kitAway = this.stdMat("#bd3b41");
@@ -256,6 +271,9 @@ export class FootballRenderer {
     this.staminaHighMat = this.basicMat("#4ef078", 0.98);
     this.staminaMidMat = this.basicMat("#f7cf48", 0.98);
     this.staminaLowMat = this.basicMat("#ff5247", 0.98);
+    this.cardBorderMat = this.basicMat("#141914", 0.96);
+    this.yellowCardBadgeMat = this.basicMat("#ffe32b", 1);
+    this.redCardBadgeMat = this.basicMat("#ff2c2c", 1);
 
     this.buildPitch();
     this.crowd = this.buildStadium(theme.lampColor, stadium === "night");
@@ -689,10 +707,10 @@ export class FootballRenderer {
     let flag: THREE.Group | undefined;
 
     if (!isLinesman) {
-      const yMat = this.basicMat("#ffe436");
-      const rMat = this.basicMat("#f02e2e");
-      yellowCard = this.addBox(rightArm, yMat, 0.14, 0.22, 0.02, 0.03, -0.72, 0.03);
-      redCard = this.addBox(rightArm, rMat, 0.14, 0.22, 0.02, 0.03, -0.72, 0.03);
+      const yMat = this.basicMat("#ffe42e");
+      const rMat = this.basicMat("#ff2828");
+      yellowCard = this.addBox(rightArm, yMat, 0.24, 0.34, 0.03, 0.03, -0.78, 0.04);
+      redCard = this.addBox(rightArm, rMat, 0.24, 0.34, 0.03, 0.03, -0.78, 0.04);
       yellowCard.visible = false;
       redCard.visible = false;
     } else {
@@ -796,6 +814,18 @@ export class FootballRenderer {
     staminaFill.position.z = 0.04;
     staminaFill.renderOrder = 11;
     staminaGroup.add(staminaFill);
+
+    const cardBadge = new THREE.Group();
+    cardBadge.position.set(0.84, 0.08, 0.04);
+    const cardBorder = new THREE.Mesh(this.cardBadgeBorderGeo, this.cardBorderMat);
+    cardBorder.renderOrder = 12;
+    cardBadge.add(cardBorder);
+    const cardBadgeFace = new THREE.Mesh(this.cardBadgeFaceGeo, this.yellowCardBadgeMat);
+    cardBadgeFace.position.z = 0.02;
+    cardBadgeFace.renderOrder = 13;
+    cardBadge.add(cardBadgeFace);
+    cardBadge.visible = false;
+    staminaGroup.add(cardBadge);
     root.add(staminaGroup);
 
     const shadow = new THREE.Mesh(this.shadowGeo, this.shadowMat);
@@ -817,6 +847,8 @@ export class FootballRenderer {
       aimArrow,
       staminaGroup,
       staminaFill,
+      cardBadge,
+      cardBadgeFace,
       shadow,
       side: player.side,
       role: player.role,
@@ -834,6 +866,18 @@ export class FootballRenderer {
     return count;
   }
 
+  getYellowCardBadgeCount(): number {
+    let count = 0;
+    for (const rig of this.rigs.values()) {
+      if (rig.root.visible && rig.cardBadge.visible && rig.cardBadgeFace.material === this.yellowCardBadgeMat) count += 1;
+    }
+    return count;
+  }
+
+  isRefereeCloseUp(): boolean {
+    return this.closeUpActive;
+  }
+
   resize(width: number, height: number) {
     if (this.disposed) return;
     this.width = Math.max(1, Math.floor(width));
@@ -844,6 +888,8 @@ export class FootballRenderer {
   }
 
   private animateCrowd(view: View) {
+    const step = view.phase === "goal" ? 3 : 6;
+    if (this.renderCount % step !== 0) return;
     const count = this.crowd.torso.count;
     const ballSpeed = Math.hypot(view.ball.vx, view.ball.vy);
     const inDangerZone = Math.abs(view.ball.x) > 33000;
@@ -875,7 +921,7 @@ export class FootballRenderer {
     this.crowd.head.instanceMatrix.needsUpdate = true;
   }
 
-  private renderOfficials(view: View) {
+  private renderOfficials(view: View, refAlpha: number, lmAlpha: number) {
     const ref = view.referee;
     if (ref) {
       const tx = ref.x / 1000;
@@ -885,8 +931,8 @@ export class FootballRenderer {
         this.refVisZ = tz;
         this.refVisInit = true;
       } else {
-        this.refVisX = THREE.MathUtils.lerp(this.refVisX, tx, 0.45);
-        this.refVisZ = THREE.MathUtils.lerp(this.refVisZ, tz, 0.45);
+        this.refVisX = THREE.MathUtils.lerp(this.refVisX, tx, refAlpha);
+        this.refVisZ = THREE.MathUtils.lerp(this.refVisZ, tz, refAlpha);
       }
       this.refereeRig.root.position.set(this.refVisX, 0, this.refVisZ);
       const yaw = Math.atan2(ref.facingX, ref.facingY);
@@ -919,7 +965,7 @@ export class FootballRenderer {
       const lm = this.linesmen[i];
       const sideSign = i === 0 ? -1 : 1;
       const targetX = i === 0 ? Math.min(0, bx) : Math.max(0, bx);
-      const nextX = THREE.MathUtils.lerp(lm.root.position.x, targetX, 0.12);
+      const nextX = THREE.MathUtils.lerp(lm.root.position.x, targetX, lmAlpha);
       const vx = nextX - lm.root.position.x;
       lm.root.position.set(nextX, 0, sideSign * 34.9);
       lm.body.rotation.set(0, sideSign < 0 ? 0 : Math.PI, 0);
@@ -934,6 +980,15 @@ export class FootballRenderer {
 
   render(view: View, localSeat: number) {
     if (this.disposed) return;
+    const now = performance.now();
+    const dt = this.lastRenderAt > 0 ? Math.min(0.05, Math.max(0.004, (now - this.lastRenderAt) / 1000)) : 1 / 60;
+    this.lastRenderAt = now;
+    this.renderCount += 1;
+    const playerAlpha = 1 - Math.exp(-dt * 22);
+    const ballAlpha = 1 - Math.exp(-dt * 28);
+    const refAlpha = 1 - Math.exp(-dt * 20);
+    const lmAlpha = 1 - Math.exp(-dt * 8);
+    const camAlpha = 1 - Math.exp(-dt * 9);
     const activeIds = new Set(view.players.map(p => p.id));
     for (const [id, rig] of this.rigs) {
       if (!activeIds.has(id)) {
@@ -942,6 +997,18 @@ export class FootballRenderer {
       }
     }
 
+    const isCardCloseUp =
+      view.phase === "foul" &&
+      Boolean(
+        view.referee &&
+          (view.referee.card === "yellow" ||
+            view.referee.card === "red" ||
+            view.foulCard === "yellow" ||
+            view.foulCard === "red" ||
+            view.foulCard === "second_yellow"),
+      );
+    this.closeUpActive = isCardCloseUp;
+
     for (const p of view.players) {
       let rig = this.rigs.get(p.id);
       if (!rig || rig.side !== p.side || rig.role !== p.role) {
@@ -949,7 +1016,8 @@ export class FootballRenderer {
         rig = this.createRig(p);
         this.rigs.set(p.id, rig);
       }
-      if (p.sentOff) {
+      const showingSendOff = p.sentOff && isCardCloseUp && view.foulActor === p.id;
+      if (p.sentOff && !showingSendOff) {
         rig.root.visible = false;
         continue;
       }
@@ -961,8 +1029,8 @@ export class FootballRenderer {
         rig.visZ = pz;
         rig.initialized = true;
       } else {
-        rig.visX = THREE.MathUtils.lerp(rig.visX, px, 0.48);
-        rig.visZ = THREE.MathUtils.lerp(rig.visZ, pz, 0.48);
+        rig.visX = THREE.MathUtils.lerp(rig.visX, px, playerAlpha);
+        rig.visZ = THREE.MathUtils.lerp(rig.visZ, pz, playerAlpha);
       }
       rig.root.position.set(rig.visX, 0, rig.visZ);
       const yaw = Math.atan2(p.facingX, p.facingY);
@@ -1079,9 +1147,13 @@ export class FootballRenderer {
       rig.staminaFill.scale.x = stamRatio;
       rig.staminaFill.position.x = -0.53 * (1 - stamRatio);
       rig.staminaFill.material = p.exhausted || p.stamina < 200 ? this.staminaLowMat : p.stamina < 500 ? this.staminaMidMat : this.staminaHighMat;
+      const showRedBadge = p.sentOff && isCardCloseUp && view.foulActor === p.id && view.referee?.card === "red";
+      const showYellowBadge = !showRedBadge && p.yellowCards >= 1;
+      rig.cardBadge.visible = showRedBadge || showYellowBadge;
+      rig.cardBadgeFace.material = showRedBadge ? this.redCardBadgeMat : this.yellowCardBadgeMat;
     }
 
-    this.renderOfficials(view);
+    this.renderOfficials(view, refAlpha, lmAlpha);
 
     const rawBx = view.ball.x / 1000;
     const rawBy = Math.max(0.12, view.ball.z / 1000);
@@ -1092,9 +1164,9 @@ export class FootballRenderer {
       this.ballVisZ = rawBz;
       this.ballVisInit = true;
     } else {
-      this.ballVisX = THREE.MathUtils.lerp(this.ballVisX, rawBx, 0.58);
-      this.ballVisY = THREE.MathUtils.lerp(this.ballVisY, rawBy, 0.58);
-      this.ballVisZ = THREE.MathUtils.lerp(this.ballVisZ, rawBz, 0.58);
+      this.ballVisX = THREE.MathUtils.lerp(this.ballVisX, rawBx, ballAlpha);
+      this.ballVisY = THREE.MathUtils.lerp(this.ballVisY, rawBy, ballAlpha);
+      this.ballVisZ = THREE.MathUtils.lerp(this.ballVisZ, rawBz, ballAlpha);
     }
     const bx = this.ballVisX;
     const by = this.ballVisY;
@@ -1136,15 +1208,39 @@ export class FootballRenderer {
 
     const isShootout = view.phase === "shootout_aim" || view.phase === "shootout_live" || view.phase === "shootout_pause";
     const aspectZoom = Math.max(1, Math.min(1.85, 1.25 / Math.max(0.4, this.camera.aspect)));
-    if (isShootout) {
-      this.desiredTarget.set(45.5, 0.6, 0);
+    if (isCardCloseUp && view.referee) {
+      const fLen = Math.hypot(view.referee.facingX, view.referee.facingY) || 1;
+      const fx = view.referee.facingX / fLen;
+      const fz = view.referee.facingY / fLen;
+      const sx = -fz;
+      const sz = fx;
+      this.desiredTarget.set(this.refVisX + fx * 0.45, 1.48, this.refVisZ + fz * 0.45);
+      const camX = THREE.MathUtils.clamp(this.refVisX + fx * 4.4 + sx * 2.5, -50, 50);
+      const camZ = THREE.MathUtils.clamp(this.refVisZ + fz * 4.4 + sz * 2.5, -32, 32);
+      this.desiredCamPos.set(camX, 2.55, camZ);
+      const closeUpAlpha = 1 - Math.exp(-dt * 12);
       if (!this.cameraInitialized) {
         this.camTarget.copy(this.desiredTarget);
+        this.camPos.copy(this.desiredCamPos);
         this.cameraInitialized = true;
       } else {
-        this.camTarget.lerp(this.desiredTarget, 0.16);
+        this.camTarget.lerp(this.desiredTarget, closeUpAlpha);
+        this.camPos.lerp(this.desiredCamPos, closeUpAlpha);
       }
-      this.camera.position.set(this.camTarget.x - 14.5, 14.5 * aspectZoom, this.camTarget.z + 23.5 * aspectZoom);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camTarget);
+    } else if (isShootout) {
+      this.desiredTarget.set(45.5, 0.6, 0);
+      this.desiredCamPos.set(this.desiredTarget.x - 14.5, 14.5 * aspectZoom, this.desiredTarget.z + 23.5 * aspectZoom);
+      if (!this.cameraInitialized) {
+        this.camTarget.copy(this.desiredTarget);
+        this.camPos.copy(this.desiredCamPos);
+        this.cameraInitialized = true;
+      } else {
+        this.camTarget.lerp(this.desiredTarget, camAlpha);
+        this.camPos.lerp(this.desiredCamPos, camAlpha);
+      }
+      this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camTarget);
     } else {
       const focusSeat = localSeat >= 0 && localSeat < 2 ? localSeat : 0;
@@ -1157,13 +1253,16 @@ export class FootballRenderer {
         0,
         THREE.MathUtils.clamp(mixZ, -22, 16),
       );
+      this.desiredCamPos.set(this.desiredTarget.x - 2.6, 26.8 * aspectZoom, this.desiredTarget.z + 39.5 * aspectZoom);
       if (!this.cameraInitialized) {
         this.camTarget.copy(this.desiredTarget);
+        this.camPos.copy(this.desiredCamPos);
         this.cameraInitialized = true;
       } else {
-        this.camTarget.lerp(this.desiredTarget, 0.14);
+        this.camTarget.lerp(this.desiredTarget, camAlpha);
+        this.camPos.lerp(this.desiredCamPos, camAlpha);
       }
-      this.camera.position.set(this.camTarget.x - 2.6, 26.8 * aspectZoom, this.camTarget.z + 39.5 * aspectZoom);
+      this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camTarget);
     }
 

@@ -34,6 +34,7 @@ const (
 	GoalPauseFrames     = 132
 	HalftimeFrames      = 150
 	FoulPauseFrames     = 96
+	FoulCardPauseFrames = 138
 	KickoffAutoFrame    = 180
 	SetPieceAuto        = 240
 	SetPieceApproachMax = 360
@@ -365,6 +366,7 @@ func (s *State) setupKickoff(kickoffSide int, phase string, until int64) {
 	s.SetPieceSide = kickoffSide
 	s.SetPieceX = 0
 	s.SetPieceY = 0
+	s.FoulActor = -1
 	s.FoulCard = ""
 	s.FoulIsPenalty = false
 	firstOutfield := [2]int{-1, -1}
@@ -507,6 +509,7 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 	s.SetPieceSide = side
 	s.SetPieceX = spotX
 	s.SetPieceY = spotY
+	s.FoulActor = -1
 	s.FoulCard = ""
 	s.FoulIsPenalty = phase == "penalty"
 	takerID := -1
@@ -769,6 +772,7 @@ func (s *State) setupShootoutKick() {
 	s.SetPieceY = 0
 	s.SetPieceTaker = kickerID
 	s.SetPieceReady = true
+	s.FoulActor = -1
 	s.FoulCard = ""
 	s.FoulIsPenalty = true
 

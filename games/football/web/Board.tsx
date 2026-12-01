@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { BoardProps } from "../../../web/src/game-api/module";
 import { useGameController } from "../../../web/src/controllers/use-game-controller";
 import { FootballAudio } from "./audio";
@@ -73,7 +73,14 @@ function setPieceHint(view: View, seat: number): string {
     return `点球大战第 ${so.round} 轮 · ${kickerTeam}主罚`;
   }
   if (view.phase === "foul") {
-    const cardLabel = view.foulCard === "red" ? " · 红牌罚下！" : view.foulCard === "yellow" ? " · 黄牌警告" : "";
+    const cardLabel =
+      view.foulCard === "second_yellow"
+        ? " · 两黄变一红，红牌罚下！"
+        : view.foulCard === "red"
+          ? " · 红牌罚下！"
+          : view.foulCard === "yellow"
+            ? " · 黄牌警告"
+            : "";
     const kindLabel = view.foulIsPenalty ? "禁区犯规 · 点球" : "犯规 · 任意球";
     return `${kindLabel}${cardLabel}`;
   }
@@ -156,6 +163,7 @@ export function Board(props: BoardProps<View>) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      audioRef.current?.startAmbience();
       const at = performance.now();
       metricsRef.current.inputs.push({ at, type: event.code, trusted: event.isTrusted });
       if (metricsRef.current.inputs.length > 256) metricsRef.current.inputs.shift();
@@ -190,6 +198,9 @@ export function Board(props: BoardProps<View>) {
     const now = performance.now();
     predictorRef.current.sync(data, now);
     const fresh = eventCursorRef.current.consume(data.epoch, data.events ?? [], Boolean(data.recover));
+    if (data.finished) {
+      audioRef.current?.stopAmbience();
+    }
     if (fresh.length > 0) {
       let lastFeed = "";
       let banner = "";
@@ -292,6 +303,8 @@ export function Board(props: BoardProps<View>) {
         score: frameView.score,
         playerCount: frameView.players.length,
         staminaBarCount: renderer.getStaminaBarCount(),
+        yellowCardBadgeCount: renderer.getYellowCardBadgeCount(),
+        refereeCloseUp: renderer.isRefereeCloseUp(),
         hasReferee: Boolean(frameView.referee),
         ball: frameView.ball,
         controlled: frameView.controlled,
@@ -390,6 +403,19 @@ export function Board(props: BoardProps<View>) {
     }
   };
 
+  const handleTouchMove = useCallback((x: number, y: number) => {
+    audioRef.current?.startAmbience();
+    touchMoveRef.current = { x, y };
+    sampleInputRef.current(false);
+  }, []);
+
+  const handleTouchButtons = useCallback((mask: number, cancel: boolean) => {
+    audioRef.current?.startAmbience();
+    touchButtonsRef.current = mask;
+    touchCancelRef.current = cancel;
+    sampleInputRef.current(cancel);
+  }, []);
+
   const localPlayer = seat >= 0 && seat < 2 ? data.players.find(p => p.id === data.controlled[seat]) : undefined;
   const keeperHolding = Boolean(localPlayer && localPlayer.role === "keeper" && data.ball.owner === localPlayer.id && data.phase === "play");
   const hint = setPieceHint(data, seat) || (keeperHolding ? "门将持球：方向走位 · X 短传 · W 抛球 · A/D 大脚开球" : "");
@@ -398,6 +424,9 @@ export function Board(props: BoardProps<View>) {
   const attackArrow = seat >= 0 && seat < 2 ? (data.attackDir[seat] > 0 ? "进攻方向 →" : "← 进攻方向") : "";
   const ownerPlayer = data.ball.owner >= 0 ? data.players.find(p => p.id === data.ball.owner) : undefined;
   const defending = seat >= 0 && seat < 2 && Boolean(ownerPlayer && ownerPlayer.side !== seat);
+  const controlsDisabled = !canControl();
+  const hasLiveBanner = Boolean(hud.banner || hint);
+  const mobileTickerText = hud.banner || hint || notice || hud.feed;
 
   const staminaFillClass =
     localPlayer?.exhausted || staminaPercent < 20
@@ -417,7 +446,10 @@ export function Board(props: BoardProps<View>) {
           data-game-focus="true"
           className="fb-canvas"
           aria-label="绿茵足球赛场"
-          onPointerDown={() => canvasRef.current?.focus({ preventScroll: true })}
+          onPointerDown={() => {
+            audioRef.current?.startAmbience();
+            canvasRef.current?.focus({ preventScroll: true });
+          }}
         />
 
         <div className="fb-hud-layer">
@@ -466,6 +498,24 @@ export function Board(props: BoardProps<View>) {
           <Radar view={data} seat={seat} />
         </div>
 
+        {data.phase === "foul" && (data.foulCard === "yellow" || data.foulCard === "red" || data.foulCard === "second_yellow") && (
+          <div
+            className={`fb-card-callout ${data.referee?.card === "red" || data.foulCard === "red" ? "is-red" : "is-yellow"}`}
+            role="status"
+          >
+            <span className="fb-card-chip" aria-hidden="true" />
+            <span>
+              {data.foulCard === "second_yellow"
+                ? data.referee?.card === "red"
+                  ? "两黄变一红 · 直接罚下"
+                  : "第二张黄牌"
+                : data.foulCard === "red"
+                  ? "直接红牌 · 罚下离场"
+                  : "黄牌警告"}
+            </span>
+          </div>
+        )}
+
         {hud.charge > 0 && (
           <div className="fb-charge" role="status" aria-label="射门蓄力">
             <span>射门力度</span>
@@ -491,19 +541,20 @@ export function Board(props: BoardProps<View>) {
         )}
 
         <TouchControls
-          disabled={!canControl()}
+          disabled={controlsDisabled}
           defending={defending}
           keeperHolding={keeperHolding}
-          onMove={(x, y) => {
-            touchMoveRef.current = { x, y };
-            sampleInputRef.current(false);
-          }}
-          onButtons={(mask, cancel) => {
-            touchButtonsRef.current = mask;
-            touchCancelRef.current = cancel;
-            sampleInputRef.current(cancel);
-          }}
+          onMove={handleTouchMove}
+          onButtons={handleTouchButtons}
         />
+      </div>
+
+      <div
+        className={`fb-mobile-ticker${hasLiveBanner ? " is-live" : ""}`}
+        role="status"
+        aria-live="polite"
+      >
+        {mobileTickerText}
       </div>
 
       <footer className="fb-footer">

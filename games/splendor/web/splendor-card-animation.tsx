@@ -158,7 +158,7 @@ export function SplendorCardAnimation({
                 target,
                 width,
                 height,
-                label: `${room.seats[event.player]?.name || "玩家"} · ${event.action === "noble" ? "贵族 +3 分" : event.action === "buy" ? "购买" : event.action === "free" ? "免费取得" : "预留"}`,
+                label: `${room.seats[event.player]?.name || "玩家"} · ${event.action === "noble" ? "贵族 +3 分" : event.action === "evolve" ? "进化" : event.action === "buy" ? (splendor.options?.pokemon ? "收服" : "购买") : event.action === "free" ? "免费取得" : "预留"}`,
                 style: { width, height, animationDelay: `${index * 160}ms` },
                 arrivalStyle: { animationDelay: `${index * 160 + 700}ms` },
               },
@@ -278,7 +278,7 @@ export function SplendorCardAnimation({
   return createPortal(
     <div
       ref={layer}
-      className={`splendor-card-animation ${assets ? "with-artwork" : ""}`}
+      className={`splendor-card-animation ${assets ? "with-artwork" : ""} ${splendor.options?.pokemon ? "is-pokemon" : ""}`}
       aria-hidden="true"
       inert
       style={
@@ -310,13 +310,15 @@ export function SplendorCardAnimation({
               renderCard(event.card)
             ) : (
               <div
-                className={`deck tier-${event.tier - 1} ${event.orient ? `orient-deck ${assets ? "has-orient-back" : ""}` : ""}`}
+                className={`deck tier-${event.tier - 1} ${splendor.options?.pokemon ? "pokemon-deck" : ""} ${event.orient ? `orient-deck ${assets ? "has-orient-back" : ""}` : ""}`}
                 style={
-                  event.orient
-                    ? assets
-                      ? orientBackStyle(assets, event.tier)
-                      : undefined
-                    : { backgroundPosition: `${(event.tier - 1) * 20}% 100%` }
+                  splendor.options?.pokemon
+                    ? undefined
+                    : event.orient
+                      ? assets
+                        ? orientBackStyle(assets, event.tier)
+                        : undefined
+                      : { backgroundPosition: `${(event.tier - 1) * 20}% 100%` }
                 }
               >
                 <span className="deck-ornament">✧</span>

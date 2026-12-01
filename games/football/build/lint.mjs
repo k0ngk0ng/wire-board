@@ -51,7 +51,7 @@ function inspectLiterals(file, literals, issues) {
       }
       if (/^(?:\/tmp\/.+|\/private\/tmp\/.+|~\/.+)/.test(value)) issues.push("workspace-output-directory");
     }
-    if (/data:(?:image|audio|video|application\/wasm)[^,]*;base64,/i.test(value)) issues.push("no-embedded-media");
+    if (/data:(?:image|audio|video|application\/wasm)[^,]*;base64,[A-Za-z0-9+/=]{16,}/i.test(value)) issues.push("no-embedded-media");
   }
 }
 
