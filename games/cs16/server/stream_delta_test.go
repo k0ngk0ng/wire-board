@@ -363,6 +363,102 @@ func TestStreamDeltasVisibilityReplacesHiddenFields(t *testing.T) {
 	}
 }
 
+func TestStreamFieldDeltaCoversAllOmitEmptyAndNestedTransitions(t *testing.T) {
+	ctx := gameapi.Context{Players: 10, Actor: 0, Now: time.Unix(100000, 0)}
+	match, err := start(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := streamView(match, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := first.Data.(View)
+	cursor := first.Cursor
+	state, err := decode(match)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.World.Frame += 3
+	state.World.Phase = "live"
+	state.World.Players[0].Flashlight = true
+	state.World.Players[0].NightVisionOwned = true
+	state.World.Players[0].NightVision = true
+	state.World.Players[0].Stamina = 500
+	state.World.Players[0].Action = "plant"
+	state.World.Players[0].ActionSince = state.World.Frame
+	state.World.Players[0].Input.Flashlight = true
+	state.World.Players[0].Input.Select = "ak47"
+	state.World.Players[0].Previous.NightVision = true
+	state.World.Players[0].FlashUntil = state.World.Frame + 50
+	state.World.Players[0].FlashStrength = 900
+	state.World.Players[0].NextAttack = state.World.Frame + 10
+	state.World.Players[0].RecoilYaw = 12
+	state.World.Players[0].RecoilPitch = -34
+	state.World.Players[0].Helmet = true
+	state.World.Players[0].Armor = 100
+	state.World.Players[0].Defuser = true
+	state.World.Players[2].Alive = false
+	state.World.Players[2].DeathAt = state.World.Frame
+	state.World.Players[2].DeathHitgroup = 1
+	state.World.Players[2].DeathVX = 200
+	state.World.Players[2].DeathVY = -150
+	state.World.Players[2].DeathVZ = 80
+	state.World.Bomb.Planted = true
+	state.World.Bomb.ExplodesAt = state.World.Frame + 4500
+	state.World.Bomb.X = state.World.Players[0].X
+	state.World.Bomb.Y = state.World.Players[0].Y
+	state.World.Bomb.Z = state.World.Players[0].Z
+	state.World.Hostages = []engine.Hostage{{ID: 1, X: 10, Y: 20, Z: 30, Health: 100, Following: -1, Touched: true}}
+	state.World.Grenades = []engine.Grenade{{ID: 2, Owner: 0, Kind: "smokegrenade", X: 100, Y: 200, Z: 300, Active: true}}
+	state.World.Drops = []engine.Drop{{ID: 3, X: state.World.Players[0].X, Y: state.World.Players[0].Y, Z: state.World.Players[0].Z, Weapon: engine.WeaponState{ID: "ak47", Ammo: 30, Reserve: 90}, Yaw: 1024}}
+	match, err = envelope(state, false, state.BaseAt+state.World.Frame*10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step1, err := streamView(match, 0, cursor)
+	if err != nil || step1.Unchanged {
+		t.Fatal("step1 delta failed", err)
+	}
+	merged1 := streamTestMerge(t, previous, step1.Data)
+	expected1 := streamTestExpected(state, 0, previous.EventID)
+	if !reflect.DeepEqual(streamTestObject(t, merged1), streamTestObject(t, expected1)) {
+		t.Fatal("step1 omitempty/nested delta mismatch", streamTestObject(t, merged1), streamTestObject(t, expected1))
+	}
+	state.World.Frame += 60
+	state.World.Players[0].Flashlight = false
+	state.World.Players[0].NightVision = false
+	state.World.Players[0].Stamina = 0
+	state.World.Players[0].Action = ""
+	state.World.Players[0].ActionSince = 0
+	state.World.Players[0].Input.Flashlight = false
+	state.World.Players[0].Input.Select = ""
+	state.World.Players[0].Previous.NightVision = false
+	state.World.Players[0].FlashUntil = 0
+	state.World.Players[0].FlashStrength = 0
+	state.World.Players[0].NextAttack = 0
+	state.World.Players[0].RecoilYaw = 0
+	state.World.Players[0].RecoilPitch = 0
+	state.World.Hostages[0].Touched = false
+	state.World.Hostages[0].Health = 75
+	state.World.Grenades[0].X = 150
+	state.World.Drops[0].Yaw = 0
+	state.World.Drops[0].Weapon.Ammo = 25
+	match, err = envelope(state, false, state.BaseAt+state.World.Frame*10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step2, err := streamView(match, 0, step1.Cursor)
+	if err != nil || step2.Unchanged {
+		t.Fatal("step2 delta failed", err)
+	}
+	merged2 := streamTestMerge(t, merged1, step2.Data)
+	expected2 := streamTestExpected(state, 0, merged1.EventID)
+	if !reflect.DeepEqual(streamTestObject(t, merged2), streamTestObject(t, expected2)) {
+		t.Fatal("step2 omitempty removal delta mismatch", streamTestObject(t, merged2), streamTestObject(t, expected2))
+	}
+}
+
 func writeStreamArtifact(t *testing.T, name string, value any) {
 	t.Helper()
 	directory := filepath.Join("..", "..", "..", ".local", "cs16", "verification", "server")

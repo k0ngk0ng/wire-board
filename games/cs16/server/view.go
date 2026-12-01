@@ -1,8 +1,6 @@
 package cs16
 
 import (
-	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 
 	"github.com/k0ngk0ng/wire-board/games/cs16/engine"
@@ -342,23 +340,19 @@ func syncSnapshot(match gameapi.Match, seat int) (any, error) {
 }
 
 func streamView(match gameapi.Match, seat int, cursor string) (gameapi.StreamViewResult, error) {
-	baseline, valid := readStreamCursor(cursor, seat)
+	baseline, valid := readStreamCursorView(cursor, seat)
+	state, err := decodeViewState(match)
+	if err != nil {
+		return gameapi.StreamViewResult{}, err
+	}
+	brushDigest := fmt.Sprintf("%x", hashBrushes(state.World.Brushes))
 	if valid {
-		if unchanged, err := unchangedProjection(match, seat, baseline.Header); err != nil {
-			return gameapi.StreamViewResult{}, err
-		} else if unchanged {
+		catchingUp := state.ObservedAt-state.BaseAt-state.World.Frame*1000/engine.FPS > 200
+		canAct := hasViewSeat(state, seat) && state.World.Players[seat].Alive && !state.World.Finished && !catchingUp
+		if baseline.Header == projectionHeader(state.Epoch, state.World.Frame, state.World.EventID, state.World.Round, state.World.Brushes, canAct, catchingUp, seat) {
 			return gameapi.StreamViewResult{Cursor: cursor, Unchanged: true}, nil
 		}
 	}
-	state, err := decode(match)
-	if err != nil {
-		return gameapi.StreamViewResult{}, err
-	}
-	brushBytes, err := json.Marshal(state.World.Brushes)
-	if err != nil {
-		return gameapi.StreamViewResult{}, err
-	}
-	brushDigest := fmt.Sprintf("%x", sha256.Sum256(brushBytes))
 	recover := cursor != "" && !valid
 	if valid {
 		recover = baseline.Epoch != state.Epoch || baseline.Frame > state.World.Frame || baseline.EventID > state.World.EventID || baseline.Round > state.World.Round
@@ -381,16 +375,12 @@ func streamView(match gameapi.Match, seat int, cursor string) (gameapi.StreamVie
 		}
 	}
 	value.Events = events
-	object, err := baselineObject(value)
-	if err != nil {
-		return gameapi.StreamViewResult{}, err
-	}
-	nextCursor, err := makeStreamCursor(value, object, brushDigest)
+	nextCursor, err := makeStreamCursorView(value, brushDigest)
 	if err != nil {
 		return gameapi.StreamViewResult{}, err
 	}
 	if valid && !recover {
-		delta, deltaErr := fieldDelta(baseline, value, object)
+		delta, deltaErr := fieldDeltaView(baseline, value)
 		if deltaErr == nil {
 			return gameapi.StreamViewResult{Data: delta, Cursor: nextCursor}, nil
 		}

@@ -13,7 +13,7 @@ import { MapFlashlight } from './flashlight.ts';
 import { CombatEffects, hitboxBloodPoint } from './combat-effects.ts';
 
 type Actor = { root: T.Group; model: T.Object3D; mixer: T.AnimationMixer; clips: T.AnimationClip[]; animation: string; weapon: string; carried?: T.Object3D; carriedBones?: T.Bone[]; carriedSkeletons?: T.Skeleton[]; alive: boolean; life: number; deathAt: number; corpseMotion: CorpseInterpolation; settled?: T.Vector3 };
-type Frame = { view: View; at: number };
+type Frame = { view: View; at: number; timeline: number };
 
 export class BattleRenderer {
   readonly renderer: T.WebGLRenderer;
@@ -33,6 +33,7 @@ export class BattleRenderer {
   private smoke = new Map<number, T.Mesh>();
   private assets: LoadedAssets;
   private frames: Frame[] = [];
+  private clockOffset?: number;
   private last = 0;
   private muzzleUntil = 0;
   private muzzle: T.Sprite;
@@ -168,10 +169,14 @@ export class BattleRenderer {
 
   update(view: View, at: number) {
     const previous = this.frames.at(-1);
-    if (previous?.view.epoch !== view.epoch || previous.view.frame > view.frame || previous.view.round !== view.round || view.recover) { this.frames = []; this.viewImpulse.reset(); this.viewIdentity = ''; this.pendingFeedback = undefined; this.scopeShot = { weapon: "", at: -2000 }; this.presentationFrame = view.frame; this.combat.reset(); this.combatEvents = []; }
+    if (previous?.view.epoch !== view.epoch || previous.view.frame > view.frame || previous.view.round !== view.round || view.recover) { this.frames = []; this.clockOffset = undefined; this.viewImpulse.reset(); this.viewIdentity = ''; this.pendingFeedback = undefined; this.scopeShot = { weapon: "", at: -2000 }; this.presentationFrame = view.frame; this.combat.reset(); this.combatEvents = []; }
     if (previous?.view.frame === view.frame && previous.view.eventId === view.eventId) return;
-    this.frames.push({ view, at });
-    if (this.frames.length > 6) this.frames.shift();
+    const timeline = view.frame * 10;
+    const sampleOffset = at - timeline;
+    if (this.clockOffset === undefined || Math.abs(sampleOffset - this.clockOffset) > 160) this.clockOffset = sampleOffset;
+    else this.clockOffset += (sampleOffset - this.clockOffset) * 0.12;
+    this.frames.push({ view, at, timeline });
+    if (this.frames.length > 12) this.frames.shift();
   }
 
   async prepare() {
@@ -485,22 +490,40 @@ export class BattleRenderer {
   }
 
   private remote(now: number) {
-    const target = now - 50;
-    let next = this.frames.at(-1);
-    let previous = next;
-    for (let index = 0; index < this.frames.length - 1; index++) {
-      if (this.frames[index + 1].at >= target) { previous = this.frames[index]; next = this.frames[index + 1]; break; }
+    const latest = this.frames.at(-1);
+    if (!latest) return [];
+    const target = this.clockOffset !== undefined ? now - this.clockOffset - 70 : latest.timeline;
+    if (this.frames.length < 2) return latest.view.players;
+    let previous = this.frames[0];
+    let next = this.frames[1];
+    if (target <= previous.timeline) return previous.view.players;
+    if (target >= latest.timeline) {
+      previous = this.frames[this.frames.length - 2];
+      next = latest;
+      const span = Math.max(1, next.timeline - previous.timeline);
+      const extra = Math.min(30, target - next.timeline);
+      if (extra <= 0 || span > 120) return next.view.players;
+      const ratio = extra / span;
+      return next.view.players.map(player => {
+        const old = previous.view.players.find(candidate => candidate.seat === player.seat);
+        if (!old || old.life !== player.life || old.alive !== player.alive || !player.alive || old.visible === false || player.visible === false) return player;
+        let yaw = player.yaw - old.yaw;
+        if (yaw > 32768) yaw -= 65536;
+        if (yaw < -32768) yaw += 65536;
+        return { ...player, ...visibleVelocity(old, player, next.view.frame - previous.view.frame), x: player.x + (player.x - old.x) * ratio, y: player.y + (player.y - old.y) * ratio, z: player.z + (player.z - old.z) * ratio, yaw: player.yaw + yaw * ratio, pitch: player.pitch + (player.pitch - old.pitch) * ratio };
+      });
     }
-    if (!next) return [];
-    if (!previous || previous === next) return next.view.players;
-    const mix = Math.max(0, Math.min(1, (target - previous.at) / Math.max(1, next.at - previous.at)));
+    for (let index = 0; index < this.frames.length - 1; index++) {
+      if (this.frames[index + 1].timeline >= target) { previous = this.frames[index]; next = this.frames[index + 1]; break; }
+    }
+    const mix = Math.max(0, Math.min(1, (target - previous.timeline) / Math.max(1, next.timeline - previous.timeline)));
     return next.view.players.map(player => {
-      const old = previous!.view.players.find(candidate => candidate.seat === player.seat);
+      const old = previous.view.players.find(candidate => candidate.seat === player.seat);
       if (!old || old.life !== player.life || old.alive !== player.alive || old.visible === false || player.visible === false) return player;
       let yaw = player.yaw - old.yaw;
       if (yaw > 32768) yaw -= 65536;
       if (yaw < -32768) yaw += 65536;
-      return { ...player, ...visibleVelocity(old, player, next.view.frame - previous!.view.frame), x: old.x + (player.x - old.x) * mix, y: old.y + (player.y - old.y) * mix, z: old.z + (player.z - old.z) * mix, yaw: old.yaw + yaw * mix, pitch: old.pitch + (player.pitch - old.pitch) * mix };
+      return { ...player, ...visibleVelocity(old, player, next.view.frame - previous.view.frame), x: old.x + (player.x - old.x) * mix, y: old.y + (player.y - old.y) * mix, z: old.z + (player.z - old.z) * mix, yaw: old.yaw + yaw * mix, pitch: old.pitch + (player.pitch - old.pitch) * mix };
     });
   }
 

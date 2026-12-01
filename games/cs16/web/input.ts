@@ -90,7 +90,7 @@ export class InputChannel {
     const generation = this.generation;
     while (!this.disposed && this.binding.enabled && this.inFlight < Math.min(8, this.binding.window) && this.queue.length) {
       const next = this.queue[0];
-      const delay = 10 - (this.clock.now() - this.continuousAt);
+      const delay = 20 - (this.clock.now() - this.continuousAt);
       if (!next.edge && delay > 0) {
         this.timer = this.clock.set(() => { this.timer = undefined; if (generation === this.generation) this.flush(); }, delay);
         break;

@@ -166,7 +166,7 @@ func TestSplendorPokemonRoomAndArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !g.Options.Pokemon || g.Options.Cities || g.Catalog != "wire-board-pokemon-v1" || len(g.Market) != 5 || len(g.Nobles) != 0 {
+	if !g.Options.Pokemon || g.Options.Cities || g.Catalog != "splendor-pokemon-official-v2" || len(g.Market) != 5 || len(g.Nobles) != 0 {
 		t.Fatalf("unexpected pokemon room state: %+v catalog=%q market=%d", g.Options, g.Catalog, len(g.Market))
 	}
 	var restored Room

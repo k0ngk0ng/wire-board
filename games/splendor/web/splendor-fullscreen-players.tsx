@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import type { Room } from "./types";
 import { gemColors } from "./colors";
 import { gemNames } from "./splendor-orient-state";
-import { pokemonBallNames, pokemonColors } from "./splendor-pokemon-state";
+import { pokemonBallNames, pokemonColors, pokemonLightInk } from "./splendor-pokemon-state";
 
 export function SplendorFullscreenPlayers({ room }: { room: Room }) {
   const game = room.game!;
@@ -25,7 +25,7 @@ export function SplendorFullscreenPlayers({ room }: { room: Room }) {
         <span data-public-reserved={player.reserved?.length ?? player.reservedCount ?? 0}>预留 {player.reserved?.length ?? player.reservedCount ?? 0}</span>
       </header>
       <div className="splendor-public-resources">
-        {player.tokens.map((tokens, color) => <div key={color} style={{ "--public-gem": palette[color], "--public-ink": color === 1 || (!isPokemon && color === 5) ? "#302b20" : "#fff" } as CSSProperties} aria-label={`${names[color]}，${color < 5 ? `永久折扣 ${player.bonus[color]}，` : ""}筹码 ${tokens}`}>
+        {player.tokens.map((tokens, color) => <div key={color} style={{ "--public-gem": palette[color], "--public-ink": isPokemon ? (pokemonLightInk(color) ? "#302b20" : "#fff") : color === 1 || color === 5 ? "#302b20" : "#fff" } as CSSProperties} aria-label={`${names[color]}，${color < 5 ? `永久折扣 ${player.bonus[color]}，` : ""}筹码 ${tokens}`}>
           {color < 5 ? <b data-public-bonus={color} title={`${names[color]}永久折扣`}>{player.bonus[color]}</b> : <span />}
           <span data-public-token={color} title={`${names[color]}筹码`}>{tokens}</span>
         </div>)}

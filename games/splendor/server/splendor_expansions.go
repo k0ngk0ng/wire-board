@@ -222,10 +222,10 @@ func gemPayment(p GemPlayer, c Card, selected []int) ([]int, error) {
 		gold += (need - pay[color] + value - 1) / value
 	}
 	mandatoryMaster := 0
-	if c.Rarity == GemPokemonLegendary {
+	if c.gemPokemonNeedsMaster() {
 		mandatoryMaster = 1
 		if p.Tokens[5] < 1 {
-			return nil, errors.New("收服传说宝可梦必须支付至少 1 枚大师球")
+			return nil, errors.New("收服稀有与传说宝可梦必须支付至少 1 枚大师球")
 		}
 	}
 	totalWild := gold + mandatoryMaster
@@ -234,7 +234,7 @@ func gemPayment(p GemPlayer, c Card, selected []int) ([]int, error) {
 	}
 	if pay[5] != totalWild {
 		if mandatoryMaster > 0 {
-			return nil, errors.New("收服传说宝可梦需支付 1 枚大师球并补足缺少的颜色")
+			return nil, errors.New("收服稀有与传说宝可梦需支付 1 枚大师球并补足缺少的颜色")
 		}
 		return nil, errors.New("黄金必须恰好替代未支付的颜色宝石（增值时每枚用于同一颜色）")
 	}

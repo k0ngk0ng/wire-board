@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
@@ -10,6 +11,7 @@ const execute = promisify(execFile);
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const outDir = path.join(root, ".local/splendor/pokemon-e2e");
 const tmpDir = path.join(root, ".local/splendor/tmp-pokemon-e2e");
+const localAtlasDir = path.join(root, ".local/splendor/pokemon-atlases");
 
 function findFreePort() {
   return new Promise((resolve, reject) => {
@@ -37,6 +39,36 @@ async function waitHealth(baseUrl, timeoutMs = 15000) {
   throw new Error("server failed to start");
 }
 
+async function resolveAtlasFiles() {
+  const names = [
+    "stage1-v1.webp",
+    "stage2-v1.webp",
+    "stage3-v1.webp",
+    "special-v1.webp",
+    "backs-v1.webp",
+    "balls-v1.webp",
+  ];
+  const mediaDir = path.join(tmpDir, "media/splendor/pokemon");
+  await mkdir(mediaDir, { recursive: true });
+  const hasLocal = names.every((n) => existsSync(path.join(localAtlasDir, n)));
+  if (hasLocal) {
+    for (const n of names) {
+      await writeFile(path.join(mediaDir, n), await readFile(path.join(localAtlasDir, n)));
+    }
+    return path.join(tmpDir, "media");
+  }
+  const business = JSON.parse(await readFile(path.join(root, ".local/business.json"), "utf8"));
+  const external = JSON.parse(await readFile(path.join(root, "assets/external-resources.json"), "utf8")).files;
+  for (const n of names) {
+    const rec = external[`/splendor/pokemon/${n}`];
+    assert.ok(rec, `missing external registry entry for ${n}`);
+    const res = await fetch(`${business.CDN_ORIGIN.replace(/\/$/, "")}/${rec.key}`);
+    assert.equal(res.status, 200, `failed to fetch ${n} from CDN`);
+    await writeFile(path.join(mediaDir, n), Buffer.from(await res.arrayBuffer()));
+  }
+  return path.join(tmpDir, "media");
+}
+
 async function run() {
   await mkdir(outDir, { recursive: true });
   await rm(tmpDir, { recursive: true, force: true });
@@ -48,9 +80,15 @@ async function run() {
   await mkdir(profileDir, { recursive: true });
   await mkdir(socketDir, { recursive: true });
 
+  const mediaRoot = await resolveAtlasFiles();
   const port = await findFreePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
   const manifestRaw = JSON.parse(await readFile(path.join(root, "web/dist/game-load-manifest.json"), "utf8"));
-  const localManifest = JSON.stringify({ ...manifestRaw, media: {} });
+  const pokemonMedia = Object.fromEntries(
+    Object.entries(manifestRaw.media || {}).filter(([k]) => k.startsWith("/splendor/pokemon/")),
+  );
+  assert.equal(Object.keys(pokemonMedia).length, 6, "manifest must list all 6 pokemon atlases");
+  const localManifest = JSON.stringify({ ...manifestRaw, media: pokemonMedia });
   const harnessGo = path.join(tmpDir, "serve_splendor.go");
   await writeFile(
     harnessGo,
@@ -71,6 +109,7 @@ func main() {
 		InviteCode:    "poke-e2e-invite",
 		AdminUsername: "宝可梦训练家",
 		AdminPassword: "pokemon-browser-pass",
+		AssetsBaseURL: os.Args[3],
 	}, os.DirFS("web/dist"))
 	if err != nil {
 		log.Fatal(err)
@@ -78,6 +117,7 @@ func main() {
 	defer app.Close()
 	manifest := ${JSON.stringify(localManifest)}
 	mux := http.NewServeMux()
+	mux.Handle("/bga/", http.StripPrefix("/bga/", http.FileServer(http.Dir(os.Args[4]))))
 	mux.HandleFunc("/game-load-manifest.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(manifest))
@@ -90,7 +130,7 @@ func main() {
 
   const harnessBin = path.join(tmpDir, "serve_splendor");
   await execute("go", ["build", "-o", harnessBin, harnessGo], { cwd: root, timeout: 60000 });
-  const serverProc = spawn(harnessBin, [dataDir, `127.0.0.1:${port}`], {
+  const serverProc = spawn(harnessBin, [dataDir, `127.0.0.1:${port}`, "https://assets.example.test/bga", mediaRoot], {
     cwd: root,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -99,7 +139,6 @@ func main() {
     serverLog += String(chunk);
   });
 
-  const baseUrl = `http://127.0.0.1:${port}`;
   const session = "poke";
   const env = {
     ...process.env,
@@ -203,36 +242,105 @@ func main() {
     })()`);
 
     await waitFor(`!!document.querySelector('.splendor-board.is-pokemon')`, 15000);
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((r) => setTimeout(r, 800));
 
-    const boardCheck = await evaluate(`(() => {
+    const boardCheck = await evaluate(`(async () => {
       const board = document.querySelector('.splendor-board.is-pokemon');
-      const marketCards = document.querySelectorAll('.market .pokemon-card').length;
-      const specialCards = document.querySelectorAll('.pokemon-court .pokemon-card').length;
+      const withArt = Boolean(document.querySelector('.with-artwork'));
+      const marketCards = document.querySelectorAll('.market .pokemon-card.has-pokemon-art').length;
+      const specialCards = document.querySelectorAll('.pokemon-court .pokemon-card.has-pokemon-art').length;
+      const cardSvgs = document.querySelectorAll('.pokemon-card svg').length;
       const rareCount = document.querySelectorAll('.pokemon-court .rarity-rare').length;
       const legCount = document.querySelectorAll('.pokemon-court .rarity-legendary').length;
-      const balls = document.querySelectorAll('.gem-bank .pokeball-svg').length;
+      const deckBacks = document.querySelectorAll('.market .deck.pokemon-deck.has-pokemon-back').length;
+      const deckCounts = [...document.querySelectorAll('.market .deck .deck-count')].map(el => parseInt(el.textContent || '0', 10));
+      const ballSprites = document.querySelectorAll('.gem-bank .pokeball-sprite').length;
+      const ballSvgs = document.querySelectorAll('.gem-bank .pokeball-svg').length;
       const masterCount = document.querySelector('.gem-bank [data-bank-color="5"] b')?.textContent?.trim();
       const hasNobles = document.querySelectorAll('.noble').length;
       const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
-      return { ok: Boolean(board), marketCards, specialCards, rareCount, legCount, balls, masterCount, hasNobles, overflow };
+      const urls = [
+        '/bga/splendor/pokemon/stage1-v1.webp',
+        '/bga/splendor/pokemon/stage2-v1.webp',
+        '/bga/splendor/pokemon/stage3-v1.webp',
+        '/bga/splendor/pokemon/special-v1.webp',
+        '/bga/splendor/pokemon/backs-v1.webp',
+        '/bga/splendor/pokemon/balls-v1.webp',
+      ];
+      const loaded = await Promise.all(urls.map(async (u) => {
+        try {
+          const res = await fetch(u);
+          if (!res.ok) return { u, status: res.status, w: 0, h: 0 };
+          const bmp = await createImageBitmap(await res.blob());
+          const out = { u, status: res.status, w: bmp.width, h: bmp.height };
+          bmp.close();
+          return out;
+        } catch (err) {
+          return { u, error: String(err), w: 0, h: 0 };
+        }
+      }));
+      return {
+        ok: Boolean(board),
+        withArt,
+        marketCards,
+        specialCards,
+        cardSvgs,
+        rareCount,
+        legCount,
+        deckBacks,
+        deckCounts,
+        ballSprites,
+        ballSvgs,
+        masterCount,
+        hasNobles,
+        overflow,
+        allImagesLoaded: loaded.every(x => x.w > 0 && x.h > 0),
+        loaded,
+      };
     })()`);
     recordCheck(
-      "pokemon-board-rendered",
+      "pokemon-official-artwork-rendered",
       boardCheck.ok &&
+        boardCheck.withArt &&
         boardCheck.marketCards === 12 &&
         boardCheck.specialCards === 2 &&
+        boardCheck.cardSvgs === 0 &&
         boardCheck.rareCount === 1 &&
         boardCheck.legCount === 1 &&
-        boardCheck.balls === 6 &&
+        boardCheck.deckBacks === 3 &&
+        boardCheck.ballSprites === 6 &&
+        boardCheck.ballSvgs === 0 &&
         boardCheck.masterCount === "5" &&
         boardCheck.hasNobles === 0 &&
-        !boardCheck.overflow,
+        !boardCheck.overflow &&
+        boardCheck.allImagesLoaded,
       boardCheck,
     );
 
     await browser("screenshot", path.join(outDir, "desktop-pokemon.png"));
     report.screenshots.desktop = ".local/splendor/pokemon-e2e/desktop-pokemon.png";
+
+    await evaluate(`(() => {
+      document.querySelector('.pokemon-court .rarity-rare')?.click();
+      return true;
+    })()`);
+    const rareModal = await waitFor(`(() => {
+      const panel = document.querySelector('.gem-purchase-panel');
+      if (!panel) return false;
+      const txt = panel.textContent || '';
+      const hasReserve = [...panel.querySelectorAll('button')].some(b => /预留/.test(b.textContent || ''));
+      return { txt, hasReserve };
+    })()`);
+    recordCheck(
+      "rare-requires-master-ball-and-cannot-reserve",
+      /大师球/.test(rareModal.txt) && !rareModal.hasReserve,
+      { hasReserve: rareModal.hasReserve, excerpt: rareModal.txt.slice(0, 140) },
+    );
+    await evaluate(`(() => {
+      document.querySelector('.gem-purchase-panel button[aria-label="关闭"], .modal-close')?.click();
+      return true;
+    })()`);
+    await waitFor(`!document.querySelector('.gem-purchase-panel')`);
 
     await evaluate(`(() => {
       document.querySelector('.pokemon-court .rarity-legendary')?.click();
@@ -267,7 +375,11 @@ func main() {
     })()`);
     recordCheck(
       "pokemon-rules-modal-accurate",
-      /18 分/.test(rulesText) && /免费进化/.test(rulesText) && /大师球/.test(rulesText) && /传说宝可梦/.test(rulesText),
+      /18 分/.test(rulesText) &&
+        /免费进化/.test(rulesText) &&
+        /先机球/.test(rulesText) &&
+        /治愈球/.test(rulesText) &&
+        /大师球/.test(rulesText),
       { length: rulesText.length },
     );
     await evaluate(`(() => {

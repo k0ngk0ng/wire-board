@@ -1,8 +1,9 @@
+import type { CSSProperties } from "react";
 import type { Card, GemEvolveChoice, GemPlayer, Room, SplendorOptions } from "./types.ts";
 
 export const pokemonBallNames = [
-  "巢穴球",
-  "纪念球",
+  "先机球",
+  "治愈球",
   "超级球",
   "高级球",
   "精灵球",
@@ -10,36 +11,81 @@ export const pokemonBallNames = [
 ];
 
 export const pokemonColors = [
-  "#279652",
-  "#eef2f6",
-  "#2378d8",
-  "#2d323d",
-  "#dc3430",
+  "#e8b828",
+  "#e88eba",
+  "#2580db",
+  "#2d323e",
+  "#dc3935",
   "#7c3aed",
 ];
 
-export const pokemonEvolutionNames: Record<string, string> = {
-  ivysaur: "妙蛙草",
-  venusaur: "妙蛙花",
-  metapod: "铁甲蛹",
-  butterfree: "巴大蝶",
-  pidgeotto: "比比鸟",
-  pidgeot: "大比鸟",
-  jigglypuff: "胖丁",
-  wigglytuff: "胖可丁",
-  wartortle: "卡咪龟",
-  blastoise: "水箭龟",
-  dragonair: "哈克龙",
-  dragonite: "快龙",
-  pikachu: "皮卡丘",
-  raichu: "雷丘",
-  haunter: "鬼斯通",
-  gengar: "耿鬼",
-  charmeleon: "火恐龙",
-  charizard: "喷火龙",
-  machoke: "豪力",
-  machamp: "怪力",
+export function pokemonLightInk(color: number): boolean {
+  return color === 0 || color === 1;
+}
+
+const POKEMON_ATLAS_POOLS: Record<
+  string,
+  { file: string; cols: number; rows: number; max: number; offset: number }
+> = {
+  s1: { file: "stage1-v1.webp", cols: 7, rows: 5, max: 35, offset: 0 },
+  s2: { file: "stage2-v1.webp", cols: 6, rows: 5, max: 30, offset: 0 },
+  s3: { file: "stage3-v1.webp", cols: 5, rows: 3, max: 15, offset: 0 },
+  rr: { file: "special-v1.webp", cols: 5, rows: 4, max: 10, offset: 0 },
+  lg: { file: "special-v1.webp", cols: 5, rows: 4, max: 10, offset: 10 },
 };
+
+function atlasPercent(index: number, count: number): string {
+  if (count <= 1) return "0%";
+  const pct = (index * 100) / (count - 1);
+  return `${Number(pct.toFixed(4))}%`;
+}
+
+export function pokemonCardArtwork(
+  assets: string,
+  pokemonId?: string,
+): CSSProperties | undefined {
+  if (!assets || !pokemonId) return undefined;
+  const match = /^(s1|s2|s3|rr|lg)_(\d{2})$/.exec(pokemonId);
+  if (!match) return undefined;
+  const spec = POKEMON_ATLAS_POOLS[match[1]];
+  const num = Number(match[2]);
+  if (!spec || num < 1 || num > spec.max) return undefined;
+  const cell = spec.offset + num - 1;
+  const col = cell % spec.cols;
+  const row = Math.floor(cell / spec.cols);
+  return {
+    backgroundImage: `url("${assets}/splendor/pokemon/${spec.file}")`,
+    backgroundSize: `${spec.cols * 100}% ${spec.rows * 100}%`,
+    backgroundPosition: `${atlasPercent(col, spec.cols)} ${atlasPercent(row, spec.rows)}`,
+    backgroundRepeat: "no-repeat",
+  };
+}
+
+export function pokemonBackArtwork(
+  assets: string,
+  index: number,
+): CSSProperties | undefined {
+  if (!assets || index < 0 || index > 4) return undefined;
+  return {
+    backgroundImage: `url("${assets}/splendor/pokemon/backs-v1.webp")`,
+    backgroundSize: "500% 100%",
+    backgroundPosition: `${index * 25}% 0%`,
+    backgroundRepeat: "no-repeat",
+  };
+}
+
+export function pokemonBallArtwork(
+  assets: string,
+  color: number,
+): CSSProperties | undefined {
+  if (!assets || color < 0 || color > 5) return undefined;
+  return {
+    backgroundImage: `url("${assets}/splendor/pokemon/balls-v1.webp")`,
+    backgroundSize: "600% 100%",
+    backgroundPosition: `${color * 20}% 0%`,
+    backgroundRepeat: "no-repeat",
+  };
+}
 
 export function pokemonRulesLabel(options?: SplendorOptions): string {
   return options?.pokemon ? "宝可梦扩展包" : "";
@@ -50,7 +96,7 @@ export function pokemonCanReserve(card: Card): boolean {
 }
 
 export function pokemonNeedsMaster(card: Card): boolean {
-  return card.rarity === "legendary";
+  return card.rarity === "rare" || card.rarity === "legendary";
 }
 
 export function pokemonBonusCount(card: Card): number {
@@ -94,7 +140,7 @@ export function pokemonPaymentError(
   tokens: number[],
 ): string {
   if (pokemonNeedsMaster(card) && player.tokens[5] < 1) {
-    return "收服传说宝可梦必须支付至少 1 枚大师球";
+    return "收服稀有与传说宝可梦必须支付至少 1 枚大师球";
   }
   if (
     tokens.length !== 6 ||
@@ -116,7 +162,7 @@ export function pokemonPaymentError(
   const needMaster = pokemonGoldNeeded(player, card, tokens);
   if (tokens[5] !== needMaster) {
     return pokemonNeedsMaster(card)
-      ? "收服传说宝可梦需支付 1 枚大师球并补足缺少的颜色"
+      ? "收服稀有与传说宝可梦需支付 1 枚大师球并补足缺少的颜色"
       : "大师球不足以补足费用";
   }
   return needMaster > player.tokens[5] ? "大师球不足" : "";
@@ -140,14 +186,13 @@ export function pokemonCardDescription(card: Card): string {
   if (card.rarity === "legendary") {
     parts.push("传说宝可梦不可预留，收服时必须支付 1 枚大师球。");
   } else if (card.rarity === "rare") {
-    parts.push("稀有宝可梦不可预留，提供双倍永久球折扣。");
+    parts.push("稀有宝可梦不可预留，收服时必须支付 1 枚大师球，提供双倍永久球折扣。");
   } else if (card.evolvesTo && card.evolveCost) {
     const req = card.evolveCost
       .map((n, i) => (n ? `${pokemonBallNames[i]}永久折扣×${n}` : ""))
       .filter(Boolean)
       .join("、");
-    const nextName = pokemonEvolutionNames[card.evolvesTo] ?? card.evolvesTo;
-    parts.push(`拥有 ${req} 时，回合结束可免费进化为「${nextName}」。`);
+    parts.push(`拥有 ${req} 时，回合结束可免费进化为「${card.evolvesTo}」。`);
   }
   return parts.join("");
 }

@@ -538,7 +538,13 @@ func main() {
         metrics.buttons.length === 6 &&
         metrics.buttons.every(b => b.w >= minBtnPx && b.h >= minBtnPx) &&
         Boolean(metrics.stickRect && metrics.stickRect.w >= minStickPx && metrics.stickRect.h >= minStickPx);
-      const radarOk = !expectRadar || (metrics.radarVisible && metrics.radarRect && metrics.radarRect.w >= 145 && !metrics.hudOverlap);
+      const radarOk =
+        !expectRadar ||
+        (metrics.radarVisible &&
+          metrics.radarRect &&
+          metrics.radarRect.w >= 64 &&
+          metrics.radarRect.w <= 112 &&
+          !metrics.hudOverlap);
 
       recordCheck(
         name,
@@ -624,7 +630,13 @@ func main() {
     const tabletLandscape = await inspectTouchViewport("tablet-landscape-1024x768-touch", 1024, 768, 78, 156, "tablet-landscape.png", true);
     recordCheck(
       "tablet-radar-scales-proportionally",
-      Boolean(tabletPortrait.radarRect && tabletLandscape.radarRect && tabletLandscape.radarRect.w > tabletPortrait.radarRect.w + 15),
+      Boolean(
+        tabletPortrait.radarRect &&
+          tabletLandscape.radarRect &&
+          tabletPortrait.radarRect.w <= 88 &&
+          tabletLandscape.radarRect.w <= 108 &&
+          tabletLandscape.radarRect.w > tabletPortrait.radarRect.w + 10,
+      ),
       { portrait: tabletPortrait.radarRect, landscape: tabletLandscape.radarRect },
     );
 

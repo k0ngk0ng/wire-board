@@ -5,6 +5,7 @@ import { AnimatedSlot } from "../../../web/src/animated-slot";
 import { StrongholdBadge } from "./splendor-expansions";
 import { orientBackStyle } from "./splendor-orient-art";
 import { PokeBallIcon } from "./splendor-pokemon-art";
+import { pokemonBackArtwork } from "./splendor-pokemon-state";
 
 export function SplendorMarket({
   room,
@@ -32,12 +33,13 @@ export function SplendorMarket({
   const row = (tier: number, orient: boolean) => {
     const index = tier + (orient ? 3 : 0);
     const isPokemon = Boolean(s.options?.pokemon);
+    const pokemonBack = isPokemon ? pokemonBackArtwork(assets, tier) : undefined;
     const deck = (
       <button
-        className={`deck tier-${tier} ${isPokemon ? "pokemon-deck" : ""} ${orient ? `orient-deck ${assets ? "has-orient-back" : ""}` : ""}`}
+        className={`deck tier-${tier} ${isPokemon ? `pokemon-deck ${pokemonBack ? "has-pokemon-back" : ""}` : ""} ${orient ? `orient-deck ${assets ? "has-orient-back" : ""}` : ""}`}
         style={
           isPokemon
-            ? undefined
+            ? pokemonBack
             : orient
               ? assets
                 ? orientBackStyle(assets, tier + 1)
@@ -54,7 +56,7 @@ export function SplendorMarket({
         aria-label={`从 ${orient ? "东方 " : ""}${tier + 1} 级${isPokemon ? "宝可梦" : ""}牌堆预留一张牌`}
         aria-haspopup="dialog"
       >
-        {isPokemon ? <PokeBallIcon color={tier === 0 ? 4 : tier === 1 ? 2 : 3} size={30} /> : <span className="deck-ornament">✧</span>}
+        {isPokemon ? (!pokemonBack && <PokeBallIcon color={tier === 0 ? 4 : tier === 1 ? 2 : 3} size={30} />) : <span className="deck-ornament">✧</span>}
         {orient && assets && (
           <img
             className="orient-deck-symbol"

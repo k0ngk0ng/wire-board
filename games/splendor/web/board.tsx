@@ -17,7 +17,7 @@ import { extraNobleName, nobleArtwork } from "./splendor-nobles";
 import { OrientCard } from "./splendor-orient-card";
 import { gemCanBuy, gemNames } from "./splendor-orient-state";
 import { PokeBallIcon, PokemonCard, SplendorPokemonCourt } from "./splendor-pokemon-art";
-import { pokemonBallNames, pokemonCanBuy, pokemonColors } from "./splendor-pokemon-state";
+import { pokemonBallNames, pokemonCanBuy, pokemonColors, pokemonLightInk } from "./splendor-pokemon-state";
 import { SplendorPurchase } from "./splendor-purchase";
 import { SplendorTokenAnimation } from "./splendor-token-animation";
 export const gemDisplayOrder = [1, 2, 0, 4, 3, 5];
@@ -60,7 +60,13 @@ export function Cost({ cost, pokemon = false }: { cost: number[]; pokemon?: bool
               key={i}
               style={{
                 background: palette[i],
-                color: i === 1 ? "#46443a" : "white",
+                color: pokemon
+                  ? pokemonLightInk(i)
+                    ? "#2e2418"
+                    : "white"
+                  : i === 1
+                    ? "#46443a"
+                    : "white",
               }}
               title={labels[i]}
             >
@@ -245,7 +251,16 @@ export function SplendorBoard({
   const taking = mine && g.phase === "turn",
     discard = mine && g.phase === "discard";
   return (
-    <div className={`splendor-board ${s.options?.orient ? "has-orient" : ""} ${isPokemon ? "is-pokemon" : ""}`}>
+    <div
+      className={`splendor-board ${s.options?.orient ? "has-orient" : ""} ${isPokemon ? "is-pokemon" : ""}`}
+      style={
+        isPokemon && assets
+          ? ({
+              "--splendor-pokemon-balls": `url("${assets}/splendor/pokemon/balls-v1.webp")`,
+            } as React.CSSProperties)
+          : undefined
+      }
+    >
       <h2 className="sr-only">{isPokemon ? "璀璨宝石：宝可梦扩展包游戏桌面" : "璀璨宝石游戏桌面"}</h2>
       <SplendorFullscreenPlayers room={room} />
       <div className="splendor-table">
@@ -414,7 +429,13 @@ export function SplendorBoard({
                   style={
                     {
                       "--gem": tokenPalette[i],
-                      "--ink": i === 1 || (!isPokemon && i === 5) ? "#332d20" : "#fff",
+                      "--ink": isPokemon
+                        ? pokemonLightInk(i)
+                          ? "#332d20"
+                          : "#fff"
+                        : i === 1 || i === 5
+                          ? "#332d20"
+                          : "#fff",
                     } as React.CSSProperties
                   }
                 >

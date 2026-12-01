@@ -127,8 +127,6 @@ func assertModernComponents(t *testing.T, state *game.State, initial []int) {
 	want := 90
 	if g.Options.Orient {
 		want = 120
-	} else if g.Options.Pokemon {
-		want = 100
 	}
 	if len(cards) != want || !slices.Equal(tokens, initial) {
 		t.Fatal("component loss", len(cards), tokens, initial)

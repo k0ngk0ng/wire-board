@@ -11,6 +11,7 @@ import type { Card, Noble, Room, SplendorCardEvent } from "./types";
 
 import { visibleFlightAnchor } from "../../../web/src/flight-anchor";
 import { orientBackStyle } from "./splendor-orient-art";
+import { pokemonBackArtwork } from "./splendor-pokemon-state";
 import {
   captureCardOrigin,
   captureFixedCardOrigin,
@@ -310,10 +311,10 @@ export function SplendorCardAnimation({
               renderCard(event.card)
             ) : (
               <div
-                className={`deck tier-${event.tier - 1} ${splendor.options?.pokemon ? "pokemon-deck" : ""} ${event.orient ? `orient-deck ${assets ? "has-orient-back" : ""}` : ""}`}
+                className={`deck tier-${event.tier - 1} ${splendor.options?.pokemon ? `pokemon-deck ${assets ? "has-pokemon-back" : ""}` : ""} ${event.orient ? `orient-deck ${assets ? "has-orient-back" : ""}` : ""}`}
                 style={
                   splendor.options?.pokemon
-                    ? undefined
+                    ? pokemonBackArtwork(assets, event.tier - 1)
                     : event.orient
                       ? assets
                         ? orientBackStyle(assets, event.tier)
@@ -321,7 +322,9 @@ export function SplendorCardAnimation({
                       : { backgroundPosition: `${(event.tier - 1) * 20}% 100%` }
                 }
               >
-                <span className="deck-ornament">✧</span>
+                {!(splendor.options?.pokemon && assets) && (
+                  <span className="deck-ornament">✧</span>
+                )}
                 <strong>{["Ⅰ", "Ⅱ", "Ⅲ"][event.tier - 1]}</strong>
                 {event.orient && (
                   <span className="orient-deck-label">东方</span>

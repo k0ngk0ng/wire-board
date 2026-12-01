@@ -52,7 +52,7 @@ func gemMissing(p GemPlayer, c Card, tokens []int) int {
 	for i, cost := range c.Cost {
 		need += (max(0, cost-p.Bonus[i]-tokens[i]) + value - 1) / value
 	}
-	if c.Rarity == GemPokemonLegendary {
+	if c.gemPokemonNeedsMaster() {
 		need++
 	}
 	virtual := 0
@@ -61,7 +61,7 @@ func gemMissing(p GemPlayer, c Card, tokens []int) int {
 			virtual += 2
 		}
 	}
-	if c.Rarity == GemPokemonLegendary && tokens[5] < 1 {
+	if c.gemPokemonNeedsMaster() && tokens[5] < 1 {
 		return max(1, need-tokens[5])
 	}
 	return max(0, need-tokens[5]-virtual)
@@ -201,8 +201,13 @@ func (s *State) gemBot(player int) (Action, error) {
 							score += 100
 						}
 					}
-					if g.Options.Pokemon && p.Tokens[5] == 0 && len(g.Market) > 4 && len(g.Market[4]) > 0 && gemMissing(p, g.Market[4][0], held) <= 2 {
-						score += 120
+					if g.Options.Pokemon && p.Tokens[5] == 0 {
+						for specialRow := 3; specialRow <= 4 && specialRow < len(g.Market); specialRow++ {
+							if len(g.Market[specialRow]) > 0 && gemMissing(p, g.Market[specialRow][0], held) <= 2 {
+								score += 120
+								break
+							}
+						}
 					}
 				}
 				if c.ID == target.ID {

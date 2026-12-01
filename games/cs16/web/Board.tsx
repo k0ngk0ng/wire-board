@@ -276,7 +276,7 @@ export function Board(props: BoardProps<View>) {
     };
     const previousInput = lastInput.current.input;
     const changed = [...new Set([...Object.keys(input), ...Object.keys(previousInput)])].some(key => input[key as keyof GameInput] !== previousInput[key as keyof GameInput]);
-    if (force || changed || at - lastInput.current.at >= 40) {
+    if (force || changed || at - lastInput.current.at >= 60) {
       const sent = channel.current!.push(input, action => {
         if (motionPhase(current.data.phase)) prediction.current?.input(action, at);
         if (action.select && weaponHistory.current.select(action.select, action.seq, player.inventory)) predictedWeapon.current = { seq: action.seq, life: player.life, id: action.select };

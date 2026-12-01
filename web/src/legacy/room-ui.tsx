@@ -1725,7 +1725,7 @@ export function LegacyPlayers({ room }: { room: Room }) {
                     return (
                       <span
                         key={c}
-                        className={`player-gem-stack gem-color-${c} ${c === 5 ? "gold-only" : ""}`}
+                        className={`player-gem-stack gem-color-${c} ${c === 5 ? "gold-only" : ""} ${isPokemon ? "pokemon-stack" : ""}`}
                         style={{ "--gem": palette[c] } as React.CSSProperties}
                         role="img"
                         aria-label={label}

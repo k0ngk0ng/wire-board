@@ -24,6 +24,67 @@ func TestSplendorPokemonNormalizeOptions(t *testing.T) {
 	}
 }
 
+func TestSplendorPokemonOfficialCatalogIntegrity(t *testing.T) {
+	decks := splendorPokemonAllPools()
+	wantCounts := []int{35, 30, 15, 10, 10}
+	if len(decks) != 5 {
+		t.Fatalf("expected 5 pools, got %d", len(decks))
+	}
+	namesByTier := make([]map[string]bool, 5)
+	seenCode := map[string]bool{}
+	for tier, pool := range decks {
+		if len(pool) != wantCounts[tier] {
+			t.Fatalf("tier %d pool count got %d want %d", tier, len(pool), wantCounts[tier])
+		}
+		namesByTier[tier] = map[string]bool{}
+		colorCounts := [5]int{}
+		for _, c := range pool {
+			if c.PokemonID == "" || c.PokemonName == "" {
+				t.Fatalf("missing pokemon id or name: %+v", c)
+			}
+			if seenCode[c.PokemonID] {
+				t.Fatalf("duplicate pokemon card code %q", c.PokemonID)
+			}
+			seenCode[c.PokemonID] = true
+			if c.Color < 0 || c.Color >= 5 || len(c.Cost) != 5 {
+				t.Fatalf("invalid color/cost on %s: %+v", c.PokemonID, c)
+			}
+			colorCounts[c.Color]++
+			namesByTier[tier][c.PokemonName] = true
+			if tier == 3 {
+				if c.Rarity != GemPokemonRare || c.Points != 0 || c.gemBonus() != 2 || !c.gemPokemonNeedsMaster() {
+					t.Fatalf("rare card %s must be 0 VP, +2 bonus, require master ball: %+v", c.PokemonID, c)
+				}
+			}
+			if tier == 4 {
+				if c.Rarity != GemPokemonLegendary || c.Points != 2 || c.gemBonus() != 2 || !c.gemPokemonNeedsMaster() {
+					t.Fatalf("legendary card %s must be 2 VP, +2 bonus, require master ball: %+v", c.PokemonID, c)
+				}
+			}
+		}
+		if tier >= 3 {
+			for color, cnt := range colorCounts {
+				if cnt != 2 {
+					t.Fatalf("tier %d color %d expected 2 cards in full pool, got %d", tier, color, cnt)
+				}
+			}
+		}
+	}
+	for tier := 0; tier < 2; tier++ {
+		for _, c := range decks[tier] {
+			if c.EvolvesTo == "" {
+				t.Fatalf("tier %d card %s (%s) missing evolvesTo", tier+1, c.PokemonID, c.PokemonName)
+			}
+			if !namesByTier[tier+1][c.EvolvesTo] {
+				t.Fatalf("tier %d card %s evolvesTo %q not found in tier %d", tier+1, c.PokemonID, c.EvolvesTo, tier+2)
+			}
+			if len(c.EvolveCost) != 5 || sum(c.EvolveCost) <= 0 {
+				t.Fatalf("tier %d card %s invalid evolveCost %v", tier+1, c.PokemonID, c.EvolveCost)
+			}
+		}
+	}
+}
+
 func TestSplendorPokemonSetup(t *testing.T) {
 	for players := 2; players <= 4; players++ {
 		s, err := NewSplendor(players, SplendorOptions{Pokemon: true})
@@ -40,11 +101,22 @@ func TestSplendorPokemonSetup(t *testing.T) {
 		if len(g.Market) != 5 || len(g.Decks) != 5 {
 			t.Fatalf("players=%d: expected 5 rows (3 tiers + rare + legendary), got %d/%d", players, len(g.Market), len(g.Decks))
 		}
-		wantDecks := []int{36, 26, 16, 4, 4}
+		wantDecks := []int{31, 26, 11, 4, 4}
 		wantMarket := []int{4, 4, 4, 1, 1}
 		for i := range wantDecks {
 			if len(g.Decks[i]) != wantDecks[i] || len(g.Market[i]) != wantMarket[i] {
 				t.Fatalf("players=%d row=%d: got deck=%d market=%d want %d/%d", players, i, len(g.Decks[i]), len(g.Market[i]), wantDecks[i], wantMarket[i])
+			}
+		}
+		for row := 3; row <= 4; row++ {
+			seenColors := [5]int{}
+			for _, c := range append(append([]Card{}, g.Market[row]...), g.Decks[row]...) {
+				seenColors[c.Color]++
+			}
+			for color, cnt := range seenColors {
+				if cnt != 1 {
+					t.Fatalf("players=%d row=%d color=%d expected 1 balanced card per color, got %d", players, row, color, cnt)
+				}
 			}
 		}
 		wantBalls := 7
@@ -59,11 +131,11 @@ func TestSplendorPokemonSetup(t *testing.T) {
 		if g.Bank[5] != 5 {
 			t.Fatalf("players=%d: expected 5 master balls, got %d", players, g.Bank[5])
 		}
-		if g.Market[3][0].Rarity != GemPokemonRare || g.Market[3][0].gemBonus() != 2 {
-			t.Fatalf("expected rare card with double bonus, got %+v", g.Market[3][0])
+		if g.Market[3][0].Rarity != GemPokemonRare || g.Market[3][0].Points != 0 || g.Market[3][0].gemBonus() != 2 {
+			t.Fatalf("expected rare card with 0 points and double bonus, got %+v", g.Market[3][0])
 		}
-		if g.Market[4][0].Rarity != GemPokemonLegendary || g.Market[4][0].gemBonus() != 2 || g.Market[4][0].Points != 5 {
-			t.Fatalf("expected legendary card with 5 points and double bonus, got %+v", g.Market[4][0])
+		if g.Market[4][0].Rarity != GemPokemonLegendary || g.Market[4][0].Points != 2 || g.Market[4][0].gemBonus() != 2 {
+			t.Fatalf("expected legendary card with 2 points and double bonus, got %+v", g.Market[4][0])
 		}
 		view := s.View(s.Turn)
 		sv := view["splendor"].(map[string]any)
@@ -100,8 +172,22 @@ func TestSplendorPokemonRareAndLegendaryRules(t *testing.T) {
 	p := &g.Players[turn]
 	p.Bonus = []int{6, 6, 6, 6, 6}
 	p.Tokens = []int{2, 2, 2, 2, 2, 0}
+	if err := s.Apply(turn, Action{Type: "buy", Card: rareCard.ID}); err == nil {
+		t.Fatal("expected buying rare without master ball to fail even with full bonuses")
+	}
 	if err := s.Apply(turn, Action{Type: "buy", Card: legendaryCard.ID}); err == nil {
 		t.Fatal("expected buying legendary without master ball to fail even with full bonuses")
+	}
+
+	rareTrial := clone(*s)
+	rareTrial.Splendor.Players[turn].Tokens[5] = 1
+	rareTrial.Splendor.Bank[5] = 4
+	if err := rareTrial.Apply(turn, Action{Type: "buy", Card: rareCard.ID}); err != nil {
+		t.Fatalf("expected buying rare with 1 master ball to succeed: %v", err)
+	}
+	rp := &rareTrial.Splendor.Players[turn]
+	if rp.Tokens[5] != 0 || rareTrial.Splendor.Bank[5] != 5 || rp.Score != 0 || rp.Bonus[rareCard.Color] != 8 {
+		t.Fatalf("expected rare to spend 1 master ball, grant 0 VP and +2 bonus, got score=%d tokens=%v bonus=%v", rp.Score, rp.Tokens, rp.Bonus)
 	}
 
 	p.Tokens[5] = 1
@@ -114,8 +200,8 @@ func TestSplendorPokemonRareAndLegendaryRules(t *testing.T) {
 	if p.Tokens[5] != 0 || g.Bank[5] != 5 {
 		t.Fatalf("expected 1 master ball spent back to bank, got player=%d bank=%d", p.Tokens[5], g.Bank[5])
 	}
-	if p.Score != 5 || len(g.Market[4]) != 1 || g.Market[4][0].ID == legendaryCard.ID || len(g.Decks[4]) != 3 {
-		t.Fatalf("expected legendary refilled and 5 points awarded, got score=%d slot=%+v deck=%d", p.Score, g.Market[4], len(g.Decks[4]))
+	if p.Score != 2 || len(g.Market[4]) != 1 || g.Market[4][0].ID == legendaryCard.ID || len(g.Decks[4]) != 3 {
+		t.Fatalf("expected legendary refilled and 2 points awarded, got score=%d slot=%+v deck=%d", p.Score, g.Market[4], len(g.Decks[4]))
 	}
 	if p.Bonus[legendaryCard.Color] != 8 {
 		t.Fatalf("expected legendary double bonus +2 (6 -> 8), got %d", p.Bonus[legendaryCard.Color])
@@ -133,29 +219,29 @@ func TestSplendorPokemonEvolutionAndSkip(t *testing.T) {
 		ID:          901,
 		Tier:        1,
 		Points:      1,
-		Color:       0,
-		Cost:        []int{0, 2, 0, 0, 0},
-		PokemonID:   "bulbasaur",
-		PokemonName: "妙蛙种子",
-		EvolvesTo:   "ivysaur",
+		Color:       2,
+		Cost:        []int{0, 2, 0, 3, 0},
+		PokemonID:   "s1_01",
+		PokemonName: "小火龙",
+		EvolvesTo:   "火恐龙",
 		EvolveCost:  []int{3, 0, 0, 0, 0},
 	}
 	stageTwo := Card{
 		ID:          902,
 		Tier:        2,
 		Points:      3,
-		Color:       0,
-		Cost:        []int{2, 2, 2, 0, 0},
-		PokemonID:   "ivysaur",
-		PokemonName: "妙蛙草",
-		EvolvesTo:   "venusaur",
-		EvolveCost:  []int{4, 0, 0, 0, 0},
+		Color:       2,
+		Cost:        []int{4, 0, 0, 4, 1},
+		PokemonID:   "s2_12",
+		PokemonName: "火恐龙",
+		EvolvesTo:   "喷火龙",
+		EvolveCost:  []int{0, 0, 0, 0, 4},
 	}
 	g.Market[1][0] = stageTwo
 
 	p := &g.Players[turn]
 	p.Cards = []Card{baseCard}
-	p.Bonus = []int{1, 0, 0, 0, 0}
+	p.Bonus = []int{1, 0, 1, 0, 0}
 	p.Score = 1
 	p.Tokens = []int{3, 0, 0, 0, 0, 0}
 
@@ -170,7 +256,7 @@ func TestSplendorPokemonEvolutionAndSkip(t *testing.T) {
 	s.Phase = "turn"
 	g = s.Splendor
 	p = &g.Players[turn]
-	p.Bonus = []int{3, 0, 0, 0, 0}
+	p.Bonus = []int{3, 0, 1, 0, 0}
 	p.Tokens = []int{0, 0, 0, 0, 0, 0}
 
 	skipTrial := clone(*s)
@@ -210,8 +296,8 @@ func TestSplendorPokemonEvolutionAndSkip(t *testing.T) {
 	if p.Evolutions != 1 || len(p.Evolved) != 1 || p.Evolved[0].ID != baseCard.ID {
 		t.Fatalf("expected base card tucked under trainer, got evolutions=%d evolved=%+v", p.Evolutions, p.Evolved)
 	}
-	if p.Score != 3 || p.Bonus[0] != 3 {
-		t.Fatalf("expected evolved card points/bonus replacing tucked card (score 1->3, bonus 3->3), got score=%d bonus=%v", p.Score, p.Bonus)
+	if p.Score != 3 || p.Bonus[2] != 1 {
+		t.Fatalf("expected evolved card points/bonus replacing tucked card (score 1->3, blue bonus 1->1), got score=%d bonus=%v", p.Score, p.Bonus)
 	}
 	for c := range tokensBefore {
 		if p.Tokens[c] != tokensBefore[c] {
@@ -268,7 +354,7 @@ func TestSplendorPokemonBotFullGames(t *testing.T) {
 			t.Fatal(err)
 		}
 		initialBank := append([]int{}, s.Splendor.Bank...)
-		for step := 0; step < 800 && !s.Finished; step++ {
+		for step := 0; step < 900 && !s.Finished; step++ {
 			a, err := s.BotAction(s.Turn)
 			if err != nil {
 				t.Fatalf("players=%d step=%d phase=%s: bot action failed: %v", players, step, s.Phase, err)
@@ -278,7 +364,7 @@ func TestSplendorPokemonBotFullGames(t *testing.T) {
 			}
 		}
 		if !s.Finished {
-			t.Fatalf("players=%d: pokemon bot game did not finish in 800 steps (round=%d scores=%d/%d)", players, s.Round, s.Splendor.Players[0].Score, s.Splendor.Players[1].Score)
+			t.Fatalf("players=%d: pokemon bot game did not finish in 900 steps (round=%d scores=%d/%d)", players, s.Round, s.Splendor.Players[0].Score, s.Splendor.Players[1].Score)
 		}
 		if len(s.Winners) == 0 {
 			t.Fatalf("players=%d: expected at least one winner", players)

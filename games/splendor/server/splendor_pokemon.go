@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const SplendorPokemonCatalogue = "wire-board-pokemon-v1"
+const SplendorPokemonCatalogue = "splendor-pokemon-official-v2"
 
 const (
 	GemPokemonRare      = "rare"
@@ -23,19 +23,26 @@ type GemEvolveChoice struct {
 	Source   string `json:"source"`
 }
 
-type pokemonFamily struct {
-	color      int
-	stage1ID   string
-	stage1Name string
-	stage2ID   string
-	stage2Name string
-	stage3ID   string
-	stage3Name string
+type splendorPokemonCatalogEntry struct {
+	Code       string `json:"code"`
+	Tier       int    `json:"tier"`
+	Points     int    `json:"points"`
+	Color      int    `json:"color"`
+	BonusCount int    `json:"bonusCount,omitempty"`
+	Cost       []int  `json:"cost"`
+	Name       string `json:"name"`
+	Rarity     string `json:"rarity,omitempty"`
+	EvolvesTo  string `json:"evolvesTo,omitempty"`
+	EvolveCost []int  `json:"evolveCost,omitempty"`
 }
 
-var splendorPokemonBallNames = [...]string{"巢穴球（绿）", "纪念球（白）", "超级球（蓝）", "高级球（黑）", "精灵球（红）", "大师球"}
+var splendorPokemonBallNames = [...]string{"先机球（黄）", "治愈球（粉）", "超级球（蓝）", "高级球（黑）", "精灵球（红）", "大师球"}
 
 func (c Card) gemPokemonUnreservable() bool {
+	return c.Rarity == GemPokemonRare || c.Rarity == GemPokemonLegendary
+}
+
+func (c Card) gemPokemonNeedsMaster() bool {
 	return c.Rarity == GemPokemonRare || c.Rarity == GemPokemonLegendary
 }
 
@@ -66,166 +73,56 @@ func splendorCardSummaryFor(pokemon bool, c Card) string {
 	return fmt.Sprintf("%s%s（%d 分，#%d）", prefix, c.PokemonName, c.Points, c.ID)
 }
 
-func rotateCost(base [5]int, shift int) []int {
-	out := make([]int, 5)
-	for i := 0; i < 5; i++ {
-		out[(i+shift)%5] = base[i]
+func splendorPokemonAllPools() [][]Card {
+	pools := make([][]Card, 5)
+	for i, entry := range splendorPokemonCatalog {
+		tierIdx := entry.Tier - 1
+		if tierIdx < 0 || tierIdx >= 5 {
+			continue
+		}
+		card := Card{
+			ID:          i + 1,
+			Tier:        entry.Tier,
+			Points:      entry.Points,
+			Color:       entry.Color,
+			BonusCount:  entry.BonusCount,
+			Cost:        append([]int{}, entry.Cost...),
+			PokemonID:   entry.Code,
+			PokemonName: entry.Name,
+			Rarity:      entry.Rarity,
+			EvolvesTo:   entry.EvolvesTo,
+		}
+		if len(entry.EvolveCost) == 5 {
+			card.EvolveCost = append([]int{}, entry.EvolveCost...)
+		}
+		pools[tierIdx] = append(pools[tierIdx], card)
 	}
-	return out
+	return pools
 }
 
-func evolveCostFor(color int, need int) []int {
-	cost := make([]int, 5)
-	cost[color] = need
-	return cost
+func selectBalancedPokemonPool(pool []Card) []Card {
+	byColor := make([][]Card, 5)
+	for _, c := range pool {
+		if c.Color >= 0 && c.Color < 5 {
+			byColor[c.Color] = append(byColor[c.Color], c)
+		}
+	}
+	picked := make([]Card, 0, 5)
+	for color := 0; color < 5; color++ {
+		if len(byColor[color]) == 0 {
+			continue
+		}
+		shuffle(byColor[color])
+		picked = append(picked, byColor[color][0])
+	}
+	return picked
 }
 
 func splendorPokemonDecks() [][]Card {
-	families := []pokemonFamily{
-		{0, "bulbasaur", "妙蛙种子", "ivysaur", "妙蛙草", "venusaur", "妙蛙花"},
-		{0, "caterpie", "绿毛虫", "metapod", "铁甲蛹", "butterfree", "巴大蝶"},
-		{1, "pidgey", "波波", "pidgeotto", "比比鸟", "pidgeot", "大比鸟"},
-		{1, "igglybuff", "宝宝丁", "jigglypuff", "胖丁", "wigglytuff", "胖可丁"},
-		{2, "squirtle", "杰尼龟", "wartortle", "卡咪龟", "blastoise", "水箭龟"},
-		{2, "dratini", "迷你龙", "dragonair", "哈克龙", "dragonite", "快龙"},
-		{3, "pichu", "皮丘", "pikachu", "皮卡丘", "raichu", "雷丘"},
-		{3, "gastly", "鬼斯", "haunter", "鬼斯通", "gengar", "耿鬼"},
-		{4, "charmander", "小火龙", "charmeleon", "火恐龙", "charizard", "喷火龙"},
-		{4, "machop", "腕力", "machoke", "豪力", "machamp", "怪力"},
-	}
-
-	tier1Costs := [][5]int{
-		{0, 1, 1, 1, 0},
-		{0, 0, 2, 1, 0},
-		{0, 1, 1, 1, 1},
-		{0, 0, 0, 4, 0},
-	}
-	tier1Points := []int{0, 0, 0, 1}
-
-	tier2Costs := [][5]int{
-		{0, 2, 2, 2, 0},
-		{0, 3, 2, 0, 2},
-		{0, 0, 5, 0, 0},
-	}
-	tier2Points := []int{1, 2, 3}
-
-	tier3Costs := [][5]int{
-		{0, 3, 3, 3, 2},
-		{3, 0, 0, 3, 6},
-	}
-	tier3Points := []int{4, 5}
-
-	decks := make([][]Card, 5)
-	nextID := 1
-
-	for famIdx, fam := range families {
-		shift := (fam.color + famIdx%2) % 5
-		for v := 0; v < 4; v++ {
-			decks[0] = append(decks[0], Card{
-				ID:          nextID,
-				Tier:        1,
-				Points:      tier1Points[v],
-				Color:       fam.color,
-				Cost:        rotateCost(tier1Costs[v], shift+v),
-				PokemonID:   fam.stage1ID,
-				PokemonName: fam.stage1Name,
-				EvolvesTo:   fam.stage2ID,
-				EvolveCost:  evolveCostFor(fam.color, 3),
-			})
-			nextID++
-		}
-	}
-
-	for famIdx, fam := range families {
-		shift := (fam.color + famIdx%2) % 5
-		for v := 0; v < 3; v++ {
-			decks[1] = append(decks[1], Card{
-				ID:          nextID,
-				Tier:        2,
-				Points:      tier2Points[v],
-				Color:       fam.color,
-				Cost:        rotateCost(tier2Costs[v], shift+v),
-				PokemonID:   fam.stage2ID,
-				PokemonName: fam.stage2Name,
-				EvolvesTo:   fam.stage3ID,
-				EvolveCost:  evolveCostFor(fam.color, 4),
-			})
-			nextID++
-		}
-	}
-
-	for famIdx, fam := range families {
-		shift := (fam.color + famIdx%2) % 5
-		for v := 0; v < 2; v++ {
-			decks[2] = append(decks[2], Card{
-				ID:          nextID,
-				Tier:        3,
-				Points:      tier3Points[v],
-				Color:       fam.color,
-				Cost:        rotateCost(tier3Costs[v], shift+v),
-				PokemonID:   fam.stage3ID,
-				PokemonName: fam.stage3Name,
-			})
-			nextID++
-		}
-	}
-
-	rares := []struct {
-		color  int
-		points int
-		id     string
-		name   string
-		cost   []int
-	}{
-		{0, 3, "scyther", "飞天螳螂", []int{0, 2, 2, 2, 2}},
-		{1, 4, "snorlax", "卡比兽", []int{2, 0, 2, 2, 2}},
-		{2, 3, "lapras", "拉普拉斯", []int{2, 2, 0, 2, 2}},
-		{3, 4, "aerodactyl", "化石翼龙", []int{2, 2, 2, 0, 2}},
-		{4, 4, "arcanine", "风速狗", []int{2, 2, 2, 2, 0}},
-	}
-	for _, r := range rares {
-		decks[3] = append(decks[3], Card{
-			ID:          nextID,
-			Tier:        4,
-			Points:      r.points,
-			Color:       r.color,
-			BonusCount:  2,
-			Cost:        r.cost,
-			PokemonID:   r.id,
-			PokemonName: r.name,
-			Rarity:      GemPokemonRare,
-		})
-		nextID++
-	}
-
-	legendaries := []struct {
-		color int
-		id    string
-		name  string
-		cost  []int
-	}{
-		{0, "rayquaza", "烈空坐", []int{0, 3, 3, 2, 2}},
-		{1, "mew", "梦幻", []int{2, 0, 3, 3, 2}},
-		{2, "articuno", "急冻鸟", []int{2, 2, 0, 3, 3}},
-		{3, "mewtwo", "超梦", []int{3, 2, 2, 0, 3}},
-		{4, "moltres", "火焰鸟", []int{3, 3, 2, 2, 0}},
-	}
-	for _, leg := range legendaries {
-		decks[4] = append(decks[4], Card{
-			ID:          nextID,
-			Tier:        5,
-			Points:      5,
-			Color:       leg.color,
-			BonusCount:  2,
-			Cost:        leg.cost,
-			PokemonID:   leg.id,
-			PokemonName: leg.name,
-			Rarity:      GemPokemonLegendary,
-		})
-		nextID++
-	}
-
-	return decks
+	pools := splendorPokemonAllPools()
+	pools[3] = selectBalancedPokemonPool(pools[3])
+	pools[4] = selectBalancedPokemonPool(pools[4])
+	return pools
 }
 
 func (g *Splendor) installPokemon() {
@@ -272,7 +169,7 @@ func (s *State) gemEvolveChoices() []GemEvolveChoice {
 				continue
 			}
 			for _, target := range pool {
-				if target.ID > 0 && target.PokemonID == owned.EvolvesTo {
+				if target.ID > 0 && (target.PokemonName == owned.EvolvesTo || target.PokemonID == owned.EvolvesTo) {
 					key := [2]int{owned.ID, target.ID}
 					if seen[key] {
 						continue

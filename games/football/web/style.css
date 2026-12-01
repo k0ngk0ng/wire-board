@@ -416,7 +416,7 @@
 
 @media (pointer: coarse) {
   .fb-stage {
-    --fb-radar-w: clamp(148px, 22cqw, 240px);
+    --fb-radar-w: clamp(64px, 9.5cqw, 108px);
     --fb-touch-pad: clamp(7px, 2.4cqw, 24px);
     --fb-btn-gap: clamp(5px, 1.8cqw, 14px);
     --fb-btn-size: clamp(52px, 17cqw, 86px);
@@ -550,7 +550,9 @@
   .fb-radar {
     order: 3;
     margin-top: 0;
-    opacity: 0.88;
+    padding: 2px;
+    border-radius: 5px;
+    opacity: 0.8;
   }
 
   .fb-banner {
