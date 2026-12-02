@@ -237,7 +237,7 @@ func TestSplendorPokemonEvolutionAndSkip(t *testing.T) {
 		EvolvesTo:   "喷火龙",
 		EvolveCost:  []int{0, 0, 0, 0, 4},
 	}
-	g.Market[1][0] = stageTwo
+	g.Market[1] = []Card{stageTwo}
 
 	p := &g.Players[turn]
 	p.Cards = []Card{baseCard}
