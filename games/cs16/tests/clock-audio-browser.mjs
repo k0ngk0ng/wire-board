@@ -15,7 +15,7 @@ const out = path.join(root, '.local/cs16/verification/clock-audio', name), tempo
 const environment = { ...process.env, TMPDIR: path.join(temporary, 'tmp'), XDG_CACHE_HOME: path.join(temporary, 'cache'), XDG_CONFIG_HOME: path.join(temporary, 'config'), XDG_DATA_HOME: path.join(temporary, 'data'), AGENT_BROWSER_PROFILE: path.join(temporary, 'profile'), AGENT_BROWSER_SOCKET_DIR: path.join(root, '.local/cs16/s'), AGENT_BROWSER_NO_VERSION_CHECK: '1', AGENT_BROWSER_ARGS: '--mute-audio,--disable-breakpad,--disable-crash-reporter' };
 for (const directory of [out, temporary, environment.TMPDIR, environment.XDG_CACHE_HOME, environment.XDG_CONFIG_HOME, environment.XDG_DATA_HOME, environment.AGENT_BROWSER_PROFILE, environment.AGENT_BROWSER_SOCKET_DIR]) await mkdir(directory, { recursive: true });
 const require = createRequire(new URL('../../../web/package.json', import.meta.url)), execute = promisify(execFile);
-const files = ['games/cs16/web/Board.tsx', 'games/cs16/web/presentation.ts', 'games/cs16/web/classic-hud.ts', 'games/cs16/web/feedback.ts', 'games/cs16/web/clock.css', 'games/cs16/tests/clock-audio-fixture.tsx', 'games/cs16/tests/clock-audio-browser.mjs', 'web/src/audio.ts'];
+const files = ['games/cs16/web/Board.tsx', 'games/cs16/web/presentation.ts', 'games/cs16/web/classic-hud.ts', 'games/cs16/web/feedback.ts', 'games/cs16/web/damage-indicator.ts', 'games/cs16/web/clock.css', 'games/cs16/web/style.css', 'games/cs16/tests/clock-audio-fixture.tsx', 'games/cs16/tests/clock-audio-browser.mjs', 'web/src/audio.ts'];
 const hashes = async () => Object.fromEntries(await Promise.all(files.map(async file => { try { return [file, createHash('sha256').update(await readFile(path.join(root, file))).digest('hex')]; } catch { return [file, null]; } })));
 const report = { passed: false, scope: 'Production CS Board/GameFullscreen/clock logic and real platform native media; controlled projections with renderer/motion loading replaced; Chromium viewports, not original-game runtime, complete network matches, GPU/performance or physical-device certification', sources: await hashes(), cases: [], audioResources: [], requests: [] };
 let server, session, socket, attached, serial = 0;
@@ -59,9 +59,20 @@ try {
   await call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   report.desktop = await measure(); assert.ok(report.desktop.clock); await evaluate('window.cs16ClockAudit.planted(true);true'); await pause(50); assert.equal((await measure()).clock, undefined, 'PC exposes a C4 countdown'); await screenshot('desktop-planted-no-countdown');
   await evaluate('window.cs16ClockAudit.planted(false);true'); await pause(30);
+  report.desktopCases = [];
   for (const mode of ['normal', 'native', 'page']) {
     if (mode === 'page') await evaluate('Element.prototype.requestFullscreen=()=>Promise.reject(Error("controlled page fullscreen"));true');
+    await call('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, screenWidth: 1280, screenHeight: 900, deviceScaleFactor: 1, mobile: false });
     if (mode !== 'normal') { await browser('click', '#fullscreen'); await until(() => evaluate('document.querySelector("[data-room-fullscreen]")?.dataset.roomFullscreen')); }
+    if (mode === 'normal') await evaluate('document.querySelector("[data-cs16-board]").scrollIntoView({block:"center"});true'); await pause(50);
+    const desktopLayout = await measure(); report.desktopCases.push({ mode, width: 1280, height: 900, ...desktopLayout });
+    assert.ok(!desktopLayout.coarse && desktopLayout.clock && !desktopLayout.overflow);
+    assert.ok(Math.round((desktopLayout.clock.top - desktopLayout.board.top) * 1000) >= 0 && Math.round((desktopLayout.clock.top - desktopLayout.board.top) * 1000) <= 16000, 'desktop round clock is not at the top safe edge in ' + mode);
+    assert.ok(Math.round((desktopLayout.clock.bottom - desktopLayout.board.top) * 1000) < Math.round(desktopLayout.board.height * 250), 'desktop round clock stretches toward screen center in ' + mode);
+    assert.ok(desktopLayout.obstacles.every(({rect}) => Math.round(desktopLayout.clock.left*1000)>=Math.round(rect.right*1000)||Math.round(desktopLayout.clock.right*1000)<=Math.round(rect.left*1000)||Math.round(desktopLayout.clock.top*1000)>=Math.round(rect.bottom*1000)||Math.round(desktopLayout.clock.bottom*1000)<=Math.round(rect.top*1000)), 'desktop round clock overlaps HUD or toolbar in ' + mode);
+    assert.ok(desktopLayout.clock.left >= desktopLayout.board.left && desktopLayout.clock.right <= desktopLayout.board.right);
+    await screenshot('desktop-' + mode + '-1280x900');
     for (const [width, height] of [[320, 568], [890, 626], [626, 890], [820, 1180], [1180, 820]]) {
       await call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await call('Emulation.setDeviceMetricsOverride', { width, height, screenWidth: width, screenHeight: height, deviceScaleFactor: 1, mobile: true });
       if (mode === 'normal') await evaluate('document.querySelector("[data-cs16-board]").scrollIntoView({block:"center"});true'); await pause(50);
@@ -73,6 +84,22 @@ try {
     }
     if (mode !== 'normal') { await browser('click', '[aria-label="退出全屏"]'); await until(() => evaluate('!document.querySelector("[data-room-fullscreen]")')); }
   }
+  await call('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, screenWidth: 1280, screenHeight: 900, deviceScaleFactor: 1, mobile: false });
+  await pause(40);
+  const readDamage = () => evaluate('(()=>{const el=document.querySelector("[data-cs16-damage]");if(!el)return null;return {front:Number(el.dataset.front||0),rear:Number(el.dataset.rear||0),left:Number(el.dataset.left||0),right:Number(el.dataset.right||0),flash:Number(el.dataset.flash||0)}})()');
+  await evaluate('window.cs16ClockAudit.hit(5, 36);true');
+  const leftHit = await until(async () => { const state = await readDamage(); return state && state.left > 500 ? state : null; });
+  assert.equal(leftHit.right, 0); assert.equal(leftHit.front, 0); assert.equal(leftHit.rear, 0);
+  await screenshot('desktop-damage-left');
+  await evaluate('window.cs16ClockAudit.hit(13, 36);true');
+  const rightHit = await until(async () => { const state = await readDamage(); return state && state.right > 500 ? state : null; });
+  assert.ok(rightHit.right > 500);
+  await screenshot('desktop-damage-right');
+  await evaluate('window.cs16ClockAudit.hit(17, 36);true');
+  const closeHit = await until(async () => { const state = await readDamage(); return state && state.front > 500 && state.rear > 500 && state.left > 500 && state.right > 500 ? state : null; });
+  report.damageCases = { leftHit, rightHit, closeHit };
+  await screenshot('desktop-damage-close');
   await evaluate('window.cs16ClockAudit.progress("plant");true'); await until(() => evaluate('!!document.querySelector("[role=progressbar]")')); report.plantProgress = await evaluate('document.querySelector("[role=progressbar]").getAttribute("aria-valuenow")');
   await evaluate('window.cs16ClockAudit.progress("defuse");true'); await until(() => evaluate('!!document.querySelector("[role=progressbar]")')); report.defuseProgress = await evaluate('document.querySelector("[role=progressbar]").getAttribute("aria-valuenow")'); assert.equal((await measure()).clock, undefined);
   await evaluate('window.cs16ClockAudit.progress("");window.cs16ClockAudit.planted(true);true'); await pause(50);

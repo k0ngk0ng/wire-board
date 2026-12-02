@@ -16,6 +16,11 @@ type BotMemory struct {
 	EscapePoint      Vec3  `json:"escapePoint"`
 	EscapeUntil      int64 `json:"escapeUntil"`
 	EscapeCount      int   `json:"escapeCount"`
+	StrafeDir        int   `json:"strafeDir,omitempty"`
+	StrafeUntil      int64 `json:"strafeUntil,omitempty"`
+	JumpAt           int64 `json:"jumpAt,omitempty"`
+	DamageYaw        int   `json:"damageYaw,omitempty"`
+	DamageUntil      int64 `json:"damageUntil,omitempty"`
 }
 
 func botMemory(state *State, seat int) *BotMemory {
@@ -79,11 +84,24 @@ func stepBotMemory(state *State, seat int) {
 			botClearSound(memory)
 		}
 	}
+	if memory.DamageUntil > 0 && memory.DamageUntil <= state.Frame {
+		memory.DamageYaw, memory.DamageUntil = 0, 0
+	}
 	for _, event := range state.Events {
 		if event.ID <= memory.SoundCursor {
 			continue
 		}
 		memory.SoundCursor = event.ID
+		if event.Kind == "hit" && event.Target == seat && event.Dir > 0 && event.Frame <= state.Frame && state.Frame-event.Frame <= 50 && (event.Life == 0 || event.Life == player.Life) {
+			if event.Dir >= 1 && event.Dir <= 16 {
+				memory.DamageYaw = (event.Dir - 1) * 4096
+				memory.DamageUntil = event.Frame + 120
+			} else if event.Dir == 17 {
+				memory.DamageYaw = (player.Yaw + 32768) % 65536
+				memory.DamageUntil = event.Frame + 90
+			}
+			continue
+		}
 		radius := botSoundRadius(event)
 		if radius == 0 || event.Seat < 0 || event.Seat >= len(state.Players) || event.Seat == seat || event.Frame > state.Frame || state.Frame-event.Frame > 50 || event.Frame < memory.HeardFrame {
 			continue

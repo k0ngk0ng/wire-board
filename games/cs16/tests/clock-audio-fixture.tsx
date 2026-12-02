@@ -43,6 +43,12 @@ function App() {
     update,
     cue: (code: number, recover = false) => update({ bombCue: code, recover }),
     planted: (planted: boolean) => setData(current => ({ ...current, frame: current.frame + 1, recover: false, bombCue: 0, bomb: { ...current.bomb, planted, carrier: planted ? -1 : 0, x: 0, y: 0, z: 0, explodesAt: 0, defuser: -1, defuseAt: 0 } })),
+    hit: (dir: number, amount: number) => setData(current => {
+      const id = current.eventId + 1;
+      const frame = current.frame + 1;
+      const target = current.players[0];
+      return { ...current, frame, eventId: id, recover: false, players: [{ ...target, health: Math.max(1, target.health - amount) }, current.players[1]], events: [{ id, frame, type: 'hit', seat: 1, target: 0, weapon: 'ak47', value: amount, dir }] };
+    }),
     progress: (kind: string) => setData(current => ({ ...current, frame: current.frame + 1, players: [{ ...current.players[0], action: kind, actionSince: current.frame - 100, defuser: true }, current.players[1]], bomb: { ...current.bomb, planted: kind === 'defuse', defuser: kind === 'defuse' ? 0 : -1, defuseAt: current.frame + 350 } })),
     muted: (muted: boolean) => { platform.setEnabled(!muted); setSound(!muted); },
     paused: (paused: boolean) => setPaused(paused),

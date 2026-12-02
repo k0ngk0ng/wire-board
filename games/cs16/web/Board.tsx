@@ -20,6 +20,7 @@ import { PointerLockHandoff } from './touch-ownership';
 import { classicBuyChoice } from './classic-menu';
 import { actionProgress, BombAudioCursor, CueCursor, plantClick, soundCues } from './classic-hud';
 import { ClassicStatus, HudNumber, HudSprite } from './ClassicHud';
+import { DamageIndicator } from './damage-indicator';
 import type { GameEvent, GameInput, InputAction, Player, View } from './types';
 import './style.css';
 import './mobile-controls.css';
@@ -82,6 +83,8 @@ export function Board(props: BoardProps<View>) {
   const lastFeedback = useRef<{ kind: FeedbackKind; at: number } | undefined>(undefined);
   const predictedWeapon = useRef<{ seq: number; life: number; id: string } | undefined>(undefined);
   const weaponHistory = useRef(new WeaponHistory());
+  const damageIndicator = useRef(new DamageIndicator());
+  const damageOverlay = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [, setControlRevision] = useState(0);
   const [error, setError] = useState('');
@@ -237,7 +240,9 @@ export function Board(props: BoardProps<View>) {
     const player = current.data.players.find(player => player.seat === current.room.you);
     const at = performance.now();
     const enabled = canControl();
-    channel.current!.update({ identity, epoch: current.data.epoch, life: player?.life ?? 0, receivedSeq: player?.receivedSeq ?? 0, enabled, window: current.inputWindow ?? 0, frame: current.data.frame });
+    const renderedFrame = renderer.current?.displayedFrame;
+    const viewFrame = renderedFrame !== undefined ? Math.max(Math.max(0, current.data.frame - 8), Math.min(current.data.frame, Math.round(renderedFrame))) : current.data.frame;
+    channel.current!.update({ identity, epoch: current.data.epoch, life: player?.life ?? 0, receivedSeq: player?.receivedSeq ?? 0, enabled, window: current.inputWindow ?? 0, frame: current.data.frame, viewFrame });
     const control = controller.current;
     if (enabled && !wasEnabled.current) control?.clear();
     const actions = control?.sample(at) ?? new Set<string>();
@@ -343,9 +348,11 @@ export function Board(props: BoardProps<View>) {
       const automated = !!props.room.seats[props.room.you]?.autoPlay;
       facing.current = viewAngles(player, facing.current, automated || automatedBefore.current);
       automatedBefore.current = automated;
-      if (automated || props.data.recover) { scopeShot.current = { at: -10000, weapon: "" }; lastFeedback.current = undefined; attackFeedbacks.current.reset(); }
+      if (automated || props.data.recover) { scopeShot.current = { at: -10000, weapon: "" }; lastFeedback.current = undefined; attackFeedbacks.current.reset(); damageIndicator.current.reset(); }
+      if (!player.alive) damageIndicator.current.reset();
       if (lifeBefore.current !== player.life) {
         attackFeedbacks.current.reset();
+        damageIndicator.current.reset();
         lifeBefore.current = player.life;
         scopeShot.current = { at: -10000, weapon: "" };
         facing.current = { yaw: player.yaw, pitch: player.pitch };
@@ -368,7 +375,10 @@ export function Board(props: BoardProps<View>) {
     const events = cursor.current.consume(props.data.epoch, props.data.eventId, props.data.events ?? []);
     for (const event of events) {
       if (event.type === 'hit' && event.seat === props.room.you) setHitUntil(performance.now() + 180);
-      if (event.type === 'hit' && event.target === props.room.you) setDamage({ group: event.hitgroup ?? 0, until: performance.now() + 900 });
+      if (event.type === 'hit' && event.target === props.room.you) {
+        setDamage({ group: event.hitgroup ?? 0, until: performance.now() + 900 });
+        damageIndicator.current.hit(event.dir ?? 0, facing.current.yaw, event.value ?? 20, receivedAt.current);
+      }
       const feedback = lastFeedback.current;
       const kind = eventFeedback(event);
       const ownAttack = event.seat === props.room.you && (kind === 'shot' || kind === 'slash' || kind === 'stab');
@@ -388,6 +398,7 @@ export function Board(props: BoardProps<View>) {
     let active = true;
     initialized.current = false;
     attackFeedbacks.current.reset();
+    damageIndicator.current.reset();
     preparedWeapon.current = '';
     channel.current?.dispose();
     const ownedChannel = new InputChannel(action => {
@@ -469,6 +480,20 @@ export function Board(props: BoardProps<View>) {
       const candidate = presented ?? candidates.find(player => player.seat === watch) ?? candidates[0] ?? player;
       const seat = player?.alive ? current.room.you : candidate?.seat ?? -1;
       const viewPlayer = renderer.current.draw(current.data, presented, seat, at, player && !current.room.spectating ? player.team : undefined) ?? candidate;
+      const overlay = damageOverlay.current;
+      if (overlay) {
+        const sides = damageIndicator.current.sample(at);
+        overlay.dataset.front = String(sides.front);
+        overlay.dataset.rear = String(sides.rear);
+        overlay.dataset.left = String(sides.left);
+        overlay.dataset.right = String(sides.right);
+        overlay.dataset.flash = String(sides.flash);
+        overlay.style.setProperty('--cs16-dmg-front', String(sides.front / 1000));
+        overlay.style.setProperty('--cs16-dmg-rear', String(sides.rear / 1000));
+        overlay.style.setProperty('--cs16-dmg-left', String(sides.left / 1000));
+        overlay.style.setProperty('--cs16-dmg-right', String(sides.right / 1000));
+        overlay.style.setProperty('--cs16-dmg-flash', String(sides.flash / 1000));
+      }
       const cueFrame = current.data.frame + (current.clock.paused ? 0 : Math.max(0, Math.min(15, Math.floor((at - receivedAt.current) / 10))));
       const click = player?.alive && player.action === 'plant' ? plantClick(cueFrame, player.actionSince ?? cueFrame) : undefined;
       if (clickCursor.current.consume(`${identity}:${current.data.round}:${player?.actionSince ?? 0}`, click === undefined ? '' : String(click))) playEvent({ id: -cueFrame, frame: cueFrame, type: 'bomb_click', seat: current.room.you, x: player?.x, y: player?.y, z: player?.z });
@@ -596,6 +621,7 @@ export function Board(props: BoardProps<View>) {
     {ready && <>
       {clock && <div data-chat-protected className="cs16-match-hud"><HudSprite hud={hud} base={props.assets} name="stopwatch" /><strong>{clock}</strong></div>}
       {phaseLabel && <div className="cs16-round-message">{phaseLabel}</div>}
+      <div className="cs16-damage-overlay" ref={damageOverlay} data-cs16-damage data-front="0" data-rear="0" data-left="0" data-right="0" data-flash="0" aria-hidden="true"><span className="cs16-damage-flash" /><span className="cs16-damage-edge cs16-damage-front" /><span className="cs16-damage-edge cs16-damage-rear" /><span className="cs16-damage-edge cs16-damage-left" /><span className="cs16-damage-edge cs16-damage-right" /><span className="cs16-damage-arc cs16-damage-arc-front" /><span className="cs16-damage-arc cs16-damage-arc-rear" /><span className="cs16-damage-arc cs16-damage-arc-left" /><span className="cs16-damage-arc cs16-damage-arc-right" /></div>
       <div className={`cs16-crosshair${scoped ? ' cs16-scoped' : ''}${now < hitUntil ? ' cs16-hit-confirmed' : ''}`} aria-hidden="true"><i /><b /></div>
       {!!flash && <div className="cs16-flash" style={{ opacity: flash }} aria-hidden="true" />}
       <div className="cs16-kill-feed">{feed.filter(event => event.frame > frame - 700).map(event => <div key={event.id} aria-label={`${props.room.seats[event.seat]?.name ?? '玩家'}使用${itemName(event.weapon ?? '')}${event.value === 1 ? '爆头' : '击杀'}${props.room.seats[event.target ?? -1]?.name ?? '玩家'}`}><span className={`cs16-name-${props.data.players[event.seat]?.team}`}>{props.room.seats[event.seat]?.name ?? '玩家'}</span><HudSprite hud={hud} base={props.assets} name={hud?.killIcons[event.weapon === 'hegrenade' ? 'grenade' : event.weapon ?? ''] ?? 'd_skull'} label={itemName(event.weapon ?? '')} />{event.value === 1 && <HudSprite hud={hud} base={props.assets} name="d_headshot" label="爆头" />}<span className={`cs16-name-${props.data.players[event.target ?? -1]?.team}`}>{props.room.seats[event.target ?? -1]?.name ?? '玩家'}</span></div>)}</div>

@@ -131,6 +131,9 @@ func (w *binWriter) weaponState(v engine.WeaponState) {
 	if v.AccuracyInitialized {
 		flags |= 4
 	}
+	if v.DelayFire {
+		flags |= 8
+	}
 	w.buf = append(w.buf, flags)
 	w.intVal(v.Zoom)
 	w.intVal(v.ResumeZoom)
@@ -143,6 +146,7 @@ func (w *binWriter) weaponState(v engine.WeaponState) {
 	w.intVal(v.Accuracy)
 	w.varint(v.NextShotUS)
 	w.intVal(v.KickDirection)
+	w.varint(v.DecreaseShotsAt)
 }
 
 func encodeViewBinary(v View) []byte {
@@ -240,6 +244,7 @@ func encodeViewBinary(v View) []byte {
 		w.intVal(p.Kills)
 		w.intVal(p.Deaths)
 		w.intVal(p.Stamina)
+		w.intVal(p.VelocityModifier)
 		w.intPtr(p.FlashlightCharge)
 		w.varint(p.DeathAt)
 		w.intVal(p.DeathHitgroup)
@@ -463,6 +468,7 @@ func (r *binReader) weaponState() engine.WeaponState {
 	v.Silenced = flags&1 != 0
 	v.Burst = flags&2 != 0
 	v.AccuracyInitialized = flags&4 != 0
+	v.DelayFire = flags&8 != 0
 	v.Zoom = r.intVal()
 	v.ResumeZoom = r.intVal()
 	v.ReloadUntil = r.varint()
@@ -474,6 +480,7 @@ func (r *binReader) weaponState() engine.WeaponState {
 	v.Accuracy = r.intVal()
 	v.NextShotUS = r.varint()
 	v.KickDirection = r.intVal()
+	v.DecreaseShotsAt = r.varint()
 	return v
 }
 
@@ -561,6 +568,7 @@ func decodeViewBinary(raw []byte) (View, bool) {
 		p.Kills = r.intVal()
 		p.Deaths = r.intVal()
 		p.Stamina = r.intVal()
+		p.VelocityModifier = r.intVal()
 		p.FlashlightCharge = r.intPtr()
 		p.DeathAt = r.varint()
 		p.DeathHitgroup = r.intVal()

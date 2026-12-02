@@ -66,7 +66,7 @@ func InitRound(state *State) {
 		p.RecoilPitch, p.RecoilYaw = 0, 0
 		p.FlashUntil, p.FlashStrength = 0, 0
 		p.DeathAt, p.DeathHitgroup, p.DeathVX, p.DeathVY, p.DeathVZ = 0, 0, 0, 0, 0
-		p.Stamina, p.StepAt, p.StepIndex = 0, 0, 0
+		p.Stamina, p.VelocityModifier, p.StepAt, p.StepIndex = 0, 0, 0, 0
 		p.Flashlight, p.FlashlightCharge, p.FlashlightAt = false, 100, state.Frame+20
 		p.NightVision, p.NightVisionAt = false, 0
 		p.NextAttack = state.Frame

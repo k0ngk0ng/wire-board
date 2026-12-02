@@ -321,6 +321,8 @@ func diffWeaponState(before, after engine.WeaponState) (ObjectDelta, error) {
 	d.diffBool("accuracyInitialized", before.AccuracyInitialized, after.AccuracyInitialized)
 	d.diffInt64("nextShotUs", before.NextShotUS, after.NextShotUS)
 	d.diffInt("kickDirection", before.KickDirection, after.KickDirection)
+	d.diffOmitBool("delayFire", before.DelayFire, after.DelayFire)
+	d.diffOmitInt64("decreaseShotsAt", before.DecreaseShotsAt, after.DecreaseShotsAt)
 	if len(d.Remove) > 1 {
 		sort.Strings(d.Remove)
 	}
@@ -330,6 +332,7 @@ func diffWeaponState(before, after engine.WeaponState) (ObjectDelta, error) {
 func diffPlayer(before, after PlayerView) (*ObjectDelta, error) {
 	var d ObjectDelta
 	d.diffOmitInt("stamina", before.Stamina, after.Stamina)
+	d.diffOmitInt("velocityModifier", before.VelocityModifier, after.VelocityModifier)
 	d.diffOmitBool("flashlight", before.Flashlight, after.Flashlight)
 	d.diffIntPtr("flashlightCharge", before.FlashlightCharge, after.FlashlightCharge)
 	d.diffOmitBool("nightVisionOwned", before.NightVisionOwned, after.NightVisionOwned)

@@ -58,6 +58,7 @@ type viewStoredPlayer struct {
 	Grounded         bool                 `json:"grounded"`
 	WaterLevel       int                  `json:"waterLevel"`
 	Stamina          int                  `json:"stamina,omitempty"`
+	VelocityModifier int                  `json:"velocityModifier,omitempty"`
 	DeathAt          int64                `json:"deathAt,omitempty"`
 	DeathHitgroup    int                  `json:"deathHitgroup,omitempty"`
 	DeathVX          int                  `json:"deathVX,omitempty"`
@@ -207,6 +208,7 @@ func decodeViewState(match gameapi.Match) (*matchState, error) {
 			Grounded:         src.Grounded,
 			WaterLevel:       src.WaterLevel,
 			Stamina:          src.Stamina,
+			VelocityModifier: src.VelocityModifier,
 			DeathAt:          src.DeathAt,
 			DeathHitgroup:    src.DeathHitgroup,
 			DeathVX:          src.DeathVX,

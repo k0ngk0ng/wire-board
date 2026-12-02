@@ -9,6 +9,7 @@ import (
 
 type PlayerView struct {
 	Stamina          int                  `json:"stamina,omitempty"`
+	VelocityModifier int                  `json:"velocityModifier,omitempty"`
 	Flashlight       bool                 `json:"flashlight,omitempty"`
 	FlashlightCharge *int                 `json:"flashlightCharge,omitempty"`
 	NightVisionOwned bool                 `json:"nightVisionOwned,omitempty"`
@@ -64,6 +65,7 @@ type PlayerView struct {
 
 type EventView struct {
 	FX       int    `json:"fx,omitempty"`
+	Dir      int    `json:"dir,omitempty"`
 	Hitgroup int    `json:"hitgroup,omitempty"`
 	ID       int64  `json:"id"`
 	Frame    int64  `json:"frame"`
@@ -269,7 +271,7 @@ func projection(state *matchState, seat int) View {
 			view.Inventory = append([]engine.WeaponState{}, player.Inventory...)
 			view.Grounded = player.Grounded
 			view.WaterLevel = &player.WaterLevel
-			view.Stamina, view.FlashlightCharge = player.Stamina, &player.FlashlightCharge
+			view.Stamina, view.VelocityModifier, view.FlashlightCharge = player.Stamina, player.VelocityModifier, &player.FlashlightCharge
 			view.ReceivedSeq, view.AppliedSeq = player.ReceivedSeq, player.AppliedSeq
 			view.NextAttack, view.RecoilYaw, view.RecoilPitch = player.NextAttack, player.RecoilYaw, player.RecoilPitch
 			view.FlashUntil, view.FlashStrength = player.FlashUntil, player.FlashStrength
@@ -307,6 +309,9 @@ func projection(state *matchState, seat int) View {
 	for _, event := range world.Events {
 		if eventVisible(state, seat, event) {
 			projected := projectedEvent(event)
+			if event.Kind == "hit" && hasViewSeat(state, seat) && event.Target == seat {
+				projected.Dir = event.Dir
+			}
 			if event.Kind == "hit" && event.Target >= 0 && event.Target < len(value.Players) && !value.Players[event.Target].Visible {
 				projected.X, projected.Y, projected.Z, projected.FX = nil, nil, nil, 0
 			}

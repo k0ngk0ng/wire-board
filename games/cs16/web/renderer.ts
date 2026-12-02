@@ -66,6 +66,7 @@ export class BattleRenderer {
   private textures: T.Texture[] = [];
   private resources: (T.BufferGeometry | T.Material)[] = [];
   private observedSeat = -1;
+  displayedFrame?: number;
 
   constructor(canvas: HTMLCanvasElement, assets: LoadedAssets) {
     this.assets = assets;
@@ -169,7 +170,8 @@ export class BattleRenderer {
 
   update(view: View, at: number) {
     const previous = this.frames.at(-1);
-    if (previous?.view.epoch !== view.epoch || previous.view.frame > view.frame || previous.view.round !== view.round || view.recover) { this.frames = []; this.clockOffset = undefined; this.viewImpulse.reset(); this.viewIdentity = ''; this.pendingFeedback = undefined; this.scopeShot = { weapon: "", at: -2000 }; this.presentationFrame = view.frame; this.combat.reset(); this.combatEvents = []; }
+    if (previous?.view.epoch !== view.epoch || previous.view.frame > view.frame || previous.view.round !== view.round || view.recover) { this.frames = []; this.clockOffset = undefined; this.viewImpulse.reset(); this.viewIdentity = ''; this.pendingFeedback = undefined; this.scopeShot = { weapon: "", at: -2000 }; this.presentationFrame = view.frame; this.displayedFrame = view.frame; this.combat.reset(); this.combatEvents = []; }
+    if (this.displayedFrame === undefined) this.displayedFrame = view.frame;
     if (previous?.view.frame === view.frame && previous.view.eventId === view.eventId) return;
     const timeline = view.frame * 10;
     const sampleOffset = at - timeline;
@@ -493,11 +495,12 @@ export class BattleRenderer {
     const latest = this.frames.at(-1);
     if (!latest) return [];
     const target = this.clockOffset !== undefined ? now - this.clockOffset - 70 : latest.timeline;
-    if (this.frames.length < 2) return latest.view.players;
+    if (this.frames.length < 2) { this.displayedFrame = latest.view.frame; return latest.view.players; }
     let previous = this.frames[0];
     let next = this.frames[1];
-    if (target <= previous.timeline) return previous.view.players;
+    if (target <= previous.timeline) { this.displayedFrame = previous.view.frame; return previous.view.players; }
     if (target >= latest.timeline) {
+      this.displayedFrame = latest.view.frame;
       previous = this.frames[this.frames.length - 2];
       next = latest;
       const span = Math.max(1, next.timeline - previous.timeline);
@@ -517,6 +520,7 @@ export class BattleRenderer {
       if (this.frames[index + 1].timeline >= target) { previous = this.frames[index]; next = this.frames[index + 1]; break; }
     }
     const mix = Math.max(0, Math.min(1, (target - previous.timeline) / Math.max(1, next.timeline - previous.timeline)));
+    this.displayedFrame = Math.round(previous.view.frame + (next.view.frame - previous.view.frame) * mix);
     return next.view.players.map(player => {
       const old = previous.view.players.find(candidate => candidate.seat === player.seat);
       if (!old || old.life !== player.life || old.alive !== player.alive || old.visible === false || player.visible === false) return player;

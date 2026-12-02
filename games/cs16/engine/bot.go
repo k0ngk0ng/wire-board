@@ -136,7 +136,6 @@ func BotInput(state *State, seat int) (input Input) {
 		if !weapon.Automatic && weapon.ID != "knife" && state.Frame%40 >= 20 {
 			input.Fire = false
 		}
-		input.Crouch = enemyDistance > 500*Unit && state.Frame%200 < 150
 		if p.Ammo == 0 && p.Reserve > 0 {
 			input.Reload = true
 			input.Fire = false
@@ -149,16 +148,14 @@ func BotInput(state *State, seat int) (input Input) {
 				}
 			}
 		}
-		if enemyDistance > 600*Unit {
-			input.MoveY = 200
-		}
-		if weapon.ID == "knife" {
-			input.MoveY = 1000
-		}
+		botCombatMove(state, seat, enemyDistance, weapon, &input)
 		if state.World.Mode == "bomb" && state.Bomb.Planted && p.Team == "ct" {
 			input = botKeepBombMovement(state, seat, input)
 		}
 		return input
+	}
+	if reaction, reacted := botDamageReaction(state, seat, input); reacted {
+		return reaction
 	}
 	if point, found := botHearingDestination(state, seat); found {
 		return botInvestigateSound(state, seat, point, input)

@@ -184,6 +184,8 @@ type WeaponState struct {
 	AccuracyInitialized bool   `json:"accuracyInitialized"`
 	NextShotUS          int64  `json:"nextShotUs"`
 	KickDirection       int    `json:"kickDirection"`
+	DelayFire           bool   `json:"delayFire,omitempty"`
+	DecreaseShotsAt     int64  `json:"decreaseShotsAt,omitempty"`
 }
 
 type Player struct {
@@ -217,6 +219,7 @@ type Player struct {
 	WaterLevel       int           `json:"waterLevel"`
 	LandingSpeed     int           `json:"landingSpeed"`
 	Stamina          int           `json:"stamina,omitempty"`
+	VelocityModifier int           `json:"velocityModifier,omitempty"`
 	StepAt           int64         `json:"stepAt,omitempty"`
 	StepIndex        int           `json:"stepIndex,omitempty"`
 	DeathAt          int64         `json:"deathAt,omitempty"`
@@ -274,6 +277,7 @@ type Event struct {
 	Life     int    `json:"life,omitempty"`
 	Hitgroup int    `json:"hitgroup,omitempty"`
 	FX       int    `json:"fx,omitempty"`
+	Dir      int    `json:"dir,omitempty"`
 }
 type Bomb struct {
 	Carrier    int   `json:"carrier"`

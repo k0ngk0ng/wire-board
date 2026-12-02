@@ -104,6 +104,19 @@ func movePlayer(state *State, player *Player) {
 		return
 	}
 	if player.Grounded {
+		if player.VelocityModifier < 0 || player.VelocityModifier >= 100 {
+			player.VelocityModifier = 0
+		} else if player.VelocityModifier > 0 {
+			next := player.VelocityModifier + 1
+			player.VX = int(int64(player.VX) * int64(next) / 100)
+			player.VY = int(int64(player.VY) * int64(next) / 100)
+			player.VZ = int(int64(player.VZ) * int64(next) / 100)
+			if next >= 100 {
+				player.VelocityModifier = 0
+			} else {
+				player.VelocityModifier = next
+			}
+		}
 		if player.Stamina > 0 {
 			ratio := max(0, 100000-player.Stamina*19)
 			player.VX, player.VY = int(int64(player.VX)*int64(ratio)/100000), int(int64(player.VY)*int64(ratio)/100000)

@@ -177,20 +177,24 @@ func weaponExtension(id string) string {
 	return ""
 }
 
-func resetWeaponAccuracy(item *WeaponState, reload bool) {
-	accuracy := 2000
-	switch item.ID {
+func baseWeaponAccuracy(id string) int {
+	switch id {
 	case "glock18", "p228", "deagle", "sg550":
-		accuracy = 9000
+		return 9000
 	case "usp", "fiveseven":
-		accuracy = 9200
+		return 9200
 	case "elite":
-		accuracy = 8800
+		return 8800
 	case "mp5navy", "ump45":
-		accuracy = 0
+		return 0
 	case "mac10":
-		accuracy = 1500
+		return 1500
 	}
+	return 2000
+}
+
+func resetWeaponAccuracy(item *WeaponState, reload bool) {
+	accuracy := baseWeaponAccuracy(item.ID)
 	if reload {
 		switch item.ID {
 		case "aug", "famas", "mac10":
@@ -203,6 +207,7 @@ func resetWeaponAccuracy(item *WeaponState, reload bool) {
 	}
 	item.Accuracy, item.AccuracyInitialized = accuracy, true
 	item.Shots, item.LastShot, item.NextShotUS = 0, 0, 0
+	item.DelayFire, item.DecreaseShotsAt = false, 0
 }
 
 func combatInside(point Vec3, bounds Bounds) bool {

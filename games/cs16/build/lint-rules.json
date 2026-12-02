@@ -59,7 +59,8 @@
     "action-scope.ts",
     "stream-delta.ts",
     "touch-ownership.ts",
-    "motion-colliders.ts"
+    "motion-colliders.ts",
+    "damage-indicator.ts"
   ],
   "languages": {
     "go": {

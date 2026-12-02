@@ -237,8 +237,27 @@ func StepCombat(state *State) {
 				Emit(state, Event{Kind: "empty", Seat: seat, Weapon: weapon.ID})
 			}
 		}
-		if !p.Input.Fire && item.BurstLeft == 0 && state.Frame-item.LastShot > 40 {
-			item.Shots = max(0, item.Shots-1)
+		if !p.Input.Fire && !p.Input.Secondary && item.BurstLeft == 0 {
+			if item.DelayFire {
+				item.DelayFire = false
+				if item.Shots > 15 {
+					item.Shots = 15
+				}
+				item.DecreaseShotsAt = state.Frame + 40
+			}
+			if weapon.Slot == 2 {
+				item.Shots = 0
+			} else if item.Shots > 0 {
+				due := item.DecreaseShotsAt > 0 && state.Frame >= item.DecreaseShotsAt || item.DecreaseShotsAt == 0 && state.Frame-item.LastShot > 40
+				if due {
+					item.Shots--
+					item.DecreaseShotsAt = state.Frame + 2
+					if item.Shots == 0 && weapon.Slot == 1 && weapon.Pellets == 1 && weapon.ID != "awp" && weapon.ID != "scout" && weapon.ID != "g3sg1" && weapon.ID != "sg550" {
+						item.Accuracy = baseWeaponAccuracy(weapon.ID)
+						item.AccuracyInitialized = true
+					}
+				}
+			}
 		}
 		SyncWeapon(p)
 	}
@@ -305,6 +324,7 @@ func makeCombatShot(state *State, p *Player, item *WeaponState, weapon Weapon, s
 	if !secondary {
 		item.LastShot = state.Frame
 		item.Shots++
+		item.DelayFire = true
 		applyRecoil(state, p, item, weapon)
 	}
 	value := 0
@@ -1156,10 +1176,14 @@ func takeDamagePlayerUnitsFrom(state *State, attacker, target int, damageUnits i
 	}
 	damage := int(damageUnits / damageUnit)
 	p.Health = max(0, p.Health-damage)
-	Emit(state, Event{Kind: "hit", Seat: attacker, Target: target, Weapon: weapon, Value: damage, Hitgroup: hitgroup, X: p.X, Y: p.Y, Z: p.Z, Life: p.Life, FX: fx})
+	dir := damageDirectionSector(Position(*p), source, hasSource && weapon != "fall")
+	Emit(state, Event{Kind: "hit", Seat: attacker, Target: target, Weapon: weapon, Value: damage, Hitgroup: hitgroup, X: p.X, Y: p.Y, Z: p.Z, Life: p.Life, FX: fx, Dir: dir})
 	if p.Health > 0 {
+		applyHitTagging(state, p, attacker, hitgroup, weapon, source, hasSource)
+		applyHitAimpunch(p, damage, hitgroup, fx)
 		return
 	}
+	p.VelocityModifier = 0
 	p.Alive = false
 	p.DeathAt, p.DeathHitgroup = state.Frame, hitgroup
 	p.DeathVX, p.DeathVY, p.DeathVZ = p.VX, p.VY, p.VZ
@@ -1199,4 +1223,65 @@ func impactEffect(player Player, hitgroup int, weaponID string) int {
 		return 0
 	}
 	return 1
+}
+
+func shouldLargeFlinch(p *Player, hitgroup int, weapon string) bool {
+	if p.Crouch || hitgroup == 6 || hitgroup == 7 {
+		return false
+	}
+	switch weapon {
+	case "scout", "aug", "sg550", "galil", "famas", "awp", "m3", "m4a1", "g3sg1", "deagle", "sg552", "ak47":
+		return true
+	}
+	return false
+}
+
+func applyHitTagging(state *State, p *Player, attacker, hitgroup int, weapon string, source Vec3, hasSource bool) {
+	if attacker < 0 || attacker >= len(state.Players) || weapon == "fall" || weapon == "c4" {
+		return
+	}
+	if shouldLargeFlinch(p, hitgroup, weapon) {
+		speedSq := int64(p.VX)*int64(p.VX) + int64(p.VY)*int64(p.VY) + int64(p.VZ)*int64(p.VZ)
+		limit := int64(300 * Unit)
+		if speedSq < limit*limit {
+			origin := source
+			if !hasSource {
+				origin = Position(state.Players[attacker])
+			}
+			away := Sub(Position(*p), origin)
+			if length := Distance(Vec3{}, away); length > 0 {
+				p.VX += int(int64(away.X) * int64(170*Unit) / int64(length))
+				p.VY += int(int64(away.Y) * int64(170*Unit) / int64(length))
+				p.VZ += int(int64(away.Z) * int64(170*Unit) / int64(length))
+			}
+			p.VelocityModifier = 65
+		}
+		return
+	}
+	p.VelocityModifier = 50
+}
+
+func applyHitAimpunch(p *Player, damage, hitgroup, fx int) {
+	if fx != 1 || damage <= 0 {
+		return
+	}
+	if hitgroup == 1 {
+		p.RecoilPitch = max(-12*65536/360, -damage*65536/(360*2))
+	} else if hitgroup == 2 || hitgroup == 3 {
+		p.RecoilPitch = max(-4*65536/360, -damage*65536/(360*10))
+	}
+}
+
+func damageDirectionSector(victim, source Vec3, hasSource bool) int {
+	if !hasSource {
+		return 0
+	}
+	if Distance(victim, source) <= 50*Unit {
+		return 17
+	}
+	dx, dy := source.X-victim.X, source.Y-victim.Y
+	if dx == 0 && dy == 0 {
+		return 17
+	}
+	return 1 + ((AngleTo(dx, dy)+2048)&65535)/4096
 }

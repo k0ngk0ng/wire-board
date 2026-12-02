@@ -42,6 +42,7 @@ func stepBotPerception(state *State) {
 		if enemy < 0 {
 			player.BotSeenAt = 0
 		}
+		stepBotCombatMemory(state, seat, enemy)
 		if state.World.Mode != "bomb" || !state.Bomb.Planted {
 			player.BotBombKnown = false
 			continue
@@ -144,4 +145,189 @@ func botKeepBombMovement(state *State, seat int, input Input) Input {
 	input.Jump, input.Crouch, input.Use = navigation.Jump, navigation.Crouch, navigation.Use
 	input.Yaw, input.Pitch = yaw, pitch
 	return input
+}
+
+func botStrafeClear(state *State, seat, yaw, dir int) bool {
+	if dir == 0 || seat < 0 || seat >= len(state.Players) {
+		return false
+	}
+	player := &state.Players[seat]
+	sy, cy := SinCos(yaw)
+	side := Vec3{dir * sy, -dir * cy, 0}
+	start := Position(*player)
+	hull := 0
+	if player.Crouch {
+		hull = 1
+	}
+	end := combatAddRay(start, side, 48*Unit)
+	wall := TraceWorld(state, start, end, hull)
+	if wall.StartSolid || wall.Fraction < NormalUnit {
+		return false
+	}
+	floor := TraceWorld(state, end, Add(end, Vec3{Z: -64 * Unit}), hull)
+	return !floor.StartSolid && floor.Fraction < NormalUnit && floor.Normal.Z >= NormalUnit*7/10
+}
+
+func stepBotCombatMemory(state *State, seat, enemy int) {
+	memory := botMemory(state, seat)
+	if memory == nil {
+		return
+	}
+	if enemy < 0 {
+		memory.StrafeDir, memory.StrafeUntil = 0, 0
+		return
+	}
+	memory.DamageYaw, memory.DamageUntil = 0, 0
+	player := &state.Players[seat]
+	weapon, _ := WeaponByID(botBestWeapon(player))
+	if memory.StrafeUntil <= state.Frame {
+		bucket := state.Frame / 10
+		roll := botAimNoise(player.BotAimSeed, 7, bucket)
+		duration := int64(35 + Abs(botAimNoise(player.BotAimSeed, 8, bucket))%45)
+		dir := 1
+		if memory.StrafeDir > 0 {
+			dir = -1
+		} else if memory.StrafeDir < 0 {
+			dir = 1
+		} else if roll < 0 {
+			dir = -1
+		}
+		isRifle := weapon.ID == "ak47" || weapon.ID == "m4a1" || weapon.ID == "galil" || weapon.ID == "famas" || weapon.ID == "aug" || weapon.ID == "sg552" || weapon.ID == "m249"
+		if isRifle && memory.StrafeDir != 0 && Abs(roll) < 2000 {
+			dir = 0
+			duration = 25
+		}
+		if dir != 0 && !botStrafeClear(state, seat, player.Yaw, dir) {
+			if botStrafeClear(state, seat, player.Yaw, -dir) {
+				dir = -dir
+			} else {
+				dir = 0
+			}
+		}
+		memory.StrafeDir = dir
+		memory.StrafeUntil = state.Frame + duration
+		if dir != 0 && player.Grounded && !player.Crouch && (memory.JumpAt == 0 || state.Frame >= memory.JumpAt+250) {
+			if Abs(botAimNoise(player.BotAimSeed, 9, bucket))%100 < 18 {
+				memory.JumpAt = state.Frame
+			}
+		}
+	} else if memory.StrafeDir != 0 && !botStrafeClear(state, seat, player.Yaw, memory.StrafeDir) {
+		if botStrafeClear(state, seat, player.Yaw, -memory.StrafeDir) {
+			memory.StrafeDir = -memory.StrafeDir
+		} else {
+			memory.StrafeDir = 0
+		}
+	}
+}
+
+func botCombatMove(state *State, seat, enemyDistance int, weapon Weapon, input *Input) {
+	player := &state.Players[seat]
+	memory := botMemory(state, seat)
+	dir := 0
+	if memory != nil {
+		dir = memory.StrafeDir
+	}
+	reloading := player.Ammo == 0 && player.Reserve > 0
+	if idx := weaponIndex(player, player.Weapon); idx >= 0 && player.Inventory[idx].ReloadUntil > state.Frame {
+		reloading = true
+	}
+	sniper := weapon.ID == "awp" || weapon.ID == "scout" || weapon.ID == "g3sg1" || weapon.ID == "sg550"
+	agile := weapon.Slot == 2 || weapon.ID == "mp5navy" || weapon.ID == "tmp" || weapon.ID == "p90" || weapon.ID == "mac10" || weapon.ID == "ump45" || weapon.ID == "m3" || weapon.ID == "xm1014"
+	if dir == 0 && (agile || reloading || weapon.ID == "knife") {
+		if (state.Frame/50+int64(seat))%2 == 0 {
+			dir = 1
+		} else {
+			dir = -1
+		}
+	}
+	if dir != 0 && !botStrafeClear(state, seat, input.Yaw, dir) {
+		if botStrafeClear(state, seat, input.Yaw, -dir) {
+			dir = -dir
+		} else {
+			dir = 0
+		}
+	}
+	input.Crouch = false
+	input.MoveX, input.MoveY = 0, 0
+	if weapon.ID == "knife" {
+		input.MoveY = 1000
+		input.MoveX = dir * 700
+		return
+	}
+	if reloading {
+		input.MoveX = dir * 1000
+		input.MoveY = -700
+		return
+	}
+	if sniper {
+		if state.Frame >= player.NextAttack && enemyDistance > 650*Unit {
+			input.Crouch = enemyDistance > 800*Unit
+			return
+		}
+		input.MoveX = dir * 1000
+		if enemyDistance < 350*Unit {
+			input.MoveY = -600
+		}
+		return
+	}
+	if agile {
+		input.MoveX = dir * 1000
+		if enemyDistance > 450*Unit {
+			input.MoveY = 700
+		} else if enemyDistance < 160*Unit {
+			input.MoveY = -500
+		}
+		if memory != nil && memory.JumpAt > 0 && state.Frame >= memory.JumpAt && state.Frame < memory.JumpAt+10 && enemyDistance < 650*Unit && player.Grounded {
+			input.Jump = true
+		}
+		return
+	}
+	if dir != 0 {
+		input.MoveX = dir * 950
+		if enemyDistance > 850*Unit {
+			input.MoveY = 500
+		} else if enemyDistance < 240*Unit {
+			input.MoveY = -500
+		}
+		if memory != nil && memory.JumpAt > 0 && state.Frame >= memory.JumpAt && state.Frame < memory.JumpAt+10 && enemyDistance < 550*Unit && player.Grounded {
+			input.Jump = true
+		}
+		return
+	}
+	if enemyDistance > 750*Unit {
+		input.Crouch = true
+	}
+}
+
+func botDamageReaction(state *State, seat int, input Input) (Input, bool) {
+	memory := botMemory(state, seat)
+	if memory == nil || memory.DamageUntil <= state.Frame {
+		return input, false
+	}
+	player := &state.Players[seat]
+	if player.Action == "plant" || player.Action == "defuse" || state.World.Mode == "bomb" && (state.Bomb.Planted && player.Team == "ct" || state.Bomb.Carrier == seat && InBombZone(state, seat)) {
+		return input, false
+	}
+	if state.World.Mode == "hostage" && player.Team == "ct" {
+		for _, hostage := range state.Hostages {
+			if hostage.Following == seat && !hostage.Rescued && hostage.Health > 0 {
+				return input, false
+			}
+		}
+	}
+	input.Select = botBestWeapon(player)
+	diff := botAngleDifference(memory.DamageYaw, player.Yaw)
+	input.Yaw = (player.Yaw + Clamp(diff, -4096, 4096) + 65536) % 65536
+	input.Pitch = 0
+	input.Fire, input.Secondary = false, false
+	dir := 1
+	if (state.Frame/40+int64(seat))%2 == 1 {
+		dir = -1
+	}
+	if botStrafeClear(state, seat, input.Yaw, dir) {
+		input.MoveX = dir * 800
+	} else if botStrafeClear(state, seat, input.Yaw, -dir) {
+		input.MoveX = -dir * 800
+	}
+	return input, true
 }

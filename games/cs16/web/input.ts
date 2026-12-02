@@ -4,7 +4,7 @@ export function emptyInput(yaw = 0, pitch = 0): GameInput {
   return { moveX: 0, moveY: 0, yaw, pitch, fire: false, secondary: false, jump: false, crouch: false, walk: false, reload: false, use: false, drop: false, select: '' };
 }
 
-type Binding = { identity: string; epoch: string; life: number; receivedSeq: number; enabled: boolean; window: number; frame: number };
+type Binding = { identity: string; epoch: string; life: number; receivedSeq: number; enabled: boolean; window: number; frame: number; viewFrame?: number };
 const edgeKeys = ['fire', 'secondary', 'jump', 'reload', 'use', 'drop', 'flashlight', 'nightVision'] as const;
 export function hasInputEdge(previous: GameInput, input: GameInput, cancel = false) { return cancel || !!input.select || edgeKeys.some(key => previous[key] !== input[key]); }
 export type InputClock = { now: () => number; set: (run: () => void, delay: number) => number; clear: (timer: number) => void };
@@ -72,7 +72,8 @@ export class InputChannel {
     const tail = this.queue.at(-1);
     const replace = tail && !tail.edge;
     if (!replace && this.queue.length >= 64) { this.error('连接积压，请等待恢复'); return; }
-    const action: InputAction = { ...input, type: 'input', epoch: this.binding.epoch, life: this.binding.life, seq: ++this.sequence, viewFrame: this.binding.frame, ...(cancel ? { cancel: true } : {}) };
+    const viewFrame = this.binding.viewFrame !== undefined ? Math.max(0, Math.min(this.binding.frame, Math.round(this.binding.viewFrame))) : this.binding.frame;
+    const action: InputAction = { ...input, type: 'input', epoch: this.binding.epoch, life: this.binding.life, seq: ++this.sequence, viewFrame, ...(cancel ? { cancel: true } : {}) };
     prepare?.(action);
     this.previous = { ...input };
     if (replace) this.queue[this.queue.length - 1] = { action, edge };
