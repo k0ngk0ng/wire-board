@@ -186,6 +186,70 @@ func findPassTarget(s *State, passer *Player, aimX, aimY int) *Player {
 	return best
 }
 
+func findLoftTarget(s *State, passer *Player, aimX, aimY int) *Player {
+	dirX, dirY := scaledVector(aimX, aimY, 1000)
+	if dirX == 0 && dirY == 0 {
+		dirX, dirY = passer.FacingX, passer.FacingY
+	}
+	var best *Player
+	bestScore := int64(-1 << 60)
+	for i := range s.Players {
+		mate := &s.Players[i]
+		if mate.Side != passer.Side || mate.ID == passer.ID || mate.SentOff || mate.Action == "fallen" {
+			continue
+		}
+		if passer.Role == "keeper" && mate.Role == "keeper" {
+			continue
+		}
+		dx := mate.X - passer.X
+		dy := mate.Y - passer.Y
+		dist := isqrt(int64(dx)*int64(dx) + int64(dy)*int64(dy))
+		if dist < 2200 || dist > 76000 {
+			continue
+		}
+		nx, ny := scaledVector(dx, dy, 1000)
+		dot := int64(nx)*int64(dirX) + int64(ny)*int64(dirY)
+		if dot < 220000 {
+			continue
+		}
+		score := dot*3 - dist*4
+		if dist >= 12000 && dist <= 52000 {
+			score += 120000
+		}
+		if mate.Role == "keeper" {
+			score -= 800000
+		}
+		if score > bestScore {
+			bestScore = score
+			best = mate
+		}
+	}
+	return best
+}
+
+func loftBallistics(dist, baseTicks, minTicks, maxTicks, distPerTick int) (int, int) {
+	flightTicks := clampInt(baseTicks+dist/distPerTick, minTicks, maxTicks)
+	simDist := 0
+	simV := 100000
+	for range flightTicks {
+		simDist += simV
+		simV = simV * 997 / 1000
+	}
+	speed := clampInt(int(int64(dist)*100000/int64(max(simDist, 1))), 220, 1380)
+	vz := (360 - BallRadius + Gravity*flightTicks*(flightTicks-1)/2) / flightTicks
+	return speed, clampInt(vz, 130, 560)
+}
+
+func shotHash(seed uint64, frame int64, actor, charge, x, y, salt int) int {
+	h := seed ^ uint64(frame+1)*2654435761 ^ uint64(actor+17)*2246822519 ^ uint64(charge+31)*3266489917 ^ uint64(x+100003)*668265263 ^ uint64(y+200009)*374761393 ^ uint64(salt+1)*1103515245
+	h ^= h >> 30
+	h *= 0xbf58476d1ce4e5b9
+	h ^= h >> 27
+	h *= 0x94d049bb133111eb
+	h ^= h >> 31
+	return int(h%2001) - 1000
+}
+
 func findThroughTarget(s *State, passer *Player, aimX, aimY int) (*Player, int, int) {
 	dir := s.AttackDir[passer.Side]
 	dirX, dirY := scaledVector(aimX, aimY, 1000)
@@ -334,41 +398,36 @@ func executeKick(s *State, p *Player) {
 		}
 		s.Stats[p.Side].Passes++
 	case "loft":
-		receiver := findPassTarget(s, p, aimX, aimY)
-		if p.Role == "keeper" {
-			if receiver != nil && receiver.Role != "keeper" {
-				tx := receiver.X + receiver.VX*10
-				ty := receiver.Y + receiver.VY*10
-				dx := tx - p.X
-				dy := ty - p.Y
-				dist := int(isqrt(int64(dx)*int64(dx) + int64(dy)*int64(dy)))
-				dirX, dirY = scaledVector(dx, dy, 1000)
-				speed = clampInt(620+dist/75, 680, 960)
-				vz = clampInt(300+dist/240, 320, 420)
-				s.Ball.PassTarget = receiver.ID
-				s.Ball.PassTargetX = tx
-				s.Ball.PassTargetY = ty
-				s.Ball.PassKind = "loft"
-				s.Ball.PassFrom = p.ID
-			} else {
-				dirX, dirY = scaledVector(s.AttackDir[p.Side]*1000, clampInt(aimY, -600, 600), 1000)
-				speed = 860
-				vz = 360
+		receiver := findLoftTarget(s, p, aimX, aimY)
+		if receiver != nil {
+			rawDist := int(isqrt(distSq(p.X, p.Y, receiver.X, receiver.Y)))
+			estTicks := clampInt(16+rawDist/1450, 18, 52)
+			if p.Role == "keeper" {
+				estTicks = clampInt(20+rawDist/1400, 22, 58)
 			}
-		} else if receiver != nil {
-			tx := receiver.X + receiver.VX*12
-			ty := receiver.Y + receiver.VY*12
-			dx := tx - p.X
-			dy := ty - p.Y
-			dist := int(isqrt(int64(dx)*int64(dx) + int64(dy)*int64(dy)))
-			dirX, dirY = scaledVector(dx, dy, 1000)
-			speed = clampInt(470+dist/85, 530, 760)
-			vz = clampInt(260+dist/300, 280, 365)
+			leadTicks := clampInt(estTicks/6, 2, 6)
+			tx := clampInt(receiver.X+receiver.VX*leadTicks, -PitchHalfX+2200, PitchHalfX-2200)
+			ty := clampInt(receiver.Y+receiver.VY*leadTicks, -PitchHalfY+2200, PitchHalfY-2200)
+			dirX, dirY = scaledVector(tx-p.X, ty-p.Y, 1000)
+			startX := p.X + dirX*DribbleOffset/1000
+			startY := p.Y + dirY*DribbleOffset/1000
+			dx := tx - startX
+			dy := ty - startY
+			dist := max(800, int(isqrt(int64(dx)*int64(dx)+int64(dy)*int64(dy))))
+			if p.Role == "keeper" {
+				speed, vz = loftBallistics(dist, 20, 22, 58, 1400)
+			} else {
+				speed, vz = loftBallistics(dist, 16, 18, 52, 1450)
+			}
 			s.Ball.PassTarget = receiver.ID
 			s.Ball.PassTargetX = tx
 			s.Ball.PassTargetY = ty
 			s.Ball.PassKind = "loft"
 			s.Ball.PassFrom = p.ID
+		} else if p.Role == "keeper" {
+			dirX, dirY = scaledVector(s.AttackDir[p.Side]*1000, clampInt(aimY, -600, 600), 1000)
+			speed = 860
+			vz = 360
 		} else {
 			speed = 580
 			vz = 305
@@ -419,18 +478,34 @@ func executeKick(s *State, p *Player) {
 		if dx*s.AttackDir[p.Side] < 1000 {
 			dx = s.AttackDir[p.Side] * 1000
 		}
+		baseDist := int(isqrt(int64(dx)*int64(dx) + int64(targetY-p.Y)*int64(targetY-p.Y)))
+		extraZ := 0
+		if baseDist > 36000 {
+			excess := baseDist - 36000
+			maxErrY := clampInt(excess*24/100, 0, 5800)
+			if p.FacingX*s.AttackDir[p.Side] < 400 {
+				maxErrY += 1200
+			}
+			errY := shotHash(s.Seed, s.Frame, p.ID, charge, p.X, p.Y, 1) * maxErrY / 1000
+			targetY += errY
+			if baseDist > 38000 {
+				maxErrZ := clampInt((baseDist-38000)*11/100, 0, 1900)
+				zRoll := shotHash(s.Seed, s.Frame, p.ID, charge, p.X, p.Y, 2)
+				extraZ = (zRoll + 300) * maxErrZ / 1300
+			}
+		}
 		dy := targetY - p.Y
 		dist := int(isqrt(int64(dx)*int64(dx) + int64(dy)*int64(dy)))
 		dirX, dirY = scaledVector(dx, dy, 1000)
-		speed = 740 + charge*12
-		if dist > 26000 && charge >= 16 {
-			speed += clampInt((dist-26000)/130, 0, 240)
+		speed = clampInt(740+charge*12, 740, 1340)
+		if dist > 40000 {
+			speed -= clampInt((dist-40000)/160, 0, 160)
 		}
-		speed = clampInt(speed, 740, 1540)
+		speed = clampInt(speed, 740, 1340)
 		simX := p.X + dirX*DribbleOffset/1000
 		simVX := dirX * speed / 1000
 		tGoal := 1
-		for t := 1; t <= 85; t++ {
+		for t := 1; t <= 95; t++ {
 			simX += simVX
 			simVX = simVX * 997 / 1000
 			tGoal = t
@@ -438,9 +513,9 @@ func executeKick(s *State, p *Player) {
 				break
 			}
 		}
-		targetZ := clampInt(360+charge*24, 360, 1780)
+		targetZ := clampInt(360+charge*24+extraZ, 300, 3400)
 		vzNeeded := (targetZ - BallRadius + Gravity*tGoal*(tGoal-1)/2) / max(tGoal, 1)
-		maxVz := 150 + charge*7
+		maxVz := 160 + charge*8
 		vz = clampInt(vzNeeded, 45, maxVz)
 		s.Stats[p.Side].Shots++
 		if dx*dirX > 0 && dirX != 0 {
@@ -1135,7 +1210,14 @@ func progressPlayerAction(s *State, p *Player) {
 				diveSpeed = 20
 			}
 			p.VX = approachInt(p.VX, 0, AccelStep)
-			p.VY = p.DiveDir * diveSpeed
+			remY := p.DiveTargetY - p.Y
+			if p.DiveDir != 0 && remY*p.DiveDir <= 0 {
+				p.VY = approachInt(p.VY, 0, 48)
+			} else if p.DiveDir != 0 && absInt(remY) < diveSpeed {
+				p.VY = remY
+			} else {
+				p.VY = p.DiveDir * diveSpeed
+			}
 		} else {
 			p.VX = approachInt(p.VX, 0, AccelStep)
 			p.VY = approachInt(p.VY, 0, 22)

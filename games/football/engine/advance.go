@@ -522,7 +522,25 @@ func stepReferee(s *State) {
 func stepTeammateAI(s *State, p *Player, pressing bool) {
 	if s.Phase == "play" && s.Ball.Owner == -1 && s.Ball.PassTarget == p.ID {
 		var tx, ty int
-		if s.Ball.PassKind == "through" {
+		if s.Ball.PassKind == "loft" {
+			toSpotDot := int64(s.Ball.PassTargetX-s.Ball.X)*int64(s.Ball.VX) + int64(s.Ball.PassTargetY-s.Ball.Y)*int64(s.Ball.VY)
+			if toSpotDot > 0 || s.Ball.Z > 450 {
+				tx = s.Ball.PassTargetX
+				ty = s.Ball.PassTargetY
+				if distSq(p.X, p.Y, tx, ty) <= int64(360)*int64(360) {
+					movePlayer(s, p, 0, 0, false)
+					fx, fy := scaledVector(s.Ball.X-p.X, s.Ball.Y-p.Y, 1000)
+					if fx != 0 || fy != 0 {
+						p.FacingX = fx
+						p.FacingY = fy
+					}
+					return
+				}
+			} else {
+				tx = s.Ball.X + s.Ball.VX*4
+				ty = s.Ball.Y + s.Ball.VY*4
+			}
+		} else if s.Ball.PassKind == "through" {
 			toSpotDot := int64(s.Ball.PassTargetX-s.Ball.X)*int64(s.Ball.VX) + int64(s.Ball.PassTargetY-s.Ball.Y)*int64(s.Ball.VY)
 			ballToSpot := distSq(s.Ball.X, s.Ball.Y, s.Ball.PassTargetX, s.Ball.PassTargetY)
 			if toSpotDot > 0 && ballToSpot > int64(4500)*int64(4500) {
@@ -658,54 +676,87 @@ func stepKeeperAI(s *State, p *Player, rush bool) {
 		return
 	}
 
-	keeperLineX := ownGoalX + dir*2200
-	ballApproaching := s.Ball.Owner == -1 && (s.Ball.VX*dir < -140) && absInt(s.Ball.X-ownGoalX) < 62000
-	reactWindow := 18
+	keeperLineX := ownGoalX + dir*2100
+	goalLineX := ownGoalX + dir*650
+	ballDistToGoal := absInt(s.Ball.X - ownGoalX)
+	ballApproaching := s.Ball.Owner == -1 && (s.Ball.VX*dir < -90) && ballDistToGoal < 92000
+	longShot := ballDistToGoal >= 30000
+	reactWindow := 20
 	diveWindow := 15
 	diveThreshY := 720
 	sprintTrack := true
+	standingReachZ := 2420
 	switch s.Options.Difficulty {
 	case "easy":
 		reactWindow = 10
 		diveWindow = 9
 		diveThreshY = 1050
 		sprintTrack = false
+		standingReachZ = 2120
+		if longShot {
+			reactWindow = 48
+			diveWindow = 14
+			sprintTrack = true
+		}
 	case "hard":
-		reactWindow = 25
+		reactWindow = 28
 		diveWindow = 21
 		diveThreshY = 520
 		sprintTrack = true
+		standingReachZ = 2480
+		if longShot {
+			reactWindow = 85
+			diveWindow = 22
+		}
+	default:
+		if longShot {
+			reactWindow = 68
+			diveWindow = 18
+		}
 	}
 	if ballApproaching && s.Ball.VX != 0 {
-		ticksToLine := (keeperLineX - s.Ball.X) / s.Ball.VX
-		if ticksToLine >= 1 && ticksToLine <= reactWindow {
-			predY := s.Ball.Y + s.Ball.VY*ticksToLine
-			predZ := s.Ball.Z + s.Ball.VZ*ticksToLine - Gravity*ticksToLine*(ticksToLine-1)/2
-			if absInt(predY) <= GoalHalfY+950 && predZ <= GoalHeight+700 {
-				clampedPredY := clampInt(predY, -GoalHalfY+120, GoalHalfY-120)
-				diffY := clampedPredY - p.Y
-				if absInt(diffY) > diveThreshY && ticksToLine <= diveWindow && p.ActionTick == 0 {
-					p.Action = "dive"
-					p.ActionTick = 1
-					if diffY > 0 {
-						p.DiveDir = 1
-					} else {
-						p.DiveDir = -1
-					}
-					p.DiveTargetY = clampedPredY
-					progressPlayerAction(s, p)
-					return
+		lineTick, lineY, lineZ, goalTick, goalY, goalZ := predictBallToKeeper(s.Ball, keeperLineX, goalLineX, dir, reactWindow)
+		useTick, predY, predZ, interceptX := 0, 0, 0, keeperLineX
+		if goalTick > 0 && absInt(goalY) <= GoalHalfY+950 && goalZ <= GoalHeight+650 {
+			if lineTick == 0 || lineZ > standingReachZ-180 || longShot {
+				useTick, predY, predZ, interceptX = goalTick, goalY, goalZ, goalLineX
+			} else {
+				useTick, predY, predZ, interceptX = lineTick, lineY, lineZ, keeperLineX
+			}
+		} else if lineTick > 0 && absInt(lineY) <= GoalHalfY+950 && lineZ <= GoalHeight+700 {
+			useTick, predY, predZ, interceptX = lineTick, lineY, lineZ, keeperLineX
+		}
+		if useTick >= 1 && useTick <= reactWindow {
+			clampedPredY := clampInt(predY, -GoalHalfY+120, GoalHalfY-120)
+			diffY := clampedPredY - p.Y
+			canRunThere := useTick > diveWindow || (longShot && absInt(diffY) <= useTick*125)
+			if !canRunThere && absInt(diffY) > diveThreshY && useTick <= diveWindow && p.ActionTick == 0 {
+				p.Action = "dive"
+				p.ActionTick = 1
+				if diffY > 0 {
+					p.DiveDir = 1
+				} else {
+					p.DiveDir = -1
 				}
-				mx, my := scaledVector(keeperLineX-p.X, clampedPredY-p.Y, 1000)
-				movePlayer(s, p, mx, my, sprintTrack)
-				p.FacingX = dir * 1000
-				p.FacingY = 0
+				p.DiveTargetY = clampedPredY
+				progressPlayerAction(s, p)
 				return
 			}
+			mx, my := scaledVector(interceptX-p.X, clampedPredY-p.Y, 1000)
+			if distSq(p.X, p.Y, interceptX, clampedPredY) < int64(180)*int64(180) {
+				movePlayer(s, p, 0, 0, false)
+			} else {
+				movePlayer(s, p, mx, my, sprintTrack)
+			}
+			p.FacingX = dir * 1000
+			p.FacingY = 0
+			_ = predZ
+			return
 		}
 	}
 
-	if s.Ball.Owner == -1 && absInt(s.Ball.X-ownGoalX) < 14500 && absInt(s.Ball.Y) < 15000 && absInt(s.Ball.VX) < 340 && absInt(s.Ball.VY) < 340 {
+	teammatePass := s.Ball.PassTarget >= 0 && s.Ball.PassTarget < len(s.Players) && s.Players[s.Ball.PassTarget].Side == p.Side && s.Ball.PassTarget != p.ID
+	if s.Ball.Owner == -1 && !teammatePass && s.Ball.Z <= 1450 && absInt(s.Ball.X-ownGoalX) < 12500 && absInt(s.Ball.Y) < 11500 && absInt(s.Ball.VX) < 320 && absInt(s.Ball.VY) < 320 {
 		mx, my := scaledVector(s.Ball.X-p.X, s.Ball.Y-p.Y, 1000)
 		movePlayer(s, p, mx, my, true)
 		return
@@ -726,6 +777,63 @@ func stepKeeperAI(s *State, p *Player, rush bool) {
 	movePlayer(s, p, mx, my, false)
 	p.FacingX = dir * 1000
 	p.FacingY = 0
+}
+
+func predictBallToKeeper(b Ball, lineX, goalX, dir, maxTicks int) (int, int, int, int, int, int) {
+	sx, sy, sz := b.X, b.Y, b.Z
+	svx, svy, svz := b.VX, b.VY, b.VZ
+	lineTick, lineY, lineZ := 0, 0, 0
+	goalTick, goalY, goalZ := 0, 0, 0
+	for tick := 1; tick <= maxTicks; tick++ {
+		prevX, prevY, prevZ := sx, sy, sz
+		sx += svx
+		sy += svy
+		sz += svz
+		inAir := sz > BallRadius || svz > 0
+		if inAir {
+			svz -= Gravity
+			svx = svx * 997 / 1000
+			svy = svy * 997 / 1000
+		} else {
+			svx = svx * 984 / 1000
+			svy = svy * 984 / 1000
+		}
+		if sz <= BallRadius {
+			sz = BallRadius
+			if svz < -28 {
+				svz = (-svz) * 48 / 100
+			} else {
+				svz = 0
+			}
+		}
+		if lineTick == 0 && ((dir > 0 && prevX >= lineX && sx <= lineX) || (dir < 0 && prevX <= lineX && sx >= lineX)) {
+			den := sx - prevX
+			if den != 0 {
+				num := lineX - prevX
+				lineY = prevY + int(int64(sy-prevY)*int64(num)/int64(den))
+				lineZ = prevZ + int(int64(sz-prevZ)*int64(num)/int64(den))
+			} else {
+				lineY, lineZ = sy, sz
+			}
+			lineTick = tick
+		}
+		if goalTick == 0 && ((dir > 0 && prevX >= goalX && sx <= goalX) || (dir < 0 && prevX <= goalX && sx >= goalX)) {
+			den := sx - prevX
+			if den != 0 {
+				num := goalX - prevX
+				goalY = prevY + int(int64(sy-prevY)*int64(num)/int64(den))
+				goalZ = prevZ + int(int64(sz-prevZ)*int64(num)/int64(den))
+			} else {
+				goalY, goalZ = sy, sz
+			}
+			goalTick = tick
+			break
+		}
+		if svx*dir >= 0 {
+			break
+		}
+	}
+	return lineTick, lineY, lineZ, goalTick, goalY, goalZ
 }
 
 func separatePlayers(s *State) {
@@ -989,29 +1097,52 @@ func checkBallCapture(s *State, prevX, prevY int) bool {
 		reachXY := 760
 		reachZ := 1350
 		if p.Role == "keeper" {
+			ownGoalX := -s.AttackDir[p.Side] * PitchHalfX
+			nearLine := absInt(p.X-ownGoalX) <= 3400
 			if p.Action == "dive" {
 				reachXY = 1180
 				reachZ = 2150
+				if nearLine {
+					reachZ = 2480
+				}
 				switch s.Options.Difficulty {
 				case "easy":
 					reachXY = 820
 					reachZ = 1800
+					if nearLine {
+						reachZ = 2220
+					}
 				case "hard":
 					reachXY = 1440
 					reachZ = 2400
+					if nearLine {
+						reachZ = 2520
+					}
 				}
 			} else {
 				reachXY = 920
 				reachZ = 2080
+				if nearLine {
+					reachZ = 2420
+				}
 				switch s.Options.Difficulty {
 				case "easy":
 					reachXY = 760
 					reachZ = 1780
+					if nearLine {
+						reachZ = 2120
+					}
 				case "hard":
 					reachXY = 1060
 					reachZ = 2260
+					if nearLine {
+						reachZ = 2480
+					}
 				}
 			}
+		} else if b.PassKind == "loft" && b.PassTarget == p.ID {
+			reachXY = 920
+			reachZ = 1650
 		} else if ballSpeed > 860 && b.PassTarget != p.ID {
 			reachXY = 520
 		}

@@ -242,11 +242,11 @@ func TestFootballLongRangeShotAccuracyAndScoring(t *testing.T) {
 		wantMaxY int
 		mustGoal bool
 	}{
-		{name: "midfieldCenterLongBanger", startX: -2000, startY: 0, moveX: 1000, moveY: 0, charge: 54, wantMinY: -700, wantMaxY: 700, mustGoal: true},
-		{name: "ownHalf60mScreamer", startX: -8500, startY: 8000, moveX: 1000, moveY: -1000, charge: 58, wantMinY: -3400, wantMaxY: -1700, mustGoal: true},
-		{name: "40mDiagonalBottomCorner", startX: 12000, startY: -11000, moveX: 1000, moveY: 1000, charge: 46, wantMinY: 1700, wantMaxY: 3400, mustGoal: true},
+		{name: "34mTopCornerLongShot", startX: 18500, startY: 0, moveX: 1000, moveY: 0, charge: 40, wantMinY: -700, wantMaxY: 700, mustGoal: true},
+		{name: "32mDiagonalTopCorner", startX: 20500, startY: -9000, moveX: 1000, moveY: 1000, charge: 38, wantMinY: 1700, wantMaxY: 3400, mustGoal: true},
 		{name: "28mOnlyUpTopCorner", startX: 24500, startY: 4000, moveX: 0, moveY: -1000, charge: 32, wantMinY: -3400, wantMaxY: -1700, mustGoal: true},
 		{name: "25mFacingBackStillTargetsGoal", startX: 27500, startY: 0, moveX: -1000, moveY: 0, charge: 30, wantMinY: -700, wantMaxY: 700, mustGoal: true},
+		{name: "16mBoxLowFinish", startX: 36500, startY: -3000, moveX: 1000, moveY: -1000, charge: 24, wantMinY: -3400, wantMaxY: -1700, mustGoal: true},
 	}
 
 	for idx, tc := range cases {
@@ -423,6 +423,243 @@ func TestFootballPassWaitsForReceptionAndThroughBallWorks(t *testing.T) {
 	}
 	if throughState.Controlled[0] != strikerID {
 		t.Fatalf("expected control to switch to striker %d upon receiving through ball, got %d", strikerID, throughState.Controlled[0])
+	}
+}
+
+func TestFootballLoftPassAccurateLandingAndReception(t *testing.T) {
+	cases := []struct {
+		name      string
+		passerX   int
+		passerY   int
+		receiverX int
+		receiverY int
+		aimX      int
+		aimY      int
+		asKeeper  bool
+	}{
+		{name: "short12mLoft", passerX: -6000, passerY: 0, receiverX: 6000, receiverY: 0, aimX: 1000, aimY: 0},
+		{name: "mid24mLoft", passerX: -12000, passerY: -4000, receiverX: 12000, receiverY: -4000, aimX: 1000, aimY: 0},
+		{name: "crossField40mDiagonalLoft", passerX: -16000, passerY: -18000, receiverX: 18000, receiverY: 14000, aimX: 730, aimY: 680},
+		{name: "keeper38mAccuratePunt", passerX: -46000, passerY: 0, receiverX: -8000, receiverY: 6000, aimX: 980, aimY: 160, asKeeper: true},
+	}
+
+	for idx, tc := range cases {
+		state, err := engine.New(engine.DefaultOptions(), uint64(300+idx))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stepToPlay(t, state)
+		passerID := state.Controlled[0]
+		receiverID := 1
+		if tc.asKeeper {
+			passerID = findRoleIndex(state, 0, "keeper")
+			state.Controlled[0] = passerID
+			state.Players[passerID].KeeperHold = 1
+		}
+		for i := range state.Players {
+			if i == passerID {
+				state.Players[i].X = tc.passerX
+				state.Players[i].Y = tc.passerY
+				state.Players[i].VX = 0
+				state.Players[i].VY = 0
+				state.Players[i].FacingX = tc.aimX
+				state.Players[i].FacingY = tc.aimY
+			} else if i == receiverID {
+				state.Players[i].X = tc.receiverX
+				state.Players[i].Y = tc.receiverY
+				state.Players[i].VX = 0
+				state.Players[i].VY = 0
+			} else if state.Players[i].Side == 1 && state.Players[i].Role != "keeper" {
+				state.Players[i].X = 42000
+				state.Players[i].Y = -26000
+			} else if state.Players[i].Role != "keeper" {
+				state.Players[i].X = -42000
+				state.Players[i].Y = 26000
+			}
+		}
+		state.Ball.Owner = passerID
+		state.Ball.X = tc.passerX + engine.DribbleOffset
+		state.Ball.Y = tc.passerY
+		state.Ball.Z = engine.BallRadius
+
+		seq := state.Inputs[0].ReceivedSeq + 1
+		_ = engine.QueueInput(state, 0, engine.Input{Seq: seq, MoveX: tc.aimX, MoveY: tc.aimY, Buttons: engine.BtnLoft})
+		engine.Advance(state, state.Frame+1)
+		_ = engine.QueueInput(state, 0, engine.Input{Seq: seq + 1, MoveX: 0, MoveY: -1000, Buttons: 0})
+		engine.Advance(state, state.Frame+8)
+		if state.Ball.Owner != -1 || state.Ball.PassKind != "loft" || state.Ball.PassTarget != receiverID {
+			t.Fatalf("%s: expected loft pass targeting %d, ball=%+v", tc.name, receiverID, state.Ball)
+		}
+		peakZ := state.Ball.Z
+		caught := false
+		for range 85 {
+			engine.Advance(state, state.Frame+1)
+			if state.Ball.Z > peakZ {
+				peakZ = state.Ball.Z
+			}
+			if state.Ball.Owner == receiverID {
+				caught = true
+				break
+			}
+		}
+		if peakZ <= 950 {
+			t.Fatalf("%s: expected aerial loft arc peakZ > 950, got %d", tc.name, peakZ)
+		}
+		if !caught {
+			r := state.Players[receiverID]
+			t.Fatalf("%s: loft pass missed receiver %d; receiver=(%d,%d) target=(%d,%d) ball=(%d,%d,%d)", tc.name, receiverID, r.X, r.Y, state.Ball.PassTargetX, state.Ball.PassTargetY, state.Ball.X, state.Ball.Y, state.Ball.Z)
+		}
+		if state.Controlled[0] != receiverID {
+			t.Fatalf("%s: expected control switch to receiver %d after loft catch, got %d", tc.name, receiverID, state.Controlled[0])
+		}
+	}
+}
+
+func TestFootballHalfCourtShotLowGoalRateAndSmartKeeper(t *testing.T) {
+	for _, difficulty := range []string{"normal", "hard", "easy"} {
+		goals := 0
+		saves := 0
+		total := 24
+		aims := []int{-1000, -650, 0, 650, 1000}
+		charges := []int{44, 52, 60}
+		starts := []int{0, -4500}
+		for i := range total {
+			opts := engine.DefaultOptions()
+			opts.Difficulty = difficulty
+			state, err := engine.New(opts, uint64(500+i*17))
+			if err != nil {
+				t.Fatal(err)
+			}
+			stepToPlay(t, state)
+			shooter := state.Controlled[0]
+			redKeeper := findRoleIndex(state, 1, "keeper")
+			startX := starts[i%len(starts)]
+			startY := ((i % 3) - 1) * 4500
+			for pIdx := range state.Players {
+				if pIdx == shooter {
+					state.Players[pIdx].X = startX
+					state.Players[pIdx].Y = startY
+					state.Players[pIdx].VX = 0
+					state.Players[pIdx].VY = 0
+					state.Players[pIdx].FacingX = 1000
+					state.Players[pIdx].FacingY = 0
+				} else if pIdx == redKeeper {
+					state.Players[pIdx].X = 49800
+					state.Players[pIdx].Y = 0
+					state.Players[pIdx].VX = 0
+					state.Players[pIdx].VY = 0
+				} else {
+					state.Players[pIdx].X = -46000
+					state.Players[pIdx].Y = -28000
+				}
+			}
+			state.Ball.Owner = shooter
+			state.Ball.X = startX + engine.DribbleOffset
+			state.Ball.Y = startY
+			state.Ball.Z = engine.BallRadius
+
+			aimY := aims[i%len(aims)]
+			charge := charges[(i/len(aims))%len(charges)]
+			seq := state.Inputs[0].ReceivedSeq + 1
+			_ = engine.QueueInput(state, 0, engine.Input{Seq: seq, MoveX: 1000, MoveY: aimY, Buttons: engine.BtnShoot})
+			for range charge {
+				engine.Advance(state, state.Frame+1)
+			}
+			_ = engine.QueueInput(state, 0, engine.Input{Seq: seq + 1, MoveX: 1000, MoveY: aimY, Buttons: 0})
+			for range 120 {
+				engine.Advance(state, state.Frame+1)
+				if state.Score[0] > 0 || state.Stats[1].Saves > 0 || state.Phase != "play" {
+					break
+				}
+			}
+			if state.Score[0] > 0 {
+				goals++
+			}
+			if state.Stats[1].Saves > 0 {
+				saves++
+			}
+		}
+		maxAllowed := 2
+		if difficulty == "hard" {
+			maxAllowed = 1
+		} else if difficulty == "easy" {
+			maxAllowed = 5
+		}
+		if goals > maxAllowed {
+			t.Fatalf("half-court shot goal rate too high on %s: %d/%d scored (saves=%d, maxAllowed=%d)", difficulty, goals, total, saves, maxAllowed)
+		}
+	}
+
+	dipState, err := engine.New(engine.DefaultOptions(), 777)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, dipState)
+	rk := findRoleIndex(dipState, 1, "keeper")
+	dipState.Players[rk].X = 49600
+	dipState.Players[rk].Y = 0
+	dipState.Players[rk].VX = 0
+	dipState.Players[rk].VY = 0
+	for i := range dipState.Players {
+		if i != rk {
+			dipState.Players[i].X = -45000
+			dipState.Players[i].Y = -26000
+		}
+	}
+	dipState.Ball.Owner = -1
+	dipState.Ball.LastTouchSide = 0
+	dipState.Ball.X = 6000
+	dipState.Ball.Y = 0
+	dipState.Ball.Z = 200
+	dipState.Ball.VX = 1040
+	dipState.Ball.VY = 38
+	dipState.Ball.VZ = 468
+	for range 75 {
+		engine.Advance(dipState, dipState.Frame+1)
+		if dipState.Score[0] > 0 || dipState.Stats[1].Saves > 0 || dipState.Phase != "play" {
+			break
+		}
+	}
+	if dipState.Score[0] > 0 || dipState.Stats[1].Saves == 0 {
+		t.Fatalf("normal keeper must drop back and save high dipping 46m shot instead of letting it sail overhead, score=%v saves=%d keeper=(%d,%d) ball=(%d,%d,%d)", dipState.Score, dipState.Stats[1].Saves, dipState.Players[rk].X, dipState.Players[rk].Y, dipState.Ball.X, dipState.Ball.Y, dipState.Ball.Z)
+	}
+
+	overState, err := engine.New(engine.DefaultOptions(), 778)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, overState)
+	rk2 := findRoleIndex(overState, 1, "keeper")
+	overState.Players[rk2].X = 50200
+	overState.Players[rk2].Y = 0
+	overState.Players[rk2].VX = 0
+	overState.Players[rk2].VY = 0
+	for i := range overState.Players {
+		if i != rk2 {
+			overState.Players[i].X = -45000
+			overState.Players[i].Y = -26000
+		}
+	}
+	overState.Ball.Owner = -1
+	overState.Ball.LastTouchSide = 0
+	overState.Ball.X = 28000
+	overState.Ball.Y = 980
+	overState.Ball.Z = 600
+	overState.Ball.VX = 860
+	overState.Ball.VY = 0
+	overState.Ball.VZ = 40
+	maxY := 0
+	for range 40 {
+		engine.Advance(overState, overState.Frame+1)
+		if overState.Players[rk2].Y > maxY {
+			maxY = overState.Players[rk2].Y
+		}
+		if overState.Score[0] > 0 || overState.Stats[1].Saves > 0 {
+			break
+		}
+	}
+	if overState.Score[0] > 0 || overState.Stats[1].Saves == 0 || maxY > 1750 {
+		t.Fatalf("keeper must not overshoot target Y=980 during dive, score=%v saves=%d maxY=%d keeper=(%d,%d)", overState.Score, overState.Stats[1].Saves, maxY, overState.Players[rk2].X, overState.Players[rk2].Y)
 	}
 }
 

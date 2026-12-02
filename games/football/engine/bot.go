@@ -111,7 +111,7 @@ func BotInput(s *State, seat int) Input {
 	}
 
 	cadence := 4
-	shootRange := 32000
+	shootRange := 29000
 	aimMag := 740
 	pressDist := 6200
 	sprintCarryMin := 360
@@ -132,7 +132,7 @@ func BotInput(s *State, seat int) Input {
 		tacklePeriod = 0
 	case "hard":
 		cadence = 2
-		shootRange = 42000
+		shootRange = 34000
 		aimMag = 900
 		pressDist = 7600
 		sprintCarryMin = 220
