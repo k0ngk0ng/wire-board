@@ -52,6 +52,8 @@ function halfLabel(view: View): string {
   if (view.phase === "countdown") return "准备开球";
   if (view.phase === "halftime") return "中场休息";
   if (view.phase === "foul") return "裁判判罚";
+  if (view.phase === "offside") return "越位违例";
+  if (view.phase === "backpass") return "回传违例";
   if (view.finished) return "终场";
   if (view.half === 4 || view.phase.startsWith("shootout")) return "点球大战";
   if (view.half === 3) return "金球加时";
@@ -68,9 +70,16 @@ function setPieceHint(view: View, seat: number): string {
       const outcome = so.lastOutcome === "goal" ? "罚进！" : so.lastOutcome === "saved" ? "门将扑出！" : "偏出球门！";
       return `第 ${so.round} 轮 · ${kickerTeam}${outcome}`;
     }
-    if (seat === so.kickerSide) return `点球大战第 ${so.round} 轮 · ${kickerTeam}主罚（上下瞄角 · A 射门）`;
-    if (seat >= 0 && seat < 2) return `点球大战第 ${so.round} 轮 · 防守扑救（上下移动 · D/X 飞扑）`;
+    if (seat === so.kickerSide) return `点球大战第 ${so.round} 轮 · ${kickerTeam}主罚（上下瞄角蓄力射门）`;
+    if (seat >= 0 && seat < 2) return `点球大战第 ${so.round} 轮 · 防守扑救（上下移动并飞扑）`;
     return `点球大战第 ${so.round} 轮 · ${kickerTeam}主罚`;
+  }
+  if (view.phase === "offside") {
+    const offTeam = view.setPieceSide === 0 ? "红队" : "蓝队";
+    return `${offTeam}越位 · 间接任意球`;
+  }
+  if (view.phase === "backpass") {
+    return "门将手接回传违例 · 间接任意球";
   }
   if (view.phase === "foul") {
     const cardLabel =
@@ -85,27 +94,32 @@ function setPieceHint(view: View, seat: number): string {
     return `${kindLabel}${cardLabel}`;
   }
   if (view.phase === "penalty") {
-    if (seat === view.setPieceSide) return `${sideName}点球（上下瞄角 · 按 A 射门）`;
-    if (seat >= 0 && seat < 2) return `防守点球（上下移动 · 按 D/X 飞扑）`;
+    if (seat === view.setPieceSide) return `${sideName}点球（上下瞄角蓄力射门）`;
+    if (seat >= 0 && seat < 2) return "防守点球（上下移动并飞扑）";
     return `${sideName}点球`;
   }
   if (view.phase === "free_kick") {
-    const yours = seat === view.setPieceSide ? "（方向瞄准 · A 射门 / X 传球）" : "";
+    const yours = seat === view.setPieceSide ? "（方向瞄准 · 蓄力射门 / 蓄力长传 / 短传）" : "";
     return `${sideName}任意球${yours}`;
   }
   if (view.phase === "throw_in") {
     if (!view.setPieceReady) return `${sideName}界外球 · 球员跑向边线`;
-    const yours = seat === view.setPieceSide ? "（方向瞄准 · 按传球手抛）" : "";
+    const yours = seat === view.setPieceSide ? "（方向瞄准 · 传球手抛）" : "";
     return `${sideName}手抛界外球${yours}`;
   }
   if (view.phase === "corner") {
     if (!view.setPieceReady) return `${sideName}角球 · 球员跑向角旗`;
-    const yours = seat === view.setPieceSide ? "（方向瞄准 · D 长传 / X 短传）" : "";
+    const yours = seat === view.setPieceSide ? "（方向瞄准 · 蓄力长传 / 短传）" : "";
     return `${sideName}角球${yours}`;
   }
-  const yours = seat === view.setPieceSide ? "（按传球或移动开出）" : "";
-  if (view.phase === "kickoff") return `${sideName}中圈开球${yours}`;
-  if (view.phase === "goal_kick") return `${sideName}门球${yours}`;
+  if (view.phase === "kickoff") {
+    const yours = seat === view.setPieceSide ? "（传球给开球队友）" : "";
+    return `${sideName}中圈开球${yours}`;
+  }
+  if (view.phase === "goal_kick") {
+    const yours = seat === view.setPieceSide ? "（蓄力大脚开球 / 短传）" : "";
+    return `${sideName}球门球${yours}`;
+  }
   return "";
 }
 
@@ -132,8 +146,9 @@ export function Board(props: BoardProps<View>) {
 
   const [hud, setHud] = useState({
     charge: 0,
+    chargeKind: "",
     stamina: 1000,
-    feed: "11v11 全场：方向键移动 · X/S 短传/紧逼 · A 射门/协防 · D 长传/铲倒 · W 身后直塞/出击 · E 冲刺 · Q 切人",
+    feed: "11v11 标准全场",
     banner: "",
     bannerUntil: 0,
   });
@@ -318,12 +333,13 @@ export function Board(props: BoardProps<View>) {
 
       if (now - lastHudAt > 50) {
         lastHudAt = now;
-        const charge = me?.charge ?? 0;
+        const charge = me && me.actionTick < 0 ? me.charge : 0;
+        const chargeKind = charge > 0 ? (me?.action ?? "") : "";
         const stamina = me?.stamina ?? 1000;
         setHud(prev => {
           const nextBanner = prev.bannerUntil > now ? prev.banner : "";
-          if (prev.charge === charge && prev.stamina === stamina && prev.banner === nextBanner) return prev;
-          return { ...prev, charge, stamina, banner: nextBanner };
+          if (prev.charge === charge && prev.chargeKind === chargeKind && prev.stamina === stamina && prev.banner === nextBanner) return prev;
+          return { ...prev, charge, chargeKind, stamina, banner: nextBanner };
         });
       }
       rafId = requestAnimationFrame(loop);
@@ -417,9 +433,17 @@ export function Board(props: BoardProps<View>) {
   }, []);
 
   const localPlayer = seat >= 0 && seat < 2 ? data.players.find(p => p.id === data.controlled[seat]) : undefined;
-  const keeperHolding = Boolean(localPlayer && localPlayer.role === "keeper" && data.ball.owner === localPlayer.id && data.phase === "play");
-  const hint = setPieceHint(data, seat) || (keeperHolding ? "门将持球：方向走位 · X 短传 · W 抛球 · A/D 大脚开球" : "");
+  const keeperHolding = Boolean(
+    localPlayer && localPlayer.role === "keeper" && data.ball.owner === localPlayer.id && localPlayer.keeperHold > 0 && data.phase === "play",
+  );
+  const keeperFootControl = Boolean(
+    localPlayer && localPlayer.role === "keeper" && data.ball.owner === localPlayer.id && localPlayer.keeperHold === 0 && data.phase === "play",
+  );
+  const hint =
+    setPieceHint(data, seat) ||
+    (keeperHolding ? "门将持球：走位瞄准 · 短传 / 抛球 / 蓄力大脚开球" : keeperFootControl ? "门将脚下控球（不可手接脚踢回传）" : "");
   const chargePercent = Math.min(100, Math.round((hud.charge / 60) * 100));
+  const isLoftCharge = hud.chargeKind === "loft";
   const staminaPercent = Math.max(0, Math.min(100, Math.round(hud.stamina / 10)));
   const attackArrow = seat >= 0 && seat < 2 ? (data.attackDir[seat] > 0 ? "进攻方向 →" : "← 进攻方向") : "";
   const ownerPlayer = data.ball.owner >= 0 ? data.players.find(p => p.id === data.ball.owner) : undefined;
@@ -517,11 +541,11 @@ export function Board(props: BoardProps<View>) {
         )}
 
         {hud.charge > 0 && (
-          <div className="fb-charge" role="status" aria-label="射门蓄力">
-            <span>射门力度</span>
+          <div className={`fb-charge${isLoftCharge ? " is-loft" : ""}`} role="status" aria-label={isLoftCharge ? "长传蓄力" : "射门蓄力"}>
+            <span>{isLoftCharge ? "长传力度" : "射门力度"}</span>
             <div className="fb-charge-track">
               <div
-                className={`fb-charge-fill${chargePercent >= 75 ? " high" : chargePercent >= 45 ? " mid" : ""}`}
+                className={`fb-charge-fill${isLoftCharge ? " loft" : ""}${chargePercent >= 75 ? " high" : chargePercent >= 45 ? " mid" : ""}`}
                 style={{ width: `${chargePercent}%` }}
               />
             </div>
@@ -558,9 +582,6 @@ export function Board(props: BoardProps<View>) {
       </div>
 
       <footer className="fb-footer">
-        <span className="fb-keys-hint">
-          <kbd>方向键</kbd>移动 <kbd>X/S</kbd>短传/紧逼 <kbd>A</kbd>射门/协防 <kbd>D</kbd>长传/铲倒 <kbd>W</kbd>直塞/出击 <kbd>E</kbd>冲刺 <kbd>方向+Q</kbd>切人
-        </span>
         <span className="fb-event-hint">{notice || hud.feed}</span>
       </footer>
     </div>

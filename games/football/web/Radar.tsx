@@ -7,11 +7,11 @@ export const Radar = memo(function Radar({ view, seat }: { view: View; seat: num
   return (
     <div className="fb-radar" aria-hidden="true">
       <svg viewBox="0 0 148 94">
-        <rect x="4" y="4" width="140" height="86" rx="2" fill="#2d6741" stroke="#dfe9d2" strokeWidth="1.2" opacity="0.92" />
-        <line x1="74" y1="4" x2="74" y2="90" stroke="#dfe9d2" strokeWidth="1" opacity="0.7" />
-        <circle cx="74" cy="47" r="11" fill="none" stroke="#dfe9d2" strokeWidth="1" opacity="0.7" />
-        <rect x="4" y="24" width="20" height="46" fill="none" stroke="#dfe9d2" strokeWidth="1" opacity="0.65" />
-        <rect x="124" y="24" width="20" height="46" fill="none" stroke="#dfe9d2" strokeWidth="1" opacity="0.65" />
+        <rect x="4" y="4" width="140" height="86" rx="2" fill="#255938" stroke="#dfe9d2" strokeWidth="1.2" opacity="0.55" />
+        <line x1="74" y1="4" x2="74" y2="90" stroke="#dfe9d2" strokeWidth="1" opacity="0.58" />
+        <circle cx="74" cy="47" r="11" fill="none" stroke="#dfe9d2" strokeWidth="1" opacity="0.58" />
+        <rect x="4" y="24" width="20" height="46" fill="none" stroke="#dfe9d2" strokeWidth="1" opacity="0.55" />
+        <rect x="124" y="24" width="20" height="46" fill="none" stroke="#dfe9d2" strokeWidth="1" opacity="0.55" />
         {view.players.filter(player => !player.sentOff).map(player => {
           const controlled = view.controlled[player.side] === player.id;
           const isMe = seat === player.side && controlled;

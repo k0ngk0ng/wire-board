@@ -2,7 +2,7 @@ package engine
 
 func BotInput(s *State, seat int) Input {
 	seq := s.Inputs[seat].ReceivedSeq + 1
-	if s.Finished || s.Phase == "countdown" || s.Phase == "goal" || s.Phase == "halftime" || s.Phase == "foul" || s.Phase == "shootout_pause" {
+	if s.Finished || s.Phase == "countdown" || s.Phase == "goal" || s.Phase == "halftime" || s.Phase == "foul" || s.Phase == "offside" || s.Phase == "backpass" || s.Phase == "shootout_pause" {
 		return Input{Seq: seq}
 	}
 	controlledID := s.Controlled[seat]
@@ -81,6 +81,14 @@ func BotInput(s *State, seat int) Input {
 			return Input{Seq: seq}
 		}
 		if s.SetPieceSide == seat {
+			if s.Phase == "kickoff" {
+				mx, my := -dir*707, 707
+				if s.KickoffPartner >= 0 && s.KickoffPartner < len(s.Players) && !s.Players[s.KickoffPartner].SentOff {
+					partner := &s.Players[s.KickoffPartner]
+					mx, my = scaledVector(partner.X-p.X, partner.Y-p.Y, 1000)
+				}
+				return Input{Seq: seq, MoveX: mx, MoveY: my, Buttons: tap(BtnPass)}
+			}
 			if s.Phase == "throw_in" {
 				inY := -866
 				if s.SetPieceY < 0 {
@@ -89,21 +97,110 @@ func BotInput(s *State, seat int) Input {
 				return Input{Seq: seq, MoveX: dir * 500, MoveY: inY, Buttons: tap(BtnPass)}
 			}
 			if s.Phase == "corner" {
-				return Input{Seq: seq, MoveX: -dir * 300, MoveY: clampInt(-s.SetPieceY, -1000, 1000), Buttons: tap(BtnLoft)}
+				aimX := -dir * 260
+				aimY := clampInt(-s.SetPieceY, -1000, 1000)
+				if p.ActionTick < 0 && p.Action == "loft" {
+					if p.Charge >= 28 {
+						return Input{Seq: seq, MoveX: aimX, MoveY: aimY, Buttons: 0}
+					}
+					return Input{Seq: seq, MoveX: aimX, MoveY: aimY, Buttons: BtnLoft}
+				}
+				return Input{Seq: seq, MoveX: aimX, MoveY: aimY, Buttons: tap(BtnLoft)}
+			}
+			autoDur := scaledFrames(SetPieceAuto, s.Options.GameSpeed)
+			waitTicks := scaledFrames(24, s.Options.GameSpeed)
+			if s.Frame < s.PhaseUntil-autoDur+waitTicks {
+				return Input{Seq: seq}
 			}
 			if s.Phase == "goal_kick" {
-				return Input{Seq: seq, MoveX: dir * 1000, MoveY: 0, Buttons: tap(BtnLoft)}
+				aimY := 0
+				if (s.Frame+int64(s.Seed))%3 == 1 {
+					aimY = 320
+				} else if (s.Frame+int64(s.Seed))%3 == 2 {
+					aimY = -320
+				}
+				if p.ActionTick < 0 && p.Action == "loft" {
+					if p.Charge >= 48 {
+						return Input{Seq: seq, MoveX: dir * 1000, MoveY: aimY, Buttons: 0}
+					}
+					return Input{Seq: seq, MoveX: dir * 1000, MoveY: aimY, Buttons: BtnLoft}
+				}
+				return Input{Seq: seq, MoveX: dir * 1000, MoveY: aimY, Buttons: tap(BtnLoft)}
 			}
 			if s.Phase == "free_kick" {
 				goalX := dir * PitchHalfX
-				if distSq(s.SetPieceX, s.SetPieceY, goalX, 0) < int64(36000)*int64(36000) {
-					aimY := 820
-					if s.SetPieceY > 0 {
-						aimY = -820
+				distToGoal := int(isqrt(distSq(s.SetPieceX, s.SetPieceY, goalX, 0)))
+				oppKeeperY := 0
+				for i := range s.Players {
+					if s.Players[i].Side != seat && s.Players[i].Role == "keeper" {
+						oppKeeperY = s.Players[i].Y
+						break
 					}
-					return Input{Seq: seq, MoveX: dir * 1000, MoveY: aimY, Buttons: tap(BtnShoot)}
 				}
-				return Input{Seq: seq, MoveX: dir * 1000, MoveY: 0, Buttons: tap(BtnLoft)}
+				shotAimY := 820
+				if oppKeeperY > 0 {
+					shotAimY = -820
+				}
+				if p.ActionTick < 0 && p.Action == "shot" {
+					wantCharge := clampInt(24+(distToGoal-16000)/750, 24, 38)
+					if p.Charge >= wantCharge {
+						return Input{Seq: seq, MoveX: dir * 1000, MoveY: shotAimY, Buttons: 0}
+					}
+					return Input{Seq: seq, MoveX: dir * 1000, MoveY: shotAimY, Buttons: BtnShoot}
+				}
+				if p.ActionTick < 0 && p.Action == "loft" {
+					var target *Player
+					for i := range s.Players {
+						m := &s.Players[i]
+						if m.Side == seat && m.ID != p.ID && m.Role != "keeper" && !m.SentOff && (goalX-m.X)*dir < 22000 {
+							target = m
+							break
+						}
+					}
+					mx, my := dir*1000, 0
+					if target != nil {
+						mx, my = scaledVector(target.X-p.X, target.Y-p.Y, 1000)
+					}
+					if p.Charge >= 30 {
+						return Input{Seq: seq, MoveX: mx, MoveY: my, Buttons: 0}
+					}
+					return Input{Seq: seq, MoveX: mx, MoveY: my, Buttons: BtnLoft}
+				}
+				if distToGoal <= 29000 && absInt(s.SetPieceY) <= 16500 {
+					return Input{Seq: seq, MoveX: dir * 1000, MoveY: shotAimY, Buttons: tap(BtnShoot)}
+				}
+				if distToGoal <= 42000 {
+					var boxMate *Player
+					for i := range s.Players {
+						m := &s.Players[i]
+						if m.Side == seat && m.ID != p.ID && m.Role != "keeper" && !m.SentOff && !isPlayerOffsidePos(s, m, seat) && (goalX-m.X)*dir < 22000 {
+							boxMate = m
+							break
+						}
+					}
+					if boxMate != nil && (s.Frame+int64(s.Seed))%3 != 0 {
+						mx, my := scaledVector(boxMate.X-p.X, boxMate.Y-p.Y, 1000)
+						return Input{Seq: seq, MoveX: mx, MoveY: my, Buttons: tap(BtnLoft)}
+					}
+				}
+				var bestShort *Player
+				bestD2 := int64(1 << 62)
+				for i := range s.Players {
+					m := &s.Players[i]
+					if m.Side != seat || m.ID == p.ID || m.Role == "keeper" || m.SentOff || isPlayerOffsidePos(s, m, seat) {
+						continue
+					}
+					d2 := distSq(p.X, p.Y, m.X, m.Y)
+					if d2 >= int64(4000)*int64(4000) && d2 <= int64(24000)*int64(24000) && d2 < bestD2 {
+						bestD2 = d2
+						bestShort = m
+					}
+				}
+				if bestShort != nil {
+					mx, my := scaledVector(bestShort.X-p.X, bestShort.Y-p.Y, 1000)
+					return Input{Seq: seq, MoveX: mx, MoveY: my, Buttons: tap(BtnPass)}
+				}
+				return Input{Seq: seq, MoveX: dir * 1000, MoveY: 0, Buttons: tap(BtnPass)}
 			}
 			return Input{Seq: seq, MoveX: dir * 1000, MoveY: 0, Buttons: tap(BtnPass)}
 		}
@@ -144,11 +241,17 @@ func BotInput(s *State, seat int) Input {
 	}
 
 	if p.Role == "keeper" && s.Ball.Owner == p.ID {
+		if p.ActionTick < 0 && p.Action == "loft" {
+			if p.Charge >= 44 {
+				return Input{Seq: seq, MoveX: dir * 1000, MoveY: 0, Buttons: 0}
+			}
+			return Input{Seq: seq, MoveX: dir * 1000, MoveY: 0, Buttons: BtnLoft}
+		}
 		holdWait := 18
 		if s.Options.Difficulty == "easy" {
 			holdWait = 28
 		}
-		if p.KeeperHold < holdWait {
+		if p.KeeperHold > 0 && p.KeeperHold < holdWait {
 			return Input{Seq: seq, MoveX: dir * 1000, MoveY: 0, Buttons: 0}
 		}
 		mate := findPassTarget(s, p, dir*1000, 0)
@@ -201,6 +304,17 @@ func BotInput(s *State, seat int) Input {
 			return Input{Seq: seq, MoveX: dir * 1000, MoveY: aimCorner, Buttons: BtnShoot}
 		}
 
+		if p.ActionTick < 0 && p.Action == "loft" {
+			aimX, aimY := p.FacingX, p.FacingY
+			if aimX == 0 && aimY == 0 {
+				aimX = dir * 1000
+			}
+			if p.Charge >= 26 || nearestOppDist < int64(2400)*int64(2400) {
+				return Input{Seq: seq, MoveX: aimX, MoveY: aimY, Buttons: 0}
+			}
+			return Input{Seq: seq, MoveX: aimX, MoveY: aimY, Buttons: BtnLoft}
+		}
+
 		if xDistToGoal <= 16500 {
 			if absInt(p.Y) <= 16500 {
 				return Input{Seq: seq, MoveX: dir * 1000, MoveY: aimCorner, Buttons: tap(BtnShoot)}
@@ -230,7 +344,7 @@ func BotInput(s *State, seat int) Input {
 		}
 
 		if useThrough && s.Frame%int64(cadence*3) == 0 {
-			if runner, _, _ := findThroughTarget(s, p, dir*1000, 0); runner != nil && (runner.X-p.X)*dir > 6500 {
+			if runner, _, _ := findThroughTarget(s, p, dir*1000, 0); runner != nil && !isPlayerOffsidePos(s, runner, seat) && (runner.X-p.X)*dir > 6500 {
 				mx, my := scaledVector(runner.X-p.X, runner.Y-p.Y, 1000)
 				return Input{Seq: seq, MoveX: mx, MoveY: my, Buttons: tap(BtnThrough)}
 			}
@@ -238,7 +352,7 @@ func BotInput(s *State, seat int) Input {
 
 		if nearestOpp != nil && nearestOppDist < int64(7800)*int64(7800) && s.Frame%int64(cadence) == 0 {
 			mate := findPassTarget(s, p, dir*1000, 0)
-			if mate != nil && mate.Role != "keeper" && (mate.X-p.X)*dir > 1500 {
+			if mate != nil && mate.Role != "keeper" && !isPlayerOffsidePos(s, mate, seat) && (mate.X-p.X)*dir > 1500 {
 				mx, my := scaledVector(mate.X-p.X, mate.Y-p.Y, 1000)
 				return Input{Seq: seq, MoveX: mx, MoveY: my, Buttons: tap(BtnPass)}
 			}
@@ -278,8 +392,33 @@ func BotInput(s *State, seat int) Input {
 		return Input{Seq: seq, Buttons: tap(BtnSwitch)}
 	}
 
+	if canHeaderBall(s, p) {
+		goalX := dir * PitchHalfX
+		ownGoalX := -dir * PitchHalfX
+		if (goalX-p.X)*dir <= 19000 && absInt(p.Y) <= 16500 {
+			return Input{Seq: seq, MoveX: dir * 1000, MoveY: aimMag, Buttons: tap(BtnShoot)}
+		}
+		if (p.X-ownGoalX)*dir <= 20000 {
+			return Input{Seq: seq, MoveX: dir * 1000, MoveY: 0, Buttons: tap(BtnLoft)}
+		}
+		return Input{Seq: seq, MoveX: dir * 1000, MoveY: 0, Buttons: tap(BtnPass)}
+	}
+
 	leadX := s.Ball.X + s.Ball.VX*4
 	leadY := s.Ball.Y + s.Ball.VY*4
+	if s.Ball.Owner >= 0 && s.Players[s.Ball.Owner].Side != seat {
+		carrier := &s.Players[s.Ball.Owner]
+		tdx, tdy := scaledVector(p.X-carrier.X, p.Y-carrier.Y, 1000)
+		inFrontDot := (tdx*carrier.FacingX + tdy*carrier.FacingY) / 1000
+		if inFrontDot < 50 {
+			leadX = carrier.X + carrier.FacingX*1900/1000
+			sideOffset := 1200
+			if p.Y < carrier.Y {
+				sideOffset = -1200
+			}
+			leadY = carrier.Y + carrier.FacingY*1900/1000 + sideOffset
+		}
+	}
 	mx, my := scaledVector(leadX-p.X, leadY-p.Y, 1000)
 	distBallSq := distSq(p.X, p.Y, s.Ball.X, s.Ball.Y)
 	btns := 0
@@ -288,13 +427,15 @@ func BotInput(s *State, seat int) Input {
 	}
 	if s.Ball.Owner >= 0 && s.Players[s.Ball.Owner].Side != seat {
 		carrier := &s.Players[s.Ball.Owner]
-		if distBallSq < int64(pressDist)*int64(pressDist) {
+		tdx, tdy := scaledVector(p.X-carrier.X, p.Y-carrier.Y, 1000)
+		inFrontDot := (tdx*carrier.FacingX + tdy*carrier.FacingY) / 1000
+		if inFrontDot >= 50 && distBallSq < int64(pressDist)*int64(pressDist) {
 			btns |= BtnPass
 		}
 		if useDoublePress && distBallSq > int64(3200)*int64(3200) && distBallSq < int64(16000)*int64(16000) {
 			btns |= BtnShoot
 		}
-		frontApproach := (mx*carrier.FacingX+my*carrier.FacingY)/1000 < -200
+		frontApproach := inFrontDot >= 150 && (mx*carrier.FacingX+my*carrier.FacingY)/1000 < -200
 		if tacklePeriod > 0 && frontApproach && distBallSq < int64(1250)*int64(1250) && s.Frame%int64(tacklePeriod) == 0 && p.ActionTick == 0 {
 			btns |= tap(BtnLoft)
 		}

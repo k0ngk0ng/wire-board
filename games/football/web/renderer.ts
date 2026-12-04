@@ -960,7 +960,13 @@ export class FootballRenderer {
     }
 
     const bx = THREE.MathUtils.clamp(view.ball.x / 1000, -48, 48);
-    const raiseFlag = view.phase === "throw_in" || view.phase === "corner" || view.phase === "foul" || view.phase === "goal";
+    const raiseFlag =
+      view.phase === "throw_in" ||
+      view.phase === "corner" ||
+      view.phase === "foul" ||
+      view.phase === "offside" ||
+      view.phase === "backpass" ||
+      view.phase === "goal";
     for (let i = 0; i < 2; i += 1) {
       const lm = this.linesmen[i];
       const sideSign = i === 0 ? -1 : 1;
@@ -1080,6 +1086,21 @@ export class FootballRenderer {
         rig.aimArrow.rotation.z = yaw - Math.PI;
       } else {
         rig.aimArrow.visible = false;
+      }
+
+      if (p.action === "header" && p.actionTick > 0) {
+        const t = Math.min(p.actionTick, 22) / 22;
+        const lift = Math.sin(t * Math.PI);
+        rig.body.position.y = lift * 0.78;
+        const snap = t < 0.35 ? -0.26 * (t / 0.35) : 0.36 * Math.sin(Math.min(1, (t - 0.35) / 0.45) * Math.PI);
+        rig.body.rotation.x = snap;
+        rig.leftLeg.rotation.x = lift * 0.32;
+        rig.rightLeg.rotation.x = -lift * 0.24;
+        rig.leftArm.rotation.z = -0.35 - lift * 0.85;
+        rig.rightArm.rotation.z = 0.35 + lift * 0.85;
+        rig.shadow.scale.setScalar(Math.max(0.55, 1 - lift * 0.35));
+      } else {
+        rig.shadow.scale.setScalar(1);
       }
 
       if (p.action === "tackle") {

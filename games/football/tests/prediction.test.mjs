@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BTN_PASS, BTN_SHOOT, BTN_SPRINT, InputChannel, NEUTRAL_INPUT, isReleaseAction } from "../web/input.ts";
+import { BTN_LOFT, BTN_PASS, BTN_SHOOT, BTN_SPRINT, InputChannel, NEUTRAL_INPUT, isReleaseAction } from "../web/input.ts";
 import { EventCursor, FootballPredictor } from "../web/prediction.ts";
 import { buildCueDataUrls, buildCueWavs, CUE_NAMES, FootballAudio } from "../web/audio.ts";
 
@@ -97,6 +97,20 @@ test("football predictor responds immediately to local move, sprint, charge, kee
   const faked = predictor.sample(734, 0);
   assert.equal(faked.players[0].charge, 0);
 
+  predictor.push({ seq: 6, moveX: 1000, moveY: 0, buttons: BTN_LOFT, cancel: false }, 734);
+  const loftCharging = predictor.sample(1000, 0);
+  assert.equal(loftCharging.players[0].action, "loft");
+  assert.ok(loftCharging.players[0].charge >= 10, `expected local loft charge accumulation, got ${loftCharging.players[0].charge}`);
+  predictor.push({ seq: 7, moveX: 1000, moveY: 0, buttons: BTN_LOFT | BTN_PASS, cancel: false }, 1000);
+  const loftFaked = predictor.sample(1034, 0);
+  assert.equal(loftFaked.players[0].charge, 0);
+
+  const kickoffPredictor = new FootballPredictor();
+  kickoffPredictor.sync(sampleView({ phase: "kickoff", kickoffSide: 0 }), 0);
+  kickoffPredictor.push({ seq: 1, moveX: 1000, moveY: 0, buttons: BTN_SPRINT, cancel: false }, 0);
+  const koSample = kickoffPredictor.sample(167, 0);
+  assert.equal(koSample.players[0].x, 0, "kickoff must not locally dribble away before passing");
+
   const defPredictor = new FootballPredictor();
   defPredictor.sync(sampleView({ ball: { x: 10000, y: 0, z: 110, vx: 0, vy: 0, vz: 0, owner: 1, lastTouch: 1, lastTouchSide: 1, controlLockPlayer: -1, controlLockUntil: 0, passTarget: -1, passTargetX: 0, passTargetY: 0, passKind: "", passFrom: -1 } }), 0);
   defPredictor.push({ seq: 1, moveX: 0, moveY: 0, buttons: BTN_PASS, cancel: false }, 0);
@@ -142,7 +156,7 @@ test("football predictor scales tick rate by gameSpeed and enforces realistic st
   const tired = new FootballPredictor();
   tired.sync(sampleView({
     players: [
-      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 155, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 15, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 155, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 10, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
       { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
     ],
   }), 0);
@@ -152,15 +166,21 @@ test("football predictor scales tick rate by gameSpeed and enforces realistic st
   assert.equal(exhaustedState.players[0].exhausted, true);
   assert.ok(exhaustedState.players[0].vx <= 90, `expected winded player unable to sprint, got vx=${exhaustedState.players[0].vx}`);
 
+  const endurance = new FootballPredictor();
+  endurance.sync(sampleView(), 0);
+  endurance.push({ seq: 1, moveX: 1000, moveY: 0, buttons: BTN_SPRINT, cancel: false }, 0);
+  const after10Frames = endurance.sample(167, 0);
+  assert.ok(after10Frames.players[0].stamina >= 975 && after10Frames.players[0].stamina <= 984, `expected -2/tick stamina drain, got ${after10Frames.players[0].stamina}`);
+
   const resting = new FootballPredictor();
   resting.sync(sampleView({
     players: [
-      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 180, exhausted: true, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
+      { id: 0, side: 0, role: "forward", x: 0, y: 0, vx: 0, vy: 0, facingX: 1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 160, exhausted: true, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
       { id: 1, side: 1, role: "forward", x: 10000, y: 0, vx: 0, vy: 0, facingX: -1000, facingY: 0, action: "idle", actionTick: 0, charge: 0, stamina: 1000, exhausted: false, diveDir: 0, yellowCards: 0, sentOff: false, keeperHold: 0 },
     ],
   }), 0);
   const rested = resting.sample(167, 0);
-  assert.ok(rested.players[0].stamina >= 200, `expected idle recovery to >=200, got ${rested.players[0].stamina}`);
+  assert.ok(rested.players[0].stamina >= 200, `expected idle recovery (+5/tick) to >=200, got ${rested.players[0].stamina}`);
   assert.equal(rested.players[0].exhausted, false);
 });
 
@@ -225,11 +245,15 @@ test("procedural football audio synthesizes valid riff wave buffers and CSP-safe
   audio.startAmbience();
   assert.equal(loopCalls.length, 1);
   assert.match(loopCalls[0].sources[0], inlinePattern);
+  assert.ok(CUE_NAMES.includes("header"), "expected header audio cue");
   audio.play("shot", "e:1");
   audio.play("yellow_card", "e:2");
   audio.play("red_card", "e:3");
   audio.play("goal", "e:4");
-  assert.equal(transientCalls.length, 4);
+  audio.play("header", "e:5");
+  audio.play("offside", "e:6");
+  audio.play("backpass", "e:7");
+  assert.equal(transientCalls.length, 7);
   assert.ok(transientCalls.every(call => inlinePattern.test(call.sources[0])));
   audio.dispose();
   assert.equal(stopped, true);

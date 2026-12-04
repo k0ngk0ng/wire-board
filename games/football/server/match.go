@@ -69,6 +69,9 @@ func envelope(state *matchState, computer bool) (gameapi.Match, error) {
 	if state.World.Shootout != nil {
 		details["shootout"] = state.World.Shootout
 	}
+	if state.World.ForfeitSide == 1 || state.World.ForfeitSide == 2 {
+		details["forfeitSide"] = state.World.ForfeitSide - 1
+	}
 	result.Details, _ = json.Marshal(details)
 	match.Result = result
 	match.CheckpointKey = "finished"

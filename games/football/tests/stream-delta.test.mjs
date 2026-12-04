@@ -126,6 +126,41 @@ test("mergeFootballStreamData passes full schema 1 snapshots and patches sparse 
   assert.equal(next2.players[0].x, -4870);
   assert.equal(next2.players[1], next.players[1]);
   assert.deepEqual(next2.events, []);
+
+  const headerOffsideDelta = {
+    schema: 2,
+    epoch: base.epoch,
+    bf: 12,
+    be: 3,
+    f: 13,
+    sa: 1700000000099,
+    ei: 5,
+    ph: 15,
+    p: [[0, 64, 10]],
+    ev: [
+      [4, 13, 22, 0, 0, 12000, 0],
+      [5, 13, 23, 0, 1, 12000, 0],
+    ],
+  };
+  const next3 = mergeFootballStreamData(next2, headerOffsideDelta);
+  assert.equal(next3.phase, "offside");
+  assert.equal(next3.players[0].action, "header");
+  assert.deepEqual(next3.events.map(e => e.kind), ["header", "offside"]);
+
+  const backpassDelta = {
+    schema: 2,
+    epoch: base.epoch,
+    bf: 13,
+    be: 5,
+    f: 14,
+    sa: 1700000000132,
+    ei: 6,
+    ph: 16,
+    ev: [[6, 14, 24, 10, 1, -48000, 0]],
+  };
+  const next4 = mergeFootballStreamData(next3, backpassDelta);
+  assert.equal(next4.phase, "backpass");
+  assert.deepEqual(next4.events.map(e => e.kind), ["backpass"]);
 });
 
 test("mergeFootballStreamData rejects mismatched baseline, invalid schema, unknown fields, and prototype pollution", () => {

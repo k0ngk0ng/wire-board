@@ -5,6 +5,7 @@ export const CUE_NAMES = [
   "through",
   "loft",
   "shot",
+  "header",
   "tackle",
   "post",
   "save",
@@ -210,6 +211,7 @@ export function buildCueWavs(): Record<CueName, Uint8Array<ArrayBuffer>> {
     through: encodeMonoWav(makeKick(0.13, 232, 74, 0.78, 0.38)),
     loft: encodeMonoWav(makeKick(0.17, 182, 82, 0.76, 0.28)),
     shot: encodeMonoWav(makeKick(0.24, 192, 42, 0.94, 0.52)),
+    header: encodeMonoWav(makeKick(0.14, 158, 52, 0.84, 0.24)),
     tackle: encodeMonoWav(makeSlide()),
     post: encodeMonoWav(makePostClang()),
     save: encodeMonoWav(makeKick(0.18, 152, 52, 0.82, 0.48)),
@@ -280,11 +282,13 @@ export class FootballAudio {
   play(kind: string, playbackID: string) {
     if (this.disposed) return;
     const mapped: CueName | undefined =
-      kind === "overtime" || kind === "corner" || kind === "goal_kick" || kind === "throw_in" || kind === "free_kick" || kind === "penalty"
-        ? "whistle"
-        : (CUE_NAMES as readonly string[]).includes(kind)
-          ? (kind as CueName)
-          : undefined;
+      kind === "offside" || kind === "backpass"
+        ? "foul"
+        : kind === "overtime" || kind === "corner" || kind === "goal_kick" || kind === "throw_in" || kind === "free_kick" || kind === "penalty"
+          ? "whistle"
+          : (CUE_NAMES as readonly string[]).includes(kind)
+            ? (kind as CueName)
+            : undefined;
     if (!mapped) return;
     const url = this.urls[mapped];
     if (!url) return;

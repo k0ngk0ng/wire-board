@@ -30,6 +30,8 @@ var phaseCodes = map[string]int{
 	"shootout_live":  12,
 	"shootout_pause": 13,
 	"finished":       14,
+	"offside":        15,
+	"backpass":       16,
 }
 
 var playerActionCodes = map[string]int{
@@ -43,6 +45,7 @@ var playerActionCodes = map[string]int{
 	"fallen":   7,
 	"dive":     8,
 	"throw_in": 9,
+	"header":   10,
 }
 
 var refActionCodes = map[string]int{
@@ -89,6 +92,9 @@ var eventKindCodes = map[string]int{
 	"fulltime":    19,
 	"whistle":     20,
 	"bounce":      21,
+	"header":      22,
+	"offside":     23,
+	"backpass":    24,
 }
 
 type ShootoutPatch struct {

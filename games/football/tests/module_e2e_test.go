@@ -38,16 +38,40 @@ func stepToPlay(t *testing.T, state *engine.State) {
 	if state.Phase != "kickoff" {
 		t.Fatalf("expected kickoff after countdown, got %s", state.Phase)
 	}
-	seq := state.Inputs[state.KickoffSide].ReceivedSeq + 1
-	if err := engine.QueueInput(state, state.KickoffSide, engine.Input{Seq: seq, MoveX: 1000, MoveY: 0, Buttons: 0}); err != nil {
+	side := state.KickoffSide
+	seq := state.Inputs[side].ReceivedSeq + 1
+	if err := engine.QueueInput(state, side, engine.Input{Seq: seq, MoveX: -state.AttackDir[side] * 1000, MoveY: 500, Buttons: engine.BtnPass}); err != nil {
 		t.Fatal(err)
 	}
 	engine.Advance(state, state.Frame+1)
 	if state.Phase != "play" {
-		t.Fatalf("expected play after kickoff input, got %s", state.Phase)
+		t.Fatalf("expected play after kickoff pass, got %s", state.Phase)
 	}
-	_ = engine.QueueInput(state, state.KickoffSide, engine.Input{Seq: seq + 1})
-	engine.Advance(state, state.Frame+1)
+	_ = engine.QueueInput(state, side, engine.Input{Seq: seq + 1})
+	kicked := false
+	for range 45 {
+		engine.Advance(state, state.Frame+1)
+		if !kicked && state.Ball.Owner == -1 {
+			kicked = true
+		}
+		if kicked && state.Ball.Owner >= 0 && state.Players[state.Ball.Owner].Side == side && state.Ball.Owner == state.Controlled[side] {
+			break
+		}
+	}
+	for range 25 {
+		engine.Advance(state, state.Frame+1)
+		allIdle := true
+		for i := range state.Players {
+			if state.Players[i].ActionTick != 0 {
+				allIdle = false
+				break
+			}
+		}
+		ctrl := state.Controlled[side]
+		if allIdle && state.Players[ctrl].VX == 0 && state.Players[ctrl].VY == 0 {
+			break
+		}
+	}
 }
 
 func findRoleIndex(state *engine.State, side int, role string) int {
@@ -153,7 +177,46 @@ func TestFootballDemoFeelMovementAndStamina(t *testing.T) {
 	if state.Phase != "kickoff" {
 		t.Fatalf("expected kickoff, got %s", state.Phase)
 	}
+	takerStartX := state.Players[state.Controlled[0]].X
 	_ = engine.QueueInput(state, 0, engine.Input{Seq: 2, MoveX: 1000})
+	engine.Advance(state, state.Frame+4)
+	if state.Phase != "kickoff" || state.Players[state.Controlled[0]].X != takerStartX {
+		t.Fatalf("must not dribble directly out of kickoff, phase=%s x=%d want %d", state.Phase, state.Players[state.Controlled[0]].X, takerStartX)
+	}
+	_ = engine.QueueInput(state, 0, engine.Input{Seq: 3, MoveX: -1000, MoveY: 500, Buttons: engine.BtnPass})
+	engine.Advance(state, state.Frame+1)
+	_ = engine.QueueInput(state, 0, engine.Input{Seq: 4})
+	kickedKO := false
+	for range 45 {
+		engine.Advance(state, state.Frame+1)
+		if !kickedKO && state.Ball.Owner == -1 {
+			kickedKO = true
+		}
+		if kickedKO && state.Ball.Owner >= 0 && state.Ball.Owner == state.Controlled[0] {
+			break
+		}
+	}
+	for range 25 {
+		engine.Advance(state, state.Frame+1)
+		if state.Players[state.Controlled[0]].ActionTick == 0 && state.Players[state.Controlled[0]].VX == 0 && state.Players[state.Controlled[0]].VY == 0 {
+			break
+		}
+	}
+	ctrlID := state.Controlled[0]
+	for i := range state.Players {
+		if i != ctrlID && state.Players[i].Role != "keeper" {
+			state.Players[i].X = -42000
+			state.Players[i].Y = -28000
+		}
+	}
+	state.Players[ctrlID].X = -20000
+	state.Players[ctrlID].Y = 0
+	state.Players[ctrlID].VX = 0
+	state.Players[ctrlID].VY = 0
+	state.Players[ctrlID].Stamina = engine.MaxStamina
+	state.Ball.Owner = ctrlID
+	seq := state.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(state, 0, engine.Input{Seq: seq, MoveX: 1000})
 	wantNormal := []int{18, 36, 54, 72, 90, 105, 105}
 	for i, want := range wantNormal {
 		engine.Advance(state, state.Frame+1)
@@ -162,7 +225,7 @@ func TestFootballDemoFeelMovementAndStamina(t *testing.T) {
 			t.Fatalf("normal step %d: vx=%d want %d", i, got, want)
 		}
 	}
-	_ = engine.QueueInput(state, 0, engine.Input{Seq: 3, MoveX: 1000, Buttons: engine.BtnSprint})
+	_ = engine.QueueInput(state, 0, engine.Input{Seq: seq + 1, MoveX: 1000, Buttons: engine.BtnSprint})
 	for range 6 {
 		engine.Advance(state, state.Frame+1)
 	}
@@ -170,10 +233,17 @@ func TestFootballDemoFeelMovementAndStamina(t *testing.T) {
 	if runner.VX != 155 {
 		t.Fatalf("sprint dribble vx=%d want 155", runner.VX)
 	}
-	if runner.Stamina >= 1000 {
-		t.Fatalf("expected stamina drain during sprint, got %d", runner.Stamina)
+	if runner.Stamina >= 1000 || runner.Stamina < 980 {
+		t.Fatalf("expected reasonable stamina drain (-2/tick) during 6 sprint ticks, got %d", runner.Stamina)
 	}
-	_ = engine.QueueInput(state, 0, engine.Input{Seq: 4, MoveX: 0, Buttons: 0})
+	for range 120 {
+		engine.Advance(state, state.Frame+1)
+	}
+	if state.Players[state.Controlled[0]].Stamina < 700 {
+		t.Fatalf("stamina drains too fast: after 126 sprint ticks expected >= 700 remaining, got %d", state.Players[state.Controlled[0]].Stamina)
+	}
+	runner = state.Players[state.Controlled[0]]
+	_ = engine.QueueInput(state, 0, engine.Input{Seq: seq + 2, MoveX: 0, Buttons: 0})
 	prevVX := runner.VX
 	engine.Advance(state, state.Frame+1)
 	if state.Players[state.Controlled[0]].VX != prevVX-18 {
@@ -195,7 +265,7 @@ func TestFootballDemoFeelMovementAndStamina(t *testing.T) {
 	}
 	stepToPlay(t, exState)
 	pID := exState.Controlled[0]
-	exState.Players[pID].Stamina = 15
+	exState.Players[pID].Stamina = 10
 	exState.Players[pID].Exhausted = false
 	exState.Players[pID].X = -20000
 	exState.Players[pID].Y = 0
@@ -206,7 +276,7 @@ func TestFootballDemoFeelMovementAndStamina(t *testing.T) {
 		}
 	}
 	exState.Ball.Owner = pID
-	seq := exState.Inputs[0].ReceivedSeq + 1
+	seq = exState.Inputs[0].ReceivedSeq + 1
 	_ = engine.QueueInput(exState, 0, engine.Input{Seq: seq, MoveX: 1000, Buttons: engine.BtnSprint})
 	engine.Advance(exState, exState.Frame+6)
 	if exState.Players[pID].Stamina != 0 || !exState.Players[pID].Exhausted {
@@ -220,11 +290,11 @@ func TestFootballDemoFeelMovementAndStamina(t *testing.T) {
 	stamBeforeJog := exState.Players[pID].Stamina
 	engine.Advance(exState, exState.Frame+20)
 	stamAfterJog := exState.Players[pID].Stamina
-	if stamAfterJog <= stamBeforeJog || stamAfterJog-stamBeforeJog > 25 {
-		t.Fatalf("expected slow jog stamina recovery (+1/tick), before=%d after=%d", stamBeforeJog, stamAfterJog)
+	if stamAfterJog-stamBeforeJog < 35 || stamAfterJog-stamBeforeJog > 45 {
+		t.Fatalf("expected steady jog stamina recovery (+2/tick), before=%d after=%d", stamBeforeJog, stamAfterJog)
 	}
 	_ = engine.QueueInput(exState, 0, engine.Input{Seq: seq + 2, MoveX: 0, Buttons: 0})
-	engine.Advance(exState, exState.Frame+80)
+	engine.Advance(exState, exState.Frame+40)
 	if exState.Players[pID].Stamina < 200 || exState.Players[pID].Exhausted {
 		t.Fatalf("expected standing recovery to clear exhaustion (>=200), stamina=%d exhausted=%v", exState.Players[pID].Stamina, exState.Players[pID].Exhausted)
 	}
@@ -435,12 +505,13 @@ func TestFootballLoftPassAccurateLandingAndReception(t *testing.T) {
 		receiverY int
 		aimX      int
 		aimY      int
+		charge    int
 		asKeeper  bool
 	}{
-		{name: "short12mLoft", passerX: -6000, passerY: 0, receiverX: 6000, receiverY: 0, aimX: 1000, aimY: 0},
-		{name: "mid24mLoft", passerX: -12000, passerY: -4000, receiverX: 12000, receiverY: -4000, aimX: 1000, aimY: 0},
-		{name: "crossField40mDiagonalLoft", passerX: -16000, passerY: -18000, receiverX: 18000, receiverY: 14000, aimX: 730, aimY: 680},
-		{name: "keeper38mAccuratePunt", passerX: -46000, passerY: 0, receiverX: -8000, receiverY: 6000, aimX: 980, aimY: 160, asKeeper: true},
+		{name: "short12mLoft", passerX: -6000, passerY: 0, receiverX: 6000, receiverY: 0, aimX: 1000, aimY: 0, charge: 8},
+		{name: "mid24mLoft", passerX: -12000, passerY: -4000, receiverX: 12000, receiverY: -4000, aimX: 1000, aimY: 0, charge: 20},
+		{name: "crossField40mDiagonalLoft", passerX: -16000, passerY: -18000, receiverX: 18000, receiverY: 14000, aimX: 730, aimY: 680, charge: 36},
+		{name: "keeper38mAccuratePunt", passerX: -46000, passerY: 0, receiverX: -8000, receiverY: 6000, aimX: 980, aimY: 160, charge: 36, asKeeper: true},
 	}
 
 	for idx, tc := range cases {
@@ -451,6 +522,9 @@ func TestFootballLoftPassAccurateLandingAndReception(t *testing.T) {
 		stepToPlay(t, state)
 		passerID := state.Controlled[0]
 		receiverID := 1
+		if receiverID == passerID {
+			receiverID = 0
+		}
 		if tc.asKeeper {
 			passerID = findRoleIndex(state, 0, "keeper")
 			state.Controlled[0] = passerID
@@ -484,15 +558,22 @@ func TestFootballLoftPassAccurateLandingAndReception(t *testing.T) {
 
 		seq := state.Inputs[0].ReceivedSeq + 1
 		_ = engine.QueueInput(state, 0, engine.Input{Seq: seq, MoveX: tc.aimX, MoveY: tc.aimY, Buttons: engine.BtnLoft})
+		for range tc.charge {
+			engine.Advance(state, state.Frame+1)
+		}
+		if state.Players[passerID].Charge < tc.charge-1 {
+			t.Fatalf("%s: expected loft charge to accumulate while holding BtnLoft, got %d", tc.name, state.Players[passerID].Charge)
+		}
+		_ = engine.QueueInput(state, 0, engine.Input{Seq: seq + 1, MoveX: tc.aimX, MoveY: tc.aimY, Buttons: 0})
 		engine.Advance(state, state.Frame+1)
-		_ = engine.QueueInput(state, 0, engine.Input{Seq: seq + 1, MoveX: 0, MoveY: -1000, Buttons: 0})
-		engine.Advance(state, state.Frame+8)
+		_ = engine.QueueInput(state, 0, engine.Input{Seq: seq + 2, MoveX: 0, MoveY: -1000, Buttons: 0})
+		engine.Advance(state, state.Frame+7)
 		if state.Ball.Owner != -1 || state.Ball.PassKind != "loft" || state.Ball.PassTarget != receiverID {
 			t.Fatalf("%s: expected loft pass targeting %d, ball=%+v", tc.name, receiverID, state.Ball)
 		}
 		peakZ := state.Ball.Z
 		caught := false
-		for range 85 {
+		for range 100 {
 			engine.Advance(state, state.Frame+1)
 			if state.Ball.Z > peakZ {
 				peakZ = state.Ball.Z
@@ -502,8 +583,8 @@ func TestFootballLoftPassAccurateLandingAndReception(t *testing.T) {
 				break
 			}
 		}
-		if peakZ <= 950 {
-			t.Fatalf("%s: expected aerial loft arc peakZ > 950, got %d", tc.name, peakZ)
+		if peakZ <= 2000 {
+			t.Fatalf("%s: expected real high aerial loft arc peakZ > 2000, got %d", tc.name, peakZ)
 		}
 		if !caught {
 			r := state.Players[receiverID]
@@ -839,9 +920,15 @@ func TestFootballSlideTackleKnockdownFoulsCardsAndReferee(t *testing.T) {
 	pr := pressState.Controlled[1]
 	pressState.Players[pb].X = 0
 	pressState.Players[pb].Y = 0
+	pressState.Players[pb].FacingX = 1000
+	pressState.Players[pb].FacingY = 0
 	pressState.Ball.Owner = pb
+	pressState.Ball.X = engine.DribbleOffset
+	pressState.Ball.Y = 0
 	pressState.Players[pr].X = 720
 	pressState.Players[pr].Y = 0
+	pressState.Players[pr].FacingX = -1000
+	pressState.Players[pr].FacingY = 0
 	_ = engine.QueueInput(pressState, 1, engine.Input{Seq: 1, Buttons: engine.BtnPass})
 	engine.Advance(pressState, pressState.Frame+3)
 	if pressState.Ball.Owner != pr {
@@ -1373,7 +1460,7 @@ func TestFootballHalftimeDrawAndGoldenGoal(t *testing.T) {
 		t.Fatalf("expected golden goal overtime entry, half=%d phase=%s finished=%v", goldenState.Half, goldenState.Phase, goldenState.Finished)
 	}
 	if goldenState.Phase == "kickoff" {
-		_ = engine.QueueInput(goldenState, goldenState.KickoffSide, engine.Input{Seq: 99, MoveX: -1000})
+		_ = engine.QueueInput(goldenState, goldenState.KickoffSide, engine.Input{Seq: 99, MoveX: -goldenState.AttackDir[goldenState.KickoffSide] * 1000, Buttons: engine.BtnPass})
 		engine.Advance(goldenState, goldenState.Frame+1)
 	}
 	goldenState.Ball.Owner = -1
@@ -1423,7 +1510,7 @@ func TestFootballHalftimeDrawAndGoldenGoal(t *testing.T) {
 	}
 }
 
-func TestFootballDirectionalPlayerSwitch(t *testing.T) {
+func TestFootballBallRadiusPlayerSwitch(t *testing.T) {
 	st, err := engine.New(engine.DefaultOptions(), 88)
 	if err != nil {
 		t.Fatal(err)
@@ -1431,8 +1518,8 @@ func TestFootballDirectionalPlayerSwitch(t *testing.T) {
 	stepToPlay(t, st)
 	for i := range st.Players {
 		if st.Players[i].Role != "keeper" {
-			st.Players[i].X = -42000
-			st.Players[i].Y = -28000
+			st.Players[i].X = -46000
+			st.Players[i].Y = -30000
 			st.Players[i].VX = 0
 			st.Players[i].VY = 0
 		}
@@ -1445,22 +1532,19 @@ func TestFootballDirectionalPlayerSwitch(t *testing.T) {
 	st.Ball.VY = 0
 	st.Ball.VZ = 0
 
-	currentID := 0
-	leftID := 1
-	rightID := 2
-	upID := 3
-	downID := 4
-	st.Controlled[0] = currentID
-	st.Players[currentID].X = 1200
-	st.Players[currentID].Y = 1200
-	st.Players[leftID].X = -6000
-	st.Players[leftID].Y = 0
-	st.Players[rightID].X = 4500
-	st.Players[rightID].Y = 0
-	st.Players[upID].X = 0
-	st.Players[upID].Y = -5800
-	st.Players[downID].X = 0
-	st.Players[downID].Y = 5600
+	pNear := 0
+	pSecond := 1
+	pThird := 2
+	pFarLeft := 3
+	st.Controlled[0] = pFarLeft
+	st.Players[pNear].X = 3000
+	st.Players[pNear].Y = 0
+	st.Players[pSecond].X = 7500
+	st.Players[pSecond].Y = 2000
+	st.Players[pThird].X = -11000
+	st.Players[pThird].Y = 4000
+	st.Players[pFarLeft].X = -38000
+	st.Players[pFarLeft].Y = 0
 
 	seq := st.Inputs[0].ReceivedSeq + 1
 	pressSwitch := func(mx, my int) int {
@@ -1473,44 +1557,40 @@ func TestFootballDirectionalPlayerSwitch(t *testing.T) {
 		return st.Controlled[0]
 	}
 
-	gotLeft := pressSwitch(-1000, 0)
-	if gotLeft != leftID {
-		t.Fatalf("expected Left+Switch to pick teammate left of ball (%d), got %d", leftID, gotLeft)
+	got1 := pressSwitch(-1000, 0)
+	if got1 != pNear {
+		t.Fatalf("expected Switch while holding Left to ignore direction and pick nearest to ball (%d), got %d", pNear, got1)
 	}
-	gotRight := pressSwitch(1000, 0)
-	if gotRight != rightID {
-		t.Fatalf("expected Right+Switch to pick teammate right of ball (%d), got %d", rightID, gotRight)
+	got2 := pressSwitch(-1000, 0)
+	if got2 != pSecond {
+		t.Fatalf("expected 2nd Switch in cycle window to pick 2nd nearest in ball radius (%d), got %d", pSecond, got2)
 	}
-	gotUp := pressSwitch(0, -1000)
-	if gotUp != upID {
-		t.Fatalf("expected Up+Switch to pick teammate above ball (%d), got %d", upID, gotUp)
+	got3 := pressSwitch(1000, 0)
+	if got3 != pThird {
+		t.Fatalf("expected 3rd Switch in cycle window to pick 3rd nearest in ball radius (%d), got %d", pThird, got3)
 	}
-	gotDown := pressSwitch(0, 1000)
-	if gotDown != downID {
-		t.Fatalf("expected Down+Switch to pick teammate below ball (%d), got %d", downID, gotDown)
+	got4 := pressSwitch(0, 0)
+	if got4 != pNear {
+		t.Fatalf("expected 4th Switch to wrap back to nearest (%d) and never jump to faraway player (%d), got %d", pNear, pFarLeft, got4)
 	}
-	st.Controlled[0] = leftID
-	gotNeutral := pressSwitch(0, 0)
-	if gotNeutral != currentID {
-		t.Fatalf("expected neutral Switch to pick closest uncontrolled teammate (%d), got %d", currentID, gotNeutral)
+	got5 := pressSwitch(0, 0)
+	if got5 != pSecond {
+		t.Fatalf("expected switch to pSecond (%d), got %d", pSecond, got5)
 	}
-
-	st.Ball.X = 30000
+	engine.Advance(st, st.Frame+90)
+	st.Players[pNear].X = 3000
+	st.Players[pNear].Y = 0
+	st.Players[pSecond].X = 7500
+	st.Players[pSecond].Y = 2000
+	st.Players[pThird].X = -11000
+	st.Players[pThird].Y = 4000
+	st.Ball.Owner = -1
+	st.Ball.X = 0
 	st.Ball.Y = 0
-	st.Controlled[0] = rightID
-	st.Players[rightID].X = 28000
-	st.Players[rightID].Y = 0
-	st.Players[currentID].X = 24000
-	st.Players[currentID].Y = 0
-	st.Players[leftID].X = 12000
-	st.Players[leftID].Y = 0
-	st.Players[upID].X = 10000
-	st.Players[upID].Y = -10000
-	st.Players[downID].X = 10000
-	st.Players[downID].Y = 10000
-	gotFallback := pressSwitch(1000, 0)
-	if gotFallback != currentID {
-		t.Fatalf("expected fallback to nearest uncontrolled teammate (%d) when none on right side of ball, got %d", currentID, gotFallback)
+	st.Controlled[0] = pSecond
+	gotReset := pressSwitch(0, 0)
+	if gotReset != pNear {
+		t.Fatalf("expected Switch after cycle window expiry to restart from nearest (%d), got %d", pNear, gotReset)
 	}
 }
 
@@ -1646,7 +1726,11 @@ func TestFootballRealtimeDeferredInputAndSparseDeltaStream(t *testing.T) {
 			mx := 1000
 			my := 400
 			btns := engine.BtnSprint
-			if tick == 81 {
+			if tick == 63 {
+				mx = -1000
+				my = 500
+				btns = engine.BtnPass
+			} else if tick == 81 {
 				btns = engine.BtnPass
 			} else if tick == 96 {
 				btns = engine.BtnShoot
@@ -1785,5 +1869,882 @@ for (let i = 0; i < steps.length; i += 1) {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("cross-language Go->TS delta reconstruction failed: %v\n%s", err, string(out))
+	}
+}
+
+func TestFootballNoStealFromBehind(t *testing.T) {
+	st, err := engine.New(engine.DefaultOptions(), 201)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, st)
+	carrier := st.Controlled[0]
+	chaser := st.Controlled[1]
+	for i := range st.Players {
+		if i != carrier && i != chaser && st.Players[i].Role != "keeper" {
+			st.Players[i].X = -45000
+			st.Players[i].Y = -28000
+		}
+	}
+	st.Players[carrier].X = 0
+	st.Players[carrier].Y = 0
+	st.Players[carrier].FacingX = 1000
+	st.Players[carrier].FacingY = 0
+	st.Ball.Owner = carrier
+	st.Ball.X = engine.DribbleOffset
+	st.Ball.Y = 0
+
+	st.Players[chaser].X = -680
+	st.Players[chaser].Y = 0
+	st.Players[chaser].FacingX = 1000
+	st.Players[chaser].FacingY = 0
+	seq0 := st.Inputs[0].ReceivedSeq + 1
+	seq1 := st.Inputs[1].ReceivedSeq + 1
+	_ = engine.QueueInput(st, 0, engine.Input{Seq: seq0, MoveX: 1000, MoveY: 0, Buttons: 0})
+	_ = engine.QueueInput(st, 1, engine.Input{Seq: seq1, MoveX: 1000, MoveY: 0, Buttons: engine.BtnPass | engine.BtnSprint})
+	for range 12 {
+		engine.Advance(st, st.Frame+1)
+		if st.Ball.Owner != carrier {
+			t.Fatalf("standing poke from directly behind must NOT steal ball, owner=%d carrier=(%d,%d) chaser=(%d,%d)", st.Ball.Owner, st.Players[carrier].X, st.Players[carrier].Y, st.Players[chaser].X, st.Players[chaser].Y)
+		}
+	}
+
+	st.Players[carrier].X = 10000
+	st.Players[carrier].Y = 0
+	st.Players[carrier].VX = 0
+	st.Players[carrier].VY = 0
+	st.Players[carrier].FacingX = 1000
+	st.Players[carrier].FacingY = 0
+	st.Ball.Owner = carrier
+	st.Ball.X = 10480
+	st.Ball.Y = 0
+	st.Players[chaser].X = 9550
+	st.Players[chaser].Y = 480
+	st.Players[chaser].FacingX = 707
+	st.Players[chaser].FacingY = -707
+	_ = engine.QueueInput(st, 0, engine.Input{Seq: seq0 + 1, MoveX: 1000, MoveY: 0, Buttons: 0})
+	_ = engine.QueueInput(st, 1, engine.Input{Seq: seq1 + 1, MoveX: 707, MoveY: -707, Buttons: engine.BtnPass})
+	engine.Advance(st, st.Frame+4)
+	if st.Ball.Owner != carrier {
+		t.Fatalf("standing poke from rear-diagonal must NOT steal ball, owner=%d", st.Ball.Owner)
+	}
+
+	botState, err := engine.New(engine.Options{Format: "11v11", MatchSeconds: 180, GameSpeed: 50, Stadium: "day", Difficulty: "hard", Overtime: "draw"}, 202)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, botState)
+	bc := botState.Controlled[0]
+	bd := botState.Controlled[1]
+	for i := range botState.Players {
+		if i != bc && i != bd && botState.Players[i].Role != "keeper" {
+			botState.Players[i].X = -45000
+			botState.Players[i].Y = -28000
+		}
+	}
+	botState.Players[bc].X = 0
+	botState.Players[bc].Y = 0
+	botState.Players[bc].FacingX = 1000
+	botState.Players[bc].FacingY = 0
+	botState.Ball.Owner = bc
+	botState.Ball.X = engine.DribbleOffset
+	botState.Ball.Y = 0
+	botState.Players[bd].X = -700
+	botState.Players[bd].Y = 0
+	botState.Players[bd].FacingX = 1000
+	botState.Players[bd].FacingY = 0
+	bSeq0 := botState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(botState, 0, engine.Input{Seq: bSeq0, MoveX: 1000, MoveY: 0, Buttons: 0})
+	for range 10 {
+		bi := engine.BotInput(botState, 1)
+		_ = engine.QueueInput(botState, 1, bi)
+		engine.Advance(botState, botState.Frame+1)
+		if botState.Ball.Owner == bd {
+			t.Fatalf("hard bot chasing directly behind carrier must NOT steal ball through carrier's back, carrier=(%d,%d) bot=(%d,%d)", botState.Players[bc].X, botState.Players[bc].Y, botState.Players[bd].X, botState.Players[bd].Y)
+		}
+	}
+}
+
+func TestFootballTwoManKickoffAndBotKickoff(t *testing.T) {
+	st, err := engine.New(engine.DefaultOptions(), 205)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine.Advance(st, st.PhaseUntil)
+	if st.Phase != "kickoff" || st.KickoffSide != 0 {
+		t.Fatalf("expected blue kickoff, phase=%s side=%d", st.Phase, st.KickoffSide)
+	}
+	nearCenterCount := 0
+	for _, p := range st.Players {
+		if p.Side == 0 && p.Role != "keeper" {
+			dx := int64(p.X)
+			dy := int64(p.Y)
+			if dx*dx+dy*dy <= int64(5000)*int64(5000) {
+				nearCenterCount++
+			}
+		}
+	}
+	if nearCenterCount < 2 {
+		t.Fatalf("expected two kickoff players near center spot, got %d", nearCenterCount)
+	}
+	takerID := st.SetPieceTaker
+	startX, startY := st.Players[takerID].X, st.Players[takerID].Y
+	_ = engine.QueueInput(st, 0, engine.Input{Seq: 1, MoveX: 1000, MoveY: 0, Buttons: engine.BtnSprint})
+	engine.Advance(st, st.Frame+6)
+	if st.Phase != "kickoff" || st.Players[takerID].X != startX || st.Players[takerID].Y != startY {
+		t.Fatalf("kickoff taker must NOT dribble directly without passing, phase=%s pos=(%d,%d)", st.Phase, st.Players[takerID].X, st.Players[takerID].Y)
+	}
+
+	botKick, err := engine.New(engine.DefaultOptions(), 206)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine.Advance(botKick, botKick.PhaseUntil)
+	taker0 := botKick.SetPieceTaker
+	kicked := false
+	partnerReceived := false
+	for range 60 {
+		bi := engine.BotInput(botKick, 0)
+		_ = engine.QueueInput(botKick, 0, bi)
+		engine.Advance(botKick, botKick.Frame+1)
+		if !kicked && botKick.Ball.Owner == -1 {
+			kicked = true
+			if botKick.Ball.VX > 100 {
+				t.Fatalf("bot kickoff must pass back/sideways to kickoff partner, NOT forward to opponent, vx=%d vy=%d", botKick.Ball.VX, botKick.Ball.VY)
+			}
+		}
+		if kicked && botKick.Ball.Owner >= 0 {
+			owner := botKick.Players[botKick.Ball.Owner]
+			if owner.Side != 0 || owner.ID == taker0 {
+				t.Fatalf("bot kickoff must be received by own teammate (not opponent and not double-touched by taker), owner=%d side=%d taker=%d", owner.ID, owner.Side, taker0)
+			}
+			partnerReceived = true
+			break
+		}
+	}
+	if !kicked || !partnerReceived {
+		t.Fatalf("expected bot 2-man kickoff pass received by partner, kicked=%v received=%v ball=%+v", kicked, partnerReceived, botKick.Ball)
+	}
+}
+
+func TestFootballFreeKickWallAttackersAndBotStrategy(t *testing.T) {
+	fkState, err := engine.New(engine.DefaultOptions(), 210)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, fkState)
+	victim := fkState.Controlled[0]
+	offender := fkState.Controlled[1]
+	fkState.Players[victim].X = 29000
+	fkState.Players[victim].Y = 3000
+	fkState.Players[victim].FacingX = 1000
+	fkState.Players[victim].FacingY = 0
+	fkState.Ball.Owner = victim
+	fkState.Ball.X = 29480
+	fkState.Ball.Y = 3000
+	fkState.Players[offender].X = 28100
+	fkState.Players[offender].Y = 3000
+	fkState.Players[offender].FacingX = 1000
+	fkState.Players[offender].FacingY = 0
+	seq1 := fkState.Inputs[1].ReceivedSeq + 1
+	_ = engine.QueueInput(fkState, 1, engine.Input{Seq: seq1, MoveX: 1000, Buttons: engine.BtnLoft})
+	engine.Advance(fkState, fkState.Frame+10)
+	if fkState.Phase != "foul" {
+		t.Fatalf("expected foul phase, got %s", fkState.Phase)
+	}
+	engine.Advance(fkState, fkState.PhaseUntil+1)
+	if fkState.Phase != "free_kick" || fkState.SetPieceSide != 0 {
+		t.Fatalf("expected blue free_kick near penalty box, phase=%s side=%d", fkState.Phase, fkState.SetPieceSide)
+	}
+
+	countWall := func(st *engine.State) int {
+		count := 0
+		for _, p := range st.Players {
+			if p.Side == 1 && p.Role != "keeper" && !p.SentOff {
+				dx := int64(p.X - st.SetPieceX)
+				dy := int64(p.Y - st.SetPieceY)
+				d := dx*dx + dy*dy
+				if d >= int64(8400)*int64(8400) && d <= int64(10800)*int64(10800) && p.X > st.SetPieceX+6000 {
+					count++
+				}
+			}
+		}
+		return count
+	}
+	initialWall := countWall(fkState)
+	if initialWall < 3 {
+		t.Fatalf("expected at least 3-man wall for edge-of-box free kick, got %d", initialWall)
+	}
+	engine.Advance(fkState, fkState.Frame+40)
+	afterWall := countWall(fkState)
+	if afterWall < 3 {
+		t.Fatalf("wall must NOT scatter while waiting for free kick, before=%d after40Ticks=%d", initialWall, afterWall)
+	}
+	attackersUp := 0
+	for _, p := range fkState.Players {
+		if p.Side == 0 && p.ID != fkState.SetPieceTaker && p.Role != "keeper" && !p.SentOff && p.X >= 31000 {
+			attackersUp++
+		}
+	}
+	if attackersUp < 3 {
+		t.Fatalf("expected attacking teammates to push up into box/attacking zone during free kick, got %d", attackersUp)
+	}
+
+	shotSeen := false
+	for range 120 {
+		bi := engine.BotInput(fkState, 0)
+		_ = engine.QueueInput(fkState, 0, bi)
+		engine.Advance(fkState, fkState.Frame+1)
+		if fkState.Stats[0].Shots > 0 {
+			shotSeen = true
+			break
+		}
+	}
+	if !shotSeen {
+		t.Fatalf("expected bot taking 23.5m free kick to charge and take direct shot, stats=%+v phase=%s", fkState.Stats[0], fkState.Phase)
+	}
+
+	deepFK, err := engine.New(engine.DefaultOptions(), 211)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, deepFK)
+	dv := deepFK.Controlled[0]
+	do := deepFK.Controlled[1]
+	deepFK.Players[dv].X = -22000
+	deepFK.Players[dv].Y = 0
+	deepFK.Players[dv].FacingX = 1000
+	deepFK.Players[dv].FacingY = 0
+	deepFK.Ball.Owner = dv
+	deepFK.Ball.X = -21520
+	deepFK.Ball.Y = 0
+	deepFK.Players[do].X = -22900
+	deepFK.Players[do].Y = 0
+	deepFK.Players[do].FacingX = 1000
+	deepFK.Players[do].FacingY = 0
+	dSeq1 := deepFK.Inputs[1].ReceivedSeq + 1
+	_ = engine.QueueInput(deepFK, 1, engine.Input{Seq: dSeq1, MoveX: 1000, Buttons: engine.BtnLoft})
+	engine.Advance(deepFK, deepFK.Frame+10)
+	engine.Advance(deepFK, deepFK.PhaseUntil+1)
+	if deepFK.Phase != "free_kick" {
+		t.Fatalf("expected deep free_kick, got %s", deepFK.Phase)
+	}
+	deepPassKind := ""
+	deepReceivedByOwn := false
+	for range 160 {
+		bi := engine.BotInput(deepFK, 0)
+		_ = engine.QueueInput(deepFK, 0, bi)
+		engine.Advance(deepFK, deepFK.Frame+1)
+		if deepPassKind == "" && deepFK.Ball.Owner == -1 && deepFK.Ball.PassKind != "" {
+			deepPassKind = deepFK.Ball.PassKind
+		}
+		if deepPassKind != "" && deepFK.Ball.Owner >= 0 {
+			if deepFK.Players[deepFK.Ball.Owner].Side == 0 {
+				deepReceivedByOwn = true
+			}
+			break
+		}
+	}
+	if deepPassKind != "pass" || !deepReceivedByOwn {
+		t.Fatalf("expected bot deep own-half free kick to play smart short pass to teammate instead of blind punt, passKind=%q ownReceived=%v", deepPassKind, deepReceivedByOwn)
+	}
+}
+
+func TestFootballLoftChargeGoalKickAndAerialHeaders(t *testing.T) {
+	runFreeLoft := func(chargeTicks int) (int, int) {
+		st, err := engine.New(engine.DefaultOptions(), 220)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stepToPlay(t, st)
+		pID := st.Controlled[0]
+		for i := range st.Players {
+			if i != pID {
+				st.Players[i].X = -46000
+				st.Players[i].Y = -28000
+			}
+		}
+		st.Players[pID].X = -30000
+		st.Players[pID].Y = 0
+		st.Players[pID].VX = 0
+		st.Players[pID].VY = 0
+		st.Players[pID].FacingX = 1000
+		st.Players[pID].FacingY = 0
+		st.Ball.Owner = pID
+		st.Ball.X = -29520
+		st.Ball.Y = 0
+		st.Ball.Z = engine.BallRadius
+		seq := st.Inputs[0].ReceivedSeq + 1
+		_ = engine.QueueInput(st, 0, engine.Input{Seq: seq, MoveX: 1000, MoveY: 0, Buttons: engine.BtnLoft})
+		for range chargeTicks {
+			engine.Advance(st, st.Frame+1)
+		}
+		_ = engine.QueueInput(st, 0, engine.Input{Seq: seq + 1, MoveX: 1000, MoveY: 0, Buttons: 0})
+		peakZ := 0
+		landX := -30000
+		launched := false
+		for range 120 {
+			engine.Advance(st, st.Frame+1)
+			if st.Ball.Owner == -1 {
+				launched = true
+			}
+			if launched {
+				if st.Ball.Z > peakZ {
+					peakZ = st.Ball.Z
+				}
+				if st.Ball.Z == engine.BallRadius && peakZ > 500 {
+					landX = st.Ball.X
+					break
+				}
+			}
+		}
+		return peakZ, landX - (-30000)
+	}
+	shortPeak, shortDist := runFreeLoft(4)
+	fullPeak, fullDist := runFreeLoft(46)
+	if fullPeak <= shortPeak+2500 || fullDist <= shortDist+15000 {
+		t.Fatalf("full loft charge must launch dramatically higher and farther than short tap: short=(peak=%d,dist=%d) full=(peak=%d,dist=%d)", shortPeak, shortDist, fullPeak, fullDist)
+	}
+
+	gkState, err := engine.New(engine.DefaultOptions(), 221)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, gkState)
+	gkState.Ball.Owner = -1
+	gkState.Ball.LastTouchSide = 1
+	gkState.Ball.X = -engine.PitchHalfX + 100
+	gkState.Ball.Y = 10000
+	gkState.Ball.Z = engine.BallRadius
+	gkState.Ball.VX = -400
+	gkState.Ball.VY = 0
+	engine.Advance(gkState, gkState.Frame+2)
+	if gkState.Phase != "goal_kick" || gkState.SetPieceSide != 0 {
+		t.Fatalf("expected blue goal_kick, phase=%s side=%d", gkState.Phase, gkState.SetPieceSide)
+	}
+	gkPeakZ := 0
+	gkMaxX := -engine.PitchHalfX
+	kickedGK := false
+	for range 170 {
+		bi := engine.BotInput(gkState, 0)
+		_ = engine.QueueInput(gkState, 0, bi)
+		engine.Advance(gkState, gkState.Frame+1)
+		if gkState.Phase == "play" && gkState.Ball.Owner == -1 {
+			kickedGK = true
+		}
+		if kickedGK {
+			if gkState.Ball.Z > gkPeakZ {
+				gkPeakZ = gkState.Ball.Z
+			}
+			if gkState.Ball.X > gkMaxX {
+				gkMaxX = gkState.Ball.X
+			}
+		}
+	}
+	if !kickedGK || gkPeakZ < 5500 || gkMaxX < -2000 {
+		t.Fatalf("goal kick must be a booming high punt toward/past halfway, kicked=%v peakZ=%d maxX=%d", kickedGK, gkPeakZ, gkMaxX)
+	}
+
+	headState, err := engine.New(engine.DefaultOptions(), 222)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, headState)
+	attacker := headState.Controlled[0]
+	defender := headState.Controlled[1]
+	for i := range headState.Players {
+		if i != attacker && i != defender && headState.Players[i].Role != "keeper" {
+			headState.Players[i].X = -42000
+			headState.Players[i].Y = -28000
+		}
+	}
+	headState.Players[attacker].X = 41500
+	headState.Players[attacker].Y = 0
+	headState.Players[attacker].FacingX = 1000
+	headState.Players[attacker].FacingY = 0
+	headState.Players[defender].X = 42300
+	headState.Players[defender].Y = 300
+	headState.Players[defender].FacingX = -1000
+	headState.Players[defender].FacingY = 0
+	headState.Ball.Owner = -1
+	headState.Ball.LastTouchSide = 0
+	headState.Ball.PassKind = "loft"
+	headState.Ball.PassTarget = attacker
+	headState.Ball.PassTargetX = 41500
+	headState.Ball.PassTargetY = 0
+	headState.Ball.X = 41500
+	headState.Ball.Y = 200
+	headState.Ball.Z = 2250
+	headState.Ball.VX = 0
+	headState.Ball.VY = -30
+	headState.Ball.VZ = -90
+	hSeq := headState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(headState, 0, engine.Input{Seq: hSeq, MoveX: 1000, MoveY: 700, Buttons: engine.BtnShoot})
+	sawHeaderAction := false
+	sawHeaderEvent := false
+	for range 25 {
+		engine.Advance(headState, headState.Frame+1)
+		if headState.Players[attacker].Action == "header" || headState.Players[defender].Action == "header" {
+			sawHeaderAction = true
+		}
+		for _, ev := range headState.Events {
+			if ev.Kind == "header" {
+				sawHeaderEvent = true
+			}
+		}
+		if sawHeaderAction && sawHeaderEvent {
+			break
+		}
+	}
+	if !sawHeaderAction || !sawHeaderEvent {
+		t.Fatalf("expected aerial header duel with header action and event, action=%v event=%v ball=%+v", sawHeaderAction, sawHeaderEvent, headState.Ball)
+	}
+}
+
+func TestFootballBackPassViolationAndHeaderException(t *testing.T) {
+	footState, err := engine.New(engine.DefaultOptions(), 230)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, footState)
+	blueKeeper := findRoleIndex(footState, 0, "keeper")
+	blueDef := footState.Controlled[0]
+	for i := range footState.Players {
+		if i != blueKeeper && i != blueDef {
+			footState.Players[i].X = 35000
+			footState.Players[i].Y = 22000
+		}
+	}
+	footState.Players[blueKeeper].X = -49500
+	footState.Players[blueKeeper].Y = 0
+	footState.Players[blueDef].X = -41000
+	footState.Players[blueDef].Y = 0
+	footState.Players[blueDef].FacingX = -1000
+	footState.Players[blueDef].FacingY = 0
+	footState.Ball.Owner = blueDef
+	footState.Ball.X = -41480
+	footState.Ball.Y = 0
+	footState.Ball.Z = engine.BallRadius
+	seq := footState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(footState, 0, engine.Input{Seq: seq, MoveX: -1000, MoveY: 0, Buttons: engine.BtnPass})
+	engine.Advance(footState, footState.Frame+1)
+	_ = engine.QueueInput(footState, 0, engine.Input{Seq: seq + 1})
+	receivedFoot := false
+	for range 45 {
+		engine.Advance(footState, footState.Frame+1)
+		if footState.Ball.Owner == blueKeeper {
+			receivedFoot = true
+			break
+		}
+	}
+	if !receivedFoot {
+		t.Fatalf("expected keeper to receive ground foot back-pass at feet, ball=%+v", footState.Ball)
+	}
+	if footState.Players[blueKeeper].KeeperHold != 0 || footState.Ball.Z != engine.BallRadius {
+		t.Fatalf("keeper must NOT pick up teammate foot back-pass in hands, keeperHold=%d ballZ=%d", footState.Players[blueKeeper].KeeperHold, footState.Ball.Z)
+	}
+
+	violState, err := engine.New(engine.DefaultOptions(), 231)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, violState)
+	vk := findRoleIndex(violState, 0, "keeper")
+	vd := violState.Controlled[0]
+	for i := range violState.Players {
+		if i != vk && i != vd {
+			violState.Players[i].X = 35000
+			violState.Players[i].Y = 22000
+		}
+	}
+	violState.Players[vk].X = -49500
+	violState.Players[vk].Y = 0
+	violState.Players[vd].X = -42500
+	violState.Players[vd].Y = 0
+	violState.Players[vd].FacingX = -1000
+	violState.Players[vd].FacingY = 0
+	violState.Ball.Owner = vd
+	violState.Ball.X = -42980
+	violState.Ball.Y = 0
+	violState.Ball.Z = engine.BallRadius
+	vSeq := violState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(violState, 0, engine.Input{Seq: vSeq, MoveX: -1000, MoveY: 0, Buttons: engine.BtnLoft})
+	engine.Advance(violState, violState.Frame+4)
+	_ = engine.QueueInput(violState, 0, engine.Input{Seq: vSeq + 1, MoveX: -1000, MoveY: 0, Buttons: 0})
+	sawBackpassViolation := false
+	for range 55 {
+		engine.Advance(violState, violState.Frame+1)
+		if violState.Phase == "backpass" {
+			sawBackpassViolation = true
+			break
+		}
+	}
+	if !sawBackpassViolation {
+		t.Fatalf("expected back-pass violation when keeper catches aerial foot loft from teammate, phase=%s keeperHold=%d ball=%+v", violState.Phase, violState.Players[vk].KeeperHold, violState.Ball)
+	}
+	engine.Advance(violState, violState.PhaseUntil+1)
+	if violState.Phase != "free_kick" || violState.SetPieceSide != 1 {
+		t.Fatalf("expected opponent indirect free_kick after back-pass violation, phase=%s side=%d", violState.Phase, violState.SetPieceSide)
+	}
+
+	headBackState, err := engine.New(engine.DefaultOptions(), 232)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, headBackState)
+	hk := findRoleIndex(headBackState, 0, "keeper")
+	hd := headBackState.Controlled[0]
+	for i := range headBackState.Players {
+		if i != hk && i != hd {
+			headBackState.Players[i].X = 35000
+			headBackState.Players[i].Y = 22000
+		}
+	}
+	headBackState.Players[hk].X = -49500
+	headBackState.Players[hk].Y = 0
+	headBackState.Players[hd].X = -44000
+	headBackState.Players[hd].Y = 0
+	headBackState.Players[hd].FacingX = -1000
+	headBackState.Players[hd].FacingY = 0
+	headBackState.Ball.Owner = -1
+	headBackState.Ball.LastTouchSide = 1
+	headBackState.Ball.X = -44000
+	headBackState.Ball.Y = 0
+	headBackState.Ball.Z = 2050
+	headBackState.Ball.VX = -20
+	headBackState.Ball.VY = 0
+	headBackState.Ball.VZ = -60
+	hbSeq := headBackState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(headBackState, 0, engine.Input{Seq: hbSeq, MoveX: -1000, MoveY: 0, Buttons: engine.BtnPass})
+	engine.Advance(headBackState, headBackState.Frame+1)
+	_ = engine.QueueInput(headBackState, 0, engine.Input{Seq: hbSeq + 1})
+	caughtLegalHeader := false
+	for range 55 {
+		engine.Advance(headBackState, headBackState.Frame+1)
+		if headBackState.Phase == "backpass" {
+			t.Fatal("teammate HEADER back to own keeper must be legal, not a back-pass violation")
+		}
+		if headBackState.Ball.Owner == hk && headBackState.Players[hk].KeeperHold > 0 {
+			caughtLegalHeader = true
+			break
+		}
+	}
+	if !caughtLegalHeader {
+		t.Fatalf("expected keeper to legally catch & hold teammate header back-pass, owner=%d hold=%d phase=%s ball=%+v", headBackState.Ball.Owner, headBackState.Players[hk].KeeperHold, headBackState.Phase, headBackState.Ball)
+	}
+}
+
+func TestFootballFineKeeperReachParryAndShotScoring(t *testing.T) {
+	closeGoals := 0
+	for i := range 6 {
+		st, err := engine.New(engine.DefaultOptions(), uint64(240+i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stepToPlay(t, st)
+		shooter := st.Controlled[0]
+		rk := findRoleIndex(st, 1, "keeper")
+		for p := range st.Players {
+			if p == shooter {
+				st.Players[p].X = 39500
+				st.Players[p].Y = -3200 + (i%2)*6400
+				st.Players[p].FacingX = 1000
+				st.Players[p].FacingY = 0
+			} else if p == rk {
+				st.Players[p].X = 50200
+				st.Players[p].Y = 0
+			} else {
+				st.Players[p].X = -45000
+				st.Players[p].Y = -28000
+			}
+		}
+		st.Ball.Owner = shooter
+		st.Ball.X = st.Players[shooter].X + engine.DribbleOffset
+		st.Ball.Y = st.Players[shooter].Y
+		aimY := 1000
+		if st.Players[shooter].Y > 0 {
+			aimY = -1000
+		}
+		seq := st.Inputs[0].ReceivedSeq + 1
+		_ = engine.QueueInput(st, 0, engine.Input{Seq: seq, MoveX: 1000, MoveY: aimY, Buttons: engine.BtnShoot})
+		for range 26 {
+			engine.Advance(st, st.Frame+1)
+		}
+		_ = engine.QueueInput(st, 0, engine.Input{Seq: seq + 1, MoveX: 1000, MoveY: aimY, Buttons: 0})
+		for range 60 {
+			engine.Advance(st, st.Frame+1)
+			if st.Score[0] > 0 || st.Stats[1].Saves > 0 || st.Phase != "play" {
+				break
+			}
+		}
+		if st.Score[0] > 0 {
+			closeGoals++
+		} else {
+			t.Logf("close shot %d missed: phase=%s saves=%d ball=%+v shooter=(%d,%d) keeper=(%d,%d,act=%s)", i, st.Phase, st.Stats[1].Saves, st.Ball, st.Players[shooter].X, st.Players[shooter].Y, st.Players[rk].X, st.Players[rk].Y, st.Players[rk].Action)
+		}
+	}
+	if closeGoals < 4 {
+		t.Fatalf("close-range far-corner finishes should score reliably against normal keeper, got %d/6", closeGoals)
+	}
+
+	edgeLongGoals := 0
+	for i := range 6 {
+		st, err := engine.New(engine.DefaultOptions(), uint64(250+i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stepToPlay(t, st)
+		shooter := st.Controlled[0]
+		rk := findRoleIndex(st, 1, "keeper")
+		for p := range st.Players {
+			if p == shooter {
+				st.Players[p].X = 31000
+				st.Players[p].Y = -4500 + (i%2)*9000
+				st.Players[p].FacingX = 1000
+				st.Players[p].FacingY = 0
+			} else if p == rk {
+				st.Players[p].X = 50200
+				st.Players[p].Y = 0
+			} else {
+				st.Players[p].X = -45000
+				st.Players[p].Y = -28000
+			}
+		}
+		st.Ball.Owner = shooter
+		st.Ball.X = st.Players[shooter].X + engine.DribbleOffset
+		st.Ball.Y = st.Players[shooter].Y
+		aimY := 1000
+		if st.Players[shooter].Y > 0 {
+			aimY = -1000
+		}
+		seq := st.Inputs[0].ReceivedSeq + 1
+		_ = engine.QueueInput(st, 0, engine.Input{Seq: seq, MoveX: 1000, MoveY: aimY, Buttons: engine.BtnShoot})
+		for range 36 {
+			engine.Advance(st, st.Frame+1)
+		}
+		_ = engine.QueueInput(st, 0, engine.Input{Seq: seq + 1, MoveX: 1000, MoveY: aimY, Buttons: 0})
+		for range 75 {
+			engine.Advance(st, st.Frame+1)
+			if st.Score[0] > 0 || st.Stats[1].Saves > 0 || st.Phase != "play" {
+				break
+			}
+		}
+		if st.Score[0] > 0 {
+			edgeLongGoals++
+		}
+	}
+	if edgeLongGoals < 2 {
+		t.Fatalf("edge-of-box corner long shots should beat normal keeper meaningfully, got %d/6", edgeLongGoals)
+	}
+
+	parryState, err := engine.New(engine.DefaultOptions(), 260)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, parryState)
+	pk := findRoleIndex(parryState, 1, "keeper")
+	for p := range parryState.Players {
+		if p == pk {
+			parryState.Players[p].X = 50200
+			parryState.Players[p].Y = 0
+		} else {
+			parryState.Players[p].X = -45000
+			parryState.Players[p].Y = -28000
+		}
+	}
+	parryState.Ball.Owner = -1
+	parryState.Ball.LastTouchSide = 0
+	parryState.Ball.X = 32000
+	parryState.Ball.Y = 2150
+	parryState.Ball.Z = 800
+	parryState.Ball.VX = 920
+	parryState.Ball.VY = 0
+	parryState.Ball.VZ = 30
+	for range 32 {
+		engine.Advance(parryState, parryState.Frame+1)
+		if parryState.Stats[1].Saves > 0 {
+			if parryState.Ball.Owner == pk || parryState.Players[pk].KeeperHold > 0 {
+				t.Fatalf("diving far-corner save must PARRY/deflect ball, NOT cleanly catch & hug it, owner=%d hold=%d", parryState.Ball.Owner, parryState.Players[pk].KeeperHold)
+			}
+			break
+		}
+	}
+	if parryState.Stats[1].Saves == 0 {
+		t.Fatalf("expected keeper diving parry save on reachable 21.5m corner shot, score=%v ball=%+v", parryState.Score, parryState.Ball)
+	}
+}
+
+func TestFootballOffsideRuleAndHighDefensiveLine(t *testing.T) {
+	lineState, err := engine.New(engine.DefaultOptions(), 270)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, lineState)
+	carrier := lineState.Controlled[0]
+	lineState.Players[carrier].X = -12000
+	lineState.Players[carrier].Y = 0
+	lineState.Ball.Owner = carrier
+	lineState.Ball.X = -11520
+	lineState.Ball.Y = 0
+	engine.Advance(lineState, lineState.Frame+90)
+	redDefSumX := 0
+	redDefCount := 0
+	for _, p := range lineState.Players {
+		if p.Side == 1 && p.Role == "defender" {
+			redDefSumX += p.X
+			redDefCount++
+		}
+	}
+	avgDefX := redDefSumX / max(redDefCount, 1)
+	if avgDefX > 25000 {
+		t.Fatalf("defensive line should push up toward midfield when ball is in opponent half instead of retreating to box, avgDefX=%d", avgDefX)
+	}
+
+	offState, err := engine.New(engine.DefaultOptions(), 271)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, offState)
+	passer := 4
+	offsideStriker := 0
+	offState.Controlled[0] = passer
+	for i := range offState.Players {
+		p := &offState.Players[i]
+		if i == passer {
+			p.X = 12000
+			p.Y = 0
+			p.FacingX = 1000
+			p.FacingY = 0
+		} else if i == offsideStriker {
+			p.X = 33000
+			p.Y = 0
+			p.VX = 0
+			p.VY = 0
+		} else if p.Side == 1 && p.Role != "keeper" {
+			p.X = 25000
+			p.Y = 12000
+		} else if p.Role != "keeper" {
+			p.X = -25000
+			p.Y = -20000
+		}
+	}
+	offState.Ball.Owner = passer
+	offState.Ball.X = 12480
+	offState.Ball.Y = 0
+	seq := offState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(offState, 0, engine.Input{Seq: seq, MoveX: 1000, MoveY: 0, Buttons: engine.BtnPass})
+	engine.Advance(offState, offState.Frame+1)
+	_ = engine.QueueInput(offState, 0, engine.Input{Seq: seq + 1})
+	calledOffside := false
+	for range 65 {
+		engine.Advance(offState, offState.Frame+1)
+		if offState.Phase == "offside" {
+			calledOffside = true
+			break
+		}
+	}
+	if !calledOffside {
+		t.Fatalf("expected offside phase when offside striker receives pass behind last defender, phase=%s ball=%+v", offState.Phase, offState.Ball)
+	}
+	if offState.Stats[0].Fouls != 0 || offState.Stats[0].YellowCards != 0 {
+		t.Fatalf("offside must not record foul or card, stats=%+v", offState.Stats[0])
+	}
+	engine.Advance(offState, offState.PhaseUntil+1)
+	if offState.Phase != "free_kick" || offState.SetPieceSide != 1 {
+		t.Fatalf("expected defending free_kick after offside, phase=%s side=%d", offState.Phase, offState.SetPieceSide)
+	}
+
+	onState, err := engine.New(engine.DefaultOptions(), 272)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, onState)
+	onPasser := 4
+	onStriker := 0
+	onState.Controlled[0] = onPasser
+	for i := range onState.Players {
+		p := &onState.Players[i]
+		if i == onPasser {
+			p.X = 12000
+			p.Y = 0
+			p.FacingX = 1000
+			p.FacingY = 0
+		} else if i == onStriker {
+			p.X = 23000
+			p.Y = 0
+			p.VX = 0
+			p.VY = 0
+		} else if p.Side == 1 && p.Role != "keeper" {
+			p.X = 25000
+			p.Y = 12000
+		} else if p.Role != "keeper" {
+			p.X = -25000
+			p.Y = -20000
+		}
+	}
+	onState.Ball.Owner = onPasser
+	onState.Ball.X = 12480
+	onState.Ball.Y = 0
+	oSeq := onState.Inputs[0].ReceivedSeq + 1
+	_ = engine.QueueInput(onState, 0, engine.Input{Seq: oSeq, MoveX: 1000, MoveY: 0, Buttons: engine.BtnThrough})
+	engine.Advance(onState, onState.Frame+1)
+	_ = engine.QueueInput(onState, 0, engine.Input{Seq: oSeq + 1})
+	receivedOnside := false
+	for range 80 {
+		engine.Advance(onState, onState.Frame+1)
+		if onState.Phase == "offside" {
+			t.Fatal("well-timed onside through ball must NOT be called offside even when runner overtakes defenders after kick")
+		}
+		if onState.Ball.Owner == onStriker {
+			receivedOnside = true
+			break
+		}
+	}
+	if !receivedOnside {
+		t.Fatalf("expected onside striker to receive through ball cleanly, ball=%+v", onState.Ball)
+	}
+}
+
+func TestFootballFiveRedCardsForfeitThreeNil(t *testing.T) {
+	st, err := engine.New(engine.DefaultOptions(), 280)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepToPlay(t, st)
+	st.Score = [2]int{1, 2}
+	victim := st.Controlled[0]
+	offender := st.Controlled[1]
+	sentCount := 0
+	for i := range st.Players {
+		if st.Players[i].Side == 1 && st.Players[i].Role != "keeper" && i != offender && sentCount < 4 {
+			st.Players[i].SentOff = true
+			sentCount++
+		}
+	}
+	st.Stats[1].RedCards = 4
+	st.Players[offender].YellowCards = 1
+	st.Players[victim].X = 12000
+	st.Players[victim].Y = 0
+	st.Players[victim].FacingX = 1000
+	st.Players[victim].FacingY = 0
+	st.Ball.Owner = victim
+	st.Ball.X = 12480
+	st.Ball.Y = 0
+	st.Players[offender].X = 11100
+	st.Players[offender].Y = 0
+	st.Players[offender].FacingX = 1000
+	st.Players[offender].FacingY = 0
+	seq1 := st.Inputs[1].ReceivedSeq + 1
+	_ = engine.QueueInput(st, 1, engine.Input{Seq: seq1, MoveX: 1000, Buttons: engine.BtnLoft})
+	engine.Advance(st, st.Frame+10)
+	if st.Phase != "foul" || !st.Players[offender].SentOff {
+		t.Fatalf("expected 5th red card foul phase, phase=%s sentOff=%v", st.Phase, st.Players[offender].SentOff)
+	}
+	engine.Advance(st, st.PhaseUntil+1)
+	if !st.Finished || st.Phase != "finished" {
+		t.Fatalf("5 red cards must immediately end match after card call, finished=%v phase=%s", st.Finished, st.Phase)
+	}
+	if st.Score[0] != 3 || st.Score[1] != 0 {
+		t.Fatalf("5 red cards forfeit must award 3-0 win to opponent, got score=%v", st.Score)
 	}
 }

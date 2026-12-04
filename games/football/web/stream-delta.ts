@@ -50,6 +50,8 @@ const PHASES = [
   "shootout_live",
   "shootout_pause",
   "finished",
+  "offside",
+  "backpass",
 ] as const;
 
 const PLAYER_ACTIONS = [
@@ -63,6 +65,7 @@ const PLAYER_ACTIONS = [
   "fallen",
   "dive",
   "throw_in",
+  "header",
 ] as const;
 
 const REF_ACTIONS = ["idle", "run", "whistle", "card"] as const;
@@ -91,6 +94,9 @@ const EVENT_KINDS = [
   "fulltime",
   "whistle",
   "bounce",
+  "header",
+  "offside",
+  "backpass",
 ] as const;
 
 function fail(): never {

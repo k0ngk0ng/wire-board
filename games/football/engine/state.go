@@ -43,12 +43,19 @@ const (
 	KeeperHoldLimit     = 360
 	FallenTicks         = 50
 	DiveTicks           = 32
+	HeaderTicks         = 24
 	OvertimeSeconds     = 60
 	ControlLockTicks    = 26
 	PassLockTicks       = 10
 	MaxEvents           = 64
 	MaxPendingInputs    = 32
 	StaminaRecoverClear = 200
+	StaminaDrainSprint  = 2
+	StaminaRecoverJog   = 2
+	StaminaRecoverIdle  = 5
+	SwitchBallRadius    = 24000
+	SwitchCycleFrames   = 75
+	FiveRedCardsLimit   = 5
 )
 
 const (
@@ -187,11 +194,22 @@ type State struct {
 	Phase            string         `json:"phase"`
 	PhaseUntil       int64          `json:"phaseUntil"`
 	KickoffSide      int            `json:"kickoffSide"`
+	KickoffPartner   int            `json:"kickoffPartner,omitempty"`
 	SetPieceSide     int            `json:"setPieceSide"`
 	SetPieceX        int            `json:"setPieceX"`
 	SetPieceY        int            `json:"setPieceY"`
 	SetPieceTaker    int            `json:"setPieceTaker"`
 	SetPieceReady    bool           `json:"setPieceReady"`
+	WallPlayers      []int          `json:"wallPlayers,omitempty"`
+	SwitchCycleUntil [2]int64       `json:"switchCycleUntil,omitempty"`
+	LastTouchKind    string         `json:"lastTouchKind,omitempty"`
+	LastShotFrame    int64          `json:"lastShotFrame,omitempty"`
+	OffsideMask      uint32         `json:"offsideMask,omitempty"`
+	OffsideSide      int            `json:"offsideSide,omitempty"`
+	ForfeitSide      int            `json:"forfeitSide,omitempty"`
+	NoOffsideKick    bool           `json:"noOffsideKick,omitempty"`
+	KickoffLaunch    bool           `json:"kickoffLaunch,omitempty"`
+	FreeKickShot     bool           `json:"freeKickShot,omitempty"`
 	FoulSpotX        int            `json:"foulSpotX,omitempty"`
 	FoulSpotY        int            `json:"foulSpotY,omitempty"`
 	FoulSide         int            `json:"foulSide,omitempty"`
@@ -313,19 +331,20 @@ func New(o Options, seed uint64) (*State, error) {
 	effFPS := EffectiveFPS(o)
 	countdown := scaledFrames(CountdownFrames, o.GameSpeed)
 	state := &State{
-		Half:          1,
-		HalfFrames:    int64(o.MatchSeconds) * int64(effFPS) / 2,
-		Phase:         "countdown",
-		PhaseUntil:    countdown,
-		KickoffSide:   0,
-		SetPieceTaker: -1,
-		SetPieceReady: true,
-		AttackDir:     [2]int{1, -1},
-		Options:       o,
-		Players:       players,
-		Events:        []Event{},
-		LastScorer:    -1,
-		Seed:          seed,
+		Half:           1,
+		HalfFrames:     int64(o.MatchSeconds) * int64(effFPS) / 2,
+		Phase:          "countdown",
+		PhaseUntil:     countdown,
+		KickoffSide:    0,
+		KickoffPartner: -1,
+		SetPieceTaker:  -1,
+		SetPieceReady:  true,
+		AttackDir:      [2]int{1, -1},
+		Options:        o,
+		Players:        players,
+		Events:         []Event{},
+		LastScorer:     -1,
+		Seed:           seed,
 	}
 	state.setupKickoff(0, "countdown", countdown)
 	return state, nil
@@ -359,6 +378,59 @@ func activeOutfieldCount(s *State, side int) int {
 	return count
 }
 
+func sentOffCount(s *State, side int) int {
+	count := 0
+	for i := range s.Players {
+		if s.Players[i].Side == side && s.Players[i].SentOff {
+			count++
+		}
+	}
+	return count
+}
+
+func isWallPlayer(s *State, id int) bool {
+	return slices.Contains(s.WallPlayers, id)
+}
+
+func offsideThresholdForSide(s *State, attSide int) int {
+	dir := s.AttackDir[attSide]
+	top1 := -PitchHalfX - 10000
+	top2 := -PitchHalfX - 10000
+	for i := range s.Players {
+		p := &s.Players[i]
+		if p.Side == attSide || p.SentOff {
+			continue
+		}
+		v := p.X * dir
+		if v >= top1 {
+			top2 = top1
+			top1 = v
+		} else if v > top2 {
+			top2 = v
+		}
+	}
+	thresh := 0
+	if top2 > thresh {
+		thresh = top2
+	}
+	ballAlong := s.Ball.X * dir
+	if ballAlong > thresh {
+		thresh = ballAlong
+	}
+	return thresh
+}
+
+func isPlayerOffsidePos(s *State, p *Player, attSide int) bool {
+	if p.Side != attSide || p.Role == "keeper" || p.SentOff {
+		return false
+	}
+	return p.X*s.AttackDir[attSide] > offsideThresholdForSide(s, attSide)+250
+}
+
+func isProhibitedBackpass(kind string) bool {
+	return kind == "pass" || kind == "through" || kind == "loft" || kind == "shot" || kind == "tackle" || kind == "throw_in"
+}
+
 func (s *State) setupKickoff(kickoffSide int, phase string, until int64) {
 	s.Phase = phase
 	s.PhaseUntil = until
@@ -366,10 +438,14 @@ func (s *State) setupKickoff(kickoffSide int, phase string, until int64) {
 	s.SetPieceSide = kickoffSide
 	s.SetPieceX = 0
 	s.SetPieceY = 0
+	s.WallPlayers = nil
+	s.OffsideMask = 0
+	s.LastTouchKind = ""
 	s.FoulActor = -1
 	s.FoulCard = ""
 	s.FoulIsPenalty = false
 	firstOutfield := [2]int{-1, -1}
+	partnerID := -1
 	for i := range s.Players {
 		p := &s.Players[i]
 		dir := s.AttackDir[p.Side]
@@ -394,19 +470,41 @@ func (s *State) setupKickoff(kickoffSide int, phase string, until int64) {
 		p.Y = p.HomeY * dir
 		if p.Role != "keeper" && firstOutfield[p.Side] == -1 {
 			firstOutfield[p.Side] = p.ID
+		} else if p.Side == kickoffSide && p.Role != "keeper" && p.ID != firstOutfield[kickoffSide] {
+			if partnerID == -1 || (p.Role == "midfielder" && s.Players[partnerID].Role != "midfielder") {
+				partnerID = p.ID
+			}
 		}
 	}
 	s.Controlled = firstOutfield
 	takerID := firstOutfield[kickoffSide]
 	s.SetPieceTaker = takerID
+	s.KickoffPartner = partnerID
 	s.SetPieceReady = true
+	dir := s.AttackDir[kickoffSide]
 	if takerID >= 0 {
 		taker := &s.Players[takerID]
-		dir := s.AttackDir[kickoffSide]
 		taker.X = -dir * DribbleOffset
-		taker.Y = 0
-		taker.FacingX = dir * 1000
-		taker.FacingY = 0
+		taker.Y = -320
+		taker.FacingX = -dir * 707
+		taker.FacingY = 707
+	}
+	if partnerID >= 0 {
+		partner := &s.Players[partnerID]
+		partner.X = -dir * 2600
+		partner.Y = 1800
+		if takerID >= 0 {
+			fx, fy := scaledVector(partner.X-s.Players[takerID].X, partner.Y-s.Players[takerID].Y, 1000)
+			if fx != 0 || fy != 0 {
+				s.Players[takerID].FacingX = fx
+				s.Players[takerID].FacingY = fy
+			}
+			pfx, pfy := scaledVector(s.Players[takerID].X-partner.X, s.Players[takerID].Y-partner.Y, 1000)
+			if pfx != 0 || pfy != 0 {
+				partner.FacingX = pfx
+				partner.FacingY = pfy
+			}
+		}
 	}
 	for i := range s.Players {
 		p := &s.Players[i]
@@ -509,6 +607,9 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 	s.SetPieceSide = side
 	s.SetPieceX = spotX
 	s.SetPieceY = spotY
+	s.WallPlayers = nil
+	s.OffsideMask = 0
+	s.LastTouchKind = ""
 	s.FoulActor = -1
 	s.FoulCard = ""
 	s.FoulIsPenalty = phase == "penalty"
@@ -589,10 +690,9 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 
 	s.SetPieceReady = true
 	s.PhaseUntil = s.Frame + scaledFrames(SetPieceAuto, s.Options.GameSpeed)
-	wallCount := 0
-	goalX := s.AttackDir[side] * PitchHalfX
-	needWall := phase == "free_kick" && distSq(spotX, spotY, goalX, 0) < int64(34000)*int64(34000)
-	wallDirX, wallDirY := scaledVector(goalX-spotX, -spotY, 1000)
+	attDir := s.AttackDir[side]
+	goalX := attDir * PitchHalfX
+	distToGoal := int(isqrt(distSq(spotX, spotY, goalX, 0)))
 
 	for i := range s.Players {
 		p := &s.Players[i]
@@ -617,20 +717,28 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 			if phase == "penalty" && p.Side != side {
 				p.X = -dir * (PitchHalfX - 450)
 				p.Y = 0
-				p.FacingX = dir * 1000
-				p.FacingY = 0
+			} else if phase == "free_kick" && p.Side != side && distToGoal <= 36000 {
+				p.X = -dir * (PitchHalfX - 1800)
+				shiftY := -1200
+				if spotY < 0 {
+					shiftY = 1200
+				}
+				if absInt(spotY) < 4000 {
+					shiftY = 0
+				}
+				p.Y = clampInt(shiftY, -GoalHalfY+700, GoalHalfY-700)
 			} else {
 				p.X = -dir * 49800
 				p.Y = 0
-				p.FacingX = dir * 1000
-				p.FacingY = 0
 			}
+			p.FacingX = dir * 1000
+			p.FacingY = 0
 			continue
 		}
 		if phase == "penalty" {
-			edgeX := s.AttackDir[side] * (PitchHalfX - PenaltyBoxDepth - 2400)
+			edgeX := attDir * (PitchHalfX - PenaltyBoxDepth - 2400)
 			if p.Side == side {
-				p.X = edgeX - s.AttackDir[side]*1500
+				p.X = edgeX - attDir*1500
 			} else {
 				p.X = edgeX
 			}
@@ -642,46 +750,209 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 					p.Y = 7200 + (p.ID%3)*2200
 				}
 			}
-			p.FacingX = s.AttackDir[side] * 1000
+			p.FacingX = attDir * 1000
 			p.FacingY = 0
 		} else if phase == "goal_kick" {
 			dir := s.AttackDir[p.Side]
-			p.X = p.HomeX * dir
-			p.Y = p.HomeY * dir
-			if p.Side != side {
-				ownBoxEdge := -s.AttackDir[side] * (PitchHalfX - PenaltyBoxDepth - 1800)
-				if s.AttackDir[side] > 0 && p.X < ownBoxEdge {
+			if p.Side == side {
+				switch p.Role {
+				case "defender":
+					p.X = -dir * 33500
+					p.Y = clampInt(p.HomeY*dir, -22000, 22000)
+				case "midfielder":
+					p.X = -dir * 12000
+					p.Y = clampInt(p.HomeY*dir*12/10, -18000, 18000)
+				case "winger":
+					p.X = dir * 4500
+					p.Y = clampInt(p.HomeY*dir, -20000, 20000)
+				default:
+					p.X = dir * 9500
+					p.Y = 0
+				}
+			} else {
+				switch p.Role {
+				case "forward":
+					p.X = -attDir * 29000
+					p.Y = 0
+				case "winger":
+					p.X = -attDir * 24000
+					p.Y = clampInt(p.HomeY*dir, -19000, 19000)
+				case "midfielder":
+					p.X = attDir * 4000
+					p.Y = clampInt(p.HomeY*dir*12/10, -17000, 17000)
+				default:
+					p.X = attDir * 17500
+					p.Y = clampInt(p.HomeY*dir, -20000, 20000)
+				}
+				ownBoxEdge := -attDir * (PitchHalfX - PenaltyBoxDepth - 2200)
+				if attDir > 0 && p.X < ownBoxEdge {
 					p.X = ownBoxEdge
-				} else if s.AttackDir[side] < 0 && p.X > ownBoxEdge {
+				} else if attDir < 0 && p.X > ownBoxEdge {
 					p.X = ownBoxEdge
 				}
 			}
-		} else if phase == "free_kick" {
-			if needWall && p.Side != side && wallCount < 3 {
-				perpX := -wallDirY
-				perpY := wallDirX
-				offset := (wallCount - 1) * 900
-				p.X = clampInt(spotX+wallDirX*9400/1000+perpX*offset/1000, -PitchHalfX+2000, PitchHalfX-2000)
-				p.Y = clampInt(spotY+wallDirY*9400/1000+perpY*offset/1000, -PitchHalfY+2000, PitchHalfY-2000)
-				p.FacingX = -wallDirX
-				p.FacingY = -wallDirY
-				wallCount++
+			p.FacingX = dir * 1000
+			p.FacingY = 0
+		}
+	}
+
+	if phase == "free_kick" {
+		wallSize := 0
+		if distToGoal <= 21000 && absInt(spotY) <= 8500 {
+			wallSize = 5
+		} else if distToGoal <= 26000 && absInt(spotY) <= 16000 {
+			wallSize = 4
+		} else if distToGoal <= 35000 {
+			wallSize = 3
+		} else if distToGoal <= 42000 {
+			wallSize = 2
+		}
+		wallDirX, wallDirY := scaledVector(goalX-spotX, -spotY, 1000)
+		if wallDirX == 0 && wallDirY == 0 {
+			wallDirX = attDir * 1000
+		}
+		perpX := -wallDirY
+		perpY := wallDirX
+
+		type cand struct {
+			id   int
+			prio int
+			d2   int64
+		}
+		defCands := make([]cand, 0, 10)
+		for i := range s.Players {
+			p := &s.Players[i]
+			if p.Side == side || p.Role == "keeper" || p.SentOff {
 				continue
 			}
-			dx := p.X - spotX
-			dy := p.Y - spotY
-			d2 := distSq(p.X, p.Y, spotX, spotY)
-			minDist := 9400
-			if p.Side == side {
-				minDist = 4200
+			prio := 2
+			if p.Role == "defender" {
+				prio = 0
+			} else if p.Role == "midfielder" {
+				prio = 1
 			}
-			if d2 < int64(minDist)*int64(minDist) {
-				nx, ny := scaledVector(dx, dy, 1000)
-				if nx == 0 && ny == 0 {
-					nx = s.AttackDir[side] * 1000
+			defCands = append(defCands, cand{id: i, prio: prio, d2: distSq(p.X, p.Y, spotX, spotY)})
+		}
+		for i := 0; i < len(defCands); i++ {
+			for j := i + 1; j < len(defCands); j++ {
+				if defCands[j].prio < defCands[i].prio || (defCands[j].prio == defCands[i].prio && defCands[j].d2 < defCands[i].d2) {
+					defCands[i], defCands[j] = defCands[j], defCands[i]
 				}
-				p.X = clampInt(spotX+nx*minDist/1000, -PitchHalfX+1500, PitchHalfX-1500)
-				p.Y = clampInt(spotY+ny*minDist/1000, -PitchHalfY+1500, PitchHalfY-1500)
+			}
+		}
+		if wallSize > len(defCands) {
+			wallSize = len(defCands)
+		}
+		wallDist := 9250
+		if distToGoal < 10500 {
+			wallDist = max(2200, distToGoal-1100)
+		}
+		wallIDs := make([]int, 0, wallSize)
+		for idx := 0; idx < wallSize; idx++ {
+			id := defCands[idx].id
+			wallIDs = append(wallIDs, id)
+			p := &s.Players[id]
+			offset := (idx*2 - (wallSize - 1)) * 370
+			p.X = clampInt(spotX+wallDirX*wallDist/1000+perpX*offset/1000, -PitchHalfX+1100, PitchHalfX-1100)
+			p.Y = clampInt(spotY+wallDirY*wallDist/1000+perpY*offset/1000, -PitchHalfY+1500, PitchHalfY-1500)
+			p.FacingX = -wallDirX
+			p.FacingY = -wallDirY
+		}
+		s.WallPlayers = wallIDs
+
+		defLineX := goalX - attDir*13500
+		if distToGoal > 44000 {
+			defLineX = clampInt(spotX+attDir*15500, -PitchHalfX+12000, PitchHalfX-12000)
+		} else if distToGoal <= 18000 {
+			defLineX = goalX - attDir*9000
+		}
+		defMarkY := []int{-11500, -4200, 4200, 11500, -17000, 17000, 0}
+		defIdx := 0
+		for _, c := range defCands[wallSize:] {
+			p := &s.Players[c.id]
+			my := defMarkY[defIdx%len(defMarkY)]
+			mx := defLineX
+			if p.Role == "forward" || p.Role == "winger" {
+				mx = clampInt(defLineX-attDir*13000, -PitchHalfX+9000, PitchHalfX-9000)
+			}
+			p.X = clampInt(mx, -PitchHalfX+2500, PitchHalfX-2500)
+			p.Y = clampInt(my, -PitchHalfY+2500, PitchHalfY-2500)
+			if distSq(p.X, p.Y, spotX, spotY) < int64(9400)*int64(9400) {
+				nx, ny := scaledVector(p.X-spotX, p.Y-spotY, 1000)
+				if nx == 0 && ny == 0 {
+					nx = attDir * 1000
+				}
+				p.X = clampInt(spotX+nx*9500/1000, -PitchHalfX+1800, PitchHalfX-1800)
+				p.Y = clampInt(spotY+ny*9500/1000, -PitchHalfY+1800, PitchHalfY-1800)
+			}
+			fx, fy := scaledVector(spotX-p.X, spotY-p.Y, 1000)
+			if fx != 0 || fy != 0 {
+				p.FacingX = fx
+				p.FacingY = fy
+			}
+			defIdx++
+		}
+
+		attSlotY := []int{-11000, -3600, 3600, 11000, 0}
+		attBoxX := defLineX - attDir*1200
+		shortPlaced := false
+		attPushCount := 0
+		backCount := 0
+		for i := range s.Players {
+			p := &s.Players[i]
+			if p.Side != side || i == takerID || p.Role == "keeper" || p.SentOff {
+				continue
+			}
+			if distToGoal <= 44000 {
+				if !shortPlaced && p.Role == "midfielder" {
+					sideSign := -1
+					if spotY < 0 {
+						sideSign = 1
+					}
+					p.X = clampInt(spotX-attDir*2400, -PitchHalfX+4000, PitchHalfX-4000)
+					p.Y = clampInt(spotY+sideSign*7200, -PitchHalfY+3500, PitchHalfY-3500)
+					shortPlaced = true
+				} else if p.Role == "forward" || p.Role == "winger" || (p.Role == "midfielder" && attPushCount < 5) {
+					slotY := attSlotY[attPushCount%len(attSlotY)]
+					depthJitter := (attPushCount % 2) * 2400
+					p.X = clampInt(attBoxX-attDir*depthJitter, -PitchHalfX+4500, PitchHalfX-4500)
+					p.Y = clampInt(slotY, -PitchHalfY+4000, PitchHalfY-4000)
+					attPushCount++
+				} else {
+					backY := -14000 + backCount*9500
+					p.X = clampInt(spotX-attDir*13500, -PitchHalfX+8500, PitchHalfX-8500)
+					p.Y = clampInt(backY, -PitchHalfY+4500, PitchHalfY-4500)
+					backCount++
+				}
+			} else {
+				if (p.Role == "midfielder" || p.Role == "winger") && attPushCount < 2 {
+					sideSign := -1
+					if attPushCount == 1 {
+						sideSign = 1
+					}
+					p.X = clampInt(spotX+attDir*10500, -PitchHalfX+6000, PitchHalfX-6000)
+					p.Y = clampInt(spotY+sideSign*7800, -PitchHalfY+4000, PitchHalfY-4000)
+					attPushCount++
+				} else if p.Role == "forward" || p.Role == "winger" {
+					p.X = clampInt(attDir*6000, -PitchHalfX+8000, PitchHalfX-8000)
+					p.Y = clampInt(p.HomeY*attDir, -20000, 20000)
+				} else {
+					p.X = clampInt(spotX-attDir*8500, -PitchHalfX+8500, PitchHalfX-8500)
+					p.Y = clampInt(p.HomeY*attDir, -20000, 20000)
+				}
+			}
+			if distSq(p.X, p.Y, spotX, spotY) < int64(4400)*int64(4400) {
+				nx, ny := scaledVector(p.X-spotX, p.Y-spotY, 1000)
+				if nx == 0 && ny == 0 {
+					nx = attDir * 1000
+				}
+				p.X = clampInt(spotX+nx*4600/1000, -PitchHalfX+2500, PitchHalfX-2500)
+				p.Y = clampInt(spotY+ny*4600/1000, -PitchHalfY+2500, PitchHalfY-2500)
+			}
+			fx, fy := scaledVector(goalX-p.X, -p.Y, 1000)
+			if fx != 0 || fy != 0 {
+				p.FacingX = fx
+				p.FacingY = fy
 			}
 		}
 	}
@@ -697,10 +968,29 @@ func (s *State) setupSetPiece(phase string, side, spotX, spotY int) {
 		if defKeeper := findKeeperID(s, 1-side); defKeeper >= 0 {
 			s.Controlled[1-side] = defKeeper
 		}
+	} else if phase == "free_kick" {
+		bestNonWall := -1
+		bestDist := int64(1 << 62)
+		for i := range s.Players {
+			p := &s.Players[i]
+			if p.Side != 1-side || p.Role == "keeper" || p.SentOff || isWallPlayer(s, i) {
+				continue
+			}
+			d := distSq(p.X, p.Y, spotX, spotY)
+			if d < bestDist {
+				bestDist = d
+				bestNonWall = i
+			}
+		}
+		if bestNonWall >= 0 {
+			s.Controlled[1-side] = bestNonWall
+		} else {
+			switchPlayer(s, 1-side, true, 0, 0)
+		}
 	} else {
 		switchPlayer(s, 1-side, true, 0, 0)
 	}
-	s.Referee.X = clampInt(spotX-s.AttackDir[side]*5000, -PitchHalfX+5000, PitchHalfX-5000)
+	s.Referee.X = clampInt(spotX-attDir*5000, -PitchHalfX+5000, PitchHalfX-5000)
 	s.Referee.Y = clampInt(spotY-10500, -PitchHalfY+4000, PitchHalfY-4000)
 	rfx, rfy := scaledVector(spotX-s.Referee.X, spotY-s.Referee.Y, 1000)
 	if rfx != 0 || rfy != 0 {

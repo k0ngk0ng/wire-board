@@ -1,4 +1,4 @@
-import { BTN_PASS, BTN_SHOOT, BTN_SPRINT, NEUTRAL_INPUT } from "./input.ts";
+import { BTN_LOFT, BTN_PASS, BTN_SHOOT, BTN_SPRINT, NEUTRAL_INPUT } from "./input.ts";
 import type { GameInput, MatchEvent, PlayerState, View } from "./types.ts";
 
 const FPS = 60;
@@ -19,6 +19,9 @@ const CHARGE_SPEED = 45;
 const MAX_CHARGE = 60;
 const MAX_STAMINA = 1000;
 const STAMINA_RECOVER_CLEAR = 200;
+const STAMINA_DRAIN_SPRINT = 2;
+const STAMINA_RECOVER_JOG = 2;
+const STAMINA_RECOVER_IDLE = 5;
 const MAX_PREDICT_FRAMES = 18;
 
 type PendingEntry = {
@@ -187,7 +190,6 @@ export class FootballPredictor {
       seat >= 0 &&
       seat < 2 &&
       (base.phase === "play" ||
-        (base.phase === "kickoff" && base.kickoffSide === seat) ||
         (base.phase === "penalty" && base.setPieceSide !== seat) ||
         shootoutDefending);
 
@@ -213,21 +215,26 @@ export class FootballPredictor {
             activeInput = NEUTRAL_INPUT;
           } else {
             const hasBall = ball.owner === local.id;
-            const keeperHolding = local.role === "keeper" && hasBall;
+            const keeperHolding = local.role === "keeper" && hasBall && local.keeperHold > 0;
             const pressedPass = (activeInput.buttons & BTN_PASS) !== 0 && (prevBtns & BTN_PASS) === 0;
             const pressedShoot = (activeInput.buttons & BTN_SHOOT) !== 0 && (prevBtns & BTN_SHOOT) === 0;
-            if (!keeperHolding) {
-              if (local.actionTick < 0 && local.action === "shot" && pressedPass) {
-                local.charge = 0;
-                local.action = "idle";
-                local.actionTick = 0;
-              } else if (hasBall && (pressedShoot || (local.actionTick < 0 && (activeInput.buttons & BTN_SHOOT) !== 0))) {
-                local.action = "shot";
-                local.actionTick = -1;
-                if (local.charge < MAX_CHARGE) local.charge += 1;
-              } else if (local.actionTick < 0 && (activeInput.buttons & BTN_SHOOT) === 0) {
-                local.actionTick = 1;
-              }
+            const pressedLoft = (activeInput.buttons & BTN_LOFT) !== 0 && (prevBtns & BTN_LOFT) === 0;
+            if (local.actionTick < 0 && (local.action === "shot" || local.action === "loft") && pressedPass) {
+              local.charge = 0;
+              local.action = "idle";
+              local.actionTick = 0;
+            } else if (!keeperHolding && hasBall && (pressedShoot || (local.actionTick < 0 && local.action === "shot" && (activeInput.buttons & BTN_SHOOT) !== 0))) {
+              local.action = "shot";
+              local.actionTick = -1;
+              if (local.charge < MAX_CHARGE) local.charge += 1;
+            } else if (hasBall && (pressedLoft || (keeperHolding && pressedShoot) || (local.actionTick < 0 && local.action === "loft" && (activeInput.buttons & (keeperHolding ? BTN_LOFT | BTN_SHOOT : BTN_LOFT)) !== 0))) {
+              local.action = "loft";
+              local.actionTick = -1;
+              if (local.charge < MAX_CHARGE) local.charge += 1;
+            } else if (local.actionTick < 0 && local.action === "shot" && (activeInput.buttons & BTN_SHOOT) === 0) {
+              local.actionTick = 1;
+            } else if (local.actionTick < 0 && local.action === "loft" && (activeInput.buttons & (keeperHolding ? BTN_LOFT | BTN_SHOOT : BTN_LOFT)) === 0) {
+              local.actionTick = 1;
             }
             let maxSpeed = keeperHolding ? KEEPER_HOLD_SPEED : hasBall ? DRIBBLE_SPEED : OFF_BALL_SPEED;
             const sprintSpeed = keeperHolding ? KEEPER_HOLD_SPEED : hasBall ? DRIBBLE_SPRINT : OFF_BALL_SPRINT;
@@ -256,10 +263,10 @@ export class FootballPredictor {
             let targetSpeed = maxSpeed;
             if (tryingSprint && !local.exhausted && local.stamina > 0) {
               targetSpeed = local.stamina >= 120 ? sprintSpeed : maxSpeed + Math.trunc(((sprintSpeed - maxSpeed) * local.stamina) / 120);
-              local.stamina = clampInt(local.stamina - 5, 0, MAX_STAMINA);
+              local.stamina = clampInt(local.stamina - STAMINA_DRAIN_SPRINT, 0, MAX_STAMINA);
               if (local.stamina === 0) local.exhausted = true;
             } else if (!tryingSprint) {
-              local.stamina = clampInt(local.stamina + (moving ? 1 : 3), 0, MAX_STAMINA);
+              local.stamina = clampInt(local.stamina + (moving ? STAMINA_RECOVER_JOG : STAMINA_RECOVER_IDLE), 0, MAX_STAMINA);
               if (local.exhausted && local.stamina >= STAMINA_RECOVER_CLEAR) {
                 local.exhausted = false;
               }

@@ -295,18 +295,33 @@ func main() {
 
     const mediaBeforePlay = await evaluate(`performance.getEntriesByType('resource').filter(r => /\\.(png|webp|wav|mp3|ogg|flac)$/i.test(r.name)).length`);
     await browser("click", "canvas.fb-canvas");
+    await sendKey("keyDown", "KeyS", "s", 83);
+    await new Promise(r => setTimeout(r, 140));
+    await sendKey("keyUp", "KeyS", "s", 83);
+    await new Promise(r => setTimeout(r, 420));
     await sendKey("keyDown", "ArrowRight", "ArrowRight", 39);
     await sendKey("keyDown", "KeyE", "e", 69);
     await new Promise(r => setTimeout(r, 420));
     await sendKey("keyUp", "KeyE", "e", 69);
     await sendKey("keyDown", "KeyA", "a", 65);
-    await new Promise(r => setTimeout(r, 260));
+    await new Promise(r => setTimeout(r, 220));
+    const chargeBarCheck = await evaluate(`(() => {
+      const chargeEl = document.querySelector('.fb-charge');
+      const stageRect = document.querySelector('.fb-stage')?.getBoundingClientRect();
+      const radarRect = document.querySelector('.fb-radar')?.getBoundingClientRect();
+      const cRect = chargeEl?.getBoundingClientRect();
+      return {
+        visible: Boolean(chargeEl && cRect && cRect.width > 60),
+        text: chargeEl?.textContent?.trim() ?? '',
+        chargeRect: cRect ? { x: Math.round(cRect.x), y: Math.round(cRect.y), bottom: Math.round(cRect.bottom), w: Math.round(cRect.width), h: Math.round(cRect.height) } : null,
+        stageBottom: stageRect ? Math.round(stageRect.bottom) : 0,
+        stageMidY: stageRect ? Math.round(stageRect.top + stageRect.height / 2) : 0,
+        radarRight: radarRect ? Math.round(radarRect.right) : 0,
+      };
+    })()`);
     await sendKey("keyUp", "KeyA", "a", 65);
-    await sendKey("keyDown", "KeyS", "s", 83);
-    await new Promise(r => setTimeout(r, 140));
-    await sendKey("keyUp", "KeyS", "s", 83);
     await sendKey("keyDown", "KeyD", "d", 68);
-    await new Promise(r => setTimeout(r, 120));
+    await new Promise(r => setTimeout(r, 180));
     await sendKey("keyUp", "KeyD", "d", 68);
     await sendKey("keyUp", "ArrowRight", "ArrowRight", 39);
     await new Promise(r => setTimeout(r, 320));
@@ -317,7 +332,10 @@ func main() {
       const sb = document.querySelector('.fb-scoreboard');
       const sbRect = sb?.getBoundingClientRect();
       const sbStyle = sb ? getComputedStyle(sb) : null;
-      const radarRect = document.querySelector('.fb-radar')?.getBoundingClientRect();
+      const radarEl = document.querySelector('.fb-radar');
+      const radarRect = radarEl?.getBoundingClientRect();
+      const radarStyle = radarEl ? getComputedStyle(radarEl) : null;
+      const keysHintCount = document.querySelectorAll('.fb-keys-hint').length;
       const stageRect = document.querySelector('.fb-stage')?.getBoundingClientRect();
       const touchVisible = getComputedStyle(document.querySelector('.fb-touch')).display !== 'none';
       const metrics = canvas?.__footballMetrics;
@@ -333,6 +351,8 @@ func main() {
         scoreboardRect: sbRect ? { x: Math.round(sbRect.x), y: Math.round(sbRect.y), w: Math.round(sbRect.width), h: Math.round(sbRect.height) } : null,
         scoreboardColor: sbStyle ? { color: sbStyle.color, bg: sbStyle.backgroundColor } : null,
         radarRect: radarRect ? { x: Math.round(radarRect.x), y: Math.round(radarRect.y), w: Math.round(radarRect.width), h: Math.round(radarRect.height) } : null,
+        radarOpacity: radarStyle ? Number(radarStyle.opacity) : 1,
+        keysHintCount,
         stageRect: stageRect ? { w: Math.round(stageRect.width), h: Math.round(stageRect.height) } : null,
         touchVisibleOnDesktop: touchVisible,
         frameCount: metrics?.frames?.length ?? 0,
@@ -348,10 +368,17 @@ func main() {
       "desktop-live-play-and-prediction",
       playSnapshot.frameCount > 10 &&
         !playSnapshot.touchVisibleOnDesktop &&
+        playSnapshot.keysHintCount === 0 &&
         playSnapshot.scoreboardRect &&
         playSnapshot.scoreboardRect.w > 120 &&
         playSnapshot.radarRect &&
-        playSnapshot.radarRect.w > 180 &&
+        playSnapshot.radarRect.w >= 116 &&
+        playSnapshot.radarRect.w <= 200 &&
+        playSnapshot.radarOpacity <= 0.75 &&
+        (!chargeBarCheck.visible ||
+          (chargeBarCheck.chargeRect &&
+            chargeBarCheck.chargeRect.y > chargeBarCheck.stageMidY + 80 &&
+            chargeBarCheck.stageBottom - chargeBarCheck.chargeRect.bottom <= 40)) &&
         playSnapshot.frame?.phase === "play" &&
         playSnapshot.frame?.playerCount === 22 &&
         playSnapshot.frame?.staminaBarCount === 22 &&
@@ -361,7 +388,7 @@ func main() {
         playSnapshot.spatialBuffers >= 1 &&
         playSnapshot.spatialDecodedBytes > 0 &&
         playSnapshot.mediaNow === mediaBeforePlay,
-      { ...playSnapshot, mediaBeforePlay },
+      { ...playSnapshot, chargeBarCheck, mediaBeforePlay },
     );
     report.metrics.desktop = playSnapshot;
     const wsDeltaAvg = wsDeltaSizes.length > 0 ? Math.round(wsDeltaSizes.reduce((a, b) => a + b, 0) / wsDeltaSizes.length) : 0;
@@ -429,11 +456,13 @@ func main() {
     recordCheck(
       "rules-modal-matches-game",
       /11v11/.test(rulesText) &&
-        /方向键/.test(rulesText) &&
+        /越位/.test(rulesText) &&
+        /头球/.test(rulesText) &&
+        /回传/.test(rulesText) &&
+        /5 张红牌/.test(rulesText) &&
+        /蓄力/.test(rulesText) &&
         /游戏速度/.test(rulesText) &&
         /点球大战/.test(rulesText) &&
-        /A 蓄力射门/.test(rulesText) &&
-        /D 长传/.test(rulesText) &&
         /切人/.test(rulesText) &&
         /体力/.test(rulesText) &&
         /手抛/.test(rulesText),
