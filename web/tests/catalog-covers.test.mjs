@@ -57,7 +57,9 @@ test("replacement covers register game ownership and matching publication metada
   const external = JSON.parse(
     await readFile(path.join(root, "assets/external-resources.json"), "utf8"),
   );
-  assert.deepEqual(Object.keys(manifest.games).sort(), [...games].sort());
+  assert.deepEqual(Object.keys(manifest.games).sort(), [...games, "redalert"].sort());
+  const original = JSON.parse(await readFile(path.join(root, "games/redalert/build/runtime-manifest.json"), "utf8")).files.cover;
+  assert.deepEqual(manifest.games.redalert, { height: 285, path: "/" + original.file, width: 480 });
   for (const game of games) {
     const cover = manifest.games[game];
     assert.equal(cover.path, `/game-covers/${game}.png`);
