@@ -359,6 +359,8 @@ jobs:
           name: game-${{ matrix.game }}-acceptance
           path: |
             .local/ci/${{ matrix.game }}/
+            .local/redalert/verification/ci/
+            .local/redalert/verification/*/*.json
             .local/pokepath/verification/ci/
             .local/pokepath/verification/native-runtime/*.json
             .local/sanguosha/verification/

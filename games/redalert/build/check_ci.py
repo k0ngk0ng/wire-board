@@ -31,6 +31,7 @@ def main():
             result = subprocess.run(command, cwd=ROOT, env={**environment, **(extra or {})}, stdout=log, stderr=subprocess.STDOUT)
         row['passed'] = result.returncode == 0
         if result.returncode != 0:
+            print((ROOT / row['log']).read_text()[-16000:], flush=True)
             raise ValueError('redalert CI failed: ' + row['log'])
 
     try:
