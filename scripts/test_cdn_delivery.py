@@ -93,7 +93,7 @@ class GeneralMediaDelivery(unittest.TestCase):
   payloads={'snooker/v1/ball.webp':b'RIFF-image','snooker/v1/music.mp3':b'ID3'+bytes(range(128)),
             'rail/v1/map.json':b'{"cities":[]}','other/v1/runtime.js':b'export const ready=true;',
             'other/v1/runtime.wasm':b'\x00asm\x01\x00\x00\x00','other/v1/font.woff2':b'wOF2-font',
-            'other/v1/LICENSE.txt':b'public license','favicon.svg':b'<svg/>'}
+            'other/v1/LICENSE.txt':b'public license','favicon.svg':b'<svg/>','redalert/rules.zip':b'PK\x03\x04opaque verified native rules'}
   for name,body in payloads.items():
    p=self.dist/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(body)
   (self.dist/'game-load-manifest.json').write_text('{}')
@@ -107,6 +107,8 @@ class GeneralMediaDelivery(unittest.TestCase):
   self.assertTrue(by_path['snooker/v1/music.mp3']['requiresRange']);self.assertEqual(by_path['snooker/v1/music.mp3']['encoding'],'')
   self.assertEqual(by_path['rail/v1/map.json']['mime'],'application/json')
   self.assertEqual(by_path['other/v1/runtime.js']['encoding'],'gzip')
+  self.assertEqual(by_path['redalert/rules.zip']['mime'],'application/zip')
+  self.assertEqual(by_path['redalert/rules.zip']['encoding'],'')
  def test_trim_leaves_metadata_and_exact_redirect_inventory_only(self):
   payloads=self.media();rows=cdn.inventory(self.dist,self.base)
   cdn.trim(self.dist,{'passed':True,'files':rows})
