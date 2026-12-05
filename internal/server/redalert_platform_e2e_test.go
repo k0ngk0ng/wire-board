@@ -50,6 +50,22 @@ func TestRedalertAuthenticatedEightSeatStreamE2E(t *testing.T) {
 	defer httpServer.Close()
 	player := newClient(t, httpServer.URL)
 	player.register("红警流验收")
+	code, settings := player.request("GET", "/api/controllers?game=redalert", nil)
+	if code != 200 || len(settings["models"].([]any)) != 1 {
+		t.Fatal("missing original RTS controller model", code, settings)
+	}
+	profile := settings["profiles"].(map[string]any)["game:redalert"].(map[string]any)
+	keys := profile["keyboard"].(map[string]any)
+	if keys["stop"] != "KeyS" || keys["confirm"] != "Enter" || keys["group1"] != "Digit1" {
+		t.Fatal("original RTS defaults differ", keys)
+	}
+	keys["stop"] = "KeyQ"
+	profile["gamepadDevice"] = "standard:RTS Virtual"
+	profile["gamepads"] = map[string]any{"standard:RTS Virtual": map[string]any{"deadzone": json.Number("0.25"), "bindings": settings["models"].([]any)[0].(map[string]any)["standardGamepad"]}}
+	saved := player.post("/api/controllers/game:redalert", profile, 200)
+	if saved["keyboard"].(map[string]any)["stop"] != "KeyQ" {
+		t.Fatal("RTS remapping did not persist")
+	}
 	player.post("/api/rooms", map[string]any{"kind": "redalert", "capacity": 8, "options": map[string]any{"factions": []int{0}}}, 400)
 	factions := []int{1, 0, 1, 0, 0, 1, 0, 1}
 	teams := []int{0, 0, 1, 1, 2, 2, 3, 3}

@@ -183,6 +183,7 @@ func NewModule(factory *engine.WorldFactory) (gameapi.Module, error) {
 	}
 	a := adapter{factory: factory, observations: &observationCache{values: map[string]observedFrame{}}}
 	module := gameapi.Module{ID: "redalert", Name: "红色警戒", MinPlayers: 2, MaxPlayers: 8, DefaultAutoFullscreen: true, Realtime: true, RealtimeDeadlineFrames: true, Configure: configure, Start: a.start, Apply: a.apply, View: a.view, SyncSnapshot: a.sync, StreamView: a.stream, OnTimer: a.timer, Restore: a.restore, Reclaim: a.reclaim, AcceptStale: a.acceptStale, BotAction: func(gameapi.Context, gameapi.Match) (json.RawMessage, error) { return nil, nil }}
+	module.Controls = originalControls()
 	return module, module.Validate()
 }
 

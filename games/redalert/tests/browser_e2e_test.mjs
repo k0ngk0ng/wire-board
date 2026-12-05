@@ -11,7 +11,7 @@ const state = resolve(root, '.local/redalert/browser');
 for (const name of ['sockets', 'profile', 'downloads', 'cache', 'tmp']) mkdirSync(resolve(state, name), { recursive: true });
 const config = resolve(state, 'config.json');
 const initialization = resolve(state, 'network-init.js');
-writeFileSync(initialization, `window.redalertSyncRequests=0;window.redalertSockets=[];const request=window.fetch.bind(window);window.fetch=(...args)=>{const path=String(args[0] instanceof Request?args[0].url:args[0]);if(path.endsWith('/sync'))window.redalertSyncRequests++;return request(...args);};window.WebSocket=new Proxy(window.WebSocket,{construct(target,args){const socket=new target(...args);window.redalertSockets.push(socket);return socket;}});`);
+writeFileSync(initialization, `window.raKeys=[];window.addEventListener('keydown',event=>{window.raKeys.push({code:event.code,ctrl:event.ctrlKey});if(window.raKeys.length>50)window.raKeys.shift();},true);window.redalertSyncRequests=0;window.redalertSockets=[];const request=window.fetch.bind(window);window.fetch=(...args)=>{const path=String(args[0] instanceof Request?args[0].url:args[0]);if(path.endsWith('/sync'))window.redalertSyncRequests++;return request(...args);};window.WebSocket=new Proxy(window.WebSocket,{construct(target,args){const socket=new target(...args);window.redalertSockets.push(socket);return socket;}});`);
 writeFileSync(config, JSON.stringify({ profile: resolve(state, 'profile'), restoreSave: 'never', args: `--disable-breakpad,--disable-crash-reporter,--password-store=basic,--use-mock-keychain,--disk-cache-dir=${resolve(state, 'cache')}` }));
 const environment = { ...process.env, AGENT_BROWSER_INIT_SCRIPTS: initialization, AGENT_BROWSER_SOCKET_DIR: resolve(state, 'sockets'), AGENT_BROWSER_DOWNLOAD_PATH: resolve(state, 'downloads'), AGENT_BROWSER_NO_VERSION_CHECK: '1', TMPDIR: resolve(state, 'tmp') };
 const browser = (args, input) => {
@@ -22,6 +22,21 @@ const browser = (args, input) => {
   return parsed.data;
 };
 const evaluate = script => browser(['eval', '--stdin'], script).result;
+const nativeControlGroup = async () => {
+  const socket = new WebSocket(browser(['get','cdp-url']).cdpUrl);
+  await new Promise((resolve,reject) => {socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
+  let serial = 0;
+  const pending = new Map();
+  socket.addEventListener('message',event => {const result=JSON.parse(String(event.data));const entry=pending.get(result.id);if(entry){pending.delete(result.id);if(result.error)entry.reject(new Error(result.error.message));else entry.resolve(result.result);}});
+  const send = (method,params,sessionId) => new Promise((resolve,reject) => {const id=++serial;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));});
+  try {
+    const targets = await send('Target.getTargets',{});
+    const target = targets.targetInfos.find(target=>target.type==='page'&&target.url.replace(/\/$/,'')===fixture.url);
+    assert.ok(target);
+    const {sessionId} = await send('Target.attachToTarget',{targetId:target.targetId,flatten:true});
+    for (const event of [{type:'rawKeyDown',key:'Control',code:'ControlLeft',windowsVirtualKeyCode:17,modifiers:2},{type:'rawKeyDown',key:'1',code:'Digit1',windowsVirtualKeyCode:49,modifiers:2},{type:'keyUp',key:'1',code:'Digit1',windowsVirtualKeyCode:49,modifiers:2},{type:'keyUp',key:'Control',code:'ControlLeft',windowsVirtualKeyCode:17,modifiers:0}]) await send('Input.dispatchKeyEvent',event,sessionId);
+  } finally {socket.close();}
+};
 try {
   browser(['open', fixture.url]);
   browser(['set', 'viewport', '1280', '800']);
@@ -59,8 +74,17 @@ try {
   browser(['wait', '--fn', "performance.getEntriesByName('redalert-input-to-pixel').length>0"]);
   const latency = evaluate(`performance.getEntriesByName('redalert-input-to-pixel').map(entry=>Math.round(entry.duration))`);
   assert.ok(latency.length > 0 && latency.at(-1) <= 80, `native input latency ${latency.at(-1)}`);
+  browser(['wait','[data-controller-input="redalert"]']);
+  evaluate(`(async()=>{const settings=await(await fetch('/api/controllers?game=redalert')).json();const profile=settings.profiles['game:redalert'];profile.keyboard.stop='KeyQ';const response=await fetch('/api/controllers/game:redalert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(profile)});if(!response.ok)throw new Error('controller save failed');const saved=await response.json();const state=await(await fetch('/api/state')).json();window.dispatchEvent(new CustomEvent('controller-settings-changed',{detail:{userId:state.user.id,model:'game:redalert',profile:saved}}));return true;})()`);
+  const beforeRemap=evaluate(`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r)`);
+  browser(['press','s']);
+  assert.equal(evaluate(`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r)`),beforeRemap);
+  browser(['press','q']);
+  browser(['wait','--fn',`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r>${beforeRemap})`]);
+  browser(['wait','--fn',`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.s>${beforeRemap})`]);
+  browser(['wait','[data-input-enabled="true"][data-selected-count="1"]']);
   const beforeGroups = evaluate(`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r)`);
-  browser(['press', 'Control+1']);
+  await nativeControlGroup();
   browser(['mouse', 'move', '10', '80']);browser(['mouse', 'down', 'right']);browser(['mouse', 'up', 'right']);
   browser(['wait', '[data-selected-count="0"]']);
   browser(['press', '1']);
@@ -68,10 +92,15 @@ try {
   const afterGroups = evaluate(`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r)`);
   assert.equal(afterGroups, beforeGroups, 'local control group selection generated a network command');
   browser(['screenshot', resolve(output, 'selected.png')]);
-  browser(['mouse', 'move', String(Math.round(target.x)), String(Math.round(target.y))]);
-  browser(['mouse', 'down', 'left']);
-  browser(['mouse', 'up', 'left']);
+  browser(['press','Space']);
+  evaluate(`window.raNativeGamepads=navigator.getGamepads.bind(navigator);window.raVirtualPad={id:'RTS Virtual Standard',index:3,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,null,null,window.raVirtualPad]})`);
+  evaluate(`(async()=>{for(let index=0;index<10;index++)await new Promise(resolve=>requestAnimationFrame(resolve));return true;})()`);
+  const beforeVirtualCommand=evaluate(`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r)`);
+  evaluate(`window.raVirtualPad.buttons[0]={pressed:true,touched:true,value:1}`);
   browser(['wait', '[data-redalert-board][data-own-factories="1"]']);
+  evaluate(`window.raVirtualPad.buttons[0]={pressed:false,touched:false,value:0};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:window.raNativeGamepads})`);
+  browser(['wait','--fn',`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.s>${beforeVirtualCommand})`]);
+  assert.equal(evaluate(`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r)`),beforeVirtualCommand+1,'held gamepad confirmation repeated its command');
   browser(['wait', '[aria-label="建造 发电厂"]']);
   browser(['find', 'role', 'button', 'click', '--name', '建造 发电厂']);
   browser(['wait', '[aria-label="放置 发电厂"]']);
@@ -98,6 +127,25 @@ try {
   assert.equal(nativeAudio.preparation.failed, 0);
   assert.ok(nativeAudio.preparation.played.some(entry=>entry.sourceObject));
   assert.ok(nativeAudio.streams.some(stream=>stream.time>0&&stream.decodedBytes>0));
+  browser(['press','b']);
+  browser(['wait','.ra-build:focus']);
+  const productionFocus=evaluate(`document.activeElement.getAttribute('aria-label')`);
+  browser(['press','ArrowDown']);
+  browser(['wait','--fn',`document.activeElement.getAttribute('aria-label')!==${JSON.stringify(productionFocus)}`]);
+  browser(['press','Backspace']);
+  browser(['wait','[data-redalert-stage]:focus']);
+  evaluate(`window.raNativeGamepads=navigator.getGamepads.bind(navigator);window.raVirtualPad={id:'RTS Virtual Standard',index:3,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,null,null,window.raVirtualPad]})`);
+  evaluate(`(async()=>{for(let index=0;index<10;index++)await new Promise(resolve=>requestAnimationFrame(resolve));return true;})()`);
+  const beforeVirtual=evaluate(`Number(document.querySelector('[data-redalert-stage]').dataset.cameraX)`);
+  evaluate(`window.raVirtualPad.axes[0]=-1`);
+  browser(['wait','--fn',`Number(document.querySelector('[data-redalert-stage]').dataset.cameraX)<${beforeVirtual}`]);
+  evaluate(`window.raVirtualPad.axes[0]=0`);
+  evaluate(`(async()=>{for(let index=0;index<4;index++)await new Promise(resolve=>requestAnimationFrame(resolve));return true;})()`);
+  const afterVirtual=evaluate(`Number(document.querySelector('[data-redalert-stage]').dataset.cameraX)`);
+  evaluate(`(async()=>{for(let index=0;index<8;index++)await new Promise(resolve=>requestAnimationFrame(resolve));return true;})()`);
+  assert.equal(evaluate(`Number(document.querySelector('[data-redalert-stage]').dataset.cameraX)`),afterVirtual);
+  evaluate(`Object.defineProperty(navigator,'getGamepads',{configurable:true,value:window.raNativeGamepads})`);
+  browser(['press','Space']);
 
   const beforeChat = evaluate(`({sync:window.redalertSyncRequests,frame:Number(document.querySelector('[data-redalert-stage]').dataset.frame)})`);
   assert.equal(evaluate(`fetch('/api/rooms/'+${JSON.stringify(fixture.room)}+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'原版战场联机验收',nonce:crypto.randomUUID()})}).then(response=>response.status)`),201);
@@ -164,9 +212,9 @@ try {
   assert.equal(spectator.error, '');
   browser(['wait', '--fn', `Number(document.querySelector('[data-redalert-stage]').dataset.frame)>${spectator.frame+3}`]);
   browser(['screenshot', resolve(output, 'observer.png')]);
-  writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed: true, source: 'authenticated platform with original rules and original interface assets', desktop: initial, mobile, roomOptions, originalUI, errorStatus, nativeInputMS: latency, nativeTouchMS:touchLatency, touchEvents, nativeAudio, spectator, reconnect, chatWithoutCheckpoint:true,autoplayReclaim:true,originalBaseDeployment: true, originalPowerConstruction: true, readyMediaRequests: 0, nativeTouchSelectionPanPinchCancel:true,localControlGroupsWithoutNetwork:true }, null, 2)+'\n');
+  writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed: true, source: 'authenticated platform with original rules and original interface assets', desktop: initial, mobile, roomOptions, originalUI, errorStatus, nativeInputMS: latency, nativeTouchMS:touchLatency, touchEvents, nativeAudio, spectator, reconnect, controllerRemapping:true,productionNavigation:true,virtualStandardGamepad:{virtual:true,hardwareTested:false,cameraPan:true,baseDeploymentAccepted:true,release:true},chatWithoutCheckpoint:true,autoplayReclaim:true,originalBaseDeployment: true, originalPowerConstruction: true, readyMediaRequests: 0, nativeTouchSelectionPanPinchCancel:true,localControlGroupsWithoutNetwork:true }, null, 2)+'\n');
 } catch (failure) {
-  writeFileSync(resolve(output, 'failure.json'), JSON.stringify({message:String(failure),state:evaluate(`({board:{...document.querySelector('[data-redalert-board]')?.dataset},canvas:{...document.querySelector('[data-redalert-stage]')?.dataset},error:document.querySelector('.ra-error')?.textContent,audio:{prepared:window.redalertAudioEvidence?.prepared.length,failed:window.redalertAudioEvidence?.failed.length,played:window.redalertAudioEvidence?.played},audioElements:[...document.querySelectorAll('audio')].map(media=>({src:media.src.slice(0,40),object:!!media.srcObject,time:media.currentTime,error:media.error?.code,data:{...media.dataset}}))})`)}));
+  writeFileSync(resolve(output, 'failure.json'), JSON.stringify({message:String(failure),state:evaluate(`({board:{...document.querySelector('[data-redalert-board]')?.dataset},canvas:{...document.querySelector('[data-redalert-stage]')?.dataset},error:document.querySelector('.ra-error')?.textContent,keys:window.raKeys,audio:{prepared:window.redalertAudioEvidence?.prepared.length,failed:window.redalertAudioEvidence?.failed.length,played:window.redalertAudioEvidence?.played},audioElements:[...document.querySelectorAll('audio')].map(media=>({src:media.src.slice(0,40),object:!!media.srcObject,time:media.currentTime,error:media.error?.code,data:{...media.dataset}}))})`)}));
   browser(['screenshot', resolve(output, 'failure.png')]);
   throw failure;
 } finally { browser(['close']); writeFileSync(resolve(output, 'stop'), 'stop\n'); }

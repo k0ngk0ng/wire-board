@@ -6,6 +6,7 @@ import { LocalClient, ResyncRequired, readObservation, type NetworkView } from '
 import { Scene, type Camera, type DragBox, type OrderMarker } from './scene';
 import { Art, OriginalSidebar, OriginalText } from './Chrome';
 import { OriginalAudio } from './audio';
+import { useGameController } from '../../../web/src/controllers/use-game-controller';
 import './style.css';
 
 type Drag = { id: number; x: number; y: number; worldX: number; worldY: number; camera: Camera; moved: boolean; selecting: boolean; button: number; started: number; touch: boolean };
@@ -39,6 +40,10 @@ export function Board(props: BoardProps<NetworkView>) {
   const hover = useRef({ x: 0, y: 0 });
   const viewport = useRef({ width: 0, height: 0 });
   const enabled = () => readyRef.current && !client.current?.error && !latest.current.room.loading && !latest.current.room.game?.finished && !latest.current.room.spectating && !latest.current.room.seats[latest.current.room.you]?.autoPlay && (latest.current.inputWindow ?? 1) > 0;
+  const controllerProcess = useRef<() => void>(() => {}), controllerPrevious = useRef(new Set<string>()), productionNavigation = useRef(false);
+  const activate = useRef<(world: {x: number; y: number}) => void>(() => {});
+  const keyboardAim = useRef(false);
+  const controller = useGameController({ gameId: 'redalert', userId: props.room.seats[props.room.you]?.id ?? '', scope: `${props.room.id}:${props.data.e}:${props.room.you}`, root, enabled, menu: () => productionNavigation.current ? root.current?.querySelector<HTMLElement>('.ra-sidebar') ?? null : null, menuActions: { production: 'cancel', up: 'navUp', down: 'navDown', left: 'navLeft', right: 'navRight' }, captureMappedModifiers: enabled, changed: () => controllerProcess.current(), error: setError });
 
   const clamp = () => { const rect = canvas.current?.getBoundingClientRect(); if (rect && scene.current) camera.current = scene.current.clamp(camera.current, Math.round(rect.width), Math.round(rect.height)); };
   const home = () => { const state = current.current, rect = canvas.current?.getBoundingClientRect(); if (!state || !rect) return; const base = state.objects.find(object => object.owner === perspective() + 12 && (object.name === 'FACT' || object.name === 'MCV')); if (!base) return; camera.current.x = base.centerX - Math.floor(rect.width * 500 / camera.current.zoom); camera.current.y = base.centerY - Math.floor(rect.height * 500 / camera.current.zoom); clamp(); };
@@ -106,6 +111,7 @@ export function Board(props: BoardProps<NetworkView>) {
     const tick = (now: number) => {
       if (!active) return;
       try {
+        controllerProcess.current();
         const state = client.current, painter = scene.current, stage = canvas.current;
         if (state) { if (latest.current.room.loading) state.resetClock(now); else if (!latest.current.room.game?.finished && !document.hidden) state.step(now); }
         const data = state?.getView() ?? observation.current;
@@ -113,10 +119,10 @@ export function Board(props: BoardProps<NetworkView>) {
           current.current = data;
           if (!data.chronoTarget && !state?.authoritativeView.chronoTarget) { chronoPending.current = false; chronoDismissed.current = false; }
           if (data.chronoTarget && state?.authoritativeView.chronoTarget && !chronoPending.current && !chronoDismissed.current && !special.current) { const weapon = data.buildables.find(item => item.type === 11 && item.id === 2 && item.completed); if (weapon) special.current = { ...weapon, id: 8, name: 'SW_Chrono2' }; }
-          if (keys.current.has('ArrowLeft')) camera.current.x -= 4;
-          if (keys.current.has('ArrowRight')) camera.current.x += 4;
-          if (keys.current.has('ArrowUp')) camera.current.y -= 4;
-          if (keys.current.has('ArrowDown')) camera.current.y += 4;
+          if (keys.current.has('left')) camera.current.x -= 4;
+          if (keys.current.has('right')) camera.current.x += 4;
+          if (keys.current.has('up')) camera.current.y -= 4;
+          if (keys.current.has('down')) camera.current.y += 4;
           const size = stage.getBoundingClientRect();
           const width = Math.round(size.width), height = Math.round(size.height);
           if (viewport.current.width > 0 && (width !== viewport.current.width || height !== viewport.current.height)) {
@@ -130,6 +136,8 @@ export function Board(props: BoardProps<NetworkView>) {
           }
           viewport.current = { width, height };
           clamp();
+          if (['up','down','left','right'].some(action => keys.current.has(action))) keyboardAim.current = true;
+          if (keyboardAim.current) { const focus = painter.worldPoint(camera.current, Math.round(width / 2), Math.round(height / 2)); hover.current = {x: Math.floor(focus.x / 24), y: Math.floor(focus.y / 24)}; marker.current = {...focus,until: Math.floor(now)+1000}; }
           const place = placing.current ? { ...hover.current, cells: placing.current.cells, legal: canPlace(data, placing.current, hover.current.x, hover.current.y) } : undefined;
           painter.draw(stage, data, camera.current, now, box.current, marker.current, place);
           if (state && (audioFrame !== data.frame || inputAt.current !== undefined || document.hidden || latest.current.room.loading)) { sounds.current?.update(state.world.audio(latest.current.room.you), data.frame, !document.hidden && !latest.current.room.loading && !latest.current.room.game?.finished, event => event.x < 0 || event.y < 0 || event.x >= camera.current.x && event.y >= camera.current.y && event.x <= camera.current.x + Math.ceil(width * 1000 / camera.current.zoom) && event.y <= camera.current.y + Math.ceil(height * 1000 / camera.current.zoom)); audioFrame = data.frame; }
@@ -176,14 +184,17 @@ export function Board(props: BoardProps<NetworkView>) {
 
   const point = (event: ReactPointerEvent<HTMLCanvasElement>) => { const rect = event.currentTarget.getBoundingClientRect(); return { x: Math.round(event.clientX - rect.left), y: Math.round(event.clientY - rect.top) }; };
   const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    productionNavigation.current = false;
+    keyboardAim.current = false;
     if (!scene.current) return;
     event.currentTarget.focus({ preventScroll: true }); event.currentTarget.setPointerCapture(event.pointerId);
     const at = point(event); pointers.current.set(event.pointerId, at);
     if (pointers.current.size === 2) { const [left, right] = [...pointers.current.values()]; const distance = Math.max(1, Math.round(Math.hypot(left.x - right.x, left.y - right.y))); const center = scene.current.worldPoint(camera.current, Math.round((left.x + right.x) / 2), Math.round((left.y + right.y) / 2)); pinch.current = { distance, camera: { ...camera.current }, worldX: center.x, worldY: center.y }; if (drag.current) drag.current.moved = true; return; }
     const world = scene.current.worldPoint(camera.current, at.x, at.y);
-    drag.current = { id: event.pointerId, ...at, worldX: world.x, worldY: world.y, camera: { ...camera.current }, moved: false, selecting: event.shiftKey, button: event.button, started: Math.floor(performance.now()), touch: event.pointerType === 'touch' };
+    drag.current = { id: event.pointerId, ...at, worldX: world.x, worldY: world.y, camera: { ...camera.current }, moved: false, selecting: keys.current.has('append'), button: event.button, started: Math.floor(performance.now()), touch: event.pointerType === 'touch' };
   };
   const pointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    keyboardAim.current = false;
     if (!scene.current) return;
     const at = point(event), world = scene.current.worldPoint(camera.current, at.x, at.y);
     hover.current = { x: Math.floor(world.x / 24), y: Math.floor(world.y / 24) };
@@ -208,13 +219,20 @@ export function Board(props: BoardProps<NetworkView>) {
       if (box.current) { const rect = box.current; box.current = undefined; if (enabled()) { inputAt.current = performance.now(); client.current.select(current.current.objects.filter(object => object.owner === perspective() + 12 && object.selectable && object.sub === 0 && object.centerX >= Math.min(rect.x, rect.x2) && object.centerX <= Math.max(rect.x, rect.x2) && object.centerY >= Math.min(rect.y, rect.y2) && object.centerY <= Math.max(rect.y, rect.y2)).slice(0, 64).map(object => [object.type, object.id])); } return; }
       if (gesture.moved || !enabled()) return;
       if (gesture.button === 2) { dismiss(); return; }
+      activate.current(world);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
+  };
+  activate.current = world => {
+    if (!enabled() || !current.current || !client.current || !scene.current) return;
+    const ctrl = keys.current.has('forceAttack'), alt = keys.current.has('forceMove'), shift = keys.current.has('append');
+    try {
       if (special.current) { const weapon = special.current; if (weapon.id === 8) chronoPending.current = true; submit({ kind: 'special', objectType: weapon.buildableType, id: weapon.id, x: world.x, y: world.y }); special.current = undefined; return; }
       if (placing.current) { const x = Math.floor(world.x / 24), y = Math.floor(world.y / 24); if (!canPlace(current.current, placing.current, x, y)) { setError('此处不能建造'); return; } submit({ kind: 'place', objectType: placing.current.buildableType, id: placing.current.id, x, y }); placing.current = undefined; return; }
       const object = scene.current.hit(current.current, world.x, world.y, camera.current.zoom);
-      if (!event.ctrlKey && !event.altKey && object && object.owner === perspective() + 12 && modeRef.current) { if (object.type === 4) submit({ kind: modeRef.current, objectType: 4, id: object.id }); return; }
-      if (!event.ctrlKey && !event.altKey && object && object.owner === perspective() + 12 && (object.name === 'MCV' || object.deployable) && client.current.selectedUnits.some(([type, id]) => type === object.type && id === object.id)) { submit({ kind: 'command', units: [[object.type, object.id]], x: object.centerX, y: object.centerY }); return; }
-      if (!event.ctrlKey && !event.altKey && object && object.owner === perspective() + 12) { inputAt.current = performance.now(); const selected = event.shiftKey ? client.current.selectedUnits : []; const exists = selected.some(([type, id]) => type === object.type && id === object.id); client.current.select(exists ? selected.filter(([type, id]) => type !== object.type || id !== object.id) : [...selected, [object.type, object.id]]); }
-      else if (client.current.selectedUnits.length) { marker.current = { ...world, until: Math.floor(performance.now()) + 600 }; submit({ kind: event.ctrlKey ? 'forceAttack' : event.altKey ? 'forceMove' : 'command', x: world.x, y: world.y }); }
+      if (!ctrl && !alt && object && object.owner === perspective() + 12 && modeRef.current) { if (object.type === 4) submit({ kind: modeRef.current, objectType: 4, id: object.id }); return; }
+      if (!ctrl && !alt && object && object.owner === perspective() + 12 && (object.name === 'MCV' || object.deployable) && client.current.selectedUnits.some(([type, id]) => type === object.type && id === object.id)) { submit({ kind: 'command', units: [[object.type, object.id]], x: object.centerX, y: object.centerY }); return; }
+      if (!ctrl && !alt && object && object.owner === perspective() + 12) { inputAt.current = performance.now(); const selected = shift ? client.current.selectedUnits : []; const exists = selected.some(([type, id]) => type === object.type && id === object.id); client.current.select(exists ? selected.filter(([type, id]) => type !== object.type || id !== object.id) : [...selected, [object.type, object.id]]); }
+      else if (client.current.selectedUnits.length) { marker.current = { ...world, until: Math.floor(performance.now()) + 600 }; submit({ kind: ctrl ? 'forceAttack' : alt ? 'forceMove' : 'command', x: world.x, y: world.y }); }
       else client.current.select([]);
     } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
   };
@@ -228,13 +246,42 @@ export function Board(props: BoardProps<NetworkView>) {
     if (event.type === 'pointerdown') event.currentTarget.setPointerCapture(event.pointerId);
     camera.current.x = point.x - Math.floor(stage.width * 500 / camera.current.zoom); camera.current.y = point.y - Math.floor(stage.height * 500 / camera.current.zoom); clamp();
   };
+  useEffect(() => {
+    const element = root.current;
+    const cancel = (event: Event) => { if (!productionNavigation.current) return; event.preventDefault(); productionNavigation.current = false; controller.current?.clear(); canvas.current?.focus({preventScroll:true}); };
+    element?.addEventListener('controller-cancel', cancel);
+    return () => element?.removeEventListener('controller-cancel', cancel);
+  }, []);
+  controllerProcess.current = () => {
+    const held = controller.current?.sample(performance.now()) ?? new Set<string>();
+    keys.current = held;
+    const pressed = [...held].filter(action => !controllerPrevious.current.has(action));
+    controllerPrevious.current = held;
+    if (!enabled()) return;
+    for (const action of pressed) {
+      if (action === 'confirm' || action === 'home' || action === 'production') keyboardAim.current = true;
+      if (action === 'stop' || action === 'guard' || action === 'scatter') submit({kind:action});
+      if (action === 'repair' || action === 'sell') setMode(modeRef.current === action ? '' : action);
+      if (action === 'cancel') dismiss();
+      if (action === 'home') home();
+      if (action === 'sidebar') setSidebar(value => !value);
+      if (action === 'zoomIn' || action === 'zoomOut') changeZoom(camera.current.zoom + (action === 'zoomIn' ? 200 : -200));
+      if (action === 'confirm' && scene.current && canvas.current) { const rect = canvas.current.getBoundingClientRect(); activate.current(scene.current.worldPoint(camera.current, Math.round(rect.width / 2), Math.round(rect.height / 2))); }
+      if (action === 'production') { setSidebar(true); productionNavigation.current = true; requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.ra-build:not(:disabled)')?.focus({preventScroll:true})); }
+      if (action.startsWith('group') && client.current) {
+        const group = Number(action.slice(5));
+        if (held.has('forceAttack')) groups.current.set(group, client.current.selectedUnits);
+        else { const owned = current.current?.objects ?? []; const stored = (groups.current.get(group) ?? []).filter(([type,id]) => owned.some(object => object.type === type && object.id === id && object.owner === perspective()+12 && object.sub === 0)); const units = held.has('append') ? [...client.current.selectedUnits,...stored] : stored; inputAt.current = performance.now(); client.current.select([...new Map(units.map(unit => [unit.join(':'),unit])).values()].slice(0,64)); }
+      }
+    }
+  };
   const selected = view?.objects.filter(object => object.owner === props.room.you + 12 && object.selected && object.sub === 0) ?? [];
   const items = view?.buildables.flatMap(item => { const confirmed = client.current?.authoritativeView.buildables.find(value => value.buildableType === item.buildableType && value.id === item.id); if (!confirmed) return []; return [item.completed && !confirmed.completed ? { ...item, completed: false, constructing: true, progress: 999 } : item]; }) ?? [];
   const uiScale = dimensions.width < 640 ? 1000 : Math.max(1000, Math.min(2000, Math.floor((dimensions.height - 20) * 1000 / 400), Math.floor((dimensions.width - 160) * 1000 / 480)));
   const narrow = dimensions.width < Math.floor(480 * uiScale / 1000);
   const boardStyle = { '--ra-ui-scale': uiScale / 1000, '--ra-sidebar-width': sidebar ? `${160 * uiScale / 1000}px` : '0px', '--ra-tab-height': `${16 * uiScale / 1000}px` } as CSSProperties;
 
-  return <div ref={root} className="ra-board" style={boardStyle} data-redalert-board data-spectating={props.room.spectating ? 'true' : 'false'} data-input-enabled={enabled() ? 'true' : 'false'} data-redalert-ready={ready ? 'true' : undefined} data-selected-count={selected.length} data-own-factories={view?.objects.filter(object => object.name === "FACT" && object.owner === props.room.you + 12 && object.sub === 0).length ?? 0} data-power={view?.power ?? 0} data-authoritative-power={client.current?.authoritativeView.power ?? 0} data-game-focus tabIndex={-1} onKeyDown={event => { if (event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable="true"]')) return; if (/^Digit[0-9]$/.test(event.code) && enabled() && client.current) { event.preventDefault(); const group = Number(event.code.slice(5)); if (event.ctrlKey) groups.current.set(group, client.current.selectedUnits); else { const owned = current.current?.objects ?? []; const stored = (groups.current.get(group) ?? []).filter(([type, id]) => owned.some(object => object.type === type && object.id === id && object.owner === perspective() + 12 && object.sub === 0)); const units = event.shiftKey ? [...client.current.selectedUnits, ...stored] : stored; const unique = new Map(units.map(unit => [unit.join(':'), unit])); inputAt.current = performance.now(); client.current.select([...unique.values()].slice(0, 64)); } return; } if (event.key.startsWith('Arrow')) { event.preventDefault(); keys.current.add(event.key); } if (event.code === 'Space' || event.code === 'Home') { event.preventDefault(); home(); } if (event.code === 'KeyS' && !event.repeat) submit({ kind: 'stop' }); if (event.code === 'KeyG' && !event.repeat) submit({ kind: 'guard' }); if (event.code === 'KeyX' && !event.repeat) submit({ kind: 'scatter' }); if (event.code === 'KeyR' && !event.repeat) setMode(mode === 'repair' ? '' : 'repair'); if (event.code === 'KeyY' && !event.repeat) setMode(mode === 'sell' ? '' : 'sell'); if (event.key === '+' || event.key === '=') changeZoom(camera.current.zoom + 200); if (event.key === '-') changeZoom(camera.current.zoom - 200); if (event.code === 'Tab') { event.preventDefault(); setSidebar(!sidebar); } if (event.key === 'Escape') dismiss(); }} onKeyUp={event => keys.current.delete(event.key)}>
+  return <div ref={root} className="ra-board" style={boardStyle} data-redalert-board data-spectating={props.room.spectating ? 'true' : 'false'} data-input-enabled={enabled() ? 'true' : 'false'} data-redalert-ready={ready ? 'true' : undefined} data-selected-count={selected.length} data-own-factories={view?.objects.filter(object => object.name === "FACT" && object.owner === props.room.you + 12 && object.sub === 0).length ?? 0} data-power={view?.power ?? 0} data-authoritative-power={client.current?.authoritativeView.power ?? 0} data-game-focus tabIndex={-1} onKeyDown={event => { if (event.key === 'Escape') { productionNavigation.current = false; dismiss(); } }}>
     <div className="ra-topbar" data-fullscreen-protected>{activeScene && <>
       {!narrow && <div className="ra-options-tab"><Art scene={activeScene} name="TABS.SHP" /><OriginalText scene={activeScene} text="OPTIONS" /></div>}
       <div className="ra-credits-tab" style={{ right: (sidebar || narrow ? 160 : 0) * uiScale / 1000 }} aria-label={props.room.spectating ? '观战' : `资金 ${view?.credits ?? 0}`}><Art scene={activeScene} name="TABS.SHP" frame={2} /><OriginalText scene={activeScene} text={props.room.spectating ? '---' : String(view?.credits ?? 0)} /></div>
