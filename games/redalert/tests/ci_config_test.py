@@ -9,6 +9,11 @@ SPEC.loader.exec_module(SCOPE)
 
 
 class CIConfigTest(unittest.TestCase):
+    def test_redalert_production_test_stays_in_game_scope(self):
+        name = 'TestRedalertProductionRegistryLifecycleE2E'
+        self.assertFalse(any(name in ' '.join(command) for command in SCOPE.go_commands(ROOT, 'shared')))
+        self.assertTrue(any(name in ' '.join(command) for command in SCOPE.go_commands(ROOT, 'redalert')))
+
     def test_original_rules_changes_select_backend(self):
         plan = SCOPE.plan(['games/redalert/native/world-bridge.cpp'], SCOPE.game_names(ROOT))
         self.assertIn({'game': 'redalert', 'backend': True}, plan['games'])

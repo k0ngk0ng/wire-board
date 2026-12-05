@@ -509,6 +509,8 @@ def resume_selection(proof, head, base, games):
 
 def owner(path, name, games):
     parts = path.parts
+    if parts[:2] == ('internal', 'production') and path.name.startswith('redalert_'):
+        return {'redalert'}
     if len(parts) == 1 or parts[:2] == ('internal', 'production'):
         return set()
     if parts[0] == 'games' and len(parts) > 2: return {parts[1]}

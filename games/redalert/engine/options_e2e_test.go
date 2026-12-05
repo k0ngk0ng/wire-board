@@ -91,24 +91,45 @@ func TestOriginalConfiguredEightSeatsE2E(t *testing.T) {
 	}
 }
 
-func TestOriginalPlayerCountStartCandidatesE2E(t *testing.T){
- ctx:=context.Background()
- program,err:=os.ReadFile(os.Getenv("REDALERT_WORLD_WASM"))
- if err!=nil{t.Fatal(err)}
- resources,err:=zip.OpenReader(filepath.Join(os.Getenv("REDALERT_RULES_ASSETS"),"rules.zip"))
- if err!=nil{t.Fatal(err)}
- defer resources.Close()
- factory,err:=engine.NewWorldFactory(ctx,program,&resources.Reader)
- if err!=nil{t.Fatal(err)}
- defer factory.Close(ctx)
- for players:=2;players<=8;players++{
-  world,err:=factory.New(ctx)
-  if err!=nil{t.Fatal(err)}
-  if err:=world.Start(ctx,players,95);err!=nil{t.Fatal(players,err)}
-  view,err:=world.ControlView(ctx,0)
-  if err!=nil{t.Fatal(err)}
-  if len(view.Starts)!=8{t.Fatal("public map start candidates changed with room population",players,len(view.Starts))}
-  for _,object:=range view.Objects{if object.Owner==12&&object.Name=="MCV"{cell:=(object.CellY-view.Map.Y)*view.Map.Width+object.CellX-view.Map.X;if cell<0||cell>=len(view.Fog)||view.Fog[cell]!='2'{t.Fatal("initial first-seat context returned another player's fog",players)}}}
-  world.Close(ctx)
- }
+func TestOriginalPlayerCountStartCandidatesE2E(t *testing.T) {
+	ctx := context.Background()
+	program, err := os.ReadFile(os.Getenv("REDALERT_WORLD_WASM"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resources, err := zip.OpenReader(filepath.Join(os.Getenv("REDALERT_RULES_ASSETS"), "rules.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resources.Close()
+	factory, err := engine.NewWorldFactory(ctx, program, &resources.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer factory.Close(ctx)
+	for players := 2; players <= 8; players++ {
+		world, err := factory.New(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := world.Start(ctx, players, 95); err != nil {
+			t.Fatal(players, err)
+		}
+		view, err := world.ControlView(ctx, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(view.Starts) != 8 {
+			t.Fatal("public map start candidates changed with room population", players, len(view.Starts))
+		}
+		for _, object := range view.Objects {
+			if object.Owner == 12 && object.Name == "MCV" {
+				cell := (object.CellY-view.Map.Y)*view.Map.Width + object.CellX - view.Map.X
+				if cell < 0 || cell >= len(view.Fog) || view.Fog[cell] != '2' {
+					t.Fatal("initial first-seat context returned another player's fog", players)
+				}
+			}
+		}
+		world.Close(ctx)
+	}
 }
