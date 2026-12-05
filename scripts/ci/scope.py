@@ -334,7 +334,7 @@ FAST_COMPONENTS = {
     'account-password': ({'internal/server/account_password.go', 'internal/server/account_password_e2e_test.go'}, ['internal/server/account_password_e2e_test.go']),
 }
 
-LINT_TOOL_FILES = {'games/racing/build/lint_go.go', 'games/hotlinemiami/build/lint_go.go', 'games/cs16/build/lint_go.go'}
+LINT_TOOL_FILES = {'games/racing/build/lint_go.go', 'games/hotlinemiami/build/lint_go.go', 'games/cs16/build/lint_go.go', 'games/redalert/build/lint_go.go'}
 FRONTEND_POLICY_FILES = {'web/scripts/game-control-lint.mjs', 'web/scripts/game-control-lint.json', 'web/scripts/platform-source-lint.mjs', 'web/scripts/platform-source-lint.json', 'web/scripts/room-ui-lint.mjs', 'web/scripts/numeric-comparisons.mjs'}
 SHARED_UI_ACCEPTANCE_FILES = {
     'games/conquest/tests/accept_map_ux.py',
@@ -406,7 +406,8 @@ def plan(paths, games, manual='', legacy_sources=None, contra_campaigns=False, v
             pal_rules = parts[1] == 'pal' and path != 'games/pal/build/lint-rules.json' and (parts[2] in ('native', 'engine', 'resources', 'build') or path in {
                 'games/pal/assets/source-manifest.json', 'games/pal/assets/authority-release.json', 'games/pal/assets/server-release.json',
             })
-            add(parts[1], (path.endswith('.go') and path not in LINT_TOOL_FILES) or parts[2] == 'server' or engine_data or pal_rules or '/tests/testdata/' in path)
+            redalert_rules = parts[1] == 'redalert' and (parts[2] == 'native' or path in {'games/redalert/build/world.py', 'games/redalert/build/source.py', 'games/redalert/build/production-manifest.json', 'games/redalert/build/prepare_server.py', 'games/redalert/build/runtime-manifest.json'})
+            add(parts[1], (path.endswith('.go') and path not in LINT_TOOL_FILES) or parts[2] == 'server' or engine_data or pal_rules or redalert_rules or '/tests/testdata/' in path)
             continue
         if path.startswith(('web/src/poker/', 'scripts/poker/', 'internal/gametest/poker_', 'internal/gametest/browser_e2e')):
             for game in POKER: add(game, path.endswith('.go'))
@@ -775,6 +776,12 @@ def collect_cs16_artifacts(output):
         shutil.copy2(path, destination)
 
 def run(args):
+    if args.game == 'redalert':
+        command = ['python3', '-B', 'games/redalert/build/check_ci.py']
+        if not args.backend:
+            command.append('--frontend-only')
+        subprocess.run(command, cwd=ROOT, check=True)
+        return
     extended = extended_mode(args)
     if args.game in GAME_PARTITIONS and args.backend and args.count == 1:
         return run_game_partitions(args)

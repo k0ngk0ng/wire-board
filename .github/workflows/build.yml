@@ -298,7 +298,7 @@ jobs:
           scope: game
           game: ${{ matrix.game }}
       - name: Install dependencies for game rendering checks
-        if: (matrix.game == 'battlecity' || matrix.game == 'bubbleparty' || matrix.game == 'conquest' || matrix.game == 'tabletennis' || matrix.game == 'contra' || matrix.game == 'racing' || matrix.game == 'pal' || matrix.game == 'pokepath' || matrix.game == 'yuyuhakusho' || matrix.game == 'hotlinemiami' || matrix.game == 'cs16')
+        if: (matrix.game == 'battlecity' || matrix.game == 'bubbleparty' || matrix.game == 'conquest' || matrix.game == 'tabletennis' || matrix.game == 'contra' || matrix.game == 'racing' || matrix.game == 'pal' || matrix.game == 'pokepath' || matrix.game == 'yuyuhakusho' || matrix.game == 'hotlinemiami' || matrix.game == 'cs16' || matrix.game == 'redalert')
         run: npm --prefix web ci
       - name: Prepare PvZ asset verification environment
         if: matrix.game == 'pvz'
@@ -436,6 +436,7 @@ jobs:
         run: |
           mkdir -p dist/package
           python3 -B games/pal/build/prepare-server.py --out dist/package/pal
+          python3 -B games/redalert/build/prepare_server.py --out dist/package/redalert
           python3 -B games/contra/build/native.py --runtime .local/contra-ci-runtime/manifest.json --out dist/package/wire-board --goos linux --goarch amd64
           test -s dist/package/wire-board.build.json
           python3 -B scripts/cdn_delivery.py check-package --binary dist/package/wire-board --report .local/cdn-delivery/uploaded.json
@@ -445,6 +446,7 @@ jobs:
           mkdir -p dist/package/docs
           cp docs/deployment.md docs/admin.md docs/THIRD_PARTY.md dist/package/docs/
           cp games/pal/native/upstream/LICENSE dist/package/docs/LICENSE.SDLPAL
+          cp games/redalert/native/LICENSE.upstream dist/package/docs/LICENSE.REDALERT
           tar -C dist/package -czf dist/wire-board-linux-amd64.tar.gz .
           cd dist && sha256sum wire-board-linux-amd64.tar.gz > SHA256SUMS
       - uses: actions/upload-artifact@v4

@@ -42,6 +42,7 @@ ENV PUBLIC_ORIGIN=${PUBLIC_ORIGIN} CDN_ORIGIN=${CDN_ORIGIN} OSS_BUCKET=${OSS_BUC
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 RUN python3 -B games/pal/build/prepare-server.py --out .local/pal/container-runtime/pal \
+    && python3 -B games/redalert/build/prepare_server.py --out .local/redalert/container-runtime/redalert \
     && python3 -B games/contra/build/ci_runtime.py --dist web/dist --out .local/contra-ci-runtime \
     && python3 -B scripts/cdn_delivery.py verify --report .local/cdn-delivery/verified.json \
     && python3 -B scripts/cdn_delivery.py trim --report .local/cdn-delivery/verified.json \
@@ -52,10 +53,12 @@ FROM alpine:3.23 AS runtime-base
 RUN apk add --no-cache sqlite && addgroup -g 10001 board && adduser -D -u 10001 -G board board && mkdir /data && chown board:board /data
 
 FROM runtime-base AS runtime
-LABEL io.github.k0ngk0ng.wire-board.storage-generation="9"
+LABEL io.github.k0ngk0ng.wire-board.storage-generation="10"
 COPY --from=backend /wire-board /usr/local/bin/wire-board
 COPY --from=backend /src/.local/pal/container-runtime/pal /usr/local/bin/pal
+COPY --from=backend /src/.local/redalert/container-runtime/redalert /usr/local/bin/redalert
 COPY --from=backend /src/games/pal/native/upstream/LICENSE /usr/local/share/licenses/wire-board/LICENSE.SDLPAL
+COPY --from=backend /src/games/redalert/native/LICENSE.upstream /usr/local/share/licenses/wire-board/LICENSE.REDALERT
 COPY --from=backend /src/docs/THIRD_PARTY.md /usr/local/share/licenses/wire-board/THIRD_PARTY.md
 ENV DATA_DIR=/data ADDR=:8080
 USER 10001:10001

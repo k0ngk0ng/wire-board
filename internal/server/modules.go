@@ -245,6 +245,9 @@ func moduleViewData(r *Room, match gameapi.Match, data any) map[string]any {
 	}
 	actors := match.Actors
 	deadline := match.SystemDeadline
+	if match.PrivateSystemDeadline {
+		deadline = 0
+	}
 	if deadline > 0 {
 		deadline += r.ClockOffsetMS
 	}

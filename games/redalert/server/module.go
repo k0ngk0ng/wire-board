@@ -1,0 +1,568 @@
+package redalert
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/k0ngk0ng/wire-board/games/redalert/engine"
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+)
+
+var actionKinds = []string{"select", "command", "build", "hold", "cancel", "placement", "place", "stop", "area", "sell", "repair", "guard", "scatter", "selectAdd", "dismiss", "forceAttack", "forceMove", "special"}
+
+type Input struct {
+	Epoch    string             `json:"epoch"`
+	Sequence int64              `json:"sequence"`
+	Action   engine.WorldAction `json:"action"`
+}
+
+type Command struct {
+	Frame    int
+	Actor    int
+	Sequence int64
+	Action   engine.WorldAction
+}
+
+type queuedInput struct {
+	Input
+	ReceivedAt int64 `json:"receivedAt"`
+}
+
+type View struct {
+	HistoryFloor int       `json:"b"`
+	Visible      []byte    `json:"v,omitempty"`
+	Perspective  int       `json:"p,omitempty"`
+	Epoch        string    `json:"e"`
+	Actor        int       `json:"a"`
+	Frame        int       `json:"f"`
+	Received     int64     `json:"r"`
+	Applied      int64     `json:"s"`
+	Rejected     int64     `json:"x,omitempty"`
+	Alive        int       `json:"l"`
+	Commands     []Command `json:"c,omitempty"`
+	Resync       bool      `json:"resync,omitempty"`
+	Digest       string    `json:"h,omitempty"`
+	DigestFrame  int       `json:"hf,omitempty"`
+}
+
+type SyncView struct {
+	View       View   `json:"view"`
+	Checkpoint []byte `json:"checkpoint,omitempty"`
+}
+
+type state struct {
+	Epoch        string            `json:"epoch"`
+	Players      int               `json:"players"`
+	Teams        []int             `json:"teams"`
+	Frame        int               `json:"frame"`
+	Anchor       int64             `json:"anchor"`
+	Checkpoint   []byte            `json:"checkpoint"`
+	Received     []int64           `json:"received"`
+	Applied      []int64           `json:"applied"`
+	Rejected     []int64           `json:"rejected"`
+	Queues       [][]queuedInput   `json:"queues"`
+	Bots         []engine.BotState `json:"bots"`
+	Automated    []bool            `json:"automated"`
+	History      []Command         `json:"history"`
+	HistoryFloor int               `json:"historyFloor"`
+	Alive        int               `json:"alive"`
+	Ranks        []int             `json:"ranks"`
+	Digest       string            `json:"digest"`
+	DigestFrame  int               `json:"digestFrame"`
+}
+
+type adapter struct {
+	factory      *engine.WorldFactory
+	observations *observationCache
+}
+
+func (command Command) MarshalJSON() ([]byte, error) {
+	kind := -1
+	for index, name := range actionKinds {
+		if name == command.Action.Kind {
+			kind = index
+		}
+	}
+	if kind < 0 {
+		return nil, errors.New("unknown redalert operation")
+	}
+	a := command.Action
+	values := []int64{int64(command.Frame), int64(command.Actor), command.Sequence, int64(kind), int64(a.ObjectType), int64(a.ID), int64(a.X), int64(a.Y), int64(a.X2), int64(a.Y2)}
+	if len(a.Units) > 0 {
+		if len(a.Units) > 64 {
+			return nil, errors.New("redalert command contains too many units")
+		}
+		values = append(values, int64(len(a.Units)))
+		for _, unit := range a.Units {
+			values = append(values, int64(unit[0]), int64(unit[1]))
+		}
+	} else {
+		for len(values) > 4 && values[len(values)-1] == 0 {
+			values = values[:len(values)-1]
+		}
+	}
+	return json.Marshal(values)
+}
+
+func (command *Command) UnmarshalJSON(raw []byte) error {
+	var values []int64
+	if err := json.Unmarshal(raw, &values); err != nil || len(values) < 4 || len(values) > 139 {
+		return errors.New("invalid redalert operation tuple")
+	}
+	var units []engine.UnitRef
+	if len(values) > 10 {
+		count := values[10]
+		if count < 1 || count > 64 || len(values) != 11+int(count)*2 {
+			return errors.New("invalid redalert unit collection")
+		}
+		for index := 0; index < int(count); index++ {
+			typeID, id := values[11+index*2], values[12+index*2]
+			if typeID < 0 || typeID > 40 || id < 0 || id > 65535 {
+				return errors.New("invalid redalert unit identity")
+			}
+			units = append(units, [2]int{int(typeID), int(id)})
+		}
+		values = values[:10]
+	} else {
+		values = append(values, make([]int64, 10-len(values))...)
+	}
+	if values[0] < 0 || values[0] > 1296000 || values[1] < 0 || values[1] > 7 || values[2] < 0 || values[2] > 1<<53-1 || values[3] < 0 || values[3] >= int64(len(actionKinds)) {
+		return errors.New("invalid redalert operation identity")
+	}
+	for _, value := range values[4:] {
+		if value < 0 || value > 65535 {
+			return errors.New("invalid redalert operation value")
+		}
+	}
+	*command = Command{Frame: int(values[0]), Actor: int(values[1]), Sequence: values[2], Action: engine.WorldAction{Units: units, Kind: actionKinds[values[3]], ObjectType: int(values[4]), ID: int(values[5]), X: int(values[6]), Y: int(values[7]), X2: int(values[8]), Y2: int(values[9])}}
+	return nil
+}
+
+func strict(raw []byte, value any) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(value); err != nil {
+		return err
+	}
+	if decoder.Decode(new(any)) != io.EOF {
+		return errors.New("请求包含多余内容")
+	}
+	return nil
+}
+
+func configure(players int, raw json.RawMessage) (json.RawMessage, error) {
+	if players < 2 || players > 8 {
+		return nil, errors.New("红警支持 2～8 个席位")
+	}
+	if len(raw) == 0 {
+		raw = []byte(`{}`)
+	}
+	var options *engine.WorldOptions
+	if err := strict(raw, &options); err != nil || options == nil {
+		return nil, errors.New("无效的红警房间选项")
+	}
+	normalized, err := engine.NormalizeWorldOptions(players, *options)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(normalized)
+}
+
+func NewModule(factory *engine.WorldFactory) (gameapi.Module, error) {
+	if factory == nil {
+		return gameapi.Module{}, errors.New("红警规则尚未初始化")
+	}
+	a := adapter{factory: factory, observations: &observationCache{values: map[string]observedFrame{}}}
+	module := gameapi.Module{ID: "redalert", Name: "红色警戒", MinPlayers: 2, MaxPlayers: 8, DefaultAutoFullscreen: true, Realtime: true, RealtimeDeadlineFrames: true, Configure: configure, Start: a.start, Apply: a.apply, View: a.view, SyncSnapshot: a.sync, StreamView: a.stream, OnTimer: a.timer, Restore: a.restore, Reclaim: a.reclaim, AcceptStale: a.acceptStale, BotAction: func(gameapi.Context, gameapi.Match) (json.RawMessage, error) { return nil, nil }}
+	return module, module.Validate()
+}
+
+func execution() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), 2*time.Second)
+}
+
+func (a adapter) start(c gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
+	normalized, err := configure(c.Players, raw)
+	if err != nil {
+		return gameapi.Match{}, err
+	}
+	var options engine.WorldOptions
+	if err := json.Unmarshal(normalized, &options); err != nil {
+		return gameapi.Match{}, err
+	}
+	if len(c.Automated) != 0 && len(c.Automated) != c.Players {
+		return gameapi.Match{}, errors.New("无效的席位信息")
+	}
+	ctx, cancel := execution()
+	defer cancel()
+	world, err := a.factory.New(ctx)
+	if err != nil {
+		return gameapi.Match{}, err
+	}
+	defer world.Close(ctx)
+	var nonce [8]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return gameapi.Match{}, err
+	}
+	if err := world.StartConfigured(ctx, c.Players, uint32(c.Now.UnixMilli()), options); err != nil {
+		return gameapi.Match{}, err
+	}
+	checkpoint, err := world.Checkpoint(ctx)
+	if err != nil {
+		return gameapi.Match{}, err
+	}
+	s := state{Teams: options.Teams, Epoch: hex.EncodeToString(nonce[:]), Players: c.Players, Anchor: c.Now.UnixMilli(), Checkpoint: checkpoint, Received: make([]int64, c.Players), Applied: make([]int64, c.Players), Rejected: make([]int64, c.Players), Queues: make([][]queuedInput, c.Players), Bots: make([]engine.BotState, c.Players), Automated: make([]bool, c.Players), History: []Command{}, Alive: (1 << c.Players) - 1, Ranks: make([]int, c.Players)}
+	copy(s.Automated, c.Automated)
+	match := gameapi.Match{Schema: 1, Attention: []int{}, CheckpointKey: s.Epoch + ":start", PrivateSystemDeadline: true}
+	for seat := 0; seat < c.Players; seat++ {
+		match.Actors = append(match.Actors, seat)
+	}
+	match.SystemDeadline = s.Anchor + 67
+	return store(match, s)
+}
+
+func decode(match gameapi.Match) (state, error) {
+	var s state
+	if match.Schema != 1 || len(match.Data) > 4194304 || json.Unmarshal(match.Data, &s) != nil || len(s.Epoch) != 16 || s.Players < 2 || s.Players > 8 || s.Frame < 0 || s.Frame > 1296000 || len(s.Received) != s.Players || len(s.Applied) != s.Players || len(s.Rejected) != s.Players || len(s.Queues) != s.Players || len(s.Bots) != s.Players || len(s.Automated) != s.Players || len(s.Ranks) != s.Players || len(s.Teams) != s.Players || len(s.History) > 2048 || len(s.Checkpoint) < 113 {
+		return s, errors.New("红警对局状态不兼容")
+	}
+	return s, nil
+}
+
+func store(match gameapi.Match, s state) (gameapi.Match, error) {
+	data, err := json.Marshal(s)
+	if err != nil {
+		return match, err
+	}
+	match.Data = data
+	return match, nil
+}
+
+func parseInput(c gameapi.Context, s state, raw json.RawMessage) (Input, error) {
+	var input Input
+	if len(raw) > 2048 || strict(raw, &input) != nil || c.Actor < 0 || c.Actor >= s.Players || c.Players != s.Players || input.Epoch != s.Epoch || input.Sequence <= s.Received[c.Actor] || input.Sequence > 1<<53-1 {
+		return input, errors.New("操作代次或序号无效")
+	}
+	known := false
+	for _, kind := range actionKinds {
+		known = known || input.Action.Kind == kind
+	}
+	a := input.Action
+	if a.Kind == "select" || a.Kind == "selectAdd" || a.Kind == "area" {
+		return input, errors.New("选择操作仅在本地执行")
+	}
+	if !known || len(a.Units) > 64 || a.ID < 0 || a.ID > 65535 || a.ObjectType < 0 || a.ObjectType > 40 || a.X < 0 || a.X > 3072 || a.Y < 0 || a.Y > 3072 || a.X2 < 0 || a.X2 > 3072 || a.Y2 < 0 || a.Y2 > 3072 || len(s.Queues[c.Actor]) >= 32 || s.Alive&(1<<c.Actor) == 0 {
+		return input, errors.New("操作不合法或等待队列已满")
+	}
+	return input, nil
+}
+
+func (a adapter) apply(c gameapi.Context, match gameapi.Match, raw json.RawMessage) (gameapi.Match, error) {
+	s, err := decode(match)
+	if err != nil {
+		return match, err
+	}
+	input, err := parseInput(c, s, raw)
+	if err != nil {
+		return match, err
+	}
+	received := c.Now.UnixMilli()
+	if !c.InputReceivedAt.IsZero() {
+		received = c.InputReceivedAt.UnixMilli()
+	}
+	if received > c.Now.UnixMilli() || c.Now.UnixMilli()-received > 750 {
+		return match, errors.New("操作已过期")
+	}
+	s.Received[c.Actor] = input.Sequence
+	s.Queues[c.Actor] = append(s.Queues[c.Actor], queuedInput{input, received})
+	return store(match, s)
+}
+
+func (a adapter) acceptStale(c gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {
+	s, err := decode(match)
+	if err != nil || c.RequestedVersion > c.Version {
+		return false
+	}
+	_, err = parseInput(c, s, raw)
+	return err == nil
+}
+
+func publicView(s state, seat int) View {
+	view := View{HistoryFloor: s.HistoryFloor, Epoch: s.Epoch, Actor: seat, Frame: s.Frame, Alive: s.Alive, Digest: s.Digest, DigestFrame: s.DigestFrame}
+	if seat >= 0 && seat < s.Players {
+		view.Received, view.Applied, view.Rejected = s.Received[seat], s.Applied[seat], s.Rejected[seat]
+	}
+	return view
+}
+
+func (a adapter) view(match gameapi.Match, seat int) (any, error) {
+	s, err := decode(match)
+	if err != nil {
+		return nil, err
+	}
+	view := publicView(s, seat)
+	if seat >= 0 {
+		view.Commands = append([]Command(nil), s.History...)
+	}
+	return a.addObservation(s, view)
+}
+
+func (a adapter) sync(match gameapi.Match, seat int) (any, error) {
+	s, err := decode(match)
+	if err != nil {
+		return nil, err
+	}
+	view, err := a.addObservation(s, publicView(s, seat))
+	if err != nil {
+		return nil, err
+	}
+	out := SyncView{View: view}
+	if seat >= 0 && seat < s.Players {
+		ctx, cancel := execution()
+		defer cancel()
+		world, err := a.factory.Restore(ctx, s.Checkpoint)
+		if err != nil {
+			return nil, err
+		}
+		defer world.Close(ctx)
+		out.Checkpoint, err = world.BrowserCheckpoint(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (a adapter) stream(match gameapi.Match, seat int, cursor string) (gameapi.StreamViewResult, error) {
+	s, err := decode(match)
+	if err != nil {
+		return gameapi.StreamViewResult{}, err
+	}
+	view := publicView(s, seat)
+	next := fmt.Sprintf("%s:%d:%d:%d:%d:%d:%d", s.Epoch, seat, s.Frame, view.Received, view.Applied, view.Rejected, s.Alive)
+	previous := strings.Split(cursor, ":")
+	frame := -1
+	if len(previous) == 7 && previous[0] == s.Epoch && previous[1] == strconv.Itoa(seat) {
+		if parsed, err := strconv.Atoi(previous[2]); err == nil && parsed >= s.HistoryFloor && parsed <= s.Frame {
+			frame = parsed
+		}
+	}
+	if cursor == "" && s.HistoryFloor == 0 {
+		frame = 0
+	}
+	if frame < 0 {
+		view.Resync = seat >= 0 && seat < s.Players
+		if view.Resync {
+			view.Commands = append([]Command(nil), s.History...)
+		}
+	} else {
+		for _, command := range s.History {
+			if command.Frame > frame && seat >= 0 && seat < s.Players {
+				view.Commands = append(view.Commands, command)
+			}
+		}
+		unchangedMetadata := len(previous) == 7 && previous[3] == strconv.FormatInt(view.Received, 10) && previous[4] == strconv.FormatInt(view.Applied, 10) && previous[5] == strconv.FormatInt(view.Rejected, 10) && previous[6] == strconv.Itoa(s.Alive)
+		if len(view.Commands) == 0 && unchangedMetadata && s.Frame-frame < 3 {
+			return gameapi.StreamViewResult{Unchanged: true, Cursor: cursor}, nil
+		}
+	}
+	view, err = a.addObservation(s, view)
+	if err != nil {
+		return gameapi.StreamViewResult{}, err
+	}
+	return gameapi.StreamViewResult{Data: view, Cursor: next}, nil
+}
+
+func recordedAction(ctx context.Context, world *engine.World, seat int, action engine.WorldAction) (engine.WorldAction, bool, error) {
+	if action.Kind == "select" || action.Kind == "selectAdd" || action.Kind == "area" {
+		return action, false, nil
+	}
+	if (action.Kind == "command" || action.Kind == "stop" || action.Kind == "guard" || action.Kind == "scatter" || action.Kind == "forceAttack" || action.Kind == "forceMove") && len(action.Units) == 0 {
+		view, err := world.ControlView(ctx, seat)
+		if err != nil {
+			return action, false, err
+		}
+		for _, object := range view.Objects {
+			if object.Owner == seat+12 && object.Selected && object.Sub == 0 {
+				action.Units = append(action.Units, [2]int{object.Type, object.ID})
+			}
+		}
+	}
+	return action, true, nil
+}
+
+func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
+	if match.Result != nil || c.Now.UnixMilli() < match.SystemDeadline {
+		return match, nil
+	}
+	s, err := decode(match)
+	if err != nil {
+		return match, err
+	}
+	if c.Actor != -1 || c.Players != s.Players || len(c.Automated) != 0 && len(c.Automated) != s.Players {
+		return match, errors.New("无效的红警规则时钟")
+	}
+	ctx, cancel := execution()
+	defer cancel()
+	world, err := a.factory.Restore(ctx, s.Checkpoint)
+	if err != nil {
+		return match, err
+	}
+	defer world.Close(ctx)
+	steps := min(4, max(1, int((c.Now.UnixMilli()-s.Anchor)*15/1000)-s.Frame))
+	for step := 0; step < steps; step++ {
+		for seat := 0; seat < s.Players; seat++ {
+			automated := len(c.Automated) == s.Players && c.Automated[seat]
+			if automated != s.Automated[seat] {
+				s.Queues[seat] = nil
+				s.Bots[seat].Pending = false
+				s.Automated[seat] = automated
+			}
+			if s.Alive&(1<<seat) == 0 {
+				continue
+			}
+			queue := s.Queues[seat]
+			consumed := min(8, len(queue))
+			for _, input := range queue[:consumed] {
+				if c.Now.UnixMilli()-input.ReceivedAt > 750 || automated {
+					s.Rejected[seat] = input.Sequence
+					continue
+				}
+				record, publish, err := recordedAction(ctx, world, seat, input.Action)
+				if err != nil {
+					return match, err
+				}
+				if err := world.Action(ctx, seat, input.Action); err != nil {
+					s.Rejected[seat] = input.Sequence
+					continue
+				}
+				s.Applied[seat] = input.Sequence
+				if publish {
+					s.History = append(s.History, Command{Frame: s.Frame + 1, Actor: seat, Sequence: input.Sequence, Action: record})
+				}
+			}
+			s.Queues[seat] = queue[consumed:]
+			if automated && s.Frame%4 == 0 {
+				view, err := world.ControlView(ctx, seat)
+				if err != nil {
+					return match, err
+				}
+				if action, ok := engine.BotDecision(view, seat, &s.Bots[seat]); ok {
+					record, publish, err := recordedAction(ctx, world, seat, action)
+					if err != nil {
+						return match, err
+					}
+					if err := world.Action(ctx, seat, action); err == nil && publish {
+						s.History = append(s.History, Command{Frame: s.Frame + 1, Actor: seat, Action: record})
+					}
+				}
+			}
+		}
+		if err := world.Advance(ctx); err != nil {
+			return match, err
+		}
+		s.Frame++
+		if s.Frame%15 == 0 {
+			crc, err := world.CRC(ctx)
+			if err != nil {
+				return match, err
+			}
+			s.Digest = fmt.Sprintf("%08x", crc)
+			s.DigestFrame = s.Frame
+		}
+	}
+	overview, err := world.Overview(ctx)
+	if err != nil {
+		return match, err
+	}
+	dead := 0
+	for _, rank := range s.Ranks {
+		if rank != 0 {
+			dead++
+		}
+	}
+	for seat, player := range overview.Players {
+		if player.Defeated && s.Alive&(1<<seat) != 0 {
+			s.Alive &^= 1 << seat
+			s.Ranks[seat] = s.Players - dead
+			dead++
+			match.CheckpointKey = fmt.Sprintf("%s:eliminated:%d", s.Epoch, dead)
+		}
+	}
+	s.HistoryFloor = max(s.HistoryFloor, s.Frame-180)
+	for len(s.History) > 0 && (s.History[0].Frame <= s.HistoryFloor || len(s.History) > 2048) {
+		s.HistoryFloor = max(s.HistoryFloor, s.History[0].Frame)
+		s.History = s.History[1:]
+	}
+	if s.Checkpoint, err = world.Checkpoint(ctx); err != nil {
+		return match, err
+	}
+	match.Actors, match.Eliminated = []int{}, []int{}
+	for seat := 0; seat < s.Players; seat++ {
+		if s.Alive&(1<<seat) != 0 {
+			match.Actors = append(match.Actors, seat)
+		} else {
+			match.Eliminated = append(match.Eliminated, seat)
+		}
+	}
+	if result := finishResult(s); result != nil {
+		match.Result = result
+		match.Actors, match.SystemDeadline = []int{}, 0
+	} else {
+		match.SystemDeadline = s.Anchor + (int64(s.Frame+1)*1000+14)/15
+		if match.SystemDeadline <= c.Now.UnixMilli() {
+			s.Anchor = c.Now.UnixMilli() - int64(s.Frame)*1000/15
+			match.SystemDeadline = c.Now.UnixMilli() + 67
+		}
+	}
+	return store(match, s)
+}
+
+func (a adapter) reclaim(c gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
+	s, err := decode(match)
+	if err != nil {
+		return match, err
+	}
+	if c.Actor < 0 || c.Actor >= s.Players {
+		return match, errors.New("无效的接管席位")
+	}
+	s.Queues[c.Actor] = nil
+	s.Bots[c.Actor].Pending = false
+	s.Automated[c.Actor] = false
+	return store(match, s)
+}
+
+func (a adapter) restore(c gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
+	s, err := decode(match)
+	if err != nil {
+		return match, err
+	}
+	ctx, cancel := execution()
+	defer cancel()
+	world, err := a.factory.Restore(ctx, s.Checkpoint)
+	if err != nil {
+		return match, err
+	}
+	world.Close(ctx)
+	for seat := range s.Queues {
+		if len(s.Queues[seat]) != 0 {
+			s.Rejected[seat] = s.Received[seat]
+		}
+		s.Queues[seat] = nil
+		s.Bots[seat].Pending = false
+	}
+	s.Anchor = c.Now.UnixMilli() - int64(s.Frame)*1000/15
+	if match.Result == nil {
+		match.SystemDeadline = c.Now.UnixMilli() + 67
+	}
+	return store(match, s)
+}

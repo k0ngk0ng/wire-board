@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/TheAssemblyArmada/Vanilla-Conquer",
+  "commit": "9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a",
+  "license": "GPL-3.0-or-later",
+  "additionalTerms": "License.txt",
+  "files": [
+    {
+      "path": "License.txt",
+      "size": 37528,
+      "sha256": "69162534e6d1bd22f953883d24d7763b73db81f726b03993b655db39ce28086c"
+    },
+    {
+      "path": "README.md",
+      "size": 7152,
+      "sha256": "4372a12400c8491901283e7462c1faa7ce7de4cb2e63cff360b64663e8789235"
+    },
+    {
+      "path": "common/endianness.h",
+      "size": 7682,
+      "sha256": "4c096f7b28f2dbc2107452ff124e95ec937c81adc223c7f48c2d81c7f3ee6325"
+    },
+    {
+      "path": "common/fixed.h",
+      "size": 14899,
+      "sha256": "eccdf290d31ca1a3a16e5780d8ee9591b6b4b70e4bad6ae84c3a480d29463abb"
+    },
+    {
+      "path": "common/random.cpp",
+      "size": 10013,
+      "sha256": "934feb01a13cb87f24d5bf8c28d634b912453602c917b3f0d194c77436bdedf6"
+    },
+    {
+      "path": "common/random.h",
+      "size": 3929,
+      "sha256": "510c4a06164e952fafd85ce636b5adc8129ce712a867726746f21f9ee6aa6d4b"
+    },
+    {
+      "path": "common/remapcontrol.h",
+      "size": 2056,
+      "sha256": "d92e7d9b4436f145fb2165302ee37d20eeefb793969efd91b61d153fa201554c"
+    },
+    {
+      "path": "redalert/defines.h",
+      "size": 114949,
+      "sha256": "a92ee1b24fe81e36457ac61baa772a96f9e34f847ca35fb5b8ad71e2af9205cd"
+    }
+  ]
+}

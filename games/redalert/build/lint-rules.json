@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "scope": "All authored Python, Go, C++, headers, JavaScript, TypeScript, TSX, CSS and JSON under games/redalert. Read-only upstream reference files under .local/redalert are excluded; no other game or whole-repository lint is claimed. Explicitly registered redalert platform adapters and their E2E tests are included; existing shared files outside this list retain platform lint coverage.",
+  "output": ".local/redalert/verification/lint",
+  "languages": {
+    "python": {
+      "extensions": [
+        ".py"
+      ],
+      "directories": [
+        "build",
+        "tests"
+      ],
+      "filename": "^[a-z][a-z0-9_]*\\.py$",
+      "bindings": "snake_case, UPPER_SNAKE_CASE constants, PascalCase classes; unittest setUpClass lifecycle is allowed",
+      "forbidden": [
+        "comments",
+        "docstrings",
+        "floating literals",
+        "eval",
+        "exec",
+        "system temporary directories",
+        "cross-game implementation imports"
+      ]
+    },
+    "go": {
+      "extensions": [
+        ".go"
+      ],
+      "directories": [
+        "engine",
+        "build",
+        "server",
+        "cmd"
+      ],
+      "filename": "^[a-z][a-z0-9_]*\\.go$",
+      "bindings": "camelCase or PascalCase",
+      "forbidden": [
+        "comments",
+        "floating literals and types",
+        "unsafe",
+        "cross-game implementation imports"
+      ]
+    },
+    "cpp": {
+      "extensions": [
+        ".cpp",
+        ".h"
+      ],
+      "directories": [
+        "native",
+        "tests"
+      ],
+      "filename": "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*\\.(?:cpp|h)$",
+      "bindings": "camelCase bindings and functions; native ABI exports use ra prefix; main is allowed for reference executables",
+      "forbidden": [
+        "comments",
+        "floating literals and types",
+        "dynamic evaluation",
+        "system temporary directories"
+      ]
+    },
+    "json": {
+      "extensions": [
+        ".json"
+      ],
+      "directories": [
+        "native",
+        "build",
+        "tests"
+      ],
+      "filename": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.json$",
+      "bindings": "metadata keys use camelCase; pinned upstream paths are unchanged",
+      "forbidden": [
+        "invalid JSON",
+        "duplicate keys",
+        "prototype keys"
+      ]
+    },
+    "javascript": {
+      "extensions": [
+        ".mjs",
+        ".ts",
+        ".tsx",
+        ".css"
+      ],
+      "directories": [
+        "tests",
+        "build",
+        "web"
+      ],
+      "filename": "^[A-Za-z][A-Za-z0-9]*(?:[-_][a-z0-9]+)*\\.(?:mjs|ts|tsx|css)$",
+      "bindings": "camelCase or PascalCase, UPPER_SNAKE_CASE constants",
+      "forbidden": [
+        "comments",
+        "dynamic evaluation",
+        "cross-game implementation imports",
+        "system temporary directories"
+      ]
+    }
+  },
+  "rules": [
+    "Source locations and filenames are checked for every supported language",
+    "All generated outputs use purpose directories under .local/redalert; symbolic links are rejected by build and source tools",
+    "Go syntax, declarations, comments and types are inspected with go/parser and go/ast",
+    "Python syntax, names, numeric literals and calls are inspected with ast and tokenize",
+    "C++ authored bridge and reference harness receive lexical naming and forbidden-token checks plus real compiler validation in bootstrap E2E",
+    "Negative test fixtures may contain rejected code and destination strings as data; they do not write outside the workspace",
+    "Original source stays read-only with legal notices preserved; original code is compiled, not rewritten to remove notices",
+    "Go command programs use cmd/<role>/main.go and package main; server adapters use package redalert; exact original C++ ABI names are allowlisted, not renamed",
+    "JavaScript syntax, binding names, comments and dynamic calls are inspected with the TypeScript parser",
+    "Frontend TypeScript and TSX use the TypeScript parser; direct floating boundary comparisons are rejected; imported WASI ABI property keys remain unchanged. CSS uses PostCSS and requires ra-prefixed selectors and keyframes.",
+    "Host JSON numbers may use float64 storage only when quantized to integer before comparison; host adapters retain package, naming, import, comment and path checks."
+  ],
+  "nativeABI": [
+    "CNC_Init",
+    "CNC_Set_Multiplayer_Data",
+    "CNC_Start_Custom_Instance",
+    "CNC_Advance_Instance",
+    "CNC_Get_Game_State",
+    "CNC_Select_Object",
+    "CNC_Clear_Object_Selection",
+    "CNC_Handle_Input",
+    "CNC_Handle_Sidebar_Request",
+    "CNC_Handle_Unit_Request",
+    "CNC_Handle_Structure_Request",
+    "Mem_Copy",
+    "memcpy",
+    "memset",
+    "memmove",
+    "Alloc",
+    "To_ASCII",
+    "Fill_Buffer_From_System",
+    "CNC_Handle_SuperWeapon_Request"
+  ],
+  "hostFiles": [
+    {
+      "file": "internal/production/redalert.go",
+      "package": "production"
+    },
+    {
+      "file": "internal/production/redalert_e2e_test.go",
+      "package": "production"
+    },
+    {
+      "file": "internal/server/realtime_private_clock_e2e_test.go",
+      "package": "server"
+    },
+    {
+      "file": "internal/server/redalert_browser_e2e_test.go",
+      "package": "server"
+    },
+    {
+      "file": "internal/server/redalert_fullscreen_e2e_test.go",
+      "package": "server"
+    },
+    {
+      "file": "internal/server/redalert_network_e2e_test.go",
+      "package": "server"
+    },
+    {
+      "file": "internal/server/redalert_platform_e2e_test.go",
+      "package": "server"
+    },
+    {
+      "file": "internal/server/redalert_rooms_e2e_test.go",
+      "package": "server"
+    }
+  ]
+}

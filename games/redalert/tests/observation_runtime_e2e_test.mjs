@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { readFileSync,mkdirSync,writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { readObservation } from '../web/client.ts';
+
+const root=resolve(import.meta.dirname,'../../..');
+const output=resolve(root,'.local/redalert/verification/observation');
+mkdirSync(output,{recursive:true});
+const body=readFileSync(resolve(root,'.local/redalert/verification/platform/observer-visible.bin'));
+const packet={a:-1,e:'0123456789abcdef',f:5,r:0,s:0,l:255,v:body.toString('base64'),p:0};
+const observed=await readObservation(packet);
+assert.equal(observed.frame,5);
+assert.equal(observed.credits,0);
+assert.equal(observed.power,0);
+assert.equal(observed.demand,0);
+assert.equal(observed.placement,'');
+assert.ok(!observed.buildables?.length);
+assert.ok(observed.objects.length>0);
+assert.ok(observed.objects.every(object=>!object.selected));
+assert.equal(await readObservation({...packet,a:0}),undefined);
+await assert.rejects(()=>readObservation({...packet,v:'bad'}));
+await assert.rejects(()=>readObservation({...packet,f:6}));
+const bomb=Buffer.from(body);bomb.writeUInt32LE(4194304,bomb.length-4);
+await assert.rejects(()=>readObservation({...packet,v:bomb.toString('base64')}));
+writeFileSync(resolve(output,'result.json'),JSON.stringify({passed:true,source:'authenticated native server observer response',bytes:body.length,frame:observed.frame,objects:observed.objects.length,privateMemory:false,privateResources:false,malformedRejected:true},null,2)+'\n');

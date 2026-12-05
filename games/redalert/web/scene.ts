@@ -1,0 +1,187 @@
+import { indexedRGBA, type GameAssets } from './assets.ts';
+import type { WorldObject, WorldView } from './runtime.ts';
+import { radarGeometry, radarPoint } from './radar';
+
+export type Camera = { x: number; y: number; zoom: number };
+export type DragBox = { x: number; y: number; x2: number; y2: number };
+export type OrderMarker = { x: number; y: number; until: number };
+type Surface = HTMLCanvasElement | OffscreenCanvas;
+type Painter = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+const colors = ['#e7c447', '#73a8e6', '#c95955', '#7dbb69', '#df9657', '#83c6c0', '#bd8bca', '#baad96'];
+
+function surface(width: number, height: number): Surface {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+export class Scene {
+  assets: GameAssets;
+  map: Surface;
+  private images = new Map<string, { canvas: Surface; bytes: number }>();
+  private imageBytes = 0;
+  private miniFrame = -1;
+  private minimap: Surface;
+
+  constructor(assets: GameAssets) {
+    this.assets = assets;
+    const layout = assets.map;
+    this.map = surface(layout.width * 24, layout.height * 24);
+    this.minimap = surface(layout.width * 2, layout.height * 2);
+    const ctx = this.map.getContext('2d') as Painter;
+    if (!ctx) throw new Error('无法创建红警战场画布');
+    ctx.imageSmoothingEnabled = false;
+    for (let index = 0; index < layout.cells.length; index++) {
+      const [label, frame] = layout.cells[index];
+      const name = label.toUpperCase().replace(/_I\d+\.TGA$/, '.TEM').replace(/\.TGA$/, '.TEM');
+      ctx.drawImage(this.image(name, frame), index % layout.width * 24, Math.floor(index / layout.width) * 24);
+    }
+  }
+
+  image(name: string, frame = 0, color = -1, shadow = false): Surface {
+    const key = `${name}:${frame}:${color}:${shadow ? 1 : 0}`;
+    const cached = this.images.get(key);
+    if (cached) { this.images.delete(key); this.images.set(key, cached); return cached.canvas; }
+    const shape = this.assets.shapes.get(name);
+    if (!shape || frame < 0 || frame >= shape.frames) throw new Error(`红警图形不完整：${name} / ${frame}`);
+    const canvas = surface(shape.width, shape.height);
+    const ctx = canvas.getContext('2d') as Painter;
+    const rgba = indexedRGBA(shape, frame, this.assets.palette, this.assets.remaps, color);
+    if (shadow) for (let index = 0; index < rgba.length; index += 4) { rgba[index] = 0; rgba[index + 1] = 0; rgba[index + 2] = 0; rgba[index + 3] = Math.floor(rgba[index + 3] / 3); }
+    ctx.putImageData(new ImageData(rgba, shape.width, shape.height), 0, 0);
+    this.images.set(key, { canvas, bytes: rgba.length });
+    this.imageBytes += rgba.length;
+    while (this.imageBytes > 33554432 || this.images.size > 512) {
+      const oldest = this.images.entries().next().value;
+      if (!oldest) break;
+      this.images.delete(oldest[0]);
+      this.imageBytes -= oldest[1].bytes;
+    }
+    return canvas;
+  }
+
+  sprite(object: WorldObject) {
+    const theater = object.type === 5 || object.type === 8 || object.type === 9;
+    const base = object.asset.toUpperCase().replace(/\.(SHP|TEM|TGA)$/, '');
+    const preferred = base + (theater ? '.TEM' : '.SHP');
+    const alternate = base + (theater ? '.SHP' : '.TEM');
+    const name = this.assets.shapes.has(preferred) ? preferred : alternate;
+    const color = object.owner >= 12 && object.owner <= 19 && object.color >= 0 && object.color < 8 ? object.color : -1;
+    return this.image(name, object.frame, color, object.sub > 0 && (object.flags & 768) === 768);
+  }
+
+  icon(name: string) {
+    const special: Record<string, string> = { SW_SONARPULSE: 'SONR', SW_NUKE: 'ATOM', SW_CHRONO: 'WARP', SW_CHRONO2: 'WARP', SW_PARABOMB: 'PBMB', SW_PARAINFANTRY: 'PINF', SW_SPYMISSION: 'CAM', SW_IRONCURTAIN: 'INFX', SW_GPS: 'GPSS' };
+    const file = (special[name.toUpperCase()] ?? name.toUpperCase()) + 'ICON.SHP';
+    return this.assets.shapes.has(file) ? this.image(file) : undefined;
+  }
+
+  clamp(camera: Camera, width: number, height: number): Camera {
+    const layout = this.assets.map;
+    const visibleWidth = Math.floor(width * 1000 / camera.zoom), visibleHeight = Math.floor(height * 1000 / camera.zoom);
+    return { zoom: Math.max(500, Math.min(3000, Math.round(camera.zoom))), x: Math.max(layout.x * 24 - Math.floor(visibleWidth / 4), Math.min((layout.x + layout.width) * 24 - visibleWidth + Math.floor(visibleWidth / 4), Math.round(camera.x))), y: Math.max(layout.y * 24 - Math.floor(visibleHeight / 4), Math.min((layout.y + layout.height) * 24 - visibleHeight + Math.floor(visibleHeight / 4), Math.round(camera.y))) };
+  }
+
+  worldPoint(camera: Camera, x: number, y: number) {
+    return { x: Math.round(camera.x + Math.round(x) * 1000 / camera.zoom), y: Math.round(camera.y + Math.round(y) * 1000 / camera.zoom) };
+  }
+
+  hit(view: WorldView, x: number, y: number, zoom: number) {
+    const radius = Math.ceil(18000 / zoom);
+    return [...view.objects].reverse().find(object => object.sub === 0 && object.selectable && x >= object.centerX - Math.max(radius, Math.floor(object.width / 2)) && x <= object.centerX + Math.max(radius, Math.floor(object.width / 2)) && y >= object.centerY - Math.max(radius, Math.floor(object.height / 2)) && y <= object.centerY + Math.max(radius, Math.floor(object.height / 2)));
+  }
+
+  draw(canvas: HTMLCanvasElement, view: WorldView, camera: Camera, now: number, box?: DragBox, marker?: OrderMarker, placement?: { x: number; y: number; cells: number[]; legal: boolean }) {
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(1, Math.round(rect.width)), height = Math.max(1, Math.round(rect.height));
+    const dpr = Math.min(2, Math.max(1, Math.ceil(devicePixelRatio)));
+    if (canvas.width !== width * dpr || canvas.height !== height * dpr) { canvas.width = width * dpr; canvas.height = height * dpr; }
+    const ctx = canvas.getContext('2d', { alpha: false })!;
+    const scale = camera.zoom / 1000;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#10150e';
+    ctx.fillRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camera.x * dpr * scale, -camera.y * dpr * scale);
+    ctx.drawImage(this.map, view.map.x * 24, view.map.y * 24);
+    for (const object of [...view.objects].sort((left, right) => left.sort - right.sort)) {
+      if (!object.asset || object.width === 0 || object.height === 0) continue;
+      const image = this.sprite(object);
+      const x = object.x - ((object.flags & 32) !== 0 ? image.width / 2 : 0);
+      const y = object.y - ((object.flags & 32) !== 0 ? image.height / 2 : 0);
+      if (Math.round(x + image.width) < camera.x || Math.round(y + image.height) < camera.y || Math.round(x) > camera.x + Math.ceil(width / scale) || Math.round(y) > camera.y + Math.ceil(height / scale)) continue;
+      ctx.drawImage(image, Math.round(x), Math.round(y));
+      if (object.sub === 0 && object.maxStrength > 0 && (object.selected || object.strength < object.maxStrength)) {
+        const size = Math.max(18, object.width - 4);
+        const fraction = Math.max(0, Math.floor(object.strength * 1000 / object.maxStrength));
+        ctx.fillStyle = '#101810'; ctx.fillRect(object.centerX - size / 2, object.centerY - object.height / 2 - 7, size, 4);
+        ctx.fillStyle = fraction < 300 ? '#df5650' : fraction < 600 ? '#e8c74b' : '#73d378'; ctx.fillRect(object.centerX - size / 2, object.centerY - object.height / 2 - 7, size * fraction / 1000, 3);
+      }
+      if (object.selected && object.sub === 0) {
+        ctx.strokeStyle = '#a8ef9d'; ctx.lineWidth = 1 / scale;
+        ctx.strokeRect(object.centerX - Math.max(10, object.width / 2), object.centerY - Math.max(10, object.height / 2), Math.max(20, object.width), Math.max(20, object.height));
+      }
+    }
+    const firstX = Math.max(0, Math.floor(camera.x / 24) - view.map.x), firstY = Math.max(0, Math.floor(camera.y / 24) - view.map.y);
+    const lastX = Math.min(view.map.width, firstX + Math.ceil(width / scale / 24) + 2), lastY = Math.min(view.map.height, firstY + Math.ceil(height / scale / 24) + 2);
+    for (let y = firstY; y < lastY; y++) for (let x = firstX; x < lastX; x++) {
+      const fog = view.fog[y * view.map.width + x];
+      if (fog === '2') continue;
+      ctx.fillStyle = fog === '1' ? '#070d08a8' : '#050a05';
+      ctx.fillRect((view.map.x + x) * 24, (view.map.y + y) * 24, 24, 24);
+    }
+    if (placement) {
+      ctx.fillStyle = placement.legal ? '#84dc7d77' : '#e4615577';
+      ctx.strokeStyle = placement.legal ? '#b9ff9f' : '#ffaca0';
+      ctx.lineWidth = 1 / scale;
+      for (const cell of new Set(placement.cells)) {
+        const x = placement.x + cell % 128, y = placement.y + Math.floor(cell / 128);
+        ctx.fillRect(x * 24, y * 24, 24, 24); ctx.strokeRect(x * 24, y * 24, 24, 24);
+      }
+    }
+    if (marker && Math.floor(now) < marker.until) {
+      ctx.strokeStyle = '#f0e4a4'; ctx.lineWidth = 2 / scale;
+      ctx.beginPath(); ctx.arc(marker.x, marker.y, 10, 0, Math.PI * 2); ctx.moveTo(marker.x - 15, marker.y); ctx.lineTo(marker.x + 15, marker.y); ctx.moveTo(marker.x, marker.y - 15); ctx.lineTo(marker.x, marker.y + 15); ctx.stroke();
+    }
+    if (box) { ctx.fillStyle = '#b3ef9b25'; ctx.strokeStyle = '#c0f4ab'; ctx.lineWidth = 1 / scale; ctx.fillRect(box.x, box.y, box.x2 - box.x, box.y2 - box.y); ctx.strokeRect(box.x, box.y, box.x2 - box.x, box.y2 - box.y); }
+  }
+
+  minimapGeometry(camera: Camera, width: number, height: number, zoom: number) {
+    const layout = this.assets.map;
+    return radarGeometry(layout.width, layout.height, Math.round((camera.x - layout.x * 24 + width * 500 / camera.zoom) / 12), Math.round((camera.y - layout.y * 24 + height * 500 / camera.zoom) / 12), zoom);
+  }
+
+  minimapPoint(camera: Camera, width: number, height: number, zoom: number, x: number, y: number) {
+    const point = radarPoint(this.minimapGeometry(camera, width, height, zoom), x, y);
+    return point ? { x: this.assets.map.x * 24 + point.x * 12 + 6, y: this.assets.map.y * 24 + point.y * 12 + 6 } : undefined;
+  }
+
+  drawMinimap(canvas: HTMLCanvasElement, view: WorldView, camera: Camera, width: number, height: number, zoom = 1) {
+    const layout = this.assets.map;
+    if (this.miniFrame !== view.frame) {
+      const ctx = this.minimap.getContext('2d') as Painter;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(this.map, 0, 0, this.minimap.width, this.minimap.height);
+      for (let index = 0; index < view.fog.length; index++) {
+        if (view.fog[index] === '2') continue;
+        ctx.fillStyle = view.fog[index] === '1' ? '#050a0599' : '#050a05';
+        ctx.fillRect((view.map.x + index % view.map.width - layout.x) * 2, (view.map.y + Math.floor(index / view.map.width) - layout.y) * 2, 2, 2);
+      }
+      for (const object of view.objects) if (object.owner >= 12 && object.sub === 0 && object.type <= 4) { ctx.fillStyle = colors[object.color] ?? '#eee8d2'; ctx.fillRect((object.cellX - layout.x) * 2, (object.cellY - layout.y) * 2, 3, 3); }
+      this.miniFrame = view.frame;
+    }
+    const ctx = canvas.getContext('2d')!;
+    canvas.width = 146; canvas.height = 130;
+    canvas.dataset.zoom = String(zoom);
+    const rect = this.minimapGeometry(camera, width, height, zoom);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 146, 130);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.minimap, rect.sx, rect.sy, rect.sw, rect.sh, rect.x, rect.y, rect.width, rect.height);
+    ctx.save(); ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.width, rect.height); ctx.clip();
+    ctx.strokeStyle = '#f4f0ce'; ctx.lineWidth = 1;
+    ctx.strokeRect(rect.x + ((camera.x / 24 - layout.x) * 2 - rect.sx) * rect.width / rect.sw, rect.y + ((camera.y / 24 - layout.y) * 2 - rect.sy) * rect.height / rect.sh, width * 1000 / camera.zoom / 12 * rect.width / rect.sw, height * 1000 / camera.zoom / 12 * rect.height / rect.sh);
+    ctx.restore();
+  }
+}

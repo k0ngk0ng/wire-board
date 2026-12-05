@@ -15,7 +15,7 @@ func (s *Server) initGameConfigs() error {
 	}
 	s.gameConfigs = make(map[string]gameBaseConfig, len(s.gameKinds))
 	for _, kind := range s.gameKinds {
-		s.gameConfigs[kind] = gameBaseConfig{}
+		s.gameConfigs[kind] = gameBaseConfig{AutoFullscreen: s.modules[kind].DefaultAutoFullscreen}
 	}
 	rows, err := s.db.Query("SELECT kind,auto_fullscreen FROM game_base_configs")
 	if err != nil {

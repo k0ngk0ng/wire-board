@@ -1,0 +1,162 @@
+[
+  {
+    "frame": 0,
+    "frames": 32,
+    "height": 48,
+    "name": "MCV.SHP",
+    "sha256": "59af6ab312402bfd2ecd5562c7a55e16dce694d093804ade2745641a086e062d",
+    "width": 48
+  },
+  {
+    "frame": 1,
+    "frames": 32,
+    "height": 48,
+    "name": "MCV.SHP",
+    "sha256": "55c5114613078bbfeb8cc83071837fe16ab0b2b1536737773ca626bb9eaca16b",
+    "width": 48
+  },
+  {
+    "frame": 0,
+    "frames": 52,
+    "height": 72,
+    "name": "FACT.SHP",
+    "sha256": "e11b72501ad56b6eaff6f1dfd2a0a48b9ac1d26919229e816258a16cf078ce80",
+    "width": 72
+  },
+  {
+    "frame": 1,
+    "frames": 52,
+    "height": 72,
+    "name": "FACT.SHP",
+    "sha256": "3a0f135e5b377399ef07f0e839d44049d87a17dafe6169161939d3ff19a4f46a",
+    "width": 72
+  },
+  {
+    "frame": 0,
+    "frames": 32,
+    "height": 72,
+    "name": "FACTMAKE.SHP",
+    "sha256": "9984e74b369214af099382439c6fde1b518400a82bc44e5ef202a17742de0567",
+    "width": 72
+  },
+  {
+    "frame": 1,
+    "frames": 32,
+    "height": 72,
+    "name": "FACTMAKE.SHP",
+    "sha256": "a4fda1309cc4c7a5c69993f4548a24a68eeb015e2edd95e9d354d789302b716a",
+    "width": 72
+  },
+  {
+    "frame": 0,
+    "frames": 438,
+    "height": 39,
+    "name": "E1.SHP",
+    "sha256": "07887e8869dc365495627b1155c40bf2cd62fa256be9c8429d3a730c6141be96",
+    "width": 50
+  },
+  {
+    "frame": 1,
+    "frames": 438,
+    "height": 39,
+    "name": "E1.SHP",
+    "sha256": "390fa13fac37174b8ca14577c0d0c52923844b035cc7b469052077652945675f",
+    "width": 50
+  },
+  {
+    "frame": 0,
+    "frames": 64,
+    "height": 24,
+    "name": "1TNK.SHP",
+    "sha256": "fd63c94a86547088eb0a136625ed0787e056599fe57cb18cafd46149ee497810",
+    "width": 24
+  },
+  {
+    "frame": 1,
+    "frames": 64,
+    "height": 24,
+    "name": "1TNK.SHP",
+    "sha256": "d7da9eb501fd7d79cab7d023621c0b9f6cc6f20bdd0fb35451c6b2c627b3dd1d",
+    "width": 24
+  },
+  {
+    "frame": 0,
+    "frames": 64,
+    "height": 36,
+    "name": "3TNK.SHP",
+    "sha256": "a0625d9223ed243fb547c48fe29bc8440c4b8e078e03f59d3b3d2424b939735d",
+    "width": 36
+  },
+  {
+    "frame": 1,
+    "frames": 64,
+    "height": 36,
+    "name": "3TNK.SHP",
+    "sha256": "849fc2f9d68e8b3d19a0df38e804b0bb4191d2d7c982f141eca3235676af1416",
+    "width": 36
+  },
+  {
+    "frame": 0,
+    "frames": 2,
+    "height": 48,
+    "name": "POWR.SHP",
+    "sha256": "f4f227c468684bea3815b0d43aaa10cd103cc6d0ce492585d1ee5434cad5506f",
+    "width": 48
+  },
+  {
+    "frame": 1,
+    "frames": 2,
+    "height": 48,
+    "name": "POWR.SHP",
+    "sha256": "560aede10abc0adc3f78bde44b9193e0dd67bb72d560ca74e45f7e06083af4fb",
+    "width": 48
+  },
+  {
+    "frame": 0,
+    "frames": 13,
+    "height": 48,
+    "name": "POWRMAKE.SHP",
+    "sha256": "c187aa41ccec1e404ea8ee4ebfe83047c15aae29506539242c68640795c4d817",
+    "width": 48
+  },
+  {
+    "frame": 1,
+    "frames": 13,
+    "height": 48,
+    "name": "POWRMAKE.SHP",
+    "sha256": "4eed7643b46b77ba64ae3961b8d44bba79ba0b7ebe0a35be6c9f789d53a9440a",
+    "width": 48
+  },
+  {
+    "frame": 0,
+    "frames": 16,
+    "height": 24,
+    "name": "CLEAR1.TEM",
+    "sha256": "89aae02e1bc2b245682293b2a9e43dac2d8559be0ca7dc3f51dd2733406ec22a",
+    "width": 24
+  },
+  {
+    "frame": 1,
+    "frames": 16,
+    "height": 24,
+    "name": "CLEAR1.TEM",
+    "sha256": "87336ecdec9eaabeb30acc74da91594c837c8b908aef0db81946b8bb30b85b04",
+    "width": 24
+  },
+  {
+    "frame": 0,
+    "frames": 10,
+    "height": 48,
+    "name": "T01.TEM",
+    "sha256": "a0f1962ffffbb32678a60c2fcc2b15d8c778a621beed4705758bab7f16316bf5",
+    "width": 48
+  },
+  {
+    "frame": 1,
+    "frames": 10,
+    "height": 48,
+    "name": "T01.TEM",
+    "sha256": "c26b118ab4cc7a6c2faf1bf52e84b38af97b8fd83ca45291dd336ea76e649f34",
+    "width": 48
+  }
+]

@@ -36,7 +36,15 @@ func run() error {
 		}
 		rulesDirectory = filepath.Join(filepath.Dir(executable), "pal")
 	}
-	registry, err := production.Open(context.Background(), os.DirFS(rulesDirectory))
+	redalertDirectory := os.Getenv("REDALERT_RULES_DIR")
+	if redalertDirectory == "" {
+		executable, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		redalertDirectory = filepath.Join(filepath.Dir(executable), "redalert")
+	}
+	registry, err := production.OpenAll(context.Background(), os.DirFS(rulesDirectory), os.DirFS(redalertDirectory))
 	if err != nil {
 		return err
 	}

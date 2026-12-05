@@ -158,6 +158,7 @@ class ResourceTrafficE2E(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             names = set(plan['files'])
             self.assertNotIn('games/yuyuhakusho/engine/testdata/replay.bin', names)
+
             self.assertNotIn('docs/research/md-yuyuhakusho/capture.bin', names)
             self.assertIn('games/contra/server/data/rules.bin', names)
             if scope == 'frontend':
@@ -169,6 +170,16 @@ class ResourceTrafficE2E(unittest.TestCase):
                 self.assertNotIn('games/splendor/assets/public/splendor/card.webp', names)
             if scope == 'shared':
                 self.assertIn('internal/server/testdata/input.bin', names)
+
+    def test_redalert_server_restores_only_source_bound_rules(self):
+        prefix = 'games/redalert/assets/public/redalert/identity/'
+        for name in ['core.wasm', 'rules.zip', 'art.zip', 'audio.zip', 'cover.webp']:
+            self.add_resource(prefix + name, name.encode())
+        (self.root / 'assets/resources.json').write_text(json.dumps({'version': 1, 'files': self.files}))
+        result, plan = self.invoke('plan', scope='server')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual({name for name in plan['files'] if name.startswith(prefix)}, {prefix + 'core.wasm', prefix + 'rules.zip'})
+        self.assertEqual(self.requests, [])
 
     def test_cache_key_is_stable_for_unrelated_game_and_source_commit_changes(self):
         result, first = self.invoke('plan')

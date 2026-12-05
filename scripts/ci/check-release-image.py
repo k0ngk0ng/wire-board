@@ -46,7 +46,16 @@ def package_files(package, proof):
     require({p.relative_to(pal_root).as_posix() for p in entries if not p.is_dir()} == relative_rules, 'PAL server package differs from its rule manifest')
     sources = {'usr/local/bin/wire-board': binary}
     sources.update({'usr/local/bin/pal/' + name: pal_root / name for name in relative_rules})
-    sources.update({'usr/local/share/licenses/wire-board/' + name: package / 'docs' / name for name in ['LICENSE.SDLPAL', 'THIRD_PARTY.md']})
+    redalert_root = package / 'redalert'
+    redalert_files = list(redalert_root.iterdir())
+    require(not redalert_root.is_symlink() and {path.name for path in redalert_files} == {'core.wasm', 'rules.zip', 'identity.json'} and all(path.is_file() and not path.is_symlink() for path in redalert_files), 'invalid Red Alert server rules package')
+    redalert = json.loads((redalert_root / 'identity.json').read_bytes())
+    require(redalert.get('schema') == 1 and re.fullmatch(r'[a-f0-9]{40}', redalert.get('sourceCommit', '')) and SHA.fullmatch(redalert.get('resourceID', '')), 'invalid Red Alert source identity')
+    for role, name in [('core', 'core.wasm'), ('rules', 'rules.zip')]:
+        path = redalert_root / name
+        require(redalert[role]['sha256'] == file_digest(path) and redalert[role]['bytes'] == path.stat().st_size, 'Red Alert rules differ from server manifest')
+    sources.update({'usr/local/bin/redalert/' + path.name: path for path in redalert_files})
+    sources.update({'usr/local/share/licenses/wire-board/' + name: package / 'docs' / name for name in ['LICENSE.SDLPAL', 'LICENSE.REDALERT', 'THIRD_PARTY.md']})
     expected = {}
     for name, path in sources.items():
         require(path.is_file() and not path.is_symlink(), 'not a regular release package file: ' + name)

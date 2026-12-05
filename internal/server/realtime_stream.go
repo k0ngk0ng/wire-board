@@ -218,7 +218,7 @@ func cloneModuleMatch(match gameapi.Match) gameapi.Match {
 }
 
 func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User) {
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{})
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionNoContextTakeover, CompressionThreshold: 128})
 	if err != nil {
 		return
 	}
@@ -359,6 +359,9 @@ func streamModuleViewData(r *Room, match gameapi.Match) map[string]any {
 	}
 	actors := match.Actors
 	deadline := match.SystemDeadline
+	if match.PrivateSystemDeadline {
+		deadline = 0
+	}
 	if deadline > 0 {
 		deadline += r.ClockOffsetMS
 	}

@@ -59,3 +59,9 @@ Carcassonne / 卡卡颂的名称、商标和商业美术归各自权利人。可
 原版 98 游戏数据与媒体的来源、固定版本和摘要分别见 `games/pal/assets/source-manifest.json` 与 `media-source-manifest.json`；图像、音频、影片和字体的派生对象按独立发布清单从 OSS/CDN 加载。服务端分发包仅含经过剥离验证的计算规则、文本和规则核心。原版商业内容的权利归原权利人，不因 SDLPAL 的代码许可而改变。
 
 浏览器本地规则使用 [fflate 0.8.3](https://github.com/101arrowz/fflate) 解压网络检查点及原版规则数据，采用 MIT 许可证。完整文本见 [LICENSE.fflate](LICENSE.fflate)，前端公开资源同时保留该许可。
+
+## 红色警戒
+
+《红色警戒》的完整规则核心基于 [Vanilla Conquer](https://github.com/TheAssemblyArmada/Vanilla-Conquer/tree/9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a) 固定提交 `9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a`，采用 GPLv3 及 Electronic Arts 附加条款。完整许可见 `games/redalert/native/LICENSE.upstream`，应用包保留 `docs/LICENSE.REDALERT`，镜像保留于 `/usr/local/share/licenses/wire-board/`。原生适配、兼容处理与构建工具位于 `games/redalert/native/` 和 `build/`；对应源码随 Release 的 `redalert-source.zip` 提供，包含完整固定上游、原始法律声明和实际构建适配。
+
+原版侧栏、位图字体、单位、美术、固定地图与 311 段音效按独立清单提供。封面采用 [原版 Windows 数字封面](https://upload.wikimedia.org/wikipedia/en/7/71/Cncra-win-cover.jpg)，居中裁切、两侧同图延伸，处理后 SHA-256 为 `f3fd83ad5d19428b84bc380e7f41e2f13da41f19ed7eaa942e834eace4e780cc`。媒体身份见 `games/redalert/build/runtime-manifest.json`，完整本地原稿及处理记录保存在 `.local/redalert/`。原版媒体与商标归 EA／原权利人，代码开放许可不包含这些媒体的重新授权。客户端媒体不进入 Git、服务器包或镜像；服务端规则 ZIP 只含计算所需规则和无像素元数据。

@@ -44,6 +44,9 @@ def app_package(folder):
     rules = b'verified palette-free original rules'
     manifest = {'format': 1, 'resourceID': sha(b'original rules and assets'), 'authoritySHA256': sha(rules), 'current': sha(new), 'retained': [sha(old)]}
     files = {'wire-board': binary, 'pal/manifest.json': content(manifest), 'pal/authority.zip': rules, f'pal/cores/{sha(old)}.wasm': old, f'pal/cores/{sha(new)}.wasm': new, 'docs/LICENSE.SDLPAL': b'SDLPAL license', 'docs/THIRD_PARTY.md': b'License holders'}
+    redalert_core, redalert_rules = b'\0asmredalert-source-bound-rules', b'redalert-metadata-only-rules'
+    redalert_identity = {'schema': 1, 'sourceCommit': '1' * 40, 'resourceID': '2' * 64, 'core': {'bytes': len(redalert_core), 'sha256': sha(redalert_core), 'mime': 'application/wasm'}, 'rules': {'bytes': len(redalert_rules), 'sha256': sha(redalert_rules), 'mime': 'application/zip'}}
+    files.update({'redalert/core.wasm': redalert_core, 'redalert/rules.zip': redalert_rules, 'redalert/identity.json': content(redalert_identity), 'docs/LICENSE.REDALERT': b'GPLv3 and additional terms'})
     for name, raw in files.items():
         target = path / name
         target.parent.mkdir(parents=True, exist_ok=True)

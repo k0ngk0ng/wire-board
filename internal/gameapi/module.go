@@ -81,9 +81,10 @@ type Match struct {
 	Eliminated []int `json:"eliminated,omitempty"`
 	// SystemDeadline invokes OnTimer (or an opted-in OnPausedTimer while paused),
 	// without attributing inactivity to a player.
-	SystemDeadline int64    `json:"systemDeadline,omitempty"`
-	Log            []string `json:"log,omitempty"`
-	Result         *Result  `json:"result,omitempty"`
+	SystemDeadline        int64    `json:"systemDeadline,omitempty"`
+	PrivateSystemDeadline bool     `json:"privateSystemDeadline,omitempty"`
+	Log                   []string `json:"log,omitempty"`
+	Result                *Result  `json:"result,omitempty"`
 }
 
 // Ranks use competition ranking (1,1,3); Winners can be a whole team.
@@ -119,9 +120,10 @@ type StreamViewResult struct {
 }
 
 type Module struct {
-	Controls           *ControllerDefinition                      `json:"-"`
-	SupportsCheckpoint bool                                       `json:"supportsCheckpoint,omitempty"`
-	RestoreCheckpoint  func(Context, Match, Match) (Match, error) `json:"-"`
+	DefaultAutoFullscreen bool                                       `json:"defaultAutoFullscreen,omitempty"`
+	Controls              *ControllerDefinition                      `json:"-"`
+	SupportsCheckpoint    bool                                       `json:"supportsCheckpoint,omitempty"`
+	RestoreCheckpoint     func(Context, Match, Match) (Match, error) `json:"-"`
 	// SupportsSave opts into long-lived, original-roster save-and-exit. The host
 	// preserves the match identity and freezes its logical clock while saved.
 	SupportsSave bool `json:"supportsSave,omitempty"`

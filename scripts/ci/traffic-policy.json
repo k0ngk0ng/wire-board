@@ -11,6 +11,8 @@
     "games/contra/assets/audio-pack-v1.tar.xz"
   ],
   "serverInputs": [
+    "games/redalert/assets/public/redalert/*/core.wasm",
+    "games/redalert/assets/public/redalert/*/rules.zip",
     "games/pal/native/upstream/fontglyph*.h",
     "games/pal/native/upstream/ascii.h"
   ],

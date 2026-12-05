@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const root = resolve(import.meta.dirname, '../../..');
+const output = resolve(root, '.local/redalert/verification/codec');
+mkdirSync(output, { recursive: true });
+const built = spawnSync('python3', ['-B', resolve(root, 'games/redalert/build/codec.py'), '--out', output], { cwd: root, env: process.env, encoding: 'utf8' });
+writeFileSync(resolve(output, 'build.log'), built.stdout + built.stderr);
+assert.equal(built.status, 0, built.stderr);
+const require = createRequire(resolve(root, 'web/package.json'));
+const { unzipSync } = require('fflate');
+const archive = unzipSync(new Uint8Array(readFileSync(resolve(root, '.local/redalert/verification/assets-pack/pack/art.zip'))));
+const original = JSON.parse(readFileSync(resolve(root, '.local/redalert/verification/world/asset-frames.json'), 'utf8'));
+const program = readFileSync(resolve(output, 'codec.wasm'));
+const module = await WebAssembly.compile(program);
+assert.deepEqual(WebAssembly.Module.imports(module), []);
+const { exports: api } = await WebAssembly.instantiate(module, {});
+const records = [];
+for (const item of original) {
+  const bytes = archive['shapes/' + item.name];
+  assert.ok(bytes, item.name);
+  api.raImageReset();
+  const pointer = api.raImageAlloc(bytes.length);
+  assert.notEqual(pointer, 0);
+  new Uint8Array(api.memory.buffer, pointer, bytes.length).set(bytes);
+  const pixels = api.raImageDecode(pointer, bytes.length, item.frame);
+  assert.notEqual(pixels, 0, item.name);
+  assert.equal(api.raImageWidth(), item.width);
+  assert.equal(api.raImageHeight(), item.height);
+  assert.equal(api.raImageFrames(), item.frames);
+  const actual = new Uint8Array(api.memory.buffer, pixels, item.width * item.height);
+  const digest = createHash('sha256').update(actual).digest('hex');
+  assert.equal(digest, item.sha256, `${item.name} frame ${item.frame}`);
+  records.push({ ...item, actualSHA256: digest });
+}
+api.raImageReset();
+const pointer = api.raImageAlloc(32);
+new Uint8Array(api.memory.buffer, pointer, 32).fill(0);
+assert.equal(api.raImageDecode(pointer, 32, 0), 0);
+writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed: true, comparedFrames: records.length, imports: 0, records }, null, 2) + '\n');

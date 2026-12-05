@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "sourceCommit": "9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a",
+  "inputs": [
+    {
+      "path": "games/redalert/build/world.py",
+      "sha256": "8d8ff5f78f32b5601daf51eee3df04b0d463ec72aa8811cddbb7e9c4b9a6a4cb"
+    },
+    {
+      "path": "games/redalert/build/source.py",
+      "sha256": "2253f1f8c37cd1e9209eaea70003d502d38c867dd2a96e80be4c3d9c7ddadb69"
+    },
+    {
+      "path": "games/redalert/native/source-manifest.json",
+      "sha256": "f9ebc88b0ab504d26bbee72cc646809cdf7aba7609217feb33be7b841f961c0b"
+    },
+    {
+      "path": "games/redalert/build/runtime-manifest.json",
+      "sha256": "258b38ceafb641a9ddfa196ea5cad6e6223bbb1008d9c3914b745d855fdf5dc5"
+    },
+    {
+      "path": "games/redalert/native/world-assets.cpp",
+      "sha256": "1c54c546ed5162c10fb2c588771e821772a9256cdf29c529a3ed4ec774f32c64"
+    },
+    {
+      "path": "games/redalert/native/world-bridge.cpp",
+      "sha256": "5cac05d8e70c8e28062b82e7eb21fee7577df828c098a3e49357b69411e4a468"
+    },
+    {
+      "path": "games/redalert/native/world-compat.h",
+      "sha256": "1199ef21ad4fbd41abb0e2db35155b7843e189dac16466963fab55051efa1968"
+    },
+    {
+      "path": "games/redalert/native/world-host.cpp",
+      "sha256": "56d03d102b638433836346abbcda05d74c1e2064142bd841d85c500a00e710b7"
+    }
+  ]
+}

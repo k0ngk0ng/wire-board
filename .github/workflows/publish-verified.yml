@@ -68,7 +68,7 @@ jobs:
           cd verified-build
           sha256sum --check SHA256SUMS
           mkdir image
-          tar -xzf wire-board-linux-amd64.tar.gz -C image ./wire-board ./pal ./docs/LICENSE.SDLPAL ./docs/THIRD_PARTY.md
+          tar -xzf wire-board-linux-amd64.tar.gz -C image ./wire-board ./pal ./redalert ./docs/LICENSE.SDLPAL ./docs/LICENSE.REDALERT ./docs/THIRD_PARTY.md
           test -x image/wire-board
           python3 - <<'PY'
           from hashlib import sha256
@@ -92,7 +92,9 @@ jobs:
           replacements = {
               'COPY --from=backend /wire-board /usr/local/bin/wire-board': 'COPY wire-board /usr/local/bin/wire-board',
               'COPY --from=backend /src/.local/pal/container-runtime/pal /usr/local/bin/pal': 'COPY pal /usr/local/bin/pal',
+              'COPY --from=backend /src/.local/redalert/container-runtime/redalert /usr/local/bin/redalert': 'COPY redalert /usr/local/bin/redalert',
               'COPY --from=backend /src/games/pal/native/upstream/LICENSE /usr/local/share/licenses/wire-board/LICENSE.SDLPAL': 'COPY docs/LICENSE.SDLPAL /usr/local/share/licenses/wire-board/LICENSE.SDLPAL',
+              'COPY --from=backend /src/games/redalert/native/LICENSE.upstream /usr/local/share/licenses/wire-board/LICENSE.REDALERT': 'COPY docs/LICENSE.REDALERT /usr/local/share/licenses/wire-board/LICENSE.REDALERT',
               'COPY --from=backend /src/docs/THIRD_PARTY.md /usr/local/share/licenses/wire-board/THIRD_PARTY.md': 'COPY docs/THIRD_PARTY.md /usr/local/share/licenses/wire-board/THIRD_PARTY.md',
           }
           for original, replacement in replacements.items():
