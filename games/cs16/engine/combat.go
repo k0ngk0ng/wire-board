@@ -67,10 +67,10 @@ type combatShot struct {
 }
 
 func StepCombat(state *State) {
-	if state.Finished || state.Phase != "live" && state.Phase != "freeze" {
+	if state.Finished || state.Phase != "live" && state.Phase != "freeze" && state.Phase != "round_end" {
 		return
 	}
-	live := state.Phase == "live"
+	live := state.Phase == "live" || state.Phase == "round_end"
 	if live {
 		stepGrenades(state)
 	}

@@ -8,7 +8,7 @@ import { BuyMenu } from './BuyMenu';
 import { Scoreboard } from './Scoreboard';
 import { inventorySlots, itemName, mapName, mapMode, weapons } from './content';
 import { emptyInput, InputChannel } from './input';
-import { announcementSound, attackEventInCurrentLife, attackFeedbackBlocked, AttackFeedbackQueue, eventFeedback, grenadeLocalFeedback, isGrenadeWeapon, localFeedback, type FeedbackKind } from './feedback';
+import { announcementSound, attackEventInCurrentLife, attackFeedbackBlocked, AttackFeedbackQueue, eventFeedback, grenadeLocalFeedback, isGrenadeWeapon, localFeedback, phaseAllowsFeedback, type FeedbackKind } from './feedback';
 import { EventCursor, MotionPrediction } from './prediction';
 import { BattleRenderer } from './renderer';
 import { BrushCache } from './brush-cache';
@@ -155,7 +155,7 @@ export function Board(props: BoardProps<View>) {
   }
 
   function beginTouch() {
-    root.current?.focus({ preventScroll: true });
+    if (root.current && !root.current.contains(document.activeElement)) root.current.focus({ preventScroll: true });
     touchHandoff.current.begin(!!document.pointerLockElement, () => release(), () => document.exitPointerLock());
   }
 
@@ -335,7 +335,7 @@ export function Board(props: BoardProps<View>) {
     const cooldown = feedback === 'slash' ? 350 : feedback === 'stab' ? 1000 : Number(weapon?.cycle ?? 10) * 10;
     const blocked = feedback && !grenadeMode && attackFeedbackBlocked({ kind: feedback, heldBefore: previousFire, nextAttack: player.nextAttack ?? 0, frame: feedbackFrame, reloadUntil: player.inventory?.find(item => item.id === player.weapon)?.reloadUntil ?? 0 });
     const reloadAllowed = feedback !== 'reload' || player.reserve > 0 && player.ammo < Number(weapon?.ammo ?? 0);
-    if (feedback && !blocked && reloadAllowed && (player.weapon !== 'c4' || current.data.plantZone) && current.data.phase === 'live' && (!attackFeedback || (weapon?.automatic !== false || !previousFire || player.weapon === 'knife') && at - lastShot.current.at >= cooldown)) {
+    if (feedback && !blocked && reloadAllowed && phaseAllowsFeedback(current.data.phase, feedback, !!current.data.plantZone) && (!attackFeedback || (weapon?.automatic !== false || !previousFire || player.weapon === 'knife') && at - lastShot.current.at >= cooldown)) {
       lastShot.current = { ...lastShot.current, at, weapon: player.weapon };
       lastFeedback.current = { kind: feedback, at };
       localAnimation.current++;
@@ -750,11 +750,11 @@ export function Board(props: BoardProps<View>) {
         {damage && now < damage.until && <div className="cs16-damage-info">{damage.group === 1 ? '头部中弹' : damage.group === 6 || damage.group === 7 ? '腿部中弹' : '身体中弹'}</div>}
         {progress && <div className="cs16-action-progress" role="progressbar" aria-label={progress.kind === 'plant' ? '安装 C4' : '拆除 C4'} aria-valuemin={0} aria-valuemax={1000} aria-valuenow={progress.value}><span style={{ width: `${progress.value / 10}%` }} /></div>}
         {own.alive && <div className="cs16-inventory" aria-label="携带装备">{inventorySlots(own.inventory ?? [], own.weapon).map(item => <button type="button" key={item.id} data-touch-control data-cs16-select={item.id} data-cs16-slot={weapons.find(weapon => weapon.id === item.id)?.slot ?? (item.id === 'knife' ? 3 : 4)} aria-label={`切换${item.label === '投掷物' ? `${item.label}：${itemName(item.next)}` : item.label}`} aria-pressed={own.weapon === item.id} disabled={!canControl()} onClick={() => select(item.next)}>{item.label}</button>)}</div>}
-        <div className="cs16-battle-tools"><button type="button" data-cs16-open-buy disabled={!own.alive || props.room.spectating} onClick={() => openBuy()}>购买</button><button type="button" aria-pressed={scoreboard} onClick={() => setScoreboard(value => !value)}>战绩</button></div>
+        <div className="cs16-battle-tools"><button type="button" data-cs16-open-buy disabled={!own.alive || props.room.spectating} onClick={() => openBuy()}>购买</button><button type="button" data-cs16-open-score aria-pressed={scoreboard} onClick={() => setScoreboard(value => !value)}>战绩</button></div>
       </>}
       {observing && <div className="cs16-spectator" data-cs16-observer-seat={observed?.seat ?? -1} aria-label={observed ? `观看 ${observedName}` : '等待下一回合'}>{observed ? <span className={`cs16-name-${observed.team}`}>{observedName}</span> : <span>等待下一回合</span>}</div>}
       {!locked && own?.alive && !buyOpen && !props.room.seats[props.room.you]?.autoPlay && <button type="button" className="cs16-lock-hint" onClick={lockMouse}>点击战场锁定鼠标</button>}
-      {own?.alive && <TouchControls ref={touchControls} nightVisionOwned={!!own.nightVisionOwned} nightVision={!!own.nightVision} flashlight={!!own.flashlight} disabled={!canControl()} weapon={own.weapon} weaponState={own.inventory?.find(item => item.id === own.weapon)} useLabel={props.data.bomb?.planted && own.team === 'ct' ? '拆弹' : mode === 'hostage' && own.team === 'ct' ? '营救' : '使用'} buy={props.data.buyZone && props.data.buyAllowed ? openBuy : undefined} score={() => setScoreboard(true)} native={record} begin={beginTouch} error={setError} interrupted={() => channel.current?.release(facing.current.yaw, facing.current.pitch)} changed={value => { touch.current = value; process.current(true); }} look={(x, y) => { if (!canControl()) return; facing.current.yaw = angle(facing.current.yaw - x * 144); facing.current.pitch = safePitch(facing.current.pitch + y * 96); prediction.current?.face(facing.current.yaw, facing.current.pitch); }} />}
+      {own?.alive && <TouchControls ref={touchControls} nightVisionOwned={!!own.nightVisionOwned} nightVision={!!own.nightVision} flashlight={!!own.flashlight} disabled={!canControl()} weapon={own.weapon} weaponState={own.inventory?.find(item => item.id === own.weapon)} useLabel={props.data.bomb?.planted && own.team === 'ct' ? '拆弹' : mode === 'hostage' && own.team === 'ct' ? '营救' : '使用'} buy={props.data.buyZone && props.data.buyAllowed ? openBuy : undefined} native={record} begin={beginTouch} error={setError} interrupted={() => channel.current?.release(facing.current.yaw, facing.current.pitch)} changed={value => { touch.current = value; process.current(true); }} look={(x, y) => { if (!canControl()) return; facing.current.yaw = angle(facing.current.yaw - x * 144); facing.current.pitch = safePitch(facing.current.pitch + y * 96); prediction.current?.face(facing.current.yaw, facing.current.pitch); }} />}
     </>}
     {scoreboard && <Scoreboard room={props.room} view={props.data} close={() => setScoreboard(false)} />}
     {buyOpen && own && <BuyMenu player={own} prices={loaded.current?.weapons ?? []} mode={mode} allowed={!!props.data.buyAllowed} close={closeBuy} error="" buy={buyItem} category={buyCategory} choose={chooseBuy} />}

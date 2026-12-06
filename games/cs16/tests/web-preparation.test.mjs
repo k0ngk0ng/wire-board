@@ -59,20 +59,26 @@ test('Counter-Strike has one platform name and ten seats remain a capacity', () 
   assert.notEqual(catalog.requiresFullTable, true);
 });
 
-test('right thumb keeps crouch jump and scope while screen aiming fires', () => {
-  for (const weapon of ['ak47', 'awp']) {
+test('right thumb keeps frequent actions while left utility expands infrequent controls without More or duplicate scoreboard', () => {
+  for (const weapon of ['ak47', 'awp', 'usp']) {
     const html = renderTouch(weapon);
     const right = html.slice(html.indexOf('class="cs16-touch-actions"'));
     assert.ok(!right.includes('data-cs16-action="fire"'));
     assert.ok(html.includes('data-cs16-fire-area="true"'));
     assert.ok(html.includes('data-cs16-action="flashlight"'));
+    assert.ok(html.includes('data-cs16-action="use"'));
+    assert.ok(html.includes('data-cs16-action="drop"'));
+    assert.ok(html.includes('class="cs16-touch-secondary"'));
     assert.ok(right.includes('data-cs16-action="jump"'));
     assert.ok(right.includes('data-cs16-action="crouch"'));
     assert.equal(right.includes('data-cs16-action="secondary"'), weapon === 'awp');
+    assert.equal(html.slice(0, html.indexOf('class="cs16-touch-actions"')).includes('data-cs16-action="secondary"'), weapon === 'usp');
     assert.ok(!right.includes('data-cs16-action="reload"'));
     assert.ok(!right.includes('data-cs16-action="use"'));
     assert.ok(html.includes('class="cs16-touch-utility"'));
-    assert.ok(html.includes('data-cs16-controls-menu="true"'));
+    assert.ok(!html.includes('data-cs16-controls-menu'));
+    assert.ok(!html.includes('cs16-touch-more-panel'));
+    assert.ok(!html.includes('>战绩<'));
     evidence.push({ check: 'thumb action hierarchy', weapon, html });
   }
 });

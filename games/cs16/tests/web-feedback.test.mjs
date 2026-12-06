@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localFeedback, eventFeedback, announcementSound } from '../web/feedback.ts';
+import { localFeedback, eventFeedback, announcementSound, phaseAllowsFeedback } from '../web/feedback.ts';
 import { emptyInput } from '../web/input.ts';
 
 test('knife primary and secondary animate with zero ammunition and never produce gunfire', () => {
@@ -44,11 +44,30 @@ test('location-free global objectives use radio announcements without positional
   assert.equal(announcementSound({ type: 'shot', global: false }), undefined);
 });
 
-test('touch utilities expose the flashlight directly and keep dropping inside More', async () => {
+test('round_end allows combat, reload, mode and grenades while freeze allows reload and mode only', () => {
+  for (const kind of ['shot', 'slash', 'stab', 'pin', 'throw', 'mode', 'reload']) {
+    assert.equal(phaseAllowsFeedback('live', kind), true, `live/${kind}`);
+    assert.equal(phaseAllowsFeedback('round_end', kind), true, `round_end/${kind}`);
+    assert.equal(phaseAllowsFeedback('finished', kind), false, `finished/${kind}`);
+  }
+  assert.equal(phaseAllowsFeedback('freeze', 'reload'), true);
+  assert.equal(phaseAllowsFeedback('freeze', 'mode'), true);
+  for (const kind of ['shot', 'slash', 'stab', 'pin', 'throw', 'plant']) {
+    assert.equal(phaseAllowsFeedback('freeze', kind), false, `freeze/${kind}`);
+  }
+  assert.equal(phaseAllowsFeedback('live', 'plant', true), true);
+  assert.equal(phaseAllowsFeedback('live', 'plant', false), false);
+  assert.equal(phaseAllowsFeedback('round_end', 'plant', true), false);
+});
+
+test('touch utilities expand infrequent actions directly without More or duplicate scoreboard', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../web/TouchControls.tsx', import.meta.url), 'utf8');
-  const more = source.slice(source.indexOf('{more &&'), source.indexOf('className="cs16-touch-utility"'));
-  assert.ok(!more.includes('data-cs16-action="flashlight"'));
-  assert.ok(more.includes('data-cs16-action="drop"'));
-  assert.ok(source.slice(source.indexOf('className="cs16-touch-utility"')).includes('data-cs16-action="flashlight"'));
+  assert.ok(!source.includes('data-cs16-controls-menu'));
+  assert.ok(!source.includes('cs16-touch-more-panel'));
+  assert.ok(!source.includes('>战绩<'));
+  assert.ok(source.includes('className="cs16-touch-secondary"'));
+  for (const action of ['use', 'drop', 'flashlight', 'nightVision', 'reload']) {
+    assert.ok(source.includes(`data-cs16-action="${action}"`), action);
+  }
 });

@@ -204,10 +204,17 @@ func TestMapArmouryFloorGoalAndInvalidMetadataE2E(t *testing.T) {
 		t.Fatal("dead player picked map gun")
 	}
 	s.Players[0].Alive = true
-	s.Phase = "round_end"
+	s.Finished = true
 	if TouchMapWeapons(s, 0) {
-		t.Fatal("round end picked map gun")
+		t.Fatal("finished match picked map gun")
 	}
+	s.Finished = false
+	s.Phase = "round_end"
+	if !TouchMapWeapons(s, 0) {
+		t.Fatal("round end blocked map gun pickup")
+	}
+	s.Players[0].Inventory = nil
+	InitMapWeapons(s)
 	if TouchMapWeapons(s, -1) || TouchMapWeapons(s, 100) {
 		t.Fatal("invalid seat picked map gun")
 	}

@@ -197,9 +197,7 @@ try {
     await call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
-  await tap('[data-cs16-controls-menu]');
-  await wait('!!document.querySelector(".cs16-touch-more-panel")');
-  await tap('.cs16-touch-more-panel button:last-of-type');
+  await tap('[data-cs16-open-score]');
   await wait('!!document.querySelector(".cs16-scoreboard")');
   const geometry = await evaluate('(()=>{const panel=document.querySelector(".cs16-scoreboard"),box=panel.getBoundingClientRect();return {left:Math.round(box.left),right:Math.round(box.right),width:innerWidth,scrollWidth:panel.scrollWidth,clientWidth:panel.clientWidth}})()');
   report.touchGeometry = geometry;

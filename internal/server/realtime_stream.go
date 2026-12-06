@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/coder/websocket"
@@ -217,8 +218,26 @@ func cloneModuleMatch(match gameapi.Match) gameapi.Match {
 	return match
 }
 
+func disableStreamCompression(r *http.Request) bool {
+	if strings.Contains(strings.ToLower(strings.Join(r.Header.Values("Sec-WebSocket-Extensions"), ",")), "x-webkit-deflate-frame") {
+		return true
+	}
+	agent := strings.ToLower(r.Header.Get("User-Agent"))
+	if strings.Contains(agent, "iphone") || strings.Contains(agent, "ipad") || strings.Contains(agent, "ipod") || strings.Contains(agent, "crios/") || strings.Contains(agent, "fxios/") || strings.Contains(agent, "edgios/") || strings.Contains(agent, "opios/") || strings.Contains(agent, "cfnetwork/") {
+		return true
+	}
+	return strings.Contains(agent, "applewebkit/") && !strings.Contains(agent, "chrome/") && !strings.Contains(agent, "chromium/") && !strings.Contains(agent, "android") && !strings.Contains(agent, "edg/") && !strings.Contains(agent, "opr/")
+}
+
+func streamAcceptOptions(r *http.Request) *websocket.AcceptOptions {
+	if disableStreamCompression(r) {
+		return &websocket.AcceptOptions{CompressionMode: websocket.CompressionDisabled}
+	}
+	return &websocket.AcceptOptions{CompressionMode: websocket.CompressionNoContextTakeover, CompressionThreshold: 128}
+}
+
 func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User) {
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionNoContextTakeover, CompressionThreshold: 128})
+	conn, err := websocket.Accept(w, r, streamAcceptOptions(r))
 	if err != nil {
 		return
 	}

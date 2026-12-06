@@ -78,6 +78,12 @@ export function localFeedback(weapon: string, input: GameInput, previous: GameIn
   if (input.fire && ammo > 0) return 'shot';
 }
 
+export function phaseAllowsFeedback(phase: string, kind: FeedbackKind, plantZone = false) {
+  if (kind === 'plant') return phase === 'live' && plantZone;
+  if (phase === 'live' || phase === 'round_end') return true;
+  return phase === 'freeze' && (kind === 'reload' || kind === 'mode');
+}
+
 export function eventFeedback(event: { type: string; weapon?: string; value?: number }): FeedbackKind | undefined {
   if (event.type === 'shot' || event.type === 'fire') return event.weapon === 'knife' ? event.value === 1 ? 'stab' : 'slash' : 'shot';
   if (event.type === 'grenade_pin') return 'pin';

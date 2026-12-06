@@ -33,7 +33,7 @@ func SyncWeapon(player *Player) {
 }
 
 func CanBuy(state *State, seat int) bool {
-	if seat < 0 || seat >= len(state.Players) || state.Finished || state.Phase != "freeze" && state.Phase != "live" || state.Frame > state.BuyEndsAt {
+	if seat < 0 || seat >= len(state.Players) || state.Finished || state.Phase != "freeze" && state.Phase != "live" && state.Phase != "round_end" || state.Frame > state.BuyEndsAt {
 		return false
 	}
 	return InBuyZone(state, seat)
@@ -251,7 +251,7 @@ func DropWeapons(state *State, seat int) {
 }
 
 func PickupDrop(state *State, seat int) {
-	if state.Finished || state.Phase != "live" && state.Phase != "freeze" || seat < 0 || seat >= len(state.Players) || !state.Players[seat].Alive {
+	if state.Finished || state.Phase != "live" && state.Phase != "freeze" && state.Phase != "round_end" || seat < 0 || seat >= len(state.Players) || !state.Players[seat].Alive {
 		return
 	}
 	p := &state.Players[seat]

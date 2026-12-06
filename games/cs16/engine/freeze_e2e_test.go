@@ -110,18 +110,38 @@ func TestFreezePreventsAttackAndGrenadesE2E(t *testing.T) {
 	}
 }
 
-func TestRoundEndInventoryRemainsClosedE2E(t *testing.T) {
+func TestRoundEndInventoryAndCombatRemainOpenE2E(t *testing.T) {
 	s := freezeScenario()
+	if err := Buy(s, 0, "ak47"); err != nil {
+		t.Fatal(err)
+	}
 	s.Phase = "round_end"
+	s.TeamScores = [2]int{1, 0}
+	s.LastWinner = "t"
 	p := &s.Players[0]
-	p.Input = Input{Select: "knife", Reload: true, Secondary: true, Fire: true, Drop: true, Use: true}
-	p.LandingSpeed = 1100 * Unit
-	s.Grenades = []Grenade{{ID: 1, Kind: "hegrenade", ExplodesAt: 0}}
-	before, _ := json.Marshal(s)
+	p.Input = Input{Select: "knife"}
 	StepCombat(s)
-	after, _ := json.Marshal(s)
-	if string(before) != string(after) {
-		t.Fatal("round end processed combat or inventory")
+	if p.Weapon != "knife" {
+		t.Fatalf("round end blocked weapon switch: %s", p.Weapon)
+	}
+	p.Input = Input{Select: "ak47"}
+	StepCombat(s)
+	index := weaponIndex(p, "ak47")
+	p.Inventory[index].Ammo = 20
+	p.Inventory[index].Reserve = 30
+	SyncWeapon(p)
+	s.Frame = p.NextAttack
+	p.Input = Input{Reload: true}
+	StepCombat(s)
+	if p.Inventory[index].ReloadUntil <= s.Frame {
+		t.Fatal("round end blocked reload")
+	}
+	if s.TeamScores != [2]int{1, 0} || s.LastWinner != "t" {
+		t.Fatal("round end actions mutated match score")
+	}
+	raw, _ := json.Marshal(s)
+	if len(raw) == 0 {
+		t.Fatal("empty state snapshot")
 	}
 }
 

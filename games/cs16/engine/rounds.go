@@ -52,6 +52,8 @@ func InitRound(state *State) {
 		for _, item := range p.Inventory {
 			if item.ID != "c4" {
 				item.Zoom, item.ResumeZoom = 0, 0
+				item.ReloadUntil, item.BurstLeft = 0, 0
+				resetWeaponAccuracy(&item, false)
 				withoutC4 = append(withoutC4, item)
 			}
 		}

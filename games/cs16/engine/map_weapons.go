@@ -55,7 +55,7 @@ func mapWeaponHasPrimary(player *Player) bool {
 }
 
 func mapWeaponSeatEligible(state *State, seat int) bool {
-	return !state.Finished && (state.Phase == "freeze" || state.Phase == "live") && seat >= 0 && seat < len(state.Players) && state.Players[seat].Alive && !mapWeaponHasPrimary(&state.Players[seat])
+	return !state.Finished && (state.Phase == "freeze" || state.Phase == "live" || state.Phase == "round_end") && seat >= 0 && seat < len(state.Players) && state.Players[seat].Alive && !mapWeaponHasPrimary(&state.Players[seat])
 }
 
 func TouchMapWeapons(state *State, seat int) bool {

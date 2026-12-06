@@ -121,20 +121,18 @@ export async function auditClassicInteractions({ call, evaluate, view, nativeCli
       await call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
       await call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
-    await tap('[data-cs16-controls-menu]');
-    await until(() => evaluate('!!document.querySelector(".cs16-touch-more-panel [data-cs16-action=nightVision]")'));
+    await until(() => evaluate('!!document.querySelector(".cs16-touch-secondary [data-cs16-action=nightVision]")'));
     assert.equal(await evaluate('!!document.querySelector(".cs16-touch-actions [data-cs16-action=nightVision]")'), false);
-    await tap('.cs16-touch-more-panel [data-cs16-action=nightVision]');
+    await tap('.cs16-touch-secondary [data-cs16-action=nightVision]');
     await until(async () => Boolean((await owner()).nightVision) && (await view()).effects.nightVision);
     await wait(350);
-    await tap('.cs16-touch-more-panel [data-cs16-action=nightVision]');
+    await tap('.cs16-touch-secondary [data-cs16-action=nightVision]');
     await until(async () => !(await owner()).nightVision && !(await view()).effects.nightVision && !(await owner()).input.nightVision);
-    await tap('[data-cs16-controls-menu]');
     await call('Emulation.setTouchEmulationEnabled', { enabled: false, maxTouchPoints: 1 });
     await call('Emulation.setEmitTouchEventsForMouse', { enabled: false });
     await nativeClick('[data-cs16-canvas]');
     await until(() => evaluate('!!document.pointerLockElement'));
-    evidence.steps.push({ name: 'owned night vision works through touch More without adding a right-side action', released: true });
+    evidence.steps.push({ name: 'owned night vision works directly from expanded secondary controls without adding a right-side action', released: true });
   }
   if ((await owner()).mapId === 'cs_bloodstrike') assert.equal(await evaluate('!!document.querySelector(".cs16-match-hud")'), false, 'elimination objective text or unused clock remained in the battlefield');
   evidence.passed = true;
