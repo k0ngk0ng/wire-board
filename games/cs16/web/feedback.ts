@@ -47,6 +47,19 @@ export function announcementSound(event: { type: string; global?: boolean; value
   if (event.type === 'round_end') return event.value === 1 ? 'radio/terwin.wav' : event.value === 2 ? 'radio/ctwin.wav' : 'radio/rounddraw.wav';
 }
 
+export function isGrenadeWeapon(weapon: string) {
+  return weapon === 'hegrenade' || weapon === 'flashbang' || weapon === 'smokegrenade';
+}
+
+export function grenadeLocalFeedback(value: { weapon: string; ammo: number; fire: boolean; primed: boolean; blocked: boolean; pinElapsedMS: number }): FeedbackKind | undefined {
+  if (!isGrenadeWeapon(value.weapon) || value.ammo <= 0) return;
+  if (value.fire) {
+    if (!value.primed && !value.blocked) return 'pin';
+    return;
+  }
+  if (value.primed && value.pinElapsedMS >= 500) return 'throw';
+}
+
 export function localFeedback(weapon: string, input: GameInput, previous: GameInput, ammo: number): FeedbackKind | undefined {
   if (weapon === 'knife') {
     if (input.secondary && !previous.secondary) return 'stab';

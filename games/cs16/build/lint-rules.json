@@ -60,7 +60,9 @@
     "stream-delta.ts",
     "touch-ownership.ts",
     "motion-colliders.ts",
-    "damage-indicator.ts"
+    "damage-indicator.ts",
+    "crosshair.ts",
+    "target-id.ts"
   ],
   "languages": {
     "go": {

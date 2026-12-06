@@ -252,6 +252,10 @@ func projection(state *matchState, seat int) View {
 			view.Yaw, view.Pitch = &player.Yaw, &player.Pitch
 			view.Weapon, view.Crouch = player.Weapon, player.Crouch
 			view.Flashlight = player.Flashlight
+			if !hasViewSeat(state, seat) || world.Players[seat].Team == player.Team {
+				health := player.Health
+				view.Health = &health
+			}
 			if !player.Alive {
 				view.DeathAt, view.DeathHitgroup = player.DeathAt, player.DeathHitgroup
 				view.DeathVX, view.DeathVY, view.DeathVZ = player.DeathVX, player.DeathVY, player.DeathVZ

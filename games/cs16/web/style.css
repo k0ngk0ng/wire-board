@@ -177,3 +177,17 @@
 .cs16-damage-arc-rear{border-bottom-color:rgba(255,34,26,.94);opacity:var(--cs16-dmg-rear,0)}
 .cs16-damage-arc-left{border-left-color:rgba(255,34,26,.94);opacity:var(--cs16-dmg-left,0)}
 .cs16-damage-arc-right{border-right-color:rgba(255,34,26,.94);opacity:var(--cs16-dmg-right,0)}
+.cs16-crosshair:not(.cs16-scoped){width:calc((var(--cs16-xhair-gap,4px) + var(--cs16-xhair-len,5px)) * 2 + 2px);height:calc((var(--cs16-xhair-gap,4px) + var(--cs16-xhair-len,5px)) * 2 + 2px);opacity:var(--cs16-xhair-alpha,1)}
+.cs16-crosshair:not(.cs16-scoped) i:before{left:calc(50% - 1px);top:0;width:2px;height:var(--cs16-xhair-len,5px)}
+.cs16-crosshair:not(.cs16-scoped) i:after{left:calc(50% - 1px);bottom:0;width:2px;height:var(--cs16-xhair-len,5px)}
+.cs16-crosshair:not(.cs16-scoped) b:before{top:calc(50% - 1px);left:0;height:2px;width:var(--cs16-xhair-len,5px)}
+.cs16-crosshair:not(.cs16-scoped) b:after{top:calc(50% - 1px);right:0;height:2px;width:var(--cs16-xhair-len,5px)}
+.cs16-target-id{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);pointer-events:none;z-index:4;padding:3px 10px;border-radius:4px;background:rgba(10,14,13,.72);font-family:Arial,ui-sans-serif,system-ui,sans-serif;font-size:14px;font-weight:700;line-height:1.25;white-space:nowrap;text-shadow:0 1px 2px #000}
+.cs16-target-id[data-tone=""]{display:none}
+.cs16-target-id[data-tone="ct"]{color:#99ccff}
+.cs16-target-id[data-tone="t"]{color:#ff7c74}
+.cs16-target-id[data-tone="hostage"]{color:#f6d56f}
+.cs16-spectator{position:absolute;left:50%;bottom:max(14px,var(--cs16-safe-bottom,0px));transform:translateX(-50%);pointer-events:none;z-index:4;display:inline-flex;align-items:center;justify-content:center;width:auto;max-width:calc(100% - 32px);padding:6px 18px;border-radius:5px;border:1px solid rgba(213,196,138,.36);background:rgba(12,18,16,.8);color:#f0db99;font-size:16px;font-weight:700;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs16-spectator .cs16-name-t{color:#ff7c74}
+.cs16-spectator .cs16-name-ct{color:#99ccff}
+@media(max-width:640px){.cs16-target-id{top:calc(50% + 26px);font-size:12px}.cs16-spectator{bottom:max(12px,var(--cs16-safe-bottom,0px));width:auto;font-size:14px;padding:5px 14px}}

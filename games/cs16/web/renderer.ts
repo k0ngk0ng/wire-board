@@ -4,7 +4,8 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { LoadedAssets } from './assets.ts';
 import type { EffectName, GameEvent, Player, View } from './types.ts';
-import { eventFeedback, type FeedbackKind } from './feedback.ts';
+import { eventFeedback, isGrenadeWeapon, type FeedbackKind } from './feedback.ts';
+import { pickTargetFromRay, type SmokeSphere, type TargetHit } from './target-id.ts';
 import { eyeOffset, smokeRadius, viewModelHand, viewModelVerticalFov, visibleVelocity } from './presentation.ts';
 import { carriedBoneMap, playerPose } from './model-pose.ts';
 import { createMuzzleTexture, mapTextureColorSpace, muzzleAttachments, ShotEffects } from './shot-effects.ts';
@@ -45,6 +46,9 @@ export class BattleRenderer {
   private weaponShots = 0;
   private meleeSwings = 0;
   private scopeShot = { weapon: "", at: -2000 };
+  private throwHoldUntil = 0;
+  private throwHoldWeapon = '';
+  private aimedTarget?: TargetHit;
   private pendingFeedback?: { kind: FeedbackKind; serial: number; contact: string };
   private viewImpulse = new ViewImpulse();
   private viewIdentity = '';
@@ -170,7 +174,7 @@ export class BattleRenderer {
 
   update(view: View, at: number) {
     const previous = this.frames.at(-1);
-    if (previous?.view.epoch !== view.epoch || previous.view.frame > view.frame || previous.view.round !== view.round || view.recover) { this.frames = []; this.clockOffset = undefined; this.viewImpulse.reset(); this.viewIdentity = ''; this.pendingFeedback = undefined; this.scopeShot = { weapon: "", at: -2000 }; this.presentationFrame = view.frame; this.displayedFrame = view.frame; this.combat.reset(); this.combatEvents = []; }
+    if (previous?.view.epoch !== view.epoch || previous.view.frame > view.frame || previous.view.round !== view.round || view.recover) { this.frames = []; this.clockOffset = undefined; this.viewImpulse.reset(); this.viewIdentity = ''; this.pendingFeedback = undefined; this.scopeShot = { weapon: "", at: -2000 }; this.throwHoldUntil = 0; this.throwHoldWeapon = ''; this.aimedTarget = undefined; this.presentationFrame = view.frame; this.displayedFrame = view.frame; this.combat.reset(); this.combatEvents = []; }
     if (this.displayedFrame === undefined) this.displayedFrame = view.frame;
     if (previous?.view.frame === view.frame && previous.view.eventId === view.eventId) return;
     const timeline = view.frame * 10;
@@ -190,12 +194,18 @@ export class BattleRenderer {
     return { ...this.effects.stats, ...this.combat.stats, muzzle: this.muzzle.visible, muzzleAttachmentCount: this.muzzleNodes.length, lightmapColorSpace: this.mapLighting?.colorSpace, cameraFov: this.camera.fov, weaponAnimation: this.weapon?.animation, weaponShots: this.weaponShots, weaponBack: this.weaponRoot.position.z, cameraPitch: Math.asin(-this.flashlightDirection.y), flashlight: this.flashlight.uniforms.csFlashPower.value, nightVision: this.nightVision, corpses: [...this.actors.values()].filter(actor => !actor.alive && actor.root.visible).length };
   }
 
+  get crosshairTarget() {
+    return this.aimedTarget;
+  }
+
   shoot(now: number) {
     this.feedback('shot', now);
   }
 
   feedback(kind: FeedbackKind, now: number) {
     if (kind === 'shot') { this.scopeShot = { weapon: this.weaponID, at: now }; this.muzzleUntil = now + 55; this.pendingShots = Math.min(4, this.pendingShots + 1); this.weaponShots++; this.viewImpulse.shot(now); }
+    if (kind === 'throw' && isGrenadeWeapon(this.weaponID)) { this.throwHoldWeapon = this.weaponID; this.throwHoldUntil = Math.round(now) + 360; }
+    else if (kind !== 'pin') { this.throwHoldUntil = 0; this.throwHoldWeapon = ''; }
     const serial = kind === 'shot' ? this.weaponShots - 1 : kind === 'slash' ? this.meleeSwings++ : 0;
     this.pendingFeedback = { kind, serial, contact: 'air' };
   }
@@ -290,7 +300,7 @@ export class BattleRenderer {
     this.observedSeat = cameraPlayer?.seat ?? -1;
     if (cameraPlayer && Number.isFinite(cameraPlayer.x)) {
       const identity = `${cameraPlayer.seat}:${cameraPlayer.life}`;
-      if (this.viewIdentity !== identity) { this.viewImpulse.reset(); this.viewIdentity = identity; }
+      if (this.viewIdentity !== identity) { this.viewImpulse.reset(); this.throwHoldUntil = 0; this.throwHoldWeapon = ''; this.viewIdentity = identity; }
       const impulse = this.viewImpulse.sample(now);
       const yaw = (cameraPlayer.yaw + (cameraPlayer.recoilYaw ?? 0)) * Math.PI * 2 / 65536;
       const pitch = (cameraPlayer.pitch + (cameraPlayer.recoilPitch ?? 0)) * Math.PI * 2 / 65536;
@@ -308,7 +318,8 @@ export class BattleRenderer {
       const zoom = zoomAfterShot(cameraPlayer.weapon, weaponState?.zoom ?? 0, this.scopeShot, now);
       const fov = scopeFov(zoom);
       if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
-      this.setWeapon(cameraPlayer.weapon);
+      const holdThrow = cameraPlayer.alive && Math.round(now) < this.throwHoldUntil && this.weaponID === this.throwHoldWeapon;
+      if (!holdThrow) this.setWeapon(cameraPlayer.weapon);
       if (this.weapon) {
         const feedback = this.pendingFeedback;
         if (feedback) {
@@ -325,6 +336,24 @@ export class BattleRenderer {
     const hidden = this.actors.get(this.observedSeat);
     if (hidden) hidden.root.visible = false;
     this.dynamic(view);
+    this.aimedTarget = undefined;
+    if (cameraPlayer && !deadView && Number.isFinite(cameraPlayer.x)) {
+      const smokes: SmokeSphere[] = [];
+      for (const grenade of view.grenades ?? []) {
+        if (grenade.kind === 'smokegrenade' && grenade.active) {
+          const radius = Math.round(smokeRadius(grenade, visualFrame) / 256);
+          if (radius > 0) smokes.push({ x: Math.round(grenade.x / 256), y: Math.round(grenade.z / 256) + 70, z: Math.round(-grenade.y / 256), radius });
+        }
+      }
+      const candidate = pickTargetFromRay({ origin: this.camera.position, dir: this.flashlightDirection, maxDistance: observerTeam ? 2048 : 8192, observerSeat: this.observedSeat, players: displayed, hostages: view.hostages ?? [], smokes });
+      if (candidate) {
+        if (this.collisionDirty) { this.world.updateWorldMatrix(true, true); this.collisionDirty = false; }
+        this.corpseRay.set(this.camera.position, this.flashlightDirection);
+        this.corpseRay.near = 1;
+        this.corpseRay.far = candidate.distance;
+        this.aimedTarget = this.corpseHit() ? undefined : candidate;
+      }
+    }
     for (const item of this.combatEvents) {
       const target = view.players.find(player => player.seat === item.event.target);
       const actor = target && this.actors.get(target.seat);

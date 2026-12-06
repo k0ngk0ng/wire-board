@@ -160,6 +160,7 @@ func Buy(state *State, seat int, item string) error {
 					dropWeapon(state, p, i)
 				}
 			}
+			CancelGrenade(p)
 			p.Inventory = append(p.Inventory, WeaponState{ID: item, Ammo: weapon.Ammo, Reserve: min(reserve, weapon.Reserve)})
 			p.Weapon = item
 			p.NextAttack = state.Frame + weaponDeployFrames(item)
@@ -322,6 +323,7 @@ func PickupDrop(state *State, seat int) {
 			syncSharedAmmo(p, weapon.AmmoType, item.Reserve)
 		}
 		state.Drops = append(state.Drops[:i], state.Drops[i+1:]...)
+		CancelGrenade(p)
 		p.Weapon = weapon.ID
 		p.NextAttack = state.Frame + weaponDeployFrames(weapon.ID)
 		SyncWeapon(p)

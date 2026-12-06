@@ -98,6 +98,7 @@ func StepCombat(state *State) {
 			p.FlashStrength = 0
 		}
 		if p.Input.Select != "" && p.Input.Select != p.Weapon && weaponIndex(p, p.Input.Select) >= 0 {
+			CancelGrenade(p)
 			old := weaponIndex(p, p.Weapon)
 			if old >= 0 {
 				p.Inventory[old].ReloadUntil, p.Inventory[old].BurstLeft = 0, 0
@@ -112,6 +113,7 @@ func StepCombat(state *State) {
 		if p.Input.Drop && !p.Previous.Drop {
 			index := weaponIndex(p, p.Weapon)
 			if index >= 0 && p.Weapon != "knife" {
+				CancelGrenade(p)
 				dropWeapon(state, p, index)
 				p.Weapon = ""
 				p.NextAttack = state.Frame + 50
@@ -124,6 +126,7 @@ func StepCombat(state *State) {
 		weapon, ok := WeaponByID(p.Weapon)
 		index := weaponIndex(p, p.Weapon)
 		if !ok || index < 0 || weapon.ID == "c4" {
+			CancelGrenade(p)
 			continue
 		}
 		item := &p.Inventory[index]
@@ -136,6 +139,7 @@ func StepCombat(state *State) {
 			SyncWeapon(p)
 			continue
 		}
+		CancelGrenade(p)
 		if item.ResumeZoom > 0 && state.Frame >= p.NextAttack && item.ReloadUntil == 0 {
 			item.Zoom, item.ResumeZoom = item.ResumeZoom, 0
 		}
@@ -535,11 +539,7 @@ func spreadFor(p *Player, item *WeaponState, weapon Weapon, frame int64) int {
 		case "p90":
 			power, divisor, base = n*n, 175, 4500
 		}
-		if weapon.ID == "mp5navy" {
-			item.Accuracy = min(limit, base+power*10000/divisor)
-		} else {
-			item.Accuracy = min(limit, base+(power/divisor)*10000)
-		}
+		item.Accuracy = min(limit, base+int(int64(power)*10000/int64(divisor)))
 		if weapon.ID == "famas" && !item.Burst {
 			spread += 100
 		}

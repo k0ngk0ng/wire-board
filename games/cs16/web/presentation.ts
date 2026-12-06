@@ -45,3 +45,10 @@ export class DisplayCorrection {
 export function observerCandidates<T extends { team: string; alive: boolean; visible?: boolean }>(players: T[], own: { team: string } | undefined, spectating: boolean): T[] {
   return players.filter(player => player.alive && player.visible !== false && (!own || spectating || player.team === own.team));
 }
+
+export function cycleObserverSeat<T extends { seat: number }>(candidates: readonly T[], currentSeat: number, direction: 1 | -1) {
+  if (!candidates.length) return -1;
+  const found = candidates.findIndex(player => player.seat === currentSeat);
+  const current = found >= 0 ? found : 0;
+  return candidates[(current + direction + candidates.length) % candidates.length].seat;
+}

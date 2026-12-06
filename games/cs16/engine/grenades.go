@@ -3,7 +3,10 @@ package engine
 import "strings"
 
 func stepGrenadeWeapon(state *State, p *Player, item *WeaponState) {
-	if p.Input.Fire && !p.Previous.Fire && state.Frame >= p.NextAttack && item.Ammo > 0 && p.Action == "" {
+	if strings.HasPrefix(p.Action, "grenade:") && p.Action != "grenade:"+item.ID {
+		CancelGrenade(p)
+	}
+	if p.Input.Fire && state.Frame >= p.NextAttack && item.Ammo > 0 && p.Action == "" {
 		p.Action = "grenade:" + item.ID
 		p.ActionSince = state.Frame
 		Emit(state, Event{Kind: "grenade_pin", Seat: p.Seat, Weapon: item.ID})
