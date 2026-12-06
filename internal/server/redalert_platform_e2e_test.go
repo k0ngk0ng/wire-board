@@ -279,6 +279,13 @@ func TestRedalertAuthenticatedEightSeatStreamE2E(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "observer-visible.bin"), observation.View.Visible, 0644); err != nil {
 		t.Fatal(err)
 	}
+	observerPacket, err := json.Marshal(observation.View)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "observer-packet.json"), observerPacket, 0644); err != nil {
+		t.Fatal(err)
+	}
 	report, _ := json.MarshalIndent(map[string]any{"passed": true, "seats": 8, "nativeFrame": view.Frame, "receivedSequence": view.Received, "appliedSequence": view.Applied, "staleRejected": true, "initialVisibility": true, "webSocketBytes": len(packetJSON)}, "", "  ")
 	if err := os.WriteFile(filepath.Join(root, "http-stream.json"), append(report, '\n'), 0644); err != nil {
 		t.Fatal(err)
