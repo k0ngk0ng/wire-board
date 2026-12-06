@@ -1,10 +1,11 @@
 .ra-board { position: relative; width: 100%; height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--ra-sidebar-width); grid-template-rows: var(--ra-tab-height) minmax(0, 1fr) 20px; overflow: hidden; background: #000; color: #e6e6e6; font-family: system-ui, sans-serif; }
 .ra-topbar { grid-column: 1 / -1; grid-row: 1; position: relative; overflow: hidden; background: #000; color: #e6e6e6; }
-.ra-credits-tab, .ra-sidebar-tab { position: absolute; top: 0; width: 160px; height: 16px; transform: scale(var(--ra-ui-scale)); transform-origin: top right; }
+.ra-credits-tab, .ra-sidebar-tab, .ra-help-tab { position: absolute; top: 0; width: 160px; height: 16px; transform: scale(var(--ra-ui-scale)); transform-origin: top right; }
+.ra-help-tab { left: 0; transform-origin: top left; }
 .ra-credits-tab { right: 320px; }
 .ra-sidebar-tab { right: 0; }
 .ra-panel-label { position: relative; display: block; color: #e6e6e6; background: transparent; font-size: 12px; line-height: 16px; }
-.ra-board[data-touch-input="true"] .ra-sidebar-tab { height: 44px; }
+.ra-board[data-touch-input="true"] .ra-sidebar-tab, .ra-board[data-touch-input="true"] .ra-help-tab { height: 44px; }
 .ra-board[data-touch-input="true"] .ra-credits-tab { top: 15px; }
 .ra-board[data-touch-input="true"] .ra-panel-label { line-height: 44px; }
 .ra-board[data-touch-compact="true"] .ra-sidebar { position: absolute; top: var(--ra-tab-height); bottom: 20px; right: 0; z-index: 1; width: 160px; overflow-y: auto; }
@@ -31,13 +32,26 @@
 .ra-error { grid-column: 1 / -1; grid-row: 3; display: block; min-height: 20px; margin: 0; padding: 1px 5px; color: #ffdfbd; background: #000; font-size: 12px; line-height: 18px; overflow: auto; overflow-wrap: anywhere; }
 .ra-player-status { display: inline-flex; color: #324c36; background: #edf2e7; font-size: 12px; padding: 2px 5px; border-radius: 3px; }
 
+.ra-help-backdrop { position: absolute; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(6, 9, 6, 0.72); cursor: pointer; }
+.ra-help-panel { width: min(700px, 100%); max-height: calc(100% - 24px); overflow-y: auto; background: #141814; color: #ece7d5; border: 2px solid #8a7852; box-shadow: inset 0 0 0 1px #3a3426, 0 10px 28px rgba(0, 0, 0, 0.75); padding: 14px 16px; }
+.ra-help-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid #4a412e; color: #f0d06b; font-size: 15px; font-weight: 700; }
+.ra-help-close-hint { color: #b5ae97; font-size: 12px; font-weight: 400; }
+.ra-help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px 18px; }
+.ra-help-section { display: flex; flex-direction: column; gap: 6px; }
+.ra-help-heading { color: #d8b95b; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.ra-help-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; line-height: 18px; }
+.ra-help-row kbd { flex: 0 0 auto; padding: 1px 6px; background: #232922; border: 1px solid #6b5d40; color: #f7e4a1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; white-space: nowrap; }
+.ra-help-row span { text-align: right; color: #ddd8c5; }
+
 .ra-room-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ra-map-option { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; align-items: center; }
+.ra-map-option select { min-width: 0; min-height: 44px; width: 100%; margin: 0; }
 .ra-options-header, .ra-seat-options { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
 .ra-seat-options select { min-width: 0; min-height: 44px; width: 100%; margin: 0; }
 
 @media (max-width: 640px), (pointer: coarse) {
   .ra-board { --ra-tab-height: 44px !important; }
-  .ra-sidebar-tab { height: 44px; }
+  .ra-sidebar-tab, .ra-help-tab { height: 44px; }
   .ra-sidebar { overflow-y: auto; }
   .ra-sidebar-art { height: 484px; }
   .ra-build { transform: translateY(8px); }

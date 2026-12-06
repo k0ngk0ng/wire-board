@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -11,6 +13,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/k0ngk0ng/wire-board/games/redalert/engine"
@@ -40,6 +43,7 @@ type queuedInput struct {
 type View struct {
 	TickRate     int       `json:"t,omitempty"`
 	HistoryFloor int       `json:"b,omitempty"`
+	Map          string    `json:"m,omitempty"`
 	Visible      []byte    `json:"v,omitempty"`
 	Perspective  int       `json:"p,omitempty"`
 	Epoch        string    `json:"e"`
@@ -62,13 +66,15 @@ type SyncView struct {
 
 type state struct {
 	TickRate     int               `json:"tickRate,omitempty"`
+	Map          string            `json:"map,omitempty"`
 	Epoch        string            `json:"epoch"`
 	Players      int               `json:"players"`
 	Teams        []int             `json:"teams"`
 	Frame        int               `json:"frame"`
-	Anchor       int64             `json:"anchor"`
-	Checkpoint   []byte            `json:"checkpoint"`
-	Received     []int64           `json:"received"`
+	Anchor          int64             `json:"anchor"`
+	Checkpoint      json.RawMessage   `json:"checkpoint"`
+	CheckpointFrame int               `json:"checkpointFrame,omitempty"`
+	Received        []int64           `json:"received"`
 	Applied      []int64           `json:"applied"`
 	Rejected     []int64           `json:"rejected"`
 	Queues       [][]queuedInput   `json:"queues"`
@@ -82,9 +88,116 @@ type state struct {
 	DigestFrame  int               `json:"digestFrame"`
 }
 
+type streamState struct {
+	TickRate     int       `json:"tickRate,omitempty"`
+	Map          string    `json:"map,omitempty"`
+	Epoch        string    `json:"epoch"`
+	Players      int       `json:"players"`
+	Frame        int       `json:"frame"`
+	Received     []int64   `json:"received"`
+	Applied      []int64   `json:"applied"`
+	Rejected     []int64   `json:"rejected"`
+	History      []Command `json:"history"`
+	HistoryFloor int       `json:"historyFloor"`
+	Alive        int       `json:"alive"`
+	Digest       string    `json:"digest"`
+	DigestFrame  int       `json:"digestFrame"`
+}
+
+type cachedWorld struct {
+	epoch string
+	frame int
+	tag   [32]byte
+	world *engine.World
+}
+
+type worldCache struct {
+	mu      sync.Mutex
+	entries []cachedWorld
+}
+
+func encodeCheckpoint(raw []byte) json.RawMessage {
+	encoded := make([]byte, base64.StdEncoding.EncodedLen(len(raw))+2)
+	encoded[0] = '"'
+	base64.StdEncoding.Encode(encoded[1:len(encoded)-1], raw)
+	encoded[len(encoded)-1] = '"'
+	return encoded
+}
+
+func decodeCheckpoint(raw json.RawMessage) ([]byte, error) {
+	if len(raw) < 154 || raw[0] != '"' || raw[len(raw)-1] != '"' {
+		return nil, errors.New("红警存档格式无效")
+	}
+	return base64.StdEncoding.DecodeString(string(raw[1 : len(raw)-1]))
+}
+
+func checkpointTag(checkpoint json.RawMessage) ([32]byte, bool) {
+	var tag [32]byte
+	if len(checkpoint) < 154 || checkpoint[0] != '"' || checkpoint[len(checkpoint)-1] != '"' {
+		return tag, false
+	}
+	return sha256.Sum256(checkpoint[len(checkpoint)-64:]), true
+}
+
+func (c *worldCache) checkout(epoch string, frame int, checkpoint json.RawMessage) (*engine.World, bool) {
+	tag, ok := checkpointTag(checkpoint)
+	if !ok {
+		return nil, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for index, entry := range c.entries {
+		if entry.epoch == epoch && entry.frame == frame && entry.tag == tag {
+			c.entries = append(c.entries[:index], c.entries[index+1:]...)
+			return entry.world, true
+		}
+	}
+	return nil, false
+}
+
+func (c *worldCache) checkin(ctx context.Context, epoch string, frame int, checkpoint json.RawMessage, world *engine.World) {
+	tag, ok := checkpointTag(checkpoint)
+	if !ok || world == nil {
+		if world != nil {
+			world.Close(ctx)
+		}
+		return
+	}
+	var stale []*engine.World
+	c.mu.Lock()
+	kept := c.entries[:0]
+	for _, entry := range c.entries {
+		if entry.epoch == epoch {
+			stale = append(stale, entry.world)
+		} else {
+			kept = append(kept, entry)
+		}
+	}
+	c.entries = append(kept, cachedWorld{epoch: epoch, frame: frame, tag: tag, world: world})
+	for len(c.entries) > 4 {
+		stale = append(stale, c.entries[0].world)
+		c.entries = c.entries[1:]
+	}
+	c.mu.Unlock()
+	for _, old := range stale {
+		old.Close(ctx)
+	}
+}
+
+func (c *worldCache) close(ctx context.Context) {
+	c.mu.Lock()
+	items := c.entries
+	c.entries = nil
+	c.mu.Unlock()
+	for _, entry := range items {
+		entry.world.Close(ctx)
+	}
+}
+
 type adapter struct {
 	factory      *engine.WorldFactory
 	observations *observationCache
+	worlds       *worldCache
 }
 
 func (command Command) MarshalJSON() ([]byte, error) {
@@ -190,7 +303,7 @@ func configure(players int, raw json.RawMessage) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	active := engine.WorldOptions{Factions: normalized.Factions[:players], Teams: normalized.Teams[:players]}
+	active := engine.WorldOptions{Factions: normalized.Factions[:players], Teams: normalized.Teams[:players], Map: normalized.Map}
 	if _, err := engine.NormalizeWorldOptions(players, active); err != nil {
 		return nil, err
 	}
@@ -201,7 +314,7 @@ func NewModule(factory *engine.WorldFactory) (gameapi.Module, error) {
 	if factory == nil {
 		return gameapi.Module{}, errors.New("红警规则尚未初始化")
 	}
-	a := adapter{factory: factory, observations: &observationCache{values: map[string]observedFrame{}}}
+	a := adapter{factory: factory, observations: &observationCache{values: map[string]observedFrame{}}, worlds: &worldCache{}}
 	module := gameapi.Module{ID: "redalert", Name: "红色警戒", MinPlayers: 2, MaxPlayers: 8, DefaultAutoFullscreen: true, Realtime: true, RealtimeDeadlineFrames: true, Configure: configure, Start: a.start, Apply: a.apply, View: a.view, SyncSnapshot: a.sync, StreamView: a.stream, OnTimer: a.timer, Restore: a.restore, Reclaim: a.reclaim, AcceptStale: a.acceptStale, BotAction: func(gameapi.Context, gameapi.Match) (json.RawMessage, error) { return nil, nil }}
 	module.Controls = originalControls()
 	return module, module.Validate()
@@ -230,20 +343,24 @@ func (a adapter) start(c gameapi.Context, raw json.RawMessage) (gameapi.Match, e
 	if err != nil {
 		return gameapi.Match{}, err
 	}
-	defer world.Close(ctx)
 	var nonce [8]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
+		world.Close(ctx)
 		return gameapi.Match{}, err
 	}
 	if err := world.StartConfigured(ctx, c.Players, uint32(c.Now.UnixMilli()), options); err != nil {
+		world.Close(ctx)
 		return gameapi.Match{}, err
 	}
-	checkpoint, err := world.Checkpoint(ctx)
+	rawCheckpoint, err := world.Checkpoint(ctx)
 	if err != nil {
+		world.Close(ctx)
 		return gameapi.Match{}, err
 	}
-	s := state{TickRate: 60, Teams: options.Teams, Epoch: hex.EncodeToString(nonce[:]), Players: c.Players, Anchor: c.Now.UnixMilli(), Checkpoint: checkpoint, Received: make([]int64, c.Players), Applied: make([]int64, c.Players), Rejected: make([]int64, c.Players), Queues: make([][]queuedInput, c.Players), Bots: make([]engine.BotState, c.Players), Automated: make([]bool, c.Players), History: []Command{}, Alive: (1 << c.Players) - 1, Ranks: make([]int, c.Players)}
+	checkpoint := encodeCheckpoint(rawCheckpoint)
+	s := state{TickRate: 60, Map: options.Map, Teams: options.Teams, Epoch: hex.EncodeToString(nonce[:]), Players: c.Players, Anchor: c.Now.UnixMilli(), Checkpoint: checkpoint, CheckpointFrame: 0, Received: make([]int64, c.Players), Applied: make([]int64, c.Players), Rejected: make([]int64, c.Players), Queues: make([][]queuedInput, c.Players), Bots: make([]engine.BotState, c.Players), Automated: make([]bool, c.Players), History: []Command{}, Alive: (1 << c.Players) - 1, Ranks: make([]int, c.Players)}
 	copy(s.Automated, c.Automated)
+	a.worlds.checkin(ctx, s.Epoch, s.Frame, checkpoint, world)
 	match := gameapi.Match{Schema: 1, Attention: []int{}, CheckpointKey: s.Epoch + ":start", PrivateSystemDeadline: true}
 	for seat := 0; seat < c.Players; seat++ {
 		match.Actors = append(match.Actors, seat)
@@ -254,7 +371,7 @@ func (a adapter) start(c gameapi.Context, raw json.RawMessage) (gameapi.Match, e
 
 func decode(match gameapi.Match) (state, error) {
 	var s state
-	if match.Schema != 1 || len(match.Data) > 4194304 || json.Unmarshal(match.Data, &s) != nil || len(s.Epoch) != 16 || s.Players < 2 || s.Players > 8 || s.Frame < 0 || s.Frame > 1296000 || len(s.Received) != s.Players || len(s.Applied) != s.Players || len(s.Rejected) != s.Players || len(s.Queues) != s.Players || len(s.Bots) != s.Players || len(s.Automated) != s.Players || len(s.Ranks) != s.Players || len(s.Teams) != s.Players || len(s.History) > 2048 || len(s.Checkpoint) < 113 {
+	if match.Schema != 1 || len(match.Data) > 4194304 || json.Unmarshal(match.Data, &s) != nil || len(s.Epoch) != 16 || s.Players < 2 || s.Players > 8 || s.Frame < 0 || s.Frame > 1296000 || len(s.Received) != s.Players || len(s.Applied) != s.Players || len(s.Rejected) != s.Players || len(s.Queues) != s.Players || len(s.Bots) != s.Players || len(s.Automated) != s.Players || len(s.Ranks) != s.Players || len(s.Teams) != s.Players || len(s.History) > 2048 || len(s.Checkpoint) < 154 || s.Checkpoint[0] != '"' || s.Checkpoint[len(s.Checkpoint)-1] != '"' {
 		return s, errors.New("红警对局状态不兼容")
 	}
 	if s.TickRate == 0 {
@@ -262,6 +379,32 @@ func decode(match gameapi.Match) (state, error) {
 	}
 	if s.TickRate != 15 && s.TickRate != 60 {
 		return s, errors.New("红警规则时钟无效")
+	}
+	if s.Map == "" {
+		s.Map = engine.DefaultMapID()
+	}
+	if _, ok := engine.MapIndex(s.Map); !ok {
+		return s, errors.New("无效的地图")
+	}
+	return s, nil
+}
+
+func decodeStream(match gameapi.Match) (streamState, error) {
+	var s streamState
+	if match.Schema != 1 || len(match.Data) > 4194304 || json.Unmarshal(match.Data, &s) != nil || len(s.Epoch) != 16 || s.Players < 2 || s.Players > 8 || s.Frame < 0 || s.Frame > 1296000 || len(s.Received) != s.Players || len(s.Applied) != s.Players || len(s.Rejected) != s.Players || len(s.History) > 2048 {
+		return s, errors.New("红警对局状态不兼容")
+	}
+	if s.TickRate == 0 {
+		s.TickRate = 15
+	}
+	if s.TickRate != 15 && s.TickRate != 60 {
+		return s, errors.New("红警规则时钟无效")
+	}
+	if s.Map == "" {
+		s.Map = engine.DefaultMapID()
+	}
+	if _, ok := engine.MapIndex(s.Map); !ok {
+		return s, errors.New("无效的地图")
 	}
 	return s, nil
 }
@@ -325,7 +468,15 @@ func (a adapter) acceptStale(c gameapi.Context, match gameapi.Match, raw json.Ra
 }
 
 func publicView(s state, seat int) View {
-	view := View{TickRate: s.TickRate, HistoryFloor: s.HistoryFloor, Epoch: s.Epoch, Actor: seat, Frame: s.Frame, Alive: s.Alive, Digest: s.Digest, DigestFrame: s.DigestFrame}
+	view := View{TickRate: s.TickRate, HistoryFloor: s.HistoryFloor, Map: s.Map, Epoch: s.Epoch, Actor: seat, Frame: s.Frame, Alive: s.Alive, Digest: s.Digest, DigestFrame: s.DigestFrame}
+	if seat >= 0 && seat < s.Players {
+		view.Received, view.Applied, view.Rejected = s.Received[seat], s.Applied[seat], s.Rejected[seat]
+	}
+	return view
+}
+
+func publicStreamView(s streamState, seat int) View {
+	view := View{TickRate: s.TickRate, HistoryFloor: s.HistoryFloor, Map: s.Map, Epoch: s.Epoch, Actor: seat, Frame: s.Frame, Alive: s.Alive, Digest: s.Digest, DigestFrame: s.DigestFrame}
 	if seat >= 0 && seat < s.Players {
 		view.Received, view.Applied, view.Rejected = s.Received[seat], s.Applied[seat], s.Rejected[seat]
 	}
@@ -333,15 +484,57 @@ func publicView(s state, seat int) View {
 }
 
 func (a adapter) view(match gameapi.Match, seat int) (any, error) {
+	if seat >= 0 {
+		s, err := decodeStream(match)
+		if err != nil {
+			return nil, err
+		}
+		view := publicStreamView(s, seat)
+		view.Commands = append([]Command(nil), s.History...)
+		return view, nil
+	}
 	s, err := decode(match)
 	if err != nil {
 		return nil, err
 	}
-	view := publicView(s, seat)
-	if seat >= 0 {
-		view.Commands = append([]Command(nil), s.History...)
+	return a.addObservation(s, publicView(s, seat))
+}
+
+func (a adapter) restoreAtFrame(ctx context.Context, s state) (*engine.World, error) {
+	raw, err := decodeCheckpoint(s.Checkpoint)
+	if err != nil {
+		return nil, err
 	}
-	return a.addObservation(s, view)
+	world, err := a.factory.Restore(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
+	from := world.Frame()
+	if from > s.Frame || from < s.HistoryFloor && from < s.Frame {
+		world.Close(ctx)
+		return nil, errors.New("红警存档帧位不一致")
+	}
+	if from < s.Frame {
+		index := 0
+		for index < len(s.History) && s.History[index].Frame <= from {
+			index++
+		}
+		for target := from + 1; target <= s.Frame; target++ {
+			for index < len(s.History) && s.History[index].Frame == target {
+				command := s.History[index]
+				index++
+				if err := world.Action(ctx, command.Actor, command.Action); err != nil {
+					world.Close(ctx)
+					return nil, err
+				}
+			}
+			if err := world.Advance(ctx); err != nil {
+				world.Close(ctx)
+				return nil, err
+			}
+		}
+	}
+	return world, nil
 }
 
 func (a adapter) sync(match gameapi.Match, seat int) (any, error) {
@@ -357,7 +550,7 @@ func (a adapter) sync(match gameapi.Match, seat int) (any, error) {
 	if seat >= 0 && seat < s.Players {
 		ctx, cancel := execution()
 		defer cancel()
-		world, err := a.factory.Restore(ctx, s.Checkpoint)
+		world, err := a.restoreAtFrame(ctx, s)
 		if err != nil {
 			return nil, err
 		}
@@ -371,11 +564,11 @@ func (a adapter) sync(match gameapi.Match, seat int) (any, error) {
 }
 
 func (a adapter) stream(match gameapi.Match, seat int, cursor string) (gameapi.StreamViewResult, error) {
-	s, err := decode(match)
+	s, err := decodeStream(match)
 	if err != nil {
 		return gameapi.StreamViewResult{}, err
 	}
-	view := publicView(s, seat)
+	view := publicStreamView(s, seat)
 	next := fmt.Sprintf("%s:%d:%d:%d:%d:%d:%d", s.Epoch, seat, s.Frame, view.Received, view.Applied, view.Rejected, s.Alive)
 	previous := strings.Split(cursor, ":")
 	frame := -1
@@ -394,36 +587,52 @@ func (a adapter) stream(match gameapi.Match, seat int, cursor string) (gameapi.S
 		}
 	} else {
 		if len(previous) == 7 {
-			view.TickRate, view.HistoryFloor = 0, 0
+			view.TickRate, view.HistoryFloor, view.Map = 0, 0, ""
 		}
+		hasOwnCommand := false
 		for _, command := range s.History {
 			if command.Frame > frame && seat >= 0 && seat < s.Players {
 				view.Commands = append(view.Commands, command)
+				if command.Actor == seat {
+					hasOwnCommand = true
+				}
 			}
 		}
 		unchangedMetadata := len(previous) == 7 && previous[3] == strconv.FormatInt(view.Received, 10) && previous[4] == strconv.FormatInt(view.Applied, 10) && previous[5] == strconv.FormatInt(view.Rejected, 10) && previous[6] == strconv.Itoa(s.Alive)
-		if len(view.Commands) == 0 && unchangedMetadata && s.Frame-frame < s.TickRate/5 {
+		if unchangedMetadata && !hasOwnCommand && s.Frame-frame < s.TickRate/5 {
 			return gameapi.StreamViewResult{Unchanged: true, Cursor: cursor}, nil
 		}
 		if len(previous) == 7 && frame >= s.DigestFrame {
 			view.Digest, view.DigestFrame = "", 0
 		}
 	}
-	view, err = a.addObservation(s, view)
-	if err != nil {
-		return gameapi.StreamViewResult{}, err
+	if seat < 0 {
+		full, err := decode(match)
+		if err != nil {
+			return gameapi.StreamViewResult{}, err
+		}
+		view, err = a.addObservation(full, view)
+		if err != nil {
+			return gameapi.StreamViewResult{}, err
+		}
 	}
 	return gameapi.StreamViewResult{Data: view, Cursor: next}, nil
 }
 
-func recordedAction(ctx context.Context, world *engine.World, seat int, action engine.WorldAction) (engine.WorldAction, bool, error) {
+func recordedActionWithView(ctx context.Context, world *engine.World, seat int, action engine.WorldAction, preloaded *engine.WorldView) (engine.WorldAction, bool, error) {
 	if action.Kind == "select" || action.Kind == "selectAdd" || action.Kind == "area" {
 		return action, false, nil
 	}
 	if (action.Kind == "command" || action.Kind == "stop" || action.Kind == "guard" || action.Kind == "scatter" || action.Kind == "forceAttack" || action.Kind == "forceMove") && len(action.Units) == 0 {
-		view, err := world.ControlView(ctx, seat)
-		if err != nil {
-			return action, false, err
+		var view engine.WorldView
+		if preloaded != nil {
+			view = *preloaded
+		} else {
+			var err error
+			view, err = world.ControlView(ctx, seat)
+			if err != nil {
+				return action, false, err
+			}
 		}
 		for _, object := range view.Objects {
 			if object.Owner == seat+12 && object.Selected && object.Sub == 0 {
@@ -447,11 +656,25 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 	}
 	ctx, cancel := execution()
 	defer cancel()
-	world, err := a.factory.Restore(ctx, s.Checkpoint)
-	if err != nil {
-		return match, err
+	world, cached := a.worlds.checkout(s.Epoch, s.Frame, s.Checkpoint)
+	if !cached {
+		world, err = a.restoreAtFrame(ctx, s)
+		if err != nil {
+			return match, err
+		}
+		for seat := range s.Bots {
+			s.Bots[seat].Pending = false
+			s.Bots[seat].Group = nil
+			s.Bots[seat].GroupNext = 0
+		}
 	}
-	defer world.Close(ctx)
+	keepWorld := false
+	defer func() {
+		if !keepWorld && world != nil {
+			world.Close(ctx)
+		}
+	}()
+	botCadence := max(4, s.TickRate/5)
 	steps := min(16, max(1, int((c.Now.UnixMilli()-s.Anchor)*int64(s.TickRate)/1000)-s.Frame))
 	for step := 0; step < steps; step++ {
 		for seat := 0; seat < s.Players; seat++ {
@@ -465,13 +688,15 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 				continue
 			}
 			queue := s.Queues[seat]
-			consumed := min(8, len(queue))
-			for _, input := range queue[:consumed] {
+			consumed := 0
+			for consumed < len(queue) && consumed < 8 {
+				input := queue[consumed]
+				consumed++
 				if c.Now.UnixMilli()-input.ReceivedAt > 750 || automated {
 					s.Rejected[seat] = input.Sequence
 					continue
 				}
-				record, publish, err := recordedAction(ctx, world, seat, input.Action)
+				record, publish, err := recordedActionWithView(ctx, world, seat, input.Action, nil)
 				if err != nil {
 					return match, err
 				}
@@ -483,15 +708,16 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 				if publish {
 					s.History = append(s.History, Command{Frame: s.Frame + 1, Actor: seat, Sequence: input.Sequence, Action: record})
 				}
+				break
 			}
 			s.Queues[seat] = queue[consumed:]
-			if automated && s.Frame%4 == 0 {
+			if automated && (s.Frame+seat*4)%botCadence == 0 && s.Frame >= s.Bots[seat].NextFrame {
 				view, err := world.ControlView(ctx, seat)
 				if err != nil {
 					return match, err
 				}
 				if action, ok := engine.BotDecision(view, seat, &s.Bots[seat]); ok {
-					record, publish, err := recordedAction(ctx, world, seat, action)
+					record, publish, err := recordedActionWithView(ctx, world, seat, action, &view)
 					if err != nil {
 						return match, err
 					}
@@ -524,11 +750,13 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 			dead++
 		}
 	}
+	eliminated := false
 	for seat, player := range overview.Players {
 		if player.Defeated && s.Alive&(1<<seat) != 0 {
 			s.Alive &^= 1 << seat
 			s.Ranks[seat] = s.Players - dead
 			dead++
+			eliminated = true
 			match.CheckpointKey = fmt.Sprintf("%s:eliminated:%d", s.Epoch, dead)
 		}
 	}
@@ -537,8 +765,14 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 		s.HistoryFloor = max(s.HistoryFloor, s.History[0].Frame)
 		s.History = s.History[1:]
 	}
-	if s.Checkpoint, err = world.Checkpoint(ctx); err != nil {
-		return match, err
+	result := finishResult(s)
+	if s.Frame-s.CheckpointFrame >= s.TickRate || s.CheckpointFrame < s.HistoryFloor || s.CheckpointFrame > s.Frame || eliminated || result != nil {
+		rawCheckpoint, err := world.Checkpoint(ctx)
+		if err != nil {
+			return match, err
+		}
+		s.Checkpoint = encodeCheckpoint(rawCheckpoint)
+		s.CheckpointFrame = s.Frame
 	}
 	match.Actors, match.Eliminated = []int{}, []int{}
 	for seat := 0; seat < s.Players; seat++ {
@@ -548,7 +782,7 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 			match.Eliminated = append(match.Eliminated, seat)
 		}
 	}
-	if result := finishResult(s); result != nil {
+	if result != nil {
 		match.Result = result
 		match.Actors, match.SystemDeadline = []int{}, 0
 	} else {
@@ -559,7 +793,15 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 			match.SystemDeadline = c.Now.UnixMilli() + 67
 		}
 	}
-	return store(match, s)
+	updated, err := store(match, s)
+	if err != nil {
+		return match, err
+	}
+	if updated.Result == nil {
+		a.worlds.checkin(ctx, s.Epoch, s.Frame, s.Checkpoint, world)
+		keepWorld = true
+	}
+	return updated, nil
 }
 
 func (a adapter) reclaim(c gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
@@ -583,21 +825,41 @@ func (a adapter) restore(c gameapi.Context, match gameapi.Match) (gameapi.Match,
 	}
 	ctx, cancel := execution()
 	defer cancel()
-	world, err := a.factory.Restore(ctx, s.Checkpoint)
+	world, err := a.restoreAtFrame(ctx, s)
 	if err != nil {
 		return match, err
 	}
-	world.Close(ctx)
+	if s.CheckpointFrame != s.Frame {
+		rawCheckpoint, err := world.Checkpoint(ctx)
+		if err != nil {
+			world.Close(ctx)
+			return match, err
+		}
+		s.Checkpoint = encodeCheckpoint(rawCheckpoint)
+		s.CheckpointFrame = s.Frame
+	}
 	for seat := range s.Queues {
 		if len(s.Queues[seat]) != 0 {
 			s.Rejected[seat] = s.Received[seat]
 		}
 		s.Queues[seat] = nil
 		s.Bots[seat].Pending = false
+		s.Bots[seat].Group = nil
+		s.Bots[seat].GroupNext = 0
 	}
 	s.Anchor = c.Now.UnixMilli() - int64(s.Frame)*1000/int64(s.TickRate)
 	if match.Result == nil {
 		match.SystemDeadline = c.Now.UnixMilli() + 67
 	}
-	return store(match, s)
+	updated, err := store(match, s)
+	if err != nil {
+		world.Close(ctx)
+		return match, err
+	}
+	if updated.Result == nil {
+		a.worlds.checkin(ctx, s.Epoch, s.Frame, s.Checkpoint, world)
+	} else {
+		world.Close(ctx)
+	}
+	return updated, nil
 }

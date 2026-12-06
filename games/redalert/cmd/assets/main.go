@@ -76,22 +76,11 @@ func run() error {
 		}
 		resourceFS = files
 	}
-	world, err := engine.NewWorld(ctx, program, resourceFS)
+	factory, err := engine.NewWorldFactory(ctx, program, resourceFS)
 	if err != nil {
 		return err
 	}
-	defer world.Close(ctx)
-	if err = world.Start(ctx, 8, 95); err != nil {
-		return err
-	}
-	palette, remaps, err := world.Palette(ctx)
-	if err != nil {
-		return err
-	}
-	layout, err := world.MapLayout(ctx)
-	if err != nil {
-		return err
-	}
+	defer factory.Close(ctx)
 	names := map[string]bool{"MCV": true, "FACT": true, "CLEAR1": true, "OREMINE": true, "MINE": true}
 	pattern := regexp.MustCompile(`"([A-Za-z0-9_-]{1,12})"`)
 	fullPattern := regexp.MustCompile(`(?i)"([a-z0-9_-]{1,16})\.shp"`)
@@ -131,12 +120,56 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	for _, cell := range layout.Cells {
-		var name string
-		if len(cell) >= 1 && json.Unmarshal(cell[0], &name) == nil {
-			name = strings.ToUpper(name)
-			names[strings.TrimSuffix(name, filepath.Ext(name))] = true
+	layouts := map[string]engine.MapLayout{}
+	var tempWorld, snowWorld *engine.World
+	defer func() {
+		if tempWorld != nil {
+			tempWorld.Close(ctx)
 		}
+		if snowWorld != nil {
+			snowWorld.Close(ctx)
+		}
+	}()
+	for _, spec := range engine.Maps() {
+		w, err := factory.New(ctx)
+		if err != nil {
+			return err
+		}
+		if err := w.StartConfigured(ctx, 8, 95, engine.WorldOptions{Map: spec.ID}); err != nil {
+			w.Close(ctx)
+			return fmt.Errorf("start map %s: %w", spec.ID, err)
+		}
+		layout, err := w.MapLayout(ctx)
+		if err != nil {
+			w.Close(ctx)
+			return fmt.Errorf("map layout %s: %w", spec.ID, err)
+		}
+		layouts[spec.ID] = layout
+		for _, cell := range layout.Cells {
+			var name string
+			if len(cell) >= 1 && json.Unmarshal(cell[0], &name) == nil {
+				name = strings.ToUpper(name)
+				names[strings.TrimSuffix(name, filepath.Ext(name))] = true
+			}
+		}
+		if spec.Theater == 0 && tempWorld == nil {
+			tempWorld = w
+		} else if spec.Theater == 1 && snowWorld == nil {
+			snowWorld = w
+		} else {
+			w.Close(ctx)
+		}
+	}
+	if tempWorld == nil || snowWorld == nil {
+		return errors.New("missing temperate or snow map world")
+	}
+	palette, remaps, err := tempWorld.Palette(ctx)
+	if err != nil {
+		return err
+	}
+	snowPalette, snowRemaps, err := snowWorld.Palette(ctx)
+	if err != nil {
+		return err
 	}
 	sorted := make([]string, 0, len(names))
 	for name := range names {
@@ -160,19 +193,23 @@ func run() error {
 	metadata := map[string]shapeInfo{}
 	count := 0
 	for index, name := range sorted {
-		for _, suffix := range []string{".SHP", ".TEM"} {
+		for _, suffix := range []string{".SHP", ".TEM", ".SNO"} {
 			filename := name + suffix
 			if filename == "MOUSE.SHP" || *hiRes && filename == "SIDEBAR.SHP" {
 				continue
 			}
-			data, err := world.File(ctx, filename)
+			reader := tempWorld
+			if suffix == ".SNO" {
+				reader = snowWorld
+			}
+			data, err := reader.File(ctx, filename)
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
 			if err != nil {
 				return err
 			}
-			frame, err := world.Asset(ctx, filename, 0)
+			frame, err := reader.Asset(ctx, filename, 0)
 			if err != nil {
 				return fmt.Errorf("decode %s: %w", filename, err)
 			}
@@ -188,7 +225,7 @@ func run() error {
 		}
 	}
 	for _, name := range []string{"6POINT.FNT", "12METFNT.FNT", "8POINT.FNT", "LED.FNT", "GRAD6FNT.FNT"} {
-		data, err := world.File(ctx, name)
+		data, err := tempWorld.File(ctx, name)
 		if err != nil {
 			return err
 		}
@@ -196,7 +233,7 @@ func run() error {
 			return err
 		}
 	}
-	if data, err := world.File(ctx, "MOUSE.SHP"); err == nil {
+	if data, err := tempWorld.File(ctx, "MOUSE.SHP"); err == nil {
 		if err := write("cursors/MOUSE.SHP", data); err != nil {
 			return err
 		}
@@ -208,17 +245,33 @@ func run() error {
 	if err = write("metadata.json", data); err != nil {
 		return err
 	}
-	data, err = json.Marshal(layout)
+	defaultLayout := layouts[engine.DefaultMapID()]
+	data, err = json.Marshal(defaultLayout)
 	if err != nil {
 		return err
 	}
 	if err = write("map.json", data); err != nil {
 		return err
 	}
+	for _, spec := range engine.Maps() {
+		body, err := json.Marshal(layouts[spec.ID])
+		if err != nil {
+			return err
+		}
+		if err = write("maps/"+spec.ID+".json", body); err != nil {
+			return err
+		}
+	}
 	if err = write("palette.bin", palette); err != nil {
 		return err
 	}
 	if err = write("remaps.bin", remaps); err != nil {
+		return err
+	}
+	if err = write("palettes/snow.bin", snowPalette); err != nil {
+		return err
+	}
+	if err = write("palettes/snow-remaps.bin", snowRemaps); err != nil {
 		return err
 	}
 	if err = archive.Close(); err != nil {
@@ -232,7 +285,7 @@ func run() error {
 		return err
 	}
 	sum := sha256.Sum256(data)
-	identity, _ := json.MarshalIndent(map[string]any{"shapes": count, "bytes": len(data), "sha256": hex.EncodeToString(sum[:]), "mapWidth": layout.Width, "mapHeight": layout.Height}, "", "  ")
+	identity, _ := json.MarshalIndent(map[string]any{"shapes": count, "maps": len(layouts), "bytes": len(data), "sha256": hex.EncodeToString(sum[:]), "mapWidth": defaultLayout.Width, "mapHeight": defaultLayout.Height}, "", "  ")
 	if err = os.WriteFile(filepath.Join(destination, "art.json"), append(identity, '\n'), 0644); err != nil {
 		return err
 	}

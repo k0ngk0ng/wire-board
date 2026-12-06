@@ -70,6 +70,34 @@ def main():
     queue = (source / 'redalert/queue.cpp').read_text()
     queue += '\nextern "C" unsigned int raWorldCRC() { Compute_Game_CRC(); return GameCRC; }\n'
     (generated / 'queue.cpp').write_text(queue)
+    anim = (source / 'redalert/anim.cpp').read_text(encoding='latin-1')
+    anim_patches = [
+        ('bool render_legacy = !IsInvisible && (Class->VirtualAnim == ANIM_NONE || window != WINDOW_VIRTUAL);', 'bool render_legacy = !IsInvisible;'),
+        ('bool render_virtual = Target_Legal(VirtualAnimTarget) && window == WINDOW_VIRTUAL;', 'bool render_virtual = false;'),
+        ('if ((window == WINDOW_VIRTUAL) || (Fetch_Stage() < Class->Stages)) {', 'if (Fetch_Stage() < Class->Stages) {'),
+    ]
+    for before, after in anim_patches:
+        if anim.count(before) != 1:
+            raise ValueError('expected anim classic render patch target: ' + before)
+        anim = anim.replace(before, after, 1)
+    (generated / 'anim.cpp').write_text(anim, encoding='latin-1')
+    infantry = (source / 'redalert/infantry.cpp').read_text(encoding='latin-1')
+    infantry_target = 'const DoInfoStruct* do_controls = (window == WINDOW_VIRTUAL) ? Class->DoControlsVirtual : Class->DoControls;'
+    if infantry.count(infantry_target) != 1:
+        raise ValueError('expected infantry classic controls target')
+    infantry = infantry.replace(infantry_target, 'const DoInfoStruct* do_controls = Class->DoControls;', 1)
+    (generated / 'infantry.cpp').write_text(infantry, encoding='latin-1')
+    conquer = (source / 'redalert/conquer.cpp').read_text(encoding='latin-1')
+    conquer_guard = 'if (shapefile == NULL || shapenum < 0 || shapenum >= Get_Build_Frame_Count(shapefile)) { return; }\n'
+    conquer_patches = [
+        ('    if (window == WINDOW_VIRTUAL) {\n        if (width == 0)', '    if (window == WINDOW_VIRTUAL) {\n        ' + conquer_guard + '        if (width == 0)'),
+        ('    if (window == WINDOW_VIRTUAL) {\n        int width = Get_Build_Frame_Width(shapefile);', '    if (window == WINDOW_VIRTUAL) {\n        ' + conquer_guard + '        int width = Get_Build_Frame_Width(shapefile);'),
+    ]
+    for before, after in conquer_patches:
+        if conquer.count(before) != 1:
+            raise ValueError('expected conquer classic shape bounds target')
+        conquer = conquer.replace(before, after, 1)
+    (generated / 'conquer.cpp').write_text(conquer, encoding='latin-1')
     sdk = compiler.resolve().parent.parent / 'share/wasi-sysroot'
     includes = sdk / 'include/wasm32-wasip1/noeh/c++/v1'
     if not (includes / 'string').is_file():
@@ -77,7 +105,7 @@ def main():
     flags = ['--target=wasm32-wasip1', '-std=c++11', '-O1', '-g0', '-DENGLISH=1', '-DREMASTER_BUILD=1', '-DTRUE_FALSE_DEFINED=1', '-DFIXIT_FAST_LOAD=1', '-DNDEBUG', '-fno-exceptions', '-fno-rtti', '-fms-extensions', '-fdeclspec', '-fsigned-char', '-ffunction-sections', '-fdata-sections', '-fno-delete-null-pointer-checks', '-Wno-ignored-attributes', '-Wno-register', '-Wno-switch', '-Wno-tautological-undefined-compare', '-I' + str(source), '-I' + str(source / 'common'), '-I' + str(source / 'redalert'), '-isystem', str(includes), '-include', str(ROOT / 'games/redalert/native/world-compat.h')]
     environment = dict(os.environ)
     environment.update({'TMPDIR': str(output / 'tmp'), 'TEMP': str(output / 'tmp'), 'TMP': str(output / 'tmp')})
-    replacements = {'redalert/startup.cpp': generated / 'startup.cpp', 'redalert/dllinterface.cpp': generated / 'dllinterface.cpp', 'redalert/rules.cpp': generated / 'rules.cpp', 'redalert/queue.cpp': generated / 'queue.cpp'}
+    replacements = {'redalert/startup.cpp': generated / 'startup.cpp', 'redalert/dllinterface.cpp': generated / 'dllinterface.cpp', 'redalert/rules.cpp': generated / 'rules.cpp', 'redalert/queue.cpp': generated / 'queue.cpp', 'redalert/anim.cpp': generated / 'anim.cpp', 'redalert/infantry.cpp': generated / 'infantry.cpp', 'redalert/conquer.cpp': generated / 'conquer.cpp'}
     paths = [(name, replacements.get(name, source / name)) for name in units]
     paths.append(('generated/gitinfo.cpp', generated / 'gitinfo.cpp'))
     paths.append(('native/world-host.cpp', ROOT / 'games/redalert/native/world-host.cpp'))
@@ -105,7 +133,7 @@ def main():
     exports = ['raWorldSetClock', 'raWorldInitialize', 'raWorldStart', 'raWorldAdvance', 'raWorldOverview', 'raWorldLastMessage', 'raWorldView', 'raWorldAction', 'CNC_Version', 'CNC_Init', 'CNC_Set_Multiplayer_Data', 'CNC_Start_Custom_Instance', 'CNC_Advance_Instance', 'CNC_Get_Game_State', 'CNC_Handle_Input', 'CNC_Handle_Game_Request', 'CNC_Save_Load', 'CNC_Clear_Object_Selection', 'CNC_Handle_Player_Switch_To_AI']
     exports += ['raWorldFileName', 'raWorldReadFile', 'raWorldFileData', 'raWorldDecodeAsset', 'raWorldAssetPixels', 'raWorldPalette', 'raWorldRemaps']
     exports += ['raWorldMap']
-    exports += ['raWorldControlView', 'raWorldCRC', 'raWorldDebugUnits', 'raWorldAudio', 'raWorldConfigurePlayer']
+    exports += ['raWorldControlView', 'raWorldCRC', 'raWorldDebugUnits', 'raWorldAudio', 'raWorldConfigurePlayer', 'raWorldConfigureMap']
     common_objects = [target for record, target in zip(records, objects) if record['file'].startswith(('common/', 'generated/'))]
     redalert_objects = [target for record, target in zip(records, objects) if not record['file'].startswith(('common/', 'generated/'))]
     archive = output / 'libcommon.a'

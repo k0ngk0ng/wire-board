@@ -173,13 +173,21 @@ func (w *World) StartConfigured(ctx context.Context, players int, seed uint32, o
 	if err != nil {
 		return err
 	}
+	mapIndex, ok := MapIndex(options.Map)
+	if !ok {
+		return errors.New("invalid redalert map")
+	}
+	values, err := w.call(ctx, "raWorldConfigureMap", uint64(mapIndex))
+	if err != nil || len(values) != 1 || values[0] != 1 {
+		return errors.New("original redalert rejected map configuration")
+	}
 	for seat := 0; seat < players; seat++ {
 		values, err := w.call(ctx, "raWorldConfigurePlayer", uint64(seat), uint64(options.Factions[seat]), uint64(options.Teams[seat]))
 		if err != nil || len(values) != 1 || values[0] != 1 {
 			return errors.New("original redalert rejected seat configuration")
 		}
 	}
-	values, err := w.call(ctx, "raWorldStart", uint64(players), uint64(seed))
+	values, err = w.call(ctx, "raWorldStart", uint64(players), uint64(seed))
 	if err != nil {
 		return fmt.Errorf("start original redalert: %w; %s", err, w.output.String())
 	}
@@ -393,6 +401,12 @@ func (w *World) Close(ctx context.Context) error {
 		return w.factory.Close(ctx)
 	}
 	return err
+}
+
+func (w *World) Frame() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return int(w.frame)
 }
 
 func (w *World) Diagnostics() string {

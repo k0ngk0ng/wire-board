@@ -6,9 +6,51 @@ import { LocalClient, ResyncRequired, readObservation, type NetworkView } from '
 import { Scene, type Camera, type DragBox, type OrderMarker } from './scene';
 import { Art, OriginalSidebar, OriginalText } from './Chrome';
 import { OriginalAudio } from './audio';
-import { canPlaceFootprint, classifyWheel, dragGestureMode, edgeScroll, stepCursor, wheelZoomTarget } from './input';
+import { canPlaceFootprint, classifyWheel, dragGestureMode, edgeScroll, edgeScrollStep, stepCursor, wheelZoomTarget } from './input';
+import { DEFAULT_MAP_ID } from './maps';
 import { useGameController } from '../../../web/src/controllers/use-game-controller';
+import { keyLabel, type ControllerProfile, type ControllerSettingsData } from '../../../web/src/controllers/input';
 import './style.css';
+
+const DEFAULT_KEYS: Record<string, string> = {
+  stop: 'KeyS',
+  guard: 'KeyG',
+  scatter: 'KeyX',
+  repair: 'KeyR',
+  sell: 'KeyY',
+  home: 'Space',
+  sidebar: 'Tab',
+  production: 'KeyB',
+  zoomIn: 'Equal',
+  zoomOut: 'Minus',
+  forceAttack: 'ControlLeft',
+  forceMove: 'AltLeft',
+  append: 'ShiftLeft',
+  confirm: 'Enter',
+  cancel: 'Backspace',
+};
+
+function uiFingerprint(value: WorldView, authoritative: WorldView | undefined, seat: number) {
+  let selected = 0, factories = 0, dome = 0;
+  const owner = seat + 12;
+  for (const object of value.objects) {
+    if (object.owner !== owner || object.sub !== 0) continue;
+    if (object.selected) selected++;
+    if (object.name === 'FACT') factories++;
+    if (object.name === 'DOME') dome = 1;
+  }
+  const confirmed = authoritative?.buildables;
+  let build = '';
+  for (const item of value.buildables) {
+    const auth = confirmed?.find(entry => entry.buildableType === item.buildableType && entry.id === item.id);
+    if (confirmed && !auth) continue;
+    const completed = item.completed && (!confirmed || !!auth?.completed);
+    const constructing = item.constructing || item.completed && !completed;
+    const clock = completed ? 55 : constructing || item.hold ? 1 + Math.min(53, Math.floor((item.completed && !completed ? 999 : item.progress) * 54 / 1000)) : 0;
+    build += `${item.type}:${item.id}:${completed ? 1 : 0}${constructing ? 1 : 0}${item.hold ? 1 : 0}${item.busy ? 1 : 0}:${clock};`;
+  }
+  return `${value.faction}|${value.credits}|${value.power}|${value.demand}|${authoritative?.power ?? value.power}|${value.chronoTarget ? 1 : 0}|${selected}|${factories}|${dome}|${build}`;
+}
 
 type Drag = { id: number; x: number; y: number; worldX: number; worldY: number; camera: Camera; moved: boolean; selecting: boolean; allowDrag: boolean; thresholdSquared: number; button: number; started: number; touch: boolean; locked: boolean; target?: [number, number] };
 type Pinch = { distance: number; camera: Camera; worldX: number; worldY: number; x: number; y: number; started: number; moved: boolean };
@@ -33,8 +75,10 @@ export function Board(props: BoardProps<NetworkView>) {
   const [view, setView] = useState<WorldView>(), [activeScene, setScene] = useState<Scene>(), [ready, setReady] = useState(false);
   const rejected = useRef(0);
   const [touchInput, setTouchInput] = useState(() => matchMedia('(pointer: coarse)').matches);
-  const [error, setError] = useState(''), [mode, setMode] = useState(''), [sidebar, setSidebar] = useState(() => !matchMedia('(pointer: coarse)').matches), [dimensions, setDimensions] = useState({ width: 640, height: 400 });
+  const [error, setError] = useState(''), [mode, setMode] = useState(''), [sidebar, setSidebar] = useState(() => !matchMedia('(pointer: coarse)').matches), [dimensions, setDimensions] = useState({ width: 640, height: 400 }), [helpOpen, setHelpOpen] = useState(false), [keyBindings, setKeyBindings] = useState<Record<string, string>>(DEFAULT_KEYS);
   const modeRef = useRef(mode); modeRef.current = mode;
+  const helpOpenRef = useRef(helpOpen); helpOpenRef.current = helpOpen;
+  const uiSig = useRef('');
   const hover = useRef({ x: 0, y: 0 });
   const cursor = useRef({ x: 320, y: 200 });
   const cursorFrameRef = useRef(-1);
@@ -47,7 +91,7 @@ export function Board(props: BoardProps<NetworkView>) {
   const hoveredControl = useRef<HTMLButtonElement | undefined>(undefined);
   const viewport = useRef({ width: 0, height: 0 });
   const painted = useRef<{ view: WorldView; camera: Camera; width: number; height: number } | undefined>(undefined);
-  const enabled = () => readyRef.current && !client.current?.error && !latest.current.room.loading && !latest.current.room.game?.finished && !latest.current.room.spectating && !latest.current.room.seats[latest.current.room.you]?.autoPlay && (latest.current.inputWindow ?? 1) > 0;
+  const enabled = () => readyRef.current && !helpOpenRef.current && !client.current?.error && !latest.current.room.loading && !latest.current.room.game?.finished && !latest.current.room.spectating && !latest.current.room.seats[latest.current.room.you]?.autoPlay && (latest.current.inputWindow ?? 1) > 0;
   const controllerProcess = useRef<() => void>(() => {}), controllerPrevious = useRef(new Set<string>()), productionNavigation = useRef(false);
   const activate = useRef<(world: { x: number; y: number }, target?: [number, number]) => void>(() => {});
   const keyboardAim = useRef(false);
@@ -140,7 +184,21 @@ export function Board(props: BoardProps<NetworkView>) {
     } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
   };
 
-  useEffect(() => { placing.current = undefined; special.current = undefined; deployment.current = undefined; chronoPending.current = false; chronoDismissed.current = false; groups.current.clear(); setMode(''); }, [props.room.id, props.data.e]);
+  useEffect(() => { placing.current = undefined; special.current = undefined; deployment.current = undefined; chronoPending.current = false; chronoDismissed.current = false; groups.current.clear(); setMode(''); setHelpOpen(false); uiSig.current = ''; }, [props.room.id, props.data.e]);
+
+  useEffect(() => {
+    const userId = props.room.seats[props.room.you]?.id ?? '';
+    if (!userId) return;
+    let alive = true;
+    const applyProfile = (profile?: ControllerProfile) => { if (alive && profile?.keyboard) setKeyBindings({ ...DEFAULT_KEYS, ...profile.keyboard }); };
+    const onChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; model?: string; profile?: ControllerProfile }>).detail;
+      if (detail?.userId === userId && detail?.model === 'game:redalert') applyProfile(detail.profile);
+    };
+    window.addEventListener('controller-settings-changed', onChanged);
+    void fetch('/api/controllers?game=redalert').then(response => response.ok ? response.json() as Promise<ControllerSettingsData> : undefined).then(settings => applyProfile(settings?.profiles?.['game:redalert'])).catch(() => {});
+    return () => { alive = false; window.removeEventListener('controller-settings-changed', onChanged); };
+  }, [props.room.seats[props.room.you]?.id]);
 
   useEffect(() => { const element = root.current; if (!element) return; const observer = new ResizeObserver(entries => { const rect = entries[0].contentRect; const width = Math.round(rect.width), height = Math.round(rect.height); setDimensions({ width, height }); cursor.current = stepCursor(cursor.current, 0, 0, width, height); }); observer.observe(element); return () => observer.disconnect(); }, []);
 
@@ -159,41 +217,47 @@ export function Board(props: BoardProps<NetworkView>) {
   }, [props.room.game?.finished, props.room.spectating, props.room.seats[props.room.you]?.autoPlay, props.room.loading, props.inputWindow]);
 
   useEffect(() => {
-    const abort = new AbortController(); let active = true, recovering = false, frame = 0, audioFrame = -1, retryAt = 0;
+    const abort = new AbortController(); let active = true, recovering = false, frame = 0, audioFrame = -1, audioCursor = 0, audioRollbacks = -1, retryAt = 0;
     let bytes = { loaded: 0, total: 0 };
-    readyRef.current = false; setReady(false); setError('');
+    readyRef.current = false; setReady(false); setError(''); uiSig.current = '';
+    const commitUI = (value: WorldView, authoritative?: WorldView) => {
+      const sig = uiFingerprint(value, authoritative, perspective());
+      if (sig !== uiSig.current) { uiSig.current = sig; setView(value); }
+    };
     const restore = async (initial: boolean) => {
       if (recovering || !initial && Math.floor(performance.now()) < retryAt) return;
       recovering = true;
       try {
         const assets = await loadGameAssets(latest.current.assets, progress => { bytes = { loaded: progress.loaded, total: progress.total }; if (initial) latest.current.onLoadProgress?.(Math.floor(progress.percent * 85 / 100), progress.label, bytes); }, abort.signal);
         if (!active) return;
-        if (!scene.current) { scene.current = new Scene(assets); setScene(scene.current); }
         if (!latest.current.room.spectating && !sounds.current) { latest.current.onLoadProgress?.(85, '准备原版音效', bytes); const audio = await OriginalAudio.create(assets.sounds, latest.current.audio, latest.current.data.e, abort.signal); if (!active) { audio.close(); return; } sounds.current = audio; }
         const response = await fetch(`/api/rooms/${encodeURIComponent(latest.current.room.id)}/sync`, { signal: abort.signal });
         if (!response.ok) throw new Error('无法读取当前战场，请重新连接');
         const body = new Uint8Array(await response.arrayBuffer());
         const sync = JSON.parse(new TextDecoder().decode(body)).data as { view: NetworkView; checkpoint?: string };
+        if (!scene.current) { scene.current = new Scene(assets, sync.view.m ?? latest.current.data.m ?? DEFAULT_MAP_ID); setScene(scene.current); }
         if (latest.current.room.spectating) {
           const visible = await readObservation(sync.view);
           if (!active) return;
           if (!visible || sync.view.e !== latest.current.data.e) throw new Error('无法读取观战画面');
-          observation.current = visible; current.current = visible; setView(visible);
+          observation.current = visible; current.current = visible; uiSig.current = ''; setView(visible);
         } else {
         if (!sync.checkpoint || sync.view.e !== latest.current.data.e || sync.view.a !== latest.current.room.you) throw new Error('当前账号无法读取此战场');
         if (initial) latest.current.onLoadProgress?.(90, '初始化本地规则', { loaded: bytes.loaded + body.length, total: bytes.total + body.length });
         const encoded = Uint8Array.from(atob(sync.checkpoint), value => value.charCodeAt(0));
         const world = await NativeWorld.create(assets.core, assets.rules, encoded);
         if (!active) return;
-        sounds.current?.sync(world.audio(latest.current.room.you), world.frame); audioFrame = -1;
+        const initialFeed = world.audio(latest.current.room.you, 0);
+        sounds.current?.sync(initialFeed, world.frame); audioFrame = -1; audioCursor = initialFeed.cursor; audioRollbacks = 0;
         const selection = client.current?.selectedUnits ?? [];
-        client.current = new LocalClient(world, latest.current.room.you, sync.view.e, value => { if (!active) return; current.current = value; setView(value); }, input => latest.current.act(input as unknown as Record<string, unknown>));
+        client.current = new LocalClient(world, latest.current.room.you, sync.view.e, value => { if (!active) return; current.current = value; commitUI(value, client.current?.authoritativeView); }, input => latest.current.act(input as unknown as Record<string, unknown>));
         client.current.accept(sync.view);
         client.current.accept(latest.current.data);
         const owned = client.current.getView().objects;
         client.current.select(selection.filter(([type, id]) => owned.some(object => object.type === type && object.id === id && object.owner === latest.current.room.you + 12 && object.sub === 0)));
-        current.current = client.current.getView(); setView(current.current);
-        sounds.current?.sync(world.audio(latest.current.room.you), world.frame);
+        current.current = client.current.getView(); uiSig.current = ''; commitUI(current.current, client.current.authoritativeView);
+        const syncedFeed = world.audio(latest.current.room.you, 0);
+        sounds.current?.sync(syncedFeed, world.frame); audioCursor = syncedFeed.cursor; audioRollbacks = client.current.rollbackCount;
         if (placing.current && (!current.current.placement.length || !current.current.buildables.some(item => item.buildableType === placing.current!.buildableType && item.id === placing.current!.id && item.completed))) placing.current = undefined;
         if (special.current && (special.current.id === 8 ? !current.current.chronoTarget : !current.current.buildables.some(item => item.buildableType === special.current!.buildableType && item.id === special.current!.id && item.completed))) special.current = undefined;
         if (initial) { camera.current.zoom = 1500; home(); latest.current.onLoadProgress?.(98, '绘制战场', { loaded: bytes.loaded + body.length, total: bytes.total + body.length }); }
@@ -396,16 +460,17 @@ export function Board(props: BoardProps<NetworkView>) {
           }
           if (!data.chronoTarget && !state?.authoritativeView.chronoTarget) { chronoPending.current = false; chronoDismissed.current = false; }
           if (data.chronoTarget && state?.authoritativeView.chronoTarget && !chronoPending.current && !chronoDismissed.current && !special.current) { const weapon = data.buildables.find(item => item.type === 11 && item.id === 2 && item.completed); if (weapon) special.current = { ...weapon, id: 8, name: 'SW_Chrono2' }; }
-          if (keys.current.has('left')) camera.current.x -= 4;
-          if (keys.current.has('right')) camera.current.x += 4;
-          if (keys.current.has('up')) camera.current.y -= 4;
-          if (keys.current.has('down')) camera.current.y += 4;
+          const keyStep = Math.max(4, Math.round(dt * 720 / camera.current.zoom));
+          if (keys.current.has('left')) camera.current.x -= keyStep;
+          if (keys.current.has('right')) camera.current.x += keyStep;
+          if (keys.current.has('up')) camera.current.y -= keyStep;
+          if (keys.current.has('down')) camera.current.y += keyStep;
           let edgeFrame = 0;
           if (pointerLocked.current && enabled() && !productionNavigation.current && board) {
             const boardRect = board.getBoundingClientRect();
             const edge = edgeScroll(cursor.current.x, cursor.current.y, Math.round(boardRect.width), Math.round(boardRect.height), 4);
             if (edge.dx !== 0 || edge.dy !== 0) {
-              const step = Math.max(1, Math.round(dt * 420 / camera.current.zoom));
+              const step = edgeScrollStep(dt, camera.current.zoom);
               const beforeX = camera.current.x, beforeY = camera.current.y;
               camera.current.x += edge.dx * step;
               camera.current.y += edge.dy * step;
@@ -440,7 +505,14 @@ export function Board(props: BoardProps<NetworkView>) {
           const warning = painter.draw(stage, data, camera.current, now, box.current, marker.current, place);
           painted.current = { view: data, camera: { ...camera.current }, width, height };
           if (warning) setError(warning);
-          if (state && (audioFrame !== data.frame || inputAt.current !== undefined || document.hidden || latest.current.room.loading)) { sounds.current?.update(state.world.audio(latest.current.room.you), data.frame, !document.hidden && !latest.current.room.loading && !latest.current.room.game?.finished, event => event.x < 0 || event.y < 0 || event.x >= camera.current.x && event.y >= camera.current.y && event.x <= camera.current.x + Math.ceil(width * 1000 / camera.current.zoom) && event.y <= camera.current.y + Math.ceil(height * 1000 / camera.current.zoom)); audioFrame = data.frame; }
+          if (state && (audioFrame !== data.frame || inputAt.current !== undefined || document.hidden || latest.current.room.loading)) {
+            const after = state.rollbackCount !== audioRollbacks ? 0 : audioCursor;
+            const feed = state.world.audio(latest.current.room.you, after);
+            audioCursor = feed.cursor;
+            audioRollbacks = state.rollbackCount;
+            sounds.current?.update(feed, data.frame, !document.hidden && !latest.current.room.loading && !latest.current.room.game?.finished, event => event.x < 0 || event.y < 0 || event.x >= camera.current.x && event.y >= camera.current.y && event.x <= camera.current.x + Math.ceil(width * 1000 / camera.current.zoom) && event.y <= camera.current.y + Math.ceil(height * 1000 / camera.current.zoom));
+            audioFrame = data.frame;
+          }
           const rect = stage.getBoundingClientRect();
           if (mini.current) painter.drawMinimap(mini.current, data, camera.current, Math.round(rect.width), Math.round(rect.height), radarZoom.current);
           const own = data.objects.find(object => object.owner === perspective() + 12 && object.sub === 0 && object.selectable);
@@ -516,7 +588,8 @@ export function Board(props: BoardProps<NetworkView>) {
     pointers.current.delete(event.pointerId);
     if ((pointerLocked.current || drag.current?.locked) && event.pointerType !== 'touch') return;
     if (pinch.current) { if (pointers.current.size === 0) { const cancel = !pinch.current.moved && Math.floor(performance.now()) - pinch.current.started < 400; pinch.current = undefined; drag.current = undefined; box.current = undefined; if (cancel && enabled()) dismiss(); } return; }
-    const shouldLock = event.pointerType !== 'touch' && event.button === 0 && enabled();
+    const hadDrag = drag.current?.id === event.pointerId;
+    const shouldLock = hadDrag && event.pointerType !== 'touch' && event.button === 0 && enabled();
     finishStageGesture(point(event), event.pointerId);
     if (shouldLock) lockPointer(event.clientX, event.clientY);
   };
@@ -577,13 +650,48 @@ export function Board(props: BoardProps<NetworkView>) {
   const compactTouch = touchInput && dimensions.width < 640;
   const boardStyle = { '--ra-ui-scale': uiScale / 1000, '--ra-sidebar-width': sidebar && !compactTouch ? `${160 * uiScale / 1000}px` : '0px', '--ra-tab-height': `${(touchInput ? 44 : 16) * uiScale / 1000}px` } as CSSProperties;
 
-  return <div ref={root} className="ra-board" style={boardStyle} data-redalert-board data-pointer-locked={pointerLocked.current ? 'true' : 'false'} data-touch-input={touchInput ? 'true' : 'false'} data-touch-compact={compactTouch ? 'true' : 'false'} data-placement-active={placing.current ? 'true' : 'false'} data-spectating={props.room.spectating ? 'true' : 'false'} data-input-enabled={enabled() ? 'true' : 'false'} data-redalert-ready={ready ? 'true' : undefined} data-selected-count={selected.length} data-own-factories={view?.objects.filter(object => object.name === 'FACT' && object.owner === props.room.you + 12 && object.sub === 0).length ?? 0} data-power={view?.power ?? 0} data-authoritative-power={client.current?.authoritativeView.power ?? 0} data-game-focus tabIndex={-1} onPointerDownCapture={event => { if (event.pointerType === 'touch' && pointerLocked.current) { releaseGestures(); unlockPointer(); } }} onKeyDown={event => { if (event.key === 'Escape') { productionNavigation.current = false; dismiss(); } }}>
+  const hotkey = (action: string) => keyLabel(keyBindings[action] ?? DEFAULT_KEYS[action] ?? '');
+  const closeHelp = (event?: { preventDefault: () => void; stopPropagation: () => void }) => { event?.preventDefault(); event?.stopPropagation(); setHelpOpen(false); canvas.current?.focus({ preventScroll: true }); };
+  const toggleHelp = () => { releaseGestures(); unlockPointer(); setHelpOpen(value => !value); };
+  const secondaryBuild = (item: WorldBuildable) => {
+    const kind = item.constructing && !item.hold ? 'hold' : 'cancel';
+    if (kind === 'cancel' && placing.current && placing.current.buildableType === item.buildableType && placing.current.id === item.id) placing.current = undefined;
+    submit({ kind, objectType: item.buildableType, id: item.id });
+  };
+  const showHelpTab = dimensions.width >= 480;
+
+  return <div ref={root} className="ra-board" style={boardStyle} data-redalert-board data-pointer-locked={pointerLocked.current ? 'true' : 'false'} data-touch-input={touchInput ? 'true' : 'false'} data-touch-compact={compactTouch ? 'true' : 'false'} data-placement-active={placing.current ? 'true' : 'false'} data-spectating={props.room.spectating ? 'true' : 'false'} data-input-enabled={enabled() ? 'true' : 'false'} data-redalert-ready={ready ? 'true' : undefined} data-selected-count={selected.length} data-own-factories={view?.objects.filter(object => object.name === 'FACT' && object.owner === props.room.you + 12 && object.sub === 0).length ?? 0} data-power={view?.power ?? 0} data-authoritative-power={client.current?.authoritativeView.power ?? 0} data-game-focus tabIndex={-1} onContextMenu={event => event.preventDefault()} onPointerDownCapture={event => { if (event.pointerType === 'touch' && pointerLocked.current) { releaseGestures(); unlockPointer(); } }} onKeyDown={event => { if (event.key === 'Escape') { if (helpOpenRef.current) { event.preventDefault(); setHelpOpen(false); return; } productionNavigation.current = false; dismiss(); } }}>
     <div className="ra-topbar" data-fullscreen-protected>{activeScene && <>
       <div className="ra-credits-tab" style={{ right: 160 * uiScale / 1000 }} aria-label={props.room.spectating ? '观战' : `资金 ${view?.credits ?? 0}`}><Art scene={activeScene} name="TABS.SHP" frame={2} /><OriginalText scene={activeScene} text={props.room.spectating ? '---' : String(view?.credits ?? 0)} /></div>
       <button type="button" className="ra-sidebar-tab" data-redalert-control aria-label={sidebar ? '收起生产面板' : '展开生产面板'} aria-expanded={sidebar} onPointerDown={event => { if (event.pointerType === 'touch') setTouchInput(true); }} onClick={() => setSidebar(!sidebar)}><Art scene={activeScene} name="TABS.SHP" frame={6} /><span className="ra-panel-label">生产面板</span></button>
+      {showHelpTab && <button type="button" className="ra-help-tab" data-redalert-control aria-label="快捷键" aria-expanded={helpOpen} onPointerDown={event => { if (event.pointerType === 'touch') setTouchInput(true); }} onClick={toggleHelp}><Art scene={activeScene} name="TABS.SHP" frame={0} /><span className="ra-panel-label">快捷键</span></button>}
     </>}</div>
     <div className="ra-stage-wrap"><canvas ref={canvas} className="ra-stage" data-redalert-stage tabIndex={0} aria-label="红警战场；点击锁定鼠标，左键拖动框选，移至边缘或触摸板双指滑动滚屏，右键拖动平移，滚轮或双指捏合缩放，手机单指拖动平移、长按拖动框选、双指轻点取消" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={event => { if (drag.current && !drag.current.touch && !drag.current.locked) pointerCancel(event); }} onContextMenu={event => event.preventDefault()} /></div>
-    {activeScene && view && sidebar && <OriginalSidebar scene={activeScene} view={view} seat={perspective()} readOnly={!!props.room.spectating} items={items} enabled={enabled()} mode={mode} setMode={changeMode} build={build} secondary={item => submit({ kind: item.constructing && !item.hold ? 'hold' : 'cancel', objectType: item.buildableType, id: item.id })} mini={mini} minimapMove={minimapMove} radarZoom={() => { radarZoom.current = radarZoom.current === 1 ? 2 : 1; }} />}
+    {activeScene && view && sidebar && <OriginalSidebar scene={activeScene} view={view} seat={perspective()} readOnly={!!props.room.spectating} items={items} enabled={enabled()} mode={mode} setMode={changeMode} build={build} secondary={secondaryBuild} mini={mini} minimapMove={minimapMove} radarZoom={() => { radarZoom.current = radarZoom.current === 1 ? 2 : 1; }} />}
+    {helpOpen && <div className="ra-help-backdrop" role="dialog" aria-label="快捷键说明" onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onPointerUp={event => { if (event.button === 0) closeHelp(event); else { event.preventDefault(); event.stopPropagation(); } }} onClick={event => { event.preventDefault(); event.stopPropagation(); }} onContextMenu={closeHelp}><div className="ra-help-panel">
+      <div className="ra-help-title"><span>操作与快捷键</span><span className="ra-help-close-hint">点击任意处或按 Esc 关闭</span></div>
+      <div className="ra-help-grid">
+        <div className="ra-help-section">
+          <div className="ra-help-heading">鼠标与镜头</div>
+          <div className="ra-help-row"><kbd>左键点击 / 拖动</kbd><span>锁定鼠标、点选、框选、下令</span></div>
+          <div className="ra-help-row"><kbd>右键点击 / 拖动</kbd><span>取消选择或模式 / 平移地图</span></div>
+          <div className="ra-help-row"><kbd>屏幕边缘 / 方向键</kbd><span>滚动战场视角</span></div>
+          <div className="ra-help-row"><kbd>触摸板双指</kbd><span>滑动平移 / 捏合缩放</span></div>
+          <div className="ra-help-row"><kbd>滚轮 / {hotkey('zoomIn')} {hotkey('zoomOut')}</kbd><span>缩放战场</span></div>
+          <div className="ra-help-row"><kbd>Esc</kbd><span>解锁鼠标或取消操作</span></div>
+        </div>
+        <div className="ra-help-section">
+          <div className="ra-help-heading">指令与生产</div>
+          <div className="ra-help-row"><kbd>{hotkey('stop')} / {hotkey('guard')} / {hotkey('scatter')}</kbd><span>停止 / 区域警戒 / 散开</span></div>
+          <div className="ra-help-row"><kbd>{hotkey('forceAttack')} / {hotkey('forceMove')} + 点击</kbd><span>强制攻击 / 强制移动</span></div>
+          <div className="ra-help-row"><kbd>{hotkey('append')} + 框选或编组</kbd><span>追加选择</span></div>
+          <div className="ra-help-row"><kbd>{hotkey('forceAttack')} + 0~9 / 0~9</kbd><span>保存 / 选中编组</span></div>
+          <div className="ra-help-row"><kbd>{hotkey('repair')} / {hotkey('sell')}</kbd><span>维修 / 出售建筑</span></div>
+          <div className="ra-help-row"><kbd>{hotkey('home')} / {hotkey('sidebar')} / {hotkey('production')}</kbd><span>返回基地 / 侧栏 / 生产导航</span></div>
+          <div className="ra-help-row"><kbd>图标右键 / 左键</kbd><span>暂停(HOLD) / 恢复 / 再次右键取消</span></div>
+        </div>
+      </div>
+    </div></div>}
     <canvas ref={cursorCanvas} className="ra-cursor" data-redalert-cursor aria-hidden="true" />
     <output className="ra-error" role="status" aria-live="polite">{error}</output>
   </div>;

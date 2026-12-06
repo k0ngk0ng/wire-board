@@ -40,7 +40,7 @@ func (a adapter) observe(s state) (observedFrame, error) {
 	}
 	ctx, cancel := execution()
 	defer cancel()
-	world, err := a.factory.Restore(ctx, s.Checkpoint)
+	world, err := a.restoreAtFrame(ctx, s)
 	if err != nil {
 		return observedFrame{}, err
 	}

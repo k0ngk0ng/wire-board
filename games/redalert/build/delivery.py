@@ -8,7 +8,16 @@ import zipfile
 
 from source import ROOT, local_path, read_manifest
 
-MAP_SHA256 = 'c525c4e0adf0ef8b0370743f0a545ef72af599562308a345aa937ad02022603f'
+MAP_HASHES = {
+    'EIGHT.MPR': 'c525c4e0adf0ef8b0370743f0a545ef72af599562308a345aa937ad02022603f',
+    'PATHBYND.MPR': '445cdd1d3b0eb252961bf9e525467600e2ac13778cf35b3992bcd1cc586b2ca6',
+    'CENTRAL.MPR': 'bed4dc608c84406ee9b036acdab697a485e86a942509030d700d2567b58b81b6',
+    'OREGARDN.MPR': '7cdc0f1b11311a54ef2dcb697d0a2588d38a4e1ca664d34c72fe8308654e7cf6',
+    'NEARFAR.MPR': '23004082ab8df12a832614fb16df14d82e8076a1340e36263bfdd268c275693e',
+    'OPENWAR.MPR': '9e84d91a90584fd4284a3c0142fe3c7d4f246aeb5c1f104fc67164d9afc38708',
+    'DESOLATE.MPR': 'ced70089acbea3aacff6a94d16bb906b240f3426e793ef4a58c48e32d2548f41',
+    'NORTHNW.MPR': 'ee31a6ac2ea9477622831e8f49331591c81a51e78c125ca075c9c0dedee06751',
+}
 
 
 def sha(data):
@@ -27,11 +36,15 @@ def verify_rules(path):
     if metadata['pixelBytes'] != 0 or metadata['audioBytes'] != 0 or any(item['mode'] not in {'transparent-shape', 'terrain-control', 'font-metrics', 'rule-text', 'palette'} for item in metadata['resources']):
         raise ValueError('server rules metadata contains unsupported payloads')
     with zipfile.ZipFile(path) as archive:
-        if sorted(archive.namelist()) != ['EIGHT.MPR', 'LOCAL.MIX']:
+        expected_entries = sorted(['LOCAL.MIX', *MAP_HASHES.keys()])
+        if sorted(archive.namelist()) != expected_entries:
             raise ValueError('server rules archive contains unexpected entries')
         mix = archive.read('LOCAL.MIX')
-        if sha(mix) != metadata['sha256'] or sha(archive.read('EIGHT.MPR')) != MAP_SHA256:
+        if sha(mix) != metadata['sha256']:
             raise ValueError('server rules archive identity changed')
+        for name, expected_hash in MAP_HASHES.items():
+            if sha(archive.read(name)) != expected_hash:
+                raise ValueError('server rules map identity changed: ' + name)
         digest = hashlib.sha256()
         for name in sorted(archive.namelist()):
             digest.update(name.encode() + b'\0')

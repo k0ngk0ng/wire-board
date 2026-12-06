@@ -46,7 +46,7 @@ func long(data []byte, offset int) int {
 func metadata(name string, data []byte) ([]byte, string, error) {
 	fail := func() ([]byte, string, error) { return nil, "", fmt.Errorf("unsupported metadata resource %s", name) }
 	switch filepath.Ext(name) {
-	case ".SHP", ".TEM":
+	case ".SHP", ".TEM", ".SNO":
 		if len(data) < 14 {
 			return fail()
 		}
@@ -246,7 +246,7 @@ func run() error {
 			return err
 		}
 	}
-	names := map[string]bool{"RULES.INI": true, "CONQUER.ENG": true, "TEMPERAT.PAL": true}
+	names := map[string]bool{"RULES.INI": true, "CONQUER.ENG": true, "TEMPERAT.PAL": true, "SNOW.PAL": true}
 	pattern := regexp.MustCompile(`"([A-Za-z0-9_-]{1,16}\.(?:[Ii][Nn][Ii]|[Ff][Nn][Tt]|[Pp][Aa][Ll]|[Ee][Nn][Gg]))"`)
 	err = filepath.WalkDir(*source, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -294,12 +294,21 @@ func run() error {
 	if err := os.WriteFile(filepath.Join(destination, "LOCAL.MIX"), bundle, 0644); err != nil {
 		return err
 	}
-	mapData, err := os.ReadFile(filepath.Join(*resources, "EIGHT.MPR"))
-	if err != nil {
-		return err
+	type archiveEntry struct {
+		name string
+		data []byte
 	}
-	if err := os.WriteFile(filepath.Join(destination, "EIGHT.MPR"), mapData, 0644); err != nil {
-		return err
+	entries := []archiveEntry{{"LOCAL.MIX", bundle}}
+	for _, spec := range engine.Maps() {
+		mapName := spec.ID + ".MPR"
+		mapData, err := os.ReadFile(filepath.Join(*resources, mapName))
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(destination, mapName), mapData, 0644); err != nil {
+			return err
+		}
+		entries = append(entries, archiveEntry{mapName, mapData})
 	}
 	sort.Slice(records, func(a, b int) bool { return records[a].Name < records[b].Name })
 	report, _ := json.MarshalIndent(map[string]any{"files": len(files), "bytes": len(bundle), "pixelBytes": 0, "audioBytes": 0, "sha256": hash(bundle), "resources": records}, "", "  ")
@@ -308,10 +317,8 @@ func run() error {
 	}
 	var compressed bytes.Buffer
 	writer := zip.NewWriter(&compressed)
-	for _, item := range []struct {
-		name string
-		data []byte
-	}{{"LOCAL.MIX", bundle}, {"EIGHT.MPR", mapData}} {
+	sort.Slice(entries, func(a, b int) bool { return entries[a].name < entries[b].name })
+	for _, item := range entries {
 		entry, err := writer.Create(item.name)
 		if err != nil {
 			return err

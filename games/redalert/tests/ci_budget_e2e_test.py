@@ -35,7 +35,7 @@ class CIBudgetE2E(unittest.TestCase):
             if exhausted:
                 source = source.replace('BUDGET_MS = 27 * 60 * 1000', 'BUDGET_MS = 1')
             (build / 'check_ci.py').write_text(source)
-            (build / 'prepare_server.py').write_text("import io, zipfile\ndef verified_inputs():\n buffer=io.BytesIO()\n with zipfile.ZipFile(buffer,'w') as archive:\n  archive.writestr('EIGHT.MPR',b'map')\n  archive.writestr('LOCAL.MIX',b'rules')\n return {'core':b'wasm','rules':buffer.getvalue()},{'core':{'sha256':'a'*64}}\n")
+            (build / 'prepare_server.py').write_text("import io, zipfile\ndef verified_inputs():\n buffer=io.BytesIO()\n with zipfile.ZipFile(buffer,'w') as archive:\n  for name in ['LOCAL.MIX','EIGHT.MPR','PATHBYND.MPR','CENTRAL.MPR','OREGARDN.MPR','NEARFAR.MPR','OPENWAR.MPR','DESOLATE.MPR','NORTHNW.MPR']:\n   archive.writestr(name,b'data')\n return {'core':b'wasm','rules':buffer.getvalue()},{'core':{'sha256':'a'*64}}\n")
             for path in [build / 'lint.py', tests / 'lint_e2e_test.py', tests / 'ci_config_test.py', tests / 'ci_budget_e2e_test.py']:
                 path.write_text('')
             binary = root / 'bin'

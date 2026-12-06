@@ -1,6 +1,6 @@
 import type { NativeWorld, MemorySnapshot, WorldAction, WorldView } from './runtime.ts';
 
-export type NetworkView = { t?: number; e: string; a: number; f: number; r: number; s: number; x?: number; l: number; c?: number[][]; h?: string; hf?: number; resync?: boolean; v?: string; p?: number; b?: number };
+export type NetworkView = { t?: number; m?: string; e: string; a: number; f: number; r: number; s: number; x?: number; l: number; c?: number[][]; h?: string; hf?: number; resync?: boolean; v?: string; p?: number; b?: number };
 export type ClientInput = { epoch: string; sequence: number; action: WorldAction };
 type Operation = { frame: number; actor: number; sequence: number; action: WorldAction };
 type Pending = ClientInput & { frame: number; applied: boolean };
@@ -45,8 +45,8 @@ export function mergeStreamData(previous: unknown, incoming: unknown): NetworkVi
   const next = incoming as NetworkView;
   const before = previous as NetworkView | undefined;
   if (!next || typeof next.e !== 'string' || !Number.isSafeInteger(next.f)) throw new ResyncRequired('红警实时消息无效');
-  if (next.a < 0) return { ...next };
-  if (!before || before.e !== next.e || before.a !== next.a || next.resync) return { ...next, c: next.c?.slice() };
+  if (next.a < 0) return { ...next, m: next.m ?? (before?.e === next.e ? before.m : undefined) };
+  if (!before || before.e !== next.e || before.a !== next.a || next.resync) return { ...next, m: next.m ?? (before?.e === next.e ? before.m : undefined), c: next.c?.slice() };
   if (next.f < before.f) return before;
   const entries = new Map<string, number[]>();
   for (const row of [...(before.c ?? []), ...(next.c ?? [])]) {
@@ -55,7 +55,7 @@ export function mergeStreamData(previous: unknown, incoming: unknown): NetworkVi
   }
   const commands = [...entries.values()].sort((left, right) => left[0] - right[0] || left[1] - right[1] || left[2] - right[2]);
   if (commands.length > 2048) throw new ResyncRequired('红警操作记录积压，需要恢复');
-  return { ...next, c: commands, h: next.h ?? before.h, hf: next.hf ?? before.hf };
+  return { ...next, m: next.m ?? before.m, c: commands, h: next.h ?? before.h, hf: next.hf ?? before.hf };
 }
 
 export class LocalClient {
@@ -69,6 +69,8 @@ export class LocalClient {
   authoritativeView: WorldView;
   error?: Error;
   private baseline: MemorySnapshot;
+  private cleanPredicted = true;
+  private rollbacks = 0;
   private selected: [number, number][] = [];
   private pending: Pending[] = [];
   private operations = new Map<string, Operation>();
@@ -100,6 +102,7 @@ export class LocalClient {
   resetClock(now = performance.now()) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
 
   get pendingCount() { return this.pending.length; }
+  get rollbackCount() { return this.rollbacks; }
   getView() { return this.current; }
   get selectedUnits() { return this.selected.map(unit => [...unit] as [number, number]); }
 
@@ -120,6 +123,7 @@ export class LocalClient {
     const operation = { ...action };
     if (['command', 'stop', 'guard', 'scatter', 'forceAttack', 'forceMove'].includes(operation.kind) && !operation.units?.length) operation.units = this.selectedUnits;
     if (['command', 'stop', 'guard', 'scatter', 'forceAttack', 'forceMove'].includes(operation.kind) && !operation.units?.length) throw new Error('请先选择单位');
+    this.cleanPredicted = false;
     this.world.action(this.seat, operation);
     const input = { epoch: this.epoch, sequence: ++this.sequence, action: operation };
     this.pending.push({ ...input, frame: this.world.frame + 1, applied: true });
@@ -151,32 +155,48 @@ export class LocalClient {
     const changed = pending.length !== this.pending.length;
     this.pending = pending;
     if (view.f > this.confirmedFrame || changed) {
-      const displayed = this.world.frame;
-      if (this.world.frame !== this.confirmedFrame) this.world.restoreMemory(this.baseline);
-      const operations = [...this.operations.values()].sort((left, right) => left.frame - right.frame || left.actor - right.actor || left.sequence - right.sequence);
-      let next = 0;
-      for (let frame = this.confirmedFrame + 1; frame <= view.f; frame++) {
-        while (next < operations.length && operations[next].frame < frame) next++;
-        while (next < operations.length && operations[next].frame === frame) {
-          const command = operations[next++];
-          this.world.action(command.actor, command.action);
-        }
-        this.world.advance();
-        this.checksums.set(frame, this.world.crc());
+      let hasOperations = false;
+      for (const operation of this.operations.values()) {
+        if (operation.frame > this.confirmedFrame && operation.frame <= view.f) { hasOperations = true; break; }
       }
-      this.confirmedFrame = view.f;
-      this.authoritativeCRC = this.world.crc();
-      this.authoritativeView = this.world.view(this.seat);
-      this.baseline = this.world.saveMemory(this.baseline);
-      for (const input of this.pending) { input.applied = false; input.frame = Math.max(input.frame, this.confirmedFrame + 1); }
-      for (const [key, operation] of this.operations) if (operation.frame <= view.f) this.operations.delete(key);
-      for (const frame of this.checksums.keys()) if (frame < view.f - 180) this.checksums.delete(frame);
-      const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
-      const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
-      if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
-      const target = Math.min(this.confirmedFrame + this.predictionFrames, Math.max(this.confirmedFrame, displayed));
-      this.predictTo(target);
-      this.publish(target === this.confirmedFrame ? this.authoritativeView : undefined);
+      const fastClean = !changed && !hasOperations && !view.h && this.cleanPredicted && this.pending.length === 0 && this.world.frame >= view.f && view.f - this.baseline.frame <= 30 && this.checksums.has(view.f);
+      if (fastClean) {
+        this.confirmedFrame = view.f;
+        this.authoritativeCRC = this.checksums.get(view.f)!;
+        this.authoritativeView = this.current;
+        for (const frame of this.checksums.keys()) if (frame < view.f - 180) this.checksums.delete(frame);
+        const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
+        const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
+        if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
+      } else {
+        const displayed = this.world.frame;
+        if (this.world.frame !== this.baseline.frame) { this.world.restoreMemory(this.baseline); this.rollbacks++; }
+        const operations = [...this.operations.values()].sort((left, right) => left.frame - right.frame || left.actor - right.actor || left.sequence - right.sequence);
+        let next = 0;
+        for (let frame = this.baseline.frame + 1; frame <= view.f; frame++) {
+          while (next < operations.length && operations[next].frame < frame) next++;
+          while (next < operations.length && operations[next].frame === frame) {
+            const command = operations[next++];
+            this.world.action(command.actor, command.action);
+          }
+          this.world.advance();
+          this.checksums.set(frame, this.world.crc());
+        }
+        this.confirmedFrame = view.f;
+        this.authoritativeCRC = this.world.crc();
+        this.authoritativeView = this.world.view(this.seat);
+        this.baseline = this.world.saveMemory(this.baseline);
+        this.cleanPredicted = this.pending.length === 0;
+        for (const input of this.pending) { input.applied = false; input.frame = Math.max(input.frame, this.confirmedFrame + 1); }
+        for (const [key, operation] of this.operations) if (operation.frame <= view.f) this.operations.delete(key);
+        for (const frame of this.checksums.keys()) if (frame < view.f - 180) this.checksums.delete(frame);
+        const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
+        const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
+        if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
+        const target = Math.min(this.confirmedFrame + this.predictionFrames, Math.max(this.confirmedFrame, displayed));
+        this.predictTo(target);
+        this.publish(target === this.confirmedFrame ? this.authoritativeView : undefined);
+      }
     }
     if (view.h && view.hf !== undefined) {
       if (!/^[a-f0-9]{8}$/.test(view.h) || !Number.isSafeInteger(view.hf)) throw new ResyncRequired('红警校验摘要无效');
@@ -197,9 +217,10 @@ export class LocalClient {
     while (this.world.frame < target) {
       const frame = this.world.frame + 1;
       for (const input of this.pending) {
-        if (!input.applied && input.frame <= frame) { this.world.action(this.seat, input.action); input.applied = true; }
+        if (!input.applied && input.frame <= frame) { this.cleanPredicted = false; this.world.action(this.seat, input.action); input.applied = true; }
       }
       if (!this.world.advance()) break;
+      if (this.cleanPredicted) this.checksums.set(this.world.frame, this.world.crc());
     }
   }
 

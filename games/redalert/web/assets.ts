@@ -1,6 +1,7 @@
 import { unzipSync } from 'fflate';
 import manifest from '../build/runtime-manifest.json' with { type: 'json' };
 import { resourceURL, type Resource } from './publication';
+import { MAP_OPTIONS } from './maps';
 
 export type AssetProgress = { percent: number; label: string; loaded: number; total: number };
 export type Shape = { width: number; height: number; frames: number; pixels: Uint8Array };
@@ -8,7 +9,7 @@ export type BitmapGlyph = { width: number; top: number; height: number; pixels: 
 export type BitmapFont = { height: number; glyphs: Map<number, BitmapGlyph> };
 export type SoundClip = { bytes: Uint8Array; durationMS: number };
 export type MapLayout = { x: number; y: number; width: number; height: number; theater: number; cells: [string, number][] };
-export type GameAssets = { core: Uint8Array; rules: Map<string, Uint8Array>; shapes: Map<string, Shape>; cursors: Uint8Array; fonts: Map<string, BitmapFont>; sounds: Map<string, SoundClip>; palette: Uint8Array; remaps: Uint8Array; map: MapLayout };
+export type GameAssets = { core: Uint8Array; rules: Map<string, Uint8Array>; shapes: Map<string, Shape>; cursors: Uint8Array; fonts: Map<string, BitmapFont>; sounds: Map<string, SoundClip>; palette: Uint8Array; remaps: Uint8Array; snowPalette: Uint8Array; snowRemaps: Uint8Array; map: MapLayout; maps: Map<string, MapLayout> };
 
 type Codec = WebAssembly.Exports & { memory: WebAssembly.Memory; raImageReset: () => void; raImageAlloc: (length: number) => number; raImageDecode: (pointer: number, length: number, frame: number) => number; raImageWidth: () => number; raImageHeight: () => number; raImageFrames: () => number };
 
@@ -106,7 +107,7 @@ export async function loadGameAssets(base: string, progress: (value: AssetProgre
     for (let index = 0; index < entries.length; index++) {
       signal.throwIfAborted();
       const [name, info] = entries[index];
-      if (!/^[A-Z0-9_-]{1,16}\.(SHP|TEM)$/.test(name) || !Number.isInteger(info.width) || !Number.isInteger(info.height) || !Number.isInteger(info.frames) || info.width < 1 || info.width > 512 || info.height < 1 || info.height > 512 || info.frames < 1 || info.frames > 4096) throw new Error('红警图片元数据无效');
+      if (!/^[A-Z0-9_-]{1,16}\.(SHP|TEM|SNO)$/.test(name) || !Number.isInteger(info.width) || !Number.isInteger(info.height) || !Number.isInteger(info.frames) || info.width < 1 || info.width > 512 || info.height < 1 || info.height > 512 || info.frames < 1 || info.frames > 4096) throw new Error('红警图片元数据无效');
       const bytes = source['shapes/' + name];
       if (!bytes) throw new Error(`缺少红警图像：${name}`);
       api.raImageReset();
@@ -123,9 +124,18 @@ export async function loadGameAssets(base: string, progress: (value: AssetProgre
       if (index % 16 === 0) { report(75 + Math.floor((index + 1) * 24 / entries.length), '解码单位与地形'); await new Promise(resolve => setTimeout(resolve, 0)); }
     }
     const map = JSON.parse(new TextDecoder().decode(source['map.json'])) as MapLayout;
-    if (map.cells.length !== map.width * map.height || source['palette.bin']?.length !== 768 || source['remaps.bin']?.length !== 2048) throw new Error('红警战场资源不完整');
+    const maps = new Map<string, MapLayout>();
+    for (const option of MAP_OPTIONS) {
+      const entry = source['maps/' + option.id + '.json'];
+      if (!entry) throw new Error('红警地图布局不完整');
+      const layout = JSON.parse(new TextDecoder().decode(entry)) as MapLayout;
+      if (layout.cells.length !== layout.width * layout.height) throw new Error('红警地图布局无效');
+      maps.set(option.id, layout);
+    }
+    const snowPalette = source['palettes/snow.bin'], snowRemaps = source['palettes/snow-remaps.bin'];
+    if (map.cells.length !== map.width * map.height || source['palette.bin']?.length !== 768 || source['remaps.bin']?.length !== 2048 || snowPalette?.length !== 768 || snowRemaps?.length !== 2048) throw new Error('红警战场资源不完整');
     const rules = new Map(Object.entries(unzipSync(loaded.get('rules')!)));
-    if (rules.size !== 2 || !rules.has('LOCAL.MIX') || !rules.has('EIGHT.MPR')) throw new Error('红警规则资源清单无效');
+    if (rules.size !== MAP_OPTIONS.length + 1 || !rules.has('LOCAL.MIX') || MAP_OPTIONS.some(option => !rules.has(option.id + '.MPR'))) throw new Error('红警规则资源清单无效');
     const fonts = new Map(Object.entries(source).filter(([name]) => /^fonts\/[A-Z0-9_-]+\.FNT$/.test(name)).map(([name, bytes]) => [name.slice(6), bitmapFont(bytes)]));
     if (fonts.size !== 5 || !fonts.has('12METFNT.FNT')) throw new Error('红警界面字体不完整');
     const audio = unzipSync(loaded.get('audio')!);
@@ -140,7 +150,7 @@ export async function loadGameAssets(base: string, progress: (value: AssetProgre
     const cursors = source['cursors/MOUSE.SHP'];
     if (!cursors || cursors.length < 6) throw new Error('原版光标不完整');
     report(100, '资源已就绪');
-    return { core: loaded.get('core')!, rules, shapes, cursors, fonts, sounds, palette: source['palette.bin'], remaps: source['remaps.bin'], map };
+    return { core: loaded.get('core')!, rules, shapes, cursors, fonts, sounds, palette: source['palette.bin'], remaps: source['remaps.bin'], snowPalette, snowRemaps, map, maps };
   })();
   cached.set(key, pending);
   try { return await pending; }

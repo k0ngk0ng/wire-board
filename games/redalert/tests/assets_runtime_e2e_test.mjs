@@ -28,7 +28,10 @@ try {
   const progress = [];
   const base = `http://127.0.0.1:${server.address().port}`;
   const assets = await loadGameAssets(base, (value) => progress.push(value), new AbortController().signal);
-  assert.equal(assets.shapes.size, 671);
+  assert.equal(assets.shapes.size, 1002);
+  assert.equal(assets.maps.size, 8);
+  assert.equal(assets.snowPalette.length, 768);
+  assert.equal(assets.snowRemaps.length, 2048);
   assert.ok(assets.shapes.has('SIDE1NA.SHP'));
   assert.ok(assets.fonts.has('12METFNT.FNT'));
   assert.equal(assets.sounds.size, 311);

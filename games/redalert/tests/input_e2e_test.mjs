@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { canPlaceFootprint, classifyWheel, dragGestureMode, edgeScroll, placementCellClear, stepCursor, wheelZoomTarget } from '../web/input.ts';
+import { buildableDisabled, canPlaceFootprint, classifyWheel, dragGestureMode, edgeScroll, edgeScrollStep, placementCellClear, stepCursor, wheelZoomTarget } from '../web/input.ts';
 
 const root = resolve(import.meta.dirname, '../../..');
 const output = resolve(root, '.local/redalert/verification/input');
@@ -57,4 +57,13 @@ grid[8] = '1';
 grid[7] = '1';
 assert.equal(canPlaceFootprint({ ...view, placement: grid.join('') }, refinery, 11, 21), false);
 
-writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed: true, wheelCases: 10, zoomCases: 5, edgeCases: 10, dragCases: 5, placementCases: 5 }, null, 2) + '\n');
+assert.ok(edgeScrollStep(16, 1500) >= 12, 'edge scroll at default zoom is too slow');
+assert.ok(edgeScrollStep(16, 1000) >= 18, 'edge scroll when zoomed out is too slow');
+assert.ok(edgeScrollStep(16, 3000) >= 6, 'edge scroll when zoomed in stalled');
+assert.equal(buildableDisabled({ type: 12, busy: true, constructing: false, hold: true, completed: false }, true), false, 'held production must stay clickable to resume or cancel');
+assert.equal(buildableDisabled({ type: 15, busy: true, constructing: false, hold: true, completed: false }, true), false, 'held building must stay clickable to resume or cancel');
+assert.equal(buildableDisabled({ type: 12, busy: true, constructing: false, hold: false, completed: false }, true), true, 'other items in a busy column must stay disabled');
+assert.equal(buildableDisabled({ type: 11, busy: false, constructing: true, hold: false, completed: false }, true), true, 'uncharged superweapon must stay disabled');
+assert.equal(buildableDisabled({ type: 12, busy: true, constructing: false, hold: true, completed: false }, false), true, 'disabled board must disable all items');
+
+writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed: true, wheelCases: 10, zoomCases: 5, edgeCases: 10, edgeSpeedCases: 3, holdDisabledCases: 5, dragCases: 5, placementCases: 5 }, null, 2) + '\n');

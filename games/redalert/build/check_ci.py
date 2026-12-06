@@ -66,7 +66,8 @@ def main():
         rules = OUTPUT / 'rules'
         rules.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive / 'rules.zip') as package:
-            if sorted(package.namelist()) != ['EIGHT.MPR', 'LOCAL.MIX']:
+            expected_rules = sorted(['LOCAL.MIX', 'EIGHT.MPR', 'PATHBYND.MPR', 'CENTRAL.MPR', 'OREGARDN.MPR', 'NEARFAR.MPR', 'OPENWAR.MPR', 'DESOLATE.MPR', 'NORTHNW.MPR'])
+            if sorted(package.namelist()) != expected_rules:
                 raise ValueError('unexpected redalert CI rules')
             for name in package.namelist():
                 (rules / name).write_bytes(package.read(name))
@@ -85,11 +86,11 @@ def main():
         run(['node', 'games/redalert/tests/publication_e2e_test.mjs'])
         if not args.frontend_only:
             run([sys.executable, '-B', 'games/redalert/build/prepare_server.py', '--out', str(OUTPUT / 'server')])
-            direct = '^Test(?:Bot|UnitReference|PlacementBitmaskBoundaries|Original(?:EightHouse|OwnedStructureSale|ObjectTargetCommand|WorldCheckpointIsolation|WorldRestoreAllocation|ConstructionYardFirstHit|CompositeCommandOwnership|AudioEventsAreBoundedAndSeatFiltered|ResourceTerrainRespectsSeatVision|ShroudAndNonZeroAnchorPlacement))'
+            direct = '^Test(?:Bot|UnitReference|PlacementBitmaskBoundaries|Original(?:EightHouse|OwnedStructureSale|ObjectTargetCommand|WorldCheckpointIsolation|WorldRestoreAllocation|ConstructionYardFirstHit|CompositeCommandOwnership|AudioEventsAreBoundedAndSeatFiltered|ResourceTerrainRespectsSeatVision|ShroudAndNonZeroAnchorPlacement|ProductionHoldResumeAndCancel|CombatFramesWithinClassicBounds))'
             run(['go', 'test', '-json', '-count=1', '-timeout=5m', './games/redalert/engine', '-run', direct], {'REDALERT_RULES_ASSETS': str(rules)})
-            zipped = '^TestOriginal(?:ConfiguredEightSeats|PlayerCountStartCandidates|CommandReplayWithDifferentRenderSchedules|NuclearProductionAndLaunch|ChronosphereTwoStage)E2E$'
+            zipped = '^TestOriginal(?:ConfiguredEightSeats|PlayerCountStartCandidates|CommandReplayWithDifferentRenderSchedules|NuclearProductionAndLaunch|ChronosphereTwoStage|MultiMapConfiguredStart)E2E$'
             run(['go', 'test', '-json', '-count=1', '-timeout=10m', './games/redalert/engine', '-run', zipped], {'REDALERT_WORLD_ASSETS': str(archive)})
-            run(['go', 'test', '-json', '-count=1', '-timeout=3m', './games/redalert/server', './internal/production', './internal/server', '-run', '^Test(?:ProductionBundleIdentityAndLifecycleE2E|RedalertProductionRegistryLifecycleE2E|RedalertUnfilledRoomStartE2E|RedalertAuthenticatedEightSeatStreamE2E|RedalertEightSeatNetworkBudgetE2E|RedalertConcurrentRoomsWithSlowSeatE2E|ModuleDefaultFullscreenPreservesAdminChoiceE2E|RealtimePrivateClockPreservesCommandCursorE2E|TeamResultBoundaries)'])
+            run(['go', 'test', '-json', '-count=1', '-timeout=3m', './games/redalert/server', './internal/production', './internal/server', '-run', '^Test(?:ProductionBundleIdentityAndLifecycleE2E|RedalertProductionRegistryLifecycleE2E|RedalertUnfilledRoomStartE2E|RedalertAuthenticatedEightSeatStreamE2E|RedalertEightSeatNetworkBudgetE2E|RedalertOneVsThreeStreamEfficiencyE2E|RedalertConcurrentRoomsWithSlowSeatE2E|ModuleDefaultFullscreenPreservesAdminChoiceE2E|RealtimePrivateClockPreservesCommandCursorE2E|TeamResultBoundaries)'])
             run(['go', 'test', '-race', '-json', '-count=1', '-timeout=5m', './internal/server', '-run', '^Test(?:RedalertAuthenticatedEightSeatStreamE2E|RealtimePrivateClockPreservesCommandCursorE2E)$'])
             for name in ['lockstep', 'prediction', 'audio_runtime', 'special_replay', 'observation_runtime']:
                 run(['node', 'games/redalert/tests/' + name + '_e2e_test.mjs'])

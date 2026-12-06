@@ -3,8 +3,9 @@ package engine
 import "errors"
 
 type WorldOptions struct {
-	Factions []int `json:"factions"`
-	Teams    []int `json:"teams"`
+	Factions []int  `json:"factions"`
+	Teams    []int  `json:"teams"`
+	Map      string `json:"map,omitempty"`
 }
 
 func NormalizeWorldOptions(players int, options WorldOptions) (WorldOptions, error) {
@@ -37,6 +38,12 @@ func NormalizeWorldOptions(players int, options WorldOptions) (WorldOptions, err
 	}
 	if len(teams) < 2 {
 		return options, errors.New("至少需要两支对抗队伍")
+	}
+	if options.Map == "" {
+		options.Map = DefaultMapID()
+	}
+	if _, ok := MapIndex(options.Map); !ok {
+		return options, errors.New("无效的地图")
 	}
 	return options, nil
 }

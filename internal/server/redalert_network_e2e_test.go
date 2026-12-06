@@ -277,3 +277,153 @@ func TestRedalertEightSeatNetworkBudgetE2E(t *testing.T) {
 		t.Fatal("RTS socket traffic exceeded frozen budget", maxRate)
 	}
 }
+
+func TestRedalertOneVsThreeStreamEfficiencyE2E(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	root := filepath.Join("..", "..", ".local", "redalert", "verification", "network")
+	if err := os.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	program, err := os.ReadFile(os.Getenv("REDALERT_WORLD_WASM"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resources, err := zip.OpenReader(filepath.Join(os.Getenv("REDALERT_RULES_ASSETS"), "rules.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resources.Close()
+	factory, err := engine.NewWorldFactory(ctx, program, &resources.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer factory.Close(context.Background())
+	module, err := redalert.NewModule(factory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := New(Config{DataDir: t.TempDir(), InviteCode: "test-invite", Modules: []gameapi.Module{module}}, fstest.MapFS{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	httpServer := httptest.NewServer(app.Handler())
+	defer httpServer.Close()
+	owner := newClient(t, httpServer.URL)
+	owner.register("红警一打三验收")
+	owner.post("/api/rooms", map[string]any{"kind": "redalert", "capacity": 4, "options": map[string]any{"map": "UNKNOWN_MAP"}}, 400)
+	room := owner.post("/api/rooms", map[string]any{"kind": "redalert", "capacity": 4, "options": map[string]any{"map": "DESOLATE"}}, 201)
+	id := room["id"].(string)
+	for seat := 0; seat < 3; seat++ {
+		owner.command(current(owner), "add_bot", nil, 200)
+	}
+	owner.command(current(owner), "ready", nil, 200)
+	owner.command(current(owner), "start", nil, 200)
+	var measuring atomic.Bool
+	counter := &redalertWireCounter{active: &measuring}
+	dialer := net.Dialer{}
+	transport := &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+		connection, err := dialer.DialContext(ctx, network, address)
+		if err != nil {
+			return nil, err
+		}
+		return &redalertMeasuredConnection{Conn: connection, counter: counter}, nil
+	}}
+	networkClient := &http.Client{Jar: owner.client.Jar, Transport: transport, Timeout: 10 * time.Second}
+	connection, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(httpServer.URL, "http")+"/api/ws?stream=1", &websocket.DialOptions{HTTPClient: networkClient, CompressionMode: websocket.CompressionNoContextTakeover})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.CloseNow()
+	connection.SetReadLimit(2 << 20)
+	initial := streamUntil(t, connection, "state")
+	initialData := initial["state"].(map[string]any)["room"].(map[string]any)["game"].(map[string]any)["data"].(map[string]any)
+	if initialData["m"] != "DESOLATE" {
+		t.Fatalf("selected map was not delivered in initial stream state: %v", initialData["m"])
+	}
+	var statsMu sync.Mutex
+	gamePackets := 0
+	gameBytes := int64(0)
+	lastFrame := 0
+	lastApplied := int64(0)
+	appliedAt := time.Time{}
+	failures := make(chan error, 8)
+	go func() {
+		for {
+			_, body, err := connection.Read(ctx)
+			if err != nil {
+				return
+			}
+			var packet map[string]any
+			if err := json.Unmarshal(body, &packet); err != nil {
+				select {
+				case failures <- err:
+				default:
+				}
+				return
+			}
+			if !measuring.Load() {
+				continue
+			}
+			if packet["type"] == "game" {
+				statsMu.Lock()
+				gamePackets++
+				gameBytes += int64(len(body))
+				data := packet["game"].(map[string]any)["data"].(map[string]any)
+				lastFrame = int(data["f"].(float64))
+				applied := int64(data["s"].(float64))
+				if applied > lastApplied {
+					lastApplied = applied
+					if applied == 1 {
+						appliedAt = time.Now()
+					}
+				}
+				statsMu.Unlock()
+			}
+		}
+	}()
+	time.Sleep(500 * time.Millisecond)
+	started := time.Now()
+	measuring.Store(true)
+	time.Sleep(2500 * time.Millisecond)
+	room = current(owner)
+	sentAt := time.Now()
+	orderPacket, _ := json.Marshal(map[string]any{"type": "input", "roomId": id, "version": room["version"], "nonce": "one-vs-three-dismiss", "action": map[string]any{"epoch": initialData["e"], "sequence": 1, "action": map[string]any{"kind": "dismiss"}}})
+	if err := connection.Write(ctx, websocket.MessageText, orderPacket); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2500 * time.Millisecond)
+	elapsed := time.Since(started).Milliseconds()
+	measuring.Store(false)
+	statsMu.Lock()
+	defer statsMu.Unlock()
+	select {
+	case err := <-failures:
+		t.Fatal(err)
+	default:
+	}
+	packetsPerSecond := gamePackets * 1000 / int(elapsed)
+	wireRate := (counter.read.Load() + counter.written.Load()) * 1000 / elapsed
+	humanApplyMS := int64(-1)
+	if !appliedAt.IsZero() {
+		humanApplyMS = appliedAt.Sub(sentAt).Milliseconds()
+	}
+	report := map[string]any{"passed": lastFrame >= 240 && packetsPerSecond <= 9 && wireRate <= 2048 && lastApplied == 1 && humanApplyMS >= 0 && humanApplyMS <= 350, "players": 4, "bots": 3, "map": "DESOLATE", "elapsedMS": elapsed, "lastFrame": lastFrame, "gamePackets": gamePackets, "packetsPerSecond": packetsPerSecond, "gameJSONBytes": gameBytes, "wireBytesPerSecond": wireRate, "humanApplied": lastApplied, "humanApplyMS": humanApplyMS}
+	output, _ := json.MarshalIndent(report, "", "  ")
+	if err := os.WriteFile(filepath.Join(root, "one-vs-three-stream.json"), append(output, '\n'), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if lastFrame < 240 {
+		t.Fatalf("1v3 server simulation fell behind 60 FPS: frame=%d", lastFrame)
+	}
+	if lastApplied != 1 || humanApplyMS < 0 || humanApplyMS > 350 {
+		t.Fatalf("human input confirmation delayed in 1v3: applied=%d ms=%d", lastApplied, humanApplyMS)
+	}
+	if packetsPerSecond > 9 {
+		t.Fatalf("1v3 bot stream spammed too many packets per second: %d", packetsPerSecond)
+	}
+	if wireRate > 2048 {
+		t.Fatalf("1v3 wire traffic exceeded budget: %d B/s", wireRate)
+	}
+}

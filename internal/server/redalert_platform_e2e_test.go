@@ -140,15 +140,17 @@ func TestRedalertAuthenticatedEightSeatStreamE2E(t *testing.T) {
 		server.mu.Lock()
 		due := server.rooms[id].Module.SystemDeadline
 		err := server.runRealtimeModuleFrame(server.rooms[id], time.UnixMilli(due))
-		var snapshot struct {
-			Frame      int    `json:"frame"`
-			Checkpoint []byte `json:"checkpoint"`
+		var snapshot redalert.SyncView
+		if err == nil {
+			value, snapErr := module.SyncSnapshot(*server.rooms[id].Module, 0)
+			if snapErr != nil {
+				err = snapErr
+			} else {
+				snapshot = value.(redalert.SyncView)
+			}
 		}
 		if err == nil {
-			err = json.Unmarshal(server.rooms[id].Module.Data, &snapshot)
-		}
-		if err == nil {
-			committed[snapshot.Frame] = snapshot.Checkpoint
+			committed[snapshot.View.Frame] = snapshot.Checkpoint
 		}
 		server.mu.Unlock()
 		if err != nil {
@@ -191,7 +193,7 @@ func TestRedalertAuthenticatedEightSeatStreamE2E(t *testing.T) {
 	if err := json.Unmarshal(body, &sync); err != nil {
 		t.Fatal(err)
 	}
-	authority, err := factory.Restore(ctx, committed[localFrame])
+	authority, err := factory.RestoreBrowser(ctx, committed[localFrame])
 	if err != nil {
 		t.Fatal(err)
 	}

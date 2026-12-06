@@ -247,9 +247,9 @@ export class NativeWorld {
     return JSON.parse(decoder.decode(bytes.subarray(pointer, end))) as WorldView;
   }
 
-  audio(seat: number): AudioFeed {
-    if (!Number.isInteger(seat) || seat < 0 || seat > 7) throw new Error('无效的红警听众席位');
-    const pointer = this.api.raWorldAudio(seat, 0);
+  audio(seat: number, after = 0): AudioFeed {
+    if (!Number.isInteger(seat) || seat < 0 || seat > 7 || !Number.isInteger(after) || after < 0) throw new Error('无效的红警听众席位');
+    const pointer = this.api.raWorldAudio(seat, after);
     if (!pointer) throw new Error('无法读取红警音效事件');
     const bytes = new Uint8Array(this.api.memory.buffer);
     let end = pointer;

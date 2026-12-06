@@ -40,6 +40,8 @@ static uint32_t raAudioNext;
 static int raConfiguredFactions[8] = {0, 1, 0, 1, 0, 1, 0, 1};
 static int raTargetModes[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 static int raConfiguredTeams[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+static const char* const raMapNames[8] = {"EIGHT", "PATHBYND", "CENTRAL", "OREGARDN", "NEARFAR", "OPENWAR", "DESOLATE", "NORTHNW"};
+static int raConfiguredMap = 0;
 
 static char raOverview[16384];
 static char raMessage[4096];
@@ -115,6 +117,13 @@ extern "C" int raWorldConfigurePlayer(int seat, int faction, int team)
  return 1;
 }
 
+extern "C" int raWorldConfigureMap(int index)
+{
+ if (index < 0 || index >= 8) { return 0; }
+ raConfiguredMap = index;
+ return 1;
+}
+
 extern "C" int raWorldStart(int players, uint32_t seed)
 {
     if (players < 2 || players > MAX_PLAYERS) {
@@ -145,7 +154,7 @@ extern "C" int raWorldStart(int players, uint32_t seed)
     if (!CNC_Set_Multiplayer_Data(0, options, players, participants, MAX_PLAYERS)) {
         return 0;
     }
-    if (!CNC_Start_Custom_Instance("/game/", "/game/", "EIGHT", 10, true)) {
+    if (!CNC_Start_Custom_Instance("/game/", "/game/", raMapNames[raConfiguredMap], 10, true)) {
         return 0;
     }
     ScenarioInit = 0;
@@ -221,6 +230,10 @@ template<class Heap> static void raCaptureControls(Heap& heap, DllObjectTypeEnum
 static void raCellObject(int& emitted, const char* name, const void* image, int id, int type, int owner, int x, int y, int frame, bool centered)
 {
     if (image == nullptr) {
+        return;
+    }
+    int frames = Get_Build_Frame_Count(image);
+    if (frame < 0 || frame >= frames) {
         return;
     }
     int width = Get_Build_Frame_Width(image);

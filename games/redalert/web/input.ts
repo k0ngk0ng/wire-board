@@ -55,6 +55,14 @@ export function edgeScroll(x: number, y: number, width: number, height: number, 
   return frames ? { dx, dy, frame: frames[0], blockedFrame: frames[1] } : { dx: 0, dy: 0, frame: 0, blockedFrame: 0 };
 }
 
+export function edgeScrollStep(dt: number, zoom: number) {
+  return Math.max(2, Math.round(dt * 1200 / Math.max(500, zoom)));
+}
+
+export function buildableDisabled(item: { type: number; busy: boolean; constructing: boolean; hold: boolean; completed: boolean }, enabled: boolean) {
+  return !enabled || item.type === 11 && !item.completed || item.busy && !item.constructing && !item.hold && !item.completed;
+}
+
 export function dragGestureMode(touch: boolean, button: number, longPressed: boolean) {
   if (touch) return { mode: longPressed ? 'box' : 'pan', thresholdSquared: 144 };
   if (button === 0) return { mode: 'box', thresholdSquared: 36 };

@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { NativeWorld } from '../web/runtime.ts';
-import { LocalClient, ResyncRequired } from '../web/client.ts';
+import { LocalClient, ResyncRequired, mergeStreamData } from '../web/client.ts';
 
 const root = resolve(import.meta.dirname, '../../..');
 const output = resolve(root, '.local/redalert/verification/prediction');
@@ -64,6 +64,11 @@ await Promise.resolve();await Promise.resolve();
 assert.throws(()=>failedClient.step(20),ResyncRequired,'rejected network prediction did not request recovery');
 
 const fastWorld = await NativeWorld.create(program, files, initial);
+let fastSaves = 0, fastRestores = 0;
+const originalSave = fastWorld.saveMemory.bind(fastWorld);
+const originalRestore = fastWorld.restoreMemory.bind(fastWorld);
+fastWorld.saveMemory = reuse => { fastSaves++; return originalSave(reuse); };
+fastWorld.restoreMemory = snap => { fastRestores++; return originalRestore(snap); };
 const fastClient = new LocalClient(fastWorld, 0, '0123456789abcdef', () => {}, async () => {}, 0);
 fastClient.accept({ e: '0123456789abcdef', a: 0, f: 0, r: 0, s: 0, l: 255, t: 60 }, 0);
 fastClient.step(100);
@@ -73,6 +78,11 @@ fastClient.step(200);
 assert.equal(fastWorld.frame, 12, 'sparse stream packets reset the known simulation speed');
 fastClient.step(1000);
 assert.equal(fastWorld.frame, 12, 'fast prediction must remain bounded to 200 milliseconds');
+const savesBeforeClean = fastSaves, restoresBeforeClean = fastRestores;
+for (let frame = 4; frame <= 12; frame += 4) fastClient.accept({ e: '0123456789abcdef', a: 0, f: frame, r: 0, s: 0, l: 255 }, 1000 + frame * 17);
+assert.equal(fastRestores, restoresBeforeClean, 'clean prediction restored 64MB memory on command-free heartbeat');
+assert.equal(fastSaves, savesBeforeClean, 'clean prediction resaved 64MB memory on command-free heartbeat');
+assert.equal(mergeStreamData({ e: '0123456789abcdef', a: 0, f: 0, r: 0, s: 0, l: 15, m: 'DESOLATE' }, { e: '0123456789abcdef', a: 0, f: 4, r: 0, s: 0, l: 15 }).m, 'DESOLATE', 'stream delta discarded map id');
 assert.throws(() => fastClient.accept({ e: '0123456789abcdef', a: 0, f: 0, r: 0, s: 0, l: 255, t: 7 }, 1000), ResyncRequired);
 
 const targetedInitial = new Uint8Array(readFileSync(resolve(root, '.local/redalert/verification/world/object-target-initial.bin')));

@@ -4,7 +4,7 @@
   "inputs": [
     {
       "path": "games/redalert/build/world.py",
-      "sha256": "8d8ff5f78f32b5601daf51eee3df04b0d463ec72aa8811cddbb7e9c4b9a6a4cb"
+      "sha256": "ddcb47e5e0bb38f3187668a1d7894096f9e83122efed8f9293f555de80be46e6"
     },
     {
       "path": "games/redalert/build/source.py",
@@ -16,7 +16,7 @@
     },
     {
       "path": "games/redalert/build/runtime-manifest.json",
-      "sha256": "207fcf45b6b04a07c2956d7736636d8672b2957cd3ca8dd3c7030ca322a2d3ee"
+      "sha256": "60400900906e2bf9d682080b9863f0823c60325d33f12733c3970b0b9302b21f"
     },
     {
       "path": "games/redalert/native/world-assets.cpp",
@@ -24,7 +24,7 @@
     },
     {
       "path": "games/redalert/native/world-bridge.cpp",
-      "sha256": "eef143be61dd0f203b25908b23c5b5c4ee4722888b84cb3334fa203ae0e324af"
+      "sha256": "a1176d7ff9e02b54bca5a2982d42b5438ba5a0012b3d657acbb2d50b31c3a3a6"
     },
     {
       "path": "games/redalert/native/world-compat.h",

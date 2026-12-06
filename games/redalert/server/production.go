@@ -16,9 +16,9 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
 
-const productionCoreSHA256 = "bf175a96b2a3ee69280ec12d27c4ded8568b509917912ba429242f49f133e6f8"
-const productionRulesSHA256 = "83d7092c4fc7803c1c08bf79ca6890e872e2c477dd4c0b7f22613dba09034dc9"
-const productionResourceID = "fb16bd1b7df9ed9fba6f216a31b9543f7d8a4ccc67c5b5b1cbd0e241dc23c7b4"
+const productionCoreSHA256 = "b3b2c15e453ef227c1ab7b44fc3e7af8a96fdb1e54a81049c2e2cf2c252c4196"
+const productionRulesSHA256 = "856d997a71fcb70f21237f87e021b67c747822eafcc4e59843b6789a6a45b49b"
+const productionResourceID = "ffd9a4880744e9d728d0d5ea112884b37a1eaa730c5659f77390be32be9b60f4"
 const productionSourceCommit = "9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a"
 
 type productionFile struct {
@@ -109,13 +109,19 @@ func OpenProductionBundle(ctx context.Context, files fs.FS) (*ProductionBundle, 
 	if err != nil {
 		return nil, err
 	}
-	if len(rules.File) != 2 || rules.File[0].Name == rules.File[1].Name {
+	allowed := map[string]bool{"LOCAL.MIX": true}
+	for _, spec := range engine.Maps() {
+		allowed[spec.ID+".MPR"] = true
+	}
+	if len(rules.File) != len(allowed) {
 		return nil, errors.New("invalid redalert rules archive entries")
 	}
+	seen := map[string]bool{}
 	for _, file := range rules.File {
-		if file.Name != "LOCAL.MIX" && file.Name != "EIGHT.MPR" || file.UncompressedSize64 > 33554432 {
+		if !allowed[file.Name] || seen[file.Name] || file.UncompressedSize64 > 33554432 {
 			return nil, errors.New("invalid redalert rules archive bounds")
 		}
+		seen[file.Name] = true
 	}
 	factory, err := engine.NewWorldFactory(ctx, payloads["core.wasm"], rules)
 	if err != nil {

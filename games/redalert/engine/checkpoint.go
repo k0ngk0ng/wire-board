@@ -62,7 +62,7 @@ func NewWorldFactory(ctx context.Context, program []byte, resources fs.FS) (*Wor
 			return fail(errors.New("redalert core imports unsupported host service"))
 		}
 	}
-	for _, name := range []string{"__wasm_call_ctors", "raWorldInitialize", "raWorldStart", "raWorldAdvance", "raWorldOverview", "raWorldView", "raWorldAction", "raWorldControlView", "raWorldCRC", "raWorldAudio", "raWorldConfigurePlayer"} {
+	for _, name := range []string{"__wasm_call_ctors", "raWorldInitialize", "raWorldStart", "raWorldAdvance", "raWorldOverview", "raWorldView", "raWorldAction", "raWorldControlView", "raWorldCRC", "raWorldAudio", "raWorldConfigurePlayer", "raWorldConfigureMap"} {
 		if factory.compiled.ExportedFunctions()[name] == nil {
 			return fail(errors.New("redalert core is missing export: " + name))
 		}

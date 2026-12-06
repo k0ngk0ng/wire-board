@@ -1,8 +1,9 @@
-import { indexedRGBA, type GameAssets } from './assets.ts';
+import { indexedRGBA, type GameAssets, type MapLayout } from './assets.ts';
 import type { WorldObject, WorldView } from './runtime.ts';
 import { radarGeometry, radarPoint } from './radar';
 import { decodeCursor } from './cursors';
 import { cursorHotspot, placementAnchorPasses, placementCellClear } from './input';
+import { DEFAULT_MAP_ID } from './maps';
 
 export type Camera = { x: number; y: number; zoom: number };
 export type DragBox = { x: number; y: number; x2: number; y2: number };
@@ -22,16 +23,27 @@ function surface(width: number, height: number): Surface {
 
 export class Scene {
   assets: GameAssets;
+  layout: MapLayout;
+  palette: Uint8Array;
+  remaps: Uint8Array;
+  theaterExt: '.TEM' | '.SNO';
   map: Surface;
   private images = new Map<string, { canvas: Surface; bytes: number }>();
   private imageBytes = 0;
   private miniFrame = -1;
   private minimap: Surface;
   private cursorSprites = new Map<number, CursorSprite>();
+  private sortedView?: WorldView;
+  private sortedObjects: WorldObject[] = [];
 
-  constructor(assets: GameAssets) {
+  constructor(assets: GameAssets, mapId = DEFAULT_MAP_ID) {
     this.assets = assets;
-    const layout = assets.map;
+    const layout = assets.maps.get(mapId) ?? assets.map;
+    this.layout = layout;
+    const snow = layout.theater === 1;
+    this.palette = snow ? assets.snowPalette : assets.palette;
+    this.remaps = snow ? assets.snowRemaps : assets.remaps;
+    this.theaterExt = snow ? '.SNO' : '.TEM';
     this.map = surface(layout.width * 24, layout.height * 24);
     this.minimap = surface(layout.width * 2, layout.height * 2);
     const ctx = this.map.getContext('2d') as Painter;
@@ -39,7 +51,7 @@ export class Scene {
     ctx.imageSmoothingEnabled = false;
     for (let index = 0; index < layout.cells.length; index++) {
       const [label, frame] = layout.cells[index];
-      const name = label.toUpperCase().replace(/_I\d+\.TGA$/, '.TEM').replace(/\.TGA$/, '.TEM');
+      const name = label.toUpperCase().replace(/_I\d+\.TGA$/, this.theaterExt).replace(/\.TGA$/, this.theaterExt);
       ctx.drawImage(this.image(name, frame), index % layout.width * 24, Math.floor(index / layout.width) * 24);
     }
   }
@@ -52,7 +64,7 @@ export class Scene {
     if (!shape || frame < 0 || frame >= shape.frames) throw new Error(`红警图形不完整：${name} / ${frame}`);
     const canvas = surface(shape.width, shape.height);
     const ctx = canvas.getContext('2d') as Painter;
-    const rgba = indexedRGBA(shape, frame, this.assets.palette, this.assets.remaps, color);
+    const rgba = indexedRGBA(shape, frame, this.palette, this.remaps, color);
     if (shadow) for (let index = 0; index < rgba.length; index += 4) { rgba[index] = 0; rgba[index + 1] = 0; rgba[index + 2] = 0; rgba[index + 3] = Math.floor(rgba[index + 3] / 3); }
     ctx.putImageData(new ImageData(rgba, shape.width, shape.height), 0, 0);
     this.images.set(key, { canvas, bytes: rgba.length });
@@ -68,10 +80,10 @@ export class Scene {
 
   sprite(object: WorldObject) {
     const theater = object.type === 5 || object.type === 8 || object.type === 9;
-    const source = object.asset.toUpperCase().replace(/\.(SHP|TEM|TGA)$/, '');
+    const source = object.asset.toUpperCase().replace(/\.(SHP|TEM|SNO|TGA)$/, '');
     const base = source === 'OREMINE' ? 'MINE' : source;
-    const preferred = base + (theater ? '.TEM' : '.SHP');
-    const alternate = base + (theater ? '.SHP' : '.TEM');
+    const preferred = base + (theater ? this.theaterExt : '.SHP');
+    const alternate = base + (theater ? '.SHP' : this.theaterExt);
     const name = this.assets.shapes.has(preferred) ? preferred : alternate;
     const color = object.owner >= 12 && object.owner <= 19 && object.color >= 0 && object.color < 8 ? object.color : -1;
     return this.image(name, object.frame, color, object.sub > 0 && (object.flags & 768) === 768);
@@ -88,7 +100,7 @@ export class Scene {
     const shape = decodeCursor(this.assets.cursors, frame);
     const canvas = document.createElement('canvas');
     canvas.width = shape.width; canvas.height = shape.height;
-    canvas.getContext('2d')!.putImageData(new ImageData(indexedRGBA(shape, 0, this.assets.palette, this.assets.remaps), shape.width, shape.height), 0, 0);
+    canvas.getContext('2d')!.putImageData(new ImageData(indexedRGBA(shape, 0, this.palette, this.remaps), shape.width, shape.height), 0, 0);
     const hot = cursorHotspot(frame, shape.width, shape.height);
     const entry: CursorSprite = { canvas, width: shape.width, height: shape.height, hotX: hot.x, hotY: hot.y, url: `url("${canvas.toDataURL('image/png')}") ${hot.x} ${hot.y}, default` };
     this.cursorSprites.set(frame, entry);
@@ -106,7 +118,7 @@ export class Scene {
   }
 
   clamp(camera: Camera, width: number, height: number): Camera {
-    const layout = this.assets.map;
+    const layout = this.layout;
     const visibleWidth = Math.floor(width * 1000 / camera.zoom), visibleHeight = Math.floor(height * 1000 / camera.zoom);
     return { zoom: Math.max(500, Math.min(3000, Math.round(camera.zoom))), x: Math.max(layout.x * 24 - Math.floor(visibleWidth / 4), Math.min((layout.x + layout.width) * 24 - visibleWidth + Math.floor(visibleWidth / 4), Math.round(camera.x))), y: Math.max(layout.y * 24 - Math.floor(visibleHeight / 4), Math.min((layout.y + layout.height) * 24 - visibleHeight + Math.floor(visibleHeight / 4), Math.round(camera.y))) };
   }
@@ -117,7 +129,11 @@ export class Scene {
 
   hit(view: WorldView, x: number, y: number, zoom: number) {
     const radius = Math.ceil(18000 / zoom);
-    return [...view.objects].reverse().find(object => object.sub === 0 && object.selectable && x >= object.centerX - Math.max(radius, Math.floor(object.width / 2)) && x <= object.centerX + Math.max(radius, Math.floor(object.width / 2)) && y >= object.centerY - Math.max(radius, Math.floor(object.height / 2)) && y <= object.centerY + Math.max(radius, Math.floor(object.height / 2)));
+    for (let index = view.objects.length - 1; index >= 0; index--) {
+      const object = view.objects[index];
+      if (object.sub === 0 && object.selectable && x >= object.centerX - Math.max(radius, Math.floor(object.width / 2)) && x <= object.centerX + Math.max(radius, Math.floor(object.width / 2)) && y >= object.centerY - Math.max(radius, Math.floor(object.height / 2)) && y <= object.centerY + Math.max(radius, Math.floor(object.height / 2))) return object;
+    }
+    return undefined;
   }
 
   draw(canvas: HTMLCanvasElement, view: WorldView, camera: Camera, now: number, box?: DragBox, marker?: OrderMarker, placement?: { x: number; y: number; cells: number[]; legal: boolean }) {
@@ -133,15 +149,20 @@ export class Scene {
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camera.x * dpr * scale, -camera.y * dpr * scale);
     ctx.drawImage(this.map, view.map.x * 24, view.map.y * 24);
+    if (this.sortedView !== view) {
+      this.sortedObjects = [...view.objects].sort((left, right) => left.sort - right.sort);
+      this.sortedView = view;
+    }
     let warning: string | undefined;
-    for (const object of [...view.objects].sort((left, right) => left.sort - right.sort)) {
+    const viewRight = camera.x + Math.ceil(width / scale), viewBottom = camera.y + Math.ceil(height / scale);
+    for (const object of this.sortedObjects) {
       if (!object.asset || object.width === 0 || object.height === 0) continue;
       let image: Surface;
       try { image = this.sprite(object); }
       catch (failure) { warning ??= failure instanceof Error ? failure.message : '红警图像绘制失败'; continue; }
       const x = object.x - ((object.flags & 32) !== 0 ? image.width / 2 : 0);
       const y = object.y - ((object.flags & 32) !== 0 ? image.height / 2 : 0);
-      if (Math.round(x + image.width) < camera.x || Math.round(y + image.height) < camera.y || Math.round(x) > camera.x + Math.ceil(width / scale) || Math.round(y) > camera.y + Math.ceil(height / scale)) continue;
+      if (Math.round(x + image.width) < camera.x || Math.round(y + image.height) < camera.y || Math.round(x) > viewRight || Math.round(y) > viewBottom) continue;
       ctx.drawImage(image, Math.round(x), Math.round(y));
       if (object.sub === 0 && object.maxStrength > 0 && (object.selected || object.strength < object.maxStrength)) {
         const size = Math.max(18, object.width - 4);
@@ -156,11 +177,18 @@ export class Scene {
     }
     const firstX = Math.max(0, Math.floor(camera.x / 24) - view.map.x), firstY = Math.max(0, Math.floor(camera.y / 24) - view.map.y);
     const lastX = Math.min(view.map.width, firstX + Math.ceil(width / scale / 24) + 2), lastY = Math.min(view.map.height, firstY + Math.ceil(height / scale / 24) + 2);
-    for (let y = firstY; y < lastY; y++) for (let x = firstX; x < lastX; x++) {
-      const fog = view.fog[y * view.map.width + x];
-      if (fog === '2') continue;
-      ctx.fillStyle = fog === '1' ? '#070d08a8' : '#050a05';
-      ctx.fillRect((view.map.x + x) * 24, (view.map.y + y) * 24, 24, 24);
+    for (const [code, fill] of [['0', '#050a05'], ['1', '#070d08a8']] as const) {
+      ctx.fillStyle = fill;
+      for (let y = firstY; y < lastY; y++) {
+        const rowOffset = y * view.map.width;
+        let x = firstX;
+        while (x < lastX) {
+          if (view.fog[rowOffset + x] !== code) { x++; continue; }
+          const start = x;
+          while (x < lastX && view.fog[rowOffset + x] === code) x++;
+          ctx.fillRect((view.map.x + start) * 24, (view.map.y + y) * 24, (x - start) * 24, 24);
+        }
+      }
     }
     if (placement) {
       const proximity = placementAnchorPasses(view, placement.x, placement.y);
@@ -182,31 +210,39 @@ export class Scene {
   }
 
   minimapGeometry(camera: Camera, width: number, height: number, zoom: number) {
-    const layout = this.assets.map;
+    const layout = this.layout;
     return radarGeometry(layout.width, layout.height, Math.round((camera.x - layout.x * 24 + width * 500 / camera.zoom) / 12), Math.round((camera.y - layout.y * 24 + height * 500 / camera.zoom) / 12), zoom);
   }
 
   minimapPoint(camera: Camera, width: number, height: number, zoom: number, x: number, y: number) {
     const point = radarPoint(this.minimapGeometry(camera, width, height, zoom), x, y);
-    return point ? { x: this.assets.map.x * 24 + point.x * 12 + 6, y: this.assets.map.y * 24 + point.y * 12 + 6 } : undefined;
+    return point ? { x: this.layout.x * 24 + point.x * 12 + 6, y: this.layout.y * 24 + point.y * 12 + 6 } : undefined;
   }
 
   drawMinimap(canvas: HTMLCanvasElement, view: WorldView, camera: Camera, width: number, height: number, zoom = 1) {
-    const layout = this.assets.map;
+    const layout = this.layout;
     if (this.miniFrame !== view.frame) {
       const ctx = this.minimap.getContext('2d') as Painter;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(this.map, 0, 0, this.minimap.width, this.minimap.height);
-      for (let index = 0; index < view.fog.length; index++) {
-        if (view.fog[index] === '2') continue;
-        ctx.fillStyle = view.fog[index] === '1' ? '#050a0599' : '#050a05';
-        ctx.fillRect((view.map.x + index % view.map.width - layout.x) * 2, (view.map.y + Math.floor(index / view.map.width) - layout.y) * 2, 2, 2);
+      for (const [code, fill] of [['0', '#050a05'], ['1', '#050a0599']] as const) {
+        ctx.fillStyle = fill;
+        for (let y = 0; y < view.map.height; y++) {
+          const rowOffset = y * view.map.width;
+          let x = 0;
+          while (x < view.map.width) {
+            if (view.fog[rowOffset + x] !== code) { x++; continue; }
+            const start = x;
+            while (x < view.map.width && view.fog[rowOffset + x] === code) x++;
+            ctx.fillRect((view.map.x + start - layout.x) * 2, (view.map.y + y - layout.y) * 2, (x - start) * 2, 2);
+          }
+        }
       }
       for (const object of view.objects) if (object.owner >= 12 && object.sub === 0 && object.type <= 4) { ctx.fillStyle = colors[object.color] ?? '#eee8d2'; ctx.fillRect((object.cellX - layout.x) * 2, (object.cellY - layout.y) * 2, 3, 3); }
       this.miniFrame = view.frame;
     }
     const ctx = canvas.getContext('2d')!;
-    canvas.width = 146; canvas.height = 130;
+    if (canvas.width !== 146 || canvas.height !== 130) { canvas.width = 146; canvas.height = 130; }
     canvas.dataset.zoom = String(zoom);
     const rect = this.minimapGeometry(camera, width, height, zoom);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 146, 130);
