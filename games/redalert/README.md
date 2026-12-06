@@ -42,11 +42,14 @@ REDALERT_WASI_CXX=/path/to/wasi-sdk/bin/clang++ python3 -B games/redalert/tests/
 ```sh
 python3 -B games/redalert/build/check_ci.py
 python3 -B games/redalert/build/check_ci.py --frontend-only
+python3 -B games/redalert/build/check_ci.py --extended
 python3 -B games/redalert/tests/production_package_e2e_test.py
 python3 -B games/redalert/tests/source_package_e2e_test.py
 ```
 
 浏览器验收由 `internal/server/redalert_browser_e2e_test.go` 提供真实平台夹具，运行 `games/redalert/tests/browser_e2e_test.mjs`。原生重编译、素材原始像素对照和真实浏览器验收独立于缓存 CI，范围与记录见 [VERIFICATION.md](VERIFICATION.md)。
+
+每款游戏的 CI 任务最多 30 分钟，包含准备步骤。红警执行器另设 27 分钟整体预算，为任务准备和结果归档留出时间；预算耗尽或任一检查失败均返回失败。常规检查保留全部规则、2～8 人开局、鉴权网络、跨端重演与竞态，完整自然对局选 2 人、8 人混战和 4v4。`--extended` 恢复 3～7 人的完整对局矩阵，最多两项内部并发，仍受同一预算约束；报告明确列出执行与延后场景。
 
 ## 发布与许可
 

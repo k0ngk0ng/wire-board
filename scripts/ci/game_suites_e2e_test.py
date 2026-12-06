@@ -126,7 +126,12 @@ if os.environ.get('GAME_FAIL') and 'TestConcurrentUnknownYuyuhakusho' in ' '.joi
         self.assertIn('scope.py run --game "$GAME_ID" --backend --extended', workflow)
         main = (ROOT / '.github/workflows/build.yml').read_text()
         self.assertIn('args+=(--extended)', main)
-        self.assertIn('&& 30 || 180', main)
+        games = main.split('  games:', 1)[1].split('  verify:', 1)[0]
+        self.assertRegex(games, r'(?m)^    timeout-minutes: 30$')
+        self.assertNotIn('|| 180', games)
+        for path in ['games-extended.yml', 'catan-extended.yml']:
+            extended = (ROOT / '.github/workflows' / path).read_text()
+            self.assertRegex(extended, r'(?m)^    timeout-minutes: 30$')
 
 
 if __name__ == '__main__':

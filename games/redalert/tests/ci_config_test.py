@@ -1,5 +1,7 @@
 import importlib.util
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -21,6 +23,11 @@ class CIConfigTest(unittest.TestCase):
     def test_frontend_change_does_not_select_backend(self):
         plan = SCOPE.plan(['games/redalert/web/style.css'], SCOPE.game_names(ROOT))
         self.assertIn({'game': 'redalert', 'backend': False}, plan['games'])
+
+    def test_explicit_full_matrix_reaches_redalert_executor(self):
+        with patch.object(SCOPE.subprocess, 'run') as run:
+            SCOPE.run(SimpleNamespace(game='redalert', backend=True, extended=True))
+        self.assertIn('--extended', run.call_args.args[0])
 
 
 if __name__ == '__main__':

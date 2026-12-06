@@ -271,7 +271,7 @@ jobs:
     needs: [plan, frontend]
     if: needs.plan.outputs.has_games == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ inputs.validation != 'full' && contains(fromJSON('["basketball","catan","starfort","yuyuhakusho"]'), matrix.game) && 30 || 180 }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       max-parallel: 16

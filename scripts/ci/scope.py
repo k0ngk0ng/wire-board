@@ -782,6 +782,8 @@ def run(args):
         command = ['python3', '-B', 'games/redalert/build/check_ci.py']
         if not args.backend:
             command.append('--frontend-only')
+        elif extended_mode(args):
+            command.append('--extended')
         subprocess.run(command, cwd=ROOT, check=True)
         return
     extended = extended_mode(args)

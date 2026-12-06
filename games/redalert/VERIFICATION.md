@@ -19,7 +19,8 @@
 | 有界实例复用、关闭引用及新增内存分配 | `TestOriginalWorldRestoreAllocationE2E`、`TestOriginalWorldCheckpointIsolationE2E` | `world/restore-allocation.json`、`world/checkpoint.json` |
 | 八真人每人每秒两次命令的实际双向链路 | `TestRedalertEightSeatNetworkBudgetE2E` | `network/eight-seat-wire.json`；上限 4096 B/s/客户端，初始化另计，未计 TCP/IP/TLS 头 |
 | 私有规则时钟、普通模块兼容 | `TestRealtimePrivateClockPreservesCommandCursorE2E` | `platform/private-clock.json` |
-| 2～8 席及 4v4 电脑自然完局 | `TestOriginalEightBotsNaturalGameE2E`，`REDALERT_BOT_PLAYERS`／`REDALERT_BOT_TEAMS` | `ci/bots-*/eight-bots.json`，没有强制胜负 |
+| 常规 2 人、8 人混战及 4v4 自然完局；显式全量补齐 3～7 人 | `build/check_ci.py`／`--extended`；`TestOriginalEightBotsNaturalGameE2E` | `ci/bots-*/eight-bots.json`；`ci/result.json` 列出范围与预算，没有强制胜负 |
+| CI 场景选择、两项并发、日志隔离、失败和整体预算传播 | `tests/ci_budget_e2e_test.py` | `ci-budget/result.json`；真实 CLI 子进程的隔离调度验收，不冒充原生对局 |
 | 实际浏览器、全屏、320px、原生触屏与声音 | `tests/browser_e2e_test.mjs` | `browser/result.json`、桌面／手机／旁观截图 |
 | 单行席位设置、未满员开局、维修／出售光标及实际出售 | `tests/waiting_e2e_test.mjs` | `waiting/browser-result.json`、320／768／1280 px 截图 |
 | 手机触摸移动与展开基地；手机和 Pad 横竖屏的生产、放置、平移、缩放、独立松开与取消 | `tests/mobile_e2e_test.mjs` | `mobile/browser-result.json`、390×844／1024×768／768×1024 截图，注明 Chromium 仿真 |
