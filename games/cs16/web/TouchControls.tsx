@@ -44,7 +44,7 @@ export function TouchControls({ ref, disabled, changed, look, native, weapon, we
   const buttons = [...(scoped ? [['secondary', secondary]] : []), ['crouch', state.actions.has('crouch') ? '起身' : '蹲下'], ['jump', '跳跃']];
   return <div className="cs16-touch" aria-label="触屏控制">
     <div className="cs16-stick cs16-stick-move" data-touch-control data-cs16-stick="move" aria-label="移动摇杆" onPointerDown={event => down(event, 'move')}><span style={{ transform: `translate(calc(var(--cs16-stick-travel, 38px) * ${state.moveX} / 1000), calc(var(--cs16-stick-travel, 38px) * ${-state.moveY} / 1000))` }} /></div>
-    <div className="cs16-look-zone" data-cs16-stick="look" data-cs16-fire-area="true" aria-label="按住开火并拖动瞄准" onPointerDown={event => down(event, 'fire')} />
+    <div className="cs16-look-zone" data-cs16-stick="look" data-cs16-fire-area="true" aria-label="滑动瞄准，遇敌自动开火，轻点单发，双击按住连射" onPointerDown={event => down(event, 'look')} />
     <div className="cs16-touch-utility">
       <button type="button" data-touch-control data-cs16-action="reload" disabled={disabled} aria-label="装弹" onPointerDown={event => down(event, 'reload')}>装弹</button>
       {buy && <button type="button" data-touch-control data-cs16-open-buy disabled={disabled} aria-label="购买装备" onClick={() => { input.current!.clear(); buy(); }}>购买</button>}

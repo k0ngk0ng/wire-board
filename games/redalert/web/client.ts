@@ -105,11 +105,12 @@ export class LocalClient {
 
   select(units: [number, number][]) {
     if (units.length > 64) throw new Error('最多选择 64 个单位');
-    const owned = this.world.view(this.seat, true).objects.filter(object => object.owner === this.seat + 12 && object.selectable);
+    const owned = this.current.objects.filter(object => object.owner === this.seat + 12 && object.selectable && object.sub === 0);
     if (units.some(([type, id]) => !owned.some(object => object.type === type && object.id === id))) throw new Error('无法选择该单位');
     this.selected = units.map(unit => [...unit] as [number, number]);
     for (let index = 0; index < units.length; index++) this.world.action(this.seat, { kind: index === 0 ? 'select' : 'selectAdd', objectType: units[index][0], id: units[index][1] });
-    this.publish();
+    this.current = { ...this.current, objects: this.current.objects.map(object => ({ ...object, selected: object.owner === this.seat + 12 && this.selected.some(([type, id]) => object.type === type && object.id === id) })) };
+    this.changed(this.current);
   }
 
   submit(action: WorldAction, now = performance.now()) {
@@ -151,7 +152,7 @@ export class LocalClient {
     this.pending = pending;
     if (view.f > this.confirmedFrame || changed) {
       const displayed = this.world.frame;
-      this.world.restoreMemory(this.baseline);
+      if (this.world.frame !== this.confirmedFrame) this.world.restoreMemory(this.baseline);
       const operations = [...this.operations.values()].sort((left, right) => left.frame - right.frame || left.actor - right.actor || left.sequence - right.sequence);
       let next = 0;
       for (let frame = this.confirmedFrame + 1; frame <= view.f; frame++) {
@@ -173,8 +174,9 @@ export class LocalClient {
       const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
       const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
       if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
-      this.predictTo(Math.min(this.confirmedFrame + this.predictionFrames, Math.max(this.confirmedFrame, displayed)));
-      this.publish();
+      const target = Math.min(this.confirmedFrame + this.predictionFrames, Math.max(this.confirmedFrame, displayed));
+      this.predictTo(target);
+      this.publish(target === this.confirmedFrame ? this.authoritativeView : undefined);
     }
     if (view.h && view.hf !== undefined) {
       if (!/^[a-f0-9]{8}$/.test(view.h) || !Number.isSafeInteger(view.hf)) throw new ResyncRequired('红警校验摘要无效');
@@ -201,8 +203,8 @@ export class LocalClient {
     }
   }
 
-  private publish() {
-    this.current = this.world.view(this.seat);
+  private publish(view?: WorldView) {
+    this.current = view ?? this.world.view(this.seat);
     this.selected = this.selected.filter(([type, id]) => this.current.objects.some(object => object.type === type && object.id === id && object.owner === this.seat + 12));
     for (const object of this.current.objects) object.selected = object.owner === this.seat + 12 && this.selected.some(([type, id]) => object.type === type && object.id === id);
     this.changed(this.current);

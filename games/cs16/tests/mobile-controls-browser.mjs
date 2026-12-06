@@ -40,7 +40,7 @@ const key = (type, code = 'Tab', extra = {}) => call('Input.dispatchKeyEvent', {
 const check = (name, value) => { report.checks.push({ name, passed: !!value }); };
 
 try {
-  await require('esbuild').build({ entryPoints: [path.join(root, 'games/cs16/tests/mobile-controls-fixture.tsx')], outfile: path.join(temporary, 'fixture.js'), bundle: true, jsx: 'automatic', nodePaths: [path.join(root, 'web/node_modules')], define: { 'process.env.NODE_ENV': '"production"' }, legalComments: 'none', plugins: [{ name: 'isolated-scoreboard-rendering', setup(build) { build.onLoad({ filter: /games\/cs16\/web\/(?:assets|renderer)\.ts$/ }, args => ({ contents: args.path.endsWith('/assets.ts') ? `export async function loadBattleAssets(){return {audit:{},sounds:new Map(),weapons:[],manifest:{maps:{cs_bloodstrike:{rules:{sha256:'a'.repeat(64)}}},hud:await fetch('/fixture-hud.json').then(response=>response.json())},motion:player=>player,canSmooth:()=>false,dynamics(){}}}` : 'export class BattleRenderer{visualStats={};prepare(){return Promise.resolve()}update(){}draw(view,player){return player}feedback(){}event(){}dispose(){}}', loader: 'ts' })); } }] });
+  await require('esbuild').build({ entryPoints: [path.join(root, 'games/cs16/tests/mobile-controls-fixture.tsx')], outfile: path.join(temporary, 'fixture.js'), bundle: true, jsx: 'automatic', nodePaths: [path.join(root, 'web/node_modules')], define: { 'process.env.NODE_ENV': '"production"' }, legalComments: 'none', plugins: [{ name: 'isolated-scoreboard-rendering', setup(build) { build.onLoad({ filter: /games\/cs16\/web\/(?:assets|renderer)\.ts$/ }, args => ({ contents: args.path.endsWith('/assets.ts') ? `export async function loadBattleAssets(){return {audit:{},sounds:new Map(),weapons:[{id:'glock18',cycle:15,ammo:20,automatic:false},{id:'ak47',cycle:10,ammo:30,automatic:true},{id:'knife',cycle:35,ammo:0,automatic:false},{id:'hegrenade',cycle:50,ammo:1,automatic:false}],manifest:{maps:{cs_bloodstrike:{rules:{sha256:'a'.repeat(64)}}},hud:await fetch('/fixture-hud.json').then(response=>response.json())},motion:player=>player,canSmooth:()=>false,dynamics(){}}}` : 'export class BattleRenderer{visualStats={};get crosshairTarget(){return window.__cs16MockCrosshairTarget}prepare(){return Promise.resolve()}update(){}draw(view,player){return player}feedback(){}event(){}dispose(){}}', loader: 'ts' })); } }] });
   const controls = JSON.parse(await readFile(path.join(root, 'games/cs16/controls.json'), 'utf8'));
   const profile = { revision: 1, turboHz: 10, keyboard: Object.fromEntries(controls.actions.map(action => [action.id, action.keys?.[0] ?? ''])) };
   const model = { id: 'game:cs16', name: '反恐精英', buttons: controls.actions.map(action => ({ id: action.id, label: action.label })), defaults: profile };
@@ -90,6 +90,10 @@ try {
   check('PC locked mouse fire remains available',await evaluate(`window.cs16MobileAudit.inputs.slice(${mouseBefore}).some(input=>input.fire)`));
   await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:canvasPoint.x,y:canvasPoint.y,button:'left',buttons:0,clickCount:1});
   await evaluate('document.exitPointerLock();true');
+  await evaluate('window.cs16MobileAudit.weapon("ak47",30,90);window.cs16MobileAudit.crosshairTarget({kind:"player",seat:1,distance:300});window.cs16MobileAudit.resetInputs();true');
+  await frame();await frame();
+  check('PC mode never auto-fires on enemy in crosshair',await evaluate('!window.cs16MobileAudit.inputs.some(input=>input.fire)')&&!(await frame()).touch.autoFire);
+  await evaluate('window.cs16MobileAudit.crosshairTarget(undefined);window.cs16MobileAudit.weapon("glock18",20,120);true');
   await coarse(320,760);
   await evaluate('new Promise((resolve,reject)=>{const image=new Image();image.onload=resolve;image.onerror=reject;image.src="/cs16/hud/atlas.png"})');
   check('independent buy button in the legal buy area',await evaluate('!!document.querySelector(".cs16-touch-utility [data-cs16-open-buy]")'));
@@ -119,19 +123,75 @@ try {
     }
   }
   await coarse(890,626);
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const move=await point('[data-cs16-stick=move]',0),aim=await point('[data-cs16-stick=look]',1);
   assert.ok(move.hit&&aim.hit,'thumb origins covered');
+  await evaluate('window.cs16MobileAudit.resetInputs();true');
   await touch('touchStart',[move]);await touch('touchMove',[{...move,y:move.y-30}]);
   await touch('touchStart',[{...move,y:move.y-30},aim]);
-  const held=await frame();check('two thumbs move and fire at once',held.touch.moveY>0&&held.touch.actions.includes('fire'));
+  const aiming=await frame();
+  await touch('touchMove',[{...move,y:move.y-30},{...aim,x:aim.x-36,y:aim.y-12}]);
+  const panned=await frame();
+  check('single-finger drag aims purely without firing',aiming.touch.moveY>0&&!aiming.touch.actions.includes('fire')&&!panned.touch.actions.includes('fire')&&panned.yaw!==aiming.yaw&&await evaluate('!window.cs16MobileAudit.inputs.some(input=>input.fire)'));
+  await touch('touchEnd',[{...move,y:move.y-30}]);
+  await touch('touchEnd',[]);
+
+  await evaluate('window.cs16MobileAudit.weapon("ak47",30,90);window.cs16MobileAudit.resetInputs();window.cs16MobileAudit.crosshairTarget({kind:"player",seat:1,distance:300});true');
+  await frame();const enemyAuto=await frame();
+  check('touch auto-fires firearm on live visible enemy',enemyAuto.touch.autoFire===true&&await evaluate('window.cs16MobileAudit.inputs.some(input=>input.fire)'));
+  await evaluate('window.cs16MobileAudit.crosshairTarget({kind:"player",seat:4,distance:300});true');
+  await frame();const mateAuto=await frame();
+  check('touch auto-fire ignores teammate',mateAuto.touch.autoFire===false);
+  await evaluate('window.cs16MobileAudit.crosshairTarget({kind:"player",seat:1,distance:300});window.cs16MobileAudit.flash(999999);true');
+  await frame();const blindAuto=await frame();
+  check('touch auto-fire stops when blinded',blindAuto.touch.autoFire===false);
+  await evaluate('window.cs16MobileAudit.flash(0);window.cs16MobileAudit.weapon("knife",0,0);true');
+  await frame();const knifeAuto=await frame();
+  check('touch auto-fire ignores knife',knifeAuto.touch.autoFire===false);
+  await evaluate('window.cs16MobileAudit.weapon("ak47",0,90);true');
+  await frame();const emptyAuto=await frame();
+  check('touch auto-fire stops on empty clip',emptyAuto.touch.autoFire===false);
+  await evaluate('window.cs16MobileAudit.weapon("ak47",30,90);window.cs16MobileAudit.phase("freeze");true');
+  await frame();const freezeAuto=await frame();
+  check('touch auto-fire stops in freeze phase',freezeAuto.touch.autoFire===false);
+  await evaluate('window.cs16MobileAudit.phase("live");window.cs16MobileAudit.crosshairTarget(undefined);true');
+  await frame();const clearedAuto=await frame();
+  check('touch auto-fire stops immediately when crosshair leaves enemy',clearedAuto.touch.autoFire===false);
+  await evaluate('window.cs16MobileAudit.weapon("glock18",20,120);window.cs16MobileAudit.resetInputs();window.cs16MobileAudit.crosshairTarget({kind:"player",seat:1,distance:300});true');
+  const semiTrace=await evaluate('(async()=>{const samples=[];for(let i=0;i<4;i++){await new Promise(resolve=>requestAnimationFrame(resolve));samples.push(document.querySelector("[data-cs16-canvas]").__cs16Frame.touch.autoFire);}return {samples,inputs:window.cs16MobileAudit.inputs.map(input=>input.fire)};})()');
+  const firstSemiFire=semiTrace.inputs.indexOf(true);
+  check('semi-auto touch auto-fire pulses and releases cleanly',firstSemiFire>=0&&semiTrace.inputs.slice(firstSemiFire+1).includes(false)&&semiTrace.samples.includes(true)&&semiTrace.samples.at(-1)===false);
+  await evaluate('window.cs16MobileAudit.crosshairTarget(undefined);window.cs16MobileAudit.weapon("ak47",30,90);true');
+  await frame();
+
+  await evaluate('window.cs16MobileAudit.resetInputs();true');
+  await touch('touchStart',[aim]);await touch('touchEnd',[]);
+  const tapFired=await evaluate('window.cs16MobileAudit.inputs.some(input=>input.fire)');
+  await pause(150);
+  const tapReleased=!(await frame()).touch.actions.includes('fire');
+  check('single quick tap fires and releases automatically',tapFired&&tapReleased);
+  await pause(260);
+
+  const doubleTapHold=async (extra=[])=>{
+    await touch('touchStart',[...extra,aim]);
+    await touch('touchEnd',[aim]);
+    await pause(60);
+    await touch('touchStart',[...extra,aim]);
+  };
+  await touch('touchStart',[move]);await touch('touchMove',[{...move,y:move.y-30}]);
+  await doubleTapHold([{...move,y:move.y-30}]);
+  const held=await frame();check('two thumbs move and double-tap hold fires at once',held.touch.moveY>0&&held.touch.actions.includes('fire'));
   await touch('touchMove',[{...move,y:move.y-30},{...aim,x:aim.x-32,y:aim.y-10}]);
-  const dragged=await frame();check('screen fire keeps shooting while aiming',dragged.touch.actions.includes('fire')&&dragged.yaw!==held.yaw);
+  const dragged=await frame();check('double-tap hold keeps shooting while aiming',dragged.touch.actions.includes('fire')&&dragged.yaw!==held.yaw);
   await touch('touchEnd',[{...move,y:move.y-30}]);
   check('releasing movement preserves firing',(await frame()).touch.actions.includes('fire'));
   await touch('touchEnd',[]);check('releasing aim stops firing',!(await frame()).touch.actions.includes('fire'));
-  await touch('touchStart',[move,aim]);await touch('touchCancel',[]);check('cancel releases both thumbs',(await frame()).touch.actions.length===0);
-  await browser('focus','[data-cs16-board]');await touch('touchStart',[aim]);await call('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyW',key:'w',windowsVirtualKeyCode:87});check('keyboard takeover releases old screen fire',!(await frame()).touch.actions.includes('fire'));await call('Input.dispatchKeyEvent',{type:'keyUp',code:'KeyW',key:'w',windowsVirtualKeyCode:87});await touch('touchEnd',[]);
-  await touch('touchStart',[aim]);await coarse(626,890);await touch('touchEnd',[]);check('rotation drops old shooting',(await frame()).touch.actions.length===0);
+  await pause(360);
+  await touch('touchStart',[move]);await doubleTapHold([move]);await touch('touchCancel',[]);check('cancel releases both thumbs',(await frame()).touch.actions.length===0);
+  await pause(360);
+  await browser('focus','[data-cs16-board]');await doubleTapHold();await call('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyW',key:'w',windowsVirtualKeyCode:87});check('keyboard takeover releases old screen fire',!(await frame()).touch.actions.includes('fire'));await call('Input.dispatchKeyEvent',{type:'keyUp',code:'KeyW',key:'w',windowsVirtualKeyCode:87});await touch('touchEnd',[]);
+  await pause(360);
+  await doubleTapHold();await coarse(626,890);await touch('touchEnd',[]);check('rotation drops old shooting',(await frame()).touch.actions.length===0);
   await coarse(320,760);
   const rawTap=async selector=>{const target=await point(selector);if(!target)return false;assert.ok(target.hit,selector+' covered');await touch('touchStart',[target]);await frame();await touch('touchEnd',[target]);await frame();return true};
   for(const selector of ['.cs16-touch-secondary [data-cs16-action=flashlight]','.cs16-touch-utility [data-cs16-action=reload]','[data-cs16-select]','.chat-toggle']){
@@ -144,7 +204,10 @@ try {
   const bought=await rawTap('.cs16-touch-utility [data-cs16-open-buy]');
   if(bought){await wait('!!document.querySelector(".cs16-buy-menu")');const menu=await point('.cs16-buy-menu');await touch('touchStart',[menu]);check('buy menu never fires',!(await frame()).touch.actions.includes('fire'));await touch('touchEnd',[]);await rawTap('.cs16-buy-menu [data-controller-cancel]')}
   await browser('focus','[data-cs16-board]');
-  const currentAim=await point('[data-cs16-stick=look]',1);await touch('touchStart',[currentAim]);await call('Emulation.setTouchEmulationEnabled',{enabled:false});await call('Emulation.setEmitTouchEventsForMouse',{enabled:false});await frame();check('switching from touch mode releases fire',(await frame()).touch.actions.length===0);await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});await touch('touchEnd',[currentAim]).catch(error=>{if(!/Must send a TouchStart|No active touch/.test(error.message))throw error});await touch('touchCancel',[]).catch(error=>{if(!/Must send a TouchStart|No active touch/.test(error.message))throw error});
+  await pause(360);
+  const currentAim=await point('[data-cs16-stick=look]',1);
+  await touch('touchStart',[currentAim]);await touch('touchEnd',[]);await pause(60);await touch('touchStart',[currentAim]);
+  await call('Emulation.setTouchEmulationEnabled',{enabled:false});await call('Emulation.setEmitTouchEventsForMouse',{enabled:false});await frame();check('switching from touch mode releases fire',(await frame()).touch.actions.length===0);await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});await touch('touchEnd',[currentAim]).catch(error=>{if(!/Must send a TouchStart|No active touch/.test(error.message))throw error});await touch('touchCancel',[]).catch(error=>{if(!/Must send a TouchStart|No active touch/.test(error.message))throw error});
   report.events=await evaluate('window.cs16MobileAudit.events');report.inputActions=await evaluate('window.cs16MobileAudit.inputs');
   check('trusted touch input submits shooting operations',report.events.some(event=>event.type==='touchstart'&&event.trusted)&&report.inputActions.some(input=>input.fire));
   report.passed=report.checks.every(check=>check.passed);

@@ -2,10 +2,12 @@ import { indexedRGBA, type GameAssets } from './assets.ts';
 import type { WorldObject, WorldView } from './runtime.ts';
 import { radarGeometry, radarPoint } from './radar';
 import { decodeCursor } from './cursors';
+import { cursorHotspot, placementAnchorPasses, placementCellClear } from './input';
 
 export type Camera = { x: number; y: number; zoom: number };
 export type DragBox = { x: number; y: number; x2: number; y2: number };
 export type OrderMarker = { x: number; y: number; until: number };
+export type CursorSprite = { canvas: HTMLCanvasElement; width: number; height: number; hotX: number; hotY: number; url: string };
 type Surface = HTMLCanvasElement | OffscreenCanvas;
 type Painter = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 const colors = ['#e7c447', '#73a8e6', '#c95955', '#7dbb69', '#df9657', '#83c6c0', '#bd8bca', '#baad96'];
@@ -25,7 +27,7 @@ export class Scene {
   private imageBytes = 0;
   private miniFrame = -1;
   private minimap: Surface;
-  private mouseCursors = new Map<number, string>();
+  private cursorSprites = new Map<number, CursorSprite>();
 
   constructor(assets: GameAssets) {
     this.assets = assets;
@@ -75,18 +77,26 @@ export class Scene {
     return this.image(name, object.frame, color, object.sub > 0 && (object.flags & 768) === 768);
   }
 
-  cursor(mode: string, valid: boolean, now: number) {
-    const frame = mode === 'repair' ? valid ? 35 + Math.floor(now / 80) % 24 : 120 : mode === 'sell' ? valid ? 68 + Math.floor(now / 80) % 12 : 119 : 0;
-    const saved = this.mouseCursors.get(frame);
+  cursorFrame(mode: string, valid: boolean, now: number, edgeFrame = 0) {
+    if (edgeFrame > 0) return edgeFrame;
+    return mode === 'repair' ? valid ? 35 + Math.floor(now / 80) % 24 : 120 : mode === 'sell' ? valid ? 68 + Math.floor(now / 80) % 12 : 119 : 0;
+  }
+
+  cursorSprite(frame: number): CursorSprite {
+    const saved = this.cursorSprites.get(frame);
     if (saved) return saved;
     const shape = decodeCursor(this.assets.cursors, frame);
     const canvas = document.createElement('canvas');
     canvas.width = shape.width; canvas.height = shape.height;
     canvas.getContext('2d')!.putImageData(new ImageData(indexedRGBA(shape, 0, this.assets.palette, this.assets.remaps), shape.width, shape.height), 0, 0);
-    const x = frame === 0 ? 0 : Math.floor((shape.width - 1) / 2), y = frame === 0 ? 0 : Math.floor((shape.height - 1) / 2);
-    const value = `url("${canvas.toDataURL('image/png')}") ${x} ${y}, default`;
-    this.mouseCursors.set(frame, value);
-    return value;
+    const hot = cursorHotspot(frame, shape.width, shape.height);
+    const entry: CursorSprite = { canvas, width: shape.width, height: shape.height, hotX: hot.x, hotY: hot.y, url: `url("${canvas.toDataURL('image/png')}") ${hot.x} ${hot.y}, default` };
+    this.cursorSprites.set(frame, entry);
+    return entry;
+  }
+
+  cursor(mode: string, valid: boolean, now: number) {
+    return this.cursorSprite(this.cursorFrame(mode, valid, now)).url;
   }
 
   icon(name: string) {
@@ -153,11 +163,13 @@ export class Scene {
       ctx.fillRect((view.map.x + x) * 24, (view.map.y + y) * 24, 24, 24);
     }
     if (placement) {
-      ctx.fillStyle = placement.legal ? '#84dc7d77' : '#e4615577';
-      ctx.strokeStyle = placement.legal ? '#b9ff9f' : '#ffaca0';
+      const proximity = placementAnchorPasses(view, placement.x, placement.y);
       ctx.lineWidth = 1 / scale;
       for (const cell of new Set(placement.cells)) {
         const x = placement.x + cell % 128, y = placement.y + Math.floor(cell / 128);
+        const clear = proximity && placementCellClear(view, x, y);
+        ctx.fillStyle = clear ? '#84dc7d77' : '#e4615577';
+        ctx.strokeStyle = clear ? '#b9ff9f' : '#ffaca0';
         ctx.fillRect(x * 24, y * 24, 24, 24); ctx.strokeRect(x * 24, y * 24, 24, 24);
       }
     }

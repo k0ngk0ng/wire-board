@@ -2,7 +2,7 @@ import { TouchInput, type TouchState } from './touch-input.ts';
 
 type CaptureTarget = { setPointerCapture: (id: number) => void; hasPointerCapture: (id: number) => boolean; releasePointerCapture: (id: number) => void };
 type Contact = { target: CaptureTarget; captured: boolean };
-type TouchCallbacks = { locked: () => boolean; begin: () => void; changed: (state: TouchState) => void; look: (x: number, y: number) => void; interrupted: () => void; failed: (error: unknown) => void };
+type TouchCallbacks = { locked: () => boolean; begin: () => void; changed: (state: TouchState) => void; look: (x: number, y: number) => void; interrupted: () => void; failed: (error: unknown) => void; now?: () => number };
 
 export class PointerLockHandoff {
   private transitioning = false;
@@ -27,31 +27,55 @@ export class TouchOwnership {
   private input = new TouchInput();
   private contacts = new Map<number, Contact>();
   private callbacks: TouchCallbacks;
+  private tapTimer: ReturnType<typeof setTimeout> | undefined;
   constructor(callbacks: TouchCallbacks) { this.callbacks = callbacks; }
+  private now() { return Math.round(this.callbacks.now ? this.callbacks.now() : performance.now()); }
+  private clearTapTimer() {
+    if (this.tapTimer !== undefined) {
+      clearTimeout(this.tapTimer);
+      this.tapTimer = undefined;
+    }
+  }
+  private scheduleTapRelease(at: number) {
+    this.clearTapTimer();
+    const remaining = this.input.tapFireRemaining(at);
+    if (remaining > 0) {
+      this.tapTimer = setTimeout(() => {
+        this.tapTimer = undefined;
+        const current = this.now();
+        if (this.input.tapFireRemaining(current) > 0) this.scheduleTapRelease(current);
+        else this.publish();
+      }, remaining);
+    }
+  }
   owns(id: number) { return this.contacts.has(id); }
-  sample() { return this.input.sample(); }
-  private publish() { this.callbacks.changed(this.input.sample()); }
+  sample() { return this.input.sample(this.now()); }
+  private publish() { this.callbacks.changed(this.input.sample(this.now())); }
   press(id: number, kind: string, x: number, y: number, target: CaptureTarget) {
     if (this.owns(id)) return;
     try { this.callbacks.begin(); }
     catch (error) { this.callbacks.failed(error); return; }
+    const at = this.now();
     this.contacts.set(id, { target, captured: false });
-    this.input.press(id, kind, x, y);
+    this.input.press(id, kind, x, y, at);
+    this.scheduleTapRelease(at);
     this.publish();
     this.capture(id);
   }
   move(id: number, x: number, y: number) {
     if (!this.owns(id)) return;
-    const delta = this.input.move(id, x, y);
+    const delta = this.input.move(id, x, y, this.now());
     if (delta) this.callbacks.look(delta.x, delta.y);
     else this.publish();
   }
   release(id: number, cancelled = false) {
     const contact = this.contacts.get(id);
     if (!contact) return;
+    const at = this.now();
     this.contacts.delete(id);
-    const kind = this.input.release(id, cancelled);
+    const kind = this.input.release(id, cancelled, at);
     if (cancelled && kind === 'fire') this.callbacks.interrupted();
+    this.scheduleTapRelease(at);
     this.releaseCapture(id, contact);
     this.publish();
   }
@@ -74,8 +98,9 @@ export class TouchOwnership {
     catch (error) { this.callbacks.failed(error); }
   }
   clear(notify = true) {
-    const fire = this.input.sample().actions.has('fire');
+    const fire = this.input.sample(this.now()).actions.has('fire');
     const contacts = [...this.contacts];
+    this.clearTapTimer();
     this.contacts.clear();
     this.input.clear();
     if (fire && notify) this.callbacks.interrupted();

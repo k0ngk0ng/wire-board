@@ -10,9 +10,9 @@
       "mime": "application/zip"
     },
     "core": {
-      "file": "redalert/f216c545eda34d1ec7ad379ec9f0720ce12ef069ded8f8e588a46f57fee1de96/core.wasm",
-      "bytes": 2512418,
-      "sha256": "f216c545eda34d1ec7ad379ec9f0720ce12ef069ded8f8e588a46f57fee1de96",
+      "file": "redalert/bf175a96b2a3ee69280ec12d27c4ded8568b509917912ba429242f49f133e6f8/core.wasm",
+      "bytes": 2512394,
+      "sha256": "bf175a96b2a3ee69280ec12d27c4ded8568b509917912ba429242f49f133e6f8",
       "mime": "application/wasm"
     },
     "rules": {

@@ -25,7 +25,7 @@ func originalControls() *gameapi.ControllerDefinition {
 		{ID: "zoomOut", Label: "缩小战场", Keys: []string{"Minus"}},
 		{ID: "forceAttack", Label: "强制攻击或保存编组", Keys: []string{"ControlLeft", "ControlRight"}, Continuous: true},
 		{ID: "forceMove", Label: "强制移动", Keys: []string{"AltLeft", "AltRight"}, Continuous: true},
-		{ID: "append", Label: "框选或追加编组", Keys: []string{"ShiftLeft", "ShiftRight"}, Continuous: true},
+		{ID: "append", Label: "追加选择或追加编组", Keys: []string{"ShiftLeft", "ShiftRight"}, Continuous: true},
 	}
 	buttons := map[string]int{"up": 12, "down": 13, "left": 14, "right": 15, "confirm": 0, "cancel": 1, "stop": 2, "guard": 3, "zoomIn": 4, "zoomOut": 5, "forceAttack": 6, "forceMove": 7, "sidebar": 8, "production": 9, "append": 10, "home": 11}
 	for index := range actions {

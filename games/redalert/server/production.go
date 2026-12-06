@@ -16,7 +16,7 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
 
-const productionCoreSHA256 = "f216c545eda34d1ec7ad379ec9f0720ce12ef069ded8f8e588a46f57fee1de96"
+const productionCoreSHA256 = "bf175a96b2a3ee69280ec12d27c4ded8568b509917912ba429242f49f133e6f8"
 const productionRulesSHA256 = "83d7092c4fc7803c1c08bf79ca6890e872e2c477dd4c0b7f22613dba09034dc9"
 const productionResourceID = "fb16bd1b7df9ed9fba6f216a31b9543f7d8a4ccc67c5b5b1cbd0e241dc23c7b4"
 const productionSourceCommit = "9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a"

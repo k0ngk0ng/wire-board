@@ -6,13 +6,18 @@ func CanPlace(view WorldView, item WorldBuildable, cellX, cellY int) bool {
 	if x < 0 || y < 0 || x >= view.Map.Width || y >= view.Map.Height || len(view.Placement) != view.Map.Width*view.Map.Height || len(item.Cells) == 0 {
 		return false
 	}
-	if view.Placement[y*view.Map.Width+x] != '2' {
+	anchor := view.Placement[y*view.Map.Width+x]
+	if anchor != '2' && anchor != '3' {
 		return false
 	}
 	for _, offset := range item.Cells {
 		tileX := x + offset%128
 		tileY := y + offset/128
-		if tileX < 0 || tileY < 0 || tileX >= view.Map.Width || tileY >= view.Map.Height || view.Placement[tileY*view.Map.Width+tileX] == '0' {
+		if tileX < 0 || tileY < 0 || tileX >= view.Map.Width || tileY >= view.Map.Height {
+			return false
+		}
+		tile := view.Placement[tileY*view.Map.Width+tileX]
+		if tile != '1' && tile != '2' {
 			return false
 		}
 	}
@@ -23,7 +28,7 @@ func FindPlacement(view WorldView, item WorldBuildable) (int, int, bool) {
 	best := -1
 	bestDistance := 2147483647
 	for index, cell := range view.Placement {
-		if cell != '2' || view.Map.Width <= 0 {
+		if cell != '2' && cell != '3' || view.Map.Width <= 0 {
 			continue
 		}
 		x := view.Map.X + index%view.Map.Width

@@ -36,6 +36,10 @@ function App() {
     chat: (visible: boolean) => setChat(visible),
     scoreKey: (code: string) => window.dispatchEvent(new CustomEvent('controller-settings-changed', { detail: { userId: seats[0].id, model: 'game:cs16', profile: { revision: ++revision, turboHz: 10, keyboard: { scoreboard: code, buy: 'KeyB', forward: 'KeyW', fire: 'KeyJ' } } } })),
     alive: (alive: boolean) => setData(current => ({ ...current, players: current.players.map(player => player.seat === 0 ? { ...player, alive, health: alive ? 100 : 0, life: player.life + 1 } : player) })),
+    weapon: (id: string, ammo = 30, reserve = 90) => setData(current => ({ ...current, players: current.players.map(player => player.seat === 0 ? { ...player, weapon: id, ammo, reserve, nextAttack: 0, inventory: [{ id, ammo, reserve }] } : player) })),
+    phase: (phase: View['phase']) => setData(current => ({ ...current, phase })),
+    flash: (flashUntil: number) => setData(current => ({ ...current, players: current.players.map(player => player.seat === 0 ? { ...player, flashUntil, flashStrength: flashUntil > 0 ? 1000 : 0 } : player) })),
+    crosshairTarget: (target: unknown) => { (window as Window & { __cs16MockCrosshairTarget?: unknown }).__cs16MockCrosshairTarget = target; },
     spectating: (value: boolean) => setSpectating(value),
   } });
   return <>

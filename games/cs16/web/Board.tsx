@@ -16,6 +16,7 @@ import { cycleObserverSeat, matchClock, observerCandidates, viewAngles } from '.
 import { useOverlayInsets } from './overlay-insets';
 import { WeaponHistory } from './weapon-history';
 import { TouchControls, type TouchControlsHandle, type TouchState } from './TouchControls';
+import { isAutomaticFirearm, shouldTouchAutoFire } from './touch-input';
 import { PointerLockHandoff } from './touch-ownership';
 import { classicBuyChoice } from './classic-menu';
 import { actionProgress, BombAudioCursor, CueCursor, plantClick, soundCues } from './classic-hud';
@@ -58,6 +59,10 @@ export function Board(props: BoardProps<View>) {
   const buyCategoryRef = useRef(0);
   const restoreMouse = useRef(false);
   const touchPointer = useRef(false);
+  const touchMode = useRef(matchMedia('(pointer: coarse)').matches);
+  const enemyInCrosshair = useRef(false);
+  const blindedRef = useRef(false);
+  const autoFiring = useRef(false);
   const clickCursor = useRef(new CueCursor());
   const beepCursor = useRef(new BombAudioCursor());
   const beepActive = useRef(false);
@@ -144,6 +149,9 @@ export function Board(props: BoardProps<View>) {
     wasEnabled.current = false;
     mouse.current = { fire: false, secondary: false };
     touch.current = { moveX: 0, moveY: 0, actions: new Set() };
+    enemyInCrosshair.current = false;
+    blindedRef.current = false;
+    autoFiring.current = false;
     selection.current = '';
     predictedWeapon.current = undefined;
     grenadePin.current = undefined;
@@ -155,6 +163,7 @@ export function Board(props: BoardProps<View>) {
   }
 
   function beginTouch() {
+    touchMode.current = true;
     if (root.current && !root.current.contains(document.activeElement)) root.current.focus({ preventScroll: true });
     touchHandoff.current.begin(!!document.pointerLockElement, () => release(), () => document.exitPointerLock());
   }
@@ -278,7 +287,7 @@ export function Board(props: BoardProps<View>) {
     if (enabled && !wasEnabled.current) control?.clear();
     const actions = control?.sample(at) ?? new Set<string>();
     const cancelled = control?.cancelVersion ?? 0;
-    if (cancelled !== cancellation.current) { cancellation.current = cancelled; if (!actions.has('fire') && !touch.current.actions.has('fire') && !mouse.current.fire) channel.current!.release(facing.current.yaw, facing.current.pitch); }
+    if (cancelled !== cancellation.current) { cancellation.current = cancelled; if (!actions.has('fire') && !touch.current.actions.has('fire') && !mouse.current.fire && !autoFiring.current) channel.current!.release(facing.current.yaw, facing.current.pitch); }
     if (actions.has('buy') && !actionsBefore.current.has('buy')) { if (buying.current) closeBuy(); else openBuy(); }
     if (actions.has('buyEquipment') && !actionsBefore.current.has('buyEquipment')) { if (buying.current) closeBuy(); else openBuy(8); }
     if (actions.has('scoreboard') !== actionsBefore.current.has('scoreboard')) setScoreboard(actions.has('scoreboard'));
@@ -306,10 +315,19 @@ export function Board(props: BoardProps<View>) {
     }
     if (selection.current && selection.current !== player.weapon) grenadePin.current = undefined;
     const held = (id: string) => actions.has(id) || touch.current.actions.has(id);
+    const weapon = loaded.current?.weapons.find(weapon => weapon.id === player.weapon);
+    const feedbackFrame = current.data.frame + Math.max(0, Math.min(15, Math.floor((Math.round(at) - Math.round(receivedAt.current)) / 10)));
+    const weaponState = player.inventory?.find(item => item.id === player.weapon);
+    const manualFire = held('fire') || mouse.current.fire;
+    const automatic = isAutomaticFirearm(player.weapon, typeof weapon?.automatic === 'boolean' ? weapon.automatic : undefined);
+    const weaponCooldown = Number(weapon?.cycle ?? 10) * 10;
+    const readyToFire = !predictedWeapon.current && (player.nextAttack ?? 0) <= feedbackFrame && at - lastShot.current.at >= weaponCooldown;
+    const nextAutoFire = !manualFire && shouldTouchAutoFire({ touchMode: touchMode.current, enabled, blinded: blindedRef.current, enemyInCrosshair: enemyInCrosshair.current, phase: current.data.phase, weapon: player.weapon, ammo: player.ammo, reloading: (weaponState?.reloadUntil ?? 0) > feedbackFrame, automatic, readyToFire, previousAutoFire: autoFiring.current });
+    autoFiring.current = nextAutoFire;
     const input: GameInput = {
       moveX: Math.max(-1000, Math.min(1000, strength('right') - strength('left') + touch.current.moveX)),
       moveY: Math.max(-1000, Math.min(1000, strength('forward') - strength('backward') + touch.current.moveY)),
-      yaw: facing.current.yaw, pitch: facing.current.pitch, fire: held('fire') || mouse.current.fire, secondary: held('secondary') || mouse.current.secondary,
+      yaw: facing.current.yaw, pitch: facing.current.pitch, fire: manualFire || nextAutoFire, secondary: held('secondary') || mouse.current.secondary,
       jump: held('jump'), crouch: held('crouch'), walk: held('walk'), reload: held('reload'), use: held('use'), drop: held('drop'), ...(held('flashlight') ? { flashlight: true } : {}), ...(held('nightVision') ? { nightVision: true } : {}), select: selection.current,
     };
     const previousInput = lastInput.current.input;
@@ -323,9 +341,7 @@ export function Board(props: BoardProps<View>) {
       if (sent) { lastInput.current = { input: { ...input }, at }; selection.current = ''; }
     }
     if (grenadePin.current && grenadePin.current.weapon !== player.weapon) grenadePin.current = undefined;
-    const weapon = loaded.current?.weapons.find(weapon => weapon.id === player.weapon);
     const previousFire = actionsBefore.current.has('__fire');
-    const feedbackFrame = current.data.frame + Math.max(0, Math.min(15, Math.floor((Math.round(at) - Math.round(receivedAt.current)) / 10)));
     const grenadeMode = isGrenadeWeapon(player.weapon);
     const serverPrimed = grenadeMode && player.action === `grenade:${player.weapon}`;
     const primed = serverPrimed || grenadePin.current?.weapon === player.weapon;
@@ -392,13 +408,15 @@ export function Board(props: BoardProps<View>) {
       const automated = !!props.room.seats[props.room.you]?.autoPlay;
       facing.current = viewAngles(player, facing.current, automated || automatedBefore.current);
       automatedBefore.current = automated;
-      if (automated || props.data.recover) { scopeShot.current = { at: -10000, weapon: "" }; grenadePin.current = undefined; lastFeedback.current = undefined; attackFeedbacks.current.reset(); damageIndicator.current.reset(); crosshair.current.reset(); targetIdTracker.current.reset(); }
-      if (!player.alive) { damageIndicator.current.reset(); grenadePin.current = undefined; }
+      if (automated || props.data.recover) { scopeShot.current = { at: -10000, weapon: "" }; grenadePin.current = undefined; lastFeedback.current = undefined; attackFeedbacks.current.reset(); damageIndicator.current.reset(); crosshair.current.reset(); targetIdTracker.current.reset(); enemyInCrosshair.current = false; autoFiring.current = false; }
+      if (!player.alive) { damageIndicator.current.reset(); grenadePin.current = undefined; enemyInCrosshair.current = false; autoFiring.current = false; }
       if (lifeBefore.current !== player.life) {
         attackFeedbacks.current.reset();
         damageIndicator.current.reset();
         crosshair.current.reset();
         targetIdTracker.current.reset();
+        enemyInCrosshair.current = false;
+        autoFiring.current = false;
         grenadePin.current = undefined;
         lifeBefore.current = player.life;
         scopeShot.current = { at: -10000, weapon: "" };
@@ -562,7 +580,14 @@ export function Board(props: BoardProps<View>) {
       for (const entry of current.data.players) if (entry.alive && entry.visible !== false) aliveIds.add(`player:${entry.seat}`);
       for (const hostage of current.data.hostages ?? []) if (!hostage.rescued && hostage.health > 0) aliveIds.add(`hostage:${hostage.id}`);
       const blinded = !viewPlayer || !viewPlayer.alive || (viewPlayer.flashUntil ?? 0) > cueFrame && (viewPlayer.flashStrength ?? 0) > 0;
-      const trackedTarget = targetIdTracker.current.update(renderer.current.crosshairTarget, at, { blinded, aliveIds });
+      const liveTarget = renderer.current.crosshairTarget;
+      const trackedTarget = targetIdTracker.current.update(liveTarget, at, { blinded, aliveIds });
+      const livePlayer = !blinded && liveTarget?.kind === 'player' && aliveIds.has(`player:${liveTarget.seat}`) ? current.data.players.find(entry => entry.seat === liveTarget.seat) : undefined;
+      const nextEnemy = !!player?.alive && !current.room.spectating && !automated && !!livePlayer && livePlayer.seat !== player.seat && livePlayer.team !== player.team;
+      const targetChanged = nextEnemy !== enemyInCrosshair.current || blinded !== blindedRef.current;
+      enemyInCrosshair.current = nextEnemy;
+      blindedRef.current = blinded;
+      if (targetChanged && touchMode.current && canControl()) process.current(true);
       const targetDisplay = formatTargetId(trackedTarget, current.data.players, current.data.hostages ?? [], player && !current.room.spectating ? player.team : undefined, !!current.room.spectating, current.room.seats.map(item => item?.name));
       const targetNode = targetIdElement.current;
       if (targetNode) {
@@ -600,7 +625,7 @@ export function Board(props: BoardProps<View>) {
       drawCount.current++;
       if (canvas.current) {
         canvas.current.__cs16Metrics = metrics.current;
-        canvas.current.__cs16Frame = { at, drawCount: drawCount.current, x: viewPlayer?.x, y: viewPlayer?.y, z: viewPlayer?.z, yaw: viewPlayer?.yaw, pitch: viewPlayer?.pitch, serverFrame: current.data.frame, predictedFrame: prediction.current?.predictedFrame ?? current.data.frame, receivedSeq: player?.receivedSeq ?? 0, appliedSeq: player?.appliedSeq ?? 0, inputWindow: current.inputWindow ?? 0, pending: prediction.current?.pendingCount ?? 0, inputEnabled: canControl(), weapon: viewPlayer?.weapon, life: player?.life, phase: current.data.phase, mapId: current.data.mapId, previousWeapon: weaponHistory.current.previous, currentWeapon: weaponHistory.current.current, controllerActions: [...actionsBefore.current], touch: { moveX: touch.current.moveX, moveY: touch.current.moveY, actions: [...touch.current.actions] }, effects: renderer.current.visualStats, crosshair: crosshairSample, targetId: targetDisplay?.text ?? '', observedSeat: seat };
+        canvas.current.__cs16Frame = { at, drawCount: drawCount.current, x: viewPlayer?.x, y: viewPlayer?.y, z: viewPlayer?.z, yaw: viewPlayer?.yaw, pitch: viewPlayer?.pitch, serverFrame: current.data.frame, predictedFrame: prediction.current?.predictedFrame ?? current.data.frame, receivedSeq: player?.receivedSeq ?? 0, appliedSeq: player?.appliedSeq ?? 0, inputWindow: current.inputWindow ?? 0, pending: prediction.current?.pendingCount ?? 0, inputEnabled: canControl(), weapon: viewPlayer?.weapon, life: player?.life, phase: current.data.phase, mapId: current.data.mapId, previousWeapon: weaponHistory.current.previous, currentWeapon: weaponHistory.current.current, controllerActions: [...actionsBefore.current], touch: { moveX: touch.current.moveX, moveY: touch.current.moveY, actions: [...touch.current.actions], autoFire: autoFiring.current }, effects: renderer.current.visualStats, crosshair: crosshairSample, targetId: targetDisplay?.text ?? '', observedSeat: seat };
       }
     } catch (error) {
       initialized.current = false;
@@ -629,6 +654,8 @@ export function Board(props: BoardProps<View>) {
       touchControls.current?.clear();
       record(event);
       touchPointer.current = false;
+      touchMode.current = false;
+      if (autoFiring.current) { autoFiring.current = false; process.current(true); }
       if (!buying.current) return;
       const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
       if (!digit && !['Escape', 'KeyB', 'KeyO'].includes(event.code)) return;
@@ -638,6 +665,7 @@ export function Board(props: BoardProps<View>) {
     };
     const mouseMove = (event: MouseEvent) => {
       if (touchHandoff.current.pending || document.pointerLockElement !== element || !canControl()) return;
+      touchMode.current = false;
       record(event);
       facing.current.yaw = angle(facing.current.yaw - event.movementX * 10);
       facing.current.pitch = safePitch(facing.current.pitch + event.movementY * 10);
@@ -645,6 +673,10 @@ export function Board(props: BoardProps<View>) {
     };
     const down = (event: MouseEvent) => {
       touchControls.current?.clear();
+      if (!touchPointer.current) {
+        touchMode.current = false;
+        if (autoFiring.current) { autoFiring.current = false; process.current(true); }
+      }
       if (touchHandoff.current.pending || event.button > 2 || event.button === 1) return;
       const current = latest.current;
       const player = current.data.players.find(item => item.seat === current.room.you);
@@ -703,6 +735,12 @@ export function Board(props: BoardProps<View>) {
       const index = inventory.findIndex(item => item.id === activeWeapon);
       select(inventory[(index + (event.deltaY > 0 ? 1 : inventory.length - 1)) % inventory.length].id);
     };
+    const coarseQuery = matchMedia('(pointer: coarse)');
+    const syncTouchMode = () => {
+      touchMode.current = coarseQuery.matches;
+      if (!touchMode.current && autoFiring.current) { autoFiring.current = false; process.current(true); }
+    };
+    coarseQuery.addEventListener('change', syncTouchMode);
     window.addEventListener('keydown', key, true);
     window.addEventListener('keydown', tab);
     document.addEventListener('mousemove', mouseMove);
@@ -715,7 +753,7 @@ export function Board(props: BoardProps<View>) {
     window.addEventListener('blur', clear);
     document.addEventListener('visibilitychange', hidden);
     element.addEventListener('wheel', wheel, { passive: false });
-    return () => { disposed = true; fullscreenChanges.disconnect(); unlockKeyboard(); window.removeEventListener('keydown', key, true); window.removeEventListener('keydown', tab); document.removeEventListener('mousemove', mouseMove); element.removeEventListener('mousedown', down); element.removeEventListener('pointerdown', touchObserve); element.removeEventListener('contextmenu', preventContext); window.removeEventListener('mouseup', up); document.removeEventListener('pointerlockchange', lock); document.removeEventListener('fullscreenchange', fullscreen); window.removeEventListener('blur', clear); document.removeEventListener('visibilitychange', hidden); element.removeEventListener('wheel', wheel); };
+    return () => { disposed = true; coarseQuery.removeEventListener('change', syncTouchMode); fullscreenChanges.disconnect(); unlockKeyboard(); window.removeEventListener('keydown', key, true); window.removeEventListener('keydown', tab); document.removeEventListener('mousemove', mouseMove); element.removeEventListener('mousedown', down); element.removeEventListener('pointerdown', touchObserve); element.removeEventListener('contextmenu', preventContext); window.removeEventListener('mouseup', up); document.removeEventListener('pointerlockchange', lock); document.removeEventListener('fullscreenchange', fullscreen); window.removeEventListener('blur', clear); document.removeEventListener('visibilitychange', hidden); element.removeEventListener('wheel', wheel); };
   }, [identity]);
 
   const frame = props.data.frame + (props.clock.paused ? 0 : Math.max(0, Math.min(15, Math.floor((now - receivedAt.current) / 10))));
@@ -731,7 +769,7 @@ export function Board(props: BoardProps<View>) {
   const candidates = observing ? observerCandidates(props.data.players, own, !!props.room.spectating) : [];
   const observed = observing ? candidates.find(player => player.seat === watch) ?? candidates[0] : undefined;
   const observedName = observed ? props.room.seats[observed.seat]?.name ?? '玩家' : '';
-  return <div className={`cs16-board${buyOpen ? ' cs16-buying' : ''}${scoreboard ? ' cs16-scoring' : ''}`} data-cs16-board data-ready={ready ? 'true' : 'false'} ref={root} tabIndex={-1} aria-label="反恐精英战场" onPointerDownCapture={event => { touchPointer.current = event.pointerType === 'touch'; if (event.pointerType === 'touch' && document.pointerLockElement === canvas.current) { try { beginTouch(); } catch {} } }}>
+  return <div className={`cs16-board${buyOpen ? ' cs16-buying' : ''}${scoreboard ? ' cs16-scoring' : ''}`} data-cs16-board data-ready={ready ? 'true' : 'false'} ref={root} tabIndex={-1} aria-label="反恐精英战场" onPointerDownCapture={event => { const isTouch = event.pointerType === 'touch'; touchPointer.current = isTouch; if (isTouch) { touchMode.current = true; if (document.pointerLockElement === canvas.current) { try { beginTouch(); } catch {} } } else if (event.pointerType === 'mouse') { touchMode.current = false; if (autoFiring.current) { autoFiring.current = false; process.current(true); } } }}>
     <canvas ref={canvas} data-cs16-canvas aria-label={`${mapName(props.data.mapId)}第一人称战场`} />
     {ready && <>
       {clock && <div data-chat-protected className="cs16-match-hud"><HudSprite hud={hud} base={props.assets} name="stopwatch" /><strong>{clock}</strong></div>}

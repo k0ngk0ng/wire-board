@@ -328,8 +328,10 @@ static const char* raPrepareView(int seat, bool render)
         auto* placement = reinterpret_cast<CNCPlacementInfoStruct*>(raPlacementBuffer);
         for (int index = 0; index < placement->Count; ++index) {
             auto& cell = placement->CellInfo[index];
-            bool clear = index < shroud->Count && shroud->Entries[index].IsMapped && cell.GenerallyClear;
-            raCharacter(!clear ? '0' : cell.PassesProximityCheck ? '2' : '1');
+            int x = mapX + index % width;
+            int y = mapY + index / width;
+            bool clear = cell.GenerallyClear && Map.In_Radar(XY_Cell(x, y));
+            raCharacter(cell.PassesProximityCheck ? (clear ? '2' : '3') : (clear ? '1' : '0'));
         }
     }
     raAppend("\"}");

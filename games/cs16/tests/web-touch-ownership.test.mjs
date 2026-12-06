@@ -225,6 +225,58 @@ test('disposing touch routing clears captures without notifying a disposed owner
     view.lockSource.dispatchEvent(new Event('pointerlockchange'));
     assert.equal(view.input.owns(1), false);
     assert.equal(view.input.owns(2), false);
-    assert.equal(pointer(view.source, 'pointermove', 1, 48, 0).defaultPrevented, false);
+  assert.equal(pointer(view.source, 'pointermove', 1, 48, 0).defaultPrevented, false);
   }
+});
+
+test('look zone drags purely for aim, pulses fire on quick tap with auto-release, and holds fire on double-tap', async () => {
+  let clock = 1000;
+  const states = [];
+  const looks = [];
+  let interrupted = 0;
+  const input = new TouchOwnership({
+    locked: () => false,
+    begin: () => {},
+    changed: state => states.push({ moveX: state.moveX, moveY: state.moveY, actions: [...state.actions] }),
+    look: (x, y) => looks.push([x, y]),
+    interrupted: () => { interrupted++; },
+    failed: () => {},
+    now: () => clock,
+  });
+  const target = () => ({ setPointerCapture() {}, hasPointerCapture() { return false; }, releasePointerCapture() {} });
+  input.press(1, 'look', 200, 200, target());
+  clock = 1040;
+  input.move(1, 240, 210);
+  assert.deepEqual(looks, [[40, 10]]);
+  assert.equal(input.sample().actions.has('fire'), false);
+  clock = 1090;
+  input.release(1);
+  assert.equal(input.sample().actions.has('fire'), false);
+
+  clock = 2000;
+  input.press(2, 'look', 200, 200, target());
+  clock = 2070;
+  input.release(2);
+  assert.equal(input.sample().actions.has('fire'), true);
+  clock = 2170;
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(input.sample().actions.has('fire'), false);
+  assert.equal(states.at(-1).actions.includes('fire'), false);
+
+  clock = 3000;
+  input.press(3, 'look', 200, 200, target());
+  clock = 3060;
+  input.release(3);
+  clock = 3200;
+  input.press(4, 'look', 205, 205, target());
+  assert.equal(input.sample().actions.has('fire'), true);
+  clock = 3250;
+  input.move(4, 235, 195);
+  assert.deepEqual(looks.at(-1), [30, -10]);
+  assert.equal(input.sample().actions.has('fire'), true);
+  clock = 3300;
+  input.release(4, true);
+  assert.equal(input.sample().actions.has('fire'), false);
+  assert.equal(interrupted, 1);
+  input.clear(false);
 });

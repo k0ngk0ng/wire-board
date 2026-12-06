@@ -81,10 +81,11 @@ def main():
         run(['node', 'games/redalert/tests/assets_runtime_e2e_test.mjs'])
         run(['node', 'games/redalert/tests/radar_geometry_test.mjs'])
         run(['node', 'games/redalert/tests/cursors_e2e_test.mjs'])
+        run(['node', 'games/redalert/tests/input_e2e_test.mjs'])
         run(['node', 'games/redalert/tests/publication_e2e_test.mjs'])
         if not args.frontend_only:
             run([sys.executable, '-B', 'games/redalert/build/prepare_server.py', '--out', str(OUTPUT / 'server')])
-            direct = '^Test(?:Bot|UnitReference|Original(?:EightHouse|OwnedStructureSale|ObjectTargetCommand|WorldCheckpointIsolation|WorldRestoreAllocation|ConstructionYardFirstHit|CompositeCommandOwnership|AudioEventsAreBoundedAndSeatFiltered|ResourceTerrainRespectsSeatVision))'
+            direct = '^Test(?:Bot|UnitReference|PlacementBitmaskBoundaries|Original(?:EightHouse|OwnedStructureSale|ObjectTargetCommand|WorldCheckpointIsolation|WorldRestoreAllocation|ConstructionYardFirstHit|CompositeCommandOwnership|AudioEventsAreBoundedAndSeatFiltered|ResourceTerrainRespectsSeatVision|ShroudAndNonZeroAnchorPlacement))'
             run(['go', 'test', '-json', '-count=1', '-timeout=5m', './games/redalert/engine', '-run', direct], {'REDALERT_RULES_ASSETS': str(rules)})
             zipped = '^TestOriginal(?:ConfiguredEightSeats|PlayerCountStartCandidates|CommandReplayWithDifferentRenderSchedules|NuclearProductionAndLaunch|ChronosphereTwoStage)E2E$'
             run(['go', 'test', '-json', '-count=1', '-timeout=10m', './games/redalert/engine', '-run', zipped], {'REDALERT_WORLD_ASSETS': str(archive)})

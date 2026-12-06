@@ -6,21 +6,17 @@ import { LocalClient, ResyncRequired, readObservation, type NetworkView } from '
 import { Scene, type Camera, type DragBox, type OrderMarker } from './scene';
 import { Art, OriginalSidebar, OriginalText } from './Chrome';
 import { OriginalAudio } from './audio';
+import { canPlaceFootprint, classifyWheel, dragGestureMode, edgeScroll, stepCursor, wheelZoomTarget } from './input';
 import { useGameController } from '../../../web/src/controllers/use-game-controller';
 import './style.css';
 
-type Drag = { id: number; x: number; y: number; worldX: number; worldY: number; camera: Camera; moved: boolean; selecting: boolean; button: number; started: number; touch: boolean; target?: [number, number] };
+type Drag = { id: number; x: number; y: number; worldX: number; worldY: number; camera: Camera; moved: boolean; selecting: boolean; allowDrag: boolean; thresholdSquared: number; button: number; started: number; touch: boolean; locked: boolean; target?: [number, number] };
 type Pinch = { distance: number; camera: Camera; worldX: number; worldY: number; x: number; y: number; started: number; moved: boolean };
-
-function canPlace(view: WorldView, item: WorldBuildable, x: number, y: number) {
-  const left = x - view.map.x, top = y - view.map.y;
-  if (left < 0 || top < 0 || left >= view.map.width || top >= view.map.height || view.placement.length !== view.map.width * view.map.height || item.cells.length === 0 || view.placement[top * view.map.width + left] !== '2') return false;
-  return item.cells.every(offset => { const dx = left + offset % 128, dy = top + Math.floor(offset / 128); return dx >= 0 && dy >= 0 && dx < view.map.width && dy < view.map.height && view.placement[dy * view.map.width + dx] !== '0'; });
-}
+type GestureZoomEvent = Event & { scale?: number; clientX?: number; clientY?: number };
 
 export function Board(props: BoardProps<NetworkView>) {
   const latest = useRef(props); latest.current = props;
-  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), mini = useRef<HTMLCanvasElement>(null);
+  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), mini = useRef<HTMLCanvasElement>(null), cursorCanvas = useRef<HTMLCanvasElement>(null);
   const client = useRef<LocalClient | undefined>(undefined), scene = useRef<Scene | undefined>(undefined);
   const sounds = useRef<OriginalAudio | undefined>(undefined);
   const observation = useRef<WorldView | undefined>(undefined);
@@ -36,28 +32,131 @@ export function Board(props: BoardProps<NetworkView>) {
   const inputAt = useRef<number | undefined>(undefined), readyRef = useRef(false), recoverRef = useRef<() => void>(() => {});
   const [view, setView] = useState<WorldView>(), [activeScene, setScene] = useState<Scene>(), [ready, setReady] = useState(false);
   const rejected = useRef(0);
-  const [touchInput, setTouchInput] = useState(() => navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches);
-  const [error, setError] = useState(''), [mode, setMode] = useState(''), [sidebar, setSidebar] = useState(() => !touchInput), [dimensions, setDimensions] = useState({ width: 640, height: 400 });
+  const [touchInput, setTouchInput] = useState(() => matchMedia('(pointer: coarse)').matches);
+  const [error, setError] = useState(''), [mode, setMode] = useState(''), [sidebar, setSidebar] = useState(() => !matchMedia('(pointer: coarse)').matches), [dimensions, setDimensions] = useState({ width: 640, height: 400 });
   const modeRef = useRef(mode); modeRef.current = mode;
   const hover = useRef({ x: 0, y: 0 });
+  const cursor = useRef({ x: 320, y: 200 });
+  const cursorFrameRef = useRef(-1);
+  const pointerLocked = useRef(false);
+  const lastTick = useRef(0);
+  const trackpadUntil = useRef(0);
+  const gestureZoom = useRef<number | undefined>(undefined);
+  const miniDragging = useRef(false);
+  const pressedControl = useRef<{ element: HTMLButtonElement; button: number } | undefined>(undefined);
+  const hoveredControl = useRef<HTMLButtonElement | undefined>(undefined);
   const viewport = useRef({ width: 0, height: 0 });
   const painted = useRef<{ view: WorldView; camera: Camera; width: number; height: number } | undefined>(undefined);
   const enabled = () => readyRef.current && !client.current?.error && !latest.current.room.loading && !latest.current.room.game?.finished && !latest.current.room.spectating && !latest.current.room.seats[latest.current.room.you]?.autoPlay && (latest.current.inputWindow ?? 1) > 0;
   const controllerProcess = useRef<() => void>(() => {}), controllerPrevious = useRef(new Set<string>()), productionNavigation = useRef(false);
-  const activate = useRef<(world: {x: number; y: number}, target?: [number, number]) => void>(() => {});
+  const activate = useRef<(world: { x: number; y: number }, target?: [number, number]) => void>(() => {});
   const keyboardAim = useRef(false);
   const controller = useGameController({ gameId: 'redalert', userId: props.room.seats[props.room.you]?.id ?? '', scope: `${props.room.id}:${props.data.e}:${props.room.you}`, root, enabled, menu: () => productionNavigation.current ? root.current?.querySelector<HTMLElement>('.ra-sidebar') ?? null : null, menuActions: { production: 'cancel', up: 'navUp', down: 'navDown', left: 'navLeft', right: 'navRight' }, captureMappedModifiers: enabled, changed: () => controllerProcess.current(), error: setError });
 
   const clamp = () => { const rect = canvas.current?.getBoundingClientRect(); if (rect && scene.current) camera.current = scene.current.clamp(camera.current, Math.round(rect.width), Math.round(rect.height)); };
+  const clearHoveredControl = () => { if (hoveredControl.current) { delete hoveredControl.current.dataset.virtualHover; hoveredControl.current = undefined; } };
+  const unlockPointer = () => { if (root.current && document.pointerLockElement === root.current) { try { document.exitPointerLock(); } catch {} } };
+  const releaseGestures = () => { keys.current.clear(); pointers.current.clear(); drag.current = undefined; pinch.current = undefined; box.current = undefined; miniDragging.current = false; pressedControl.current = undefined; gestureZoom.current = undefined; clearHoveredControl(); };
+  const lockPointer = (clientX: number, clientY: number) => {
+    const board = root.current;
+    if (!board || !enabled() || document.pointerLockElement === board || typeof board.requestPointerLock !== 'function') return;
+    const rect = board.getBoundingClientRect();
+    const width = Math.max(1, Math.round(rect.width)), height = Math.max(1, Math.round(rect.height));
+    cursor.current = { x: Math.max(0, Math.min(width - 1, Math.round(clientX - rect.left))), y: Math.max(0, Math.min(height - 1, Math.round(clientY - rect.top))) };
+    try { const request = board.requestPointerLock() as unknown as Promise<void> | undefined; if (request && typeof request.catch === 'function') void request.catch(() => {}); } catch {}
+  };
+  const stageCoordsFromBoard = (bx: number, by: number) => {
+    const board = root.current?.getBoundingClientRect(), stage = canvas.current?.getBoundingClientRect();
+    if (!board || !stage) return { x: bx, y: by, inside: false, width: 0, height: 0 };
+    const x = Math.round(bx - (stage.left - board.left)), y = Math.round(by - (stage.top - board.top));
+    const width = Math.round(stage.width), height = Math.round(stage.height);
+    return { x, y, inside: x >= 0 && y >= 0 && x < width && y < height, width, height };
+  };
+  const moveMinimapAt = (clientX: number, clientY: number) => {
+    if (!mini.current || !scene.current || !canvas.current) return false;
+    const rect = mini.current.getBoundingClientRect(), stage = canvas.current.getBoundingClientRect();
+    if (Math.round(rect.width) <= 0 || Math.round(rect.height) <= 0) return false;
+    const target = scene.current.minimapPoint(camera.current, Math.round(stage.width), Math.round(stage.height), radarZoom.current, Math.floor((clientX - rect.left) * 146 / rect.width), Math.floor((clientY - rect.top) * 130 / rect.height));
+    if (!target) return false;
+    camera.current.x = target.x - Math.floor(stage.width * 500 / camera.current.zoom); camera.current.y = target.y - Math.floor(stage.height * 500 / camera.current.zoom); clamp();
+    return true;
+  };
   const home = () => { const state = current.current, rect = canvas.current?.getBoundingClientRect(); if (!state || !rect) return; const base = state.objects.find(object => object.owner === perspective() + 12 && (object.name === 'FACT' || object.name === 'MCV')); if (!base) return; camera.current.x = base.centerX - Math.floor(rect.width * 500 / camera.current.zoom); camera.current.y = base.centerY - Math.floor(rect.height * 500 / camera.current.zoom); clamp(); };
   const changeZoom = (value: number, x?: number, y?: number) => { const rect = canvas.current?.getBoundingClientRect(); if (!rect || !scene.current) return; const sx = x ?? Math.round(rect.width / 2), sy = y ?? Math.round(rect.height / 2); const point = scene.current.worldPoint(camera.current, sx, sy); const next = Math.max(500, Math.min(3000, Math.round(value))); camera.current = { zoom: next, x: point.x - Math.round(sx * 1000 / next), y: point.y - Math.round(sy * 1000 / next) }; clamp(); };
   const submit = (action: WorldAction) => { if (!enabled() || !client.current) return false; deployment.current = undefined; try { inputAt.current = performance.now(); client.current.submit(action); setError(''); return true; } catch (failure) { setError(failure instanceof Error ? failure.message : '操作未能执行'); return false; } };
   const dismiss = () => { if (placing.current || special.current || current.current?.chronoTarget) submit({ kind: 'dismiss' }); chronoPending.current = false; chronoDismissed.current = true; special.current = undefined; setMode(''); placing.current = undefined; box.current = undefined; client.current?.select([]); };
   const changeMode = (value: string) => { dismiss(); setMode(value); };
 
+  const beginStageGesture = (id: number, at: { x: number; y: number }, button: number, touch: boolean, lockedGesture: boolean) => {
+    if (!scene.current || !canvas.current) return;
+    const displayed = painted.current;
+    const rect = canvas.current.getBoundingClientRect();
+    const displayedCamera = displayed?.camera ?? camera.current;
+    const x = displayed && Math.round(rect.width) > 0 ? Math.round(at.x * displayed.width / rect.width) : at.x;
+    const y = displayed && Math.round(rect.height) > 0 ? Math.round(at.y * displayed.height / rect.height) : at.y;
+    const world = scene.current.worldPoint(displayedCamera, x, y);
+    const displayedView = displayed?.view ?? current.current;
+    const target = displayedView ? scene.current.hit(displayedView, world.x, world.y, displayedCamera.zoom) : undefined;
+    const specialMode = !!placing.current || !!special.current || !!modeRef.current;
+    const gestureMode = dragGestureMode(touch, button, false);
+    const allowDrag = touch || button !== 0 || !specialMode;
+    drag.current = { id, x: at.x, y: at.y, worldX: world.x, worldY: world.y, camera: { ...camera.current }, moved: false, selecting: gestureMode.mode === 'box' && !specialMode, allowDrag, thresholdSquared: gestureMode.thresholdSquared, button, started: Math.floor(performance.now()), touch, locked: lockedGesture, target: target && target.type <= 4 ? [target.type, target.id] : undefined };
+  };
+  const moveStageGesture = (at: { x: number; y: number }, pointerId?: number) => {
+    keyboardAim.current = false;
+    if (!scene.current) return;
+    const world = scene.current.worldPoint(camera.current, at.x, at.y);
+    hover.current = { x: Math.floor(world.x / 24), y: Math.floor(world.y / 24) };
+    const gesture = drag.current;
+    if (!gesture || pointerId !== undefined && gesture.id !== pointerId) return;
+    const dx = at.x - gesture.x, dy = at.y - gesture.y;
+    if (gesture.touch && Math.floor(performance.now()) - gesture.started >= 400 && !gesture.moved) gesture.selecting = true;
+    if (dx * dx + dy * dy >= gesture.thresholdSquared) gesture.moved = true;
+    if (!gesture.moved || !gesture.allowDrag) return;
+    if (gesture.selecting) box.current = { x: gesture.worldX, y: gesture.worldY, x2: world.x, y2: world.y };
+    else { camera.current = { ...gesture.camera, x: gesture.camera.x - Math.round(dx * 1000 / gesture.camera.zoom), y: gesture.camera.y - Math.round(dy * 1000 / gesture.camera.zoom) }; clamp(); }
+  };
+  const finishStageGesture = (at: { x: number; y: number }, pointerId?: number) => {
+    const gesture = drag.current;
+    if (!gesture || pointerId !== undefined && gesture.id !== pointerId) return;
+    drag.current = undefined;
+    if (!current.current || !client.current || !scene.current) return;
+    const world = gesture.touch && !gesture.moved ? { x: gesture.worldX, y: gesture.worldY } : scene.current.worldPoint(camera.current, at.x, at.y);
+    try {
+      if (box.current) {
+        const rect = box.current; box.current = undefined;
+        if (enabled()) {
+          inputAt.current = performance.now();
+          const boxed = current.current.objects.filter(object => object.owner === perspective() + 12 && object.selectable && object.sub === 0 && object.centerX >= Math.min(rect.x, rect.x2) && object.centerX <= Math.max(rect.x, rect.x2) && object.centerY >= Math.min(rect.y, rect.y2) && object.centerY <= Math.max(rect.y, rect.y2)).map(object => [object.type, object.id] as [number, number]);
+          const combined = keys.current.has('append') ? [...client.current.selectedUnits, ...boxed] : boxed;
+          client.current.select([...new Map(combined.map(unit => [unit.join(':'), unit])).values()].slice(0, 64));
+        }
+        return;
+      }
+      if (gesture.moved && gesture.allowDrag || !enabled()) return;
+      if (gesture.button === 2) { dismiss(); return; }
+      if (gesture.button === 1) return;
+      activate.current(world, gesture.target);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
+  };
+
   useEffect(() => { placing.current = undefined; special.current = undefined; deployment.current = undefined; chronoPending.current = false; chronoDismissed.current = false; groups.current.clear(); setMode(''); }, [props.room.id, props.data.e]);
 
-  useEffect(() => { const element = root.current; if (!element) return; const observer = new ResizeObserver(entries => { const rect = entries[0].contentRect; setDimensions({ width: Math.round(rect.width), height: Math.round(rect.height) }); }); observer.observe(element); return () => observer.disconnect(); }, []);
+  useEffect(() => { const element = root.current; if (!element) return; const observer = new ResizeObserver(entries => { const rect = entries[0].contentRect; const width = Math.round(rect.width), height = Math.round(rect.height); setDimensions({ width, height }); cursor.current = stepCursor(cursor.current, 0, 0, width, height); }); observer.observe(element); return () => observer.disconnect(); }, []);
+
+  useEffect(() => {
+    const query = matchMedia('(pointer: coarse)');
+    const sync = () => setTouchInput(query.matches);
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (props.room.game?.finished || props.room.spectating || props.room.seats[props.room.you]?.autoPlay || props.room.loading || (props.inputWindow ?? 1) === 0) {
+      releaseGestures();
+      unlockPointer();
+    }
+  }, [props.room.game?.finished, props.room.spectating, props.room.seats[props.room.you]?.autoPlay, props.room.loading, props.inputWindow]);
 
   useEffect(() => {
     const abort = new AbortController(); let active = true, recovering = false, frame = 0, audioFrame = -1, retryAt = 0;
@@ -108,15 +207,183 @@ export function Board(props: BoardProps<NetworkView>) {
     };
     recoverRef.current = () => { void restore(false); };
     void restore(true);
-    const release = () => { keys.current.clear(); pointers.current.clear(); drag.current = undefined; pinch.current = undefined; box.current = undefined; };
-    const wheel = (event: WheelEvent) => { event.preventDefault(); const rect = canvas.current!.getBoundingClientRect(); changeZoom(camera.current.zoom + (Math.round(event.deltaY) < 0 ? 100 : -100), Math.round(event.clientX - rect.left), Math.round(event.clientY - rect.top)); };
-    canvas.current?.addEventListener('wheel', wheel, { passive: false });
+    const release = () => { releaseGestures(); unlockPointer(); };
+    const paintCursor = (edgeFrame: number, validModeTarget: boolean, now: number) => {
+      const overlay = cursorCanvas.current, painter = scene.current;
+      if (!overlay) return;
+      if (!pointerLocked.current || !painter) { overlay.style.display = 'none'; return; }
+      const at = stageCoordsFromBoard(cursor.current.x, cursor.current.y);
+      const frameIndex = painter.cursorFrame(at.inside && enabled() ? modeRef.current : '', validModeTarget, now, edgeFrame);
+      const sprite = painter.cursorSprite(frameIndex);
+      if (cursorFrameRef.current !== frameIndex) {
+        overlay.width = sprite.width; overlay.height = sprite.height;
+        overlay.getContext('2d')!.clearRect(0, 0, sprite.width, sprite.height);
+        overlay.getContext('2d')!.drawImage(sprite.canvas, 0, 0);
+        cursorFrameRef.current = frameIndex;
+      }
+      overlay.style.display = 'block';
+      overlay.style.transform = `translate(${cursor.current.x - sprite.hotX}px, ${cursor.current.y - sprite.hotY}px)`;
+      overlay.dataset.x = String(cursor.current.x);
+      overlay.dataset.y = String(cursor.current.y);
+      overlay.dataset.frame = String(frameIndex);
+    };
+    const onPointerLockChange = () => {
+      const board = root.current;
+      const activeLock = !!board && document.pointerLockElement === board;
+      const wasLocked = pointerLocked.current;
+      pointerLocked.current = activeLock;
+      if (board) board.dataset.pointerLocked = activeLock ? 'true' : 'false';
+      if (activeLock) {
+        if (drag.current && !drag.current.touch) drag.current.locked = true;
+        clearHoveredControl();
+        paintCursor(0, false, performance.now());
+      } else if (wasLocked) {
+        paintCursor(0, false, performance.now());
+        clearHoveredControl();
+        miniDragging.current = false;
+        pressedControl.current = undefined;
+        if (drag.current?.locked) { drag.current = undefined; box.current = undefined; }
+      }
+    };
+    const updateVirtualHover = () => {
+      const board = root.current;
+      if (!board) return;
+      const rect = board.getBoundingClientRect();
+      const target = document.elementFromPoint(rect.left + cursor.current.x, rect.top + cursor.current.y);
+      const button = target?.closest<HTMLButtonElement>('button[data-redalert-control]');
+      const next = button && board.contains(button) && !button.disabled ? button : undefined;
+      if (hoveredControl.current !== next) {
+        clearHoveredControl();
+        if (next) { next.dataset.virtualHover = 'true'; hoveredControl.current = next; }
+      }
+    };
+    const lockedMove = (event: MouseEvent) => {
+      const board = root.current;
+      if (!pointerLocked.current || !board || document.pointerLockElement !== board) return;
+      const rect = board.getBoundingClientRect();
+      cursor.current = stepCursor(cursor.current, event.movementX, event.movementY, Math.round(rect.width), Math.round(rect.height));
+      const overlay = cursorCanvas.current;
+      if (overlay && scene.current) {
+        const frameIndex = cursorFrameRef.current >= 0 ? cursorFrameRef.current : 0;
+        const sprite = scene.current.cursorSprite(frameIndex);
+        overlay.style.transform = `translate(${cursor.current.x - sprite.hotX}px, ${cursor.current.y - sprite.hotY}px)`;
+        overlay.dataset.x = String(cursor.current.x);
+        overlay.dataset.y = String(cursor.current.y);
+      }
+      if (miniDragging.current) { moveMinimapAt(rect.left + cursor.current.x, rect.top + cursor.current.y); return; }
+      const at = stageCoordsFromBoard(cursor.current.x, cursor.current.y);
+      if (at.inside) clearHoveredControl();
+      else updateVirtualHover();
+      if (drag.current?.locked || at.inside) moveStageGesture({ x: at.x, y: at.y });
+    };
+    const lockedDown = (event: MouseEvent) => {
+      const board = root.current;
+      if (!pointerLocked.current || !board || document.pointerLockElement !== board || event.button > 2 || drag.current) return;
+      productionNavigation.current = false;
+      keyboardAim.current = false;
+      const rect = board.getBoundingClientRect();
+      const clientX = rect.left + cursor.current.x, clientY = rect.top + cursor.current.y;
+      const target = document.elementFromPoint(clientX, clientY);
+      if (target === mini.current && mini.current && !mini.current.hidden && event.button === 0) {
+        miniDragging.current = true;
+        moveMinimapAt(clientX, clientY);
+        event.preventDefault();
+        return;
+      }
+      const button = target?.closest<HTMLButtonElement>('button[data-redalert-control]');
+      if (button && board.contains(button)) {
+        const directTarget = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-redalert-control]') : null;
+        if (!button.disabled && directTarget !== button) pressedControl.current = { element: button, button: event.button };
+        event.preventDefault();
+        return;
+      }
+      const at = stageCoordsFromBoard(cursor.current.x, cursor.current.y);
+      if (at.inside) {
+        beginStageGesture(-1, { x: at.x, y: at.y }, event.button, false, true);
+        event.preventDefault();
+      }
+    };
+    const lockedUp = () => {
+      if (miniDragging.current) { miniDragging.current = false; return; }
+      if (pressedControl.current) {
+        const { element, button } = pressedControl.current;
+        pressedControl.current = undefined;
+        if (!element.disabled && element.isConnected) {
+          if (button === 0) element.click();
+          else if (button === 2) element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+        }
+        return;
+      }
+      if (drag.current?.locked) {
+        const at = stageCoordsFromBoard(cursor.current.x, cursor.current.y);
+        finishStageGesture({ x: at.x, y: at.y });
+      }
+    };
+    const wheel = (event: WheelEvent) => {
+      const stage = canvas.current;
+      if (!stage || !scene.current) return;
+      const stagePoint = stageCoordsFromBoard(cursor.current.x, cursor.current.y);
+      const overStage = pointerLocked.current ? stagePoint.inside : event.target === stage;
+      if (!overStage) return;
+      event.preventDefault();
+      const rect = stage.getBoundingClientRect();
+      const ax = pointerLocked.current ? stagePoint.x : Math.round(event.clientX - rect.left);
+      const ay = pointerLocked.current ? stagePoint.y : Math.round(event.clientY - rect.top);
+      const now = performance.now();
+      const kind = classifyWheel(event as WheelEvent & { wheelDeltaY?: number }, trackpadUntil.current, now);
+      if (kind === 'pan') {
+        trackpadUntil.current = Math.floor(now) + 260;
+        camera.current.x += Math.round(event.deltaX * 1000 / camera.current.zoom);
+        camera.current.y += Math.round(event.deltaY * 1000 / camera.current.zoom);
+        clamp();
+        const world = scene.current.worldPoint(camera.current, ax, ay);
+        hover.current = { x: Math.floor(world.x / 24), y: Math.floor(world.y / 24) };
+        if (box.current) box.current = { ...box.current, x2: world.x, y2: world.y };
+        return;
+      }
+      trackpadUntil.current = 0;
+      changeZoom(wheelZoomTarget(camera.current.zoom, event.deltaY, event.ctrlKey), ax, ay);
+    };
+    const gestureAnchor = (event: GestureZoomEvent) => {
+      const stage = canvas.current;
+      if (!stage) return undefined;
+      const stagePoint = stageCoordsFromBoard(cursor.current.x, cursor.current.y);
+      if (pointerLocked.current) return stagePoint.inside ? { x: stagePoint.x, y: stagePoint.y } : undefined;
+      if (event.target !== stage) return undefined;
+      const rect = stage.getBoundingClientRect();
+      return { x: typeof event.clientX === 'number' ? Math.round(event.clientX - rect.left) : Math.round(rect.width / 2), y: typeof event.clientY === 'number' ? Math.round(event.clientY - rect.top) : Math.round(rect.height / 2) };
+    };
+    const gestureStart = (event: Event) => {
+      const zoomEvent = event as GestureZoomEvent;
+      if (!gestureAnchor(zoomEvent)) return;
+      event.preventDefault();
+      gestureZoom.current = camera.current.zoom;
+    };
+    const gestureChange = (event: Event) => {
+      const zoomEvent = event as GestureZoomEvent;
+      const anchor = gestureAnchor(zoomEvent);
+      if (!anchor || gestureZoom.current === undefined || typeof zoomEvent.scale !== 'number') return;
+      event.preventDefault();
+      changeZoom(Math.round(gestureZoom.current * zoomEvent.scale), anchor.x, anchor.y);
+    };
+    const gestureEnd = () => { gestureZoom.current = undefined; };
+    const boardElement = root.current;
+    boardElement?.addEventListener('wheel', wheel, { passive: false });
+    boardElement?.addEventListener('gesturestart', gestureStart, { passive: false });
+    boardElement?.addEventListener('gesturechange', gestureChange, { passive: false });
+    boardElement?.addEventListener('gestureend', gestureEnd);
+    document.addEventListener('pointerlockchange', onPointerLockChange);
+    document.addEventListener('mousemove', lockedMove);
+    document.addEventListener('mousedown', lockedDown);
+    window.addEventListener('mouseup', lockedUp);
     window.addEventListener('blur', release); document.addEventListener('visibilitychange', release);
     const tick = (now: number) => {
       if (!active) return;
       try {
+        const dt = lastTick.current > 0 ? Math.min(50, Math.max(1, Math.round(now - lastTick.current))) : 16;
+        lastTick.current = now;
         controllerProcess.current();
-        const state = client.current, painter = scene.current, stage = canvas.current;
+        const state = client.current, painter = scene.current, stage = canvas.current, board = root.current;
         if (state) { if (latest.current.room.loading) state.resetClock(now); else if (!latest.current.room.game?.finished && !document.hidden) state.step(now); }
         const data = state?.getView() ?? observation.current;
         if (data && painter && stage) {
@@ -133,6 +400,23 @@ export function Board(props: BoardProps<NetworkView>) {
           if (keys.current.has('right')) camera.current.x += 4;
           if (keys.current.has('up')) camera.current.y -= 4;
           if (keys.current.has('down')) camera.current.y += 4;
+          let edgeFrame = 0;
+          if (pointerLocked.current && enabled() && !productionNavigation.current && board) {
+            const boardRect = board.getBoundingClientRect();
+            const edge = edgeScroll(cursor.current.x, cursor.current.y, Math.round(boardRect.width), Math.round(boardRect.height), 4);
+            if (edge.dx !== 0 || edge.dy !== 0) {
+              const step = Math.max(1, Math.round(dt * 420 / camera.current.zoom));
+              const beforeX = camera.current.x, beforeY = camera.current.y;
+              camera.current.x += edge.dx * step;
+              camera.current.y += edge.dy * step;
+              clamp();
+              edgeFrame = camera.current.x !== beforeX || camera.current.y !== beforeY ? edge.frame : edge.blockedFrame;
+              const at = stageCoordsFromBoard(cursor.current.x, cursor.current.y);
+              const world = painter.worldPoint(camera.current, at.x, at.y);
+              hover.current = { x: Math.floor(world.x / 24), y: Math.floor(world.y / 24) };
+              if (box.current) box.current = { ...box.current, x2: world.x, y2: world.y };
+            }
+          }
           const size = stage.getBoundingClientRect();
           const width = Math.round(size.width), height = Math.round(size.height);
           if (viewport.current.width > 0 && (width !== viewport.current.width || height !== viewport.current.height)) {
@@ -146,12 +430,13 @@ export function Board(props: BoardProps<NetworkView>) {
           }
           viewport.current = { width, height };
           clamp();
-          if (['up','down','left','right'].some(action => keys.current.has(action))) keyboardAim.current = true;
-          if (keyboardAim.current) { const focus = painter.worldPoint(camera.current, Math.round(width / 2), Math.round(height / 2)); hover.current = {x: Math.floor(focus.x / 24), y: Math.floor(focus.y / 24)}; marker.current = {...focus,until: Math.floor(now)+1000}; }
-          const place = placing.current ? { ...hover.current, cells: placing.current.cells, legal: canPlace(data, placing.current, hover.current.x, hover.current.y) } : undefined;
+          if (['up', 'down', 'left', 'right'].some(action => keys.current.has(action))) keyboardAim.current = true;
+          if (keyboardAim.current) { const focus = painter.worldPoint(camera.current, Math.round(width / 2), Math.round(height / 2)); hover.current = { x: Math.floor(focus.x / 24), y: Math.floor(focus.y / 24) }; marker.current = { ...focus, until: Math.floor(now) + 1000 }; }
+          const place = placing.current ? { ...hover.current, cells: placing.current.cells, legal: canPlaceFootprint(data, placing.current, hover.current.x, hover.current.y) } : undefined;
           const target = painter.hit(data, hover.current.x * 24 + 12, hover.current.y * 24 + 12, camera.current.zoom);
           const validModeTarget = !!target && target.owner === perspective() + 12 && target.type === 4 && (modeRef.current !== 'repair' || target.strength < target.maxStrength);
           stage.style.cursor = painter.cursor(enabled() ? modeRef.current : '', validModeTarget, now);
+          paintCursor(edgeFrame, validModeTarget, now);
           const warning = painter.draw(stage, data, camera.current, now, box.current, marker.current, place);
           painted.current = { view: data, camera: { ...camera.current }, width, height };
           if (warning) setError(warning);
@@ -162,17 +447,25 @@ export function Board(props: BoardProps<NetworkView>) {
           if (own) { stage.dataset.ownX = String(Math.round((own.centerX - camera.current.x) * camera.current.zoom / 1000)); stage.dataset.ownY = String(Math.round((own.centerY - camera.current.y) * camera.current.zoom / 1000)); }
 
           if (placing.current) {
-            let best = -1, distance = 2147483647;
+            let best = -1, distance = 2147483647, shroudBest = -1, shroudMax = 0;
             const base = data.objects.find(object => object.name === 'FACT' && object.owner === perspective() + 12);
             for (let index = 0; index < data.placement.length; index++) {
-              if (data.placement[index] !== '2') continue;
+              if (data.placement[index] !== '2' && data.placement[index] !== '3') continue;
               const x = data.map.x + index % data.map.width, y = data.map.y + Math.floor(index / data.map.width);
               const screenX = Math.round(((x * 24 + 12) - camera.current.x) * camera.current.zoom / 1000), screenY = Math.round(((y * 24 + 12) - camera.current.y) * camera.current.zoom / 1000);
-              if (screenX < 30 || screenY < 30 || screenX > width - 30 || screenY > height - 30 || !canPlace(data, placing.current, x, y)) continue;
+              if (screenX < 30 || screenY < 30 || screenX > width - 30 || screenY > height - 30 || !canPlaceFootprint(data, placing.current, x, y)) continue;
               const dx = x - (base?.cellX ?? 0), dy = y - (base?.cellY ?? 0), value = dx * dx + dy * dy;
               if (value < distance) { best = index; distance = value; }
+              let hidden = 0;
+              for (const offset of placing.current.cells) {
+                const fx = x - data.map.x + offset % 128, fy = y - data.map.y + Math.floor(offset / 128);
+                if (data.fog[fy * data.map.width + fx] === '0') hidden++;
+              }
+              if (hidden > shroudMax) { shroudMax = hidden; shroudBest = index; }
             }
             if (best >= 0) { stage.dataset.legalX = String(Math.round(((data.map.x + best % data.map.width) * 24 + 12 - camera.current.x) * camera.current.zoom / 1000)); stage.dataset.legalY = String(Math.round(((data.map.y + Math.floor(best / data.map.width)) * 24 + 12 - camera.current.y) * camera.current.zoom / 1000)); }
+            if (shroudBest >= 0) { stage.dataset.shroudLegalX = String(Math.round(((data.map.x + shroudBest % data.map.width) * 24 + 12 - camera.current.x) * camera.current.zoom / 1000)); stage.dataset.shroudLegalY = String(Math.round(((data.map.y + Math.floor(shroudBest / data.map.width)) * 24 + 12 - camera.current.y) * camera.current.zoom / 1000)); }
+            else { delete stage.dataset.shroudLegalX; delete stage.dataset.shroudLegalY; }
           }
           stage.dataset.frame = String(data.frame); stage.dataset.zoom = String(camera.current.zoom); stage.dataset.cameraX = String(camera.current.x); stage.dataset.cameraY = String(camera.current.y);
           if (inputAt.current !== undefined) { performance.measure('redalert-input-to-pixel', { start: inputAt.current, end: performance.now() }); inputAt.current = undefined; }
@@ -182,7 +475,7 @@ export function Board(props: BoardProps<NetworkView>) {
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => { active = false; abort.abort(); cancelAnimationFrame(frame); canvas.current?.removeEventListener('wheel', wheel); window.removeEventListener('blur', release); document.removeEventListener('visibilitychange', release); release(); sounds.current?.close(); sounds.current = undefined; client.current = undefined; observation.current = undefined; scene.current = undefined; readyRef.current = false; };
+    return () => { active = false; abort.abort(); cancelAnimationFrame(frame); boardElement?.removeEventListener('wheel', wheel); boardElement?.removeEventListener('gesturestart', gestureStart); boardElement?.removeEventListener('gesturechange', gestureChange); boardElement?.removeEventListener('gestureend', gestureEnd); document.removeEventListener('pointerlockchange', onPointerLockChange); document.removeEventListener('mousemove', lockedMove); document.removeEventListener('mousedown', lockedDown); window.removeEventListener('mouseup', lockedUp); window.removeEventListener('blur', release); document.removeEventListener('visibilitychange', release); release(); sounds.current?.close(); sounds.current = undefined; client.current = undefined; observation.current = undefined; scene.current = undefined; readyRef.current = false; cursorFrameRef.current = -1; lastTick.current = 0; };
   }, [props.room.id, props.data.e, props.assets, props.room.you]);
 
   useEffect(() => {
@@ -195,87 +488,63 @@ export function Board(props: BoardProps<NetworkView>) {
     return () => { active = false; };
   }, [props.data, props.room.spectating]);
 
-  useEffect(() => { if ((props.inputWindow ?? 1) !== 0) return; keys.current.clear(); pointers.current.clear(); drag.current = undefined; pinch.current = undefined; box.current = undefined; inputAt.current = undefined; }, [props.inputWindow]);
+  useEffect(() => { if ((props.inputWindow ?? 1) !== 0) return; releaseGestures(); unlockPointer(); inputAt.current = undefined; }, [props.inputWindow]);
 
   const point = (event: ReactPointerEvent<HTMLCanvasElement>) => { const rect = event.currentTarget.getBoundingClientRect(); return { x: Math.round(event.clientX - rect.left), y: Math.round(event.clientY - rect.top) }; };
   const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (pointerLocked.current && event.pointerType !== 'touch') return;
     productionNavigation.current = false;
     keyboardAim.current = false;
     if (!scene.current) return;
-    if (event.pointerType === 'touch') setTouchInput(true);
+    const isTouch = event.pointerType === 'touch';
     if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true });
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
     const at = point(event); pointers.current.set(event.pointerId, at);
     if (pointers.current.size === 2) { const [left, right] = [...pointers.current.values()]; const distance = Math.max(1, Math.round(Math.hypot(left.x - right.x, left.y - right.y))); const x = Math.round((left.x + right.x) / 2), y = Math.round((left.y + right.y) / 2); const center = scene.current.worldPoint(camera.current, x, y); pinch.current = { distance, camera: { ...camera.current }, worldX: center.x, worldY: center.y, x, y, started: Math.floor(performance.now()), moved: false }; if (drag.current) drag.current.moved = true; box.current = undefined; return; }
     if (pointers.current.size > 2) { if (pinch.current) pinch.current.moved = true; return; }
-    const displayed = painted.current;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const displayedCamera = displayed?.camera ?? camera.current;
-    const x = displayed && Math.round(rect.width) > 0 ? Math.round(at.x * displayed.width / rect.width) : at.x;
-    const y = displayed && Math.round(rect.height) > 0 ? Math.round(at.y * displayed.height / rect.height) : at.y;
-    const world = scene.current.worldPoint(displayedCamera, x, y);
-    const displayedView = displayed?.view ?? current.current;
-    const target = displayedView ? scene.current.hit(displayedView, world.x, world.y, displayedCamera.zoom) : undefined;
-    drag.current = { id: event.pointerId, ...at, worldX: world.x, worldY: world.y, camera: { ...camera.current }, moved: false, selecting: keys.current.has('append'), button: event.button, started: Math.floor(performance.now()), touch: event.pointerType === 'touch', target: target && target.type <= 4 ? [target.type, target.id] : undefined };
+    beginStageGesture(event.pointerId, at, event.button, isTouch, false);
   };
   const pointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    keyboardAim.current = false;
+    if (pointerLocked.current && event.pointerType !== 'touch') return;
     if (!scene.current) return;
-    const at = point(event), world = scene.current.worldPoint(camera.current, at.x, at.y);
-    hover.current = { x: Math.floor(world.x / 24), y: Math.floor(world.y / 24) };
+    const at = point(event);
     if (pointers.current.has(event.pointerId)) pointers.current.set(event.pointerId, at);
     if (pinch.current && pointers.current.size >= 2) { const [left, right] = [...pointers.current.values()]; const distance = Math.max(1, Math.round(Math.hypot(left.x - right.x, left.y - right.y))); const x = Math.round((left.x + right.x) / 2), y = Math.round((left.y + right.y) / 2); if (Math.abs(distance - pinch.current.distance) >= 12 || (x - pinch.current.x) ** 2 + (y - pinch.current.y) ** 2 >= 144) pinch.current.moved = true; if (!pinch.current.moved) return; const next = Math.max(500, Math.min(3000, Math.round(pinch.current.camera.zoom * distance / pinch.current.distance))); camera.current = { zoom: next, x: pinch.current.worldX - Math.round((left.x + right.x) * 500 / next), y: pinch.current.worldY - Math.round((left.y + right.y) * 500 / next) }; clamp(); return; }
-    const gesture = drag.current;
-    if (!gesture || gesture.id !== event.pointerId) return;
-    const dx = at.x - gesture.x, dy = at.y - gesture.y;
-    if (gesture.touch && Math.floor(performance.now()) - gesture.started >= 400 && !gesture.moved) gesture.selecting = true;
-    if (dx * dx + dy * dy >= (gesture.touch ? 144 : 36)) gesture.moved = true;
-    if (!gesture.moved) return;
-    if (gesture.selecting) box.current = { x: gesture.worldX, y: gesture.worldY, x2: world.x, y2: world.y };
-    else { camera.current = { ...gesture.camera, x: gesture.camera.x - Math.round(dx * 1000 / gesture.camera.zoom), y: gesture.camera.y - Math.round(dy * 1000 / gesture.camera.zoom) }; clamp(); }
+    moveStageGesture(at, event.pointerId);
   };
   const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const gesture = drag.current; pointers.current.delete(event.pointerId);
+    pointers.current.delete(event.pointerId);
+    if ((pointerLocked.current || drag.current?.locked) && event.pointerType !== 'touch') return;
     if (pinch.current) { if (pointers.current.size === 0) { const cancel = !pinch.current.moved && Math.floor(performance.now()) - pinch.current.started < 400; pinch.current = undefined; drag.current = undefined; box.current = undefined; if (cancel && enabled()) dismiss(); } return; }
-    if (!gesture || gesture.id !== event.pointerId) return;
-    drag.current = undefined;
-    if (!gesture || !current.current || !client.current || !scene.current) return;
-    const at = point(event), world = gesture.touch && !gesture.moved ? { x: gesture.worldX, y: gesture.worldY } : scene.current.worldPoint(camera.current, at.x, at.y);
-    try {
-      if (box.current) { const rect = box.current; box.current = undefined; if (enabled()) { inputAt.current = performance.now(); client.current.select(current.current.objects.filter(object => object.owner === perspective() + 12 && object.selectable && object.sub === 0 && object.centerX >= Math.min(rect.x, rect.x2) && object.centerX <= Math.max(rect.x, rect.x2) && object.centerY >= Math.min(rect.y, rect.y2) && object.centerY <= Math.max(rect.y, rect.y2)).slice(0, 64).map(object => [object.type, object.id])); } return; }
-      if (gesture.moved || !enabled()) return;
-      if (gesture.button === 2) { dismiss(); return; }
-      activate.current(world, gesture.target);
-    } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
+    const shouldLock = event.pointerType !== 'touch' && event.button === 0 && enabled();
+    finishStageGesture(point(event), event.pointerId);
+    if (shouldLock) lockPointer(event.clientX, event.clientY);
   };
   activate.current = (world, target) => {
     if (!enabled() || !current.current || !client.current || !scene.current) return;
     const ctrl = keys.current.has('forceAttack'), alt = keys.current.has('forceMove'), shift = keys.current.has('append');
     try {
       if (special.current) { const weapon = special.current; if (weapon.id === 8) chronoPending.current = true; submit({ kind: 'special', objectType: weapon.buildableType, id: weapon.id, x: world.x, y: world.y }); special.current = undefined; return; }
-      if (placing.current) { const x = Math.floor(world.x / 24), y = Math.floor(world.y / 24); if (!canPlace(current.current, placing.current, x, y)) { setError('此处不能建造'); return; } submit({ kind: 'place', objectType: placing.current.buildableType, id: placing.current.id, x, y }); placing.current = undefined; return; }
+      if (placing.current) { const x = Math.floor(world.x / 24), y = Math.floor(world.y / 24); if (!canPlaceFootprint(current.current, placing.current, x, y)) { setError('此处不能建造'); return; } submit({ kind: 'place', objectType: placing.current.buildableType, id: placing.current.id, x, y }); placing.current = undefined; return; }
       const object = target ? current.current.objects.find(object => object.type === target[0] && object.id === target[1] && object.sub === 0 && object.selectable) : scene.current.hit(current.current, world.x, world.y, camera.current.zoom);
       if (target && !object) return;
       if (!ctrl && !alt && modeRef.current) { if (object && object.owner === perspective() + 12 && object.type === 4) submit({ kind: modeRef.current, objectType: 4, id: object.id }); return; }
       if (!ctrl && !alt && object && object.owner === perspective() + 12 && (object.name === 'MCV' || object.deployable) && client.current.selectedUnits.some(([type, id]) => type === object.type && id === object.id)) { if (submit({ kind: 'command', units: [[object.type, object.id]], objectType: object.type + 1, id: object.id }) && object.name === 'MCV') deployment.current = { type: object.type, id: object.id, frame: (current.current?.frame ?? 0) + 90 }; return; }
       if (!ctrl && !alt && object && object.owner === perspective() + 12) { inputAt.current = performance.now(); const selected = shift ? client.current.selectedUnits : []; const exists = selected.some(([type, id]) => type === object.type && id === object.id); client.current.select(exists ? selected.filter(([type, id]) => type !== object.type || id !== object.id) : [...selected, [object.type, object.id]]); }
-      else if (client.current.selectedUnits.length) { marker.current = { ...world, until: Math.floor(performance.now()) + 600 }; const target = object && object.type <= 4 && !alt ? { objectType: object.type + 1, id: object.id } : { x: world.x, y: world.y }; submit({ kind: ctrl ? 'forceAttack' : alt ? 'forceMove' : 'command', ...target }); }
+      else if (client.current.selectedUnits.length) { marker.current = { ...world, until: Math.floor(performance.now()) + 600 }; const commandTarget = object && object.type <= 4 && !alt ? { objectType: object.type + 1, id: object.id } : { x: world.x, y: world.y }; submit({ kind: ctrl ? 'forceAttack' : alt ? 'forceMove' : 'command', ...commandTarget }); }
       else client.current.select([]);
     } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
   };
   const pointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>) => { if (!pointers.current.delete(event.pointerId)) return; if (pinch.current) pinch.current.moved = true; if (drag.current?.id === event.pointerId) drag.current = undefined; box.current = undefined; if (pointers.current.size === 0) pinch.current = undefined; };
   const build = (item: WorldBuildable) => { if (!enabled()) return; setMode(''); if (item.type === 11) { if (item.completed) { chronoDismissed.current = false; chronoPending.current = false; special.current = item; placing.current = undefined; setMode(''); } return; } if (item.completed && item.type === 15) { placing.current = item; submit({ kind: 'placement', objectType: item.buildableType, id: item.id }); if (touchInput && dimensions.width < 640) setSidebar(false); } else submit({ kind: item.constructing && !item.hold ? 'hold' : 'build', objectType: item.buildableType, id: item.id }); };
   const minimapMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (event.type === 'pointermove' && !event.currentTarget.hasPointerCapture(event.pointerId) || !scene.current || !canvas.current) return;
-    const rect = event.currentTarget.getBoundingClientRect(), stage = canvas.current.getBoundingClientRect();
-    const point = scene.current.minimapPoint(camera.current, Math.round(stage.width), Math.round(stage.height), radarZoom.current, Math.floor((event.clientX - rect.left) * 146 / rect.width), Math.floor((event.clientY - rect.top) * 130 / rect.height));
-    if (!point) return;
-    if (event.type === 'pointerdown') event.currentTarget.setPointerCapture(event.pointerId);
-    camera.current.x = point.x - Math.floor(stage.width * 500 / camera.current.zoom); camera.current.y = point.y - Math.floor(stage.height * 500 / camera.current.zoom); clamp();
+    if (event.type === 'pointermove' && !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    if (!moveMinimapAt(event.clientX, event.clientY)) return;
+    if (event.type === 'pointerdown') { try { event.currentTarget.setPointerCapture(event.pointerId); } catch {} }
   };
   useEffect(() => {
     const element = root.current;
-    const cancel = (event: Event) => { if (!productionNavigation.current) return; event.preventDefault(); productionNavigation.current = false; controller.current?.clear(); canvas.current?.focus({preventScroll:true}); };
+    const cancel = (event: Event) => { if (!productionNavigation.current) return; event.preventDefault(); productionNavigation.current = false; controller.current?.clear(); canvas.current?.focus({ preventScroll: true }); };
     element?.addEventListener('controller-cancel', cancel);
     return () => element?.removeEventListener('controller-cancel', cancel);
   }, []);
@@ -287,18 +556,18 @@ export function Board(props: BoardProps<NetworkView>) {
     if (!enabled()) return;
     for (const action of pressed) {
       if (action === 'confirm' || action === 'home' || action === 'production') keyboardAim.current = true;
-      if (action === 'stop' || action === 'guard' || action === 'scatter') submit({kind:action});
+      if (action === 'stop' || action === 'guard' || action === 'scatter') submit({ kind: action });
       if (action === 'repair' || action === 'sell') changeMode(modeRef.current === action ? '' : action);
       if (action === 'cancel') dismiss();
       if (action === 'home') home();
       if (action === 'sidebar') setSidebar(value => !value);
       if (action === 'zoomIn' || action === 'zoomOut') changeZoom(camera.current.zoom + (action === 'zoomIn' ? 200 : -200));
       if (action === 'confirm' && scene.current && canvas.current) { const rect = canvas.current.getBoundingClientRect(); activate.current(scene.current.worldPoint(camera.current, Math.round(rect.width / 2), Math.round(rect.height / 2))); }
-      if (action === 'production') { setSidebar(true); productionNavigation.current = true; requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.ra-build:not(:disabled)')?.focus({preventScroll:true})); }
+      if (action === 'production') { setSidebar(true); productionNavigation.current = true; requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.ra-build:not(:disabled)')?.focus({ preventScroll: true })); }
       if (action.startsWith('group') && client.current) {
         const group = Number(action.slice(5));
         if (held.has('forceAttack')) groups.current.set(group, client.current.selectedUnits);
-        else { const owned = current.current?.objects ?? []; const stored = (groups.current.get(group) ?? []).filter(([type,id]) => owned.some(object => object.type === type && object.id === id && object.owner === perspective()+12 && object.sub === 0)); const units = held.has('append') ? [...client.current.selectedUnits,...stored] : stored; inputAt.current = performance.now(); client.current.select([...new Map(units.map(unit => [unit.join(':'),unit])).values()].slice(0,64)); }
+        else { const owned = current.current?.objects ?? []; const stored = (groups.current.get(group) ?? []).filter(([type, id]) => owned.some(object => object.type === type && object.id === id && object.owner === perspective() + 12 && object.sub === 0)); const units = held.has('append') ? [...client.current.selectedUnits, ...stored] : stored; inputAt.current = performance.now(); client.current.select([...new Map(units.map(unit => [unit.join(':'), unit])).values()].slice(0, 64)); }
       }
     }
   };
@@ -308,13 +577,14 @@ export function Board(props: BoardProps<NetworkView>) {
   const compactTouch = touchInput && dimensions.width < 640;
   const boardStyle = { '--ra-ui-scale': uiScale / 1000, '--ra-sidebar-width': sidebar && !compactTouch ? `${160 * uiScale / 1000}px` : '0px', '--ra-tab-height': `${(touchInput ? 44 : 16) * uiScale / 1000}px` } as CSSProperties;
 
-  return <div ref={root} className="ra-board" style={boardStyle} data-redalert-board data-touch-input={touchInput ? 'true' : 'false'} data-touch-compact={compactTouch ? 'true' : 'false'} data-placement-active={placing.current ? 'true' : 'false'} data-spectating={props.room.spectating ? 'true' : 'false'} data-input-enabled={enabled() ? 'true' : 'false'} data-redalert-ready={ready ? 'true' : undefined} data-selected-count={selected.length} data-own-factories={view?.objects.filter(object => object.name === "FACT" && object.owner === props.room.you + 12 && object.sub === 0).length ?? 0} data-power={view?.power ?? 0} data-authoritative-power={client.current?.authoritativeView.power ?? 0} data-game-focus tabIndex={-1} onKeyDown={event => { if (event.key === 'Escape') { productionNavigation.current = false; dismiss(); } }}>
+  return <div ref={root} className="ra-board" style={boardStyle} data-redalert-board data-pointer-locked={pointerLocked.current ? 'true' : 'false'} data-touch-input={touchInput ? 'true' : 'false'} data-touch-compact={compactTouch ? 'true' : 'false'} data-placement-active={placing.current ? 'true' : 'false'} data-spectating={props.room.spectating ? 'true' : 'false'} data-input-enabled={enabled() ? 'true' : 'false'} data-redalert-ready={ready ? 'true' : undefined} data-selected-count={selected.length} data-own-factories={view?.objects.filter(object => object.name === 'FACT' && object.owner === props.room.you + 12 && object.sub === 0).length ?? 0} data-power={view?.power ?? 0} data-authoritative-power={client.current?.authoritativeView.power ?? 0} data-game-focus tabIndex={-1} onPointerDownCapture={event => { if (event.pointerType === 'touch' && pointerLocked.current) { releaseGestures(); unlockPointer(); } }} onKeyDown={event => { if (event.key === 'Escape') { productionNavigation.current = false; dismiss(); } }}>
     <div className="ra-topbar" data-fullscreen-protected>{activeScene && <>
       <div className="ra-credits-tab" style={{ right: 160 * uiScale / 1000 }} aria-label={props.room.spectating ? '观战' : `资金 ${view?.credits ?? 0}`}><Art scene={activeScene} name="TABS.SHP" frame={2} /><OriginalText scene={activeScene} text={props.room.spectating ? '---' : String(view?.credits ?? 0)} /></div>
       <button type="button" className="ra-sidebar-tab" data-redalert-control aria-label={sidebar ? '收起生产面板' : '展开生产面板'} aria-expanded={sidebar} onPointerDown={event => { if (event.pointerType === 'touch') setTouchInput(true); }} onClick={() => setSidebar(!sidebar)}><Art scene={activeScene} name="TABS.SHP" frame={6} /><span className="ra-panel-label">生产面板</span></button>
     </>}</div>
-    <div className="ra-stage-wrap"><canvas ref={canvas} className="ra-stage" data-redalert-stage tabIndex={0} aria-label="红警战场；拖动平移，滚轮或双指缩放，Shift 或触屏长按后拖动框选；双指轻点取消" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel} onContextMenu={event => event.preventDefault()} /></div>
+    <div className="ra-stage-wrap"><canvas ref={canvas} className="ra-stage" data-redalert-stage tabIndex={0} aria-label="红警战场；点击锁定鼠标，左键拖动框选，移至边缘或触摸板双指滑动滚屏，右键拖动平移，滚轮或双指捏合缩放，手机单指拖动平移、长按拖动框选、双指轻点取消" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={event => { if (drag.current && !drag.current.touch && !drag.current.locked) pointerCancel(event); }} onContextMenu={event => event.preventDefault()} /></div>
     {activeScene && view && sidebar && <OriginalSidebar scene={activeScene} view={view} seat={perspective()} readOnly={!!props.room.spectating} items={items} enabled={enabled()} mode={mode} setMode={changeMode} build={build} secondary={item => submit({ kind: item.constructing && !item.hold ? 'hold' : 'cancel', objectType: item.buildableType, id: item.id })} mini={mini} minimapMove={minimapMove} radarZoom={() => { radarZoom.current = radarZoom.current === 1 ? 2 : 1; }} />}
+    <canvas ref={cursorCanvas} className="ra-cursor" data-redalert-cursor aria-hidden="true" />
     <output className="ra-error" role="status" aria-live="polite">{error}</output>
   </div>;
 }

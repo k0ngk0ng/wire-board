@@ -82,6 +82,8 @@ try {
   assert.ok(rendering.warning.includes('UNKNOWN_ANIM'));
   assert.equal(rendering.mine, true, 'native ore mine image alias is missing');
   report.rendering = rendering;
+  evaluate(`if(document.pointerLockElement)document.exitPointerLock();true`);
+  browser(['wait', '[data-redalert-board][data-pointer-locked="false"]']);
   const cursors = {};
   const normalCursor = evaluate(`getComputedStyle(document.querySelector('[data-redalert-stage]')).cursor`);
   for (const [mode, name] of [['repair','维修建筑'],['sell','出售建筑']]) {
