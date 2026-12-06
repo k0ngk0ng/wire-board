@@ -23,6 +23,9 @@ func (w *World) CRC(ctx context.Context) (uint32, error) {
 func (w *World) BrowserCheckpoint(ctx context.Context) ([]byte, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.closed || w.module == nil {
+		return nil, errors.New("redalert world is closed")
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

@@ -8,7 +8,7 @@ export type BitmapGlyph = { width: number; top: number; height: number; pixels: 
 export type BitmapFont = { height: number; glyphs: Map<number, BitmapGlyph> };
 export type SoundClip = { bytes: Uint8Array; durationMS: number };
 export type MapLayout = { x: number; y: number; width: number; height: number; theater: number; cells: [string, number][] };
-export type GameAssets = { core: Uint8Array; rules: Map<string, Uint8Array>; shapes: Map<string, Shape>; fonts: Map<string, BitmapFont>; sounds: Map<string, SoundClip>; palette: Uint8Array; remaps: Uint8Array; map: MapLayout };
+export type GameAssets = { core: Uint8Array; rules: Map<string, Uint8Array>; shapes: Map<string, Shape>; cursors: Uint8Array; fonts: Map<string, BitmapFont>; sounds: Map<string, SoundClip>; palette: Uint8Array; remaps: Uint8Array; map: MapLayout };
 
 type Codec = WebAssembly.Exports & { memory: WebAssembly.Memory; raImageReset: () => void; raImageAlloc: (length: number) => number; raImageDecode: (pointer: number, length: number, frame: number) => number; raImageWidth: () => number; raImageHeight: () => number; raImageFrames: () => number };
 
@@ -137,8 +137,10 @@ export async function loadGameAssets(base: string, progress: (value: AssetProgre
       sounds.set(clip.name, { bytes: audio[clip.file], durationMS: clip.durationMS });
     }
     if (sounds.size !== 311) throw new Error('红警音源不完整');
+    const cursors = source['cursors/MOUSE.SHP'];
+    if (!cursors || cursors.length < 6) throw new Error('原版光标不完整');
     report(100, '资源已就绪');
-    return { core: loaded.get('core')!, rules, shapes, fonts, sounds, palette: source['palette.bin'], remaps: source['remaps.bin'], map };
+    return { core: loaded.get('core')!, rules, shapes, cursors, fonts, sounds, palette: source['palette.bin'], remaps: source['remaps.bin'], map };
   })();
   cached.set(key, pending);
   try { return await pending; }

@@ -262,6 +262,8 @@ export class NativeWorld {
   action(seat: number, action: WorldAction) {
     const kind = actionKinds.indexOf(action.kind);
     if (!Number.isInteger(seat) || seat < 0 || seat > 7 || kind < 0) throw new Error('无效的红警操作');
+    const values = [seat, kind, action.objectType ?? 0, action.id ?? 0, action.x ?? 0, action.y ?? 0, action.x2 ?? 0, action.y2 ?? 0];
+    if (values.some((value) => !Number.isInteger(value) || value < 0 || value > 65535) || values[2] > 40) throw new Error('无效的红警操作');
     if (action.units?.length) {
       if (action.units.length > 64 || ![1, 7, 11, 12, 15, 16].includes(kind)) throw new Error('红警单位集合无效');
       for (let index = 0; index < action.units.length; index++) {
@@ -269,7 +271,11 @@ export class NativeWorld {
         if (!Number.isInteger(type) || !Number.isInteger(id) || type < 0 || type > 40 || id < 0 || id > 65535 || this.api.raWorldAction(seat, index === 0 ? 0 : 13, type, id, 0, 0, 0, 0) !== 1) throw new Error('红警规则拒绝单位选择');
       }
     }
-    const values = [seat, kind, action.objectType ?? 0, action.id ?? 0, action.x ?? 0, action.y ?? 0, action.x2 ?? 0, action.y2 ?? 0];
-    if (values.some((value) => !Number.isInteger(value) || value < 0 || value > 65535) || this.api.raWorldAction(...values) !== 1) throw new Error('红警规则拒绝操作');
+    if ([1, 15, 16].includes(kind) && values[2] > 0) {
+      const target = this.view(seat).objects.find(object => object.type === values[2] - 1 && object.id === values[3] && object.sub === 0 && object.selectable && object.centerX >= 0 && object.centerX <= 3072 && object.centerY >= 0 && object.centerY <= 3072);
+      if (!target) return;
+      values[4] = target.centerX; values[5] = target.centerY;
+    }
+    if (this.api.raWorldAction(...values) !== 1) throw new Error('红警规则拒绝操作');
   }
 }

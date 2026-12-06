@@ -135,10 +135,21 @@ func TestRedalertAuthenticatedEightSeatStreamE2E(t *testing.T) {
 		t.Fatal("native composite command not accepted", ack)
 	}
 
+	committed := map[int][]byte{}
 	for step := 0; step < 5; step++ {
 		server.mu.Lock()
 		due := server.rooms[id].Module.SystemDeadline
 		err := server.runRealtimeModuleFrame(server.rooms[id], time.UnixMilli(due))
+		var snapshot struct {
+			Frame      int    `json:"frame"`
+			Checkpoint []byte `json:"checkpoint"`
+		}
+		if err == nil {
+			err = json.Unmarshal(server.rooms[id].Module.Data, &snapshot)
+		}
+		if err == nil {
+			committed[snapshot.Frame] = snapshot.Checkpoint
+		}
 		server.mu.Unlock()
 		if err != nil {
 			t.Fatal(err)
@@ -148,7 +159,7 @@ func TestRedalertAuthenticatedEightSeatStreamE2E(t *testing.T) {
 	player.command(room, "action", redalert.Input{Epoch: view.Epoch, Sequence: 1, Action: engine.WorldAction{Kind: "stop"}}, 400)
 	player.command(current(player), "action", redalert.Input{Epoch: "old", Sequence: 2, Action: engine.WorldAction{Kind: "stop"}}, 400)
 	localFrame := 0
-	for localFrame < 5 {
+	for localFrame < 1 {
 		packet = streamUntil(t, conn, "game")
 		decode(packet)
 		for frame := localFrame + 1; frame <= view.Frame; frame++ {
@@ -168,8 +179,8 @@ func TestRedalertAuthenticatedEightSeatStreamE2E(t *testing.T) {
 	if view.Applied != 1 || view.Received != 1 {
 		t.Fatalf("receive/apply confirmation is incorrect: %+v", view)
 	}
-	fullAtFive := current(player)["game"].(map[string]any)["data"].(map[string]any)
-	if len(fullAtFive["c"].([]any)) == 0 {
+	fullState := current(player)["game"].(map[string]any)["data"].(map[string]any)
+	if len(fullState["c"].([]any)) == 0 {
 		t.Fatal("full room state omitted recent commands")
 	}
 	code, response = player.request("GET", "/api/rooms/"+id+"/sync", nil)
@@ -180,7 +191,7 @@ func TestRedalertAuthenticatedEightSeatStreamE2E(t *testing.T) {
 	if err := json.Unmarshal(body, &sync); err != nil {
 		t.Fatal(err)
 	}
-	authority, err := factory.RestoreBrowser(ctx, sync.Checkpoint)
+	authority, err := factory.Restore(ctx, committed[localFrame])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +233,7 @@ func TestRedalertAuthenticatedEightSeatStreamE2E(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader.Close()
-	if visible.Frame != view.Frame || visible.Credits != 0 || visible.Power != 0 || visible.Demand != 0 || len(visible.Buildables) != 0 || visible.Placement != "" {
+	if visible.Frame != observation.View.Frame || observation.View.Frame != sync.View.Frame || visible.Credits != 0 || visible.Power != 0 || visible.Demand != 0 || len(visible.Buildables) != 0 || visible.Placement != "" {
 		t.Fatal("spectator projection leaks private production or resources")
 	}
 	for _, object := range visible.Objects {

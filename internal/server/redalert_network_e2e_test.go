@@ -137,6 +137,7 @@ func TestRedalertEightSeatNetworkBudgetE2E(t *testing.T) {
 	acknowledgements := make([]int, 8)
 	latency := []int64{}
 	sent := map[string]time.Time{}
+	lastDigest := make([]int, 8)
 	failures := make(chan error, 32)
 	for seat, client := range clients {
 		counter := &redalertWireCounter{active: &measuring}
@@ -181,6 +182,16 @@ func TestRedalertEightSeatNetworkBudgetE2E(t *testing.T) {
 					data := packet["game"].(map[string]any)["data"].(map[string]any)
 					frames[seat] = int(data["f"].(float64))
 					lastApplied[seat] = int64(data["s"].(float64))
+					if digest, ok := data["h"].(string); ok && digest != "" {
+						frame := int(data["hf"].(float64))
+						if frame <= lastDigest[seat] {
+							select {
+							case failures <- fmt.Errorf("duplicate native checksum at frame %d", frame):
+							default:
+							}
+						}
+						lastDigest[seat] = frame
+					}
 				case "ack":
 					ackBytes[seat] += int64(len(body))
 					if int(packet["status"].(float64)) != 200 {
@@ -215,11 +226,18 @@ func TestRedalertEightSeatNetworkBudgetE2E(t *testing.T) {
 		for seat, connection := range connections {
 			object := positions[seat]
 			offset := 96
-			if sequence%2 == 0 {
+			if (sequence/2)%2 == 1 {
 				offset = -96
 			}
 			nonce := fmt.Sprintf("redalert-network-%d-%d", seat, sequence)
-			packet := map[string]any{"type": "input", "roomId": id, "version": room["version"], "nonce": nonce, "action": redalert.Input{Epoch: initial.View.Epoch, Sequence: int64(sequence), Action: engine.WorldAction{Kind: "command", Units: []engine.UnitRef{{object.Type, object.ID}}, X: object.CenterX + offset, Y: object.CenterY}}}
+			action := map[string]any{"kind": "command", "units": []engine.UnitRef{{object.Type, object.ID}}}
+			if sequence%2 == 0 {
+				target := positions[(seat+1)%len(positions)]
+				action["objectType"], action["id"] = target.Type+1, target.ID
+			} else {
+				action["x"], action["y"] = object.CenterX+offset, object.CenterY
+			}
+			packet := map[string]any{"type": "input", "roomId": id, "version": room["version"], "nonce": nonce, "action": map[string]any{"epoch": initial.View.Epoch, "sequence": sequence, "action": action}}
 			body, _ := json.Marshal(packet)
 			statsMu.Lock()
 			sent[nonce] = time.Now()
@@ -250,7 +268,7 @@ func TestRedalertEightSeatNetworkBudgetE2E(t *testing.T) {
 			t.Error("received/applied commands missing", seat, acknowledgements[seat], lastApplied[seat])
 		}
 	}
-	report := map[string]any{"passed": !t.Failed() && maxRate <= 4096, "scope": "real HTTP, authenticated eight-human WebSockets, native wall-clock authority; socket bytes include WebSocket framing and platform network metadata, exclude TCP/IP and TLS headers", "players": 8, "commandsPerPlayerPerSecond": 2, "selectedUnits": 1, "elapsedMS": elapsed, "maxWireBytesPerSecond": maxRate, "budgetBytesPerSecond": 4096, "seats": rows, "ackP95Microseconds": latency[len(latency)*95/100]}
+	report := map[string]any{"passed": !t.Failed() && maxRate <= 4096, "scope": "real HTTP, authenticated eight-human WebSockets, native wall-clock authority; socket bytes include WebSocket framing and platform network metadata, exclude TCP/IP and TLS headers", "players": 8, "commandsPerPlayerPerSecond": 2, "selectedUnits": 1, "groundAndObjectCommands": true, "checksumsSentOnce": true, "elapsedMS": elapsed, "maxWireBytesPerSecond": maxRate, "budgetBytesPerSecond": 4096, "seats": rows, "ackP95Microseconds": latency[len(latency)*95/100]}
 	output, _ := json.MarshalIndent(report, "", "  ")
 	if err := os.WriteFile(filepath.Join(root, "eight-seat-wire.json"), append(output, '\n'), 0644); err != nil {
 		t.Fatal(err)

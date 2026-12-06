@@ -40,7 +40,7 @@ try {
   for (const name of ['SIDE1NA.SHP', 'SIDE2NA.SHP', 'SIDE3NA.SHP', 'NATORADR.SHP', 'REPAIR.SHP', 'SELL.SHP', 'MAP.SHP', 'TABS.SHP']) {
     const image = assets.shapes.get(name);
     assert.ok(image, name);
-    originalUI[name] = createHash('sha256').update(indexedRGBA(image, 0, assets.palette, assets.remaps)).digest('hex');
+    originalUI[name] = createHash('sha256').update(indexedRGBA(image, name === 'TABS.SHP' ? 2 : 0, assets.palette, assets.remaps)).digest('hex');
   }
   for (const clip of assets.sounds.values()) {
     assert.ok(clip.bytes.length > 0 && clip.durationMS <= 5000);

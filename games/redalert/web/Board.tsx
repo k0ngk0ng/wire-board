@@ -9,8 +9,8 @@ import { OriginalAudio } from './audio';
 import { useGameController } from '../../../web/src/controllers/use-game-controller';
 import './style.css';
 
-type Drag = { id: number; x: number; y: number; worldX: number; worldY: number; camera: Camera; moved: boolean; selecting: boolean; button: number; started: number; touch: boolean };
-type Pinch = { distance: number; camera: Camera; worldX: number; worldY: number };
+type Drag = { id: number; x: number; y: number; worldX: number; worldY: number; camera: Camera; moved: boolean; selecting: boolean; button: number; started: number; touch: boolean; target?: [number, number] };
+type Pinch = { distance: number; camera: Camera; worldX: number; worldY: number; x: number; y: number; started: number; moved: boolean };
 
 function canPlace(view: WorldView, item: WorldBuildable, x: number, y: number) {
   const left = x - view.map.x, top = y - view.map.y;
@@ -29,29 +29,33 @@ export function Board(props: BoardProps<NetworkView>) {
   const camera = useRef<Camera>({ x: 0, y: 744, zoom: 1500 });
   const current = useRef<WorldView | undefined>(undefined), placing = useRef<WorldBuildable | undefined>(undefined);
   const chronoPending = useRef(false), chronoDismissed = useRef(false);
+  const deployment = useRef<{ type: number; id: number; frame: number } | undefined>(undefined);
   const special = useRef<WorldBuildable | undefined>(undefined), groups = useRef(new Map<number, [number, number][]>());
   const drag = useRef<Drag | undefined>(undefined), pinch = useRef<Pinch | undefined>(undefined), box = useRef<DragBox | undefined>(undefined), marker = useRef<OrderMarker | undefined>(undefined);
   const pointers = useRef(new Map<number, { x: number; y: number }>()), keys = useRef(new Set<string>());
   const inputAt = useRef<number | undefined>(undefined), readyRef = useRef(false), recoverRef = useRef<() => void>(() => {});
   const [view, setView] = useState<WorldView>(), [activeScene, setScene] = useState<Scene>(), [ready, setReady] = useState(false);
   const rejected = useRef(0);
-  const [error, setError] = useState(''), [mode, setMode] = useState(''), [sidebar, setSidebar] = useState(true), [dimensions, setDimensions] = useState({ width: 640, height: 400 });
+  const [touchInput, setTouchInput] = useState(() => navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches);
+  const [error, setError] = useState(''), [mode, setMode] = useState(''), [sidebar, setSidebar] = useState(() => !touchInput), [dimensions, setDimensions] = useState({ width: 640, height: 400 });
   const modeRef = useRef(mode); modeRef.current = mode;
   const hover = useRef({ x: 0, y: 0 });
   const viewport = useRef({ width: 0, height: 0 });
+  const painted = useRef<{ view: WorldView; camera: Camera; width: number; height: number } | undefined>(undefined);
   const enabled = () => readyRef.current && !client.current?.error && !latest.current.room.loading && !latest.current.room.game?.finished && !latest.current.room.spectating && !latest.current.room.seats[latest.current.room.you]?.autoPlay && (latest.current.inputWindow ?? 1) > 0;
   const controllerProcess = useRef<() => void>(() => {}), controllerPrevious = useRef(new Set<string>()), productionNavigation = useRef(false);
-  const activate = useRef<(world: {x: number; y: number}) => void>(() => {});
+  const activate = useRef<(world: {x: number; y: number}, target?: [number, number]) => void>(() => {});
   const keyboardAim = useRef(false);
   const controller = useGameController({ gameId: 'redalert', userId: props.room.seats[props.room.you]?.id ?? '', scope: `${props.room.id}:${props.data.e}:${props.room.you}`, root, enabled, menu: () => productionNavigation.current ? root.current?.querySelector<HTMLElement>('.ra-sidebar') ?? null : null, menuActions: { production: 'cancel', up: 'navUp', down: 'navDown', left: 'navLeft', right: 'navRight' }, captureMappedModifiers: enabled, changed: () => controllerProcess.current(), error: setError });
 
   const clamp = () => { const rect = canvas.current?.getBoundingClientRect(); if (rect && scene.current) camera.current = scene.current.clamp(camera.current, Math.round(rect.width), Math.round(rect.height)); };
   const home = () => { const state = current.current, rect = canvas.current?.getBoundingClientRect(); if (!state || !rect) return; const base = state.objects.find(object => object.owner === perspective() + 12 && (object.name === 'FACT' || object.name === 'MCV')); if (!base) return; camera.current.x = base.centerX - Math.floor(rect.width * 500 / camera.current.zoom); camera.current.y = base.centerY - Math.floor(rect.height * 500 / camera.current.zoom); clamp(); };
   const changeZoom = (value: number, x?: number, y?: number) => { const rect = canvas.current?.getBoundingClientRect(); if (!rect || !scene.current) return; const sx = x ?? Math.round(rect.width / 2), sy = y ?? Math.round(rect.height / 2); const point = scene.current.worldPoint(camera.current, sx, sy); const next = Math.max(500, Math.min(3000, Math.round(value))); camera.current = { zoom: next, x: point.x - Math.round(sx * 1000 / next), y: point.y - Math.round(sy * 1000 / next) }; clamp(); };
-  const submit = (action: WorldAction) => { if (!enabled() || !client.current) return; try { inputAt.current = performance.now(); client.current.submit(action); setError(''); } catch (failure) { setError(failure instanceof Error ? failure.message : '操作未能执行'); } };
+  const submit = (action: WorldAction) => { if (!enabled() || !client.current) return false; deployment.current = undefined; try { inputAt.current = performance.now(); client.current.submit(action); setError(''); return true; } catch (failure) { setError(failure instanceof Error ? failure.message : '操作未能执行'); return false; } };
   const dismiss = () => { if (placing.current || special.current || current.current?.chronoTarget) submit({ kind: 'dismiss' }); chronoPending.current = false; chronoDismissed.current = true; special.current = undefined; setMode(''); placing.current = undefined; box.current = undefined; client.current?.select([]); };
+  const changeMode = (value: string) => { dismiss(); setMode(value); };
 
-  useEffect(() => { placing.current = undefined; special.current = undefined; chronoPending.current = false; chronoDismissed.current = false; groups.current.clear(); setMode(''); }, [props.room.id, props.data.e]);
+  useEffect(() => { placing.current = undefined; special.current = undefined; deployment.current = undefined; chronoPending.current = false; chronoDismissed.current = false; groups.current.clear(); setMode(''); }, [props.room.id, props.data.e]);
 
   useEffect(() => { const element = root.current; if (!element) return; const observer = new ResizeObserver(entries => { const rect = entries[0].contentRect; setDimensions({ width: Math.round(rect.width), height: Math.round(rect.height) }); }); observer.observe(element); return () => observer.disconnect(); }, []);
 
@@ -117,6 +121,12 @@ export function Board(props: BoardProps<NetworkView>) {
         const data = state?.getView() ?? observation.current;
         if (data && painter && stage) {
           current.current = data;
+          if (deployment.current) {
+            const pending = deployment.current;
+            const vehicle = data.objects.find(object => object.type === pending.type && object.id === pending.id && object.owner === perspective() + 12 && object.sub === 0);
+            if (!vehicle || !enabled()) deployment.current = undefined;
+            else if (data.frame >= pending.frame) { deployment.current = undefined; setError('这里无法展开基地车，请移到开阔的平地后再试'); }
+          }
           if (!data.chronoTarget && !state?.authoritativeView.chronoTarget) { chronoPending.current = false; chronoDismissed.current = false; }
           if (data.chronoTarget && state?.authoritativeView.chronoTarget && !chronoPending.current && !chronoDismissed.current && !special.current) { const weapon = data.buildables.find(item => item.type === 11 && item.id === 2 && item.completed); if (weapon) special.current = { ...weapon, id: 8, name: 'SW_Chrono2' }; }
           if (keys.current.has('left')) camera.current.x -= 4;
@@ -139,7 +149,12 @@ export function Board(props: BoardProps<NetworkView>) {
           if (['up','down','left','right'].some(action => keys.current.has(action))) keyboardAim.current = true;
           if (keyboardAim.current) { const focus = painter.worldPoint(camera.current, Math.round(width / 2), Math.round(height / 2)); hover.current = {x: Math.floor(focus.x / 24), y: Math.floor(focus.y / 24)}; marker.current = {...focus,until: Math.floor(now)+1000}; }
           const place = placing.current ? { ...hover.current, cells: placing.current.cells, legal: canPlace(data, placing.current, hover.current.x, hover.current.y) } : undefined;
-          painter.draw(stage, data, camera.current, now, box.current, marker.current, place);
+          const target = painter.hit(data, hover.current.x * 24 + 12, hover.current.y * 24 + 12, camera.current.zoom);
+          const validModeTarget = !!target && target.owner === perspective() + 12 && target.type === 4 && (modeRef.current !== 'repair' || target.strength < target.maxStrength);
+          stage.style.cursor = painter.cursor(enabled() ? modeRef.current : '', validModeTarget, now);
+          const warning = painter.draw(stage, data, camera.current, now, box.current, marker.current, place);
+          painted.current = { view: data, camera: { ...camera.current }, width, height };
+          if (warning) setError(warning);
           if (state && (audioFrame !== data.frame || inputAt.current !== undefined || document.hidden || latest.current.room.loading)) { sounds.current?.update(state.world.audio(latest.current.room.you), data.frame, !document.hidden && !latest.current.room.loading && !latest.current.room.game?.finished, event => event.x < 0 || event.y < 0 || event.x >= camera.current.x && event.y >= camera.current.y && event.x <= camera.current.x + Math.ceil(width * 1000 / camera.current.zoom) && event.y <= camera.current.y + Math.ceil(height * 1000 / camera.current.zoom)); audioFrame = data.frame; }
           const rect = stage.getBoundingClientRect();
           if (mini.current) painter.drawMinimap(mini.current, data, camera.current, Math.round(rect.width), Math.round(rect.height), radarZoom.current);
@@ -187,11 +202,21 @@ export function Board(props: BoardProps<NetworkView>) {
     productionNavigation.current = false;
     keyboardAim.current = false;
     if (!scene.current) return;
-    event.currentTarget.focus({ preventScroll: true }); event.currentTarget.setPointerCapture(event.pointerId);
+    if (event.pointerType === 'touch') setTouchInput(true);
+    if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
     const at = point(event); pointers.current.set(event.pointerId, at);
-    if (pointers.current.size === 2) { const [left, right] = [...pointers.current.values()]; const distance = Math.max(1, Math.round(Math.hypot(left.x - right.x, left.y - right.y))); const center = scene.current.worldPoint(camera.current, Math.round((left.x + right.x) / 2), Math.round((left.y + right.y) / 2)); pinch.current = { distance, camera: { ...camera.current }, worldX: center.x, worldY: center.y }; if (drag.current) drag.current.moved = true; return; }
-    const world = scene.current.worldPoint(camera.current, at.x, at.y);
-    drag.current = { id: event.pointerId, ...at, worldX: world.x, worldY: world.y, camera: { ...camera.current }, moved: false, selecting: keys.current.has('append'), button: event.button, started: Math.floor(performance.now()), touch: event.pointerType === 'touch' };
+    if (pointers.current.size === 2) { const [left, right] = [...pointers.current.values()]; const distance = Math.max(1, Math.round(Math.hypot(left.x - right.x, left.y - right.y))); const x = Math.round((left.x + right.x) / 2), y = Math.round((left.y + right.y) / 2); const center = scene.current.worldPoint(camera.current, x, y); pinch.current = { distance, camera: { ...camera.current }, worldX: center.x, worldY: center.y, x, y, started: Math.floor(performance.now()), moved: false }; if (drag.current) drag.current.moved = true; box.current = undefined; return; }
+    if (pointers.current.size > 2) { if (pinch.current) pinch.current.moved = true; return; }
+    const displayed = painted.current;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const displayedCamera = displayed?.camera ?? camera.current;
+    const x = displayed && Math.round(rect.width) > 0 ? Math.round(at.x * displayed.width / rect.width) : at.x;
+    const y = displayed && Math.round(rect.height) > 0 ? Math.round(at.y * displayed.height / rect.height) : at.y;
+    const world = scene.current.worldPoint(displayedCamera, x, y);
+    const displayedView = displayed?.view ?? current.current;
+    const target = displayedView ? scene.current.hit(displayedView, world.x, world.y, displayedCamera.zoom) : undefined;
+    drag.current = { id: event.pointerId, ...at, worldX: world.x, worldY: world.y, camera: { ...camera.current }, moved: false, selecting: keys.current.has('append'), button: event.button, started: Math.floor(performance.now()), touch: event.pointerType === 'touch', target: target && target.type <= 4 ? [target.type, target.id] : undefined };
   };
   const pointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     keyboardAim.current = false;
@@ -199,45 +224,47 @@ export function Board(props: BoardProps<NetworkView>) {
     const at = point(event), world = scene.current.worldPoint(camera.current, at.x, at.y);
     hover.current = { x: Math.floor(world.x / 24), y: Math.floor(world.y / 24) };
     if (pointers.current.has(event.pointerId)) pointers.current.set(event.pointerId, at);
-    if (pinch.current && pointers.current.size >= 2) { const [left, right] = [...pointers.current.values()]; const distance = Math.max(1, Math.round(Math.hypot(left.x - right.x, left.y - right.y))); const next = Math.max(500, Math.min(3000, Math.round(pinch.current.camera.zoom * distance / pinch.current.distance))); camera.current = { zoom: next, x: pinch.current.worldX - Math.round((left.x + right.x) * 500 / next), y: pinch.current.worldY - Math.round((left.y + right.y) * 500 / next) }; clamp(); return; }
+    if (pinch.current && pointers.current.size >= 2) { const [left, right] = [...pointers.current.values()]; const distance = Math.max(1, Math.round(Math.hypot(left.x - right.x, left.y - right.y))); const x = Math.round((left.x + right.x) / 2), y = Math.round((left.y + right.y) / 2); if (Math.abs(distance - pinch.current.distance) >= 12 || (x - pinch.current.x) ** 2 + (y - pinch.current.y) ** 2 >= 144) pinch.current.moved = true; if (!pinch.current.moved) return; const next = Math.max(500, Math.min(3000, Math.round(pinch.current.camera.zoom * distance / pinch.current.distance))); camera.current = { zoom: next, x: pinch.current.worldX - Math.round((left.x + right.x) * 500 / next), y: pinch.current.worldY - Math.round((left.y + right.y) * 500 / next) }; clamp(); return; }
     const gesture = drag.current;
     if (!gesture || gesture.id !== event.pointerId) return;
     const dx = at.x - gesture.x, dy = at.y - gesture.y;
     if (gesture.touch && Math.floor(performance.now()) - gesture.started >= 400 && !gesture.moved) gesture.selecting = true;
-    if (dx * dx + dy * dy >= 36) gesture.moved = true;
+    if (dx * dx + dy * dy >= (gesture.touch ? 144 : 36)) gesture.moved = true;
     if (!gesture.moved) return;
     if (gesture.selecting) box.current = { x: gesture.worldX, y: gesture.worldY, x2: world.x, y2: world.y };
     else { camera.current = { ...gesture.camera, x: gesture.camera.x - Math.round(dx * 1000 / gesture.camera.zoom), y: gesture.camera.y - Math.round(dy * 1000 / gesture.camera.zoom) }; clamp(); }
   };
   const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const gesture = drag.current; pointers.current.delete(event.pointerId);
-    if (pinch.current) { if (pointers.current.size === 0) { pinch.current = undefined; drag.current = undefined; } return; }
+    if (pinch.current) { if (pointers.current.size === 0) { const cancel = !pinch.current.moved && Math.floor(performance.now()) - pinch.current.started < 400; pinch.current = undefined; drag.current = undefined; box.current = undefined; if (cancel && enabled()) dismiss(); } return; }
+    if (!gesture || gesture.id !== event.pointerId) return;
     drag.current = undefined;
     if (!gesture || !current.current || !client.current || !scene.current) return;
-    const at = point(event), world = scene.current.worldPoint(camera.current, at.x, at.y);
+    const at = point(event), world = gesture.touch && !gesture.moved ? { x: gesture.worldX, y: gesture.worldY } : scene.current.worldPoint(camera.current, at.x, at.y);
     try {
       if (box.current) { const rect = box.current; box.current = undefined; if (enabled()) { inputAt.current = performance.now(); client.current.select(current.current.objects.filter(object => object.owner === perspective() + 12 && object.selectable && object.sub === 0 && object.centerX >= Math.min(rect.x, rect.x2) && object.centerX <= Math.max(rect.x, rect.x2) && object.centerY >= Math.min(rect.y, rect.y2) && object.centerY <= Math.max(rect.y, rect.y2)).slice(0, 64).map(object => [object.type, object.id])); } return; }
       if (gesture.moved || !enabled()) return;
       if (gesture.button === 2) { dismiss(); return; }
-      activate.current(world);
+      activate.current(world, gesture.target);
     } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
   };
-  activate.current = world => {
+  activate.current = (world, target) => {
     if (!enabled() || !current.current || !client.current || !scene.current) return;
     const ctrl = keys.current.has('forceAttack'), alt = keys.current.has('forceMove'), shift = keys.current.has('append');
     try {
       if (special.current) { const weapon = special.current; if (weapon.id === 8) chronoPending.current = true; submit({ kind: 'special', objectType: weapon.buildableType, id: weapon.id, x: world.x, y: world.y }); special.current = undefined; return; }
       if (placing.current) { const x = Math.floor(world.x / 24), y = Math.floor(world.y / 24); if (!canPlace(current.current, placing.current, x, y)) { setError('此处不能建造'); return; } submit({ kind: 'place', objectType: placing.current.buildableType, id: placing.current.id, x, y }); placing.current = undefined; return; }
-      const object = scene.current.hit(current.current, world.x, world.y, camera.current.zoom);
-      if (!ctrl && !alt && object && object.owner === perspective() + 12 && modeRef.current) { if (object.type === 4) submit({ kind: modeRef.current, objectType: 4, id: object.id }); return; }
-      if (!ctrl && !alt && object && object.owner === perspective() + 12 && (object.name === 'MCV' || object.deployable) && client.current.selectedUnits.some(([type, id]) => type === object.type && id === object.id)) { submit({ kind: 'command', units: [[object.type, object.id]], x: object.centerX, y: object.centerY }); return; }
+      const object = target ? current.current.objects.find(object => object.type === target[0] && object.id === target[1] && object.sub === 0 && object.selectable) : scene.current.hit(current.current, world.x, world.y, camera.current.zoom);
+      if (target && !object) return;
+      if (!ctrl && !alt && modeRef.current) { if (object && object.owner === perspective() + 12 && object.type === 4) submit({ kind: modeRef.current, objectType: 4, id: object.id }); return; }
+      if (!ctrl && !alt && object && object.owner === perspective() + 12 && (object.name === 'MCV' || object.deployable) && client.current.selectedUnits.some(([type, id]) => type === object.type && id === object.id)) { if (submit({ kind: 'command', units: [[object.type, object.id]], objectType: object.type + 1, id: object.id }) && object.name === 'MCV') deployment.current = { type: object.type, id: object.id, frame: (current.current?.frame ?? 0) + 90 }; return; }
       if (!ctrl && !alt && object && object.owner === perspective() + 12) { inputAt.current = performance.now(); const selected = shift ? client.current.selectedUnits : []; const exists = selected.some(([type, id]) => type === object.type && id === object.id); client.current.select(exists ? selected.filter(([type, id]) => type !== object.type || id !== object.id) : [...selected, [object.type, object.id]]); }
-      else if (client.current.selectedUnits.length) { marker.current = { ...world, until: Math.floor(performance.now()) + 600 }; submit({ kind: ctrl ? 'forceAttack' : alt ? 'forceMove' : 'command', x: world.x, y: world.y }); }
+      else if (client.current.selectedUnits.length) { marker.current = { ...world, until: Math.floor(performance.now()) + 600 }; const target = object && object.type <= 4 && !alt ? { objectType: object.type + 1, id: object.id } : { x: world.x, y: world.y }; submit({ kind: ctrl ? 'forceAttack' : alt ? 'forceMove' : 'command', ...target }); }
       else client.current.select([]);
     } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
   };
-  const pointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>) => { pointers.current.delete(event.pointerId); if (pointers.current.size === 0) { drag.current = undefined; pinch.current = undefined; box.current = undefined; } };
-  const build = (item: WorldBuildable) => { if (!enabled()) return; if (item.type === 11) { if (item.completed) { chronoDismissed.current = false; chronoPending.current = false; special.current = item; placing.current = undefined; setMode(''); } return; } if (item.completed && item.type === 15) { placing.current = item; submit({ kind: 'placement', objectType: item.buildableType, id: item.id }); } else submit({ kind: item.constructing && !item.hold ? 'hold' : 'build', objectType: item.buildableType, id: item.id }); };
+  const pointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>) => { if (!pointers.current.delete(event.pointerId)) return; if (pinch.current) pinch.current.moved = true; if (drag.current?.id === event.pointerId) drag.current = undefined; box.current = undefined; if (pointers.current.size === 0) pinch.current = undefined; };
+  const build = (item: WorldBuildable) => { if (!enabled()) return; setMode(''); if (item.type === 11) { if (item.completed) { chronoDismissed.current = false; chronoPending.current = false; special.current = item; placing.current = undefined; setMode(''); } return; } if (item.completed && item.type === 15) { placing.current = item; submit({ kind: 'placement', objectType: item.buildableType, id: item.id }); if (touchInput && dimensions.width < 640) setSidebar(false); } else submit({ kind: item.constructing && !item.hold ? 'hold' : 'build', objectType: item.buildableType, id: item.id }); };
   const minimapMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (event.type === 'pointermove' && !event.currentTarget.hasPointerCapture(event.pointerId) || !scene.current || !canvas.current) return;
     const rect = event.currentTarget.getBoundingClientRect(), stage = canvas.current.getBoundingClientRect();
@@ -261,7 +288,7 @@ export function Board(props: BoardProps<NetworkView>) {
     for (const action of pressed) {
       if (action === 'confirm' || action === 'home' || action === 'production') keyboardAim.current = true;
       if (action === 'stop' || action === 'guard' || action === 'scatter') submit({kind:action});
-      if (action === 'repair' || action === 'sell') setMode(modeRef.current === action ? '' : action);
+      if (action === 'repair' || action === 'sell') changeMode(modeRef.current === action ? '' : action);
       if (action === 'cancel') dismiss();
       if (action === 'home') home();
       if (action === 'sidebar') setSidebar(value => !value);
@@ -277,18 +304,17 @@ export function Board(props: BoardProps<NetworkView>) {
   };
   const selected = view?.objects.filter(object => object.owner === props.room.you + 12 && object.selected && object.sub === 0) ?? [];
   const items = view?.buildables.flatMap(item => { const confirmed = client.current?.authoritativeView.buildables.find(value => value.buildableType === item.buildableType && value.id === item.id); if (!confirmed) return []; return [item.completed && !confirmed.completed ? { ...item, completed: false, constructing: true, progress: 999 } : item]; }) ?? [];
-  const uiScale = dimensions.width < 640 ? 1000 : Math.max(1000, Math.min(2000, Math.floor((dimensions.height - 20) * 1000 / 400), Math.floor((dimensions.width - 160) * 1000 / 480)));
-  const narrow = dimensions.width < Math.floor(480 * uiScale / 1000);
-  const boardStyle = { '--ra-ui-scale': uiScale / 1000, '--ra-sidebar-width': sidebar ? `${160 * uiScale / 1000}px` : '0px', '--ra-tab-height': `${16 * uiScale / 1000}px` } as CSSProperties;
+  const uiScale = touchInput || dimensions.width < 640 ? 1000 : Math.max(1000, Math.min(2000, Math.floor((dimensions.height - 20) * 1000 / 400), Math.floor((dimensions.width - 160) * 1000 / 480)));
+  const compactTouch = touchInput && dimensions.width < 640;
+  const boardStyle = { '--ra-ui-scale': uiScale / 1000, '--ra-sidebar-width': sidebar && !compactTouch ? `${160 * uiScale / 1000}px` : '0px', '--ra-tab-height': `${(touchInput ? 44 : 16) * uiScale / 1000}px` } as CSSProperties;
 
-  return <div ref={root} className="ra-board" style={boardStyle} data-redalert-board data-spectating={props.room.spectating ? 'true' : 'false'} data-input-enabled={enabled() ? 'true' : 'false'} data-redalert-ready={ready ? 'true' : undefined} data-selected-count={selected.length} data-own-factories={view?.objects.filter(object => object.name === "FACT" && object.owner === props.room.you + 12 && object.sub === 0).length ?? 0} data-power={view?.power ?? 0} data-authoritative-power={client.current?.authoritativeView.power ?? 0} data-game-focus tabIndex={-1} onKeyDown={event => { if (event.key === 'Escape') { productionNavigation.current = false; dismiss(); } }}>
+  return <div ref={root} className="ra-board" style={boardStyle} data-redalert-board data-touch-input={touchInput ? 'true' : 'false'} data-touch-compact={compactTouch ? 'true' : 'false'} data-placement-active={placing.current ? 'true' : 'false'} data-spectating={props.room.spectating ? 'true' : 'false'} data-input-enabled={enabled() ? 'true' : 'false'} data-redalert-ready={ready ? 'true' : undefined} data-selected-count={selected.length} data-own-factories={view?.objects.filter(object => object.name === "FACT" && object.owner === props.room.you + 12 && object.sub === 0).length ?? 0} data-power={view?.power ?? 0} data-authoritative-power={client.current?.authoritativeView.power ?? 0} data-game-focus tabIndex={-1} onKeyDown={event => { if (event.key === 'Escape') { productionNavigation.current = false; dismiss(); } }}>
     <div className="ra-topbar" data-fullscreen-protected>{activeScene && <>
-      {!narrow && <div className="ra-options-tab"><Art scene={activeScene} name="TABS.SHP" /><OriginalText scene={activeScene} text="OPTIONS" /></div>}
-      <div className="ra-credits-tab" style={{ right: (sidebar || narrow ? 160 : 0) * uiScale / 1000 }} aria-label={props.room.spectating ? '观战' : `资金 ${view?.credits ?? 0}`}><Art scene={activeScene} name="TABS.SHP" frame={2} /><OriginalText scene={activeScene} text={props.room.spectating ? '---' : String(view?.credits ?? 0)} /></div>
-      <button type="button" className="ra-sidebar-tab" data-redalert-control aria-label={sidebar ? '收起原版侧栏' : '展开原版侧栏'} aria-expanded={sidebar} onClick={() => setSidebar(!sidebar)}><Art scene={activeScene} name="TABS.SHP" frame={6} /><OriginalText scene={activeScene} text="SIDEBAR" /></button>
+      <div className="ra-credits-tab" style={{ right: 160 * uiScale / 1000 }} aria-label={props.room.spectating ? '观战' : `资金 ${view?.credits ?? 0}`}><Art scene={activeScene} name="TABS.SHP" frame={2} /><OriginalText scene={activeScene} text={props.room.spectating ? '---' : String(view?.credits ?? 0)} /></div>
+      <button type="button" className="ra-sidebar-tab" data-redalert-control aria-label={sidebar ? '收起生产面板' : '展开生产面板'} aria-expanded={sidebar} onPointerDown={event => { if (event.pointerType === 'touch') setTouchInput(true); }} onClick={() => setSidebar(!sidebar)}><Art scene={activeScene} name="TABS.SHP" frame={6} /><span className="ra-panel-label">生产面板</span></button>
     </>}</div>
-    <div className="ra-stage-wrap"><canvas ref={canvas} className="ra-stage" data-redalert-stage tabIndex={0} aria-label="红警战场；拖动平移，滚轮或双指缩放，Shift 或触屏长按后拖动框选" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onContextMenu={event => event.preventDefault()} /></div>
-    {activeScene && view && sidebar && <OriginalSidebar scene={activeScene} view={view} seat={perspective()} readOnly={!!props.room.spectating} items={items} enabled={enabled()} mode={mode} setMode={setMode} build={build} secondary={item => submit({ kind: item.constructing && !item.hold ? 'hold' : 'cancel', objectType: item.buildableType, id: item.id })} mini={mini} minimapMove={minimapMove} radarZoom={() => { radarZoom.current = radarZoom.current === 1 ? 2 : 1; }} />}
+    <div className="ra-stage-wrap"><canvas ref={canvas} className="ra-stage" data-redalert-stage tabIndex={0} aria-label="红警战场；拖动平移，滚轮或双指缩放，Shift 或触屏长按后拖动框选；双指轻点取消" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel} onContextMenu={event => event.preventDefault()} /></div>
+    {activeScene && view && sidebar && <OriginalSidebar scene={activeScene} view={view} seat={perspective()} readOnly={!!props.room.spectating} items={items} enabled={enabled()} mode={mode} setMode={changeMode} build={build} secondary={item => submit({ kind: item.constructing && !item.hold ? 'hold' : 'cancel', objectType: item.buildableType, id: item.id })} mini={mini} minimapMove={minimapMove} radarZoom={() => { radarZoom.current = radarZoom.current === 1 ? 2 : 1; }} />}
     <output className="ra-error" role="status" aria-live="polite">{error}</output>
   </div>;
 }

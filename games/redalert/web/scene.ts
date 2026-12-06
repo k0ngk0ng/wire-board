@@ -1,6 +1,7 @@
 import { indexedRGBA, type GameAssets } from './assets.ts';
 import type { WorldObject, WorldView } from './runtime.ts';
 import { radarGeometry, radarPoint } from './radar';
+import { decodeCursor } from './cursors';
 
 export type Camera = { x: number; y: number; zoom: number };
 export type DragBox = { x: number; y: number; x2: number; y2: number };
@@ -24,6 +25,7 @@ export class Scene {
   private imageBytes = 0;
   private miniFrame = -1;
   private minimap: Surface;
+  private mouseCursors = new Map<number, string>();
 
   constructor(assets: GameAssets) {
     this.assets = assets;
@@ -64,12 +66,27 @@ export class Scene {
 
   sprite(object: WorldObject) {
     const theater = object.type === 5 || object.type === 8 || object.type === 9;
-    const base = object.asset.toUpperCase().replace(/\.(SHP|TEM|TGA)$/, '');
+    const source = object.asset.toUpperCase().replace(/\.(SHP|TEM|TGA)$/, '');
+    const base = source === 'OREMINE' ? 'MINE' : source;
     const preferred = base + (theater ? '.TEM' : '.SHP');
     const alternate = base + (theater ? '.SHP' : '.TEM');
     const name = this.assets.shapes.has(preferred) ? preferred : alternate;
     const color = object.owner >= 12 && object.owner <= 19 && object.color >= 0 && object.color < 8 ? object.color : -1;
     return this.image(name, object.frame, color, object.sub > 0 && (object.flags & 768) === 768);
+  }
+
+  cursor(mode: string, valid: boolean, now: number) {
+    const frame = mode === 'repair' ? valid ? 35 + Math.floor(now / 80) % 24 : 120 : mode === 'sell' ? valid ? 68 + Math.floor(now / 80) % 12 : 119 : 0;
+    const saved = this.mouseCursors.get(frame);
+    if (saved) return saved;
+    const shape = decodeCursor(this.assets.cursors, frame);
+    const canvas = document.createElement('canvas');
+    canvas.width = shape.width; canvas.height = shape.height;
+    canvas.getContext('2d')!.putImageData(new ImageData(indexedRGBA(shape, 0, this.assets.palette, this.assets.remaps), shape.width, shape.height), 0, 0);
+    const x = frame === 0 ? 0 : Math.floor((shape.width - 1) / 2), y = frame === 0 ? 0 : Math.floor((shape.height - 1) / 2);
+    const value = `url("${canvas.toDataURL('image/png')}") ${x} ${y}, default`;
+    this.mouseCursors.set(frame, value);
+    return value;
   }
 
   icon(name: string) {
@@ -106,9 +123,12 @@ export class Scene {
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camera.x * dpr * scale, -camera.y * dpr * scale);
     ctx.drawImage(this.map, view.map.x * 24, view.map.y * 24);
+    let warning: string | undefined;
     for (const object of [...view.objects].sort((left, right) => left.sort - right.sort)) {
       if (!object.asset || object.width === 0 || object.height === 0) continue;
-      const image = this.sprite(object);
+      let image: Surface;
+      try { image = this.sprite(object); }
+      catch (failure) { warning ??= failure instanceof Error ? failure.message : '红警图像绘制失败'; continue; }
       const x = object.x - ((object.flags & 32) !== 0 ? image.width / 2 : 0);
       const y = object.y - ((object.flags & 32) !== 0 ? image.height / 2 : 0);
       if (Math.round(x + image.width) < camera.x || Math.round(y + image.height) < camera.y || Math.round(x) > camera.x + Math.ceil(width / scale) || Math.round(y) > camera.y + Math.ceil(height / scale)) continue;
@@ -146,6 +166,7 @@ export class Scene {
       ctx.beginPath(); ctx.arc(marker.x, marker.y, 10, 0, Math.PI * 2); ctx.moveTo(marker.x - 15, marker.y); ctx.lineTo(marker.x + 15, marker.y); ctx.moveTo(marker.x, marker.y - 15); ctx.lineTo(marker.x, marker.y + 15); ctx.stroke();
     }
     if (box) { ctx.fillStyle = '#b3ef9b25'; ctx.strokeStyle = '#c0f4ab'; ctx.lineWidth = 1 / scale; ctx.fillRect(box.x, box.y, box.x2 - box.x, box.y2 - box.y); ctx.strokeRect(box.x, box.y, box.x2 - box.x, box.y2 - box.y); }
+    return warning;
   }
 
   minimapGeometry(camera: Camera, width: number, height: number, zoom: number) {

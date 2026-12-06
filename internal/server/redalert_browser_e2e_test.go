@@ -28,6 +28,14 @@ func TestRedalertBrowserFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := filepath.Join(root, ".local", "redalert", "verification", "browser")
+	waiting := os.Getenv("WIRE_BOARD_REDALERT_WAITING") == "1"
+	if waiting {
+		output = filepath.Join(root, ".local", "redalert", "verification", "waiting")
+	}
+	if os.Getenv("WIRE_BOARD_REDALERT_MOBILE") == "1" {
+		waiting = true
+		output = filepath.Join(root, ".local", "redalert", "verification", "mobile")
+	}
 	if err := os.MkdirAll(output, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +69,11 @@ func TestRedalertBrowserFixture(t *testing.T) {
 	var trafficMu sync.Mutex
 	traffic := map[string]int{}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if waiting && r.URL.Path == "/src/qa-scene.js" {
+			w.Header().Set("Content-Type", "text/javascript")
+			http.ServeFile(w, r, filepath.Join(web, "assets", "qa-scene.js"))
+			return
+		}
 		if r.URL.Path == "/qa/traffic" {
 			trafficMu.Lock()
 			defer trafficMu.Unlock()
@@ -86,10 +99,16 @@ func TestRedalertBrowserFixture(t *testing.T) {
 	player := newClient(t, setup.URL)
 	player.register("红警浏览器验收")
 	player.post("/api/rooms", map[string]any{"kind": "redalert", "capacity": 8, "name": "红警正式页面验收"}, 201)
-	for seat := 1; seat < 8; seat++ {
+	participants := 8
+	if waiting {
+		participants = 2
+	}
+	for seat := 1; seat < participants; seat++ {
 		player.command(current(player), "add_bot", nil, 200)
 	}
-	player.command(current(player), "ready", nil, 200)
+	if !waiting {
+		player.command(current(player), "ready", nil, 200)
+	}
 	observer := newClient(t, setup.URL)
 	observer.register("红警浏览器旁观")
 	room := current(player)

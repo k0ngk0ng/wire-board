@@ -11,8 +11,15 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
+
+type worldHost struct {
+	module api.Module
+	now    int64
+	output bytes.Buffer
+}
 
 type WorldFactory struct {
 	vm        wazero.Runtime
@@ -22,6 +29,9 @@ type WorldFactory struct {
 	filesHash [32]byte
 	encoder   *zstd.Encoder
 	decoder   *zstd.Decoder
+	poolMu    sync.Mutex
+	idle      chan *worldHost
+	closed    bool
 	once      sync.Once
 	closeErr  error
 }
@@ -34,7 +44,7 @@ func NewWorldFactory(ctx context.Context, program []byte, resources fs.FS) (*Wor
 	if err != nil {
 		return nil, err
 	}
-	factory := &WorldFactory{resources: files, coreHash: sha256.Sum256(program), filesHash: identity}
+	factory := &WorldFactory{resources: files, coreHash: sha256.Sum256(program), filesHash: identity, idle: make(chan *worldHost, 2)}
 	factory.vm = wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(2048))
 	fail := func(err error) (*WorldFactory, error) {
 		factory.Close(ctx)
@@ -57,7 +67,7 @@ func NewWorldFactory(ctx context.Context, program []byte, resources fs.FS) (*Wor
 			return fail(errors.New("redalert core is missing export: " + name))
 		}
 	}
-	if factory.encoder, err = zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedFastest), zstd.WithEncoderConcurrency(1)); err != nil {
+	if factory.encoder, err = zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedFastest), zstd.WithEncoderConcurrency(1), zstd.WithEncoderCRC(false)); err != nil {
 		return fail(err)
 	}
 	if factory.decoder, err = zstd.NewReader(nil, zstd.WithDecoderMaxMemory(134217728), zstd.WithDecoderConcurrency(1), zstd.WithDecodeAllCapLimit(true)); err != nil {
@@ -67,16 +77,70 @@ func NewWorldFactory(ctx context.Context, program []byte, resources fs.FS) (*Wor
 }
 
 func (f *WorldFactory) instantiate(ctx context.Context) (*World, error) {
-	world := &World{vm: f.vm, factory: f}
-	config := wazero.NewModuleConfig().WithName("").WithStartFunctions().WithFSConfig(wazero.NewFSConfig().WithFSMount(f.resources, "/game")).WithStdout(&world.output).WithStderr(&world.output)
-	config = config.WithWalltime(func() (int64, int32) { return 1700000000 + world.now/1000000000, int32(world.now % 1000000000) }, 1)
-	config = config.WithNanotime(func() int64 { return world.now }, 1)
+	host := &worldHost{}
+	config := wazero.NewModuleConfig().WithName("").WithStartFunctions().WithFSConfig(wazero.NewFSConfig().WithFSMount(f.resources, "/game")).WithStdout(&host.output).WithStderr(&host.output)
+	config = config.WithWalltime(func() (int64, int32) { return 1700000000 + host.now/1000000000, int32(host.now % 1000000000) }, 1)
+	config = config.WithNanotime(func() int64 { return host.now }, 1)
 	module, err := f.vm.InstantiateModule(ctx, f.compiled, config)
 	if err != nil {
 		return nil, err
 	}
-	world.module = module
+	host.module = module
+	return &World{vm: f.vm, factory: f, module: module, host: host, output: &host.output}, nil
+}
+
+func (f *WorldFactory) acquire(ctx context.Context, length uint32) (*World, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f.poolMu.Lock()
+	if f.closed {
+		f.poolMu.Unlock()
+		return nil, errors.New("redalert factory is closed")
+	}
+	var host *worldHost
+	select {
+	case host = <-f.idle:
+	default:
+	}
+	f.poolMu.Unlock()
+	var world *World
+	if host != nil && !host.module.IsClosed() && host.module.Memory().Size() <= length {
+		host.output.Reset()
+		world = &World{vm: f.vm, factory: f, module: host.module, host: host, output: &host.output}
+	} else {
+		if host != nil {
+			host.module.Close(ctx)
+		}
+		var err error
+		world, err = f.instantiate(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	memory := world.module.Memory()
+	if length > memory.Size() {
+		if _, ok := memory.Grow((length - memory.Size()) / 65536); !ok {
+			world.Close(ctx)
+			return nil, errors.New("redalert checkpoint memory could not grow")
+		}
+	}
+	world.reusable = true
 	return world, nil
+}
+
+func (f *WorldFactory) release(ctx context.Context, host *worldHost) error {
+	f.poolMu.Lock()
+	if !f.closed {
+		select {
+		case f.idle <- host:
+			f.poolMu.Unlock()
+			return nil
+		default:
+		}
+	}
+	f.poolMu.Unlock()
+	return host.module.Close(ctx)
 }
 
 func (f *WorldFactory) New(ctx context.Context) (*World, error) {
@@ -96,6 +160,9 @@ func (f *WorldFactory) New(ctx context.Context) (*World, error) {
 func (w *World) Checkpoint(ctx context.Context) ([]byte, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.closed || w.module == nil {
+		return nil, errors.New("redalert world is closed")
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -129,27 +196,35 @@ func (f *WorldFactory) Restore(ctx context.Context, checkpoint []byte) (*World, 
 	if length < 67108864 || length > 134217728 || length%65536 != 0 || frame > 1296000 {
 		return nil, errors.New("redalert checkpoint bounds invalid")
 	}
-	data, err := f.decoder.DecodeAll(checkpoint[80:len(checkpoint)-32], make([]byte, 0, length))
+	world, err := f.acquire(ctx, length)
+	if err != nil {
+		return nil, err
+	}
+	data, ok := world.module.Memory().Read(0, length)
+	if !ok {
+		world.reusable = false
+		world.Close(ctx)
+		return nil, errors.New("redalert checkpoint memory unavailable")
+	}
+	data, err = f.decoder.DecodeAll(checkpoint[80:len(checkpoint)-32], data[:0:len(data)])
 	if err != nil || len(data) != int(length) {
+		world.reusable = false
+		world.Close(ctx)
 		return nil, errors.New("redalert checkpoint decompression failed")
 	}
-	return f.restoreMemory(ctx, data, frame)
+	world.frame = frame
+	world.now = int64(frame) * 1000000000 / 15
+	return world, nil
 }
 
 func (f *WorldFactory) restoreMemory(ctx context.Context, data []byte, frame uint32) (*World, error) {
-	world, err := f.instantiate(ctx)
+	world, err := f.acquire(ctx, uint32(len(data)))
 	if err != nil {
 		return nil, err
 	}
 	memory := world.module.Memory()
-	length := uint32(len(data))
-	if length > memory.Size() {
-		if _, ok := memory.Grow((length - memory.Size()) / 65536); !ok {
-			world.Close(ctx)
-			return nil, errors.New("redalert checkpoint memory could not grow")
-		}
-	}
 	if !memory.Write(0, data) {
+		world.reusable = false
 		world.Close(ctx)
 		return nil, errors.New("redalert checkpoint memory could not restore")
 	}
@@ -160,6 +235,12 @@ func (f *WorldFactory) restoreMemory(ctx context.Context, data []byte, frame uin
 
 func (f *WorldFactory) Close(ctx context.Context) error {
 	f.once.Do(func() {
+		f.poolMu.Lock()
+		f.closed = true
+		for len(f.idle) > 0 {
+			(<-f.idle).module.Close(ctx)
+		}
+		f.poolMu.Unlock()
 		if f.encoder != nil {
 			f.encoder.Close()
 		}

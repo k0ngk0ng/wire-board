@@ -38,7 +38,8 @@ type queuedInput struct {
 }
 
 type View struct {
-	HistoryFloor int       `json:"b"`
+	TickRate     int       `json:"t,omitempty"`
+	HistoryFloor int       `json:"b,omitempty"`
 	Visible      []byte    `json:"v,omitempty"`
 	Perspective  int       `json:"p,omitempty"`
 	Epoch        string    `json:"e"`
@@ -60,6 +61,7 @@ type SyncView struct {
 }
 
 type state struct {
+	TickRate     int               `json:"tickRate,omitempty"`
 	Epoch        string            `json:"epoch"`
 	Players      int               `json:"players"`
 	Teams        []int             `json:"teams"`
@@ -170,8 +172,26 @@ func configure(players int, raw json.RawMessage) (json.RawMessage, error) {
 	if err := strict(raw, &options); err != nil || options == nil {
 		return nil, errors.New("无效的红警房间选项")
 	}
-	normalized, err := engine.NormalizeWorldOptions(players, *options)
+	if len(options.Factions) > 8 || len(options.Teams) > 8 || options.Factions != nil && options.Teams != nil && len(options.Factions) != len(options.Teams) {
+		return nil, errors.New("阵营和队伍数量须与席位一致")
+	}
+	for _, faction := range options.Factions {
+		if faction < 0 || faction > 1 {
+			return nil, errors.New("无效的阵营")
+		}
+	}
+	for _, team := range options.Teams {
+		if team < 0 || team > 7 {
+			return nil, errors.New("无效的队伍")
+		}
+	}
+	slots := max(players, len(options.Factions), len(options.Teams))
+	normalized, err := engine.NormalizeWorldOptions(slots, *options)
 	if err != nil {
+		return nil, err
+	}
+	active := engine.WorldOptions{Factions: normalized.Factions[:players], Teams: normalized.Teams[:players]}
+	if _, err := engine.NormalizeWorldOptions(players, active); err != nil {
 		return nil, err
 	}
 	return json.Marshal(normalized)
@@ -200,6 +220,7 @@ func (a adapter) start(c gameapi.Context, raw json.RawMessage) (gameapi.Match, e
 	if err := json.Unmarshal(normalized, &options); err != nil {
 		return gameapi.Match{}, err
 	}
+	options.Factions, options.Teams = options.Factions[:c.Players], options.Teams[:c.Players]
 	if len(c.Automated) != 0 && len(c.Automated) != c.Players {
 		return gameapi.Match{}, errors.New("无效的席位信息")
 	}
@@ -221,7 +242,7 @@ func (a adapter) start(c gameapi.Context, raw json.RawMessage) (gameapi.Match, e
 	if err != nil {
 		return gameapi.Match{}, err
 	}
-	s := state{Teams: options.Teams, Epoch: hex.EncodeToString(nonce[:]), Players: c.Players, Anchor: c.Now.UnixMilli(), Checkpoint: checkpoint, Received: make([]int64, c.Players), Applied: make([]int64, c.Players), Rejected: make([]int64, c.Players), Queues: make([][]queuedInput, c.Players), Bots: make([]engine.BotState, c.Players), Automated: make([]bool, c.Players), History: []Command{}, Alive: (1 << c.Players) - 1, Ranks: make([]int, c.Players)}
+	s := state{TickRate: 60, Teams: options.Teams, Epoch: hex.EncodeToString(nonce[:]), Players: c.Players, Anchor: c.Now.UnixMilli(), Checkpoint: checkpoint, Received: make([]int64, c.Players), Applied: make([]int64, c.Players), Rejected: make([]int64, c.Players), Queues: make([][]queuedInput, c.Players), Bots: make([]engine.BotState, c.Players), Automated: make([]bool, c.Players), History: []Command{}, Alive: (1 << c.Players) - 1, Ranks: make([]int, c.Players)}
 	copy(s.Automated, c.Automated)
 	match := gameapi.Match{Schema: 1, Attention: []int{}, CheckpointKey: s.Epoch + ":start", PrivateSystemDeadline: true}
 	for seat := 0; seat < c.Players; seat++ {
@@ -235,6 +256,12 @@ func decode(match gameapi.Match) (state, error) {
 	var s state
 	if match.Schema != 1 || len(match.Data) > 4194304 || json.Unmarshal(match.Data, &s) != nil || len(s.Epoch) != 16 || s.Players < 2 || s.Players > 8 || s.Frame < 0 || s.Frame > 1296000 || len(s.Received) != s.Players || len(s.Applied) != s.Players || len(s.Rejected) != s.Players || len(s.Queues) != s.Players || len(s.Bots) != s.Players || len(s.Automated) != s.Players || len(s.Ranks) != s.Players || len(s.Teams) != s.Players || len(s.History) > 2048 || len(s.Checkpoint) < 113 {
 		return s, errors.New("红警对局状态不兼容")
+	}
+	if s.TickRate == 0 {
+		s.TickRate = 15
+	}
+	if s.TickRate != 15 && s.TickRate != 60 {
+		return s, errors.New("红警规则时钟无效")
 	}
 	return s, nil
 }
@@ -298,7 +325,7 @@ func (a adapter) acceptStale(c gameapi.Context, match gameapi.Match, raw json.Ra
 }
 
 func publicView(s state, seat int) View {
-	view := View{HistoryFloor: s.HistoryFloor, Epoch: s.Epoch, Actor: seat, Frame: s.Frame, Alive: s.Alive, Digest: s.Digest, DigestFrame: s.DigestFrame}
+	view := View{TickRate: s.TickRate, HistoryFloor: s.HistoryFloor, Epoch: s.Epoch, Actor: seat, Frame: s.Frame, Alive: s.Alive, Digest: s.Digest, DigestFrame: s.DigestFrame}
 	if seat >= 0 && seat < s.Players {
 		view.Received, view.Applied, view.Rejected = s.Received[seat], s.Applied[seat], s.Rejected[seat]
 	}
@@ -366,14 +393,20 @@ func (a adapter) stream(match gameapi.Match, seat int, cursor string) (gameapi.S
 			view.Commands = append([]Command(nil), s.History...)
 		}
 	} else {
+		if len(previous) == 7 {
+			view.TickRate, view.HistoryFloor = 0, 0
+		}
 		for _, command := range s.History {
 			if command.Frame > frame && seat >= 0 && seat < s.Players {
 				view.Commands = append(view.Commands, command)
 			}
 		}
 		unchangedMetadata := len(previous) == 7 && previous[3] == strconv.FormatInt(view.Received, 10) && previous[4] == strconv.FormatInt(view.Applied, 10) && previous[5] == strconv.FormatInt(view.Rejected, 10) && previous[6] == strconv.Itoa(s.Alive)
-		if len(view.Commands) == 0 && unchangedMetadata && s.Frame-frame < 3 {
+		if len(view.Commands) == 0 && unchangedMetadata && s.Frame-frame < s.TickRate/5 {
 			return gameapi.StreamViewResult{Unchanged: true, Cursor: cursor}, nil
+		}
+		if len(previous) == 7 && frame >= s.DigestFrame {
+			view.Digest, view.DigestFrame = "", 0
 		}
 	}
 	view, err = a.addObservation(s, view)
@@ -419,7 +452,7 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 		return match, err
 	}
 	defer world.Close(ctx)
-	steps := min(4, max(1, int((c.Now.UnixMilli()-s.Anchor)*15/1000)-s.Frame))
+	steps := min(16, max(1, int((c.Now.UnixMilli()-s.Anchor)*int64(s.TickRate)/1000)-s.Frame))
 	for step := 0; step < steps; step++ {
 		for seat := 0; seat < s.Players; seat++ {
 			automated := len(c.Automated) == s.Players && c.Automated[seat]
@@ -472,7 +505,7 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 			return match, err
 		}
 		s.Frame++
-		if s.Frame%15 == 0 {
+		if s.Frame%s.TickRate == 0 {
 			crc, err := world.CRC(ctx)
 			if err != nil {
 				return match, err
@@ -519,9 +552,10 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 		match.Result = result
 		match.Actors, match.SystemDeadline = []int{}, 0
 	} else {
-		match.SystemDeadline = s.Anchor + (int64(s.Frame+1)*1000+14)/15
+		batch := max(1, s.TickRate/15)
+		match.SystemDeadline = s.Anchor + (int64(s.Frame+batch)*1000+int64(s.TickRate)-1)/int64(s.TickRate)
 		if match.SystemDeadline <= c.Now.UnixMilli() {
-			s.Anchor = c.Now.UnixMilli() - int64(s.Frame)*1000/15
+			s.Anchor = c.Now.UnixMilli() - int64(s.Frame)*1000/int64(s.TickRate)
 			match.SystemDeadline = c.Now.UnixMilli() + 67
 		}
 	}
@@ -561,7 +595,7 @@ func (a adapter) restore(c gameapi.Context, match gameapi.Match) (gameapi.Match,
 		s.Queues[seat] = nil
 		s.Bots[seat].Pending = false
 	}
-	s.Anchor = c.Now.UnixMilli() - int64(s.Frame)*1000/15
+	s.Anchor = c.Now.UnixMilli() - int64(s.Frame)*1000/int64(s.TickRate)
 	if match.Result == nil {
 		match.SystemDeadline = c.Now.UnixMilli() + 67
 	}

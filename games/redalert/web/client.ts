@@ -1,6 +1,6 @@
 import type { NativeWorld, MemorySnapshot, WorldAction, WorldView } from './runtime.ts';
 
-export type NetworkView = { e: string; a: number; f: number; r: number; s: number; x?: number; l: number; c?: number[][]; h?: string; hf?: number; resync?: boolean; v?: string; p?: number; b?: number };
+export type NetworkView = { t?: number; e: string; a: number; f: number; r: number; s: number; x?: number; l: number; c?: number[][]; h?: string; hf?: number; resync?: boolean; v?: string; p?: number; b?: number };
 export type ClientInput = { epoch: string; sequence: number; action: WorldAction };
 type Operation = { frame: number; actor: number; sequence: number; action: WorldAction };
 type Pending = ClientInput & { frame: number; applied: boolean };
@@ -63,6 +63,8 @@ export class LocalClient {
   seat: number;
   epoch: string;
   confirmedFrame: number;
+  private tickRate = 15;
+  private get predictionFrames() { return this.tickRate / 5; }
   authoritativeCRC: number;
   authoritativeView: WorldView;
   error?: Error;
@@ -120,7 +122,7 @@ export class LocalClient {
     this.world.action(this.seat, operation);
     const input = { epoch: this.epoch, sequence: ++this.sequence, action: operation };
     this.pending.push({ ...input, frame: this.world.frame + 1, applied: true });
-    if (this.world.frame < this.confirmedFrame + 3) this.world.advance();
+    if (this.world.frame < this.confirmedFrame + this.predictionFrames) this.world.advance();
     this.publish();
     void this.send(input).catch(error => { this.error = new ResyncRequired(error instanceof Error ? error.message : '操作发送失败'); });
     this.step(now);
@@ -132,6 +134,9 @@ export class LocalClient {
     if (view.b !== undefined && (!Number.isSafeInteger(view.b) || view.b < 0 || view.b > view.f)) throw new ResyncRequired('红警操作历史下界无效');
     if (view.b !== undefined ? view.b > this.confirmedFrame : view.resync && view.f > this.confirmedFrame) throw new ResyncRequired('红警操作窗口已过期');
     this.sequence = Math.max(this.sequence, view.r);
+    const tickRate = view.t ?? this.tickRate;
+    if (tickRate !== 15 && tickRate !== 60) throw new ResyncRequired('红警规则时钟无效');
+    if (tickRate !== this.tickRate) { this.tickRate = tickRate; this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
     if (view.f < this.confirmedFrame) return;
     if (view.f - this.confirmedFrame > 180) throw new ResyncRequired('红警操作记录需要恢复');
     for (const row of view.c ?? []) {
@@ -166,9 +171,9 @@ export class LocalClient {
       for (const [key, operation] of this.operations) if (operation.frame <= view.f) this.operations.delete(key);
       for (const frame of this.checksums.keys()) if (frame < view.f - 180) this.checksums.delete(frame);
       const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
-      const phase = this.anchorFrame + Math.floor(elapsed * 15 / 1000);
+      const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
       if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
-      this.predictTo(Math.min(this.confirmedFrame + 3, Math.max(this.confirmedFrame, displayed)));
+      this.predictTo(Math.min(this.confirmedFrame + this.predictionFrames, Math.max(this.confirmedFrame, displayed)));
       this.publish();
     }
     if (view.h && view.hf !== undefined) {
@@ -182,7 +187,7 @@ export class LocalClient {
   step(now = performance.now()) {
     if (this.error) throw this.error;
     const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
-    const target = Math.min(this.confirmedFrame + 3, Math.max(this.confirmedFrame, this.anchorFrame + Math.floor(elapsed * 15 / 1000)));
+    const target = Math.min(this.confirmedFrame + this.predictionFrames, Math.max(this.confirmedFrame, this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000)));
     if (this.world.frame < target) { this.predictTo(target); this.publish(); }
   }
 

@@ -63,6 +63,27 @@ failedClient.submit({kind:'command',x:failedMCV.centerX+48,y:failedMCV.centerY},
 await Promise.resolve();await Promise.resolve();
 assert.throws(()=>failedClient.step(20),ResyncRequired,'rejected network prediction did not request recovery');
 
+const fastWorld = await NativeWorld.create(program, files, initial);
+const fastClient = new LocalClient(fastWorld, 0, '0123456789abcdef', () => {}, async () => {}, 0);
+fastClient.accept({ e: '0123456789abcdef', a: 0, f: 0, r: 0, s: 0, l: 255, t: 60 }, 0);
+fastClient.step(100);
+assert.equal(fastWorld.frame, 6, 'fastest prediction retained the old 15 FPS wall clock');
+fastClient.accept({ e: '0123456789abcdef', a: 0, f: 0, r: 0, s: 0, l: 255 }, 100);
+fastClient.step(200);
+assert.equal(fastWorld.frame, 12, 'sparse stream packets reset the known simulation speed');
+fastClient.step(1000);
+assert.equal(fastWorld.frame, 12, 'fast prediction must remain bounded to 200 milliseconds');
+assert.throws(() => fastClient.accept({ e: '0123456789abcdef', a: 0, f: 0, r: 0, s: 0, l: 255, t: 7 }, 1000), ResyncRequired);
+
+const targetedInitial = new Uint8Array(readFileSync(resolve(root, '.local/redalert/verification/world/object-target-initial.bin')));
+const targetedReference = JSON.parse(readFileSync(resolve(root, '.local/redalert/verification/world/object-target.json'), 'utf8'));
+const targetedWorld = await NativeWorld.create(program, files, targetedInitial);
+const targetedMCV = targetedWorld.view(0).objects.find(object => object.name === 'MCV' && object.owner === 12);
+targetedWorld.action(0, { kind: 'command', objectType: targetedMCV.type + 1, id: targetedMCV.id, units: [[targetedMCV.type, targetedMCV.id]] });
+for (let frame = 0; frame < 90; frame++) targetedWorld.advance();
+assert.ok(targetedWorld.view(0).objects.some(object => object.name === 'FACT' && object.owner === 12), 'object deployment used stale pointer coordinates');
+assert.equal(targetedWorld.crc(), targetedReference.crc, 'object target command differs between Go and V8');
+
 client.step(300000);
 assert.ok(world.frame <= client.confirmedFrame + 3, 'missing updates allow unlimited prediction');
 assert.throws(() => client.accept({ e: 'changed', a: 0, f: reference.frames, r: 0, s: 0, l: 255 }, 300001));

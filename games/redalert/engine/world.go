@@ -14,14 +14,18 @@ import (
 )
 
 type World struct {
-	mu      sync.Mutex
-	vm      wazero.Runtime
-	module  api.Module
-	output  bytes.Buffer
-	factory *WorldFactory
-	owned   bool
-	frame   uint32
-	now     int64
+	mu         sync.Mutex
+	vm         wazero.Runtime
+	module     api.Module
+	output     *bytes.Buffer
+	factory    *WorldFactory
+	host       *worldHost
+	owned      bool
+	reusable   bool
+	closed     bool
+	diagnostic string
+	frame      uint32
+	now        int64
 }
 
 type WorldPlayer struct {
@@ -144,10 +148,15 @@ func NewWorld(ctx context.Context, program []byte, resources fs.FS) (*World, err
 }
 
 func (w *World) call(ctx context.Context, name string, args ...uint64) ([]uint64, error) {
-	if w.module == nil || w.module.ExportedFunction(name) == nil {
+	if w.closed || w.module == nil || w.module.ExportedFunction(name) == nil {
 		return nil, fmt.Errorf("redalert world export missing: %s", name)
 	}
-	return w.module.ExportedFunction(name).Call(ctx, args...)
+	w.host.now = w.now
+	values, err := w.module.ExportedFunction(name).Call(ctx, args...)
+	if err != nil {
+		w.reusable = false
+	}
+	return values, err
 }
 
 func (w *World) Start(ctx context.Context, players int, seed uint32) error {
@@ -334,6 +343,23 @@ func (w *World) Action(ctx context.Context, seat int, action WorldAction) error 
 			return errors.New("redalert production is not available")
 		}
 	}
+	if (kind == 1 || kind == 15 || kind == 16) && action.ObjectType > 0 {
+		var visible WorldView
+		if err := w.readJSON(ctx, "raWorldView", &visible, 2097152, uint64(seat)); err != nil {
+			return err
+		}
+		found := false
+		for _, object := range visible.Objects {
+			if object.Type == action.ObjectType-1 && object.ID == action.ID && object.Sub == 0 && object.Selectable && object.CenterX >= 0 && object.CenterX <= 3072 && object.CenterY >= 0 && object.CenterY <= 3072 {
+				action.X, action.Y = object.CenterX, object.CenterY
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil
+		}
+	}
 	values, err := w.call(ctx, "raWorldAction", uint64(seat), uint64(kind), uint64(action.ObjectType), uint64(action.ID), uint64(action.X), uint64(action.Y), uint64(action.X2), uint64(action.Y2))
 	if err != nil {
 		return err
@@ -347,10 +373,22 @@ func (w *World) Action(ctx context.Context, seat int, action WorldAction) error 
 func (w *World) Close(ctx context.Context) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.closed {
+		return nil
+	}
+	w.closed = true
+	if w.output != nil {
+		w.diagnostic = w.output.String()
+	}
 	var err error
 	if w.module != nil {
-		err = w.module.Close(ctx)
+		if w.reusable && !w.owned && !w.module.IsClosed() {
+			err = w.factory.release(ctx, w.host)
+		} else {
+			err = w.module.Close(ctx)
+		}
 	}
+	w.module, w.host, w.output = nil, nil, nil
 	if w.owned {
 		return w.factory.Close(ctx)
 	}
@@ -358,5 +396,10 @@ func (w *World) Close(ctx context.Context) error {
 }
 
 func (w *World) Diagnostics() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed {
+		return w.diagnostic
+	}
 	return w.output.String()
 }

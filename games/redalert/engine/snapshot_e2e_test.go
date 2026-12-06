@@ -6,12 +6,101 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"testing/fstest"
 	"time"
 
 	"github.com/k0ngk0ng/wire-board/games/redalert/engine"
 )
+
+func TestOriginalWorldRestoreAllocationE2E(t *testing.T) {
+	ctx := context.Background()
+	program, err := os.ReadFile(os.Getenv("REDALERT_WORLD_WASM"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := os.ReadDir(os.Getenv("REDALERT_WORLD_ASSETS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resources := fstest.MapFS{}
+	for _, file := range files {
+		if !file.IsDir() {
+			body, err := os.ReadFile(filepath.Join(os.Getenv("REDALERT_WORLD_ASSETS"), file.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			resources[file.Name()] = &fstest.MapFile{Data: body}
+		}
+	}
+	factory, err := engine.NewWorldFactory(ctx, program, resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer factory.Close(ctx)
+	original, err := factory.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := original.Start(ctx, 8, 95); err != nil {
+		t.Fatal(err)
+	}
+	checkpoint, err := original.Checkpoint(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := original.CRC(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original.Close(ctx)
+	warm, err := factory.Restore(ctx, checkpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warm.Close(ctx)
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	for index := 0; index < 30; index++ {
+		world, err := factory.Restore(ctx, checkpoint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		crc, err := world.CRC(ctx)
+		if err != nil || crc != expected {
+			t.Fatal("reused instance inherited prior candidate", index, crc, expected, err)
+		}
+		if err := world.Advance(ctx); err != nil {
+			t.Fatal(err)
+		}
+		world.Close(ctx)
+		world.Close(ctx)
+		if err := world.Advance(ctx); err == nil {
+			t.Fatal("closed lease still advances a native world")
+		}
+		if _, err := world.Checkpoint(ctx); err == nil {
+			t.Fatal("closed lease still exposes a native checkpoint")
+		}
+		if _, err := world.BrowserCheckpoint(ctx); err == nil {
+			t.Fatal("closed lease still exposes browser memory")
+		}
+	}
+	runtime.ReadMemStats(&after)
+	allocated := after.TotalAlloc - before.TotalAlloc
+	output := filepath.Join(filepath.Dir(os.Getenv("REDALERT_WORLD_REPORT")), "restore-allocation.json")
+	if err := os.MkdirAll(filepath.Dir(output), 0755); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.MarshalIndent(map[string]any{"passed": allocated/30 <= 8388608, "iterations": 30, "allocatedBytes": allocated, "bytesPerRestore": allocated / 30, "budgetBytesPerRestore": 8388608, "crcVerified": true, "closedLeaseRejected": true}, "", "  ")
+	if err := os.WriteFile(output, append(body, '\n'), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if allocated/30 > 8388608 {
+		t.Fatal("native restore repeatedly allocates full rule memories", allocated/30)
+	}
+}
 
 func TestOriginalWorldCheckpointIsolationE2E(t *testing.T) {
 	root := os.Getenv("REDALERT_WORLD_ASSETS")
