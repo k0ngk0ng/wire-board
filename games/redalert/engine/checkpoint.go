@@ -44,7 +44,7 @@ func NewWorldFactory(ctx context.Context, program []byte, resources fs.FS) (*Wor
 	if err != nil {
 		return nil, err
 	}
-	factory := &WorldFactory{resources: files, coreHash: sha256.Sum256(program), filesHash: identity, idle: make(chan *worldHost, 2)}
+	factory := &WorldFactory{resources: files, coreHash: sha256.Sum256(program), filesHash: identity, idle: make(chan *worldHost, 1)}
 	factory.vm = wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(2048))
 	fail := func(err error) (*WorldFactory, error) {
 		factory.Close(ctx)
@@ -67,7 +67,7 @@ func NewWorldFactory(ctx context.Context, program []byte, resources fs.FS) (*Wor
 			return fail(errors.New("redalert core is missing export: " + name))
 		}
 	}
-	if factory.encoder, err = zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedFastest), zstd.WithEncoderConcurrency(1), zstd.WithEncoderCRC(false)); err != nil {
+	if factory.encoder, err = zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedFastest), zstd.WithEncoderConcurrency(1), zstd.WithEncoderCRC(false), zstd.WithWindowSize(1048576)); err != nil {
 		return fail(err)
 	}
 	if factory.decoder, err = zstd.NewReader(nil, zstd.WithDecoderMaxMemory(134217728), zstd.WithDecoderConcurrency(1), zstd.WithDecodeAllCapLimit(true)); err != nil {
@@ -171,7 +171,7 @@ func (w *World) Checkpoint(ctx context.Context) ([]byte, error) {
 	if !ok || len(data) > 134217728 {
 		return nil, errors.New("redalert memory exceeds checkpoint limit")
 	}
-	header := make([]byte, 80)
+	header := make([]byte, 80, 524288)
 	copy(header, "RAWS0001")
 	copy(header[8:40], w.factory.coreHash[:])
 	copy(header[40:72], w.factory.filesHash[:])

@@ -40,14 +40,26 @@ func (a adapter) observe(s state) (observedFrame, error) {
 	}
 	ctx, cancel := execution()
 	defer cancel()
-	world, err := a.restoreAtFrame(ctx, s)
-	if err != nil {
-		return observedFrame{}, err
-	}
-	defer world.Close(ctx)
-	view, err := world.View(ctx, seat)
-	if err != nil {
-		return observedFrame{}, err
+	var view engine.WorldView
+	hit, readErr := a.worlds.read(s.Epoch, s.Frame, s.Checkpoint, func(world *engine.World) error {
+		var err error
+		view, err = world.View(ctx, seat)
+		return err
+	})
+	if hit {
+		if readErr != nil {
+			return observedFrame{}, readErr
+		}
+	} else {
+		world, err := a.restoreAtFrame(ctx, s)
+		if err != nil {
+			return observedFrame{}, err
+		}
+		view, err = world.View(ctx, seat)
+		world.Close(ctx)
+		if err != nil {
+			return observedFrame{}, err
+		}
 	}
 	view.Credits, view.Power, view.Demand = 0, 0, 0
 	view.ChronoTarget = false

@@ -51,9 +51,15 @@ func realtimeCritical(before, after *Room) bool {
 	return before.Status != after.Status || before.MatchID != after.MatchID || before.Module == nil || after.Module == nil || before.Module.Paused != after.Module.Paused || before.Module.CheckpointKey != after.Module.CheckpointKey || before.Module.Restartable != after.Module.Restartable || before.Module.PreserveSavedCheckpoint != after.Module.PreserveSavedCheckpoint || after.Module.Result != nil
 }
 
-// Called under s.mu once a second and at graceful shutdown. Failed saves leave
-// savedVersion untouched, so the next attempt saves the newest live state.
 func (s *Server) flushRealtimeCheckpoints(now time.Time) error {
+	return s.flushRealtimeCheckpointsMode(now, false)
+}
+
+func (s *Server) flushScheduledRealtimeCheckpoints(now time.Time) error {
+	return s.flushRealtimeCheckpointsMode(now, true)
+}
+
+func (s *Server) flushRealtimeCheckpointsMode(now time.Time, scheduled bool) error {
 	var failures []error
 	for id, state := range s.realtimeCheckpoints {
 		room := s.rooms[id]
@@ -62,6 +68,9 @@ func (s *Server) flushRealtimeCheckpoints(now time.Time) error {
 			continue
 		}
 		if state.savedVersion == room.Version {
+			continue
+		}
+		if scheduled && room.Module != nil && len(room.Module.Data) > 65536 && !state.savedAt.IsZero() && now.Sub(state.savedAt) < 5*time.Second {
 			continue
 		}
 		raw, err := json.Marshal(room)

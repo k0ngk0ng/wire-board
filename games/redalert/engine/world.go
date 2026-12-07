@@ -272,6 +272,10 @@ func (w *World) ControlView(ctx context.Context, seat int) (WorldView, error) {
 }
 
 func (w *World) Action(ctx context.Context, seat int, action WorldAction) error {
+	return w.ActionWithView(ctx, seat, action, nil)
+}
+
+func (w *World) ActionWithView(ctx context.Context, seat int, action WorldAction, preloaded *WorldView) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if seat < 0 || seat >= 8 || action.X < 0 || action.X > 3072 || action.Y < 0 || action.Y > 3072 || action.X2 < 0 || action.X2 > 3072 || action.Y2 < 0 || action.Y2 > 3072 || action.ID < 0 || action.ObjectType < 0 || action.ObjectType > 40 {
@@ -282,12 +286,27 @@ func (w *World) Action(ctx context.Context, seat int, action WorldAction) error 
 	if !ok {
 		return errors.New("unknown redalert action")
 	}
+	var cachedView *WorldView
+	if preloaded != nil {
+		cachedView = preloaded
+	}
+	loadControlView := func() (*WorldView, error) {
+		if cachedView != nil {
+			return cachedView, nil
+		}
+		var loaded WorldView
+		if err := w.readJSON(ctx, "raWorldControlView", &loaded, 2097152, uint64(seat)); err != nil {
+			return nil, err
+		}
+		cachedView = &loaded
+		return cachedView, nil
+	}
 	if len(action.Units) > 0 {
 		if len(action.Units) > 64 || kind != 1 && kind != 7 && kind != 11 && kind != 12 && kind != 15 && kind != 16 {
 			return errors.New("invalid redalert unit command")
 		}
-		var view WorldView
-		if err := w.readJSON(ctx, "raWorldControlView", &view, 2097152, uint64(seat)); err != nil {
+		view, err := loadControlView()
+		if err != nil {
 			return err
 		}
 		owned := map[[2]int]bool{}
@@ -315,8 +334,8 @@ func (w *World) Action(ctx context.Context, seat int, action WorldAction) error 
 		}
 	}
 	if kind == 0 || kind == 13 || kind == 9 || kind == 10 || kind >= 2 && kind <= 6 || kind == 17 {
-		var view WorldView
-		if err := w.readJSON(ctx, "raWorldControlView", &view, 2097152, uint64(seat)); err != nil {
+		view, err := loadControlView()
+		if err != nil {
 			return err
 		}
 		found := false
@@ -341,7 +360,7 @@ func (w *World) Action(ctx context.Context, seat int, action WorldAction) error 
 					if kind >= 5 && kind <= 6 && !item.Completed {
 						return errors.New("redalert building is not completed")
 					}
-					if kind == 6 && !CanPlace(view, item, action.X, action.Y) {
+					if kind == 6 && !CanPlace(*view, item, action.X, action.Y) {
 						return errors.New("redalert building placement is not legal")
 					}
 				}

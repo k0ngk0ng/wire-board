@@ -88,6 +88,63 @@ type state struct {
 	DigestFrame  int               `json:"digestFrame"`
 }
 
+type stateHeader struct {
+	TickRate        int               `json:"tickRate,omitempty"`
+	Map             string            `json:"map,omitempty"`
+	Epoch           string            `json:"epoch"`
+	Players         int               `json:"players"`
+	Teams           []int             `json:"teams"`
+	Frame           int               `json:"frame"`
+	Anchor          int64             `json:"anchor"`
+	CheckpointFrame int               `json:"checkpointFrame,omitempty"`
+	Received        []int64           `json:"received"`
+	Applied         []int64           `json:"applied"`
+	Rejected        []int64           `json:"rejected"`
+	Queues          [][]queuedInput   `json:"queues"`
+	Bots            []engine.BotState `json:"bots"`
+	Automated       []bool            `json:"automated"`
+	History         []Command         `json:"history"`
+	HistoryFloor    int               `json:"historyFloor"`
+	Alive           int               `json:"alive"`
+	Ranks           []int             `json:"ranks"`
+	Digest          string            `json:"digest"`
+	DigestFrame     int               `json:"digestFrame"`
+}
+
+var trailingCheckpointKey = []byte(`,"checkpoint":`)
+
+func splitTrailingCheckpoint(raw []byte) ([]byte, json.RawMessage, bool) {
+	if len(raw) < 170 || raw[0] != '{' || raw[len(raw)-1] != '}' || raw[len(raw)-2] != '"' {
+		return nil, nil, false
+	}
+	limit := len(raw)
+	if limit > 131072 {
+		limit = 131072
+	}
+	marker := bytes.Index(raw[:limit], trailingCheckpointKey)
+	if marker <= 0 {
+		return nil, nil, false
+	}
+	valueStart := marker + len(trailingCheckpointKey)
+	valueEnd := len(raw) - 1
+	if valueEnd-valueStart < 154 || raw[valueStart] != '"' {
+		return nil, nil, false
+	}
+	body := raw[valueStart+1 : valueEnd-1]
+	if bytes.IndexByte(body, '"') >= 0 || bytes.IndexByte(body, '\\') >= 0 {
+		return nil, nil, false
+	}
+	return raw[:marker], json.RawMessage(raw[valueStart:valueEnd]), true
+}
+
+func isQuotedBase64(raw json.RawMessage) bool {
+	if len(raw) < 154 || raw[0] != '"' || raw[len(raw)-1] != '"' {
+		return false
+	}
+	body := raw[1 : len(raw)-1]
+	return bytes.IndexByte(body, '"') < 0 && bytes.IndexByte(body, '\\') < 0
+}
+
 type streamState struct {
 	TickRate     int       `json:"tickRate,omitempty"`
 	Map          string    `json:"map,omitempty"`
@@ -105,15 +162,25 @@ type streamState struct {
 }
 
 type cachedWorld struct {
-	epoch string
-	frame int
-	tag   [32]byte
-	world *engine.World
+	mu      sync.Mutex
+	removed bool
+	epoch   string
+	frame   int
+	tag     [32]byte
+	world   *engine.World
 }
 
 type worldCache struct {
 	mu      sync.Mutex
-	entries []cachedWorld
+	entries []*cachedWorld
+}
+
+type browserCheckpointCache struct {
+	mu    sync.Mutex
+	epoch string
+	frame int
+	tag   [32]byte
+	body  []byte
 }
 
 func encodeCheckpoint(raw []byte) json.RawMessage {
@@ -144,15 +211,49 @@ func (c *worldCache) checkout(epoch string, frame int, checkpoint json.RawMessag
 	if !ok {
 		return nil, false
 	}
+	var matched *cachedWorld
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	for index, entry := range c.entries {
 		if entry.epoch == epoch && entry.frame == frame && entry.tag == tag {
 			c.entries = append(c.entries[:index], c.entries[index+1:]...)
-			return entry.world, true
+			matched = entry
+			break
 		}
 	}
-	return nil, false
+	c.mu.Unlock()
+	if matched == nil {
+		return nil, false
+	}
+	matched.mu.Lock()
+	matched.removed = true
+	world := matched.world
+	matched.mu.Unlock()
+	return world, true
+}
+
+func (c *worldCache) read(epoch string, frame int, checkpoint json.RawMessage, fn func(*engine.World) error) (bool, error) {
+	tag, ok := checkpointTag(checkpoint)
+	if !ok {
+		return false, nil
+	}
+	var matched *cachedWorld
+	c.mu.Lock()
+	for _, entry := range c.entries {
+		if entry.epoch == epoch && entry.frame == frame && entry.tag == tag {
+			matched = entry
+			break
+		}
+	}
+	c.mu.Unlock()
+	if matched == nil {
+		return false, nil
+	}
+	matched.mu.Lock()
+	defer matched.mu.Unlock()
+	if matched.removed || matched.frame != frame || matched.tag != tag {
+		return false, nil
+	}
+	return true, fn(matched.world)
 }
 
 func (c *worldCache) checkin(ctx context.Context, epoch string, frame int, checkpoint json.RawMessage, world *engine.World) {
@@ -163,24 +264,27 @@ func (c *worldCache) checkin(ctx context.Context, epoch string, frame int, check
 		}
 		return
 	}
-	var stale []*engine.World
+	var stale []*cachedWorld
 	c.mu.Lock()
 	kept := c.entries[:0]
 	for _, entry := range c.entries {
 		if entry.epoch == epoch {
-			stale = append(stale, entry.world)
+			stale = append(stale, entry)
 		} else {
 			kept = append(kept, entry)
 		}
 	}
-	c.entries = append(kept, cachedWorld{epoch: epoch, frame: frame, tag: tag, world: world})
-	for len(c.entries) > 4 {
-		stale = append(stale, c.entries[0].world)
+	c.entries = append(kept, &cachedWorld{epoch: epoch, frame: frame, tag: tag, world: world})
+	for len(c.entries) > 2 {
+		stale = append(stale, c.entries[0])
 		c.entries = c.entries[1:]
 	}
 	c.mu.Unlock()
 	for _, old := range stale {
-		old.Close(ctx)
+		old.mu.Lock()
+		old.removed = true
+		old.world.Close(ctx)
+		old.mu.Unlock()
 	}
 }
 
@@ -190,7 +294,10 @@ func (c *worldCache) close(ctx context.Context) {
 	c.entries = nil
 	c.mu.Unlock()
 	for _, entry := range items {
+		entry.mu.Lock()
+		entry.removed = true
 		entry.world.Close(ctx)
+		entry.mu.Unlock()
 	}
 }
 
@@ -198,6 +305,7 @@ type adapter struct {
 	factory      *engine.WorldFactory
 	observations *observationCache
 	worlds       *worldCache
+	syncCache    *browserCheckpointCache
 }
 
 func (command Command) MarshalJSON() ([]byte, error) {
@@ -314,7 +422,7 @@ func NewModule(factory *engine.WorldFactory) (gameapi.Module, error) {
 	if factory == nil {
 		return gameapi.Module{}, errors.New("红警规则尚未初始化")
 	}
-	a := adapter{factory: factory, observations: &observationCache{values: map[string]observedFrame{}}, worlds: &worldCache{}}
+	a := adapter{factory: factory, observations: &observationCache{values: map[string]observedFrame{}}, worlds: &worldCache{}, syncCache: &browserCheckpointCache{}}
 	module := gameapi.Module{ID: "redalert", Name: "红色警戒", MinPlayers: 2, MaxPlayers: 8, DefaultAutoFullscreen: true, Realtime: true, RealtimeDeadlineFrames: true, Configure: configure, Start: a.start, Apply: a.apply, View: a.view, SyncSnapshot: a.sync, StreamView: a.stream, OnTimer: a.timer, Restore: a.restore, Reclaim: a.reclaim, AcceptStale: a.acceptStale, BotAction: func(gameapi.Context, gameapi.Match) (json.RawMessage, error) { return nil, nil }}
 	module.Controls = originalControls()
 	return module, module.Validate()
@@ -371,7 +479,22 @@ func (a adapter) start(c gameapi.Context, raw json.RawMessage) (gameapi.Match, e
 
 func decode(match gameapi.Match) (state, error) {
 	var s state
-	if match.Schema != 1 || len(match.Data) > 4194304 || json.Unmarshal(match.Data, &s) != nil || len(s.Epoch) != 16 || s.Players < 2 || s.Players > 8 || s.Frame < 0 || s.Frame > 1296000 || len(s.Received) != s.Players || len(s.Applied) != s.Players || len(s.Rejected) != s.Players || len(s.Queues) != s.Players || len(s.Bots) != s.Players || len(s.Automated) != s.Players || len(s.Ranks) != s.Players || len(s.Teams) != s.Players || len(s.History) > 2048 || len(s.Checkpoint) < 154 || s.Checkpoint[0] != '"' || s.Checkpoint[len(s.Checkpoint)-1] != '"' {
+	if match.Schema != 1 || len(match.Data) > 4194304 {
+		return s, errors.New("红警对局状态不兼容")
+	}
+	if prefix, cp, ok := splitTrailingCheckpoint(match.Data); ok {
+		buf := make([]byte, len(prefix)+1)
+		copy(buf, prefix)
+		buf[len(prefix)] = '}'
+		var header stateHeader
+		if err := json.Unmarshal(buf, &header); err != nil {
+			return s, errors.New("红警对局状态不兼容")
+		}
+		s = state{TickRate: header.TickRate, Map: header.Map, Epoch: header.Epoch, Players: header.Players, Teams: header.Teams, Frame: header.Frame, Anchor: header.Anchor, Checkpoint: cp, CheckpointFrame: header.CheckpointFrame, Received: header.Received, Applied: header.Applied, Rejected: header.Rejected, Queues: header.Queues, Bots: header.Bots, Automated: header.Automated, History: header.History, HistoryFloor: header.HistoryFloor, Alive: header.Alive, Ranks: header.Ranks, Digest: header.Digest, DigestFrame: header.DigestFrame}
+	} else if json.Unmarshal(match.Data, &s) != nil {
+		return s, errors.New("红警对局状态不兼容")
+	}
+	if len(s.Epoch) != 16 || s.Players < 2 || s.Players > 8 || s.Frame < 0 || s.Frame > 1296000 || len(s.Received) != s.Players || len(s.Applied) != s.Players || len(s.Rejected) != s.Players || len(s.Queues) != s.Players || len(s.Bots) != s.Players || len(s.Automated) != s.Players || len(s.Ranks) != s.Players || len(s.Teams) != s.Players || len(s.History) > 2048 || len(s.Checkpoint) < 154 || s.Checkpoint[0] != '"' || s.Checkpoint[len(s.Checkpoint)-1] != '"' {
 		return s, errors.New("红警对局状态不兼容")
 	}
 	if s.TickRate == 0 {
@@ -391,7 +514,20 @@ func decode(match gameapi.Match) (state, error) {
 
 func decodeStream(match gameapi.Match) (streamState, error) {
 	var s streamState
-	if match.Schema != 1 || len(match.Data) > 4194304 || json.Unmarshal(match.Data, &s) != nil || len(s.Epoch) != 16 || s.Players < 2 || s.Players > 8 || s.Frame < 0 || s.Frame > 1296000 || len(s.Received) != s.Players || len(s.Applied) != s.Players || len(s.Rejected) != s.Players || len(s.History) > 2048 {
+	if match.Schema != 1 || len(match.Data) > 4194304 {
+		return s, errors.New("红警对局状态不兼容")
+	}
+	if prefix, _, ok := splitTrailingCheckpoint(match.Data); ok {
+		buf := make([]byte, len(prefix)+1)
+		copy(buf, prefix)
+		buf[len(prefix)] = '}'
+		if json.Unmarshal(buf, &s) != nil {
+			return s, errors.New("红警对局状态不兼容")
+		}
+	} else if json.Unmarshal(match.Data, &s) != nil {
+		return s, errors.New("红警对局状态不兼容")
+	}
+	if len(s.Epoch) != 16 || s.Players < 2 || s.Players > 8 || s.Frame < 0 || s.Frame > 1296000 || len(s.Received) != s.Players || len(s.Applied) != s.Players || len(s.Rejected) != s.Players || len(s.History) > 2048 {
 		return s, errors.New("红警对局状态不兼容")
 	}
 	if s.TickRate == 0 {
@@ -410,6 +546,21 @@ func decodeStream(match gameapi.Match) (streamState, error) {
 }
 
 func store(match gameapi.Match, s state) (gameapi.Match, error) {
+	if isQuotedBase64(s.Checkpoint) {
+		header, err := json.Marshal(stateHeader{TickRate: s.TickRate, Map: s.Map, Epoch: s.Epoch, Players: s.Players, Teams: s.Teams, Frame: s.Frame, Anchor: s.Anchor, CheckpointFrame: s.CheckpointFrame, Received: s.Received, Applied: s.Applied, Rejected: s.Rejected, Queues: s.Queues, Bots: s.Bots, Automated: s.Automated, History: s.History, HistoryFloor: s.HistoryFloor, Alive: s.Alive, Ranks: s.Ranks, Digest: s.Digest, DigestFrame: s.DigestFrame})
+		if err != nil {
+			return match, err
+		}
+		if len(header) >= 2 && header[len(header)-1] == '}' {
+			data := make([]byte, len(header)+len(trailingCheckpointKey)+len(s.Checkpoint))
+			offset := copy(data, header[:len(header)-1])
+			offset += copy(data[offset:], trailingCheckpointKey)
+			offset += copy(data[offset:], s.Checkpoint)
+			data[offset] = '}'
+			match.Data = data
+			return match, nil
+		}
+	}
 	data, err := json.Marshal(s)
 	if err != nil {
 		return match, err
@@ -548,16 +699,47 @@ func (a adapter) sync(match gameapi.Match, seat int) (any, error) {
 	}
 	out := SyncView{View: view}
 	if seat >= 0 && seat < s.Players {
+		tag, hasTag := checkpointTag(s.Checkpoint)
+		if hasTag && a.syncCache != nil {
+			a.syncCache.mu.Lock()
+			if a.syncCache.epoch == s.Epoch && a.syncCache.frame == s.Frame && a.syncCache.tag == tag && len(a.syncCache.body) > 0 {
+				out.Checkpoint = append([]byte(nil), a.syncCache.body...)
+				a.syncCache.mu.Unlock()
+				return out, nil
+			}
+			a.syncCache.mu.Unlock()
+		}
 		ctx, cancel := execution()
 		defer cancel()
-		world, err := a.restoreAtFrame(ctx, s)
-		if err != nil {
-			return nil, err
+		var checkpoint []byte
+		hit, readErr := a.worlds.read(s.Epoch, s.Frame, s.Checkpoint, func(world *engine.World) error {
+			var err error
+			checkpoint, err = world.BrowserCheckpoint(ctx)
+			return err
+		})
+		if hit {
+			if readErr != nil {
+				return nil, readErr
+			}
+			out.Checkpoint = checkpoint
+		} else {
+			world, err := a.restoreAtFrame(ctx, s)
+			if err != nil {
+				return nil, err
+			}
+			out.Checkpoint, err = world.BrowserCheckpoint(ctx)
+			world.Close(ctx)
+			if err != nil {
+				return nil, err
+			}
 		}
-		defer world.Close(ctx)
-		out.Checkpoint, err = world.BrowserCheckpoint(ctx)
-		if err != nil {
-			return nil, err
+		if hasTag && a.syncCache != nil {
+			a.syncCache.mu.Lock()
+			a.syncCache.epoch = s.Epoch
+			a.syncCache.frame = s.Frame
+			a.syncCache.tag = tag
+			a.syncCache.body = append([]byte(nil), out.Checkpoint...)
+			a.syncCache.mu.Unlock()
 		}
 	}
 	return out, nil
@@ -711,7 +893,11 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 				break
 			}
 			s.Queues[seat] = queue[consumed:]
-			if automated && (s.Frame+seat*4)%botCadence == 0 && s.Frame >= s.Bots[seat].NextFrame {
+			cadence := botCadence
+			if s.TickRate >= 60 && !s.Bots[seat].Pending && len(s.Bots[seat].Group) == 0 {
+				cadence = botCadence * 2
+			}
+			if automated && (s.Frame+seat*4)%cadence == 0 && s.Frame >= s.Bots[seat].NextFrame {
 				view, err := world.ControlView(ctx, seat)
 				if err != nil {
 					return match, err
@@ -721,7 +907,7 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 					if err != nil {
 						return match, err
 					}
-					if err := world.Action(ctx, seat, action); err == nil && publish {
+					if err := world.ActionWithView(ctx, seat, action, &view); err == nil && publish {
 						s.History = append(s.History, Command{Frame: s.Frame + 1, Actor: seat, Action: record})
 					}
 				}
@@ -760,13 +946,18 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 			match.CheckpointKey = fmt.Sprintf("%s:eliminated:%d", s.Epoch, dead)
 		}
 	}
-	s.HistoryFloor = max(s.HistoryFloor, s.Frame-180)
+	checkpointInterval := s.TickRate * 3
+	if len(s.History) >= 64 {
+		checkpointInterval = s.TickRate * 2
+	}
+	historyWindow := max(180, s.TickRate*3+60)
+	s.HistoryFloor = max(s.HistoryFloor, s.Frame-historyWindow)
 	for len(s.History) > 0 && (s.History[0].Frame <= s.HistoryFloor || len(s.History) > 2048) {
 		s.HistoryFloor = max(s.HistoryFloor, s.History[0].Frame)
 		s.History = s.History[1:]
 	}
 	result := finishResult(s)
-	if s.Frame-s.CheckpointFrame >= s.TickRate || s.CheckpointFrame < s.HistoryFloor || s.CheckpointFrame > s.Frame || eliminated || result != nil {
+	if s.Frame-s.CheckpointFrame >= checkpointInterval || s.CheckpointFrame < s.HistoryFloor || s.CheckpointFrame > s.Frame || eliminated || result != nil {
 		rawCheckpoint, err := world.Checkpoint(ctx)
 		if err != nil {
 			return match, err

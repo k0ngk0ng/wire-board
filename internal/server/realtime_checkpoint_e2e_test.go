@@ -203,3 +203,52 @@ func TestRealtimeCriticalResultRequiresDurableRoom(t *testing.T) {
 	}
 	streamEvidence(t, "critical-result-missing-row", map[string]any{"passed": true, "historyRows": histories})
 }
+
+func TestRealtimeLargeSnapshotScheduledCheckpointThrottle(t *testing.T) {
+	f := batchTable(t)
+	large := make([]byte, 80000)
+	for index := range large {
+		large[index] = 'a'
+	}
+	payload, err := json.Marshal(map[string]any{"frames": 1, "inputs": []int{0, 0}, "drive": []int{0, 0}, "blob": string(large)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.s.mu.Lock()
+	room := f.s.rooms[f.id]
+	room.Module.Data = payload
+	room.Version++
+	base := time.Now()
+	state := f.s.realtimeCheckpoint(room)
+	state.savedAt = base
+	if err := f.s.flushScheduledRealtimeCheckpoints(base.Add(2 * time.Second)); err != nil {
+		f.s.mu.Unlock()
+		t.Fatal(err)
+	}
+	f.s.mu.Unlock()
+	writes, _ := checkpointCounts(t, f)
+	if writes != 0 {
+		t.Fatalf("large realtime snapshot flushed before 5s interval: %d", writes)
+	}
+	f.s.mu.Lock()
+	if err := f.s.flushScheduledRealtimeCheckpoints(base.Add(5 * time.Second)); err != nil {
+		f.s.mu.Unlock()
+		t.Fatal(err)
+	}
+	f.s.mu.Unlock()
+	writes, _ = checkpointCounts(t, f)
+	if writes != 1 {
+		t.Fatalf("large realtime snapshot did not flush after 5s interval: %d", writes)
+	}
+	f.s.mu.Lock()
+	room.Version++
+	if err := f.s.flushRealtimeCheckpoints(base.Add(6 * time.Second)); err != nil {
+		f.s.mu.Unlock()
+		t.Fatal(err)
+	}
+	f.s.mu.Unlock()
+	writes, _ = checkpointCounts(t, f)
+	if writes != 2 {
+		t.Fatalf("explicit shutdown flush skipped dirty large snapshot: %d", writes)
+	}
+}

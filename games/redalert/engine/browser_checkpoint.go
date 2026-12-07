@@ -8,7 +8,15 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"sync"
 )
+
+var browserGzipPool = sync.Pool{
+	New: func() any {
+		writer, _ := gzip.NewWriterLevel(io.Discard, gzip.BestSpeed)
+		return writer
+	},
+}
 
 func (w *World) CRC(ctx context.Context) (uint32, error) {
 	w.mu.Lock()
@@ -41,17 +49,22 @@ func (w *World) BrowserCheckpoint(ctx context.Context) ([]byte, error) {
 	binary.LittleEndian.PutUint32(header[72:76], w.frame)
 	binary.LittleEndian.PutUint32(header[76:80], uint32(len(data)))
 	var output bytes.Buffer
+	output.Grow(524288)
 	output.Write(header)
-	writer, err := gzip.NewWriterLevel(&output, gzip.BestSpeed)
-	if err != nil {
-		return nil, err
-	}
+	writer := browserGzipPool.Get().(*gzip.Writer)
+	writer.Reset(&output)
 	if _, err := writer.Write(data); err != nil {
+		writer.Reset(io.Discard)
+		browserGzipPool.Put(writer)
 		return nil, err
 	}
 	if err := writer.Close(); err != nil {
+		writer.Reset(io.Discard)
+		browserGzipPool.Put(writer)
 		return nil, err
 	}
+	writer.Reset(io.Discard)
+	browserGzipPool.Put(writer)
 	sum := sha256.Sum256(output.Bytes())
 	output.Write(sum[:])
 	return output.Bytes(), nil

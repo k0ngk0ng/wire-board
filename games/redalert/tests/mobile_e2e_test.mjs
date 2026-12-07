@@ -65,6 +65,7 @@ try {
   for (const [width, height] of [[390, 844], [1024, 768], [768, 1024]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }, sessionId);
     browser(['wait', '--fn', `innerWidth===${width}&&innerHeight===${height}`]);
+    if (width === 390) assert.equal(evaluate(`document.querySelector('.ra-sidebar-tab')?.getAttribute('aria-expanded')`), 'true', 'production panel should open by default');
     if (evaluate(`document.querySelector('.ra-sidebar-tab')?.getAttribute('aria-expanded')==='true'`)) { const label=evaluate(`document.querySelector('.ra-sidebar-tab').getAttribute('aria-label')`); await button(label); }
     const location = evaluate(`(async()=>{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const canvas=document.querySelector('[data-redalert-stage]');const rect=canvas.getBoundingClientRect();return {x:Math.round(rect.x+Number(canvas.dataset.ownX)),y:Math.round(rect.y+Number(canvas.dataset.ownY)),width:Math.round(rect.width),height:Math.round(rect.height),worldX:Math.round(Number(canvas.dataset.cameraX)+Number(canvas.dataset.ownX)*1000/Number(canvas.dataset.zoom)),worldY:Math.round(Number(canvas.dataset.cameraY)+Number(canvas.dataset.ownY)*1000/Number(canvas.dataset.zoom))};})()`);
     await tap(location.x, location.y, 8);

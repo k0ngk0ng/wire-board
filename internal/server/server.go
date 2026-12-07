@@ -426,7 +426,7 @@ func (s *Server) runTimers(ctx context.Context) {
 			s.expireSetups(now)
 			s.collectModuleBotSearches(now)
 			s.runBots(now)
-			if err := s.flushRealtimeCheckpoints(now); err != nil {
+			if err := s.flushScheduledRealtimeCheckpoints(now); err != nil {
 				log.Printf("save realtime checkpoints: %v", err)
 			}
 			s.mu.Unlock()

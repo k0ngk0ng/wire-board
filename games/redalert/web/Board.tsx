@@ -75,7 +75,7 @@ export function Board(props: BoardProps<NetworkView>) {
   const [view, setView] = useState<WorldView>(), [activeScene, setScene] = useState<Scene>(), [ready, setReady] = useState(false);
   const rejected = useRef(0);
   const [touchInput, setTouchInput] = useState(() => matchMedia('(pointer: coarse)').matches);
-  const [error, setError] = useState(''), [mode, setMode] = useState(''), [sidebar, setSidebar] = useState(() => !matchMedia('(pointer: coarse)').matches), [dimensions, setDimensions] = useState({ width: 640, height: 400 }), [helpOpen, setHelpOpen] = useState(false), [keyBindings, setKeyBindings] = useState<Record<string, string>>(DEFAULT_KEYS);
+  const [error, setError] = useState(''), [mode, setMode] = useState(''), [sidebar, setSidebar] = useState(true), [dimensions, setDimensions] = useState({ width: 640, height: 400 }), [helpOpen, setHelpOpen] = useState(false), [keyBindings, setKeyBindings] = useState<Record<string, string>>(DEFAULT_KEYS);
   const modeRef = useRef(mode); modeRef.current = mode;
   const helpOpenRef = useRef(helpOpen); helpOpenRef.current = helpOpen;
   const uiSig = useRef('');
