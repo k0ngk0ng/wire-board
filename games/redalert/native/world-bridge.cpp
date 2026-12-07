@@ -40,7 +40,7 @@ static uint32_t raAudioNext;
 static int raConfiguredFactions[8] = {0, 1, 0, 1, 0, 1, 0, 1};
 static int raTargetModes[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 static int raConfiguredTeams[8] = {0, 1, 2, 3, 4, 5, 6, 7};
-static const char* const raMapNames[8] = {"EIGHT", "PATHBYND", "CENTRAL", "OREGARDN", "NEARFAR", "OPENWAR", "DESOLATE", "NORTHNW"};
+static const char* const raMapNames[14] = {"EIGHT", "PATHBYND", "CENTRAL", "OREGARDN", "NEARFAR", "OPENWAR", "DESOLATE", "NORTHNW", "SUPORE", "ARENAVAL", "BRIDGEHD", "COMBATZN", "THEBERG", "WATCHSTP"};
 static int raConfiguredMap = 0;
 
 static char raOverview[16384];
@@ -78,6 +78,95 @@ static void raCharacter(char value)
     }
     raView[raViewUsed++] = value;
     raView[raViewUsed] = 0;
+}
+
+static void raWriteStr(const char* text)
+{
+    if (raViewUsed < 0) {
+        return;
+    }
+    int pos = raViewUsed;
+    int limit = int(sizeof(raView)) - 1;
+    while (*text != 0) {
+        if (pos >= limit) {
+            raViewUsed = -1;
+            return;
+        }
+        raView[pos++] = *text++;
+    }
+    raView[pos] = 0;
+    raViewUsed = pos;
+}
+
+static void raWriteQuoted(const char* text, int maxLength)
+{
+    if (raViewUsed < 0) {
+        return;
+    }
+    int pos = raViewUsed;
+    int limit = int(sizeof(raView)) - 1;
+    if (pos >= limit) {
+        raViewUsed = -1;
+        return;
+    }
+    raView[pos++] = '"';
+    for (int index = 0; index < maxLength && text[index] != 0; ++index) {
+        if (pos >= limit) {
+            raViewUsed = -1;
+            return;
+        }
+        raView[pos++] = text[index];
+    }
+    if (pos >= limit) {
+        raViewUsed = -1;
+        return;
+    }
+    raView[pos++] = '"';
+    raView[pos] = 0;
+    raViewUsed = pos;
+}
+
+static void raWriteUInt(unsigned int value)
+{
+    if (raViewUsed < 0) {
+        return;
+    }
+    char digits[12];
+    int count = 0;
+    do {
+        digits[count++] = char('0' + (value % 10u));
+        value /= 10u;
+    } while (value != 0u);
+    if (raViewUsed + count >= int(sizeof(raView))) {
+        raViewUsed = -1;
+        return;
+    }
+    int pos = raViewUsed;
+    while (count > 0) {
+        raView[pos++] = digits[--count];
+    }
+    raView[pos] = 0;
+    raViewUsed = pos;
+}
+
+static void raWriteInt(int value)
+{
+    if (raViewUsed < 0) {
+        return;
+    }
+    unsigned int mag = 0u;
+    if (value < 0) {
+        raCharacter('-');
+        mag = 0u - unsigned(value);
+    } else {
+        mag = unsigned(value);
+    }
+    raWriteUInt(mag);
+}
+
+static void raWriteBool(bool value)
+{
+    raWriteStr(value ? "true" : "false");
 }
 
 static void raReceiveEvent(const EventCallbackStruct& event)
@@ -119,7 +208,7 @@ extern "C" int raWorldConfigurePlayer(int seat, int faction, int team)
 
 extern "C" int raWorldConfigureMap(int index)
 {
- if (index < 0 || index >= 8) { return 0; }
+ if (index < 0 || index >= 14) { return 0; }
  raConfiguredMap = index;
  return 1;
 }
@@ -240,7 +329,25 @@ static void raCellObject(int& emitted, const char* name, const void* image, int 
     int height = Get_Build_Frame_Height(image);
     int positionX = x * 24 + (centered ? 12 : 0);
     int positionY = y * 24 + (centered ? 12 : 0);
-    raAppend("%s{\"id\":%d,\"type\":%d,\"name\":\"%.16s\",\"asset\":\"%.16s\",\"owner\":%d,\"color\":%d,\"x\":%d,\"y\":%d,\"centerX\":%d,\"centerY\":%d,\"cellX\":%d,\"cellY\":%d,\"width\":%d,\"height\":%d,\"frame\":%d,\"flags\":%d,\"strength\":0,\"maxStrength\":0,\"sort\":%d,\"selected\":false,\"selectable\":false,\"deployable\":false,\"sub\":0}", emitted++ ? "," : "", id, type, name, name, owner, owner >= 12 && owner <= 19 ? owner - 12 : 0, positionX, positionY, x * 24 + 12, y * 24 + 12, x, y, width, height, frame, centered ? SHAPE_CENTER : 0, -100000 + y * 128 + x);
+    if (emitted++) { raCharacter(','); }
+    raWriteStr("{\"id\":"); raWriteInt(id);
+    raWriteStr(",\"type\":"); raWriteInt(type);
+    raWriteStr(",\"name\":"); raWriteQuoted(name, 16);
+    raWriteStr(",\"asset\":"); raWriteQuoted(name, 16);
+    raWriteStr(",\"owner\":"); raWriteInt(owner);
+    raWriteStr(",\"color\":"); raWriteInt(owner >= 12 && owner <= 19 ? owner - 12 : 0);
+    raWriteStr(",\"x\":"); raWriteInt(positionX);
+    raWriteStr(",\"y\":"); raWriteInt(positionY);
+    raWriteStr(",\"centerX\":"); raWriteInt(x * 24 + 12);
+    raWriteStr(",\"centerY\":"); raWriteInt(y * 24 + 12);
+    raWriteStr(",\"cellX\":"); raWriteInt(x);
+    raWriteStr(",\"cellY\":"); raWriteInt(y);
+    raWriteStr(",\"width\":"); raWriteInt(width);
+    raWriteStr(",\"height\":"); raWriteInt(height);
+    raWriteStr(",\"frame\":"); raWriteInt(frame);
+    raWriteStr(",\"flags\":"); raWriteInt(centered ? SHAPE_CENTER : 0);
+    raWriteStr(",\"strength\":0,\"maxStrength\":0,\"sort\":"); raWriteInt(-100000 + y * 128 + x);
+    raWriteStr(",\"selected\":false,\"selectable\":false,\"deployable\":false,\"sub\":0}");
 }
 
 static const char* raPrepareView(int seat, bool render)
@@ -285,12 +392,19 @@ static const char* raPrepareView(int seat, bool render)
         if (start < 0) { continue; }
         raAppend("%s[%d,%d]", emittedStarts++ ? "," : "", Cell_X(start) * 24 + 12, Cell_Y(start) * 24 + 12);
     }
-    raAppend("],\"fog\":\"");
-    for (int index = 0; index < shroud->Count; ++index) {
-        auto& entry = shroud->Entries[index];
-        raCharacter(entry.IsVisible ? '2' : entry.IsMapped ? '1' : '0');
+    raWriteStr("],\"fog\":\"");
+    if (raViewUsed >= 0 && raViewUsed + shroud->Count < int(sizeof(raView))) {
+        char* out = raView + raViewUsed;
+        for (int index = 0; index < shroud->Count; ++index) {
+            auto& entry = shroud->Entries[index];
+            out[index] = entry.IsVisible ? '2' : entry.IsMapped ? '1' : '0';
+        }
+        raViewUsed += shroud->Count;
+        raView[raViewUsed] = 0;
+    } else {
+        raViewUsed = -1;
     }
-    raAppend("\",\"objects\":[");
+    raWriteStr("\",\"objects\":[");
     int emitted = 0;
     for (int index = 0; index < objects->Count; ++index) {
         auto& object = objects->Objects[index];
@@ -305,7 +419,31 @@ static const char* raPrepareView(int seat, bool render)
         }
         int positionX = object.PositionX + Lepton_To_Pixel(Coord_X(Map.TacticalCoord));
         int positionY = object.PositionY + Lepton_To_Pixel(Coord_Y(Map.TacticalCoord));
-        raAppend("%s{\"id\":%d,\"type\":%d,\"name\":\"%.16s\",\"asset\":\"%.16s\",\"owner\":%d,\"color\":%d,\"x\":%d,\"y\":%d,\"centerX\":%d,\"centerY\":%d,\"cellX\":%d,\"cellY\":%d,\"width\":%d,\"height\":%d,\"frame\":%u,\"flags\":%d,\"strength\":%d,\"maxStrength\":%d,\"sort\":%d,\"selected\":%s,\"selectable\":%s,\"deployable\":%s,\"sub\":%d}", emitted++ ? "," : "", object.ID, int(object.Type), object.TypeName, object.AssetName, int(object.Owner), int(object.RemapColor), positionX, positionY, int(object.CenterCoordX) * 24 / 256, int(object.CenterCoordY) * 24 / 256, int(object.CellX), int(object.CellY), object.Width, object.Height, unsigned(object.ShapeIndex), object.DrawFlags, object.Strength, object.MaxStrength, object.SortOrder, (object.IsSelectedMask & (1u << unsigned(house))) ? "true" : "false", object.IsSelectable ? "true" : "false", object.IsDeployable ? "true" : "false", int(object.SubObject));
+        if (emitted++) { raCharacter(','); }
+        raWriteStr("{\"id\":"); raWriteInt(object.ID);
+        raWriteStr(",\"type\":"); raWriteInt(int(object.Type));
+        raWriteStr(",\"name\":"); raWriteQuoted(object.TypeName, 16);
+        raWriteStr(",\"asset\":"); raWriteQuoted(object.AssetName, 16);
+        raWriteStr(",\"owner\":"); raWriteInt(int(object.Owner));
+        raWriteStr(",\"color\":"); raWriteInt(int(object.RemapColor));
+        raWriteStr(",\"x\":"); raWriteInt(positionX);
+        raWriteStr(",\"y\":"); raWriteInt(positionY);
+        raWriteStr(",\"centerX\":"); raWriteInt(int(object.CenterCoordX) * 24 / 256);
+        raWriteStr(",\"centerY\":"); raWriteInt(int(object.CenterCoordY) * 24 / 256);
+        raWriteStr(",\"cellX\":"); raWriteInt(int(object.CellX));
+        raWriteStr(",\"cellY\":"); raWriteInt(int(object.CellY));
+        raWriteStr(",\"width\":"); raWriteInt(object.Width);
+        raWriteStr(",\"height\":"); raWriteInt(object.Height);
+        raWriteStr(",\"frame\":"); raWriteUInt(unsigned(object.ShapeIndex));
+        raWriteStr(",\"flags\":"); raWriteInt(object.DrawFlags);
+        raWriteStr(",\"strength\":"); raWriteInt(object.Strength);
+        raWriteStr(",\"maxStrength\":"); raWriteInt(object.MaxStrength);
+        raWriteStr(",\"sort\":"); raWriteInt(object.SortOrder);
+        raWriteStr(",\"selected\":"); raWriteBool((object.IsSelectedMask & (1u << unsigned(house))) != 0);
+        raWriteStr(",\"selectable\":"); raWriteBool(object.IsSelectable);
+        raWriteStr(",\"deployable\":"); raWriteBool(object.IsDeployable);
+        raWriteStr(",\"sub\":"); raWriteInt(int(object.SubObject));
+        raCharacter('}');
     }
     if (render) {
         for (int index = 0; index < shroud->Count; ++index) {
@@ -330,24 +468,44 @@ static const char* raPrepareView(int seat, bool render)
     int count = sidebar->EntryCount[0] + sidebar->EntryCount[1];
     for (int index = 0; index < count; ++index) {
         auto& item = sidebar->Entries[index];
-        raAppend("%s{\"name\":\"%.16s\",\"buildableType\":%d,\"id\":%d,\"type\":%d,\"cost\":%d,\"power\":%d,\"progress\":%d,\"completed\":%s,\"constructing\":%s,\"hold\":%s,\"busy\":%s,\"cells\":[", index ? "," : "", item.AssetName, item.BuildableType, item.BuildableID, int(item.Type), item.Cost, item.PowerProvided, int(item.Progress * 1000), item.Completed ? "true" : "false", item.Constructing ? "true" : "false", item.ConstructionOnHold ? "true" : "false", item.Busy ? "true" : "false");
+        if (index) { raCharacter(','); }
+        raWriteStr("{\"name\":"); raWriteQuoted(item.AssetName, 16);
+        raWriteStr(",\"buildableType\":"); raWriteInt(item.BuildableType);
+        raWriteStr(",\"id\":"); raWriteInt(item.BuildableID);
+        raWriteStr(",\"type\":"); raWriteInt(int(item.Type));
+        raWriteStr(",\"cost\":"); raWriteInt(item.Cost);
+        raWriteStr(",\"power\":"); raWriteInt(item.PowerProvided);
+        raWriteStr(",\"progress\":"); raWriteInt(int(item.Progress * 1000));
+        raWriteStr(",\"completed\":"); raWriteBool(item.Completed);
+        raWriteStr(",\"constructing\":"); raWriteBool(item.Constructing);
+        raWriteStr(",\"hold\":"); raWriteBool(item.ConstructionOnHold);
+        raWriteStr(",\"busy\":"); raWriteBool(item.Busy);
+        raWriteStr(",\"cells\":[");
         for (int cell = 0; cell < item.PlacementListLength && cell < MAX_OCCUPY_CELLS; ++cell) {
-            raAppend("%s%d", cell ? "," : "", int(item.PlacementList[cell]));
+            if (cell) { raCharacter(','); }
+            raWriteInt(int(item.PlacementList[cell]));
         }
-        raAppend("]}");
+        raWriteStr("]}");
     }
-    raAppend("],\"placement\":\"");
+    raWriteStr("],\"placement\":\"");
     if (CNC_Get_Game_State(GAME_STATE_PLACEMENT, player, raPlacementBuffer, sizeof(raPlacementBuffer))) {
         auto* placement = reinterpret_cast<CNCPlacementInfoStruct*>(raPlacementBuffer);
-        for (int index = 0; index < placement->Count; ++index) {
-            auto& cell = placement->CellInfo[index];
-            int x = mapX + index % width;
-            int y = mapY + index / width;
-            bool clear = cell.GenerallyClear && Map.In_Radar(XY_Cell(x, y));
-            raCharacter(cell.PassesProximityCheck ? (clear ? '2' : '3') : (clear ? '1' : '0'));
+        if (raViewUsed >= 0 && raViewUsed + placement->Count < int(sizeof(raView))) {
+            char* out = raView + raViewUsed;
+            for (int index = 0; index < placement->Count; ++index) {
+                auto& cell = placement->CellInfo[index];
+                int x = mapX + index % width;
+                int y = mapY + index / width;
+                bool clear = cell.GenerallyClear && Map.In_Radar(XY_Cell(x, y));
+                out[index] = cell.PassesProximityCheck ? (clear ? '2' : '3') : (clear ? '1' : '0');
+            }
+            raViewUsed += placement->Count;
+            raView[raViewUsed] = 0;
+        } else {
+            raViewUsed = -1;
         }
     }
-    raAppend("\"}");
+    raWriteStr("\"}");
     return raViewUsed < 0 ? nullptr : raView;
 }
 
@@ -436,7 +594,8 @@ extern "C" const char* raWorldMap()
     }
     for (int index = 0; index < count; ++index) {
         auto& cell = raMapData.StaticCells[index];
-        raAppend("%s[\"%.32s\",%d]", index ? "," : "", cell.TemplateTypeName, cell.IconNumber);
+        if (index) { raCharacter(','); }
+        raCharacter('['); raWriteQuoted(cell.TemplateTypeName, 32); raCharacter(','); raWriteInt(cell.IconNumber); raCharacter(']');
     }
     raAppend("]}");
     return raViewUsed < 0 ? nullptr : raView;

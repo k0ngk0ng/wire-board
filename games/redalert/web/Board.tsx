@@ -500,9 +500,10 @@ export function Board(props: BoardProps<NetworkView>) {
           const place = placing.current ? { ...hover.current, cells: placing.current.cells, legal: canPlaceFootprint(data, placing.current, hover.current.x, hover.current.y) } : undefined;
           const target = painter.hit(data, hover.current.x * 24 + 12, hover.current.y * 24 + 12, camera.current.zoom);
           const validModeTarget = !!target && target.owner === perspective() + 12 && target.type === 4 && (modeRef.current !== 'repair' || target.strength < target.maxStrength);
-          stage.style.cursor = painter.cursor(enabled() ? modeRef.current : '', validModeTarget, now);
+          const nextCursor = painter.cursor(enabled() ? modeRef.current : '', validModeTarget, now);
+          if (stage.style.cursor !== nextCursor) stage.style.cursor = nextCursor;
           paintCursor(edgeFrame, validModeTarget, now);
-          const warning = painter.draw(stage, data, camera.current, now, box.current, marker.current, place);
+          const warning = painter.draw(stage, data, camera.current, now, box.current, marker.current, place, width, height);
           painted.current = { view: data, camera: { ...camera.current }, width, height };
           if (warning) setError(warning);
           if (state && (audioFrame !== data.frame || inputAt.current !== undefined || document.hidden || latest.current.room.loading)) {
@@ -513,9 +514,13 @@ export function Board(props: BoardProps<NetworkView>) {
             sounds.current?.update(feed, data.frame, !document.hidden && !latest.current.room.loading && !latest.current.room.game?.finished, event => event.x < 0 || event.y < 0 || event.x >= camera.current.x && event.y >= camera.current.y && event.x <= camera.current.x + Math.ceil(width * 1000 / camera.current.zoom) && event.y <= camera.current.y + Math.ceil(height * 1000 / camera.current.zoom));
             audioFrame = data.frame;
           }
-          const rect = stage.getBoundingClientRect();
-          if (mini.current) painter.drawMinimap(mini.current, data, camera.current, Math.round(rect.width), Math.round(rect.height), radarZoom.current);
-          const own = data.objects.find(object => object.owner === perspective() + 12 && object.sub === 0 && object.selectable);
+          if (mini.current) painter.drawMinimap(mini.current, data, camera.current, width, height, radarZoom.current);
+          const own = data.objects.find(object => {
+            if (object.owner !== perspective() + 12 || object.sub !== 0 || !object.selectable) return false;
+            const ox = Math.round((object.centerX - camera.current.x) * camera.current.zoom / 1000);
+            const oy = Math.round((object.centerY - camera.current.y) * camera.current.zoom / 1000);
+            return ox >= 0 && ox <= width && oy >= 0 && oy <= height;
+          }) ?? data.objects.find(object => object.owner === perspective() + 12 && object.sub === 0 && object.selectable);
           if (own) { stage.dataset.ownX = String(Math.round((own.centerX - camera.current.x) * camera.current.zoom / 1000)); stage.dataset.ownY = String(Math.round((own.centerY - camera.current.y) * camera.current.zoom / 1000)); }
 
           if (placing.current) {
@@ -538,10 +543,12 @@ export function Board(props: BoardProps<NetworkView>) {
             if (best >= 0) { stage.dataset.legalX = String(Math.round(((data.map.x + best % data.map.width) * 24 + 12 - camera.current.x) * camera.current.zoom / 1000)); stage.dataset.legalY = String(Math.round(((data.map.y + Math.floor(best / data.map.width)) * 24 + 12 - camera.current.y) * camera.current.zoom / 1000)); }
             if (shroudBest >= 0) { stage.dataset.shroudLegalX = String(Math.round(((data.map.x + shroudBest % data.map.width) * 24 + 12 - camera.current.x) * camera.current.zoom / 1000)); stage.dataset.shroudLegalY = String(Math.round(((data.map.y + Math.floor(shroudBest / data.map.width)) * 24 + 12 - camera.current.y) * camera.current.zoom / 1000)); }
             else { delete stage.dataset.shroudLegalX; delete stage.dataset.shroudLegalY; }
+          } else {
+            delete stage.dataset.legalX; delete stage.dataset.legalY; delete stage.dataset.shroudLegalX; delete stage.dataset.shroudLegalY;
           }
           stage.dataset.frame = String(data.frame); stage.dataset.zoom = String(camera.current.zoom); stage.dataset.cameraX = String(camera.current.x); stage.dataset.cameraY = String(camera.current.y);
           if (inputAt.current !== undefined) { performance.measure('redalert-input-to-pixel', { start: inputAt.current, end: performance.now() }); inputAt.current = undefined; }
-          if (!readyRef.current && Math.round(rect.width) > 0 && Math.round(rect.height) > 0) { readyRef.current = true; setReady(true); latest.current.onReady?.(); }
+          if (!readyRef.current && width > 0 && height > 0) { readyRef.current = true; setReady(true); latest.current.onReady?.(); }
         }
       } catch (failure) { if (failure instanceof ResyncRequired) recoverRef.current(); const message = failure instanceof Error ? failure.message : '战场绘制失败'; setError(message); if (!readyRef.current) latest.current.onLoadError?.(message); }
       frame = requestAnimationFrame(tick);
@@ -647,7 +654,7 @@ export function Board(props: BoardProps<NetworkView>) {
   const selected = view?.objects.filter(object => object.owner === props.room.you + 12 && object.selected && object.sub === 0) ?? [];
   const items = view?.buildables.flatMap(item => { const confirmed = client.current?.authoritativeView.buildables.find(value => value.buildableType === item.buildableType && value.id === item.id); if (!confirmed) return []; return [item.completed && !confirmed.completed ? { ...item, completed: false, constructing: true, progress: 999 } : item]; }) ?? [];
   const uiScale = touchInput || dimensions.width < 640 ? 1000 : Math.max(1000, Math.min(2000, Math.floor((dimensions.height - 20) * 1000 / 400), Math.floor((dimensions.width - 160) * 1000 / 480)));
-  const compactTouch = touchInput && dimensions.width < 640;
+  const compactTouch = dimensions.width < 640;
   const boardStyle = { '--ra-ui-scale': uiScale / 1000, '--ra-sidebar-width': sidebar && !compactTouch ? `${160 * uiScale / 1000}px` : '0px', '--ra-tab-height': `${(touchInput ? 44 : 16) * uiScale / 1000}px` } as CSSProperties;
 
   const hotkey = (action: string) => keyLabel(keyBindings[action] ?? DEFAULT_KEYS[action] ?? '');

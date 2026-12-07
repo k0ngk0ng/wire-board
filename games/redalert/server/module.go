@@ -784,8 +784,11 @@ func (a adapter) stream(match gameapi.Match, seat int, cursor string) (gameapi.S
 		if unchangedMetadata && !hasOwnCommand && s.Frame-frame < s.TickRate/5 {
 			return gameapi.StreamViewResult{Unchanged: true, Cursor: cursor}, nil
 		}
-		if len(previous) == 7 && frame >= s.DigestFrame {
-			view.Digest, view.DigestFrame = "", 0
+		if len(previous) == 7 {
+			digestReady := s.DigestFrame > 0 && s.Frame-s.DigestFrame >= s.TickRate/5
+			if !digestReady || frame >= s.DigestFrame+s.TickRate/5 {
+				view.Digest, view.DigestFrame = "", 0
+			}
 		}
 	}
 	if seat < 0 {
@@ -894,10 +897,12 @@ func (a adapter) timer(c gameapi.Context, match gameapi.Match) (gameapi.Match, e
 			}
 			s.Queues[seat] = queue[consumed:]
 			cadence := botCadence
+			stagger := seat * 4
 			if s.TickRate >= 60 && !s.Bots[seat].Pending && len(s.Bots[seat].Group) == 0 {
-				cadence = botCadence * 2
+				cadence = 30
+				stagger = seat * 6
 			}
-			if automated && (s.Frame+seat*4)%cadence == 0 && s.Frame >= s.Bots[seat].NextFrame {
+			if automated && (s.Frame+stagger)%cadence == 0 && s.Frame >= s.Bots[seat].NextFrame {
 				view, err := world.ControlView(ctx, seat)
 				if err != nil {
 					return match, err

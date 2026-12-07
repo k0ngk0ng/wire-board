@@ -16,7 +16,7 @@
     },
     {
       "path": "games/redalert/build/runtime-manifest.json",
-      "sha256": "60400900906e2bf9d682080b9863f0823c60325d33f12733c3970b0b9302b21f"
+      "sha256": "c548f047930dfef61b65f053a81235c3fae5e297545dca38acd05f649b18e735"
     },
     {
       "path": "games/redalert/native/world-assets.cpp",
@@ -24,7 +24,7 @@
     },
     {
       "path": "games/redalert/native/world-bridge.cpp",
-      "sha256": "a1176d7ff9e02b54bca5a2982d42b5438ba5a0012b3d657acbb2d50b31c3a3a6"
+      "sha256": "2e79aefc919e37494bc61834c0a92f4260496e993da7b8998700d8cc333f1c12"
     },
     {
       "path": "games/redalert/native/world-compat.h",

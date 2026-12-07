@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "sourceCommit": "9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a",
-  "resourceID": "ffd9a4880744e9d728d0d5ea112884b37a1eaa730c5659f77390be32be9b60f4",
+  "resourceID": "e8c8cf85e1116df76de26743695e9dbed3f165c78e63d2c70039b5727d69f7c7",
   "files": {
     "audio": {
       "file": "redalert/5b9bb75900e59ed7765fbcffc9a5d92b57798c1af9bfc20b897df7069c81627b/audio.zip",
@@ -10,21 +10,21 @@
       "mime": "application/zip"
     },
     "core": {
-      "file": "redalert/b3b2c15e453ef227c1ab7b44fc3e7af8a96fdb1e54a81049c2e2cf2c252c4196/core.wasm",
-      "bytes": 2511961,
-      "sha256": "b3b2c15e453ef227c1ab7b44fc3e7af8a96fdb1e54a81049c2e2cf2c252c4196",
+      "file": "redalert/ee18bd904959b37cdb7055eac9c9cdbe7282a7d9a512a012e291b32bdf893a9c/core.wasm",
+      "bytes": 2535329,
+      "sha256": "ee18bd904959b37cdb7055eac9c9cdbe7282a7d9a512a012e291b32bdf893a9c",
       "mime": "application/wasm"
     },
     "rules": {
-      "file": "redalert/856d997a71fcb70f21237f87e021b67c747822eafcc4e59843b6789a6a45b49b/rules.zip",
-      "bytes": 104957,
-      "sha256": "856d997a71fcb70f21237f87e021b67c747822eafcc4e59843b6789a6a45b49b",
+      "file": "redalert/a75aa1a44deee0a9c69e1e065a5ccbf62747f29e6b10358e096dd536c3315361/rules.zip",
+      "bytes": 163962,
+      "sha256": "a75aa1a44deee0a9c69e1e065a5ccbf62747f29e6b10358e096dd536c3315361",
       "mime": "application/zip"
     },
     "art": {
-      "file": "redalert/aa2ab08812d117b93c296f4b09acd471795e7821581dd4ead3c1bb221be0e42b/art.zip",
-      "bytes": 3409376,
-      "sha256": "aa2ab08812d117b93c296f4b09acd471795e7821581dd4ead3c1bb221be0e42b",
+      "file": "redalert/7fcc1273a2144c34caed9b01c4793287e0764317cd036a62724c0463319e9d1a/art.zip",
+      "bytes": 3483247,
+      "sha256": "7fcc1273a2144c34caed9b01c4793287e0764317cd036a62724c0463319e9d1a",
       "mime": "application/zip"
     },
     "codec": {

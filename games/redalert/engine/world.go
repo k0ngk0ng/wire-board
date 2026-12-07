@@ -151,8 +151,25 @@ func (w *World) call(ctx context.Context, name string, args ...uint64) ([]uint64
 	if w.closed || w.module == nil || w.module.ExportedFunction(name) == nil {
 		return nil, fmt.Errorf("redalert world export missing: %s", name)
 	}
+	if err := ctx.Err(); err != nil {
+		w.reusable = false
+		return nil, err
+	}
 	w.host.now = w.now
-	values, err := w.module.ExportedFunction(name).Call(ctx, args...)
+	var stop func() bool
+	if ctx.Done() != nil {
+		module := w.module
+		stop = context.AfterFunc(ctx, func() {
+			module.Close(context.Background())
+		})
+	}
+	values, err := w.module.ExportedFunction(name).Call(context.Background(), args...)
+	if stop != nil && !stop() {
+		w.reusable = false
+		if err == nil && ctx.Err() != nil {
+			err = ctx.Err()
+		}
+	}
 	if err != nil {
 		w.reusable = false
 	}

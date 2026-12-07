@@ -66,7 +66,7 @@ def main():
         rules = OUTPUT / 'rules'
         rules.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive / 'rules.zip') as package:
-            expected_rules = sorted(['LOCAL.MIX', 'EIGHT.MPR', 'PATHBYND.MPR', 'CENTRAL.MPR', 'OREGARDN.MPR', 'NEARFAR.MPR', 'OPENWAR.MPR', 'DESOLATE.MPR', 'NORTHNW.MPR'])
+            expected_rules = sorted(['LOCAL.MIX', 'EIGHT.MPR', 'PATHBYND.MPR', 'CENTRAL.MPR', 'OREGARDN.MPR', 'NEARFAR.MPR', 'OPENWAR.MPR', 'DESOLATE.MPR', 'NORTHNW.MPR', 'SUPORE.MPR', 'ARENAVAL.MPR', 'BRIDGEHD.MPR', 'COMBATZN.MPR', 'THEBERG.MPR', 'WATCHSTP.MPR'])
             if sorted(package.namelist()) != expected_rules:
                 raise ValueError('unexpected redalert CI rules')
             for name in package.namelist():
@@ -92,7 +92,7 @@ def main():
             run(['go', 'test', '-json', '-count=1', '-timeout=10m', './games/redalert/engine', '-run', zipped], {'REDALERT_WORLD_ASSETS': str(archive)})
             run(['go', 'test', '-json', '-count=1', '-timeout=3m', './games/redalert/server', './internal/production', './internal/server', '-run', '^Test(?:ProductionBundleIdentityAndLifecycleE2E|RedalertProductionRegistryLifecycleE2E|RedalertUnfilledRoomStartE2E|RedalertAuthenticatedEightSeatStreamE2E|RedalertEightSeatNetworkBudgetE2E|RedalertOneVsThreeStreamEfficiencyE2E|RedalertConcurrentRoomsWithSlowSeatE2E|ModuleDefaultFullscreenPreservesAdminChoiceE2E|RealtimePrivateClockPreservesCommandCursorE2E|TeamResultBoundaries)'])
             run(['go', 'test', '-race', '-json', '-count=1', '-timeout=5m', './internal/server', '-run', '^Test(?:RedalertAuthenticatedEightSeatStreamE2E|RealtimePrivateClockPreservesCommandCursorE2E)$'])
-            for name in ['lockstep', 'prediction', 'audio_runtime', 'special_replay', 'observation_runtime']:
+            for name in ['lockstep', 'prediction', 'client_perf_and_art', 'audio_runtime', 'special_replay', 'observation_runtime']:
                 run(['node', 'games/redalert/tests/' + name + '_e2e_test.mjs'])
             def complete_game(case):
                 players, teams = case

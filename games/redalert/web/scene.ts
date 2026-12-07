@@ -1,4 +1,4 @@
-import { indexedRGBA, type GameAssets, type MapLayout } from './assets.ts';
+import { indexedRGBA, type GameAssets, type MapLayout, type Shape } from './assets.ts';
 import type { WorldObject, WorldView } from './runtime.ts';
 import { radarGeometry, radarPoint } from './radar';
 import { decodeCursor } from './cursors';
@@ -12,6 +12,43 @@ export type CursorSprite = { canvas: HTMLCanvasElement; width: number; height: n
 type Surface = HTMLCanvasElement | OffscreenCanvas;
 type Painter = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 const colors = ['#e7c447', '#73a8e6', '#c95955', '#7dbb69', '#df9657', '#83c6c0', '#bd8bca', '#baad96'];
+const SKIP_ASSETS = new Set(['ACK', 'INVISIBLE', 'NONE']);
+const ASSET_ALIASES: Record<string, string> = {
+  OREMINE: 'MINE',
+  C2: 'C1',
+  C3: 'C2',
+  C4: 'C2',
+  C5: 'C2',
+  C6: 'C1',
+  C7: 'C1',
+  C8: 'C1',
+  C9: 'C1',
+  C10: 'C1',
+  FACF: 'FACT',
+  WEAF: 'WEAP',
+  DOMF: 'DOME',
+  SYRF: 'SYRD',
+  SPEF: 'SPEN',
+  FACFMAKE: 'FACTMAKE',
+  WEAFMAKE: 'WEAPMAKE',
+  DOMFMAKE: 'DOMEMAKE',
+  SYRFMAKE: 'SYRDMAKE',
+  SPEFMAKE: 'SPENMAKE',
+  AAMISSILE: 'MISSILE',
+  TORPEDO: 'MISSILE',
+  BALLISTIC: '120MM',
+  CANNON: '120MM',
+  CATAPULT: 'BOMB',
+  LOBBED: 'BOMB',
+  FIREBALL: 'FB1',
+  FROG: 'V2',
+  GPSSATELLITE: 'SPUTNIK',
+  HEATSEEKER: 'DRAGON',
+  LASERGUIDED: 'DRAGON',
+  LEAPDOG: 'DOGBULLT',
+  NUKEDOWN: 'ATOMICDN',
+  NUKEUP: 'ATOMICUP',
+};
 
 function surface(width: number, height: number): Surface {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
@@ -31,6 +68,7 @@ export class Scene {
   private images = new Map<string, { canvas: Surface; bytes: number }>();
   private imageBytes = 0;
   private miniFrame = -1;
+  private minimapBase: Surface;
   private minimap: Surface;
   private cursorSprites = new Map<number, CursorSprite>();
   private sortedView?: WorldView;
@@ -45,6 +83,7 @@ export class Scene {
     this.remaps = snow ? assets.snowRemaps : assets.remaps;
     this.theaterExt = snow ? '.SNO' : '.TEM';
     this.map = surface(layout.width * 24, layout.height * 24);
+    this.minimapBase = surface(layout.width * 2, layout.height * 2);
     this.minimap = surface(layout.width * 2, layout.height * 2);
     const ctx = this.map.getContext('2d') as Painter;
     if (!ctx) throw new Error('无法创建红警战场画布');
@@ -54,12 +93,20 @@ export class Scene {
       const name = label.toUpperCase().replace(/_I\d+\.TGA$/, this.theaterExt).replace(/\.TGA$/, this.theaterExt);
       ctx.drawImage(this.image(name, frame), index % layout.width * 24, Math.floor(index / layout.width) * 24);
     }
+    this.images.clear();
+    this.imageBytes = 0;
+    const miniCtx = this.minimapBase.getContext('2d') as Painter;
+    miniCtx.imageSmoothingEnabled = false;
+    miniCtx.drawImage(this.map, 0, 0, this.minimapBase.width, this.minimapBase.height);
   }
 
   image(name: string, frame = 0, color = -1, shadow = false): Surface {
     const key = `${name}:${frame}:${color}:${shadow ? 1 : 0}`;
     const cached = this.images.get(key);
-    if (cached) { this.images.delete(key); this.images.set(key, cached); return cached.canvas; }
+    if (cached) {
+      if (this.images.size > 2048) { this.images.delete(key); this.images.set(key, cached); }
+      return cached.canvas;
+    }
     const shape = this.assets.shapes.get(name);
     if (!shape || frame < 0 || frame >= shape.frames) throw new Error(`红警图形不完整：${name} / ${frame}`);
     const canvas = surface(shape.width, shape.height);
@@ -69,7 +116,7 @@ export class Scene {
     ctx.putImageData(new ImageData(rgba, shape.width, shape.height), 0, 0);
     this.images.set(key, { canvas, bytes: rgba.length });
     this.imageBytes += rgba.length;
-    while (this.imageBytes > 33554432 || this.images.size > 512) {
+    while (this.imageBytes > 67108864 || this.images.size > 4096) {
       const oldest = this.images.entries().next().value;
       if (!oldest) break;
       this.images.delete(oldest[0]);
@@ -78,15 +125,22 @@ export class Scene {
     return canvas;
   }
 
-  sprite(object: WorldObject) {
+  private resolveSprite(object: WorldObject): { name: string; shape?: Shape; color: number; shadow: boolean } | undefined {
     const theater = object.type === 5 || object.type === 8 || object.type === 9;
     const source = object.asset.toUpperCase().replace(/\.(SHP|TEM|SNO|TGA)$/, '');
-    const base = source === 'OREMINE' ? 'MINE' : source;
+    if (SKIP_ASSETS.has(source)) return undefined;
+    const base = ASSET_ALIASES[source] ?? source;
     const preferred = base + (theater ? this.theaterExt : '.SHP');
     const alternate = base + (theater ? '.SHP' : this.theaterExt);
     const name = this.assets.shapes.has(preferred) ? preferred : alternate;
     const color = object.owner >= 12 && object.owner <= 19 && object.color >= 0 && object.color < 8 ? object.color : -1;
-    return this.image(name, object.frame, color, object.sub > 0 && (object.flags & 768) === 768);
+    return { name, shape: this.assets.shapes.get(name), color, shadow: object.sub > 0 && (object.flags & 768) === 768 };
+  }
+
+  sprite(object: WorldObject) {
+    const resolved = this.resolveSprite(object);
+    if (!resolved) throw new Error(`红警图形不完整：${object.asset} / ${object.frame}`);
+    return this.image(resolved.name, object.frame, resolved.color, resolved.shadow);
   }
 
   cursorFrame(mode: string, valid: boolean, now: number, edgeFrame = 0) {
@@ -136,9 +190,9 @@ export class Scene {
     return undefined;
   }
 
-  draw(canvas: HTMLCanvasElement, view: WorldView, camera: Camera, now: number, box?: DragBox, marker?: OrderMarker, placement?: { x: number; y: number; cells: number[]; legal: boolean }) {
-    const rect = canvas.getBoundingClientRect();
-    const width = Math.max(1, Math.round(rect.width)), height = Math.max(1, Math.round(rect.height));
+  draw(canvas: HTMLCanvasElement, view: WorldView, camera: Camera, now: number, box?: DragBox, marker?: OrderMarker, placement?: { x: number; y: number; cells: number[]; legal: boolean }, stageWidth?: number, stageHeight?: number) {
+    const rect = stageWidth !== undefined && stageHeight !== undefined ? undefined : canvas.getBoundingClientRect();
+    const width = Math.max(1, Math.round(stageWidth ?? rect!.width)), height = Math.max(1, Math.round(stageHeight ?? rect!.height));
     const dpr = Math.min(2, Math.max(1, Math.ceil(devicePixelRatio)));
     if (canvas.width !== width * dpr || canvas.height !== height * dpr) { canvas.width = width * dpr; canvas.height = height * dpr; }
     const ctx = canvas.getContext('2d', { alpha: false })!;
@@ -148,21 +202,39 @@ export class Scene {
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, -camera.x * dpr * scale, -camera.y * dpr * scale);
-    ctx.drawImage(this.map, view.map.x * 24, view.map.y * 24);
+    const viewRight = camera.x + Math.ceil(width / scale), viewBottom = camera.y + Math.ceil(height / scale);
+    const mapOriginX = view.map.x * 24, mapOriginY = view.map.y * 24;
+    const sx = Math.max(0, Math.floor(camera.x) - mapOriginX);
+    const sy = Math.max(0, Math.floor(camera.y) - mapOriginY);
+    const sx2 = Math.min(this.map.width, Math.ceil(viewRight) - mapOriginX);
+    const sy2 = Math.min(this.map.height, Math.ceil(viewBottom) - mapOriginY);
+    if (sx2 > sx && sy2 > sy) ctx.drawImage(this.map, sx, sy, sx2 - sx, sy2 - sy, mapOriginX + sx, mapOriginY + sy, sx2 - sx, sy2 - sy);
     if (this.sortedView !== view) {
       this.sortedObjects = [...view.objects].sort((left, right) => left.sort - right.sort);
       this.sortedView = view;
     }
     let warning: string | undefined;
-    const viewRight = camera.x + Math.ceil(width / scale), viewBottom = camera.y + Math.ceil(height / scale);
     for (const object of this.sortedObjects) {
       if (!object.asset || object.width === 0 || object.height === 0) continue;
+      const resolved = this.resolveSprite(object);
+      if (!resolved) continue;
+      const shape = resolved.shape;
+      if (!shape || object.frame < 0 || object.frame >= shape.frames) {
+        const centered = (object.flags & 32) !== 0;
+        const fx = object.x - (centered ? object.width / 2 : 0);
+        const fy = object.y - (centered ? object.height / 2 : 0);
+        if (Math.round(fx + object.width) >= camera.x && Math.round(fy + object.height) >= camera.y && Math.round(fx) <= viewRight && Math.round(fy) <= viewBottom) {
+          warning ??= `红警图形不完整：${resolved.name} / ${object.frame}`;
+        }
+        continue;
+      }
+      const centered = (object.flags & 32) !== 0;
+      const x = object.x - (centered ? shape.width / 2 : 0);
+      const y = object.y - (centered ? shape.height / 2 : 0);
+      if (Math.round(x + shape.width) < camera.x || Math.round(y + shape.height) < camera.y || Math.round(x) > viewRight || Math.round(y) > viewBottom) continue;
       let image: Surface;
-      try { image = this.sprite(object); }
+      try { image = this.image(resolved.name, object.frame, resolved.color, resolved.shadow); }
       catch (failure) { warning ??= failure instanceof Error ? failure.message : '红警图像绘制失败'; continue; }
-      const x = object.x - ((object.flags & 32) !== 0 ? image.width / 2 : 0);
-      const y = object.y - ((object.flags & 32) !== 0 ? image.height / 2 : 0);
-      if (Math.round(x + image.width) < camera.x || Math.round(y + image.height) < camera.y || Math.round(x) > viewRight || Math.round(y) > viewBottom) continue;
       ctx.drawImage(image, Math.round(x), Math.round(y));
       if (object.sub === 0 && object.maxStrength > 0 && (object.selected || object.strength < object.maxStrength)) {
         const size = Math.max(18, object.width - 4);
@@ -221,10 +293,10 @@ export class Scene {
 
   drawMinimap(canvas: HTMLCanvasElement, view: WorldView, camera: Camera, width: number, height: number, zoom = 1) {
     const layout = this.layout;
-    if (this.miniFrame !== view.frame) {
+    if (this.miniFrame < 0 || view.frame < this.miniFrame || view.frame - this.miniFrame >= 6) {
       const ctx = this.minimap.getContext('2d') as Painter;
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(this.map, 0, 0, this.minimap.width, this.minimap.height);
+      ctx.drawImage(this.minimapBase, 0, 0);
       for (const [code, fill] of [['0', '#050a05'], ['1', '#050a0599']] as const) {
         ctx.fillStyle = fill;
         for (let y = 0; y < view.map.height; y++) {

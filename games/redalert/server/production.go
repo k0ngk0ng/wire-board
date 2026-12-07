@@ -16,9 +16,9 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
 
-const productionCoreSHA256 = "b3b2c15e453ef227c1ab7b44fc3e7af8a96fdb1e54a81049c2e2cf2c252c4196"
-const productionRulesSHA256 = "856d997a71fcb70f21237f87e021b67c747822eafcc4e59843b6789a6a45b49b"
-const productionResourceID = "ffd9a4880744e9d728d0d5ea112884b37a1eaa730c5659f77390be32be9b60f4"
+const productionCoreSHA256 = "ee18bd904959b37cdb7055eac9c9cdbe7282a7d9a512a012e291b32bdf893a9c"
+const productionRulesSHA256 = "a75aa1a44deee0a9c69e1e065a5ccbf62747f29e6b10358e096dd536c3315361"
+const productionResourceID = "e8c8cf85e1116df76de26743695e9dbed3f165c78e63d2c70039b5727d69f7c7"
 const productionSourceCommit = "9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a"
 
 type productionFile struct {

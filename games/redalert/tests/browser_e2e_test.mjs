@@ -278,6 +278,10 @@ try {
   assert.deepEqual(mobile.smallControls, [], 'original controls lack mobile touch targets');
   assert.ok(mobile.ownX >= 0 && mobile.ownX <= mobile.stageWidth && mobile.ownY >= 0 && mobile.ownY <= mobile.stageHeight, 'viewport resize loses the current battle area');
   browser(['screenshot', resolve(output, 'mobile.png')]);
+  if (evaluate(`!!document.querySelector('[aria-label="收起生产面板"]')`)) {
+    browser(['find', 'role', 'button', 'click', '--name', '收起生产面板']);
+    browser(['wait', '[aria-label="展开生产面板"]']);
+  }
   evaluate(`window.redalertTouchEvents=[];for(const name of ['pointerdown','pointerup','pointercancel','contextmenu','selectstart'])document.querySelector('[data-redalert-board]').addEventListener(name,event=>window.redalertTouchEvents.push({type:event.type,pointerType:event.pointerType,trusted:event.isTrusted}));performance.clearMeasures('redalert-input-to-pixel');`);
   const stream = browser(['stream', 'status']);
   const socket = new WebSocket(`ws://127.0.0.1:${stream.port}/?pacing=ack&maxFps=1`);

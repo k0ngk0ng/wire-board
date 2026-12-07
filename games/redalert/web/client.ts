@@ -68,8 +68,10 @@ export class LocalClient {
   authoritativeCRC: number;
   authoritativeView: WorldView;
   error?: Error;
-  private baseline: MemorySnapshot;
+  private baseline?: MemorySnapshot;
+  private baselineSaved = false;
   private cleanPredicted = true;
+  private remoteBuffered = false;
   private rollbacks = 0;
   private selected: [number, number][] = [];
   private pending: Pending[] = [];
@@ -93,13 +95,12 @@ export class LocalClient {
     this.authoritativeCRC = world.crc();
     this.authoritativeView = world.view(seat);
     this.current = this.authoritativeView;
-    this.baseline = world.saveMemory();
     this.changed = changed;
     this.send = send;
     this.checksums.set(world.frame, this.authoritativeCRC);
   }
 
-  resetClock(now = performance.now()) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
+  resetClock(now = performance.now()) { this.anchorAt = Math.floor(now); this.anchorFrame = Math.min(this.world.frame, this.confirmedFrame); }
 
   get pendingCount() { return this.pending.length; }
   get rollbackCount() { return this.rollbacks; }
@@ -108,12 +109,52 @@ export class LocalClient {
 
   select(units: [number, number][]) {
     if (units.length > 64) throw new Error('最多选择 64 个单位');
-    const owned = this.current.objects.filter(object => object.owner === this.seat + 12 && object.selectable && object.sub === 0);
-    if (units.some(([type, id]) => !owned.some(object => object.type === type && object.id === id))) throw new Error('无法选择该单位');
+    const owned = new Set<number>();
+    for (const object of this.current.objects) {
+      if (object.owner === this.seat + 12 && object.selectable && object.sub === 0) owned.add(object.type * 65536 + object.id);
+    }
+    if (units.some(([type, id]) => !owned.has(type * 65536 + id))) throw new Error('无法选择该单位');
     this.selected = units.map(unit => [...unit] as [number, number]);
+    const picked = new Set(units.map(([type, id]) => type * 65536 + id));
     for (let index = 0; index < units.length; index++) this.world.action(this.seat, { kind: index === 0 ? 'select' : 'selectAdd', objectType: units[index][0], id: units[index][1] });
-    this.current = { ...this.current, objects: this.current.objects.map(object => ({ ...object, selected: object.owner === this.seat + 12 && this.selected.some(([type, id]) => object.type === type && object.id === id) })) };
+    this.current = { ...this.current, objects: this.current.objects.map(object => ({ ...object, selected: object.owner === this.seat + 12 && picked.has(object.type * 65536 + object.id) })) };
     this.changed(this.current);
+  }
+
+  private ensureBaseline() {
+    if (!this.baselineSaved || !this.baseline || this.baseline.frame !== this.world.frame) {
+      this.baseline = this.world.saveMemory(this.baseline);
+      this.baselineSaved = true;
+    }
+  }
+
+  private pruneOperationsAndChecksums(floorFrame: number) {
+    for (const [key, operation] of this.operations) if (operation.frame <= floorFrame) this.operations.delete(key);
+    for (const frame of this.checksums.keys()) if (frame < this.confirmedFrame - 180) this.checksums.delete(frame);
+  }
+
+  private advanceConfirmedTo(target: number, digestFrame = -1) {
+    if (this.world.frame >= target) return;
+    const queued: Operation[] = [];
+    for (const operation of this.operations.values()) {
+      if (operation.frame > this.world.frame && operation.frame <= target) queued.push(operation);
+    }
+    if (queued.length > 1) queued.sort((left, right) => left.frame - right.frame || left.actor - right.actor || left.sequence - right.sequence);
+    let next = 0;
+    for (let frame = this.world.frame + 1; frame <= target; frame++) {
+      while (next < queued.length && queued[next].frame < frame) next++;
+      while (next < queued.length && queued[next].frame === frame) {
+        const command = queued[next++];
+        this.world.action(command.actor, command.action);
+      }
+      if (!this.world.advance()) break;
+      if (frame % this.tickRate === 0 || frame === digestFrame) {
+        const crc = this.world.crc();
+        this.checksums.set(frame, crc);
+        if (frame === digestFrame) this.authoritativeCRC = crc;
+      }
+    }
+    this.pruneOperationsAndChecksums(this.world.frame);
   }
 
   submit(action: WorldAction, now = performance.now()) {
@@ -123,11 +164,15 @@ export class LocalClient {
     const operation = { ...action };
     if (['command', 'stop', 'guard', 'scatter', 'forceAttack', 'forceMove'].includes(operation.kind) && !operation.units?.length) operation.units = this.selectedUnits;
     if (['command', 'stop', 'guard', 'scatter', 'forceAttack', 'forceMove'].includes(operation.kind) && !operation.units?.length) throw new Error('请先选择单位');
+    if (this.world.frame < this.confirmedFrame) this.advanceConfirmedTo(this.confirmedFrame);
+    if (this.world.frame === this.confirmedFrame) this.ensureBaseline();
     this.cleanPredicted = false;
     this.world.action(this.seat, operation);
     const input = { epoch: this.epoch, sequence: ++this.sequence, action: operation };
     this.pending.push({ ...input, frame: this.world.frame + 1, applied: true });
     if (this.world.frame < this.confirmedFrame + this.predictionFrames) this.world.advance();
+    this.anchorAt = Math.floor(now);
+    this.anchorFrame = this.world.frame;
     this.publish();
     void this.send(input).catch(error => { this.error = new ResyncRequired(error instanceof Error ? error.message : '操作发送失败'); });
     this.step(now);
@@ -141,65 +186,91 @@ export class LocalClient {
     this.sequence = Math.max(this.sequence, view.r);
     const tickRate = view.t ?? this.tickRate;
     if (tickRate !== 15 && tickRate !== 60) throw new ResyncRequired('红警规则时钟无效');
-    if (tickRate !== this.tickRate) { this.tickRate = tickRate; this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
+    if (tickRate !== this.tickRate) { this.tickRate = tickRate; this.anchorAt = Math.floor(now); this.anchorFrame = Math.min(this.world.frame, this.confirmedFrame); }
     if (view.f < this.confirmedFrame) return;
     if (view.f - this.confirmedFrame > 180) throw new ResyncRequired('红警操作记录需要恢复');
+    if (view.h && (view.hf === undefined || !/^[a-f0-9]{8}$/.test(view.h) || !Number.isSafeInteger(view.hf))) throw new ResyncRequired('红警校验摘要无效');
+    const previousConfirmed = this.confirmedFrame;
+    let firstNewOp = Number.MAX_SAFE_INTEGER;
     for (const row of view.c ?? []) {
       const command = decodeOperation(row);
       if (command.frame > view.f) throw new ResyncRequired('红警操作位于未来确认帧');
-      if (command.frame > this.confirmedFrame) this.operations.set(`${command.frame}:${command.actor}:${command.sequence}`, command);
+      if (command.actor !== this.seat) this.remoteBuffered = true;
+      if (command.frame > previousConfirmed) {
+        this.operations.set(`${command.frame}:${command.actor}:${command.sequence}`, command);
+        if (command.frame < firstNewOp) firstNewOp = command.frame;
+      }
     }
     if (this.operations.size > 2048) throw new ResyncRequired('红警操作队列超出范围');
     const accepted = Math.max(view.s, view.x ?? 0);
     const pending = this.pending.filter(input => input.sequence > accepted);
     const changed = pending.length !== this.pending.length;
     this.pending = pending;
-    if (view.f > this.confirmedFrame || changed) {
-      let hasOperations = false;
-      for (const operation of this.operations.values()) {
-        if (operation.frame > this.confirmedFrame && operation.frame <= view.f) { hasOperations = true; break; }
-      }
-      const fastClean = !changed && !hasOperations && !view.h && this.cleanPredicted && this.pending.length === 0 && this.world.frame >= view.f && view.f - this.baseline.frame <= 30 && this.checksums.has(view.f);
-      if (fastClean) {
+    const digestTarget = view.h && view.hf !== undefined ? view.hf : -1;
+    if (view.f > previousConfirmed || changed) {
+      const hasOperations = firstNewOp <= view.f;
+      const speculated = this.world.frame > previousConfirmed;
+      if (!speculated && !changed && this.pending.length === 0) {
         this.confirmedFrame = view.f;
-        this.authoritativeCRC = this.checksums.get(view.f)!;
-        this.authoritativeView = this.current;
-        for (const frame of this.checksums.keys()) if (frame < view.f - 180) this.checksums.delete(frame);
-        const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
-        const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
-        if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
-      } else {
-        const displayed = this.world.frame;
-        if (this.world.frame !== this.baseline.frame) { this.world.restoreMemory(this.baseline); this.rollbacks++; }
-        const operations = [...this.operations.values()].sort((left, right) => left.frame - right.frame || left.actor - right.actor || left.sequence - right.sequence);
-        let next = 0;
-        for (let frame = this.baseline.frame + 1; frame <= view.f; frame++) {
-          while (next < operations.length && operations[next].frame < frame) next++;
-          while (next < operations.length && operations[next].frame === frame) {
-            const command = operations[next++];
-            this.world.action(command.actor, command.action);
-          }
-          this.world.advance();
-          this.checksums.set(frame, this.world.crc());
+        this.cleanPredicted = true;
+        this.baselineSaved = false;
+        if (digestTarget >= 0) {
+          if (this.world.frame < digestTarget) this.advanceConfirmedTo(digestTarget, digestTarget);
+          this.authoritativeCRC = this.checksums.get(digestTarget) ?? this.world.crc();
+          this.authoritativeView = this.world.view(this.seat);
+          this.publish(this.authoritativeView);
+        } else if (this.world.frame < this.confirmedFrame - this.predictionFrames * 2) {
+          this.advanceConfirmedTo(this.confirmedFrame - this.predictionFrames);
+          this.publish();
         }
-        this.confirmedFrame = view.f;
-        this.authoritativeCRC = this.world.crc();
-        this.authoritativeView = this.world.view(this.seat);
-        this.baseline = this.world.saveMemory(this.baseline);
-        this.cleanPredicted = this.pending.length === 0;
-        for (const input of this.pending) { input.applied = false; input.frame = Math.max(input.frame, this.confirmedFrame + 1); }
-        for (const [key, operation] of this.operations) if (operation.frame <= view.f) this.operations.delete(key);
-        for (const frame of this.checksums.keys()) if (frame < view.f - 180) this.checksums.delete(frame);
         const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
         const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
-        if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
-        const target = Math.min(this.confirmedFrame + this.predictionFrames, Math.max(this.confirmedFrame, displayed));
-        this.predictTo(target);
-        this.publish(target === this.confirmedFrame ? this.authoritativeView : undefined);
+        const floor = Math.max(0, this.confirmedFrame - this.predictionFrames);
+        if (phase < floor - 6 || phase > this.confirmedFrame) {
+          this.anchorAt = Math.floor(now);
+          this.anchorFrame = floor;
+        }
+      } else {
+        const fastClean = !changed && !hasOperations && !view.h && this.cleanPredicted && this.pending.length === 0 && this.world.frame >= view.f && this.baselineSaved && this.baseline !== undefined && view.f - this.baseline.frame <= 30;
+        if (fastClean) {
+          this.confirmedFrame = view.f;
+          if (this.checksums.has(view.f)) this.authoritativeCRC = this.checksums.get(view.f)!;
+          this.authoritativeView = this.current;
+          this.pruneOperationsAndChecksums(view.f);
+          const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
+          const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
+          if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
+        } else {
+          const displayed = this.world.frame;
+          if (speculated && this.baselineSaved && this.baseline && this.world.frame !== this.baseline.frame) {
+            this.world.restoreMemory(this.baseline);
+            this.rollbacks++;
+          }
+          this.confirmedFrame = view.f;
+          this.advanceConfirmedTo(view.f, digestTarget);
+          if (digestTarget >= 0) this.authoritativeCRC = this.checksums.get(digestTarget) ?? this.world.crc();
+          else if (view.f % this.tickRate === 0) this.authoritativeCRC = this.checksums.get(view.f) ?? this.world.crc();
+          this.authoritativeView = this.world.view(this.seat);
+          this.cleanPredicted = this.pending.length === 0;
+          this.baselineSaved = false;
+          for (const input of this.pending) { input.applied = false; input.frame = Math.max(input.frame, this.confirmedFrame + 1); }
+          const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
+          const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
+          if (this.pending.length === 0 && this.remoteBuffered) {
+            this.anchorAt = Math.floor(now);
+            this.anchorFrame = Math.max(0, this.confirmedFrame - this.predictionFrames);
+            this.publish(this.authoritativeView);
+          } else {
+            if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
+            const minSpeculative = this.pending.length > 0 ? this.confirmedFrame + 1 : this.confirmedFrame;
+            const target = Math.min(this.confirmedFrame + this.predictionFrames, Math.max(minSpeculative, displayed));
+            if (target > this.confirmedFrame) this.predictTo(target);
+            this.publish(target === this.confirmedFrame ? this.authoritativeView : undefined);
+          }
+        }
       }
     }
     if (view.h && view.hf !== undefined) {
-      if (!/^[a-f0-9]{8}$/.test(view.h) || !Number.isSafeInteger(view.hf)) throw new ResyncRequired('红警校验摘要无效');
       const crc = this.checksums.get(view.hf);
       if (crc !== undefined && crc !== Number.parseInt(view.h, 16)) throw new ResyncRequired('红警规则失步，需要恢复');
     }
@@ -209,25 +280,45 @@ export class LocalClient {
   step(now = performance.now()) {
     if (this.error) throw this.error;
     const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
-    const target = Math.min(this.confirmedFrame + this.predictionFrames, Math.max(this.confirmedFrame, this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000)));
-    if (this.world.frame < target) { this.predictTo(target); this.publish(); }
+    const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
+    const maxTarget = this.pending.length === 0 && this.remoteBuffered ? this.confirmedFrame : this.confirmedFrame + this.predictionFrames;
+    const minTarget = this.pending.length > 0 ? this.confirmedFrame + 1 : this.remoteBuffered ? Math.max(this.world.frame, this.confirmedFrame - this.predictionFrames) : this.confirmedFrame;
+    const target = Math.min(maxTarget, Math.max(minTarget, phase));
+    if (this.world.frame >= target) return;
+    if (target <= this.confirmedFrame) {
+      this.advanceConfirmedTo(target);
+      this.publish();
+      return;
+    }
+    if (this.world.frame < this.confirmedFrame) this.advanceConfirmedTo(this.confirmedFrame);
+    this.predictTo(target);
+    this.publish();
   }
 
   private predictTo(target: number) {
+    if (target > this.confirmedFrame && this.world.frame === this.confirmedFrame) this.ensureBaseline();
     while (this.world.frame < target) {
       const frame = this.world.frame + 1;
       for (const input of this.pending) {
         if (!input.applied && input.frame <= frame) { this.cleanPredicted = false; this.world.action(this.seat, input.action); input.applied = true; }
       }
       if (!this.world.advance()) break;
-      if (this.cleanPredicted) this.checksums.set(this.world.frame, this.world.crc());
+      if (this.cleanPredicted && this.world.frame % this.tickRate === 0) this.checksums.set(this.world.frame, this.world.crc());
     }
   }
 
   private publish(view?: WorldView) {
     this.current = view ?? this.world.view(this.seat);
-    this.selected = this.selected.filter(([type, id]) => this.current.objects.some(object => object.type === type && object.id === id && object.owner === this.seat + 12));
-    for (const object of this.current.objects) object.selected = object.owner === this.seat + 12 && this.selected.some(([type, id]) => object.type === type && object.id === id);
+    if (this.world.frame <= this.confirmedFrame) this.authoritativeView = this.current;
+    const own = new Set<number>();
+    for (const object of this.current.objects) {
+      if (object.owner === this.seat + 12) own.add(object.type * 65536 + object.id);
+    }
+    if (this.selected.length > 0) this.selected = this.selected.filter(([type, id]) => own.has(type * 65536 + id));
+    const picked = this.selected.length > 0 ? new Set(this.selected.map(([type, id]) => type * 65536 + id)) : undefined;
+    for (const object of this.current.objects) {
+      object.selected = picked !== undefined && object.owner === this.seat + 12 && picked.has(object.type * 65536 + object.id);
+    }
     this.changed(this.current);
   }
 }
