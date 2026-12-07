@@ -65,27 +65,27 @@ type SyncView struct {
 }
 
 type state struct {
-	TickRate     int               `json:"tickRate,omitempty"`
-	Map          string            `json:"map,omitempty"`
-	Epoch        string            `json:"epoch"`
-	Players      int               `json:"players"`
-	Teams        []int             `json:"teams"`
-	Frame        int               `json:"frame"`
+	TickRate        int               `json:"tickRate,omitempty"`
+	Map             string            `json:"map,omitempty"`
+	Epoch           string            `json:"epoch"`
+	Players         int               `json:"players"`
+	Teams           []int             `json:"teams"`
+	Frame           int               `json:"frame"`
 	Anchor          int64             `json:"anchor"`
 	Checkpoint      json.RawMessage   `json:"checkpoint"`
 	CheckpointFrame int               `json:"checkpointFrame,omitempty"`
 	Received        []int64           `json:"received"`
-	Applied      []int64           `json:"applied"`
-	Rejected     []int64           `json:"rejected"`
-	Queues       [][]queuedInput   `json:"queues"`
-	Bots         []engine.BotState `json:"bots"`
-	Automated    []bool            `json:"automated"`
-	History      []Command         `json:"history"`
-	HistoryFloor int               `json:"historyFloor"`
-	Alive        int               `json:"alive"`
-	Ranks        []int             `json:"ranks"`
-	Digest       string            `json:"digest"`
-	DigestFrame  int               `json:"digestFrame"`
+	Applied         []int64           `json:"applied"`
+	Rejected        []int64           `json:"rejected"`
+	Queues          [][]queuedInput   `json:"queues"`
+	Bots            []engine.BotState `json:"bots"`
+	Automated       []bool            `json:"automated"`
+	History         []Command         `json:"history"`
+	HistoryFloor    int               `json:"historyFloor"`
+	Alive           int               `json:"alive"`
+	Ranks           []int             `json:"ranks"`
+	Digest          string            `json:"digest"`
+	DigestFrame     int               `json:"digestFrame"`
 }
 
 type stateHeader struct {
