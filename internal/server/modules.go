@@ -251,7 +251,7 @@ func moduleViewData(r *Room, match gameapi.Match, data any) map[string]any {
 	if deadline > 0 {
 		deadline += r.ClockOffsetMS
 	}
-	if r.Loading != nil {
+	if r.Loading != nil || r.OfflineAtMS > 0 {
 		actors = []int{}
 		attention = []int{}
 		deadline = 0
@@ -263,6 +263,9 @@ func moduleViewData(r *Room, match gameapi.Match, data any) map[string]any {
 	if match.Paused {
 		view["paused"] = true
 		view["pauseExpiresAt"] = time.Unix(r.LastActive, 0).Add(pausedRoomIdleLimit).UnixMilli()
+	}
+	if r.OfflineAtMS > 0 {
+		view["paused"] = true
 	}
 	return view
 }

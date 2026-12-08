@@ -37,7 +37,7 @@ try:
   b('set','viewport',str(width),'1000');check(f'profile width {width}',js('(()=>{let r=document.querySelector(".modal[aria-label=玩家页面]").getBoundingClientRect();return r.width>='+str(1000 if width==1440 else 280)+'&&document.documentElement.scrollWidth<=innerWidth})()'))
   b('screenshot',str(out/f'profile-{width}.png'))
  b('click','.modal[aria-label=玩家页面] button[aria-label=关闭]');b('set','viewport','1440','1000');b('click','.admin-nav-button');b('wait','.admin-tabs')
- check('menu order',js('[...document.querySelectorAll(".admin-tabs button")].map(e=>e.textContent.trim())')==['用户管理','游戏管理','牌桌管理','许愿管理','操作记录'])
+ check('menu order',js('[...document.querySelectorAll(".admin-tabs button")].map(e=>e.textContent.trim())')==['用户管理','游戏管理','房间管理','许愿管理','操作记录'])
  b('click','.admin-metrics button:nth-child(2)');check('online metric navigation',js('document.querySelector(".admin-tabs [aria-current=page]").textContent.includes("用户管理")&&document.querySelector(".admin-check input").checked'))
  b('uncheck','.admin-check input');b('fill','.admin-search input',peer_name);b('wait','--text',peer_name)
  check('user IP visible',js('document.querySelector(".admin-user-list").textContent.includes("127.0.0.1")'))

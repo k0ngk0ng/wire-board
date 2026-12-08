@@ -120,6 +120,8 @@ type StreamViewResult struct {
 }
 
 type Module struct {
+	PauseWhenOffline      bool                                       `json:"-"`
+	OnAutomationChange    func(Context, Match) (Match, error)        `json:"-"`
 	DefaultAutoFullscreen bool                                       `json:"defaultAutoFullscreen,omitempty"`
 	Controls              *ControllerDefinition                      `json:"-"`
 	SupportsCheckpoint    bool                                       `json:"supportsCheckpoint,omitempty"`
@@ -211,6 +213,9 @@ type Module struct {
 }
 
 func (m Module) Validate() error {
+	if err := m.validateOfflinePolicy(); err != nil {
+		return err
+	}
 	if m.SupportsCheckpoint && (!m.SupportsSave || m.ResumeSaved == nil || m.RestoreCheckpoint == nil || m.MinPlayers != 1 || m.MaxPlayers != 1 || m.RatingPolicy != "") || !m.SupportsCheckpoint && m.RestoreCheckpoint != nil {
 		return errors.New("checkpoint reload requires single-player noncompetitive save support")
 	}

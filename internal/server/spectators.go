@@ -24,11 +24,22 @@ func (s *Server) watching(userID string) *Room {
 	return nil
 }
 
-// Viewing membership is persisted independently of game versions and clocks.
 func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
+	s.watchWithAuthority(w, r, false)
+}
+
+func (s *Server) adminWatch(w http.ResponseWriter, r *http.Request) {
+	s.watchWithAuthority(w, r, true)
+}
+
+func (s *Server) watchWithAuthority(w http.ResponseWriter, r *http.Request, administrative bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	u, ok := s.needUser(w, r)
+	authenticate := s.needUser
+	if administrative {
+		authenticate = s.needAdmin
+	}
+	u, ok := authenticate(w, r)
 	if !ok {
 		return
 	}
@@ -47,6 +58,7 @@ func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
 	index := spectatorIndex(room, u.ID)
 	next := *room
 	next.Spectators = append([]User(nil), room.Spectators...)
+	var previous *Room
 	if req.Leave {
 		if index < 0 {
 			respond(w, 200, map[string]bool{"ok": true})
@@ -54,11 +66,11 @@ func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
 		}
 		next.Spectators = append(next.Spectators[:index], next.Spectators[index+1:]...)
 	} else {
-		if room.SavedAt > 0 && seatIndex(room, u.ID) < 0 {
+		if !administrative && room.SavedAt > 0 && seatIndex(room, u.ID) < 0 {
 			fail(w, 403, "续档房间仅限原参与玩家进入")
 			return
 		}
-		if s.hiddenGames[room.Kind] {
+		if !administrative && s.hiddenGames[room.Kind] {
 			fail(w, 403, "该桌游已下架，暂时不能加入观战")
 			return
 		}
@@ -66,7 +78,7 @@ func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
 			respond(w, 200, map[string]bool{"ok": true})
 			return
 		}
-		if s.current(u.ID) != nil || s.watching(u.ID) != nil {
+		if s.current(u.ID) != nil || !administrative && s.watching(u.ID) != nil {
 			fail(w, 409, "请先离开当前牌桌或结束观战")
 			return
 		}
@@ -74,13 +86,32 @@ func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, "牌桌尚未开局或已关闭")
 			return
 		}
-		if room.Password != "" && bcrypt.CompareHashAndPassword([]byte(room.Password), []byte(req.Password)) != nil {
+		if !administrative && room.Password != "" && bcrypt.CompareHashAndPassword([]byte(room.Password), []byte(req.Password)) != nil {
 			fail(w, 403, "房间密码不正确")
 			return
 		}
 		next.Spectators = append(next.Spectators, u)
+		if administrative {
+			if watched := s.watching(u.ID); watched != nil && watched.ID != room.ID {
+				copy := *watched
+				copy.Spectators = append([]User(nil), watched.Spectators...)
+				at := spectatorIndex(&copy, u.ID)
+				copy.Spectators = append(copy.Spectators[:at], copy.Spectators[at+1:]...)
+				previous = &copy
+			}
+		}
 	}
-	if err := s.save(&next); err != nil {
+	var err error
+	if administrative {
+		rooms := []*Room{&next}
+		if previous != nil {
+			rooms = append(rooms, previous)
+		}
+		err = s.adminCommit(u, "room_watched", room.ID, "观战房间 · "+room.Name, rooms, nil, s.clientIP(r))
+	} else {
+		err = s.save(&next)
+	}
+	if err != nil {
 		fail(w, 500, "无法保存观战状态，请重试")
 		return
 	}

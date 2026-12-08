@@ -71,7 +71,7 @@ export function RoomHistory({
         signal: controller.signal,
       });
       const data = await response.json();
-      if (!response.ok) throw Error(data.error || "无法读取历史牌桌");
+      if (!response.ok) throw Error(data.error || "无法读取历史房间");
       if (controller.signal.aborted) return;
       setEntries((old) =>
         append
@@ -102,7 +102,7 @@ export function RoomHistory({
   return (
     <div className="admin-history" data-admin-room-history>
       <div className="admin-section-head">
-        {heading && <h2>历史牌桌</h2>}
+        {heading && <h2>历史房间</h2>}
         <RefreshButton disabled={busy} onRefresh={() => load()} />
       </div>
       <div className="admin-history-filters">
@@ -110,8 +110,8 @@ export function RoomHistory({
           搜索
           <input
             type="search"
-            aria-label="搜索历史牌桌"
-            placeholder="牌桌号、对局号、名称或玩家"
+            aria-label="搜索历史房间"
+            placeholder="房间号、对局号、名称或玩家"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -119,7 +119,7 @@ export function RoomHistory({
         <label>
           游戏
           <select
-            aria-label="历史牌桌游戏"
+            aria-label="历史房间游戏"
             value={kind}
             onChange={(e) => setKind(e.target.value)}
           >
@@ -134,7 +134,7 @@ export function RoomHistory({
         <label>
           结果
           <select
-            aria-label="历史牌桌状态"
+            aria-label="历史房间状态"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
@@ -159,7 +159,7 @@ export function RoomHistory({
             <h3>{e.gameName}</h3>
             <p>{e.room}</p>
             <div className="admin-history-identity">
-              {e.roomId && <small>牌桌 {e.roomId.toUpperCase()}</small>}
+              {e.roomId && <small>房间 {e.roomId.toUpperCase()}</small>}
               <small>对局 {e.id.toUpperCase()}</small>
               <small>{new Date(e.ended * 1000).toLocaleString("zh-CN")}</small>
             </div>
@@ -181,7 +181,7 @@ export function RoomHistory({
       )}
       {more && (
         <button className="outline" disabled={busy} onClick={() => load(true)}>
-          加载更早牌桌
+          加载更早房间
         </button>
       )}
     </div>

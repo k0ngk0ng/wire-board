@@ -245,6 +245,7 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 	conn.SetReadLimit(16 * 1024)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	r = r.WithContext(ctx)
 	changed, frames := make(chan struct{}, 1), make(chan streamFrameNotice, 1)
 	networkChanged := make(chan struct{}, 1)
 	replies := make(chan streamAck, 32)
@@ -258,6 +259,7 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 	}
 	s.watchers[changed], s.connections[changed], s.streamFrames[changed] = true, user.ID, frames
 	s.streamNetworks[changed] = networkChanged
+	s.trackPlayerConnection(changed, r)
 	s.seen(user.ID)
 	s.mu.Unlock()
 	defer func() {
@@ -267,6 +269,7 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 		delete(s.streamFrames, changed)
 		delete(s.streamNetworks, changed)
 		delete(s.networkSamples, changed)
+		s.untrackPlayerConnection(changed, user.ID, time.Now())
 		s.notifyNetwork(user.ID)
 		s.mu.Unlock()
 	}()
@@ -384,7 +387,7 @@ func streamModuleViewData(r *Room, match gameapi.Match) map[string]any {
 	if deadline > 0 {
 		deadline += r.ClockOffsetMS
 	}
-	if r.Loading != nil {
+	if r.Loading != nil || r.OfflineAtMS > 0 {
 		actors = []int{}
 		attention = []int{}
 		deadline = 0
@@ -396,6 +399,9 @@ func streamModuleViewData(r *Room, match gameapi.Match) map[string]any {
 	if match.Paused {
 		view["paused"] = true
 		view["pauseExpiresAt"] = time.Unix(r.LastActive, 0).Add(pausedRoomIdleLimit).UnixMilli()
+	}
+	if r.OfflineAtMS > 0 {
+		view["paused"] = true
 	}
 	return view
 }

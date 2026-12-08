@@ -7,6 +7,7 @@ import { UserActivity } from "./admin/user-activity";
 import { RoomHistory, type HistoryTarget } from "./admin/room-history";
 import { Modal } from "./ui/board-host";
 import { RefreshButton } from "./ui/refresh-button";
+import { RoomToolButton } from "./ui/room-tool-button";
 import { CategoryFilter, matchesCategory } from "./ui/game-category";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -107,7 +108,8 @@ const actions: Record<string, string> = {
   user_logout: "强制退出",
   user_password: "重置密码",
   user_role: "调整权限",
-  room_closed: "结束牌桌",
+  room_closed: "结束房间",
+  room_watched: "管理员观战",
   wish_edited: "编辑许愿",
   wish_approved: "通过许愿",
   wish_question: "AI 追问许愿",
@@ -173,6 +175,19 @@ export function AdminDashboard({
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
   const [logs, setLogs] = useState<Audit[]>([]);
+  async function watchRoom(id: string) {
+    setBusy(true);
+    setError("");
+    try {
+      await request(`/admin/rooms/${id}/watch`, {});
+      await onChange();
+      onBack();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "无法进入观战");
+    } finally {
+      setBusy(false);
+    }
+  }
   const [more, setMore] = useState(false);
   const generation = useRef(0);
   const dialog = useRef<HTMLDivElement>(null);
@@ -373,7 +388,7 @@ export function AdminDashboard({
           : action === "password"
             ? "设置新密码后，原有登录会话全部失效。请私下把新密码告知玩家。"
             : action === "role"
-              ? "管理员可以上下架游戏、管理普通用户、查看在线情况和结束牌桌；不能修改永久管理员或其他管理员。"
+              ? "管理员可以上下架游戏、管理普通用户、查看在线情况和结束房间；不能修改永久管理员或其他管理员。"
               : "恢复登录资格，原有战绩与好友保持不变。";
     setDecision({
       title: `${title} · ${target.name}`,
@@ -407,11 +422,11 @@ export function AdminDashboard({
             <ShieldCheck size={30} />
             围桌管理室
           </h1>
-          <p>管理游戏与玩家，照看每一张牌桌。</p>
+          <p>管理游戏与玩家，照看每一张房间。</p>
         </div>
         <button className="outline" onClick={onBack}>
           <ArrowLeft size={16} />
-          返回牌桌与大厅
+          返回房间与大厅
         </button>
       </div>
       <div className="admin-identity">
@@ -449,7 +464,7 @@ export function AdminDashboard({
                 data.stats.online,
                 "最近 60 秒内有连接或活动",
               ],
-              [Activity, "进行中的牌桌", data.stats.playing, "真人与电脑对局"],
+              [Activity, "进行中的房间", data.stats.playing, "真人与电脑对局"],
               [Layers3, "等待开局", data.stats.waiting, "朋友们正在入座"],
             ].map(([Icon, label, value, description], i) => {
               const I = Icon as typeof Users;
@@ -467,7 +482,7 @@ export function AdminDashboard({
             {[
               ["users", "用户管理", Users],
               ["games", "游戏管理", Layers3],
-              ["rooms", "牌桌管理", Activity],
+              ["rooms", "房间管理", Activity],
               ["wishes", "许愿管理", Sparkles],
               ["audit", "操作记录", ScrollText],
             ].map(([key, label, Icon]) => {
@@ -493,7 +508,7 @@ export function AdminDashboard({
               <div className="admin-section-head">
                 <div>
                   <h2>开放给朋友的游戏</h2>
-                  <p>下架会隐藏入口、关闭等待牌桌；已经开始的对局可以继续。</p>
+                  <p>下架会隐藏入口、关闭等待房间；已经开始的对局可以继续。</p>
                 </div>
                 <RefreshButton onRefresh={refresh} />
               </div>
@@ -547,7 +562,7 @@ export function AdminDashboard({
                         setDecision({
                           title: `${game.enabled ? "下架" : "上架"} · ${game.name}`,
                           text: game.enabled
-                            ? "等待开局的牌桌会关闭，用户不能新建、加入或再开一局。正在进行的对局及历史战绩保留。"
+                            ? "等待开局的房间会关闭，用户不能新建、加入或再开一局。正在进行的对局及历史战绩保留。"
                             : "用户将在大厅看到这款游戏，并可正常创建、加入和开始对局。",
                           path: `/admin/games/${game.kind}`,
                           body: { enabled: !game.enabled },
@@ -945,14 +960,14 @@ export function AdminDashboard({
                   aria-pressed={!roomHistory}
                   onClick={() => setRoomHistory(false)}
                 >
-                  活动牌桌
+                  活动房间
                 </button>
                 <button
                   className={roomHistory ? "primary" : "outline"}
                   aria-pressed={roomHistory}
                   onClick={() => setRoomHistory(true)}
                 >
-                  历史牌桌
+                  历史房间
                 </button>
               </div>
               {roomHistory ? (
@@ -961,17 +976,17 @@ export function AdminDashboard({
                 <>
                   <div className="admin-section-head">
                     <div>
-                      <h2>所有活动牌桌</h2>
+                      <h2>所有活动房间</h2>
                       <p>
-                        包括已下架游戏中尚未结束的牌桌。管理界面仅展示公开信息。
+                        包括已下架游戏中尚未结束的房间。管理界面仅展示公开信息。
                       </p>
                     </div>
                     <RefreshButton onRefresh={refresh} />
                   </div>
                   <label className="admin-room-filter">
-                    牌桌状态{" "}
+                    房间状态{" "}
                     <select
-                      aria-label="牌桌状态"
+                      aria-label="房间状态"
                       value={roomFilter}
                       onChange={(e) => setRoomFilter(e.target.value)}
                     >
@@ -1012,27 +1027,40 @@ export function AdminDashboard({
                             {room.capacity} 人 · {room.spectatorCount || 0}{" "}
                             人观战
                           </small>
-                          <button
-                            className="outline danger"
-                            onClick={() =>
-                              setDecision({
-                                title: `结束牌桌 · ${room.name}`,
-                                text: "此操作会立即关闭牌桌，终止当前比赛，本局不计胜负与积分。玩家之后可以离开或重新开局。",
-                                path: `/admin/rooms/${room.id}/close`,
-                                body: {},
-                              })
-                            }
-                          >
-                            <CircleStop size={16} />
-                            结束牌桌
-                          </button>
+                          <div className="admin-room-actions">
+                            {room.status === "playing" && (
+                              <RoomToolButton
+                                label="观战房间"
+                                data-admin-watch={room.id}
+                                disabled={busy}
+                                onClick={() => void watchRoom(room.id)}
+                              >
+                                <Eye size={16} />
+                              </RoomToolButton>
+                            )}
+                            <RoomToolButton
+                              label="结束房间"
+                              className="outline danger"
+                              disabled={busy}
+                              onClick={() =>
+                                setDecision({
+                                  title: `结束房间 · ${room.name}`,
+                                  text: "此操作会立即关闭房间，终止当前比赛，本局不计胜负与积分。玩家之后可以离开或重新开局。",
+                                  path: `/admin/rooms/${room.id}/close`,
+                                  body: {},
+                                })
+                              }
+                            >
+                              <CircleStop size={16} />
+                            </RoomToolButton>
+                          </div>
                         </article>
                       ))}
                   </div>
                   {!data.rooms.some(
                     (room) =>
                       roomFilter === "all" || room.status === roomFilter,
-                  ) && <p className="admin-empty">暂时没有活动牌桌。</p>}
+                  ) && <p className="admin-empty">暂时没有活动房间。</p>}
                 </>
               )}
             </section>
@@ -1114,7 +1142,7 @@ export function AdminDashboard({
       )}
       {historyTarget && data && (
         <Modal
-          title={historyTarget.title ?? "历史牌桌"}
+          title={historyTarget.title ?? "历史房间"}
           onClose={() => setHistoryTarget(undefined)}
           className="admin-history-modal"
         >

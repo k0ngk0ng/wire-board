@@ -55,7 +55,12 @@
     "web/tests/published-images-browser.test.mjs",
     "web/tests/room-capacity-browser.test.mjs",
     "web/tests/controller-fullscreen-browser.mjs",
-    "internal/server/room_readiness_e2e_test.go"
+    "internal/server/room_readiness_e2e_test.go",
+    "web/src/ui/lobby-categories.tsx",
+    "internal/server/room_execution.go",
+    "internal/server/room_input_execution.go",
+    "internal/server/room_execution_e2e_test.go",
+    "internal/server/admin_spectate_e2e_test.go"
   ],
   "patterns": [
     {
@@ -97,7 +102,16 @@
     "internal/server/autoplay_test.go",
     "internal/server/coop_campaign_e2e_test.go",
     "internal/server/profiles_test.go",
-    "internal/server/module_realtime_controls_e2e_test.go"
+    "internal/server/module_realtime_controls_e2e_test.go",
+    "web/src/ui/create-room.tsx",
+    "web/src/ui/game-choices.tsx",
+    "web/src/admin/room-history.tsx",
+    "internal/server/realtime_batch.go",
+    "internal/server/realtime_deadline_workers.go",
+    "internal/server/module_realtime.go",
+    "internal/server/realtime_stream.go",
+    "internal/server/spectators.go",
+    "scripts/platform-admin/check-room-history.py"
   ],
   "platformAudioSources": [
     "web/src/audio-spatial.ts",

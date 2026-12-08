@@ -16,6 +16,7 @@ export class LocalSimulation {
   private remaining = 0;
   private at = 0;
   private confirmedAt = 0;
+  private idleAt = 0;
   private direction = 4;
   private until = 0;
   private meta: LocalMeta;
@@ -29,6 +30,7 @@ export class LocalSimulation {
     meta: LocalMeta,
     now: number,
   ) {
+    now = Math.trunc(now);
     const simulation = new LocalSimulation(meta),
       checkpoint = decodeCheckpoint(encoded);
     if (
@@ -69,9 +71,11 @@ export class LocalSimulation {
     this.pending = [];
     this.queued = [];
     this.suspended = true;
+    this.idleAt = 0;
     this.reset();
   }
   cancel(sequence: number, now: number) {
+    now = Math.trunc(now);
     this.pending = this.pending.filter((input) => input.seq !== sequence);
     this.rebase(now);
   }
@@ -205,17 +209,33 @@ export class LocalSimulation {
     this.reset();
     this.finishReadPoll();
     this.blockedInput();
-    const target = Math.min(now, this.meta.serverAt + 1000);
+    const target = Math.min(
+      now,
+      Math.max(this.meta.serverAt, this.idleAt) + 1000,
+    );
     this.advanceTo(target);
+  }
+  private waitingForInput() {
+    const phase = nativePhase(this.authority.snapshot);
+    return (
+      this.pending.length === 0 &&
+      this.queued.length === 0 &&
+      (phase === "dialogue" || phase === "system") &&
+      nativePhase(this.predicted.snapshot) === phase &&
+      this.predicted.inputBoundary() === this.authority.inputBoundary()
+    );
   }
   input(
     input: { seq: number; direction: number; keys: number },
     now: number,
+    controlAt = Math.trunc(now),
   ): LocalAction | undefined {
+    now = Math.trunc(now);
     if (
       this.suspended ||
       this.pending.length >= 64 ||
-      now - this.confirmedAt > 1000
+      (!this.waitingForInput() &&
+        now - Math.max(this.confirmedAt, this.idleAt) > 1000)
     ) {
       this.stop();
       return undefined;
@@ -234,13 +254,19 @@ export class LocalSimulation {
       direction: input.direction,
       keys: input.keys,
       boundary,
-      controlAt: this.meta.serverAt,
+      controlAt: Math.trunc(controlAt),
     };
   }
   tick(now: number) {
+    now = Math.trunc(now);
     if (this.suspended) return false;
+    if (this.waitingForInput()) {
+      this.idleAt = now;
+      this.at = now;
+      return false;
+    }
     if (
-      now - this.confirmedAt > 1000 ||
+      now - Math.max(this.confirmedAt, this.idleAt) > 1000 ||
       (this.pending[0] && now - this.pending[0].at > 1000)
     ) {
       this.stop();
@@ -248,7 +274,10 @@ export class LocalSimulation {
     }
     const clock = this.predicted.snapshot.view.clock,
       boundary = this.predicted.inputBoundary();
-    const target = Math.min(now, this.meta.serverAt + 1000);
+    const target = Math.min(
+      now,
+      Math.max(this.meta.serverAt, this.idleAt) + 1000,
+    );
     this.advanceTo(target);
     return (
       clock !== this.predicted.snapshot.view.clock ||
@@ -256,6 +285,7 @@ export class LocalSimulation {
     );
   }
   async confirm(meta: LocalMeta, now: number) {
+    now = Math.trunc(now);
     if (
       meta.generation !== this.meta.generation ||
       meta.core !== this.meta.core ||
@@ -284,7 +314,10 @@ export class LocalSimulation {
       this.pending = discarded
         ? []
         : this.pending.filter((input) => input.seq > meta.appliedSeq);
-      if (changed || discarded) this.rebase(now);
+      if (changed || discarded) {
+        this.idleAt = 0;
+        this.rebase(now);
+      }
       return changed || discarded;
     } catch (error) {
       this.stop();

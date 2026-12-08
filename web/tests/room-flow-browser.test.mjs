@@ -432,7 +432,44 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
         await browser("reload");
         await wait(shown(".lobby"));
         const lobbyGeometry = await evaluate(
-          '({title:Math.round(parseFloat(getComputedStyle(document.querySelector(".room-list h1")).fontSize)),radius:Math.round(parseFloat(getComputedStyle(document.querySelector(".empty-room")).borderRadius)),controls:[...document.querySelectorAll(".room-filters input,.room-filters select,.lobby-create")].map(e=>Math.round(e.getBoundingClientRect().height))})',
+          '({title:Math.round(parseFloat(getComputedStyle(document.querySelector(".lobby h1")).fontSize)),radius:Math.round(parseFloat(getComputedStyle(document.querySelector(".empty-room")).borderRadius)),controls:[...document.querySelectorAll(".lobby-categories button,.lobby-create")].map(e=>Math.round(e.getBoundingClientRect().height))})',
+        );
+        const alignedPanels = await evaluate(
+          '(()=>{const left=document.querySelector(".lobby-categories").getBoundingClientRect(),right=document.querySelector(".room-list").getBoundingClientRect(),heading=document.querySelector(".lobby-heading")?.getBoundingClientRect();return {topDelta:Math.round(Math.abs(left.top-right.top)*100),bottomDelta:Math.round(Math.abs(left.bottom-right.bottom)*100),headingAbove:!!heading&&Math.round(heading.bottom*100)<=Math.round(left.top*100)}})()',
+        );
+        check(
+          "category and room panel edges align " + width,
+          alignedPanels.topDelta <= 100 &&
+            alignedPanels.bottomDelta <= 100 &&
+            alignedPanels.headingAbove,
+          alignedPanels,
+        );
+        await call("Input.dispatchMouseEvent", {
+          type: "mouseMoved",
+          x: width - 2,
+          y: 250,
+        });
+        const iconGeometry = await evaluate(
+          '(()=>{const buttons=[...document.querySelectorAll(".header-tools > button,.header-tools .sound-control-trigger")];return buttons.map(button=>{const box=button.getBoundingClientRect(),style=getComputedStyle(button),icon=button.querySelector("svg").getBoundingClientRect();return {width:Math.round(box.width*100),height:Math.round(box.height*100),centerY:Math.round((box.top+box.height/2)*100),iconWidth:Math.round(icon.width*100),background:style.backgroundColor,border:style.borderTopColor}})})()',
+        );
+        check(
+          "toolbar icon sizes and centers align " + width,
+          iconGeometry.every(
+            (item) => item.height === 4400 && item.iconWidth === 2000,
+          ) &&
+            Math.max(...iconGeometry.map((item) => item.centerY)) -
+              Math.min(...iconGeometry.map((item) => item.centerY)) <=
+              100,
+          iconGeometry,
+        );
+        check(
+          "toolbar has consistent quiet surfaces " + width,
+          iconGeometry.every(
+            (item) =>
+              item.background === "rgba(0, 0, 0, 0)" &&
+              item.border === "rgba(0, 0, 0, 0)",
+          ),
+          iconGeometry,
         );
         check(
           "reference lobby dimensions " + width,
@@ -469,14 +506,122 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
         await wait(shown(".player-profile-modal"));
         await browser("press", "Escape");
         await capture("lobby-empty-" + width);
-        await browser("fill", '[aria-label="搜索房间"]', "没有匹配的房间");
-        await browser("find", "role", "button", "click", "--name", "清除筛选");
         check(
-          "lobby filters can be reset " + width,
+          "lobby uses left category tabs without old filters " + width,
           await evaluate(
-            'document.querySelector(\'[aria-label="搜索房间"]\').value === ""',
+            '!!document.querySelector(\'.lobby-categories[role="tablist"]\')&&!document.querySelector(\'[aria-label="搜索房间"]\')&&!document.querySelector(".room-filters")&&document.querySelector(".lobby-categories button").textContent.trim()==="全部"',
           ),
         );
+        check(
+          "lobby removes promotional footer " + width,
+          await evaluate(
+            '!["每一步自动保存","掉线重连，随时回桌","好友相聚，不必排队"].some(text=>document.querySelector(".lobby").textContent.includes(text))',
+          ),
+        );
+        await activate('[data-category-tab="action"]', touch);
+        await activate(".lobby-create", touch);
+        await wait(shown('[aria-label="可选游戏分类"]'));
+        check(
+          "create dialog inherits lobby category " + width,
+          await evaluate(
+            'document.querySelector(\'[aria-label="可选游戏分类"]\').value==="action"&&!document.querySelector(".create-room-modal .lobby-categories")',
+          ),
+        );
+        await browser("press", "Escape");
+        await activate('[data-category-tab="all"]', touch);
+        await capture("lobby-categories-" + width);
+
+        const seed = async (kind, name, capacity = 2, password = "") => {
+          const registered = await fetch(backendOrigin + "/api/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name,
+              password: "flow-local-password",
+              invite: "flow-invite",
+            }),
+          });
+          assert.equal(registered.status, 200);
+          const cookie = registered.headers.getSetCookie()[0].split(";")[0];
+          const call = async (route, body) => {
+            const response = await fetch(backendOrigin + "/api" + route, {
+              method: body === undefined ? "GET" : "POST",
+              headers: { Cookie: cookie, "Content-Type": "application/json" },
+              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            });
+            const data = await response.json();
+            assert.ok(response.ok, JSON.stringify(data));
+            return data;
+          };
+          const room = await call("/rooms", { kind, name, capacity, password });
+          const command = async (type) => {
+            const latest = (await call("/state")).room;
+            return call("/rooms/" + room.id, {
+              type,
+              version: latest.version,
+              nonce: randomUUID(),
+            });
+          };
+          return { room, call, command };
+        };
+        const boardSeed = await seed("splendor", "分类桌游" + width);
+        const actionSeed = await seed("hotlinemiami", "分类动作" + width);
+        await wait('document.querySelectorAll(".room-row").length===2');
+        await activate('[data-category-tab="board"]', touch);
+        await wait(
+          'document.querySelectorAll(".room-row").length===1&&document.querySelector(".room-row").textContent.includes("分类桌游")',
+        );
+        await activate('[data-category-tab="realtime"]', touch);
+        await wait(
+          'document.querySelectorAll(".room-row").length===1&&document.querySelector(".room-row").textContent.includes("分类动作")',
+        );
+        check("categories filter actual rooms " + width, true);
+        await capture("lobby-filtered-" + width);
+        await api(`/admin/rooms/${boardSeed.room.id}/close`, {});
+        await api(`/admin/rooms/${actionSeed.room.id}/close`, {});
+        await activate('[data-category-tab="all"]', touch);
+
+        const watched = await seed(
+          "gomoku",
+          "免密观战" + width,
+          2,
+          "room-watch-secret",
+        );
+        await watched.command("add_bot");
+        await watched.command("ready");
+        await watched.command("start");
+        await activate('[aria-label="管理后台"]', touch);
+        await wait(shown(".admin-tabs"));
+        await browser(
+          "find",
+          "role",
+          "button",
+          "click",
+          "--name",
+          "房间管理",
+          "--exact",
+        );
+        await wait(shown(`[data-admin-watch="${watched.room.id}"]`));
+        check(
+          "admin uses room terminology " + width,
+          await evaluate(
+            '!document.querySelector(".admin-page").textContent.includes("牌桌管理")',
+          ),
+        );
+        await capture("admin-room-management-" + width);
+        await activate(`[data-admin-watch="${watched.room.id}"]`, touch);
+        await wait(shown(".room-page.playing"));
+        check(
+          "admin observes locked room without a password prompt " + width,
+          (await api("/state")).room.spectating === true &&
+            !(await evaluate(
+              "!!document.querySelector('input[name=\"password\"]')",
+            )),
+        );
+        await capture("admin-spectate-" + width);
+        await api(`/rooms/${watched.room.id}/watch`, { leave: true });
+        await api(`/admin/rooms/${watched.room.id}/close`, {});
+        await wait(shown(".lobby"));
 
         for (const [kind, title, minimum, maximum] of [
           ["splendor", "璀璨宝石", 2, 4],

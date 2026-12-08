@@ -212,7 +212,7 @@ func NewVersionedModule(runtime *engine.RuntimeCatalog) gameapi.Module {
 
 func newModule(runtime campaignRuntime) gameapi.Module {
 	a := adapter{runtime}
-	return gameapi.Module{ID: "pal", Name: "仙剑奇侠传", MinPlayers: 1, MaxPlayers: 1, SupportsSave: true, SupportsCheckpoint: true, Realtime: true, RealtimeDeadlineFrames: true,
+	return gameapi.Module{ID: "pal", Name: "仙剑奇侠传", MinPlayers: 1, MaxPlayers: 1, SupportsSave: true, SupportsCheckpoint: true, Realtime: true, RealtimeDeadlineFrames: true, PauseWhenOffline: true, OnAutomationChange: a.automationChanged,
 		Controls:  controls(),
 		Configure: configure, Start: a.start, Apply: a.apply, View: a.view, SyncSnapshot: a.syncView, StreamView: a.streamView,
 		OnTimer: a.timer, AcceptStale: a.acceptStale, SaveControl: a.saveControl, ResumeSaved: a.resume, RestoreCheckpoint: a.restoreCheckpoint,
@@ -241,7 +241,7 @@ func (a adapter) start(c gameapi.Context, options json.RawMessage) (gameapi.Matc
 	if e = a.observe(&s, native, true, c.Now.UnixMilli(), nil); e != nil {
 		return gameapi.Match{}, e
 	}
-	return s.match()
+	return s.scheduledMatch(c)
 }
 func decode(m gameapi.Match) (state, error) {
 	var s state
@@ -641,7 +641,7 @@ func (a adapter) apply(c gameapi.Context, m gameapi.Match, raw json.RawMessage) 
 		}
 		if (action.Direction != 4 || action.Keys != 0) && (action.ControlAt <= 0 || action.ControlAt > arrived || action.ControlAt < arrived-maxInputAgeMS || arrived > at || arrived < at-maxInputAgeMS) {
 			ctrl.Seq, ctrl.DiscardedSeq = action.Seq, action.Seq
-			return s.match()
+			return s.scheduledMatch(c)
 		}
 		if len(ctrl.Levels) > 0 {
 			at = max(at, ctrl.Levels[len(ctrl.Levels)-1].At)
@@ -720,7 +720,7 @@ func (a adapter) apply(c gameapi.Context, m gameapi.Match, raw json.RawMessage) 
 			s.ServerAt = c.Now.UnixMilli()
 		}
 	}
-	return s.match()
+	return s.scheduledMatch(c)
 }
 func (a adapter) timer(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) {
 	if m.Result != nil {
@@ -745,14 +745,14 @@ func (a adapter) timer(c gameapi.Context, m gameapi.Match) (gameapi.Match, error
 	}
 	if s.Public.Dialogue != nil || s.Public.Phase == "system" || s.Public.Cooperation != nil {
 		s.ServerAt = c.Now.UnixMilli()
-		return s.match()
+		return s.scheduledMatch(c)
 	}
 	if c.Players != s.Players {
 		return m, errors.New("原队伍人数不符")
 	}
 	elapsed := c.Now.UnixMilli() - s.ServerAt
 	if elapsed < s.tickInterval() {
-		return s.match()
+		return s.scheduledMatch(c)
 	}
 	if elapsed > 250 {
 		elapsed = 250
@@ -819,7 +819,7 @@ func (a adapter) timer(c gameapi.Context, m gameapi.Match) (gameapi.Match, error
 	if e = a.drainLocal(&s, c.Now.UnixMilli()); e != nil {
 		return m, e
 	}
-	return s.match()
+	return s.scheduledMatch(c)
 }
 func (a adapter) view(m gameapi.Match, viewer int) (any, error) {
 	s, e := decode(m)
@@ -902,7 +902,7 @@ func (a adapter) saveControl(c gameapi.Context, m gameapi.Match, saving bool) (g
 		s.TickLeftMS = 0
 	}
 	s.Saving = saving
-	return s.match()
+	return s.scheduledMatch(c)
 }
 func (a adapter) resume(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) {
 	s, e := decode(m)
@@ -925,7 +925,7 @@ func (a adapter) resume(c gameapi.Context, m gameapi.Match) (gameapi.Match, erro
 	}
 	s.Saving = false
 	s.TickLeftMS = 0
-	return s.match()
+	return s.scheduledMatch(c)
 }
 func (a adapter) restoreCheckpoint(c gameapi.Context, saved, active gameapi.Match) (gameapi.Match, error) {
 	current, err := decode(active)
@@ -947,7 +947,7 @@ func (a adapter) restoreCheckpoint(c gameapi.Context, saved, active gameapi.Matc
 	if next.Local != nil && current.Local != nil {
 		next.Local.Generation = max(next.Local.Generation, current.Local.Generation+1)
 	}
-	return next.match()
+	return next.scheduledMatch(c)
 }
 func (a adapter) reclaim(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) {
 	s, e := decode(m)
@@ -960,12 +960,12 @@ func (a adapter) reclaim(c gameapi.Context, m gameapi.Match) (gameapi.Match, err
 	clearBattleBotOwner(s.BattleBot, s.Public, c.Actor)
 	if owner := s.inputActor(); owner >= 0 && owner != c.Actor {
 		s.Controls[c.Actor] = control{Direction: 4}
-		return s.match()
+		return s.scheduledMatch(c)
 	}
 	if e = a.release(&s); e != nil {
 		return m, e
 	}
-	return s.match()
+	return s.scheduledMatch(c)
 }
 func (a adapter) restore(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) {
 	s, e := decode(m)
@@ -979,7 +979,7 @@ func (a adapter) restore(c gameapi.Context, m gameapi.Match) (gameapi.Match, err
 		return m, e
 	}
 	s.ServerAt = c.Now.UnixMilli()
-	return s.match()
+	return s.scheduledMatch(c)
 }
 func (a adapter) botAction(c gameapi.Context, m gameapi.Match) (json.RawMessage, error) {
 	s, e := decode(m)

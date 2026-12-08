@@ -40,17 +40,17 @@ try:
  wait(lambda:js('document.querySelectorAll(".admin-history-modal [data-admin-history-id]").length===1'))
  assert js('document.querySelector(".admin-history-modal").innerText.includes("璀璨宝石")&&document.querySelector(".admin-history-modal").innerText.includes("删除后仍可查询%_")')
  b('screenshot',OUT/'activity-linked-history.png','--full');b('click','.admin-history-modal button[aria-label="关闭"]')
- b('find','role','button','click','--name','牌桌管理','--exact');b('find','role','button','click','--name','历史牌桌','--exact')
+ b('find','role','button','click','--name','房间管理','--exact');b('find','role','button','click','--name','历史房间','--exact')
  wait(lambda:js('document.querySelectorAll("[data-admin-history-id]").length===2'))
- b('select','select[aria-label="历史牌桌游戏"]','carcassonne');wait(lambda:js('document.querySelectorAll("[data-admin-history-id]").length===1&&document.querySelector("[data-admin-history-id]").dataset.adminHistoryKind==="carcassonne"'))
- b('select','select[aria-label="历史牌桌游戏"]','');b('fill','input[aria-label="搜索历史牌桌"]','%_')
+ b('select','select[aria-label="历史房间游戏"]','carcassonne');wait(lambda:js('document.querySelectorAll("[data-admin-history-id]").length===1&&document.querySelector("[data-admin-history-id]").dataset.adminHistoryKind==="carcassonne"'))
+ b('select','select[aria-label="历史房间游戏"]','');b('fill','input[aria-label="搜索历史房间"]','%_')
  wait(lambda:js('document.querySelectorAll("[data-admin-history-id]").length===1&&document.querySelector("[data-admin-history-id]").innerText.includes("删除后仍可查询%_")'))
  REPORT['tables']=tables;REPORT['widths']=[]
  for width in [1440,320]:
   b('set','viewport',width,900);assert js('document.documentElement.scrollWidth<=innerWidth+1'),'admin history overflows viewport'
   b('scrollintoview','[data-admin-room-history]');b('screenshot',OUT/f'history-{width}.png','--full')
   REPORT['widths'].append({'width':width,'visibleHistory':js('document.querySelectorAll("[data-admin-history-id]").length'),'overflow':js('document.documentElement.scrollWidth-innerWidth')})
- b('fill','input[aria-label="搜索历史牌桌"]','没有这样的牌桌');wait(lambda:js('document.querySelectorAll("[data-admin-history-id]").length===0&&document.querySelector(".admin-history").innerText.includes("暂无符合条件")'))
+ b('fill','input[aria-label="搜索历史房间"]','没有这样的牌桌');wait(lambda:js('document.querySelectorAll("[data-admin-history-id]").length===0&&document.querySelector(".admin-history").innerText.includes("暂无符合条件")'))
  REPORT['errors']=b('errors');assert not REPORT['errors'].get('errors');REPORT['passed']=True
 finally:
  try:command(owner,'leave')

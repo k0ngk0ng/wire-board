@@ -11,9 +11,12 @@ import (
 )
 
 const deadlineWorkerLimit = 4
-const deadlineConflictLimit = 2
 
 func (s *Server) scheduleDeadlineFrames(ctx context.Context, now time.Time) {
+	s.scheduleRealtimeFrames(ctx, now, realtimeDeadlineFrames)
+}
+
+func (s *Server) scheduleRealtimeFrames(ctx context.Context, now time.Time, cadence realtimeFrameCadence) {
 	if ctx.Err() != nil || len(s.deadlineFrames) >= deadlineWorkerLimit {
 		return
 	}
@@ -29,7 +32,7 @@ func (s *Server) scheduleDeadlineFrames(ctx context.Context, now time.Time) {
 	var ready []*Room
 	for _, room := range s.rooms {
 		module := s.modules[room.Kind]
-		if module.RealtimeDeadlineFrames && !s.deadlineFrames[room.ID] && realtimeFrameDue(room, module, now) {
+		if module.RealtimeDeadlineFrames == (cadence == realtimeDeadlineFrames) && !s.deadlineFrames[room.ID] && realtimeFrameDue(room, module, now) {
 			ready = append(ready, room)
 		}
 	}
@@ -42,21 +45,22 @@ func (s *Server) scheduleDeadlineFrames(ctx context.Context, now time.Time) {
 		if len(s.deadlineFrames) >= deadlineWorkerLimit {
 			break
 		}
-		if s.deadlineRetries[room.ID] >= deadlineConflictLimit {
-			delete(s.deadlineRetries, room.ID)
-			if err := s.runRealtimeModuleFrame(room, time.Now()); err != nil {
-				log.Printf("realtime fallback frame room %s: %v", room.ID, err)
-			}
+		gate := s.roomExecution(room.ID)
+		if !gate.TryLock() {
 			continue
 		}
 		detached, err := cloneBotRoom(room)
 		if err != nil {
+			gate.Unlock()
 			log.Printf("detach realtime frame room %s: %v", room.ID, err)
 			continue
 		}
 		s.deadlineFrames[room.ID] = true
 		s.deadlineWG.Add(1)
-		go s.runDeadlineFrame(ctx, room.ID, room, detached, s.modules[room.Kind])
+		go func() {
+			defer gate.Unlock()
+			s.runDeadlineFrame(ctx, room.ID, room, detached, s.modules[room.Kind])
+		}()
 	}
 }
 
@@ -72,8 +76,8 @@ func (s *Server) runDeadlineFrame(ctx context.Context, id string, base, candidat
 		return
 	}
 	current := s.rooms[id]
-	if current != base || current.Version != version || current.MatchID != matchID || !s.modules[current.Kind].RealtimeDeadlineFrames {
-		if current != nil && current.Status == "playing" && current.MatchID == matchID {
+	if current != base || current.Version != version || current.MatchID != matchID || !s.modules[current.Kind].Realtime {
+		if current != nil && current.Status == "playing" && current.OfflineAtMS == 0 && current.MatchID == matchID {
 			s.deadlineRetries[id]++
 		} else {
 			delete(s.deadlineRetries, id)

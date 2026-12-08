@@ -70,6 +70,7 @@ type Room struct {
 	RatingUnratedReason string               `json:"ratingUnratedReason,omitempty"`
 	Loading             *ClientLoadBarrier   `json:"loading,omitempty"`
 	ClockOffsetMS       int64                `json:"clockOffsetMs,omitempty"`
+	OfflineAtMS         int64                `json:"offlineAtMs,omitempty"`
 	LoadCompletedToken  string               `json:"loadCompletedToken,omitempty"`
 
 	Options                json.RawMessage                `json:"options,omitempty"`
@@ -183,6 +184,9 @@ type Server struct {
 	gameConfigs         map[string]gameBaseConfig
 	presence            map[string]time.Time
 	connections         map[chan struct{}]string
+	connectionRequests  map[chan struct{}]*http.Request
+	roomWorkMu          sync.Mutex
+	roomWork            map[string]*sync.Mutex
 	streamFrames        map[chan struct{}]chan streamFrameNotice
 	streamNetworks      map[chan struct{}]chan struct{}
 	networkSamples      map[chan struct{}]networkSample
@@ -360,6 +364,11 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 	}
 	s.expireIdleRooms(time.Now())
 	ctx, cancel := context.WithCancel(context.Background())
+	if err := s.initializeOfflineRooms(time.Now()); err != nil {
+		cancel()
+		db.Close()
+		return nil, err
+	}
 	s.cancel, s.done = cancel, make(chan struct{})
 	s.botContext, s.botWake, s.botSlots = ctx, make(chan struct{}, 1), make(chan struct{}, 4)
 	s.botSearches, s.botCursor = make(map[string]*moduleBotSearch), make(map[string]int)
@@ -375,6 +384,7 @@ func (s *Server) Close() error {
 	s.inputWG.Wait()
 	s.deadlineWG.Wait()
 	s.mu.Lock()
+	s.pauseOfflineRooms(time.Now(), true)
 	err := s.flushRealtimeCheckpoints(time.Now())
 	s.mu.Unlock()
 	if err != nil {
@@ -416,7 +426,7 @@ func (s *Server) runTimers(ctx context.Context) {
 			// after waiting for another callback or the host lock. Rules and
 			// input leases must observe the current clock once work can run.
 			now := time.Now()
-			s.expireRealtimeModuleTimersAtCadence(now, realtimeDefaultFrames)
+			s.scheduleRealtimeFrames(ctx, now, realtimeDefaultFrames)
 			s.expireModuleTimersAtCadence(now, true)
 			s.mu.Unlock()
 		case <-deadlineClock:
@@ -426,6 +436,7 @@ func (s *Server) runTimers(ctx context.Context) {
 		case <-ticker.C:
 			s.mu.Lock()
 			now := time.Now()
+			s.pauseOfflineRooms(now, false)
 			s.expireIdleRooms(now)
 			s.expireModuleTimers(now)
 			s.expireSetups(now)
@@ -486,6 +497,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/admin/games/order", s.adminGameOrder)
 	mux.HandleFunc("POST /api/admin/users/{id}", s.adminManageUser)
 	mux.HandleFunc("POST /api/admin/rooms/{id}/close", s.adminCloseRoom)
+	mux.HandleFunc("POST /api/admin/rooms/{id}/watch", s.adminWatch)
 	mux.HandleFunc("POST /api/admin/wishes/{id}", s.adminWish)
 	mux.HandleFunc("GET /api/players", s.players)
 	mux.HandleFunc("GET /api/players/{id}", s.profile)
@@ -829,8 +841,16 @@ func stateError(status int, message string) (int, []byte) {
 	return status, raw
 }
 func (s *Server) statePayload(r *http.Request) (int, []byte) {
+	if err := s.resumeOfflinePlayer(r); err != nil {
+		return stateError(503, "无法恢复离线对局，请重试")
+	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	locked := true
+	defer func() {
+		if locked {
+			s.mu.Unlock()
+		}
+	}()
 	u, err := s.user(r)
 	if err != nil {
 		return stateError(401, "请先登录")
@@ -851,6 +871,8 @@ func (s *Server) statePayload(r *http.Request) (int, []byte) {
 	if room == nil {
 		room = s.watching(u.ID)
 	}
+	var projectionRoom *Room
+	projectionSeat := -1
 	if room != nil {
 		v := summary(room)
 		v["seats"] = s.networkSeats(room.Seats)
@@ -860,11 +882,12 @@ func (s *Server) statePayload(r *http.Request) (int, []byte) {
 		v["chat"] = room.Chat
 		if room.Game != nil {
 			if room.Module != nil {
-				view, err := s.moduleView(room, seatIndex(room, u.ID))
+				var err error
+				projectionRoom, err = cloneBotRoom(room)
 				if err != nil {
 					return stateError(500, "无法读取游戏视图")
 				}
-				v["game"] = view
+				projectionSeat = seatIndex(room, u.ID)
 			} else {
 				v["game"] = room.Game.View(seatIndex(room, u.ID))
 			}
@@ -881,8 +904,32 @@ func (s *Server) statePayload(r *http.Request) (int, []byte) {
 		out["room"] = v
 	}
 	raw, err := json.Marshal(out)
+	s.mu.Unlock()
+	locked = false
 	if err != nil {
 		return stateError(500, "无法读取游戏视图")
+	}
+	if projectionRoom != nil {
+		view, err := s.moduleView(projectionRoom, projectionSeat)
+		if err != nil {
+			return stateError(500, "无法读取游戏视图")
+		}
+		var envelope, roomEnvelope map[string]json.RawMessage
+		if json.Unmarshal(raw, &envelope) != nil || json.Unmarshal(envelope["room"], &roomEnvelope) != nil {
+			return stateError(500, "无法读取游戏视图")
+		}
+		roomEnvelope["game"], err = json.Marshal(view)
+		if err != nil {
+			return stateError(500, "无法读取游戏视图")
+		}
+		envelope["room"], err = json.Marshal(roomEnvelope)
+		if err != nil {
+			return stateError(500, "无法读取游戏视图")
+		}
+		raw, err = json.Marshal(envelope)
+		if err != nil {
+			return stateError(500, "无法读取游戏视图")
+		}
 	}
 	return http.StatusOK, raw
 }
@@ -1948,7 +1995,15 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			next.Seats[idx].TimeoutAutoPlay = false
+			changed := next.Seats[idx].AutoPlay != *req.Enabled
 			next.Seats[idx].AutoPlay = *req.Enabled
+			if changed && module.OnAutomationChange != nil {
+				var match gameapi.Match
+				match, err = module.OnAutomationChange(moduleContext(&next, idx, req.Version, now), *next.Module)
+				if err == nil {
+					err = s.setModule(&next, match)
+				}
+			}
 			break
 		}
 		if g := next.Game.Sanguosha; g != nil && g.Players[idx].Dead {
@@ -2190,9 +2245,19 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.watchers[ch] = true
 	s.connections[ch] = u.ID
+	s.trackPlayerConnection(ch, r.WithContext(ctx))
 	s.seen(u.ID)
 	s.mu.Unlock()
-	defer func() { s.mu.Lock(); delete(s.watchers, ch); delete(s.connections, ch); s.mu.Unlock() }()
+	defer func() {
+		s.mu.Lock()
+		delete(s.watchers, ch)
+		delete(s.connections, ch)
+		s.untrackPlayerConnection(ch, u.ID, time.Now())
+		s.mu.Unlock()
+	}()
+	if err := s.resumeOfflinePlayer(r.WithContext(ctx)); err != nil {
+		return
+	}
 	ch <- struct{}{}
 	ticker := time.NewTicker(25 * time.Second)
 	defer ticker.Stop()

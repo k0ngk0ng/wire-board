@@ -646,7 +646,6 @@
   }
 }
 
-
 /* Wish review */
 .admin-wish-summary {
   display: flex;
@@ -1033,4 +1032,15 @@
 .admin-wish-content .admin-wish-actions > small {
   color: #53634e;
   align-self: center;
+}
+
+.admin-room-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.admin-room-actions button {
+  min-width: 44px;
+  min-height: 44px;
 }

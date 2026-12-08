@@ -13,6 +13,7 @@ type WorkerMessage =
   | { type: "confirm"; meta: LocalMeta; now: number; sentAt: number }
   | {
       type: "input";
+      controlAt: number;
       input: {
         seq: number;
         direction: number;
@@ -114,7 +115,7 @@ async function receive(message: WorkerMessage) {
     if (await simulation.confirm(message.meta, now())) frame("confirm");
     postMessage({ type: "confirmed" });
   } else if (message.type === "input" && simulation && active && !recovering) {
-    const action = simulation.input(message.input, now());
+    const action = simulation.input(message.input, now(), message.controlAt);
     if (action) {
       frame();
       postMessage({ type: "action", action, preview: message.input.preview });

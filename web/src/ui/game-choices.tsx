@@ -10,15 +10,17 @@ export function GameChoices({
   onChange,
   renderCover,
   disabled = false,
+  initialCategory = "all",
 }: {
   games: string[];
   value: string;
   onChange: (kind: string) => void;
   renderCover: (kind: string) => ReactNode;
   disabled?: boolean;
+  initialCategory?: string;
 }) {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
+  const [category, setCategory] = useState(initialCategory);
   const list = useRef<HTMLDivElement>(null);
   const selectedGame = gameModule(value);
   const term = query.trim().toLocaleLowerCase();

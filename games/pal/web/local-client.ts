@@ -56,13 +56,14 @@ export class LocalClient {
     private error: (message: string) => void,
     private prepare: (frames: SceneFrame[]) => Promise<void>,
   ) {}
-  private time() {
+  private time(includeLead = true) {
     const clock = this.clock;
     return clock
       ? clock.serverNow +
           (clock.paused
             ? 0
-            : Math.max(0, performance.now() - clock.receivedAt) + this.lead)
+            : Math.max(0, performance.now() - clock.receivedAt) +
+              (includeLead ? this.lead : 0))
       : wall();
   }
   status() {
@@ -267,6 +268,7 @@ export class LocalClient {
       type: "input",
       input,
       now: this.time(),
+      controlAt: Math.trunc(this.time(false)),
       sentAt: wall(),
     });
   }

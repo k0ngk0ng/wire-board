@@ -3,7 +3,6 @@ package server
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"reflect"
 	"slices"
@@ -120,108 +119,6 @@ func deferredRealtimeInput(module gameapi.Module, before, after *Room, action js
 	return module.RealtimeDeferredInput(slices.Clone(action))
 }
 
-// Called by one worker per room, in admission order. The host lock still orders
-// control/lifecycle changes and simulation. Ordinary batches publish in memory;
-// critical phase transitions require a transaction before any success ACK.
-func (s *Server) commitRealtimeInputs(roomID string, jobs []*queuedRealtimeInput) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	answers := make([]streamAck, len(jobs))
-	for i, job := range jobs {
-		answers[i] = streamAck{Type: "ack", Nonce: job.input.Nonce, Status: 500, Error: "保存失败，操作未生效，请重试"}
-	}
-	defer func() {
-		for i, job := range jobs {
-			job.result <- answers[i]
-		}
-	}()
-	original := s.rooms[roomID]
-	candidate := original
-	critical := false
-	deferredOnly := true
-	var checkpoint *realtimeCheckpoint
-	if original != nil {
-		checkpoint = s.realtimeCheckpoint(original)
-	}
-	entries := []realtimeJournalEntry{}
-	duplicates := map[realtimeNonce]int{}
-	dependent := map[int]int{}
-	for i, job := range jobs {
-		if job.request.Context().Err() != nil {
-			answers[i].Status, answers[i].Error = 499, "连接已中断，请重新同步"
-			continue
-		}
-		user, err := s.user(job.request)
-		if err != nil || user.ID != job.userID {
-			answers[i].Status, answers[i].Error = 401, "请先登录"
-			continue
-		}
-		if candidate == nil {
-			answers[i].Status, answers[i].Error = 404, "房间不存在"
-			continue
-		}
-		if job.input.ServerInstance != "" && job.input.ServerInstance != s.instance {
-			answers[i].Status, answers[i].Error = 409, "服务器已重启，请重新同步后操作"
-			continue
-		}
-		key := realtimeNonce{user.ID, job.input.Nonce}
-		if earlier, ok := duplicates[key]; ok {
-			dependent[i] = earlier
-			continue
-		}
-		if prior, ok := checkpoint.receipts[key]; ok {
-			prior.Durable = prior.Version <= checkpoint.savedVersion
-			answers[i] = prior
-			continue
-		}
-		next, record, status, err := s.prepareRealtimeInput(candidate, user, job.input, time.Now(), job.receivedAt)
-		if err != nil {
-			answers[i].Status, answers[i].Error = status, err.Error()
-			continue
-		}
-		if deferredOnly && !deferredRealtimeInput(s.modules[candidate.Kind], candidate, next, job.input.Action) {
-			deferredOnly = false
-		}
-		critical = critical || realtimeCritical(candidate, next)
-		candidate = next
-		entries = append(entries, realtimeJournalEntry{job: job, version: next.Version, record: record, at: next.Updated})
-		duplicates[key] = i
-		// Stage success until the whole candidate is accepted (and, if critical, saved).
-		answers[i].Version = next.Version
-	}
-	if len(entries) > 0 {
-		var err error
-		if critical {
-			var snapshot []byte
-			snapshot, err = json.Marshal(candidate)
-			if err == nil {
-				err = s.persistRealtimeInputBatch(original, candidate, snapshot, entries)
-			}
-		}
-		if err != nil {
-			log.Printf("save realtime input batch room %s: %v", roomID, err)
-		} else {
-			s.rooms[roomID] = candidate
-			if critical {
-				s.realtimeSaved(candidate)
-			}
-			for _, index := range duplicates {
-				answers[index].Status, answers[index].Error, answers[index].Durable = 200, "", critical
-				job := jobs[index]
-				checkpoint.remember(realtimeNonce{job.userID, job.input.Nonce}, answers[index])
-			}
-			if deferredOnly && !critical {
-				s.cancelStaleBotSearches()
-			} else {
-				s.broadcastGameChange(candidate)
-			}
-		}
-	}
-	for index, earlier := range dependent {
-		answers[index] = answers[earlier]
-	}
-}
-
 func (s *Server) persistRealtimeInputBatch(before, after *Room, snapshot []byte, entries []realtimeJournalEntry) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -266,7 +163,7 @@ func (s *Server) prepareRealtimeInput(room *Room, user User, input streamInput, 
 		}
 	}()
 	module := s.modules[room.Kind]
-	if room.Loading != nil || !module.Realtime || room.Module == nil || room.Status != "playing" || room.Module.Result != nil {
+	if room.Loading != nil || room.OfflineAtMS > 0 || !module.Realtime || room.Module == nil || room.Status != "playing" || room.Module.Result != nil {
 		return nil, nil, 400, fmt.Errorf("无法执行游戏行动")
 	}
 	actor := seatIndex(room, user.ID)

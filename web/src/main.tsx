@@ -26,7 +26,8 @@ import { VersionUpdateNotice } from "./VersionUpdateNotice";
 import { ReleaseVersionLink } from "./releases/link";
 import { installControlContextMenuGuard } from "./control-context-menu";
 import { revealGameOnEntry } from "./game-entry-scroll";
-import { CategoryFilter, matchesCategory } from "./ui/game-category";
+import { matchesCategory } from "./ui/game-category";
+import { LobbyCategories } from "./ui/lobby-categories";
 import { refreshQueue } from "./refresh-queue";
 import {
   RestoringSavedGame,
@@ -144,7 +145,10 @@ function Logo() {
   return (
     <a className="logo" href="/" aria-label="围桌首页">
       <span className="platform-logo-mark" aria-hidden="true">
-        <span /><span /><span /><span />
+        <span />
+        <span />
+        <span />
+        <span />
       </span>
       <span>
         围桌<small>WIRE BOARD</small>
@@ -171,12 +175,29 @@ function App() {
   const [state, setState] = useState<State>();
   const [actionScopes] = useState(() => new ActionScopes());
   const actionState = useRef<State | undefined>(undefined);
-  const waitingCommands = useMemo(() => new RoomCommandQueue<{ id: string; status: string; version: number; room: Room }>(() => {
-    const latest = actionState.current;
-    if (!latest?.user || !latest.room) return undefined;
-    return { id: `${latest.user.id}:${latest.room.id}`, status: latest.room.status, version: latest.room.version, room: latest.room };
-  }), []);
-  const mediaBase = mediaAssetsBase(state?.assetsBaseURL || "", location.origin);
+  const waitingCommands = useMemo(
+    () =>
+      new RoomCommandQueue<{
+        id: string;
+        status: string;
+        version: number;
+        room: Room;
+      }>(() => {
+        const latest = actionState.current;
+        if (!latest?.user || !latest.room) return undefined;
+        return {
+          id: `${latest.user.id}:${latest.room.id}`,
+          status: latest.room.status,
+          version: latest.room.version,
+          room: latest.room,
+        };
+      }),
+    [],
+  );
+  const mediaBase = mediaAssetsBase(
+    state?.assetsBaseURL || "",
+    location.origin,
+  );
   const [streamInputs] = useState(() => new StreamInputs());
   const serverInstance = useRef<string | undefined>(undefined);
   const snapshotGeneration = useRef(0);
@@ -194,16 +215,19 @@ function App() {
   const [error, setError] = useState("");
   const clearScopedError = (message: string | undefined) => {
     if (message !== undefined)
-      setError((current) => current === message ? "" : current);
+      setError((current) => (current === message ? "" : current));
   };
   const syncActionScope = (next: State | undefined) => {
     actionState.current = next;
     clearScopedError(actionScopes.update(next));
   };
-  useEffect(() => () => {
-    actionScopes.pause();
-    actionState.current = undefined;
-  }, [actionScopes]);
+  useEffect(
+    () => () => {
+      actionScopes.pause();
+      actionState.current = undefined;
+    },
+    [actionScopes],
+  );
   const networkFailure = useRef(false);
   const networkMessage = "网络连接中断，正在重新连接。";
   const reportError = (error: unknown, scope?: ActionScopeToken) => {
@@ -216,9 +240,12 @@ function App() {
       networkFailure.current = true;
       return;
     }
-    const message = error instanceof TypeError
-      ? networkMessage
-      : error instanceof Error ? error.message : "操作失败，请重试。";
+    const message =
+      error instanceof TypeError
+        ? networkMessage
+        : error instanceof Error
+          ? error.message
+          : "操作失败，请重试。";
     if (scope) {
       if (!actionScopes.report(scope, message)) return;
     } else actionScopes.forgetError();
@@ -233,6 +260,7 @@ function App() {
   const [online, setOnline] = useState(false);
   const [connectionNetwork, setConnectionNetwork] = useState<NetworkInfo>();
   const [create, setCreate] = useState(false);
+  const [createCategory, setCreateCategory] = useState("all");
   useEffect(() => {
     if (create && state && !state.availableGames.length) setCreate(false);
   }, [state?.availableGames, create]);
@@ -404,7 +432,14 @@ function App() {
             if (!streamInputs.connected) streamInputs.attach(socket);
             acceptState.current(packet.state);
             const room = packet.state?.room;
-            streamBaseline = room?.game ? { serverInstance: packet.state.serverInstance, roomId: room.id, setupVersion: room.setupVersion, data: room.game.data } : undefined;
+            streamBaseline = room?.game
+              ? {
+                  serverInstance: packet.state.serverInstance,
+                  roomId: room.id,
+                  setupVersion: room.setupVersion,
+                  data: room.game.data,
+                }
+              : undefined;
           } else if (packet.type === "network") {
             if (
               packet.serverInstance === serverInstance.current &&
@@ -414,17 +449,31 @@ function App() {
             setState((previous) => mergeNetworkState(previous, packet));
           } else if (packet.type === "game") {
             const receivedAt = performance.now();
-            const baseline = streamBaseline ?? { serverInstance: packet.serverInstance, roomId: packet.roomId, setupVersion: packet.setupVersion, data: undefined };
-            const decoded = decodeStreamGamePacket(actionState.current, packet as GamePacket, receivedAt, kind => gameModule(kind)?.mergeStreamData, baseline);
+            const baseline = streamBaseline ?? {
+              serverInstance: packet.serverInstance,
+              roomId: packet.roomId,
+              setupVersion: packet.setupVersion,
+              data: undefined,
+            };
+            const decoded = decodeStreamGamePacket(
+              actionState.current,
+              packet as GamePacket,
+              receivedAt,
+              (kind) => gameModule(kind)?.mergeStreamData,
+              baseline,
+            );
             if (!decoded) return;
-            streamBaseline = { serverInstance: decoded.serverInstance, roomId: decoded.roomId, setupVersion: decoded.setupVersion, data: decoded.game.data };
-            syncActionScope(mergeStreamGame(actionState.current, decoded, receivedAt));
+            streamBaseline = {
+              serverInstance: decoded.serverInstance,
+              roomId: decoded.roomId,
+              setupVersion: decoded.setupVersion,
+              data: decoded.game.data,
+            };
+            syncActionScope(
+              mergeStreamGame(actionState.current, decoded, receivedAt),
+            );
             setState((previous) =>
-              mergeStreamGame(
-                previous,
-                decoded,
-                receivedAt,
-              ),
+              mergeStreamGame(previous, decoded, receivedAt),
             );
           } else if (packet.type === "ack") {
             streamInputs.ack(packet);
@@ -516,7 +565,9 @@ function App() {
       setBusy(false);
     }
   };
-  const transitionActionScope = async <T,>(operation: () => Promise<T>): Promise<T> => {
+  const transitionActionScope = async <T,>(
+    operation: () => Promise<T>,
+  ): Promise<T> => {
     const intent = actionScopes.pause();
     clearScopedError(intent.cleared);
     try {
@@ -534,8 +585,15 @@ function App() {
     const module = gameModule(room.kind);
     const body = {
       type,
-      ...(type === "start" && room.seats.length !== room.capacity && module?.resizeOptions
-        ? { options: module.resizeOptions(room.options ?? module.defaultOptions ?? {}, room.seats.length) }
+      ...(type === "start" &&
+      room.seats.length !== room.capacity &&
+      module?.resizeOptions
+        ? {
+            options: module.resizeOptions(
+              room.options ?? module.defaultOptions ?? {},
+              room.seats.length,
+            ),
+          }
         : {}),
       version: room.version,
       nonce: Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) =>
@@ -551,7 +609,9 @@ function App() {
         throw e;
       }
     };
-    return ["leave", "close", "rematch"].includes(type) ? transitionActionScope(send) : send();
+    return ["leave", "close", "rematch"].includes(type)
+      ? transitionActionScope(send)
+      : send();
   };
   const act: Act = async (action) => {
     if (!state?.room || presented.blocked) return;
@@ -577,31 +637,36 @@ function App() {
       const actionRoom = state.room;
       const requestScope = actionScopes.capture(state, action.epoch);
       try {
-        await actionScopes.run(requestScope, async () => {
-          if (streamInputs.connected) {
-            await streamInputs.send({
-              serverInstance: state.serverInstance,
-              roomId: actionRoom.id,
-              version: actionRoom.version,
-              nonce: crypto.randomUUID(),
-              action,
-            });
-          } else if (module.streamInputOnly) {
-            throw new Error("实时连接尚未就绪");
-          } else {
-            await command(actionRoom, "action", {
-              action,
-              serverInstance: state.serverInstance,
-            });
-            void refresh();
-          }
-        }, (error, scope) => {
-          const failure = quietSyncError(error);
-          if (!isTransientSyncError(failure)) {
-            if ((failure as { status?: number })?.status === 401) reportError(failure);
-            else reportError(failure, scope);
-          }
-        });
+        await actionScopes.run(
+          requestScope,
+          async () => {
+            if (streamInputs.connected) {
+              await streamInputs.send({
+                serverInstance: state.serverInstance,
+                roomId: actionRoom.id,
+                version: actionRoom.version,
+                nonce: crypto.randomUUID(),
+                action,
+              });
+            } else if (module.streamInputOnly) {
+              throw new Error("实时连接尚未就绪");
+            } else {
+              await command(actionRoom, "action", {
+                action,
+                serverInstance: state.serverInstance,
+              });
+              void refresh();
+            }
+          },
+          (error, scope) => {
+            const failure = quietSyncError(error);
+            if (!isTransientSyncError(failure)) {
+              if ((failure as { status?: number })?.status === 401)
+                reportError(failure);
+              else reportError(failure, scope);
+            }
+          },
+        );
       } catch (e) {
         const failure = quietSyncError(e);
         void refresh();
@@ -700,16 +765,32 @@ function App() {
       }).then(() => succeeded);
     };
     if (visible.status !== "waiting") return execute(visible);
-    const passwordOnly = type === "room_settings" && typeof extra.roomPassword === "string" && extra.options === undefined && (extra.capacity === undefined || typeof extra.capacity === "number" && Number.isSafeInteger(extra.capacity) && Number.isSafeInteger(visible.capacity) && extra.capacity === visible.capacity);
+    const passwordOnly =
+      type === "room_settings" &&
+      typeof extra.roomPassword === "string" &&
+      extra.options === undefined &&
+      (extra.capacity === undefined ||
+        (typeof extra.capacity === "number" &&
+          Number.isSafeInteger(extra.capacity) &&
+          Number.isSafeInteger(visible.capacity) &&
+          extra.capacity === visible.capacity));
     if (!passwordOnly) setPasswordSaving(false);
-    return waitingCommands.enqueue({ id: `${user.id}:${visible.id}`, status: visible.status, version: visible.version }, async (current) => {
-      setPasswordSaving(passwordOnly);
-      try {
-        return await execute(current.room);
-      } finally {
-        setPasswordSaving(false);
-      }
-    }, passwordOnly);
+    return waitingCommands.enqueue(
+      {
+        id: `${user.id}:${visible.id}`,
+        status: visible.status,
+        version: visible.version,
+      },
+      async (current) => {
+        setPasswordSaving(passwordOnly);
+        try {
+          return await execute(current.room);
+        } finally {
+          setPasswordSaving(false);
+        }
+      },
+      passwordOnly,
+    );
   };
   const enableAudio = () => {
     void audio.unlock();
@@ -838,59 +919,61 @@ function App() {
                 </nav>
                 <div className="header-right">
                   <div className="header-tools">
-                  {canAdmin && (
+                    {canAdmin && (
+                      <button
+                        className={`subtle admin-nav-button ${adminOpen ? "active" : ""}`}
+                        aria-label={adminOpen ? "返回游戏" : "管理后台"}
+                        title={adminOpen ? "返回游戏" : "管理后台"}
+                        onClick={() => openAdmin(!adminOpen)}
+                      >
+                        <ShieldCheck size={16} />
+                        <span className="header-action-label">
+                          {adminOpen ? "返回游戏" : "管理后台"}
+                        </span>
+                      </button>
+                    )}
                     <button
-                      className={`subtle admin-nav-button ${adminOpen ? "active" : ""}`}
-                      aria-label={adminOpen ? "返回游戏" : "管理后台"}
-                      title={adminOpen ? "返回游戏" : "管理后台"}
-                      onClick={() => openAdmin(!adminOpen)}
+                      className="subtle wish-nav-button"
+                      aria-label="打开游戏许愿池"
+                      onClick={() => setWishOpen(true)}
                     >
-                      <ShieldCheck size={16} />
-                      <span className="header-action-label">{adminOpen ? "返回游戏" : "管理后台"}</span>
+                      <Sparkles size={16} />
+                      <span className="header-action-label">许愿池</span>
                     </button>
-                  )}
-                  <button
-                    className="subtle wish-nav-button"
-                    aria-label="打开游戏许愿池"
-                    onClick={() => setWishOpen(true)}
-                  >
-                    <Sparkles size={16} />
-                    <span className="header-action-label">许愿池</span>
-                  </button>
-                  <button
-                    className="subtle"
-                    aria-label="积分榜"
-                    title="积分榜"
-                    onClick={() => setShowLeaderboard(true)}
-                  >
-                    <Trophy size={16} />
-                    <span className="header-action-label">积分榜</span>
-                  </button>
-                  <NetworkSignal info={connectionNetwork} connected={online} />
-                  <SoundControls
-                    enabled={sound && volume > 0}
-                    volume={volume}
-                    onVolume={changeVolume}
-                    onMute={toggleSound}
-                    onPreview={previewAudio}
-                  />
-                  <button
-                    className="icon-button"
-                    aria-label="控制器设置"
-                    title="控制器设置"
-                    onClick={() => setControllerSettingsOpen(true)}
-                  >
-                    <Gamepad2 size={19} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    aria-label="战绩与好友"
-                    title="战绩与好友"
-                    onClick={() => setProfileID(state.user.id)}
-                  >
-                    <Users size={19} />
-                  </button>
+                    <button
+                      className="subtle"
+                      aria-label="积分榜"
+                      title="积分榜"
+                      onClick={() => setShowLeaderboard(true)}
+                    >
+                      <Trophy size={16} />
+                      <span className="header-action-label">积分榜</span>
+                    </button>
+                    <SoundControls
+                      enabled={sound && volume > 0}
+                      volume={volume}
+                      onVolume={changeVolume}
+                      onMute={toggleSound}
+                      onPreview={previewAudio}
+                    />
+                    <button
+                      className="icon-button"
+                      aria-label="控制器设置"
+                      title="控制器设置"
+                      onClick={() => setControllerSettingsOpen(true)}
+                    >
+                      <Gamepad2 size={19} />
+                    </button>
+                    <button
+                      className="icon-button"
+                      aria-label="战绩与好友"
+                      title="战绩与好友"
+                      onClick={() => setProfileID(state.user.id)}
+                    >
+                      <Users size={19} />
+                    </button>
                   </div>
+                  <NetworkSignal info={connectionNetwork} connected={online} />
                   <button
                     className="profile-nav"
                     aria-label="我的玩家页面"
@@ -931,7 +1014,13 @@ function App() {
               <GameFeedback>
                 <div className="toast error" role="alert">
                   {error}
-                  <button aria-label="关闭错误" onClick={() => { actionScopes.forgetError(); setError(""); }}>
+                  <button
+                    aria-label="关闭错误"
+                    onClick={() => {
+                      actionScopes.forgetError();
+                      setError("");
+                    }}
+                  >
                     <X size={16} />
                   </button>
                 </div>
@@ -966,7 +1055,10 @@ function App() {
             ) : !room ? (
               <Lobby
                 state={state}
-                onCreate={() => setCreate(true)}
+                onCreate={(category) => {
+                  setCreateCategory(category);
+                  setCreate(true);
+                }}
                 onJoin={(r) => {
                   setJoinMode("join");
                   if (r.locked) setJoin(r);
@@ -1087,7 +1179,9 @@ function App() {
                           disabled={busy}
                           onClick={() =>
                             void run(() =>
-                              transitionActionScope(() => api(`/rooms/${room.id}/watch`, { leave: true })),
+                              transitionActionScope(() =>
+                                api(`/rooms/${room.id}/watch`, { leave: true }),
+                              ),
                             )
                           }
                         >
@@ -1186,7 +1280,7 @@ function App() {
                   <>
                     <GameLoading
                       mountBeforeReady
-                      key={`${room.id}:${room.supportsCheckpoint ? "checkpoint" : room.matchId ?? room.setupVersion}:${room.you}`}
+                      key={`${room.id}:${room.supportsCheckpoint ? "checkpoint" : (room.matchId ?? room.setupVersion)}:${room.you}`}
                       room={room}
                       assets={mediaBase}
                     >
@@ -1207,16 +1301,18 @@ function App() {
                                 ref={gameFullscreen}
                                 onReadyChange={setGameFullscreenReady}
                                 onChatTargetChange={setChatFullscreenTarget}
-                                scope={`${room.id}:${room.supportsCheckpoint ? "checkpoint" : room.matchId ?? room.setupVersion}`}
+                                scope={`${room.id}:${room.supportsCheckpoint ? "checkpoint" : (room.matchId ?? room.setupVersion)}`}
                                 enabled={!loading && !!room.game}
                                 autoEnter={
                                   room.status === "playing" &&
                                   !room.spectating &&
-                                  !!state.gameConfigs?.[room.kind]?.autoFullscreen
+                                  !!state.gameConfigs?.[room.kind]
+                                    ?.autoFullscreen
                                 }
                                 preserveWhileLoading={!!room.supportsCheckpoint}
                                 toolbarOverlay={
-                                  gameModule(room.kind)?.fullscreenToolbarOverlay
+                                  gameModule(room.kind)
+                                    ?.fullscreenToolbarOverlay
                                 }
                                 toolbarActions={
                                   room.supportsSave ||
@@ -1270,22 +1366,28 @@ function App() {
                                       key={`${room.id}:${room.matchId || room.result?.id || "finished"}`}
                                       busy={busy}
                                       onRestart={
-                                        canQuickRematch(room, state.user.id) && state.availableGames.includes(room.kind)
-                                          ? () => void run(async () => {
-                                              await quickRematch(room.id, state.user.id, async () => {
-                                                const latest = await api("/state");
-                                                acceptState.current(latest);
-                                                return latest.room;
-                                              }, command);
-                                            })
+                                        canQuickRematch(room, state.user.id) &&
+                                        state.availableGames.includes(room.kind)
+                                          ? () =>
+                                              void run(async () => {
+                                                await quickRematch(
+                                                  room.id,
+                                                  state.user.id,
+                                                  async () => {
+                                                    const latest =
+                                                      await api("/state");
+                                                    acceptState.current(latest);
+                                                    return latest.room;
+                                                  },
+                                                  command,
+                                                );
+                                              })
                                           : undefined
                                       }
                                       onReturn={
                                         !room.spectating &&
                                         room.host === state.user.id &&
-                                        state.availableGames.includes(
-                                          room.kind,
-                                        )
+                                        state.availableGames.includes(room.kind)
                                           ? () => roomCommand("rematch")
                                           : undefined
                                       }
@@ -1343,11 +1445,11 @@ function App() {
             {!room && !adminOpen && (
               <footer>
                 围桌 WIRE BOARD <span>好游戏，和好朋友一起。</span>
-                <span>私人牌桌 · 自动保存</span>
               </footer>
             )}
             {create && (
               <Create
+                initialCategory={createCategory}
                 availableGames={state.availableGames}
                 busy={busy}
                 onClose={() => setCreate(false)}
@@ -1502,7 +1604,9 @@ function App() {
                             disabled={busy}
                             onClick={() =>
                               void run(async () => {
-                                await transitionActionScope(() => api("/logout", {}));
+                                await transitionActionScope(() =>
+                                  api("/logout", {}),
+                                );
                                 setProfileID("");
                               })
                             }
@@ -1604,235 +1708,152 @@ function Lobby({
   busy: boolean;
   onResumeSave: (id: string) => void;
 }) {
-  const [filter, setFilter] = useState("all");
-  const [roomQuery, setRoomQuery] = useState("");
-  const [roomStatus, setRoomStatus] = useState("all");
   const [category, setCategory] = useState("all");
-  const categoryGames = state.availableGames.filter((kind) =>
-    matchesCategory(kind, category),
-  );
-  const query = roomQuery.trim().toLocaleLowerCase();
-  const filtered =
-    filter !== "all" || category !== "all" || roomStatus !== "all" || !!query;
-  const resetFilters = () => {
-    setFilter("all");
-    setCategory("all");
-    setRoomStatus("all");
-    setRoomQuery("");
-  };
-  const createKind =
-    filter !== "all" ? filter : (categoryGames[0] ?? state.availableGames[0]);
-  useEffect(() => {
-    if (filter !== "all" && !state.availableGames.includes(filter))
-      setFilter("all");
-  }, [state.availableGames, filter]);
+  const filtered = category !== "all";
   const rooms = state.rooms
     .filter(
-      (r) =>
-        (r.status === "waiting" || r.status === "playing") &&
-        (filter === "all" || r.kind === filter) &&
-        matchesCategory(r.kind, category) &&
-        (roomStatus === "all" || r.status === roomStatus) &&
-        `${r.name} ${r.id} ${gameName(r.kind)}`
-          .toLocaleLowerCase()
-          .includes(query),
+      (room) =>
+        (room.status === "waiting" || room.status === "playing") &&
+        matchesCategory(room.kind, category),
     )
     .sort((a, b) => b.updated - a.updated);
   const invited = new URLSearchParams(location.search).get("room");
   return (
     <main className="lobby">
-      <section className="room-list">
-        <div className="section-heading">
-          <div>
-            <h1>游戏大厅</h1>
-            <p>找个房间，一起开局。</p>
+      <div className="section-heading lobby-heading">
+        <div>
+          <h1>游戏大厅</h1>
+          <p>找个房间，一起开局。</p>
+        </div>
+        <button
+          className="primary lobby-create"
+          disabled={busy || !state.availableGames.length}
+          onClick={() => onCreate(category)}
+        >
+          <Plus size={17} />
+          创建房间
+        </button>
+      </div>
+      <div className="lobby-room-browser">
+        <LobbyCategories value={category} onChange={setCategory} />
+        <section
+          className="room-list"
+          id="lobby-room-panel"
+          role="tabpanel"
+          aria-labelledby={`lobby-category-${category}`}
+        >
+          <div className="room-results">
+            <span role="status">{rooms.length} 个房间</span>
+            <span className="live-dot">实时更新</span>
           </div>
-          <button
-            className="primary lobby-create"
-            disabled={busy || !createKind}
-            onClick={() => onCreate(createKind)}
-          >
-            <Plus size={17} />
-            创建房间
-          </button>
-        </div>
-        <div className="room-filters">
-          <label className="game-search room-search">
-            搜索房间
-            <span className="lobby-search-input">
-              <Search size={17} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="搜索房间"
-              placeholder="房间名、房间号或游戏"
-              value={roomQuery}
-              onChange={(event) => setRoomQuery(event.target.value)}
-            />
-            </span>
-          </label>
-          <CategoryFilter
-            value={category}
-            onChange={(value) => {
-              setCategory(value);
-              if (!matchesCategory(filter, value)) setFilter("all");
-            }}
-          />
-          <label>
-            游戏
-            <select
-              aria-label="按游戏筛选牌桌"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-            >
-              <option value="all">全部游戏</option>
-              {categoryGames.map((kind) => (
-                <option key={kind} value={kind}>
-                  {gameName(kind)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            状态
-            <select
-              aria-label="房间状态"
-              value={roomStatus}
-              onChange={(event) => setRoomStatus(event.target.value)}
-            >
-              <option value="all">全部状态</option>
-              <option value="waiting">等待入座</option>
-              <option value="playing">游戏中</option>
-            </select>
-          </label>
-        </div>
-        <div className="room-results">
-          <span role="status">{rooms.length} 个房间</span>
-          {filtered && (
-            <button className="room-reset" onClick={resetFilters}>
-              清除筛选
-            </button>
-          )}
-          <span className="live-dot">实时更新</span>
-        </div>
-        {rooms.length ? (
-          <div className="room-table">
-            <div className="table-label">
-              <span>房间 / 游戏</span>
-              <span>桌上的朋友</span>
-              <span>状态</span>
-              <span />
-            </div>
-            {rooms.map((r) => (
-              <div
-                className={`room-row ${invited === r.id ? "invited" : ""}`}
-                key={r.id}
-              >
-                <div className="room-title">
-                  <span className="room-cover" aria-hidden="true">
-                    <Cover kind={r.kind} mini />
-                  </span>
-                  <div>
-                    <h3>
-                      {r.name}
-                      {r.locked && <Lock size={13} />}
-                    </h3>
+          {rooms.length ? (
+            <div className="room-table">
+              <div className="table-label">
+                <span>房间 / 游戏</span>
+                <span>房间玩家</span>
+                <span>状态</span>
+                <span />
+              </div>
+              {rooms.map((r) => (
+                <div
+                  className={`room-row ${invited === r.id ? "invited" : ""}`}
+                  key={r.id}
+                >
+                  <div className="room-title">
+                    <span className="room-cover" aria-hidden="true">
+                      <Cover kind={r.kind} mini />
+                    </span>
+                    <div>
+                      <h3>
+                        {r.name}
+                        {r.locked && <Lock size={13} />}
+                      </h3>
+                      <small>
+                        {gameName(r.kind)}
+                        {r.kind === "rail" &&
+                          ` · ${railMapNames[r.railMap || "usa"]}`}{" "}
+                        {r.kind === "sanguosha" &&
+                          ` · ${r.sanguoshaOptions?.mode === "3v3" ? "3v3竞技" : r.sanguoshaOptions?.mode === "hegemony" ? "国战双将" : r.sanguoshaOptions?.deck === "military" ? "标准＋军争" : "身份局"}`}{" "}
+                        · {r.id.toUpperCase()}
+                        {invited === r.id ? " · 朋友邀请的房间" : ""}
+                      </small>
+                    </div>
+                  </div>
+                  <div className="seat-preview">
+                    {r.seats.map((p, i) => (
+                      <span
+                        className="avatar"
+                        key={p.id}
+                        style={{ background: playerColors[i] }}
+                        title={p.name}
+                      >
+                        <PlayerName user={p}>{p.name[0]}</PlayerName>
+                      </span>
+                    ))}
                     <small>
-                      {gameName(r.kind)}
-                      {r.kind === "rail" &&
-                        ` · ${railMapNames[r.railMap || "usa"]}`}{" "}
-                      {r.kind === "sanguosha" &&
-                        ` · ${r.sanguoshaOptions?.mode === "3v3" ? "3v3竞技" : r.sanguoshaOptions?.mode === "hegemony" ? "国战双将" : r.sanguoshaOptions?.deck === "military" ? "标准＋军争" : "身份局"}`}{" "}
-                      · {r.id.toUpperCase()}
-                      {invited === r.id ? " · 朋友邀请的牌桌" : ""}
+                      {r.seats.length} / {r.capacity}
                     </small>
                   </div>
-                </div>
-                <div className="seat-preview">
-                  {r.seats.map((p, i) => (
-                    <span
-                      className="avatar"
-                      key={p.id}
-                      style={{ background: playerColors[i] }}
-                      title={p.name}
+                  <span className={`status ${r.status}`}>
+                    {statusName[r.status]}
+                  </span>
+                  {r.status === "playing" ? (
+                    <button
+                      className="join-button"
+                      disabled={busy}
+                      onClick={() => onWatch(r)}
                     >
-                      <PlayerName user={p}>{p.name[0]}</PlayerName>
-                    </span>
-                  ))}
-                  <small>
-                    {r.seats.length} / {r.capacity}
-                  </small>
+                      <Eye size={16} />
+                      观战{r.spectatorCount ? ` · ${r.spectatorCount}` : ""}
+                    </button>
+                  ) : (
+                    <button
+                      className="join-button"
+                      disabled={
+                        busy ||
+                        r.status !== "waiting" ||
+                        r.seats.length >= r.capacity
+                      }
+                      onClick={() => onJoin(r)}
+                    >
+                      {r.status === "waiting"
+                        ? r.seats.length >= r.capacity
+                          ? "已满员"
+                          : "加入房间"
+                        : statusName[r.status]}
+                      <ArrowRight size={16} />
+                    </button>
+                  )}
                 </div>
-                <span className={`status ${r.status}`}>
-                  {statusName[r.status]}
-                </span>
-                {r.status === "playing" ? (
-                  <button
-                    className="join-button"
-                    disabled={busy}
-                    onClick={() => onWatch(r)}
-                  >
-                    <Eye size={16} />
-                    观战{r.spectatorCount ? ` · ${r.spectatorCount}` : ""}
-                  </button>
-                ) : (
-                  <button
-                    className="join-button"
-                    disabled={
-                      busy ||
-                      r.status !== "waiting" ||
-                      r.seats.length >= r.capacity
-                    }
-                    onClick={() => onJoin(r)}
-                  >
-                    {r.status === "waiting"
-                      ? r.seats.length >= r.capacity
-                        ? "已满员"
-                        : "加入牌桌"
-                      : statusName[r.status]}
-                    <ArrowRight size={16} />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="empty-room">
-            <div className="empty-chairs">
-              <span />
-              <span />
-              <span />
+              ))}
             </div>
-            <h3>
-              {filtered ? "没有符合条件的房间" : "还没有房间，来开第一局吧"}
-            </h3>
-            <p>
-              {!state.availableGames.length
-                ? "游戏正在准备中，请稍后再来看看。"
-                : filtered
-                  ? "试试其他筛选条件，或创建一个新房间。"
-                  : "点击「创建房间」选择游戏，邀请朋友一起玩。"}
-            </p>
-          </div>
-        )}
-      </section>
+          ) : (
+            <div className="empty-room">
+              <div className="empty-chairs">
+                <span />
+                <span />
+                <span />
+              </div>
+              <h3>
+                {filtered ? "没有符合条件的房间" : "还没有房间，来开第一局吧"}
+              </h3>
+              <p>
+                {!state.availableGames.length
+                  ? "游戏正在准备中，请稍后再来看看。"
+                  : filtered
+                    ? "切换其他分类，或创建一个新房间。"
+                    : "点击「创建房间」选择游戏，邀请朋友一起玩。"}
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
       <SavedGames
         saves={state.saves ?? []}
         busy={busy}
         onResume={onResumeSave}
       />
       <div className="lobby-note">
-        <span>
-          <Check size={16} />
-          每一步自动保存
-        </span>
-        <span>
-          <Wifi size={16} />
-          掉线重连，随时回桌
-        </span>
-        <span>
-          <Users size={16} />
-          好友相聚，不必排队
-        </span>
         <small className="lobby-version">
           <ReleaseVersionLink version={state.version} />
         </small>
@@ -1867,6 +1888,7 @@ function Cover(props: Parameters<typeof LegacyCover>[0]) {
 }
 
 function Create(props: {
+  initialCategory?: string;
   availableGames: string[];
   busy: boolean;
   onClose: () => void;
@@ -1874,6 +1896,7 @@ function Create(props: {
 }) {
   return (
     <CreateRoom
+      initialCategory={props.initialCategory}
       availableGames={props.availableGames}
       busy={props.busy}
       onClose={props.onClose}

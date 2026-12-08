@@ -99,6 +99,7 @@ func (s *Server) voteSaveGame(r *Room, actor int, approve bool, now time.Time) e
 		return err
 	}
 	r.Status, r.TurnDeadline, r.BotAt = "saved", 0, 0
+	r.OfflineAtMS = 0
 	r.SaveVotes, r.ResumeJoined, r.Spectators = nil, nil, nil
 	return nil
 }

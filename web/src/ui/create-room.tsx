@@ -20,12 +20,14 @@ export function CreateRoom({
   onClose,
   onSubmit,
   renderCover,
+  initialCategory = "all",
 }: {
   availableGames: string[];
   busy: boolean;
   onClose: () => void;
   onSubmit: (body: unknown) => void;
   renderCover: (kind: string) => ReactNode;
+  initialCategory?: string;
 }) {
   const choices = useRef<HTMLDivElement>(null);
   const pending = useRef(false);
@@ -67,6 +69,7 @@ export function CreateRoom({
         data-create-step="choose"
       >
         <GameChoices
+          initialCategory={initialCategory}
           games={availableGames}
           value=""
           disabled={busy}

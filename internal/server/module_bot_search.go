@@ -25,28 +25,6 @@ type moduleBotSearch struct {
 	done                    chan moduleBotResult
 }
 
-func cloneBotRoom(room *Room) (*Room, error) {
-	// The host has already validated module envelopes. Detach their opaque
-	// bytes directly instead of repeatedly scanning them as part of Room JSON.
-	serialized := room
-	if room != nil && room.Module != nil {
-		metadata := *room
-		metadata.Module = nil
-		serialized = &metadata
-	}
-	raw, err := json.Marshal(serialized)
-	if err != nil {
-		return nil, err
-	}
-	var next Room
-	err = json.Unmarshal(raw, &next)
-	if err == nil && room != nil && room.Module != nil {
-		match := cloneModuleMatch(*room.Module)
-		next.Module = &match
-	}
-	return &next, err
-}
-
 func (s *Server) validBotSearch(job *moduleBotSearch) bool {
 	r := s.rooms[job.room]
 	return r != nil && r.Loading == nil && r.Module != nil && !r.Module.Paused && r.Status == "playing" && r.Module.Result == nil &&

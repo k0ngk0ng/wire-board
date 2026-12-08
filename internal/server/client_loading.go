@@ -35,6 +35,9 @@ func (r *Room) gameNow(now time.Time) time.Time {
 	if r.Loading != nil {
 		return time.UnixMilli(r.Loading.FrozenAt)
 	}
+	if r.OfflineAtMS > 0 {
+		return time.UnixMilli(r.OfflineAtMS - r.ClockOffsetMS)
+	}
 	return now.Add(-time.Duration(r.ClockOffsetMS) * time.Millisecond)
 }
 func (r *Room) loadingView() any {

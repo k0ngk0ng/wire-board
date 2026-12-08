@@ -37,7 +37,7 @@ const (
 )
 
 func realtimeFrameDue(room *Room, module gameapi.Module, now time.Time) bool {
-	return room.Status == "playing" && room.Loading == nil && room.Module != nil && module.Realtime && module.OnTimer != nil &&
+	return room.Status == "playing" && room.OfflineAtMS == 0 && room.Loading == nil && room.Module != nil && module.Realtime && module.OnTimer != nil &&
 		(!room.Module.Paused || module.OnPausedTimer != nil) && room.Module.Result == nil &&
 		room.Module.SystemDeadline > 0 && room.Module.SystemDeadline <= room.gameNow(now).UnixMilli()
 }
@@ -49,7 +49,12 @@ func (s *Server) expireRealtimeModuleTimers(now time.Time) {
 }
 
 func (s *Server) expireRealtimeModuleTimersAtCadence(now time.Time, cadence realtimeFrameCadence) {
-	for _, room := range s.rooms {
+	ids := make([]string, 0, len(s.rooms))
+	for id := range s.rooms {
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
+		room := s.rooms[id]
 		module := s.modules[room.Kind]
 		if cadence != realtimeAllFrames && module.RealtimeDeadlineFrames != (cadence == realtimeDeadlineFrames) {
 			continue
@@ -63,23 +68,34 @@ func (s *Server) expireRealtimeModuleTimersAtCadence(now time.Time, cadence real
 	}
 }
 
-// A single detached frame includes every currently legal
-// controlled actor's ordinary Apply action, and the authoritative system timer.
-// Callback or critical-commit failure publishes no partial frame. Holding s.mu also
-// serializes cancellation/closure/reconnect against input collection and commit;
-// no stale bot proposal survives a returning player's Reclaim.
 func (s *Server) runRealtimeModuleFrame(room *Room, now time.Time) error {
+	id := room.ID
+	s.mu.Unlock()
+	gate := s.roomExecution(id)
+	gate.Lock()
+	s.mu.Lock()
+	defer gate.Unlock()
+	room = s.rooms[id]
+	if room == nil {
+		return errors.New("missing realtime room")
+	}
 	module := s.modules[room.Kind]
-	if room.Status != "playing" || room.Module == nil || room.Module.Result != nil || room.Loading != nil || !module.Realtime || module.OnTimer == nil || (room.Module.Paused && module.OnPausedTimer == nil) {
+	if room.Status != "playing" || room.OfflineAtMS > 0 || room.Module == nil || room.Module.Result != nil || room.Loading != nil || !module.Realtime || module.OnTimer == nil || (room.Module.Paused && module.OnPausedTimer == nil) {
 		return errors.New("missing realtime clock capability")
 	}
 	candidate, err := cloneBotRoom(room)
 	if err != nil {
 		return err
 	}
-	event, err := computeRealtimeModuleFrame(candidate, module, now)
+	version := room.Version
+	s.mu.Unlock()
+	event, err := computeDeadlineFrame(candidate, module, now)
+	s.mu.Lock()
 	if err != nil {
 		return err
+	}
+	if s.rooms[id] != room || room.Version != version {
+		return errors.New("realtime room changed during computation")
 	}
 	return s.commitRealtimeModuleFrame(room, candidate, event, now)
 }
