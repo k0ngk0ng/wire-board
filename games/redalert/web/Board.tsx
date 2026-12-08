@@ -6,7 +6,7 @@ import { LocalClient, ResyncRequired, readObservation, type NetworkView } from '
 import { Scene, type Camera, type DragBox, type OrderMarker } from './scene';
 import { Art, OriginalSidebar, OriginalText } from './Chrome';
 import { OriginalAudio } from './audio';
-import { canPlaceFootprint, classifyWheel, dragGestureMode, edgeScroll, edgeScrollStep, stepCursor, wheelZoomTarget } from './input';
+import { canPlaceFootprint, classifyWheel, dragGestureMode, edgeScroll, edgeScrollStep, shouldCommandFriendly, stepCursor, wheelZoomTarget } from './input';
 import { DEFAULT_MAP_ID } from './maps';
 import { useGameController } from '../../../web/src/controllers/use-game-controller';
 import { keyLabel, type ControllerProfile, type ControllerSettingsData } from '../../../web/src/controllers/input';
@@ -75,6 +75,19 @@ export function Board(props: BoardProps<NetworkView>) {
   const [view, setView] = useState<WorldView>(), [activeScene, setScene] = useState<Scene>(), [ready, setReady] = useState(false);
   const rejected = useRef(0);
   const [touchInput, setTouchInput] = useState(() => matchMedia('(pointer: coarse)').matches);
+  const touchInputRef = useRef(touchInput); touchInputRef.current = touchInput;
+  const [touchAction, setTouchAction] = useState<'' | 'forceAttack' | 'forceMove'>('');
+  const touchActionRef = useRef(touchAction); touchActionRef.current = touchAction;
+  const [touchBoxMode, setTouchBoxMode] = useState(false);
+  const touchBoxModeRef = useRef(touchBoxMode); touchBoxModeRef.current = touchBoxMode;
+  const [touchAppend, setTouchAppend] = useState(false);
+  const touchAppendRef = useRef(touchAppend); touchAppendRef.current = touchAppend;
+  const [placingActive, setPlacingActive] = useState(false);
+  const [specialActive, setSpecialActive] = useState(false);
+  const [groupMask, setGroupMask] = useState(0);
+  const placementSnap = useRef(false);
+  const stageHold = useRef<number | undefined>(undefined);
+  const groupHold = useRef<{ timer: number; id: number; group: number; fired: boolean } | undefined>(undefined);
   const [error, setError] = useState(''), [mode, setMode] = useState(''), [sidebar, setSidebar] = useState(true), [dimensions, setDimensions] = useState({ width: 640, height: 400 }), [helpOpen, setHelpOpen] = useState(false), [keyBindings, setKeyBindings] = useState<Record<string, string>>(DEFAULT_KEYS);
   const modeRef = useRef(mode); modeRef.current = mode;
   const helpOpenRef = useRef(helpOpen); helpOpenRef.current = helpOpen;
@@ -100,7 +113,14 @@ export function Board(props: BoardProps<NetworkView>) {
   const clamp = () => { const rect = canvas.current?.getBoundingClientRect(); if (rect && scene.current) camera.current = scene.current.clamp(camera.current, Math.round(rect.width), Math.round(rect.height)); };
   const clearHoveredControl = () => { if (hoveredControl.current) { delete hoveredControl.current.dataset.virtualHover; hoveredControl.current = undefined; } };
   const unlockPointer = () => { if (root.current && document.pointerLockElement === root.current) { try { document.exitPointerLock(); } catch {} } };
-  const releaseGestures = () => { keys.current.clear(); pointers.current.clear(); drag.current = undefined; pinch.current = undefined; box.current = undefined; miniDragging.current = false; pressedControl.current = undefined; gestureZoom.current = undefined; clearHoveredControl(); };
+  const clearStageHold = () => { if (stageHold.current !== undefined) { window.clearTimeout(stageHold.current); stageHold.current = undefined; } };
+  const clearGroupHold = () => { if (groupHold.current) { window.clearTimeout(groupHold.current.timer); groupHold.current = undefined; } };
+  const setPlacing = (item?: WorldBuildable) => { placing.current = item; setPlacingActive(!!item); if (!item) placementSnap.current = false; };
+  const setSpecialWeapon = (item?: WorldBuildable) => { special.current = item; setSpecialActive(!!item); };
+  const syncGroupMask = () => { let mask = 0; for (let g = 1; g <= 4; g++) if (groups.current.get(g)?.length) mask |= 1 << g; setGroupMask(mask); };
+  const saveGroup = (group: number) => { if (!client.current) return; groups.current.set(group, client.current.selectedUnits); syncGroupMask(); };
+  const recallGroup = (group: number, append: boolean) => { if (!client.current) return; const owned = current.current?.objects ?? []; const stored = (groups.current.get(group) ?? []).filter(([type, id]) => owned.some(object => object.type === type && object.id === id && object.owner === perspective() + 12 && object.sub === 0)); const units = append ? [...client.current.selectedUnits, ...stored] : stored; inputAt.current = performance.now(); client.current.select([...new Map(units.map(unit => [unit.join(':'), unit])).values()].slice(0, 64)); };
+  const releaseGestures = () => { clearStageHold(); clearGroupHold(); keys.current.clear(); pointers.current.clear(); drag.current = undefined; pinch.current = undefined; box.current = undefined; miniDragging.current = false; pressedControl.current = undefined; gestureZoom.current = undefined; clearHoveredControl(); };
   const lockPointer = (clientX: number, clientY: number) => {
     const board = root.current;
     if (!board || !enabled() || document.pointerLockElement === board || typeof board.requestPointerLock !== 'function') return;
@@ -128,7 +148,7 @@ export function Board(props: BoardProps<NetworkView>) {
   const home = () => { const state = current.current, rect = canvas.current?.getBoundingClientRect(); if (!state || !rect) return; const base = state.objects.find(object => object.owner === perspective() + 12 && (object.name === 'FACT' || object.name === 'MCV')); if (!base) return; camera.current.x = base.centerX - Math.floor(rect.width * 500 / camera.current.zoom); camera.current.y = base.centerY - Math.floor(rect.height * 500 / camera.current.zoom); clamp(); };
   const changeZoom = (value: number, x?: number, y?: number) => { const rect = canvas.current?.getBoundingClientRect(); if (!rect || !scene.current) return; const sx = x ?? Math.round(rect.width / 2), sy = y ?? Math.round(rect.height / 2); const point = scene.current.worldPoint(camera.current, sx, sy); const next = Math.max(500, Math.min(3000, Math.round(value))); camera.current = { zoom: next, x: point.x - Math.round(sx * 1000 / next), y: point.y - Math.round(sy * 1000 / next) }; clamp(); };
   const submit = (action: WorldAction) => { if (!enabled() || !client.current) return false; deployment.current = undefined; try { inputAt.current = performance.now(); client.current.submit(action); setError(''); return true; } catch (failure) { setError(failure instanceof Error ? failure.message : '操作未能执行'); return false; } };
-  const dismiss = () => { if (placing.current || special.current || current.current?.chronoTarget) submit({ kind: 'dismiss' }); chronoPending.current = false; chronoDismissed.current = true; special.current = undefined; setMode(''); placing.current = undefined; box.current = undefined; client.current?.select([]); };
+  const dismiss = () => { if (placing.current || special.current || current.current?.chronoTarget) submit({ kind: 'dismiss' }); chronoPending.current = false; chronoDismissed.current = true; setSpecialWeapon(undefined); setMode(''); setPlacing(undefined); setTouchAction(''); setTouchBoxMode(false); box.current = undefined; client.current?.select([]); };
   const changeMode = (value: string) => { dismiss(); setMode(value); };
 
   const beginStageGesture = (id: number, at: { x: number; y: number }, button: number, touch: boolean, lockedGesture: boolean) => {
@@ -142,9 +162,19 @@ export function Board(props: BoardProps<NetworkView>) {
     const displayedView = displayed?.view ?? current.current;
     const target = displayedView ? scene.current.hit(displayedView, world.x, world.y, displayedCamera.zoom) : undefined;
     const specialMode = !!placing.current || !!special.current || !!modeRef.current;
-    const gestureMode = dragGestureMode(touch, button, false);
+    const gestureMode = dragGestureMode(touch, button, false, touchBoxModeRef.current);
     const allowDrag = touch || button !== 0 || !specialMode;
+    clearStageHold();
     drag.current = { id, x: at.x, y: at.y, worldX: world.x, worldY: world.y, camera: { ...camera.current }, moved: false, selecting: gestureMode.mode === 'box' && !specialMode, allowDrag, thresholdSquared: gestureMode.thresholdSquared, button, started: Math.floor(performance.now()), touch, locked: lockedGesture, target: target && target.type <= 4 ? [target.type, target.id] : undefined };
+    if (touch && !specialMode && !touchBoxModeRef.current) {
+      stageHold.current = window.setTimeout(() => {
+        stageHold.current = undefined;
+        const activeGesture = drag.current;
+        if (!activeGesture || activeGesture.id !== id || activeGesture.moved) return;
+        activeGesture.selecting = true;
+        box.current = { x: activeGesture.worldX, y: activeGesture.worldY, x2: activeGesture.worldX, y2: activeGesture.worldY };
+      }, 400);
+    }
   };
   const moveStageGesture = (at: { x: number; y: number }, pointerId?: number) => {
     keyboardAim.current = false;
@@ -155,12 +185,21 @@ export function Board(props: BoardProps<NetworkView>) {
     if (!gesture || pointerId !== undefined && gesture.id !== pointerId) return;
     const dx = at.x - gesture.x, dy = at.y - gesture.y;
     if (gesture.touch && Math.floor(performance.now()) - gesture.started >= 400 && !gesture.moved) gesture.selecting = true;
-    if (dx * dx + dy * dy >= gesture.thresholdSquared) gesture.moved = true;
+    if (dx * dx + dy * dy >= gesture.thresholdSquared) { gesture.moved = true; clearStageHold(); }
     if (!gesture.moved || !gesture.allowDrag) return;
     if (gesture.selecting) box.current = { x: gesture.worldX, y: gesture.worldY, x2: world.x, y2: world.y };
-    else { camera.current = { ...gesture.camera, x: gesture.camera.x - Math.round(dx * 1000 / gesture.camera.zoom), y: gesture.camera.y - Math.round(dy * 1000 / gesture.camera.zoom) }; clamp(); }
+    else {
+      camera.current = { ...gesture.camera, x: gesture.camera.x - Math.round(dx * 1000 / gesture.camera.zoom), y: gesture.camera.y - Math.round(dy * 1000 / gesture.camera.zoom) };
+      clamp();
+      if (gesture.touch && placing.current && canvas.current) {
+        const stageRect = canvas.current.getBoundingClientRect();
+        const center = scene.current.worldPoint(camera.current, Math.round(stageRect.width / 2), Math.round(stageRect.height / 2));
+        hover.current = { x: Math.floor(center.x / 24), y: Math.floor(center.y / 24) };
+      }
+    }
   };
   const finishStageGesture = (at: { x: number; y: number }, pointerId?: number) => {
+    clearStageHold();
     const gesture = drag.current;
     if (!gesture || pointerId !== undefined && gesture.id !== pointerId) return;
     drag.current = undefined;
@@ -169,10 +208,11 @@ export function Board(props: BoardProps<NetworkView>) {
     try {
       if (box.current) {
         const rect = box.current; box.current = undefined;
+        if (touchBoxModeRef.current) setTouchBoxMode(false);
         if (enabled()) {
           inputAt.current = performance.now();
           const boxed = current.current.objects.filter(object => object.owner === perspective() + 12 && object.selectable && object.sub === 0 && object.centerX >= Math.min(rect.x, rect.x2) && object.centerX <= Math.max(rect.x, rect.x2) && object.centerY >= Math.min(rect.y, rect.y2) && object.centerY <= Math.max(rect.y, rect.y2)).map(object => [object.type, object.id] as [number, number]);
-          const combined = keys.current.has('append') ? [...client.current.selectedUnits, ...boxed] : boxed;
+          const combined = keys.current.has('append') || touchAppendRef.current ? [...client.current.selectedUnits, ...boxed] : boxed;
           client.current.select([...new Map(combined.map(unit => [unit.join(':'), unit])).values()].slice(0, 64));
         }
         return;
@@ -184,7 +224,7 @@ export function Board(props: BoardProps<NetworkView>) {
     } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
   };
 
-  useEffect(() => { placing.current = undefined; special.current = undefined; deployment.current = undefined; chronoPending.current = false; chronoDismissed.current = false; groups.current.clear(); setMode(''); setHelpOpen(false); uiSig.current = ''; }, [props.room.id, props.data.e]);
+  useEffect(() => { setPlacing(undefined); setSpecialWeapon(undefined); deployment.current = undefined; chronoPending.current = false; chronoDismissed.current = false; groups.current.clear(); setGroupMask(0); setMode(''); setTouchAction(''); setTouchBoxMode(false); setTouchAppend(false); setHelpOpen(false); uiSig.current = ''; }, [props.room.id, props.data.e]);
 
   useEffect(() => {
     const userId = props.room.seats[props.room.you]?.id ?? '';
@@ -258,8 +298,8 @@ export function Board(props: BoardProps<NetworkView>) {
         current.current = client.current.getView(); uiSig.current = ''; commitUI(current.current, client.current.authoritativeView);
         const syncedFeed = world.audio(latest.current.room.you, 0);
         sounds.current?.sync(syncedFeed, world.frame); audioCursor = syncedFeed.cursor; audioRollbacks = client.current.rollbackCount;
-        if (placing.current && (!current.current.placement.length || !current.current.buildables.some(item => item.buildableType === placing.current!.buildableType && item.id === placing.current!.id && item.completed))) placing.current = undefined;
-        if (special.current && (special.current.id === 8 ? !current.current.chronoTarget : !current.current.buildables.some(item => item.buildableType === special.current!.buildableType && item.id === special.current!.id && item.completed))) special.current = undefined;
+        if (placing.current && (!current.current.placement.length || !current.current.buildables.some(item => item.buildableType === placing.current!.buildableType && item.id === placing.current!.id && item.completed))) setPlacing(undefined);
+        if (special.current && (special.current.id === 8 ? !current.current.chronoTarget : !current.current.buildables.some(item => item.buildableType === special.current!.buildableType && item.id === special.current!.id && item.completed))) setSpecialWeapon(undefined);
         if (initial) { camera.current.zoom = 1500; home(); latest.current.onLoadProgress?.(98, '绘制战场', { loaded: bytes.loaded + body.length, total: bytes.total + body.length }); }
         }
         if (initial && latest.current.room.spectating) { camera.current.zoom = 1500; home(); latest.current.onLoadProgress?.(98, '绘制观战画面', { loaded: bytes.loaded + body.length, total: bytes.total + body.length }); }
@@ -459,7 +499,7 @@ export function Board(props: BoardProps<NetworkView>) {
             else if (data.frame >= pending.frame) { deployment.current = undefined; setError('这里无法展开基地车，请移到开阔的平地后再试'); }
           }
           if (!data.chronoTarget && !state?.authoritativeView.chronoTarget) { chronoPending.current = false; chronoDismissed.current = false; }
-          if (data.chronoTarget && state?.authoritativeView.chronoTarget && !chronoPending.current && !chronoDismissed.current && !special.current) { const weapon = data.buildables.find(item => item.type === 11 && item.id === 2 && item.completed); if (weapon) special.current = { ...weapon, id: 8, name: 'SW_Chrono2' }; }
+          if (data.chronoTarget && state?.authoritativeView.chronoTarget && !chronoPending.current && !chronoDismissed.current && !special.current) { const weapon = data.buildables.find(item => item.type === 11 && item.id === 2 && item.completed); if (weapon) setSpecialWeapon({ ...weapon, id: 8, name: 'SW_Chrono2' }); }
           const keyStep = Math.max(4, Math.round(dt * 720 / camera.current.zoom));
           if (keys.current.has('left')) camera.current.x -= keyStep;
           if (keys.current.has('right')) camera.current.x += keyStep;
@@ -540,7 +580,12 @@ export function Board(props: BoardProps<NetworkView>) {
               }
               if (hidden > shroudMax) { shroudMax = hidden; shroudBest = index; }
             }
-            if (best >= 0) { stage.dataset.legalX = String(Math.round(((data.map.x + best % data.map.width) * 24 + 12 - camera.current.x) * camera.current.zoom / 1000)); stage.dataset.legalY = String(Math.round(((data.map.y + Math.floor(best / data.map.width)) * 24 + 12 - camera.current.y) * camera.current.zoom / 1000)); }
+            if (best >= 0) {
+              const legalCellX = data.map.x + best % data.map.width, legalCellY = data.map.y + Math.floor(best / data.map.width);
+              stage.dataset.legalX = String(Math.round((legalCellX * 24 + 12 - camera.current.x) * camera.current.zoom / 1000));
+              stage.dataset.legalY = String(Math.round((legalCellY * 24 + 12 - camera.current.y) * camera.current.zoom / 1000));
+              if (placementSnap.current) { hover.current = { x: legalCellX, y: legalCellY }; placementSnap.current = false; }
+            }
             if (shroudBest >= 0) { stage.dataset.shroudLegalX = String(Math.round(((data.map.x + shroudBest % data.map.width) * 24 + 12 - camera.current.x) * camera.current.zoom / 1000)); stage.dataset.shroudLegalY = String(Math.round(((data.map.y + Math.floor(shroudBest / data.map.width)) * 24 + 12 - camera.current.y) * camera.current.zoom / 1000)); }
             else { delete stage.dataset.shroudLegalX; delete stage.dataset.shroudLegalY; }
           } else {
@@ -576,10 +621,11 @@ export function Board(props: BoardProps<NetworkView>) {
     keyboardAim.current = false;
     if (!scene.current) return;
     const isTouch = event.pointerType === 'touch';
+    if (isTouch) setTouchInput(true);
     if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true });
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
     const at = point(event); pointers.current.set(event.pointerId, at);
-    if (pointers.current.size === 2) { const [left, right] = [...pointers.current.values()]; const distance = Math.max(1, Math.round(Math.hypot(left.x - right.x, left.y - right.y))); const x = Math.round((left.x + right.x) / 2), y = Math.round((left.y + right.y) / 2); const center = scene.current.worldPoint(camera.current, x, y); pinch.current = { distance, camera: { ...camera.current }, worldX: center.x, worldY: center.y, x, y, started: Math.floor(performance.now()), moved: false }; if (drag.current) drag.current.moved = true; box.current = undefined; return; }
+    if (pointers.current.size === 2) { clearStageHold(); const [left, right] = [...pointers.current.values()]; const distance = Math.max(1, Math.round(Math.hypot(left.x - right.x, left.y - right.y))); const x = Math.round((left.x + right.x) / 2), y = Math.round((left.y + right.y) / 2); const center = scene.current.worldPoint(camera.current, x, y); pinch.current = { distance, camera: { ...camera.current }, worldX: center.x, worldY: center.y, x, y, started: Math.floor(performance.now()), moved: false }; if (drag.current) drag.current.moved = true; box.current = undefined; return; }
     if (pointers.current.size > 2) { if (pinch.current) pinch.current.moved = true; return; }
     beginStageGesture(event.pointerId, at, event.button, isTouch, false);
   };
@@ -602,21 +648,25 @@ export function Board(props: BoardProps<NetworkView>) {
   };
   activate.current = (world, target) => {
     if (!enabled() || !current.current || !client.current || !scene.current) return;
-    const ctrl = keys.current.has('forceAttack'), alt = keys.current.has('forceMove'), shift = keys.current.has('append');
+    const ctrl = keys.current.has('forceAttack') || touchActionRef.current === 'forceAttack', alt = keys.current.has('forceMove') || touchActionRef.current === 'forceMove', shift = keys.current.has('append') || touchAppendRef.current;
     try {
-      if (special.current) { const weapon = special.current; if (weapon.id === 8) chronoPending.current = true; submit({ kind: 'special', objectType: weapon.buildableType, id: weapon.id, x: world.x, y: world.y }); special.current = undefined; return; }
-      if (placing.current) { const x = Math.floor(world.x / 24), y = Math.floor(world.y / 24); if (!canPlaceFootprint(current.current, placing.current, x, y)) { setError('此处不能建造'); return; } submit({ kind: 'place', objectType: placing.current.buildableType, id: placing.current.id, x, y }); placing.current = undefined; return; }
+      if (special.current) { const weapon = special.current; if (weapon.id === 8) chronoPending.current = true; submit({ kind: 'special', objectType: weapon.buildableType, id: weapon.id, x: world.x, y: world.y }); setSpecialWeapon(undefined); return; }
+      if (placing.current) { const x = Math.floor(world.x / 24), y = Math.floor(world.y / 24); hover.current = { x, y }; if (!canPlaceFootprint(current.current, placing.current, x, y)) { setError('此处不能建造'); return; } submit({ kind: 'place', objectType: placing.current.buildableType, id: placing.current.id, x, y }); setPlacing(undefined); return; }
       const object = target ? current.current.objects.find(object => object.type === target[0] && object.id === target[1] && object.sub === 0 && object.selectable) : scene.current.hit(current.current, world.x, world.y, camera.current.zoom);
       if (target && !object) return;
       if (!ctrl && !alt && modeRef.current) { if (object && object.owner === perspective() + 12 && object.type === 4) submit({ kind: modeRef.current, objectType: 4, id: object.id }); return; }
       if (!ctrl && !alt && object && object.owner === perspective() + 12 && (object.name === 'MCV' || object.deployable) && client.current.selectedUnits.some(([type, id]) => type === object.type && id === object.id)) { if (submit({ kind: 'command', units: [[object.type, object.id]], objectType: object.type + 1, id: object.id }) && object.name === 'MCV') deployment.current = { type: object.type, id: object.id, frame: (current.current?.frame ?? 0) + 90 }; return; }
-      if (!ctrl && !alt && object && object.owner === perspective() + 12) { inputAt.current = performance.now(); const selected = shift ? client.current.selectedUnits : []; const exists = selected.some(([type, id]) => type === object.type && id === object.id); client.current.select(exists ? selected.filter(([type, id]) => type !== object.type || id !== object.id) : [...selected, [object.type, object.id]]); }
-      else if (client.current.selectedUnits.length) { marker.current = { ...world, until: Math.floor(performance.now()) + 600 }; const commandTarget = object && object.type <= 4 && !alt ? { objectType: object.type + 1, id: object.id } : { x: world.x, y: world.y }; submit({ kind: ctrl ? 'forceAttack' : alt ? 'forceMove' : 'command', ...commandTarget }); }
-      else client.current.select([]);
+      const selectedObjects = current.current.objects.filter(entry => entry.owner === perspective() + 12 && entry.sub === 0 && client.current!.selectedUnits.some(([type, id]) => type === entry.type && id === entry.id));
+      const friendlyCommand = !ctrl && !alt && !shift && !!object && object.owner === perspective() + 12 && shouldCommandFriendly(selectedObjects, object);
+      if (!ctrl && !alt && !friendlyCommand && object && object.owner === perspective() + 12) { inputAt.current = performance.now(); const selected = shift ? client.current.selectedUnits : []; const exists = selected.some(([type, id]) => type === object.type && id === object.id); client.current.select(exists ? selected.filter(([type, id]) => type !== object.type || id !== object.id) : [...selected, [object.type, object.id]]); }
+      else if (client.current.selectedUnits.length) { marker.current = { ...world, until: Math.floor(performance.now()) + 600 }; const commandTarget = object && object.type <= 4 && !alt ? { objectType: object.type + 1, id: object.id } : { x: world.x, y: world.y }; submit({ kind: ctrl ? 'forceAttack' : alt ? 'forceMove' : 'command', ...commandTarget }); if (touchActionRef.current) setTouchAction(''); }
+      else { if (touchActionRef.current) setTouchAction(''); client.current.select([]); }
     } catch (failure) { setError(failure instanceof Error ? failure.message : '无法执行该操作'); }
   };
-  const pointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>) => { if (!pointers.current.delete(event.pointerId)) return; if (pinch.current) pinch.current.moved = true; if (drag.current?.id === event.pointerId) drag.current = undefined; box.current = undefined; if (pointers.current.size === 0) pinch.current = undefined; };
-  const build = (item: WorldBuildable) => { if (!enabled()) return; setMode(''); if (item.type === 11) { if (item.completed) { chronoDismissed.current = false; chronoPending.current = false; special.current = item; placing.current = undefined; setMode(''); } return; } if (item.completed && item.type === 15) { placing.current = item; submit({ kind: 'placement', objectType: item.buildableType, id: item.id }); if (touchInput && dimensions.width < 640) setSidebar(false); } else submit({ kind: item.constructing && !item.hold ? 'hold' : 'build', objectType: item.buildableType, id: item.id }); };
+  const pointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>) => { clearStageHold(); if (!pointers.current.delete(event.pointerId)) return; if (pinch.current) pinch.current.moved = true; if (drag.current?.id === event.pointerId) drag.current = undefined; box.current = undefined; if (pointers.current.size === 0) pinch.current = undefined; };
+  const build = (item: WorldBuildable) => { if (!enabled()) return; setMode(''); if (item.type === 11) { if (item.completed) { chronoDismissed.current = false; chronoPending.current = false; setSpecialWeapon(item); setPlacing(undefined); setMode(''); } return; } if (item.completed && item.type === 15) { setPlacing(item); placementSnap.current = touchInputRef.current; submit({ kind: 'placement', objectType: item.buildableType, id: item.id }); if (touchInputRef.current && dimensions.width < 640) setSidebar(false); } else submit({ kind: item.constructing && !item.hold ? 'hold' : 'build', objectType: item.buildableType, id: item.id }); };
+  const cancelBuild = (item: WorldBuildable) => { if (!enabled()) return; if (placing.current && placing.current.buildableType === item.buildableType && placing.current.id === item.id) setPlacing(undefined); submit({ kind: 'cancel', objectType: item.buildableType, id: item.id }); };
+  const confirmPlacement = () => { if (!placing.current) return; activate.current({ x: hover.current.x * 24 + 12, y: hover.current.y * 24 + 12 }); };
   const minimapMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (event.type === 'pointermove' && !event.currentTarget.hasPointerCapture(event.pointerId)) return;
     if (!moveMinimapAt(event.clientX, event.clientY)) return;
@@ -646,8 +696,8 @@ export function Board(props: BoardProps<NetworkView>) {
       if (action === 'production') { setSidebar(true); productionNavigation.current = true; requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.ra-build:not(:disabled)')?.focus({ preventScroll: true })); }
       if (action.startsWith('group') && client.current) {
         const group = Number(action.slice(5));
-        if (held.has('forceAttack')) groups.current.set(group, client.current.selectedUnits);
-        else { const owned = current.current?.objects ?? []; const stored = (groups.current.get(group) ?? []).filter(([type, id]) => owned.some(object => object.type === type && object.id === id && object.owner === perspective() + 12 && object.sub === 0)); const units = held.has('append') ? [...client.current.selectedUnits, ...stored] : stored; inputAt.current = performance.now(); client.current.select([...new Map(units.map(unit => [unit.join(':'), unit])).values()].slice(0, 64)); }
+        if (held.has('forceAttack')) saveGroup(group);
+        else recallGroup(group, held.has('append'));
       }
     }
   };
@@ -662,10 +712,28 @@ export function Board(props: BoardProps<NetworkView>) {
   const toggleHelp = () => { releaseGestures(); unlockPointer(); setHelpOpen(value => !value); };
   const secondaryBuild = (item: WorldBuildable) => {
     const kind = item.constructing && !item.hold ? 'hold' : 'cancel';
-    if (kind === 'cancel' && placing.current && placing.current.buildableType === item.buildableType && placing.current.id === item.id) placing.current = undefined;
+    if (kind === 'cancel' && placing.current && placing.current.buildableType === item.buildableType && placing.current.id === item.id) setPlacing(undefined);
     submit({ kind, objectType: item.buildableType, id: item.id });
   };
   const showHelpTab = dimensions.width >= 480;
+  const showTouchBar = touchInput && !props.room.spectating && !!activeScene && !!view;
+  const groupButtonProps = (group: number) => ({
+    onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.pointerType !== 'touch') return;
+      clearGroupHold();
+      const state = { timer: 0, id: event.pointerId, group, fired: false };
+      state.timer = window.setTimeout(() => { state.fired = true; saveGroup(group); }, 450);
+      groupHold.current = state;
+    },
+    onPointerUp: () => { const state = groupHold.current; if (!state) return; if (!state.fired) clearGroupHold(); else window.setTimeout(() => { if (groupHold.current === state) groupHold.current = undefined; }, 350); },
+    onPointerCancel: clearGroupHold,
+    onPointerLeave: () => { const state = groupHold.current; if (state && !state.fired) clearGroupHold(); },
+    onClick: () => {
+      if (groupHold.current?.fired) { clearGroupHold(); return; }
+      clearGroupHold();
+      recallGroup(group, touchAppendRef.current);
+    },
+  });
 
   return <div ref={root} className="ra-board" style={boardStyle} data-redalert-board data-pointer-locked={pointerLocked.current ? 'true' : 'false'} data-touch-input={touchInput ? 'true' : 'false'} data-touch-compact={compactTouch ? 'true' : 'false'} data-placement-active={placing.current ? 'true' : 'false'} data-spectating={props.room.spectating ? 'true' : 'false'} data-input-enabled={enabled() ? 'true' : 'false'} data-redalert-ready={ready ? 'true' : undefined} data-selected-count={selected.length} data-own-factories={view?.objects.filter(object => object.name === 'FACT' && object.owner === props.room.you + 12 && object.sub === 0).length ?? 0} data-power={view?.power ?? 0} data-authoritative-power={client.current?.authoritativeView.power ?? 0} data-game-focus tabIndex={-1} onContextMenu={event => event.preventDefault()} onPointerDownCapture={event => { if (event.pointerType === 'touch' && pointerLocked.current) { releaseGestures(); unlockPointer(); } }} onKeyDown={event => { if (event.key === 'Escape') { if (helpOpenRef.current) { event.preventDefault(); setHelpOpen(false); return; } productionNavigation.current = false; dismiss(); } }}>
     <div className="ra-topbar" data-fullscreen-protected>{activeScene && <>
@@ -673,8 +741,28 @@ export function Board(props: BoardProps<NetworkView>) {
       <button type="button" className="ra-sidebar-tab" data-redalert-control aria-label={sidebar ? '收起生产面板' : '展开生产面板'} aria-expanded={sidebar} onPointerDown={event => { if (event.pointerType === 'touch') setTouchInput(true); }} onClick={() => setSidebar(!sidebar)}><Art scene={activeScene} name="TABS.SHP" frame={6} /><span className="ra-panel-label">生产面板</span></button>
       {showHelpTab && <button type="button" className="ra-help-tab" data-redalert-control aria-label="快捷键" aria-expanded={helpOpen} onPointerDown={event => { if (event.pointerType === 'touch') setTouchInput(true); }} onClick={toggleHelp}><Art scene={activeScene} name="TABS.SHP" frame={0} /><span className="ra-panel-label">快捷键</span></button>}
     </>}</div>
-    <div className="ra-stage-wrap"><canvas ref={canvas} className="ra-stage" data-redalert-stage tabIndex={0} aria-label="红警战场；点击锁定鼠标，左键拖动框选，移至边缘或触摸板双指滑动滚屏，右键拖动平移，滚轮或双指捏合缩放，手机单指拖动平移、长按拖动框选、双指轻点取消" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={event => { if (drag.current && !drag.current.touch && !drag.current.locked) pointerCancel(event); }} onContextMenu={event => event.preventDefault()} /></div>
-    {activeScene && view && sidebar && <OriginalSidebar scene={activeScene} view={view} seat={perspective()} readOnly={!!props.room.spectating} items={items} enabled={enabled()} mode={mode} setMode={changeMode} build={build} secondary={secondaryBuild} mini={mini} minimapMove={minimapMove} radarZoom={() => { radarZoom.current = radarZoom.current === 1 ? 2 : 1; }} />}
+    <div className="ra-stage-wrap"><canvas ref={canvas} className="ra-stage" data-redalert-stage tabIndex={0} aria-label="红警战场；点击锁定鼠标，左键拖动框选，移至边缘或触摸板双指滑动滚屏，右键拖动平移，滚轮或双指捏合缩放，手机单指拖动平移、长按拖动框选、双指轻点取消" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={event => { if (drag.current && !drag.current.touch && !drag.current.locked) pointerCancel(event); }} onContextMenu={event => event.preventDefault()} />{showTouchBar && <div className="ra-touch-bar" data-fullscreen-protected data-game-controls>{placingActive && placing.current ? <>
+      <button type="button" className="ra-touch-btn" data-redalert-control aria-label="确认放置建筑" disabled={!enabled()} onClick={confirmPlacement}>放置</button>
+      <button type="button" className="ra-touch-btn" data-redalert-control aria-label="取消当前操作" disabled={!enabled()} onClick={dismiss}>取消</button>
+      <button type="button" className="ra-touch-btn" data-redalert-control data-danger="true" aria-label="取消生产并退费" disabled={!enabled()} onClick={() => { if (placing.current) cancelBuild(placing.current); }}>退费</button>
+    </> : specialActive || mode ? <>
+      <button type="button" className="ra-touch-btn" data-redalert-control aria-label="取消当前操作" disabled={!enabled()} onClick={dismiss}>取消</button>
+    </> : <>
+      {selected.length > 0 && <>
+        <button type="button" className="ra-touch-btn" data-redalert-control data-danger="true" aria-label="触控强制攻击" aria-pressed={touchAction === 'forceAttack'} disabled={!enabled()} onClick={() => setTouchAction(value => value === 'forceAttack' ? '' : 'forceAttack')}>强攻</button>
+        <button type="button" className="ra-touch-btn" data-redalert-control aria-label="触控强制移动" aria-pressed={touchAction === 'forceMove'} disabled={!enabled()} onClick={() => setTouchAction(value => value === 'forceMove' ? '' : 'forceMove')}>强移</button>
+        <button type="button" className="ra-touch-btn" data-redalert-control aria-label="停止" disabled={!enabled()} onClick={() => submit({ kind: 'stop' })}>停</button>
+        <button type="button" className="ra-touch-btn" data-redalert-control aria-label="区域警戒" disabled={!enabled()} onClick={() => submit({ kind: 'guard' })}>警</button>
+        <button type="button" className="ra-touch-btn" data-redalert-control aria-label="散开" disabled={!enabled()} onClick={() => submit({ kind: 'scatter' })}>散</button>
+      </>}
+      <button type="button" className="ra-touch-btn" data-redalert-control aria-label="触控框选" aria-pressed={touchBoxMode} disabled={!enabled()} onClick={() => setTouchBoxMode(value => !value)}>框选</button>
+      <button type="button" className="ra-touch-btn" data-redalert-control aria-label="触控追加选择" aria-pressed={touchAppend} disabled={!enabled()} onClick={() => setTouchAppend(value => !value)}>追加</button>
+      {selected.length > 0 && <button type="button" className="ra-touch-btn" data-redalert-control aria-label="取消当前操作" disabled={!enabled()} onClick={dismiss}>取消</button>}
+      <button type="button" className="ra-touch-btn" data-redalert-control aria-label="返回基地" onClick={home}>基地</button>
+      {[1, 2, 3, 4].map(group => <button key={group} type="button" className="ra-touch-btn" data-redalert-control data-has-group={groupMask & 1 << group ? 'true' : undefined} aria-label={`编组 ${group}`} disabled={!enabled()} {...groupButtonProps(group)}>{group}</button>)}
+      {!showHelpTab && <button type="button" className="ra-touch-btn" data-redalert-control aria-label="触控操作说明" aria-expanded={helpOpen} onClick={toggleHelp}>?</button>}
+    </>}</div>}</div>
+    {activeScene && view && sidebar && <OriginalSidebar scene={activeScene} view={view} seat={perspective()} readOnly={!!props.room.spectating} items={items} enabled={enabled()} mode={mode} setMode={changeMode} build={build} secondary={secondaryBuild} cancelBuild={cancelBuild} mini={mini} minimapMove={minimapMove} radarZoom={() => { radarZoom.current = radarZoom.current === 1 ? 2 : 1; }} />}
     {helpOpen && <div className="ra-help-backdrop" role="dialog" aria-label="快捷键说明" onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onPointerUp={event => { if (event.button === 0) closeHelp(event); else { event.preventDefault(); event.stopPropagation(); } }} onClick={event => { event.preventDefault(); event.stopPropagation(); }} onContextMenu={closeHelp}><div className="ra-help-panel">
       <div className="ra-help-title"><span>操作与快捷键</span><span className="ra-help-close-hint">点击任意处或按 Esc 关闭</span></div>
       <div className="ra-help-grid">
@@ -696,6 +784,15 @@ export function Board(props: BoardProps<NetworkView>) {
           <div className="ra-help-row"><kbd>{hotkey('repair')} / {hotkey('sell')}</kbd><span>维修 / 出售建筑</span></div>
           <div className="ra-help-row"><kbd>{hotkey('home')} / {hotkey('sidebar')} / {hotkey('production')}</kbd><span>返回基地 / 侧栏 / 生产导航</span></div>
           <div className="ra-help-row"><kbd>图标右键 / 左键</kbd><span>暂停(HOLD) / 恢复 / 再次右键取消</span></div>
+        </div>
+        <div className="ra-help-section">
+          <div className="ra-help-heading">触屏手势与战术栏</div>
+          <div className="ra-help-row"><kbd>单指拖动 / 双指捏合</kbd><span>平移地图 / 缩放战场</span></div>
+          <div className="ra-help-row"><kbd>长按拖动 / 框选键</kbd><span>框选部队（配合追加键合并）</span></div>
+          <div className="ra-help-row"><kbd>双指轻点 / 取消键</kbd><span>取消选择、模式或放置</span></div>
+          <div className="ra-help-row"><kbd>强攻 / 强移 + 点目标</kbd><span>强制攻击 / 强制移动碾压</span></div>
+          <div className="ra-help-row"><kbd>长按建造图标</kbd><span>取消生产并全额退费</span></div>
+          <div className="ra-help-row"><kbd>编组 1~4 长按 / 轻点</kbd><span>保存编组 / 选中编组</span></div>
         </div>
       </div>
     </div></div>}

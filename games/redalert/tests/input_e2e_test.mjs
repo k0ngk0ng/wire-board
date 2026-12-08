@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { buildableDisabled, canPlaceFootprint, classifyWheel, dragGestureMode, edgeScroll, edgeScrollStep, placementCellClear, stepCursor, wheelZoomTarget } from '../web/input.ts';
+import { buildableDisabled, canPlaceFootprint, classifyWheel, dragGestureMode, edgeScroll, edgeScrollStep, placementCellClear, shouldCommandFriendly, stepCursor, wheelZoomTarget } from '../web/input.ts';
 
 const root = resolve(import.meta.dirname, '../../..');
 const output = resolve(root, '.local/redalert/verification/input');
@@ -43,6 +43,47 @@ assert.deepEqual(dragGestureMode(false, 2, false), { mode: 'pan', thresholdSquar
 assert.deepEqual(dragGestureMode(false, 1, false), { mode: 'pan', thresholdSquared: 36 });
 assert.deepEqual(dragGestureMode(true, 0, false), { mode: 'pan', thresholdSquared: 144 });
 assert.deepEqual(dragGestureMode(true, 0, true), { mode: 'box', thresholdSquared: 144 });
+assert.deepEqual(dragGestureMode(true, 0, false, true), { mode: 'box', thresholdSquared: 144 });
+assert.deepEqual(dragGestureMode(false, 2, false, true), { mode: 'pan', thresholdSquared: 100 });
+
+const tank = { type: 2, id: 10, name: '2TNK', strength: 200, maxStrength: 400 };
+const harv = { type: 2, id: 11, name: 'HARV', strength: 600, maxStrength: 600 };
+const rifle = { type: 1, id: 12, name: 'E1', strength: 50, maxStrength: 50 };
+const woundedRifle = { type: 1, id: 13, name: 'E1', strength: 20, maxStrength: 50 };
+const engineer = { type: 1, id: 14, name: 'E6', strength: 25, maxStrength: 25 };
+const medic = { type: 1, id: 15, name: 'MEDI', strength: 80, maxStrength: 80 };
+const mechanic = { type: 1, id: 16, name: 'MECH', strength: 60, maxStrength: 60 };
+const heli = { type: 3, id: 17, name: 'HELI', strength: 225, maxStrength: 225 };
+const ship = { type: 16, id: 18, name: 'DD', strength: 200, maxStrength: 400 };
+const apc = { type: 2, id: 19, name: 'APC', strength: 200, maxStrength: 200 };
+const lst = { type: 16, id: 20, name: 'LST', strength: 350, maxStrength: 350 };
+const depot = { type: 4, id: 21, name: 'FIX', strength: 800, maxStrength: 800 };
+const proc = { type: 4, id: 22, name: 'PROC', strength: 900, maxStrength: 900 };
+const damagedFact = { type: 4, id: 23, name: 'FACT', strength: 500, maxStrength: 1000 };
+const healthyFact = { type: 4, id: 24, name: 'FACT', strength: 1000, maxStrength: 1000 };
+const hpad = { type: 4, id: 25, name: 'HPAD', strength: 800, maxStrength: 800 };
+const syrd = { type: 4, id: 26, name: 'SYRD', strength: 1000, maxStrength: 1000 };
+
+assert.equal(shouldCommandFriendly([], depot), false);
+assert.equal(shouldCommandFriendly([tank], depot), true);
+assert.equal(shouldCommandFriendly([rifle], depot), false);
+assert.equal(shouldCommandFriendly([harv], proc), true);
+assert.equal(shouldCommandFriendly([tank], proc), false);
+assert.equal(shouldCommandFriendly([heli], hpad), true);
+assert.equal(shouldCommandFriendly([ship], syrd), true);
+assert.equal(shouldCommandFriendly([rifle], apc), true);
+assert.equal(shouldCommandFriendly([tank], apc), false);
+assert.equal(shouldCommandFriendly([apc], apc), false);
+assert.equal(shouldCommandFriendly([tank], lst), true);
+assert.equal(shouldCommandFriendly([rifle], lst), true);
+assert.equal(shouldCommandFriendly([engineer], damagedFact), true);
+assert.equal(shouldCommandFriendly([engineer], healthyFact), false);
+assert.equal(shouldCommandFriendly([medic], woundedRifle), true);
+assert.equal(shouldCommandFriendly([medic], rifle), false);
+assert.equal(shouldCommandFriendly([mechanic], tank), true);
+assert.equal(shouldCommandFriendly([mechanic], harv), false);
+assert.equal(shouldCommandFriendly([tank], healthyFact), false);
+assert.equal(shouldCommandFriendly([tank], harv), false);
 
 const grid = Array(36).fill('1');
 grid[7] = '3';
@@ -66,4 +107,4 @@ assert.equal(buildableDisabled({ type: 12, busy: true, constructing: false, hold
 assert.equal(buildableDisabled({ type: 11, busy: false, constructing: true, hold: false, completed: false }, true), true, 'uncharged superweapon must stay disabled');
 assert.equal(buildableDisabled({ type: 12, busy: true, constructing: false, hold: true, completed: false }, false), true, 'disabled board must disable all items');
 
-writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed: true, wheelCases: 10, zoomCases: 5, edgeCases: 10, edgeSpeedCases: 3, holdDisabledCases: 5, dragCases: 5, placementCases: 5 }, null, 2) + '\n');
+writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed: true, wheelCases: 10, zoomCases: 5, edgeCases: 10, edgeSpeedCases: 3, holdDisabledCases: 5, dragCases: 7, friendlyCommandCases: 20, placementCases: 5 }, null, 2) + '\n');

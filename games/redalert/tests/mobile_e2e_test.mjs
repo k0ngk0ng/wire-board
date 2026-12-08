@@ -87,6 +87,15 @@ try {
     }
     await button('展开生产面板');
     await button('建造 发电厂');
+    if (width === 390) {
+      browser(['wait', '[aria-label="暂停生产 发电厂"]']);
+      const cameoPoint = evaluate(`(() => { const b = document.querySelector('[aria-label="暂停生产 发电厂"]'); b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+      await touch('touchStart', [{ id: 1, x: cameoPoint.x, y: cameoPoint.y }]);
+      await new Promise(resolve => setTimeout(resolve, 520));
+      await touch('touchEnd', []);
+      browser(['wait', '[aria-label="建造 发电厂"]']);
+      await button('建造 发电厂');
+    }
     browser(['wait', '[aria-label="放置 发电厂"]']);
     await button('放置 发电厂');
     browser(['wait', '[data-placement-active="true"]']);
@@ -122,8 +131,43 @@ try {
     const afterGesture = evaluate(`(() => {const canvas=document.querySelector('[data-redalert-stage]');const rect=canvas.getBoundingClientRect();return {x:Math.round(rect.x+Number(canvas.dataset.ownX)),y:Math.round(rect.y+Number(canvas.dataset.ownY))};})()`);
     await tap(afterGesture.x,afterGesture.y,8);
     browser(['wait', '[data-selected-count="1"]']);
-    const geometry = evaluate(`(() => {const board=document.querySelector('[data-redalert-board]').getBoundingClientRect();const stage=document.querySelector('[data-redalert-stage]').getBoundingClientRect();return {boardWidth:Math.round(board.width),stageWidth:Math.round(stage.width),stageHeight:Math.round(stage.height),overflow:document.documentElement.scrollWidth>innerWidth,error:document.querySelector('.ra-error').textContent};})()`);
+    if (width === 390) {
+      const beforeTactical = evaluate(`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r)`);
+      await button('触控强制攻击');
+      browser(['wait', '[aria-label="触控强制攻击"][aria-pressed="true"]']);
+      await tap(afterGesture.x + 48, afterGesture.y, 4);
+      browser(['wait', '[aria-label="触控强制攻击"][aria-pressed="false"]']);
+      await button('触控强制移动');
+      browser(['wait', '[aria-label="触控强制移动"][aria-pressed="true"]']);
+      await tap(afterGesture.x + 48, afterGesture.y + 12, 4);
+      browser(['wait', '[aria-label="触控强制移动"][aria-pressed="false"]']);
+      await button('停止');
+      await button('区域警戒');
+      await button('散开');
+      browser(['wait', '--fn', `fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r>=${beforeTactical + 5})`]);
+      const groupPoint = evaluate(`(() => { const b = document.querySelector('[aria-label="编组 1"]'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+      await touch('touchStart', [{ id: 1, x: groupPoint.x, y: groupPoint.y }]);
+      await new Promise(resolve => setTimeout(resolve, 520));
+      await touch('touchEnd', []);
+      await button('取消当前操作');
+      browser(['wait', '[data-selected-count="0"]']);
+      await button('编组 1');
+      browser(['wait', '[data-selected-count="1"]']);
+      await button('触控框选');
+      browser(['wait', '[aria-label="触控框选"][aria-pressed="true"]']);
+      await touch('touchStart', [{ id: 1, x: Math.max(16, afterGesture.x - 40), y: Math.max(80, afterGesture.y - 40) }]);
+      await touch('touchMove', [{ id: 1, x: Math.min(width - 16, afterGesture.x + 40), y: Math.min(height - 90, afterGesture.y + 40) }]);
+      await touch('touchEnd', []);
+      browser(['wait', '[aria-label="触控框选"][aria-pressed="false"]']);
+      await button('触控追加选择');
+      browser(['wait', '[aria-label="触控追加选择"][aria-pressed="true"]']);
+      await button('触控追加选择');
+      browser(['wait', '[aria-label="触控追加选择"][aria-pressed="false"]']);
+      await button('返回基地');
+    }
+    const geometry = evaluate(`(() => {const board=document.querySelector('[data-redalert-board]').getBoundingClientRect();const stage=document.querySelector('[data-redalert-stage]').getBoundingClientRect();const smallControls=[...document.querySelectorAll('[data-redalert-control]')].filter(element=>{const r=element.getBoundingClientRect();return r.width>0&&r.height>0&&(r.width<44||r.height<44);}).map(element=>element.getAttribute('aria-label'));return {boardWidth:Math.round(board.width),stageWidth:Math.round(stage.width),stageHeight:Math.round(stage.height),overflow:document.documentElement.scrollWidth>innerWidth,smallControls,error:document.querySelector('.ra-error').textContent};})()`);
     assert.ok(geometry.stageWidth * 4 >= width * 3, 'touch battlefield is too narrow');
+    assert.deepEqual(geometry.smallControls, [], 'touch control smaller than 44x44');
     assert.equal(geometry.overflow, false);
     assert.equal(geometry.error, '');
     const tabs = evaluate(`(() => {const rectangle=element=>{const value=element.getBoundingClientRect();return {x:Math.round(value.x),y:Math.round(value.y),width:Math.round(value.width)};};return {credits:rectangle(document.querySelector('.ra-credits-tab .ra-art')),production:rectangle(document.querySelector('.ra-sidebar-tab .ra-art'))};})()`);

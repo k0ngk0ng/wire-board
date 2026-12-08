@@ -63,11 +63,29 @@ export function buildableDisabled(item: { type: number; busy: boolean; construct
   return !enabled || item.type === 11 && !item.completed || item.busy && !item.constructing && !item.hold && !item.completed;
 }
 
-export function dragGestureMode(touch: boolean, button: number, longPressed: boolean) {
-  if (touch) return { mode: longPressed ? 'box' : 'pan', thresholdSquared: 144 };
+export function dragGestureMode(touch: boolean, button: number, longPressed: boolean, touchBoxMode = false) {
+  if (touch) return { mode: longPressed || touchBoxMode ? 'box' : 'pan', thresholdSquared: 144 };
   if (button === 0) return { mode: 'box', thresholdSquared: 36 };
   if (button === 2) return { mode: 'pan', thresholdSquared: 100 };
   return { mode: 'pan', thresholdSquared: 36 };
+}
+
+export type FriendlyObject = { type: number; id: number; name: string; strength: number; maxStrength: number };
+
+export function shouldCommandFriendly(selected: FriendlyObject[], target: FriendlyObject) {
+  if (!selected.length || selected.some(unit => unit.type === target.type && unit.id === target.id)) return false;
+  if (target.name === 'FIX') return selected.some(unit => unit.type === 2);
+  if (target.name === 'PROC') return selected.some(unit => unit.name === 'HARV');
+  if (target.name === 'AFLD' || target.name === 'HPAD') return selected.some(unit => unit.type === 3);
+  if (target.name === 'SYRD' || target.name === 'SPEN') return selected.some(unit => unit.type === 16 && unit.strength < unit.maxStrength);
+  if (target.name === 'APC' || target.name === 'TRAN') return selected.some(unit => unit.type === 1);
+  if (target.name === 'LST') return selected.some(unit => unit.type === 1 || unit.type === 2);
+  if (target.strength < target.maxStrength) {
+    if (target.type === 4) return selected.some(unit => unit.name === 'E6');
+    if (target.type === 1) return selected.some(unit => unit.name === 'MEDI');
+    if (target.type === 2) return selected.some(unit => unit.name === 'MECH');
+  }
+  return false;
 }
 
 export function cursorHotspot(frame: number, width: number, height: number) {
