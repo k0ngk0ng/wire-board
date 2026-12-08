@@ -113,3 +113,45 @@ func TestRoomParticipantOptionsHTTP(t *testing.T) {
 		t.Fatal("starting partial room lost empty-seat configuration")
 	}
 }
+
+func TestExistingSoloWaitingRoomDefaultsReadyHTTP(t *testing.T) {
+	module := acceptanceModule()
+	module.ID, module.MinPlayers, module.MaxPlayers = "solo-ready", 1, 1
+	module.Configure = func(_ int, _ json.RawMessage) (json.RawMessage, error) { return json.RawMessage(`{}`), nil }
+	cfg := Config{DataDir: t.TempDir(), InviteCode: "test-invite", Modules: []gameapi.Module{module, acceptanceModule()}}
+	files := fstest.MapFS{"index.html": {Data: []byte("existing solo readiness")}}
+	s, err := New(cfg, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(s.Handler())
+	defer func() { ts.Close(); s.Close() }()
+	host, peer := newClient(t, ts.URL), newClient(t, ts.URL)
+	host.register("旧单人房间")
+	peer.register("旧多人房间")
+	room := host.post("/api/rooms", map[string]any{"kind": module.ID, "capacity": 1}, 201)
+	peer.post("/api/rooms", map[string]any{"kind": "acceptance", "capacity": 2}, 201)
+	id := room["id"].(string)
+	s.mu.Lock()
+	s.rooms[id].Seats[0].Ready = false
+	err = s.save(s.rooms[id])
+	s.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts.Close()
+	s.Close()
+	s, err = New(cfg, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts = httptest.NewServer(s.Handler())
+	host.base, peer.base = ts.URL, ts.URL
+	if current(host)["seats"].([]any)[0].(map[string]any)["ready"] != true {
+		t.Fatal("existing single-player waiting room was not prepared")
+	}
+	if current(peer)["seats"].([]any)[0].(map[string]any)["ready"] != false {
+		t.Fatal("multiplayer room was prepared without consent")
+	}
+	host.command(current(host), "start", nil, 200)
+}

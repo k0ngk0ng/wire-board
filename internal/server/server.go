@@ -315,6 +315,11 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 			db.Close()
 			return nil, err
 		}
+		if r.Status == "waiting" && s.modules[r.Kind].MaxPlayers == 1 && len(r.Seats) == 1 && !r.Seats[0].Ready {
+			r.Seats[0].Ready = true
+			r.Version++
+			moduleMigrated = true
+		}
 		if realtimeMigrated {
 			r.Version++
 			moduleMigrated = true

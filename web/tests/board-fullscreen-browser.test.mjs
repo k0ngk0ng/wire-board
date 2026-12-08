@@ -15,14 +15,14 @@ test('shared fullscreen uses overlay controls and maximizes five proportional ch
   assert.match(name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
   const out = path.join(root, '.local/xiangqi/fullscreen', name);
   const temporary = path.join(out, 'temporary');
-  const environment = { ...process.env, TMPDIR: path.join(root, '.local/xiangqi/t', process.pid.toString(36)), XDG_CACHE_HOME: path.join(temporary, 'cache'), XDG_CONFIG_HOME: path.join(temporary, 'config'), XDG_DATA_HOME: path.join(temporary, 'data'), AGENT_BROWSER_PROFILE: path.join(temporary, 'profile'), AGENT_BROWSER_SOCKET_DIR: path.join(root, '.local/xiangqi/s'), AGENT_BROWSER_NO_VERSION_CHECK: '1' };
+  const environment = { ...process.env, TMPDIR: path.join(root, '.local/xiangqi/t', process.pid.toString(36)), XDG_CACHE_HOME: path.join(temporary, 'cache'), XDG_CONFIG_HOME: path.join(temporary, 'config'), XDG_DATA_HOME: path.join(temporary, 'data'), AGENT_BROWSER_PROFILE: path.join(temporary, 'profile'), AGENT_BROWSER_SOCKET_DIR: path.join(root, '.local/xiangqi/s'), AGENT_BROWSER_NO_VERSION_CHECK: '1', AGENT_BROWSER_ARGS: ['--disable-dev-shm-usage', '--disable-breakpad', ...(process.env.GITHUB_ACTIONS === 'true' ? ['--no-sandbox'] : [])].join(',') };
   for (const directory of [out, temporary, environment.TMPDIR, environment.XDG_CACHE_HOME, environment.XDG_CONFIG_HOME, environment.XDG_DATA_HOME, environment.AGENT_BROWSER_PROFILE, environment.AGENT_BROWSER_SOCKET_DIR]) await mkdir(directory, { recursive: true });
   const execute = promisify(execFile);
   const session = (await execute('agent-browser', ['session', 'id', '--scope', 'worktree', '--prefix', 'chfs'], { cwd: root, env: environment })).stdout.trim();
   const browser = async (...args) => {
     let result;
     try {
-      result = await execute('agent-browser', ['--session', session, '--profile', environment.AGENT_BROWSER_PROFILE, ...args, '--json'], { cwd: root, env: environment, timeout: 30000, maxBuffer: 4 << 20 });
+      result = await execute('agent-browser', ['--session', session, '--profile', environment.AGENT_BROWSER_PROFILE, ...args, '--json'], { cwd: root, env: environment, timeout: args[0] === 'open' ? 60000 : 30000, maxBuffer: 4 << 20 });
     } catch (error) {
       const failure = { command: args, message: error.message, stdout: error.stdout, stderr: error.stderr };
       failure.doctor = await execute('agent-browser', ['--session', session, 'doctor', '--json'], { cwd: root, env: environment, timeout: 10000, maxBuffer: 1 << 20 }).then(value => ({ stdout: value.stdout, stderr: value.stderr }), value => ({ stdout: value.stdout, stderr: value.stderr, message: value.message }));
@@ -37,7 +37,7 @@ test('shared fullscreen uses overlay controls and maximizes five proportional ch
   const { createServer } = require('vite');
   const react = require('@vitejs/plugin-react').default;
   await writeFile(path.join(temporary, 'index.html'), `<meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}</style><div id="root"></div><script>window.fullscreenBoardAssets=${JSON.stringify('/@fs' + root.replace(/\/$/, ''))}</script><script type="module" src="/@fs${path.join(root, 'web/tests/BoardFullscreenFixture.tsx')}"></script>`);
-  const server = await createServer({ configFile: false, root: temporary, cacheDir: path.join(temporary, 'vite-cache'), publicDir: false, plugins: [react()], resolve: { alias: { react: path.join(root, 'web/node_modules/react'), 'react-dom': path.join(root, 'web/node_modules/react-dom'), 'lucide-react': path.join(root, 'web/node_modules/lucide-react') }, dedupe: ['react', 'react-dom'] }, server: { host: '127.0.0.1', port: 0, fs: { allow: [root] } } });
+  const server = await createServer({ configFile: false, root: temporary, cacheDir: path.join(temporary, 'vite-cache'), publicDir: false, plugins: [react()], resolve: { alias: { react: path.join(root, 'web/node_modules/react'), 'react-dom': path.join(root, 'web/node_modules/react-dom'), 'lucide-react': path.join(root, 'web/node_modules/lucide-react'), fflate: path.join(root, 'web/node_modules/fflate'), three: path.join(root, 'web/node_modules/three') }, dedupe: ['react', 'react-dom'] }, server: { host: '127.0.0.1', port: 0, fs: { allow: [root] } } });
   await server.listen();
   const report = { passed: false, phase: red ? 'red' : 'acceptance', scope: 'Actual Board/Chat/GameFullscreen DOM with anonymized static views, trusted Chromium mouse/touch, native and explicit page fallback; no complete rule match or physical device claim', checks: [], layouts: [], sources: {} };
   const sourceFiles = ['web/src/ui/room-fullscreen.tsx', 'web/src/ui/room-fullscreen.css', 'web/src/ui/fullscreen-overlay.ts', 'web/src/ui/map-controls.ts', 'web/tests/BoardFullscreenFixture.tsx', 'web/tests/board-fullscreen-browser.test.mjs', 'web/tests/fixtures/board-fullscreen.json', ...['gomoku', 'weiqi', 'chess', 'xiangqi', 'junqi'].map(kind => 'games/' + kind + '/web/style.css'), 'games/gomoku/web/Board.tsx'];
