@@ -146,10 +146,28 @@ test("waiting allows ready human solo/co-op starts and offers no add-computer co
   }
   const incomplete = render("waiting", room(2, 1));
   assert.ok(buttons(incomplete).every((b) => !/添加电脑/.test(b.text)));
-  assert.match(
+  assert.doesNotMatch(
     buttons(incomplete).find((b) => b.text.includes("开始游戏")).attributes,
     /\bdisabled\b/,
   );
+  for (const occupied of [0, 3]) {
+    assert.match(
+      buttons(render("waiting", room(2, occupied))).find((b) =>
+        b.text.includes("开始游戏"),
+      ).attributes,
+      /\bdisabled\b/,
+    );
+  }
+  for (const occupied of [1, 2]) {
+    const unready = room(2, occupied);
+    unready.seats[occupied - 1].ready = false;
+    assert.match(
+      buttons(render("waiting", unready)).find((b) =>
+        b.text.includes("开始游戏"),
+      ).attributes,
+      /\bdisabled\b/,
+    );
+  }
   assert.ok(
     buttons(render("waiting", room(2, 1), true)).some((b) =>
       /添加电脑/.test(b.text),

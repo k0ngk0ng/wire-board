@@ -5,6 +5,7 @@
 ## 交付范围
 
 - 用户已确认的当前交付范围为单人或双人真人合作；电脑未完成验收前，暂不开放电脑玩家和托管，不以电脑从头打通八关作为当前交付门槛。
+- 准备界面沿用平台按实际合法入座人数开局的规则：两人容量房间仅一位真人入座且已准备时，可按单人模式开始；未准备或实际人数不在 1／2 人范围时仍禁止开始。界面验证不得继续断言容量必须坐满。相关 JavaScript 验证文件使用 `node games/racing/build/lint.mjs --config games/contra/build/human-mode-lint.json --self-test` 检查命名、目录和禁止写法，证据保存在 `.local/contra/verification/frontend-human/`。
 - 真人合作通关时所有参与者得分，失败时一起扣分；资格判定和结算由平台执行。
 
 ## 原版分析与资源

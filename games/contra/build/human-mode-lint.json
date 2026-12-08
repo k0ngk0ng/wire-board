@@ -1,0 +1,11 @@
+{
+  "scope": "Only Contra human-mode readiness verification; no application or rules changes",
+  "directories": ["games/contra/web/"],
+  "files": ["games/contra/web/human-mode.test.mjs"],
+  "evidenceDirectory": ".local/contra/verification/frontend-human/lint",
+  "rules": [
+    "kebab-case JavaScript filenames; camelCase bindings",
+    "Only the registered game test directory",
+    "No comments, eval or Function constructor"
+  ]
+}
