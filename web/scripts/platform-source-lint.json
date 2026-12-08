@@ -95,9 +95,14 @@
     "internal/server/module_preparation_e2e_test.go",
     "internal/server/pal_solo_save_e2e_test.go",
     "internal/server/autoplay_test.go",
-    "internal/server/coop_campaign_e2e_test.go"
+    "internal/server/coop_campaign_e2e_test.go",
+    "internal/server/profiles_test.go",
+    "internal/server/module_realtime_controls_e2e_test.go"
   ],
-  "platformAudioSources": ["web/src/audio-spatial.ts", "web/src/audio.ts"],
+  "platformAudioSources": [
+    "web/src/audio-spatial.ts",
+    "web/src/audio.ts"
+  ],
   "businessSources": [
     "web/src/game-api/default-players.ts",
     "web/src/game-api/action-scope.ts",

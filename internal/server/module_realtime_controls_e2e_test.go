@@ -93,7 +93,7 @@ func TestModuleRealtimeStaleControlLiveHTTP(t *testing.T) {
 func TestModuleRealtimeStaleControlSessionBoundsHTTP(t *testing.T) {
 	trace := []any{}
 	realtimeReport(t, &trace)
-	f, b, waiting := realtimeControlTable(t, realtimeFixture(true, time.Hour, 0, ""), false)
+	f, _, waiting := realtimeControlTable(t, realtimeFixture(true, time.Hour, 0, ""), false)
 	first := current(f.a)
 	due := f.s.rooms[f.id].Module.SystemDeadline
 	f.frame(time.UnixMilli(due))
@@ -105,7 +105,7 @@ func TestModuleRealtimeStaleControlSessionBoundsHTTP(t *testing.T) {
 		f.a.command(rematchWaiting, kind, nil, 409) // Waiting rooms retain exact-version semantics.
 		f.a.command(first, kind, nil, 409)
 	}
-	b.command(current(b), "ready", nil, 200)
+	f.a.command(current(f.a), "ready", nil, 200)
 	f.a.command(current(f.a), "start", nil, 200)
 	second := current(f.a)
 	if f.s.rooms[f.id].SetupVersion <= int(first["version"].(float64)) {
