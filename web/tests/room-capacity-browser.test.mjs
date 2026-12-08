@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 test(
-  "every game creates and keeps its first and other legal room capacities",
+  "every game presets maximum seats and only rules-dependent games expose capacity",
   {
     skip:
       process.env.ALL_ROOM_CAPACITIES !== "1" ||
@@ -187,12 +187,22 @@ func main(){registry,err:=production.Open(context.Background(),os.DirFS(os.Args[
             await browser("wait", '[aria-label="搜索可选游戏"]');
             await browser("fill", '[aria-label="搜索可选游戏"]', kind);
             await browser("click", ".choose-games button");
-            await browser("wait", '[aria-label="房间人数"]');
+            await browser("wait", ".waiting-layout");
             await wait(async () => (await room())?.kind === kind);
             entry.created = (await room()).capacity;
-            const counts = await evaluate(
-              "[...document.querySelector('[aria-label=\"房间人数\"]').options].map(option=>({value:Number(option.value),disabled:option.disabled}))",
+            const maximum = await evaluate(
+              `import('/src/game-api/registry.ts').then(registry=>registry.gameModule(${JSON.stringify(kind)}).maxPlayers)`,
             );
+            assert.equal(entry.created, maximum);
+            const hasPicker = await evaluate(
+              "!!document.querySelector('[aria-label=\"房间人数\"]')",
+            );
+            assert.equal(hasPicker, kind === "catan");
+            const counts = hasPicker
+              ? await evaluate(
+                  "[...document.querySelector('[aria-label=\"房间人数\"]').options].map(option=>({value:Number(option.value),disabled:option.disabled}))",
+                )
+              : [{ value: maximum, disabled: false }];
             entry.counts = counts;
             assert.equal(
               entry.created,
@@ -260,7 +270,7 @@ func main(){registry,err:=production.Open(context.Background(),os.DirFS(os.Args[
               await new Promise((resolve) => setTimeout(resolve, 200));
               const saved = await room();
               const shown = await evaluate(
-                "Number(document.querySelector('[aria-label=\"房间人数\"]').value)",
+                "Number(document.querySelector('[aria-label=\"房间人数\"]')?.value ?? document.querySelectorAll('.waiting-seat').length)",
               );
               const check = {
                 requested: value,
@@ -294,11 +304,11 @@ func main(){registry,err:=production.Open(context.Background(),os.DirFS(os.Args[
                 entry.errors.push(check);
             }
             await browser("reload");
-            await browser("wait", selector);
+            await browser("wait", ".waiting-layout");
             entry.afterReload = {
               saved: (await room()).capacity,
               shown: await evaluate(
-                "Number(document.querySelector('[aria-label=\"房间人数\"]').value)",
+                "Number(document.querySelector('[aria-label=\"房间人数\"]')?.value ?? document.querySelectorAll('.waiting-seat').length)",
               ),
             };
             if (

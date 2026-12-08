@@ -93,7 +93,9 @@
     "internal/server/room_settings.go",
     "internal/server/module_ready_options_e2e_test.go",
     "internal/server/module_preparation_e2e_test.go",
-    "internal/server/pal_solo_save_e2e_test.go"
+    "internal/server/pal_solo_save_e2e_test.go",
+    "internal/server/autoplay_test.go",
+    "internal/server/coop_campaign_e2e_test.go"
   ],
   "platformAudioSources": ["web/src/audio-spatial.ts", "web/src/audio.ts"],
   "businessSources": [

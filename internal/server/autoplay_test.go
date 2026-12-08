@@ -102,11 +102,8 @@ func TestAutoPlayPermissionsCancellationAndOwnership(t *testing.T) {
 	a.command(current(a), "close", nil, 200)
 	setAutoPlay(a, current(a), false, 400)
 	a.command(current(a), "rematch", nil, 200)
-	if s.rooms[id].Seats[0].AutoPlay || s.rooms[id].Seats[0].Ready {
+	if s.rooms[id].Seats[0].AutoPlay || !s.rooms[id].Seats[0].Ready {
 		t.Fatal("rematch retained managed human")
-	}
-	for _, c := range clients {
-		c.command(current(c), "ready", nil, 200)
 	}
 	a.command(current(a), "start", nil, 200)
 	setAutoPlay(a, r, true, 409) // Delayed commands from the previous match cannot take over the new one.

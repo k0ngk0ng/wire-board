@@ -321,8 +321,10 @@ func TestCoopCampaignSharedHTTP(t *testing.T) {
 				h.restart("")
 				h.record(delta, outcome, "")
 				a.command(current(a), "rematch", nil, 200)
-				for _, c := range h.people {
-					c.command(current(c), "ready", nil, 200)
+				for _, entry := range current(a)["seats"].([]any) {
+					if entry.(map[string]any)["ready"] != true {
+						t.Fatal("rematch cleared preparation")
+					}
 				}
 				a.command(current(a), "start", nil, 200)
 				h.loaded()
