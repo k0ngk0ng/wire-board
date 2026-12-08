@@ -39,7 +39,7 @@ func (s *Server) createModule(w http.ResponseWriter, user User, module gameapi.M
 		hash = string(value)
 	}
 	now := time.Now().Unix()
-	r := &Room{ID: randomID(4), Name: name, Kind: module.ID, Options: options, Host: user.ID, Capacity: capacity, Seats: []Seat{{User: user}}, Version: 1, Status: "waiting", Password: hash, Updated: now, LastActive: now, SupportsSave: module.SupportsSave}
+	r := &Room{ID: randomID(4), Name: name, Kind: module.ID, Options: options, Host: user.ID, Capacity: capacity, Seats: []Seat{{User: user, Ready: module.MaxPlayers == 1}}, Version: 1, Status: "waiting", Password: hash, Updated: now, LastActive: now, SupportsSave: module.SupportsSave}
 	if err = s.save(r); err != nil {
 		fail(w, 500, "无法保存房间")
 		return
@@ -114,9 +114,6 @@ func (s *Server) prepareModule(r *Room, actor int, action json.RawMessage) error
 		return errors.New("无效游戏设置")
 	}
 	r.Options = append(json.RawMessage(nil), configured...)
-	for i := range r.Seats {
-		r.Seats[i].Ready = r.Seats[i].Bot
-	}
 	return nil
 }
 
@@ -160,20 +157,23 @@ func (r *Room) setModule(match gameapi.Match, module gameapi.Module) error {
 	return nil
 }
 
-func (s *Server) startModule(r *Room, actor int, now time.Time) error {
+func (s *Server) startModule(r *Room, actor int, now time.Time, participantOptions ...json.RawMessage) error {
 	m := s.modules[r.Kind]
 	if len(r.Seats) < m.MinPlayers || len(r.Seats) > m.MaxPlayers {
 		return errors.New("游戏人数不符合要求")
 	}
-	options, err := m.Configure(len(r.Seats), r.Options)
+	raw := r.Options
+	if len(participantOptions) > 0 && len(participantOptions[0]) > 0 {
+		raw = participantOptions[0]
+	}
+	options, err := m.Configure(len(r.Seats), raw)
 	if err != nil {
 		return err
 	}
 	if !json.Valid(options) || string(options) == "null" {
 		return errors.New("无效游戏设置")
 	}
-	r.Options = options
-	match, err := m.Start(moduleContext(r, actor, r.Version, now), r.Options)
+	match, err := m.Start(moduleContext(r, actor, r.Version, now), options)
 	if err != nil {
 		return err
 	}

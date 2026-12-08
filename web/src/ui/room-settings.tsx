@@ -122,38 +122,41 @@ export function RoomSettings({
       }}
     >
       <div className="form-grid">
-        <label>
-          房间人数
-          <select
-            aria-label="房间人数"
-            value={capacity}
-            disabled={
-              !host ||
-              busy ||
-              counts.length === 1 ||
-              [...pending.current.values()].some(
-                (patch) => patch.capacity !== undefined,
-              )
-            }
-            onChange={(event) => {
-              const value = Number(event.target.value);
-              if (!Number.isSafeInteger(value)) return;
-              if (value === room.capacity && pending.current.size === 0) return;
-              setCapacity(value);
-              enqueue({ capacity: value });
-            }}
-          >
-            {counts.map((count) => (
-              <option
-                key={count}
-                value={count}
-                disabled={count < room.seats.length}
-              >
-                {count} 人
-              </option>
-            ))}
-          </select>
-        </label>
+        {room.kind === "catan" && counts.length > 1 && (
+          <label>
+            房间人数
+            <select
+              aria-label="房间人数"
+              value={capacity}
+              disabled={
+                !host ||
+                busy ||
+                counts.length === 1 ||
+                [...pending.current.values()].some(
+                  (patch) => patch.capacity !== undefined,
+                )
+              }
+              onChange={(event) => {
+                const value = Number(event.target.value);
+                if (!Number.isSafeInteger(value)) return;
+                if (value === room.capacity && pending.current.size === 0)
+                  return;
+                setCapacity(value);
+                enqueue({ capacity: value });
+              }}
+            >
+              {counts.map((count) => (
+                <option
+                  key={count}
+                  value={count}
+                  disabled={count < room.seats.length}
+                >
+                  {count} 人
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {host && (
           <label>
             房间密码

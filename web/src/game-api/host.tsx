@@ -331,22 +331,22 @@ export function ModuleWaiting({
                   添加电脑玩家
                 </button>
               )}
-            <button
+            {module.maxPlayers > 1 && <button
               className={room.seats[room.you]?.ready ? "outline" : "primary"}
               disabled={busy}
               onClick={() => command("ready")}
             >
               {room.seats[room.you]?.ready ? "取消准备" : "我准备好了"}
               <Check size={18} />
-            </button>
+            </button>}
             {host && (
               <button
                 className="primary gold"
                 disabled={
                   busy ||
                   room.seats.length < module.minPlayers ||
-                  (!!module.requiresFullTable &&
-                    room.seats.length !== room.capacity) ||
+                  (!!module.playerCounts &&
+                    !module.playerCounts.includes(room.seats.length)) ||
                   room.seats.some((s) => !s.ready)
                 }
                 onClick={() => command("start")}

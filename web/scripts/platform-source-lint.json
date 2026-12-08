@@ -54,7 +54,8 @@
     "web/tests/published-images.test.mjs",
     "web/tests/published-images-browser.test.mjs",
     "web/tests/room-capacity-browser.test.mjs",
-    "web/tests/controller-fullscreen-browser.mjs"
+    "web/tests/controller-fullscreen-browser.mjs",
+    "internal/server/room_readiness_e2e_test.go"
   ],
   "patterns": [
     {
@@ -87,7 +88,12 @@
     "web/vite.config.ts",
     "web/src/legacy/cover.tsx",
     "web/src/style.css",
-    "games/registry.go"
+    "games/registry.go",
+    "internal/server/modules.go",
+    "internal/server/room_settings.go",
+    "internal/server/module_ready_options_e2e_test.go",
+    "internal/server/module_preparation_e2e_test.go",
+    "internal/server/pal_solo_save_e2e_test.go"
   ],
   "platformAudioSources": ["web/src/audio-spatial.ts", "web/src/audio.ts"],
   "businessSources": [

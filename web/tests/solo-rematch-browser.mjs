@@ -45,7 +45,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   report.commands = await evaluate("window.quickRematchCommands");
-  assert.deepEqual(report.commands, ["rematch", "ready", "start"]);
+  assert.deepEqual(report.commands, ["rematch", "start"]);
   assert.equal(after.id, before.id);
   assert.equal(after.status, "playing");
   assert.notEqual(after.matchId, before.matchId);

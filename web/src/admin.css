@@ -646,13 +646,6 @@
   }
 }
 
-@media (max-width: 370px) {
-  .topbar:has(.admin-nav-button)
-    .header-right
-    > .subtle:not(.admin-nav-button) {
-    display: none;
-  }
-}
 
 /* Wish review */
 .admin-wish-summary {

@@ -441,6 +441,33 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
             lobbyGeometry.controls.every((height) => height >= 44),
           lobbyGeometry,
         );
+        const header = await evaluate(
+          `(()=>{const profile=document.querySelector('.profile-nav');return {text:profile.innerText,buttons:[...document.querySelectorAll('.header-right button')].map(e=>({name:e.getAttribute('aria-label')||e.innerText,width:Math.round(e.getBoundingClientRect().width)})),overflow:document.documentElement.scrollWidth>innerWidth}})()`,
+        );
+        check(
+          "header keeps name without duplicate labels " + width,
+          header.text.includes("FlowRoot") &&
+            !header.text.includes("战绩") &&
+            !header.text.includes("好友") &&
+            header.buttons
+              .filter((button) =>
+                ["管理后台", "打开游戏许愿池", "积分榜"].includes(button.name),
+              )
+              .every((button) => button.width >= 44) &&
+            !header.overflow,
+          header,
+        );
+        await browser(
+          "find",
+          "role",
+          "button",
+          "click",
+          "--name",
+          "战绩与好友",
+          "--exact",
+        );
+        await wait(shown(".player-profile-modal"));
+        await browser("press", "Escape");
         await capture("lobby-empty-" + width);
         await browser("fill", '[aria-label="搜索房间"]', "没有匹配的房间");
         await browser("find", "role", "button", "click", "--name", "清除筛选");
@@ -486,6 +513,47 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
               "--fn",
               'Array.from(document.querySelectorAll(".create-room-choosing img")).every(image=>image.complete&&image.naturalWidth===480)',
             );
+            if (!touch) {
+              const before = await evaluate(
+                "(()=>{const r=document.querySelector('.create-room-modal').getBoundingClientRect(),h=document.querySelector('.create-room-resize').getBoundingClientRect();return {x:h.x+h.width/2,y:h.y+h.height/2,width:Math.round(r.width),height:Math.round(r.height)}})()",
+              );
+              await call("Input.dispatchMouseEvent", {
+                type: "mouseMoved",
+                x: before.x,
+                y: before.y,
+              });
+              await call("Input.dispatchMouseEvent", {
+                type: "mousePressed",
+                x: before.x,
+                y: before.y,
+                button: "left",
+                buttons: 1,
+                clickCount: 1,
+              });
+              await call("Input.dispatchMouseEvent", {
+                type: "mouseMoved",
+                x: before.x + 70,
+                y: before.y + 40,
+                buttons: 1,
+                button: "left",
+              });
+              await call("Input.dispatchMouseEvent", {
+                type: "mouseReleased",
+                x: before.x + 70,
+                y: before.y + 40,
+                button: "left",
+                buttons: 0,
+                clickCount: 1,
+              });
+              const after = await evaluate(
+                "(()=>{const r=document.querySelector('.create-room-modal').getBoundingClientRect();return {width:Math.round(r.width),height:Math.round(r.height)}})()",
+              );
+              check(
+                "creation dialog resizes by dragging",
+                after.width > before.width && after.height > before.height,
+                { before, after },
+              );
+            }
             await capture("create-picker-" + width);
           }
           await browser("fill", '[aria-label="搜索可选游戏"]', title);
@@ -534,9 +602,14 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
               invalid === 400 && (await current()).capacity === 2,
             );
           }
-          await browser("select", '[aria-label="房间人数"]', String(maximum));
+          check(
+            "capacity picker only for rules-dependent setup " + kind + width,
+            await evaluate(
+              `!!document.querySelector('[aria-label="房间人数"]')===${kind === "catan"}`,
+            ),
+          );
           await wait(
-            `document.querySelector('[aria-label="房间人数"]').value==='${maximum}'&&document.querySelectorAll('.waiting-seat').length===${maximum}`,
+            `document.querySelectorAll('.waiting-seat').length===${maximum}`,
           );
           check(
             "capacity persisted " + kind + width,
@@ -596,18 +669,18 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
               "password commits when editing finishes " + width,
               (await current()).locked,
             );
-            await browser("select", '[aria-label="房间人数"]', "3");
+            await command("room_settings", { capacity: 3 });
             await wait("document.querySelectorAll('.waiting-seat').length===3");
             const resized = await current();
             check(
-              "resize preserves bots and resets human ready " + width,
+              "resize preserves all readiness " + width,
               resized.capacity === 3 &&
                 resized.locked &&
-                !resized.seats[0].ready &&
+                resized.seats[0].ready &&
                 resized.seats.slice(1).every((seat) => seat.ready),
             );
             await browser("reload");
-            await wait(shown('[aria-label="房间人数"]'));
+            await wait(shown('[aria-label="房间密码"]'));
             check(
               "room settings survive reload " + width,
               (await current()).capacity === 3 && (await current()).locked,
@@ -649,8 +722,8 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
               "finishing password and adding a bot takes one click " + width,
               (await current()).seats.length === 4 && (await current()).locked,
             );
-          } else {
-            await browser("select", '[aria-label="房间人数"]', String(minimum));
+          } else if (kind === "catan") {
+            await command("room_settings", { capacity: minimum });
             await wait(
               `document.querySelectorAll('.waiting-seat').length===${minimum}`,
             );
@@ -660,7 +733,7 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
             );
           }
           if (kind === "yuyuhakusho") {
-            await browser("select", '[aria-label="房间人数"]', "4");
+            await command("room_settings", { capacity: 4 });
             await wait(
               "document.querySelectorAll('.waiting-seat').length===4&&document.querySelectorAll('.yuyu-role').length===4",
             );
@@ -685,6 +758,7 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
             );
           }
           if (kind === "catan") {
+            await command("ready");
             for (const scenario of ["cities-knights", "shores", "rivers"]) {
               await command("catan_two_scenario", {
                 catanTwoScenario: scenario,
@@ -695,6 +769,7 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
                 check(
                   `catan ${scenario} resizes to ${capacity} ${width}`,
                   adjusted.capacity === capacity &&
+                    adjusted.seats[0].ready &&
                     (capacity === 2
                       ? !!adjusted.catanTwoRules
                       : !adjusted.catanTwoRules),
@@ -713,6 +788,31 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
               "screenshot",
               path.join(out, `room-settings-${kind}-${width}.png`),
             );
+          }
+          if (kind === "hotlinemiami" || kind === "yuyuhakusho") {
+            if (kind === "yuyuhakusho")
+              await browser("select", '[aria-label="赛制"]', "free");
+            await command("add_bot");
+            await command("ready");
+            await browser(
+              "find",
+              "role",
+              "button",
+              "click",
+              "--name",
+              "开始游戏",
+              "--exact",
+            );
+            await wait("!document.querySelector('.waiting-layout')");
+            const partial = await current();
+            check(
+              "partial room starts with configured empty seats " + kind + width,
+              partial.status === "playing" &&
+                partial.capacity === maximum &&
+                partial.seats.length === 2,
+              partial.options,
+            );
+            await command("close");
           }
           await command("leave");
           await wait(shown(".lobby"));
@@ -763,8 +863,8 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
           400,
         );
         check("non-host settings rejected " + width, (await current()).locked);
-        await command("ready");
-        await peer.command("ready");
+        if (!(await current()).seats[0].ready) await command("ready");
+        if (!(await current()).seats[1].ready) await peer.command("ready");
         await command("start");
         const started = await current();
         check(
@@ -853,7 +953,20 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
           "--fn",
           'Array.from(document.querySelectorAll(".match-result-modal .result-return")).some(button=>{const r=button.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(button).visibility!=="hidden"})',
         );
-        await activate(".match-result-modal .result-return", touch);
+        check(
+          "multiplayer host has quick rematch " + width,
+          await evaluate(shown(".result-restart")),
+        );
+        await activate(".match-result-modal .result-restart", touch);
+        await wait(
+          `document.querySelector('[data-gomoku-cell]')&&!document.querySelector('.match-result-modal')`,
+        );
+        check(
+          "multiplayer shortcut starts same room " + width,
+          (await current()).status === "playing",
+        );
+        await command("close");
+        await command("rematch");
         await wait(
           "!document.querySelector('.match-result-modal')&&!!document.querySelector('.waiting-layout')",
         );
@@ -879,8 +992,8 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
             "[...document.querySelectorAll('.room-tools button')].every(button=>button.classList.contains('room-tool-button')&&button.getAttribute('aria-label')&&button.querySelector('svg'))",
           ),
         );
-        await command("ready");
-        await peer.command("ready");
+        if (!(await current()).seats[0].ready) await command("ready");
+        if (!(await current()).seats[1].ready) await peer.command("ready");
         await command("start");
         await wait(
           "!!document.querySelector('[data-fullscreen-enter]:not(:disabled)')",

@@ -258,8 +258,8 @@ func TestModulePreparationHTTP(t *testing.T) {
 	seats := after["seats"].([]any)
 	for i, v := range seats {
 		seat := v.(map[string]any)
-		if (seat["ready"] == true) != (i == 2) || (seat["bot"] == true) != (i == 2) {
-			t.Fatal("preparation changed bot metadata or failed to clear human readiness", seats)
+		if seat["ready"] != true || (seat["bot"] == true) != (i == 2) {
+			t.Fatal("preparation changed bot metadata or cleared human readiness", seats)
 		}
 	}
 	mu.Lock()
@@ -364,7 +364,6 @@ func TestModulePreparationHTTP(t *testing.T) {
 		t.Fatal("restart changed preparation")
 	}
 	a.command(current(a), "ready", nil, 200)
-	b.command(current(b), "ready", nil, 200)
 	a.command(current(a), "start", nil, 200)
 	before = current(a)
 	n, _ = getCounts()

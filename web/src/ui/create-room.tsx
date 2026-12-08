@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { Grip } from "lucide-react";
 import { gameModule } from "../game-api/registry";
 import { gameDefaultPlayers } from "../game-api/default-players";
 import { GameChoices } from "./game-choices";
@@ -28,6 +29,16 @@ export function CreateRoom({
 }) {
   const choices = useRef<HTMLDivElement>(null);
   const pending = useRef(false);
+  const resize = useRef<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const setSize = (element: HTMLElement, width: number, height: number) => {
+    element.style.width = `${Math.min(window.innerWidth - 32, Math.max(480, Math.round(width)))}px`;
+    element.style.height = `${Math.min(window.innerHeight - 32, Math.max(360, Math.round(height)))}px`;
+  };
   useEffect(() => {
     if (!busy) pending.current = false;
   }, [busy]);
@@ -90,6 +101,73 @@ export function CreateRoom({
           }}
         />
       </div>
+      <button
+        type="button"
+        className="create-room-resize"
+        aria-label="调整选择游戏窗口大小"
+        title="拖动调整窗口大小，方向键微调"
+        onPointerDown={(event) => {
+          const modal = event.currentTarget.closest<HTMLElement>(".modal");
+          if (!modal) return;
+          const bounds = modal.getBoundingClientRect();
+          resize.current = {
+            x: event.clientX,
+            y: event.clientY,
+            width: bounds.width,
+            height: bounds.height,
+          };
+          event.currentTarget.setPointerCapture(event.pointerId);
+          event.preventDefault();
+        }}
+        onPointerMove={(event) => {
+          const start = resize.current;
+          const modal = event.currentTarget.closest<HTMLElement>(".modal");
+          if (start && modal)
+            setSize(
+              modal,
+              start.width + (event.clientX - start.x) * 2,
+              start.height + (event.clientY - start.y) * 2,
+            );
+        }}
+        onPointerUp={() => {
+          resize.current = null;
+        }}
+        onPointerCancel={() => {
+          resize.current = null;
+        }}
+        onLostPointerCapture={() => {
+          resize.current = null;
+        }}
+        onKeyDown={(event) => {
+          if (
+            !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(
+              event.key,
+            )
+          )
+            return;
+          const modal = event.currentTarget.closest<HTMLElement>(".modal");
+          if (!modal) return;
+          event.preventDefault();
+          const bounds = modal.getBoundingClientRect();
+          setSize(
+            modal,
+            bounds.width +
+              (event.key === "ArrowRight"
+                ? 40
+                : event.key === "ArrowLeft"
+                  ? -40
+                  : 0),
+            bounds.height +
+              (event.key === "ArrowDown"
+                ? 40
+                : event.key === "ArrowUp"
+                  ? -40
+                  : 0),
+          );
+        }}
+      >
+        <Grip size={18} />
+      </button>
     </Modal>
   );
 }

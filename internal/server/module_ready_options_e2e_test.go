@@ -60,17 +60,15 @@ func TestModuleSaveOptionsAndReadyAtomically(t *testing.T) {
 	readyOptions(host, "b", 200)
 	r = current(host)
 	seats := r["seats"].([]any)
-	if r["options"].(map[string]any)["map"] != "b" || !seats[0].(map[string]any)["ready"].(bool) || seats[1].(map[string]any)["ready"].(bool) || !seats[2].(map[string]any)["ready"].(bool) {
+	if r["options"].(map[string]any)["map"] != "b" || !seats[0].(map[string]any)["ready"].(bool) || !seats[1].(map[string]any)["ready"].(bool) || !seats[2].(map[string]any)["ready"].(bool) {
 		t.Fatalf("map+ready not atomic or bot lost ready: %+v", r)
 	}
-	host.command(r, "start", nil, 400)
 	before := current(host)
 	readyOptions(peer, "a", 400)
 	readyOptions(host, "invalid", 400)
 	if !reflect.DeepEqual(before, current(host)) {
 		t.Fatal("rejected settings changed room")
 	}
-	peer.command(current(peer), "ready", nil, 200)
 	readyOptions(host, "b", 200)
 	if !current(host)["seats"].([]any)[1].(map[string]any)["ready"].(bool) {
 		t.Fatal("same settings reset another human")

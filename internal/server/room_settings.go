@@ -29,7 +29,6 @@ func (s *Server) configureRoomSettings(r *Room, capacity int, options json.RawMe
 		if !json.Valid(configured) || bytes.Equal(bytes.TrimSpace(configured), []byte("null")) {
 			return errors.New("无效游戏设置")
 		}
-		changed = changed || !bytes.Equal(configured, r.Options)
 		r.Options = configured
 	} else {
 		minimum, maximum := 2, 4
@@ -71,11 +70,6 @@ func (s *Server) configureRoomSettings(r *Room, capacity int, options json.RawMe
 				return errors.New("无法设置房间密码")
 			}
 			r.Password = string(hash)
-		}
-	}
-	if changed {
-		for index := range r.Seats {
-			r.Seats[index].Ready = r.Seats[index].Bot
 		}
 	}
 	return nil

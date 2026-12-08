@@ -30,7 +30,9 @@ func TestPALOriginalSoloPrivateSaveRestartHTTP(t *testing.T) {
 	stranger.register("仙剑存档陌生账号")
 	r := a.post("/api/rooms", map[string]any{"kind": "pal", "name": "原版个人旅程", "capacity": 1}, 201)
 	id := r["id"].(string)
-	a.command(current(a), "ready", nil, 200)
+	if current(a)["seats"].([]any)[0].(map[string]any)["ready"] != true {
+		t.Fatal("single-player room did not default to ready")
+	}
 	a.command(current(a), "start", nil, 200)
 	data := func() map[string]any { return current(a)["game"].(map[string]any)["data"].(map[string]any) }
 	deadline := time.Now().Add(30 * time.Second)

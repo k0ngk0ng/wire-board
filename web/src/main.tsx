@@ -531,8 +531,12 @@ function App() {
     type: string,
     extra: Record<string, unknown> = {},
   ) => {
+    const module = gameModule(room.kind);
     const body = {
       type,
+      ...(type === "start" && room.seats.length !== room.capacity && module?.resizeOptions
+        ? { options: module.resizeOptions(room.options ?? module.defaultOptions ?? {}, room.seats.length) }
+        : {}),
       version: room.version,
       nonce: Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) =>
         x.toString(16).padStart(2, "0"),
@@ -833,13 +837,16 @@ function App() {
                   </span>
                 </nav>
                 <div className="header-right">
+                  <div className="header-tools">
                   {canAdmin && (
                     <button
                       className={`subtle admin-nav-button ${adminOpen ? "active" : ""}`}
+                      aria-label={adminOpen ? "返回游戏" : "管理后台"}
+                      title={adminOpen ? "返回游戏" : "管理后台"}
                       onClick={() => openAdmin(!adminOpen)}
                     >
                       <ShieldCheck size={16} />
-                      {adminOpen ? "返回游戏" : "管理后台"}
+                      <span className="header-action-label">{adminOpen ? "返回游戏" : "管理后台"}</span>
                     </button>
                   )}
                   <button
@@ -848,14 +855,16 @@ function App() {
                     onClick={() => setWishOpen(true)}
                   >
                     <Sparkles size={16} />
-                    许愿池
+                    <span className="header-action-label">许愿池</span>
                   </button>
                   <button
                     className="subtle"
+                    aria-label="积分榜"
+                    title="积分榜"
                     onClick={() => setShowLeaderboard(true)}
                   >
                     <Trophy size={16} />
-                    积分榜
+                    <span className="header-action-label">积分榜</span>
                   </button>
                   <NetworkSignal info={connectionNetwork} connected={online} />
                   <SoundControls
@@ -874,9 +883,18 @@ function App() {
                     <Gamepad2 size={19} />
                   </button>
                   <button
+                    className="icon-button"
+                    aria-label="战绩与好友"
+                    title="战绩与好友"
+                    onClick={() => setProfileID(state.user.id)}
+                  >
+                    <Users size={19} />
+                  </button>
+                  </div>
+                  <button
                     className="profile-nav"
-                    aria-label="我的战绩与好友"
-                    title="查看我的战绩与好友"
+                    aria-label="我的玩家页面"
+                    title="我的玩家页面"
                     onClick={() => setProfileID(state.user.id)}
                   >
                     <span className="avatar" aria-hidden="true">
@@ -884,7 +902,6 @@ function App() {
                     </span>
                     <span className="profile-nav-text">
                       <span className="username">{state.user.name}</span>
-                      <small>战绩 · 好友</small>
                     </span>
                   </button>
                 </div>

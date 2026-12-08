@@ -1288,11 +1288,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		if err == nil && (!json.Valid(next.Options) || string(next.Options) == "null") {
 			err = errors.New("无效游戏设置")
 		}
-		if err == nil {
-			for i := range next.Seats {
-				next.Seats[i].Ready = next.Seats[i].Bot
-			}
-		}
 	case "join":
 		if idx >= 0 {
 			break
@@ -1349,9 +1344,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 			} else {
 				next.Seats = nil
 			}
-		}
-		for i := range next.Seats {
-			next.Seats[i].Ready = next.Seats[i].Bot
 		}
 	case "add_bot":
 		if module, ok := s.modules[next.Kind]; ok && module.BotAction == nil {
@@ -1454,9 +1446,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 			if req.Type == "catan_rivers_world_default" {
 				next.CatanRiversWorldMap = nil
 			}
-			for i := range next.Seats {
-				next.Seats[i].Ready = next.Seats[i].Bot
-			}
 		}
 	case "catan_world_map", "catan_world_map_shuffle":
 		// A public New World selection or internal combination provisions the map.
@@ -1488,9 +1477,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		}
 		if err == nil && !slices.Equal(next.CatanNewWorldMap.Hexes, layout.Hexes) {
 			next.CatanNewWorldMap = layout
-			for i := range next.Seats {
-				next.Seats[i].Ready = next.Seats[i].Bot
-			}
 		}
 	case "catan_fishing":
 		if next.Host != u.ID || req.Enabled == nil {
@@ -1537,11 +1523,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 				next.CatanOptions = options
 				err = next.validateCatanTwoSetup()
 			}
-			if err == nil {
-				for i := range next.Seats {
-					next.Seats[i].Ready = next.Seats[i].Bot
-				}
-			}
 			break
 		}
 		if publicCatanExplorerScenario(next.CatanScenario) || publicCatanCaravanSea(next.CatanScenario) || publicCatanFlexibleScenario(next.CatanScenario) && next.catanTradersHelpersAvailable() {
@@ -1551,11 +1532,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 			if err == nil {
 				next.CatanOptions = options
 				err = next.validateCatanScenario()
-			}
-			if err == nil {
-				for i := range next.Seats {
-					next.Seats[i].Ready = next.Seats[i].Bot
-				}
 			}
 			break
 		}
@@ -1587,7 +1563,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		}
 		if err == nil && next.CatanSeafarers != nil && options.FiveSix != next.CatanOptions.FiveSix {
 			// Changing the extension also changes the official recipe. Resolve its
-			// new default explicitly, then require every human to ready up again.
 			n := 4
 			if options.FiveSix {
 				n = 6
@@ -1628,22 +1603,12 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 				err = next.validateCatanFriendlyRobber(max(3, next.Capacity))
 			}
 		}
-		if err == nil {
-			for i := range next.Seats {
-				next.Seats[i].Ready = next.Seats[i].Bot
-			}
-		}
 	case "splendor_options":
 		if next.Host != u.ID || next.Kind != "splendor" || next.Status != "waiting" {
 			err = errors.New("只有房主能在开局前选择璀璨宝石扩展")
 			break
 		}
 		next.SplendorOptions, err = game.NormalizeSplendorOptions(req.SplendorOptions)
-		if err == nil {
-			for i := range next.Seats {
-				next.Seats[i].Ready = next.Seats[i].Bot
-			}
-		}
 	case "sanguosha_options":
 		if next.Host != u.ID || next.Kind != "sanguosha" || next.Status != "waiting" {
 			err = errors.New("只有房主能在开局前选择三国杀规则")
@@ -1655,11 +1620,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 				err = errors.New("3v3 需要 6 个席位，请先将玩家人数调整至 6 人以内")
 			} else {
 				next.Capacity = 6
-			}
-		}
-		if err == nil {
-			for i := range next.Seats {
-				next.Seats[i].Ready = next.Seats[i].Bot
 			}
 		}
 	case "rail_map":
@@ -1684,9 +1644,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 				next.Capacity = min(next.Capacity, info.MaxPlayers)
 			}
 			next.RailMap = info.ID
-			for i := range next.Seats {
-				next.Seats[i].Ready = next.Seats[i].Bot
-			}
 		}
 	case "ready":
 		if idx < 0 || next.Status != "waiting" {
@@ -1710,16 +1667,11 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 			}
 			if string(options) != string(next.Options) {
 				next.Options = options
-				for i := range next.Seats {
-					next.Seats[i].Ready = next.Seats[i].Bot
-				}
 			}
-			// Confirm the host's new setup in the same transaction. Bots are
-			// always ready; other humans still approve changed rules themselves.
 			next.Seats[idx].Ready = true
 			break
 		}
-		next.Seats[idx].Ready = !next.Seats[idx].Ready
+		next.Seats[idx].Ready = s.modules[next.Kind].MaxPlayers == 1 || !next.Seats[idx].Ready
 	case "start":
 		if next.Host != u.ID || next.Status != "waiting" {
 			err = errors.New("只有房主能开始游戏")
@@ -1735,7 +1687,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, ok := s.modules[next.Kind]; ok {
 			if err == nil {
-				err = s.startModule(&next, idx, now)
+				err = s.startModule(&next, idx, now, req.Options)
 			}
 			break
 		}
@@ -2072,7 +2024,6 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		next.Status = "waiting"
 		next.CloseReason = ""
 		for i := range next.Seats {
-			next.Seats[i].Ready = next.Seats[i].Bot
 			next.Seats[i].AutoPlay = false
 			next.Seats[i].TimeoutAutoPlay = false
 		}
@@ -2088,6 +2039,17 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		next.TurnDeadline = 0
 	default:
 		err = errors.New("未知房间操作")
+	}
+	if err == nil && room.Status == "waiting" && next.Status == "waiting" && req.Type != "ready" {
+		ready := make(map[string]bool, len(room.Seats))
+		for _, seat := range room.Seats {
+			ready[seat.ID] = seat.Ready
+		}
+		for i := range next.Seats {
+			if value, ok := ready[next.Seats[i].ID]; ok {
+				next.Seats[i].Ready = value
+			}
+		}
 	}
 	if err == nil && req.Type == "start" {
 		s.beginClientLoading(&next, now)

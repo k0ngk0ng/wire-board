@@ -1537,9 +1537,6 @@ export function LegacyWaiting({
                 command("sanguosha_options", { sanguoshaOptions })
               }
             />
-            {host && (
-              <p className="muted small">更换规则后，所有玩家需要重新准备。</p>
-            )}
           </>
         )}
         {room.kind === "rail" && (
@@ -1551,9 +1548,6 @@ export function LegacyWaiting({
               disabled={!host || busy}
               onChange={(railMap) => command("rail_map", { railMap })}
             />
-            {host && (
-              <p className="muted small">更换地图后，所有玩家需要重新准备。</p>
-            )}
           </>
         )}
         <RoomSettings
