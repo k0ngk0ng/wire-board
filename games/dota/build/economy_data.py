@@ -71,6 +71,8 @@ class EconomyData:
                 canonical = self.rows[row['canonicalIndex'] - 1]
                 cost = canonical.get('FU0', row.get('FU0', int(native.get('goldcost', 0))))
                 self.catalog[ident] = {'id': ident, 'name': clean(self.combat.items[ident].get('Name', ident)), 'description': clean(self.combat.items[ident].get('Ubertip', '')), 'icon': icon, 'cost': cost, 'nativeCost': int(native.get('goldcost', 0)), 'initialCharges': int(native.get('uses', 0)), 'usable': native.get('usable') == '1', 'perishable': native.get('perishable') == '1', 'pawnable': native.get('pawnable') == '1', 'droppable': native.get('droppable') == '1', 'stackable': row['canonicalIndex'] in stack_indices, 'cooldownGroup': native.get('cooldownID', ident), 'abilities': abilities, 'nativeAbilities': {key: self.combat.tables['AbilityData'][key] for key in flattened}, 'effects': effects, 'passives': passives, 'unresolvedAbilities': unresolved, 'nativeFields': native, 'registrationIndices': [], 'aliases': [], 'shopProxyIds': [], 'source': ['Units\\ItemData.slk', 'Units\\ItemStrings.txt', 'Units\\ItemFunc.txt', 'Units\\AbilityData.slk', 'war3map.w3a', 'scripts\\war3map.j:main']}
+                ground = self.combat.tables['ItemData'].get(row['groundId'], native)
+                self.catalog[ident].update({'groundId': row['groundId'] or ident, 'groundModel': self.combat.resource(ground['file']), 'groundScale': ground.get('scale', '1'), 'groundColor': [int(ground.get('color' + channel, 255)) for channel in ['R', 'G', 'B']], 'nativeGroundFields': ground})
                 if missing_icon:
                     self.catalog[ident]['missingOriginalIcon'] = missing_icon
             item = self.catalog[ident]
@@ -369,7 +371,20 @@ class EconomyData:
         for name in ['EBO', 'EAO', 'E9O', 'EXO', 'EJO', 'EDO']:
             self.combat.function(name)
         recipient = {'own': [1300, 1600], 'ownHeroHasPriority': True, 'sharedCourier': [1100, 1400], 'sharedCourierRequiresExactlyOne': True, 'sourceFunctions': ['EBO', 'EAO', 'E9O', 'EDO']}
-        remote = {'allowed': True, 'destination': 'baseGroundItem', 'positionVariables': ['D40[playerId]', 'D50[playerId]'], 'sourceFunctions': ['EXO', 'EJO', 'EDO']}
+        initial = self.combat.function('HD1')
+        destinations = []
+        for player, handle in re.findall(r'(?m)^set D30\[(\d+)\]=(\w+)$', initial):
+            player_id = int(player)
+            if not re.search(r'(?m)^set D40\[' + player + r'\]=GetUnitX\(' + handle + r'\)$', initial) or not re.search(r'(?m)^set D50\[' + player + r'\]=GetUnitY\(' + handle + r'\)$', initial):
+                raise ValueError('Initial item destination axes differ')
+            unit = next(unit for unit in self.combat.scene['units'] if unit['id'] == handle)
+            if unit['team'] != player_id:
+                raise ValueError('Initial item destination owner differs')
+            destinations.append({'sourcePlayerId': player_id, 'unit': handle, 'unitType': unit['type'], 'xy': [integer(unit['x']), integer(unit['y'])], 'sourceFunctions': ['main', 'HD1']})
+        if [value['sourcePlayerId'] for value in destinations] != [1, 2, 3, 4, 5, 7, 8, 9, 10, 11]:
+            raise ValueError('Initial item destination roster differs')
+        self.combat.function('ZO1')
+        remote = {'allowed': True, 'destination': 'baseGroundItem', 'positionVariables': ['D40[playerId]', 'D50[playerId]'], 'initialDestinations': destinations, 'remappingFunction': 'ZO1', 'sourceFunctions': ['EXO', 'EJO', 'EDO', 'HD1', 'ZO1']}
         return {'itemRegistration': registration, 'itemCatalog': self.catalog, 'recipes': recipes, 'shopCatalog': shops, 'consumables': consumables, 'summonedUnits': summoned_units, 'neutralCamps': camps, 'roshan': roshan, 'economyRules': {'pawnBasisPoints': integer(misc['PawnItemRate'], 10000), 'pawnRateSource': r'Units\MiscGame.txt:PawnItemRate', 'pawnRateRuntimeVerified': False, 'normalExperience': experience, 'pendingMechanics': ['Native charge-dependent item pawn scaling requires runtime comparison.'], 'pawnRange': integer(self.combat.misc.get('PawnItemRange', misc['PawnItemRange'])), 'purchaseRange': purchase_range, 'purchaseNativeAbility': purchase_ability, 'recipientSearch': recipient, 'remotePurchase': remote, 'goldUnit': 1, 'healthUnit': 'hundredth', 'timeUnit': 'millisecond', 'source': ['Units\\MiscGame.txt', 'war3mapMisc.txt']}}
 
 

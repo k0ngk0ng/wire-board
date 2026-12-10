@@ -31,6 +31,11 @@ for raw, item in data['itemCatalog'].items():
     assert item['cost'] >= 0
     assert item['icon'] in data['resources'] or item.get('missingOriginalIcon')
     assert item['nativeAbilities'] is not None
+    assert item['groundModel'] in data['resources']
+    assert isinstance(item['groundScale'], str)
+assert data['itemCatalog']['I02O']['groundId'] == 'I02Q'
+assert data['itemCatalog']['I02O']['groundModel'] == r'war3mapimported\treasurechest_standonly.mdx'
+assert data['itemCatalog']['I02O']['groundScale'] == '1'
 for shop in data['shopCatalog']:
     assert all(raw in data['itemCatalog'] for raw in shop['stock'])
 for camp in data['neutralCamps']['camps']:
@@ -66,6 +71,10 @@ assert data['economyRules']['recipientSearch']['own'] == [1300, 1600]
 assert data['economyRules']['recipientSearch']['sharedCourier'] == [1100, 1400]
 assert data['economyRules']['remotePurchase']['allowed']
 assert data['economyRules']['remotePurchase']['destination'] == 'baseGroundItem'
+destinations = data['economyRules']['remotePurchase']['initialDestinations']
+assert [record['sourcePlayerId'] for record in destinations] == [1, 2, 3, 4, 5, 7, 8, 9, 10, 11]
+assert [record['xy'] for record in destinations] == [[-7424, -6976], [-7424, -6848], [-7424, -6720], [-7424, -6592], [-7424, -6464], [7040, 6272], [7040, 6144], [7040, 6016], [7040, 5888], [7040, 5760]]
+assert all(record['sourceFunctions'] == ['main', 'HD1'] for record in destinations)
 assert data['economyRules']['pawnRateSource'] == r'Units\MiscGame.txt:PawnItemRate'
 assert data['economyRules']['normalExperience']['previousMultiplier'] == 1
 assert data['economyRules']['normalExperience']['levelMultiplier'] == 5
