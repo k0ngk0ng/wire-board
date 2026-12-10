@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import {readFile,writeFile}from "node:fs/promises";
+import path from "node:path";
+import {pathToFileURL}from "node:url";
+import {JassWorld}from "../build/jass-world.mjs";
+import {realWord}from "../build/jass-runtime.mjs";
+
+const output=path.resolve(process.argv[2]);
+const profile=JSON.parse(await readFile(path.join(output,"profile.json")));
+const {program}=await import(pathToFileURL(path.join(output,"program/program.mjs")));
+const source=JSON.parse(await readFile(path.join(output,"source.json")));
+const report={passed:false,scope:"Original Sven JASS in an isolated world; no room/main integration",environment:{engine:"node",version:process.version,gojaWorldValidated:false},cases:[],source:source.mapScriptSHA256};
+const raw=name=>[...name].reduce((value,char)=>(value*256+char.charCodeAt(0))>>>0,0);
+const unit=(world,owner,x,y,options={})=>world.addUnit({owner,typeId:raw("hfoo"),x:realWord(x),y:realWord(y),lifeHundredths:100000,types:[],abilities:{},spellResistanceBasisPoints:0,...options});
+const scene=(rank=1)=>{
+ const world=new JassWorld(program,profile),p=world.addPlayer(0,0),enemy=world.addPlayer(6,1);
+ const caster=unit(world,p,0,0,{typeId:raw("H001"),types:["hero"],abilities:{[raw("A190")]:rank}});
+ const target=unit(world,enemy,600,0,{types:["hero"]});
+ world.bindHero(0,caster);
+ return {world,p,enemy,caster,target};
+};
+const damage=world=>world.inspect().operations.filter(op=>op.kind==="damage"&&op.accepted);
+try{
+ assert.equal(program.sources.map.sha256,source.mapScriptSHA256);
+ for(const name of Object.keys(source.functions))assert(program.functions.some(fn=>fn.name===name&&fn.source==="map"));
+ const first=scene();
+ const inside=unit(first.world,first.enemy,800,0);
+ const outside=unit(first.world,first.enemy,881,0);
+ const ally=unit(first.world,first.p,650,0);
+ const structure=unit(first.world,first.enemy,650,0,{types:["structure"]});
+ const ancient=unit(first.world,first.enemy,650,0,{types:["ancient"]});
+ const dead=unit(first.world,first.enemy,650,0,{lifeHundredths:0});
+ const ignored=unit(first.world,first.enemy,650,0,{abilities:{[raw("A04R")]:1}});
+ first.world.castStormBolt(first.caster,first.target);
+ const projectile=first.world.inspect().operations.find(op=>op.kind==="create-unit"&&op.typeId===raw("h07Q")).unit;
+ first.world.advanceUs(34999);assert.equal(first.world.inspectUnit(projectile).x.bits,realWord(0).bits);
+ first.world.advanceUs(35000);assert.equal(first.world.inspectUnit(projectile).x.bits,realWord(35).bits);
+ first.world.advanceUs(35001);assert.equal(first.world.inspectUnit(projectile).x.bits,realWord(35).bits);
+ first.world.advanceUs(594999);assert.equal(damage(first.world).length,0);
+ first.world.advanceUs(595000);
+ assert.deepEqual(damage(first.world).map(op=>op.target).sort((a,b)=>a-b),[first.target.id,inside.id].sort((a,b)=>a-b));
+ assert.equal(first.world.inspectUnit(first.target).lifeHundredths,90000);
+ for(const entry of [outside,ally,structure,ancient,dead,ignored])assert.equal(first.world.inspectUnit(entry).lifeHundredths,entry===dead?0:100000);
+ assert.equal(first.world.inspectUnit(first.target).stunUntilUs,2595000);
+ assert.equal(first.world.inspectUnit(projectile).lifeHundredths,0);
+ const orders=first.world.inspect().operations.filter(op=>op.kind==="ability-order");
+ assert.equal(orders.length,2);assert(orders.every(op=>op.ability===raw("A0X6")&&op.level===12&&op.damageWord===realWord(0).bits&&op.owner===first.enemy.id));
+ const effects=first.world.inspect().operations.filter(op=>op.kind==="effect-create");
+ assert.equal(effects.length,2);assert(effects.every(op=>op.owner===first.enemy.id&&op.recipients.length===2));
+ const used=first.world.inspect().bootstrap.groups.filter(ref=>first.world.vm.object(first.world.vm.reference(ref),"group").units.length);
+ assert.equal(used.length,0);
+ const targetArray=first.world.vm.namedGlobals.get("NY");assert.equal(first.world.vm.state.arrays[targetArray.slot][1]??0,0);
+ first.world.advanceUs(2594999);assert.equal(first.world.inspectUnit(first.target).stunned,true);
+ first.world.advanceUs(2595000);assert.equal(first.world.inspectUnit(first.target).stunned,false);
+ assert.equal(damage(first.world).length,2);
+ report.cases.push("35ms-source-projectile-original-enumeration-damage-stun-cleanup-and-expiry");
+ for(let rank=1;rank<=4;rank++){
+  const test=scene(rank);test.world.castStormBolt(test.caster,test.target);test.world.advanceUs(700000);
+  assert.equal(test.world.inspectUnit(test.target).lifeHundredths,100000-(rank*75+25)*100);
+  assert.equal(damage(test.world)[0].amount.bits,realWord(rank*75+25).bits);
+ }
+ report.cases.push("four-original-rank-damage-expressions");
+ const boundary=scene(),edge=unit(boundary.world,boundary.enemy,880,0),adjacent=unit(boundary.world,boundary.enemy,880+1/256,0),preceding=unit(boundary.world,boundary.enemy,880-1/256,0);
+ boundary.world.castStormBolt(boundary.caster,boundary.target);boundary.world.advanceUs(700000);
+ assert.equal(boundary.world.inspectUnit(edge).lifeHundredths,90000);assert.equal(boundary.world.inspectUnit(adjacent).lifeHundredths,100000);
+ assert.equal(boundary.world.inspectUnit(preceding).lifeHundredths,90000);
+ assert.equal(damage(boundary.world).filter(op=>op.target===boundary.target.id).length,1);
+ report.cases.push("280-boundary-adjacent-fixed-coordinate-and-primary-deduplication");
+ const blocker=scene();blocker.world.vm.native.SaveInteger.call(blocker.world.vm,blocker.world.vm.getGlobal("LY"),blocker.target.id,4422,1);
+ blocker.world.castStormBolt(blocker.caster,blocker.target);blocker.world.advanceUs(700000);assert.equal(damage(blocker.world).length,0);
+ const initialBlocker=scene();initialBlocker.world.unit(initialBlocker.target).abilities[raw("B0BI")]=1;
+ initialBlocker.world.castStormBolt(initialBlocker.caster,initialBlocker.target);initialBlocker.world.advanceUs(700000);assert.equal(damage(initialBlocker.world).length,0);
+ report.cases.push("original-nni-and-inflight-hashtable-blockers");
+ const resistant=scene();resistant.world.unit(resistant.target).spellResistanceBasisPoints=2500;
+ resistant.world.castStormBolt(resistant.caster,resistant.target);resistant.world.advanceUs(700000);assert.equal(resistant.world.inspectUnit(resistant.target).lifeHundredths,92500);
+ const immune=scene();immune.world.unit(immune.target).types.push("magic-immune");immune.world.castStormBolt(immune.caster,immune.target);immune.world.advanceUs(700000);
+ assert.equal(immune.world.inspectUnit(immune.target).lifeHundredths,100000);assert.equal(immune.world.inspectUnit(immune.target).stunned,false);
+ const invulnerable=scene();invulnerable.world.unit(invulnerable.target).types.push("invulnerable");invulnerable.world.castStormBolt(invulnerable.caster,invulnerable.target);invulnerable.world.advanceUs(700000);
+ assert.equal(invulnerable.world.inspectUnit(invulnerable.target).lifeHundredths,100000);assert.equal(invulnerable.world.inspectUnit(invulnerable.target).stunned,false);
+ report.cases.push("explicit-bounded-mitigation-and-native-immunity-contract");
+ const original=scene();original.world.castStormBolt(original.caster,original.target);original.world.advanceUs(105000);
+ const snapshot=original.world.snapshot();const restored=new JassWorld(program,profile);restored.restore(snapshot);
+ await writeFile(path.join(output,"midflight.json"),JSON.stringify(snapshot,null,2)+"\n");
+ for(const world of [original.world,restored]){
+  world.vm.native.SetUnitX.call(world.vm,original.target,realWord(700));world.advanceUs(1500000);world.advanceUs(4000000);
+ }
+ assert.deepEqual(restored.snapshot(),original.world.snapshot());assert.equal(damage(original.world).length,1);
+ await writeFile(path.join(output,"replayed.json"),JSON.stringify({original:original.world.snapshot(),restored:restored.snapshot()},null,2)+"\n");
+ assert.throws(()=>restored.restore({...snapshot,profile:"foreign"}),/profile|checkpoint/);
+ assert.throws(()=>restored.restore({...snapshot,vm:{...snapshot.vm,digest:"foreign"}}),/digest|checkpoint/);
+ report.cases.push("homing-and-complete-midflight-checkpoint-replay");
+ const strict=scene();assert.equal(strict.world.vm.invoke("DB1",[realWord(2)]),12);assert.equal(strict.world.vm.invoke("DB1",[{bits:realWord(2).bits-1}]),11);assert.equal(strict.world.vm.invoke("DB1",[{bits:realWord(2).bits+1}]),12);
+ delete strict.world.vm.native.UnitDamageTarget;
+ assert.throws(()=>strict.world.vm.invoke("P6I",[strict.caster,strict.target,1,realWord(100)]),/unregistered native UnitDamageTarget.*P6I/);
+ const wrong=scene();wrong.world.vm.native.GetUnitX=()=>1;
+ assert.throws(()=>wrong.world.castStormBolt(wrong.caster,wrong.target),/GetUnitX.*binary32.*T03/);
+ const unsupported=scene();assert.throws(()=>unsupported.world.vm.invoke("P6I",[unsupported.caster,unsupported.target,2,realWord(100)]),/unsupported.*damage.*P6I/i);
+ const coverage=first.world.vm.nativeCoverage();assert(coverage.missing.length>400);assert.equal(coverage.runtimeReady,false);
+ report.cases.push("binary32-db1-boundary-unknown-native-and-unsupported-semantic-rejection");
+ report.coverage=coverage;report.operations=first.world.inspect().operations;report.nativeTrace=first.world.inspect().nativeCalls;report.snapshotReplay=true;report.roomIntegrated=false;report.passed=true;
+ await writeFile(path.join(output,"native-coverage.json"),JSON.stringify(coverage,null,2)+"\n");
+}finally{
+ await writeFile(path.join(output,"result.json"),JSON.stringify(report,null,2)+"\n");
+}
+console.log(JSON.stringify({passed:report.passed,cases:report.cases.length,roomIntegrated:false}));

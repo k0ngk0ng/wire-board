@@ -46,6 +46,22 @@ The build-layer VM offers `createVm(native, { initialize: false })` for capabili
 
 The proof scheduler accepts null timer callbacks for stopwatches and uses a one-microsecond minimum timer quantum. That quantum, timer pause behavior and event context policies still require calibration against Warcraft III. The proof is not connected to the room runtime or published as a complete native adapter.
 
+## Isolated original Sven world bridge
+
+`games/dota/build/jass-world.mjs` runs the original compiled `T03 → SU3 → SQ3 → SP3` path, including the real `DD1`, `DB1`, `P6I`, pooled-group, target-reference and trigger-cleanup helpers. It does not replace those functions with JavaScript implementations. The full original program and its source identities remain unchanged.
+
+The host supplies an already-accepted spell-effect event. Its reviewed bootstrap binds players, `K1` heroes, `LY`, the 120 `OJ` groups with `BJ/CJ`, and stopwatch `M` at the source timeout of 99,999 seconds. It runs global initializers but does not call `main`. Spell admission, mana/cooldowns, damage-event triggers, death/kill credit, complete armor/buff interactions and visibility are outside this profile.
+
+Native unit coordinates retain their original binary32 words. Range queries explicitly round coordinates to the nearest 1/256 world unit using JavaScript `Math.round` and compare integer squared distances within ±32,768 world units. Life uses integer hundredths; the native damage amount is rounded to hundredths, then an explicitly supplied resistance in basis points is applied with truncation. These are the bridge's declared boundaries, not a claim that Warcraft III's spatial sampling or complete damage engine has been measured. The proof uses unmitigated targets plus a separately declared 2,500-basis-point fixture. Only the actual `P6I` normal/fire/unknown-weapon tuple with its original attack/ranged flags is supported; other damage contracts fail.
+
+The native ability scope is the actual `A0X6`/`AHtb` level 12 selected by original `DB1(2)`: zero native damage, two-second unit/hero duration and `BPSE`. Unresolved low-level object fields are retained as unknown, and other native ranks/orders are rejected. Effect and buff operations carry an owner and explicit player recipients. They are presentation records for an enclosing renderer, not proof of native visual playback.
+
+The original 35 ms callback advances 35 units per step. At a stationary target 600 units away, the source distance condition resolves at 595,000 microseconds; its two-second stun expires at 2,595,000 microseconds. Tests cover timer boundaries, the exact 280-unit radius and adjacent 1/256 positions, CA1 filtering and primary-target deduplication, source NNI/4422 blockers, all four damage expressions, homing after a midflight checkpoint, native ABI failures and complete checkpoint replay. Math natives quantize host transcendental results back to binary32; their exact agreement with Warcraft III's math library remains uncalibrated.
+
+**Execution environment:** this new world bridge is validated in Node.js only. The earlier compiler/VM proof ran in Node and Goja; that earlier result does not establish Goja validation for this adapter. The world profile registers 111 of the full program's 558 required endpoints; 447 remain missing and `runtimeReady` remains false. Endpoint registration also does not establish complete semantics for every registered interface. No room, production rules or 112-hero completion status is changed by this proof.
+
+Run `python3 -B games/dota/tests/jass_world_e2e.py`. The authenticated source/object evidence, generated full program, profile, 105,000-microsecond checkpoint, matching final snapshots, native coverage and execution report are retained under `.local/dota/validation/jass-world/`.
+
 ## Reproduction
 
 With the authenticated original archives in `.local/dota/`, run:
