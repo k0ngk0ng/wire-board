@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+from collections import Counter
 from pathlib import Path
 import re
 import subprocess
@@ -241,6 +242,16 @@ assert goja_result['passed']
 (out / 'goja-result.json').write_text(json.dumps(goja_result, indent=2) + '\n')
 execution = json.loads((out / 'execution-result.json').read_bytes())
 assert execution['passed']
+typed = json.loads((root / '.local/dota/jass/typed.json').read_bytes())
+statements = Counter(re.findall(r'(?m)^(local|set|call|if|elseif|else|endif|loop|endloop|exitwhen|return)\b', jass))
+map_functions = [function for function in program['functions'] if function['source'] == 'map']
+direct_native_ids = {instruction[1] for function in map_functions for instruction in function['instructions'] if instruction[0] == 'native'}
+direct_native_names = sorted(program['natives'][index]['name'] for index in direct_native_ids)
+coverage = json.loads((out / 'native-coverage.json').read_bytes())
+inventory = {'generatedBy': 'games/dota/tests/jass_compile_e2e.py', 'source': program['sources'], 'jass': {'bytes': len(source), 'lines': len(jass.split('\n')) - int(jass.endswith('\n')), 'functions': len(map_functions), 'ordinaryFunctions': sum(not function['constant'] for function in map_functions), 'constantFunctions': sum(function['constant'] for function in map_functions), 'statements': dict(statements), 'executableStatements': sum(value for key, value in statements.items() if key not in ['local', 'else', 'endif', 'endloop']), 'statementDefinition': 'set/call/if/elseif/loop/exitwhen/return; excludes declarations and structural delimiters', 'globalTypes': dict(Counter(row['type'] for row in typed['globals'] if row['source'] == 'map'))}, 'nativeDeclarations': len(program['natives']), 'nativeSignatures': {row['name']: row for row in program['natives']}, 'requiredMapNatives': direct_native_names, 'requiredMapNativeCount': len(direct_native_names), 'requiredFullBootstrap': program['nativeRequirements'], 'requiredFullBootstrapCount': len(program['nativeRequirements']), 'nativeAdapterCoverage': coverage, 'scope': 'Static source and typed bytecode requirements. Registered endpoints are not full native-semantic or ability-effect verification.'}
+assert inventory['jass']['executableStatements'] == 64788
+assert inventory['requiredMapNativeCount'] == 476
+(out / 'inventory.json').write_text(json.dumps(inventory, indent=2) + '\n')
 result = {'passed': True, 'fixtureDigests': first, 'originalNcoSha256': hashlib.sha256(nco.encode('latin1')).hexdigest(), 'originalMapFunctions': 4676, 'compiledFunctions': len(program['functions']), 'requiredNatives': len(program['nativeRequirements']), 'fullRuntimeReady': program['runtimeReady'], 'execution': execution, 'goja': goja_result}
 (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
 print(json.dumps(result))
