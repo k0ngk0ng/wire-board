@@ -107,7 +107,7 @@ class CombatData:
         self.members = {}
         self.resources = set()
         self.functions = {}
-        self.jass = '\n'.join(self.read(r'scripts\war3map.j').decode('latin1').splitlines())
+        self.jass = re.sub(r'\r\n?', '\n', self.read(r'scripts\war3map.j').decode('latin1'))
         self.tables = {name: slk(self.read('Units\\' + name + '.slk')) for name in ['UnitBalance', 'UnitWeapons', 'UnitData', 'UnitUI', 'UnitAbilities', 'AbilityData', 'AbilityMetaData', 'ItemData', 'UpgradeData']}
         self.strings = {}
         self.func = {}
