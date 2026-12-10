@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 10,
+  "manualKits": 11,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -24,7 +24,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-13",
+    "ruleVersion": "6.83d-match-14",
     "heroes": [
       "sven",
       "sniper",
@@ -35,9 +35,10 @@
       "axe",
       "vengefulSpirit",
       "lina",
-      "bountyHunter"
+      "bountyHunter",
+      "antiMage"
     ],
-    "sourceCombatSha256": "3b9976172ca345c7f64bfb2d7b0ff63f7450329d3915c4237228071ed3cb0964"
+    "sourceCombatSha256": "e1849e32f27b181656e0eead42140a1a8718a7ad2b1ea2c42296a2dd7f25baa8"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -167,7 +168,7 @@
     "axeBrowser": {
       "path": ".local/dota/validation/axe/browser/result.json",
       "available": true,
-      "sha256": "a3aeed0f6f31c362e2361ba19dfa34d533c389bcf1770209a00c5dbd65c792ae",
+      "sha256": "20e87b734d2a2e0e0e9fc906477a1643269c36ddd9ef2089819dda26196fa56f",
       "passed": true
     },
     "vengefulSpirit": {
@@ -191,7 +192,7 @@
     "linaBrowser": {
       "path": ".local/dota/validation/lina/browser/result.json",
       "available": true,
-      "sha256": "5f80e221d57c2fa0463a1111feea29c8c190c656da9dcf901b5a942571565567",
+      "sha256": "eb6b11b85f0e9cc5440baaf8d6b58118022450c258329bebe0015f801e9f0abf",
       "passed": true
     },
     "bountyHunter": {
@@ -209,7 +210,7 @@
     "nativeEvents": {
       "path": ".local/dota/validation/native-events/match.json",
       "available": true,
-      "sha256": "cc92d26db30331f3c6d9229c27d70510b7779b941d2b3a408ecc7ead250ea751",
+      "sha256": "7a5d0249d01a2e7df24a60595d29acd887485bb631b89fc28f27f4ff1f3531a0",
       "passed": true
     },
     "destructibles": {
@@ -241,6 +242,32 @@
       "available": true,
       "sha256": "c1cda270b33a801d1115d29317bcf92f79c22869d7d9b9831fcb44b71cfc468a",
       "passed": true
+    },
+    "antiMage": {
+      "path": ".local/dota/validation/anti-mage/match.json",
+      "sha256": "44906c6ed4b5ee24245b3e6c9370cdc7cc9ee0be2d0e178aaa483dad17786d65",
+      "passed": true,
+      "available": true
+    },
+    "antiMageBrowser": {
+      "path": ".local/dota/validation/anti-mage/browser/result.json",
+      "sha256": "cb904089a98dae65947ffb5030817a7edfc4211ee5b082f426f1930d5103a9fd",
+      "passed": true,
+      "available": true,
+      "pixelChange": 5685,
+      "nativeRuntimeObserved": false
+    },
+    "antiMageFullMatch": {
+      "path": ".local/dota/validation/match/antiMage/victory.json",
+      "sha256": "c3b8891c062ef3afae1270e40fcb42ab6b03eba1290672b47205c51577415cec",
+      "passed": true,
+      "available": true
+    },
+    "projectileLifecycle": {
+      "path": ".local/dota/validation/projectile-lifecycle/match.json",
+      "sha256": "56f94773dc959c9b832691cc3be53c531621dc10108a82737f392bb3bc559722",
+      "passed": true,
+      "available": true
     }
   },
   "nativeCounter": {
@@ -514,7 +541,7 @@
     },
     {
       "id": "Edem",
-      "key": "Edem",
+      "key": "antiMage",
       "name": "Anti-Mage",
       "abilities": [
         "A022",
@@ -522,7 +549,7 @@
         "A0KY",
         "A2WE"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

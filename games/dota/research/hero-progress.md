@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-12`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina。当前源码为 `6.83d-match-13`，另接入 Bounty Hunter，Anti-Mage 继续开发。试玩连接与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-12`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina。当前源码为 `6.83d-match-14`，另接入 Bounty Hunter 和 Anti-Mage，Phantom Assassin 继续开发。试玩连接与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -17,6 +17,7 @@
 | Vengeful Spirit | 四级导弹／恐怖波动、正负基础攻击光环、普通／神杖交换、原紫色 SPLK、砍树和加速整局 | 原生光环覆盖、原生位置碰撞修正、零秒计时器与魔法伤害事件顺序 |
 | Lina | 四级龙破斩／光击阵／炽魂、普通与神杖神灭斩、双手原附着点、原投射物与闪电、加速整局 | 原生 AOsh 扫掠形状、Ablo 跨等级覆盖、原生 AOcl 时序与同类抗性 |
 | Bounty Hunter | 四级投镖／忍术／疾风步、三级追踪、原代理弹跳、目标专属视野、赏金和破隐原飘字、真实 AI 与检查点 | 原生渐隐、护盾消耗、原生重生是否派发死亡事件、原始原生弹道准入 |
+| Anti-Mage | 四级法力损毁／闪烁／法术护盾、三级法力虚空，原 h06K 人物残影与透明度、独立动画倍率、原法力虚空、魔抗叠加、真实躲弹道、加速整局 | 原生瞬移和 400ms 字段相位、原生抗性排序、显示单位与视野生效时刻 |
 
 英雄测试经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。基础定义验证另覆盖 112 名英雄的原武器类型，区分近战的未使用声明速度与真正飞行攻击。
 
@@ -43,6 +44,8 @@ node games/dota/tests/axe_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/vengeful_spirit_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/lina_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/bounty_hunter_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/anti_mage_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/projectile_lifecycle_e2e.mjs
 node games/dota/tests/native_events_e2e.mjs
 node games/dota/tests/destructibles_e2e.mjs
 python3 -B games/dota/tests/hero_effects_browser.py
@@ -53,6 +56,7 @@ python3 -B games/dota/tests/axe_browser.py
 python3 -B games/dota/tests/vengeful_spirit_browser.py
 python3 -B games/dota/tests/lina_browser.py
 python3 -B games/dota/tests/bounty_hunter_browser.py
+python3 -B games/dota/tests/anti_mage_browser.py
 python3 -B games/dota/tests/destructibles_browser.py
 node games/dota/tests/model_sound_e2e.mjs
 python3 -B games/dota/tests/model_audio_e2e.py

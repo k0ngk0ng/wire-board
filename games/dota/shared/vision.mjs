@@ -152,7 +152,7 @@ export class DotaVision {
   return this.visible[team][index]?2:this.explored[team][index]?1:0;
  }
 
- snapshot(){return this.cached??=( {schema:1,updated:this.updated,visible:this.visible.map(ranges),explored:this.explored.map(ranges)} );}
+ snapshot(){if(this.cached?.updated!==this.updated)this.cached=null;return this.cached??=( {schema:1,updated:this.updated,visible:this.visible.map(ranges),explored:this.explored.map(ranges)} );}
 
  restore(state){
   if(state?.schema!==1||!Number.isSafeInteger(state.updated)||state.visible?.length!==2||state.explored?.length!==2)throw Error("视野检查点不匹配");

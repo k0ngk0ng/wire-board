@@ -1,5 +1,6 @@
 import {fixed}from "./navigation.mjs";
 import {ticks}from "./simulation-units.mjs";
+import {broadcastHeroKits}from "./hero-kits/registry.mjs";
 
 const minimum=-8192*fixed,maximum=8192*fixed-1;
 
@@ -22,4 +23,13 @@ export function reveal(match,source,point,radius,durationMs,options={}){
  if(!source||![0,1].includes(source.team)||![point?.x,point?.y,radius,durationMs].every(Number.isSafeInteger)||radius<0||durationMs<0)return null;
  const record={source:source.id,team:source.team,x:point.x,y:point.y,radius,from:match.frame,until:match.frame+ticks(durationMs),trueSightRadius:options.trueSightRadius??0,fly:options.fly??true,ability:options.ability};
  match.reveals.push(record);match.vision.updated=-1;return record;
+}
+
+export function disjoint(match,unit){
+ if(!unit||unit.hp<=0)return 0;
+ unit.disjointGeneration=(unit.disjointGeneration??0)+1;
+ const before=match.effects.length;
+ match.effects=match.effects.filter(hit=>!(hit.target===unit.id&&hit.disjointable&&hit.targetGeneration!==unit.disjointGeneration));
+ broadcastHeroKits(match,"onDisjoint",unit);
+ const removed=before-match.effects.length;match.emit("disjoint",{source:unit.id,target:unit.id,generation:unit.disjointGeneration,removed});return removed;
 }

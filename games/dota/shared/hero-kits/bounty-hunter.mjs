@@ -26,7 +26,7 @@ function proxy(match,hero,definition,point,team=hero.team){return {id:match.next
 function timerDelay(from,to,speed){const distance=Math.round(Math.hypot(to.x-from.x,to.y-from.y)),milliseconds=Math.ceil(distance*1000/(fixed*speed));return Math.max(1,ticks(milliseconds));}
 
 function shoot(match,hero,from,target,rank,blocked=false){
- const current=state(hero),definition=ability(match,0);current.shots.push({serial:++current.sequence,source:from.id===hero.id?null:from,target:target.id,x:from.x,y:from.y,rank:{...rank},blocked,begin:match.frame});
+ const current=state(hero),definition=ability(match,0);current.shots.push({serial:++current.sequence,source:from.id===hero.id?null:from,target:target.id,targetGeneration:target.disjointGeneration??0,x:from.x,y:from.y,rank:{...rank},blocked,begin:match.frame});
 }
 
 function bounce(match,hero,chain){
@@ -109,6 +109,7 @@ export const bountyHunterKit={
  canCast(match,hero,slot,target){if(slot===2)return true;if(slot===1||!target||!match.visibleTo(hero.team,target))return false;return slot===0?nativeVictim(match,hero,target):target.kind==="hero"&&target.hp>0&&target.team!==hero.team&&!target.invulnerable;},
  onLearn(match,hero,slot){if(slot!==1||hero.skills[1]!==1||hero.illusion||hero.isIllusion)return;const current=state(hero);if(current.jinada.registered)return;current.jinada.registered=true;current.jinada.next=match.frame+ticks(ability(match,1).periodMs);current.jinada.lastProc=match.started??0;},
  onSpellStart(match,caster){if(caster.key==="bountyHunter")clearWind(match,caster);},
+ onDisjoint(match,target){for(const hero of heroOwners(match))state(hero).shots=state(hero).shots.filter(shot=>shot.target!==target.id||shot.targetGeneration===(target.disjointGeneration??0));},
  onCastStart(match,hero){clearWind(match,hero);return true;},
  onSpellEffect(match,caster,event){if(caster.key==="bountyHunter"&&event.kind==="item")clearWind(match,caster);},
  onCast(match,hero,order,rank){

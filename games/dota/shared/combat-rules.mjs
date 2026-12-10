@@ -104,6 +104,7 @@ export function baseUnit(id, kind, team, key, xy, hp) {
     ...worldPoint(...xy),
     hp: Math.round(hp * 100),
     deathNotified:false,
+    disjointGeneration:0,
     maxHp: Math.round(hp * 100),
     mana: 0,
     maxMana: 0,

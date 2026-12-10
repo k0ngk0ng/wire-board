@@ -48,11 +48,13 @@ export class BattleEffects {
     ])
       if (u.projectile) models.add(u.projectile);
     const meshes = [];
+    const unitModels=new Set(Object.values(this.data.abilities).flatMap(ability=>ability.shadow?.model?[ability.shadow.model]:[]));
     const lightning=this.lightnings.prime(this.data);
     try {
       for (const path of models) {
         const mesh = this.spawn(path, 0, birth, true);
         if (mesh) {
+          if(unitModels.has(path))mesh.nativeOpacityByte=128;
           mesh.updateAnimation(0, this.world.camera);
           meshes.push(mesh);
         }
@@ -77,9 +79,9 @@ export class BattleEffects {
     );
   }
 
-  spawn(path, team, sequence, oneShot, scale = 1) {
+  spawn(path, team, sequence, oneShot, scale = 1,playerColor) {
     if (!path || !this.world.assets.bytes.has(path)) return null;
-    const mesh = this.take(path, team ? 6 : 0);
+    const mesh = this.take(path, playerColor??(team ? 6 : 0));
     if (!mesh) return null;
     const sequences = mesh.source.model.sequences;
     const index = sequences.findIndex((s) => sequence.test(s.name));
@@ -325,7 +327,7 @@ export class BattleEffects {
     for(const definition of definitions){
       if(definition.audienceTeams&&!definition.audienceTeams.includes(team)&&!(this.world.battle.observer&&definition.observers))continue;
       const target=match.units.get(definition.target),object=this.world.battle.dynamic.get(definition.target)??this.world.battle.static.get(definition.target);
-      const spatial=definition.kind==="projectile"||definition.kind==="ground",owner=target??match.units.get(definition.source);
+      const spatial=definition.kind==="projectile"||definition.kind==="ground"||definition.kind==="unit",owner=target??match.units.get(definition.source);
       if(!owner||!definition.model)continue;
       if(!spatial&&(!target||target.hp<=0&&!definition.allowDead||!match.visibleTo(team,target)||!object||!object.instance.visible&&!definition.allowDead))continue;
       const x=spatial?definition.x/fixed:target.x/fixed,y=spatial?definition.y/fixed:target.y/fixed;
@@ -334,16 +336,19 @@ export class BattleEffects {
       let item=this.attachments.get(definition.key);
       if(item&&item.path!==definition.model){this.release(item.mesh);this.attachments.delete(definition.key);item=null;}
       if(!item){
-        const mesh=this.spawn(definition.model,owner.team,new RegExp("^"+(definition.sequence??"stand")+"\\b","i"),definition.loop===false,object?.scale??1);
+        const playerColor=definition.kind==="unit"?this.world.battle.dynamic.get(definition.source)?.color??(owner.team?7:1):undefined;
+        const mesh=this.spawn(definition.model,owner.team,new RegExp("^"+(definition.sequence??"stand")+"\\b","i"),definition.loop===false,definition.scale??object?.scale??1,playerColor);
         if(!mesh)continue;
         if(definition.begin!==undefined)mesh.elapsed=Math.max(0,(match.frame-definition.begin)*50);
         item={mesh,path:definition.model,key:definition.key,target:target?.id??0,source:definition.source,point:definition.attachment??"origin",kind:definition.kind??"attachment",phase:definition.phase,deathOnRemove:definition.deathOnRemove,soundToken:"attachment:"+match.round+":"+definition.key,recovered:definition.begin!==undefined&&definition.begin<match.frame};
         this.attachments.set(definition.key,item);
       }
       if(spatial){
-        item.mesh.position.set(x,y,this.world.height(x,y)+(definition.height??(definition.kind==="ground"?0:60)));
+        item.mesh.position.set(x,y,this.world.height(x,y)+(definition.height??(definition.kind==="ground"||definition.kind==="unit"?0:60)));
         item.mesh.rotation.z=(definition.facingMilliRadians??0)/1000;
       }else this.positionStatus(item);
+      item.mesh.nativeOpacityByte=definition.opacityByte??255;item.timeScaleMilli=definition.timeScaleMilli??1000;
+      if(definition.elapsedMs!==undefined)item.mesh.elapsed=definition.elapsedMs;
       active.add(definition.key);
     }
     for(const [key,item]of this.attachments)if(!active.has(key)){
@@ -609,12 +614,12 @@ export class BattleEffects {
       status.mesh.updateAnimation(dt,this.world.camera);
     }
     for(const item of this.attachments.values()){
-      if(item.kind!=="projectile"&&item.kind!=="ground")this.positionStatus(item);
+      if(item.kind!=="projectile"&&item.kind!=="ground"&&item.kind!=="unit")this.positionStatus(item);
       const sequence=item.mesh.source.model.sequences[item.mesh.sequenceIndex];
       if(/^birth\b/i.test(sequence?.name??"")&&item.mesh.elapsed>=sequence.interval[1]-sequence.interval[0]&&item.mesh.source.model.sequences.some(value=>stand.test(value.name))){
         item.mesh.sequence(stand);item.mesh.effectOneShot=false;
       }
-      item.mesh.updateAnimation(dt,this.world.camera);
+      item.mesh.updateAnimation(dt*(item.timeScaleMilli??1000)/1000,this.world.camera);
       this.world.modelSounds?.sample(item.mesh,item.soundToken,item.recovered);item.recovered=false;
     }
     for(const [key,item]of this.skillEffects){

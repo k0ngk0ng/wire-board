@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { BattleEffects } from "./battle-effects.mjs";
 import { teams } from "../shared/combat-rules.mjs";
 import { fixed } from "../shared/navigation.mjs";
+import {heroKit}from "../shared/hero-kits/registry.mjs";
 
 function heroesColor(def, side) {
   return def.abilities ? (side ? 7 : 1) : side ? 6 : 0;
@@ -14,6 +15,10 @@ const animations = {
   attack: /^(?:attack\b|spell attack\b)/i,
   death: /^death\b/i,
 };
+
+function animationPattern(action){
+  return animations[action]??new RegExp(action.toLowerCase().split(/[,\s]+/).filter(Boolean).map(word=>"(?=.*\\b"+word+"\\b)").join(""),"i");
+}
 
 export class Battlefield {
   constructor(world, data, root) {
@@ -95,6 +100,7 @@ export class Battlefield {
       instance.poolKey = key;
       instance.elapsed = 0;
       instance.alternate=false;
+      instance.nativeOpacityByte=255;instance.timeScaleMilli=1000;instance.effectOneShot=false;
       instance.rotation.set(0, 0, 0);
       instance.scale.setScalar(1);
       instance.visible = true;
@@ -285,14 +291,16 @@ export class Battlefield {
       }
       obj.instance.visible = u.hp > 0;
       obj.instance.rotation.z = u.facing / 1000;
+      const presentation=u.kind==="hero"?heroKit(u.key)?.presentation?.(match,u):null;
+      obj.instance.nativeOpacityByte=presentation?.opacityByte??255;obj.instance.timeScaleMilli=presentation?.timeScaleMilli??1000;
       const override=u.hp>0&&u.animationOverride?.until>match.frame?u.animationOverride:null;
       const animationToken=override?override.begin+":"+override.sequence:null;
       if(override){
         obj.instance.sequence(new RegExp("\\b"+override.sequence+"\\b","i"));obj.instance.effectOneShot=true;
         if(obj.animationToken!==animationToken)obj.instance.elapsed=Math.max(0,(match.frame-override.begin)*50);
       }else{
-        obj.instance.effectOneShot=false;obj.instance.sequence(animations[u.action]??animations.stand);
-        if(obj.animationToken!==null&&obj.animationToken!==undefined||obj.actionAt!==u.actionAt&&["attack","spell"].includes(u.action))obj.instance.elapsed=0;
+        obj.instance.effectOneShot=false;obj.instance.sequence(animationPattern(u.action??"stand"));
+        if(obj.animationToken!==null&&obj.animationToken!==undefined||obj.actionAt!==u.actionAt&&!["walk","stand"].includes(u.action))obj.instance.elapsed=0;
       }
       obj.animationToken=animationToken;
       obj.actionAt = u.actionAt;
@@ -355,7 +363,7 @@ export class Battlefield {
         point[1] > world.canvas.height
       )
         continue;
-      obj.instance.updateAnimation(elapsed);
+      obj.instance.updateAnimation(elapsed*(obj.instance.timeScaleMilli??1000)/1000);
       world.modelSounds?.sample(obj.instance,"unit:"+this.match.round+":"+obj.unit.id+":"+(obj.animationToken??obj.unit.actionAt));
     }
     for(const [id,obj]of this.static)if(obj.instance.nativeBuilding&&obj.instance.visible)world.modelSounds?.sample(obj.instance,"building:"+this.match.round+":"+id+":"+obj.unit.actionAt);
@@ -411,6 +419,7 @@ export class Battlefield {
           (unit.team !== this.actor && !match.visibleTo(this.actor, unit))
         )
           continue;
+        if(unit.kind==="hero"&&unit.team!==this.actor&&!this.observer&&heroKit(unit.key)?.presentation?.(match,unit)?.minimapHiddenForEnemies)continue;
         const x = (unit.x / fixed + 8192) / 64,
           y = (8192 - unit.y / fixed) / 64,
           size = unit.kind === "hero" ? 5 : unit.kind === "structure" ? 3 : 2;

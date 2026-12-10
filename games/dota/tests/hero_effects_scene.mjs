@@ -134,6 +134,8 @@ try{
   },
   killEnemy:()=>{match.damage(match.hero(0),match.hero(1),match.hero(1).hp*2,"pure");sync();return match.events.filter(event=>event.kind==="bountyGold");},
   foreignGold:()=>{const before=texts.inspect().length,actor=field.actor;field.actor=1;for(const event of match.events)if(event.kind==="bountyGold")texts.event(event,match);field.actor=actor;return {before,after:texts.inspect().length};},
+  setEnemyMana:value=>{match.hero(1).mana=value;sync();return match.frame;},
+  inspectPresentation:()=>{const current=match.hero(0),object=field.dynamic.get(current.id),instance=object.instance;return {frame:match.frame,heroOpacityByte:instance.nativeOpacityByte??255,materialOpacityThousandths:Math.round(Math.max(...instance.bindings.map(binding=>binding.mesh.material.opacity))*1000),animation:instance.source.model.sequences[instance.sequenceIndex].name,shadows:field.visuals.inspect().attachments.filter(item=>item.kind==="unit"),hero:current,checksum:match.checksum(),errors:[...errors,...world.errors,...field.visuals.emitters.errors]};},
   immuneLaguna:()=>{
    const current=match.hero(0),victim=match.hero(1);victim.buffs=["B014"];current.cooldowns[3]=0;const mana=current.mana,before=match.eventId;
    match.apply({actor:0,type:"cast",arg:3,target:victim.id,sequence:match.sequences[0]+1,frame:match.frame+1});for(let n=0;n<20;n++){match.advance();sync();}return {manaBefore:mana,mana:current.mana,cooldown:current.cooldowns[3],events:match.events.filter(event=>event.n>before),texts:texts.inspect()};

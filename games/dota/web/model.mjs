@@ -545,9 +545,13 @@ export class NativeInstance extends THREE.Group {
           0.5,
         );
       }
-      binding.mesh.material.opacity = alpha * geosetAlpha;
+      const nativeOpacity=Math.max(0,Math.min(255,this.nativeOpacityByte??255))/255,material=binding.mesh.material,transparent=binding.layer.filterMode>=2||nativeOpacity<1;
+      if(material.transparent!==transparent){material.transparent=transparent;material.needsUpdate=true;}
+      material.alphaTest=binding.layer.filterMode===1?0.75*Math.max(1/255,nativeOpacity):0;
+      material.depthWrite=binding.layer.filterMode<=1&&!(binding.layer.flags&128)&&nativeOpacity===1;
+      binding.mesh.material.opacity = alpha * geosetAlpha*nativeOpacity;
       if(this.nativeBuilding)binding.mesh.material.opacity*=this.nativeAlpha??1;
-      binding.mesh.visible = Math.round(alpha * geosetAlpha * 10000) > 0;
+      binding.mesh.visible = Math.round(alpha * geosetAlpha*nativeOpacity * 10000) > 0;
       if (binding.geoset) {
         const color = track(
           binding.geoset,

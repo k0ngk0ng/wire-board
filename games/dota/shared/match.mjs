@@ -7,7 +7,7 @@ import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercent
 import {isInvisible,detectedTo,directSightTo}from "./detection.mjs";
 import {isMagicImmune}from "./spell-protection.mjs";
 import {tauntTarget,forceAttack,isSleeping,wakeUp,executeUnit}from "./control-effects.mjs";
-import {transport,reveal}from "./unit-position.mjs";
+import {transport,reveal,disjoint}from "./unit-position.mjs";
 import {Destructibles}from "./destructibles.mjs";
 import {inventoryOrder,updateItemEffects,stepInventoryOrder}from "./item-effects.mjs";
 import { advanceRoute, distance, fixed, navigationFor } from "./navigation.mjs";
@@ -28,7 +28,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-13";
+export const ruleVersion = "6.83d-match-14";
 const commands = new Set([
   "pick",
   "move",
@@ -449,6 +449,8 @@ export class DotaMatch {
 
   transport(unit,x,y,options){return transport(this,unit,x,y,options);}
 
+  disjoint(unit){return disjoint(this,unit);}
+
   reveal(source,point,radius,durationMs,options){return reveal(this,source,point,radius,durationMs,options);}
 
   killTreesInSquare(x,y,radius){return this.destructibles.killSquare(x,y,radius);}
@@ -698,6 +700,13 @@ export class DotaMatch {
       amount = Math.round((amount * multiplier) / 100);
       amount = armorDamage(amount, this.stats(target).armor100);
     }
+    if(type==="magic"){
+      let taken=10000;
+      for(const entry of target.inventory??[])if(entry)for(const passive of this.data.itemCatalog[entry.id]?.passives??[])if(passive.type==="magicResistance")taken=Math.min(taken,passive.damageTakenBasisPoints);
+      amount=Math.floor(amount*taken/10000);
+    }
+    if(target.kind==="hero")amount=heroKit(target.key)?.modifyIncomingDamage?.(this,source,target,amount,type,options)??amount;
+    if(!Number.isSafeInteger(amount)||amount<0)throw Error("Incoming damage must use nonnegative integer hundredths");
     if(source.team>=0&&source.team!==target.team&&target.kind==="hero"){target.lastPlayerDamageAtMs=(this.frame-this.started)*50;if(target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;delete target.teleport;}
     target.hp = Math.max(0, target.hp - Math.max(0, amount));
     broadcastHeroKits(this,"onDamage",source,target,amount,type);
@@ -830,6 +839,8 @@ export class DotaMatch {
       x: unit.x,
       y: unit.y,
       begin: this.frame,
+      disjointable:delay>0,
+      targetGeneration:target.disjointGeneration??0,
     };
     if(unit.kind==="hero")heroKit(unit.key)?.onAttackRoll?.(this,unit,target,hit);
     const chance=highGroundMissChance(this,unit,target);
@@ -842,6 +853,7 @@ export class DotaMatch {
     const source = this.units.get(hit.source),
       target = this.units.get(hit.target);
     if (!source || !target || (target.hp <= 0 && !hit.homing)) return;
+    if(hit.disjointable&&hit.targetGeneration!==(target.disjointGeneration??0))return;
     if (hit.kind !== "attack") {
       spellImpact(this, source, target, hit);
       return;
@@ -1213,7 +1225,7 @@ export class DotaMatch {
       ])
         include(value ?? 0);
       for(const letter of unit.stunBuff??"")include(letter.charCodeAt(0));
-      includeState([unit.kind,unit.key,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified]);
+      includeState([unit.kind,unit.key,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration]);
       include(unit.route.length - unit.cursor);
       for (let i = unit.cursor; i < unit.route.length; i++) {
         include(unit.route[i][0]);

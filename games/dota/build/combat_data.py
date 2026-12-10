@@ -25,7 +25,11 @@ BASIC_ITEMS = {
 
 
 def clean(value):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', str(value).strip('"'))
+    text = re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', str(value).strip('"'))
+    try:
+        return text.encode('latin1').decode('utf-8')
+    except (UnicodeDecodeError, UnicodeEncodeError):
+        return text
 
 
 def integer(value, scale=1):
@@ -453,6 +457,10 @@ class CombatData:
         bounty_hunter = build_bounty_hunter(self)
         heroes['bountyHunter'] = build_hero(self, bounty_hunter['heroSpec'])
         abilities.update(bounty_hunter['abilities'])
+        from anti_mage_data import build_anti_mage
+        anti_mage = build_anti_mage(self)
+        heroes['antiMage'] = build_hero(self, anti_mage['heroSpec'])
+        abilities.update(anti_mage['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -534,7 +542,7 @@ class CombatData:
         data['attackRules'] = build_attack_rules(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
-        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter)]
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage)]
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}
         data['explicitSounds'] = {key: sound for _, value in kit_sources for key, sound in value.get('explicitSounds', {}).items()}
         data['sounds'].update({key: value['paths'] for key, value in data['explicitSounds'].items()})

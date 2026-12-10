@@ -15,6 +15,9 @@ function fixture(enemy="sniper"){
 function restore(match){const peer=new DotaMatch(grid,data,"duel");peer.restore(match.checkpoint());return peer;}
 try{
  {
+  const {match,hero}=fixture();const cached=match.vision.snapshot();assert.equal(cached.updated,match.vision.updated);match.reveal(hero,worldPoint(6000,6000),500,3000,{fly:true});assert.equal(match.vision.updated,-1);assert.equal(match.vision.snapshot().updated,-1);const copy=restore(match);match.advance();copy.advance();assert.equal(match.checksum(),copy.checksum());report.cases.push("invalidated-vision-snapshot-cannot-reuse-an-old-revision");
+ }
+ {
   const {match,hero,target}=fixture(),neighbor=structuredClone(target);Object.assign(target,worldPoint(6000,6000),{invisible:true});Object.assign(neighbor,worldPoint(6128,6000),{id:match.nextId++,invisible:true});match.units.set(neighbor.id,neighbor);
   target.skillState.directSightReveals=[{source:hero.id,ability:"native-unit",team:0,from:1,until:5}];target.skillState.trueSightReveals=[{source:hero.id,ability:"native-unit",team:0,from:1,until:5}];match.vision.update(match,true);assert(!match.visibleTo(0,target));assert(!match.detectedTo(0,target));
   match.advance();match.vision.update(match,true);assert(match.visibleTo(0,target));assert(!match.visibleTo(0,neighbor));assert.equal(match.vision.stateAt(0,target.x,target.y),2);assert.notEqual(match.vision.stateAt(0,neighbor.x,neighbor.y),2);
