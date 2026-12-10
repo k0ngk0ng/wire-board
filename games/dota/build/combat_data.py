@@ -6,6 +6,7 @@ import re
 import struct
 
 from archive import AssetStore, normalize
+from economy_data import build_economy
 from extract import model_path, slk, string_sections
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -193,6 +194,7 @@ class CombatData:
         for rank in range(1, int(row['levels']) + 1):
             levels.append({'rank': rank, 'mana': integer(row.get('Cost' + str(rank), 0)), 'cooldownMs': integer(row.get('Cool' + str(rank), 0), 1000), 'castRange': integer(row.get('Rng' + str(rank), 0)), 'aoe': integer(row.get('Area' + str(rank), 0)), 'castTimeMs': integer(row.get('Cast' + str(rank), 0), 1000), 'durationMs': integer(row.get('HeroDur' + str(rank), row.get('Dur' + str(rank), 0)), 1000)})
         result = {'id': ident, 'name': clean(strings['Name']), 'levels': levels, 'minHeroLevel': int(row.get('reqLevel', 1)), 'levelSkip': int(row.get('levelSkip', 2)), 'icon': self.resource(functions['Art']), 'researchIcon': self.resource(functions.get('ResearchArt', functions.get('Researchart', functions['Art']))), 'button': list(map(int, functions['Buttonpos'].split(','))), 'hotkey': clean(strings.get('Hotkey', strings.get('Researchhotkey', ''))), 'order': functions.get('Order', functions.get('order')), 'kind': 'passive' if ident in ['A01K', 'A03S', 'A03U'] else 'active', 'nativeFields': row, 'description': clean(strings.get('Researchubertip', strings.get('Ubertip', ''))), 'effects': [], 'source': ['Units\\AbilityData.slk', 'Units\\CampaignAbilityStrings.txt', 'Units\\CampaignAbilityFunc.txt', 'war3map.w3a']}
+        result['researchButton'] = list(map(int, next((value for key, value in functions.items() if key.lower() == 'researchbuttonpos'), '0,0').split(',')))
         for key, value in functions.items():
             if key.lower().endswith('art'):
                 for path in value.split(','):
@@ -452,7 +454,9 @@ class CombatData:
         attribute_bonus = {'id': 'Aamk', 'name': clean(self.ability_strings['Aamk']['Name']), 'levels': int(attribute_row['levels']), 'bonus': integer(attribute_row['DataA1']), 'icon': self.resource(self.ability_func['Aamk']['Researchart']), 'hotkey': clean(self.ability_strings['Aamk']['Researchhotkey'])}
         skins = string_sections(self.read(r'UI\War3skins.txt'))
         confirm = self.resource(next(row['TargetPointConfirm'] for row in skins.values() if 'TargetPointConfirm' in row))
+        economy = build_economy(self)
         data = {'targetPointConfirm': confirm, 'source': {'mapSha256': self.store.archives[0].sha256, 'members': self.members, 'functions': self.functions, 'sounds': sound_sources}, 'heroes': heroes, 'abilities': abilities, 'attributeBonus': attribute_bonus, 'creeps': creeps, 'lanes': lanes, 'structures': structures, 'fountains': fountains, 'shops': [shop for shop in shops if shop['stock']], 'items': items, 'sounds': sounds, 'resources': sorted(self.resources), 'rules': rules, 'pendingMechanics': ['Native collision/turning and combat timing require matching runtime replay.', 'Spell target filters and native upgrade-level clamping require matching runtime replay.']}
+        data.update(economy)
         return data
 
 

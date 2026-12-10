@@ -1,0 +1,369 @@
+from decimal import Decimal, ROUND_HALF_UP
+import re
+
+from extract import string_sections
+
+
+def integer(value, scale=1):
+    return int((Decimal(str(value)) * scale).to_integral_value(rounding=ROUND_HALF_UP))
+
+
+def rawcode(value):
+    return int(value).to_bytes(4, 'big').decode('ascii') if int(value) else None
+
+
+def clean(value):
+    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', str(value).strip('"'))
+
+
+def ability_ids(value):
+    return [ident for ident in value.split(',') if ident and ident != '_']
+
+
+class EconomyData:
+    def __init__(self, combat):
+        self.combat = combat
+        self.main = combat.function('main')
+        self.rows = []
+        self.aliases = {}
+        self.catalog = {}
+        self.rects = {name: [integer(value) for value in values.split(',')] for name, values in re.findall(r'(?m)^set (\w+)=Rect\(([-\d.,]+)\)$', combat.jass)}
+
+    def registration(self):
+        for line in self.main.splitlines():
+            if line == 'set GO0=GO0+1':
+                self.rows.append({'index': len(self.rows) + 1, 'aliases': []})
+            match = re.fullmatch(r'set (F[RTPQ]0|FU0|GI0|G10|G00)\[GO0\]=(.*)', line)
+            if match:
+                key, value = match.groups()
+                self.rows[-1][key] = clean(value).replace('\\\\', '\\') if key == 'G00' else self.aliases.get(value, 0) if key == 'G10' else int(value)
+            match = re.fullmatch(r'set (\w+)=GO0', line)
+            if match:
+                self.aliases[match[1]] = len(self.rows)
+                self.rows[-1]['aliases'].append(match[1])
+        if len(self.rows) != 364:
+            raise ValueError('Unexpected inline item registration count')
+        for name in ['E71', 'EB1', 'EC1', 'FO1', 'FI1', 'F51', 'EZ1', 'EV1', 'EDO', 'E8O', 'DBO', 'D9O']:
+            self.combat.function(name)
+        stack_indices = {self.aliases[name] for name in re.findall(r'E81==(\w+)', self.combat.function('EZ1'))}
+        for row in self.rows:
+            row.update({'inventoryId': rawcode(row.get('FR0', 0)), 'groundId': rawcode(row.get('FT0', 0)), 'sharedId': rawcode(row.get('FQ0', 0)), 'shopProxyId': rawcode(row.get('FP0', 0)), 'canonicalIndex': row.get('G10') or row['index']})
+            ident = row['inventoryId']
+            if not ident:
+                continue
+            native = self.combat.tables['ItemData'][ident]
+            if ident not in self.catalog:
+                abilities = ability_ids(native.get('abilList', ''))
+                flattened = self.flatten_abilities(abilities)
+                effects, passives, unresolved = self.passive_effects(flattened)
+                icon_path = self.combat.item_func[ident].get('Art') or row.get('G00')
+                missing_icon = None
+                if icon_path.lower().endswith('.blp') and not self.combat.store.contains(icon_path):
+                    missing_icon = icon_path
+                    if row.get('G00') and self.combat.store.contains(row['G00']):
+                        icon = self.combat.resource(row['G00'])
+                    elif ident in ['I0N3', 'I0N6', 'I0BD']:
+                        icon = None
+                    else:
+                        raise ValueError('Unexpected missing original item icon ' + ident)
+                else:
+                    icon = self.combat.resource(icon_path)
+                canonical = self.rows[row['canonicalIndex'] - 1]
+                cost = canonical.get('FU0', row.get('FU0', int(native.get('goldcost', 0))))
+                self.catalog[ident] = {'id': ident, 'name': clean(self.combat.items[ident].get('Name', ident)), 'description': clean(self.combat.items[ident].get('Ubertip', '')), 'icon': icon, 'cost': cost, 'nativeCost': int(native.get('goldcost', 0)), 'initialCharges': int(native.get('uses', 0)), 'usable': native.get('usable') == '1', 'perishable': native.get('perishable') == '1', 'pawnable': native.get('pawnable') == '1', 'droppable': native.get('droppable') == '1', 'stackable': row['canonicalIndex'] in stack_indices, 'cooldownGroup': native.get('cooldownID', ident), 'abilities': abilities, 'nativeAbilities': {key: self.combat.tables['AbilityData'][key] for key in flattened}, 'effects': effects, 'passives': passives, 'unresolvedAbilities': unresolved, 'nativeFields': native, 'registrationIndices': [], 'aliases': [], 'shopProxyIds': [], 'source': ['Units\\ItemData.slk', 'Units\\ItemStrings.txt', 'Units\\ItemFunc.txt', 'Units\\AbilityData.slk', 'war3map.w3a', 'scripts\\war3map.j:main']}
+                if missing_icon:
+                    self.catalog[ident]['missingOriginalIcon'] = missing_icon
+            item = self.catalog[ident]
+            item['registrationIndices'].append(row['index'])
+            item['aliases'].extend(row['aliases'])
+            if row['shopProxyId'] and row['shopProxyId'] not in item['shopProxyIds']:
+                item['shopProxyIds'].append(row['shopProxyId'])
+        self.catalog[self.rows[self.aliases['WM0'] - 1]['inventoryId']]['craftedCharges'] = 8
+        if len(self.catalog) != 313:
+            raise ValueError('Unexpected positive inventory rawcode count')
+        return {'initialization': 'main-inline', 'rows': self.rows, 'aliases': self.aliases, 'canonicalMapping': 'one-level G10; E71', 'sourceFunctions': ['main', 'CHO', 'CGO', 'E71', 'EB1', 'EC1', 'FO1', 'FI1']}
+
+    def flatten_abilities(self, ids, seen=None):
+        seen = set() if seen is None else seen
+        result = []
+        for ident in ids:
+            if ident in seen:
+                continue
+            seen.add(ident)
+            result.append(ident)
+            row = self.combat.tables['AbilityData'][ident]
+            if row['code'] == 'Aspb':
+                result.extend(self.flatten_abilities(ability_ids(row.get('DataA1', '')), seen))
+        return result
+
+    def passive_effects(self, ids):
+        effects, passives, unresolved = {}, [], []
+        simple = {'AIab', 'AIat', 'AIde', 'AIms', 'AIml', 'AImm', 'AIas', 'Arel', 'AIrm'}
+        for ident in ids:
+            row = self.combat.tables['AbilityData'][ident]
+            base = row['code']
+            if base in simple:
+                for key, value in self.combat.item_effects([ident]).items():
+                    effects[key] = effects.get(key, 0) + value
+            elif base == 'AIva':
+                passives.append({'type': 'lifesteal', 'abilityId': ident, 'basisPoints': integer(row.get('DataA1', 0), 10000)})
+            elif base == 'AEev':
+                passives.append({'type': 'evasion', 'abilityId': ident, 'basisPoints': integer(row.get('DataA1', 0), 10000)})
+            elif base == 'AIdd':
+                passives.append({'type': 'magicResistance', 'abilityId': ident, 'damageTakenBasisPoints': integer(row.get('DataE1', 1), 10000)})
+            elif base == 'Assk':
+                passives.append({'type': 'damageBlock', 'abilityId': ident, 'chanceBasisPoints': integer(row.get('DataA1', 0), 100), 'damageHundredths': integer(row.get('DataC1', 0), 100)})
+            elif base == 'AOcr':
+                passives.append({'type': 'critical', 'abilityId': ident, 'chanceBasisPoints': integer(row.get('DataA1', 0), 100), 'multiplierBasisPoints': integer(row.get('DataB1', 1), 10000), 'neverMiss': row.get('DataE1') == '1'})
+            elif base == 'ANca':
+                passives.append({'type': 'cleave', 'abilityId': ident, 'damageBasisPoints': integer(row.get('DataA1', 0), 10000), 'radius': integer(row.get('Area1', 0))})
+            elif base == 'AOae' and row.get('targs1') == 'self':
+                passives.append({'type': 'selfSpeedAura', 'abilityId': ident, 'moveBasisPoints': integer(row.get('DataA1', 0), 10000), 'attackBasisPoints': integer(row.get('DataB1', 0), 10000), 'stacks': False})
+            elif base != 'Aspb':
+                unresolved.append(ident)
+        return effects, passives, unresolved
+
+    def recipes(self):
+        source = self.combat.function('CGO')
+        blocks = source.split('set JC0=JC0+1\n')[1:]
+        recipes = []
+        for index, block in enumerate(blocks, 1):
+            names = dict(re.findall(r'(?m)^set (J[56789AB]0)\[JC0\]=(\w+)$', block))
+            components = [self.rows[self.aliases[names[key]] - 1]['inventoryId'] for key in ['J50', 'J60', 'J70', 'J80', 'J90', 'JA0'] if key in names]
+            result = self.rows[self.aliases[names['JB0']] - 1]['inventoryId']
+            recipes.append({'index': index, 'components': components, 'effectiveComponents': components[:5], 'result': result, 'resultIndex': self.aliases[names['JB0']], 'sourceFunctions': ['main', 'CGO', 'DBO', 'D9O']})
+        inline = self.main[self.main.index('set JC0=JC0+1'):self.main.index('set JB0[JC0]=XH0') + len('set JB0[JC0]=XH0')]
+        if inline != source[source.index('set JC0=JC0+1'):source.rindex('\nendfunction')] or len(recipes) != 92:
+            raise ValueError('Inline recipes differ from retained CGO declarations')
+        return recipes
+
+    def shops(self):
+        proxy_rows = {}
+        for row in self.rows:
+            if row['shopProxyId']:
+                proxy_rows.setdefault(row['shopProxyId'], row)
+        dynamic = {}
+        for shop_id, value, initial, maximum in re.findall(r'call AddUnitToStock\((\w+),(\d+),(\d+),(\d+)\)', self.combat.function('VU2')):
+            dynamic.setdefault(shop_id, {})[rawcode(value)] = {'initial': int(initial), 'maximum': int(maximum)}
+        result = []
+        for unit in self.combat.scene['units']:
+            stock = self.combat.func.get(unit['type'], {}).get('Sellunits', '')
+            if not stock:
+                continue
+            offers = []
+            proxy_ids = list(dict.fromkeys(ability_ids(stock) + list(dynamic.get(unit['id'], {}))))
+            for proxy in proxy_ids:
+                row = proxy_rows.get(proxy)
+                if not row:
+                    continue
+                native = self.combat.tables['UnitBalance'][proxy]
+                stock_rule = {'initial': int(native.get('stockMax', 0)), 'maximum': int(native.get('stockMax', 0)), 'regenerationMs': integer(native.get('stockRegen', 0), 1000), 'clockOrigin': 'VU2', 'nativeTimingRequiresRuntimeCheck': True}
+                stock_rule.update(dynamic.get(unit['id'], {}).get(proxy, {}))
+                offers.append({'proxyId': proxy, 'itemId': self.rows[row['canonicalIndex'] - 1]['inventoryId'], 'registrationIndex': row['index'], 'cost': int(native.get('goldcost', 0)), 'stock': stock_rule, 'sourceFunctions': ['main', 'VU2'] if proxy in dynamic.get(unit['id'], {}) else [], 'nativeFields': native})
+            real = [offer for offer in offers if offer['itemId']]
+            if real:
+                result.append({'id': unit['id'], 'type': unit['type'], 'name': clean(self.combat.strings.get(unit['type'], {}).get('Name', unit['type'])), 'xy': [unit['x'], unit['y']], 'stock': list(dict.fromkeys(offer['itemId'] for offer in real)), 'offers': real, 'proxyOnlyOffers': [offer for offer in offers if not offer['itemId']]})
+        return result
+
+    def consumables(self):
+        result = {}
+        for ident, item in self.catalog.items():
+            if not item['usable'] or not item['perishable']:
+                continue
+            for ability, row in item['nativeAbilities'].items():
+                active = {'abilityId': ability, 'cooldownMs': integer(row.get('Cool1', 0), 1000), 'manaHundredths': integer(row.get('Cost1', 0), 100), 'castRange': integer(row.get('Rng1', 0)), 'target': 'self', 'sourceFunctions': []}
+                if row['code'] == 'AIrg':
+                    active.update({'type': 'regenerate', 'hpHundredths': integer(row.get('DataA1', 0), 100), 'manaHundredthsRestored': integer(row.get('DataB1', 0), 100), 'durationMs': integer(row.get('Dur1', 0), 1000), 'target': 'ally', 'nativeDispelMask': int(row.get('DataC1', 0))})
+                    active['manaCostHundredths'] = active.pop('manaHundredths')
+                    active['manaHundredths'] = active.pop('manaHundredthsRestored')
+                elif row['code'] == 'AIra':
+                    active.update({'type': 'restore', 'hpHundredths': integer(row.get('DataA1', 0), 100), 'manaCostHundredths': active.pop('manaHundredths'), 'manaHundredths': integer(row.get('DataB1', 0), 100)})
+                elif ident in ['I05C', 'I0Q6']:
+                    for name in ['XEO', 'XFO', 'XGO']:
+                        self.combat.function(name)
+                    active.update({'type': 'tango', 'target': 'treeOrAlly', 'tickMs': 1000, 'ticks': 16, 'hpNumerator': 115, 'hpDenominator': 16, 'refreshesDuration': True, 'sourceFunctions': ['XEO', 'XFO', 'XGO'], 'nativeDivisionRequiresRuntimeCheck': True})
+                elif ident in ['I05G', 'I05H']:
+                    self.combat.function('M6O')
+                    active.update({'type': 'ward', 'target': 'pointOrAlly', 'unitId': rawcode(1865429044 if ident == 'I05G' else 1868921189), 'durationMs': 420000 if ident == 'I05G' else 240000, 'sourceFunctions': ['M6O']})
+                elif row['code'] == 'AItb':
+                    active.update({'type': 'reveal', 'radius': integer(row.get('Area1', 0)), 'durationMs': integer(row.get('Dur1', 0), 1000)})
+                elif ident == 'I0NG':
+                    for name in ['LEO', 'LDO', 'LCO', 'LAO', 'L8O', 'L9O']:
+                        self.combat.function(name)
+                    active.update({'type': 'smoke', 'radius': 1225, 'durationMs': 35100, 'revealRadius': 1050, 'checkPeriodMs': 100, 'endsOnAttack': True, 'sourceFunctions': ['LEO', 'LDO', 'LCO', 'LAO', 'L8O', 'L9O']})
+                elif row['code'] == 'AHwe' and ident in ['I05J', 'I01D']:
+                    pool_function = 'W6O' if ident == 'I05J' else 'W7O'
+                    values = [rawcode(value) for value in re.findall(r'(?m)^return (\d+)$', self.combat.function(pool_function)) if int(value)]
+                    pools = {'sentinel': values[:6], 'scourge': values[6:]} if ident == 'I05J' else {'sentinel': [values[0], values[1], values[1]], 'scourge': [values[0], values[2], values[2]]}
+                    source_functions = ['WBO', 'W8O' if ident == 'I05J' else 'WAO', pool_function, 'COO']
+                    for name in source_functions:
+                        self.combat.function(name)
+                    active.update({'type': 'courier', 'nativeUnitId': row['UnitID1'], 'unitPools': pools, 'sourceFunctions': source_functions, 'spawnOffsetDistance': 25 if ident == 'I05J' else 0, 'pendingMechanics': ['Courier inventory, delivery and revival commands require match integration of COO/C1O/CIO.']})
+                elif row['code'] == 'AIrc':
+                    active.update({'type': 'aegis', 'automatic': True, 'reviveMs': 5000})
+                elif ident == 'I05I':
+                    for name in ['Y1O', 'Y3O', 'XRO']:
+                        self.combat.function(name)
+                    active.update({'type': 'teleport', 'target': 'alliedBuildingOrPoint', 'channelMs': 3000, 'concurrentFirstMs': 5000, 'concurrentStepMs': 500, 'sourceFunctions': ['Y1O', 'Y3O', 'XRO']})
+                else:
+                    continue
+                if 'manaCostHundredths' not in active:
+                    active['manaCostHundredths'] = active.pop('manaHundredths')
+                result[ident] = {'itemId': ident, 'charges': item['initialCharges'], 'active': active}
+                item['active'] = active
+                item['unresolvedAbilities'] = [value for value in item['unresolvedAbilities'] if value != ability]
+                break
+        for before, after in [('I0AP', 'I0AO'), ('I0AO', 'I0AN'), ('I0AN', 'I0AM')]:
+            row = self.combat.tables['AbilityData']['A0FO']
+            self.catalog[before]['active'] = {'type': 'regenerate', 'abilityId': 'A0FO', 'target': 'ally', 'castRange': integer(row.get('Rng1', 0)), 'durationMs': integer(row['Dur1'], 1000), 'cooldownMs': integer(row['Cool1'], 1000), 'manaCostHundredths': 0, 'hpHundredths': integer(row['DataA1'], 100), 'manaHundredths': integer(row['DataB1'], 100), 'nativeDispelMask': int(row.get('DataC1', 0)), 'transformTo': after, 'sourceFunctions': ['W0O']}
+        self.combat.function('W0O')
+        self.combat.function('EUO')
+        self.catalog['I0AV']['purchaseTransform'] = 'I0AP'
+        return result
+
+    def active_items(self):
+        verified = {'AIbk': ('blink', 'point'), 'A0JY': ('chargedRestore', 'self'), 'A0K7': ('restoreArea', 'self'), 'AChx': ('hex', 'unit'), 'A2K7': ('stun', 'unit'), 'A02O': ('damage', 'unit'), 'A08Y': ('damage', 'unit'), 'A08Z': ('damage', 'unit'), 'A090': ('damage', 'unit'), 'A092': ('damage', 'unit')}
+        for ident, item in self.catalog.items():
+            for ability, row in item['nativeAbilities'].items():
+                if ability not in verified:
+                    continue
+                kind, target = verified[ability]
+                active = {'type': kind, 'abilityId': ability, 'target': target, 'castRange': integer(row.get('Rng1', 0)), 'cooldownMs': integer(row.get('Cool1', 0), 1000), 'manaCostHundredths': integer(row.get('Cost1', 0), 100), 'durationMs': integer(row.get('HeroDur1', row.get('Dur1', 0)), 1000), 'sourceFunctions': []}
+                if kind == 'damage':
+                    source = self.combat.function('MSO')
+                    decimal_code = str(int.from_bytes(ability.encode('ascii'), 'big'))
+                    rank = int(re.search(r'GetSpellAbilityId\(\)==' + decimal_code + r' then\nset MTO=(\d+)', source)[1])
+                    base, increment = map(int, re.search(r'P6I\(P7I,P8I,1,(\d+)\+(\d+)\*SUI\)', self.combat.function('MNO')).groups())
+                    active.update({'damageHundredths': (base + increment * rank) * 100, 'damageType': 'magic', 'sourceFunctions': ['MSO', 'MNO', 'NNI']})
+                    self.combat.function('NNI')
+                elif kind == 'restoreArea':
+                    for name in ['N9O', 'N8O', 'N7O', 'CT1']:
+                        self.combat.function(name)
+                    amount = int(re.search(r'UNIT_STATE_MANA\)\+(\d+)\)', self.combat.function('N7O'))[1])
+                    radius = sum(map(int, re.search(r'GetUnitY\(P7I\),(\d+)\+(\d+),', self.combat.function('N8O')).groups()))
+                    active.update({'manaHundredths': amount * 100, 'radius': radius, 'sourceFunctions': ['N9O', 'N8O', 'N7O', 'CT1'], 'exceptionUnitId': rawcode(1211117642), 'exceptionSelfManaHundredths': 2500})
+                elif kind == 'chargedRestore':
+                    source = self.combat.function('JHO')
+                    amount = int(re.search(r'UNIT_STATE_MANA\)\+(\d+)\*EY1', source)[1])
+                    active.update({'hpHundredthsPerCharge': amount * 100, 'manaHundredthsPerCharge': amount * 100, 'consumeAllCharges': True, 'sourceFunctions': ['JHO', 'JFO']})
+                    self.combat.function('JFO')
+                elif kind == 'blink':
+                    active.update({'maximumDistance': integer(row['DataA1']), 'nativeMinimumRange': integer(row['DataB1']), 'playerDamageLockMs': 3000, 'sourceFunctions': ['HKO'], 'pendingMechanics': ['Native overrange blink placement requires runtime comparison.']})
+                    self.combat.function('HKO')
+                if ident == 'I04I':
+                    active['transformTo'] = 'I04H'
+                visuals = []
+                for field, value in self.combat.ability_func.get(ability, {}).items():
+                    if field.lower().endswith('art'):
+                        for path in value.split(','):
+                            if path.lower().endswith(('.mdl', '.mdx')):
+                                visuals.append(self.combat.resource(path))
+                active['effects'] = list(dict.fromkeys(visuals))
+                item['active'] = active
+                item['unresolvedAbilities'] = [value for value in item['unresolvedAbilities'] if value != ability]
+                break
+
+    def active_resources(self):
+        units = {}
+        for item in self.catalog.values():
+            active = item.get('active')
+            if not active:
+                continue
+            active['nativeVisualFields'] = self.combat.ability_func.get(active.get('abilityId'), {})
+            effects = list(active.get('effects', []))
+            functions = active.get('sourceFunctions', [])
+            for name in functions:
+                source = self.combat.function(name)
+                for path in re.findall(r'"([^"\n]+\.(?:mdl|mdx))"', source, flags=re.I):
+                    effects.append(self.combat.resource(path.replace('\\\\', '\\')))
+            for field, value in self.combat.ability_func.get(active.get('abilityId'), {}).items():
+                if field.lower().endswith('art'):
+                    for path in value.split(','):
+                        if path.lower().endswith(('.mdl', '.mdx')):
+                            effects.append(self.combat.resource(path))
+            active['effects'] = list(dict.fromkeys(effects))
+            ids = [active['unitId']] if active.get('unitId') else []
+            ids.extend(ident for pool in active.get('unitPools', {}).values() for ident in pool)
+            for ident in ids:
+                if ident in units:
+                    continue
+                record = self.combat.unit(ident)
+                record['role'] = 'courier' if active['type'] == 'courier' else 'ward'
+                record['abilities'] = ability_ids(self.combat.tables['UnitAbilities'][ident].get('abilList', ''))
+                record['nativeAbilities'] = {ability: self.combat.tables['AbilityData'][ability] for ability in record['abilities']}
+                record['sourceFunctions'] = functions
+                units[ident] = record
+        return units
+
+    def neutral_camps(self):
+        source = self.combat.function('P3O')
+        mappings = re.findall(r'set r1=(\w+)\nset r2=(\w+)[\s\S]*?if P2O\(g\)then\ncall (\w+)\(GetRectCenterX', source)
+        camps, groups = [], {}
+        for block_rect, spawn_rect, pool in mappings:
+            body = self.combat.function(pool)
+            camp_id, minimum, maximum = map(int, re.search(r'R1O\((\d+),(\d+),(\d+)\)', body).groups())
+            group_ids = re.findall(r'call (\w+)\(x,y\)', body)
+            if minimum != 1 or maximum != len(group_ids):
+                raise ValueError('Unexpected native camp random pool')
+            rect = self.rects[spawn_rect]
+            camps.append({'id': camp_id, 'poolFunction': pool, 'spawnRect': rect, 'spawn': [(rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2], 'blockRect': self.rects[block_rect], 'groups': group_ids})
+            for group in group_ids:
+                group_body = self.combat.function(group)
+                groups[group] = [rawcode(value) for value in re.findall(r'CreateUnit\(DO,(\d+),x,y,0\)', group_body)]
+                if not groups[group]:
+                    raise ValueError('Missing native neutral group ' + group)
+        exclusions = self.combat.function('POO')
+        ignore_units = set(rawcode(value) for value in re.findall(r'GetUnitTypeId\(GetEnumUnit\(\)\)==(\d+)', exclusions))
+        for name in ['RWI', 'RXI']:
+            ignore_units.update(rawcode(value) for value in re.findall(r'GetUnitTypeId\(SWI\)==(\d+)', self.combat.function(name)))
+        ignore_abilities = [rawcode(value) for value in re.findall(r'GetUnitAbilityLevel\(GetEnumUnit\(\),(\d+)\)', exclusions)]
+        for name in ['IU2', 'IQ2', 'P2O', 'N1I', 'IC1', 'RYI', 'R1O']:
+            self.combat.function(name)
+        units = {ident: self.combat.unit(ident) for ident in sorted({ident for group in groups.values() for ident in group})}
+        for ident, unit in units.items():
+            balance = self.combat.tables['UnitBalance'][ident]
+            unit['bountyDice'] = {'base': int(balance.get('bountyplus', 0)), 'count': int(balance.get('bountydice', 0)), 'sides': int(balance.get('bountysides', 0))}
+            unit['abilities'] = ability_ids(self.combat.tables['UnitAbilities'][ident].get('abilList', ''))
+            unit['nativeAbilities'] = {ability: self.combat.tables['AbilityData'][ability] for ability in unit['abilities']}
+        return {'firstSpawnMs': 30000, 'periodMs': 60000, 'avoidConsecutiveGroup': True, 'camps': camps, 'groups': groups, 'units': units, 'blocking': {'ignoreDead': True, 'ignoreRemoved': True, 'ignoreUnitIds': sorted(ignore_units), 'ignoreAbilityIds': ignore_abilities, 'rectangleBoundary': 'inclusive', 'sourceFunctions': ['P2O', 'POO', 'IC1', 'RYI', 'RWI', 'RXI', 'N1I']}, 'sourceFunctions': ['IU2', 'IQ2', 'P3O', 'R1O'], 'nativePlacement': 'CreateUnit followed by SetUnitPosition at the same center; collision spreading requires runtime comparison'}
+
+    def roshan(self):
+        for name in ['NQO', 'B2O', 'B3O', 'B4O', 'B5O', 'B6O', 'B7O', 'B8O', 'B9O', 'BEO', 'BGO', 'X8O', 'NGO', 'NEO', 'NCO']:
+            self.combat.function(name)
+        unit = self.combat.unit('n00L')
+        balance = self.combat.tables['UnitBalance']['n00L']
+        unit['bountyDice'] = {'base': int(balance.get('bountyplus', 0)), 'count': int(balance.get('bountydice', 0)), 'sides': int(balance.get('bountysides', 0))}
+        native = self.combat.tables['UnitAbilities']['n00L']
+        ids = ability_ids(native.get('abilList', '')) + ['A142']
+        upgrade = self.combat.tables['UpgradeData']['R00F']
+        if upgrade['effect2'] != 'rhpx' or upgrade['effect3'] != 'ratx':
+            raise ValueError('Unexpected native Roshan growth effects')
+        pit = self.rects['P4']
+        return {'unit': unit, 'spawn': [(pit[0] + pit[2]) // 2, (pit[1] + pit[3]) // 2], 'pitRect': pit, 'acquireRange': 150, 'leashRegions': [self.rects[name] for name in ['PA', 'QA', 'PB']], 'leashCheckMs': 10000, 'outsideChecksBeforeReturn': 2, 'respawnMinMs': 480000, 'respawnMaxMs': 660000, 'teamGold': 200, 'nativeAbilities': {ident: self.combat.tables['AbilityData'][ident] for ident in ids}, 'growth': {'periodMs': 300000, 'hpPerLevel': integer(upgrade['base2']), 'damagePerLevel': integer(upgrade['base3']), 'maxLevel': int(upgrade['maxlevel']), 'initialUpgradeLevel': 0, 'auraInitialRank': 1, 'auraArmorHundredthsPerRank': 50, 'auraMaxRank': 20, 'slamPeriodMs': 240000, 'slamClock': 'mapElapsedIncludingPregame', 'slamMaxRank': 15, 'nativeUpgrade': upgrade, 'sourceFunctions': ['IU2', 'B8O', 'BEO', 'B4O']}, 'aegis': {'itemId': self.rows[self.aliases['VL0'] - 1]['inventoryId'], 'reviveMs': 5000, 'restoreHpAndMana': True, 'expireAfterDeathMs': 300000, 'expiryScope': 'heldByOneOfTenHeroes', 'expiresAgainOnRespawn': True, 'expiryRegeneration': {'periodMs': 1000, 'ticks': 5, 'maxHpBasisPointsPerTick': 2000, 'maxManaBasisPointsPerTick': 2000, 'damageInterruptAlsoAppliesOneTick': True}, 'sourceFunctions': ['BEO', 'B9O', 'B3O', 'B2O', 'NGO', 'NEO', 'NCO']}, 'cheese': {'itemId': self.rows[self.aliases['ZE0'] - 1]['inventoryId'], 'firstLifetime': 3, 'sourceFunctions': ['BEO']}, 'sourceFunctions': ['NQO', 'B4O', 'B5O', 'B8O', 'BEO', 'BGO'], 'pendingMechanics': ['Native spell shield, bash, slam target filtering and collision need runtime comparison.', 'Ground Aegis is not removed by B9O; late pickup behavior needs runtime comparison.']}
+
+    def build(self):
+        registration = self.registration()
+        recipes = self.recipes()
+        shops = self.shops()
+        consumables = self.consumables()
+        self.active_items()
+        summoned_units = self.active_resources()
+        camps = self.neutral_camps()
+        roshan = self.roshan()
+        self.catalog[roshan['aegis']['itemId']]['active'] = {'type': 'aegis', 'automatic': True, 'reviveMs': roshan['aegis']['reviveMs']}
+        misc = string_sections(self.combat.read(r'Units\MiscGame.txt'))['Misc']
+        experience = {'table': list(map(int, self.combat.misc.get('GrantNormalXP', misc['GrantNormalXP']).split(','))), 'previousMultiplier': integer(self.combat.misc.get('GrantNormalXPFormulaA', misc['GrantNormalXPFormulaA'])), 'levelMultiplier': integer(self.combat.misc.get('GrantNormalXPFormulaB', misc['GrantNormalXPFormulaB'])), 'add': integer(self.combat.misc.get('GrantNormalXPFormulaC', misc['GrantNormalXPFormulaC'])), 'source': ['Units\\MiscGame.txt', 'war3mapMisc.txt']}
+        for ident, unit in {**camps['units'], roshan['unit']['id']: roshan['unit']}.items():
+            level = int(self.combat.tables['UnitBalance'][ident]['level'])
+            values = list(experience['table'])
+            for rank in range(len(values) + 1, level + 1):
+                values.append(values[-1] * experience['previousMultiplier'] + rank * experience['levelMultiplier'] + experience['add'])
+            if unit['experience'] != values[level - 1]:
+                raise ValueError('Native neutral experience formula differs for ' + ident)
+        roshan['leashPolicy'] = 'firstOutsideThenAlternatingOutsideChecksWithoutInsideReset'
+        del roshan['outsideChecksBeforeReturn']
+        return {'itemRegistration': registration, 'itemCatalog': self.catalog, 'recipes': recipes, 'shopCatalog': shops, 'consumables': consumables, 'summonedUnits': summoned_units, 'neutralCamps': camps, 'roshan': roshan, 'economyRules': {'pawnBasisPoints': integer(misc['PawnItemRate'], 10000), 'pawnRateSource': r'Units\MiscGame.txt:PawnItemRate', 'pawnRateRuntimeVerified': False, 'normalExperience': experience, 'pendingMechanics': ['Native charge-dependent item pawn scaling requires runtime comparison.'], 'pawnRange': integer(self.combat.misc.get('PawnItemRange', misc['PawnItemRange'])), 'goldUnit': 1, 'healthUnit': 'hundredth', 'timeUnit': 'millisecond', 'source': ['Units\\MiscGame.txt', 'war3mapMisc.txt']}}
+
+
+def build_economy(combat):
+    return EconomyData(combat).build()
