@@ -133,8 +133,8 @@ def explode(data, size):
     return bytes(result)
 
 
-@lru_cache(maxsize=1)
-def audio_decoder():
+@lru_cache(maxsize=2)
+def audio_decoder(mode=0x41):
     root = Path(__file__).resolve().parents[3]
     directory = root / '.local/dota/tools/audio-codec'
     record_path = directory / 'build.json'
@@ -145,13 +145,17 @@ def audio_decoder():
     library = directory / ('libdota_audio' + suffix)
     if record.get('sourceSha256') != 'aa5c353b752d9e940705787a71f141c8268f7c0a74b38982e09af1377965b5fc' or record.get('file') != library.name or hashlib.sha256(library.read_bytes()).hexdigest() != record.get('sha256'):
         raise ValueError('MPQ audio helper digest mismatch')
-    decoder = ctypes.CDLL(str(library)).dota_decode
+    if mode not in record.get('masks', []):
+        raise ValueError('MPQ audio helper lacks compression mask; run games/dota/build/prepare_codec.py')
+    decoder = getattr(ctypes.CDLL(str(library)), 'dota_decode' if mode == 0x41 else 'dota_decode_adpcm')
     decoder.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
     decoder.restype = ctypes.c_int
     return decoder
 
 
 def decompress(data, size):
+    if not data:
+        raise ValueError('Empty MPQ compressed sector')
     if len(data) == size:
         return data
     mode = data[0]
@@ -162,11 +166,11 @@ def decompress(data, size):
         payload = bz2.decompress(payload)
     elif mode == 8:
         payload = explode(payload, size)
-    elif mode == 0x41:
+    elif mode in [0x40, 0x41]:
         if size <= 0 or size > 1048576:
             raise ValueError('MPQ audio sector size exceeds limit')
         output = ctypes.create_string_buffer(size)
-        expanded = audio_decoder()(payload, len(payload), output, size)
+        expanded = audio_decoder(mode)(payload, len(payload), output, size)
         payload = output.raw[:expanded] if expanded > 0 else b''
     else:
         raise ValueError('Unsupported MPQ compression mask ' + hex(mode))

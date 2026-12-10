@@ -1,3 +1,4 @@
+import hashlib
 import struct
 from archive import normalize
 from extract import string_sections
@@ -40,11 +41,13 @@ def interaction_data(store, units):
         resources.add(icon)
         rows[name] = {'button':list(map(int,pos.split(','))),'icon':icon}
     cursor = {
-        'normal':{'frames':[[0,96,32,32]],'hotspot':[8,0]},
-        'target':{'frames':[[i*32,32,32,32]for i in range(8)],'hotspot':[16,16]},
-        'enemy':{'frames':[[i*32,64,32,32]for i in range(8)],'hotspot':[8,0]},
-        'invalid':{'frames':[[64,96,32,32]],'hotspot':[8,0]},
+        'normal':{'sequence':'Normal','frames':[[0,96,32,32]],'hotspot':[8,0]},
+        'target':{'sequence':'Target','frames':[[32,96,32,32]],'hotspot':[16,16]},
+        'enemy':{'sequence':'TargetSelect','frames':[[i*32,64,32,32]for i in range(8)],'hotspot':[16,16]},
+        'invalid':{'sequence':'InvalidTarget','frames':[[64,96,32,32]],'hotspot':[16,16]},
     }
+    cursor_model = r'UI\Cursor\NightElfCursor.mdx'
+    cursor_source = {'model': cursor_model, 'sha256': hashlib.sha256(store.read(cursor_model)).hexdigest()}
     shadows = []
     unit_shadows = []
     for unit in units:
@@ -66,4 +69,4 @@ def interaction_data(store, units):
     resources.add(area)
     shadow_color = next(value['ShadowImageColor'] for value in string_sections(store.read(r'UI\MiscData.txt')).values() if 'ShadowImageColor' in value)
     resources.add('war3map.shd')
-    return {'commands':rows,'cursors':cursor,'shadows':shadows,'unitShadows':unit_shadows,'shadowColor':list(map(int,shadow_color.split(','))),'targetAreaTexture':area}, resources
+    return {'commands':rows,'cursors':cursor,'cursorSource':cursor_source,'shadows':shadows,'unitShadows':unit_shadows,'shadowColor':list(map(int,shadow_color.split(','))),'targetAreaTexture':area}, resources

@@ -166,6 +166,8 @@ class EmitterBatch {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 10 + (spec.priority ?? 0);
     this.mesh.userData.nativeEmitter = true;
+    this.painted=-1;
+    this.mesh.onAfterRender=()=>{this.painted=world.frame;};
     this.mesh.visible = false;
     world.scene.add(this.mesh);
     this.capacity = 0;
@@ -253,6 +255,12 @@ export class EffectEmitters {
     this.center = new THREE.Vector3();
     this.start = new THREE.Vector3();
     this.normal = new THREE.Vector3();
+  }
+
+  reset(){
+    this.active.clear();this.states.clear();this.particles=[];
+    this.serial=0;this.clock=0;this.emitted=0;this.dropped=0;
+    for(const batch of this.batches.values()){batch.count=0;batch.flush();}
   }
 
   batch(instance, node, kind) {

@@ -9,6 +9,9 @@ import { ruleVersion } from "../shared/match.mjs";
 import { itemTarget } from "../shared/item-effects.mjs";
 import { PlatformStream } from "./platform-stream.mjs";
 import { OperationStream } from "./synchronization.mjs";
+import {MissFeedback}from "./miss-feedback.mjs";
+import {heroKit}from "../shared/hero-kits/registry.mjs";
+import {ModelSoundEvents}from "./model-sounds.mjs";
 
 const root = document.querySelector(".dota-game");
 const progress = root.querySelector(".dota-loading");
@@ -75,9 +78,11 @@ async function start() {
     (await resourceDigest(rawCombat));
   const hud = new DotaHUD(root, assets, {...scene.selection,commands:scene.commands});
   const field = new Battlefield(world, combat, root);
+  const misses=new MissFeedback(root,world,combat.attackRules.text);
   world.battle = field;
   const sound = new DotaSound(root);
   await sound.prepare(assets, combat.sounds);
+  world.modelSounds=new ModelSoundEvents(combat.modelSounds,key=>sound.play(key));
   await field.prepare();
   const feedback = root.querySelector(".dota-feedback");
   let feedbackTimeout,
@@ -150,7 +155,8 @@ async function start() {
       const hero = own();
       if (!hero || !hero.skills[slot] || hero.hp <= 0) return;
       const a = combat.abilities[combat.heroes[hero.key].abilities[slot]];
-      if (a.kind === "passive") return;
+      const targetMode=heroKit(hero.key)?.target(slot);
+      if (targetMode === "passive") return;
       if (hero.mana < match.rank(hero, slot).mana * 100) {
         notify("魔法不足");
         return;
@@ -159,18 +165,18 @@ async function start() {
         notify("技能冷却中");
         return;
       }
-      if (hero.key === "sven" && slot >= 2) {
+      if (targetMode === "none") {
         send("cast", { arg: slot });
         return;
       }
       intent = {
-        type: hero.key === "sniper" && slot === 0 ? "groundCast" : "cast",
+        type: targetMode === "point" ? "groundCast" : "cast",
         arg: slot,
       };
       notify(
         a.name +
           " · " +
-          (intent.type === "groundCast" ? "选择施放位置" : "选择敌方单位"),
+          (intent.type === "groundCast" ? "选择施放位置" : "选择技能目标"),
       );
     },
     use: (slot) => {
@@ -225,26 +231,15 @@ async function start() {
             event.kind === "attackImpact" ||
             event.kind === "shrapnelPulse" ||
             event.kind === "item"
+            || event.kind === "skillEffect"
           ) {
             field.effect(event, authority);
-            const source = authority.units.get(event.source);
-            if (
-              source &&
-              authority.visibleTo(Math.max(0, stream.actor), source) &&
-              Math.abs(source.x / 256 - world.cameraTarget[0]) < 1900 &&
-              Math.abs(source.y / 256 - world.cameraTarget[1]) < 1600
-            ) {
-              if (source.key === "sven" && event.skill === 0)
-                sound.play(
-                  event.kind === "cast" ? "stormBoltLaunch" : "stormBoltImpact",
-                );
-              if (source.key === "sniper" && event.kind === "strike")
-                sound.play("sniperAttack");
-            }
           }
           if (event.kind === "level" && event.source === own()?.id)
             notify("英雄升级 · 可学习技能 (O)");
           if (event.kind === "respawn" && event.source === own()?.id) focus();
+          if(event.kind==="miss"&&authority.units.get(event.source)&&authority.visibleTo(Math.max(0,stream.actor),authority.units.get(event.source)))misses.event(event,authority);
+          if(event.kind==="skillText"&&authority.units.get(event.target)&&authority.visibleTo(Math.max(0,stream.actor),authority.units.get(event.target)))misses.event(event,authority);
           seenEvents = event.n;
         }
       hud.update(state, stream.actor, world.selected, menu, controls);
@@ -287,8 +282,8 @@ async function start() {
         send(operation.type,operation);return;
       }
       if (type === "cast") {
-        if (!match.spellTarget(hero,obj?.unit)) {
-          notify("请选择敌方单位");
+        if (!match.canCast(hero,slot,obj?.unit)) {
+          notify("目标无效");
           return;
         }
         send("cast", { arg: slot, target: obj.battleId });
@@ -384,7 +379,7 @@ async function start() {
       window.prompt("将此链接发给对手", url.href);
     }
   };
-  world.onFrame = (time) => stream.update(time);
+  world.onFrame = (time) => {stream.update(time);if(match)misses.update(match);};
   const targeting=new OriginalTargeting(root,world,()=>({intent,hero:own(),match}));
   input.targeting=targeting;
   world.beforeFrame = (elapsed) => {input.update(elapsed);if(match)targeting.update(input.pointer);if(input.locked())input.placeCursor();};
@@ -398,6 +393,7 @@ async function start() {
   window.dota = Object.freeze({
     inspectModel: (path) => world.models.inspectStatic(path),
     inspectEffects: () => field.visuals.inspect(),
+    inspectMisses:()=>misses.inspect(),
     inspectShadows:()=>({terrain:world.shadows.inspect(),units:world.unitShadows.inspect()}),
     inspectVision:(x,y)=>({state:match.vision.stateAt(Math.max(0,stream.actor),Math.round(x*256),Math.round(y*256)),height:match.vision.height(Math.round(x*256),Math.round(y*256)),colors:match.data.vision.fogColors}),
     inspectTerrain: (x, y) => ({

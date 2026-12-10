@@ -159,6 +159,21 @@ export class Battlefield {
         obj.instance.visible = visible;
         world.cameraRevision++;
       }
+      if(obj.instance.nativeBuilding){
+        const unit=obj.unit,instance=obj.instance;
+        if(roundChanged){obj.attackAnimationUntil=0;obj.attackAnimationAt=null;instance.effectOneShot=false;instance.sequence(animations.stand);instance.elapsed=0;}
+        if(!visible){obj.attackAnimationUntil=0;obj.attackAnimationAt=null;}
+        else if(unit.action==="attack"&&obj.attackAnimationAt!==unit.actionAt){
+          instance.sequence(/\battack\b/i);instance.elapsed=0;instance.effectOneShot=true;
+          if(match.blueprint(unit).rootedTurning)instance.rotation.z=unit.facing/1000;
+          instance.updateMatrixWorld(true);instance.nativeInverse.copy(instance.matrixWorld).invert();
+          instance.nativeSphere=instance.nativeBounds.getBoundingSphere(new THREE.Sphere()).applyMatrix4(instance.matrixWorld);instance.nativeSphere.radius+=40;
+          const sequence=instance.source.model.sequences[instance.sequenceIndex];
+          obj.attackAnimationAt=unit.actionAt;obj.attackAnimationUntil=unit.actionAt+Math.ceil((sequence.interval[1]-sequence.interval[0])/50);
+        }else if(match.frame>=(obj.attackAnimationUntil??0)){
+          instance.effectOneShot=false;instance.sequence(animations.stand);
+        }
+      }
     }
     for (const [id, obj] of this.dynamic)
       if (!match.units.has(id)) this.drop(id, obj);
@@ -304,7 +319,9 @@ export class Battlefield {
       )
         continue;
       obj.instance.updateAnimation(elapsed);
+      world.modelSounds?.sample(obj.instance,"unit:"+this.match.round+":"+obj.unit.id+":"+obj.unit.actionAt);
     }
+    for(const [id,obj]of this.static)if(obj.instance.nativeBuilding&&obj.instance.visible)world.modelSounds?.sample(obj.instance,"building:"+this.match.round+":"+id+":"+obj.unit.actionAt);
     this.visuals.animate(elapsed);
     for(const object of this.ground.values())object.instance.updateAnimation(elapsed);
     if (world.selected?.unit) world.setSelected(world.selected);

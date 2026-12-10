@@ -1,6 +1,7 @@
 import { EffectEmitters } from "./effect-emitters.mjs";
 import { fixed } from "../shared/navigation.mjs";
 import * as THREE from "three";
+import {heroVisuals}from "../shared/hero-kits/registry.mjs";
 
 const birth = /^birth\b/i,
   stand = /^stand\b/i,
@@ -17,6 +18,8 @@ export class BattleEffects {
     this.emitters = new EffectEmitters(world);
     this.flights = new Map();
     this.statuses=new Map();
+    this.attachments=new Map();
+    this.skillEffects=new Map();
     this.bursts = [];
     this.salvos = [];
     this.recent = [];
@@ -31,7 +34,8 @@ export class BattleEffects {
       this.data.abilities.A2ZO.artillery.model,
     ]);
     for (const a of Object.values(this.data.abilities))
-      for (const path of a.effects) models.add(path);
+      for (const path of a.effects??[]) models.add(path);
+    for(const kit of Object.values(this.data.heroKits??{}))for(const path of kit.resources??[])if(path.endsWith(".mdx"))models.add(path);
     for(const status of Object.values(this.data.statuses??{}))models.add(status.model);
     for (const u of [
       ...Object.values(this.data.heroes),
@@ -123,12 +127,26 @@ export class BattleEffects {
       path,
       source,
       until: performance.now() + lifetime,
+      soundToken:"burst:"+source+":"+this.serial+":"+this.frame,
     });
     this.observe("impact", path, mesh.position, source, "impact");
   }
 
   event(event, match) {
     const source = match.units.get(event.source);
+    if(event.kind==="skillEffect"){
+      if(event.persistent)return;
+      const target=match.units.get(event.target)??source;
+      if(!target||!match.visibleTo(this.team,target)||!this.nearby(target.x/fixed,target.y/fixed))return;
+      const mesh=this.spawn(event.model,source?.team??target.team,event.sequence?new RegExp("^"+event.sequence+"\\b","i"):event.durationMs?stand:birth,!event.durationMs);
+      if(!mesh)return;
+      const interval=mesh.source.model.sequences[mesh.sequenceIndex]?.interval;
+      const item={mesh,path:event.model,target:target.id,source:event.source,point:event.attachment??"origin",kind:"skill",phase:event.phase,soundToken:"skill:"+match.round+":"+event.n,until:event.durationMs?Infinity:performance.now()+Math.max(34,interval?interval[1]-interval[0]:500),untilFrame:event.durationMs?event.frame+Math.ceil(event.durationMs/50):Infinity};
+      this.positionStatus(item);mesh.updateAnimation(0,this.world.camera);
+      this.skillEffects.set(event.n??++this.serial,item);
+      this.observe("skill",event.model,mesh.position,event.source,event.phase);
+      return;
+    }
     if(event.kind==="item"){
       const target=match.units.get(event.target)??source;
       if(target&&match.visibleTo(this.team,target))for(const path of event.paths??[])this.burst(path,target.x/fixed,target.y/fixed,60,target.team,birth,event.source);
@@ -168,31 +186,17 @@ export class BattleEffects {
     const a = this.data.abilities[hero.abilities[event.skill ?? 1]],
       x = source.x / fixed,
       y = source.y / fixed;
-    if (event.kind === "impact" && source.key === "sven" && event.skill === 0) {
-      for (let i = 0; i < 2; i++)
+    if (event.kind === "impact" && a?.projectile) {
+      for (let i = 0; i < (source.key==="sven"?2:1); i++)
         this.burst(
           a.projectile,
           event.x,
           event.y,
-          0,
+          source.key==="sven"?0:target?match.blueprint(target).weaponVisual.impactZ:60,
           source.team,
           death,
           source.id,
         );
-    } else if (
-      event.kind === "impact" &&
-      source.key === "sniper" &&
-      event.skill === 3
-    ) {
-      this.burst(
-        a.projectile,
-        event.x,
-        event.y,
-        target ? match.blueprint(target).weaponVisual.impactZ : 60,
-        source.team,
-        death,
-        source.id,
-      );
     } else if (
       event.kind === "cast" &&
       source.key === "sven" &&
@@ -293,19 +297,57 @@ export class BattleEffects {
   }
 
   positionStatus(status){
-    const object=this.world.battle.dynamic.get(status.target);
-    if(!object)return;
+    const object=this.world.battle.dynamic.get(status.target)??this.world.battle.static.get(status.target);
+    if(!object)return false;
     const instance=object.instance,model=instance.source.model;
-    const attachment=model.attachments.find(node=>node.name.toLowerCase().split(/\s/)[0]===status.point);
+    const attachment=model.attachments.find(node=>node.name.toLowerCase().split(/\s/)[0]===status.point.toLowerCase());
     instance.updateMatrixWorld(true);
     if(attachment){
       status.mesh.position.fromArray(model.pivotPoints[attachment.objectId]).applyMatrix4(instance.bones[attachment.objectId].matrixWorld);
+      instance.bones[attachment.objectId].getWorldQuaternion(status.mesh.quaternion);
       status.attachment=attachment.name;
     }else{
-      status.mesh.position.copy(instance.position).add(new THREE.Vector3(0,0,this.world.battle.match.blueprint(object.unit).weaponVisual?.impactZ??60));
+      status.mesh.position.copy(instance.position).add(new THREE.Vector3(0,0,status.point==="origin"?0:this.world.battle.match.blueprint(object.unit).weaponVisual?.impactZ??60));
       status.attachment="origin";
     }
     status.mesh.scale.setScalar(object.scale);
+    return true;
+  }
+
+  syncAttachments(match,team){
+    const active=new Set();
+    for(const definition of heroVisuals(match)){
+      const target=match.units.get(definition.target),object=this.world.battle.dynamic.get(definition.target)??this.world.battle.static.get(definition.target);
+      const spatial=definition.kind==="projectile"||definition.kind==="ground",owner=target??match.units.get(definition.source);
+      if(!owner||!definition.model)continue;
+      if(!spatial&&(!target||target.hp<=0&&!definition.allowDead||!match.visibleTo(team,target)||!object||!object.instance.visible&&!definition.allowDead))continue;
+      const x=spatial?definition.x/fixed:target.x/fixed,y=spatial?definition.y/fixed:target.y/fixed;
+      if(spatial&&match.vision.stateAt(team,definition.x,definition.y)!==2)continue;
+      if(!this.nearby(x,y))continue;
+      let item=this.attachments.get(definition.key);
+      if(item&&item.path!==definition.model){this.release(item.mesh);this.attachments.delete(definition.key);item=null;}
+      if(!item){
+        const mesh=this.spawn(definition.model,owner.team,new RegExp("^"+(definition.sequence??"stand")+"\\b","i"),definition.loop===false,object?.scale??1);
+        if(!mesh)continue;
+        if(definition.begin!==undefined)mesh.elapsed=Math.max(0,(match.frame-definition.begin)*50);
+        item={mesh,path:definition.model,key:definition.key,target:target?.id??0,source:definition.source,point:definition.attachment??"origin",kind:definition.kind??"attachment",phase:definition.phase,deathOnRemove:definition.deathOnRemove,soundToken:"attachment:"+match.round+":"+definition.key,recovered:definition.begin!==undefined&&definition.begin<match.frame};
+        this.attachments.set(definition.key,item);
+      }
+      if(spatial){
+        item.mesh.position.set(x,y,this.world.height(x,y)+(definition.height??(definition.kind==="ground"?0:60)));
+        item.mesh.rotation.z=(definition.facingMilliRadians??0)/1000;
+      }else this.positionStatus(item);
+      active.add(definition.key);
+    }
+    for(const [key,item]of this.attachments)if(!active.has(key)){
+      if(item.deathOnRemove&&item.mesh.source.model.sequences.some(sequence=>death.test(sequence.name))){
+        item.mesh.sequence(death);item.mesh.elapsed=0;item.mesh.effectOneShot=true;
+        const interval=item.mesh.source.model.sequences[item.mesh.sequenceIndex].interval;
+        this.bursts.push({...item,until:performance.now()+Math.max(34,interval[1]-interval[0]),soundToken:item.soundToken+":death"});
+      }else this.release(item.mesh);
+      this.attachments.delete(key);
+    }
+    for(const [key,item]of this.skillEffects)if(item.untilFrame<=match.frame||!match.units.has(item.target)||!match.visibleTo(team,match.units.get(item.target))){this.release(item.mesh);this.skillEffects.delete(key);}
   }
 
   syncStatuses(match,team){
@@ -364,16 +406,16 @@ export class BattleEffects {
         const scale = spell?.flight?.scale ?? unitScale(def);
         const mesh = this.spawn(path, src.team, stand, false, scale);
         if (!mesh) continue;
-        const angle = src.facing / 1000,
+        const angle = this.world.battle.static.get(src.id)?.instance.rotation.z ?? src.facing / 1000,
           c = Math.cos(angle),
           s = Math.sin(angle),
           v = def.weaponVisual;
-        const sx = x + v.launchX * c - v.launchY * s,
-          sy = y + v.launchX * s + v.launchY * c;
+        const sx = e.secondary?x:x + v.launchX * c - v.launchY * s,
+          sy = e.secondary?y:y + v.launchX * s + v.launchY * c;
         mesh.position.set(
           sx,
           sy,
-          this.world.height(sx, sy) + (spell?.flight?.height ?? v.launchZ),
+          this.world.height(sx, sy) + (e.launchZ??spell?.flight?.height ?? v.launchZ),
         );
         mesh.updateAnimation(0, this.world.camera);
         shot = {
@@ -383,11 +425,12 @@ export class BattleEffects {
           kind: e.kind,
           sx,
           sy,
-          launchZ: spell?.flight?.height ?? v.launchZ,
+          launchZ: e.launchZ??spell?.flight?.height ?? v.launchZ,
           impactZ: spell?.flight?.height ?? dest.weaponVisual.impactZ,
           arc: (spell ? (spell.arcBasisPoints ?? 0) : v.arcBasisPoints) / 10000,
           begin: e.begin,
           markedHalf: false,
+          soundToken:"flight:"+match.round+":"+id,
         };
         this.flights.set(id, shot);
         this.observe(e.kind, path, mesh.position, src.id, "launch");
@@ -399,6 +442,7 @@ export class BattleEffects {
         ty,
         end: e.at,
         homing: e.homing,
+        speed:e.speed??1000,
         radius: Math.hypot(tx - shot.sx, ty - shot.sy),
       });
     }
@@ -439,6 +483,7 @@ export class BattleEffects {
         this.flights.delete(key);
       }
     this.syncStatuses(match,team);
+    this.syncAttachments(match,team);
   }
 
   position(mesh, x, y, tx, ty, launchZ, impactZ, arc, t, gap) {
@@ -466,7 +511,7 @@ export class BattleEffects {
           const dx = shot.tx - shot.x,
             dy = shot.ty - shot.y,
             gap = Math.hypot(dx, dy),
-            step = Math.min(gap, 50 * partial);
+            step = Math.min(gap, shot.speed*partial/20);
           const x = shot.x + (dx * step) / Math.max(1, gap),
             y = shot.y + (dy * step) / Math.max(1, gap);
           mesh.position.set(x, y, this.world.height(x, y) + shot.launchZ);
@@ -506,6 +551,7 @@ export class BattleEffects {
         }
       }
       mesh.updateAnimation(dt, this.world.camera);
+      this.world.modelSounds?.sample(mesh,shot.soundToken??"aim:"+shot.source);
     }
     this.salvos = this.salvos.filter((shell) => {
       if (frame < shell.begin) return true;
@@ -528,6 +574,7 @@ export class BattleEffects {
         shell.gap,
       );
       shell.mesh.updateAnimation(dt, this.world.camera);
+      this.world.modelSounds?.sample(shell.mesh,"salvo:"+shell.source+":"+shell.begin+":"+shell.tx+":"+shell.ty);
       if (t < 1) return true;
       this.release(shell.mesh);
       this.burst(
@@ -547,11 +594,26 @@ export class BattleEffects {
         return false;
       }
       b.mesh.updateAnimation(dt, this.world.camera);
+      this.world.modelSounds?.sample(b.mesh,b.soundToken);
       return true;
     });
     for(const status of this.statuses.values()){
       this.positionStatus(status);
       status.mesh.updateAnimation(dt,this.world.camera);
+    }
+    for(const item of this.attachments.values()){
+      if(item.kind!=="projectile"&&item.kind!=="ground")this.positionStatus(item);
+      const sequence=item.mesh.source.model.sequences[item.mesh.sequenceIndex];
+      if(/^birth\b/i.test(sequence?.name??"")&&item.mesh.elapsed>=sequence.interval[1]-sequence.interval[0]&&item.mesh.source.model.sequences.some(value=>stand.test(value.name))){
+        item.mesh.sequence(stand);item.mesh.effectOneShot=false;
+      }
+      item.mesh.updateAnimation(dt,this.world.camera);
+      this.world.modelSounds?.sample(item.mesh,item.soundToken,item.recovered);item.recovered=false;
+    }
+    for(const [key,item]of this.skillEffects){
+      if(now>=item.until){this.release(item.mesh);this.skillEffects.delete(key);continue;}
+      this.positionStatus(item);item.mesh.updateAnimation(dt,this.world.camera);
+      this.world.modelSounds?.sample(item.mesh,item.soundToken);
     }
     this.emitters.update(dt);
   }
@@ -562,10 +624,16 @@ export class BattleEffects {
       ...this.bursts,
       ...this.salvos,
       ...this.statuses.values(),
+      ...this.attachments.values(),
+      ...this.skillEffects.values(),
     ])
       if (item.mesh) this.release(item.mesh);
     this.flights.clear();
     this.statuses.clear();
+    this.attachments.clear();
+    this.skillEffects.clear();
+    this.emitters.reset();
+    this.world.modelSounds?.reset();
     this.bursts = [];
     this.salvos = [];
     this.recent = [];
@@ -584,12 +652,15 @@ export class BattleEffects {
           Math.round(((p.x + 1) * this.world.canvas.width) / 2),
           Math.round(((1 - p.y) * this.world.canvas.height) / 2),
         ],
-        painted: item.mesh.effectPaint >= this.world.frame - 2,
+        painted: item.mesh.effectPaint >= this.world.frame - 2||this.emitters.particles.some(particle=>particle.record.state.instance===item.mesh&&particle.record.batch.painted>=this.world.frame-2),
         target:item.target,
         attachment:item.attachment,
         scale:item.mesh.scale.x,
         opacity:Math.max(0,...item.mesh.bindings.map(binding=>binding.mesh.material.opacity)),
         elapsedMs:Math.round(item.mesh.elapsed),
+        key:item.key,
+        phase:item.phase,
+        sequence:item.mesh.source.model.sequences[item.mesh.sequenceIndex]?.name,
       };
     };
     return {
@@ -599,6 +670,8 @@ export class BattleEffects {
       ].map(visible),
       bursts: this.bursts.map(visible),
       statuses:[...this.statuses.values()].map(visible),
+      attachments:[...this.attachments.values()].map(visible),
+      skillEffects:[...this.skillEffects.values()].map(visible),
       particles: this.emitters.inspect(),
       recent: [...this.recent],
     };

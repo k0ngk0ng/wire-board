@@ -1,7 +1,7 @@
-import {ticks}from "./combat-rules.mjs";
+import {ticks}from "./simulation-units.mjs";
 
 export function applyStun(match,target,durationMs,buff="BPSE"){
- if(!target||target.hp<=0||durationMs<=0)return false;
+ if(!target||target.hp<=0||target.invulnerable||durationMs<=0)return false;
  const casting=target.windup&&target.windup.type!=="attack"||["cast","groundCast","useItem"].includes(target.order?.type)||target.teleport;
  if(casting)match.clearOrder(target);
  target.windup=null;

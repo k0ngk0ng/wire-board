@@ -1,7 +1,11 @@
-import { fixed, distance } from "./navigation.mjs";
+import {distance}from "./navigation.mjs";
+import {heroKeys,heroKit}from "./hero-kits/registry.mjs";
+import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus}from "./skill-modifiers.mjs";
+export {ticks,worldPoint}from "./simulation-units.mjs";
+import {ticks,worldPoint}from "./simulation-units.mjs";
 
 export const teams = ["sentinel", "scourge"];
-export const heroes = ["sven", "sniper"];
+export const heroes = heroKeys;
 export const lanes = ["top", "middle", "bottom"];
 export const spawn = [
   [-6864, -6784],
@@ -19,12 +23,6 @@ export const damageFactors = {
   chaos: { none: 100, hero: 100, fort: 40 },
   magic: { none: 100, hero: 75, fort: 35 },
 };
-export const ticks = (ms) => Math.ceil(ms / 50);
-export const worldPoint = (x, y) => ({
-  x: Math.round(x * fixed),
-  y: Math.round(y * fixed),
-});
-
 export function heroStats(match, unit) {
   const data = match.data.heroes[unit.key];
   const attributes = {};
@@ -33,7 +31,7 @@ export function heroStats(match, unit) {
     attributes[attr] =
       (unit.attributeRank ?? 0) * match.data.attributeBonus.bonus +
       data.attributesLevel1[attr] +
-      Math.floor((data.attributeGainTenths[attr] * (unit.level - 1)) / 10) +
+      Math.floor(((data.attributeGainHundredths?.[attr]??data.attributeGainTenths[attr]*10) * (unit.level - 1)) / 100) +
       (bonuses[
         { STR: "strength", AGI: "agility", INT: "intelligence" }[attr]
       ] ?? 0) +
@@ -42,56 +40,40 @@ export function heroStats(match, unit) {
   const primary = attributes[data.primary];
   const dice = data.attackDice;
   const base = dice.base + primary;
-  const damage = bonuses.damage ?? 0;
+  const skillDamage=skillAttackBonus(unit,match.frame);
+  const damage = (bonuses.damage ?? 0)+Math.floor(skillDamage/100);
   const warcry = unit.warcryUntil > match.frame ? unit.warcryArmor : 0;
   const strength = unit.strengthUntil > match.frame ? unit.strengthBonus : 0;
   const armor =
     data.armorBaseHundredths + attributes.AGI * data.armorPerAgilityHundredths;
+  const modifiers=slowModifiers(unit,match.frame);
   const percent = Math.max(
-    20,
-    100 +
-      attributes.AGI +
-      Math.round((bonuses.attackSpeedBasisPoints ?? 0) / 100) -
-      (unit.attackSlowUntil > match.frame ? 100 : 0),
+    2000,
+    10000 + attributes.AGI*100 + (bonuses.attackSpeedBasisPoints ?? 0) - modifiers.attack,
   );
-  const slow = unit.slowUntil > match.frame ? unit.slowPercent : 0;
-  const speed = Math.min(
-    522,
-    Math.max(
-      100,
-      Math.round(
-        ((data.moveSpeed + (bonuses.moveSpeed ?? 0)) *
-          (warcry ? 112 : 100) *
-          (100 - slow)) /
-          10000,
-      ),
-    ),
-  );
-  const aim =
-    unit.key === "sniper" && unit.skills[2]
-      ? match.rank(unit, 2).rangeBonus
-      : 0;
-  return {
+  const speed = slowedSpeed(Math.round((data.moveSpeed+(bonuses.moveSpeed??0))*(warcry?112:100)/100),modifiers);
+  const stats = {
     ...attributes,
     speed,
     hp:
       (data.baseHp + data.hpPerStrength * attributes.STR + (bonuses.hp ?? 0)) *
       100,
     mana:
-      (attributes.INT * data.manaPerIntelligence + (bonuses.mana ?? 0)) * 100,
+      ((data.baseMana??0) + attributes.INT * data.manaPerIntelligence + (bonuses.mana ?? 0)) * 100,
     min: Math.floor(((base + dice.count) * (100 + strength)) / 100) + damage,
     max:
       Math.floor(((base + dice.count * dice.sides) * (100 + strength)) / 100) +
       damage,
-    armor100: armor + ((bonuses.armor ?? 0) + warcry) * 100,
-    range: data.range + (aim ?? 0),
+    damageRemainderHundredths:skillDamage-Math.floor(skillDamage/100)*100,
+    armor100: armor + ((bonuses.armor ?? 0) + warcry) * 100+skillArmor(unit,match.frame),
+    range: data.range,
     interval: Math.max(
       2,
-      ticks(Math.round((data.baseAttackTimeMs * 100) / percent)),
+      ticks(Math.round((data.baseAttackTimeMs * 10000) / percent)),
     ),
     windup: Math.max(
       1,
-      ticks(Math.round((data.baseAttackPointMs * 100) / percent)),
+      ticks(Math.round((data.baseAttackPointMs * 10000) / percent)),
     ),
     projectile: data.attackProjectileSpeed,
     hpRegen:
@@ -104,6 +86,7 @@ export function heroStats(match, unit) {
         10000,
     ),
   };
+  return heroKit(unit.key)?.modifyStats?.(match,unit,stats)??stats;
 }
 
 export function armorDamage(raw, armor100) {

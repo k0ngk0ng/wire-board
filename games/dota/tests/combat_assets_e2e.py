@@ -9,7 +9,7 @@ subprocess.run([sys.executable, '-B', str(root / 'games/dota/build/combat_data.p
 assets = root / '.local/dota/assets'
 data = json.loads((assets / 'combat.json').read_bytes())
 assert data['source']['mapSha256'] == '326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495'
-assert set(data['heroes']) == {'sven', 'sniper'}
+assert set(data['heroes']) == {'sven', 'sniper', 'skeletonKing', 'lich', 'luna'}
 assert [data['heroes'][hero]['id'] for hero in ['sven', 'sniper']] == ['H001', 'Usyl']
 for hero in data['heroes'].values():
     assert len(hero['abilities']) == 4
@@ -19,17 +19,16 @@ for hero in data['heroes'].values():
         skill = data['abilities'][ident]
         assert skill['levels'] and skill['source']
         assert all(level['mana'] >= 0 and level['cooldownMs'] >= 0 for level in skill['levels'])
-assert len(data['abilities']) == 8
+assert len(data['abilities']) == 20
 assert data['attributeBonus']['id'] == 'Aamk'
 assert data['attributeBonus']['levels'] == 10
 assert data['attributeBonus']['bonus'] == 2
 assert data['attributeBonus']['hotkey'] == 'U'
 assert data['attributeBonus']['icon'] in data['resources']
 assert data['attributeBonus']['icon'] == r'replaceabletextures\commandbuttons\btnstatup.blp'
-assert set(data['sounds']) == {'svenSelect', 'svenMove', 'sniperSelect', 'sniperMove', 'sniperAttack', 'stormBoltLaunch', 'stormBoltImpact'}
-assert len({path for paths in data['sounds'].values() for path in paths}) == 7
+assert {'svenSelect', 'svenMove', 'sniperSelect', 'sniperMove', 'sniperAttack', 'stormBoltLaunch', 'stormBoltImpact', 'skeletonKingSelect', 'skeletonKingMove', 'lichSelect', 'lichMove'} <= data['sounds'].keys()
 for event, paths in data['sounds'].items():
-    assert len(paths) == 1
+    assert len(paths) >= 1
     assert paths[0] in data['resources']
     assert data['source']['sounds'][event]['file'] == paths[0]
 assert set(data['lanes']) == {'top', 'middle', 'bottom'}

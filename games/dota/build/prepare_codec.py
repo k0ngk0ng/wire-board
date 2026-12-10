@@ -27,6 +27,10 @@ extern "C" int dota_decode(void * source, int input_bytes, void * output, int ou
     if (size < 4 || size > static_cast<unsigned int>(output_bytes)) return 0;
     return DecompressADPCM(output, output_bytes, work.data(), static_cast<int>(size), 1);
 }
+extern "C" int dota_decode_adpcm(void * source, int input_bytes, void * output, int output_bytes) {
+    if (input_bytes < 4 || output_bytes < 1 || output_bytes > 1048576) return 0;
+    return DecompressADPCM(output, output_bytes, source, input_bytes, 1);
+}
 '''
 
 
@@ -77,7 +81,7 @@ def main():
     command = [compiler, '-std=c++11', '-O2', '-DNDEBUG', *flags, '-I', str(source_root / 'src'), str(bridge), str(source_root / 'src/huffman/huff.cpp'), str(source_root / 'src/adpcm/adpcm.cpp'), '-o', str(library)]
     environment = {**os.environ, 'TMPDIR': str(temporary), 'CLANG_MODULE_CACHE_PATH': str(temporary / 'clang')}
     subprocess.run(command, check=True, cwd=output, env=environment)
-    record = {'version': '9.30', 'commit': COMMIT, 'url': URL, 'sourceSha256': SOURCE_SHA256, 'inputs': inputs, 'bridgeSha256': sha(BRIDGE.encode()), 'sha256': sha(library.read_bytes()), 'file': library.name, 'compiler': subprocess.check_output([compiler, '--version'], text=True).splitlines()[0], 'platform': platform.platform(), 'command': command}
+    record = {'version': '9.30', 'commit': COMMIT, 'url': URL, 'sourceSha256': SOURCE_SHA256, 'inputs': inputs, 'bridgeSha256': sha(BRIDGE.encode()), 'sha256': sha(library.read_bytes()), 'file': library.name, 'masks': [64, 65], 'compiler': subprocess.check_output([compiler, '--version'], text=True).splitlines()[0], 'platform': platform.platform(), 'command': command}
     (output / 'build.json').write_text(json.dumps(record, indent=2) + '\n')
     print(json.dumps({'passed': True, 'sourceSha256': SOURCE_SHA256, 'sha256': record['sha256'], 'library': str(library.relative_to(ROOT))}))
 

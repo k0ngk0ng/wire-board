@@ -20,6 +20,8 @@ Mark Adler    madler@alumni.caltech.edu
 
 Huffman 与单声道 ADPCM 解码直接编译 StormLib 9.30 的 `src/huffman/huff.cpp`、`src/adpcm/adpcm.cpp`，不改写上游实现。[固定提交](https://github.com/ladislav-zezula/StormLib/tree/86f9b99ffe4d3417dad16d00541cf6f2e3d7bf79)
 
+`0x40` 扇区直接调用单声道 ADPCM；`0x41` 按 Huffman、单声道 ADPCM 的顺序处理。辅助收据登记支持的 mask；读取时验证该记录和库摘要，不把独立 ADPCM 扇区送入 Huffman。
+
 源压缩包 SHA-256 为 `aa5c353b752d9e940705787a71f141c8268f7c0a74b38982e09af1377965b5fc`。源码、原始许可、生成桥接源、编译输入摘要与辅助库全部位于 `.local/dota/tools/`；辅助不进入浏览器资源清单。已缓存源包时运行 `python3 -B games/dota/build/prepare_codec.py`，首次准备可显式使用 `--fetch`；`archive.py` 只验证并调用预置辅助，不联网、不自动构建。
 
 The MIT License (MIT)

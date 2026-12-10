@@ -256,14 +256,14 @@ export class DotaHUD {
       for (const [index, key] of heroes.entries()) {
         const d = match.data.heroes[key];
         if (
-          d.tavern === object.type &&
+          d?.tavern === object.type &&
           !match.players.some((p) => p?.key === key)
         )
           add(d.properName, d.icon, "pick-" + key, ...d.button, () =>
             controls.send("pick", { arg: index }),
           );
       }
-      if (!entries.length) lines("可选英雄在近卫第一力量、第一敏捷酒馆");
+      if (!entries.length) lines("请查看其他酒馆的英雄");
     } else if (object?.shop) {
       const items = object.shop.stock;
       for (const [i, id] of items.entries()) {
@@ -301,7 +301,7 @@ export class DotaHUD {
           for (const [slot, id] of info.abilities.entries()) {
             const ability = match.data.abilities[id],
               rank = hero.skills[slot];
-            const required = slot === 3 ? [6, 11, 16][rank] : 1 + rank * 2;
+            const required = ability.minHeroLevel+rank*ability.levelSkip;
             add(
               "学习 " + ability.name,
               ability.researchIcon ?? ability.icon,
@@ -313,7 +313,6 @@ export class DotaHUD {
                   !hero.points ||
                   rank >= ability.levels.length ||
                   hero.level < required,
-                count: rank + "/" + ability.levels.length,
               },
             );
           }
@@ -330,7 +329,6 @@ export class DotaHUD {
                 !hero.points ||
                 hero.attributeRank >= attr.levels ||
                 hero.level < 1 + 2 * hero.attributeRank,
-              count: hero.attributeRank + "/" + attr.levels,
             },
           );
           add("返回", btn("cancel"), "back", 3, 2, controls.back);
@@ -344,7 +342,7 @@ export class DotaHUD {
           cmd("CmdHoldPos","原地不动 (H)","hold",()=>controls.send("hold"));
           cmd("CmdAttack","攻击 (A)","attack",()=>controls.target("attack"));
           cmd("CmdPatrol","巡逻 (P)","patrol",()=>controls.target("patrol"));
-          cmd("CmdSelectSkill","英雄技能 (O)","skills",controls.openSkills,{count:hero.points||""});
+          cmd("CmdSelectSkill","英雄技能 (O)","skills",controls.openSkills);
           for (const [slot, id] of info.abilities.entries()) {
             if (!hero.skills[slot]) continue;
             const a = match.data.abilities[id],

@@ -1,0 +1,43 @@
+# 全英雄复刻进度
+
+目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
+
+现有试玩地址 http://172.27.0.201:43929/ 使用 `6.83d-match-7`，可选 Sven、Sniper、Skeleton King、Lich。Luna 已进入 `6.83d-match-8` 候选，继续补充其他英雄。试玩和候选分开记录，候选源码变化不修改运行中的旧规则。
+
+112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
+
+| 英雄 | 本轮已验证 | 仍需继续核对 |
+| --- | --- | --- |
+| Sven、Sniper | 原有技能迁移、眩晕、低打高 miss、原准星与命令格、对局回归 | 完整原生免疫／阻挡、所有装备与特殊交互 |
+| Skeleton King | 四级榔头及延迟火伤、近／远程吸血补充、暴击倍率、三级复活、原模型与声音事件、加速整局 | 原生 PRD、光环原生边界与死亡事件顺序 |
+| Lich | 四级 Nova／冰甲／吃兵、双方经验分配、连环霜冻 11 次命中与神杖、原贴图特效和 Mana 飘字、加速整局 | 自动施法、原生目标判定及伤害事件顺序 |
+| Luna | 四级月刃真实物理弹道、英雄光环、自身夜视研究、月蚀与神杖、原 Birth／Death 地面效果、加速整局 | 原生弹跳选取／重访／miss、原昼夜钟还原和部分原生视觉 |
+
+骷髅王、巫妖和 Luna 的测试都经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。
+
+原 Game.dll 的静态指令已证实：触发器构造器将计数置零，`GetTriggerEvalCount` 读取触发器 `+0x58`，事件分发在求值条件前增加该值，显式 `TriggerEvaluate` 的完整条件调用链不增加该值。月蚀保留原 `(GetTriggerEvalCount(t)+1)==VY3` 表达式，按独立计数配置执行；静态证据与运行观测分别登记。
+
+原模型声音按 `SND` 事件、`AnimLookups`、`AnimSounds` 追踪，不猜音源路径。新增独立 ADPCM `0x40` 的解码，原 `0x41` 仍按 Huffman 后 ADPCM 处理。当前已校验的 167 条源音频保存了 WAV 与 PCM 摘要；后续新增资源继续单独验证。有效档案中缺失的原音源明确列出，不能用其他声音替换。
+
+生产包继续按内容复用，四英雄试玩复用 16 个旧包，新增 6 个包；完整冷包为 22 个，32,636,763 字节。这里包含当前地图、单位和已接入技能的原声音；全部英雄资源分组、按本局选择准备和平台音频容量仍需继续完成。
+
+## 复跑入口
+
+```sh
+python3 -B games/dota/tests/hero_data_e2e.py
+node games/dota/tests/hero_runtime_e2e.mjs
+node games/dota/tests/skeleton_king_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/lich_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/luna_match_e2e.mjs .local/dota/assets/combat.json
+python3 -B games/dota/tests/hero_effects_browser.py
+python3 -B games/dota/tests/lich_browser.py
+python3 -B games/dota/tests/luna_browser.py
+node games/dota/tests/model_sound_e2e.mjs
+python3 -B games/dota/tests/model_audio_e2e.py
+node games/dota/tests/attack_bounce_e2e.mjs
+node games/dota/tests/match_victory.mjs skeletonKing
+node games/dota/tests/match_victory.mjs lich
+node games/dota/tests/match_victory.mjs luna
+```
+
+逐英雄状态、来源摘要和验收产物索引见 [hero-progress.json](hero-progress.json)。原版队伍结构、召唤物控制、动态技能、隐身与反隐、自动施法、剩余英雄以及跨设备自然完整比赛均属于仍在推进的目标。

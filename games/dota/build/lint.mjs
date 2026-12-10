@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync,mkdirSync,existsSync } from "node:fs";
+import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync,openSync,closeSync}from "node:fs";
+import {createHash}from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -75,7 +76,10 @@ function check(filename, source) {
     for(const key of ["GOCACHE","GOMODCACHE","GOPATH","GOTMPDIR"])mkdirSync(env[key],{recursive:true});
     const proxy=path.join(root,".local/go-mod/cache/download");
     if(existsSync(proxy))env.GOPROXY=new URL("file://"+proxy+"/").href+","+(process.env.GOPROXY??"https://proxy.golang.org");
-    const run=spawnSync("go",["run","games/dota/build/lint_go.go","--",filename],{input:source,encoding:"utf8",cwd:root,env});
+    const inputs=path.join(cache,"lint-input");mkdirSync(inputs,{recursive:true});
+    const input=path.join(inputs,createHash("sha256").update(source).digest("hex")+".go");writeFileSync(input,source);
+    const descriptor=openSync(input,"r");let run;
+    try{run=spawnSync("go",["run","games/dota/build/lint_go.go","--",filename],{stdio:[descriptor,"pipe","pipe"],encoding:"utf8",cwd:root,env,timeout:30000});}finally{closeSync(descriptor);}
     if(run.status)issues.push(run.stdout||run.stderr);
   }
   if (suffix === ".py") {

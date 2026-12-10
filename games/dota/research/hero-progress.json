@@ -1,0 +1,1619 @@
+{
+  "status": "in-development",
+  "requiredHeroes": 112,
+  "basicDefinitions": 112,
+  "manualKits": 5,
+  "releaseReady": false,
+  "branch": "feat/dota",
+  "live": {
+    "url": "http://172.27.0.201:43929/",
+    "ruleVersion": "6.83d-match-7",
+    "heroes": [
+      "sven",
+      "sniper",
+      "skeletonKing",
+      "lich"
+    ],
+    "manifestSha256": "c1f79eb1064cc1c124029241dc69b0d96a97575b76eff8f5c5885ef60ad7c36f",
+    "packs": 22,
+    "coldPackBytes": 32636763
+  },
+  "candidate": {
+    "ruleVersion": "6.83d-match-8",
+    "heroes": [
+      "sven",
+      "sniper",
+      "skeletonKing",
+      "lich",
+      "luna"
+    ],
+    "sourceCombatSha256": "d5177580b6a7955b764641840bd24e812ec33736e83afd3579c7d1732772dee8"
+  },
+  "source": {
+    "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
+    "nativeEngineSha256": "6d21bd9a0f9fbc8446f455c9e89ac994fed68174426fe608fcb9baefd4dec53c"
+  },
+  "evidence": {
+    "definitions": {
+      "path": ".local/dota/validation/hero-data/definitions.json",
+      "sha256": "a229a48b909db783f1cbe3b78ac7f64dc00868bfef8d475c62c46f3ae46fdfc7",
+      "passed": true,
+      "available": true
+    },
+    "runtime": {
+      "path": ".local/dota/validation/hero-kits/runtime.json",
+      "sha256": "9066983a1beb533630082e6e7924dc5d3bd2dae8c319f2e14e76120458534837",
+      "passed": true,
+      "available": true
+    },
+    "skeletonKing": {
+      "path": ".local/dota/validation/skeleton-king/match.json",
+      "sha256": "16b0a03b97782456550892e3fbc1b6d30a6660d6d3649d5a19519584f7e0b18f",
+      "passed": true,
+      "available": true
+    },
+    "skeletonKingBrowser": {
+      "path": ".local/dota/validation/hero-kits/browser/result.json",
+      "sha256": "939608a6df8d88a783d3a1fbbee32317fcff8488c33b1649ac0b144b311db0b6",
+      "passed": true,
+      "available": true
+    },
+    "skeletonKingFullMatch": {
+      "path": ".local/dota/validation/match/skeletonKing/victory.json",
+      "sha256": "503a39d606e82bd7f54b3b72208038817426709ae0d7c5a53105cab81190eb6c",
+      "passed": true,
+      "available": true
+    },
+    "lich": {
+      "path": ".local/dota/validation/lich/match.json",
+      "sha256": "f174eeb7588f30c5bb37b94f78638eb3dc34c2cf3b82fca69b3818121d99de1e",
+      "passed": true,
+      "available": true
+    },
+    "lichBrowser": {
+      "path": ".local/dota/validation/lich/browser/result.json",
+      "sha256": "87ae03f10024a8d3ac25b79f8b40364be0a2018ff1c7126aa35089bb33456013",
+      "passed": true,
+      "available": true
+    },
+    "lichFullMatch": {
+      "path": ".local/dota/validation/match/lich/victory.json",
+      "sha256": "4575584ed3655d4e27f11ef0cc7dd568e586227dc7e9601bc2d09d08abf2ba7f",
+      "passed": true,
+      "available": true
+    },
+    "luna": {
+      "path": ".local/dota/validation/luna/match.json",
+      "sha256": "04022ff020dc610fb6987279c0ff7af4a2904de8cd516f4cf7dde2a95c9d06fe",
+      "passed": true,
+      "available": true
+    },
+    "lunaBrowser": {
+      "path": ".local/dota/validation/luna/browser/result.json",
+      "sha256": "858b1c84d738722baed33b9f4ad446ffff8ae84bbde728606deefb46739761ab",
+      "passed": true,
+      "available": true
+    },
+    "lunaFullMatch": {
+      "path": ".local/dota/validation/match/luna/victory.json",
+      "sha256": "1cfa475805fa54ae080a3cf0abca2b9e246ddec8e967c4c6ae09ae49ef6ef909",
+      "passed": true,
+      "available": true
+    },
+    "modelAudio": {
+      "path": ".local/dota/validation/hero-kits/audio/bodies.json",
+      "sha256": "b97f1222aa306dea4d20452376c3404a71efdb7e1754b28d8536cdc48e0432c7",
+      "passed": true,
+      "available": true
+    },
+    "modelSoundTiming": {
+      "path": ".local/dota/validation/hero-kits/audio/timing.json",
+      "sha256": "7fcb1a35e497c56116206faab32cd2ee16d44f79e42f2acc3519341b2c4361b0",
+      "passed": true,
+      "available": true
+    },
+    "attackBounce": {
+      "path": ".local/dota/validation/hero-kits/attack-bounce.json",
+      "sha256": "877a1a49bc7b259978245709a824940cbab02f5ee8dcfbd82de34793d0be712a",
+      "passed": true,
+      "available": true
+    },
+    "lint": {
+      "path": ".local/dota/validation/hero-kits/lint.json",
+      "sha256": "884e7b39f4e61a951f278dab19b724396631e38bfdff36197831383f6887377a",
+      "passed": true,
+      "available": true
+    },
+    "nativeCounter": {
+      "path": ".local/dota/validation/native-clock/proof/result.json",
+      "sha256": "c29a459e7ba31f68846c4c57fcd626877ff78a172e701fc1b9e1f41ba7b0657a",
+      "passed": true,
+      "available": true
+    },
+    "detection": {
+      "path": ".local/dota/validation/hero-kits/detection.json",
+      "sha256": "47883cbd03cdcd03e6be0b8ea4588fc919882770d4ebc9b87e1f7e8bfbfc9c1c",
+      "passed": true,
+      "available": true
+    }
+  },
+  "nativeCounter": {
+    "initializationPending": false,
+    "eventIncrementsBeforeCondition": true,
+    "explicitEvaluationIncrements": false,
+    "runtimeObserved": false,
+    "evidenceFiles": [
+      ".local/dota/validation/native-clock/event-evaluation.json",
+      ".local/dota/validation/native-clock/condition-core.json",
+      ".local/dota/validation/native-clock/eval-native.json",
+      ".local/dota/validation/native-clock/proof/result.json"
+    ],
+    "initial": 0
+  },
+  "remaining": [
+    "All 112 source-complete skill kits and original visual/audio behavior",
+    "Autocast, invisibility, true sight and native status interactions",
+    "Original team/seat structure and summoned unit control",
+    "Selected-hero resource preparation and platform sound capacity",
+    "Original runtime calibration of native PRD, bouncing, collision and clocks",
+    "Natural full-match acceptance across desktop, phone and tablet"
+  ],
+  "heroes": [
+    {
+      "id": "E002",
+      "key": "E002",
+      "name": "Lightning Revenant",
+      "abilities": [
+        "A1E7",
+        "A1DP",
+        "A1E6",
+        "A1AO"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E004",
+      "key": "E004",
+      "name": "Bone Fletcher",
+      "abilities": [
+        "A030",
+        "A2UO",
+        "A025",
+        "A04Q"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E005",
+      "key": "luna",
+      "name": "Moon Rider",
+      "abilities": [
+        "A042",
+        "A041",
+        "A062",
+        "A054"
+      ],
+      "status": "manual-scenarios-validated",
+      "releaseReady": false
+    },
+    {
+      "id": "E00P",
+      "key": "E00P",
+      "name": "Twin Head Dragon",
+      "abilities": [
+        "A0O7",
+        "A0O6",
+        "A2VO",
+        "A0O5"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E01A",
+      "key": "E01A",
+      "name": "Witch Doctor",
+      "abilities": [
+        "A0NM",
+        "A0NE",
+        "A0NO",
+        "A0NT"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E01B",
+      "key": "E01B",
+      "name": "Spectre",
+      "abilities": [
+        "A0HW",
+        "A0FX",
+        "A0NA",
+        "A0H9"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E01C",
+      "key": "E01C",
+      "name": "Warlock",
+      "abilities": [
+        "A0J5",
+        "A0AS",
+        "A06P",
+        "S008"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E01Y",
+      "key": "E01Y",
+      "name": "Templar Assassin",
+      "abilities": [
+        "A1EA",
+        "A0RV",
+        "A0RO",
+        "A0RP"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E02F",
+      "key": "E02F",
+      "name": "Phoenix",
+      "abilities": [
+        "A1RJ",
+        "A1YX",
+        "A1YY",
+        "A1RK"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E02H",
+      "key": "E02H",
+      "name": "Shadow Demon",
+      "abilities": [
+        "A1S8",
+        "A1SB",
+        "A1S4",
+        "A2XI"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E02I",
+      "key": "E02I",
+      "name": "Tuskarr",
+      "abilities": [
+        "A1YO",
+        "A1S7",
+        "A1YR",
+        "A1YQ"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E02J",
+      "key": "E02J",
+      "name": "Disruptor",
+      "abilities": [
+        "A1TV",
+        "A1SW",
+        "A1SU",
+        "A1U6"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E02K",
+      "key": "E02K",
+      "name": "Legion Commander",
+      "abilities": [
+        "A2JB",
+        "A2J2",
+        "A2EY",
+        "A2CI"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E02N",
+      "key": "E02N",
+      "name": "Gyrocopter",
+      "abilities": [
+        "A1SO",
+        "A1SQ",
+        "A229",
+        "A1T5"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E02X",
+      "key": "E02X",
+      "name": "Grand Magus",
+      "abilities": [
+        "A27F",
+        "A27G",
+        "A27V",
+        "A27H"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "E032",
+      "key": "E032",
+      "name": "Goblin Shredder",
+      "abilities": [
+        "A2FK",
+        "A2E3",
+        "A2E4",
+        "A2E5"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "EC45",
+      "key": "EC45",
+      "name": "Faceless Void",
+      "abilities": [
+        "A0LK",
+        "A0CZ",
+        "A081",
+        "A0J1"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "EC57",
+      "key": "EC57",
+      "name": "Venomancer",
+      "abilities": [
+        "A173",
+        "A0MY",
+        "A0MS",
+        "A013"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "EC77",
+      "key": "EC77",
+      "name": "Netherdrake",
+      "abilities": [
+        "A09V",
+        "A1A3",
+        "A0MM",
+        "A080"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Edem",
+      "key": "Edem",
+      "name": "Anti-Mage",
+      "abilities": [
+        "A022",
+        "AEbl",
+        "A0KY",
+        "A2WE"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Eevi",
+      "key": "Eevi",
+      "name": "Soul Keeper",
+      "abilities": [
+        "A2KZ",
+        "A0H4",
+        "A1RI",
+        "A07Q"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Ekee",
+      "key": "Ekee",
+      "name": "Tormented Soul",
+      "abilities": [
+        "A06W",
+        "A20T",
+        "A06V",
+        "A21F"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Emns",
+      "key": "Emns",
+      "name": "Prophet",
+      "abilities": [
+        "A21E",
+        "A01O",
+        "AEfn",
+        "A1W8"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Emoo",
+      "key": "Emoo",
+      "name": "Enchantress",
+      "abilities": [
+        "A0DW",
+        "A0DX",
+        "A01B",
+        "A0DY"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Ewar",
+      "key": "Ewar",
+      "name": "Phantom Assassin",
+      "abilities": [
+        "A0YM",
+        "A0PL",
+        "A03P",
+        "A03Q"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H000",
+      "key": "H000",
+      "name": "Centaur Warchief",
+      "abilities": [
+        "A00S",
+        "A2ON",
+        "A00V",
+        "A2O6"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H001",
+      "key": "sven",
+      "name": "Rogue Knight",
+      "abilities": [
+        "A190",
+        "A01K",
+        "A2IS",
+        "A1WH"
+      ],
+      "status": "manual-scenarios-validated",
+      "releaseReady": false
+    },
+    {
+      "id": "H004",
+      "key": "H004",
+      "name": "Slayer",
+      "abilities": [
+        "A01F",
+        "A027",
+        "A18X",
+        "A01P"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H008",
+      "key": "H008",
+      "name": "Bristleback",
+      "abilities": [
+        "A0FW",
+        "A0GP",
+        "A0M3",
+        "A0FV"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00A",
+      "key": "H00A",
+      "name": "Holy Knight",
+      "abilities": [
+        "A0KM",
+        "A0LV",
+        "A28T",
+        "A0LT"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00D",
+      "key": "H00D",
+      "name": "Beastmaster",
+      "abilities": [
+        "A0O1",
+        "A0BD",
+        "A0OO",
+        "A0O2"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00H",
+      "key": "H00H",
+      "name": "Oblivion",
+      "abilities": [
+        "A0MT",
+        "A2TD",
+        "A09D",
+        "A0CC"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00I",
+      "key": "H00I",
+      "name": "Geomancer",
+      "abilities": [
+        "A0NB",
+        "A0N8",
+        "A0N7",
+        "A0MW"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00K",
+      "key": "H00K",
+      "name": "Goblin Techies",
+      "abilities": [
+        "A05J",
+        "A06H",
+        "A06B",
+        "A0AK"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00N",
+      "key": "H00N",
+      "name": "Dark Seer",
+      "abilities": [
+        "A0QE",
+        "A0QG",
+        "A0R7",
+        "A0QK"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00Q",
+      "key": "H00Q",
+      "name": "Sacred Warrior",
+      "abilities": [
+        "A0QP",
+        "A0QN",
+        "A0QQ",
+        "A0QR"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00R",
+      "key": "H00R",
+      "name": "Undying",
+      "abilities": [
+        "A15S",
+        "A0R5",
+        "A15V",
+        "A15J"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00S",
+      "key": "H00S",
+      "name": "Storm Spirit",
+      "abilities": [
+        "A14P",
+        "A14R",
+        "A0QW",
+        "A14O"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00T",
+      "key": "H00T",
+      "name": "Clockwerk Goblin",
+      "abilities": [
+        "A0Z4",
+        "A0Z5",
+        "A0Z6",
+        "A0Z8"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00U",
+      "key": "H00U",
+      "name": "Invoker",
+      "abilities": [
+        "A21W",
+        "A21X",
+        "A21V",
+        "A21Y"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H00V",
+      "key": "H00V",
+      "name": "Gorgon",
+      "abilities": [
+        "A1C0",
+        "A0G2",
+        "A0MP",
+        "A1AT"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H06S",
+      "key": "H06S",
+      "name": "Admiral",
+      "abilities": [
+        "A136",
+        "A13T",
+        "A11N",
+        "A11K"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H071",
+      "key": "H071",
+      "name": "Murloc Nightcrawler",
+      "abilities": [
+        "A1IM",
+        "A1J7",
+        "A1HR",
+        "A1IN"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "H0DO",
+      "key": "H0DO",
+      "name": "Skywrath Mage",
+      "abilities": [
+        "A2BE",
+        "A2IT",
+        "A2HN",
+        "A2BG"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "HC49",
+      "key": "HC49",
+      "name": "Naga Siren",
+      "abilities": [
+        "A063",
+        "A24D",
+        "A2KU",
+        "A07U"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "HC92",
+      "key": "HC92",
+      "name": "Stealth Assassin",
+      "abilities": [
+        "A0RG",
+        "A00J",
+        "A0DZ",
+        "A0K9"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Hamg",
+      "key": "Hamg",
+      "name": "Treant Protector",
+      "abilities": [
+        "A01Z",
+        "A26N",
+        "A2ML",
+        "A07Z"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Harf",
+      "key": "Harf",
+      "name": "Omniknight",
+      "abilities": [
+        "A08N",
+        "A08V",
+        "A06A",
+        "A0ER"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Hblm",
+      "key": "Hblm",
+      "name": "Keeper of the Light",
+      "abilities": [
+        "A085",
+        "A10X",
+        "A112",
+        "A2XQ"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Hjai",
+      "key": "Hjai",
+      "name": "Crystal Maiden",
+      "abilities": [
+        "A1E9",
+        "A04C",
+        "AHab",
+        "A03R"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Hlgr",
+      "key": "Hlgr",
+      "name": "Dragon Knight",
+      "abilities": [
+        "A03F",
+        "A2AI",
+        "A0CL",
+        "A03G"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Hmbr",
+      "key": "Hmbr",
+      "name": "Lord of Olympus",
+      "abilities": [
+        "A020",
+        "A2WQ",
+        "A0N5",
+        "A29G"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Hmkg",
+      "key": "Hmkg",
+      "name": "Ogre Magi",
+      "abilities": [
+        "A04W",
+        "A011",
+        "A083",
+        "A088"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Huth",
+      "key": "Huth",
+      "name": "Ursa Warrior",
+      "abilities": [
+        "A03Y",
+        "A1P9",
+        "A2X2",
+        "A0LC"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Hvsh",
+      "key": "Hvsh",
+      "name": "Bloodseeker",
+      "abilities": [
+        "A311",
+        "A2X9",
+        "A0I8",
+        "A0LH"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Hvwd",
+      "key": "Hvwd",
+      "name": "Vengeful Spirit",
+      "abilities": [
+        "A02A",
+        "A17O",
+        "ACac",
+        "A0IN"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N00B",
+      "key": "N00B",
+      "name": "Faerie Dragon",
+      "abilities": [
+        "A0S9",
+        "A0SC",
+        "A0SB",
+        "A0S8"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N00R",
+      "key": "N00R",
+      "name": "Pit Lord",
+      "abilities": [
+        "A01I",
+        "AIcd",
+        "A0RA",
+        "A0R0"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N016",
+      "key": "N016",
+      "name": "Troll Warlord",
+      "abilities": [
+        "A0BE",
+        "A21L",
+        "A0O0",
+        "A1EJ"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N01A",
+      "key": "N01A",
+      "name": "Silencer",
+      "abilities": [
+        "A14L",
+        "A0LZ",
+        "A2NT",
+        "A0L3"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N01I",
+      "key": "N01I",
+      "name": "Alchemist",
+      "abilities": [
+        "A0IL",
+        "A1NI",
+        "A0O3",
+        "ANcr"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N01O",
+      "key": "N01O",
+      "name": "Lone Druid",
+      "abilities": [
+        "A0A5",
+        "A1EF",
+        "A0A8",
+        "A0AG"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N01V",
+      "key": "N01V",
+      "name": "Priestess of the Moon",
+      "abilities": [
+        "A0KV",
+        "A0L8",
+        "A0LN",
+        "A0KU"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N01W",
+      "key": "N01W",
+      "name": "Shadow Priest",
+      "abilities": [
+        "A2X6",
+        "A10L",
+        "A0OR",
+        "A10Q"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N0EG",
+      "key": "N0EG",
+      "name": "Windrunner",
+      "abilities": [
+        "A12J",
+        "A12K",
+        "A14I",
+        "A12P"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N0HP",
+      "key": "N0HP",
+      "name": "Ancient Apparition",
+      "abilities": [
+        "A1MG",
+        "A1HS",
+        "A1HQ",
+        "A1MI"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N0M0",
+      "key": "N0M0",
+      "name": "Ember Spirit",
+      "abilities": [
+        "A2H3",
+        "A2H0",
+        "A2HS",
+        "A2JK"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N0M7",
+      "key": "N0M7",
+      "name": "Winter Wyvern",
+      "abilities": [
+        "A2NE",
+        "A2LA",
+        "A2LB",
+        "A0Z0"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N0MD",
+      "key": "N0MD",
+      "name": "Oracle",
+      "abilities": [
+        "A2QT",
+        "A2T5",
+        "A2SG",
+        "A2TF"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N0MK",
+      "key": "N0MK",
+      "name": "Arc Warden",
+      "abilities": [
+        "A2M1",
+        "A2LM",
+        "A2LL",
+        "A2M0"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "N0MU",
+      "key": "N0MU",
+      "name": "Earth Spirit",
+      "abilities": [
+        "A2UU",
+        "A2TJ",
+        "A2QI",
+        "A2TI"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "NC00",
+      "key": "skeletonKing",
+      "name": "Skeleton King",
+      "abilities": [
+        "AHtb",
+        "AUav",
+        "AOcr",
+        "A01Y"
+      ],
+      "status": "manual-scenarios-validated",
+      "releaseReady": false
+    },
+    {
+      "id": "Naka",
+      "key": "Naka",
+      "name": "Bounty Hunter",
+      "abilities": [
+        "A004",
+        "A1IQ",
+        "A07A",
+        "A0B4"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Nbbc",
+      "key": "Nbbc",
+      "name": "Juggernaut",
+      "abilities": [
+        "A05G",
+        "A047",
+        "A00K",
+        "A0M1"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Nbrn",
+      "key": "Nbrn",
+      "name": "Drow Ranger",
+      "abilities": [
+        "A026",
+        "A2WF",
+        "A2O2",
+        "A0VC"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Nfir",
+      "key": "Nfir",
+      "name": "Shadow Fiend",
+      "abilities": [
+        "A0EY",
+        "A0BR",
+        "A0FU",
+        "A29J"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Npbm",
+      "key": "Npbm",
+      "name": "Pandaren Brewmaster",
+      "abilities": [
+        "A06M",
+        "Acdh",
+        "A0MX",
+        "A0MQ"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Ntin",
+      "key": "Ntin",
+      "name": "Tinker",
+      "abilities": [
+        "A049",
+        "A05E",
+        "A0BQ",
+        "A065"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "O00J",
+      "key": "O00J",
+      "name": "Spiritbreaker",
+      "abilities": [
+        "A1P8",
+        "A30F",
+        "A0G5",
+        "A0G4"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "O00P",
+      "key": "O00P",
+      "name": "Morphling",
+      "abilities": [
+        "A0FN",
+        "A0G6",
+        "A0KX",
+        "A0G8"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "O015",
+      "key": "O015",
+      "name": "Tauren Chieftain",
+      "abilities": [
+        "A1AA",
+        "A1A8",
+        "A1CD",
+        "A1A1"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "O016",
+      "key": "O016",
+      "name": "Batrider",
+      "abilities": [
+        "A1EL",
+        "A19V",
+        "A19Z",
+        "A19O"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "O01F",
+      "key": "O01F",
+      "name": "Guardian Wisp",
+      "abilities": [
+        "A1TA",
+        "A1T8",
+        "A28Q",
+        "A1TB"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Ofar",
+      "key": "Ofar",
+      "name": "Tidehunter",
+      "abilities": [
+        "A046",
+        "A04E",
+        "A226",
+        "A29I"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Ogrh",
+      "key": "Ogrh",
+      "name": "Phantom Lancer",
+      "abilities": [
+        "A10D",
+        "A30C",
+        "A0YK",
+        "A0DB"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Opgh",
+      "key": "Opgh",
+      "name": "Axe",
+      "abilities": [
+        "A0I6",
+        "A0S1",
+        "A0C6",
+        "A0E2"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Orkn",
+      "key": "Orkn",
+      "name": "Shadow Shaman",
+      "abilities": [
+        "A010",
+        "A0RX",
+        "A00P",
+        "A00H"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Oshd",
+      "key": "Oshd",
+      "name": "Bane Elemental",
+      "abilities": [
+        "A2OI",
+        "A0GK",
+        "A04Y",
+        "A02Q"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Otch",
+      "key": "Otch",
+      "name": "Earthshaker",
+      "abilities": [
+        "A0SK",
+        "A0DL",
+        "A0DJ",
+        "A0DH"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "U000",
+      "key": "U000",
+      "name": "Nerubian Assassin",
+      "abilities": [
+        "A0X7",
+        "A1H5",
+        "A2KO",
+        "A09U"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "U006",
+      "key": "U006",
+      "name": "Broodmother",
+      "abilities": [
+        "A0BH",
+        "A2ZS",
+        "A0BK",
+        "A0WQ"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "U008",
+      "key": "U008",
+      "name": "Lycanthrope",
+      "abilities": [
+        "A03D",
+        "A0ZF",
+        "A03E",
+        "A093"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "U00A",
+      "key": "U00A",
+      "name": "Chaos Knight",
+      "abilities": [
+        "A055",
+        "A0RW",
+        "A03N",
+        "A03O"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "U00C",
+      "key": "U00C",
+      "name": "Lifestealer",
+      "abilities": [
+        "A2TT",
+        "A0SS",
+        "A194",
+        "A0SW"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "U00E",
+      "key": "U00E",
+      "name": "Necrolyte",
+      "abilities": [
+        "A05V",
+        "A01N",
+        "A060",
+        "A067"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "U00F",
+      "key": "U00F",
+      "name": "Butcher",
+      "abilities": [
+        "A06I",
+        "A06K",
+        "A06D",
+        "A0FL"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "U00K",
+      "key": "U00K",
+      "name": "Sand King",
+      "abilities": [
+        "A06O",
+        "A0H0",
+        "A0FA",
+        "A06R"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "U00P",
+      "key": "U00P",
+      "name": "Obsidian Destroyer",
+      "abilities": [
+        "A0OI",
+        "A0OJ",
+        "A0IF",
+        "A0OK"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "UC01",
+      "key": "UC01",
+      "name": "Queen of Pain",
+      "abilities": [
+        "A0Q7",
+        "A0ME",
+        "A04A",
+        "A306"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "UC11",
+      "key": "UC11",
+      "name": "Magnataur",
+      "abilities": [
+        "A02S",
+        "A037",
+        "A1RD",
+        "A29L"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "UC18",
+      "key": "UC18",
+      "name": "Demon Witch",
+      "abilities": [
+        "A0X5",
+        "A0MN",
+        "A02N",
+        "A095"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "UC42",
+      "key": "UC42",
+      "name": "Doom Bringer",
+      "abilities": [
+        "A10R",
+        "A1OP",
+        "A094",
+        "A0MU"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "UC60",
+      "key": "UC60",
+      "name": "Necro'lic",
+      "abilities": [
+        "A08X",
+        "A1NA",
+        "A0VX",
+        "A1NE"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "UC76",
+      "key": "UC76",
+      "name": "Death Prophet",
+      "abilities": [
+        "A02M",
+        "A0P6",
+        "A02C",
+        "A073"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "UC91",
+      "key": "UC91",
+      "name": "Slithereen Guard",
+      "abilities": [
+        "A05C",
+        "A29K",
+        "A0JJ",
+        "A034"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Ubal",
+      "key": "Ubal",
+      "name": "Nerubian Weaver",
+      "abilities": [
+        "A1QW",
+        "A0CA",
+        "A0CG",
+        "A0CT"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Ucrl",
+      "key": "Ucrl",
+      "name": "Stone Giant",
+      "abilities": [
+        "A0LL",
+        "A0BZ",
+        "A19Q",
+        "A0CY"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Udea",
+      "key": "Udea",
+      "name": "Lord of Avernus",
+      "abilities": [
+        "A0I3",
+        "A0MF",
+        "A0MG",
+        "A0NS"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Udre",
+      "key": "Udre",
+      "name": "Night Stalker",
+      "abilities": [
+        "A02H",
+        "A08E",
+        "A086",
+        "A03K"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Uktl",
+      "key": "Uktl",
+      "name": "Enigma",
+      "abilities": [
+        "A0I7",
+        "A180",
+        "A0B1",
+        "A1BX"
+      ],
+      "status": "source-definition-only",
+      "releaseReady": false
+    },
+    {
+      "id": "Ulic",
+      "key": "lich",
+      "name": "Lich",
+      "abilities": [
+        "A07F",
+        "A08R",
+        "A053",
+        "A05T"
+      ],
+      "status": "manual-scenarios-validated",
+      "releaseReady": false
+    },
+    {
+      "id": "Usyl",
+      "key": "sniper",
+      "name": "Dwarven Sniper",
+      "abilities": [
+        "A2ZO",
+        "A03S",
+        "A03U",
+        "A04P"
+      ],
+      "status": "manual-scenarios-validated",
+      "releaseReady": false
+    }
+  ]
+}

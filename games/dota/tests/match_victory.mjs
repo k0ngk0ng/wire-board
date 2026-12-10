@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { DotaMatch,ruleVersion } from "../shared/match.mjs";
 import { computerOrder } from "../shared/opponent.mjs";
 import { encodeOperation, decodeOperation } from "../shared/movement.mjs";
+import {heroes}from "../shared/combat-rules.mjs";
 
 const root = new URL("../../../.local/dota/", import.meta.url);
 const read = async (name) =>
@@ -15,7 +16,9 @@ const grid = new Uint8Array(
   ),
 );
 const match = new DotaMatch(grid, data, "solo");
-const output = new URL("validation/match/", root);
+const key=process.argv[2]??"sven";
+assert(heroes.includes(key)&&data.heroes[key]);
+const output = new URL("validation/match/"+(key==="sven"?"":key+"/"), root);
 await mkdir(output, { recursive: true });
 const orders = [];
 function send(op) {
@@ -27,7 +30,7 @@ function send(op) {
   assert(match.apply(decodeOperation(input)));
   orders.push(Buffer.from(input));
 }
-send({ type: "pick", arg: 0, actor: 0 });
+send({ type: "pick", arg: heroes.indexOf(key), actor: 0 });
 const buildings = [],
   counts = {};
 let last = 0;

@@ -1,4 +1,5 @@
-import { distance, fixed } from "./navigation.mjs";
+import {distance,fixed}from "./navigation.mjs";
+import {heroKit}from "./hero-kits/registry.mjs";
 import { spawn, teams, worldPoint, shopInReach } from "./combat-rules.mjs";
 
 export function computerOrder(match, actor) {
@@ -14,9 +15,10 @@ export function computerOrder(match, actor) {
   if (hero.points) {
     for (const slot of [3, 0, 1, 2]) {
       const rank = hero.skills[slot];
+      const ability=match.data.abilities[match.data.heroes[hero.key].abilities[slot]];
       if (
-        rank < (slot === 3 ? 3 : 4) &&
-        hero.level >= (slot === 3 ? [6, 11, 16][rank] : 1 + rank * 2)
+        rank < ability.levels.length &&
+        hero.level >= ability.minHeroLevel+rank*ability.levelSkip
       )
         return op("learn", { arg: slot });
     }
@@ -76,36 +78,8 @@ export function computerOrder(match, actor) {
     enemies.find((u) => u.kind === "creep") ??
     enemies[0];
   if (target) {
-    if (hero.key === "sven") {
-      if (
-        target.kind !== "structure" &&
-        match.canCast(hero, 0, target) &&
-        distance(hero, target) <= match.rank(hero, 0).castRange
-      )
-        return op("cast", { target: target.id });
-      if (distance(hero, target) < 550 && match.canCast(hero, 3))
-        return op("cast", { arg: 3 });
-      if (match.canCast(hero, 2) && distance(hero, target) < 700)
-        return op("cast", { arg: 2 });
-    } else {
-      if (
-        target.kind === "hero" &&
-        match.canCast(hero, 3, target) &&
-        (target.hp < 50000 || distance(hero, target) > 750)
-      )
-        return op("cast", { arg: 3, target: target.id });
-      if (
-        target.kind !== "structure" &&
-        match.canCast(hero, 0) &&
-        !match.zones.some(
-          (z) => z.source === hero.id && distance(z, target) < 450,
-        )
-      )
-        return op("groundCast", {
-          x: Math.round(target.x / fixed),
-          y: Math.round(target.y / fixed),
-        });
-    }
+    const spell=heroKit(hero.key)?.aiOrder?.(match,hero,target);
+    if(spell)return spell;
     if (hero.order?.type === "attack" && hero.order.target === target.id)
       return null;
     return op("attack", { target: target.id });

@@ -1,0 +1,34 @@
+export class MissFeedback{
+ constructor(root,world,definition){this.root=root;this.world=world;this.definition=definition;this.tags=[];}
+
+ event(event,match){
+  const unit=match.units?.get(event.target??event.source);
+  const data=event.kind==="skillText"?{...event,color:[Math.floor(255*(100-Math.min(100,event.colorPercent[3]))/100),...event.colorPercent.slice(0,3).map(value=>Math.floor(255*Math.max(0,Math.min(100,value))/100))],heightOffset:0}:this.definition;
+  const element=document.createElement("span"),color=data.color;
+  element.className="dota-miss-text";element.textContent=event.text??data.label;
+  element.style.color="rgb("+color.slice(1).join(",")+")";
+  this.root.append(element);
+  this.tags.push({element,data,frame:event.frame,round:match.round,x:event.x??unit.x/256,y:event.y??unit.y/256});
+  if(this.tags.length>64)this.tags.shift().element.remove();
+ }
+
+ update(match){
+  const height=this.world.canvas.clientHeight;
+  this.tags=this.tags.filter(tag=>{
+   const data=tag.data;
+   const age=Math.max(0,(match.frame-tag.frame)*50);
+   if(tag.round!==match.round||age>=data.lifetimeMs){tag.element.remove();return false;}
+   const position=this.world.project(tag,data.heightOffset),seconds=age/1000;
+   const x=position[0]+data.velocityThousandths[0]*this.world.canvas.clientWidth*seconds/1000;
+   const y=position[1]-data.velocityThousandths[1]*height*seconds/1000;
+   tag.element.hidden=x<0||y<0||x>this.world.canvas.clientWidth||y>height*.72;
+   tag.element.style.left=x+"px";tag.element.style.top=y+"px";
+   tag.element.style.fontSize=data.heightThousandths*height/1000+"px";
+   tag.element.style.opacity=String(data.color[0]/255*(age<=data.fadeStartMs?1:(data.lifetimeMs-age)/(data.lifetimeMs-data.fadeStartMs)));
+   return true;
+  });
+ }
+
+ clear(){for(const tag of this.tags)tag.element.remove();this.tags=[];}
+ inspect(){return this.tags.map(tag=>({text:tag.element.textContent,color:getComputedStyle(tag.element).color,opacityThousandths:Math.round(Number(tag.element.style.opacity)*1000),hidden:tag.element.hidden}));}
+}

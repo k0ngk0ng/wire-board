@@ -1,20 +1,20 @@
 {
   "status": "partial",
-  "scope": "Original-data interaction, rooted buildings, shadows, terrain-aware fog and timed stun; current two-seat platform gameplay",
+  "scope": "Current four-hero two-seat development preview; native assets, interaction, shadows, terrain-aware fog and timed stun, with five-kit candidate work continuing",
   "branch": "feat/dota",
   "url": "http://172.27.0.201:43929/",
   "cdn": "http://172.27.0.201:43930/bga/dota/",
-  "ruleVersion": "6.83d-match-5",
+  "ruleVersion": "6.83d-match-7",
   "release": {
-    "manifestSHA256": "e1c7199c1e392eac6862d383eb3f0b8111f26c44dd68a105c8dd87d729daa26e",
+    "manifestSHA256": "c1f79eb1064cc1c124029241dc69b0d96a97575b76eff8f5c5885ef60ad7c36f",
     "runtime": {
       "js": {
-        "file": "9ded5e71721a5ef0cc2f7ca81307dbf30339d82ce42d3d155a9a3757cf66c366.js",
-        "sha256": "9ded5e71721a5ef0cc2f7ca81307dbf30339d82ce42d3d155a9a3757cf66c366",
-        "bytes": 897300,
+        "file": "cc9fa8796de732ccfc87a6dc41808b1a2a0ac01a4875bcaf437786acfb435e8e.js",
+        "sha256": "cc9fa8796de732ccfc87a6dc41808b1a2a0ac01a4875bcaf437786acfb435e8e",
+        "bytes": 931294,
         "mime": "text/javascript",
-        "url": "http://172.27.0.201:43930/bga/dota/9ded5e71721a5ef0cc2f7ca81307dbf30339d82ce42d3d155a9a3757cf66c366.js",
-        "integrity": "sha256-ne1ecXIaXvDML3yoEwfb8wM52CzkLT0VWpo3V89mw2Y="
+        "url": "http://172.27.0.201:43930/bga/dota/cc9fa8796de732ccfc87a6dc41808b1a2a0ac01a4875bcaf437786acfb435e8e.js",
+        "integrity": "sha256-zJ+oeW3nMsz8h6bcQYCLGioKwBpIdbyvQ3eGrPtDXo4="
       },
       "bootstrap": {
         "file": "dd1731fa25af3d41305ffacee25d31234bbdb4a4ea0b2a864676f185e7f392fd.js",
@@ -25,20 +25,20 @@
         "integrity": "sha256-3Rcx+iWvPUEwX/rO4l0xI0u9tKTqCyqGRnbxhefzkv0="
       },
       "css": {
-        "file": "c6ceeeca00997831e1a5c3a880322806b5e3ae883ed1eac21c6ca26b2f28f9e5.css",
-        "sha256": "c6ceeeca00997831e1a5c3a880322806b5e3ae883ed1eac21c6ca26b2f28f9e5",
-        "bytes": 4468,
+        "file": "24c0f2d6941fb7e1b25ba0d59204775a5bbd257ac5632c338f2b8bc5c919645d.css",
+        "sha256": "24c0f2d6941fb7e1b25ba0d59204775a5bbd257ac5632c338f2b8bc5c919645d",
+        "bytes": 4718,
         "mime": "text/css",
-        "url": "http://172.27.0.201:43930/bga/dota/c6ceeeca00997831e1a5c3a880322806b5e3ae883ed1eac21c6ca26b2f28f9e5.css",
-        "integrity": "sha256-xs7uygCZeDHhpcOogDIoBrXjrog+0erCHGyiay8o+eU="
+        "url": "http://172.27.0.201:43930/bga/dota/24c0f2d6941fb7e1b25ba0d59204775a5bbd257ac5632c338f2b8bc5c919645d.css",
+        "integrity": "sha256-JMDy1pQft+GyW6DVkgR3Wlu9JXrFYywzjyuLxckZZF0="
       }
     },
-    "packs": 17,
-    "coldPackBytes": 22233441
+    "packs": 22,
+    "coldPackBytes": 32636763
   },
   "heroRelease": {
     "requiredHeroes": 112,
-    "currentSelectableHeroes": 2,
+    "currentSelectableHeroes": 4,
     "catalogAbilities": 448,
     "compiledFunctions": 5599,
     "requiredNatives": 558,
@@ -57,7 +57,9 @@
       },
       "roomIntegrated": false,
       "runtimeReady": false
-    }
+    },
+    "manualCandidateKits": 5,
+    "progress": "games/dota/research/hero-progress.json"
   },
   "vision": {
     "mapFlags": 89208,
@@ -69,113 +71,165 @@
   "evidence": {
     "controls": {
       "path": ".local/dota/validation/controls/live-browser.json",
-      "sha256": "498e974771207d2f13ba34ba89576f13ff9669e9605ea4a4aa78ed70c21cbfbd",
-      "passed": true
+      "sha256": "0180b5f50fd5e1f3cc8fdbec86355da22d2a3bba3a88f83f892858bc3fc4861d",
+      "passed": true,
+      "available": true
     },
     "shadows": {
       "path": ".local/dota/validation/shadows/browser.json",
       "sha256": "65910177071b3a2c28f9f7ac0b715cedde75901921a93300c0763ddde0271de3",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "visionSource": {
       "path": ".local/dota/validation/vision/source.json",
       "sha256": "3af28f1271871a022f32f8c384d3888a9593b3395bc0b9a0dcfac303f2bcf1ba",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "visionRules": {
       "path": ".local/dota/validation/vision/rules.json",
       "sha256": "cb7da7fc07c49fe691e31d00c407092bc5b3487c6b8b156085e79b2f59cd3857",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "visionRendering": {
       "path": ".local/dota/validation/vision/browser.json",
       "sha256": "044bde4428663cc06f9870b2b910d5ddb63b210e4e763c8d3e1350c64f168cce",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "stunSource": {
       "path": ".local/dota/validation/stun/source.json",
       "sha256": "5ff6e56581843b43c2eeb4d183fba359b9e8ae07b5efc30d299ceda6adb2a4b0",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "stunRules": {
       "path": ".local/dota/validation/stun/rules.json",
       "sha256": "b65955def47b838783fa8cda09581396f62ab32ac74fa8a1dd0e663c1ace6db3",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "stunRendering": {
       "path": ".local/dota/validation/stun/browser.json",
       "sha256": "cd54195c6fca9e999272b499abf0b0637b73ffd214a4b1ae711097b5e2e7a852",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "inventory": {
       "path": ".local/dota/validation/economy/inventory-match.json",
       "sha256": "3c26c362e7fc9206a77bcd3df04603db4a477f208456df057aac293de0b014ec",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "economy": {
       "path": ".local/dota/validation/economy/match.json",
       "sha256": "ddc7e7acf6cc601936dca5c08316e66acd14843de3227493bf6fc0b81f2fa099",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "acceleratedMatch": {
       "path": ".local/dota/validation/match/victory.json",
-      "sha256": "efaaac4cb5d1be828011db8293dca7c2ba0a34a8cff3f7ec589d609496e0442a",
-      "passed": true
+      "sha256": "f8d644024fd30b599a9e28f217d20cf7ca273c6e3b62e7a7c18277f5643d6067",
+      "passed": true,
+      "available": true
     },
     "platformBrowser": {
       "path": ".local/dota/validation/platform/browser/result.json",
-      "sha256": "69214c6935bcdc7fa54bef8ed3999a8912412f98bc341cae9caa8e129c587d5c",
-      "passed": true
+      "sha256": "e81c1ac5bc611829bfa30815547421dfe15dcc4af3f58cd8647adf6c497ceea7",
+      "passed": true,
+      "available": true
     },
     "platformTouch": {
       "path": ".local/dota/validation/platform/touch/result.json",
       "sha256": "cd62b830879130cc3889628e40d722d399d4c44ac95135ba675815eac3320f8e",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "packedBrowser": {
       "path": ".local/dota/validation/packed-browser/result.json",
       "sha256": "d6114033c45c99f669613d2ae97a41cbbf7eca1bbce95cb9c0abf2d6e15b744a",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "cdnPublisher": {
       "path": ".local/dota/validation/cdn/result.json",
       "sha256": "36eb2c0f8decbed2e9ef7e3d72949dac9411a1964e3a77dd6165330b7e1bbe68",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "workerMetadata": {
       "path": ".local/dota/validation/cdn/worker/result.json",
       "sha256": "3573628bb885bda1e2941cbee1ce27691a608eb05f20c986dc6667c6d250ff65",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "lint": {
       "path": ".local/dota/validation/stun/lint.json",
       "sha256": "1ed99bcbc82e35be4cf178ca6b4c5b5250afded51bbb1713255533f0d978a39b",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "lintCases": {
       "path": ".local/dota/validation/stun/lint-cases.json",
       "sha256": "8b0c87f70865705cdb89109806156bd6c4fedfa223651c1cac17e9b358161761",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "jass": {
       "path": ".local/dota/validation/jass/result.json",
       "sha256": "5f44a04a7107ddfee11b9f69f74bd6c5e0f659bcd78df4275c4e5c39a8835001",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "jassWorld": {
       "path": ".local/dota/validation/jass-world/acceptance.json",
       "sha256": "234b495ebdf52970665dc253515e9162be413ee4c6d5983c3e7e05a824d53f95",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "liveRelease": {
       "path": ".local/dota/validation/stun/live-release.json",
       "sha256": "139e407ebab7a9e67522ff5d243857dfa022a42569460227cf3baaa2349f5bc3",
-      "passed": true
+      "passed": true,
+      "available": true
     },
     "workspaceLocalPaths": {
       "path": ".local/dota/validation/stun/local-paths.json",
       "sha256": "268560c6f5daa50b16307da8f1f43d6941cb6b3dfe832acd354c078c67223cda",
-      "passed": false
+      "passed": false,
+      "available": true
+    },
+    "hud": {
+      "path": ".local/dota/validation/hud/result.json",
+      "sha256": "6e53654ca1f6348fd9d9c0bcdbf97856aef93aa0c782697d3a96b7bb42293bde",
+      "passed": true,
+      "available": true
+    },
+    "rootedTowers": {
+      "path": ".local/dota/validation/towers/acceptance.json",
+      "sha256": "2044d86a50782cdd392ef008b0e481ce158e09aabe811e59e80fccb7f0a165e1",
+      "passed": true,
+      "available": true
+    },
+    "uphill": {
+      "path": ".local/dota/validation/uphill/rules.json",
+      "sha256": "453a3bc3c065d8bd05827a3fc9c2c73921bdf87b2b1e46d63fab1096ba81c7cf",
+      "passed": true,
+      "available": true
+    },
+    "heroRuntime": {
+      "path": ".local/dota/validation/hero-kits/runtime.json",
+      "sha256": "9066983a1beb533630082e6e7924dc5d3bd2dae8c319f2e14e76120458534837",
+      "passed": true,
+      "available": true
+    },
+    "lunaBrowser": {
+      "path": ".local/dota/validation/luna/browser/result.json",
+      "sha256": "340bb8f624b617bd0f5fb8c651e679f9e56f734f3dbf39c9eb53d0798bcd3b10",
+      "passed": true,
+      "available": true
     }
   },
   "releasePending": [

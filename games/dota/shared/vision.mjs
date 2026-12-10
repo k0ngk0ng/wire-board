@@ -118,7 +118,7 @@ export class DotaVision {
    if(source.team<0||source.team>1||source.hp<=0)continue;
    this.reveal(this.visible[source.team],source,match.sight(source),match.blueprint(source).movementType==="fly",this.explored[source.team]);
   }
-  for(const reveal of match.reveals)if(reveal.until>match.frame)this.reveal(this.visible[reveal.team],reveal,reveal.radius,true,this.explored[reveal.team]);
+  for(const reveal of match.reveals)if(reveal.until>match.frame&&(reveal.from??0)<=match.frame)this.reveal(this.visible[reveal.team],reveal,reveal.radius,reveal.fly??true,this.explored[reveal.team]);
  }
 
  canSee(source,target,radius,flying=false){

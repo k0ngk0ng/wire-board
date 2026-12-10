@@ -131,7 +131,7 @@ class CombatData:
         return data
 
     def function(self, name):
-        match = re.search(r'(?m)^function ' + re.escape(name) + r' [\s\S]*?^endfunction$', self.jass)
+        match = re.search(r'(?m)^(?:constant )?function ' + re.escape(name) + r' [\s\S]*?^endfunction$', self.jass)
         if not match:
             raise ValueError('Missing source function ' + name)
         body = match[0]
@@ -140,7 +140,7 @@ class CombatData:
 
     def resource(self, path):
         path = clean(path)
-        if not path or path == '_' or not path.isascii():
+        if not path or path.lower() in ['_', '.mdl', '.mdx', 'none'] or not path.isascii():
             return None
         if path.lower().endswith(('.mdl', '.mdx')):
             path = model_path(path)
@@ -164,26 +164,35 @@ class CombatData:
             shadow = None
         display = self.strings.get(ident, {})
         functions = self.func.get(ident, {})
-        dice, sides = int(attack.get('dice1', 0)), int(attack.get('sides1', 0))
-        damage = int(attack.get('dmgplus1', 0))
+        roots = [self.tables['AbilityData'][ability] for ability in self.tables['UnitAbilities'].get(ident, {}).get('abilList', '').split(',') if self.tables['AbilityData'].get(ability, {}).get('code') == 'Aroo']
+        enabled_weapons = int(roots[0].get('DataA1', attack.get('weapsOn', 1))) if roots else int(attack.get('weapsOn', 1))
+        weapon_index = 2 if enabled_weapons == 2 else 1
+        weapon_suffix = str(weapon_index)
+        dice, sides = int(attack.get('dice' + weapon_suffix, 0)), int(attack.get('sides' + weapon_suffix, 0))
+        damage = int(attack.get('dmgplus' + weapon_suffix, 0))
         level = int(balance.get('level', 1))
         experience = [0, 25, 41, 62, 88, 119, 155][level] if level <= 6 else integer(Decimal('2.5') * level * level + Decimal('8.5') * level + 14)
         model = self.resource(model_path(graphics['file']))
         icon = self.resource(functions.get('Art', ''))
         projectiles = [self.resource(path) for path in functions.get('Missileart', '').split(',') if path]
-        missile = projectiles[0] if projectiles else None
-        weapon_visual = {'launchX': integer(attack.get('launchX', 0)), 'launchY': integer(attack.get('launchY', 0)), 'launchZ': integer(attack.get('launchZ', 0)), 'impactZ': integer(attack.get('impactZ', 0)), 'arcBasisPoints': integer(functions.get('Missilearc', '0').split(',')[0], 10000), 'scale': graphics.get('modelScale', '1') if graphics.get('scaleBull') == '1' else '1'}
+        missile = projectiles[min(weapon_index - 1, len(projectiles) - 1)] if projectiles else None
+        arcs = functions.get('Missilearc', '0').split(',')
+        speeds = str(functions.get('Missilespeed', 0)).split(',')
+        weapon_visual = {'launchX': integer(attack.get('launchX', 0)), 'launchY': integer(attack.get('launchY', 0)), 'launchZ': integer(attack.get('launchZ', 0)), 'impactZ': integer(attack.get('impactZ', 0)), 'arcBasisPoints': integer(arcs[min(weapon_index - 1, len(arcs) - 1)], 10000), 'scale': graphics.get('modelScale', '1') if graphics.get('scaleBull') == '1' else '1'}
         return {
             'id': ident, 'name': clean(display.get('Name', graphics.get('name', ident))),
-            'hp': int(balance.get('HP', 0)), 'range': int(attack.get('rangeN1', 0)),
+            'hp': int(balance.get('HP', 0)), 'range': int(attack.get('rangeN' + weapon_suffix, 0)),
             'moveSpeed': int(balance.get('spd', 0)), 'armor': integer(balance.get('def', 0)),
             'armorHundredths': integer(balance.get('def', 0), 100), 'armorType': balance.get('defType', 'none'),
             'collision': int(balance.get('collision', 0)), 'experience': experience,
             'attackMin': damage + dice, 'attackMax': damage + dice * sides,
             'attackDice': {'base': damage, 'count': dice, 'sides': sides},
-            'attackTimeMs': integer(attack.get('cool1', 0), 1000),
-            'attackPointMs': integer(attack.get('dmgpt1', 0), 1000), 'attackType': attack.get('atkType1', 'normal'), 'weaponVisual': weapon_visual,
-            'attackProjectileSpeed': int(str(functions.get('Missilespeed', 0)).split(',')[0]), 'projectile': missile, 'projectileVariants': projectiles,
+            'attackTimeMs': integer(attack.get('cool' + weapon_suffix, 0), 1000),
+            'attackPointMs': integer(attack.get('dmgpt' + weapon_suffix, 0), 1000), 'attackType': attack.get('atkType' + weapon_suffix, 'normal'), 'weaponVisual': weapon_visual,
+            'weaponIndex': weapon_index, 'weaponType': attack.get('weapTp' + weapon_suffix, ''), 'targetTypes': [value for value in self.tables['UnitData'].get(ident, {}).get('targType', '').lower().split(',') if value and value != '_'],
+            'unitTypes': [value for value in balance.get('type', '').lower().split(',') if value and value != '_'],
+            'rootedTurning': bool(int(roots[0].get('DataC1', 0))) if roots else False,
+            'attackProjectileSpeed': int(speeds[min(weapon_index - 1, len(speeds) - 1)]), 'projectile': missile, 'projectileVariants': projectiles,
             'bountyMin': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)),
             'bountyMax': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)) * int(balance.get('bountysides', 0)),
             'model': model, 'modelScale': str(graphics.get('modelScale', '1')), 'icon': icon,
@@ -399,16 +408,23 @@ class CombatData:
             for name in ability.get('scriptFunctions', []):
                 self.function(name)
         heroes = {}
+        from hero_data import build_hero
         for name, ident in HEROES.items():
-            hero = {**original['heroes'][name], **self.unit(ident)}
-            hero.update({'abilities': SKILLS[name], 'tavern': 'n01B' if name == 'sven' else 'n01N', 'button': list(map(int, self.func[ident]['Buttonpos'].split(',')))})
-            hero['portrait'] = self.resource(hero['model'][:-4] + '_portrait.mdx') if self.store.contains(hero['model'][:-4] + '_portrait.mdx') else hero['model']
-            hero['armorBaseHundredths'] = integer(self.tables['UnitBalance'][ident].get('def', 0), 100) + integer(self.misc['AgiDefenseBase'], 100)
-            hero['armorPerAgilityHundredths'] = integer(self.misc['AgiDefenseBonus'], 100)
-            hero['armorHundredths'] = hero['armorBaseHundredths'] + hero['attributesLevel1']['AGI'] * hero['armorPerAgilityHundredths']
-            hero['armor'] = hero['armorHundredths'] / 100
-            hero['attackMin'], hero['attackMax'] = original['heroes'][name]['level1RawAttackRange']
+            specification = {'key': name, 'id': ident, 'abilities': SKILLS[name], 'tavern': 'n01B' if name == 'sven' else 'n01N', 'button': list(map(int, self.func[ident]['Buttonpos'].split(',')))}
+            hero = {**original['heroes'][name], **build_hero(self, specification)}
             heroes[name] = hero
+        from skeleton_king_data import build_skeleton_king
+        skeleton_king = build_skeleton_king(self)
+        heroes['skeletonKing'] = build_hero(self, skeleton_king['heroSpec'])
+        abilities.update(skeleton_king['abilities'])
+        from lich_data import build_lich
+        lich = build_lich(self)
+        heroes['lich'] = build_hero(self, lich['heroSpec'])
+        abilities.update(lich['abilities'])
+        from luna_data import build_luna
+        luna = build_luna(self)
+        heroes['luna'] = build_hero(self, luna['heroSpec'])
+        abilities.update(luna['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -486,6 +502,15 @@ class CombatData:
         data['statuses'] = statuses
         from vision_data import build_vision
         data['vision'] = build_vision(self)
+        from attack_data import build_attack_rules
+        data['attackRules'] = build_attack_rules(self)
+        data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna)]}
+        from model_sound_data import build_model_sounds
+        model_sounds = build_model_sounds(self)
+        data['modelSounds'] = model_sounds['events']
+        data['sounds'].update(model_sounds['sounds'])
+        data['source']['sounds'].update({record['key']: {**record, 'file': model_sounds['sounds'][record['key']][0]} for record in model_sounds['events'].values() if record['available']})
+        data['resources'] = sorted(self.resources)
         return data
 
 

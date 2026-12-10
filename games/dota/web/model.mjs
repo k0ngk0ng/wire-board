@@ -94,6 +94,7 @@ export class NativeModels {
     this.textures = new Map();
     this.staticPoses = new Map();
     this.staticBatches = new Map();
+    this.animatedBuildings = [];
     this.animationTime = 0;
   }
 
@@ -229,6 +230,18 @@ export class NativeModels {
   createStatic(path, team = 0, overrides = {}, tint, properties=[]) {
     const source = this.load(path);
     if (!source) return null;
+    if(properties.includes("alternate")){
+      const instance=new NativeInstance(this,source,team,overrides);
+      instance.alternate=true;instance.nativeBuilding=true;instance.nativeAnimationProperties=[...properties];
+      instance.sequence(/^stand\b/i);instance.updateAnimation(0);
+      instance.nativeBounds=new THREE.Box3();
+      const point=new THREE.Vector3();
+      for(const binding of instance.bindings)if(binding.mesh.visible)for(let vertex=0;vertex<binding.mesh.geometry.attributes.position.count;vertex++)instance.nativeBounds.expandByPoint(binding.mesh.getVertexPosition(vertex,point));
+      if(instance.nativeBounds.isEmpty())instance.nativeBounds.set(new THREE.Vector3().fromArray(source.model.extent.min),new THREE.Vector3().fromArray(source.model.extent.max));
+      instance.nativeTint=tint?new THREE.Color(tint[0]/255,tint[1]/255,tint[2]/255):null;
+      instance.nativeAlpha=(tint?.[3]??255)/255;
+      this.animatedBuildings.push(instance);return instance;
+    }
     const poseKey=source.path+":"+[...properties].sort().join(",");
     let pose = this.staticPoses.get(poseKey);
     if (!pose) {
@@ -272,9 +285,15 @@ export class NativeModels {
 
   attachStatic(scene) {
     for (const batch of this.staticBatches.values()) batch.attach(scene);
+    for(const instance of this.animatedBuildings){
+      scene.add(instance);instance.updateMatrixWorld(true);
+      instance.nativeSphere=instance.nativeBounds.getBoundingSphere(new THREE.Sphere()).applyMatrix4(instance.matrixWorld);instance.nativeSphere.radius+=40;
+    }
   }
 
   inspectStatic(path) {
+    const buildings=this.animatedBuildings.filter(instance=>instance.source.path===resourcePath(path));
+    if(buildings.length)return {sequence:buildings[0].source.model.sequences[buildings[0].sequenceIndex]?.name,visibleInstances:buildings.filter(instance=>instance.visible&&instance.bindings.some(binding=>binding.mesh.visible)).length,visibleGeosets:[...new Set(buildings.filter(instance=>instance.visible).flatMap(instance=>instance.bindings.filter(binding=>binding.mesh.visible).map(binding=>binding.geosetIndex)))]};
     const pose = [...this.staticPoses.values()].find(p=>p.source.path===resourcePath(path));
     if (!pose) return null;
     let visibleInstances = 0;
@@ -315,6 +334,11 @@ export class NativeModels {
         pose.updated = this.animationTime;
       }
       batch.updateMaterials();
+    }
+    for(const instance of this.animatedBuildings){
+      const inView=instance.visible&&frustum.intersectsSphere(instance.nativeSphere);
+      if(inView){instance.updateAnimation(elapsed,camera);visible++;}
+      else{instance.elapsed+=elapsed;for(const binding of instance.bindings)binding.mesh.visible=false;}
     }
     counters.visibleStatic = visible;
     counters.staticBatches = this.staticBatches.size;
@@ -521,6 +545,7 @@ export class NativeInstance extends THREE.Group {
         );
       }
       binding.mesh.material.opacity = alpha * geosetAlpha;
+      if(this.nativeBuilding)binding.mesh.material.opacity*=this.nativeAlpha??1;
       binding.mesh.visible = Math.round(alpha * geosetAlpha * 10000) > 0;
       if (binding.geoset) {
         const color = track(
@@ -533,7 +558,8 @@ export class NativeInstance extends THREE.Group {
           sequence?.interval,
         );
         binding.mesh.material.color.setRGB(color[2], color[1], color[0]);
-      }
+      }else if(this.nativeBuilding)binding.mesh.material.color.setHex(0xffffff);
+      if(this.nativeTint)binding.mesh.material.color.multiply(this.nativeTint);
     }
     this.updateMatrixWorld(true);
     if (camera)

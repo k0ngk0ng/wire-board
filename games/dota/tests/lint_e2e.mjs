@@ -42,12 +42,13 @@ const cases = [
   ["server/view.go", "package dota\nvar frameNumber = 1\n", true],
   ["server/view.go", "package dota\nvar bad_name = 1\n", false],
   ["server/view.go", "package dota\n// comment\nvar frameNumber = 1\n", false],
+  ["server/generated.go", "package dota\nconst ruleText = "+JSON.stringify("original rule text ".repeat(100000))+"\n", true],
 ];
 for (const [file, input, expected] of cases) {
   const result = spawnSync(
     process.execPath,
     ["games/dota/build/lint.mjs", "--stdin", file],
-    { input, encoding: "utf8" },
+    { input, encoding: "utf8",timeout:30000 },
   );
   assert.equal(
     result.status === 0,
