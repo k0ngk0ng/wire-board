@@ -32,6 +32,7 @@
 
 | 游戏 | 规范文件 |
 | --- | --- |
+| DotA | [dota.md](rules/dota.md) |
 | 宝可梦：巡径守卫 | [pokepath.md](rules/pokepath.md) |
 | 热血篮球 | [basketball.md](rules/basketball.md) |
 | 红色警戒 | [redalert.md](rules/redalert.md) |

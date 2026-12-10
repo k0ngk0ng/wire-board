@@ -1,0 +1,467 @@
+import hashlib
+import json
+from decimal import Decimal
+from pathlib import Path
+import re
+import struct
+
+from archive import AssetStore, normalize
+from extract import model_path, slk, string_sections
+
+ROOT = Path(__file__).resolve().parents[3]
+OUT = ROOT / '.local/dota/assets'
+HEROES = {'sven': 'H001', 'sniper': 'Usyl'}
+SKILLS = {'sven': ['A190', 'A01K', 'A2IS', 'A1WH'], 'sniper': ['A2ZO', 'A03S', 'A03U', 'A04P']}
+BASIC_ITEMS = {
+    'Boots of Speed', 'Gloves of Haste', 'Circlet of Nobility', 'Belt of Giant Strength',
+    'Blade of Alacrity', 'Blades of Attack', 'Broadsword', 'Chainmail', 'Claymore',
+    'Energy Booster', 'Gauntlets of Strength', 'Helm of Iron Will', 'Ironwood Branch',
+    'Mantle of Intelligence', 'Mithril Hammer', 'Ogre Axe', 'Plate Mail', 'Platemail',
+    'Point Booster', 'Quarterstaff', 'Ring of Health', 'Ring of Protection',
+    'Ring of Regeneration', 'Robe of the Magi', 'Slippers of Agility', 'Sobi Mask',
+    'Staff of Wizardry', 'Vitality Booster', 'Void Stone', 'Boots of Elvenskin',
+}
+
+
+def clean(value):
+    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', str(value).strip('"'))
+
+
+def integer(value, scale=1):
+    return int(Decimal(str(value)) * scale)
+
+
+def code(value):
+    return int(value).to_bytes(4, 'big').decode('ascii')
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def sound_events(data):
+    result = set()
+    offset = 4
+    while offset < len(data):
+        kind, size = struct.unpack_from('<4sI', data, offset)
+        if kind == b'EVTS':
+            cursor = offset + 8
+            end = cursor + size
+            while cursor < end:
+                node_size = struct.unpack_from('<I', data, cursor)[0]
+                name = data[cursor + 4:cursor + 84].partition(b'\0')[0]
+                track = cursor + node_size
+                if node_size < 96 or data[track:track + 4] != b'KEVT':
+                    raise ValueError('Invalid original model sound event')
+                frames = struct.unpack_from('<I', data, track + 4)[0]
+                if name[:3] == b'SND':
+                    result.add(name[4:].decode('ascii').strip())
+                cursor = track + 12 + frames * 4
+            if cursor != end:
+                raise ValueError('Model event records exceed chunk bounds')
+        offset += size + 8
+    return result
+
+
+def apply_abilities(data, rows, metadata):
+    offset = 4
+    for table in range(2):
+        count = struct.unpack_from('<I', data, offset)[0]
+        offset += 4
+        for _ in range(count):
+            base = data[offset:offset + 4].decode('latin1')
+            custom = data[offset + 4:offset + 8].decode('latin1')
+            ident = custom if table else base
+            count = struct.unpack_from('<I', data, offset + 8)[0]
+            offset += 12
+            row = dict(rows.get(ident, rows.get(base, {})))
+            for _ in range(count):
+                field = data[offset:offset + 4].decode('ascii')
+                kind, level, pointer = struct.unpack_from('<III', data, offset + 4)
+                offset += 16
+                if kind == 3:
+                    end = data.index(0, offset)
+                    value = data[offset:end].decode('latin1')
+                    offset = end + 1
+                else:
+                    value = struct.unpack_from('<i' if kind == 0 else '<f', data, offset)[0]
+                    offset += 4
+                offset += 4
+                meta = metadata.get(field, {})
+                if meta.get('slk') == 'AbilityData':
+                    key = meta['field']
+                    if key == 'Data':
+                        key += chr(64 + int(meta['data']))
+                    if int(meta.get('repeat', 0)) > 0:
+                        key += str(level)
+                    row[key] = str(value)
+            rows[ident] = row
+    if offset != len(data):
+        raise ValueError('Ability override trailing bytes')
+
+
+class CombatData:
+    def __init__(self, store):
+        self.store = store
+        self.members = {}
+        self.resources = set()
+        self.functions = {}
+        self.jass = '\n'.join(self.read(r'scripts\war3map.j').decode('latin1').splitlines())
+        self.tables = {name: slk(self.read('Units\\' + name + '.slk')) for name in ['UnitBalance', 'UnitWeapons', 'UnitData', 'UnitUI', 'UnitAbilities', 'AbilityData', 'AbilityMetaData', 'ItemData', 'UpgradeData']}
+        self.strings = {}
+        self.func = {}
+        self.ability_strings = {}
+        self.ability_func = {}
+        for race in ['Human', 'Orc', 'Undead', 'NightElf', 'Neutral', 'Campaign']:
+            for suffix, destination in [('UnitStrings', self.strings), ('UnitFunc', self.func), ('AbilityStrings', self.ability_strings), ('AbilityFunc', self.ability_func)]:
+                try:
+                    destination.update(string_sections(self.read('Units\\' + race + suffix + '.txt')))
+                except KeyError:
+                    pass
+        self.items = string_sections(self.read(r'Units\ItemStrings.txt'))
+        self.item_func = string_sections(self.read(r'Units\ItemFunc.txt'))
+        self.misc = string_sections(self.read('war3mapMisc.txt'))['Misc']
+        apply_abilities(self.read('war3map.w3a'), self.tables['AbilityData'], self.tables['AbilityMetaData'])
+        self.scene = json.loads((OUT / 'scene.json').read_bytes())
+
+    def read(self, path):
+        data = self.store.read(path)
+        self.members[path] = {'sha256': sha(data), 'bytes': len(data), 'archive': self.store.sources[normalize(path)]}
+        return data
+
+    def function(self, name):
+        match = re.search(r'(?m)^function ' + re.escape(name) + r' [\s\S]*?^endfunction$', self.jass)
+        if not match:
+            raise ValueError('Missing source function ' + name)
+        body = match[0]
+        self.functions[name] = {'sha256': sha(body.encode('latin1')), 'source': r'scripts\war3map.j'}
+        return body
+
+    def resource(self, path):
+        path = clean(path)
+        if not path or path == '_' or not path.isascii():
+            return None
+        if path.lower().endswith(('.mdl', '.mdx')):
+            path = model_path(path)
+        elif path.lower().endswith('.tga') and not self.store.contains(path):
+            path = path[:-4] + '.blp'
+        if not self.store.contains(path):
+            raise ValueError('Missing declared original combat resource ' + path)
+        path = normalize(path)
+        self.resources.add(path)
+        return path
+
+    def unit(self, ident):
+        balance = self.tables['UnitBalance'][ident]
+        attack = self.tables['UnitWeapons'].get(ident, {})
+        graphics = self.tables['UnitUI'][ident]
+        display = self.strings.get(ident, {})
+        functions = self.func.get(ident, {})
+        dice, sides = int(attack.get('dice1', 0)), int(attack.get('sides1', 0))
+        damage = int(attack.get('dmgplus1', 0))
+        level = int(balance.get('level', 1))
+        experience = [0, 25, 41, 62, 88, 119, 155][level] if level <= 6 else integer(Decimal('2.5') * level * level + Decimal('8.5') * level + 14)
+        model = self.resource(model_path(graphics['file']))
+        icon = self.resource(functions.get('Art', ''))
+        projectiles = [self.resource(path) for path in functions.get('Missileart', '').split(',') if path]
+        missile = projectiles[0] if projectiles else None
+        weapon_visual = {'launchX': integer(attack.get('launchX', 0)), 'launchY': integer(attack.get('launchY', 0)), 'launchZ': integer(attack.get('launchZ', 0)), 'impactZ': integer(attack.get('impactZ', 0)), 'arcBasisPoints': integer(functions.get('Missilearc', '0').split(',')[0], 10000), 'scale': graphics.get('modelScale', '1') if graphics.get('scaleBull') == '1' else '1'}
+        return {
+            'id': ident, 'name': clean(display.get('Name', graphics.get('name', ident))),
+            'hp': int(balance.get('HP', 0)), 'range': int(attack.get('rangeN1', 0)),
+            'moveSpeed': int(balance.get('spd', 0)), 'armor': integer(balance.get('def', 0)),
+            'armorHundredths': integer(balance.get('def', 0), 100), 'armorType': balance.get('defType', 'none'),
+            'collision': int(balance.get('collision', 0)), 'experience': experience,
+            'attackMin': damage + dice, 'attackMax': damage + dice * sides,
+            'attackDice': {'base': damage, 'count': dice, 'sides': sides},
+            'attackTimeMs': integer(attack.get('cool1', 0), 1000),
+            'attackPointMs': integer(attack.get('dmgpt1', 0), 1000), 'attackType': attack.get('atkType1', 'normal'), 'weaponVisual': weapon_visual,
+            'attackProjectileSpeed': int(str(functions.get('Missilespeed', 0)).split(',')[0]), 'projectile': missile, 'projectileVariants': projectiles,
+            'bountyMin': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)),
+            'bountyMax': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)) * int(balance.get('bountysides', 0)),
+            'model': model, 'modelScale': str(graphics.get('modelScale', '1')), 'icon': icon,
+            'hpRegenHundredths': integer(balance.get('regenHP', 0), 100),
+            'manaRegenHundredths': integer(balance.get('regenMana', 0), 100),
+            'source': ['Units\\UnitBalance.slk', 'Units\\UnitWeapons.slk', 'Units\\UnitUI.slk'],
+        }
+
+    def ability(self, ident):
+        row = self.tables['AbilityData'][ident]
+        functions = self.ability_func[ident]
+        strings = self.ability_strings[ident]
+        levels = []
+        for rank in range(1, int(row['levels']) + 1):
+            levels.append({'rank': rank, 'mana': integer(row.get('Cost' + str(rank), 0)), 'cooldownMs': integer(row.get('Cool' + str(rank), 0), 1000), 'castRange': integer(row.get('Rng' + str(rank), 0)), 'aoe': integer(row.get('Area' + str(rank), 0)), 'castTimeMs': integer(row.get('Cast' + str(rank), 0), 1000), 'durationMs': integer(row.get('HeroDur' + str(rank), row.get('Dur' + str(rank), 0)), 1000)})
+        result = {'id': ident, 'name': clean(strings['Name']), 'levels': levels, 'minHeroLevel': int(row.get('reqLevel', 1)), 'levelSkip': int(row.get('levelSkip', 2)), 'icon': self.resource(functions['Art']), 'researchIcon': self.resource(functions.get('ResearchArt', functions.get('Researchart', functions['Art']))), 'button': list(map(int, functions['Buttonpos'].split(','))), 'hotkey': clean(strings.get('Hotkey', strings.get('Researchhotkey', ''))), 'order': functions.get('Order', functions.get('order')), 'kind': 'passive' if ident in ['A01K', 'A03S', 'A03U'] else 'active', 'nativeFields': row, 'description': clean(strings.get('Researchubertip', strings.get('Ubertip', ''))), 'effects': [], 'source': ['Units\\AbilityData.slk', 'Units\\CampaignAbilityStrings.txt', 'Units\\CampaignAbilityFunc.txt', 'war3map.w3a']}
+        for key, value in functions.items():
+            if key.lower().endswith('art'):
+                for path in value.split(','):
+                    if path and path.endswith(('.mdl', '.mdx')):
+                        result['effects'].append(self.resource(path))
+        return result
+
+    def item_effects(self, abilities):
+        effects = {}
+        def add(name, value):
+            effects[name] = effects.get(name, 0) + value
+        for ident in abilities:
+            row = self.tables['AbilityData'][ident]
+            base = row['code']
+            amount = Decimal(row.get('DataA1', 0))
+            if base == 'AIab':
+                for name, field in [('agility', 'DataA1'), ('intelligence', 'DataB1'), ('strength', 'DataC1')]:
+                    add(name, integer(row.get(field, 0)))
+            elif base in ['AIat', 'AIde', 'AIms', 'AIml', 'AImm']:
+                add({'AIat': 'damage', 'AIde': 'armor', 'AIms': 'moveSpeed', 'AIml': 'hp', 'AImm': 'mana'}[base], int(amount))
+            elif base == 'AIas':
+                add('attackSpeedBasisPoints', int(amount * 10000))
+            elif base == 'Arel':
+                add('hpRegenHundredths', int(amount * 100))
+            elif base == 'AIrm':
+                add('manaRegenBasisPoints', int(amount * 10000))
+            else:
+                raise ValueError('Unverified basic item effect ' + ident + ':' + base)
+        return effects
+
+    def sounds(self, heroes, abilities):
+        ack_path = r'UI\SoundInfo\UnitAckSounds.slk'
+        lookup_path = r'UI\SoundInfo\AnimLookups.slk'
+        anim_path = r'UI\SoundInfo\AnimSounds.slk'
+        ack = slk(self.read(ack_path))
+        lookups = slk(self.read(lookup_path))
+        animations = slk(self.read(anim_path))
+        sounds = {}
+        sources = {}
+
+        def add(key, label, row, source, evidence):
+            filename = next(name for name in row['FileNames'].split(',') if name)
+            path = self.resource(row['DirectoryBase'].rstrip('\\') + '\\' + filename)
+            self.read(path)
+            sounds[key] = [path]
+            sources[key] = {'label': label, 'source': source, 'file': path, 'definition': row, **evidence}
+
+        for name, hero in heroes.items():
+            sound = self.tables['UnitUI'][hero['id']]['unitSound']
+            for event, suffix in [('Select', 'What'), ('Move', 'Yes')]:
+                label = sound + suffix
+                add(name + event, label, ack[label], ack_path, {'unit': hero['id'], 'unitSound': sound})
+        for key, model, event in [('sniperAttack', heroes['sniper']['model'], 'KRIF'), ('stormBoltLaunch', abilities['A190']['projectile'], 'AHSL'), ('stormBoltImpact', abilities['A190']['projectile'], 'AHTB')]:
+            if event not in sound_events(self.read(model)):
+                raise ValueError('Original model does not declare sound ' + event)
+            label = lookups[event]['SoundLabel']
+            add(key, label, animations[label], anim_path, {'model': model, 'event': event, 'lookupSource': lookup_path})
+        return sounds, sources
+
+    def rules(self, structures):
+        functions = {
+            'buildingProtection': ['main', 'BK1', 'IC1', 'SPO', 'AJ2', 'AS2', 'AV2', 'AW2', 'AM2', 'AN2'],
+            'creepGrowth': ['main', 'IU2', 'SPO', 'SIO', 'SOO', 'TQO', 'TMO', 'TNO', 'TTO', 'TRO', 'T0O', 'T1O', 'T2O', 'T4O', 'T6O', 'T8O', 'TAO', 'TCO', 'TEO', 'TGO', 'TZO', 'TWO'],
+            'heroRespawn': ['OPO', 'I3O', 'I7O', 'I5O', 'XF2', 'EM2', 'WD1'],
+            'passiveGold': ['main', 'SPO', 'U31', 'X42', 'EM2'],
+        }
+        bodies = {name: self.function(name) for names in functions.values() for name in names}
+        ids = {row['id'] for row in structures}
+        protected = [row['id'] for row in structures if 'call BK1(' + row['id'] + ',true)' in bodies['main']]
+        if len(protected) != len(structures):
+            raise ValueError('Initial building protection is not fully declared')
+        first_wave = bodies['SPO'].split('elseif GetTriggerExecCount(ZG)==1')[0]
+        first_unlocks = re.findall(r'call BK1\((\w+),false\)', first_wave)
+        on_death = {}
+        for name in ['AJ2', 'AS2']:
+            for ident, body in re.findall(r'(?m)^if\(GetDyingUnit\(\)==(\w+)\)then\n([\s\S]*?)^endif$', bodies[name]):
+                targets = [target for target in re.findall(r'call BK1\((\w+),false\)', body) if target in ids]
+                if targets:
+                    on_death[ident] = targets
+        ancient_requirements = {}
+        for ancient, checks in [('I60', ['AV2', 'AW2']), ('BQ0', ['AM2', 'AN2'])]:
+            pairs = []
+            for name in checks:
+                dying = re.search(r'GetDyingUnit\(\)==(\w+)', bodies[name])[1]
+                other = re.search(r'IC1\((\w+)\)==true', bodies[name])[1]
+                pairs.append(sorted([dying, other]))
+            if pairs[0] != pairs[1]:
+                raise ValueError('Ancient protection conditions disagree')
+            ancient_requirements[ancient] = pairs[0]
+        mode = {'scope': 'standardThreeLanes', 'sourceFunctions': functions['buildingProtection']}
+        protection = {**mode, 'initiallyInvulnerable': protected, 'firstWaveUnlocks': first_unlocks, 'onTowerDeath': on_death, 'ancientRequiresDead': ancient_requirements}
+        wave_ms = 30000
+        melee_times = [integer(value, 1000) for value in re.findall(r'TriggerRegisterTimerEventSingle\(HG,([\d.]+)\)', bodies['IU2'])]
+        ranged_times = [integer(value, 1000) for value in re.findall(r'TriggerRegisterTimerEventSingle\(GG,([\d.]+)\)', bodies['IU2'])]
+        stat_period = integer(re.search(r'TriggerRegisterTimerEventPeriodic\(UG,([\d.]+)\)', bodies['IU2'])[1], 1000)
+        super_units = {side: {role: self.unit(ident) for role, ident in definitions.items()} for side, definitions in {'sentinel': {'melee': 'e00V', 'ranged': 'e00W', 'siege': 'e026'}, 'scourge': {'melee': 'u001', 'ranged': 'u002', 'siege': 'u00R'}}.items()}
+        unit_upgrades = {ident: row.get('upgrades', '_') for ident, row in self.tables['UnitBalance'].items() if ident in ['esen', 'edry', 'ebal', 'ugho', 'unec', 'umtw', 'e00V', 'e00W', 'e026', 'u001', 'u002', 'u00R']}
+        upgrades = {}
+        for ident in sorted(set(unit_upgrades.values()) - {'_'}):
+            row = self.tables['UpgradeData'][ident]
+            if row.get('effect1') != 'ratx' or row.get('effect2') != 'rhpx' or integer(row['base1']) != integer(row['mod1']) or integer(row['base2']) != integer(row['mod2']):
+                raise ValueError('Unsupported creep upgrade formula ' + ident)
+            upgrades[ident] = {'damagePerLevel': integer(row['base1']), 'hpPerLevel': integer(row['base2']), 'maxLevel': int(row['maxlevel']), 'nativeFields': row}
+        growth = {'scope': 'standardThreeLanes', 'sourceFunctions': functions['creepGrowth'], 'statPeriodMs': stat_period, 'firstWaveAtMs': 0, 'meleeCount': {'initial': 3, 'incrementsAtMs': melee_times, 'firstAffectedWaveMs': [(time + wave_ms - 1) // wave_ms * wave_ms for time in melee_times]}, 'rangedCount': {'initial': 1, 'incrementsAtMs': ranged_times, 'firstAffectedWaveMs': [(time + wave_ms - 1) // wave_ms * wave_ms for time in ranged_times], 'alsoAppliesToSiege': True}, 'superUnits': super_units, 'unitUpgrades': unit_upgrades, 'upgrades': upgrades, 'superConditionByRole': {'melee': 'enemyMeleeBarracksDestroyed', 'ranged': 'enemyRangedBarracksDestroyed', 'siege': 'enemyRangedBarracksDestroyed'}, 'mega': {'condition': 'allSixEnemyBarracksDestroyed', 'upgradeLevelsAdded': 30, 'roles': ['melee', 'ranged'], 'nativeLevelClampingObserved': False}}
+        respawn = {'scope': 'svenAndSniperWithoutSpecialItems', 'sourceFunctions': functions['heroRespawn'], 'baseSeconds': 5, 'perLevelTenths': 38, 'firstLevel': 1, 'secondsAtLevel': [(level * 38 + 50) // 10 for level in range(1, int(self.misc['MaxHeroLevel']) + 1)], 'pollMs': 500, 'deadlineComparison': 'strictlyAfter', 'fastRespawn': {'mode': 'Fast Respawn', 'flag': 'OCI', 'numerator': 1, 'denominator': 2, 'rounding': 'floorAfterBase'}, 'buybackPenalty': {'remainingTimeBasisPoints': 2500, 'rounding': 'floorSeconds', 'appliesToNextDeath': True}}
+        gold_period = integer(re.search(r'TriggerRegisterTimerEvent\(EW0,([\d.]+),true\)', bodies['main'])[1], 1000)
+        passive = {'sourceFunctions': functions['passiveGold'], 'periodMs': gold_period, 'normal': 1, 'easy': 2, 'easyModeFlag': 'R0', 'startsAtFirstWave': True, 'continuesWhileDead': True}
+        return {'wavePeriodMs': wave_ms, 'siegeEveryWaves': 7, 'maxHeroLevel': int(self.misc['MaxHeroLevel']), 'heroExperienceThresholds': list(map(int, self.misc['NeedHeroXP'].split(','))), 'attributeHp': int(Decimal(self.misc['StrHitPointBonus'])), 'attributeMana': int(Decimal(self.misc['IntManaBonus'])), 'armorPerAgilityHundredths': integer(self.misc['AgiDefenseBonus'], 100), 'heroBaseDefenseHundredths': integer(self.misc['AgiDefenseBase'], 100), 'buildingProtection': protection, 'creepGrowth': growth, 'heroRespawn': respawn, 'passiveGold': passive}
+
+    def fountains(self):
+        result = []
+        aura_ids = ['ACnr', 'ANre', 'A0VL']
+        auras = {ident: self.tables['AbilityData'][ident] for ident in aura_ids}
+        radii = {integer(row['Area1']) for row in auras.values()}
+        if len(radii) != 1 or auras['ACnr']['code'] != 'Aoar' or auras['ANre']['code'] != 'Aarm' or auras['A0VL']['code'] != 'Aarm':
+            raise ValueError('Fountain native healing declarations disagree')
+        for unit in self.scene['units']:
+            ident = unit['type']
+            if ident not in ['nfoh', 'ndfl']:
+                continue
+            declared = self.tables['UnitAbilities'][ident]['abilList'].split(',')
+            if not all(ability in declared for ability in aura_ids):
+                raise ValueError('Missing declared fountain regeneration ability')
+            record = self.unit(ident)
+            record.update({'id': unit['id'], 'type': ident, 'team': 'sentinel' if unit['team'] == 0 else 'scourge', 'xy': [unit['x'], unit['y']], 'facing': unit['facing'], 'requiredForVictory': False, 'trueSightRadius': integer(self.tables['AbilityData']['A2ZJ']['Rng1']), 'attackTargets': self.tables['UnitWeapons'][ident]['targs1'].split(','), 'healing': {'radius': next(iter(radii)), 'hpBasisPointsPerSecond': integer(auras['ACnr']['DataA1'], 10000), 'manaBasisPointsPerSecond': integer(auras['ANre']['DataA1'], 10000), 'manaHundredthsPerSecond': integer(auras['A0VL']['DataA1'], 100), 'alliedOrganicOnly': True, 'nativeAbilities': auras, 'source': ['Units\\UnitAbilities.slk', 'Units\\AbilityData.slk', 'Units\\AbilityMetaData.slk', 'war3map.w3a']}})
+            result.append(record)
+        return result
+
+    def build(self):
+        original = json.loads((ROOT / 'games/dota/research/lane-data.json').read_bytes())
+        abilities = {ident: self.ability(ident) for names in SKILLS.values() for ident in names}
+        for rank in abilities['A190']['levels']:
+            rank.update({'damage': 25 + rank['rank'] * 75, 'stunMs': 2000, 'aoe': 280, 'damageType': 'magic'})
+        abilities['A190'].update({'order': self.tables['AbilityData']['A190']['DataF1'], 'projectileSpeed': 1000, 'scriptFunctions': ['T03', 'SU3', 'SQ3', 'SP3'], 'projectile': self.resource(r'Abilities\Spells\Human\StormBolt\StormBoltMissile.mdl')})
+        abilities['A190']['effects'].append(self.resource(r'Abilities\Spells\Human\StormBolt\StormBoltMissile.mdl'))
+        hammer_type = code(re.search(r'local unit IG1=CreateUnit\(GetOwningPlayer\(P7I\),(\d+),', self.function('T03'))[1])
+        abilities['A190']['flight'] = {'dummy': hammer_type, 'height': int(self.tables['UnitData'][hammer_type]['moveHeight']), 'scale': integer(self.tables['UnitUI'][hammer_type]['modelScale'])}
+        for rank in abilities['A01K']['levels']:
+            rank.update({'damageBasisPoints': integer(self.tables['AbilityData']['A01K']['DataA' + str(rank['rank'])], 10000), 'aoe': 300})
+        for rank in abilities['A2IS']['levels']:
+            rank.update({'aoe': 925, 'armorBonus': rank['rank'] * 4, 'moveSpeedBasisPoints': 1200, 'durationMs': 8000})
+        abilities['A2IS']['scriptFunctions'] = ['SL3', 'SK3']
+        abilities['A2IS']['effects'].append(self.resource(r'Abilities\Spells\NightElf\BattleRoar\RoarCaster.mdl'))
+        for rank in abilities['A1WH']['levels']:
+            rank.update({'damageBonusBasisPoints': (rank['rank'] + 1) * 5000, 'durationMs': 25000, 'scepterAuraRadius': 900, 'scepterAllyDamageBonusBasisPoints': (rank['rank'] + 1) * 2500})
+        abilities['A1WH']['scriptFunctions'] = ['ST3', 'SS3']
+        abilities['A1WH']['effects'].append(self.resource(r'war3mapImported\BattleCryCaster.mdx'))
+        transformed_id = self.tables['AbilityData']['A1WH']['UnitID1']
+        transformed = self.tables['UnitUI'][transformed_id]
+        transformed_model = self.resource(model_path(transformed['file']))
+        transformed_portrait = transformed_model[:-4] + '_portrait.mdx'
+        abilities['A1WH']['transform'] = {'type': transformed_id, 'model': transformed_model, 'modelScale': transformed['modelScale'], 'portrait': self.resource(transformed_portrait) if self.store.contains(transformed_portrait) else transformed_model}
+        for rank in abilities['A2ZO']['levels']:
+            rank.update({'mana': 50, 'cooldownMs': 0, 'castRange': 1800, 'aoe': 475, 'damagePerSecond': rank['rank'] * 12, 'tickPeriodMs': 1000, 'ticks': 10, 'durationMs': 10000, 'initialDelayMs': 800, 'moveSlowBasisPoints': (rank['rank'] + 2) * 500, 'damageType': 'magic'})
+        abilities['A2ZO'].update({'order': 'blizzard', 'maxCharges': 3, 'chargeRestoreMs': 40000, 'runtimeAbilities': ['A2ZR', 'A2ZQ', 'A064', 'A2ZP'], 'scriptFunctions': ['NU3', 'NT3', 'NS3', 'NN3', 'NM3', 'NP3']})
+        abilities['A2ZO']['effects'].append(self.resource(r'Abilities\Weapons\FlyingMachine\FlyingMachineImpact.mdl'))
+        shell_script = self.function('NS3')
+        shell_type = code(re.search(r'set I01=CreateUnit\(GetOwningPlayer\(P7I\),(\d+),GetUnitX\(P7I\)', shell_script)[1])
+        shell_func = self.func[shell_type]
+        impacts = [[int(distance), int(angle)] for distance, angle in re.findall(r'(?m)^set d=(\d+)\nset a=(\d+)$', self.function('NN3'))]
+        abilities['A2ZO']['artillery'] = {'dummy': shell_type, 'count': int(re.search(r'exitwhen i>(\d+)', shell_script)[1]), 'radius': int(re.search(r'GetRandomReal\(0,(\d+)\)', shell_script)[1]), 'delayMs': 400 + integer(self.tables['UnitWeapons'][shell_type]['dmgpt1'], 1000), 'model': self.resource(shell_func['Missileart']), 'speed': int(shell_func['Missilespeed']), 'arcBasisPoints': integer(shell_func['Missilearc'], 10000), 'launchZ': int(self.tables['UnitData'][shell_type]['moveHeight']) + int(self.tables['UnitWeapons'][shell_type]['launchZ']), 'impacts': impacts}
+        for rank in abilities['A03S']['levels']:
+            rank.update({'damage': rank['rank'] * 25 - 10, 'chanceBasisPoints': 4000, 'moveSlowBasisPoints': 10000, 'attackSlowBasisPoints': 10000, 'durationMs': 500, 'damageType': 'physical'})
+        abilities['A03S']['scriptFunctions'] = ['S33', 'S53', 'S43']
+        for rank in abilities['A03U']['levels']:
+            rank['rangeBonus'] = rank['rank'] * 100
+        abilities['A03U']['scriptFunctions'] = ['NK3', 'NL3']
+        for rank in abilities['A04P']['levels']:
+            rank.update({'damage': int(self.tables['AbilityData']['A04P']['DataA' + str(rank['rank'])]), 'stunMs': 10, 'targetVisionMs': 4000, 'damageType': 'magic'})
+        abilities['A04P']['scriptFunctions'] = ['SO3', 'S13', 'SI3']
+        abilities['A04P']['projectile'] = self.resource(self.ability_func['A04P']['Missileart'])
+        abilities['A04P']['arcBasisPoints'] = integer(self.ability_func['A04P'].get('Missilearc', 0), 10000)
+        abilities['A04P']['aimEffect'] = self.resource(r'effects\Snipe Target.mdx')
+        abilities['A04P']['effects'].append(self.resource(r'effects\Snipe Target.mdx'))
+        for ability in abilities.values():
+            for name in ability.get('scriptFunctions', []):
+                self.function(name)
+        heroes = {}
+        for name, ident in HEROES.items():
+            hero = {**original['heroes'][name], **self.unit(ident)}
+            hero.update({'abilities': SKILLS[name], 'tavern': 'n01B' if name == 'sven' else 'n01N', 'button': list(map(int, self.func[ident]['Buttonpos'].split(',')))})
+            hero['portrait'] = self.resource(hero['model'][:-4] + '_portrait.mdx') if self.store.contains(hero['model'][:-4] + '_portrait.mdx') else hero['model']
+            hero['armorBaseHundredths'] = integer(self.tables['UnitBalance'][ident].get('def', 0), 100) + integer(self.misc['AgiDefenseBase'], 100)
+            hero['armorPerAgilityHundredths'] = integer(self.misc['AgiDefenseBonus'], 100)
+            hero['armorHundredths'] = hero['armorBaseHundredths'] + hero['attributesLevel1']['AGI'] * hero['armorPerAgilityHundredths']
+            hero['armor'] = hero['armorHundredths'] / 100
+            hero['attackMin'], hero['attackMax'] = original['heroes'][name]['level1RawAttackRange']
+            heroes[name] = hero
+        creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
+        for units in creeps.values():
+            for role, unit in units.items():
+                unit['initialCount'] = 3 if role == 'melee' else 1
+                unit['waveEvery'] = 7 if role == 'siege' else 1
+        rects = {name: list(map(Decimal, values.split(','))) for name, values in re.findall(r'(?m)^set (\w+)=Rect\(([-\d.,]+)\)$', self.jass)}
+        point = lambda rect: [integer((rects[rect][0] + rects[rect][2]) / 2), integer((rects[rect][1] + rects[rect][3]) / 2)]
+        marker = lambda handle: [float(value) for value in re.search(r'(?m)^set ' + handle + r'=CreateUnit\(p,\d+,(-?[\d.]+),(-?[\d.]+),', self.jass).groups()]
+        lanes = {}
+        for lane, sentinel, scourge, meeting in [('top', 'B4', 'N3', 'BZ'), ('middle', 'C4', 'M3', 'ZZ'), ('bottom', 'A4', 'L3', 'DZ')]:
+            lanes[lane] = {team: {'spawn': point(region), 'waypoints': [marker(meeting), marker(enemy)], 'waypointRadius': 300, 'wavePeriodMs': 30000} for team, region, enemy in [('sentinel', sentinel, 'OZ'), ('scourge', scourge, 'CZ')]}
+        structures = []
+        shops = []
+        for unit in self.scene['units']:
+            ident = unit['type']
+            functions = self.func.get(ident, {})
+            if unit['team'] in [0, 6]:
+                display = clean(self.strings.get(ident, {}).get('Name', ''))
+                role = 'ancient' if ident in ['etol', 'unpl'] else 'tower' if 'Tower' in display or 'Protector - level' in display else 'meleeBarracks' if ident in ['eaom', 'usep'] else 'rangedBarracks' if ident in ['eaoe', 'utod'] else 'building'
+                if role != 'building':
+                    record = self.unit(ident)
+                    record.update({'id': unit['id'], 'type': ident, 'team': 'sentinel' if unit['team'] == 0 else 'scourge', 'role': role, 'xy': [unit['x'], unit['y']], 'facing': unit['facing']})
+                    if role == 'tower':
+                        handles = [['I70', 'IA0', 'ID0'], ['I80', 'IB0', 'IE0'], ['I90', 'IC0', 'IF0']] if unit['team'] == 0 else [['BU0', 'C10', 'C30'], ['C00', 'CO0', 'C40'], ['CI0', 'C20', 'C50']]
+                        for lane_name, names in zip(['top', 'middle', 'bottom'], handles):
+                            if unit['id'] in names:
+                                record.update({'lane': lane_name, 'tier': names.index(unit['id']) + 1})
+                    if unit['id'] in ['IG0', 'IH0', 'C60', 'C70']:
+                        record.update({'role': 'tower', 'tier': 4, 'lane': 'base'})
+                    if role in ['meleeBarracks', 'rangedBarracks']:
+                        barracks = {'IZ0': 'top', 'IV0': 'middle', 'IW0': 'bottom', 'IX0': 'top', 'IY0': 'middle', 'IJ0': 'bottom', 'C80': 'top', 'C90': 'middle', 'CA0': 'bottom', 'CB0': 'top', 'CC0': 'middle', 'CD0': 'bottom'}
+                        record['lane'] = barracks[unit['id']]
+                    structures.append(record)
+            stock = functions.get('Sellunits', '')
+            if stock:
+                shops.append({'id': unit['id'], 'type': ident, 'name': clean(self.strings.get(ident, {}).get('Name', ident)), 'xy': [unit['x'], unit['y']], 'stockProxyIds': stock.split(','), 'stock': []})
+        items = {}
+        blocks = re.split(r'(?m)^set FR0\[GO0\]=', self.jass)[1:]
+        for block in blocks:
+            inv = re.match(r'(\d+)', block)
+            proxy = re.search(r'(?m)^set FP0\[GO0\]=(\d+)$', block)
+            price = re.search(r'(?m)^set FU0\[GO0\]=(\d+)$', block)
+            if not inv or not proxy or not price:
+                continue
+            ident, proxy_id = code(inv[1]), code(proxy[1])
+            name = clean(self.items.get(ident, {}).get('Name', ''))
+            if name not in BASIC_ITEMS:
+                continue
+            row = self.tables['ItemData'][ident]
+            if int(price[1]) != int(row['goldcost']) or int(price[1]) != int(self.tables['UnitBalance'][proxy_id]['goldcost']):
+                raise ValueError('Original item prices disagree: ' + ident)
+            abilities_for_item = row['abilList'].split(',')
+            if abilities_for_item == ['_']:
+                continue
+            effects = self.item_effects(abilities_for_item)
+            icon = self.resource(self.item_func[ident]['Art'])
+            items[ident] = {'id': ident, 'shopUnitId': proxy_id, 'name': name, 'cost': int(price[1]), 'icon': icon, 'abilities': abilities_for_item, 'effects': effects, 'moveSpeedStacks': False, 'source': ['Units\\ItemData.slk', 'Units\\AbilityData.slk', r'scripts\war3map.j:FR0/FP0/FU0']}
+        for shop in shops:
+            shop['stock'] = [ident for ident, item in items.items() if item['shopUnitId'] in shop['stockProxyIds']]
+        self.function('SPO')
+        self.function('NUO')
+        self.function('SQI')
+        sounds, sound_sources = self.sounds(heroes, abilities)
+        rules = self.rules(structures)
+        fountains = self.fountains()
+        attribute_row = self.tables['AbilityData']['Aamk']
+        if len({integer(attribute_row['Data' + field + '1']) for field in ['A', 'B', 'C']}) != 1:
+            raise ValueError('Attribute bonus base values disagree')
+        attribute_bonus = {'id': 'Aamk', 'name': clean(self.ability_strings['Aamk']['Name']), 'levels': int(attribute_row['levels']), 'bonus': integer(attribute_row['DataA1']), 'icon': self.resource(self.ability_func['Aamk']['Researchart']), 'hotkey': clean(self.ability_strings['Aamk']['Researchhotkey'])}
+        skins = string_sections(self.read(r'UI\War3skins.txt'))
+        confirm = self.resource(next(row['TargetPointConfirm'] for row in skins.values() if 'TargetPointConfirm' in row))
+        data = {'targetPointConfirm': confirm, 'source': {'mapSha256': self.store.archives[0].sha256, 'members': self.members, 'functions': self.functions, 'sounds': sound_sources}, 'heroes': heroes, 'abilities': abilities, 'attributeBonus': attribute_bonus, 'creeps': creeps, 'lanes': lanes, 'structures': structures, 'fountains': fountains, 'shops': [shop for shop in shops if shop['stock']], 'items': items, 'sounds': sounds, 'resources': sorted(self.resources), 'rules': rules, 'pendingMechanics': ['Native collision/turning and combat timing require matching runtime replay.', 'Spell target filters and native upgrade-level clamping require matching runtime replay.']}
+        return data
+
+
+def build_data(store=None):
+    return CombatData(store or AssetStore(ROOT)).build()
+
+
+if __name__ == '__main__':
+    OUT.mkdir(parents=True, exist_ok=True)
+    data = build_data()
+    (OUT / 'combat.json').write_text(json.dumps(data, indent=2) + '\n')
+    print(json.dumps({'heroes': len(data['heroes']), 'abilities': len(data['abilities']), 'items': len(data['items']), 'resources': len(data['resources'])}))

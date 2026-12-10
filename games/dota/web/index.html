@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DotA</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="dota-game" aria-label="DotA 战场">
+      <canvas class="dota-world" aria-label="战场，左键选择，右键移动"></canvas>
+      <canvas class="dota-unit-bars" aria-hidden="true"></canvas>
+      <canvas class="dota-hud" aria-hidden="true"></canvas>
+      <div class="dota-view-controls" role="group" aria-label="视图">
+        <button
+          type="button"
+          data-command="fullscreen"
+          aria-label="切换全屏"
+          title="切换全屏"
+        >
+          ⛶
+        </button>
+        <button
+          type="button"
+          data-command="pointer-lock"
+          aria-label="锁定鼠标"
+          title="锁定鼠标（Esc 释放）"
+        >
+          ⌖
+        </button>
+        <button
+          type="button"
+          data-command="zoom-in"
+          aria-label="放大地图"
+          title="放大地图"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          data-command="zoom-out"
+          aria-label="缩小地图"
+          title="缩小地图"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          data-command="camera-reset"
+          aria-label="镜头复位"
+          title="镜头复位"
+        >
+          ↺
+        </button>
+      </div>
+      <button class="dota-invite" type="button" data-command="duel">
+        双人对战
+      </button>
+      <button
+        class="dota-sound"
+        type="button"
+        data-command="sound"
+        aria-label="切换声音"
+      >
+        声音
+      </button>
+      <button class="dota-hero-icon" aria-label="选择英雄" hidden></button>
+      <div class="dota-match-time" aria-label="对局时间"></div>
+      <div class="dota-score" aria-label="击杀比分"></div>
+      <div class="dota-unit-tip" hidden></div>
+      <div class="dota-resources" aria-label="金钱">4375</div>
+      <button class="dota-minimap" aria-label="小地图，点击定位">
+        <canvas aria-hidden="true"></canvas>
+      </button>
+      <div class="dota-unit-name"></div>
+      <div class="dota-unit-details"></div>
+      <div class="dota-health"></div>
+      <div class="dota-mana"></div>
+      <div class="dota-commands" role="group" aria-label="单位命令"></div>
+      <div class="dota-inventory" role="group" aria-label="物品栏"></div>
+      <div class="dota-result" role="status" hidden>
+        <strong></strong
+        ><button type="button" data-command="restart">再来一局</button>
+      </div>
+      <div class="dota-feedback" role="status"></div>
+      <canvas class="dota-cursor" aria-hidden="true" hidden></canvas>
+      <div class="dota-loading" role="status">读取资源清单</div>
+    </main>
+    <script type="module" src="/client.js"></script>
+  </body>
+</html>

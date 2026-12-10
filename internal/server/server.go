@@ -271,7 +271,8 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 		}
 		// Retired rooms remain byte-for-byte in SQLite for historical audit,
 		// but are never admitted to the live room map or resumed by timers.
-		if r.Kind == "dota" || r.Kind == "stoneage" || r.Kind == "spf2t" || r.Kind == "escape" {
+		legacyDota := r.Kind == "dota" && r.Module == nil && (r.Game != nil || len(r.Options) == 0)
+		if legacyDota || r.Kind == "stoneage" || r.Kind == "spf2t" || r.Kind == "escape" {
 			continue
 		}
 		moduleMigrated, loadingErr := s.restoreClientLoading(&r)

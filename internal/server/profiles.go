@@ -456,7 +456,7 @@ func archiveGame(tx *sql.Tx, r *Room) error {
 			} else if r.Game.Rail != nil {
 				score = r.Game.Rail.Players[i].Score
 			}
-			if r.Game.Sanguosha == nil && r.Kind != "dota" {
+			if r.Game.Sanguosha == nil {
 				p.Score = &score
 			}
 			if !record.Unrated {

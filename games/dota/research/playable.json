@@ -1,0 +1,185 @@
+{
+  "status": "passed",
+  "scope": "LAN preview with Sven and Sniper, 29 basic items and standard three lanes",
+  "branch": "feat/dota",
+  "url": "http://172.27.0.201:43929/",
+  "cdn": "http://172.27.0.201:43930/bga/dota/",
+  "originalMapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
+  "release": {
+    "manifestSha256": "016a196cd186fd4180da8e745a6b26d8d005887bf251af304048abff902f95cf",
+    "jsSha256": "6d40e59aa37acf1b606d54f34e4ebbf2304d747c0bf904d5c22585c26208a57d",
+    "cssSha256": "a9f24f7a34c0c738647a445b920037778b411e61baa0c3731e86eb88c5de9bef",
+    "packs": 8,
+    "coldPackBytes": 14376068,
+    "warmPackRequests": 0
+  },
+  "normalClockMatch": {
+    "gameSeconds": 2178.9,
+    "wallSeconds": 2253.89,
+    "waves": 73,
+    "maxRegularPayloadBytes": 20,
+    "checkpoints": [
+      1
+    ],
+    "restart": true
+  },
+  "terrain": {
+    "ramps": {
+      "entrances": 181,
+      "transitionPlacements": 79,
+      "transitionModels": 16,
+      "matchedMdxCorners": 316
+    },
+    "sampledMidRamp": [
+      {
+        "x": -640,
+        "height": 768,
+        "surface": 768,
+        "ground": true
+      },
+      {
+        "x": -576,
+        "height": 800,
+        "surface": 800,
+        "ground": true
+      },
+      {
+        "x": -512,
+        "height": 832,
+        "surface": 832,
+        "ground": true
+      },
+      {
+        "x": -448,
+        "height": 864,
+        "surface": 864,
+        "ground": true
+      },
+      {
+        "x": -384,
+        "height": 896,
+        "surface": 896,
+        "ground": true
+      }
+    ],
+    "liveUp": [
+      1025,
+      1152
+    ],
+    "liveDown": [
+      1152,
+      1024
+    ]
+  },
+  "effects": {
+    "rifle": {
+      "paths": [
+        "abilities\\weapons\\rifle\\rifleimpact.mdx"
+      ],
+      "differentPositions": 12,
+      "stages": [
+        "launch",
+        "flight",
+        "approach",
+        "impact"
+      ],
+      "particleErrors": []
+    },
+    "storm": {
+      "paths": [
+        "abilities\\spells\\human\\stormbolt\\stormboltmissile.mdx"
+      ],
+      "differentPositions": 29,
+      "stages": [
+        "launch",
+        "flight",
+        "approach",
+        "impact"
+      ],
+      "particleErrors": []
+    },
+    "shrapnel": {
+      "paths": [
+        "abilities\\weapons\\boatmissile\\boatmissile.mdx"
+      ],
+      "differentPositions": 18,
+      "stages": [
+        "launch",
+        "flight",
+        "impact"
+      ],
+      "particleErrors": []
+    },
+    "tower": {
+      "paths": [
+        "abilities\\spells\\other\\volcano\\volcanomissile.mdx"
+      ],
+      "differentPositions": 42,
+      "stages": [
+        "launch",
+        "flight",
+        "approach",
+        "impact"
+      ],
+      "particleErrors": []
+    }
+  },
+  "verification": [
+    {
+      "file": ".local/dota/validation/effects/live-actual.json",
+      "sha256": "98a3ffd7eef57f184508645517d0d9cbbbda97381c057c86198e7efda4bc0cec"
+    },
+    {
+      "file": ".local/dota/validation/effects/windows-live.json",
+      "sha256": "c28362566b62e15489325bae10f07bf91208dd3400f0182828e82243cd0aa240"
+    },
+    {
+      "file": ".local/dota/validation/ramps/live-walk.json",
+      "sha256": "68656ac437ca35baa82b946aaee0d38ea80153c6be897d4752271bdd821b0a49"
+    },
+    {
+      "file": ".local/dota/validation/followup/terrain-result.json",
+      "sha256": "ecca540e4270a3d8204335f59fab993b4d7c075bc5738142471523a06d394026"
+    },
+    {
+      "file": ".local/dota/validation/match/live-soak.json",
+      "sha256": "4c5d4f50ac0233269b8a8a789185126c779738c2358cc350b2c9bfec4c96c728"
+    },
+    {
+      "file": ".local/dota/validation/match/live-wire-victory.json",
+      "sha256": "410de47e1dadceea5316c8fa7b756c24b40f40e76453e0458c55dc314cf2b8c7"
+    },
+    {
+      "file": ".local/dota/validation/packed-browser/result.json",
+      "sha256": "59a38a76f126e0bb8b248ac28e12a7ab6384584a41d86b6933eeb5b8c69ea3bf"
+    },
+    {
+      "file": ".local/dota/validation/network/result.json",
+      "sha256": "996ab257c616424523ddecca8a1733c1f28f732c3bd5301d19ac1f7b18cea4bc"
+    },
+    {
+      "file": ".local/dota/validation/match/local-lint-comparison.json",
+      "sha256": "e6a10546e95fb460b12e73b9eb45be5ef9e92c617a1473a65aede577da7e7cc1"
+    }
+  ],
+  "limitations": [
+    "Only Sven and Sniper are playable.",
+    "Only 29 basic items are available; item recipes, neutral camps and Roshan are pending.",
+    "Formal platform lobby integration is pending.",
+    "Native turning, target filters and upgrade-level clamping still need broader engine replay comparison."
+  ],
+  "unrelatedChecks": {
+    "introduced": [],
+    "sameAsBaseline": true,
+    "baseline": [
+      ".local/basketball/covers: expected a purpose directory",
+      ".local/basketball/controller-overlay: expected a purpose directory",
+      ".local/basketball/controller-audio: expected a purpose directory"
+    ],
+    "current": [
+      ".local/basketball/covers: expected a purpose directory",
+      ".local/basketball/controller-overlay: expected a purpose directory",
+      ".local/basketball/controller-audio: expected a purpose directory"
+    ]
+  }
+}

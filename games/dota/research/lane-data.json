@@ -1,0 +1,340 @@
+{
+  "midRiverSamples": [
+    {
+      "xy": [
+        -256,
+        -896
+      ],
+      "cliffLayer": 8,
+      "pathingMask": 8
+    },
+    {
+      "xy": [
+        256,
+        -384
+      ],
+      "cliffLayer": 9,
+      "pathingMask": 64
+    }
+  ],
+  "source": {
+    "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
+    "members": {
+      "scripts\\war3map.j": {
+        "sha256": "0cae7bde83b19b40f810b936a923112188cb1ff9b69632bde1cb6cbded127347",
+        "bytes": 3026043
+      },
+      "Units\\UnitBalance.slk": {
+        "sha256": "a7802ca9d607d1a68eeeaa4f2a23e9b87267778a42c63f06c5cfd9af01eb05cf",
+        "bytes": 603499
+      },
+      "Units\\UnitWeapons.slk": {
+        "sha256": "d6e98a9e95f2462bcc14e2af0d38bfde1e597e443b22b4bc86aaa4ca0cfe3ab3",
+        "bytes": 712364
+      },
+      "Units\\UnitAbilities.slk": {
+        "sha256": "ed1e90cebe02020e33dd1797bdffe9fbfb08735c16dd2c3656957e9c72a4c3d2",
+        "bytes": 93483
+      },
+      "Units\\AbilityData.slk": {
+        "sha256": "78177bba2a5d9ec8cce9a626287ba14d79daf99af0a5af312de1fa6c093cf1ef",
+        "bytes": 1247984
+      },
+      "Units\\ItemData.slk": {
+        "sha256": "474e8159ddd48bb300c1da11f628fd99f89a54317b40d6533695b2d482ae7dd8",
+        "bytes": 273930
+      },
+      "war3mapMisc.txt": {
+        "sha256": "75d1a959a5ca1469df1531eb3837f1b5abc61f2fb031bcc4d61d7a3068a55ab8",
+        "bytes": 1758
+      },
+      "Units\\CampaignUnitStrings.txt": {
+        "sha256": "b8e45b7d4be7080564d82216f4efce44af5cc288a674697d0cedde2b12633aff",
+        "bytes": 113340
+      },
+      "Units\\NightElfUnitStrings.txt": {
+        "sha256": "7938e8796d71942e8e712e5d1550abffe6a4958bbbe4b0202846dbc6b3436204",
+        "bytes": 34574
+      },
+      "Units\\UndeadUnitStrings.txt": {
+        "sha256": "86c0db9170dd1727d9a49506d25fb97c5b96a16c4e92af17fc7a778edc8ed30c",
+        "bytes": 24169
+      },
+      "Units\\CampaignAbilityStrings.txt": {
+        "sha256": "92c28e693bc35f8228297083010a40a9915accb3ad31a1c7cd237e3f37517ea6",
+        "bytes": 564817
+      },
+      "Units\\CampaignUnitFunc.txt": {
+        "sha256": "0cdecc1fbd9fe944f4e4b91ad65b1abf894eeb5750b885880579a430adc1896c",
+        "bytes": 53399
+      },
+      "Units\\CampaignAbilityFunc.txt": {
+        "sha256": "9bf2cd41bb924154378ecb9bf90bb854177a1d55e0fdf757cad5bf43af2dcb5a",
+        "bytes": 134665
+      },
+      "Units\\ItemStrings.txt": {
+        "sha256": "151e2d0765cf7d035a74068b8e1e53c50e0942c8fcd6004364ead1c138da5f84",
+        "bytes": 161233
+      },
+      "war3map.w3a": {
+        "sha256": "7795e7e64ea51a1bac05fceeff61a1584dedc089ab309194f7795b99ddf75a1e",
+        "bytes": 1031633
+      },
+      "war3map.w3e": {
+        "sha256": "bdbe648a3df4873e4ffb5677ebf651f4f97420fe83f8a79dd6868defe00ae3e7",
+        "bytes": 116568
+      },
+      "war3map.wpm": {
+        "sha256": "5d0fd514dc2f4a54bb9a19d0bbc99d90c3564307a9992a961634cbbab03ed319",
+        "bytes": 262160
+      }
+    },
+    "evidence": "Static shipped map values and JASS cross-references"
+  },
+  "heroes": {
+    "sven": {
+      "id": "H001",
+      "name": "Rogue Knight",
+      "properName": "Sven",
+      "primary": "STR",
+      "attributesLevel1": {
+        "STR": 23,
+        "AGI": 21,
+        "INT": 14
+      },
+      "attributeGainTenths": {
+        "STR": 27,
+        "AGI": 20,
+        "INT": 13
+      },
+      "attackDice": {
+        "base": 36,
+        "count": 1,
+        "sides": 3
+      },
+      "baseHp": 150,
+      "hpPerStrength": 19,
+      "baseManaField": null,
+      "manaPerIntelligence": 13,
+      "hpLevel1Derived": 587,
+      "range": 128,
+      "moveSpeed": 295,
+      "baseAttackTimeMs": 1700,
+      "baseAttackPointMs": 400,
+      "baseBackswingMs": 300,
+      "castPointMs": 300,
+      "castBackswingMs": 510,
+      "level1RawAttackRange": [
+        60,
+        62
+      ],
+      "attackProjectileSpeed": 0,
+      "sight": {
+        "day": 1800,
+        "night": 800
+      },
+      "spell": {
+        "id": "A190",
+        "name": "Storm Bolt",
+        "minHeroLevel": 1,
+        "manaRank1": 140,
+        "rangeRank1": 600,
+        "cooldownMsRank1": 13000,
+        "objectRadius": 255,
+        "scriptRadius": 280,
+        "rawDamageRank1": 100,
+        "stunMs": 2000,
+        "projectileSpeed": 1000
+      }
+    },
+    "sniper": {
+      "id": "Usyl",
+      "name": "Dwarven Sniper",
+      "properName": "Kardel Sharpeye",
+      "primary": "AGI",
+      "attributesLevel1": {
+        "STR": 16,
+        "AGI": 21,
+        "INT": 15
+      },
+      "attributeGainTenths": {
+        "STR": 17,
+        "AGI": 29,
+        "INT": 26
+      },
+      "attackDice": {
+        "base": 13,
+        "count": 2,
+        "sides": 4
+      },
+      "baseHp": 150,
+      "hpPerStrength": 19,
+      "baseManaField": null,
+      "manaPerIntelligence": 13,
+      "hpLevel1Derived": 454,
+      "range": 550,
+      "moveSpeed": 290,
+      "baseAttackTimeMs": 1700,
+      "baseAttackPointMs": 170,
+      "baseBackswingMs": 700,
+      "castPointMs": 300,
+      "castBackswingMs": 510,
+      "level1RawAttackRange": [
+        36,
+        42
+      ],
+      "attackProjectileSpeed": 3000,
+      "sight": {
+        "day": 1800,
+        "night": 1000
+      },
+      "spell": {
+        "id": "A04P",
+        "name": "Assassinate",
+        "minHeroLevel": 6,
+        "manaRank1": 175,
+        "rangeRank1": 2000,
+        "cooldownMsRank1": 20000,
+        "targetVisionTimeoutMs": 4000,
+        "targetVisionEndEvent": "EVENT_UNIT_SPELL_ENDCAST",
+        "castFieldMs": 1700,
+        "rawDamageRank1": 355,
+        "projectileSpeed": 2500
+      }
+    }
+  },
+  "item": {
+    "id": "I02O",
+    "shopUnitId": "h011",
+    "name": "Boots of Speed",
+    "cost": 450,
+    "moveSpeedBonus": 50,
+    "speedBonusesStack": false
+  },
+  "creeps": [
+    {
+      "team": "sentinel",
+      "role": "melee",
+      "id": "esen",
+      "name": "Treant",
+      "hp": 550,
+      "moveSpeed": 325,
+      "range": 100,
+      "attackPointMs": 467,
+      "bountyRange": [
+        38,
+        48
+      ],
+      "initialCount": 3,
+      "middleSpawn": [
+        -4752,
+        -5344
+      ]
+    },
+    {
+      "team": "sentinel",
+      "role": "ranged",
+      "id": "edry",
+      "name": "Druid of the Talon",
+      "hp": 300,
+      "moveSpeed": 325,
+      "range": 500,
+      "attackPointMs": 500,
+      "bountyRange": [
+        43,
+        53
+      ],
+      "initialCount": 1,
+      "middleSpawn": [
+        -4832,
+        -5648
+      ]
+    },
+    {
+      "team": "scourge",
+      "role": "melee",
+      "id": "ugho",
+      "name": "Ghoul",
+      "hp": 550,
+      "moveSpeed": 325,
+      "range": 100,
+      "attackPointMs": 467,
+      "bountyRange": [
+        38,
+        48
+      ],
+      "initialCount": 3,
+      "middleSpawn": [
+        3744,
+        3728
+      ]
+    },
+    {
+      "team": "scourge",
+      "role": "ranged",
+      "id": "unec",
+      "name": "Necromancer",
+      "hp": 300,
+      "moveSpeed": 325,
+      "range": 500,
+      "attackPointMs": 530,
+      "bountyRange": [
+        43,
+        53
+      ],
+      "initialCount": 1,
+      "middleSpawn": [
+        4240,
+        3904
+      ]
+    }
+  ],
+  "structures": [
+    {
+      "team": "sentinel",
+      "role": "ancient",
+      "id": "etol",
+      "name": "The World Tree",
+      "xy": [
+        -5632,
+        -6144
+      ],
+      "hp": 4250
+    },
+    {
+      "team": "sentinel",
+      "role": "midTower1",
+      "id": "e00R",
+      "name": "Ancient Protector - level 1",
+      "xy": [
+        -1504,
+        -1824
+      ],
+      "hp": 1300
+    },
+    {
+      "team": "scourge",
+      "role": "midTower1",
+      "id": "u00M",
+      "name": "Spirit Tower - level 1",
+      "xy": [
+        1056,
+        -96
+      ],
+      "hp": 1300
+    },
+    {
+      "team": "scourge",
+      "role": "ancient",
+      "id": "unpl",
+      "name": "The Frozen Throne",
+      "xy": [
+        5184,
+        4864
+      ],
+      "hp": 4250
+    }
+  ],
+  "wavePeriodMs": 30000,
+  "agilityAttackSpeedBasisPoints": 100
+}

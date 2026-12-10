@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-08",
+  "baseline_sha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
+  "original_windows": {
+    "engine_version": "1.26.0.6401",
+    "war3_exe_sha256": "28173101fcbeb4cdcac0f83e0e724aa444209b479a2ac1c1784e0d4310889909",
+    "ssh_session": 0,
+    "map_entered": false,
+    "graphics": [
+      {
+        "renderer": "DirectX (-swtnl)",
+        "dialog": "魔兽争霸III不能初始化DirectX。请确保你的系统拥有DirectX8.1或者更高的版本以及你的显示驱动程序是最新的。DirectX也可以在你的魔兽争霸III安装盘上找到。"
+      },
+      {
+        "renderer": "OpenGL (-opengl)",
+        "dialog": "魔兽争霸III不能初始化OpenGL。请确保你的系统拥有OpenGL以及你的显示驱动是最新的。"
+      }
+    ],
+    "observed_gameplay": false
+  },
+  "native_fixture": {
+    "fixture_sha256": "6fd3dff454f12fdd0e84b9e03e2b4ccfae4880b6ec72b99203f50ff0aad64870",
+    "unchanged_other_mpq_members": 1297,
+    "original_jass_sha256": "0cae7bde83b19b40f810b936a923112188cb1ff9b69632bde1cb6cbded127347",
+    "pjass_original_exit": 0,
+    "pjass_fixture_exit": 0,
+    "original_engine_trace": {
+      "run": 1,
+      "records": 55,
+      "checks": {
+        "melee_last_hit": true,
+        "allied_deny": true,
+        "assassinate_interrupted": true,
+        "assassinate_landed": true,
+        "boots_transaction": false
+      },
+      "trace_sha256": "eab2665292a1cc3844495fb632fdd2c4cc3ca3ddc233ab0ca0c665619d6d155d",
+      "cast_channel_tick": 105,
+      "effect_tick": 125,
+      "sampling_period_ms": 100,
+      "reported_spell_damage_hundredths": 26625,
+      "shop_gold_before": 1000,
+      "shop_gold_after": 550,
+      "shop_item_in_inventory": false,
+      "hero_died_before_shopping": true
+    }
+  },
+  "status": "paused",
+  "wine_original": {
+    "War3.exe": "28173101fcbeb4cdcac0f83e0e724aa444209b479a2ac1c1784e0d4310889909",
+    "Game.dll": "6d21bd9a0f9fbc8446f455c9e89ac994fed68174426fe608fcb9baefd4dec53c",
+    "Maps/Download/DotA v6.83d.w3x": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
+    "ingame_screenshot_sha256": "1cea13bb99fd333e3eb39f12ed581c318b81dbe517938b5b72ecc4235d60fa59",
+    "opened_map_matches": true,
+    "tavern_pick": {
+      "hero": "Sven",
+      "level": 1,
+      "hp": 587,
+      "mana": 182,
+      "screenshot_sha256": "8edbdb4facc60458789b6b627219d3d09f425afb85d584adbcb2e99880d26dac"
+    }
+  },
+  "second_fixture": {
+    "sha256": "c7355446000ea89547f45401138eaa796ed4008cb893a33991ca3092b0bca396",
+    "status": "incomplete",
+    "last_checkpoint_tick": 10,
+    "trace_sha256": "78b2809a0164c8323e91c3b2a5df80b93ca0c3522b59ff37c36058246cbdc3fc"
+  }
+}

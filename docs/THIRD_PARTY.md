@@ -34,9 +34,9 @@ Carcassonne / 卡卡颂的名称、商标和商业美术归各自权利人。可
 
 三国杀身份局扩展继续使用相同固定版本的画像与卡图，军争、风火林山、神将和界限突破的来源与SHA-256见各 `sanguosha-*-assets.json`。基础国战的规则与美术参考独立项目 [Mogara/QSanguosha-For-Hegemony](https://github.com/Mogara/QSanguosha-For-Hegemony/tree/c787f870ac8f30084800c08782c89ba4ca32b039)，固定提交 `c787f870ac8f30084800c08782c89ba4ca32b039`。60张武将画像、1张暗将背面和6种专用牌图的来源见 [国战素材清单](sanguosha-hegemony-assets.json)，转换为WebP后仅存于独立素材服务；规则引擎独立以Go实现。
 
-## 兵线争锋的经典 DotA 图标
+## DotA
 
-8 位英雄的头像和四个技能、17 件装备共 57 张经典 Warcraft III / DotA 图标来自 [iCCup 英雄资料](https://iccup.com/dota/heroes.html)及[装备资料](https://iccup.com/dota/items.html)。保留图标原色，转换为无损 WebP，共约 246 KiB。来源页、原始及转换后 SHA-256 见 `docs/research/dota1/retired-sources.json`。兵线争锋已移除，当前程序不再包含这些图标；历史来源记录和已发布 OSS 对象保留。原素材权利仍属于各自权利人。本项目的兵线争锋规则是桌游改编，不是原 DotA 电子竞技规则。
+经典 DotA 6.83d 的地图和 Warcraft III 原版素材归各自权利人所有。研究使用的版本、来源与摘要见[取证记录](../games/dota/research/evidence.json)。旧桌游曾使用 iCCup 的英雄和物品图标，历史来源可从提交 `ee269bd7` 的 `docs/research/dota1/retired-sources.json` 查询。
 
 璀璨宝石新版贸易站及 CATAN Helpers 人物图取自官方规则书，固定来源与哈希见 `board-expansion-rule-sources.json`。CATAN 五至六人扩充的紫、绿建筑棋子沿用既有蓝色原图的轮廓、阴影与透明通道，仅调整着色区域；转换脚本不包含部署地址。上述美术仅存于独立素材服务。
 
@@ -65,3 +65,7 @@ Carcassonne / 卡卡颂的名称、商标和商业美术归各自权利人。可
 《红色警戒》的完整规则核心基于 [Vanilla Conquer](https://github.com/TheAssemblyArmada/Vanilla-Conquer/tree/9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a) 固定提交 `9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a`，采用 GPLv3 及 Electronic Arts 附加条款。完整许可见 `games/redalert/native/LICENSE.upstream`，应用包保留 `docs/LICENSE.REDALERT`，镜像保留于 `/usr/local/share/licenses/wire-board/`。原生适配、兼容处理与构建工具位于 `games/redalert/native/` 和 `build/`；对应源码随 Release 的 `redalert-source.zip` 提供，包含完整固定上游、原始法律声明和实际构建适配。
 
 原版侧栏、位图字体、单位、美术、固定地图与 311 段音效按独立清单提供。封面采用 [原版 Windows 数字封面](https://upload.wikimedia.org/wikipedia/en/7/71/Cncra-win-cover.jpg)，居中裁切、两侧同图延伸，处理后 SHA-256 为 `f3fd83ad5d19428b84bc380e7f41e2f13da41f19ed7eaa942e834eace4e780cc`。媒体身份见 `games/redalert/build/runtime-manifest.json`，完整本地原稿及处理记录保存在 `.local/redalert/`。原版媒体与商标归 EA／原权利人，代码开放许可不包含这些媒体的重新授权。客户端媒体不进入 Git、服务器包或镜像；服务端规则 ZIP 只含计算所需规则和无像素元数据。
+
+## DotA 的网页模型解析
+
+DotA 使用 Three.js 0.180.0 绘制 3D 场景，使用 MIT 许可的 mdx-m3-viewer 5.12.0 中的 MDX、W3E、DOO、MPQ 场景容器和 BLP 格式解析模块，以及 tga-js 1.1.1 的 TGA 解码。局域网 HTTP 的资源摘要通过 MIT 许可的 @noble/hashes 2.0.1 校验。原始安装包与地图的文件提取通过 REA 执行。MPQ 压缩解码的移植来源见 DotA 的 [codec 说明](../games/dota/build/codec-license.md)。依赖版本固定在前端锁文件，原版美术和游戏数据的权利归各自权利人。[Three.js](https://github.com/mrdoob/three.js) · [mdx-m3-viewer](https://github.com/flowtsohg/mdx-m3-viewer) · [tga-js](https://github.com/vthibault/tga.js)

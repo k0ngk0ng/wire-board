@@ -1,0 +1,485 @@
+import { DotaAssets, resourceDigest } from "./assets.mjs";
+import { DotaSound } from "./sound.mjs";
+import { Battlefield } from "./battlefield.mjs";
+import { DotaWorld } from "./world.mjs";
+import { DotaInput } from "./input.mjs";
+import { DotaHUD } from "./hud.mjs";
+import { ruleVersion } from "../shared/match.mjs";
+import { OperationStream } from "./synchronization.mjs";
+
+const root = document.querySelector(".dota-game");
+const progress = root.querySelector(".dota-loading");
+const canvas = root.querySelector(".dota-world");
+performance.setResourceTimingBufferSize(3000);
+let world;
+let readyAt = 0;
+const errors = [];
+window.addEventListener("error", (event) => errors.push(event.message));
+window.addEventListener("unhandledrejection", (event) =>
+  errors.push(String(event.reason)),
+);
+
+async function start() {
+  const response = await fetch("/manifest.json");
+  if (!response.ok) throw Error("找不到 DotA 原版资源清单");
+  const manifest = await response.json();
+  const assets = new DotaAssets(manifest, (loaded, total) => {
+    progress.textContent =
+      "加载中 " +
+      Math.round((loaded * 100) / total) +
+      "%　" +
+      (loaded / 1048576).toFixed(1) +
+      " / " +
+      (total / 1048576).toFixed(1) +
+      " MB";
+  });
+  await assets.prepare();
+  const fontUrl = assets.resolve("fonts\\nim_____.ttf");
+  if (fontUrl) {
+    const font = new FontFace("Warcraft", "url(" + fontUrl + ")");
+    await font.load();
+    document.fonts.add(font);
+  }
+  progress.textContent = "初始化原版场景";
+  const readScenePart = async (logical, path) => {
+    if (manifest.delivery) {
+      const body = assets.bytes.get(logical);
+      if (!body) throw Error("资源包缺少场景数据 " + logical);
+      return body;
+    }
+    const part = await fetch(path);
+    if (!part.ok) throw Error("无法读取原版场景数据 " + path);
+    return part.arrayBuffer();
+  };
+  const [rawScene, mapBytes, rawCombat] = await Promise.all([
+    readScenePart("dota-scene.json", "/scene.json"),
+    readScenePart("dota-scene.w3x", "/scene.w3x"),
+    readScenePart("dota-combat.json", "/combat.json"),
+  ]);
+  const scene = JSON.parse(new TextDecoder().decode(rawScene));
+  world = new DotaWorld(canvas, assets, scene);
+  await world.load(mapBytes);
+  const combat = JSON.parse(new TextDecoder().decode(rawCombat));
+  const identity =
+    ruleVersion +
+    ":" +
+    manifest.assets["dota-pathing.bin"].sha256 +
+    ":" +
+    (await resourceDigest(rawCombat));
+  const hud = new DotaHUD(root, assets, scene.selection);
+  const field = new Battlefield(world, combat, root);
+  world.battle = field;
+  const sound = new DotaSound(root);
+  await sound.prepare(assets, combat.sounds);
+  await field.prepare();
+  const feedback = root.querySelector(".dota-feedback");
+  let feedbackTimeout,
+    match,
+    intent = null,
+    menu = "",
+    seenEvents = 0,
+    observedRound = 0;
+  const notify = (message) => {
+    clearTimeout(feedbackTimeout);
+    feedback.textContent = message;
+    feedbackTimeout = setTimeout(() => {
+      feedback.textContent = "";
+    }, 3000);
+  };
+  const select = (obj) => {
+    if (!obj || (!obj.isTavern && !obj.unit && !obj.shop)) return;
+    world.setSelected(obj);
+    world.selectPortrait(obj);
+    if (obj === world.hero) sound.play(obj.unit.key + "Select");
+    menu = "";
+    intent = null;
+    hud.signature = null;
+    if (match) hud.update(match, stream.actor, obj, menu, controls);
+    if (obj.isTavern)
+      hud.showTip(
+        obj,
+        world.project(obj, obj.instance.nativeBounds.max.z * obj.scale + 8),
+      );
+  };
+  const send = (type, fields = {}) => {
+    intent = null;
+    return stream.send(type, fields);
+  };
+  const own = () => match?.hero(Math.max(0, stream.actor));
+  const focus = () => {
+    if (world.hero) {
+      select(world.hero);
+      world.resetCamera();
+    }
+  };
+  const controls = {
+    send,
+    focus,
+    notify,
+    target: (type) => {
+      intent = { type };
+      notify(type === "move" ? "选择移动位置" : "选择攻击目标或地面");
+    },
+    openSkills: () => {
+      menu = "learn";
+      intent = null;
+      hud.signature = null;
+    },
+    back: () => {
+      menu = "";
+      intent = null;
+      hud.signature = null;
+    },
+    learn: (slot) => {
+      send("learn", { arg: slot });
+      menu = "";
+      hud.signature = null;
+    },
+    cast: (slot) => {
+      const hero = own();
+      if (!hero || !hero.skills[slot] || hero.hp <= 0) return;
+      const a = combat.abilities[combat.heroes[hero.key].abilities[slot]];
+      if (a.kind === "passive") return;
+      if (hero.mana < match.rank(hero, slot).mana * 100) {
+        notify("魔法不足");
+        return;
+      }
+      if (hero.cooldowns[slot] > match.frame) {
+        notify("技能冷却中");
+        return;
+      }
+      if (hero.key === "sven" && slot >= 2) {
+        send("cast", { arg: slot });
+        return;
+      }
+      intent = {
+        type: hero.key === "sniper" && slot === 0 ? "groundCast" : "cast",
+        arg: slot,
+      };
+      notify(
+        a.name +
+          " · " +
+          (intent.type === "groundCast" ? "选择施放位置" : "选择敌方单位"),
+      );
+    },
+  };
+  const stream = new OperationStream(
+    new Uint8Array(assets.bytes.get("dota-pathing.bin")),
+    combat,
+    (state, authority) => {
+      match = state;
+      const previous = world.hero;
+      if (observedRound !== state.round) {
+        observedRound = state.round;
+        seenEvents = 0;
+        world.setSelected(null);
+        intent = null;
+        menu = "";
+        if (!state.hero(Math.max(0, stream.actor))) {
+          world.cameraTarget = [-7000, 6500];
+          world.updateCamera();
+          hud.showCircle();
+        }
+      }
+      field.sync(state, stream.actor);
+      if (world.hero && world.hero !== previous) select(world.hero);
+      for (const event of authority.events)
+        if (event.n > seenEvents) {
+          if (event.kind === "rejected" && event.actor === stream.actor)
+            notify(
+              {
+                buy: "当前商店不在购买范围内、金币不足或物品栏已满",
+                cast: "目标无效、技能冷却中或魔法不足",
+                groundCast: "技能冷却中或魔法不足",
+                pick: "该英雄已被选中",
+                learn: "技能点或英雄等级不足",
+                sell: "请在商店附近出售物品",
+              }[event.type] ?? "当前不能执行此命令",
+            );
+          if (
+            event.kind === "cast" ||
+            event.kind === "impact" ||
+            event.kind === "strike" ||
+            event.kind === "attackImpact" ||
+            event.kind === "shrapnelPulse"
+          ) {
+            field.effect(event, authority);
+            const source = authority.units.get(event.source);
+            if (
+              source &&
+              authority.visibleTo(Math.max(0, stream.actor), source) &&
+              Math.abs(source.x / 256 - world.cameraTarget[0]) < 1900 &&
+              Math.abs(source.y / 256 - world.cameraTarget[1]) < 1600
+            ) {
+              if (source.key === "sven" && event.skill === 0)
+                sound.play(
+                  event.kind === "cast" ? "stormBoltLaunch" : "stormBoltImpact",
+                );
+              if (source.key === "sniper" && event.kind === "strike")
+                sound.play("sniperAttack");
+            }
+          }
+          if (event.kind === "level" && event.source === own()?.id)
+            notify("英雄升级 · 可学习技能 (O)");
+          if (event.kind === "respawn" && event.source === own()?.id) focus();
+          seenEvents = event.n;
+        }
+      hud.update(state, stream.actor, world.selected, menu, controls);
+    },
+    identity,
+  );
+  stream.onRejected = notify;
+  await stream.ready;
+  const input = new DotaInput(root, world, {
+    select,
+    feedback: notify,
+    hover: (obj) => {
+      const visible =
+        obj && (obj.unit || obj.isTavern || obj.shop) ? obj : null;
+      hud.showTip(
+        visible,
+        visible &&
+          world.project(
+            visible,
+            (visible.instance.nativeBounds?.max.z ?? 100) * visible.scale + 8,
+          ),
+      );
+    },
+    targetRequested: () => Boolean(intent),
+    cancelTarget: controls.back,
+    move: (point, time, obj, right) => {
+      const hero = own();
+      if (!hero || hero.hp <= 0) return;
+      if (right) intent = null;
+      const type = intent?.type,
+        slot = intent?.arg;
+      const coords = {
+        x: Math.max(-8192, Math.min(8191, Math.round(point.x))),
+        y: Math.max(-8192, Math.min(8191, Math.round(point.y))),
+      };
+      if (type === "cast") {
+        if (
+          !obj?.unit ||
+          obj.unit.team === hero.team ||
+          obj.unit.kind === "structure"
+        ) {
+          notify("请选择敌方单位");
+          return;
+        }
+        send("cast", { arg: slot, target: obj.battleId });
+        return;
+      }
+      if (type === "groundCast") {
+        send(type, { arg: slot, ...coords });
+        return;
+      }
+      if (
+        obj?.unit &&
+        type !== "move" &&
+        (type === "attack" || obj.unit.team !== hero.team)
+      ) {
+        send("attack", { target: obj.battleId });
+        return;
+      }
+      world.lastInput = { time, x: world.hero.x, y: world.hero.y };
+      world.nativeInputToFrameMs = null;
+      if (send(type === "attack" ? "attackMove" : "move", coords)) {
+        sound.play(hero.key + "Move");
+        field.visuals.confirmation(coords.x, coords.y, hero.team);
+      }
+    },
+    shortcut: (key) => {
+      const hero = own();
+      if (!hero) return false;
+      const k = key.toLowerCase();
+      if (k === "f1") {
+        focus();
+        return true;
+      }
+      if (k === "o") {
+        select(world.hero);
+        controls.openSkills();
+        return true;
+      }
+      if (k === "escape") {
+        controls.back();
+        return false;
+      }
+      if (menu !== "learn") {
+        if (k === "s" || k === "h") {
+          send(k === "s" ? "stop" : "hold");
+          return true;
+        }
+        if (k === "a" || k === "m") {
+          controls.target(k === "a" ? "attack" : "move");
+          return true;
+        }
+      }
+      if (
+        menu === "learn" &&
+        k === combat.attributeBonus.hotkey.toLowerCase()
+      ) {
+        controls.learn(4);
+        return true;
+      }
+      const ids = combat.heroes[hero.key].abilities;
+      let slot = ids.findIndex(
+        (id) => String(combat.abilities[id].hotkey ?? "").toLowerCase() === k,
+      );
+      if (slot < 0) slot = ["q", "w", "e", "r"].indexOf(k);
+      if (slot < 0) return false;
+      if (menu === "learn") controls.learn(slot);
+      else controls.cast(slot);
+      return true;
+    },
+  });
+  const invite = root.querySelector(".dota-invite");
+  if (stream.room) invite.textContent = "邀请对手";
+  invite.onclick = async () => {
+    const url = new URL(location.href);
+    if (!stream.room) {
+      url.searchParams.set(
+        "room",
+        Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) =>
+          v.toString(16).padStart(2, "0"),
+        ).join(""),
+      );
+      location.assign(url);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url.href);
+      notify("已复制双人对战链接");
+    } catch {
+      window.prompt("将此链接发给对手", url.href);
+    }
+  };
+  world.onFrame = (time) => stream.update(time);
+  world.beforeFrame = (elapsed) => input.update(elapsed);
+  new ResizeObserver(() => world.resize()).observe(root);
+  if (assets.unresolved.size)
+    throw Error("原版场景缺少资源\n" + [...assets.unresolved].join("\n"));
+  readyAt = performance.now();
+  root.dataset.dotaReady = "true";
+  progress.hidden = true;
+  window.dota = Object.freeze({
+    inspectModel: (path) => world.models.inspectStatic(path),
+    inspectEffects: () => field.visuals.inspect(),
+    inspectTerrain: (x, y) => ({
+      height: world.height(x, y),
+      screen: world.project({ x, y }, 0),
+    }),
+    inspect: () => ({
+      network: stream.inspect(),
+      match: match && {
+        phase: match.phase,
+        winner: match.winner,
+        round: match.round,
+        wave: match.wave,
+        entities: match.units.size,
+        actor: stream.actor,
+        hero: own() && {
+          key: own().key,
+          level: own().level,
+          xp: own().xp,
+          gold: own().gold,
+          points: own().points,
+          skills: [...own().skills],
+          bag: own().bag.map((i) => match.data.items[match.itemIds[i]].name),
+          cooldowns: own().cooldowns,
+        },
+        events: match.events
+          .filter(
+            (e) =>
+              e.source === own()?.id || ["wave", "victory"].includes(e.kind),
+          )
+          .slice(-20),
+      },
+      sound: {
+        clips: sound.clips.size,
+        played: sound.played,
+        muted: sound.muted,
+      },
+      staticInstances: world.sceneData.units.length + world.decorations.length,
+      taverns: world.taverns.map((item) => ({
+        id: item.id,
+        type: item.type,
+        name: item.displayName,
+        screen: world.project(item),
+      })),
+      camera: {
+        target: [...world.cameraTarget],
+        distance: world.distance,
+        locked: input.locked(),
+        fullscreen: document.fullscreenElement === root,
+      },
+      performance: {
+        ...world.performance,
+        rendererMemory: { ...world.renderer.info.memory },
+        activeModels: field.dynamic.size,
+        pooledModels: [...field.pool.values()].reduce(
+          (n, p) => n + p.length,
+          0,
+        ),
+        cpuUs: [...world.cpuTimes],
+        frameIntervalsUs: [...world.frameTimes],
+        drawCallsPerFrame: [...world.drawCounts],
+      },
+      selectionVisible: Boolean(world.selection?.visible),
+      sourceMap:
+        "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
+      terrainTiles: world.terrain.columns * world.terrain.rows,
+      modelInstances: world.objects.length + world.decorations.length,
+      frame: world.frame,
+      visibleObjects: world.objects.map((item) => ({
+        id: item.id,
+        type: item.type,
+        screen: world.project(item),
+        battleId: item.battleId,
+        role: item.unit?.role,
+        kind: item.unit?.kind,
+        team: item.unit?.team,
+        hp: item.unit?.hp,
+        x: item.x,
+        y: item.y,
+        shop: item.shop?.name,
+        name: item.displayName,
+      })),
+      loadedBytes: assets.loaded,
+      reusedBytes: assets.reusedBytes,
+      packRequests: assets.packRequests ?? 0,
+      wireBytes: assets.wireBytes ?? null,
+      unresolved: [...assets.unresolved],
+      portraitAnimated: world.portraitFrames > 1,
+      heroBounds: world.heroBounds(),
+      nativeInputToFrameMs: world.nativeInputToFrameMs ?? null,
+      heroVisibleGeosets:
+        world.hero?.instance.bindings.filter((binding) => binding.mesh.visible)
+          .length ?? 0,
+      hero: world.hero
+        ? {
+            hp: Math.ceil(world.hero.unit.hp / 100),
+            mana: Math.floor(world.hero.unit.mana / 100),
+            x: world.hero.x,
+            y: world.hero.y,
+            z: world.hero.instance.position.z,
+          }
+        : null,
+      lateAssetRequests: performance
+        .getEntriesByType("resource")
+        .filter(
+          (entry) =>
+            entry.startTime >= readyAt &&
+            (new URL(entry.name).pathname.startsWith("/objects/") ||
+              new URL(entry.name).pathname.endsWith(".pack.gz")),
+        ).length,
+      errors: [...errors, ...world.errors, ...field.visuals.emitters.errors],
+    }),
+  });
+}
+
+start().catch((error) => {
+  progress.textContent = error.message;
+  root.dataset.dotaError = "true";
+  console.error(error);
+});

@@ -1,0 +1,547 @@
+import { EffectEmitters } from "./effect-emitters.mjs";
+import { fixed } from "../shared/navigation.mjs";
+
+const birth = /^birth\b/i,
+  stand = /^stand\b/i,
+  death = /^death\b/i;
+const keyOf = (e) => [e.kind, e.source, e.target, e.begin].join(":");
+const unitScale = (u) => Number(u.weaponVisual?.scale ?? 1);
+
+export class BattleEffects {
+  constructor(world, data, take, release) {
+    this.world = world;
+    this.data = data;
+    this.take = take;
+    this.put = release;
+    this.emitters = new EffectEmitters(world);
+    this.flights = new Map();
+    this.bursts = [];
+    this.salvos = [];
+    this.recent = [];
+    this.serial = 0;
+    this.frame = -1;
+    this.time = 0;
+  }
+
+  async prime() {
+    const models = new Set([
+      this.data.targetPointConfirm,
+      this.data.abilities.A2ZO.artillery.model,
+    ]);
+    for (const a of Object.values(this.data.abilities))
+      for (const path of a.effects) models.add(path);
+    for (const u of [
+      ...Object.values(this.data.heroes),
+      ...Object.values(this.data.creeps.sentinel),
+      ...Object.values(this.data.creeps.scourge),
+      ...this.data.structures,
+      ...this.data.fountains,
+    ])
+      if (u.projectile) models.add(u.projectile);
+    const meshes = [];
+    try {
+      for (const path of models) {
+        const mesh = this.spawn(path, 0, birth, true);
+        if (mesh) {
+          mesh.updateAnimation(0, this.world.camera);
+          meshes.push(mesh);
+        }
+      }
+      await this.world.renderer.compileAsync(
+        this.world.scene,
+        this.world.camera,
+      );
+    } finally {
+      for (const mesh of meshes) this.release(mesh);
+      this.emitters.update(0);
+    }
+  }
+
+  nearby(x, y) {
+    const cam = this.world.cameraTarget,
+      range = this.world.distance;
+    return (
+      Math.abs(x - cam[0]) < range * (1 + this.world.camera.aspect) &&
+      Math.abs(y - cam[1]) < range * 2
+    );
+  }
+
+  spawn(path, team, sequence, oneShot, scale = 1) {
+    if (!path || !this.world.assets.bytes.has(path)) return null;
+    const mesh = this.take(path, team ? 6 : 0);
+    if (!mesh) return null;
+    const sequences = mesh.source.model.sequences;
+    const index = sequences.findIndex((s) => sequence.test(s.name));
+    mesh.sequenceIndex = index < 0 ? 0 : index;
+    mesh.elapsed = 0;
+    mesh.effectOneShot = oneShot;
+    mesh.scale.setScalar(scale);
+    mesh.rotation.set(0, 0, 0);
+    mesh.effectPaint = -1;
+    for (const binding of mesh.bindings)
+      binding.mesh.onAfterRender = () => {
+        mesh.effectPaint = this.world.frame;
+      };
+    this.emitters.bind(mesh);
+    return mesh;
+  }
+
+  release(mesh) {
+    this.emitters.release(mesh);
+    mesh.effectOneShot = false;
+    this.put(mesh);
+  }
+
+  observe(kind, path, point, source, stage) {
+    this.recent.push({
+      id: ++this.serial,
+      kind,
+      path,
+      source,
+      stage,
+      frame: this.frame,
+      x: Math.round(point.x),
+      y: Math.round(point.y),
+      z: Math.round(point.z),
+    });
+    if (this.recent.length > 60) this.recent.shift();
+  }
+
+  burst(path, x, y, z, team, seq, source, scale = 1) {
+    if (!this.nearby(x, y) || this.bursts.length >= 100) return;
+    const mesh = this.spawn(path, team, seq, true, scale);
+    if (!mesh) return;
+    mesh.position.set(x, y, this.world.height(x, y) + z);
+    mesh.updateAnimation(0, this.world.camera);
+    const interval = mesh.source.model.sequences[mesh.sequenceIndex]?.interval;
+    const lifetime = interval ? Math.max(34, interval[1] - interval[0]) : 500;
+    this.bursts.push({
+      mesh,
+      path,
+      source,
+      until: performance.now() + lifetime,
+    });
+    this.observe("impact", path, mesh.position, source, "impact");
+  }
+
+  event(event, match) {
+    const source = match.units.get(event.source);
+    if (event.kind === "attackImpact") {
+      if (!event.model) return;
+      const target = match.units.get(event.target);
+      if (target && match.visibleTo(this.team, target)) {
+        const model = this.world.models.load(event.model);
+        if (!model) return;
+        const ending = model.model.sequences.some((s) => death.test(s.name))
+          ? death
+          : birth;
+        if (model.model.sequences.some((s) => ending.test(s.name)))
+          this.burst(
+            event.model,
+            event.x,
+            event.y,
+            event.height,
+            event.team,
+            ending,
+            event.source,
+            source ? unitScale(match.blueprint(source)) : 1,
+          );
+      }
+      return;
+    }
+    if (
+      !source ||
+      source.kind !== "hero" ||
+      !match.visibleTo(this.team, source)
+    )
+      return;
+    const hero = this.data.heroes[source.key],
+      target = match.units.get(event.target);
+    const a = this.data.abilities[hero.abilities[event.skill ?? 1]],
+      x = source.x / fixed,
+      y = source.y / fixed;
+    if (event.kind === "impact" && source.key === "sven" && event.skill === 0) {
+      for (let i = 0; i < 2; i++)
+        this.burst(
+          a.projectile,
+          event.x,
+          event.y,
+          0,
+          source.team,
+          death,
+          source.id,
+        );
+    } else if (
+      event.kind === "impact" &&
+      source.key === "sniper" &&
+      event.skill === 3
+    ) {
+      this.burst(
+        a.projectile,
+        event.x,
+        event.y,
+        target ? match.blueprint(target).weaponVisual.impactZ : 60,
+        source.team,
+        death,
+        source.id,
+      );
+    } else if (
+      event.kind === "cast" &&
+      source.key === "sven" &&
+      event.skill === 2
+    ) {
+      this.burst(
+        a.effects.find((p) => p.endsWith("roarcaster.mdx")),
+        x,
+        y,
+        0,
+        source.team,
+        birth,
+        source.id,
+      );
+    } else if (
+      event.kind === "cast" &&
+      source.key === "sven" &&
+      event.skill === 3
+    ) {
+      this.burst(
+        a.effects.find((p) => p.endsWith("battlecrycaster.mdx")),
+        x,
+        y,
+        0,
+        source.team,
+        birth,
+        source.id,
+      );
+    } else if (
+      event.kind === "cast" &&
+      source.key === "sniper" &&
+      event.skill === 0
+    ) {
+      const volley = a.artillery;
+      let seed = (event.frame + 1) * 61 + source.id;
+      const random = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < volley.count; i++) {
+        const r = random() * volley.radius,
+          angle = random() * 2 * Math.PI;
+        const tx = event.x + r * Math.cos(angle),
+          ty = event.y + r * Math.sin(angle);
+        if (!this.nearby(tx, ty) && !this.nearby(x, y)) continue;
+        const gap = Math.hypot(tx - x, ty - y);
+        this.salvos.push({
+          kind: "artillery",
+          path: volley.model,
+          source: source.id,
+          team: source.team,
+          x,
+          y,
+          tx,
+          ty,
+          launchZ: volley.launchZ,
+          impactZ: 0,
+          arc: volley.arcBasisPoints / 10000,
+          gap,
+          begin: event.frame + volley.delayMs / 50,
+          duration: Math.max(1, (gap * 20) / volley.speed),
+          mesh: null,
+        });
+      }
+    } else if (event.kind === "shrapnelPulse") {
+      for (const [d, degrees] of a.artillery.impacts) {
+        const t = (degrees * Math.PI) / 180;
+        this.burst(
+          a.effects.at(-1),
+          event.x + d * Math.cos(t),
+          event.y + d * Math.sin(t),
+          0,
+          source.team,
+          birth,
+          source.id,
+        );
+      }
+    } else if (
+      event.kind === "strike" &&
+      source.key === "sven" &&
+      source.skills[1] &&
+      target
+    ) {
+      this.burst(
+        a.effects[0],
+        target.x / fixed,
+        target.y / fixed,
+        match.blueprint(target).weaponVisual.impactZ,
+        source.team,
+        birth,
+        source.id,
+      );
+    }
+  }
+
+  confirmation(x, y, team) {
+    this.burst(this.data.targetPointConfirm, x, y, 3, team, birth, 0);
+  }
+
+  sync(match, team) {
+    this.team = team;
+    if (this.frame !== match.frame) {
+      this.frame = match.frame;
+      this.time = performance.now();
+    }
+    const active = new Set();
+    for (const e of match.effects) {
+      const src = match.units.get(e.source),
+        dst = match.units.get(e.target);
+      if (
+        !src ||
+        !dst ||
+        !(match.visibleTo(team, src) || match.visibleTo(team, dst))
+      )
+        continue;
+      const def = match.blueprint(src),
+        dest = match.blueprint(dst);
+      const spell =
+        e.kind === "spell" ? this.data.abilities[def.abilities[e.skill]] : null;
+      const path = spell ? spell.projectile : def.projectile;
+      if (!path) continue;
+      const x = e.x / fixed,
+        y = e.y / fixed,
+        tx = dst.x / fixed,
+        ty = dst.y / fixed;
+      if (!this.nearby(x, y) && !this.nearby(tx, ty)) continue;
+      const id = keyOf(e);
+      active.add(id);
+      let shot = this.flights.get(id);
+      if (!shot) {
+        const scale = spell?.flight?.scale ?? unitScale(def);
+        const mesh = this.spawn(path, src.team, stand, false, scale);
+        if (!mesh) continue;
+        const angle = src.facing / 1000,
+          c = Math.cos(angle),
+          s = Math.sin(angle),
+          v = def.weaponVisual;
+        const sx = x + v.launchX * c - v.launchY * s,
+          sy = y + v.launchX * s + v.launchY * c;
+        mesh.position.set(
+          sx,
+          sy,
+          this.world.height(sx, sy) + (spell?.flight?.height ?? v.launchZ),
+        );
+        mesh.updateAnimation(0, this.world.camera);
+        shot = {
+          mesh,
+          path,
+          source: src.id,
+          kind: e.kind,
+          sx,
+          sy,
+          launchZ: spell?.flight?.height ?? v.launchZ,
+          impactZ: spell?.flight?.height ?? dest.weaponVisual.impactZ,
+          arc: (spell ? (spell.arcBasisPoints ?? 0) : v.arcBasisPoints) / 10000,
+          begin: e.begin,
+          markedHalf: false,
+        };
+        this.flights.set(id, shot);
+        this.observe(e.kind, path, mesh.position, src.id, "launch");
+      }
+      Object.assign(shot, {
+        x,
+        y,
+        tx,
+        ty,
+        end: e.at,
+        homing: e.homing,
+        radius: Math.hypot(tx - shot.sx, ty - shot.sy),
+      });
+    }
+    for (const u of match.players) {
+      if (
+        u?.key !== "sniper" ||
+        u.windup?.type !== "cast" ||
+        u.windup.arg !== 3
+      )
+        continue;
+      const target = match.units.get(u.windup.target),
+        path = this.data.abilities.A04P.aimEffect;
+      if (
+        !target ||
+        !match.visibleTo(team, target) ||
+        !this.nearby(target.x / fixed, target.y / fixed)
+      )
+        continue;
+      const id = "aim:" + u.id;
+      active.add(id);
+      let marker = this.flights.get(id);
+      if (!marker) {
+        const mesh = this.spawn(path, u.team, stand, false);
+        if (!mesh) continue;
+        marker = { mesh, path, kind: "aim", source: u.id };
+        this.flights.set(id, marker);
+      }
+      marker.mesh.position.set(
+        target.x / fixed,
+        target.y / fixed,
+        this.world.height(target.x / fixed, target.y / fixed) +
+          match.blueprint(target).weaponVisual.impactZ,
+      );
+    }
+    for (const [key, shot] of this.flights)
+      if (!active.has(key)) {
+        this.release(shot.mesh);
+        this.flights.delete(key);
+      }
+  }
+
+  position(mesh, x, y, tx, ty, launchZ, impactZ, arc, t, gap) {
+    const z0 = this.world.height(x, y) + launchZ,
+      z1 = this.world.height(tx, ty) + impactZ;
+    const z = z0 + (z1 - z0) * t + 4 * arc * gap * t * (1 - t);
+    mesh.position.set(x + (tx - x) * t, y + (ty - y) * t, z);
+    mesh.rotation.order = "ZYX";
+    mesh.rotation.z = Math.atan2(ty - y, tx - x);
+    mesh.rotation.y = -Math.atan2(
+      z1 - z0 + 4 * arc * gap * (1 - 2 * t),
+      Math.max(1, gap),
+    );
+  }
+
+  animate(dt) {
+    const now = performance.now(),
+      partial = Math.max(0, Math.min(1, (now - this.time) / 50)),
+      frame = this.frame + partial;
+    for (const shot of this.flights.values()) {
+      const mesh = shot.mesh;
+      if (shot.kind !== "aim") {
+        let t;
+        if (shot.homing) {
+          const dx = shot.tx - shot.x,
+            dy = shot.ty - shot.y,
+            gap = Math.hypot(dx, dy),
+            step = Math.min(gap, 50 * partial);
+          const x = shot.x + (dx * step) / Math.max(1, gap),
+            y = shot.y + (dy * step) / Math.max(1, gap);
+          mesh.position.set(x, y, this.world.height(x, y) + shot.launchZ);
+          mesh.rotation.z = Math.atan2(dy, dx);
+          t = Math.hypot(x - shot.sx, y - shot.sy) / Math.max(1, shot.radius);
+        } else {
+          t = Math.max(
+            0,
+            Math.min(
+              1,
+              (frame - shot.begin) / Math.max(1, shot.end - shot.begin),
+            ),
+          );
+          this.position(
+            mesh,
+            shot.sx,
+            shot.sy,
+            shot.tx,
+            shot.ty,
+            shot.launchZ,
+            shot.impactZ,
+            shot.arc,
+            t,
+            shot.radius,
+          );
+        }
+        shot.fraction = t;
+        if (t >= 0.4 && !shot.markedHalf) {
+          this.observe(
+            shot.kind,
+            shot.path,
+            mesh.position,
+            shot.source,
+            "flight",
+          );
+          shot.markedHalf = true;
+        }
+      }
+      mesh.updateAnimation(dt, this.world.camera);
+    }
+    this.salvos = this.salvos.filter((shell) => {
+      if (frame < shell.begin) return true;
+      const t = Math.min(1, (frame - shell.begin) / shell.duration);
+      shell.fraction = t;
+      if (!shell.mesh) {
+        shell.mesh = this.spawn(shell.path, shell.team, stand, false);
+        if (!shell.mesh) return false;
+      }
+      this.position(
+        shell.mesh,
+        shell.x,
+        shell.y,
+        shell.tx,
+        shell.ty,
+        shell.launchZ,
+        shell.impactZ,
+        shell.arc,
+        t,
+        shell.gap,
+      );
+      shell.mesh.updateAnimation(dt, this.world.camera);
+      if (t < 1) return true;
+      this.release(shell.mesh);
+      this.burst(
+        shell.path,
+        shell.tx,
+        shell.ty,
+        0,
+        shell.team,
+        death,
+        shell.source,
+      );
+      return false;
+    });
+    this.bursts = this.bursts.filter((b) => {
+      if (now >= b.until) {
+        this.release(b.mesh);
+        return false;
+      }
+      b.mesh.updateAnimation(dt, this.world.camera);
+      return true;
+    });
+    this.emitters.update(dt);
+  }
+
+  reset() {
+    for (const item of [
+      ...this.flights.values(),
+      ...this.bursts,
+      ...this.salvos,
+    ])
+      if (item.mesh) this.release(item.mesh);
+    this.flights.clear();
+    this.bursts = [];
+    this.salvos = [];
+    this.recent = [];
+  }
+
+  inspect() {
+    const visible = (item) => {
+      const p = item.mesh.position.clone().project(this.world.camera);
+      return {
+        path: item.path,
+        source: item.source,
+        kind: item.kind ?? "impact",
+        fraction: item.fraction ?? 0,
+        world: item.mesh.position.toArray(),
+        screen: [
+          Math.round(((p.x + 1) * this.world.canvas.width) / 2),
+          Math.round(((1 - p.y) * this.world.canvas.height) / 2),
+        ],
+        painted: item.mesh.effectPaint >= this.world.frame - 2,
+      };
+    };
+    return {
+      flights: [
+        ...this.flights.values(),
+        ...this.salvos.filter((s) => s.mesh),
+      ].map(visible),
+      bursts: this.bursts.map(visible),
+      particles: this.emitters.inspect(),
+      recent: [...this.recent],
+    };
+  }
+}

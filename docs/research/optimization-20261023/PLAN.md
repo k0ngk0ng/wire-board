@@ -40,6 +40,6 @@
 - 两浏览器不对称 RTT 结果为 `.local/optimization-20261023/asymmetric/result.json`。已重跑并记录实际角色移动 0.75 格，健康端不受慢端阻塞。
 - 牌桌布局为 `.local/optimization-20261023/poker-layout/result.json`，102 次切换均保持布局，少牌末行保持固定下沿；手动配牌为 `poker-manual/result.json`。当前源代码已重建，并通过阻断后续 JS/CSS 的结算验收：`.local/poker-layout/results/result.json`。
 - 电脑策略针对性测试在实现前编写。斗地主、掼蛋保护整组并考虑公开剩牌数；升级扣底保护对子/主牌、短门优先、强牌先手；宝石以预计行动次数评估高分目标，获取有效金币，依据对手公开资源阻断获胜购买。策略不读取对手私牌。完整对局及 HTTP 结果在 `.local/ci/{doudizhu,guandan,shengji}/`。
-- 兵线争锋前后端及本地素材已删除；历史来源清单归档到 `docs/research/dota1/retired-sources.json`。旧房间不加入运行中的房间表，不改写数据库原始快照、不删除历史或积分、不操作 OSS。
+- 兵线争锋前后端及本地素材已删除；历史来源清单见提交 `ee269bd7` 中的 `docs/research/dota1/retired-sources.json`。旧房间不加入运行中的房间表，不改写数据库原始快照、不删除历史或积分、不操作 OSS。
 - 线上 CDN 清单/HTTP/浏览器检查见 `CDN.md`。当前游戏代码已经在 OSS/CDN，并不是本次才迁移；尚未复现玩家网络下的慢加载。
 - 本地必需检查、最新构建 UI 回归、集成机器人验证均已通过，索引见 `verification.json`。剩余 main 验证构建、tag 发布、服务器更新及部署后清理。

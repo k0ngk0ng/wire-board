@@ -1,0 +1,33 @@
+{
+  "directories": [
+    "build",
+    "research",
+    "shared",
+    "tests",
+    "web"
+  ],
+  "filename": "^(?:README\\.md|[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*\\.(?:mjs|py|j|html|css|json|md))$",
+  "javascriptVariable": "^(?:[a-zA-Z][a-zA-Z0-9]*|[A-Z][A-Z0-9_]*|_)$",
+  "javascriptClass": "^[A-Z][a-zA-Z0-9]*$",
+  "pythonVariable": "^(?:[a-z_][a-z0-9_]*|[A-Z][A-Z0-9_]*)$",
+  "pythonClass": "^[A-Z][a-zA-Z0-9]*$",
+  "forbiddenLocalAliases": [
+    "dota-classic",
+    "dota1"
+  ],
+  "forbiddenPayloadExtensions": [
+    ".wasm",
+    ".blp",
+    ".tga",
+    ".mdx",
+    ".w3x",
+    ".mpq",
+    ".png",
+    ".webp",
+    ".ttf",
+    ".bin"
+  ],
+  "comments": false,
+  "jassFunction": "^WB[A-Za-z0-9]+$",
+  "cssClass": "^dota-[a-z0-9-]+$"
+}

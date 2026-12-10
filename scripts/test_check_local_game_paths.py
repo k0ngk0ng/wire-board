@@ -43,6 +43,16 @@ class LocalGamePathTests(unittest.TestCase):
         result = self.check_source('unknown', '"' + '.local/' + 'basketball/result.json"')
         self.assertEqual(result.returncode, 2)
 
+    def test_dota_uses_the_game_id_for_local_artifacts(self):
+        for language in ['python', 'go', 'shell', 'jass']:
+            with self.subTest(language=language):
+                self.assertEqual(self.check_source(language, '".local/dota/research/map"').returncode, 0)
+                for alias in ['dota-classic', 'dota1']:
+                    path = '.local/' + alias + '/research/map'
+                    self.assertEqual(self.check_source(language, path).returncode, 1)
+                    joined = ', '.join(map(json.dumps, ['.local', alias, 'research']))
+                    self.assertEqual(self.check_source(language, joined).returncode, 1)
+
     def test_split_path_arguments_are_checked(self):
         legacy = 'filepath.Join(' + ', '.join(['root', json.dumps('.local'), json.dumps('basketball'), json.dumps('live-browser')]) + ')'
         canonical = 'filepath.Join(root, ".local", "basketball", "verification", "live-browser")'

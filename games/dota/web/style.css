@@ -1,0 +1,314 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: #000;
+  overflow: hidden;
+}
+.dota-game {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: #e5dbb5;
+  background: #000;
+  font-family: "Warcraft", "Times New Roman", serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: var(--dota-cursor, default);
+}
+.dota-game button {
+  cursor: inherit;
+}
+.dota-game[data-pointer-locked="true"] {
+  cursor: none;
+}
+.dota-view-controls {
+  position: absolute;
+  top: 0;
+  left: 0.6%;
+  display: flex;
+}
+.dota-view-controls button {
+  background: #0c130dd9;
+  color: #d3c89e;
+  border: 1px solid #64664e;
+  font-size: clamp(13px, 2.25vh, 18px);
+  line-height: 1.25;
+  min-width: 26px;
+  padding: 0 4px;
+}
+@media (pointer: coarse) {
+  .dota-view-controls [data-command="pointer-lock"] {
+    display: none;
+  }
+}
+.dota-feedback {
+  position: absolute;
+  bottom: 32%;
+  left: 20%;
+  right: 20%;
+  color: #ffe672;
+  text-shadow: 1px 1px 2px black;
+  text-align: center;
+  pointer-events: none;
+}
+.dota-unit-tip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  border: 5px solid transparent;
+  padding: 0 4px;
+  background-clip: padding-box;
+  font-size: clamp(9px, 1.7vh, 14px);
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.dota-cursor {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+}
+.dota-world,
+.dota-hud {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.dota-world {
+  touch-action: none;
+}
+.dota-hud {
+  pointer-events: none;
+}
+.dota-resources {
+  position: absolute;
+  top: 0.6%;
+  right: 23%;
+  font-size: clamp(8px, 1.2vh, 13px);
+}
+.dota-minimap {
+  position: absolute;
+  left: 1.1%;
+  top: 76.2%;
+  width: 16.6%;
+  height: 22.2%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  touch-action: none;
+}
+.dota-unit-name {
+  position: absolute;
+  left: 33%;
+  top: 75.3%;
+  width: 28%;
+  height: 3.4%;
+  text-align: center;
+  font-size: clamp(8px, 2.5vh, 18px);
+  line-height: 1;
+}
+.dota-unit-details {
+  position: absolute;
+  left: 39%;
+  top: 80.8%;
+  width: 17%;
+  color: #d7cd86;
+  font-size: clamp(7px, 1.8vh, 14px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 10%;
+}
+.dota-unit-details > :first-child {
+  grid-column: span 2;
+  text-align: center;
+  padding-bottom: 3%;
+}
+.dota-health,
+.dota-mana {
+  position: absolute;
+  left: 20.8%;
+  width: 9.5%;
+  text-align: center;
+  font-size: clamp(7px, 1.7vh, 13px);
+}
+.dota-health {
+  bottom: 3%;
+  color: #24e82d;
+}
+.dota-mana {
+  bottom: 0.9%;
+  color: #6b9ef5;
+}
+.dota-commands {
+  position: absolute;
+  left: 77.1%;
+  width: 22.3%;
+  top: 77.6%;
+  height: 21.1%;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(4, 1fr);
+  gap: 2%;
+}
+.dota-commands button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  min-width: 0;
+  min-height: 0;
+}
+.dota-commands button:focus-visible {
+  outline: 1px solid #e8d770;
+  outline-offset: -1px;
+}
+.dota-commands canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.dota-loading {
+  position: absolute;
+  inset: 0;
+  background: #070907;
+  color: #e1d699;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  padding: 30px;
+  white-space: pre-wrap;
+}
+.dota-loading[hidden] {
+  display: none;
+}
+.dota-unit-bars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.dota-minimap canvas,
+.dota-hero-icon canvas,
+.dota-inventory canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.dota-invite,
+.dota-result button {
+  border: 1px solid #827b53;
+  color: #e1d8b3;
+  background: #151b14;
+  font: inherit;
+}
+.dota-invite {
+  position: absolute;
+  top: 0;
+  left: 145px;
+  font-size: clamp(9px, 1.8vh, 13px);
+}
+.dota-hero-icon {
+  position: absolute;
+  left: 0.5%;
+  top: 6%;
+  width: 4%;
+  min-width: 28px;
+  padding: 0;
+  border: 1px solid #c6ab54;
+  background: #16181a;
+}
+.dota-match-time,
+.dota-score {
+  position: absolute;
+  top: 0.6%;
+  font-size: clamp(8px, 1.6vh, 14px);
+  pointer-events: none;
+}
+.dota-match-time {
+  left: 45%;
+}
+.dota-score {
+  right: 4%;
+}
+.dota-inventory {
+  position: absolute;
+  left: 63.8%;
+  width: 10.7%;
+  top: 80%;
+  height: 16%;
+  display: grid;
+  gap: 3%;
+  grid-template: repeat(3, 1fr) / repeat(2, 1fr);
+}
+.dota-inventory button {
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+}
+.dota-commands button {
+  position: relative;
+}
+.dota-commands button:disabled {
+  filter: grayscale(0.8) brightness(0.65);
+}
+.dota-command-count {
+  position: absolute;
+  right: 4%;
+  bottom: 2%;
+  color: #ffec98;
+  background: #090b09cf;
+  font-size: clamp(8px, 1.7vh, 15px);
+  pointer-events: none;
+}
+.dota-result {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 2px solid #ad984e;
+  background: #131b19ed;
+  padding: 1.2em 2em;
+  text-align: center;
+}
+.dota-result strong {
+  display: block;
+  margin-bottom: 0.7em;
+  color: #ffe193;
+  font-size: clamp(18px, 4vh, 32px);
+}
+@media (max-width: 580px) {
+  .dota-invite {
+    left: 119px;
+  }
+  .dota-inventory {
+    min-height: 44px;
+  }
+}
+.dota-sound {
+  position: absolute;
+  top: 0;
+  left: calc(145px + 6em);
+  font: inherit;
+  font-size: clamp(9px, 1.8vh, 13px);
+  color: #e1d8b3;
+  background: #151b14;
+  border: 1px solid #827b53;
+}
+@media (max-width: 580px) {
+  .dota-sound {
+    left: calc(119px + 6em);
+  }
+}

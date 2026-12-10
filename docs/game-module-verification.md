@@ -13,7 +13,7 @@
 | 带 race 的服务端生命周期验收 | 15 个顶层用例通过，含子用例共 26 个通过事件 | `.local/module-refactor/lifecycle-race.jsonl` |
 | 最终独立模块验收 | 注册、配置、隐私、非法动作、版本、幂等、重启、机器人、超时、结算、再来一局通过 | `.local/module-refactor/module-e2e.jsonl`、`module-lifecycle.json` |
 | 真实浏览器 | 16 个检查点通过；含独立模块完整对局和六款旧游戏桌面／手机牌桌 | `.local/module-refactor/browser/result.json` 及同目录截图 |
-| 公开素材 | DotA 的 58 个文件与构建产物逐字节一致 | 可对照 `games/dota/assets/public` 和 `web/dist` |
+| 公开素材 | 原桌游「兵线争锋」的 58 个文件与当时构建产物逐字节一致 | 旧实现见提交 `fe940ab8` |
 | 依赖边界 | 六款游戏无直接跨游戏实现依赖 | `python3 -B scripts/check_game_boundaries.py` |
 | 测试迁移完整性 | 原有 1,721 个规则测试／示例／模糊测试入口全部保留 | 对照调研基线与当前游戏包 |
 | 其他检查 | `go vet ./...`、Go 构建、主程序测试、分片脚本测试、格式与差异检查通过 | `.local/module-refactor/` 下对应日志 |
@@ -38,7 +38,7 @@ python3 -B scripts/check_game_boundaries.py
 npm --prefix web run build
 npm --prefix web test
 go vet ./...
-go test -count=1 ./games/carcassonne/server ./games/dota/server \
+go test -count=1 ./games/carcassonne/server \
   ./games/rail/server ./games/sanguosha/server ./games/splendor/server ./internal/game
 go test -race -count=1 -timeout=2m \
   -run '^TestModule(RegistrationAndLifecycle|BotAndTimeout)E2E$' ./internal/server

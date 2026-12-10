@@ -1,0 +1,166 @@
+{
+  "date": "2026-12-10",
+  "scope": "Sven walking in the original DotA map with Three.js; localhost development entry",
+  "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
+  "resources": {
+    "logicalAssets": 487,
+    "uniqueBytes": 17802848,
+    "nativeSceneUnits": 120,
+    "nativeDoodads": 5198,
+    "waterFrames": 45,
+    "sourceArchives": {
+      "DotA v6.83d.w3x": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
+      "War3Patch.mpq": "e57bc7ae2c39458bbdbb404b36f02c365151597bfb2de4a935d292767a8b7526",
+      "War3xLocal.mpq": "973f32a69d4f4587eb386b85cf4a672be2e86e78e06307a4023b9d695094f86e",
+      "War3x.mpq": "511889af46359e9c01dd421c1d61818f0d5ea320f016cd281ef22e68d8bbd5da",
+      "war3.mpq": "87b6265b4ca1ea85786a8786902d4f55bddda3258f34de73419892862356a76c"
+    }
+  },
+  "pathing": {
+    "source_wpm_sha256": "5d0fd514dc2f4a54bb9a19d0bbc99d90c3564307a9992a961634cbbab03ed319",
+    "output_sha256": "0775bae844fe08c0b8641f472b913d66ffa1c17757afc03e465b4724fd7c023d",
+    "new_walk_blocked_cells": 49164,
+    "placements": {
+      "doodads": 3771,
+      "units": 110
+    },
+    "placement_rule": "Template pixels use 32 world units and nearest quarter-turn relative to the Warcraft building default facing 270 degrees. Visual model scale does not enlarge pathing textures.",
+    "limitations": [
+      "Initial static obstacles only; later tree destruction and construction require dynamic updates.",
+      "Template orientation and footprint boundaries still need native collision replay.",
+      "The hero collision radius is a separate rule from this bitmap."
+    ]
+  },
+  "movement": {
+    "passed": true,
+    "obstacleDetour": {
+      "target": [
+        -6040,
+        -7200
+      ],
+      "blockedLineSamples": 33,
+      "waypoints": 42,
+      "arrived": [
+        -6040,
+        -7200
+      ]
+    },
+    "sourcePathingSha256": "0775bae844fe08c0b8641f472b913d66ffa1c17757afc03e465b4724fd7c023d",
+    "initial": [
+      -6864,
+      -6784
+    ],
+    "stopped": [
+      -6200,
+      -6400
+    ],
+    "frames": 262,
+    "operations": [
+      {
+        "type": "pick",
+        "actor": 0,
+        "sequence": 1,
+        "frame": 1,
+        "x": 0,
+        "y": 0,
+        "bytes": 12
+      },
+      {
+        "type": "move",
+        "actor": 0,
+        "sequence": 2,
+        "frame": 2,
+        "x": -6200,
+        "y": -6400,
+        "bytes": 20
+      },
+      {
+        "type": "stop",
+        "actor": 0,
+        "sequence": 3,
+        "frame": 182,
+        "x": 0,
+        "y": 0,
+        "bytes": 12
+      }
+    ],
+    "maxOperationBytes": 20,
+    "checksum": "dba243f6"
+  },
+  "network": {
+    "passed": true,
+    "connections": 2,
+    "frame": 80,
+    "position": [
+      -6364.09375,
+      -6524.09375
+    ],
+    "checksum": "53c0ba7c",
+    "checkpointsPerConnection": [
+      1,
+      1
+    ],
+    "maxRegularPayloadBytes": 20,
+    "regularStateSnapshots": 0
+  },
+  "browser": {
+    "passed": true,
+    "desktop": {
+      "size": [
+        960,
+        480
+      ],
+      "position": {
+        "hp": 587,
+        "mana": 182,
+        "x": -6764.53515625,
+        "y": -6768
+      },
+      "nativeInputToFrameMs": 18,
+      "lateAssetRequests": 0,
+      "heroVisibleGeosets": 3
+    },
+    "emulatedTouch": {
+      "size": [
+        844,
+        390
+      ],
+      "position": {
+        "hp": 587,
+        "mana": 182,
+        "x": -6703.74609375,
+        "y": -6703.74609375
+      },
+      "lateAssetRequests": 0
+    },
+    "unresolved": [],
+    "errors": []
+  },
+  "screenshots": {
+    "tavern.png": {
+      "path": ".local/dota/validation/browser/tavern.png",
+      "sha256": "af35c88af9d44c10aff0ee05e3c397c13bebaa9002fc8e50230b1e8f0ee4263e"
+    },
+    "sven.png": {
+      "path": ".local/dota/validation/browser/sven.png",
+      "sha256": "5373a9d824394ed6fdd7baaa2802a3e556b9ca954ab8fcc6c34230eba01b8cde"
+    },
+    "walking.png": {
+      "path": ".local/dota/validation/browser/walking.png",
+      "sha256": "807f475eb8cbfcc9da9cdf65471247fc7ae48fe65a0608eaf546d8a0ef8b0b16"
+    },
+    "touch-landscape.png": {
+      "path": ".local/dota/validation/browser/touch-landscape.png",
+      "sha256": "d13afb5d57b24cf6d266512f2ce2e63dc192f32d2f721d4bb9844ce6526214ef"
+    }
+  },
+  "pending": [
+    "skills",
+    "other heroes",
+    "combat and economy",
+    "fog of war and audio",
+    "platform room integration",
+    "native movement boundary comparison",
+    "HUD and portrait framing calibration"
+  ]
+}

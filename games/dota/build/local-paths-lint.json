@@ -1,0 +1,24 @@
+{
+  "game": "dota",
+  "aliases": [
+    "dota1",
+    "dota-classic"
+  ],
+  "languages": {
+    "python": [
+      ".py"
+    ],
+    "jass": [
+      ".j"
+    ],
+    "javascript": [
+      ".mjs"
+    ],
+    "html": [
+      ".html"
+    ],
+    "css": [
+      ".css"
+    ]
+  }
+}

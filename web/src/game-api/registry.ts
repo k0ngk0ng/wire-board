@@ -34,7 +34,6 @@ export function gameModule(kind: string) {
   return modules.get(kind);
 }
 const retiredNames: Record<string, string> = {
-  dota: "兵线争锋",
   escape: "密室逃脱",
   stoneage: "石器竞技场",
   spf2t: "街霸方块",

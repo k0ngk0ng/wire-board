@@ -1,0 +1,414 @@
+import { heroes } from "../shared/combat-rules.mjs";
+
+export class DotaHUD {
+  constructor(root, assets, selection) {
+    this.root = root;
+    this.assets = assets;
+    this.canvas = root.querySelector(".dota-hud");
+    this.canvas.width = 1600;
+    this.canvas.height = 1200;
+    this.context = this.canvas.getContext("2d");
+    this.skin = assets.urls.has("ui\\console\\nightelf\\nightelfuitile01.blp")
+      ? "nightelf"
+      : "human";
+    this.tiles = Array.from({ length: 4 }, (_, index) =>
+      assets.image(
+        "ui\\console\\" +
+          this.skin +
+          "\\" +
+          this.skin +
+          "uitile0" +
+          (index + 1) +
+          ".blp",
+      ),
+    );
+    this.commands = root.querySelector(".dota-commands");
+    this.name = root.querySelector(".dota-unit-name");
+    this.details = root.querySelector(".dota-unit-details");
+    this.tip = root.querySelector(".dota-unit-tip");
+    const edges = assets.image(selection.tipBorder);
+    const size = edges.height;
+    const border = document.createElement("canvas");
+    border.width = border.height = size * 3;
+    const frame = border.getContext("2d");
+    for (const [tile, col, row, rotated] of [
+      [4, 0, 0],
+      [5, 2, 0],
+      [6, 0, 2],
+      [7, 2, 2],
+      [0, 0, 1],
+      [1, 2, 1],
+      [2, 1, 0, true],
+      [3, 1, 2, true],
+    ]) {
+      frame.save();
+      frame.translate((col + 0.5) * size, (row + 0.5) * size);
+      if (rotated) frame.rotate(Math.PI / 2);
+      frame.drawImage(
+        edges,
+        tile * size,
+        0,
+        size,
+        size,
+        -size / 2,
+        -size / 2,
+        size,
+        size,
+      );
+      frame.restore();
+    }
+    this.tip.style.borderImageSource = "url(" + border.toDataURL() + ")";
+    this.tip.style.borderImageSlice = String(size);
+    this.tip.style.backgroundImage =
+      "url(" + assets.image(selection.unitTip).toDataURL() + ")";
+    this.bag = root.querySelector(".dota-inventory");
+    this.quickHero = root.querySelector(".dota-hero-icon");
+    this.drawFrame();
+    this.showCircle();
+  }
+
+  showTip(object, point) {
+    this.tip.hidden = !object;
+    if (!object) return;
+    this.tip.textContent = object.displayName ?? object.name;
+    this.tip.style.left = point[0] + "px";
+    this.tip.style.top = point[1] + "px";
+  }
+
+  drawFrame() {
+    const context = this.context;
+    context.clearRect(0, 0, 1600, 1200);
+    context.fillStyle = "#000";
+    context.fillRect(0, 910, 1600, 290);
+    context.clearRect(331, 900, 169, 252);
+    const atlas = document.createElement("canvas");
+    atlas.width = 1600;
+    atlas.height = 512;
+    const atlasContext = atlas.getContext("2d");
+    let x = 0;
+    for (const tile of this.tiles) {
+      atlasContext.drawImage(tile, x, 0);
+      if (x > 0)
+        context.drawImage(tile, 0, 0, tile.width, 48, x, 0, tile.width, 48);
+      x += tile.width;
+    }
+    const source = [0, 300, 416, 620, 1024, 1600];
+    const target = [0, 300, 331, 500, 1024, 1600];
+    for (let index = 0; index < source.length - 1; index++) {
+      context.drawImage(
+        atlas,
+        source[index],
+        160,
+        source[index + 1] - source[index],
+        352,
+        target[index],
+        848,
+        target[index + 1] - target[index],
+        352,
+      );
+    }
+    const path = "war3mapmap.blp";
+    if (this.assets.urls.has(path)) {
+      context.drawImage(this.assets.image(path), 18, 914, 267, 267);
+    }
+  }
+
+  setCommands(entries) {
+    this.commands.replaceChildren();
+    for (const entry of entries) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("aria-label", entry.name);
+      button.title = entry.name;
+      if (entry.action) button.dataset.command = entry.action;
+      const path = entry.icon?.toLowerCase();
+      if (path && this.assets.urls.has(path)) {
+        const source = this.assets.image(path);
+        const image = document.createElement("canvas");
+        image.width = source.width;
+        image.height = source.height;
+        image.getContext("2d").drawImage(source, 0, 0);
+        button.append(image);
+      } else button.textContent = entry.name;
+      button.style.gridArea = entry.row + 1 + " / " + (entry.column + 1);
+      button.disabled = Boolean(entry.disabled);
+      if (entry.count) {
+        const count = document.createElement("span");
+        count.className = "dota-command-count";
+        count.textContent = entry.count;
+        button.append(count);
+      }
+      if (entry.execute) button.onclick = entry.execute;
+      this.commands.append(button);
+    }
+  }
+
+  showCircle() {
+    this.name.textContent = "Circle of Power";
+    this.details.replaceChildren();
+    this.setCommands([]);
+    this.root.dataset.selected = "circle";
+  }
+
+  icon(button, path) {
+    const image = this.assets.image(path);
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    button.replaceChildren(canvas);
+  }
+
+  update(match, actor, object, menu, controls) {
+    const side = Math.max(0, actor);
+    const hero = match.hero(side);
+    const unit = object?.unit;
+    const info = unit?.kind === "hero" ? match.data.heroes[unit.key] : null;
+    const sec = Math.max(0, Math.floor((match.frame - match.started) / 20));
+    const clock =
+      match.phase === "picking"
+        ? hero
+          ? "等待对手选人"
+          : ""
+        : Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+    if (this.clock !== clock) {
+      this.root.querySelector(".dota-match-time").textContent = clock;
+      this.clock = clock;
+    }
+    this.root.querySelector(".dota-score").textContent =
+      match.phase === "picking"
+        ? ""
+        : (match.hero(0)?.kills ?? 0) + " / " + (match.hero(1)?.kills ?? 0);
+    this.root.querySelector(".dota-resources").textContent = hero?.gold ?? 4375;
+    this.root.querySelector(".dota-health").textContent = unit
+      ? Math.ceil(unit.hp / 100) + " / " + Math.ceil(unit.maxHp / 100)
+      : "";
+    this.root.querySelector(".dota-mana").textContent = unit?.maxMana
+      ? Math.floor(unit.mana / 100) + " / " + Math.floor(unit.maxMana / 100)
+      : "";
+    const picked = hero && match.data.heroes[hero.key];
+    if (this.iconKey !== hero?.key) {
+      this.quickHero.hidden = !picked;
+      if (picked) {
+        this.icon(this.quickHero, picked.icon);
+        this.quickHero.onclick = controls.focus;
+      }
+      this.iconKey = hero?.key;
+    }
+    const result = this.root.querySelector(".dota-result");
+    result.hidden = match.phase !== "ended";
+    if (!result.hidden) {
+      result.querySelector("strong").textContent =
+        match.winner === 0 ? "近卫军团获胜" : "天灾军团获胜";
+      result.querySelector("button").onclick = () => controls.send("restart");
+    }
+    const cooldowns =
+      hero?.cooldowns.map((f) =>
+        Math.max(0, Math.ceil((f - match.frame) / 20)),
+      ) ?? [];
+    const signature = JSON.stringify([
+      object?.id,
+      menu,
+      match.round,
+      match.phase,
+      match.players.map((p) => p?.key),
+      hero?.level,
+      hero?.points,
+      hero?.skills,
+      hero?.attributeRank,
+      hero?.bag,
+      hero?.charges,
+      cooldowns,
+      hero?.warcryUntil > match.frame,
+      hero?.strengthUntil > match.frame,
+      hero?.hp === 0,
+      hero?.hp === 0 ? Math.ceil((hero.respawn - match.frame) / 20) : 0,
+      object?.shop ? hero?.gold : 0,
+      match.protected(unit ?? {}),
+    ]);
+    if (signature === this.signature) return;
+    this.signature = signature;
+    this.details.replaceChildren();
+    this.bag.replaceChildren();
+    this.root.dataset.selected = object?.id ?? "circle";
+    this.name.textContent =
+      object?.displayName ?? object?.name ?? "Circle of Power";
+    const lines = (...entries) => {
+      for (const value of entries) {
+        const line = document.createElement("div");
+        line.textContent = value;
+        this.details.append(line);
+      }
+    };
+    const entries = [];
+    const add = (name, icon, action, column, row, execute, options = {}) =>
+      entries.push({ name, icon, action, column, row, execute, ...options });
+    const btn = (name) =>
+      "replaceabletextures\\commandbuttons\\btn" + name + ".blp";
+    if (object?.isTavern && !hero) {
+      for (const [index, key] of heroes.entries()) {
+        const d = match.data.heroes[key];
+        if (
+          d.tavern === object.type &&
+          !match.players.some((p) => p?.key === key)
+        )
+          add(d.properName, d.icon, "pick-" + key, ...d.button, () =>
+            controls.send("pick", { arg: index }),
+          );
+      }
+      if (!entries.length) lines("可选英雄在近卫第一力量、第一敏捷酒馆");
+    } else if (object?.shop) {
+      const items = object.shop.stock;
+      for (const [i, id] of items.entries()) {
+        const data = match.data.items[id],
+          index = match.itemIds.indexOf(id);
+        if (data && i < 12)
+          add(
+            data.name + " · " + data.cost + " 金",
+            data.icon,
+            "buy-" + id,
+            i % 4,
+            Math.floor(i / 4),
+            () => controls.send("buy", { arg: index }),
+            { disabled: !hero || hero.hp === 0 || hero.gold < data.cost },
+          );
+      }
+    } else if (unit && info) {
+      const stats = match.stats(unit);
+      lines(
+        "等级 " + unit.level + "  " + info.name,
+        "攻击 " + stats.min + "–" + stats.max,
+        "护甲 " + Math.round(stats.armor100 / 100),
+        "力量 " + stats.STR,
+        "敏捷 " + stats.AGI,
+        "智力 " + stats.INT,
+      );
+      if (unit === hero && hero.hp === 0)
+        lines(
+          "复活 " +
+            Math.max(0, Math.ceil((hero.respawn - match.frame) / 20)) +
+            " 秒",
+        );
+      if (unit === hero && hero.hp > 0) {
+        if (menu === "learn") {
+          for (const [slot, id] of info.abilities.entries()) {
+            const ability = match.data.abilities[id],
+              rank = hero.skills[slot];
+            const required = slot === 3 ? [6, 11, 16][rank] : 1 + rank * 2;
+            add(
+              "学习 " + ability.name,
+              ability.researchIcon ?? ability.icon,
+              "learn-" + slot,
+              slot,
+              0,
+              () => controls.learn(slot),
+              {
+                disabled:
+                  !hero.points ||
+                  rank >= ability.levels.length ||
+                  hero.level < required,
+                count: rank + "/" + ability.levels.length,
+              },
+            );
+          }
+          const attr = match.data.attributeBonus;
+          add(
+            "学习 " + attr.name,
+            attr.icon,
+            "learn-4",
+            0,
+            1,
+            () => controls.learn(4),
+            {
+              disabled:
+                !hero.points ||
+                hero.attributeRank >= attr.levels ||
+                hero.level < 1 + 2 * hero.attributeRank,
+              count: hero.attributeRank + "/" + attr.levels,
+            },
+          );
+          add("返回", btn("cancel"), "back", 3, 2, controls.back);
+        } else {
+          add("移动 (M)", btn("move"), "move", 0, 0, () =>
+            controls.target("move"),
+          );
+          add("停止 (S)", btn("stop"), "stop", 1, 0, () =>
+            controls.send("stop"),
+          );
+          add("原地不动 (H)", btn("holdposition"), "hold", 2, 0, () =>
+            controls.send("hold"),
+          );
+          add("攻击 (A)", btn("attack"), "attack", 0, 1, () =>
+            controls.target("attack"),
+          );
+          add(
+            "英雄技能 (O)",
+            btn("skillz"),
+            "skills",
+            3,
+            1,
+            controls.openSkills,
+            { count: hero.points || "" },
+          );
+          for (const [slot, id] of info.abilities.entries()) {
+            if (!hero.skills[slot]) continue;
+            const a = match.data.abilities[id],
+              passive =
+                unit.key === "sven" ? slot === 1 : slot === 1 || slot === 2;
+            add(
+              a.name + " (" + a.hotkey + ")",
+              a.icon,
+              "cast-" + slot,
+              slot,
+              2,
+              () => controls.cast(slot),
+              {
+                disabled: passive || cooldowns[slot] > 0,
+                count:
+                  cooldowns[slot] ||
+                  (unit.key === "sniper" && slot === 0
+                    ? String(hero.charges)
+                    : ""),
+              },
+            );
+          }
+        }
+      }
+    } else if (unit) {
+      const stats = match.stats(unit);
+      lines(
+        unit.kind === "structure" && match.protected(unit)
+          ? "无敌"
+          : unit.team === side
+            ? "友军"
+            : "敌军",
+        "攻击 " + stats.min + "–" + stats.max,
+        "护甲 " + Math.round(stats.armor100 / 100),
+      );
+    } else if (!object && !hero)
+      lines(
+        side === 0 ? "近卫军团" : "天灾军团",
+        "力量一馆 · Sven",
+        "敏捷一馆 · Sniper",
+      );
+    if (hero && (object?.shop || unit === hero)) {
+      for (const [slot, index] of hero.bag.entries()) {
+        const item = match.data.items[match.itemIds[index]],
+          button = document.createElement("button");
+        button.type = "button";
+        button.title = object?.shop ? "出售 " + item.name : item.name;
+        button.setAttribute("aria-label", button.title);
+        button.dataset.item = String(slot);
+        this.icon(button, item.icon);
+        button.onclick = () => {
+          if (object?.shop) controls.send("sell", { arg: slot });
+          else if (item.effects.heal || item.effects.restoreMana)
+            controls.send("use", { arg: slot });
+          else controls.notify(item.name);
+        };
+        this.bag.append(button);
+      }
+    }
+    this.setCommands(entries);
+  }
+}

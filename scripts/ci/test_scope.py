@@ -656,12 +656,12 @@ class RetiredGameScopeTests(unittest.TestCase):
 
 
     def test_retired_table_member_does_not_change_surviving_scenarios(self):
-        before = 'func TestTimeoutAutoplayAllGamesContinueToNaturalFinish(t *testing.T) { for _, kind := range []string{"splendor", "dota"} { play(kind) } }'
-        after = before.replace(', "dota"', '')
-        self.assertEqual(scope.changed_test_source(before, after, retired={'dota'}), '')
-        self.assertIn('TestTimeoutAutoplayAllGamesContinueToNaturalFinish', scope.changed_test_source(before, after.replace('play(kind)', 'playNew(kind)'), retired={'dota'}))
+        before = 'func TestTimeoutAutoplayAllGamesContinueToNaturalFinish(t *testing.T) { for _, kind := range []string{"splendor", "stoneage"} { play(kind) } }'
+        after = before.replace(', "stoneage"', '')
+        self.assertEqual(scope.changed_test_source(before, after, retired={'stoneage'}), '')
+        self.assertIn('TestTimeoutAutoplayAllGamesContinueToNaturalFinish', scope.changed_test_source(before, after.replace('play(kind)', 'playNew(kind)'), retired={'stoneage'}))
     def test_other_strings_are_not_ignored(self):
-        before = 'func TestPublic(t *testing.T) { x := "dota" }'
-        self.assertIn('TestPublic', scope.changed_test_source(before, before.replace('dota', 'rail'), retired={'dota'}))
+        before = 'func TestPublic(t *testing.T) { x := "stoneage" }'
+        self.assertIn('TestPublic', scope.changed_test_source(before, before.replace('stoneage', 'rail'), retired={'stoneage'}))
 
 if __name__ == '__main__': unittest.main()

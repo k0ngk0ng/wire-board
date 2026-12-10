@@ -1,0 +1,230 @@
+{
+  "observed": "2026-12-08",
+  "rea": "6.5.0",
+  "map_sources": [
+    "https://www.epicwar.com/maps/254544/",
+    "https://gaming-tools.com/warcraft-3/dota-683d-download/"
+  ],
+  "mirror_comparison": "identical bytes",
+  "open_binary": {
+    "targets": [
+      "DotA v6.83d.w3x",
+      "DotA v6.83dAI PMV 1.42 EN.w3x"
+    ],
+    "category": "unsupported_target",
+    "constraint": "file_format_rejected"
+  },
+  "remote": {
+    "executables": {
+      "Game.dll": {
+        "sha256": "6d21bd9a0f9fbc8446f455c9e89ac994fed68174426fe608fcb9baefd4dec53c",
+        "bytes": 12042240,
+        "format": "pe32",
+        "reported_file_version": "1.26.0.6401",
+        "rea_evidence_id": "ev_ea7d0249ba6d192fb60536c53720d85d26315053cf2b8937f2f886db5c16ba20"
+      },
+      "War3.exe": {
+        "sha256": "28173101fcbeb4cdcac0f83e0e724aa444209b479a2ac1c1784e0d4310889909",
+        "bytes": 471040,
+        "format": "pe32",
+        "reported_file_version": "1.26.0.6401",
+        "rea_evidence_id": "ev_ac2f9b64b9d1c4cb2f8d9cd8de60c4a343666853e05189537518ac010510df99"
+      }
+    },
+    "ai_comparison": {
+      "name": "DotA v6.83dAI PMV 1.42 EN.w3x",
+      "bytes": 7849077,
+      "sha256": "55d87bfddc8814ad52373a52a24a3edaead4dbf10a2d67f06be664df10cb5c45"
+    },
+    "archives_bytes": {
+      "war3.mpq": 463427187,
+      "War3x.mpq": 356761476,
+      "War3xLocal.mpq": 100480115,
+      "War3Patch.mpq": 34859318
+    }
+  },
+  "map": {
+    "sha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
+    "file_bytes": 8218959,
+    "title": "DotA v6.83d",
+    "map_header_slots": 10,
+    "mpq": {
+      "offset": 512,
+      "block_slots": 1298,
+      "hash_slots": 2048,
+      "named_listfile_lookup": null
+    },
+    "members": {
+      "scripts\\war3map.j": {
+        "packed": 431344,
+        "bytes": 3026043,
+        "sha256": "0cae7bde83b19b40f810b936a923112188cb1ff9b69632bde1cb6cbded127347"
+      },
+      "war3map.w3e": {
+        "packed": 28776,
+        "bytes": 116568,
+        "sha256": "bdbe648a3df4873e4ffb5677ebf651f4f97420fe83f8a79dd6868defe00ae3e7"
+      },
+      "war3map.wpm": {
+        "packed": 5241,
+        "bytes": 262160,
+        "sha256": "5d0fd514dc2f4a54bb9a19d0bbc99d90c3564307a9992a961634cbbab03ed319"
+      },
+      "war3map.w3i": {
+        "packed": 274,
+        "bytes": 639,
+        "sha256": "91613c2a26945ee795a080e4ea3504869d352498ef5c972e2200fe97e6d0b60d"
+      },
+      "war3map.w3a": {
+        "packed": 45020,
+        "bytes": 1031633,
+        "sha256": "7795e7e64ea51a1bac05fceeff61a1584dedc089ab309194f7795b99ddf75a1e"
+      },
+      "war3map.doo": {
+        "packed": 71992,
+        "bytes": 218340,
+        "sha256": "d197d00644add4cb7256d372fd9d1ab691c3eacd21a99f2648f235d45e568712"
+      },
+      "Units\\UnitUI.slk": {
+        "packed": 49774,
+        "bytes": 759625,
+        "sha256": "93aaaf2c92223b392a8e2131e566cd39eb19c98ad21975128b23aa0d298fdc3d"
+      },
+      "Units\\AbilityData.slk": {
+        "packed": 165669,
+        "bytes": 1247984,
+        "sha256": "78177bba2a5d9ec8cce9a626287ba14d79daf99af0a5af312de1fa6c093cf1ef"
+      },
+      "Units\\ItemData.slk": {
+        "packed": 12316,
+        "bytes": 273930,
+        "sha256": "474e8159ddd48bb300c1da11f628fd99f89a54317b40d6533695b2d482ae7dd8"
+      },
+      "Units\\UnitBalance.slk": {
+        "packed": 36896,
+        "bytes": 603499,
+        "sha256": "a7802ca9d607d1a68eeeaa4f2a23e9b87267778a42c63f06c5cfd9af01eb05cf"
+      },
+      "Units\\UnitWeapons.slk": {
+        "packed": 34170,
+        "bytes": 712364,
+        "sha256": "d6e98a9e95f2462bcc14e2af0d38bfde1e597e443b22b4bc86aaa4ca0cfe3ab3"
+      },
+      "units\\orc\\hellscream\\hellscream.mdx": {
+        "packed": 25340,
+        "bytes": 67219,
+        "sha256": "4077478b0185cd4a0e2607ecdc143e9860fc4a7d2bca02ea0cd1726a02cc52cd"
+      }
+    },
+    "terrain": {
+      "vertices": [
+        129,
+        129
+      ]
+    },
+    "pathing": {
+      "cells": [
+        512,
+        512
+      ]
+    },
+    "jass": {
+      "definitions": 4596,
+      "tokens": {
+        "CreateUnit": 919,
+        "UnitDamageTarget": 27,
+        "TriggerRegisterPlayerUnitEvent": 26,
+        "TimerStart": 34,
+        "IssuePointOrderById": 1,
+        "GetLocalPlayer": 319,
+        "AddSpecialEffectTarget": 337,
+        "GetUnitAbilityLevel": 1432
+      }
+    },
+    "unit_ui_models": {
+      "path_rows_column": "file",
+      "unique_mdx_paths": 435,
+      "found_in_map": 76,
+      "samples": {
+        "units\\orc\\hellscream\\hellscream.mdx": {
+          "in_unit_ui": true,
+          "in_map": true
+        },
+        "units\\demon\\chaoshellscream\\chaoshellscream.mdx": {
+          "in_unit_ui": true,
+          "in_map": false
+        }
+      }
+    },
+    "model": {
+      "path": "units\\orc\\hellscream\\hellscream.mdx",
+      "version": 800,
+      "named_textures": [
+        "units\\orc\\hellscream\\hellscream.blp",
+        "units\\orc\\hellscream\\hellscream.blp",
+        "Textures\\RibbonBlur1.blp",
+        "Textures\\Blue_Star.blp",
+        "Textures\\Tornado2b.blp",
+        "Textures\\Tornado1.blp"
+      ],
+      "replaceable_texture_ids": [
+        2,
+        1
+      ]
+    },
+    "rea_ranges": {
+      "DotA v6.83d.w3x": {
+        "p8 64 @ 0x0": "ev_df30dfe6d40fb3d1f59bb02f874416c0599e78ab512a5c316cbc4fd2987c138a",
+        "p8 32 @ 0x200": "ev_354aecd2514435f9058f7cfdd2e10514f33ab8d69341157eb21bc341ce1e72fe",
+        "p8 32768 @ 0x7c982f": "ev_3d335439c3bceabde871953dfc792174d9a65aecaa30cb8dae6cdfe818efb0c0",
+        "p8 20768 @ 0x7d182f": "ev_11d8f12d5caa6507d0e5abdbefe504da1d189cf6353b4903f67b56ae53e7505b",
+        "p8 431344 @ 0x518740": "ev_c26f20143f4e058ac0b2896f0ee4e93e9fef6808237a4775718ad795ed230d51",
+        "p8 28776 @ 0x726dcb": "ev_9b1bee498ee9489ac160545e111c7fe30911e6fe9b8ee17a76a5438cc863a5f6",
+        "p8 5241 @ 0x790e60": "ev_e3923217b9a91a8132d894b6d8c0a4dff74238779f98f515dcb3fc95ee65c611",
+        "p8 274 @ 0x72de33": "ev_63155f6ab4d0a9e1555d152111910828ec302eb743658c07b2fdf68a15aafb39",
+        "p8 45020 @ 0x71b9ba": "ev_5324c2eef630c2d72991facb1d6befe56b3718615021c97345bb2ea73f974e06",
+        "p8 71992 @ 0x2e1933": "ev_34399799db397c3b206a67f3bf29477600b99b5794f5c832502eda0748b07c08",
+        "p8 49774 @ 0x416531": "ev_45e1a5e1099b212858fbb89dee0429468e5c4061c4e2fd02c082c50389967025",
+        "p8 165669 @ 0x5ec698": "ev_4b14bc26a1e70c1cfe3e6dd6c9e0ce20fa6535e4491621675f241f7676f2d63f",
+        "p8 12316 @ 0x1df519": "ev_9f8233c852273ef1a7cc87272c743143ffc23239f62b7fb95b90c53096900ce6",
+        "p8 36896 @ 0xb8b6": "ev_e476b3498988c7aa74714fe2ac9a65be33ad112e78926d9fce5d91c0646476bc",
+        "p8 34170 @ 0x3dc318": "ev_d393b1b58dfcdee2111d0c5b6b9102d29856e92b66250912be74954b88d5e815",
+        "p8 25340 @ 0x13a5ba": "ev_1cf223bd47b685ef091f6fce39e95c5bdcd3862c4eae574754011d568f104aa2"
+      },
+      "base-index.bin": {
+        "p8 32 @ 0x0": "ev_648c7366145a72aa5fbe3c6a40ce52e7da46dc4b3ee256afbbf555ea4b82e3e9",
+        "p8 433088 @ 0x20": "ev_c136839cc75ce52bab622ffbaeb178c3fcdc2cec7b9be71c3c00a26b1882f272"
+      }
+    },
+    "base_archive_index": {
+      "source_sha256": "87b6265b4ca1ea85786a8786902d4f55bddda3258f34de73419892862356a76c",
+      "source_ranges": [
+        [
+          0,
+          32
+        ],
+        [
+          462994099,
+          262144
+        ],
+        [
+          463256243,
+          170944
+        ]
+      ],
+      "slice_sha256": "e68f404fab8935165276a4646ad5a6f50b52ef6204e64e575be288992b4044e4",
+      "models": {
+        "units\\orc\\hellscream\\hellscream.mdx": {
+          "offset": 390495455,
+          "packed": 100308,
+          "bytes": 180695
+        },
+        "units\\demon\\chaoshellscream\\chaoshellscream.mdx": {
+          "offset": 351844652,
+          "packed": 79791,
+          "bytes": 157019
+        }
+      }
+    }
+  }
+}
