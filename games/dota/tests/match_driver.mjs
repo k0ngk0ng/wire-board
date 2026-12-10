@@ -123,7 +123,7 @@ socket.onmessage = async ({ data: packet }) => {
         kills: h.kills,
         deaths: h.deaths,
         lastHits: h.lastHits,
-        items: h.bag.map((i) => data.items[sim.itemIds[i]].name),
+        items: h.bag.map((i) => data.itemCatalog[sim.itemIds[i]].name),
       })),
     };
     assert(

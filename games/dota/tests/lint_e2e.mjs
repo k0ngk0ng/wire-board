@@ -22,6 +22,10 @@ const cases = [
   ["build/archive.py", "file_bytes = 1\n", true],
   ["build/archive.py", "fileBytes = 1\n", false],
   ["build/archive.py", "file_bytes = 1 # comment\n", false],
+  ["tests/cdn_delivery_e2e.py", "class Results(unittest.TextTestResult):\n def addSuccess(self, test):\n  pass\n", true],
+  ["tests/cdn_delivery_e2e.py", "class Other:\n def addSuccess(self, test):\n  pass\n", false],
+  ["tests/cdn_delivery_e2e.py", "class Handler(BaseHTTPRequestHandler):\n def do_GET(self):\n  pass\n", true],
+  ["tests/cdn_delivery_e2e.py", "class Handler:\n def do_GET(self):\n  pass\n", false],
   ["web/style.css", ".dota-game { color: red; }", true],
   ["web/style.css", "/* comment */ .game { color: red; }", false],
   ["web/index.html", "<main></main>", true],
@@ -32,6 +36,12 @@ const cases = [
     true,
   ],
   ["research/native/observer.j", "// comment\n", false],
+  ["web/board.tsx", "const frameNumber = <div />;", true],
+  ["web/board.tsx", "const bad_name = <div />;", false],
+  ["web/board.tsx", "const frameNumber = <div />; // comment", false],
+  ["server/view.go", "package dota\nvar frameNumber = 1\n", true],
+  ["server/view.go", "package dota\nvar bad_name = 1\n", false],
+  ["server/view.go", "package dota\n// comment\nvar frameNumber = 1\n", false],
 ];
 for (const [file, input, expected] of cases) {
   const result = spawnSync(

@@ -11,7 +11,7 @@ const animations = {
   stand: /^stand\b/i,
   walk: /^walk\b/i,
   spell: /^spell\b/i,
-  attack: /^attack\b/i,
+  attack: /^(?:attack\b|spell attack\b)/i,
   death: /^death\b/i,
 };
 
@@ -20,16 +20,16 @@ export class Battlefield {
     this.world = world;
     this.data = data;
     this.dynamic = new Map();
+    this.ground=new Map();
     this.static = new Map();
     this.pool = new Map();
     this.overlay = root.querySelector(".dota-unit-bars");
     this.minimap = root.querySelector(".dota-minimap canvas");
     this.minimap.width = this.minimap.height = 256;
     this.lastFrame = -1;
-    for (const shop of data.shops) {
-      const obj = world.objects.find(
-        (o) => o.x === shop.xy[0] && o.y === shop.xy[1],
-      );
+    for (const [index,original] of data.shopCatalog.entries()) {
+      const shop={...original,stock:original.offers.map(o=>o.itemId),orderId:20000+index};
+      const obj = world.objects.find((o) => o.x === shop.xy[0] && o.y === shop.xy[1]);
       if (obj) {
         obj.shop = shop;
         obj.displayName = shop.name;
@@ -112,6 +112,7 @@ export class Battlefield {
   drop(id, obj) {
     this.release(obj.instance);
     this.dynamic.delete(id);
+    this.ground.delete(id);
     const index = this.world.objects.indexOf(obj);
     if (index >= 0) this.world.objects.splice(index, 1);
     if (this.world.selected === obj) this.world.setSelected(null);
@@ -127,6 +128,7 @@ export class Battlefield {
     const roundChanged = this.round !== match.round;
     if (roundChanged) {
       for (const [id, obj] of this.dynamic) this.drop(id, obj);
+      for (const [id, obj] of this.ground) this.drop(id, obj);
       world.hero = null;
       this.visuals.reset();
       if (world.portrait) {
@@ -136,7 +138,7 @@ export class Battlefield {
         world.portrait = null;
         world.portraitKey = null;
       }
-      this.fog.memory.fill(0);
+      this.fog.active=false;
     }
     this.round = match.round;
     this.match = match;
@@ -249,6 +251,20 @@ export class Battlefield {
       }
     }
     this.visuals.sync(match, side);
+    for(const [id,obj]of this.ground)if(!match.drops.some(d=>d.id===id))this.drop(id,obj);
+    for(const drop of match.drops){
+      if(!match.visibleTo(side,{...drop,team:-2})){const object=this.ground.get(drop.id);if(object)this.drop(drop.id,object);continue;}
+      let object=this.ground.get(drop.id);
+      if(!object){
+        const definition=match.data.itemCatalog[drop.itemId],model=definition.groundModel;
+        if(!model)continue;
+        const instance=this.take(model,0);if(!instance)continue;
+        const bounds=instance.source.model.extent;
+        object={id:"item-"+drop.id,model,groundItem:drop,name:definition.name,displayName:definition.name,scale:Number(definition.groundScale??1),fields:{scale:1},instance,hitBox:new THREE.Box3(new THREE.Vector3().fromArray(bounds.min),new THREE.Vector3().fromArray(bounds.max))};
+        instance.scale.setScalar(object.scale);this.ground.set(drop.id,object);world.objects.push(object);
+      }
+      object.groundItem=drop;object.x=drop.x/fixed;object.y=drop.y/fixed;object.instance.position.set(object.x,object.y,world.height(object.x,object.y));
+    }
     if (match.frame % 4 === 0 || roundChanged || !this.fog.active)
       this.fog.update(match, side);
   }
@@ -290,6 +306,7 @@ export class Battlefield {
       obj.instance.updateAnimation(elapsed);
     }
     this.visuals.animate(elapsed);
+    for(const object of this.ground.values())object.instance.updateAnimation(elapsed);
     if (world.selected?.unit) world.setSelected(world.selected);
     this.drawBars();
   }
@@ -374,8 +391,7 @@ export class Battlefield {
 class BattlefieldFog {
   constructor(world) {
     this.world = world;
-    const size = 128;
-    this.memory = new Uint8Array(size * size);
+    const size = 256;
     this.values = new Uint8Array(size * size);
     this.texture = new THREE.DataTexture(
       this.values,
@@ -401,11 +417,13 @@ class BattlefieldFog {
         fogMap: { value: this.texture },
         inverseProjection: { value: world.camera.projectionMatrixInverse },
         cameraWorld: { value: world.camera.matrixWorld },
+        fogTint:{value:new THREE.Vector4()},
+        blackTint:{value:new THREE.Vector4()},
       },
       vertexShader:
         "varying vec2 screenUv;void main(){screenUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}",
-      fragmentShader: `uniform sampler2D sceneMap,depthMap,fogMap;uniform mat4 inverseProjection,cameraWorld;varying vec2 screenUv;
-void main(){float depth=texture2D(depthMap,screenUv).r;vec4 p=inverseProjection*vec4(screenUv*2.0-1.0,depth*2.0-1.0,1.0);vec2 world=(cameraWorld*vec4(p.xyz/p.w,1.0)).xy;float v=texture2D(fogMap,(world+8192.0)/16384.0).r;gl_FragColor=vec4(texture2D(sceneMap,screenUv).rgb*v,1.0);
+      fragmentShader: `uniform sampler2D sceneMap,depthMap,fogMap;uniform mat4 inverseProjection,cameraWorld;uniform vec4 fogTint,blackTint;varying vec2 screenUv;
+void main(){float depth=texture2D(depthMap,screenUv).r;vec4 p=inverseProjection*vec4(screenUv*2.0-1.0,depth*2.0-1.0,1.0);vec2 world=(cameraWorld*vec4(p.xyz/p.w,1.0)).xy;float v=texture2D(fogMap,(world+8192.0)/16384.0).r;vec3 color=texture2D(sceneMap,screenUv).rgb;vec3 fog=mix(color,fogTint.rgb,fogTint.a);vec3 black=mix(color,blackTint.rgb,blackTint.a);vec3 result=depth>0.999999?color:v<0.5019608?mix(black,fog,v/0.5019608):mix(fog,color,(v-0.5019608)/0.4980392);gl_FragColor=vec4(result,1.0);
 #include <colorspace_fragment>
 }`,
     });
@@ -417,39 +435,20 @@ void main(){float depth=texture2D(depthMap,screenUv).r;vec4 p=inverseProjection*
   update(match, side) {
     this.active = match.phase !== "picking";
     if (!this.active) return;
-    this.values.set(this.memory);
-    const reveal = (x, y, r) => {
-      const col = (x + 8192) / 128,
-        row = (y + 8192) / 128,
-        radius = r / 128;
-      for (
-        let j = Math.max(0, Math.floor(row - radius));
-        j <= Math.min(127, Math.ceil(row + radius));
-        j++
-      )
-        for (
-          let i = Math.max(0, Math.floor(col - radius));
-          i <= Math.min(127, Math.ceil(col + radius));
-          i++
-        ) {
-          if ((i + 0.5 - col) ** 2 + (j + 0.5 - row) ** 2 > radius * radius)
-            continue;
-          const k = j * 128 + i;
-          this.memory[k] = 78;
-          this.values[k] = 255;
-        }
-    };
-    for (const u of match.units.values())
-      if (u.team === side && u.hp > 0)
-        reveal(u.x / fixed, u.y / fixed, match.sight(u));
-    reveal(-7000, 6800, 700);
+    const vision=match.vision;
+    for(let i=0;i<this.values.length;i++)this.values[i]=vision.visible[side][i]?255:vision.explored[side][i]||match.data.vision.maskedAreasPartiallyVisible?128:0;
+    const colors=match.data.vision.fogColors;
+    for(const [name,key]of [["FoggedTerrain","fogTint"],["BlackMaskedTerrain","blackTint"]]){
+      const [a,r,g,b]=colors[name],color=new THREE.Color().setRGB(r/255,g/255,b/255,THREE.SRGBColorSpace);
+      this.material.uniforms[key].value.set(color.r,color.g,color.b,a/255);
+    }
     this.texture.needsUpdate = true;
     const pixels = this.image.data;
-    for (let y = 0; y < 128; y++)
-      for (let x = 0; x < 128; x++)
-        pixels[((127 - y) * 128 + x) * 4 + 3] = Math.round(
-          (255 - this.values[y * 128 + x]) * 0.7,
-        );
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 256; x++){
+        const value=this.values[y*256+x];
+        pixels[((255-y)*256+x)*4+3]=value===255?0:value===128?colors.FoggedTerrain[0]:255;
+      }
     this.mini.getContext("2d").putImageData(this.image, 0, 0);
   }
 

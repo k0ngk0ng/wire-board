@@ -459,7 +459,9 @@ void main() {
     const indices = [];
     const environment = this.environment;
     const offset = Number(definition.height);
+    this.waterOffset=offset;
     const covered = this.waterCells(offset);
+    this.waterCovered=covered;
     for (let y = 0; y < this.rows; y++) {
       for (let x = 0; x < this.columns; x++) {
         if (!covered[y * this.columns + x]) continue;
@@ -551,6 +553,13 @@ void main(){gl_FragColor=texture2D(water,vUv)*tint;}
         this.waterFrames[
           Math.floor((time * this.waterRate) / 1000) % this.waterFrames.length
         ];
+  }
+
+  waterHeight(x,y){
+    const [i,j,tx,ty]=this.lattice(x,y);
+    if(!this.waterCovered?.[j*this.columns+i])return -Infinity;
+    const c=this.environment.corners;
+    return 128*((1-ty)*((1-tx)*c[j][i].waterHeight+tx*c[j][i+1].waterHeight)+ty*((1-tx)*c[j+1][i].waterHeight+tx*c[j+1][i+1].waterHeight)+this.waterOffset);
   }
 
   buildCliffs() {

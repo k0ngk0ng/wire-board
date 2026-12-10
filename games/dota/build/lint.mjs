@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync,mkdirSync,existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -26,13 +26,13 @@ function check(filename, source) {
       issues.push(filename + ": obsolete local resource directory");
   }
   const suffix = path.extname(filename);
-  if (suffix === ".mjs") {
+  if ([".mjs",".ts",".tsx"].includes(suffix)) {
     const tree = ts.createSourceFile(
       filename,
       source,
       ts.ScriptTarget.ESNext,
       true,
-      ts.ScriptKind.JS,
+      suffix===".tsx"?ts.ScriptKind.TSX:suffix===".ts"?ts.ScriptKind.TS:ts.ScriptKind.JS,
     );
     const comments = new Set();
     const inspect = (node) => {
@@ -68,6 +68,15 @@ function check(filename, source) {
     };
     inspect(tree);
     if (comments.size) issues.push(filename + ": code comment");
+  }
+  if(suffix === ".go"){
+    const cache=path.join(root,".local/dota/cache");
+    const env={...process.env,GOTOOLCHAIN:"local",GOCACHE:path.join(cache,"go-build"),GOMODCACHE:path.join(cache,"go-mod"),GOPATH:path.join(cache,"go-path"),GOTMPDIR:path.join(cache,"go-tmp"),GOTELEMETRY:"off"};
+    for(const key of ["GOCACHE","GOMODCACHE","GOPATH","GOTMPDIR"])mkdirSync(env[key],{recursive:true});
+    const proxy=path.join(root,".local/go-mod/cache/download");
+    if(existsSync(proxy))env.GOPROXY=new URL("file://"+proxy+"/").href+","+(process.env.GOPROXY??"https://proxy.golang.org");
+    const run=spawnSync("go",["run","games/dota/build/lint_go.go","--",filename],{input:source,encoding:"utf8",cwd:root,env});
+    if(run.status)issues.push(run.stdout||run.stderr);
   }
   if (suffix === ".py") {
     const result = spawnSync(

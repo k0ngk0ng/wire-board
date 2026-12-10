@@ -39,10 +39,7 @@ def local_readback_proof(dist, report, source_sha, source_run):
             raise ValueError('Entry metadata changed after local verification')
     if report.get('cdnManifestSHA256') and cdn.sha((dist / 'cdn-assets-manifest.json').read_bytes()) != report['cdnManifestSHA256']:
         raise ValueError('Delivery mapping changed after local verification')
-    receipt = dist / 'contra-delivery.json'
-    if receipt.exists() or report.get('contraDeliverySHA256'):
-        if not receipt.is_file() or cdn.sha(receipt.read_bytes()) != report.get('contraDeliverySHA256'):
-            raise ValueError('Runtime receipt differs from local verification')
+    cdn.validate_delivery_pins(dist, report)
     return dict(report, sourceSHA=source_sha, sourceRun=source_run)
 
 

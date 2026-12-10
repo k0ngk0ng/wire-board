@@ -19,6 +19,13 @@
     ],
     "css": [
       ".css"
+    ],
+    "typescript": [
+      ".ts",
+      ".tsx"
+    ],
+    "go": [
+      ".go"
     ]
   }
 }

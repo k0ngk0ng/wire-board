@@ -4,13 +4,18 @@
     "research",
     "shared",
     "tests",
-    "web"
+    "web",
+    "server"
   ],
-  "filename": "^(?:README\\.md|[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*\\.(?:mjs|py|j|html|css|json|md))$",
+  "filename": "^(?:README\\.md|[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*\\.(?:mjs|py|j|html|css|json|md|go|ts|tsx))$",
   "javascriptVariable": "^(?:[a-zA-Z][a-zA-Z0-9]*|[A-Z][A-Z0-9_]*|_)$",
   "javascriptClass": "^[A-Z][a-zA-Z0-9]*$",
   "pythonVariable": "^(?:[a-z_][a-z0-9_]*|[A-Z][A-Z0-9_]*)$",
   "pythonClass": "^[A-Z][a-zA-Z0-9]*$",
+  "pythonMethodOverrides": {
+    "unittest.TextTestResult": ["addSuccess", "addError", "addFailure"],
+    "BaseHTTPRequestHandler": ["do_GET", "do_HEAD"]
+  },
   "forbiddenLocalAliases": [
     "dota-classic",
     "dota1"
@@ -29,5 +34,6 @@
   ],
   "comments": false,
   "jassFunction": "^WB[A-Za-z0-9]+$",
-  "cssClass": "^dota-[a-z0-9-]+$"
+  "cssClass": "^dota-[a-z0-9-]+$",
+  "goIdentifier": "^(?:[a-zA-Z][a-zA-Z0-9]*|_)$"
 }

@@ -1,5 +1,6 @@
 import { EffectEmitters } from "./effect-emitters.mjs";
 import { fixed } from "../shared/navigation.mjs";
+import * as THREE from "three";
 
 const birth = /^birth\b/i,
   stand = /^stand\b/i,
@@ -15,6 +16,7 @@ export class BattleEffects {
     this.put = release;
     this.emitters = new EffectEmitters(world);
     this.flights = new Map();
+    this.statuses=new Map();
     this.bursts = [];
     this.salvos = [];
     this.recent = [];
@@ -30,6 +32,7 @@ export class BattleEffects {
     ]);
     for (const a of Object.values(this.data.abilities))
       for (const path of a.effects) models.add(path);
+    for(const status of Object.values(this.data.statuses??{}))models.add(status.model);
     for (const u of [
       ...Object.values(this.data.heroes),
       ...Object.values(this.data.creeps.sentinel),
@@ -126,6 +129,11 @@ export class BattleEffects {
 
   event(event, match) {
     const source = match.units.get(event.source);
+    if(event.kind==="item"){
+      const target=match.units.get(event.target)??source;
+      if(target&&match.visibleTo(this.team,target))for(const path of event.paths??[])this.burst(path,target.x/fixed,target.y/fixed,60,target.team,birth,event.source);
+      return;
+    }
     if (event.kind === "attackImpact") {
       if (!event.model) return;
       const target = match.units.get(event.target);
@@ -284,6 +292,44 @@ export class BattleEffects {
     this.burst(this.data.targetPointConfirm, x, y, 3, team, birth, 0);
   }
 
+  positionStatus(status){
+    const object=this.world.battle.dynamic.get(status.target);
+    if(!object)return;
+    const instance=object.instance,model=instance.source.model;
+    const attachment=model.attachments.find(node=>node.name.toLowerCase().split(/\s/)[0]===status.point);
+    instance.updateMatrixWorld(true);
+    if(attachment){
+      status.mesh.position.fromArray(model.pivotPoints[attachment.objectId]).applyMatrix4(instance.bones[attachment.objectId].matrixWorld);
+      status.attachment=attachment.name;
+    }else{
+      status.mesh.position.copy(instance.position).add(new THREE.Vector3(0,0,this.world.battle.match.blueprint(object.unit).weaponVisual?.impactZ??60));
+      status.attachment="origin";
+    }
+    status.mesh.scale.setScalar(object.scale);
+  }
+
+  syncStatuses(match,team){
+    const active=new Set();
+    for(const unit of match.units.values()){
+      if(unit.hp<=0||(unit.stunBuffUntil??0)<=match.frame||!match.visibleTo(team,unit))continue;
+      const definition=this.data.statuses?.[unit.stunBuff];
+      const object=this.world.battle.dynamic.get(unit.id);
+      if(!definition||!object?.instance.visible||!this.nearby(object.x,object.y))continue;
+      active.add(unit.id);
+      let status=this.statuses.get(unit.id);
+      if(!status){
+        const mesh=this.spawn(definition.model,unit.team,stand,false,object.scale);
+        if(!mesh)continue;
+        status={mesh,path:definition.model,target:unit.id,point:definition.attachment,source:unit.id,kind:"stun"};
+        this.statuses.set(unit.id,status);
+      }
+      this.positionStatus(status);
+    }
+    for(const [id,status]of this.statuses)if(!active.has(id)){
+      this.release(status.mesh);this.statuses.delete(id);
+    }
+  }
+
   sync(match, team) {
     this.team = team;
     if (this.frame !== match.frame) {
@@ -392,6 +438,7 @@ export class BattleEffects {
         this.release(shot.mesh);
         this.flights.delete(key);
       }
+    this.syncStatuses(match,team);
   }
 
   position(mesh, x, y, tx, ty, launchZ, impactZ, arc, t, gap) {
@@ -502,6 +549,10 @@ export class BattleEffects {
       b.mesh.updateAnimation(dt, this.world.camera);
       return true;
     });
+    for(const status of this.statuses.values()){
+      this.positionStatus(status);
+      status.mesh.updateAnimation(dt,this.world.camera);
+    }
     this.emitters.update(dt);
   }
 
@@ -510,9 +561,11 @@ export class BattleEffects {
       ...this.flights.values(),
       ...this.bursts,
       ...this.salvos,
+      ...this.statuses.values(),
     ])
       if (item.mesh) this.release(item.mesh);
     this.flights.clear();
+    this.statuses.clear();
     this.bursts = [];
     this.salvos = [];
     this.recent = [];
@@ -532,6 +585,11 @@ export class BattleEffects {
           Math.round(((1 - p.y) * this.world.canvas.height) / 2),
         ],
         painted: item.mesh.effectPaint >= this.world.frame - 2,
+        target:item.target,
+        attachment:item.attachment,
+        scale:item.mesh.scale.x,
+        opacity:Math.max(0,...item.mesh.bindings.map(binding=>binding.mesh.material.opacity)),
+        elapsedMs:Math.round(item.mesh.elapsed),
       };
     };
     return {
@@ -540,6 +598,7 @@ export class BattleEffects {
         ...this.salvos.filter((s) => s.mesh),
       ].map(visible),
       bursts: this.bursts.map(visible),
+      statuses:[...this.statuses.values()].map(visible),
       particles: this.emitters.inspect(),
       recent: [...this.recent],
     };

@@ -35,15 +35,17 @@ export async function buildRelease({ output = path.join(local, "release"), packe
     objects.push({ file: record.file, sha256: id, bytes: body.length, mime: "application/octet-stream", url: record.url, body });
   }
   const compiled = await esbuild.build({ entryPoints: [path.join(root, "games/dota/web/client.mjs")], bundle: true, minify: true, legalComments: "none", write: false, format: "esm", platform: "browser", target: "chrome110", nodePaths: [path.join(root, "web/node_modules")] });
+  const bootstrap = await esbuild.build({ entryPoints: [path.join(root, "games/dota/web/platform-bootstrap.mjs")], bundle: true, minify: true, legalComments: "none", write: false, format: "esm", platform: "browser", target: "chrome110" });
   const css = await esbuild.transform(await readFile(path.join(root, "games/dota/web/style.css"), "utf8"), { loader: "css", minify: true, legalComments: "none" });
   const runtime = {};
-  for (const [kind, body, mime] of [["js", Buffer.from(compiled.outputFiles[0].contents), "text/javascript"], ["css", Buffer.from(css.code), "text/css"]]) {
+  for (const [kind, body, mime] of [["js", Buffer.from(compiled.outputFiles[0].contents), "text/javascript"], ["bootstrap",Buffer.from(bootstrap.outputFiles[0].contents),"text/javascript"], ["css", Buffer.from(css.code), "text/css"]]) {
     const sha256 = digest(body);
-    const file = sha256 + "." + kind;
+    const file = sha256 + "." + (kind==="css"?"css":"js");
     const record = { file, sha256, bytes: body.length, mime, url: new URL(file, baseURL).href };
     runtime[kind] = { ...record, integrity: "sha256-" + Buffer.from(sha256, "hex").toString("base64") };
     objects.push({ ...record, body });
   }
+  manifest.runtime=runtime;
   let html = await readFile(path.join(root, "games/dota/web/index.html"), "utf8");
   const escape = (value) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
   html = html.replace('href="/style.css"', 'href="' + escape(runtime.css.url) + '" integrity="' + runtime.css.integrity + '" crossorigin="anonymous"');

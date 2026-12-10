@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { BuildingShadows,UnitShadows } from "./shadows.mjs";
 import { NativeModels } from "./model.mjs";
 import { DotaTerrain } from "./terrain.mjs";
 import { resourcePath } from "./assets.mjs";
@@ -66,12 +67,13 @@ export class DotaWorld {
         unit.color ?? unit.team,
         {},
         unit.vertexColor,
+        unit.animationProperties,
       );
       if (!instance) continue;
       instance.position.set(unit.x, unit.y, this.height(unit.x, unit.y));
       instance.rotation.z = (unit.facing * Math.PI) / 180;
       instance.scale.setScalar(unit.scale);
-      this.objects.push({ ...unit, instance });
+      this.objects.push({ ...unit, sourceId:unit.id, instance });
     }
     const definitions = this.sceneData.doodadTypes;
     for (const item of this.terrain.doodads.doodads) {
@@ -104,6 +106,8 @@ export class DotaWorld {
       object.isTavern = true;
     }
     this.models.attachStatic(this.scene);
+    this.shadows=new BuildingShadows(this,this.sceneData.shadows);
+    this.unitShadows=new UnitShadows(this);
     for (const { instance } of this.objects)
       instance.nativeInverse = instance.matrixWorld.clone().invert();
     this.resize();
@@ -343,6 +347,8 @@ export class DotaWorld {
       this.terrain.updateWater(now);
       this.onFrame?.(now);
       this.battle?.animate(elapsed);
+      this.shadows.update();
+      this.unitShadows.update();
       this.renderer.info.reset();
       this.renderer.setScissorTest(false);
       this.renderer.setViewport(0, 0, this.canvas.width, this.canvas.height);

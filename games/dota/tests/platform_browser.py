@@ -1,0 +1,197 @@
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import time
+
+root = Path(__file__).resolve().parents[3]
+out = root / '.local/dota/validation/platform/browser'
+cache = root / '.local/dota/cache'
+for path in [out / 'acceptance-profile', out / 'tmp', out / 'config', cache / 'go-build', cache / 'go-mod', cache / 'go-path', cache / 'go-tmp']:
+    path.mkdir(parents=True, exist_ok=True)
+env = dict(os.environ, TMPDIR=str(out / 'tmp'), XDG_CONFIG_HOME=str(out / 'config'), AGENT_BROWSER_SOCKET_DIR=str(root / '.local/dota/tmp'), AGENT_BROWSER_NO_VERSION_CHECK='1', GOTOOLCHAIN='local', GOCACHE=str(cache / 'go-build'), GOMODCACHE=str(cache / 'go-mod'), GOPATH=str(cache / 'go-path'), GOTMPDIR=str(cache / 'go-tmp'), GOTELEMETRY='off', DOTA_PLATFORM_BROWSER='1')
+proxy = root / '.local/go-mod/cache/download'
+if proxy.is_dir():
+    env['GOPROXY'] = proxy.as_uri() + ',' + os.environ.get('GOPROXY', 'https://proxy.golang.org')
+session = 'dota-platform-browser'
+
+
+def browser(*args):
+    run = subprocess.run(['agent-browser', '--session', session, '--profile', str(out / 'acceptance-profile'), '--ignore-https-errors', *map(str, args)], cwd=root, env=env, capture_output=True, text=True)
+    if run.returncode:
+        raise RuntimeError(run.stderr or run.stdout)
+    return run.stdout.strip()
+
+
+def ev(source):
+    return json.loads(browser('eval', source, '--json'))['data']['result']
+
+
+def wait(source, timeout=30000):
+    browser('wait', '--fn', source, '--timeout', timeout)
+
+
+def api_wait(source, timeout=30000):
+    deadline = time.monotonic() + timeout / 1000
+    while time.monotonic() < deadline:
+        if ev(source) is True:
+            return
+        time.sleep(0.05)
+    raise TimeoutError('Platform API condition timed out: ' + source)
+
+
+def frame_click(selector):
+    query = json.dumps(selector)
+    wait('(()=>{const d=document.querySelector(\'iframe[title="DotA 战场"]\')?.contentDocument;const b=d?.querySelector(' + query + ');return !!b&&!b.disabled})()')
+    point = ev('(()=>{const f=document.querySelector(\'iframe[title="DotA 战场"]\');const a=f.getBoundingClientRect(),b=f.contentDocument.querySelector(' + query + ').getBoundingClientRect();return [a.x+b.x+b.width/2,a.y+b.y+b.height/2]})()')
+    browser('mouse', 'move', *map(round, point))
+    browser('mouse', 'down', 'left')
+    browser('mouse', 'up', 'left')
+
+
+def game(source):
+    return ev('(()=>{const w=document.querySelector(\'iframe[title="DotA 战场"]\').contentWindow;return (' + source + ')})()')
+
+
+def game_wait(source, timeout=30000):
+    wait('(()=>{const w=document.querySelector(\'iframe[title="DotA 战场"]\')?.contentWindow;return !!w?.dota&&(' + source + ')})()', timeout)
+
+
+def point_click(point, button='left'):
+    target = json.dumps(point)
+    wait('(()=>{const f=document.querySelector(\'iframe[title="DotA 战场"]\'),r=f?.getBoundingClientRect(),p=' + target + ';return !!r&&document.elementFromPoint(r.x+p[0],r.y+p[1])===f})()')
+    box = ev('(()=>{const r=document.querySelector(\'iframe[title="DotA 战场"]\').getBoundingClientRect();return [r.x,r.y]})()')
+    browser('mouse', 'move', round(box[0] + point[0]), round(box[1] + point[1]))
+    browser('mouse', 'down', button)
+    browser('mouse', 'up', button)
+
+
+report = {'passed': False, 'scope': 'Authenticated platform transport and current two-hero gameplay; 112-hero release acceptance remains pending'}
+server_file = out / 'server.json'
+server_file.unlink(missing_ok=True)
+log = (out / 'host.log').open('w')
+host = subprocess.Popen(['go', 'test', './games/dota/tests', '-run', '^TestPlatformBrowserHost$', '-count=1', '-v'], cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
+try:
+    for _ in range(300):
+        if server_file.exists():
+            break
+        if host.poll() is not None:
+            raise RuntimeError((out / 'host.log').read_text())
+        time.sleep(0.1)
+    assert server_file.exists(), 'Platform fixture did not start'
+    configuration = json.loads(server_file.read_text())
+    report['configuration'] = configuration
+    browser('set', 'viewport', 1440, 1000)
+    browser('open', configuration['url'])
+    browser('wait', 'input[name=name]')
+    browser('fill', 'input[name=name]', 'DotA验收管理员')
+    browser('fill', 'input[name=password]', 'dota-browser-test-password')
+    browser('find', 'role', 'button', 'click', '--name', '进入游戏大厅')
+    browser('wait', '.lobby')
+    browser('find', 'role', 'button', 'click', '--name', '创建房间')
+    browser('fill', '[aria-label="搜索可选游戏"]', 'DotA')
+    browser('wait', '.choose-games button')
+    browser('click', '.choose-games button')
+    browser('wait', '.waiting-seats,[data-create-step=setup] input[name=name]')
+    if ev('!!document.querySelector("[data-create-step=setup] input[name=name]")'):
+        browser('fill', '[data-create-step=setup] input[name=name]', 'DotA 平台浏览器验收')
+        browser('click', '[data-create-step=setup] button[type=submit]')
+    browser('wait', '.waiting-seats')
+    browser('click', '[data-add-bot]')
+    api_wait('fetch("/api/state").then(r=>r.json()).then(s=>s.room.seats.length===2)')
+    wait('[...document.querySelectorAll(".waiting-actions button")].some(b=>b.textContent.includes("我准备好了")&&!b.disabled)')
+    browser('find', 'role', 'button', 'click', '--name', '我准备好了')
+    wait('[...document.querySelectorAll(".waiting-actions button")].some(b=>b.textContent.includes("开始游戏")&&!b.disabled)')
+    browser('find', 'role', 'button', 'click', '--name', '开始游戏')
+    wait('!!document.querySelector(\'iframe[title="DotA 战场"]\')')
+    ev('''(()=>{window.dotaBrowserPolicy=[];const watch=d=>d.addEventListener("securitypolicyviolation",e=>window.dotaBrowserPolicy.push({document:e.documentURI,blocked:e.blockedURI,directive:e.effectiveDirective,policy:e.originalPolicy,source:e.sourceFile,line:e.lineNumber}));watch(document);const f=document.querySelector('iframe[title="DotA 战场"]');watch(f.contentDocument);f.addEventListener("load",()=>watch(f.contentDocument));return true})()''')
+    game_wait('w.document.querySelector("main")?.dataset.dotaReady==="true"||w.document.querySelector("main")?.dataset.dotaError==="true"', 60000)
+    assert not game('w.document.querySelector("main").dataset.dotaError'), game('w.document.querySelector(".dota-loading").textContent')
+    game('(()=>{w.dotaBrowserInputs=[];for(const type of ["pointerdown","pointerup","keydown"])w.addEventListener(type,e=>{w.dotaBrowserInputs.push({type,key:e.key,x:e.clientX,y:e.clientY,button:e.button,target:e.target.outerHTML.slice(0,400)});if(w.dotaBrowserInputs.length>40)w.dotaBrowserInputs.shift()},true);return true})()')
+    api_wait('fetch("/api/state").then(r=>r.json()).then(s=>!s.room.loading)')
+    wait('!document.querySelector(\'[data-game-loading="dota"]\')')
+    browser('scrollintoview', 'iframe[title="DotA 战场"]')
+    point_click(game('w.dota.inspect().taverns.find(t=>t.type==="n01B").screen'))
+    frame_click('[data-command="pick-sven"]')
+    game_wait('w.dota.inspect().match?.phase==="playing"', 15000)
+    report['initial'] = game('w.dota.inspect()')
+    assert report['initial']['match']['hero']['key'] == 'sven'
+    wait('(()=>{const a=document.querySelector("audio[data-platform-spatial]");return !!a&&a.dataset.spatialState==="playing"&&a.currentTime>0})()')
+    report['audio'] = ev('(()=>{const a=document.querySelector("audio[data-platform-spatial]");return {state:a.dataset.spatialState,currentTime:a.currentTime,decodedBytes:Number(a.dataset.spatialDecodedBytes),buffers:Number(a.dataset.spatialBuffers),tracks:a.srcObject.getAudioTracks().map(t=>({kind:t.kind,state:t.readyState}))}})()')
+    browser('press', 'o')
+    frame_click('[data-command="learn-0"]')
+    game_wait('w.dota.inspect().match.hero.skills[0]===1')
+    frame_click('[data-command="cast-0"]')
+    game_wait('w.dota.inspect().targeting.area&&w.dota.inspect().targeting.range')
+    browser('press', 'Escape')
+    before = game('w.dota.inspect().network.position')
+    point_click(game('[w.innerWidth*.68,w.innerHeight*.34]'), 'right')
+    game_wait('Math.hypot(w.dota.inspect().network.position[0]-(' + str(before[0]) + '),w.dota.inspect().network.position[1]-(' + str(before[1]) + '))>80')
+    report['moveAuthority'] = game('w.dota.inspect().network')
+    browser('press', 's')
+    game_wait('w.dota.inspect().network.pending===0')
+    report['moved'] = game('w.dota.inspect()')
+    browser('screenshot', out / 'desktop-playing.png')
+    browser('press', 'Home')
+    point_click(game('(()=>{const o=w.dota.inspect().visibleObjects.find(o=>o.id==="II0"),r=w.document.querySelector(".dota-minimap").getBoundingClientRect();return [r.x+(o.x+8192)*r.width/16384,r.y+(8192-o.y)*r.height/16384]})()'))
+    point_click(game('w.dota.inspect().visibleObjects.find(o=>o.id==="II0").screen'))
+    frame_click('[data-command="buy-I05G"]')
+    game_wait('w.dota.inspect().match.hero.inventory.some(e=>e?.id==="I05G")')
+    frame_click('[data-command="buy-I05I"]')
+    game_wait('w.dota.inspect().match.hero.inventory.some(e=>e?.id==="I05I")')
+    browser('press', 'F1')
+    frame_click('[data-item="0"]')
+    game_wait('w.dota.inspect().targeting.intent==="item"')
+    report['wardTarget'] = game('(()=>{const s=w.dota.inspect(),h=s.hero;for(const [dx,dy]of [[240,0],[0,240],[-240,0],[0,-240],[200,200],[200,-200],[-200,200],[-200,-200],[360,0],[0,360],[-360,0],[0,-360]]){const x=h.x+dx,y=h.y+dy,p=w.dota.inspectTerrain(x,y).screen;if(p[0]<20||p[0]>w.innerWidth-20||p[1]<20||p[1]>w.innerHeight*.7)continue;if(s.visibleObjects.some(o=>Math.hypot(o.screen[0]-p[0],o.screen[1]-p[1])<90))continue;return {x,y,screen:p}}throw Error("No clear ground near hero for Observer Ward")})()')
+    point_click(report['wardTarget']['screen'])
+    game_wait('w.dota.inspect().visibleObjects.some(o=>o.kind==="summoned")')
+    game_wait('w.dota.inspect().network.pending===0')
+    report['inventory'] = game('w.dota.inspect().match.hero.inventory')
+    assert report['inventory'][0]['charges'] == 1
+    report['shadows'] = game('w.dota.inspectShadows()')
+    browser('screenshot', out / 'ward-placed.png')
+    report['room'] = ev('fetch("/api/state").then(r=>r.json()).then(s=>({id:s.room.id,kind:s.room.kind,loading:s.room.loading,phase:s.room.game.data.phase,automated:s.room.seats.map(p=>Boolean(p.bot||p.autoPlay))}))')
+    assert report['room']['kind'] == 'dota' and report['room']['automated'] == [False, True]
+    assert not report['room'].get('loading')
+    checkpoint_url = json.dumps('/api/rooms/' + report['room']['id'] + '/sync')
+    api_wait('fetch(' + checkpoint_url + ').then(r=>r.json()).then(s=>s.data.state.units.some(u=>u.kind==="summoned"&&u.key==="o004"))')
+    report['authority'] = ev('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>{const h=d.state.units.find(u=>u.id===d.actor+1);return {frame:d.state.frame,phase:d.state.phase,hero:{key:h.key,x:h.x,y:h.y,skills:h.skills,inventory:h.inventory},summoned:d.state.units.filter(u=>u.kind==="summoned").map(u=>({id:u.id,key:u.key,x:u.x,y:u.y,team:u.team}))}})')
+    assert report['authority']['hero']['skills'][0] == 1
+    assert report['authority']['hero']['inventory'][0]['id'] == 'I05G'
+    assert report['authority']['hero']['inventory'][0]['charges'] == 1
+    assert report['authority']['hero']['inventory'][1]['id'] == 'I05I'
+    assert any(u['key'] == 'o004' and u['team'] == 0 for u in report['authority']['summoned'])
+    report['final'] = game('w.dota.inspect()')
+    assert report['final']['network']['checkpoints'] <= 2
+    assert report['final']['network']['maxPayloadBytes'] <= 20
+    assert not report['final']['errors'], report['final']['errors']
+    report['browserErrors'] = json.loads(browser('errors', '--json'))['data']['errors']
+    assert not report['browserErrors'], report['browserErrors']
+    report['policy'] = ev('window.dotaBrowserPolicy')
+    assert not report['policy'], report['policy']
+    report['passed'] = True
+except BaseException as error:
+    report['failure'] = str(error)
+    raise
+finally:
+    if not report['passed']:
+        try:
+            report['last'] = ev('''(()=>{const f=document.querySelector('iframe[title="DotA 战场"]'),w=f?.contentWindow,d=f?.contentDocument;return {url:location.href,text:document.body.innerText,frame:d?.body?.innerText,srcdoc:f?.srcdoc,attributes:f?Object.fromEntries([...f.attributes].map(a=>[a.name,a.value])):null,frameURL:d?.URL,frameState:d?.readyState,frameBody:d?.body?.outerHTML,frameHead:d?.head?.outerHTML,platform:w?.dotaPlatform?{manifestURL:w.dotaPlatform.manifestURL,enabled:w.dotaPlatform.enabled,manifest:w.dotaPlatform.manifest}:null,resources:performance.getEntriesByType("resource").map(r=>({url:r.name,type:r.initiatorType,duration:r.duration,bytes:r.transferSize})),frameResources:w?.performance?.getEntriesByType("resource").map(r=>({url:r.name,type:r.initiatorType,duration:r.duration,bytes:r.transferSize})),policy:window.dotaBrowserPolicy,game:w?.dota?.inspect()}})()''')
+            report['errors'] = browser('errors', '--json')
+            report['console'] = browser('console')
+            report['lastInputs'] = game('w.dotaBrowserInputs')
+            browser('screenshot', out / 'failure.png')
+        except (RuntimeError, ValueError):
+            pass
+    (out / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
+    subprocess.run(['agent-browser', '--session', session, 'close'], cwd=root, env=env, capture_output=True)
+    (out / 'stop').touch()
+    try:
+        host.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        host.terminate()
+        host.wait(timeout=10)
+    log.close()
+    shutil.rmtree(out / 'acceptance-profile', ignore_errors=True)
+print(json.dumps({'passed': report['passed'], 'scope': report['scope']}))

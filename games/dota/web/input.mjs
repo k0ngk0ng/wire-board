@@ -113,8 +113,9 @@ export class DotaInput {
   }
 
   placeCursor() {
-    this.cursor.style.left = this.virtual.x - 8 + "px";
-    this.cursor.style.top = this.virtual.y + "px";
+    const [x,y]=this.targeting?.hotspot??[8,0];
+    this.cursor.style.left = this.virtual.x - x + "px";
+    this.cursor.style.top = this.virtual.y - y + "px";
   }
 
   pinchPosition() {
@@ -228,6 +229,7 @@ export class DotaInput {
         this.handlers.targetRequested() ||
         (event.pointerType === "touch" &&
           (!object ||
+            object.groundItem ||
             (object.unit && object.unit.team !== this.world.battle?.actor)))) &&
       this.world.hero
     ) {

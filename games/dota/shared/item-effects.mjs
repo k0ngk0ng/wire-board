@@ -1,0 +1,163 @@
+import {distance,fixed}from "./navigation.mjs";
+import {ticks,worldPoint,baseUnit}from "./combat-rules.mjs";
+import {applyStun}from "./status.mjs";
+
+export function itemTarget(match,hero,active,order){
+ const target=order.target?match.units.get(order.target):null;
+ let point=order.type==="usePoint"?{x:order.x,y:order.y}:null;
+ const alive=target&&target.hp>0;
+ const ally=alive&&target.team===hero.team&&target.kind!=="structure";
+ const enemy=alive&&target.team!==hero.team&&target.kind!=="structure"&&match.visibleTo(hero.team,target);
+ let valid=false,aim=target;
+ if(active.target==="self"){valid=true;aim=null;}
+ if(active.target==="unit")valid=Boolean(enemy);
+ if(active.target==="ally")valid=Boolean(ally);
+ if(active.target==="point")valid=Boolean(point);
+ if(active.target==="pointOrAlly")valid=Boolean(point||(ally&&target!==hero&&target.inventory?.some(e=>!e)));
+ if(active.target==="treeOrAlly")valid=Boolean(ally&&target!==hero&&target.inventory?.some(e=>!e));
+ if(active.target==="alliedBuildingOrPoint"){
+  const allowed=u=>u?.kind==="structure"&&u.team===hero.team&&u.hp>0;
+  if(point){
+   const reference=worldPoint(point.x,point.y);
+   aim=match.structures.filter(allowed).sort((a,b)=>distance(a,reference)-distance(b,reference)||a.id-b.id)[0];
+  }
+  valid=Boolean(allowed(aim));
+  if(valid)point={x:Math.round(aim.x/fixed),y:Math.round(aim.y/fixed)};
+ }
+ if(!aim&&point)aim=worldPoint(point.x,point.y);
+ return {valid,target:target??hero,point,aim,range:active.castRange??0};
+}
+
+export function inventoryOrder(match,hero,order,immediate=false){
+ const now=(match.frame-match.started)*50,slot=order.arg;
+ if(order.type==="buy"||order.type==="sell"){
+  const id=match.itemIds[slot];
+  const range=order.type==="sell"?match.data.economyRules.pawnRange:match.data.economyRules.purchaseRange;
+  const shop=match.shops.find(s=>(!order.target||s.orderId===order.target)&&(order.type==="sell"||s.stock.includes(id))&&(order.target&&order.type==="buy"||distance(s,hero)<=range));
+  if(!shop)return false;
+  const remote=order.type==="buy"&&distance(shop,hero)>range;
+  const receiver=remote?{...hero,inventory:Array(6).fill(null)}:hero;
+  const context={shopId:shop.id,nowMs:now,inRange:true};
+  const result=order.type==="buy"?match.itemRules.buy(receiver,id,context):match.itemRules.sell(hero,slot,context);
+  if(!result.ok){hero.itemError=result.reason;return false;}
+  if(remote){
+   hero.gold=receiver.gold;
+   const playerId=hero.sourcePlayerId??(hero.team===0?1:7);
+   const origin=match.data.economyRules.remotePurchase.initialDestinations.find(d=>d.sourcePlayerId===playerId).xy;
+   for(const item of receiver.inventory)if(item)match.drops.push({id:match.nextId++,owner:hero.id,itemId:item.id,charges:item.charges,...worldPoint(...origin)});
+  }
+  match.syncInventory(hero);match.updateVitals(hero,order.type==="buy");
+  for(const event of result.events)match.emit(event.type==="item-combine"?"combine":order.type,{source:hero.id,...event});
+  return true;
+ }
+ const entry=hero.inventory[slot];if(!entry)return false;
+ const item=match.data.itemCatalog[entry.id],active=item.active;
+ if(!active||active.automatic||hero.stunUntil>match.frame)return false;
+ const targeting=itemTarget(match,hero,active,order);
+ if(!targeting.valid)return false;
+ if(hero.mana<(active.manaCostHundredths??0)||(hero.itemCooldowns[item.cooldownGroup]??0)>now)return false;
+ const {target,point,aim,range}=targeting;
+ if(aim&&range>0&&active.type!=="blink"&&distance(hero,aim)>range){
+  if(immediate)return false;
+  match.clearOrder(hero);hero.order={type:"useItem",itemId:entry.id,input:{...order}};
+  match.chase(hero,aim,range);return true;
+ }
+ const result=match.itemRules.use(hero,slot,{nowMs:now,targetId:order.target?target.id:null,point,validTarget:true});
+ if(!result.ok){hero.itemError=result.reason;return false;}
+ match.clearOrder(hero);match.syncInventory(hero);
+ for(const event of result.events){
+  hero.mana-=event.effect?.manaCostHundredths??0;
+  applyItemEffect(match,hero,target,event.effect,event.point,entry.id);
+  match.emit("item",{source:hero.id,target:target.id,paths:event.effect?.effects??[],...event});
+ }
+ return true;
+}
+
+export function stepInventoryOrder(match,hero){
+ const order=hero.order;
+ if(order.type==="pickup"){
+  const drop=match.drops.find(d=>d.id===order.target),slot=hero.inventory.indexOf(null);
+  if(!drop||slot<0){match.clearOrder(hero);return;}
+  if(!match.chase(hero,drop,150))return;
+  hero.inventory[slot]=match.itemRules.newEntry(drop.itemId,(match.frame-match.started)*50);
+  hero.inventory[slot].charges=drop.charges;
+  match.drops=match.drops.filter(d=>d.id!==drop.id);
+  match.itemRules.combine(hero,(match.frame-match.started)*50);
+  match.clearOrder(hero);match.syncInventory(hero);match.updateVitals(hero);
+  match.emit("pickup",{source:hero.id,itemId:drop.itemId});return;
+ }
+ const input=order.input,entry=hero.inventory[input.arg],active=entry&&match.data.itemCatalog[entry.id].active;
+ if(entry?.id!==order.itemId||!active){match.clearOrder(hero);return;}
+ const targeting=itemTarget(match,hero,active,input);
+ if(!targeting.valid){match.clearOrder(hero);return;}
+ if(targeting.aim&&!match.chase(hero,targeting.aim,targeting.range))return;
+ if(!inventoryOrder(match,hero,input,true))match.clearOrder(hero);
+}
+
+function applyItemEffect(match,hero,target,e,point,itemId){
+ switch(e.type){
+ case "restore":case "chargedRestore":
+  target.hp=Math.min(target.maxHp,target.hp+(e.hpHundredths??0));target.mana=Math.min(target.maxMana,target.mana+(e.manaHundredths??0));break;
+ case "regenerate":case "regeneratePercent":case "tango":{
+  if(e.type==="tango"&&target!==hero){
+   const slot=target.inventory.indexOf(null);
+   if(slot>=0){target.inventory[slot]=match.itemRules.newEntry("I0Q6",(match.frame-match.started)*50);target.inventory[slot].charges=1;match.syncInventory(target);}
+   break;
+  }
+  const duration=e.durationMs??e.tickMs*e.ticks;
+  const total=e.hpHundredths??Math.round(100*e.hpNumerator/(e.hpDenominator??1)*(e.ticks??1));
+  target.itemRegeneration={until:match.frame+ticks(duration),next:match.frame+20,hpPerSecond:Math.round(total*1000/duration),manaPerSecond:Math.round((e.manaHundredths??0)*1000/duration),breakOnDamage:e.type==="regenerate"};break;
+ }
+ case "restoreArea":
+  for(const ally of match.units.values())if(ally.team===hero.team&&ally.hp>0&&distance(hero,ally)<=e.radius)ally.mana=Math.min(ally.maxMana,ally.mana+(e.manaHundredths??0));break;
+ case "damage":match.damage(hero,target,e.damageHundredths,e.damageType);break;
+ case "stun":applyStun(match,target,e.durationMs);break;
+ case "hex":
+  match.clearOrder(target);target.stunUntil=Math.max(target.stunUntil,match.frame+ticks(e.durationMs));
+  target.hexUntil=target.stunUntil;break;
+ case "blink":{
+  if(!point)break;let {x,y}=point;
+  const dx=x-Math.round(hero.x/fixed),dy=y-Math.round(hero.y/fixed),gap=Math.round(Math.hypot(dx,dy));
+  const maximum=e.maximumDistance??e.castRange;
+  if(gap>maximum){x=Math.round(hero.x/fixed+dx*maximum/gap);y=Math.round(hero.y/fixed+dy*maximum/gap);}
+  if(match.nav.walkable(x,y)){hero.x=x*fixed;hero.y=y*fixed;}
+  break;
+ }
+ case "teleport":{
+  const destination=point??{x:Math.round(target.x/fixed),y:Math.round(target.y/fixed)};
+  hero.teleport={at:match.frame+ticks(e.channelMs),...destination};
+  hero.action="spell";hero.actionAt=match.frame;break;
+ }
+ case "smoke":
+  for(const ally of match.players)if(ally&&ally.hp>0&&ally.team===hero.team&&distance(hero,ally)<=e.radius)ally.smokeUntil=match.frame+ticks(e.durationMs);break;
+ case "ward":case "courier":{
+  if(e.type==="ward"&&target!==hero&&!point){
+   const slot=target.inventory.indexOf(null);
+   if(slot>=0){target.inventory[slot]=match.itemRules.newEntry(itemId,(match.frame-match.started)*50);target.inventory[slot].charges=1;match.syncInventory(target);}
+   break;
+  }
+  const id=e.unitId??e.nativeUnitId,def=match.data.summonedUnits[id];if(!def)break;
+  const origin=point?[point.x,point.y]:[Math.round(hero.x/fixed),Math.round(hero.y/fixed)];
+  const unit=baseUnit(match.nextId++,"summoned",hero.team,id,origin,def.hp);
+  unit.owner=hero.id;unit.radius=def.collision;unit.expires=e.durationMs?match.frame+ticks(e.durationMs):0;
+  match.units.set(unit.id,unit);break;
+ }
+ case "reveal":
+  match.reveals.push({...worldPoint(point?.x??hero.x/fixed,point?.y??hero.y/fixed),team:hero.team,radius:e.radius,until:match.frame+ticks(e.durationMs)});break;
+ }
+}
+
+export function updateItemEffects(match,hero){
+ const effect=hero.itemRegeneration;
+ if(effect&&effect.until>=match.frame&&effect.next<=match.frame){
+  hero.hp=Math.min(hero.maxHp,hero.hp+effect.hpPerSecond);hero.mana=Math.min(hero.maxMana,hero.mana+effect.manaPerSecond);effect.next+=20;
+ }
+ if(hero.teleport){
+  if(hero.stunUntil>match.frame){delete hero.teleport;return;}
+  if(hero.teleport.at<=match.frame){
+   const point=hero.teleport;delete hero.teleport;
+   const destination=match.nav.routeFor(hero,point.x,point.y).at(-1);
+   if(destination){hero.x=destination[0];hero.y=destination[1];match.clearOrder(hero);}
+  }
+ }
+}

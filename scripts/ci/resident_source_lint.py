@@ -30,7 +30,7 @@ def python_issues(source):
             name = node.arg
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
             name = node.id
-        if name and not re.fullmatch(r'[a-z_][a-z0-9_]*|[A-Z][A-Z0-9_]*|setUp|tearDown|[A-Z][A-Za-z0-9]*', name):
+        if name and not re.fullmatch(r'[a-z_][a-z0-9_]*|[A-Z][A-Z0-9_]*|setUp|tearDown|setUpClass|tearDownClass|do_(?:GET|HEAD|PUT|POST)|[A-Z][A-Za-z0-9]*', name):
             issues.append('python-name')
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ['eval', 'exec']:
             issues.append('no-dynamic-evaluation')

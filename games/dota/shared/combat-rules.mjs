@@ -28,17 +28,7 @@ export const worldPoint = (x, y) => ({
 export function heroStats(match, unit) {
   const data = match.data.heroes[unit.key];
   const attributes = {};
-  const bonuses = {};
-  for (const index of unit.bag) {
-    const effects = match.data.items[match.itemIds[index]].effects;
-    for (const [key, value] of Object.entries(effects)) {
-      if (typeof value !== "number") continue;
-      bonuses[key] =
-        key === "moveSpeed"
-          ? Math.max(bonuses[key] ?? 0, value)
-          : (bonuses[key] ?? 0) + value;
-    }
-  }
+  const bonuses=match.itemRules.effects(unit);
   for (const attr of ["STR", "AGI", "INT"]) {
     attributes[attr] =
       (unit.attributeRank ?? 0) * match.data.attributeBonus.bonus +

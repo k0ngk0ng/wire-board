@@ -86,28 +86,7 @@ export class OperationStream {
       const packet = JSON.parse(
         strFromU8(inflateSync(new Uint8Array(bytes, 1))),
       );
-      if (packet.identity !== this.identity)
-        throw Error("对局数据版本不同，请刷新页面");
-      this.tickMs = packet.tickMs;
-      this.actor = packet.actor;
-      this.state = new DotaMatch(this.grid, this.data, packet.mode);
-      this.state.restore(packet.state);
-      this.sequence = this.state.sequences[this.actor] ?? 0;
-      this.anchor = { frame: this.state.frame, time: performance.now() };
-      this.history.clear();
-      this.hashes.clear();
-      this.history.set(this.state.frame, this.state.checkpoint());
-      this.operations = [];
-      this.unconfirmed = [];
-      this.prediction = null;
-      this.checkpoints++;
-      this.recovering = false;
-      this.retry = 0;
-      if (packet.token) sessionStorage.setItem(this.storageKey, packet.token);
-      this.resolve();
-      const claim = this.claim;
-      this.claim = null;
-      if (claim && this.actor >= 0) this.send(claim.type, claim.fields);
+      this.installCheckpoint(packet);
       return;
     }
     const op = decodeOperation(bytes);
@@ -153,6 +132,31 @@ export class OperationStream {
       while (this.state.frame < end) this.step();
     }
     this.predict();
+  }
+
+  installCheckpoint(packet) {
+    if (packet.identity !== this.identity)
+      throw Error("对局数据版本不同，请刷新页面");
+    this.tickMs = packet.tickMs;
+    this.actor = packet.actor;
+    this.state = new DotaMatch(this.grid, this.data, packet.mode);
+    this.state.restore(packet.state);
+    this.sequence = this.state.sequences[this.actor] ?? 0;
+    this.anchor = { frame: this.state.frame, time: performance.now() };
+    this.history.clear();
+    this.hashes.clear();
+    this.history.set(this.state.frame, this.state.checkpoint());
+    this.operations = [];
+    this.unconfirmed = [];
+    this.prediction = null;
+    this.checkpoints++;
+    this.recovering = false;
+    this.retry = 0;
+    if (packet.token) sessionStorage.setItem(this.storageKey, packet.token);
+    this.resolve();
+    const claim = this.claim;
+    this.claim = null;
+    if (claim && this.actor >= 0) this.send(claim.type, claim.fields);
   }
 
   send(type, fields = {}) {

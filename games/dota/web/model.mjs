@@ -226,12 +226,16 @@ export class NativeModels {
     return material;
   }
 
-  createStatic(path, team = 0, overrides = {}, tint) {
+  createStatic(path, team = 0, overrides = {}, tint, properties=[]) {
     const source = this.load(path);
     if (!source) return null;
-    let pose = this.staticPoses.get(source.path);
+    const poseKey=source.path+":"+[...properties].sort().join(",");
+    let pose = this.staticPoses.get(poseKey);
     if (!pose) {
       const instance = new NativeInstance(this, source, team, overrides);
+      instance.alternate=properties.includes("alternate");
+      instance.sequence(/^stand\b/i);
+      instance.updateAnimation(0);
       instance.skeleton.computeBoneTexture();
       instance.skeleton.update();
       const bounds = new THREE.Box3();
@@ -251,9 +255,9 @@ export class NativeModels {
         bounds.max.fromArray(source.model.extent.max);
       }
       pose = { instance, source, bounds, updated: -1 };
-      this.staticPoses.set(source.path, pose);
+      this.staticPoses.set(poseKey, pose);
     }
-    const key = JSON.stringify([source.path, team, overrides, tint]);
+    const key = JSON.stringify([poseKey, team, overrides, tint]);
     let batch = this.staticBatches.get(key);
     if (!batch) {
       batch = new StaticModelBatch(this, pose, team, overrides, tint);
@@ -261,6 +265,7 @@ export class NativeModels {
     }
     const object = new THREE.Object3D();
     object.nativeBounds = pose.bounds;
+    object.nativeAnimationProperties=properties;
     batch.placements.push(object);
     return object;
   }
@@ -270,7 +275,7 @@ export class NativeModels {
   }
 
   inspectStatic(path) {
-    const pose = this.staticPoses.get(resourcePath(path));
+    const pose = [...this.staticPoses.values()].find(p=>p.source.path===resourcePath(path));
     if (!pose) return null;
     let visibleInstances = 0;
     const visibleGeosets = new Set();
@@ -327,10 +332,11 @@ export class NativeInstance extends THREE.Group {
     super();
     this.source = source;
     this.elapsed = 0;
+    this.alternate = false;
     this.sequenceIndex = Math.max(
       0,
       source.model.sequences.findIndex((sequence) =>
-        /^stand\b/i.test(sequence.name),
+        /^stand\b/i.test(sequence.name) && !/\balternate\b/i.test(sequence.name),
       ),
     );
     this.bindings = [];
@@ -387,7 +393,7 @@ export class NativeInstance extends THREE.Group {
 
   sequence(pattern) {
     const index = this.source.model.sequences.findIndex((item) =>
-      pattern.test(item.name),
+      pattern.test(item.name) && this.alternate === /\balternate\b/i.test(item.name),
     );
     if (index >= 0 && index !== this.sequenceIndex) {
       this.sequenceIndex = index;

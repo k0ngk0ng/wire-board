@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { DotaMatch } from "../shared/match.mjs";
+import { DotaMatch,ruleVersion } from "../shared/match.mjs";
 import { computerOrder } from "../shared/opponent.mjs";
 import { encodeOperation, decodeOperation } from "../shared/movement.mjs";
 
@@ -71,6 +71,8 @@ assert(fallen && fallen.team !== match.winner && buildings.length >= 6);
 assert(match.wave >= 7 && counts.cast > 0 && counts.level > 0);
 const result = {
   passed: true,
+  ruleVersion,
+  accelerated: true,
   mode: match.mode,
   winner: match.winner,
   gameSeconds: match.frame / 20,
@@ -81,7 +83,7 @@ const result = {
     kills: u.kills,
     deaths: u.deaths,
     lastHits: u.lastHits,
-    items: u.bag.map((i) => data.items[match.itemIds[i]].name),
+    items: u.bag.map((i) => data.itemCatalog[match.itemIds[i]].name),
   })),
   buildings,
   counts,

@@ -1,6 +1,7 @@
 export class DotaSound {
   constructor(root) {
     this.root = root;
+    this.platform=window.dotaPlatform;
     this.muted = localStorage.getItem("dota-sound-muted") === "true";
     this.clips = new Map();
     this.last = new Map();
@@ -22,7 +23,20 @@ export class DotaSound {
   }
 
   async prepare(assets, manifest) {
-    if (!globalThis.AudioContext || !manifest) return;
+    if (!manifest) return;
+    if(this.platform){
+      for(const [key,paths]of Object.entries(manifest)){
+        const body=assets.bytes.get(paths[0]);
+        if(!body)continue;
+        const bytes=new Uint8Array(body),parts=[];
+        for(let offset=0;offset<bytes.length;offset+=32768)parts.push(String.fromCharCode(...bytes.subarray(offset,offset+32768)));
+        const source="data:audio/wav;base64,"+btoa(parts.join(""));
+        this.clips.set(key,source);
+        this.platform.send("sound-register",{key,source});
+      }
+      return;
+    }
+    if(!globalThis.AudioContext)return;
     try {
       this.context = new AudioContext();
       this.gain = this.context.createGain();
@@ -61,6 +75,7 @@ export class DotaSound {
   }
 
   play(key) {
+    if(this.platform){if(this.clips.has(key))this.platform.send("sound",{key,sequence:++this.played});return;}
     const clip = this.clips.get(key);
     if (
       !clip ||

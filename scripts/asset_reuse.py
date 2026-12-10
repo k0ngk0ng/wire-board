@@ -61,6 +61,10 @@ def plan(rows, baseline, owners=None):
         canonical = []
         for original in rows:
             row = dict(original)
+            if row.get('boundURL') is True:
+                cdn.validate_dota_bound_row(row)
+                canonical.append(row)
+                continue
             path = row['path']
             owner = owners.get(path, path.split('/')[0] if path.split('/')[0] in OWNERS else '_common')
             if Path(path).name == 'wasm_exec.js':
@@ -84,6 +88,10 @@ def plan(rows, baseline, owners=None):
     result = []
     for raw in sorted(rows, key=lambda row: row['path']):
         row = dict(raw)
+        if row.get('boundURL') is True:
+            cdn.validate_dota_bound_row(row)
+            result.append(row)
+            continue
         previous = by_path.get(row['path'])
         key = identity(row)
         if previous is not None and identity(previous) == key:

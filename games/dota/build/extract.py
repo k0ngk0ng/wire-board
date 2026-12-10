@@ -272,6 +272,12 @@ def main():
     (OUT / 'scene.w3x').write_bytes(scene_archive(store, members[:6]))
     jass = store.read(r'scripts\war3map.j').decode('latin1')
     units = scene_units(jass, unit_ui)
+    unit_abilities = slk(store.read(r'Units\UnitAbilities.slk'))
+    ability_data = slk(store.read(r'Units\AbilityData.slk'))
+    for unit in units:
+        abilities = unit_abilities.get(unit['type'], {}).get('abilList', '').split(',')
+        rooted = 'structure' in tables[r'Units\UnitData.slk'][unit['type']].get('targType', '').split(',') and any(ability_data.get(ident, {}).get('code') == 'Aroo' for ident in abilities)
+        unit['animationProperties'] = ['alternate'] if rooted else []
     tavern_ids = ['n01B', 'n01P', 'n0GK', 'n0LJ', 'n01N', 'n007', 'n005', 'n0LI', 'n008', 'n0GJ', 'n01D', 'n0LH']
     names = string_sections(store.read(r'Units\NeutralUnitStrings.txt'))
     taverns = {}
@@ -296,6 +302,11 @@ def main():
     water = dict(tables[r'TerrainArt\Water.slk'][chr(terrain_bytes[8]) + 'Sha'])
     water['frames'] = [normalize(water['texFile'] + str(i).zfill(2) + '.blp') for i in range(int(water['numTex']))]
     scene = {'units': units, 'heroes': {ident: unit_ui[ident] for ident in ['H001']}, 'doodadTypes': {ident: doodads[ident] for ident in sorted(doodad_ids)}, 'water': water, 'taverns': taverns}
+    from interaction_data import interaction_data
+    interactions, interaction_resources = interaction_data(store,units)
+    scene.update(interactions)
+    for path in interaction_resources:
+        add(path,'hud')
     scene['ramps'] = ramps
     scene['selection'] = {'scaleFactor': int(selection['ScaleFactor']), 'baseZ': int(string_sections(store.read(r'Units\MiscData.txt'))['Misc']['SelectionCircleBaseZ']), 'texture': normalize(selection['Texture00'] + '.blp'), 'unitTip': normalize(unit_tip), 'tipBorder': normalize(skin['ToolTipBorder'])}
     (OUT / 'scene.json').write_text(json.dumps(scene, indent=2) + '\n')

@@ -1,5 +1,6 @@
 import { fixed, distance } from "./navigation.mjs";
 import { ticks, worldPoint } from "./combat-rules.mjs";
+import {applyStun}from "./status.mjs";
 
 export function castSpell(match, source, order) {
   const slot = order.arg,
@@ -89,16 +90,8 @@ export function spellImpact(match, source, target, hit) {
         )
       : [target];
   for (const victim of victims) {
+    if(rank.stunMs)applyStun(match,victim,rank.stunMs,match.data.abilities[match.data.heroes[source.key].abilities[hit.skill]].stunBuff);
     match.damage(source, victim, hit.amount, "magic");
-    if (rank.stunMs && victim.hp > 0) {
-      victim.stunUntil = Math.max(
-        victim.stunUntil,
-        match.frame + ticks(rank.stunMs),
-      );
-      if (victim.windup && victim.windup.type !== "attack")
-        match.clearOrder(victim);
-      victim.windup = null;
-    }
   }
   match.emit("impact", {
     source: source.id,

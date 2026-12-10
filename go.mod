@@ -5,15 +5,19 @@ go 1.26.0
 require (
 	github.com/coder/websocket v1.8.14
 	github.com/corentings/chess/v2 v2.6.0
+	github.com/dop251/goja v0.0.0-20261209232028-59046cd90c27
 	github.com/klauspost/compress v1.20.4
 	github.com/tetratelabs/wazero v1.11.0
 	golang.org/x/crypto v0.48.0
-	golang.org/x/text v0.34.0
+	golang.org/x/text v0.43.0
 	modernc.org/sqlite v1.46.1
 )
 
 require (
+	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/go-sourcemap/sourcemap v2.1.3+incompatible // indirect
+	github.com/google/pprof v0.0.0-20250317173921-a4b03ec1a45e // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect

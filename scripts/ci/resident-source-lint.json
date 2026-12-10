@@ -30,11 +30,19 @@
     "sources": [
       "scripts/asset_reuse.py",
       "scripts/asset_reuse_e2e_test.py",
+      "scripts/cdn_delivery.py",
+      "scripts/cdn_local_ready.py",
+      "scripts/test_cdn_delivery.py",
+      "scripts/test_cdn_local_ready.py",
       "scripts/ci/resident_source_lint.py"
     ]
   },
   "outputRoots": [
     ".local/asset-reuse",
+    ".local/cdn-delivery",
+    ".local/cdn-local",
+    ".local/dota",
+    ".local/hotlinemiami",
     ".local/yuyuhakusho"
   ]
 }

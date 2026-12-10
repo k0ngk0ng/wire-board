@@ -54,7 +54,7 @@ send(0, "learn", 3);
 step(1);
 assert.equal(sven.skills[3], 0);
 const boots = host.itemIds.findIndex(
-  (id) => combat.items[id].name === "Boots of Speed",
+  (id) => combat.itemCatalog[id].name === "Boots of Speed",
 );
 assert(boots >= 0);
 const gold = sven.gold;

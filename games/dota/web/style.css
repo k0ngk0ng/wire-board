@@ -252,6 +252,7 @@ body {
   grid-template: repeat(3, 1fr) / repeat(2, 1fr);
 }
 .dota-inventory button {
+  position: relative;
   padding: 0;
   min-height: 0;
   min-width: 0;

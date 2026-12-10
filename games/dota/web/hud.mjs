@@ -26,6 +26,7 @@ export class DotaHUD {
     this.name = root.querySelector(".dota-unit-name");
     this.details = root.querySelector(".dota-unit-details");
     this.tip = root.querySelector(".dota-unit-tip");
+    this.selectionCommands=selection.commands;
     const edges = assets.image(selection.tipBorder);
     const size = edges.height;
     const border = document.createElement("canvas");
@@ -162,7 +163,8 @@ export class DotaHUD {
   update(match, actor, object, menu, controls) {
     const side = Math.max(0, actor);
     const hero = match.hero(side);
-    const unit = object?.unit;
+    const unit = object?.battleId === undefined ? object?.unit : match.units.get(object.battleId);
+    const own = actor >= 0 && Boolean(hero && unit?.id === hero.id);
     const info = unit?.kind === "hero" ? match.data.heroes[unit.key] : null;
     const sec = Math.max(0, Math.floor((match.frame - match.started) / 20));
     const clock =
@@ -207,7 +209,10 @@ export class DotaHUD {
         Math.max(0, Math.ceil((f - match.frame) / 20)),
       ) ?? [];
     const signature = JSON.stringify([
+      controls.intent()?.type,
       object?.id,
+      unit?.id,
+      own,
       menu,
       match.round,
       match.phase,
@@ -217,6 +222,8 @@ export class DotaHUD {
       hero?.skills,
       hero?.attributeRank,
       hero?.bag,
+      hero?.inventory,
+      hero&&Object.values(hero.itemCooldowns).map(t=>Math.max(0,Math.ceil((t-(match.frame-match.started)*50)/1000))),
       hero?.charges,
       cooldowns,
       hero?.warcryUntil > match.frame,
@@ -269,7 +276,7 @@ export class DotaHUD {
             "buy-" + id,
             i % 4,
             Math.floor(i / 4),
-            () => controls.send("buy", { arg: index }),
+            () => controls.send("buy", { arg: index,target:object.shop.orderId }),
             { disabled: !hero || hero.hp === 0 || hero.gold < data.cost },
           );
       }
@@ -283,13 +290,13 @@ export class DotaHUD {
         "敏捷 " + stats.AGI,
         "智力 " + stats.INT,
       );
-      if (unit === hero && hero.hp === 0)
+      if (own && hero.hp === 0)
         lines(
           "复活 " +
             Math.max(0, Math.ceil((hero.respawn - match.frame) / 20)) +
             " 秒",
         );
-      if (unit === hero && hero.hp > 0) {
+      if (own && hero.hp > 0) {
         if (menu === "learn") {
           for (const [slot, id] of info.abilities.entries()) {
             const ability = match.data.abilities[id],
@@ -299,8 +306,7 @@ export class DotaHUD {
               "学习 " + ability.name,
               ability.researchIcon ?? ability.icon,
               "learn-" + slot,
-              slot,
-              0,
+              ...(ability.researchButton??[slot,0]),
               () => controls.learn(slot),
               {
                 disabled:
@@ -329,38 +335,25 @@ export class DotaHUD {
           );
           add("返回", btn("cancel"), "back", 3, 2, controls.back);
         } else {
-          add("移动 (M)", btn("move"), "move", 0, 0, () =>
-            controls.target("move"),
-          );
-          add("停止 (S)", btn("stop"), "stop", 1, 0, () =>
-            controls.send("stop"),
-          );
-          add("原地不动 (H)", btn("holdposition"), "hold", 2, 0, () =>
-            controls.send("hold"),
-          );
-          add("攻击 (A)", btn("attack"), "attack", 0, 1, () =>
-            controls.target("attack"),
-          );
-          add(
-            "英雄技能 (O)",
-            btn("skillz"),
-            "skills",
-            3,
-            1,
-            controls.openSkills,
-            { count: hero.points || "" },
-          );
+          const cmd=(raw,name,action,execute,options={})=>{
+            const d=this.selectionCommands[raw];
+            add(name,d.icon,action,...d.button,execute,options);
+          };
+          cmd("CmdMove","移动 (M)","move",()=>controls.target("move"));
+          cmd("CmdStop","停止 (S)","stop",()=>controls.send("stop"));
+          cmd("CmdHoldPos","原地不动 (H)","hold",()=>controls.send("hold"));
+          cmd("CmdAttack","攻击 (A)","attack",()=>controls.target("attack"));
+          cmd("CmdPatrol","巡逻 (P)","patrol",()=>controls.target("patrol"));
+          cmd("CmdSelectSkill","英雄技能 (O)","skills",controls.openSkills,{count:hero.points||""});
           for (const [slot, id] of info.abilities.entries()) {
             if (!hero.skills[slot]) continue;
             const a = match.data.abilities[id],
-              passive =
-                unit.key === "sven" ? slot === 1 : slot === 1 || slot === 2;
+              passive = a.kind==="passive";
             add(
               a.name + " (" + a.hotkey + ")",
               a.icon,
               "cast-" + slot,
-              slot,
-              2,
+              ...a.button,
               () => controls.cast(slot),
               {
                 disabled: passive || cooldowns[slot] > 0,
@@ -374,6 +367,9 @@ export class DotaHUD {
           }
         }
       }
+    } else if (object?.groundItem) {
+      const item=match.data.itemCatalog[object.groundItem.itemId];
+      lines(item.description.replace(/\|n/g,"\n"));
     } else if (unit) {
       const stats = match.stats(unit);
       lines(
@@ -391,23 +387,32 @@ export class DotaHUD {
         "力量一馆 · Sven",
         "敏捷一馆 · Sniper",
       );
-    if (hero && (object?.shop || unit === hero)) {
-      for (const [slot, index] of hero.bag.entries()) {
-        const item = match.data.items[match.itemIds[index]],
+    if (hero && (object?.shop || own)) {
+      for (const [slot,entry] of hero.inventory.entries()) {
+        if(!entry)continue;
+        const item = match.data.itemCatalog[entry.id],
           button = document.createElement("button");
         button.type = "button";
         button.title = object?.shop ? "出售 " + item.name : item.name;
         button.setAttribute("aria-label", button.title);
         button.dataset.item = String(slot);
+        button.style.gridArea=Math.floor(slot/2)+1+" / "+(slot%2+1);
         this.icon(button, item.icon);
+        const cooldown=Math.max(0,Math.ceil(((hero.itemCooldowns[item.cooldownGroup]??0)-(match.frame-match.started)*50)/1000));
+        if(cooldown||entry.charges>0){
+          const count=document.createElement("span");count.className="dota-command-count";count.textContent=String(cooldown||entry.charges);button.append(count);
+        }
         button.onclick = () => {
           if (object?.shop) controls.send("sell", { arg: slot });
-          else if (item.effects.heal || item.effects.restoreMana)
-            controls.send("use", { arg: slot });
+          else if (item.usable) controls.use(slot);
           else controls.notify(item.name);
         };
         this.bag.append(button);
       }
+    }
+    if(controls.intent()){
+      const cancel=this.selectionCommands.CmdCancel;
+      add("取消 (Esc)",cancel.icon,"cancel",...cancel.button,controls.back);
     }
     this.setCommands(entries);
   }

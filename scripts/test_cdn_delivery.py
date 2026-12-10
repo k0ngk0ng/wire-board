@@ -306,6 +306,130 @@ class ContraDelivery(unittest.TestCase):
   self.assertFalse((self.dist/'assets').exists());self.assertFalse((self.dist/receipt['prefix']).exists())
   for name in ['index.html','game-load-manifest.json','contra-delivery.json']:self.assertTrue((self.dist/name).exists())
 
+class DotaDelivery(unittest.TestCase):
+ def setUp(self):
+  output=Path(__file__).resolve().parents[1]/'.local/dota/validation/cdn/tmp'
+  output.mkdir(parents=True,exist_ok=True)
+  self.temp=tempfile.TemporaryDirectory(dir=output,prefix='shared-');self.addCleanup(self.temp.cleanup)
+  self.root=Path(self.temp.name);self.dist=self.root/'web/dist';self.configuration={**{key:cdn.configuration()[key] for key in ['PUBLIC_ORIGIN','CDN_ORIGIN']},'OSS_BUCKET':'fixture','OSS_ENDPOINT':'fixture.invalid'};self.base=self.configuration['CDN_ORIGIN']+'/bga/';self.source='a'*40
+  self.create(self.dist)
+ def create(self,dist):
+  import base64
+  (dist/'assets').mkdir(parents=True);(dist/'dota').mkdir()
+  (dist/'assets/app.js').write_bytes(b'platform-entry');(dist/'index.html').write_text('platform-entry')
+  (dist/'game-load-manifest.json').write_text(json.dumps({'assetBase':self.base,'sourceSHA':self.source,'entry':self.base+'assets/app.js','entryPath':'assets/app.js','games':{'dota':[]},'owners':{'assets/app.js':'_common'}}))
+  payload=b'original-member';encoded=gzip.compress(payload,mtime=0);digest=cdn.sha(encoded);member=cdn.sha(payload)+'.bin'
+  pack={'file':digest+'.pack.gz','bytes':len(encoded),'rawBytes':len(payload),'sha256':digest}
+  (dist/'dota'/pack['file']).write_bytes(encoded)
+  runtime={}
+  for kind,body,mime,suffix in [('js',b'export const game=true;','text/javascript','.js'),('bootstrap',b'export const bootstrap=true;','text/javascript','.js'),('css',b'.dota-game{display:block}','text/css','.css')]:
+   ident=cdn.sha(body);name=ident+suffix;(dist/'dota'/name).write_bytes(body)
+   runtime[kind]={'file':name,'sha256':ident,'bytes':len(body),'mime':mime,'url':self.base+'dota/'+name,'integrity':'sha256-'+base64.b64encode(bytes.fromhex(ident)).decode()}
+  manifest={'version':1,'runtime':runtime,'assets':{'textures\\original.bin':{'file':member,'sha256':cdn.sha(payload),'bytes':len(payload)}},'delivery':{'format':'dota-gzip-pack-v1','baseURL':self.base+'dota/','packs':{digest:pack},'members':{member:[digest,0]}}}
+  self.save(dist,manifest)
+  return manifest
+ def save(self,dist,manifest):
+  (dist/'dota-delivery.json').write_text(json.dumps(manifest,sort_keys=True)+'\n')
+ def document(self):return json.loads((self.dist/'dota-delivery.json').read_bytes())
+ def rows(self):
+  with patch.object(cdn,'urlopen',side_effect=AssertionError('inventory must not access the network')):return cdn.inventory(self.dist,self.base)
+ def report(self):
+  return {'passed':True,'stage':'verified','cdnVerified':True,'verificationLocation':'local','files':self.rows(),'indexSHA256':cdn.sha((self.dist/'index.html').read_bytes()),'manifestSHA256':cdn.sha((self.dist/'game-load-manifest.json').read_bytes()),'dotaDeliverySHA256':cdn.sha((self.dist/'dota-delivery.json').read_bytes())}
+ def test_exact_original_format_inventory_identity_and_address_binding(self):
+  manifest=self.document();rows=self.rows();selected=[row for row in rows if row['path'].startswith('dota/')]
+  expected={record['file'] for record in manifest['runtime'].values()}|{record['file'] for record in manifest['delivery']['packs'].values()}
+  self.assertEqual({row['path'].removeprefix('dota/') for row in selected},expected)
+  self.assertNotIn('dota-delivery.json',{row['path'] for row in rows})
+  for row in selected:
+   self.assertEqual(row['encoding'],'');self.assertEqual(row['wireBytes'],row['bytes']);self.assertEqual(row['url'],self.base+row['path'])
+  pack=next(row for row in selected if row['path'].endswith('.pack.gz'));self.assertEqual(pack['mime'],'application/octet-stream')
+  body=(self.dist/pack['path']).read_bytes();headers={'Content-Type':pack['mime'],'Access-Control-Allow-Origin':'*'}
+  cdn.validate_response(pack,body,headers)
+  with self.assertRaises(ValueError):cdn.validate_response(pack,gzip.compress(body,mtime=0),dict(headers,**{'Content-Encoding':'gzip'}))
+ def test_runtime_pack_member_path_and_body_failures_are_rejected(self):
+  cases=['missing-metadata','missing-root','missing-both','missing-runtime','missing-pack','extra-file','runtime-body','runtime-mime','runtime-integrity','runtime-url','runtime-file','format','pack-id','pack-size','pack-raw-size','member-missing','member-extra','member-pack','member-offset','member-bool','member-hash','member-overlap','member-duplicate-location','symlink-file','symlink-metadata','trailing-gzip','concatenated-gzip','truncated-gzip','pack-bool','root-version']
+  for case in cases:
+   with self.subTest(case=case):
+    dist=self.root/case;manifest=self.create(dist);delivery=manifest['delivery'];ident,pack=next(iter(delivery['packs'].items()));member=next(iter(delivery['members']));runtime=manifest['runtime']['js'];path=dist/'dota'/pack['file']
+    if case in ('missing-root','missing-both'):shutil.rmtree(dist/'dota')
+    elif case=='missing-runtime':(dist/'dota'/runtime['file']).unlink()
+    elif case=='missing-pack':path.unlink()
+    elif case=='extra-file':(dist/'dota/undeclared.js').write_bytes(b'extra')
+    elif case=='runtime-body':(dist/'dota'/runtime['file']).write_bytes(b'tampered')
+    elif case=='runtime-mime':runtime['mime']='text/html'
+    elif case=='runtime-integrity':runtime['integrity']='sha256-wrong'
+    elif case=='runtime-url':runtime['url']='https://foreign.invalid/bga/dota/'+runtime['file']
+    elif case=='runtime-file':runtime['file']='../escape.js'
+    elif case=='format':delivery['format']='unknown'
+    elif case=='pack-id':pack['sha256']='0'*64
+    elif case=='pack-size':pack['bytes']+=1
+    elif case=='pack-raw-size':pack['rawBytes']+=1
+    elif case=='member-missing':delivery['members'].pop(member)
+    elif case=='member-extra':delivery['members']['undeclared.bin']=[ident,0]
+    elif case=='member-pack':delivery['members'][member][0]='0'*64
+    elif case=='member-offset':delivery['members'][member][1]=1
+    elif case=='member-bool':delivery['members'][member][1]=False
+    elif case=='member-hash':next(iter(manifest['assets'].values()))['sha256']='0'*64
+    elif case in ('member-overlap','member-duplicate-location'):
+     entry=dict(next(iter(manifest['assets'].values())),file='second.bin',bytes=2)
+     entry['sha256']=cdn.sha(b'ri') if case=='member-overlap' else next(iter(manifest['assets'].values()))['sha256']
+     if case=='member-duplicate-location':entry['bytes']=next(iter(manifest['assets'].values()))['bytes'];pack['rawBytes']*=2
+     manifest['assets']['second.bin']=entry;delivery['members']['second.bin']=[ident,1 if case=='member-overlap' else entry['bytes']]
+    elif case=='symlink-file':(dist/'dota'/runtime['file']).unlink();(dist/'dota'/runtime['file']).symlink_to(dist/'index.html')
+    elif case in ('trailing-gzip','concatenated-gzip','truncated-gzip'):
+     body=path.read_bytes();body=body+b'extra' if case=='trailing-gzip' else body+body if case=='concatenated-gzip' else body[:-1]
+     path.unlink();new=cdn.sha(body);pack.update(file=new+'.pack.gz',sha256=new,bytes=len(body));delivery['packs']={new:pack};delivery['members'][member][0]=new;(dist/'dota'/pack['file']).write_bytes(body)
+    elif case=='pack-bool':pack['bytes']=True
+    elif case=='root-version':manifest['version']=True
+    self.save(dist,manifest)
+    if case in ('missing-metadata','missing-both'):(dist/'dota-delivery.json').unlink()
+    if case=='symlink-metadata':(dist/'dota-delivery.json').unlink();(dist/'dota-delivery.json').symlink_to(dist/'index.html')
+    with self.assertRaises(ValueError):cdn.inventory(dist,self.base)
+ def test_verified_metadata_pin_is_required_before_trim_and_kept_afterwards(self):
+  report=self.report();path=self.dist/'dota-delivery.json';original=path.read_bytes();unbound=dict(report);unbound.pop('dotaDeliverySHA256')
+  for value in [unbound,dict(report,dotaDeliverySHA256='0'*64)]:
+   with self.assertRaises(ValueError):cdn.trim(self.dist,value)
+   self.assertTrue((self.dist/'dota').is_dir())
+  path.write_bytes(original+b'\n')
+  with self.assertRaises(ValueError):cdn.trim(self.dist,report)
+  path.write_bytes(original);cdn.trim(self.dist,report)
+  self.assertEqual({p.name for p in self.dist.iterdir()},{'index.html','game-load-manifest.json','cdn-assets-manifest.json','dota-delivery.json'})
+  self.assertEqual(path.read_bytes(),original)
+ def test_local_ready_and_compiler_receipt_bind_root_delivery_metadata(self):
+  import cdn_local_ready as ready
+  report=self.report();self.assertEqual(ready.local_readback_proof(self.dist,report,self.source,123)['sourceRun'],123)
+  unbound=dict(report);unbound.pop('dotaDeliverySHA256')
+  with self.assertRaises(ValueError):ready.local_readback_proof(self.dist,unbound,self.source,123)
+  path=self.dist/'dota-delivery.json';original=path.read_bytes();path.write_bytes(original+b'\n')
+  with self.assertRaises(ValueError):ready.local_readback_proof(self.dist,report,self.source,123)
+  path.write_bytes(original);cdn.trim(self.dist,report)
+  binary=self.root/'wire-board';binary.write_bytes(b'compiled-server')
+  def receipt():binary.with_suffix('.build.json').write_text(json.dumps({'sha256':cdn.sha(binary.read_bytes()),'bytes':binary.stat().st_size,'inputs':[{'path':p.relative_to(self.root).as_posix(),'sha256':cdn.sha(p.read_bytes())} for p in self.dist.iterdir()]}))
+  receipt();self.assertTrue(cdn.verify_server_package(self.root,self.dist,binary,report)['metadataOnly'])
+  path.write_bytes(original+b'\n');receipt()
+  with self.assertRaises(ValueError):cdn.verify_server_package(self.root,self.dist,binary,report)
+  path.unlink();receipt()
+  with self.assertRaises(ValueError):cdn.verify_server_package(self.root,self.dist,binary,report)
+ def test_bound_addresses_survive_common_reuse_and_mapping_tamper_fails(self):
+  import asset_reuse as reuse
+  rows=self.rows();planned=reuse.plan(rows,{},owners={})
+  dota={row['path']:row for row in rows if row['path'].startswith('dota/')}
+  for row in planned:
+   if row['path'] in dota:self.assertEqual(row['url'],dota[row['path']]['url']);self.assertEqual(row['encoding'],'')
+  mapping={'version':1,'assetBase':self.base,'files':{'/'+row['path']:{key:row[key] for key in ['url','bytes','sha256','mime','encoding']} for row in rows},'objects':{}}
+  entry=mapping['files']['/'+next(iter(dota))];entry['url']=self.base+'dota/'+'0'*64+'.js'
+  (self.dist/'cdn-assets-manifest.json').write_text(json.dumps(mapping))
+  with self.assertRaises(ValueError):self.rows()
+ def test_main_records_and_rechecks_delivery_pin_without_real_publication(self):
+  import io
+  report=self.root/'uploaded.json'
+  with patch.object(sys,'argv',['cdn_delivery.py','upload','--dist',str(self.dist),'--report',str(report)]),patch.object(cdn,'publish',return_value={}),patch.dict(os.environ,{'GITHUB_ACTIONS':'true',**self.configuration}),patch.object(sys,'stdout',io.StringIO()):cdn.main()
+  value=json.loads(report.read_bytes());self.assertEqual(value['dotaDeliverySHA256'],cdn.sha((self.dist/'dota-delivery.json').read_bytes()))
+  def mutate(*args):
+   path=self.dist/'dota-delivery.json';path.write_bytes(path.read_bytes()+b'\n');return {}
+  with patch.object(sys,'argv',['cdn_delivery.py','upload','--dist',str(self.dist),'--report',str(report)]),patch.object(cdn,'publish',side_effect=mutate),patch.dict(os.environ,{'GITHUB_ACTIONS':'true',**self.configuration}),patch.object(sys,'stdout',io.StringIO()):
+   with self.assertRaises(ValueError):cdn.main()
+
 class WaveRangeHTTP(unittest.TestCase):
  def test_real_range_response_and_failure_boundaries(self):
   self.exercise('audio/wav','wav')

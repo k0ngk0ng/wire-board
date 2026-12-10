@@ -66,13 +66,126 @@ MIME['.ico']='image/x-icon'
 MIME['.otf']='font/otf'
 MIME['.zip']='application/zip'
 MIME.update({'.jpeg':'image/jpeg','.gif':'image/gif','.json':'application/json','.txt':'text/plain','.md':'text/plain','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.flac':'audio/flac','.idx':'application/octet-stream','.rgb':'application/octet-stream','.pvzr':'application/octet-stream'})
-SERVER_METADATA={'index.html','game-load-manifest.json','contra-delivery.json','cdn-assets-manifest.json'}
+SERVER_METADATA={'index.html','game-load-manifest.json','contra-delivery.json','dota-delivery.json','cdn-assets-manifest.json'}
+DELIVERY_METADATA={'contra-delivery.json':'contraDeliverySHA256','dota-delivery.json':'dotaDeliverySHA256'}
 SHA256=re.compile(r'[a-f0-9]{64}\Z')
 PVZR_MAX_COMPRESSED_BYTES=16*1024*1024
 PVZR_MAX_DECODED_BYTES=64*1024*1024
 MANUAL_GZIP_MAX_COMPRESSED_BYTES=32*1024*1024
 MANUAL_GZIP_MAX_DECODED_BYTES=128*1024*1024
 def sha(data):return hashlib.sha256(data).hexdigest()
+def delivery_pins(dist):
+ return {key:sha((dist/name).read_bytes()) for name,key in DELIVERY_METADATA.items() if (dist/name).is_file()}
+def validate_delivery_pins(dist,report):
+ for name,key in DELIVERY_METADATA.items():
+  path=dist/name;prefix=name.removesuffix('-delivery.json')+'/'
+  if path.exists() or key in report or any(row.get('path','').startswith(prefix) for row in report.get('files',[])):
+   if path.is_symlink() or not path.is_file() or report.get(key)!=sha(path.read_bytes()):raise ValueError('Runtime delivery metadata changed or was not verified: '+name)
+def validate_dota_bound_row(row):
+ name=Path(row.get('path','')).name;suffix='.pack.gz' if name.endswith('.pack.gz') else Path(name).suffix
+ if not isinstance(row.get('sha256'),str) or not SHA256.fullmatch(row['sha256']) or type(row.get('bytes')) is not int or not 0<row['bytes']<=65*1024*1024 or row.get('wireBytes')!=row['bytes']:raise ValueError('Invalid bound DotA content identity')
+ if suffix not in ('.pack.gz','.js','.css') or row.get('path')!='dota/'+name or name!=row.get('sha256','')+suffix or row.get('url')!=configuration()['CDN_ORIGIN']+'/bga/dota/'+name or row.get('encoding')!='' or row.get('requiresIdentity') is not True:raise ValueError('Invalid bound DotA publication identity')
+ if row.get('mime')!={'.pack.gz':'application/octet-stream','.js':'text/javascript','.css':'text/css'}[suffix]:raise ValueError('Invalid bound DotA MIME')
+def dota_inventory(dist,base):
+ folder=dist/'dota';metadata=dist/'dota-delivery.json'
+ if folder.is_symlink() or metadata.is_symlink():raise ValueError('Symlink DotA delivery input')
+ if not folder.exists() and not metadata.exists():
+  load=dist/'game-load-manifest.json'
+  if load.is_file() and 'dota' in json.loads(load.read_bytes()).get('games',{}):raise ValueError('Declared DotA game is missing delivery metadata and objects')
+  return []
+ if not folder.is_dir() or not metadata.is_file():raise ValueError('DotA requires its exact delivery directory and metadata')
+ def bounded(path,limit):
+  if path.is_symlink() or not path.is_file() or path.stat().st_size>limit:raise ValueError('Invalid bounded DotA file: '+str(path))
+  with path.open('rb') as stream:body=stream.read(limit+1)
+  if len(body)>limit or len(body)!=path.stat().st_size:raise ValueError('DotA file changed or exceeds its size limit')
+  return body
+ def pairs(items):
+  result={}
+  for key,value in items:
+   if key in result:raise ValueError('Duplicate DotA metadata key')
+   result[key]=value
+  return result
+ def invalid(value):raise ValueError('Invalid DotA JSON number: '+value)
+ def integer(value,limit):
+  if type(value) is not int or value<0 or value>limit:raise ValueError('Invalid bounded DotA integer')
+  return value
+ def identity(record,limit):
+  if not isinstance(record,dict) or not isinstance(record.get('sha256'),str) or not SHA256.fullmatch(record['sha256']):raise ValueError('Invalid DotA content identity')
+  integer(record.get('bytes'),limit)
+ def filename(value):
+  if not isinstance(value,str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*',value):raise ValueError('Invalid DotA member basename')
+  return value
+ try:manifest=json.loads(bounded(metadata,16*1024*1024),object_pairs_hook=pairs,parse_constant=invalid)
+ except (ValueError,OSError) as error:raise ValueError('Invalid DotA delivery metadata') from error
+ if not isinstance(manifest,dict) or type(manifest.get('version')) is not int or manifest['version']!=1:raise ValueError('Unsupported DotA delivery version')
+ delivery=manifest.get('delivery');runtime=manifest.get('runtime');assets=manifest.get('assets');origin=configuration()['CDN_ORIGIN']+'/bga/dota/'
+ if not isinstance(delivery,dict) or delivery.get('format')!='dota-gzip-pack-v1' or delivery.get('baseURL')!=origin or not isinstance(delivery.get('packs'),dict) or not isinstance(delivery.get('members'),dict) or not isinstance(assets,dict) or not isinstance(runtime,dict) or set(runtime)!={'js','css','bootstrap'}:raise ValueError('Invalid DotA runtime or pack manifest')
+ if not assets or len(assets)>10000 or not delivery['packs'] or len(delivery['packs'])>10000:raise ValueError('Invalid DotA inventory bounds')
+ maximum=64*1024*1024;expected={};packs={};rows=[]
+ def add(record,mime,suffix):
+  identity(record,maximum+1024*1024)
+  name=filename(record.get('file'));url=record.get('url',origin+name)
+  if name!=record['sha256']+suffix or url!=origin+name:raise ValueError('DotA filename or URL differs from its content identity')
+  row={'url':url,'path':'dota/'+name,'bytes':record['bytes'],'sha256':record['sha256'],'mime':mime,'encoding':'','wireBytes':record['bytes'],'requiresIdentity':True,'boundURL':True}
+  validate_dota_bound_row(row)
+  if name in expected and expected[name]!=row:raise ValueError('Conflicting DotA object identities')
+  expected[name]=row
+ for kind,record in runtime.items():
+  if not isinstance(record,dict) or set(record)!={'file','bytes','sha256','mime','url','integrity'}:raise ValueError('Invalid DotA runtime fields')
+  mime='text/css' if kind=='css' else 'text/javascript';suffix='.css' if kind=='css' else '.js'
+  identity(record,maximum)
+  if record['bytes']==0 or record['mime']!=mime or record['integrity']!='sha256-'+base64.b64encode(bytes.fromhex(record['sha256'])).decode():raise ValueError('Invalid DotA runtime MIME or SRI')
+  add(record,mime,suffix)
+ for ident,record in delivery['packs'].items():
+  if not isinstance(record,dict) or set(record)-{'file','bytes','sha256','rawBytes','url'} or record.get('sha256')!=ident:raise ValueError('Invalid DotA pack identity')
+  identity(record,maximum+1024*1024);integer(record.get('rawBytes'),maximum)
+  add(record,'application/octet-stream','.pack.gz');packs[ident]={'record':record,'files':[]}
+ files={};locations={};digests={};ranges={}
+ for name,record in assets.items():
+  if not isinstance(name,str) or not name.isascii() or ':' in name or any(ord(char)<32 or ord(char)==127 for char in name) or any(part in ('','.','..') for part in re.split(r'[/\\]',name)):raise ValueError('Unsafe DotA logical member path')
+  identity(record,maximum);file=filename(record.get('file'))
+  old=files.get(file)
+  if old and any(old[key]!=record[key] for key in ('bytes','sha256')):raise ValueError('Conflicting DotA member identity')
+  if record['sha256'] in digests and digests[record['sha256']]!=record['bytes']:raise ValueError('Conflicting DotA member size')
+  digests[record['sha256']]=record['bytes'];files[file]=record
+ if set(files)!=set(delivery['members']):raise ValueError('Incomplete DotA member coverage')
+ for file,record in files.items():
+  location=delivery['members'][file]
+  if not isinstance(location,list) or len(location)!=2 or not isinstance(location[0],str) or location[0] not in packs:raise ValueError('Invalid DotA member pack')
+  ident,offset=location;integer(offset,maximum);end=offset+record['bytes']
+  if end>packs[ident]['record']['rawBytes']:raise ValueError('DotA member range exceeds its pack')
+  key=record['sha256'],record['bytes']
+  if key in locations and locations[key]!=location:raise ValueError('Identical DotA bodies have different locations')
+  locations[key]=location;packs[ident]['files'].append(file);ranges.setdefault(ident,[]).append((offset,end,record['sha256']))
+ if sum(pack['record']['rawBytes'] for pack in packs.values())>1024*1024*1024 or sum(size for digest,size in locations)>1024*1024*1024:raise ValueError('DotA pack set exceeds its size limit')
+ for ident,pack in packs.items():
+  if not pack['files']:raise ValueError('Unreferenced DotA resource pack')
+  previous=None
+  for row in sorted(ranges[ident]):
+   if previous and row[0]<previous[1] and row!=previous:raise ValueError('Overlapping DotA member ranges')
+   if previous is None or row[1]>previous[1]:previous=row
+ actual=set()
+ for path in folder.rglob('*'):
+  if path.is_symlink():raise ValueError('Symlink DotA object')
+  if path.is_dir():continue
+  if not path.is_file():raise ValueError('DotA object must be a regular file')
+  actual.add(path.relative_to(folder).as_posix())
+ if actual!=set(expected):raise ValueError('DotA files do not exactly match the current manifest')
+ for name,row in sorted(expected.items()):
+  body=bounded(folder/name,maximum+1024*1024)
+  if len(body)!=row['bytes'] or sha(body)!=row['sha256']:raise ValueError('DotA object body differs: '+name)
+  if name.endswith('.pack.gz'):
+   record=packs[row['sha256']]['record']
+   if len(body)<18 or body[:4]!=b'\x1f\x8b\x08\x00' or body[4:8]!=bytes(4):raise ValueError('Invalid deterministic DotA gzip header')
+   try:
+    decoder=zlib.decompressobj(16+zlib.MAX_WBITS);raw=decoder.decompress(body,record['rawBytes']+1)
+    if len(raw)!=record['rawBytes'] or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:raise ValueError('Invalid DotA gzip stream or expanded size')
+   except zlib.error as error:raise ValueError('Invalid DotA gzip pack') from error
+   for file in packs[row['sha256']]['files']:
+    member=files[file];offset=delivery['members'][file][1]
+    if sha(raw[offset:offset+member['bytes']])!=member['sha256']:raise ValueError('DotA member body differs: '+file)
+  rows.append(row)
+ return rows
 def validate_pvzr(data):
 
 
@@ -196,6 +309,7 @@ def inventory(dist,base):
  if not BASE.fullmatch(base):raise ValueError('Expected immutable commit-bound CDN base')
  if dist.is_symlink():raise ValueError('Symlink public directory')
  runtime_rows=contra_inventory(dist,base)
+ dota_rows=dota_inventory(dist,base)
  manual_gzip=manual_gzip_inventory(dist,base)
  rows=[]
  for p in sorted(dist.rglob('*')):
@@ -203,7 +317,7 @@ def inventory(dist,base):
   if not p.is_file():continue
   rel=p.relative_to(dist).as_posix()
   if not re.fullmatch(r'[A-Za-z0-9._/-]+',rel) or any(part.startswith('.') for part in Path(rel).parts):raise ValueError('Noncanonical public asset path: '+rel)
-  if rel in SERVER_METADATA or rel.startswith('contra/'):continue
+  if rel in SERVER_METADATA or rel.startswith(('contra/','dota/')):continue
   if p.suffix=='.gz':
    if rel in manual_gzip:
     rows.append(manual_gzip[rel])
@@ -232,6 +346,7 @@ def inventory(dist,base):
   if p.suffix in ('.mp3','.wav','.ogg','.flac'):row['requiresRange']=True
   rows.append(row)
  rows.extend(runtime_rows)
+ rows.extend(dota_rows)
  if not rows:raise ValueError('No published assets')
  load_manifest=dist/'game-load-manifest.json'
  delivery=dist/'cdn-assets-manifest.json'
@@ -242,7 +357,9 @@ def inventory(dist,base):
   for row in rows:
    record=mapping[row['path']]
    if set(record)!={'url','bytes','sha256','mime','encoding'} or any(record.get(key)!=row[key] for key in ('bytes','sha256','mime','encoding')):raise ValueError('Mapped asset identity differs')
-   validate_asset_url(record['url']);row['url']=record['url']
+   validate_asset_url(record['url'])
+   if row.get('boundURL') and record['url']!=row['url']:raise ValueError('Mapped DotA URL differs from its bound delivery metadata')
+   row['url']=record['url']
    if delivery_document is not None:row['previouslyPublished']=delivery_document.get('objects',{}).get(row['url'],{}).get('verified') is True
  return rows
 
@@ -268,6 +385,7 @@ def validate_headers(row,headers):
 def validate_response(row,body,headers):
  if row.get('encoding') and headers.get('Content-Encoding')!=row['encoding']:raise ValueError('CDN compression missing: '+row['url'])
  if row.get('mime')=='application/gzip' and headers.get('Content-Encoding') not in (None,'','identity'):raise ValueError('Application gzip must use identity HTTP encoding: '+row['url'])
+ if row.get('requiresIdentity') and headers.get('Content-Encoding') not in (None,'','identity'):raise ValueError('Bound runtime must use identity HTTP encoding: '+row['url'])
  if row.get('requiresRange') and headers.get('Content-Encoding') not in (None,'','identity'):raise ValueError('Seekable audio must use identity encoding: '+row['url'])
  body=decoded(body,headers)
  if len(body)!=row['bytes'] or sha(body)!=row['sha256']:raise ValueError('CDN content mismatch: '+row['url'])
@@ -296,13 +414,7 @@ def trim(dist,report):
  if inventory(dist,base)!=rows:raise ValueError('Verified assets differ from packaging input')
  if 'manifestSHA256' in report and sha((dist/'game-load-manifest.json').read_bytes())!=report['manifestSHA256']:raise ValueError('Manifest changed after verification')
  if 'indexSHA256' in report and sha((dist/'index.html').read_bytes())!=report['indexSHA256']:raise ValueError('Entry changed after verification')
- contra_prefix=None
- receipt_path=dist/'contra-delivery.json'
- if receipt_path.exists():
-  raw=receipt_path.read_bytes()
-  if report.get('contraDeliverySHA256')!=sha(raw):raise ValueError('Contra delivery receipt changed or was not verified')
-  contra_prefix=json.loads(raw)['prefix']
- elif report.get('contraDeliverySHA256'):raise ValueError('Verified Contra delivery receipt is missing')
+ validate_delivery_pins(dist,report)
  manifest={'version':1,'assetBase':base,'files':{'/'+row['path']:{key:row[key] for key in ('url','bytes','sha256','mime')} for row in rows}}
  if load_manifest.get('sourceSHA'):manifest['sourceSHA']=load_manifest['sourceSHA']
  delivery_path=dist/'cdn-assets-manifest.json'
@@ -334,8 +446,7 @@ def verify_server_package(root,dist,binary,report):
  if any(p.is_symlink() for p in dist.rglob('*')):raise ValueError('Symlink in server assets')
  for name,key in [('index.html','indexSHA256'),('game-load-manifest.json','manifestSHA256')]:
   if report.get(key)!=sha(actual[name].read_bytes()):raise ValueError('Server entry metadata differs from CDN verification')
- if 'contra-delivery.json' in actual or report.get('contraDeliverySHA256'):
-  if 'contra-delivery.json' not in actual or report.get('contraDeliverySHA256')!=sha(actual['contra-delivery.json'].read_bytes()):raise ValueError('Server runtime receipt differs from CDN verification')
+ validate_delivery_pins(dist,report)
  manifest=json.loads(actual['cdn-assets-manifest.json'].read_bytes())
  rows=report['files'];load_manifest=json.loads((dist/'game-load-manifest.json').read_bytes());base=inventory_base(load_manifest,rows)
  expected={'version':1,'assetBase':base,'files':{'/'+r['path']:{k:r[k] for k in ('url','bytes','sha256','mime')} for r in rows}}
@@ -487,7 +598,7 @@ def external_inventory(dist):
  return rows
 
 def verify_once(row):
- with urlopen(Request(row['url'],headers={'Origin':configuration()['PUBLIC_ORIGIN'],'Accept-Encoding':'identity' if row.get('requiresRange') or row.get('mime')=='application/gzip' else 'gzip'}),timeout=60) as r:
+ with urlopen(Request(row['url'],headers={'Origin':configuration()['PUBLIC_ORIGIN'],'Accept-Encoding':'identity' if row.get('requiresIdentity') or row.get('requiresRange') or row.get('mime')=='application/gzip' else 'gzip'}),timeout=60) as r:
   body=r.read();validate_response(row,body,r.headers)
   if row.get('requiresRange'):expected=body[:64]
  if row.get('requiresRange'):
@@ -515,8 +626,7 @@ def main():
  args.report.parent.mkdir(parents=True,exist_ok=True);report={'passed':False,'stage':'uploading' if args.action=='upload' else 'verifying','cdnVerified':False,'files':rows,'externalFiles':external,'indexSHA256':sha((args.dist/'index.html').read_bytes()),'manifestSHA256':sha((args.dist/'game-load-manifest.json').read_bytes())}
  delivery=args.dist/'cdn-assets-manifest.json'
  if delivery.exists():report['cdnManifestSHA256']=sha(delivery.read_bytes())
- receipt=args.dist/'contra-delivery.json'
- if receipt.exists():report['contraDeliverySHA256']=sha(receipt.read_bytes())
+ report.update(delivery_pins(args.dist))
  args.report.write_text(json.dumps(report,indent=2)+'\n')
  if args.action in ('upload','publish'):
   try:report['publication']=publish(args.dist,rows+external,configuration()['OSS_BUCKET'],configuration()['OSS_ENDPOINT'])
@@ -525,10 +635,12 @@ def main():
    args.report.write_text(json.dumps(report,indent=2)+'\n')
    raise
  if args.action=='upload':
-  if inventory(args.dist,base)!=rows or receipt.exists() and sha(receipt.read_bytes())!=report.get('contraDeliverySHA256'):raise ValueError('Local assets changed during upload')
+  if inventory(args.dist,base)!=rows:raise ValueError('Local assets changed during upload')
+  validate_delivery_pins(args.dist,report)
   report.update(passed=True,stage='uploaded');args.report.write_text(json.dumps(report,indent=2)+'\n');print(f'Uploaded {len(rows)} immutable OSS assets; CDN readback awaits local verification');return
  unique={row['url']:row for row in rows+external}
  with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:list(pool.map(verify,unique.values()))
- if inventory(args.dist,base)!=rows or receipt.exists() and sha(receipt.read_bytes())!=report.get('contraDeliverySHA256'):raise ValueError('Local assets changed during CDN verification')
+ if inventory(args.dist,base)!=rows:raise ValueError('Local assets changed during CDN verification')
+ validate_delivery_pins(args.dist,report)
  report.update(passed=True,stage='verified',cdnVerified=True,verificationLocation='local');args.report.write_text(json.dumps(report,indent=2)+'\n');print(f'Locally verified {len(rows)} CDN assets; MIME, CORS and SHA-256 passed')
 if __name__=='__main__':main()

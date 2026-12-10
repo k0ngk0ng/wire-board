@@ -17,6 +17,10 @@ const CODES = {
   hold: 12,
   restart: 13,
   sell: 14,
+  patrol: 15,
+  pickup:16,
+  useTarget:17,
+  usePoint:18,
 };
 const NAMES = Object.fromEntries(
   Object.entries(CODES).map(([name, code]) => [code, name]),
@@ -24,8 +28,13 @@ const NAMES = Object.fromEntries(
 const lengths = {
   move: 20,
   attackMove: 20,
+  patrol: 20,
   groundCast: 20,
+  buy:16,
   cast: 16,
+  pickup:16,
+  useTarget:16,
+  usePoint:20,
   attack: 16,
 };
 
@@ -64,6 +73,19 @@ export function decodeOperation(data) {
     x: data.byteLength === 20 ? view.getInt32(12, true) : 0,
     y: data.byteLength === 20 ? view.getInt32(16, true) : 0,
   };
+}
+
+export function decodeOperations(bytes){
+  const result=[];let offset=0;
+  while(offset<bytes.byteLength){
+    const type=NAMES[bytes[offset]];
+    if(!type)throw Error("操作类型无效");
+    const length=lengths[type]??12;
+    if(offset+length>bytes.byteLength)throw Error("操作包长度无效");
+    result.push(decodeOperation(bytes.buffer.slice(bytes.byteOffset+offset,bytes.byteOffset+offset+length)));
+    offset+=length;
+  }
+  return result;
 }
 
 class OpenCells {

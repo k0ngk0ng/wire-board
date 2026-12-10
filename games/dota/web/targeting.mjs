@@ -1,0 +1,56 @@
+import * as THREE from "three";
+import {itemTarget}from "../shared/item-effects.mjs";
+
+export class OriginalTargeting {
+  constructor(root,world,state) {
+    this.root=root;this.world=world;this.state=state;this.mode="normal";this.frame=-1;this.sources=new Map();
+    const atlas=world.assets.image("ui\\cursor\\nightelfcursor.blp");
+    for(const [name,def]of Object.entries(world.sceneData.cursors)){
+      this.sources.set(name,def.frames.map(([x,y,w,h])=>{
+        const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;canvas.getContext("2d").drawImage(atlas,x,y,w,h,0,0,w,h);
+        return {canvas,url:canvas.toDataURL(),hotspot:def.hotspot};
+      }));
+    }
+    this.cursor=root.querySelector(".dota-cursor");
+    const material=()=>new THREE.MeshBasicMaterial({map:world.models.texture(world.sceneData.targetAreaTexture),transparent:true,depthWrite:false,opacity:.65,color:0x75f56a,side:THREE.DoubleSide});
+    this.area=new THREE.Mesh(new THREE.PlaneGeometry(1,1),material());this.range=new THREE.Mesh(new THREE.PlaneGeometry(1,1),material());
+    this.area.renderOrder=this.range.renderOrder=5;this.area.visible=this.range.visible=false;
+    world.scene.add(this.area,this.range);
+  }
+
+  update(pointer) {
+    const {intent,hero,match}=this.state();
+    const hit=intent?this.world.pick(pointer.x,pointer.y):null;
+    let mode="normal";
+    this.area.visible=this.range.visible=false;
+    if(intent && hero){
+      mode="target";
+      if(intent.type==="item"){
+        const active=match.data.itemCatalog[intent.itemId].active;
+        const point=this.world.groundAt(pointer.x,pointer.y);
+        const valid=itemTarget(match,hero,active,{type:hit?.unit?"useTarget":"usePoint",target:hit?.battleId??0,x:Math.round(point?.x??0),y:Math.round(point?.y??0)}).valid;
+        mode=valid?"target":"invalid";
+        if(point){this.area.visible=true;this.area.position.set(point.x,point.y,this.world.height(point.x,point.y)+4);this.area.scale.setScalar(2*(active.radius??32));this.area.material.color.setHex(valid?0x62ed54:0xff3d25);}
+      }else if(intent.type==="cast"){
+        const rank=match.rank(hero,intent.arg);
+        const valid=match.spellTarget(hero,hit?.unit);
+        if(hit)mode=valid?"enemy":"invalid";
+        const point=this.world.groundAt(pointer.x,pointer.y);
+        if(point){
+          this.area.visible=true;this.area.position.set(point.x,point.y,this.world.height(point.x,point.y)+4);this.area.scale.setScalar(2*rank.aoe||64);
+          this.area.material.color.setHex(hit&&!valid?0xff3d25:0x62ed54);
+        }
+        this.range.visible=true;this.range.position.set(hero.x/256,hero.y/256,this.world.height(hero.x/256,hero.y/256)+3);this.range.scale.setScalar(2*rank.castRange);this.range.material.opacity=.15;
+      }else if(intent.type==="groundCast"){
+        const point=this.world.groundAt(pointer.x,pointer.y),rank=match.rank(hero,intent.arg);
+        if(point){this.area.visible=true;this.area.position.set(point.x,point.y,this.world.height(point.x,point.y)+4);this.area.scale.setScalar(2*rank.aoe);}
+      }else if(intent.type==="attack" && hit?.unit)mode=match.canAttack(hero,hit.unit,true)?"enemy":"invalid";
+    }
+    const frames=this.sources.get(mode),index=Math.floor(performance.now()/67)%frames.length;
+    if(mode!==this.mode||index!==this.frame){
+      const f=frames[index];this.root.style.setProperty("--dota-cursor",'url("'+f.url+'") '+f.hotspot.join(" ")+", crosshair");
+      this.cursor.getContext("2d").clearRect(0,0,32,32);this.cursor.getContext("2d").drawImage(f.canvas,0,0);
+      this.hotspot=f.hotspot;this.mode=mode;this.frame=index;this.root.dataset.targetMode=mode;
+    }
+  }
+}

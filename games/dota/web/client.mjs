@@ -2,9 +2,12 @@ import { DotaAssets, resourceDigest } from "./assets.mjs";
 import { DotaSound } from "./sound.mjs";
 import { Battlefield } from "./battlefield.mjs";
 import { DotaWorld } from "./world.mjs";
+import { OriginalTargeting } from "./targeting.mjs";
 import { DotaInput } from "./input.mjs";
 import { DotaHUD } from "./hud.mjs";
 import { ruleVersion } from "../shared/match.mjs";
+import { itemTarget } from "../shared/item-effects.mjs";
+import { PlatformStream } from "./platform-stream.mjs";
 import { OperationStream } from "./synchronization.mjs";
 
 const root = document.querySelector(".dota-game");
@@ -20,10 +23,14 @@ window.addEventListener("unhandledrejection", (event) =>
 );
 
 async function start() {
-  const response = await fetch("/manifest.json");
-  if (!response.ok) throw Error("找不到 DotA 原版资源清单");
-  const manifest = await response.json();
+  let manifest=window.dotaPlatform?.manifest;
+  if(!manifest){
+    const response=await fetch("/manifest.json");
+    if(!response.ok)throw Error("找不到 DotA 原版资源清单");
+    manifest=await response.json();
+  }
   const assets = new DotaAssets(manifest, (loaded, total) => {
+    window.dotaPlatform?.send("progress",{loaded,total});
     progress.textContent =
       "加载中 " +
       Math.round((loaded * 100) / total) +
@@ -34,9 +41,9 @@ async function start() {
       " MB";
   });
   await assets.prepare();
-  const fontUrl = assets.resolve("fonts\\nim_____.ttf");
-  if (fontUrl) {
-    const font = new FontFace("Warcraft", "url(" + fontUrl + ")");
+  const fontBody = assets.bytes.get("fonts\\nim_____.ttf");
+  if (fontBody) {
+    const font = new FontFace("Warcraft", fontBody);
     await font.load();
     document.fonts.add(font);
   }
@@ -66,7 +73,7 @@ async function start() {
     manifest.assets["dota-pathing.bin"].sha256 +
     ":" +
     (await resourceDigest(rawCombat));
-  const hud = new DotaHUD(root, assets, scene.selection);
+  const hud = new DotaHUD(root, assets, {...scene.selection,commands:scene.commands});
   const field = new Battlefield(world, combat, root);
   world.battle = field;
   const sound = new DotaSound(root);
@@ -87,7 +94,8 @@ async function start() {
     }, 3000);
   };
   const select = (obj) => {
-    if (!obj || (!obj.isTavern && !obj.unit && !obj.shop)) return;
+    if (!obj || (!obj.isTavern && !obj.unit && !obj.shop && !obj.groundItem)) return;
+    if(intent)notify("");
     world.setSelected(obj);
     world.selectPortrait(obj);
     if (obj === world.hero) sound.play(obj.unit.key + "Select");
@@ -102,6 +110,7 @@ async function start() {
       );
   };
   const send = (type, fields = {}) => {
+    if(intent)notify("");
     intent = null;
     return stream.send(type, fields);
   };
@@ -114,6 +123,7 @@ async function start() {
   };
   const controls = {
     send,
+    intent:()=>intent,
     focus,
     notify,
     target: (type) => {
@@ -128,6 +138,7 @@ async function start() {
     back: () => {
       menu = "";
       intent = null;
+      notify("");
       hud.signature = null;
     },
     learn: (slot) => {
@@ -162,8 +173,19 @@ async function start() {
           (intent.type === "groundCast" ? "选择施放位置" : "选择敌方单位"),
       );
     },
+    use: (slot) => {
+      const hero=own(),entry=hero?.inventory[slot];
+      if(!entry||hero.hp<=0)return;
+      const active=combat.itemCatalog[entry.id].active;
+      if(!active||active.automatic)return;
+      if(hero.mana<(active.manaCostHundredths??0)){notify("魔法不足");return;}
+      if((hero.itemCooldowns[combat.itemCatalog[entry.id].cooldownGroup]??0)>(match.frame-match.started)*50){notify("物品冷却中");return;}
+      if(active.target==="self"){send("use",{arg:slot});return;}
+      intent={type:"item",arg:slot,itemId:entry.id};
+    },
   };
-  const stream = new OperationStream(
+  const Stream=window.dotaPlatform?PlatformStream:OperationStream;
+  const stream = new Stream(
     new Uint8Array(assets.bytes.get("dota-pathing.bin")),
     combat,
     (state, authority) => {
@@ -201,7 +223,8 @@ async function start() {
             event.kind === "impact" ||
             event.kind === "strike" ||
             event.kind === "attackImpact" ||
-            event.kind === "shrapnelPulse"
+            event.kind === "shrapnelPulse" ||
+            event.kind === "item"
           ) {
             field.effect(event, authority);
             const source = authority.units.get(event.source);
@@ -235,7 +258,7 @@ async function start() {
     feedback: notify,
     hover: (obj) => {
       const visible =
-        obj && (obj.unit || obj.isTavern || obj.shop) ? obj : null;
+        obj && (obj.unit || obj.isTavern || obj.shop || obj.groundItem) ? obj : null;
       hud.showTip(
         visible,
         visible &&
@@ -250,19 +273,21 @@ async function start() {
     move: (point, time, obj, right) => {
       const hero = own();
       if (!hero || hero.hp <= 0) return;
-      if (right) intent = null;
+      if(right && intent){controls.back();return;}
       const type = intent?.type,
         slot = intent?.arg;
       const coords = {
         x: Math.max(-8192, Math.min(8191, Math.round(point.x))),
         y: Math.max(-8192, Math.min(8191, Math.round(point.y))),
       };
+      if(type==="item"){
+        const active=combat.itemCatalog[intent.itemId].active;
+        const operation={type:obj?.unit?"useTarget":"usePoint",arg:slot,target:obj?.battleId??0,...coords};
+        if(!itemTarget(match,hero,active,operation).valid){notify("目标无效");return;}
+        send(operation.type,operation);return;
+      }
       if (type === "cast") {
-        if (
-          !obj?.unit ||
-          obj.unit.team === hero.team ||
-          obj.unit.kind === "structure"
-        ) {
+        if (!match.spellTarget(hero,obj?.unit)) {
           notify("请选择敌方单位");
           return;
         }
@@ -272,6 +297,9 @@ async function start() {
       if (type === "groundCast") {
         send(type, { arg: slot, ...coords });
         return;
+      }
+      if(obj?.groundItem&&type!=="move"&&type!=="attack"){
+        send("pickup",{target:obj.groundItem.id});return;
       }
       if (
         obj?.unit &&
@@ -283,7 +311,7 @@ async function start() {
       }
       world.lastInput = { time, x: world.hero.x, y: world.hero.y };
       world.nativeInputToFrameMs = null;
-      if (send(type === "attack" ? "attackMove" : "move", coords)) {
+      if (send(type === "attack" ? "attackMove" : type==="patrol"?"patrol":"move", coords)) {
         sound.play(hero.key + "Move");
         field.visuals.confirmation(coords.x, coords.y, hero.team);
       }
@@ -292,6 +320,8 @@ async function start() {
       const hero = own();
       if (!hero) return false;
       const k = key.toLowerCase();
+      const inventorySlot={"7":0,"8":1,"4":2,"5":3,"1":4,"2":5}[k];
+      if(inventorySlot!==undefined){controls.use(inventorySlot);return true;}
       if (k === "f1") {
         focus();
         return true;
@@ -310,8 +340,8 @@ async function start() {
           send(k === "s" ? "stop" : "hold");
           return true;
         }
-        if (k === "a" || k === "m") {
-          controls.target(k === "a" ? "attack" : "move");
+        if (k === "a" || k === "m" || k==="p") {
+          controls.target(k === "a" ? "attack" : k==="p" ? "patrol" : "move");
           return true;
         }
       }
@@ -355,16 +385,21 @@ async function start() {
     }
   };
   world.onFrame = (time) => stream.update(time);
-  world.beforeFrame = (elapsed) => input.update(elapsed);
+  const targeting=new OriginalTargeting(root,world,()=>({intent,hero:own(),match}));
+  input.targeting=targeting;
+  world.beforeFrame = (elapsed) => {input.update(elapsed);if(match)targeting.update(input.pointer);if(input.locked())input.placeCursor();};
   new ResizeObserver(() => world.resize()).observe(root);
   if (assets.unresolved.size)
     throw Error("原版场景缺少资源\n" + [...assets.unresolved].join("\n"));
   readyAt = performance.now();
   root.dataset.dotaReady = "true";
   progress.hidden = true;
+  window.dotaPlatform?.send("ready");
   window.dota = Object.freeze({
     inspectModel: (path) => world.models.inspectStatic(path),
     inspectEffects: () => field.visuals.inspect(),
+    inspectShadows:()=>({terrain:world.shadows.inspect(),units:world.unitShadows.inspect()}),
+    inspectVision:(x,y)=>({state:match.vision.stateAt(Math.max(0,stream.actor),Math.round(x*256),Math.round(y*256)),height:match.vision.height(Math.round(x*256),Math.round(y*256)),colors:match.data.vision.fogColors}),
     inspectTerrain: (x, y) => ({
       height: world.height(x, y),
       screen: world.project({ x, y }, 0),
@@ -372,6 +407,7 @@ async function start() {
     inspect: () => ({
       network: stream.inspect(),
       match: match && {
+        frame:match.frame,
         phase: match.phase,
         winner: match.winner,
         round: match.round,
@@ -386,6 +422,8 @@ async function start() {
           points: own().points,
           skills: [...own().skills],
           bag: own().bag.map((i) => match.data.items[match.itemIds[i]].name),
+          inventory:own().inventory.map(e=>e&&({...e,name:combat.itemCatalog[e.id].name})),
+          itemCooldowns:own().itemCooldowns,
           cooldowns: own().cooldowns,
         },
         events: match.events
@@ -425,6 +463,9 @@ async function start() {
         frameIntervalsUs: [...world.frameTimes],
         drawCallsPerFrame: [...world.drawCounts],
       },
+      targeting:{mode:targeting.mode,range:targeting.range.visible,area:targeting.area.visible,intent:intent?.type??null},
+      buildingShadows:world.shadows.records.length,
+      animations:world.objects.filter((o)=>o.unit?.kind==="creep").map((o)=>({key:o.unit.key,action:o.unit.action,sequence:o.instance.source.model.sequences[o.instance.sequenceIndex].name})),
       selectionVisible: Boolean(world.selection?.visible),
       sourceMap:
         "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -440,9 +481,12 @@ async function start() {
         kind: item.unit?.kind,
         team: item.unit?.team,
         hp: item.unit?.hp,
+        stunUntil:item.unit?.stunUntil,
+        action:item.unit?.action,
         x: item.x,
         y: item.y,
         shop: item.shop?.name,
+        groundItem:item.groundItem,
         name: item.displayName,
       })),
       loadedBytes: assets.loaded,
@@ -481,5 +525,6 @@ async function start() {
 start().catch((error) => {
   progress.textContent = error.message;
   root.dataset.dotaError = "true";
+  window.dotaPlatform?.send("error",error.message);
   console.error(error);
 });

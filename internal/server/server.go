@@ -520,6 +520,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/ws", s.socket)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "接口不存在") })
 	mux.Handle("/", staticFiles(s.files))
+	codeSource := " https://cdn.ichenj.com"
+	if delivery, err := readDeliveredAssets(s.files); err == nil && delivery != nil {
+		parsed, _ := url.Parse(delivery.AssetBase)
+		origin := " " + parsed.Scheme + "://" + parsed.Host
+		if origin != codeSource {
+			codeSource += origin
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
@@ -534,12 +542,17 @@ func (s *Server) Handler() http.Handler {
 		if assetSource != " https://cdn.ichenj.com" {
 			assetSource += " https://cdn.ichenj.com"
 		}
+		for _, origin := range strings.Fields(codeSource) {
+			if !strings.Contains(assetSource, " "+origin) {
+				assetSource += " " + origin
+			}
+		}
 		wishSource := ""
 		if ossConfigured(s.cfg) {
 			u, _ := url.Parse(s.cfg.WishImageBaseURL)
 			wishSource = " " + u.Scheme + "://" + u.Host
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval' https://cdn.ichenj.com; style-src 'self' 'unsafe-inline' https://cdn.ichenj.com; img-src 'self' data:"+assetSource+wishSource+"; connect-src 'self'"+assetSource+"; font-src 'self' https://cdn.ichenj.com; media-src 'self' data:"+assetSource+"; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'"+codeSource+"; style-src 'self' 'unsafe-inline'"+codeSource+"; img-src 'self' data:"+assetSource+wishSource+"; connect-src 'self'"+assetSource+"; font-src 'self'"+codeSource+"; media-src 'self' data:"+assetSource+"; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/" || r.URL.Path == "/index.html" {
 			w.Header().Set("Cache-Control", "no-store")
 		}

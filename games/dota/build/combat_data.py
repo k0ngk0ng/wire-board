@@ -156,6 +156,12 @@ class CombatData:
         balance = self.tables['UnitBalance'][ident]
         attack = self.tables['UnitWeapons'].get(ident, {})
         graphics = self.tables['UnitUI'][ident]
+        from interaction_data import unit_shadow
+        shadow = unit_shadow(graphics)
+        if shadow and shadow['width'] > 0 and shadow['height'] > 0:
+            self.resource(shadow['texture'])
+        else:
+            shadow = None
         display = self.strings.get(ident, {})
         functions = self.func.get(ident, {})
         dice, sides = int(attack.get('dice1', 0)), int(attack.get('sides1', 0))
@@ -181,6 +187,9 @@ class CombatData:
             'bountyMin': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)),
             'bountyMax': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)) * int(balance.get('bountysides', 0)),
             'model': model, 'modelScale': str(graphics.get('modelScale', '1')), 'icon': icon,
+            'shadow': shadow,
+            'sight': {'day': integer(balance.get('sight', 0)), 'night': integer(balance.get('nsight', 0))},
+            'movementType': self.tables['UnitData'].get(ident, {}).get('movetp', '_'),
             'hpRegenHundredths': integer(balance.get('regenHP', 0), 100),
             'manaRegenHundredths': integer(balance.get('regenMana', 0), 100),
             'source': ['Units\\UnitBalance.slk', 'Units\\UnitWeapons.slk', 'Units\\UnitUI.slk'],
@@ -323,12 +332,29 @@ class CombatData:
             result.append(record)
         return result
 
+    def stun_status(self):
+        original_duration_ms = integer(re.search(r'call DD1\(EOI,GetEnumUnit\(\),([\d.]+)\)', self.function('SP3'))[1], 1000)
+        levels = [(integer(threshold, 1000), int(level)) for threshold, level in re.findall(r'(?:if|elseif) DC1>=([\d.]+) then\nreturn (\d+)', self.function('DB1'))]
+        level = next(rank for threshold, rank in levels if original_duration_ms >= threshold)
+        ability = code(re.search(r'call UnitAddAbility\(I01,(\d+)\)', self.function('DD1'))[1])
+        row = self.tables['AbilityData'][ability]
+        buff = next(row['BuffID' + str(rank)] for rank in range(level, 0, -1) if 'BuffID' + str(rank) in row)
+        functions = string_sections(self.read(r'Units\CommonAbilityFunc.txt'))[buff]
+        strings = string_sections(self.read(r'Units\CommonAbilityStrings.txt'))[buff]
+        duration_ms = integer(row['Dur' + str(level)], 1000)
+        hero_duration_ms = integer(row['HeroDur' + str(level)], 1000)
+        if row['code'] != 'AHtb' or duration_ms != original_duration_ms or hero_duration_ms != duration_ms:
+            raise ValueError('Original Storm Bolt stun duration declarations disagree')
+        return {buff: {'ability': ability, 'abilityLevel': level, 'durationMs': duration_ms, 'heroDurationMs': hero_duration_ms, 'model': self.resource(functions['Targetart']), 'attachment': clean(functions['Targetattach']), 'icon': self.resource(functions['Buffart']), 'name': clean(strings['Bufftip']), 'description': clean(strings['Buffubertip']), 'sourceFunctions': ['SP3', 'DD1', 'DB1'], 'source': ['Units\\CommonAbilityFunc.txt', 'Units\\CommonAbilityStrings.txt', 'Units\\AbilityData.slk', 'war3map.w3a']}}
+
     def build(self):
         original = json.loads((ROOT / 'games/dota/research/lane-data.json').read_bytes())
         abilities = {ident: self.ability(ident) for names in SKILLS.values() for ident in names}
+        statuses = self.stun_status()
+        stun_buff, stun = next(iter(statuses.items()))
         for rank in abilities['A190']['levels']:
-            rank.update({'damage': 25 + rank['rank'] * 75, 'stunMs': 2000, 'aoe': 280, 'damageType': 'magic'})
-        abilities['A190'].update({'order': self.tables['AbilityData']['A190']['DataF1'], 'projectileSpeed': 1000, 'scriptFunctions': ['T03', 'SU3', 'SQ3', 'SP3'], 'projectile': self.resource(r'Abilities\Spells\Human\StormBolt\StormBoltMissile.mdl')})
+            rank.update({'damage': 25 + rank['rank'] * 75, 'stunMs': stun['durationMs'], 'aoe': 280, 'damageType': 'magic'})
+        abilities['A190'].update({'order': self.tables['AbilityData']['A190']['DataF1'], 'projectileSpeed': 1000, 'scriptFunctions': ['T03', 'SU3', 'SQ3', 'SP3'], 'projectile': self.resource(r'Abilities\Spells\Human\StormBolt\StormBoltMissile.mdl'), 'stunBuff': stun_buff})
         abilities['A190']['effects'].append(self.resource(r'Abilities\Spells\Human\StormBolt\StormBoltMissile.mdl'))
         hammer_type = code(re.search(r'local unit IG1=CreateUnit\(GetOwningPlayer\(P7I\),(\d+),', self.function('T03'))[1])
         abilities['A190']['flight'] = {'dummy': hammer_type, 'height': int(self.tables['UnitData'][hammer_type]['moveHeight']), 'scale': integer(self.tables['UnitUI'][hammer_type]['modelScale'])}
@@ -457,6 +483,9 @@ class CombatData:
         economy = build_economy(self)
         data = {'targetPointConfirm': confirm, 'source': {'mapSha256': self.store.archives[0].sha256, 'members': self.members, 'functions': self.functions, 'sounds': sound_sources}, 'heroes': heroes, 'abilities': abilities, 'attributeBonus': attribute_bonus, 'creeps': creeps, 'lanes': lanes, 'structures': structures, 'fountains': fountains, 'shops': [shop for shop in shops if shop['stock']], 'items': items, 'sounds': sounds, 'resources': sorted(self.resources), 'rules': rules, 'pendingMechanics': ['Native collision/turning and combat timing require matching runtime replay.', 'Spell target filters and native upgrade-level clamping require matching runtime replay.']}
         data.update(economy)
+        data['statuses'] = statuses
+        from vision_data import build_vision
+        data['vision'] = build_vision(self)
         return data
 
 

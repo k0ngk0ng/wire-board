@@ -1,0 +1,4 @@
+export default {
+ id:"dota",name:"DotA",category:"realtime",description:"在经典三路战场选出英雄，补刀升级、购买和合成装备，与队友推塔并摧毁敌方遗迹。",
+ minPlayers:2,maxPlayers:2,playerCounts:[2],supportsBots:true,realtime:true,streamInputOnly:true,ownsSounds:true,
+} as const;

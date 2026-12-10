@@ -15,9 +15,13 @@ try:
         if token.type == tokenize.COMMENT:
             issues.append(filename + ': Python comment')
     tree = ast.parse(source, filename)
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     for node in ast.walk(tree):
         name = node.id if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) else node.arg if isinstance(node, ast.arg) else node.name if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) else None
         if name:
+            parent = parents.get(node)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and isinstance(parent, ast.ClassDef) and any(name in policy.get('pythonMethodOverrides', {}).get(ast.unparse(base), []) for base in parent.bases):
+                continue
             pattern = policy['pythonClass'] if isinstance(node, ast.ClassDef) else policy['pythonVariable']
             if not re.fullmatch(pattern, name):
                 issues.append(filename + ': invalid identifier ' + name)
