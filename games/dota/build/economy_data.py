@@ -362,7 +362,15 @@ class EconomyData:
                 raise ValueError('Native neutral experience formula differs for ' + ident)
         roshan['leashPolicy'] = 'firstOutsideThenAlternatingOutsideChecksWithoutInsideReset'
         del roshan['outsideChecksBeforeReturn']
-        return {'itemRegistration': registration, 'itemCatalog': self.catalog, 'recipes': recipes, 'shopCatalog': shops, 'consumables': consumables, 'summonedUnits': summoned_units, 'neutralCamps': camps, 'roshan': roshan, 'economyRules': {'pawnBasisPoints': integer(misc['PawnItemRate'], 10000), 'pawnRateSource': r'Units\MiscGame.txt:PawnItemRate', 'pawnRateRuntimeVerified': False, 'normalExperience': experience, 'pendingMechanics': ['Native charge-dependent item pawn scaling requires runtime comparison.'], 'pawnRange': integer(self.combat.misc.get('PawnItemRange', misc['PawnItemRange'])), 'goldUnit': 1, 'healthUnit': 'hundredth', 'timeUnit': 'millisecond', 'source': ['Units\\MiscGame.txt', 'war3mapMisc.txt']}}
+        purchase_ability = self.combat.tables['AbilityData']['Aneu']
+        purchase_range = integer(purchase_ability['DataA1'])
+        if purchase_range != integer(purchase_ability['Rng1']):
+            raise ValueError('Native shop select and activation ranges differ')
+        for name in ['EBO', 'EAO', 'E9O', 'EXO', 'EJO', 'EDO']:
+            self.combat.function(name)
+        recipient = {'own': [1300, 1600], 'ownHeroHasPriority': True, 'sharedCourier': [1100, 1400], 'sharedCourierRequiresExactlyOne': True, 'sourceFunctions': ['EBO', 'EAO', 'E9O', 'EDO']}
+        remote = {'allowed': True, 'destination': 'baseGroundItem', 'positionVariables': ['D40[playerId]', 'D50[playerId]'], 'sourceFunctions': ['EXO', 'EJO', 'EDO']}
+        return {'itemRegistration': registration, 'itemCatalog': self.catalog, 'recipes': recipes, 'shopCatalog': shops, 'consumables': consumables, 'summonedUnits': summoned_units, 'neutralCamps': camps, 'roshan': roshan, 'economyRules': {'pawnBasisPoints': integer(misc['PawnItemRate'], 10000), 'pawnRateSource': r'Units\MiscGame.txt:PawnItemRate', 'pawnRateRuntimeVerified': False, 'normalExperience': experience, 'pendingMechanics': ['Native charge-dependent item pawn scaling requires runtime comparison.'], 'pawnRange': integer(self.combat.misc.get('PawnItemRange', misc['PawnItemRange'])), 'purchaseRange': purchase_range, 'purchaseNativeAbility': purchase_ability, 'recipientSearch': recipient, 'remotePurchase': remote, 'goldUnit': 1, 'healthUnit': 'hundredth', 'timeUnit': 'millisecond', 'source': ['Units\\MiscGame.txt', 'war3mapMisc.txt']}}
 
 
 def build_economy(combat):

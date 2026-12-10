@@ -61,6 +61,11 @@ assert data['itemCatalog']['I0MI']['active']['manaHundredths'] == 13500
 assert data['itemCatalog']['I0MI']['active']['radius'] == 625
 assert data['itemCatalog']['I09M']['active']['nativeVisualFields']['LightningEffect'] == 'AFOD'
 assert data['economyRules']['pawnBasisPoints'] == 5000
+assert data['economyRules']['purchaseRange'] == 1300
+assert data['economyRules']['recipientSearch']['own'] == [1300, 1600]
+assert data['economyRules']['recipientSearch']['sharedCourier'] == [1100, 1400]
+assert data['economyRules']['remotePurchase']['allowed']
+assert data['economyRules']['remotePurchase']['destination'] == 'baseGroundItem'
 assert data['economyRules']['pawnRateSource'] == r'Units\MiscGame.txt:PawnItemRate'
 assert data['economyRules']['normalExperience']['previousMultiplier'] == 1
 assert data['economyRules']['normalExperience']['levelMultiplier'] == 5
