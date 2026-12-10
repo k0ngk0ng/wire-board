@@ -135,6 +135,14 @@ try{
   killEnemy:()=>{match.damage(match.hero(0),match.hero(1),match.hero(1).hp*2,"pure");sync();return match.events.filter(event=>event.kind==="bountyGold");},
   foreignGold:()=>{const before=texts.inspect().length,actor=field.actor;field.actor=1;for(const event of match.events)if(event.kind==="bountyGold")texts.event(event,match);field.actor=actor;return {before,after:texts.inspect().length};},
   setEnemyMana:value=>{match.hero(1).mana=value;sync();return match.frame;},
+  primeDaggerCritical:()=>{match.seed=0;return match.frame;},
+  nearbyEnemy:()=>{const current=match.hero(0);Object.assign(match.hero(1),worldPoint(current.x/fixed+600,current.y/fixed));sync();return match.frame;},
+  minimapPixel:team=>{
+   const current=match.hero(0),reveal={team,from:match.frame,until:match.frame+1},previous=current.skillState.directSightReveals;current.skillState.directSightReveals=[...(previous??[]),reveal];match.vision.updated=-1;match.vision.cached=null;match.vision.update(match,true);field.lastFrame=-1;field.sync(match,team);field.drawBars();
+   const x=Math.floor((current.x/fixed+8192)/64),y=Math.floor((8192-current.y/fixed)/64),pixels=field.minimap.getContext("2d").getImageData(x-2,y-2,5,5).data;let ownPixels=0,enemyPixels=0;
+   for(let index=0;index<pixels.length;index+=4){if(pixels[index]===255&&pixels[index+1]===243&&pixels[index+2]===101)ownPixels++;if(pixels[index]===239&&pixels[index+1]===76&&pixels[index+2]===57)enemyPixels++;}
+   if(previous===undefined)delete current.skillState.directSightReveals;else current.skillState.directSightReveals=previous;match.vision.updated=-1;match.vision.cached=null;sync();field.drawBars();return {team,ownPixels,enemyPixels,fixture:"Declared direct sight of the hero location without moving the enemy hero into Blur radius"};
+  },
   inspectPresentation:()=>{const current=match.hero(0),object=field.dynamic.get(current.id),instance=object.instance;return {frame:match.frame,heroOpacityByte:instance.nativeOpacityByte??255,materialOpacityThousandths:Math.round(Math.max(...instance.bindings.map(binding=>binding.mesh.material.opacity))*1000),animation:instance.source.model.sequences[instance.sequenceIndex].name,shadows:field.visuals.inspect().attachments.filter(item=>item.kind==="unit"),hero:current,checksum:match.checksum(),errors:[...errors,...world.errors,...field.visuals.emitters.errors]};},
   immuneLaguna:()=>{
    const current=match.hero(0),victim=match.hero(1);victim.buffs=["B014"];current.cooldowns[3]=0;const mana=current.mana,before=match.eventId;

@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-12`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina。当前源码为 `6.83d-match-14`，另接入 Bounty Hunter 和 Anti-Mage，Phantom Assassin 继续开发。试玩连接与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-12`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina。当前源码为 `6.83d-match-15`，另接入 Bounty Hunter、Anti-Mage 和 Phantom Assassin，Ursa 继续开发。试玩连接与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -18,6 +18,7 @@
 | Lina | 四级龙破斩／光击阵／炽魂、普通与神杖神灭斩、双手原附着点、原投射物与闪电、加速整局 | 原生 AOsh 扫掠形状、Ablo 跨等级覆盖、原生 AOcl 时序与同类抗性 |
 | Bounty Hunter | 四级投镖／忍术／疾风步、三级追踪、原代理弹跳、目标专属视野、赏金和破隐原飘字、真实 AI 与检查点 | 原生渐隐、护盾消耗、原生重生是否派发死亡事件、原始原生弹道准入 |
 | Anti-Mage | 四级法力损毁／闪烁／法术护盾、三级法力虚空，原 h06K 人物残影与透明度、独立动画倍率、原法力虚空、魔抗叠加、真实躲弹道、加速整局 | 原生瞬移和 400ms 字段相位、原生抗性排序、显示单位与视野生效时刻 |
+| Phantom Assassin | 四级飞行匕首、友敌闪烁突袭、四次攻击前摇计数、800ms 模糊切换、原 63 透明度和敌方小地图隐藏、三级恩赐解脱、原模型和暴击飘字、加速整局 | 原伤害矩阵、视野生效相位、原技能准入及暴击／闪避／幻象／死亡排序 |
 
 英雄测试经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。基础定义验证另覆盖 112 名英雄的原武器类型，区分近战的未使用声明速度与真正飞行攻击。
 
@@ -26,6 +27,8 @@
 共用事件补充分别覆盖施法开始、被取消的合法原施法、物品开始、目标专属视野和单条生命的死亡通知。嵌套伤害致死只结算一次，检查点及复活保留正确的生命标记。死亡通知与原生重生的关系仍是声明的模拟配置；不能把规则夹具通过当成 AIrc／AOre 的原机事件证据。
 
 原 Game.dll 的静态指令已证实：触发器构造器将计数置零，`GetTriggerEvalCount` 读取触发器 `+0x58`，事件分发在求值条件前增加该值，显式 `TriggerEvaluate` 的完整条件调用链不增加该值。月蚀保留原 `(GetTriggerEvalCount(t)+1)==VY3` 表达式，按独立计数配置执行；静态证据与运行观测分别登记。
+
+原 AEev 闪避的静态指令直接比较随机数，没有此前分析者指定的单位失败计数，现已改用原 23 位均匀抽样和严格小于阈值。AOcr 暴击另有原表与技能计数；幻影刺客 15% 使用原 `320/10000` 系数，并保留原包含相等的比较。证据、复跑入口和剩余范围见 [原生闪避与暴击](native-chance.md)。原机种子、完整事件顺序及其他英雄的迁移仍在继续。
 
 原模型声音按 `SND` 事件、`AnimLookups`、`AnimSounds` 追踪，不猜音源路径。独立 ADPCM `0x40` 与原 `0x41` 的 Huffman 后 ADPCM 分开解码。当前音频校验保存完整 WAV 与 PCM 摘要，包含全部原声明变体和原脚本显式音效。平台音效已解除原 32 条注册限制，以正文总量和单项上限约束，并在就绪前调用平台解码准备。有效档案中缺失的原文件与 `VengeanceDeath` 等悬空原标签明确登记，不能用其他声音替换。
 
@@ -45,6 +48,9 @@ node games/dota/tests/vengeful_spirit_match_e2e.mjs .local/dota/assets/combat.js
 node games/dota/tests/lina_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/bounty_hunter_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/anti_mage_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/phantom_assassin_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/evasion_e2e.mjs .local/dota/assets/combat.json
+python3 -B games/dota/tests/native_chance_source_e2e.py
 node games/dota/tests/projectile_lifecycle_e2e.mjs
 node games/dota/tests/native_events_e2e.mjs
 node games/dota/tests/destructibles_e2e.mjs
@@ -57,6 +63,7 @@ python3 -B games/dota/tests/vengeful_spirit_browser.py
 python3 -B games/dota/tests/lina_browser.py
 python3 -B games/dota/tests/bounty_hunter_browser.py
 python3 -B games/dota/tests/anti_mage_browser.py
+python3 -B games/dota/tests/phantom_assassin_browser.py
 python3 -B games/dota/tests/destructibles_browser.py
 node games/dota/tests/model_sound_e2e.mjs
 python3 -B games/dota/tests/model_audio_e2e.py

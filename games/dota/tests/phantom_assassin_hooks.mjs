@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import {readFile,mkdir,writeFile}from "node:fs/promises";
+import {worldPoint}from "../shared/simulation-units.mjs";
+
+const base=new URL("../../../.local/dota/validation/phantom-assassin/",import.meta.url);await mkdir(base,{recursive:true});
+const report={passed:false,scope:"Source-derived Phantom Assassin script flight, independent Dagger random, Strike lifetime, Blur/GT1 and native-static attack PRD boundaries",cases:[],nativeRuntimeObserved:false};await writeFile(new URL("hooks.json",base),JSON.stringify(report));
+try{
+ const {phantomAssassinKit:kit}=await import("../shared/hero-kits/phantom-assassin.mjs"),prepared=JSON.parse(await readFile(new URL("data.json",base))),data={...prepared,heroes:{phantomAssassin:prepared.heroSpec}};
+ function unit(id,team,kind="hero",x=100,y=0){return {id,key:id===1?"phantomAssassin":"fixture",team,kind,...worldPoint(x,y),hp:2000000,maxHp:2000000,mana:100000,skills:id===1?[1,1,1,1]:[0,0,0,0],cooldowns:[0,0,0,0],inventory:[],skillState:{},stunUntil:0,order:{type:"hold"},windup:null,facing:0,disjointGeneration:0,definition:{id:id===1?"Ewar":"fixture",nativeAbilityIds:[],unitTypes:[],targetTypes:["ground"],armorType:"hero",sight:{day:1800,night:800},range:128}};}
+ function fixture(snapshot){
+  const hero=unit(1,0,"hero",0),target=unit(2,1),match={data,frame:0,nextId:100,players:[hero,target],units:new Map([[1,hero],[2,target]]),effects:[],reveals:[],events:[],deaths:[],draw:1996488703,rawWords:[],randomCalls:0};
+  Object.assign(match,{
+   blueprint(value){return value.definition;},visibleTo(team,value){return value.team===team||!value.hidden&&!value.invisible;},isNight(){return false;},emit(kind,fields){this.events.push({kind,...fields,frame:this.frame});},clearOrder(value){value.order=null;value.windup=null;value.route=[];},
+   rank(value,slot){return data.abilities[data.heroes[value.key].abilities[slot]].levels[value.skills[slot]-1];},canCast(value,slot,target){return value.hp>0&&value.skills[slot]>0&&kit.target(slot)!=="passive"&&value.cooldowns[slot]<=this.frame&&value.mana>=this.rank(value,slot).mana*100&&kit.canCast(this,value,slot,target);},random(min,max){this.randomCalls++;if(this.rawWords.length){assert.equal(min,0);assert.equal(max,0xffffffff);return this.rawWords.shift();}return Math.max(min,Math.min(max,this.draw));},
+   damage(source,target,amount,type,options={}){if(target.hp<=0||target.invulnerable)return 0;target.hp=Math.max(0,target.hp-amount);this.emit("damage",{source:source.id,target:target.id,amount,type,options});return amount;},
+   transport(value,x,y,options={}){this.clearOrder(value);value.x=x;value.y=y;this.emit("transport",{source:value.id,x,y,options});return true;},forceAttack(value,target){this.clearOrder(value);value.order={type:"attack",target:target.id};return true;},
+   disjoint(value){value.disjointGeneration++;},killNoReward(source,target,reason){if(target.hp<=0)return;target.hp=0;this.deaths.push({source:source?.id??0,target:target.id,reason,definition:target.definition});kit.onUnitDeath(this,null,target,{reason,noRewards:true});},
+   advance(count=1){for(let n=0;n<count;n++){this.frame++;kit.onTick(this,this.players[0]);}},snapshot(){return JSON.stringify({frame:this.frame,nextId:this.nextId,players:this.players.map(value=>value.id),detachedPlayers:this.players.filter(value=>!this.units.has(value.id)),units:[...this.units.values()],effects:this.effects,reveals:this.reveals,events:this.events,deaths:this.deaths,draw:this.draw,rawWords:this.rawWords,randomCalls:this.randomCalls});},
+  });if(snapshot){const saved=JSON.parse(snapshot);Object.assign(match,{...saved,units:new Map(saved.units.map(value=>[value.id,value]))});match.players=saved.players.map(id=>match.units.get(id)??saved.detachedPlayers.find(value=>value.id===id));}return {match,hero:match.players[0],target:match.players[1]};
+ }
+ function cast(match,hero,slot,target){kit.onCast(match,hero,{arg:slot,target:target.id},match.rank(hero,slot));}
+ function replay(match,count){const peer=fixture(match.snapshot()).match;for(let n=0;n<count;n++){match.advance();peer.advance();assert.equal(match.snapshot(),peer.snapshot());}return peer;}
+ for(let rank=1;rank<=4;rank++)for(const kind of ["hero","creep"]){const {match,hero,target}=fixture();hero.skills=[rank,0,0,0];target.kind=kind;target.x=500*256;cast(match,hero,0,target);assert.equal(match.reveals[0].radius,600);assert.equal(match.reveals[0].fly,true);match.advance(7);assert.equal(target.hp,target.maxHp);replay(match,1);assert.equal(target.maxHp-target.hp,[60,100,140,180][rank-1]*(kind==="hero"?50:100));assert.equal(target.skillState.slows[0].moveBasisPoints,5000);assert.equal(target.skillState.slows[0].attackBasisPoints,0);assert.equal(target.skillState.slows[0].until,match.frame+rank*20);assert.equal(match.deaths[0].source,0);assert.equal(match.deaths[0].definition.id,"h010");assert.equal(match.reveals.length,0);replay(match,85);assert.equal(hero.skillState.phantomAssassin.daggers.length,0);assert.equal(target.skillState.slows.length,0);}
+ report.cases.push("four-rank-hero-and-creep-source-dagger-pure-damage-step-after-move-slow-original-proxy-death-vision-and-replay");
+ for(const draw of [149999999,150000000]){const {match,hero,target}=fixture();hero.skills=[1,0,0,0];target.x=500*256;cast(match,hero,0,target);hero.skills[0]=4;hero.skills[3]=3;hero.skillState.phantomAssassin.coupFailures=11;hero.hp=0;match.draw=draw;replay(match,8);assert.equal(target.maxHp-target.hp,draw===149999999?13500:3000);assert.equal(hero.skillState.phantomAssassin.coupFailures,11);if(draw===149999999){const critical=match.events.find(value=>value.kind==="daggerCritical");assert.equal(critical.text,"135!");assert.equal(critical.textTarget,target.id);assert.deepEqual(critical.floatingText,data.abilities.A0YM.floatingText);}}
+ report.cases.push("captured-dagger-rank-current-impact-coup-independent-strict15-boundary-native-text-and-caster-death");
+ for(const reason of ["generation","native4422","target-death","missing-target"]){const {match,hero,target}=fixture();hero.skills=[1,0,0,0];target.x=500*256;cast(match,hero,0,target);match.advance(2);if(reason==="generation")match.disjoint(target);else if(reason==="native4422")target.skillState.nativeIntegers={4422:1};else if(reason==="target-death")target.hp=0;else match.units.delete(target.id);const hp=target.hp;replay(match,10);assert.equal(target.hp,hp);assert.equal(match.events.filter(value=>value.kind==="damage").length,0);assert.equal(match.deaths[0].reason,"pa-dagger-proxy");}
+ report.cases.push("script-ij1-disjointable-flag-generation-native4422-dead-and-missing-target-cancel-without-callback");
+ {
+  const {match,hero,target}=fixture();hero.skills=[1,0,0,0];target.buffs=["B0BI"];cast(match,hero,0,target);assert.equal(hero.skillState.phantomAssassin?.daggers.length??0,0);target.buffs=[];cast(match,hero,0,target);target.buffs=["B0BI"];replay(match,10);assert.equal(target.maxHp-target.hp,3000);
+  report.cases.push("nni-launch-only-block-does-not-invent-a-second-impact-spell-block");
+ }
+ for(let rank=1;rank<=4;rank++){
+  const {match,hero,target}=fixture();hero.skills=[0,rank,0,0];target.x=800*256;target.buffs=["B0BI"];cast(match,hero,1,target);assert.equal(hero.x,target.x);assert.equal(hero.y,target.y);assert.equal(hero.disjointGeneration,0);assert.equal(hero.order.target,target.id);assert.equal(hero.skillState.speedBonuses[0].attackBasisPoints,13000);for(let n=1;n<=4;n++){kit.onAttackStart(match,hero,target);assert.equal(hero.skillState.phantomAssassin.strikes.length,n===4?0:1);}assert.equal(hero.skillState.speedBonuses.length,0);replay(match,4);
+ }
+ report.cases.push("four-rank-source-enemy-strike-no-nni-no-disjoint-exact-position130ias-and-four-attack-start-removal");
+ for(const reason of ["ally","switch","caster-death","target-death","timer"]){const {match,hero,target}=fixture();hero.skills=[0,1,0,0];if(reason==="ally")target.team=0;cast(match,hero,1,target);if(reason==="ally"){assert.equal(hero.skillState.phantomAssassin.strikes.length,0);assert.notEqual(hero.order?.type,"attack");continue;}if(reason==="switch")kit.onAttackStart(match,hero,unit(3,1));else if(reason==="caster-death")kit.onUnitDeath(match,target,hero);else if(reason==="target-death")kit.onUnitDeath(match,hero,target);else{match.clearOrder(hero);replay(match,59);assert.equal(hero.skillState.phantomAssassin.strikes.length,1);replay(match,1);}assert.equal(hero.skillState.phantomAssassin.strikes.length,0);assert.equal(hero.skillState.speedBonuses.length,0);}
+ report.cases.push("friendly-strike-no-buff-and-native-switch-death-or-three-second-stop-preserving-ias-lifetime");
+ for(let rank=1;rank<=4;rank++){
+  const {match,hero,target}=fixture();hero.skills=[0,0,1,0];kit.onLearn(match,hero,2);hero.skills[2]=rank;target.x=1626*256;match.advance(15);assert.equal(kit.presentation(match,hero).opacityByte,255);replay(match,1);assert.equal(kit.presentation(match,hero).opacityByte,63);assert(kit.presentation(match,hero).minimapHiddenForEnemies);assert.equal(hero.skillState.nativeIntegers[4302],1);assert(hero.skillState.buffs.includes("A13F")&&hero.skillState.buffs.includes("B0A2"));target.x=1625*256;target.invisible=true;replay(match,15);assert.equal(kit.presentation(match,hero).opacityByte,63);replay(match,1);assert.equal(kit.presentation(match,hero).opacityByte,255);assert.equal(hero.skillState.nativeIntegers[4302],2);assert(!hero.skillState.buffs.includes("A13F"));assert.equal(kit.evasionBasisPoints(match,hero),[2000,3000,4000,5000][rank-1]);assert(!hero.invisible);}
+ report.cases.push("four-rank-blur1625-inclusive-hidden-hero800ms-both-directions-aura-native-integer-and-minimap-not-invisibility");
+ {
+  const {match,hero,target}=fixture();hero.skills=[0,0,1,0];hero.illusion=true;kit.onLearn(match,hero,2);target.x=2000*256;match.advance(30);assert.equal(kit.presentation(match,hero).opacityByte,255);hero.illusion=false;kit.onLearn(match,hero,2);hero.hp=0;match.advance(16);hero.hp=hero.maxHp;match.advance(2);assert.equal(kit.presentation(match,hero).opacityByte,63);
+  report.cases.push("real-first-learn-only-and-original-dead-evaluation-counter-carryover");
+ }
+ {
+  const {match,hero}=fixture();hero.skills=[0,0,1,0];hero.inventory=[{id:"I0J6"}];kit.onInventorySync(match,hero);assert.equal(hero.skillState.phantomAssassin.aggregateEvasionRank,7);assert.equal(kit.evasionBasisPoints(match,hero),3500);hero.skills[2]=2;kit.onLearn(match,hero,2);assert.equal(kit.evasionBasisPoints(match,hero),3500);hero.inventory=[];kit.onInventorySync(match,hero);assert.equal(kit.evasionBasisPoints(match,hero),3500);replay(match,1);assert.equal(kit.evasionBasisPoints(match,hero),3000);hero.inventory=[{id:"I0AI"},{id:"I0J7"}];kit.onInventorySync(match,hero);assert.equal(kit.evasionBasisPoints(match,hero),6500);
+  const before=match.snapshot();kit.evasionBasisPoints(match,hero);kit.presentation(match,hero);kit.visuals(match,hero);assert.equal(match.snapshot(),before);
+  report.cases.push("float32-gt1-quantization-item-aliases-old-aggregate-not-relearned-zero-timer-drop-and-pure-queries");
+ }
+ {
+  const {match,hero}=fixture();hero.skills=[0,0,1,0];hero.inventory=[{id:"I0J7"}];kit.onInventorySync(match,hero);assert.equal(hero.skillState.phantomAssassin.aggregateEvasionRank,0);assert.equal(kit.evasionBasisPoints(match,hero),2000);assert(!hero.skillState.buffs?.includes("A2V2"));report.cases.push("h01-purchasable-ft0-does-not-trigger-permanent-item-aggregate-or-invent-item-evasion");
+ }
+ for(let rank=1;rank<=3;rank++){
+  const {match,hero,target}=fixture();hero.skills=[0,0,0,rank];for(let n=0;n<31;n++){const hit={amount:10000};kit.onAttackRoll(match,hero,target,hit);assert.equal(hit.amount,10000);}const hit={amount:10000};kit.onAttackRoll(match,hero,target,hit);assert.equal(hit.amount,[23000,34000,45000][rank-1]);assert.equal(hero.skillState.phantomAssassin.coupFailures,0);replay(match,4);
+ }
+ report.cases.push("three-rank-original-static-aocr-coefficient32nd-guarantee-and-reset-independent-of-dagger");
+ {
+  const {match,hero,target}=fixture();hero.skills=[0,0,0,1];match.rawWords=[0xffffffff];const hit={amount:10000};kit.onAttackRoll(match,hero,target,hit);assert.equal(hit.amount,10000);assert.equal(match.randomCalls,1);hero.skills=[1,0,0,1];target.x=500*256;cast(match,hero,0,target);match.rawWords=[0xffffffff,150000000];const before=match.randomCalls;match.advance(8);assert.equal(match.randomCalls-before,2);assert(!match.events.some(value=>value.kind==="daggerCritical"));assert.equal(hero.skillState.phantomAssassin.coupFailures,1);
+  report.cases.push("native-low23bit-coup-and-independent-strict-dagger-draw-with-rejection");
+ }
+ for(const draw of [268435,268436,268437]){const {match,hero,target}=fixture();hero.skills=[0,0,0,1];match.draw=draw;const hit={amount:10000};kit.onAttackRoll(match,hero,target,hit);assert.equal(hit.amount,draw===268435?23000:10000);}
+ report.cases.push("native-static320-over10000-critical-integer23bit-threshold-and-adjacent-boundary");
+ for(const draw of [4563403,4563404]){const {match,hero,target}=fixture();hero.skills=[0,0,0,1];hero.skillState.phantomAssassin={coupFailures:16};match.draw=draw;const hit={amount:10000};kit.onAttackRoll(match,hero,target,hit);assert.equal(hit.amount,draw===4563403?23000:10000);}
+ report.cases.push("native-critical-inclusive-equality-at-integer23bit-seventeenth-attempt");
+ for(const [skills,slot,distance]of [[[1,0,0,0],0,100],[[0,1,0,0],1,800]]){const {match,hero,target}=fixture();hero.skills=skills;target.x=distance*256;assert.equal(kit.aiOrder(match,hero,target).arg,slot);target.invisible=true;assert.equal(kit.aiOrder(match,hero,target),null);}
+ report.cases.push("both-active-source-ai-targets-and-visible-information");report.passed=true;
+}finally{await writeFile(new URL("hooks.json",base),JSON.stringify(report,null,2)+"\n");}
+console.log(JSON.stringify(report));

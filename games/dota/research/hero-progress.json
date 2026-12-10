@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 11,
+  "manualKits": 12,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -24,7 +24,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-14",
+    "ruleVersion": "6.83d-match-15",
     "heroes": [
       "sven",
       "sniper",
@@ -36,9 +36,10 @@
       "vengefulSpirit",
       "lina",
       "bountyHunter",
-      "antiMage"
+      "antiMage",
+      "phantomAssassin"
     ],
-    "sourceCombatSha256": "e1849e32f27b181656e0eead42140a1a8718a7ad2b1ea2c42296a2dd7f25baa8"
+    "sourceCombatSha256": "cc3178b7c38d89e21f9d3d7c055954048f90890f1c04eee59b24fd4358721891"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -131,7 +132,7 @@
     },
     "lint": {
       "path": ".local/dota/validation/hero-kits/lint.json",
-      "sha256": "2a6674f4702a9f667a55c539d90fe6270131d7edacaf8e57c9fbe5aaf7a22de1",
+      "sha256": "216695f44663d0891cd0236751220d0f3b92e4eb790bbb92ab49fbbe303a0fa6",
       "passed": true,
       "available": true
     },
@@ -266,6 +267,36 @@
     "projectileLifecycle": {
       "path": ".local/dota/validation/projectile-lifecycle/match.json",
       "sha256": "56f94773dc959c9b832691cc3be53c531621dc10108a82737f392bb3bc559722",
+      "passed": true,
+      "available": true
+    },
+    "phantomAssassin": {
+      "path": ".local/dota/validation/phantom-assassin/match.json",
+      "sha256": "07070b62783df9648e5cec92decfdf61f31dd1cec44b760b4aea8909d447949d",
+      "passed": true,
+      "available": true
+    },
+    "phantomAssassinBrowser": {
+      "path": ".local/dota/validation/phantom-assassin/browser/result.json",
+      "sha256": "17ef409fc0f304262c294288864e288d0c0fde0c99da9c4e387c3bdfb9d128d7",
+      "passed": true,
+      "available": true
+    },
+    "phantomAssassinFullMatch": {
+      "path": ".local/dota/validation/match/phantomAssassin/victory.json",
+      "sha256": "600e5868ad64765429f9ea58255efc27d6c3a5c3e25b766a5f38041dabea2679",
+      "passed": true,
+      "available": true
+    },
+    "evasion": {
+      "path": ".local/dota/validation/evasion/match.json",
+      "sha256": "dc0fd914fc83050ea89d618eef820baff9f39fa5c895a2195714f52865f4dcbc",
+      "passed": true,
+      "available": true
+    },
+    "nativeChance": {
+      "path": ".local/dota/validation/native-chance/result.json",
+      "sha256": "0980886fe978f895463b112b34f52aa3e9485842bfb64b30376027ff3b0b4f6a",
       "passed": true,
       "available": true
     }
@@ -606,7 +637,7 @@
     },
     {
       "id": "Ewar",
-      "key": "Ewar",
+      "key": "phantomAssassin",
       "name": "Phantom Assassin",
       "abilities": [
         "A0YM",
@@ -614,7 +645,7 @@
         "A03P",
         "A03Q"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

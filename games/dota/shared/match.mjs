@@ -9,6 +9,7 @@ import {isMagicImmune}from "./spell-protection.mjs";
 import {tauntTarget,forceAttack,isSleeping,wakeUp,executeUnit}from "./control-effects.mjs";
 import {transport,reveal,disjoint}from "./unit-position.mjs";
 import {Destructibles}from "./destructibles.mjs";
+import {evasionBasisPoints,rollEvasion,syncNativeEvasion,updateNativeEvasion}from "./evasion.mjs";
 import {inventoryOrder,updateItemEffects,stepInventoryOrder}from "./item-effects.mjs";
 import { advanceRoute, distance, fixed, navigationFor } from "./navigation.mjs";
 import {
@@ -28,7 +29,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-14";
+export const ruleVersion = "6.83d-match-15";
 const commands = new Set([
   "pick",
   "move",
@@ -362,7 +363,7 @@ export class DotaMatch {
     return true;
   }
 
-  syncInventory(hero) { hero.bag=hero.inventory.filter(Boolean).map(e=>this.itemIds.indexOf(e.id)); }
+  syncInventory(hero) { hero.bag=hero.inventory.filter(Boolean).map(e=>this.itemIds.indexOf(e.id));syncNativeEvasion(this,hero);broadcastHeroKits(this,"onInventorySync",hero); }
 
   tauntTarget(unit,op){return tauntTarget(this,unit,op);}
   forceAttack(unit,target){return forceAttack(this,unit,target);}
@@ -843,8 +844,12 @@ export class DotaMatch {
       targetGeneration:target.disjointGeneration??0,
     };
     if(unit.kind==="hero")heroKit(unit.key)?.onAttackRoll?.(this,unit,target,hit);
-    const chance=highGroundMissChance(this,unit,target);
+    const chance=hit.neverMiss?0:highGroundMissChance(this,unit,target);
     hit.miss=chance>0&&this.random(1,this.data.attackRules.rollScale)<=chance;
+    if(!hit.miss&&!hit.neverMiss){
+      const evasion=target.kind==="hero"?heroKit(target.key)?.evasionBasisPoints?.(this,target,unit,hit)??evasionBasisPoints(this,target,unit,hit):evasionBasisPoints(this,target,unit,hit);
+      if(rollEvasion(this,target,evasion)){hit.miss=true;hit.missReason="evasion";}
+    }
     if (delay) this.effects.push(hit);
     else this.impact(hit);
   }
@@ -870,7 +875,7 @@ export class DotaMatch {
         begin: hit.begin,
       });
     if(hit.miss){
-      this.emit("miss",{source:source.id,target:target.id,reason:"high-ground",x:Math.round(source.x/fixed),y:Math.round(source.y/fixed)});
+      this.emit("miss",{source:source.id,target:target.id,reason:hit.missReason??"high-ground",x:Math.round(source.x/fixed),y:Math.round(source.y/fixed)});
       if(source.kind==="hero")heroKit(source.key)?.onAttackImpact?.(this,source,target,hit,0);
       return;
     }
@@ -1066,6 +1071,7 @@ export class DotaMatch {
       if (elapsed && elapsed % ticks(this.data.rules.wavePeriodMs) === 0)
         this.spawnWave();
       if (elapsed && elapsed % 20 === 0) this.second();
+      for(const unit of this.units.values())updateNativeEvasion(this,unit);
       for (const hero of this.players) {
         updateItemEffects(this,hero);
         heroKit(hero.key)?.onTick?.(this,hero);
