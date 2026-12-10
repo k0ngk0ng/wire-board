@@ -5,6 +5,7 @@
 - Exercise signed integer division, integer-to-real promotion, binary32 quantization, negative comparisons, signed zero, short-circuit evaluation and exact array boundaries.
 - Execute the original NCO restoration function with explicit unit-state natives. Preserve its source digest and original native arguments.
 - Execute conditions, actions, timers and nested sleeping calls through the generated module. Save before a deadline, restore and obtain identical state and operations.
+- Preserve the statically verified Game.dll counter distinction: constructor zero, event dispatch increments before conditions even if false, explicit TriggerEvaluate does not increment and still evaluates conditions, explicit TriggerExecute does not increment evaluation count, and a disabled event does not evaluate. Checkpoint before the timer and reproduce both counts and callbacks.
 - Reject unknown native calls, wrong native return types, out-of-bounds arrays, invalid programs and foreign checkpoints. Report the original function and source position.
 - Compile all original functions while keeping complete runtime readiness false until the full native adapter and ability-effect coverage is available. Never substitute generic damage for unresolved original behavior.
 

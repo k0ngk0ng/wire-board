@@ -71,10 +71,23 @@ assert.deepEqual(timer.log, [10]);
 
 const trigger = environment();
 trigger.vm.invoke("WBArmTrigger");
+assert.equal(trigger.vm.object(trigger.vm.getGlobal("WBTrigger"),"trigger").evaluations,0);
+assert.equal(trigger.vm.invoke("WBExplicitEvaluate"),0);
+assert.equal(trigger.vm.getGlobal("WBEvalObserved"),0);
+assert.deepEqual(trigger.log,[7]);trigger.log.length=0;
 trigger.vm.advanceUs(199999);
 assert.deepEqual(trigger.log, []);
+const beforeTrigger=trigger.vm.snapshot(),triggerReplay=environment();triggerReplay.vm.restore(beforeTrigger);
 trigger.vm.advanceUs(200000);
+triggerReplay.vm.advanceUs(200000);
 assert.deepEqual(trigger.log, [7, 8, trigger.vm.getGlobal("WBTrigger").id]);
+assert.equal(trigger.vm.getGlobal("WBEvalObserved"),1);
+assert.deepEqual(triggerReplay.vm.snapshot(),trigger.vm.snapshot());
+assert.equal(trigger.vm.invoke("WBExplicitEvaluate"),1);
+assert.equal(trigger.vm.getGlobal("WBEvalObserved"),1);
+assert.equal(trigger.vm.invoke("WBExplicitExecute"),1);
+const rejected=environment();rejected.vm.invoke("WBArmTrigger");rejected.vm.setGlobal("WBAccept",false);rejected.vm.advanceUs(200000);
+assert.deepEqual(rejected.log,[7]);assert.equal(rejected.vm.getGlobal("WBEvalObserved"),1);
 
 const sleep = environment();
 sleep.vm.invoke("WBParent");
@@ -110,6 +123,10 @@ const result = {
   originalNcoExecuted: true,
   timerDeadlineUs: 125000,
   triggerCallbacks: true,
+  explicitEvaluationDoesNotIncrement:true,
+  eventIncrementBeforeCondition:true,
+  rejectedEventStillCounted:true,
+  eventCountRestored:true,
   sleepingStackRestored: true,
   replayIdentical: true,
   fullRequiredNatives: nativeCoverage.required.length,

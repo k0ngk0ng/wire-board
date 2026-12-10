@@ -10,6 +10,10 @@ Runtime skill implementations live under `shared/hero-kits/`. Each module export
 | `canCast(match, hero, slot, target)` | Additional admission after common health, stun, rank, mana and cooldown checks. |
 | `modifyRank(match, hero, slot, baseRank)` | Return the effective rank data for upgrades; do not mutate shared source data. |
 | `onCast(match, source, order, rank)` | Apply the accepted spell effect. Common code already consumed mana and started cooldown. |
+| `onCastStart(match, source, order, rank)` | Run after legal range/target admission and before the windup and costs. False cancels a native start without its effect. |
+| `onSpellStart(match, caster, context)` | Broadcast each accepted hero/item spell start before costs, including a legal hero start subsequently cancelled by its own source callback. |
+| `onSpellEffect(match, caster, context)` | Broadcast the accepted hero/item effect before its kit or item effect; source filters decide whether a passive observes it. |
+| `onUnitDeath(match, killer, victim, context)` | Broadcast once per native-death simulation before custom resurrection admission. KillUnit has null killer. Native AIrc/AOre event behavior remains unobserved. |
 | `onLearn(match, hero, slot)` | Initialize the successful skill rank at the exact learning frame. |
 | `onImpact(match, source, target, hit, rank)` | Apply a scheduled skill projectile impact. |
 | `onTick(match, hero)` | Advance that hero's timed skill state before ordinary death/respawn processing. |
@@ -33,6 +37,12 @@ Persistent visuals are reconstructed from state by `visuals`, with stable `key`,
 `unit.skillState.slows` groups equal native buffs by `stackGroup`: use the strongest movement/attack reduction in each group, multiply independent movement groups and add independent attack-speed reductions. `unit.skillState.armorBonuses` uses `source`, `ability`, `stackGroup`, `armorHundredths` and `until`; equal groups use their strongest value. Entries apply while `until > match.frame`; a script with a polled strict expiration must compute its actual removal frame. `killNoReward(source, target, reason)` performs an explicit kill without normal bounty, last hit, deny or experience; a source script can distribute experience separately through `giveExperience`.
 
 `unit.skillState.attackBonuses` uses `damageHundredths`, with equal native groups taking their strongest magnitude. A flat bonus stays outside Sven's base damage multiplier and keeps its final hundredth remainder. `launchAttackBounce` creates a real secondary physical attack projectile from the prior impact, retaining native missile data, reduced raw damage and kit-owned visited-target metadata. Secondary hits do not repeat primary on-hit or ordinary aura procs. Native target selection/revisit/miss rules require their own source/runtime evidence.
+
+`attackPercentBonuses` uses signed `damageBasisPoints` and the same native-group magnitude rule. It adds to base-damage percentage and leaves flat bonuses outside. `speedBonuses` uses positive movement/IAS basis points. `directSightReveals` and `trueSightReveals` separate one target's team visibility from invisibility detection; a direct reveal marks only its existing 64-unit vision cell, never an invented area radius.
+
+`damage(source, target, amount, type, {creditHero})` preserves an original proxy source for damage/death observers while directing ordinary rewards to an explicitly declared main hero. Model-free proxies expose their original `definition`. `deathNotified` prevents an outer damage callback settling a nested lethal hit twice and is reset by actual resurrection. This does not establish original engine damage-event micro-ordering.
+
+Persistent effects can declare `audienceTeams` and `observers`; source team membership is checked at the render boundary. `floatingText` events carry original evaluated text, target, RGBA, font, height, velocity, lifespan and fade parameters. An owner-only InterfaceError uses its own global message path, not the unit-text contract. Comma-qualified original attachment names resolve individual model bones.
 
 Source-data modules live under `build/`, accept the existing `CombatData` reader, and return original hero/ability parameters plus explicit script-derived supplements. Every declared resource passes `combat.resource`; every original function used for a supplement passes `combat.function`. Unverified mechanisms remain explicit and keep the hero disabled. Original spell/attack visuals are emitted as operations with the relevant source/target, model and original sequence/attachment metadata.
 

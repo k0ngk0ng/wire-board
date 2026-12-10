@@ -2,6 +2,7 @@ import { EffectEmitters } from "./effect-emitters.mjs";
 import { fixed } from "../shared/navigation.mjs";
 import * as THREE from "three";
 import {heroVisuals}from "../shared/hero-kits/registry.mjs";
+import {NativeLightning}from "./lightning.mjs";
 
 const birth = /^birth\b/i,
   stand = /^stand\b/i,
@@ -20,6 +21,7 @@ export class BattleEffects {
     this.statuses=new Map();
     this.attachments=new Map();
     this.skillEffects=new Map();
+    this.lightnings=new NativeLightning(world);
     this.bursts = [];
     this.salvos = [];
     this.recent = [];
@@ -46,6 +48,7 @@ export class BattleEffects {
     ])
       if (u.projectile) models.add(u.projectile);
     const meshes = [];
+    const lightning=this.lightnings.prime(this.data);
     try {
       for (const path of models) {
         const mesh = this.spawn(path, 0, birth, true);
@@ -60,6 +63,7 @@ export class BattleEffects {
       );
     } finally {
       for (const mesh of meshes) this.release(mesh);
+      for(const link of lightning)this.lightnings.release(link);
       this.emitters.update(0);
     }
   }
@@ -300,7 +304,8 @@ export class BattleEffects {
     const object=this.world.battle.dynamic.get(status.target)??this.world.battle.static.get(status.target);
     if(!object)return false;
     const instance=object.instance,model=instance.source.model;
-    const attachment=model.attachments.find(node=>node.name.toLowerCase().split(/\s/)[0]===status.point.toLowerCase());
+    const parts=status.point.toLowerCase().split(/[,\s-]+/).filter(Boolean);
+    const attachment=model.attachments.find(node=>{const names=node.name.toLowerCase().split(/[,\s-]+/);return parts.every(part=>names.includes(part));});
     instance.updateMatrixWorld(true);
     if(attachment){
       status.mesh.position.fromArray(model.pivotPoints[attachment.objectId]).applyMatrix4(instance.bones[attachment.objectId].matrixWorld);
@@ -316,7 +321,9 @@ export class BattleEffects {
 
   syncAttachments(match,team){
     const active=new Set();
-    for(const definition of heroVisuals(match)){
+    const definitions=heroVisuals(match);this.lightnings.sync(match,team,definitions);
+    for(const definition of definitions){
+      if(definition.audienceTeams&&!definition.audienceTeams.includes(team)&&!(this.world.battle.observer&&definition.observers))continue;
       const target=match.units.get(definition.target),object=this.world.battle.dynamic.get(definition.target)??this.world.battle.static.get(definition.target);
       const spatial=definition.kind==="projectile"||definition.kind==="ground",owner=target??match.units.get(definition.source);
       if(!owner||!definition.model)continue;
@@ -616,6 +623,7 @@ export class BattleEffects {
       this.world.modelSounds?.sample(item.mesh,item.soundToken);
     }
     this.emitters.update(dt);
+    this.lightnings.animate();
   }
 
   reset() {
@@ -632,6 +640,7 @@ export class BattleEffects {
     this.statuses.clear();
     this.attachments.clear();
     this.skillEffects.clear();
+    this.lightnings.reset();
     this.emitters.reset();
     this.world.modelSounds?.reset();
     this.bursts = [];
@@ -672,6 +681,7 @@ export class BattleEffects {
       statuses:[...this.statuses.values()].map(visible),
       attachments:[...this.attachments.values()].map(visible),
       skillEffects:[...this.skillEffects.values()].map(visible),
+      lightnings:this.lightnings.inspect(),
       particles: this.emitters.inspect(),
       recent: [...this.recent],
     };

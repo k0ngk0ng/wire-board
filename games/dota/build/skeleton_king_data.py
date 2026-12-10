@@ -31,7 +31,7 @@ def source_ids(body, pattern):
 
 def build_skeleton_king(combat):
     before = set(combat.resources)
-    names = ['K34', 'K44', 'K54', 'K64', 'K74', 'K84', 'K94', 'KA4', 'KB4', 'KJ4', 'KK4', 'KL4', 'KM4', 'KN4', 'KS4', 'KV4', 'KW4', 'KX4', 'KY4', 'KZ4', 'CT1', 'CI1', 'NNI', 'IC1', 'P6I', 'SCI', 'TB1', 'T81']
+    names = ['K34', 'K44', 'K54', 'K64', 'K74', 'K84', 'K94', 'KA4', 'KB4', 'KJ4', 'KK4', 'KL4', 'KM4', 'KN4', 'KS4', 'KV4', 'KW4', 'KX4', 'KY4', 'KZ4', 'CT1', 'CI1', 'NNI', 'IC1', 'P6I', 'SCI', 'TB1', 'T81', 'RKI']
     bodies = {name: combat.function(name) for name in names}
     skills = ['AHtb', 'AUav', 'AOcr', 'A01Y']
     abilities = {ident: combat.ability(ident) for ident in skills}
@@ -54,7 +54,7 @@ def build_skeleton_king(combat):
     damage_values = [integer(value) for value in re.findall(r'set PAI=(\d+)', bodies['K34'])]
     if len(damage_values) != len(blast['levels']):
         raise ValueError('Skeleton King fire damage ranks changed')
-    blast.update({'target': 'unit', 'kind': 'active', 'projectile': combat.resource(functions['Missileart']), 'projectileSpeed': integer(functions['Missilespeed']), 'homing': functions['MissileHoming'] == '1', 'animation': clean(functions['Animnames']), 'stunBuff': row['BuffID1'], 'castEffects': cast_effects, 'fireEffect': {'model': script_resource(combat, require_match(bodies['K44'], r'AddSpecialEffectTarget\("([^"]+)",P8I,"chest"\)')[1]), 'attachment': 'chest'}, 'slowBook': slow_book, 'slowAbility': slow_ability, 'slowBuff': buff_data(combat, slow_row['BuffID1']), 'magicImmuneBuffs': source_ids(bodies['NNI'], r'GetUnitAbilityLevel\(u,(\d+)\)'), 'scriptFunctions': ['K34', 'K44', 'K54', 'K64', 'K74', 'NNI', 'P6I', 'T81']})
+    blast.update({'target': 'unit', 'kind': 'active', 'projectile': combat.resource(functions['Missileart']), 'projectileSpeed': integer(functions['Missilespeed']), 'homing': functions['MissileHoming'] == '1', 'animation': clean(functions['Animnames']), 'stunBuff': row['BuffID1'], 'castEffects': cast_effects, 'fireEffect': {'model': script_resource(combat, require_match(bodies['K44'], r'AddSpecialEffectTarget\("([^"]+)",P8I,"chest"\)')[1]), 'attachment': 'chest'}, 'slowBook': slow_book, 'slowAbility': slow_ability, 'slowBuff': buff_data(combat, slow_row['BuffID1']), 'magicImmuneBuffs': source_ids(bodies['RKI'], r'GetUnitAbilityLevel\(u,(\d+)\)'), 'scriptFunctions': ['K34', 'K44', 'K54', 'K64', 'K74', 'NNI', 'P6I', 'T81', 'RKI']})
     for level, damage in zip(blast['levels'], damage_values):
         rank = str(level['rank'])
         level.update({'damage': integer(row['DataA' + rank]), 'stunMs': integer(row['HeroDur' + rank], 1000), 'damagePerSecond': damage, 'damagePulseMs': pulses, 'moveSlowBasisPoints': slow_basis, 'slowStartMs': integer(row['HeroDur' + rank], 1000), 'slowEndMs': max(pulses), 'damageType': 'magic'})

@@ -23,6 +23,7 @@ export class Battlefield {
     this.ground=new Map();
     this.static = new Map();
     this.pool = new Map();
+    this.treeEffects=new Map();
     this.overlay = root.querySelector(".dota-unit-bars");
     this.minimap = root.querySelector(".dota-minimap canvas");
     this.minimap.width = this.minimap.height = 256;
@@ -68,10 +69,17 @@ export class Battlefield {
         if (mesh) this.release(mesh);
       }
     }
+    const trees=new Set();
+    for(const entry of this.data.destructibles?.entries??[]){
+      const tree=this.world.doodads.get(entry.id);if(!tree)continue;
+      const key=tree.model+":"+JSON.stringify(tree.overrides);if(trees.has(key))continue;trees.add(key);
+      const mesh=this.take(tree.model,0,tree.overrides);if(mesh){mesh.sequence(/^death\b/i);mesh.updateAnimation(0);this.release(mesh);}
+    }
     await this.visuals.prime();
   }
 
   effect(event, match) {
+    if(event.kind==="skillSound"){this.world.sound?.event(event,match,this.actor,this.world);return;}
     this.visuals.event(event, match);
   }
 
@@ -79,13 +87,14 @@ export class Battlefield {
     return this.match.blueprint(unit);
   }
 
-  take(path, color) {
-    const key = path + ":" + color;
+  take(path, color,overrides={}) {
+    const key = path + ":" + color+":"+JSON.stringify(overrides);
     const pool = this.pool.get(key);
-    const instance = pool?.pop() ?? this.world.models.create(path, color);
+    const instance = pool?.pop() ?? this.world.models.create(path, color,overrides);
     if (instance) {
       instance.poolKey = key;
       instance.elapsed = 0;
+      instance.alternate=false;
       instance.rotation.set(0, 0, 0);
       instance.scale.setScalar(1);
       instance.visible = true;
@@ -118,7 +127,25 @@ export class Battlefield {
     if (this.world.selected === obj) this.world.setSelected(null);
   }
 
+  syncTrees(match){
+    const records=new Map((match.destroyedTrees??[]).map(entry=>[entry.id,entry])),active=new Set();
+    for(const definition of this.data.destructibles?.entries??[]){
+      const tree=this.world.doodads.get(definition.id);if(!tree)continue;
+      const record=records.get(definition.id),visible=!record;
+      if(tree.instance.visible!==visible){tree.instance.visible=visible;this.world.cameraRevision++;}
+      if(!record||!this.visuals.nearby(definition.x/fixed,definition.y/fixed))continue;
+      active.add(definition.id);let item=this.treeEffects.get(definition.id);
+      if(!item){
+        const mesh=this.take(tree.model,0,tree.overrides);if(!mesh)continue;
+        mesh.position.copy(tree.instance.position);mesh.quaternion.copy(tree.instance.quaternion);mesh.scale.copy(tree.instance.scale);mesh.sequence(/^death\b/i);mesh.effectOneShot=true;mesh.elapsed=Math.max(0,(match.frame-record.at)*50);mesh.updateAnimation(0,this.world.camera);
+        item={mesh,path:tree.model,kind:"tree",at:record.at,soundToken:"tree:"+match.round+":"+definition.id+":"+record.at,recovered:record.at<match.frame};this.treeEffects.set(definition.id,item);
+      }
+    }
+    for(const [id,item]of this.treeEffects)if(!active.has(id)){this.release(item.mesh);this.treeEffects.delete(id);}
+  }
+
   sync(match, actor) {
+    this.observer=actor<0;
     const world = this.world,
       side = Math.max(actor, 0);
     const changed =
@@ -131,6 +158,7 @@ export class Battlefield {
       for (const [id, obj] of this.ground) this.drop(id, obj);
       world.hero = null;
       this.visuals.reset();
+      for(const item of this.treeEffects.values())this.release(item.mesh);this.treeEffects.clear();
       if (world.portrait) {
         world.portraitScene.remove(world.portrait);
         world.portrait.skeleton.dispose();
@@ -146,6 +174,7 @@ export class Battlefield {
     if (!changed && !roundChanged) return;
     this.lastFrame = match.frame;
     this.revision = world.cameraRevision;
+    this.syncTrees(match);
     if (world.hero && world.hero.unit?.key !== match.hero(side)?.key) {
       this.drop(world.hero.battleId, world.hero);
       world.hero = null;
@@ -197,13 +226,14 @@ export class Battlefield {
             u.kind === "hero" ? (u.team === 0 ? 1 : 7) : u.team === 0 ? 0 : 6;
         const instance = this.take(d.model, color);
         if (!instance) continue;
+        instance.alternate=d.animationProperties?.includes("alternate")??false;
         obj = {
           id: u.kind === "hero" ? u.key : "creep-" + u.id,
           type: d.id,
           battleId: u.id,
           model: d.model,
-          name: d.properName ?? d.name,
-          displayName: d.properName ?? d.name,
+          name: u.properName??d.properName ?? d.name,
+          displayName: u.properName??d.properName ?? d.name,
           color,
           team: color,
           scale: Number(d.modelScale ?? 1),
@@ -213,9 +243,8 @@ export class Battlefield {
         this.dynamic.set(u.id, obj);
         world.objects.push(obj);
         instance.scale.setScalar(obj.scale);
-        const seq = instance.source.model.sequences.find((s) =>
-          /^stand\b/i.test(s.name),
-        );
+        instance.sequence(animations.stand);
+        const seq = instance.source.model.sequences[instance.sequenceIndex];
         const extent = seq?.extent ?? instance.source.model.extent;
         obj.hitBox = new THREE.Box3(
           new THREE.Vector3().fromArray(extent.min),
@@ -245,6 +274,7 @@ export class Battlefield {
         }
       }
       obj.unit = u;
+      if(u.properName)obj.name=obj.displayName=u.properName;
       obj.goalX = x;
       obj.goalY = y;
       obj.motionSpeed = match.stats(u).speed;
@@ -255,9 +285,16 @@ export class Battlefield {
       }
       obj.instance.visible = u.hp > 0;
       obj.instance.rotation.z = u.facing / 1000;
-      obj.instance.sequence(animations[u.action] ?? animations.stand);
-      if (obj.actionAt !== u.actionAt && ["attack", "spell"].includes(u.action))
-        obj.instance.elapsed = 0;
+      const override=u.hp>0&&u.animationOverride?.until>match.frame?u.animationOverride:null;
+      const animationToken=override?override.begin+":"+override.sequence:null;
+      if(override){
+        obj.instance.sequence(new RegExp("\\b"+override.sequence+"\\b","i"));obj.instance.effectOneShot=true;
+        if(obj.animationToken!==animationToken)obj.instance.elapsed=Math.max(0,(match.frame-override.begin)*50);
+      }else{
+        obj.instance.effectOneShot=false;obj.instance.sequence(animations[u.action]??animations.stand);
+        if(obj.animationToken!==null&&obj.animationToken!==undefined||obj.actionAt!==u.actionAt&&["attack","spell"].includes(u.action))obj.instance.elapsed=0;
+      }
+      obj.animationToken=animationToken;
       obj.actionAt = u.actionAt;
       if (own && !world.hero) {
         world.hero = obj;
@@ -319,10 +356,13 @@ export class Battlefield {
       )
         continue;
       obj.instance.updateAnimation(elapsed);
-      world.modelSounds?.sample(obj.instance,"unit:"+this.match.round+":"+obj.unit.id+":"+obj.unit.actionAt);
+      world.modelSounds?.sample(obj.instance,"unit:"+this.match.round+":"+obj.unit.id+":"+(obj.animationToken??obj.unit.actionAt));
     }
     for(const [id,obj]of this.static)if(obj.instance.nativeBuilding&&obj.instance.visible)world.modelSounds?.sample(obj.instance,"building:"+this.match.round+":"+id+":"+obj.unit.actionAt);
     this.visuals.animate(elapsed);
+    for(const item of this.treeEffects.values()){
+      item.mesh.updateAnimation(elapsed,this.world.camera);world.modelSounds?.sample(item.mesh,item.soundToken,item.recovered);item.recovered=false;
+    }
     for(const object of this.ground.values())object.instance.updateAnimation(elapsed);
     if (world.selected?.unit) world.setSelected(world.selected);
     this.drawBars();

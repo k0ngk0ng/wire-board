@@ -1,4 +1,5 @@
 import {fixed}from "./navigation.mjs";
+import {directSightTo}from "./detection.mjs";
 
 const octants=[[1,0,0,1],[0,1,1,0],[0,-1,1,0],[-1,0,0,1],[-1,0,0,-1],[0,-1,-1,0],[0,1,-1,0],[1,0,0,-1]];
 const compare=(a,b,c,d)=>a*d-c*b;
@@ -30,7 +31,7 @@ export class DotaVision {
   this.data=data;this.columns=(data.cornerWidth-1)*2;this.rows=(data.cornerHeight-1)*2;this.origin=data.origin;
   const count=this.columns*this.rows;
   const cached=maps.get(data);
-  this.ground=cached?.ground??new Int16Array(count);this.blockers=cached?.blockers??new Int16Array(count);
+  this.ground=cached?.ground??new Int16Array(count);this.blockers=cached?.blockers??new Int16Array(count);this.baseBlockers=this.blockers;
   this.visible=[new Uint8Array(count),new Uint8Array(count)];this.explored=[new Uint8Array(count),new Uint8Array(count)];
   if(cached){this.initial=cached.initial;this.reset();}
   else{
@@ -41,6 +42,7 @@ export class DotaVision {
  }
 
  reset(){
+  this.blockers=this.baseBlockers;
   this.updated=-1;
   this.cached=null;
   for(const values of [...this.visible,...this.explored])values.fill(0);
@@ -117,6 +119,9 @@ export class DotaVision {
   for(const source of match.units.values()){
    if(source.team<0||source.team>1||source.hp<=0)continue;
    this.reveal(this.visible[source.team],source,match.sight(source),match.blueprint(source).movementType==="fly",this.explored[source.team]);
+   for(const team of [0,1])if(directSightTo(match,team,source)){
+    const index=this.index(source.x,source.y);if(index>=0){this.visible[team][index]=1;this.explored[team][index]=1;}
+   }
   }
   for(const reveal of match.reveals)if(reveal.until>match.frame&&(reveal.from??0)<=match.frame)this.reveal(this.visible[reveal.team],reveal,reveal.radius,reveal.fly??true,this.explored[reveal.team]);
  }

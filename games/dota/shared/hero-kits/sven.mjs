@@ -2,6 +2,7 @@ import {distance,fixed}from "../navigation.mjs";
 import {ticks}from "../simulation-units.mjs";
 import {launchSpellProjectile}from "../spell-projectiles.mjs";
 import {applyStun}from "../status.mjs";
+import {isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 
 export const svenKit={
  target(slot){return slot===0?"unit":slot===1?"passive":"none";},
@@ -14,12 +15,12 @@ export const svenKit={
   }else if(order.arg===3){
    source.strengthUntil=match.frame+ticks(rank.durationMs);source.strengthBonus=Math.round(rank.damageBonusBasisPoints/100);
   }else if(order.arg===0){
-   launchSpellProjectile(match,source,order,rank,{homing:true,stepMs:35,impactSteps:2});
+   launchSpellProjectile(match,source,order,rank,{homing:true,stepMs:35,impactSteps:2,blocked:captureSpellBlock(match,source,match.units.get(order.target),order.arg)});
   }
  },
  onImpact(match,source,target,hit,rank){
   for(const victim of match.units.values()){
-   if(victim.team===source.team||victim.hp<=0||victim.kind==="structure"||distance(victim,target)>rank.aoe)continue;
+   if(hit.blocked||victim.team===source.team||victim.hp<=0||victim.kind==="structure"||isMagicImmune(match,victim)||distance(victim,target)>rank.aoe)continue;
    if(rank.stunMs)applyStun(match,victim,rank.stunMs,match.data.abilities.A190.stunBuff);
    match.damage(source,victim,hit.amount,"magic");
   }

@@ -7,6 +7,8 @@ export class DotaSound {
     this.last = new Map();
     this.played = 0;
     this.voices = new Set();
+    this.recent=[];
+    this.variants=new Map();
     const button = root.querySelector('[data-command="sound"]');
     const label = () => {
       button.textContent = this.muted ? "静音" : "声音";
@@ -24,20 +26,8 @@ export class DotaSound {
 
   async prepare(assets, manifest) {
     if (!manifest) return;
-    if(this.platform){
-      for(const [key,paths]of Object.entries(manifest)){
-        const body=assets.bytes.get(paths[0]);
-        if(!body)continue;
-        const bytes=new Uint8Array(body),parts=[];
-        for(let offset=0;offset<bytes.length;offset+=32768)parts.push(String.fromCharCode(...bytes.subarray(offset,offset+32768)));
-        const source="data:audio/wav;base64,"+btoa(parts.join(""));
-        this.clips.set(key,source);
-        this.platform.send("sound-register",{key,source});
-      }
-      return;
-    }
-    if(!globalThis.AudioContext)return;
-    try {
+    if(!this.platform){
+      if(!globalThis.AudioContext)return;
       this.context = new AudioContext();
       this.gain = this.context.createGain();
       this.gain.gain.value = this.muted ? 0 : 0.6;
@@ -48,19 +38,24 @@ export class DotaSound {
       this.root.addEventListener("keydown", () => this.unlock(), {
         capture: true,
       });
-      await Promise.all(
-        Object.entries(manifest).map(async ([key, paths]) => {
-          const bytes = assets.bytes.get(paths[0]);
-          if (bytes)
-            this.clips.set(
-              key,
-              await this.context.decodeAudioData(bytes.slice(0)),
-            );
-        }),
-      );
-    } catch {
-      return;
     }
+    const paths=[...new Set(Object.values(manifest).flat())],decoded=new Map();let cursor=0;
+    const prepare=async()=>{
+      while(cursor<paths.length){
+        const path=paths[cursor++],body=assets.bytes.get(path);
+        if(!body)throw Error("缺少原版声音 "+path);
+        const clip={path,key:assets.manifest.assets[path].sha256};
+        if(this.platform){
+          const bytes=new Uint8Array(body),parts=[];
+          for(let offset=0;offset<bytes.length;offset+=32768)parts.push(String.fromCharCode(...bytes.subarray(offset,offset+32768)));
+          clip.source="data:audio/wav;base64,"+btoa(parts.join(""));
+          if(!await this.platform.prepareSound(clip.key,clip.source))throw Error("无法准备原版声音 "+path);
+        }else clip.buffer=await this.context.decodeAudioData(body.slice(0));
+        decoded.set(path,clip);
+      }
+    };
+    await Promise.all(Array.from({length:4},prepare));
+    for(const [key,values]of Object.entries(manifest))this.clips.set(key,values.map(path=>decoded.get(path)));
   }
 
   unlock() {
@@ -74,30 +69,49 @@ export class DotaSound {
     }
   }
 
-  play(key) {
-    if(this.platform){if(this.clips.has(key))this.platform.send("sound",{key,sequence:++this.played});return;}
-    const clip = this.clips.get(key);
+  event(event,match,actor,world){
+    if(event.kind!=="skillSound")return;
+    if(event.audienceActor!==undefined&&event.audienceActor!==actor)return;
+    const source=match.units.get(event.source),definition=match.data.explicitSounds?.[event.key]?.source;
+    if(!source||!event.global&&!match.visibleTo(actor,source))return;
+    const [x,y]=world.cameraTarget;
+    const spatial=event.global?undefined:{source:{x:source.x/256,y:source.y/256,z:world.height(source.x/256,source.y/256)},listener:{x,y,z:world.height(x,y),yaw:0},volume:(definition?.volume??100)/100,maxDistance:2400};
+    this.play(event.key,spatial);
+  }
+
+  play(key,spatial) {
+    const clips = this.clips.get(key);
+    if(!clips?.length||this.muted||document.hidden)return;
+    const now=Math.round(performance.now()),previous=this.last.get(key);
+    if(previous!==undefined&&/(?:Select|Move)$/.test(key)&&now-previous<300)return;
+    const index=(this.variants.get(key)??0)%clips.length,clip=clips[index];
+    if(this.platform){
+      this.last.set(key,now);this.variants.set(key,index+1);
+      this.platform.send("sound",{key:clip.key,sequence:++this.played,spatial});this.record(key,clip,spatial);return;
+    }
     if (
-      !clip ||
-      this.muted ||
       this.context.state !== "running" ||
-      document.hidden ||
-      this.voices.size >= 10
+      this.voices.size >= 32
     )
       return;
-    const time = this.context.currentTime,
-      previous = this.last.get(key);
-    if (previous !== undefined && time - previous < 0.3) return;
-    this.last.set(key, time);
+    this.last.set(key,now);this.variants.set(key,index+1);
     const voice = this.context.createBufferSource();
-    voice.buffer = clip;
-    voice.connect(this.gain);
+    voice.buffer = clip.buffer;
+    const gain=this.context.createGain(),panner=this.context.createStereoPanner();let volume=spatial?.volume??1;
+    if(spatial){
+      const dx=spatial.source.x-spatial.listener.x,dy=spatial.source.y-spatial.listener.y,distance=Math.hypot(dx,dy);
+      volume*=Math.max(0,1-distance/spatial.maxDistance);panner.pan.value=Math.max(-1,Math.min(1,dx/spatial.maxDistance));
+    }
+    gain.gain.value=volume;voice.connect(gain);gain.connect(panner);panner.connect(this.gain);
     this.voices.add(voice);
     voice.onended = () => {
       this.voices.delete(voice);
-      voice.disconnect();
+      voice.disconnect();gain.disconnect();panner.disconnect();
     };
     voice.start();
     this.played++;
+    this.record(key,clip,spatial);
   }
+
+  record(key,clip,spatial){this.recent.push({key,path:clip.path,spatial:Boolean(spatial),sequence:this.played});if(this.recent.length>64)this.recent.shift();}
 }

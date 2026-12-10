@@ -42,6 +42,7 @@ native TriggerAddCondition takes trigger value, boolexpr condition returns trigg
 native TriggerAddAction takes trigger value, code action returns triggeraction
 native TriggerRegisterTimerEvent takes trigger value, real timeout, boolean periodic returns event
 native TriggerEvaluate takes trigger value returns boolean
+native GetTriggerEvalCount takes trigger value returns integer
 native TriggerExecute takes trigger value returns nothing
 native GetTriggeringTrigger takes nothing returns trigger
 native GetHandleId takes handle value returns integer
@@ -58,6 +59,8 @@ integer array WBValues
 unit WBHero=null
 timer WBTimer=null
 trigger WBTrigger=null
+integer WBEvalObserved=-1
+boolean WBAccept=true
 endglobals
 function WBIntegerDivision takes nothing returns integer
 return -115/16
@@ -118,7 +121,8 @@ return TimerGetElapsed(WBTimer)
 endfunction
 function WBCondition takes nothing returns boolean
 call WBRecord(7)
-return true
+set WBEvalObserved=GetTriggerEvalCount(GetTriggeringTrigger())
+return WBAccept
 endfunction
 function WBAction takes nothing returns nothing
 call WBRecord(8)
@@ -129,6 +133,14 @@ set WBTrigger=CreateTrigger()
 call TriggerAddCondition(WBTrigger,Condition(function WBCondition))
 call TriggerAddAction(WBTrigger,function WBAction)
 call TriggerRegisterTimerEvent(WBTrigger,.2,false)
+endfunction
+function WBExplicitEvaluate takes nothing returns integer
+call TriggerEvaluate(WBTrigger)
+return GetTriggerEvalCount(WBTrigger)
+endfunction
+function WBExplicitExecute takes nothing returns integer
+call TriggerExecute(WBTrigger)
+return GetTriggerEvalCount(WBTrigger)
 endfunction
 function WBChild takes nothing returns nothing
 local integer value=2

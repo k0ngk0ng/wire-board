@@ -1,6 +1,6 @@
 import {fixed}from "./navigation.mjs";
 import {ticks}from "./simulation-units.mjs";
-import {heroKit}from "./hero-kits/registry.mjs";
+import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
 
 export function castSpell(match,source,order){
  const slot=order.arg,target=match.units.get(order.target),allowed=match.canCast(source,slot,target);
@@ -10,6 +10,7 @@ export function castSpell(match,source,order){
  source.mana-=(rank.mana??0)*100;source.cooldowns[slot]=match.frame+ticks(rank.cooldownMs??0);
  source.action=ability.animation??"spell";source.actionAt=match.frame;source.castSkill=slot;
  match.emit("cast",{source:source.id,target:target?.id??0,skill:slot,x:order.x,y:order.y});
+ broadcastHeroKits(match,"onSpellEffect",source,{ability:ability.id,slot,target:target?.id??0,kind:"hero"});
  heroKit(source.key)?.onCast?.(match,source,order,rank);
 }
 

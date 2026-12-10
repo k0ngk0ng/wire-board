@@ -82,6 +82,7 @@ async function start() {
   world.battle = field;
   const sound = new DotaSound(root);
   await sound.prepare(assets, combat.sounds);
+  world.sound=sound;
   world.modelSounds=new ModelSoundEvents(combat.modelSounds,key=>sound.play(key));
   await field.prepare();
   const feedback = root.querySelector(".dota-feedback");
@@ -170,7 +171,7 @@ async function start() {
         return;
       }
       intent = {
-        type: targetMode === "point" ? "groundCast" : "cast",
+        type: targetMode === "point" ? "groundCast" : targetMode==="unit-or-point"?"mixedCast":"cast",
         arg: slot,
       };
       notify(
@@ -231,7 +232,7 @@ async function start() {
             event.kind === "attackImpact" ||
             event.kind === "shrapnelPulse" ||
             event.kind === "item"
-            || event.kind === "skillEffect"
+            || event.kind === "skillEffect" || event.kind === "skillSound"
           ) {
             field.effect(event, authority);
           }
@@ -240,6 +241,8 @@ async function start() {
           if (event.kind === "respawn" && event.source === own()?.id) focus();
           if(event.kind==="miss"&&authority.units.get(event.source)&&authority.visibleTo(Math.max(0,stream.actor),authority.units.get(event.source)))misses.event(event,authority);
           if(event.kind==="skillText"&&authority.units.get(event.target)&&authority.visibleTo(Math.max(0,stream.actor),authority.units.get(event.target)))misses.event(event,authority);
+          if(event.kind==="interfaceError")misses.event(event,authority);
+          if(event.floatingText)misses.event(event,authority);
           seenEvents = event.n;
         }
       hud.update(state, stream.actor, world.selected, menu, controls);
@@ -269,8 +272,8 @@ async function start() {
       const hero = own();
       if (!hero || hero.hp <= 0) return;
       if(right && intent){controls.back();return;}
-      const type = intent?.type,
-        slot = intent?.arg;
+      const slot = intent?.arg;
+      const type=intent?.type==="mixedCast"?(obj?.unit?"cast":"groundCast"):intent?.type;
       const coords = {
         x: Math.max(-8192, Math.min(8191, Math.round(point.x))),
         y: Math.max(-8192, Math.min(8191, Math.round(point.y))),

@@ -172,7 +172,8 @@ export class NativeModels {
       const groupOffset = baseCount + virtualGroups.length;
       virtualGroups.push(...groups);
       for (let index = 0; index < geoset.vertexGroups.length; index++) {
-        indices[index * 4] = groupOffset + geoset.vertexGroups[index];
+        const group=geoset.vertexGroups[index]<groups.length?geoset.vertexGroups[index]:0;
+        indices[index * 4] = groups.length?groupOffset+group:0;
         weights[index * 4] = 1;
       }
       geometry.setAttribute("skinIndex", new THREE.BufferAttribute(indices, 4));
@@ -417,7 +418,7 @@ export class NativeInstance extends THREE.Group {
 
   sequence(pattern) {
     const index = this.source.model.sequences.findIndex((item) =>
-      pattern.test(item.name) && this.alternate === /\balternate\b/i.test(item.name),
+      pattern.test(item.name.replace(/\balternate\b\s*/ig,"").trim()) && this.alternate === /\balternate\b/i.test(item.name),
     );
     if (index >= 0 && index !== this.sequenceIndex) {
       this.sequenceIndex = index;

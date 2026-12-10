@@ -16,8 +16,11 @@ def build_model_sounds(combat):
             lookup = lookups.get(event)
             if not lookup or lookup.get('SoundLabel') in [None, '', '_']:
                 continue
-            definition = definitions[lookup['SoundLabel']]
             key = 'model:' + event
+            definition = definitions.get(lookup['SoundLabel'])
+            if definition is None:
+                events.setdefault(event, {'key': key, 'models': [], 'lookup': lookup, 'definition': None, 'source': [lookup_path, sounds_path], 'missingFiles': [], 'available': False, 'missingDefinition': True})['models'].append(model)
+                continue
             if event not in events:
                 declared = [definition['DirectoryBase'].rstrip('\\') + '\\' + name for name in definition['FileNames'].split(',') if name and name != '_']
                 paths = [combat.resource(path) for path in declared if combat.store.contains(path)]

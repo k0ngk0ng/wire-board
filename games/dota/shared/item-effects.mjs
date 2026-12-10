@@ -1,6 +1,7 @@
 import {distance,fixed}from "./navigation.mjs";
 import {ticks,worldPoint,baseUnit}from "./combat-rules.mjs";
 import {applyStun}from "./status.mjs";
+import {broadcastHeroKits}from "./hero-kits/registry.mjs";
 
 export function itemTarget(match,hero,active,order){
  const target=order.target?match.units.get(order.target):null;
@@ -52,7 +53,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
  }
  const entry=hero.inventory[slot];if(!entry)return false;
  const item=match.data.itemCatalog[entry.id],active=item.active;
- if(!active||active.automatic||hero.stunUntil>match.frame)return false;
+ if(!active||active.automatic||hero.stunUntil>match.frame||match.isSleeping(hero)||match.tauntTarget(hero,order))return false;
  const targeting=itemTarget(match,hero,active,order);
  if(!targeting.valid)return false;
  if(hero.mana<(active.manaCostHundredths??0)||(hero.itemCooldowns[item.cooldownGroup]??0)>now)return false;
@@ -62,11 +63,12 @@ export function inventoryOrder(match,hero,order,immediate=false){
   match.clearOrder(hero);hero.order={type:"useItem",itemId:entry.id,input:{...order}};
   match.chase(hero,aim,range);return true;
  }
- const result=match.itemRules.use(hero,slot,{nowMs:now,targetId:order.target?target.id:null,point,validTarget:true});
+ const result=match.itemRules.use(hero,slot,{nowMs:now,targetId:order.target?target.id:null,point,validTarget:true,beforeUse:()=>broadcastHeroKits(match,"onSpellStart",hero,{ability:item.abilities?.[0]??"",slot,itemId:entry.id,target:target.id,kind:"item"})});
  if(!result.ok){hero.itemError=result.reason;return false;}
  match.clearOrder(hero);match.syncInventory(hero);
  for(const event of result.events){
   hero.mana-=event.effect?.manaCostHundredths??0;
+  if(event.type==="item-use")broadcastHeroKits(match,"onSpellEffect",hero,{ability:item.abilities?.[0]??"",slot,itemId:entry.id,target:target.id,kind:"item"});
   applyItemEffect(match,hero,target,event.effect,event.point,entry.id);
   match.emit("item",{source:hero.id,target:target.id,paths:event.effect?.effects??[],...event});
  }

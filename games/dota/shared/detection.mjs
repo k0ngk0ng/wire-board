@@ -12,7 +12,7 @@ export function isInvisible(match,unit){
 
 export function detectedTo(match,team,target){
  if(target.team===team)return true;
- if((target.skillState?.trueSightReveals??[]).some(effect=>effect.team===team&&effect.until>match.frame))return true;
+ if((target.skillState?.trueSightReveals??[]).some(effect=>effect.team===team&&(effect.from??0)<=match.frame&&effect.until>match.frame))return true;
  for(const reveal of match.reveals){
   if(reveal.team!==team||reveal.until<=match.frame||(reveal.from??0)>match.frame||!reveal.trueSightRadius)continue;
   if(within(reveal,target,reveal.trueSightRadius))return true;
@@ -23,4 +23,8 @@ export function detectedTo(match,team,target){
   if(radius>0&&within(source,target,radius))return true;
  }
  return false;
+}
+
+export function directSightTo(match,team,target){
+ return Boolean(target.hp>0&&(target.skillState?.directSightReveals??[]).some(effect=>effect.team===team&&(effect.from??0)<=match.frame&&effect.until>match.frame));
 }

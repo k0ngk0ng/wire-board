@@ -225,6 +225,7 @@ export class ItemRules {
     if (mana && (!Number.isSafeInteger(hero.mana) || hero.mana < mana)) {
       return failure("insufficient-mana");
     }
+    context.beforeUse?.();
     const effect = copy(active);
     if (active.consumeAllCharges) {
       effect.hpHundredths = active.hpHundredthsPerCharge * entry.charges;

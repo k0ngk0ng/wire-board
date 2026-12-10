@@ -30,7 +30,7 @@ def build_lich(combat):
     for suffix, destination in [('Func', combat.ability_func), ('Strings', combat.ability_strings)]:
         for ident, row in string_sections(combat.read('Units\\CommonAbility' + suffix + '.txt')).items():
             destination.setdefault(ident, row)
-    names = ['SA4', 'SB4', 'SE4', 'SF4', 'SG4', 'SJ4', 'SL4', 'SM4', 'SN4', 'SX4', 'SY4', 'SH4', 'SV4', 'SW4', 'C81', 'CI1', 'CU1', 'DO1', 'ALO', 'AKO', 'SQI', 'B81', 'RWI', 'RXI', 'RYI', 'ED1', 'EF1', 'EH1', 'F9O', 'main', 'NNI', 'IC1']
+    names = ['SA4', 'SB4', 'SE4', 'SF4', 'SG4', 'SJ4', 'SL4', 'SM4', 'SN4', 'SX4', 'SY4', 'SH4', 'SV4', 'SW4', 'C81', 'CI1', 'CU1', 'DO1', 'ALO', 'AKO', 'SQI', 'B81', 'RWI', 'RXI', 'RYI', 'ED1', 'EF1', 'EH1', 'F9O', 'main', 'NNI', 'IC1', 'RKI']
     bodies = {name: combat.function(name) for name in names}
     skill_ids = ['A07F', 'A08R', 'A053', 'A05T']
     abilities = {ident: combat.ability(ident) for ident in skill_ids}
@@ -44,7 +44,7 @@ def build_lich(combat):
     cold = buff_data(combat, row['BuffID1'])
     cold_move = integer(combat.misc['FrostMoveSpeedDecrease'], 10000)
     cold_attack = integer(combat.misc['FrostAttackSpeedDecrease'], 10000)
-    nova.update({'coldBuff': cold, 'effect': {'model': combat.resource(combat.ability_func['A07F']['Effectart']), 'attachment': 'origin'}, 'magicImmuneBuffs': raw_ids(bodies['NNI'], r'GetUnitAbilityLevel\(u,(\d+)\)')})
+    nova.update({'coldBuff': cold, 'effect': {'model': combat.resource(combat.ability_func['A07F']['Effectart']), 'attachment': 'origin'}, 'magicImmuneBuffs': raw_ids(bodies['RKI'], r'GetUnitAbilityLevel\(u,(\d+)\)')})
     for level in nova['levels']:
         rank = str(level['rank'])
         level.update({'targetDamage': integer(row['DataB' + rank]), 'novaDamage': integer(row['DataA' + rank]), 'moveSlowBasisPoints': cold_move, 'attackSlowBasisPoints': cold_attack, 'damageType': 'magic'})

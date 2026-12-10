@@ -1,0 +1,25 @@
+import {fixed}from "./navigation.mjs";
+import {ticks}from "./simulation-units.mjs";
+
+const minimum=-8192*fixed,maximum=8192*fixed-1;
+
+export function transport(match,unit,x,y,options={}){
+ if(!unit||!Number.isSafeInteger(x)||!Number.isSafeInteger(y))return false;
+ x=Math.max(minimum,Math.min(maximum,x));y=Math.max(minimum,Math.min(maximum,y));
+ if(options.pathing!==false&&!unit.pathingDisabled&&!match.nav.walkable(x/fixed,y/fixed)){
+  const column=Math.floor((x/fixed+8192)/32),row=Math.floor((y/fixed+8192)/32);let found=false;
+  for(let radius=1;radius<=12&&!found;radius++)for(let dy=-radius;dy<=radius&&!found;dy++)for(let dx=-radius;dx<=radius;dx++){
+   const px=(column+dx)*32-8176,py=(row+dy)*32-8176;
+   if(match.nav.walkable(px,py)){x=px*fixed;y=py*fixed;found=true;break;}
+  }
+  if(!found)return false;
+ }
+ match.clearOrder(unit);unit.x=x;unit.y=y;unit.nextPath=match.frame;
+ match.emit("transport",{source:unit.id,x,y,profile:"nearest-original-grid-cell",pathing:options.pathing!==false&&!unit.pathingDisabled});return true;
+}
+
+export function reveal(match,source,point,radius,durationMs,options={}){
+ if(!source||![0,1].includes(source.team)||![point?.x,point?.y,radius,durationMs].every(Number.isSafeInteger)||radius<0||durationMs<0)return null;
+ const record={source:source.id,team:source.team,x:point.x,y:point.y,radius,from:match.frame,until:match.frame+ticks(durationMs),trueSightRadius:options.trueSightRadius??0,fly:options.fly??true,ability:options.ability};
+ match.reveals.push(record);match.vision.updated=-1;return record;
+}

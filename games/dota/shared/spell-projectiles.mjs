@@ -7,6 +7,7 @@ export function launchSpellProjectile(match,source,order,rank,options={}){
  const ability=match.data.abilities[match.data.heroes[source.key].abilities[order.arg]];
  const speed=options.speed??ability.projectileSpeed??match.data.heroes[source.key].spell?.projectileSpeed??0;
  const shot={kind:"spell",source:source.id,target:target.id,skill:order.arg,rank:source.skills[order.arg],amount:options.amount??rank.damageHundredths??(rank.damage??0)*100,x:source.x,y:source.y,begin:match.frame,at:match.frame+Math.max(1,ticks(speed?distance(source,target)*1000/speed:0)),homing:options.homing??false,travelMs:0,speed,stepMs:options.stepMs??50,impactSteps:options.impactSteps??1};
+ if(options.blocked)shot.blocked=true;
  if(speed===0)match.impact(shot);else match.effects.push(shot);
  return shot;
 }

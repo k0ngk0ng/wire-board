@@ -20,12 +20,27 @@ export function slowedSpeed(speed,modifiers){
  return Math.min(522,Math.max(100,speed));
 }
 
+export function speedModifiers(unit,frame){
+ const groups=new Map();
+ for(const bonus of unit.skillState?.speedBonuses??[]){
+  if(bonus.until<=frame)continue;
+  const group=bonus.stackGroup??bonus.buff??bonus.ability,previous=groups.get(group)??{move:0,attack:0};
+  groups.set(group,{move:Math.max(previous.move,bonus.moveBasisPoints??0),attack:Math.max(previous.attack,bonus.attackBasisPoints??0)});
+ }
+ let move=0,attack=0;for(const bonus of groups.values()){move+=bonus.move;attack+=bonus.attack;}
+ return {move,attack};
+}
+
 export function skillArmor(unit,frame){
  return skillBonus(unit,frame,"armorBonuses","armorHundredths");
 }
 
 export function skillAttackBonus(unit,frame){
  return skillBonus(unit,frame,"attackBonuses","damageHundredths");
+}
+
+export function skillAttackPercentBonus(unit,frame){
+ return skillBonus(unit,frame,"attackPercentBonuses","damageBasisPoints");
 }
 
 function skillBonus(unit,frame,collection,field){

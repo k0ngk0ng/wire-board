@@ -2,8 +2,16 @@ export class MissFeedback{
  constructor(root,world,definition){this.root=root;this.world=world;this.definition=definition;this.tags=[];}
 
  event(event,match){
-  const unit=match.units?.get(event.target??event.source);
-  const data=event.kind==="skillText"?{...event,color:[Math.floor(255*(100-Math.min(100,event.colorPercent[3]))/100),...event.colorPercent.slice(0,3).map(value=>Math.floor(255*Math.max(0,Math.min(100,value))/100))],heightOffset:0}:this.definition;
+  if(event.audienceActor!==undefined&&event.audienceActor!==this.world.battle.actor)return;
+  if(event.kind==="interfaceError"){
+   for(const tag of this.tags)if(tag.interfaceError)tag.element.remove();this.tags=this.tags.filter(tag=>!tag.interfaceError);
+   const previous=this.root.querySelector(".dota-feedback");if(previous)previous.textContent="";
+   const element=document.createElement("span");element.className="dota-feedback";element.textContent=event.text;element.style.color="rgb("+event.color.slice(1).join(",")+")";this.root.append(element);
+   this.tags.push({element,data:event,frame:event.frame,round:match.round,interfaceError:true});return;
+  }
+  const unit=match.units?.get(event.textTarget??event.target??event.source),native=event.floatingText;
+  if(native?.visibility==="source-visible-to-local-or-observer"&&!this.world.battle.observer&&(!unit||!match.visibleTo(this.world.battle.actor,unit)))return;
+  const data=native?{lifetimeMs:native.lifetimeMs,fadeStartMs:native.fadeMs,color:[native.colorRgba[3],...native.colorRgba.slice(0,3)],heightOffset:native.height,heightThousandths:native.fontSizeMillionths/1000,velocityThousandths:native.velocityMillionths.map(value=>value/1000)}:event.kind==="skillText"?{...event,color:[Math.floor(255*(100-Math.min(100,event.colorPercent[3]))/100),...event.colorPercent.slice(0,3).map(value=>Math.floor(255*Math.max(0,Math.min(100,value))/100))],heightOffset:0}:this.definition;
   const element=document.createElement("span"),color=data.color;
   element.className="dota-miss-text";element.textContent=event.text??data.label;
   element.style.color="rgb("+color.slice(1).join(",")+")";
@@ -18,6 +26,7 @@ export class MissFeedback{
    const data=tag.data;
    const age=Math.max(0,(match.frame-tag.frame)*50);
    if(tag.round!==match.round||age>=data.lifetimeMs){tag.element.remove();return false;}
+   if(tag.interfaceError){tag.element.style.opacity="1";return true;}
    const position=this.world.project(tag,data.heightOffset),seconds=age/1000;
    const x=position[0]+data.velocityThousandths[0]*this.world.canvas.clientWidth*seconds/1000;
    const y=position[1]-data.velocityThousandths[1]*height*seconds/1000;

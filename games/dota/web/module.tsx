@@ -2,5 +2,5 @@ import {defineGame}from "../../../web/src/game-api/module";
 import catalog from "./catalog";
 import {Board}from "./board";
 import {deliveryResources}from "./delivery";
-function Rules(){return <div><p>选择英雄后双方开始出兵。通过击杀单位、补刀和推塔获取经验及金钱，在泉水商人处购买装备并自动合成。</p><p>先摧毁同路外塔与高地塔，再拆两座基地塔，最终摧毁敌方遗迹获胜。可在平台添加电脑或开启托管。</p><p>右键行走或攻击，A 选择攻击目标，S 停止，H 原地不动，P 巡逻，O 学习技能。点击技能图标或使用原版快捷键，再选有效目标。手机轻点下令、单指拖动、双指缩放。</p></div>;}
+function Rules(){return <div><p>选择英雄后双方开始出兵。通过击杀单位、补刀和推塔获取经验及金钱，在泉水商人处购买装备并自动合成。</p><p>先摧毁同路外塔与高地塔，再拆两座基地塔，最终摧毁敌方遗迹获胜。可在平台添加电脑或开启托管。</p><p>右键行走或攻击，A 选择攻击目标，S 停止，H 原地不动，P 巡逻，O 学习技能。点击已学习的技能图标或使用原版快捷键，再选有效目标；Esc 取消目标选择。手机轻点下令、单指拖动、双指缩放。</p><p>眩晕期间无法行动，受到嘲讽时会追打施法者。低地远程攻击高地可能落空；失去视野后，已探索的区域显示迷雾。</p></div>;}
 export default defineGame({...catalog,Board,Rules,resources:()=>[],residentResources:(room)=>deliveryResources(room.id+":"+room.matchId),assetLoading:"board",asyncBoard:true,fullscreenToolbarOverlay:true});

@@ -11,6 +11,7 @@ export class DotaWorld {
     this.sceneData = sceneData;
     this.objects = [];
     this.decorations = [];
+    this.doodads=new Map();
     this.errors = [];
     this.cameraTarget = [-7000, 6500];
     this.distance = 1650;
@@ -76,7 +77,7 @@ export class DotaWorld {
       this.objects.push({ ...unit, sourceId:unit.id, instance });
     }
     const definitions = this.sceneData.doodadTypes;
-    for (const item of this.terrain.doodads.doodads) {
+    for (const [index,item] of this.terrain.doodads.doodads.entries()) {
       const definition = definitions[item.id];
       if (!definition?.file || item.life === 0) continue;
       const base = definition.file.replace(/\.(mdl|mdx)$/i, "");
@@ -96,6 +97,7 @@ export class DotaWorld {
       instance.rotation.z = item.angle;
       instance.scale.fromArray(item.scale);
       this.decorations.push(instance);
+      this.doodads.set(index,{instance,model:path,overrides,type:item.id});
     }
     this.taverns = this.objects.filter((item) =>
       Object.hasOwn(this.sceneData.taverns, item.type),
@@ -254,7 +256,8 @@ export class DotaWorld {
     let path = object.model.replace(/\.mdx$/i, "_Portrait.mdx");
     if (!this.assets.bytes.has(resourcePath(path))) path = object.model;
     const team = object.color ?? object.team;
-    const key = resourcePath(path) + ":" + team;
+    const alternate=object.unit?.kind==="hero"&&object.instance.alternate;
+    const key = resourcePath(path) + ":" + team+":"+Boolean(alternate);
     if (this.portraitKey !== key) {
       if (this.portrait) {
         this.portraitScene.remove(this.portrait);
@@ -265,6 +268,7 @@ export class DotaWorld {
       this.portrait = this.models.create(path, team);
       this.portraitKey = key;
       if (!this.portrait) return;
+      this.portrait.alternate=Boolean(alternate);
       this.portrait.sequence(/^portrait\b/i);
       this.portraitScene.add(this.portrait);
     }

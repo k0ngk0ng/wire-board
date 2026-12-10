@@ -108,6 +108,8 @@ try:
     ev('''(()=>{window.dotaBrowserPolicy=[];const watch=d=>d.addEventListener("securitypolicyviolation",e=>window.dotaBrowserPolicy.push({document:e.documentURI,blocked:e.blockedURI,directive:e.effectiveDirective,policy:e.originalPolicy,source:e.sourceFile,line:e.lineNumber}));watch(document);const f=document.querySelector('iframe[title="DotA 战场"]');watch(f.contentDocument);f.addEventListener("load",()=>watch(f.contentDocument));return true})()''')
     game_wait('w.document.querySelector("main")?.dataset.dotaReady==="true"||w.document.querySelector("main")?.dataset.dotaError==="true"', 60000)
     assert not game('w.document.querySelector("main").dataset.dotaError'), game('w.document.querySelector(".dota-loading").textContent')
+    report['preparedOriginalSounds'] = ev('Number(document.querySelector(\'iframe[title="DotA 战场"]\').dataset.dotaPreparedSounds)')
+    assert report['preparedOriginalSounds'] > 32, report['preparedOriginalSounds']
     game('(()=>{w.dotaBrowserInputs=[];for(const type of ["pointerdown","pointerup","keydown"])w.addEventListener(type,e=>{w.dotaBrowserInputs.push({type,key:e.key,x:e.clientX,y:e.clientY,button:e.button,target:e.target.outerHTML.slice(0,400)});if(w.dotaBrowserInputs.length>40)w.dotaBrowserInputs.shift()},true);return true})()')
     api_wait('fetch("/api/state").then(r=>r.json()).then(s=>!s.room.loading)')
     wait('!document.querySelector(\'[data-game-loading="dota"]\')')

@@ -1,6 +1,6 @@
 import {distance}from "./navigation.mjs";
 import {heroKeys,heroKit}from "./hero-kits/registry.mjs";
-import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus}from "./skill-modifiers.mjs";
+import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
 export {ticks,worldPoint}from "./simulation-units.mjs";
 import {ticks,worldPoint}from "./simulation-units.mjs";
 
@@ -44,14 +44,15 @@ export function heroStats(match, unit) {
   const damage = (bonuses.damage ?? 0)+Math.floor(skillDamage/100);
   const warcry = unit.warcryUntil > match.frame ? unit.warcryArmor : 0;
   const strength = unit.strengthUntil > match.frame ? unit.strengthBonus : 0;
+  const attackPercent=Math.max(0,10000+strength*100+skillAttackPercentBonus(unit,match.frame));
   const armor =
     data.armorBaseHundredths + attributes.AGI * data.armorPerAgilityHundredths;
-  const modifiers=slowModifiers(unit,match.frame);
+  const modifiers=slowModifiers(unit,match.frame),positive=speedModifiers(unit,match.frame);
   const percent = Math.max(
     2000,
-    10000 + attributes.AGI*100 + (bonuses.attackSpeedBasisPoints ?? 0) - modifiers.attack,
+    10000 + attributes.AGI*100 + (bonuses.attackSpeedBasisPoints ?? 0)+positive.attack - modifiers.attack,
   );
-  const speed = slowedSpeed(Math.round((data.moveSpeed+(bonuses.moveSpeed??0))*(warcry?112:100)/100),modifiers);
+  const speed = slowedSpeed(Math.round((data.moveSpeed+(bonuses.moveSpeed??0))*(10000+(warcry?1200:0)+positive.move)/10000),modifiers);
   const stats = {
     ...attributes,
     speed,
@@ -60,9 +61,9 @@ export function heroStats(match, unit) {
       100,
     mana:
       ((data.baseMana??0) + attributes.INT * data.manaPerIntelligence + (bonuses.mana ?? 0)) * 100,
-    min: Math.floor(((base + dice.count) * (100 + strength)) / 100) + damage,
+    min: Math.floor(((base + dice.count) * attackPercent) / 10000) + damage,
     max:
-      Math.floor(((base + dice.count * dice.sides) * (100 + strength)) / 100) +
+      Math.floor(((base + dice.count * dice.sides) * attackPercent) / 10000) +
       damage,
     damageRemainderHundredths:skillDamage-Math.floor(skillDamage/100)*100,
     armor100: armor + ((bonuses.armor ?? 0) + warcry) * 100+skillArmor(unit,match.frame),
@@ -102,6 +103,7 @@ export function baseUnit(id, kind, team, key, xy, hp) {
     key,
     ...worldPoint(...xy),
     hp: Math.round(hp * 100),
+    deathNotified:false,
     maxHp: Math.round(hp * 100),
     mana: 0,
     maxMana: 0,

@@ -2,32 +2,42 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 5,
+  "manualKits": 10,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
-    "url": "http://172.27.0.201:43929/",
-    "ruleVersion": "6.83d-match-7",
-    "heroes": [
-      "sven",
-      "sniper",
-      "skeletonKing",
-      "lich"
-    ],
-    "manifestSha256": "c1f79eb1064cc1c124029241dc69b0d96a97575b76eff8f5c5885ef60ad7c36f",
-    "packs": 22,
-    "coldPackBytes": 32636763
-  },
-  "candidate": {
-    "ruleVersion": "6.83d-match-8",
+    "ruleVersion": "6.83d-match-12",
     "heroes": [
       "sven",
       "sniper",
       "skeletonKing",
       "lich",
-      "luna"
+      "luna",
+      "zeus",
+      "axe",
+      "vengefulSpirit",
+      "lina"
     ],
-    "sourceCombatSha256": "d5177580b6a7955b764641840bd24e812ec33736e83afd3579c7d1732772dee8"
+    "manifestSha256": "341ca249368dee4a80a6856bfc9f9f0af0951e887585dc41b0cfbc12a55df984",
+    "packs": 29,
+    "coldPackBytes": 41769715,
+    "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
+  },
+  "candidate": {
+    "ruleVersion": "6.83d-match-13",
+    "heroes": [
+      "sven",
+      "sniper",
+      "skeletonKing",
+      "lich",
+      "luna",
+      "zeus",
+      "axe",
+      "vengefulSpirit",
+      "lina",
+      "bountyHunter"
+    ],
+    "sourceCombatSha256": "3b9976172ca345c7f64bfb2d7b0ff63f7450329d3915c4237228071ed3cb0964"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -36,7 +46,7 @@
   "evidence": {
     "definitions": {
       "path": ".local/dota/validation/hero-data/definitions.json",
-      "sha256": "a229a48b909db783f1cbe3b78ac7f64dc00868bfef8d475c62c46f3ae46fdfc7",
+      "sha256": "d547feb853ac1d480a8a127aa202e03315f7f6a5b7e2b07742a2172a25ae9803",
       "passed": true,
       "available": true
     },
@@ -102,7 +112,7 @@
     },
     "modelAudio": {
       "path": ".local/dota/validation/hero-kits/audio/bodies.json",
-      "sha256": "b97f1222aa306dea4d20452376c3404a71efdb7e1754b28d8536cdc48e0432c7",
+      "sha256": "c1a129340cb518174816c03fad7fcff36413029b3c50f1bcc04f1b14ad70b5fb",
       "passed": true,
       "available": true
     },
@@ -120,7 +130,7 @@
     },
     "lint": {
       "path": ".local/dota/validation/hero-kits/lint.json",
-      "sha256": "884e7b39f4e61a951f278dab19b724396631e38bfdff36197831383f6887377a",
+      "sha256": "2a6674f4702a9f667a55c539d90fe6270131d7edacaf8e57c9fbe5aaf7a22de1",
       "passed": true,
       "available": true
     },
@@ -132,9 +142,105 @@
     },
     "detection": {
       "path": ".local/dota/validation/hero-kits/detection.json",
-      "sha256": "47883cbd03cdcd03e6be0b8ea4588fc919882770d4ebc9b87e1f7e8bfbfc9c1c",
+      "sha256": "a63a65dfe1a772dd61a87d927249f063aa8da045af0d4c769386d825ad85018c",
       "passed": true,
       "available": true
+    },
+    "zeus": {
+      "path": ".local/dota/validation/zeus/match.json",
+      "available": true,
+      "sha256": "c87807708960e2c0009435a776e914d440bcf1b51f6f241011c31d75b3a4c23d",
+      "passed": true
+    },
+    "zeusBrowser": {
+      "path": ".local/dota/validation/zeus/browser/result.json",
+      "available": true,
+      "sha256": "7af72aef8a74102c4698b286f47acc2ccaa50f1ad99fd654d821244f153a7349",
+      "passed": true
+    },
+    "axe": {
+      "path": ".local/dota/validation/axe/match.json",
+      "available": true,
+      "sha256": "ec1efc39e48547e2bcac0552652d0e16b4d84bb44e824bda21435def2d7cd0b3",
+      "passed": true
+    },
+    "axeBrowser": {
+      "path": ".local/dota/validation/axe/browser/result.json",
+      "available": true,
+      "sha256": "a3aeed0f6f31c362e2361ba19dfa34d533c389bcf1770209a00c5dbd65c792ae",
+      "passed": true
+    },
+    "vengefulSpirit": {
+      "path": ".local/dota/validation/vengeful-spirit/match.json",
+      "available": true,
+      "sha256": "fe26c93ee0a1b139f0bf3b799d2c4e56ae741aa2c30f36c21aa14278d398cfdb",
+      "passed": true
+    },
+    "vengefulSpiritBrowser": {
+      "path": ".local/dota/validation/vengeful-spirit/browser/result.json",
+      "available": true,
+      "sha256": "e2847d7ce0df10671ba7b4b7fabdfeeadd10bb6e83ab821ef6292f0d6fa47896",
+      "passed": true
+    },
+    "lina": {
+      "path": ".local/dota/validation/lina/match.json",
+      "available": true,
+      "sha256": "a302b0146f924c619e3797dd26cf4cda06de564a840078c4a1358254b7c529da",
+      "passed": true
+    },
+    "linaBrowser": {
+      "path": ".local/dota/validation/lina/browser/result.json",
+      "available": true,
+      "sha256": "5f80e221d57c2fa0463a1111feea29c8c190c656da9dcf901b5a942571565567",
+      "passed": true
+    },
+    "bountyHunter": {
+      "path": ".local/dota/validation/bounty-hunter/match.json",
+      "available": true,
+      "sha256": "479f1f111e205e045deec55bef45a4c1f50f29523dd1a8aa3155760a69056dd8",
+      "passed": true
+    },
+    "bountyHunterBrowser": {
+      "path": ".local/dota/validation/bounty-hunter/browser/result.json",
+      "available": true,
+      "sha256": "22fd9b347bcda334ee64b84dc969da318cbee5a9132c774ffd3f28c78de4bd67",
+      "passed": true
+    },
+    "nativeEvents": {
+      "path": ".local/dota/validation/native-events/match.json",
+      "available": true,
+      "sha256": "cc92d26db30331f3c6d9229c27d70510b7779b941d2b3a408ecc7ead250ea751",
+      "passed": true
+    },
+    "destructibles": {
+      "path": ".local/dota/validation/destructibles/match.json",
+      "available": true,
+      "sha256": "6ef2e8b9612694888e7026e8a450ebecf55fa98093a6887dc3238720652588b3",
+      "passed": true
+    },
+    "destructiblesBrowser": {
+      "path": ".local/dota/validation/destructibles/browser/result.json",
+      "available": true,
+      "sha256": "4d28f6930f439245a0459a7a6a417fb1d30b72513f01f17d58d564ec5deea2f4",
+      "passed": true
+    },
+    "platformTouch": {
+      "path": ".local/dota/validation/platform/touch/result.json",
+      "available": true,
+      "sha256": "c4d74af64938be65b62bf9999a05d07009ce4950d4af07e4f890dc8383ab62e6",
+      "passed": true
+    },
+    "platformDesktop": {
+      "path": ".local/dota/validation/platform/browser/result.json",
+      "available": true,
+      "sha256": "5258a32bd623c80af21421821d7d408c1ea3d3be106e6be926a91e6b8eb4bea0",
+      "passed": true
+    },
+    "directExtensions": {
+      "path": ".local/dota/validation/hero-kits/extensions.json",
+      "available": true,
+      "sha256": "c1cda270b33a801d1115d29317bcf92f79c22869d7d9b9831fcb44b71cfc468a",
+      "passed": true
     }
   },
   "nativeCounter": {
@@ -151,11 +257,11 @@
     "initial": 0
   },
   "remaining": [
-    "All 112 source-complete skill kits and original visual/audio behavior",
-    "Autocast, invisibility, true sight and native status interactions",
-    "Original team/seat structure and summoned unit control",
-    "Selected-hero resource preparation and platform sound capacity",
-    "Original runtime calibration of native PRD, bouncing, collision and clocks",
+    "All 112 complete skill kits and original visual/audio acceptance",
+    "Autocast, summons, illusions, full spell-shield/immunity/item interactions",
+    "Original 5-versus-5 team/seat structure and unit control",
+    "Roster-scoped resource preparation and bounded preload cost",
+    "Native runtime calibration of PRD, bouncing, collision, clocks and resurrection death events",
     "Natural full-match acceptance across desktop, phone and tablet"
   ],
   "heroes": [
@@ -512,7 +618,7 @@
     },
     {
       "id": "H004",
-      "key": "H004",
+      "key": "lina",
       "name": "Slayer",
       "abilities": [
         "A01F",
@@ -520,7 +626,7 @@
         "A18X",
         "A01P"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -824,7 +930,7 @@
     },
     {
       "id": "Hmbr",
-      "key": "Hmbr",
+      "key": "zeus",
       "name": "Lord of Olympus",
       "abilities": [
         "A020",
@@ -832,7 +938,7 @@
         "A0N5",
         "A29G"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -876,7 +982,7 @@
     },
     {
       "id": "Hvwd",
-      "key": "Hvwd",
+      "key": "vengefulSpirit",
       "name": "Vengeful Spirit",
       "abilities": [
         "A02A",
@@ -884,7 +990,7 @@
         "ACac",
         "A0IN"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1097,7 +1203,7 @@
     },
     {
       "id": "Naka",
-      "key": "Naka",
+      "key": "bountyHunter",
       "name": "Bounty Hunter",
       "abilities": [
         "A004",
@@ -1105,7 +1211,7 @@
         "A07A",
         "A0B4"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1266,7 +1372,7 @@
     },
     {
       "id": "Opgh",
-      "key": "Opgh",
+      "key": "axe",
       "name": "Axe",
       "abilities": [
         "A0I6",
@@ -1274,7 +1380,7 @@
         "A0C6",
         "A0E2"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

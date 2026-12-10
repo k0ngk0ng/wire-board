@@ -7,6 +7,7 @@ Failure scenarios are defined before the common runtime implementation:
 - A missing or unregistered hero is accepted, changes an existing protocol index, or consumes a rejected input sequence.
 - A valid original `constant function` is rejected by source extraction, loses its keyword/hash, or is replaced with a handwritten constant without recording the original member.
 - A passive ability consumes mana, a unit spell accepts a point order, or a point spell accepts a unit order.
+- A mixed unit/point skill loses its ground order, accepts a unit order without a unit, spends resources on invalid admission, or emits a larger operation packet instead of reusing native unit/point commands.
 - A learn callback runs on a rejected order or at a different frame from the successful rank change.
 - Migrated Sven/Sniper spells, passives, charges, AI, projectile timing, or stun behavior change.
 - A projectile uses a hardcoded speed or forgets its homing step policy after checkpoint restoration.

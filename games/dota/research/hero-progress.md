@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩地址 http://172.27.0.201:43929/ 使用 `6.83d-match-7`，可选 Sven、Sniper、Skeleton King、Lich。Luna 已进入 `6.83d-match-8` 候选，继续补充其他英雄。试玩和候选分开记录，候选源码变化不修改运行中的旧规则。
+现有试玩使用冻结的 `6.83d-match-12`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina。当前源码为 `6.83d-match-13`，另接入 Bounty Hunter，Anti-Mage 继续开发。试玩连接与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -12,14 +12,23 @@
 | Skeleton King | 四级榔头及延迟火伤、近／远程吸血补充、暴击倍率、三级复活、原模型与声音事件、加速整局 | 原生 PRD、光环原生边界与死亡事件顺序 |
 | Lich | 四级 Nova／冰甲／吃兵、双方经验分配、连环霜冻 11 次命中与神杖、原贴图特效和 Mana 飘字、加速整局 | 自动施法、原生目标判定及伤害事件顺序 |
 | Luna | 四级月刃真实物理弹道、英雄光环、自身夜视研究、月蚀与神杖、原 Birth／Death 地面效果、加速整局 | 原生弹跳选取／重访／miss、原昼夜钟还原和部分原生视觉 |
+| Zeus | 闪电链、单位／地面雷击、静电场、全图大招与神杖、原模型 alternate 形态、原闪电贴图和加速整局 | 原生链时序／代理伤害归属、新代理视野生效顺序 |
+| Axe | 四级嘲讽、战斗饥渴、反击螺旋，三级普通／神杖淘汰之刃，原 Spin 动画、A2KD 附着、FC 音效、加速整局 | 原生魔免／护盾／光环细节、PRD 随机分布、原导入模型非法顶点分组的原机解释 |
+| Vengeful Spirit | 四级导弹／恐怖波动、正负基础攻击光环、普通／神杖交换、原紫色 SPLK、砍树和加速整局 | 原生光环覆盖、原生位置碰撞修正、零秒计时器与魔法伤害事件顺序 |
+| Lina | 四级龙破斩／光击阵／炽魂、普通与神杖神灭斩、双手原附着点、原投射物与闪电、加速整局 | 原生 AOsh 扫掠形状、Ablo 跨等级覆盖、原生 AOcl 时序与同类抗性 |
+| Bounty Hunter | 四级投镖／忍术／疾风步、三级追踪、原代理弹跳、目标专属视野、赏金和破隐原飘字、真实 AI 与检查点 | 原生渐隐、护盾消耗、原生重生是否派发死亡事件、原始原生弹道准入 |
 
-骷髅王、巫妖和 Luna 的测试都经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。
+英雄测试经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。基础定义验证另覆盖 112 名英雄的原武器类型，区分近战的未使用声明速度与真正飞行攻击。
+
+树木使用 RJI 的六类原始 ID，保留 3675 个原 DOO 实例及其独立通行／遮挡模板。砍树重组原静态障碍和存活树木的重叠掩码，保留其他对局的缓存；R50 全局每 300 秒按原英雄 250 范围过滤尝试重生。原 Death 模型、重演和重开已有记录；原生枚举边界、死亡可见性和静态阴影仍需原机核对。
+
+共用事件补充分别覆盖施法开始、被取消的合法原施法、物品开始、目标专属视野和单条生命的死亡通知。嵌套伤害致死只结算一次，检查点及复活保留正确的生命标记。死亡通知与原生重生的关系仍是声明的模拟配置；不能把规则夹具通过当成 AIrc／AOre 的原机事件证据。
 
 原 Game.dll 的静态指令已证实：触发器构造器将计数置零，`GetTriggerEvalCount` 读取触发器 `+0x58`，事件分发在求值条件前增加该值，显式 `TriggerEvaluate` 的完整条件调用链不增加该值。月蚀保留原 `(GetTriggerEvalCount(t)+1)==VY3` 表达式，按独立计数配置执行；静态证据与运行观测分别登记。
 
-原模型声音按 `SND` 事件、`AnimLookups`、`AnimSounds` 追踪，不猜音源路径。新增独立 ADPCM `0x40` 的解码，原 `0x41` 仍按 Huffman 后 ADPCM 处理。当前已校验的 167 条源音频保存了 WAV 与 PCM 摘要；后续新增资源继续单独验证。有效档案中缺失的原音源明确列出，不能用其他声音替换。
+原模型声音按 `SND` 事件、`AnimLookups`、`AnimSounds` 追踪，不猜音源路径。独立 ADPCM `0x40` 与原 `0x41` 的 Huffman 后 ADPCM 分开解码。当前音频校验保存完整 WAV 与 PCM 摘要，包含全部原声明变体和原脚本显式音效。平台音效已解除原 32 条注册限制，以正文总量和单项上限约束，并在就绪前调用平台解码准备。有效档案中缺失的原文件与 `VengeanceDeath` 等悬空原标签明确登记，不能用其他声音替换。
 
-生产包继续按内容复用，四英雄试玩复用 16 个旧包，新增 6 个包；完整冷包为 22 个，32,636,763 字节。这里包含当前地图、单位和已接入技能的原声音；全部英雄资源分组、按本局选择准备和平台音频容量仍需继续完成。
+生产包继续按内容复用。九英雄试玩的完整冷包为 29 个、41,769,715 字节；本次相对前一候选复用 25 个包、新增 4 个包。普通操作不超过 20 字节；实际试玩鼠标行走和触屏行走均无游玩中资源下载。平台 PC、手机横竖屏及 Pad 核心操作有独立记录。全部英雄资源按本局选择分组、原版 5 对 5 席位、召唤物控制和各端自然整局仍未完成。
 
 ## 复跑入口
 
@@ -29,9 +38,22 @@ node games/dota/tests/hero_runtime_e2e.mjs
 node games/dota/tests/skeleton_king_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/lich_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/luna_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/zeus_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/axe_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/vengeful_spirit_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/lina_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/bounty_hunter_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/native_events_e2e.mjs
+node games/dota/tests/destructibles_e2e.mjs
 python3 -B games/dota/tests/hero_effects_browser.py
 python3 -B games/dota/tests/lich_browser.py
 python3 -B games/dota/tests/luna_browser.py
+python3 -B games/dota/tests/zeus_browser.py
+python3 -B games/dota/tests/axe_browser.py
+python3 -B games/dota/tests/vengeful_spirit_browser.py
+python3 -B games/dota/tests/lina_browser.py
+python3 -B games/dota/tests/bounty_hunter_browser.py
+python3 -B games/dota/tests/destructibles_browser.py
 node games/dota/tests/model_sound_e2e.mjs
 python3 -B games/dota/tests/model_audio_e2e.py
 node games/dota/tests/attack_bounce_e2e.mjs

@@ -4,6 +4,7 @@ import {api}from "../../../web/src/ui/board-host";
 import html from "./index.html?raw";
 import "./platform.css";
 import {deliveryManifest}from "./delivery";
+import {DotaSoundBank}from "./sound-bank";
 
 type View={epoch:string;frame:number;phase:string;checksum:string;revision:number;operations?:string;automated?:boolean[]};
 export function Board(props:BoardProps<View>){
@@ -17,7 +18,9 @@ export function Board(props:BoardProps<View>){
  useEffect(()=>{
   let mounted=true;
   const id=crypto.randomUUID();channel.current=id;active.current=false;
-  const sounds=new Map<string,string>();
+  const sounds=new DotaSoundBank();
+  const soundPreparations=new Map<string,Promise<boolean>>();
+  let preparedSounds=0;
   const base=new URL("/dota-delivery.json",location.href).href;
   const delivery=deliveryManifest(props.room.id+":"+props.room.matchId);
   const send=(type:string,value?:unknown)=>{
@@ -38,10 +41,19 @@ export function Board(props:BoardProps<View>){
    if(type==="progress")latest.current.onLoadProgress?.(Math.round(value.loaded*100/Math.max(1,value.total)),"DotA 原版资源",{loaded:value.loaded,total:value.total});
    if(type==="ready"){active.current=true;send("enabled",canAct());latest.current.onReady?.();}
    if(type==="error"){setFailure(String(value));latest.current.onLoadError?.(String(value));}
-   if(type==="sound-register"&&typeof value?.key==="string"&&typeof value?.source==="string"&&value.source.startsWith("data:audio/wav;base64,")&&value.source.length<=2800000&&sounds.size<32)sounds.set(value.key,value.source);
+   if(type==="sound-register"){
+    if(!sounds.register(value)){send("sound-prepared",{key:value?.key,ready:false});return;}
+    let preparation=soundPreparations.get(value.key);
+    if(!preparation){preparation=latest.current.audio.prepare([value.source]).then(ready=>{if(ready){preparedSounds++;if(iframe.current)iframe.current.dataset.dotaPreparedSounds=String(preparedSounds);}return ready;});soundPreparations.set(value.key,preparation);}
+    send("sound-prepared",{key:value.key,ready:await preparation});
+   }
    if(type==="sound"){
     const source=sounds.get(String(value?.key));
-    if(source&&Number.isSafeInteger(value?.sequence)&&value.sequence>0)void latest.current.audio.transient("dota:"+value.key,[source],{playbackID:id+":"+value.sequence});
+    if(source&&Number.isSafeInteger(value?.sequence)&&value.sequence>0){
+     const playbackID=id+":"+value.sequence;
+     if(value.spatial)void latest.current.audio.spatial("dota:"+value.key,[source],{...value.spatial,playbackID});
+     else void latest.current.audio.transient("dota:"+value.key,[source],{playbackID});
+    }
    }
   };
   window.addEventListener("message",handler);

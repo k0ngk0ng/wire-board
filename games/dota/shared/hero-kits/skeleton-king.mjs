@@ -2,6 +2,7 @@ import {fixed}from "../navigation.mjs";
 import {ticks}from "../simulation-units.mjs";
 import {launchSpellProjectile}from "../spell-projectiles.mjs";
 import {applyStun}from "../status.mjs";
+import {isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 
 function state(hero){
  hero.skillState??={};
@@ -35,7 +36,7 @@ function hasAbility(match,unit,id){
 }
 
 function magicImmune(match,target){
- return target.magicImmune||ability(match,0).magicImmuneBuffs.some(id=>hasAbility(match,target,id));
+ return isMagicImmune(match,target);
 }
 
 function organic(match,unit){
@@ -151,11 +152,11 @@ export const skeletonKingKit={
   if(order.arg!==0)return;
   const definition=ability(match,0);
   for(const art of definition.castEffects)effect(match,source,source,0,art,0,"cast");
-  launchSpellProjectile(match,source,order,rank,{amount:rank.damage*100,speed:definition.projectileSpeed,homing:definition.homing,stepMs:50});
+  launchSpellProjectile(match,source,order,rank,{amount:rank.damage*100,speed:definition.projectileSpeed,homing:definition.homing,stepMs:50,blocked:captureSpellBlock(match,source,match.units.get(order.target),order.arg)});
  },
  onImpact(match,source,target,hit,rank){
   if(hit.skill!==0)return;
-  if(target.hp>0&&!target.invulnerable&&!magicImmune(match,target)){
+  if(!hit.blocked&&target.hp>0&&!target.invulnerable&&!magicImmune(match,target)){
    applyStun(match,target,rank.stunMs,ability(match,0).stunBuff);
    match.damage(source,target,hit.amount,"magic");
    if(target.hp>0){
@@ -186,7 +187,7 @@ export const skeletonKingKit={
   const reincarnation=current.reincarnation;
   if(reincarnation&&match.frame>=reincarnation.at){
    match.clearOrder(hero);
-   Object.assign(hero,{x:reincarnation.position[0],y:reincarnation.position[1],hp:hero.maxHp,mana:hero.maxMana,respawn:0,idleAggro:false,action:"stand",actionAt:match.frame});
+   Object.assign(hero,{x:reincarnation.position[0],y:reincarnation.position[1],hp:hero.maxHp,mana:hero.maxMana,respawn:0,deathNotified:false,idleAggro:false,action:"stand",actionAt:match.frame});
    delete current.reincarnation;
    match.emit("respawn",{source:hero.id,reincarnation:true});
   }

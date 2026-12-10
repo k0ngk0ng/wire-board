@@ -1,6 +1,7 @@
 import {fixed}from "../navigation.mjs";
 import {ticks}from "../simulation-units.mjs";
 import {applyStun}from "../status.mjs";
+import {isMagicImmune}from "../spell-protection.mjs";
 
 function state(match,hero){
  hero.skillState??={};
@@ -13,7 +14,7 @@ function unitType(match,unit){return match.blueprint(unit).id??unit.key;}
 function classified(match,unit,kind){return Boolean(unit[kind]||match.blueprint(unit).unitTypes?.includes(kind));}
 function hasAbility(match,unit,id){return Boolean(unit.abilities?.includes?.(id)||unit.abilities?.[id]||unit.buffs?.includes?.(id)||unit.skillState?.buffs?.includes?.(id)||match.blueprint(unit).nativeAbilityIds?.includes(id));}
 function organic(match,unit){return !classified(match,unit,"mechanical");}
-function immune(match,unit){return Boolean(unit.magicImmune||ability(match,0).magicImmuneBuffs.some(id=>hasAbility(match,unit,id)));}
+function immune(match,unit){return isMagicImmune(match,unit);}
 function spellVictim(match,source,target){return Boolean(target&&target.hp>0&&target.team!==source.team&&target.kind!=="structure"&&!target.invulnerable&&organic(match,target)&&!immune(match,target));}
 function upgraded(match,hero){return hero.inventory?.some(entry=>entry&&ability(match,3).scepter.itemIds.includes(entry.id))??false;}
 

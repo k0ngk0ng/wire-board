@@ -247,9 +247,9 @@ export class JassVm {
     return this.start(fn, [], context);
   }
 
-  evaluateTrigger(reference, context) {
+  evaluateTrigger(reference, context, event=false) {
     const trigger = this.object(reference, "trigger");
-    trigger.evaluations++;
+    if(event)trigger.evaluations++;
     const active = { ...context, triggeringTrigger: reference };
     for (const condition of trigger.conditions) {
       const thread = this.callCode(this.object(condition, "boolexpr").callback, active);
@@ -518,7 +518,7 @@ export class JassVm {
         const trigger = this.object(reference, "trigger");
         if (trigger.destroyed) continue;
         if (event.periodic) this.schedule(this.state.timeUs + event.durationUs, { kind: "trigger", handle: task.handle });
-        if (trigger.enabled && this.evaluateTrigger(reference, {})) this.executeTrigger(reference, {});
+        if (trigger.enabled && this.evaluateTrigger(reference, {},true)) this.executeTrigger(reference, {});
       } else throw new Error("unknown JASS scheduled task");
     }
     this.state.timeUs = nowUs;

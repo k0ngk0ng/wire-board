@@ -3,8 +3,13 @@ import {sniperKit}from "./sniper.mjs";
 import {skeletonKingKit}from "./skeleton-king.mjs";
 import {lichKit}from "./lich.mjs";
 import {lunaKit}from "./luna.mjs";
+import {zeusKit}from "./zeus.mjs";
+import {axeKit}from "./axe.mjs";
+import {vengefulSpiritKit}from "./vengeful-spirit.mjs";
+import {linaKit}from "./lina.mjs";
+import {bountyHunterKit}from "./bounty-hunter.mjs";
 
-const kits={sven:svenKit,sniper:sniperKit,skeletonKing:skeletonKingKit,lich:lichKit,luna:lunaKit};
+const kits={sven:svenKit,sniper:sniperKit,skeletonKing:skeletonKingKit,lich:lichKit,luna:lunaKit,zeus:zeusKit,axe:axeKit,vengefulSpirit:vengefulSpiritKit,lina:linaKit,bountyHunter:bountyHunterKit};
 export const heroKeys=Object.freeze(Object.keys(kits));
 
 export function heroKit(key){return kits[key];}

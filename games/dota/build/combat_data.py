@@ -146,6 +146,8 @@ class CombatData:
             path = model_path(path)
         elif path.lower().endswith('.tga') and not self.store.contains(path):
             path = path[:-4] + '.blp'
+        elif not Path(path.replace('\\', '/')).suffix and not self.store.contains(path) and self.store.contains(path + '.blp'):
+            path += '.blp'
         if not self.store.contains(path):
             raise ValueError('Missing declared original combat resource ' + path)
         path = normalize(path)
@@ -164,7 +166,9 @@ class CombatData:
             shadow = None
         display = self.strings.get(ident, {})
         functions = self.func.get(ident, {})
-        roots = [self.tables['AbilityData'][ability] for ability in self.tables['UnitAbilities'].get(ident, {}).get('abilList', '').split(',') if self.tables['AbilityData'].get(ability, {}).get('code') == 'Aroo']
+        native_abilities = [value for value in self.tables['UnitAbilities'].get(ident, {}).get('abilList', '').split(',') if value and value != '_']
+        roots = [self.tables['AbilityData'][ability] for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'Aroo']
+        true_sight = max((integer(self.tables['AbilityData'][ability].get('Rng1', 0)) for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'Atru'), default=0)
         enabled_weapons = int(roots[0].get('DataA1', attack.get('weapsOn', 1))) if roots else int(attack.get('weapsOn', 1))
         weapon_index = 2 if enabled_weapons == 2 else 1
         weapon_suffix = str(weapon_index)
@@ -178,6 +182,8 @@ class CombatData:
         missile = projectiles[min(weapon_index - 1, len(projectiles) - 1)] if projectiles else None
         arcs = functions.get('Missilearc', '0').split(',')
         speeds = str(functions.get('Missilespeed', 0)).split(',')
+        declared_speed = int(speeds[min(weapon_index - 1, len(speeds) - 1)])
+        projectile_weapon = attack.get('weapTp' + weapon_suffix, '') in ['missile', 'msplash', 'mbounce', 'mline', 'aline', 'artillery']
         weapon_visual = {'launchX': integer(attack.get('launchX', 0)), 'launchY': integer(attack.get('launchY', 0)), 'launchZ': integer(attack.get('launchZ', 0)), 'impactZ': integer(attack.get('impactZ', 0)), 'arcBasisPoints': integer(arcs[min(weapon_index - 1, len(arcs) - 1)], 10000), 'scale': graphics.get('modelScale', '1') if graphics.get('scaleBull') == '1' else '1'}
         return {
             'id': ident, 'name': clean(display.get('Name', graphics.get('name', ident))),
@@ -192,7 +198,9 @@ class CombatData:
             'weaponIndex': weapon_index, 'weaponType': attack.get('weapTp' + weapon_suffix, ''), 'targetTypes': [value for value in self.tables['UnitData'].get(ident, {}).get('targType', '').lower().split(',') if value and value != '_'],
             'unitTypes': [value for value in balance.get('type', '').lower().split(',') if value and value != '_'],
             'rootedTurning': bool(int(roots[0].get('DataC1', 0))) if roots else False,
-            'attackProjectileSpeed': int(speeds[min(weapon_index - 1, len(speeds) - 1)]), 'projectile': missile, 'projectileVariants': projectiles,
+            'nativeAbilityIds': native_abilities, 'trueSightRadius': true_sight,
+            'animationProperties': [value.lower() for value in clean(functions.get('animProps', '')).replace(',', ' ').split() if value != '_'],
+            'attackProjectileSpeed': declared_speed if projectile_weapon else 0, 'nativeAttackProjectileSpeed': declared_speed, 'projectile': missile, 'projectileVariants': projectiles,
             'bountyMin': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)),
             'bountyMax': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)) * int(balance.get('bountysides', 0)),
             'model': model, 'modelScale': str(graphics.get('modelScale', '1')), 'icon': icon,
@@ -254,11 +262,11 @@ class CombatData:
         sources = {}
 
         def add(key, label, row, source, evidence):
-            filename = next(name for name in row['FileNames'].split(',') if name)
-            path = self.resource(row['DirectoryBase'].rstrip('\\') + '\\' + filename)
-            self.read(path)
-            sounds[key] = [path]
-            sources[key] = {'label': label, 'source': source, 'file': path, 'definition': row, **evidence}
+            paths = [self.resource(row['DirectoryBase'].rstrip('\\') + '\\' + filename) for filename in row['FileNames'].split(',') if filename and filename != '_']
+            for path in paths:
+                self.read(path)
+            sounds[key] = paths
+            sources[key] = {'label': label, 'source': source, 'file': paths[0], 'files': paths, 'definition': row, **evidence}
 
         for name, hero in heroes.items():
             sound = self.tables['UnitUI'][hero['id']]['unitSound']
@@ -425,6 +433,26 @@ class CombatData:
         luna = build_luna(self)
         heroes['luna'] = build_hero(self, luna['heroSpec'])
         abilities.update(luna['abilities'])
+        from zeus_data import build_zeus
+        zeus = build_zeus(self)
+        heroes['zeus'] = build_hero(self, zeus['heroSpec'])
+        abilities.update(zeus['abilities'])
+        from axe_data import build_axe
+        axe = build_axe(self)
+        heroes['axe'] = build_hero(self, axe['heroSpec'])
+        abilities.update(axe['abilities'])
+        from vengeful_spirit_data import build_vengeful_spirit
+        vengeful_spirit = build_vengeful_spirit(self)
+        heroes['vengefulSpirit'] = build_hero(self, vengeful_spirit['heroSpec'])
+        abilities.update(vengeful_spirit['abilities'])
+        from lina_data import build_lina
+        lina = build_lina(self)
+        heroes['lina'] = build_hero(self, lina['heroSpec'])
+        abilities.update(lina['abilities'])
+        from bounty_hunter_data import build_bounty_hunter
+        bounty_hunter = build_bounty_hunter(self)
+        heroes['bountyHunter'] = build_hero(self, bounty_hunter['heroSpec'])
+        abilities.update(bounty_hunter['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -504,7 +532,15 @@ class CombatData:
         data['vision'] = build_vision(self)
         from attack_data import build_attack_rules
         data['attackRules'] = build_attack_rules(self)
-        data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna)]}
+        from spell_protection_data import build_spell_protection
+        data['spellProtection'] = build_spell_protection(self)
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter)]
+        data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}
+        data['explicitSounds'] = {key: sound for _, value in kit_sources for key, sound in value.get('explicitSounds', {}).items()}
+        data['sounds'].update({key: value['paths'] for key, value in data['explicitSounds'].items()})
+        data['source']['sounds'].update({key: {**value['source'], 'file': value['paths'][0]} for key, value in data['explicitSounds'].items()})
+        from destructible_data import build_destructibles
+        data['destructibles'] = build_destructibles(self)
         from model_sound_data import build_model_sounds
         model_sounds = build_model_sounds(self)
         data['modelSounds'] = model_sounds['events']
