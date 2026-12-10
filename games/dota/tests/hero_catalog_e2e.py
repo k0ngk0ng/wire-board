@@ -74,7 +74,7 @@ for raw, ability in catalog['abilities'].items():
     for name in nodes:
         segment = scripts['functions'][name]
         assert hashlib.sha256(segment['text'].encode('latin1')).hexdigest() == segment['sha256']
-        assert segment['text'].startswith('function ' + name + ' ')
+        assert segment['text'].startswith('function ' + name + ' ') or segment['text'].startswith('constant function ' + name + ' ')
         assert segment['text'].endswith('endfunction')
     for edge in graph['edges']:
         assert edge['from'] in nodes and edge['to'] in nodes
@@ -88,6 +88,8 @@ for raw, ability in catalog['abilities'].items():
 storm = catalog['abilities']['A190']['scriptGraph']
 assert {'T03', 'SU3', 'SQ3'}.issubset(storm['nodes'])
 assert any(edge['kind'] == 'callback' for edge in storm['edges'])
+assert len(scripts['functions']) == 4676
+assert len([value for value in scripts['functions'].values() if value['text'].startswith('constant function ')]) == 80
 baseline = set(json.loads(before)['resources'])
 assert set(catalog['resourceGroups']['NC00']['roots']) - baseline
 assert not catalog['resourceGroups']['NC00']['dependencyClosurePrepared']

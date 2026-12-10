@@ -64,10 +64,10 @@ class HeroCatalog:
     def source_index(self, skill_ids):
         decimals = {str(int.from_bytes(ident.encode('ascii'), 'big')): ident for ident in skill_ids}
         jass = self.combat.jass
-        for match in re.finditer(r'(?m)^function (\w+) [\s\S]*?^endfunction$', jass):
+        for match in re.finditer(r'(?m)^(?:constant[ \t]+)?function[ \t]+(\w+)[ \s\S]*?^endfunction$', jass):
             name, body = match[1], match[0]
             self.bodies[name] = body
-            self.segments[name] = {'sha256': digest(body.encode('latin1')), 'startLine': jass.count('\n', 0, match.start()) + 1, 'endLine': jass.count('\n', 0, match.end()) + 1, 'normalizedOffset': match.start(), 'text': body}
+            self.segments[name] = {'sha256': digest(body.encode('latin1')), 'startLine': jass.count('\n', 0, match.start()) + 1, 'endLine': jass.count('\n', 0, match.end()) + 1, 'normalizedOffset': match.start(), 'text': body, 'constant': body.startswith('constant ')}
         assignments = defaultdict(list)
         for name, value in re.findall(r'(?m)^set (\w+)=(.*)$', jass):
             assignments[name].append(value)
@@ -77,6 +77,15 @@ class HeroCatalog:
             if ident in skill_ids and all(value == token for value in assignments[name]):
                 aliases[name] = ident
         self.aliases = aliases
+        constant_functions = {}
+        for name, body in self.bodies.items():
+            if not body.startswith('constant '):
+                continue
+            value = re.search(r'(?m)^return (\d+|\x27[A-Za-z0-9]{4}\x27)$', body)
+            if value:
+                ident = decimals.get(value[1]) if value[1].isdigit() else value[1][1:-1]
+                if ident in skill_ids:
+                    constant_functions[name] = ident
         for name, body in self.bodies.items():
             header_size = body.index('\n') + 1
             inner = body[header_size:body.rindex('\n')]
@@ -90,6 +99,8 @@ class HeroCatalog:
                     used[match[1]].append({'kind': 'fourcc', 'token': match[0], 'offset': header_size + match.start()})
             for token in set(re.findall(r'\b[A-Za-z]\w*\b', masked)) & aliases.keys():
                 used[aliases[token]].append({'kind': 'constantAlias', 'token': token, 'offset': header_size + masked.index(token)})
+            for token in set(re.findall(r'\b([A-Za-z]\w*)\(', masked)) & constant_functions.keys():
+                used[constant_functions[token]].append({'kind': 'constantFunction', 'token': token, 'offset': header_size + masked.index(token)})
             shared = len(used) >= 12 or name in REGISTRY_FUNCTIONS
             for ident, locations in used.items():
                 self.references[ident].append({'function': name, 'shared': shared, 'locations': locations})
@@ -101,7 +112,7 @@ class HeroCatalog:
             edges.extend((target, 'execute') for target in executions if target in self.bodies)
             dynamic = [line for line in inner.splitlines() if 'ExecuteFunc(' in line and not re.search(r'ExecuteFunc\("\w+"\)', line)]
             self.calls[name] = {'edges': sorted(set(edges), key=lambda value: ({'callback': 0, 'execute': 1, 'call': 2}[value[1]], value[0])), 'externalCalls': sorted(called - self.bodies.keys()), 'dynamicExecutions': dynamic}
-        return {'constantAliases': aliases, 'referenceCoverage': 'Integer literals, FourCC constants and immutable integer aliases; dynamic dispatch remains explicit.'}
+        return {'constantAliases': aliases, 'constantFunctionAliases': constant_functions, 'referenceCoverage': 'Integer literals, FourCC constants, immutable integer aliases and constant-function rawcode getters; dynamic dispatch remains explicit.'}
 
     def record_function(self, name):
         segment = self.segments[name]
