@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState}from "react";
-import type {BoardProps}from "../../../web/src/game-api/module";
+import type {BoardProps,GameAudioPort}from "../../../web/src/game-api/module";
+import {normalizeSpatialOptions,spatialListenerValid}from "../../../web/src/audio-spatial";
+import type {SpatialOptions,SpatialListener}from "../../../web/src/audio-spatial";
 import {api}from "../../../web/src/ui/board-host";
 import html from "./index.html?raw";
 import "./platform.css";
@@ -7,6 +9,32 @@ import {deliveryManifest}from "./delivery";
 import {DotaSoundBank}from "./sound-bank";
 
 type View={epoch:string;frame:number;phase:string;checksum:string;revision:number;operations?:string;automated?:boolean[]};
+type SoundMessage={key?:unknown;source?:unknown;sequence?:unknown;loop?:unknown;token?:unknown;volumeMilli?:unknown;pitchMilli?:unknown;group?:unknown;volumeBasisPoints?:unknown;spatial?:unknown;listener?:unknown};
+
+export function createDotaAudioBridge(audio:()=>GameAudioPort,epoch:string,onPrepared:(count:number)=>void=()=>{}){
+ const sounds=new DotaSoundBank(),preparations=new Map<string,Promise<boolean>>(),loops=new Set<string>();let prepared=0,lastSequence=0;
+ return {
+  async handle(type:string,input:unknown){
+   const value=(input&&typeof input==="object"?input:{}) as SoundMessage;
+   if(type==="sound-register"){
+    if(!sounds.register(value))return {key:value.key,ready:false};const key=value.key as string,source=value.source as string;let preparation=preparations.get(key);
+    if(!preparation){preparation=audio().prepare([source]).then(ready=>{if(ready)onPrepared(++prepared);return ready;});preparations.set(key,preparation);}return {key,ready:await preparation};
+   }
+   if(type==="sound-listener"){const listener=value.listener as SpatialListener;if(!spatialListenerValid(listener))return false;audio().spatialListener(listener);return true;}
+   if(type==="sound-volume-group")return typeof value.group==="string"&&typeof value.volumeBasisPoints==="number"&&audio().volumeGroup(value.group,value.volumeBasisPoints);
+   if(type==="sound-clear"){loops.clear();audio().stop();return true;}
+   if(type==="sound-stop"){if(typeof value.token!=="string"||!loops.delete(value.token))return false;audio().stopLoop("dota-loop:"+value.token);return true;}
+   if(type!=="sound")return false;const source=sounds.get(String(value.key));
+   if(!source||!Number.isSafeInteger(value.sequence)||typeof value.sequence!=="number"||value.sequence<=lastSequence||value.pitchMilli!==undefined&&(typeof value.pitchMilli!=="number"||!Number.isSafeInteger(value.pitchMilli)||value.pitchMilli<250||value.pitchMilli>4000)||value.group!==undefined&&(typeof value.group!=="string"||!/^[a-zA-Z0-9:_-]{1,64}$/.test(value.group)))return false;
+   lastSequence=value.sequence;const playbackID=epoch+":"+value.sequence,pitchMilli=value.pitchMilli as number|undefined,group=value.group as string|undefined;
+   if(value.loop){if(typeof value.token!=="string"||!/^[a-zA-Z0-9:_-]{1,128}$/.test(value.token)||typeof value.volumeMilli!=="number"||!Number.isSafeInteger(value.volumeMilli)||value.volumeMilli<0||value.volumeMilli>1000||!loops.has(value.token)&&loops.size>=16)return false;loops.add(value.token);return audio().loop("dota-loop:"+value.token,[source],{volume:value.volumeMilli/1000,pitchMilli,group});}
+   if(value.spatial){if(typeof value.spatial!=="object"||Array.isArray(value.spatial))return false;const options=normalizeSpatialOptions({...value.spatial as SpatialOptions,playbackID,pitchMilli,group});return options?audio().spatial("dota:"+value.key,[source],options):false;}
+   const volume=value.volumeMilli===undefined?1:typeof value.volumeMilli==="number"&&Number.isSafeInteger(value.volumeMilli)&&value.volumeMilli>=0&&value.volumeMilli<=1000?value.volumeMilli/1000:null;return volume===null?false:audio().transient("dota:"+value.key,[source],{playbackID,pitchMilli,group,volume});
+  },
+  dispose(){loops.clear();audio().stop();},
+ };
+}
+
 export function Board(props:BoardProps<View>){
  const latest=useRef(props);latest.current=props;
  const iframe=useRef<HTMLIFrameElement>(null);
@@ -18,10 +46,7 @@ export function Board(props:BoardProps<View>){
  useEffect(()=>{
   let mounted=true;
   const id=crypto.randomUUID();channel.current=id;active.current=false;
-  const sounds=new DotaSoundBank();
-  const soundPreparations=new Map<string,Promise<boolean>>();
-  let preparedSounds=0;
-  const activeLoops=new Set<string>();
+  const soundBridge=createDotaAudioBridge(()=>latest.current.audio,id,count=>{if(iframe.current)iframe.current.dataset.dotaPreparedSounds=String(count);});
   const base=new URL("/dota-delivery.json",location.href).href;
   const delivery=deliveryManifest(props.room.id+":"+props.room.matchId);
   const send=(type:string,value?:unknown)=>{
@@ -42,24 +67,7 @@ export function Board(props:BoardProps<View>){
    if(type==="progress")latest.current.onLoadProgress?.(Math.round(value.loaded*100/Math.max(1,value.total)),"DotA 原版资源",{loaded:value.loaded,total:value.total});
    if(type==="ready"){active.current=true;send("enabled",canAct());latest.current.onReady?.();}
    if(type==="error"){setFailure(String(value));latest.current.onLoadError?.(String(value));}
-   if(type==="sound-register"){
-    if(!sounds.register(value)){send("sound-prepared",{key:value?.key,ready:false});return;}
-    let preparation=soundPreparations.get(value.key);
-    if(!preparation){preparation=latest.current.audio.prepare([value.source]).then(ready=>{if(ready){preparedSounds++;if(iframe.current)iframe.current.dataset.dotaPreparedSounds=String(preparedSounds);}return ready;});soundPreparations.set(value.key,preparation);}
-    send("sound-prepared",{key:value.key,ready:await preparation});
-   }
-   if(type==="sound"){
-    const source=sounds.get(String(value?.key));
-    if(source&&Number.isSafeInteger(value?.sequence)&&value.sequence>0){
-     const playbackID=id+":"+value.sequence;
-     if(value.loop){
-      if(typeof value.token==="string"&&/^[a-zA-Z0-9:_-]{1,128}$/.test(value.token)&&Number.isSafeInteger(value.volumeMilli)&&value.volumeMilli>=0&&value.volumeMilli<=1000&&(activeLoops.has(value.token)||activeLoops.size<16)){activeLoops.add(value.token);void latest.current.audio.loop("dota-loop:"+value.token,[source],{volume:value.volumeMilli/1000});}
-     }
-     else if(value.spatial)void latest.current.audio.spatial("dota:"+value.key,[source],{...value.spatial,playbackID});
-     else void latest.current.audio.transient("dota:"+value.key,[source],{playbackID});
-    }
-   }
-   if(type==="sound-stop"&&typeof value?.token==="string"&&activeLoops.delete(value.token))latest.current.audio.stopLoop("dota-loop:"+value.token);
+   if(typeof type==="string"&&type.startsWith("sound")){const result=await soundBridge.handle(type,value);if(type==="sound-register"&&result&&typeof result==="object")send("sound-prepared",result);}
   };
   window.addEventListener("message",handler);
   void(async()=>{
@@ -73,7 +81,7 @@ export function Board(props:BoardProps<View>){
    page=page.replace("</head>",'<style>.dota-invite,.dota-sound,[data-command="fullscreen"],.dota-result{display:none!important}</style></head>');
    if(mounted)setDocument(page);
   })().catch(error=>{if(mounted){setFailure(String(error));props.onLoadError?.(String(error));}});
-  return()=>{mounted=false;active.current=false;window.removeEventListener("message",handler);latest.current.audio.stop();};
+  return()=>{mounted=false;active.current=false;window.removeEventListener("message",handler);soundBridge.dispose();};
  },[props.room.id,props.data.epoch]);
  useEffect(()=>{
   iframe.current?.contentWindow?.postMessage({dota:channel.current,type:"view",value:{...props.data,automated:props.room.seats.map(s=>Boolean(s.bot||s.autoPlay))}},location.origin);

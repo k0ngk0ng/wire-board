@@ -12,27 +12,29 @@ import (
 )
 
 type Operation struct {
-	Type     string `json:"type"`
-	Actor    int    `json:"actor"`
-	Sequence int    `json:"sequence"`
-	Frame    int    `json:"frame"`
-	Arg      int    `json:"arg"`
-	Target   int    `json:"target,omitempty"`
-	Unit     int    `json:"unit,omitempty"`
-	X        int    `json:"x,omitempty"`
-	Y        int    `json:"y,omitempty"`
+	Type     string    `json:"type"`
+	Actor    int       `json:"actor"`
+	Sequence int       `json:"sequence"`
+	Frame    int       `json:"frame"`
+	Arg      int       `json:"arg"`
+	Target   int       `json:"target,omitempty"`
+	Unit     int       `json:"unit,omitempty"`
+	X        int       `json:"x,omitempty"`
+	Y        int       `json:"y,omitempty"`
+	Queue    queueFlag `json:"queue,omitempty"`
 }
 
 type input struct {
-	Type     string `json:"type"`
-	Epoch    string `json:"epoch"`
-	Sequence int    `json:"sequence"`
-	Command  string `json:"command"`
-	Arg      int    `json:"arg"`
-	Target   int    `json:"target,omitempty"`
-	Unit     int    `json:"unit,omitempty"`
-	X        int    `json:"x,omitempty"`
-	Y        int    `json:"y,omitempty"`
+	Type     string    `json:"type"`
+	Epoch    string    `json:"epoch"`
+	Sequence int       `json:"sequence"`
+	Command  string    `json:"command"`
+	Arg      int       `json:"arg"`
+	Target   int       `json:"target,omitempty"`
+	Unit     int       `json:"unit,omitempty"`
+	X        int       `json:"x,omitempty"`
+	Y        int       `json:"y,omitempty"`
+	Queue    queueFlag `json:"queue,omitempty"`
 }
 
 type state struct {
@@ -191,7 +193,11 @@ func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gamea
 	if e != nil {
 		return match, e
 	}
-	data, e := executeRules("input", s.Data.State, map[string]any{"command": in.Command, "actor": ctx.Actor, "sequence": in.Sequence, "arg": in.Arg, "target": in.Target, "unit": in.Unit, "x": in.X, "y": in.Y})
+	arguments := map[string]any{"command": in.Command, "actor": ctx.Actor, "sequence": in.Sequence, "arg": in.Arg, "target": in.Target, "unit": in.Unit, "x": in.X, "y": in.Y}
+	if in.Queue {
+		arguments["queue"] = true
+	}
+	data, e := executeRules("input", s.Data.State, arguments)
 	if e != nil {
 		return match, e
 	}

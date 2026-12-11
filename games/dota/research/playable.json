@@ -2,8 +2,6 @@
   "status": "passed",
   "scope": "LAN preview with Sven and Sniper, 29 basic items and standard three lanes",
   "branch": "feat/dota",
-  "url": "http://172.27.0.201:43929/",
-  "cdn": "http://172.27.0.201:43930/bga/dota/",
   "originalMapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
   "release": {
     "manifestSha256": "016a196cd186fd4180da8e745a6b26d8d005887bf251af304048abff902f95cf",
@@ -181,5 +179,6 @@
       ".local/basketball/controller-overlay: expected a purpose directory",
       ".local/basketball/controller-audio: expected a purpose directory"
     ]
-  }
+  },
+  "privateConnectionReceipt": ".local/dota/validation/current-feedback/historical-docs/playable.json"
 }

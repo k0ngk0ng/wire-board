@@ -111,6 +111,7 @@ class CombatData:
         self.members = {}
         self.resources = set()
         self.functions = {}
+        self.death_models = {}
         self.jass = re.sub(r'\r\n?', '\n', self.read(r'scripts\war3map.j').decode('latin1'))
         self.tables = {name: slk(self.read('Units\\' + name + '.slk')) for name in ['UnitBalance', 'UnitWeapons', 'UnitData', 'UnitUI', 'UnitAbilities', 'AbilityData', 'AbilityMetaData', 'ItemData', 'UpgradeData']}
         self.strings = {}
@@ -184,11 +185,15 @@ class CombatData:
         level = int(balance.get('level', 1))
         experience = [0, 25, 41, 62, 88, 119, 155][level] if level <= 6 else integer(Decimal('2.5') * level * level + Decimal('8.5') * level + 14)
         model = self.resource(model_path(graphics['file']))
+        from native_death_data import native_death_sequences
+        if model not in self.death_models:
+            self.death_models[model] = native_death_sequences(self.read(model) if model else None)
+        death_visual = {'deathType': int(unit_data['deathType']) if 'deathType' in unit_data else None, 'animations': [dict(sequence) for sequence in self.death_models[model]], 'nativeTimingObserved': False}
         icon = self.resource(functions.get('Art', ''))
         projectiles = [self.resource(path) for path in functions.get('Missileart', '').split(',') if path]
         missile = projectiles[min(weapon_index - 1, len(projectiles) - 1)] if projectiles else None
         arcs = functions.get('Missilearc', '0').split(',')
-        speeds = str(functions.get('Missilespeed', 0)).split(',')
+        speeds = str(functions.get('Missilespeed', 1500)).split(',')
         declared_speed = int(speeds[min(weapon_index - 1, len(speeds) - 1)])
         projectile_weapon = attack.get('weapTp' + weapon_suffix, '') in ['missile', 'msplash', 'mbounce', 'mline', 'aline', 'artillery']
         weapon_visual = {'launchX': integer(attack.get('launchX', 0)), 'launchY': integer(attack.get('launchY', 0)), 'launchZ': integer(attack.get('launchZ', 0)), 'impactZ': integer(attack.get('impactZ', 0)), 'arcBasisPoints': integer(arcs[min(weapon_index - 1, len(arcs) - 1)], 10000), 'scale': graphics.get('modelScale', '1') if graphics.get('scaleBull') == '1' else '1'}
@@ -197,6 +202,7 @@ class CombatData:
             'hp': int(balance.get('HP', 0)), 'mana': integer(balance.get('mana0', 0)), 'maxMana': integer(balance.get('manaN', 0)), 'range': int(attack.get('rangeN' + weapon_suffix, 0)),
             'vertexColor': [integer(graphics.get(channel, 255)) for channel in ['red', 'green', 'blue']], 'defaultFlyHeightFixed': default_fly_height, 'defaultFlyHeight': default_fly_height / 256,
             'deathMs': integer(unit_data.get('death', 0), 1000),
+            'deathVisual': death_visual,
             'moveSpeed': int(balance.get('spd', 0)), 'armor': integer(balance.get('def', 0)),
             'armorHundredths': integer(balance.get('def', 0), 100), 'armorType': balance.get('defType', 'none'),
             'collision': int(balance.get('collision', 0)), 'experience': experience,
@@ -210,6 +216,7 @@ class CombatData:
             'splash': {'radii': [integer(attack.get(field + weapon_suffix, 0)) for field in ['Farea', 'Harea', 'Qarea']], 'factorsBasisPoints': [10000, integer(attack.get('Hfact' + weapon_suffix, 0), 10000), integer(attack.get('Qfact' + weapon_suffix, 0), 10000)], 'targetTypes': [value for value in attack.get('splashTargs' + weapon_suffix, '').lower().split(',') if value and value != '_']} if attack.get('weapTp' + weapon_suffix) == 'msplash' else None,
             'unitTypes': [value for value in balance.get('type', '').lower().split(',') if value and value != '_'],
             'rootedTurning': bool(int(roots[0].get('DataC1', 0))) if roots else False,
+            'nativeRootAbility': roots[0]['alias'] if roots else None,
             'nativeAbilityIds': native_abilities, 'spellResistances': spell_resistances, 'trueSightRadius': true_sight,
             'animationProperties': [value.lower() for value in clean(functions.get('animProps', '')).replace(',', ' ').split() if value != '_'],
             'attackProjectileSpeed': declared_speed if projectile_weapon else 0, 'nativeAttackProjectileSpeed': declared_speed, 'projectile': missile, 'projectileVariants': projectiles,
@@ -399,9 +406,10 @@ class CombatData:
         abilities['A1WH']['effects'].append(self.resource(r'war3mapImported\BattleCryCaster.mdx'))
         transformed_id = self.tables['AbilityData']['A1WH']['UnitID1']
         transformed = self.tables['UnitUI'][transformed_id]
+        transformed_unit = self.unit(transformed_id)
         transformed_model = self.resource(model_path(transformed['file']))
         transformed_portrait = transformed_model[:-4] + '_portrait.mdx'
-        abilities['A1WH']['transform'] = {'type': transformed_id, 'model': transformed_model, 'modelScale': transformed['modelScale'], 'portrait': self.resource(transformed_portrait) if self.store.contains(transformed_portrait) else transformed_model}
+        abilities['A1WH']['transform'] = {'type': transformed_id, 'model': transformed_model, 'modelScale': transformed['modelScale'], 'portrait': self.resource(transformed_portrait) if self.store.contains(transformed_portrait) else transformed_model, 'deathMs': transformed_unit['deathMs'], 'deathVisual': transformed_unit['deathVisual'], 'animationProperties': transformed_unit['animationProperties']}
         for rank in abilities['A2ZO']['levels']:
             rank.update({'mana': 50, 'cooldownMs': 0, 'castRange': 1800, 'aoe': 475, 'damagePerSecond': rank['rank'] * 12, 'tickPeriodMs': 1000, 'ticks': 10, 'durationMs': 10000, 'initialDelayMs': 800, 'moveSlowBasisPoints': (rank['rank'] + 2) * 500, 'damageType': 'magic'})
         abilities['A2ZO'].update({'order': 'blizzard', 'maxCharges': 3, 'chargeRestoreMs': 40000, 'runtimeAbilities': ['A2ZR', 'A2ZQ', 'A064', 'A2ZP'], 'scriptFunctions': ['NU3', 'NT3', 'NS3', 'NN3', 'NM3', 'NP3']})
@@ -613,6 +621,8 @@ class CombatData:
         self.function('SQI')
         sounds, sound_sources = self.sounds(heroes, abilities)
         rules = self.rules(structures)
+        from native_death_data import build_native_death_rules
+        rules['nativeDeath'] = build_native_death_rules(self)
         fountains = self.fountains()
         attribute_row = self.tables['AbilityData']['Aamk']
         if len({integer(attribute_row['Data' + field + '1']) for field in ['A', 'B', 'C']}) != 1:
@@ -628,6 +638,8 @@ class CombatData:
         data['vision'] = build_vision(self)
         from attack_data import build_attack_rules
         data['attackRules'] = build_attack_rules(self)
+        from combat_feedback_data import build_combat_feedback
+        data['combatFeedback'] = build_combat_feedback(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
         kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle), ('warlock', warlock), ('witchDoctor', witch_doctor), ('omniknight', omniknight), ('centaur', centaur), ('shadowFiend', shadow_fiend), ('leshrac', leshrac), ('ogreMagi', ogre_magi), ('windrunner', windrunner), ('razor', razor), ('dragonKnight', dragon_knight), ('bane', bane), ('drowRanger', drow_ranger), ('viper', viper)]

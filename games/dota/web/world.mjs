@@ -83,6 +83,7 @@ export class DotaWorld {
         {},
         unit.vertexColor,
         unit.animationProperties,
+        Boolean(unit.nativeRootAbility),
       );
       if (!instance) continue;
       instance.position.set(unit.x, unit.y, this.height(unit.x, unit.y));

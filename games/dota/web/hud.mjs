@@ -73,6 +73,7 @@ export class DotaHUD {
       "url(" + assets.image(selection.unitTip).toDataURL() + ")";
     this.bag = root.querySelector(".dota-inventory");
     this.quickHero = root.querySelector(".dota-hero-icon");
+    this.portraitFocus=document.createElement("button");this.portraitFocus.type="button";this.portraitFocus.className="dota-portrait-focus";this.portraitFocus.setAttribute("aria-label","居中所选单位");this.portraitFocus.disabled=true;root.append(this.portraitFocus);
     this.drawFrame();
     this.showCircle();
   }
@@ -163,6 +164,7 @@ export class DotaHUD {
     const side = match.teamOf(Math.max(0, actor))??0;
     const hero = match.hero(Math.max(0, actor));
     const unit = object?.battleId === undefined ? object?.unit : match.units.get(object.battleId);
+    this.portraitFocus.disabled=!unit;this.portraitFocus.onclick=()=>controls.focusSelection?.();
     const own = actor >= 0 && Boolean(hero && unit?.id === hero.id);
     const owned=actor>=0&&unit?.kind==="summoned"&&unit.controllable&&unit.ownerActor===actor;
     const info = unit?.kind === "hero" ? match.data.heroes[unit.key] : null;
@@ -347,7 +349,7 @@ export class DotaHUD {
           cmd("CmdHoldPos","原地不动 (H)","hold",()=>controls.send("hold"));
           cmd("CmdAttack","攻击 (A)","attack",()=>controls.target("attack"));
           cmd("CmdPatrol","巡逻 (P)","patrol",()=>controls.target("patrol"));
-          cmd("CmdSelectSkill","英雄技能 (O)","skills",controls.openSkills);
+          cmd("CmdSelectSkill","英雄技能 (O)","skills",controls.openSkills,{count:hero.points>0?hero.points:null});
           const attr=attributeAbility(match,hero);
           if(attr&&hero.attributeRank>0&&!attr.hiddenByRank?.[hero.attributeRank-1]&&abilityButtonVisible(attr))add(attr.name,attr.icon,"attribute-bonus",...attr.button,null,{disabled:true,passive:true,description:attr.description});
           for (const [index,descriptor] of commands.entries()) {
@@ -434,5 +436,5 @@ export class DotaHUD {
     this.setCommands(entries);
   }
 
-  destroy(){this.abilityInputs.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();}
+  destroy(){this.abilityInputs.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}
 }

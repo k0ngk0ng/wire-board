@@ -1,6 +1,7 @@
 import {fixed,navigationFor}from "./navigation.mjs";
 import {ticks}from "./simulation-units.mjs";
 import {hasUnitAbility}from "./spell-protection.mjs";
+import {temporaryRecord,temporaryState}from "./dynamic-destructibles.mjs";
 
 const catalogs=new WeakMap();
 
@@ -18,23 +19,47 @@ function catalog(data){
 }
 
 export class Destructibles{
- constructor(match){this.match=match;this.data=match.data.destructibles;this.catalog=this.data?catalog(this.data):null;this.dead=new Set();}
+ constructor(match){this.match=match;this.data=match.data.destructibles;this.catalog=this.data?catalog(this.data):null;this.dead=new Set();this.temporary=new Map();this.temporaryCells=new Map();this.temporaryOcclusion=new Map();this.epoch=0;}
 
- alive(id){return this.catalog.entries.get(id).hp>0&&!this.dead.has(id);}
+ alive(id){return Boolean(this.catalog?.entries.get(id)?.hp>0&&!this.dead.has(id));}
 
- restore(records){
-  this.dead=new Set(records.map(entry=>entry.id));this.privateGrid=null;
+ checkpoint(){return {schema:1,epoch:this.epoch,entries:structuredClone([...this.temporary.values()].sort((a,b)=>a.id-b.id))};}
+
+ restore(records,state){
+  const restored=temporaryState(state);
+  if(!Array.isArray(records)||records.some(entry=>!Number.isSafeInteger(entry.id)||!this.catalog?.entries.has(entry.id)))throw Error("Invalid original destructible checkpoint");
+  this.dead=new Set(records.map(entry=>entry.id));this.privateGrid=null;this.epoch=restored.epoch;this.temporary=new Map();this.temporaryCells=new Map();this.temporaryOcclusion=new Map();
+  for(const entry of restored.entries)this.installTemporary(entry);
   this.match.nav=navigationFor(this.match.grid);this.match.vision.blockers=this.match.vision.baseBlockers;
-  if(this.dead.size)this.recompose([...this.dead].map(id=>this.catalog.entries.get(id)).filter(Boolean));
+  const changed=[...[...this.dead].map(id=>this.catalog.entries.get(id)),...this.temporary.values()];
+  if(changed.length)this.recompose(changed,false);else if(this.epoch){this.privateGrid=this.match.grid.slice();this.match.nav=navigationFor(this.privateGrid);this.match.nav.invalidate(this.epoch);this.match.vision.blockers=this.match.vision.baseBlockers.slice();}
  }
 
- recompose(entries){
-  const match=this.match,source=this.catalog;if(!source||!entries.length)return;
+ installTemporary(entry){
+  this.temporary.set(entry.id,entry);
+  for(const [cell,flags]of entry.cells){const owners=this.temporaryCells.get(cell)??new Map();owners.set(entry.id,flags);this.temporaryCells.set(cell,owners);}
+  for(const cell of entry.occlusionCells){const owners=this.temporaryOcclusion.get(cell)??new Map();owners.set(entry.id,entry.occlusionHeight);this.temporaryOcclusion.set(cell,owners);}
+ }
+
+ createTemporary(definition,options){
+  if(this.epoch===Number.MAX_SAFE_INTEGER||this.temporary.has(this.match.nextId))throw Error("Temporary destructible topology or identity exhausted");
+  const entry=temporaryRecord(definition,options,this.match.nextId,this.match.frame);this.match.nextId++;this.installTemporary(entry);this.recompose([entry]);return entry.id;
+ }
+
+ removeTemporary(id){
+  const entry=this.temporary.get(id);if(!entry)return false;if(this.epoch===Number.MAX_SAFE_INTEGER)throw Error("Temporary destructible topology exhausted");this.temporary.delete(id);
+  for(const [cell]of entry.cells){const owners=this.temporaryCells.get(cell);owners.delete(id);if(!owners.size)this.temporaryCells.delete(cell);}
+  for(const cell of entry.occlusionCells){const owners=this.temporaryOcclusion.get(cell);owners.delete(id);if(!owners.size)this.temporaryOcclusion.delete(cell);}
+  this.recompose([entry]);return true;
+ }
+
+ recompose(entries,advanceEpoch=true){
+  const match=this.match,source=this.catalog;if(!entries.length)return;
   if(!this.privateGrid){this.privateGrid=match.grid.slice();match.nav=navigationFor(this.privateGrid);match.vision.blockers=match.vision.baseBlockers.slice();}
   const cells=new Set(entries.flatMap(entry=>entry.cells.map(([cell])=>cell))),occlusion=new Set(entries.flatMap(entry=>entry.occlusionCells));
-  for(const cell of cells){let flags=source.staticCells[cell];for(const [id,mask]of source.cells.get(cell)??[])if(this.alive(id))flags|=mask;match.nav.cells[cell]=flags;}
-  for(const cell of occlusion){let height=source.staticOcclusion[cell];for(const [id,value]of source.occlusion.get(cell)??[])if(this.alive(id))height=Math.max(height,value);match.vision.blockers[cell]=height?match.vision.ground[cell]+height:0;}
-  match.nav.clearance.fill(0);match.nav.cache.clear();match.vision.updated=-1;match.vision.cached=null;
+  for(const cell of cells){let flags=source?source.staticCells[cell]:match.grid[cell+16];for(const [id,mask]of source?.cells.get(cell)??[])if(this.alive(id))flags|=mask;for(const mask of this.temporaryCells.get(cell)?.values()??[])flags|=mask;match.nav.cells[cell]=flags;}
+  for(const cell of occlusion){let height=source?.staticOcclusion[cell]??0;for(const [id,value]of source?.occlusion.get(cell)??[])if(this.alive(id))height=Math.max(height,value);for(const value of this.temporaryOcclusion.get(cell)?.values()??[])height=Math.max(height,value);match.vision.blockers[cell]=source?(height?match.vision.ground[cell]+height:0):Math.max(match.vision.baseBlockers[cell],height?match.vision.ground[cell]+height:0);}
+  if(advanceEpoch)this.epoch++;match.nav.invalidate(this.epoch);match.vision.updated=-1;match.vision.cached=null;
  }
 
  killSquare(x,y,radius){
@@ -57,11 +82,12 @@ export class Destructibles{
  }
 
  update(){
-  const match=this.match,elapsed=match.frame-match.started;if(!this.data||!this.dead.size||elapsed<=0||elapsed%ticks(this.data.regrowth.periodMs)!==0)return;
+  const match=this.match;for(const entry of this.temporary.values())if(entry.until<=match.frame)this.removeTemporary(entry.id);
+  const elapsed=match.frame-match.started;if(!this.data||!this.dead.size||elapsed<=0||elapsed%ticks(this.data.regrowth.periodMs)!==0)return;
   const changed=[];
   for(const id of this.dead){const entry=this.catalog.entries.get(id);if(this.data.regrowth.excludedTypes.includes(entry.type)||this.blocked(entry))continue;this.dead.delete(id);changed.push(entry);match.emit("treeRegrow",{target:id,x:entry.x,y:entry.y});}
   if(!changed.length)return;
   match.destroyedTrees=match.destroyedTrees.filter(entry=>this.dead.has(entry.id));
-  if(!this.dead.size)this.restore([]);else this.recompose(changed);
+  this.recompose(changed);
  }
 }

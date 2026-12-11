@@ -68,9 +68,10 @@ export type GameAudioPort = {
     },
   ) => Promise<boolean>;
   stopEffect: (lane: string, expectedPlaybackID?: string) => void;
-  transient: (key: string, sources: readonly string[], options: { playbackID: string }) => Promise<boolean>;
+  transient: (key: string, sources: readonly string[], options: import("../audio-spatial").TransientOptions) => Promise<boolean>;
   spatial: (key: string, sources: readonly string[], options: import("../audio-spatial").SpatialOptions) => Promise<boolean>;
   spatialListener: (listener: import("../audio-spatial").SpatialListener) => void;
+  volumeGroup: (group: string, volumeBasisPoints: number) => boolean;
   stopSpatial: (key?: string) => void;
   openStream: (
     options: import("./audio-stream").GameAudioStreamConfig,
@@ -108,6 +109,8 @@ export type GameAudioPort = {
       rate?: number;
       continuous?: boolean;
       seamOverlapMS?: number;
+      pitchMilli?: number;
+      group?: string;
     },
   ) => Promise<boolean>;
   stopLoop: (key: string) => void;

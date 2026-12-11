@@ -1,5 +1,5 @@
 import {ticks}from "./simulation-units.mjs";
-import {hasUnitAbility}from "./spell-protection.mjs";
+import {hasUnitAbility,isMagicImmune}from "./spell-protection.mjs";
 
 function activeSilence(match,target,entry){return target.hp>0&&entry.until>match.frame&&(!entry.buff||hasUnitAbility(match,target,entry.buff));}
 
@@ -12,7 +12,7 @@ export function isSilenced(match,target){return Boolean(target?.hp>0&&target.ski
 
 export function applySilence(match,target,durationMs,buff="",options={}){
  const until=match.frame+ticks(durationMs);
- if(!target||target.hp<=0||target.invulnerable||!Number.isSafeInteger(durationMs)||durationMs<=0||!Number.isSafeInteger(until)||typeof buff!=="string"||!Number.isSafeInteger(options.source??0))return false;
+ if(!options||typeof options!=="object"||Array.isArray(options)||!target||target.hp<=0||target.invulnerable&&!options.allowInvulnerable||options.allowMagicImmune===false&&isMagicImmune(match,target)||!Number.isSafeInteger(durationMs)||durationMs<=0||!Number.isSafeInteger(until)||typeof buff!=="string"||!Number.isSafeInteger(options.source??0)||options.allowInvulnerable!==undefined&&typeof options.allowInvulnerable!=="boolean"||options.allowMagicImmune!==undefined&&typeof options.allowMagicImmune!=="boolean")return false;
  const source=options.source??0,ability=options.ability??buff;target.skillState??={};target.skillState.silences??=[];target.skillState.buffs??=[];
  target.skillState.silences=target.skillState.silences.filter(entry=>activeSilence(match,target,entry)&&(entry.source!==source||entry.ability!==ability||entry.buff!==buff));
  if(buff&&!target.skillState.buffs.includes(buff))target.skillState.buffs.push(buff);

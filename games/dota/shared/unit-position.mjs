@@ -7,11 +7,11 @@ const minimum=-8192*fixed,maximum=8192*fixed-1;
 export function transport(match,unit,x,y,options={}){
  if(!unit||!Number.isSafeInteger(x)||!Number.isSafeInteger(y))return false;
  x=Math.max(minimum,Math.min(maximum,x));y=Math.max(minimum,Math.min(maximum,y));
- if(options.pathing!==false&&!unit.pathingDisabled&&!match.nav.walkable(x/fixed,y/fixed)){
+ if(options.pathing!==false&&!unit.pathingDisabled&&!match.nav.walkableFor(unit,x/fixed,y/fixed,match.blueprint(unit))){
   const column=Math.floor((x/fixed+8192)/32),row=Math.floor((y/fixed+8192)/32);let found=false;
   for(let radius=1;radius<=12&&!found;radius++)for(let dy=-radius;dy<=radius&&!found;dy++)for(let dx=-radius;dx<=radius;dx++){
    const px=(column+dx)*32-8176,py=(row+dy)*32-8176;
-   if(match.nav.walkable(px,py)){x=px*fixed;y=py*fixed;found=true;break;}
+   if(match.nav.walkableFor(unit,px,py,match.blueprint(unit))){x=px*fixed;y=py*fixed;found=true;break;}
   }
   if(!found)return false;
  }

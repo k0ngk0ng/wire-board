@@ -1,12 +1,12 @@
 # 原版交互、姿态与视野校验
 
-当前局域网入口为 http://172.27.0.201:43929/，规则版本为 `6.83d-match-7`。本轮修正近卫古树姿态、建筑与单位阴影、命令面板、施法选取、眩晕与战争迷雾，并验证当前双英雄流程接入平台。首版全部 112 名英雄及技能的要求保持不变，尚未达到正式发布条件。
+本文保留规则 `6.83d-match-7` 的历史记录，实际连接地址只保存在忽略目录的验收原件中。当时校验了建筑与单位阴影、命令面板、施法选取、眩晕与战争迷雾，并验证双英雄流程接入平台。近卫古树姿态后来被用户指出仍站立，最新修复不能以本文旧映射作为已完成依据。首版全部 112 名英雄及技能仍未完成。
 
 ## 已核对的源数据
 
 - 建筑 BLP 头部的 `pictureType/pictureSubType` 属于格式字段。18 张原建筑阴影中的纯红像素提供各自定位点；定位颜色不进入实际阴影。建筑蒙版与原 `war3map.shd` 合入地形，重叠处不重复加深。
 - 英雄、小兵、中立单位和召唤物读取原 `unitShadow`、`shadowW/H/X/Y`、`shadowOnWater` 与 `ShadowImageColor`。尺寸不随模型缩放或转向改变，死亡和模型回收后清除。
-- 携带 `Aroo` 的结构单位使用扎根形态。近卫塔的原待机名为 `Stand Walk Alternate`；其他古树采用对应 `Stand Alternate`。世界之树使用独立模型和普通 `Stand`，`Atru` 属于真实视域。静态骨骼缓存按形态区分；近卫远程兵继续使用人形动画。
+- 该历史版把携带 `Aroo` 的结构单位映射到 `Stand Walk Alternate` 或 `Stand Alternate`。后续原模型可见几何表明这套映射仍显示直立；当前修复按用户要求选择原正常 `Stand` 坐姿，并将 Root 能力标记与动态建筑渲染分开，保留原 `Attack` 和石弹。原生状态、属性方向及最终姿态的区别见[古树专项研究](native-rooted-ancients.md)。世界之树仍使用独立模型，近卫远程兵继续使用人形动画。
 - 原 W3I flags 为 `0x15c78`，包含 `0x10`「黑幕区域部分可见」。暗雾使用 `FoggedTerrain=170,16,16,32`，不把暗雾当作当前视野，不显示其中的敌方英雄、小兵或召唤物。
 - 当前可见、已探索与未探索分别保存，探索记录进入紧凑检查点。视野按 W3E 高度、原树木 `occH` 和独立 LOS 阻挡计算，区分地面／飞行视野、昼夜视距和团队共享。无视野目标不能被施法或主动攻击；显式攻击丢失目标后前往最后已知位置。
 - 原命令格由 `CommandFunc` 和技能 `Buttonpos` 决定。按 A 切换原准星；风暴之锤进入选取状态，非法目标不扣魔法或启动冷却。固定六个物品槽保留空位，目标物品支持接近后使用，远程购买使用原十席存放坐标和原地上宝箱模型。
@@ -21,7 +21,7 @@ python3 -B games/dota/tests/shadow_source_e2e.py
 python3 -B games/dota/tests/vision_source_e2e.py
 node games/dota/tests/vision_match_e2e.mjs
 python3 -B games/dota/tests/vision_browser.py
-python3 -B games/dota/tests/controls_browser.py http://172.27.0.201:43929/
+python3 -B games/dota/tests/controls_browser.py "$DOTA_PREVIEW_URL"
 python3 -B games/dota/tests/stun_source_e2e.py
 node games/dota/tests/stun_match_e2e.mjs
 python3 -B games/dota/tests/stun_browser.py

@@ -1,6 +1,7 @@
 import {ticks}from "./simulation-units.mjs";
 import {hasUnitAbility}from "./spell-protection.mjs";
 import {fixed}from "./navigation.mjs";
+import {isDisarmed}from "./disarm.mjs";
 
 function activeBuff(match,target,entry){return entry.until>match.frame&&(!entry.buff||hasUnitAbility(match,target,entry.buff));}
 
@@ -29,7 +30,7 @@ export function applyHex(match,target,durationMs,buff,options={}){
 
 export function isRooted(match,target){return Boolean(target?.skillState?.roots?.some(entry=>entry.until>match.frame&&(!entry.buff||hasUnitAbility(match,target,entry.buff))));}
 
-export function isAttackDisabled(match,target){return isPaused(match,target)||isHexed(match,target)||Boolean(target?.skillState?.roots?.some(entry=>entry.disableAttack&&entry.until>match.frame&&(!entry.buff||hasUnitAbility(match,target,entry.buff))));}
+export function isAttackDisabled(match,target){return isPaused(match,target)||isHexed(match,target)||isDisarmed(match,target)||Boolean(target?.skillState?.roots?.some(entry=>entry.disableAttack&&entry.until>match.frame&&(!entry.buff||hasUnitAbility(match,target,entry.buff))));}
 
 export function applyRoot(match,target,durationMs,buff="B017",options={}){
  if(!target||target.hp<=0||target.invulnerable||!Number.isSafeInteger(durationMs)||durationMs<=0)return false;

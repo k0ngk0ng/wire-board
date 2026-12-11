@@ -97,6 +97,27 @@ body {
 .dota-world {
   touch-action: none;
 }
+.dota-selection-box {
+  position: absolute;
+  border: 1px solid #00ff00;
+  pointer-events: none;
+  z-index: 3;
+}
+.dota-portrait-focus {
+  position: absolute;
+  left: 415px;
+  top: 967.55px;
+  width: 180px;
+  height: 171.2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: manipulation;
+}
+.dota-portrait-focus:focus-visible {
+  outline: 1px solid #e8d770;
+  outline-offset: -1px;
+}
 .dota-hud {
   pointer-events: none;
 }

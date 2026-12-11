@@ -52,8 +52,11 @@ export function computerOrder(match, actor) {
     if (candidates[0] && Math.round(score(candidates[0]) * 10) > 0)
       return op("buy", { arg: candidates[0].index });
   }
+  if(hero.skillState?.channel){
+    const order=heroKit(hero.key)?.channelAiOrder?.(match,hero);
+    return order?{...order,actor}:null;
+  }
   if (
-    hero.skillState?.channel ||
     hero.windup ||
     hero.order?.type === "cast" ||
     hero.order?.type === "groundCast"

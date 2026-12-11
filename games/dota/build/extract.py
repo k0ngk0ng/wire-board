@@ -286,8 +286,10 @@ def main():
     ability_data = slk(store.read(r'Units\AbilityData.slk'))
     for unit in units:
         abilities = unit_abilities.get(unit['type'], {}).get('abilList', '').split(',')
-        rooted = 'structure' in tables[r'Units\UnitData.slk'][unit['type']].get('targType', '').split(',') and any(ability_data.get(ident, {}).get('code') == 'Aroo' for ident in abilities)
-        unit['animationProperties'] = ['alternate'] if rooted else []
+        roots = [ident for ident in abilities if ability_data.get(ident, {}).get('code') == 'Aroo']
+        rooted = 'structure' in tables[r'Units\UnitData.slk'][unit['type']].get('targType', '').split(',') and bool(roots)
+        unit['nativeRootAbility'] = roots[0] if rooted else None
+        unit['animationProperties'] = []
     tavern_ids = ['n01B', 'n01P', 'n0GK', 'n0LJ', 'n01N', 'n007', 'n005', 'n0LI', 'n008', 'n0GJ', 'n01D', 'n0LH']
     names = string_sections(store.read(r'Units\NeutralUnitStrings.txt'))
     taverns = {}

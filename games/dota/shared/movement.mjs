@@ -2,6 +2,7 @@ const SCALE = 256;
 const CELL = 32;
 const ORIGIN = -8192;
 const STEP = (295 * SCALE) / 20;
+export const queuedOperationTypes=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder"]);
 const CODES = {
   pick: 1,
   move: 2,
@@ -51,6 +52,7 @@ const lengths = {
 
 export function encodeOperation(operation) {
   if (!Object.hasOwn(CODES, operation.type)) throw Error("未知操作");
+  if(operation.queue!==undefined&&typeof operation.queue!=="boolean"||operation.queue===true&&!queuedOperationTypes.has(operation.type))throw Error("排队操作无效");
   if(["autocastOn","autocastOff","abilityOrder"].includes(operation.type)&&(!Number.isSafeInteger(operation.arg)||operation.arg<0||operation.arg>65535))throw Error("技能命令无效");
   const owned=operation.type.startsWith("unit");
   if(owned&&(!Number.isSafeInteger(operation.unit)||operation.unit<1||operation.unit>0xffffffff))throw Error("单位编号无效");
@@ -59,7 +61,7 @@ export function encodeOperation(operation) {
   const length = lengths[operation.type] ?? 12;
   const data = new ArrayBuffer(length);
   const view = new DataView(data);
-  view.setUint8(0, CODES[operation.type]);
+  view.setUint8(0, CODES[operation.type]|(operation.queue===true?0x80:0));
   view.setUint8(1, operation.actor ?? 0);
   view.setUint16(2, operation.arg ?? 0, true);
   view.setUint32(4, operation.sequence, true);
@@ -77,10 +79,11 @@ export function decodeOperation(data) {
   if (!(data instanceof ArrayBuffer) || ![12, 16, 20].includes(data.byteLength))
     throw Error("操作包长度无效");
   const view = new DataView(data);
-  const type = NAMES[view.getUint8(0)];
+  const opcode=view.getUint8(0),type=NAMES[opcode&0x7f],queue=Boolean(opcode&0x80);
   if (!type || data.byteLength !== (lengths[type] ?? 12))
     throw Error("操作类型无效");
-  if(type.startsWith("unit"))return {type,actor:view.getUint8(1),arg:view.getUint16(2,true),sequence:view.getUint32(4,true),frame:view.getUint32(8,true),unit:view.getUint32(12,true),target:type==="unitAttack"?view.getUint32(16,true):0,x:type==="unitMove"?view.getInt16(16,true):0,y:type==="unitMove"?view.getInt16(18,true):0};
+  if(queue&&!queuedOperationTypes.has(type))throw Error("排队操作无效");
+  if(type.startsWith("unit"))return {type,actor:view.getUint8(1),arg:view.getUint16(2,true),sequence:view.getUint32(4,true),frame:view.getUint32(8,true),unit:view.getUint32(12,true),target:type==="unitAttack"?view.getUint32(16,true):0,x:type==="unitMove"?view.getInt16(16,true):0,y:type==="unitMove"?view.getInt16(18,true):0,...(queue?{queue:true}:{})};
   return {
     type,
     actor: view.getUint8(1),
@@ -90,13 +93,14 @@ export function decodeOperation(data) {
     target: data.byteLength === 16 ? view.getUint32(12, true) : 0,
     x: data.byteLength === 20 ? view.getInt32(12, true) : 0,
     y: data.byteLength === 20 ? view.getInt32(16, true) : 0,
+    ...(queue?{queue:true}:{}),
   };
 }
 
 export function decodeOperations(bytes){
   const result=[];let offset=0;
   while(offset<bytes.byteLength){
-    const type=NAMES[bytes[offset]];
+    const type=NAMES[bytes[offset]&0x7f];
     if(!type)throw Error("操作类型无效");
     const length=lengths[type]??12;
     if(offset+length>bytes.byteLength)throw Error("操作包长度无效");

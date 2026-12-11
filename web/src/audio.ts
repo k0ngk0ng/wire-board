@@ -3,7 +3,7 @@ import { toneDataURL, type Sound } from "./audio-tones.ts";
 import { NativeAudioStream, normalizeStreamConfig } from "./audio-stream.ts";
 import { NativePCMStream, normalizePCMConfig } from "./audio-pcm-stream.ts";
 import { NativeContinuousLoops } from "./audio-continuous.ts";
-import { NativeSpatialAudio, normalizeSpatialOptions, type SpatialListener, type SpatialOptions } from "./audio-spatial.ts";
+import { NativeSpatialAudio, normalizeSpatialOptions, type SpatialListener, type SpatialOptions, type TransientOptions } from "./audio-spatial.ts";
 import { NativeAudioPreparation } from "./audio-preparation.ts";
 import type {
   GameAudioPCMStreamConfig,
@@ -58,7 +58,7 @@ type TrackVoice = {
   loop: boolean;
   rate: number;
 };
-type LoopOptions = { volume?: number; rate?: number; continuous?: boolean; seamOverlapMS?: number };
+type LoopOptions = { volume?: number; rate?: number; continuous?: boolean; seamOverlapMS?: number; pitchMilli?: number; group?: string };
 type EffectOptions = {
   playbackID: string;
   startOffset?: number;
@@ -82,6 +82,7 @@ type LoopVoice = {
   pending: Promise<boolean>;
   volume: number;
   rate: number;
+  group?: string;
   frame?: number;
 };
 const SILENCE = silenceDataURL();
@@ -100,6 +101,7 @@ export class GameAudio {
   private continuous?: NativeContinuousLoops;
   private spatial?: NativeSpatialAudio;
   private spatialHistory = new Map<string, Set<string>>();
+  private groupVolumes = new Map<string, Map<string, number>>();
 
 
   private tracks = new Map<string, TrackVoice>();
@@ -136,7 +138,7 @@ export class GameAudio {
     for (const voice of this.finite.values())
       voice.player.setVolume(this.level);
     for (const voice of this.loops.values())
-      voice.media.volume = voice.volume * this.level;
+      voice.media.volume = voice.volume * this.level * this.groupLevel(voice.owner, voice.group) / 10000;
     for (const voice of this.tracks.values()) voice.audio.setVolume(this.level);
   }
   private setClipVolume(value: number) {
@@ -375,6 +377,7 @@ export class GameAudio {
   }
   dispose() {
     this.stop();
+    this.groupVolumes.clear();
     this.preparation.cancel();
     this.tracks.clear();
     this.background?.dispose();
@@ -416,12 +419,14 @@ export class GameAudio {
         voice.player.dispose();
       },
       spatial: (key: string, sources: readonly string[], options: SpatialOptions) => this.startSpatial(owner, key, sources, options),
-      transient: (key: string, sources: readonly string[], options: { playbackID: string }) => this.startSpatial(owner, key, sources, {
+      transient: (key: string, sources: readonly string[], options: TransientOptions) => this.startSpatial(owner, key, sources, {
+        ...options,
         playbackID: options?.playbackID,
         source: { x: 0, y: 0, z: 0 },
         listener: { x: 0, y: 0, z: 0, yaw: 0 },
       }, true),
       spatialListener: (listener: SpatialListener) => { if (this.spatial?.owner === owner) this.spatial.setListener(listener); },
+      volumeGroup: (group: string, volumeBasisPoints: number) => this.setGroupVolume(owner, group, volumeBasisPoints),
       stopSpatial: (key?: string) => { if (this.spatial?.owner === owner) this.spatial.stopKey(key); },
       openStream: (options: GameAudioStreamConfig) =>
         this.openStream(owner, options),
@@ -475,6 +480,20 @@ export class GameAudio {
   private trackKey(owner: string, key: string) {
     return JSON.stringify([owner, key]);
   }
+  private groupLevel(owner: string, group?: string) { return group ? this.groupVolumes.get(owner)?.get(group) ?? 10000 : 10000; }
+  private setGroupVolume(owner: string, group: string, volumeBasisPoints: number) {
+    if (typeof group !== "string" || !/^[a-zA-Z0-9:_-]{1,64}$/.test(group) || !Number.isSafeInteger(volumeBasisPoints) || volumeBasisPoints < 0 || volumeBasisPoints > 10000) return false;
+    let groups = this.groupVolumes.get(owner);
+    if (!groups) {
+      if (this.groupVolumes.size >= 8) this.groupVolumes.delete(this.groupVolumes.keys().next().value!);
+      this.groupVolumes.set(owner, groups = new Map());
+    }
+    if (!groups.has(group) && groups.size >= 32) return false;
+    groups.set(group, volumeBasisPoints);
+    if (this.spatial?.owner === owner) this.spatial.setGroupVolume(group, volumeBasisPoints);
+    for (const voice of this.loops.values()) if (voice.owner === owner && voice.group === group) this.tuneLoop(voice, {}, true);
+    return true;
+  }
   private startSpatial(owner: string, key: string, requested: readonly string[], options: SpatialOptions, centered = false): Promise<boolean> {
     const normalized = normalizeSpatialOptions(options);
     const sources = [...new Set(requested.filter(source => typeof source === "string" && source.length > 0 && (source.startsWith("data:audio/") ? source.length <= 2_800_000 : source.length <= 4096)))];
@@ -497,6 +516,7 @@ export class GameAudio {
     }
     if (!this.spatial) return Promise.resolve(false);
     this.spatial.setVolume(this.level);
+    for (const [group, value] of this.groupVolumes.get(owner) ?? []) this.spatial.setGroupVolume(group, value);
     return this.spatial.play(key, sources, normalized);
   }
   private releaseTrack(voice: TrackVoice) {
@@ -742,10 +762,11 @@ export class GameAudio {
         ? Math.max(min, Math.min(max, value))
         : previous;
     voice.volume = bounded(options.volume, voice.volume, 0, 1);
-    voice.rate = bounded(options.rate, voice.rate, 0.25, 4);
+    voice.rate = bounded(options.pitchMilli === undefined ? options.rate : options.pitchMilli / 1000, voice.rate, 0.25, 4);
+    voice.group = options.group ?? voice.group;
     const media = voice.media;
     if (immediate || typeof requestAnimationFrame === "undefined") {
-      media.volume = voice.volume * this.level;
+      media.volume = voice.volume * this.level * this.groupLevel(voice.owner, voice.group) / 10000;
       media.playbackRate = voice.rate;
       return;
     }
@@ -760,7 +781,7 @@ export class GameAudio {
       const elapsed = previous === undefined ? 16 : Math.max(1, now - previous);
       previous = now;
       const blend = 1 - Math.exp(-elapsed / 40);
-      const targetVolume = voice.volume * this.level;
+      const targetVolume = voice.volume * this.level * this.groupLevel(voice.owner, voice.group) / 10000;
       media.volume += (targetVolume - media.volume) * blend;
       media.playbackRate += (voice.rate - media.playbackRate) * blend;
       if (
@@ -774,6 +795,8 @@ export class GameAudio {
     voice.frame = requestAnimationFrame(ramp);
   }
   private startLoop(owner: string, key: string, requested: readonly string[], options: LoopOptions): Promise<boolean> {
+    if (!options || typeof options !== "object" || options.pitchMilli !== undefined && (!Number.isSafeInteger(options.pitchMilli) || options.pitchMilli < 250 || options.pitchMilli > 4000) || options.group !== undefined && (typeof options.group !== "string" || !/^[a-zA-Z0-9:_-]{1,64}$/.test(options.group))) return Promise.resolve(false);
+    if (options.group && options.continuous) options = { ...options, continuous: false };
     if (!this.available() || this.pausedOwners.has(owner) || !key) return Promise.resolve(false);
     if (this.continuous && (this.continuous.owner !== owner || this.continuous.stopped)) { this.continuous.stop();this.continuous = undefined; }
     if (!options.continuous) {

@@ -46,7 +46,7 @@ function purgeBuffs(unit){
  const current=unit.skillState;if(!current)return;
  if(current.buffs)current.buffs=Array.isArray(current.buffs)?[]:{};
  if(current.sleeps)current.sleeps=[];
- for(const key of ["slows","armorBonuses","attackBonuses","attackPercentBonuses","speedBonuses","taunts"])if(current[key])current[key]=current[key].filter(entry=>!entry.buff&&!nativeBuff(entry.stackGroup));
+ for(const key of ["slows","armorBonuses","attackBonuses","attackPercentBonuses","speedBonuses","taunts","disarms","silences"])if(current[key])current[key]=current[key].filter(entry=>!entry.buff&&!nativeBuff(entry.stackGroup));
 }
 
 export function executeUnit(match,source,target,options={}){

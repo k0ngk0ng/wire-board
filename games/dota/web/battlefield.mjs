@@ -5,6 +5,7 @@ import { fixed } from "../shared/navigation.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {hexForm,isPaused,defaultFlyHeight}from "../shared/status.mjs";
 import {isLocustUnit}from "../shared/spell-protection.mjs";
+import {DotaMinimap}from "./minimap.mjs";
 
 function heroesColor(def, side) {
   return def.abilities ? (side ? 7 : 1) : side ? 6 : 0;
@@ -36,6 +37,7 @@ export class Battlefield {
     this.overlay = root.querySelector(".dota-unit-bars");
     this.minimap = root.querySelector(".dota-minimap canvas");
     this.minimap.width = this.minimap.height = 256;
+    this.minimapView=new DotaMinimap(world,this.minimap);
     this.lastFrame = -1;
     for (const [index,original] of data.shopCatalog.entries()) {
       const shop={...original,stock:original.offers.map(o=>o.itemId),orderId:20000+index};
@@ -375,12 +377,12 @@ export class Battlefield {
       )
         continue;
       obj.instance.updateAnimation(elapsed*(obj.instance.timeScaleMilli??1000)/1000);
-      world.modelSounds?.sample(obj.instance,"unit:"+this.match.round+":"+obj.unit.id+":"+(obj.animationToken??obj.unit.actionAt));
+      this.visuals.sampleSounds(obj.instance,"unit:"+this.match.round+":"+obj.unit.id+":"+(obj.animationToken??obj.unit.actionAt));
     }
-    for(const [id,obj]of this.static)if(obj.instance.nativeBuilding&&obj.instance.visible)world.modelSounds?.sample(obj.instance,"building:"+this.match.round+":"+id+":"+obj.unit.actionAt);
+    for(const [id,obj]of this.static)if(obj.instance.nativeBuilding&&obj.instance.visible)this.visuals.sampleSounds(obj.instance,"building:"+this.match.round+":"+id+":"+obj.unit.actionAt);
     this.visuals.animate(elapsed);
     for(const item of this.treeEffects.values()){
-      item.mesh.updateAnimation(elapsed,this.world.camera);world.modelSounds?.sample(item.mesh,item.soundToken,item.recovered);item.recovered=false;
+      item.mesh.updateAnimation(elapsed,this.world.camera);this.visuals.sampleSounds(item.mesh,item.soundToken,item.recovered);item.recovered=false;
     }
     for(const object of this.ground.values())object.instance.updateAnimation(elapsed);
     if (world.selected?.unit) world.setSelected(world.selected);
@@ -421,49 +423,7 @@ export class Battlefield {
       ctx.fillStyle = u.team === this.actor ? "#40c83f" : "#df4735";
       ctx.fillRect(x - width / 2, y, (width * u.hp) / u.maxHp, height);
     }
-    const mini = this.minimap.getContext("2d");
-    mini.clearRect(0, 0, 256, 256);
-    if (match.phase !== "picking") {
-      mini.drawImage(this.fog.mini, 0, 0, 256, 256);
-      for (const unit of match.units.values()) {
-        if (
-          unit.hp <= 0 ||
-          isLocustUnit(match,unit)||
-          (unit.team !== this.actor && !match.visibleTo(this.actor, unit))
-        )
-          continue;
-        if(unit.kind==="hero"&&unit.team!==this.actor&&!this.observer&&heroKit(unit.key)?.presentation?.(match,unit)?.minimapHiddenForEnemies)continue;
-        const x = (unit.x / fixed + 8192) / 64,
-          y = (8192 - unit.y / fixed) / 64,
-          size = unit.kind === "hero" ? 5 : unit.kind === "structure" ? 3 : 2;
-        mini.fillStyle =
-          unit.kind === "hero" && unit.team === this.actor
-            ? "#fff365"
-            : unit.team === this.actor
-              ? "#4ceb53"
-              : "#ef4c39";
-        mini.fillRect(x - size / 2, y - size / 2, size, size);
-      }
-    }
-    const area = [
-      [0, 0],
-      [w, 0],
-      [w, h * 0.72],
-      [0, h * 0.72],
-    ].map(([x, y]) => world.groundAt(x, y));
-    if (area.every(Boolean)) {
-      mini.strokeStyle = "#f5f3ca";
-      mini.lineWidth = 1;
-      mini.beginPath();
-      area.forEach((p, i) => {
-        const x = (p.x + 8192) / 64,
-          y = (8192 - p.y) / 64;
-        if (i) mini.lineTo(x, y);
-        else mini.moveTo(x, y);
-      });
-      mini.closePath();
-      mini.stroke();
-    }
+    this.minimapView.draw(match,this.actor,{observer:this.observer});
   }
 }
 

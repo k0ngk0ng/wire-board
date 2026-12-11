@@ -87,18 +87,47 @@ async function start() {
   const field = new Battlefield(world, combat, root);
   const misses=new MissFeedback(root,world,combat.attackRules.text);
   world.battle = field;
-  const sound = new DotaSound(root);
+  const sound = new DotaSound(root,window.dotaPreviewAudio??window.dotaPlatform);
   await sound.prepare(assets, combat.sounds);
   world.sound=sound;
-  world.modelSounds=new ModelSoundEvents(combat.modelSounds,key=>sound.play(key));
+  world.modelSounds=new ModelSoundEvents(combat.modelSounds,(key,event)=>sound.modelEvent(key,event));
   await field.prepare();
   const feedback = root.querySelector(".dota-feedback");
   let feedbackTimeout,
     match,
+    input,
     intent = null,
     menu = "",
     seenEvents = 0,
     observedRound = 0;
+  const selectedIds=new Set(),controlGroups=new Map(),selectionRings=new Map();
+  const queueCommands=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder"]);
+  const unitCommands={move:"unitMove",attack:"unitAttack",stop:"unitStop",hold:"unitHold"};
+  const configurationCommands=new Set(["pick","learn","buy","sell","restart","autocastOn","autocastOff"]);
+  const ownedUnit=unit=>Boolean(stream.actor>=0&&unit&&(unit.kind==="hero"?unit.actor===stream.actor:unit.kind==="summoned"&&unit.controllable&&unit.ownerActor===stream.actor));
+  const selectableUnit=unit=>ownedUnit(unit)&&unit.hp>0&&!unit.hidden;
+  const selectedUnits=()=>[...selectedIds].sort((a,b)=>a-b).map(id=>match?.units.get(id)).filter(selectableUnit);
+  const selectedObject=id=>world.objects.find(object=>object.battleId===id);
+  const paintSelection=object=>{world.setSelected(object??null);if(object)world.selectPortrait(object);if(world.portrait)world.portrait.visible=Boolean(object);hud.signature=null;};
+  const syncSelectionRings=()=>{
+    for(const [id,ring]of selectionRings)if(!selectedIds.has(id)||!selectableUnit(match?.units.get(id))||world.selected?.battleId===id){world.scene.remove(ring);ring.material.dispose();selectionRings.delete(id);}
+    if(!world.selection)return;
+    for(const unit of selectedUnits()){
+      if(world.selected?.battleId===unit.id)continue;
+      const object=selectedObject(unit.id);let ring=selectionRings.get(unit.id);
+      if(!object?.instance.visible){if(ring)ring.visible=false;continue;}
+      if(!ring){ring=world.selection.clone();ring.material=world.selection.material.clone();ring.material.color.setHex(0x00ff00);selectionRings.set(unit.id,ring);world.scene.add(ring);}
+      const size=Number(object.fields.scale)*scene.selection.scaleFactor;ring.visible=true;ring.position.set(object.x,object.y,world.height(object.x,object.y)+scene.selection.baseZ);ring.scale.set(size,size,1);
+    }
+  };
+  const syncSelection=()=>{
+    const previous=selectedIds.size;
+    for(const id of selectedIds){const unit=match?.units.get(id);if(!ownedUnit(unit)||unit.hidden||unit.hp<=0&&unit.kind!=="hero")selectedIds.delete(id);}
+    if(selectedIds.size){const primary=selectedObject([...selectedIds].sort((a,b)=>a-b)[0]);if(primary&&world.selected!==primary)paintSelection(primary);}
+    else if(previous)paintSelection(null);
+    root.dataset.selectionCount=String(selectedIds.size);syncSelectionRings();
+  };
+  const applySelection=(ids,object=null)=>{selectedIds.clear();for(const id of [...new Set(ids)].sort((a,b)=>a-b))if(ownedUnit(match?.units.get(id)))selectedIds.add(id);paintSelection(selectedIds.size?selectedObject([...selectedIds][0])??object:object);syncSelection();};
   const notify = (message) => {
     clearTimeout(feedbackTimeout);
     feedback.textContent = message;
@@ -106,28 +135,43 @@ async function start() {
       feedback.textContent = "";
     }, 3000);
   };
-  const select = (obj) => {
+  const select = (obj,modifiers={}) => {
     if (!obj || (!obj.isTavern && !obj.unit && !obj.shop && !obj.groundItem)) return;
     if(intent)notify("");
-    world.setSelected(obj);
-    world.selectPortrait(obj);
+    if(ownedUnit(obj.unit)){
+      const ids=modifiers.shiftKey?[...selectedIds]:[];
+      if(modifiers.shiftKey&&selectedIds.has(obj.unit.id))applySelection(ids.filter(id=>id!==obj.unit.id));
+      else applySelection([...ids,obj.unit.id],obj);
+    }else if(!modifiers.shiftKey)applySelection([],obj);
     if (obj === world.hero) sound.play(obj.unit.key + "Select");
     menu = "";
     intent = null;
     hud.signature = null;
-    if (match) hud.update(match, stream.actor, obj, menu, controls);
+    if (match) hud.update(match, stream.actor, world.selected, menu, controls);
     if (obj.isTavern)
       hud.showTip(
         obj,
         world.project(obj, obj.instance.nativeBounds.max.z * obj.scale + 8),
       );
   };
-  const commanded=()=>{const selected=match&&world.selected?.battleId!==undefined?match.units.get(world.selected.battleId):null;return selected?.kind==="summoned"&&selected.controllable&&selected.ownerActor===stream.actor?selected:own();};
-  const send = (type, fields = {}) => {
-    if(intent)notify("");
-    intent = null;
-    const unit=commanded(),operation=unit?.kind==="summoned"?{move:"unitMove",attack:"unitAttack",stop:"unitStop",hold:"unitHold"}[type]:null;
-    return stream.send(operation??type,operation?{...fields,unit:unit.id}:fields);
+  const selectRect=(bounds,modifiers={})=>{
+    const left=Math.round(bounds.left*256),top=Math.round(bounds.top*256),right=Math.round(bounds.right*256),bottom=Math.round(bounds.bottom*256),ids=[];
+    for(const object of world.objects){if(!object.instance.visible||!selectableUnit(object.unit))continue;const [x,y]=world.project(object,0).map(value=>value*256);if(x>=left&&x<=right&&y>=top&&y<=bottom)ids.push(object.battleId);}
+    applySelection(modifiers.shiftKey?[...selectedIds,...ids]:ids);menu="";intent=null;hud.signature=null;if(match)hud.update(match,stream.actor,world.selected,menu,controls);
+  };
+  const commanded=()=>selectedUnits()[0]??null;
+  const send = (type, fields = {},modifiers={}) => {
+    const queued=queueCommands.has(type)&&(fields.queue===true||modifiers.shiftKey||input?.keys.has("Shift")),values={...fields};if(queued)values.queue=true;else delete values.queue;
+    if(queued&&intent)intent={...intent,queued:true};
+    if(!queued){if(intent)notify("");intent=null;}
+    if(configurationCommands.has(type))return stream.send(type,values);
+    const units=Object.hasOwn(unitCommands,type)?selectedUnits():[commanded()].filter(Boolean);let sent=false;
+    for(const unit of units){
+      if(type==="move"&&match.stats(unit).speed<=0||type==="attack"&&!match.canAttack(unit,match.units.get(fields.target),true))continue;
+      const operation=unit.kind==="summoned"?unitCommands[type]:null;if(unit.kind==="summoned"&&!operation)continue;
+      if(stream.send(operation??type,operation?{...values,unit:unit.id}:values))sent=true;
+    }
+    return sent;
   };
   const own = () => match?.hero(Math.max(0, stream.actor));
   const focus = () => {
@@ -136,10 +180,19 @@ async function start() {
       world.resetCamera();
     }
   };
+  const focusSelection=()=>{const unit=match?.units.get(world.selected?.battleId);if(unit){world.cameraTarget=[unit.x/256,unit.y/256];world.updateCamera();}};
+  const controlGroup=(digit,event)=>{
+    const ids=selectedUnits().map(unit=>unit.id);
+    if(event.ctrlKey){controlGroups.set(digit,ids);return true;}
+    if(event.shiftKey){controlGroups.set(digit,[...new Set([...(controlGroups.get(digit)??[]),...ids])].sort((a,b)=>a-b));return true;}
+    const members=(controlGroups.get(digit)??[]).filter(id=>selectableUnit(match?.units.get(id)));if(!members.length)return true;
+    const unit=match.units.get(members[0]);world.cameraTarget=[unit.x/256,unit.y/256];world.updateCamera();field.sync(match,stream.actor);applySelection(members);menu="";intent=null;hud.update(match,stream.actor,world.selected,menu,controls);return true;
+  };
   const controls = {
     send,
     intent:()=>intent,
     focus,
+    focusSelection,
     notify,
     target: (type) => {
       const unit=commanded();if(!unit||unit.hp<=0||type==="move"&&match.stats(unit).speed<=0||type==="patrol"&&unit.kind==="summoned")return;
@@ -170,7 +223,7 @@ async function start() {
       if(commanded()!==hero)return;
       const descriptor=abilityCommand(match,hero,slot);
       if (!hero || !descriptor||!abilityRank(match,hero,slot)||!abilityAvailable(match,hero,slot) || hero.hp <= 0) return;
-      if(descriptor.immediateOrder){if(canIssueAbilityOrder(match,hero,slot))stream.send("abilityOrder",{arg:slot});return;}
+      if(descriptor.immediateOrder){if(canIssueAbilityOrder(match,hero,slot))send("abilityOrder",{arg:slot});return;}
       const a = combat.abilities[descriptor.abilityId];
       const targetMode=spellTarget(match,hero,slot);
       if (targetMode === "passive") return;
@@ -219,6 +272,7 @@ async function start() {
         observedRound = state.round;
         seenEvents = 0;
         world.setSelected(null);
+        selectedIds.clear();controlGroups.clear();syncSelectionRings();
         intent = null;
         menu = "";
         if (!state.hero(Math.max(0, stream.actor))) {
@@ -229,6 +283,7 @@ async function start() {
       }
       field.sync(state, stream.actor);
       if (world.hero && world.hero !== previous) select(world.hero);
+      syncSelection();
       for (const event of authority.events)
         if (event.n > seenEvents) {
           if (event.kind === "rejected" && event.actor === stream.actor)
@@ -269,8 +324,9 @@ async function start() {
   );
   stream.onRejected = notify;
   await stream.ready;
-  const input = new DotaInput(root, world, {
+  input = new DotaInput(root, world, {
     select,
+    selectRect,
     feedback: notify,
     hover: (obj) => {
       const visible =
@@ -286,7 +342,8 @@ async function start() {
     },
     targetRequested: () => Boolean(intent),
     cancelTarget: controls.back,
-    move: (point, time, obj, right) => {
+    endQueue:()=>{if(intent?.queued)controls.back();},
+    move: (point, time, obj, right,modifiers={}) => {
       const hero = commanded();
       if (!hero || hero.hp <= 0) return;
       if(right && intent){controls.back();return;}
@@ -300,44 +357,48 @@ async function start() {
         const active=combat.itemCatalog[intent.itemId].active;
         const operation={type:obj?.unit?"useTarget":"usePoint",arg:slot,target:obj?.battleId??0,...coords};
         if(!itemTarget(match,hero,active,operation).valid){notify("目标无效");return;}
-        send(operation.type,operation);return;
+        send(operation.type,operation,modifiers);return;
       }
       if (type === "cast") {
         if (!match.canCast(hero,slot,obj?.unit)) {
           notify("目标无效");
           return;
         }
-        send("cast", { arg: slot, target: obj.battleId });
+        send("cast", { arg: slot, target: obj.battleId },modifiers);
         return;
       }
       if (type === "groundCast") {
-        send(type, { arg: slot, ...coords });
+        send(type, { arg: slot, ...coords },modifiers);
         return;
       }
       if(obj?.groundItem&&type!=="move"&&type!=="attack"){
-        send("pickup",{target:obj.groundItem.id});return;
+        send("pickup",{target:obj.groundItem.id},modifiers);return;
       }
       if (
         obj?.unit &&
         type !== "move" &&
         (type === "attack" || obj.unit.team !== hero.team)
       ) {
-        send("attack", { target: obj.battleId });
+        if(!selectedUnits().some(unit=>match.canAttack(unit,obj.unit,true))){notify("目标无效");return;}
+        send("attack", { target: obj.battleId },modifiers);
         return;
       }
       world.lastInput = { time, x: world.hero.x, y: world.hero.y };
       world.nativeInputToFrameMs = null;
-      if(hero.kind==="summoned"&&type==="attack"){send("hold");return;}
-      if (send(type === "attack" ? "attackMove" : type==="patrol"?"patrol":"move", coords)) {
+      if(hero.kind==="summoned"&&type==="attack"){send("hold",{},modifiers);return;}
+      if (send(type === "attack" ? "attackMove" : type==="patrol"?"patrol":"move", coords,modifiers)) {
         sound.play(hero.key + "Move");
         field.visuals.confirmation(coords.x, coords.y, hero.team);
       }
     },
-    shortcut: (key) => {
+    shortcut: (key,event={}) => {
       const hero = own();
       if (!hero) return false;
       const k = key.toLowerCase();
-      const inventorySlot={"7":0,"8":1,"4":2,"5":3,"1":4,"2":5}[k];
+      if(event.altKey||event.metaKey)return false;
+      const digit=event.code?.match(/^Digit([0-9])$/)?.[1]??(!event.code&&/^[0-9]$/.test(k)?k:null);if(digit!==null)return controlGroup(digit,event);
+      if(event.ctrlKey)return false;
+      const inventoryKey=event.code?.match(/^Numpad([0-9])$/)?.[1],inventorySlot={"7":0,"8":1,"4":2,"5":3,"1":4,"2":5}[inventoryKey];
       if(inventorySlot!==undefined){controls.use(inventorySlot);return true;}
       if (k === "f1") {
         focus();
@@ -404,10 +465,10 @@ async function start() {
       window.prompt("将此链接发给对手", url.href);
     }
   };
-  world.onFrame = (time) => {stream.update(time);if(match)misses.update(match);hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);};
-  const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),match}));
+  world.onFrame = (time) => {stream.update(time);world.camera.updateMatrixWorld();sound.updateListener(world);if(match)misses.update(match);hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);};
+  const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),units:selectedUnits(),match}));
   input.targeting=targeting;
-  world.beforeFrame = (elapsed) => {input.update(elapsed);if(match)targeting.update(input.pointer);if(input.locked())input.placeCursor();};
+  world.beforeFrame = (elapsed) => {input.update(elapsed);if(match){targeting.update(input.pointer);syncSelectionRings();}if(input.locked())input.placeCursor();};
   window.addEventListener("pagehide",()=>{input.release();world.destroyLayout();hud.destroy();},{once:true});
   if (assets.unresolved.size)
     throw Error("原版场景缺少资源\n" + [...assets.unresolved].join("\n"));
@@ -434,7 +495,8 @@ async function start() {
     inspect: () => ({
       layout:inspectLayout(),
       input:{sequence:stream.sequence,pointer:{...input.pointer},virtual:{...input.virtual},overGame:input.overGame,pointers:input.points.size},
-      selection:world.selected?{id:world.selected.id,battleId:world.selected.battleId??null,type:world.selected.type}:null,
+      selection:world.selected?{id:world.selected.id,battleId:world.selected.battleId??null,type:world.selected.type,units:[...selectedIds].sort((a,b)=>a-b)}:null,
+      controlGroups:Object.fromEntries([...controlGroups].map(([digit,ids])=>[digit,[...ids]])),
       network: stream.inspect(),
       match: match && {
         frame:match.frame,

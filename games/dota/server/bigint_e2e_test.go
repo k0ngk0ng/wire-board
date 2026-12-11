@@ -163,9 +163,13 @@ func TestCompiledWindrunnerPowershotBigIntParity(t *testing.T) {
 	frames := make([]map[string]any, 0, 90)
 	releases := 0
 	for step := 0; step < 90; step++ {
-		report["frame"] = result.Frame + 1
+		expectedFrame := result.Frame + 1
+		report["frame"] = expectedFrame
 		result = bigintCall(t, runtime, "advance", result.State, map[string]any{"count": 1})
 		peer = bigintCall(t, peerRuntime, "advance", peer.State, map[string]any{"count": 1})
+		if result.Frame != expectedFrame {
+			t.Fatal("Actual embedded Powershot frame did not advance", result.Frame, expectedFrame)
+		}
 		bigintPeers(t, result, peer)
 		for _, event := range result.Events {
 			var observed bigintPowerHit

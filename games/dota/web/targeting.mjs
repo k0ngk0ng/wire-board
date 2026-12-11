@@ -19,9 +19,9 @@ export class OriginalTargeting {
   }
 
   update(pointer) {
-    const {intent,hero,match}=this.state();
+    const {intent,hero,match,units}=this.state();
     const client=this.world.clientPoint(pointer.x,pointer.y),bounds=this.root.getBoundingClientRect();
-    const field=this.world.containsFramePoint(pointer)&&pointer.y<this.world.canvas.clientHeight*.75&&document.elementFromPoint(client.x,client.y)===this.world.canvas;
+    const field=this.world.containsFramePoint(pointer)&&pointer.y<this.world.canvas.clientHeight*848/1200&&document.elementFromPoint(client.x,client.y)===this.world.canvas;
     const hit=intent&&field?this.world.pick(pointer.x,pointer.y):null;
     let mode="normal";
     this.area.visible=this.range.visible=false;
@@ -47,7 +47,7 @@ export class OriginalTargeting {
       }else if(intent.type==="groundCast"){
         const point=this.world.groundAt(pointer.x,pointer.y),rank=match.rank(hero,intent.arg);
         if(point){this.area.visible=true;this.area.position.set(point.x,point.y,this.world.height(point.x,point.y)+4);this.area.scale.setScalar(2*rank.aoe);}
-      }else if(intent.type==="attack"&&hit?.unit&&match.canAttack(hero,hit.unit,true))mode="enemy";
+      }else if(intent.type==="attack"&&hit?.unit&&(units??[hero]).some(unit=>match.canAttack(unit,hit.unit,true)))mode="enemy";
       }
     }
     const frames=this.sources.get(mode),index=Math.floor(performance.now()/67)%frames.length;

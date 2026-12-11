@@ -28,7 +28,10 @@ export class UnitBodies{
   for(const other of near){if(other===unit||!this.active(other))continue;const dx=x-other.x,dy=y-other.y,span=radius+Math.round(other.radius*fixed);if(dx*dx+dy*dy<span*span)return false;}return this.match.nav.walkable(x/fixed,y/fixed);
  }
  move(unit,x,y){
-  if(!this.active(unit)){unit.x=x;unit.y=y;return;}
+  if(!this.active(unit)){
+   if(unit.pathingDisabled||this.match.blueprint(unit).movementType!=="fly"){unit.x=x;unit.y=y;return;}
+   const startX=unit.x,startY=unit.y,dx=x-startX,dy=y-startY,length=Math.round(Math.hypot(dx,dy)),steps=Math.max(1,Math.ceil(length/(8*fixed)));for(let index=1;index<=steps;index++){const nextX=startX+Math.round(dx*index/steps),nextY=startY+Math.round(dy*index/steps);if(!this.match.nav.walkableFor(unit,nextX/fixed,nextY/fixed,this.match.blueprint(unit)))break;unit.x=nextX;unit.y=nextY;}return;
+  }
   this.refresh();const startX=unit.x,startY=unit.y,dx=x-startX,dy=y-startY,length=Math.round(Math.hypot(dx,dy)),steps=Math.max(1,Math.ceil(length/(8*fixed))),budget=Math.ceil(length/steps),sign=unit.id%2?1:-1;
   for(let index=0;index<steps;index++){
    const gapX=x-unit.x,gapY=y-unit.y,gap=Math.round(Math.hypot(gapX,gapY));if(!gap)break;const step=Math.min(budget,gap),stepX=Math.round(gapX*step/gap),stepY=Math.round(gapY*step/gap);let moved=false;
@@ -62,6 +65,7 @@ export class UnitBodies{
  }
 
  repath(unit){
+  if(!unit.pathingDisabled&&this.match.nav.epoch>0&&unit.cursor<unit.route.length&&unit.skillState?.bodyMotion?.pathingEpoch!==this.match.nav.epoch){unit.skillState??={};unit.skillState.bodyMotion??={blockedFrames:0,nextPath:0};const motion=unit.skillState.bodyMotion,goal=unit.route.at(-1);motion.pathingEpoch=this.match.nav.epoch;motion.blockedFrames=0;unit.route=this.match.nav.routeFor(unit,goal[0]/fixed,goal[1]/fixed,this.match.blueprint(unit));unit.cursor=0;return;}
   const motion=unit.skillState?.bodyMotion;if(!this.active(unit)||!motion||motion.blockedFrames<6||motion.nextPath>this.match.frame||unit.cursor>=unit.route.length)return;
   motion.nextPath=this.match.frame+15;let point=[unit.x,unit.y],budget=192*fixed,index=unit.cursor;
   for(;index<unit.route.length;index++){const next=unit.route[index],dx=next[0]-point[0],dy=next[1]-point[1],gap=Math.round(Math.hypot(dx,dy));if(gap>=budget&&gap>0){point=[point[0]+Math.round(dx*budget/gap),point[1]+Math.round(dy*budget/gap)];break;}point=next;budget-=gap;}

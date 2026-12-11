@@ -231,12 +231,12 @@ export class NativeModels {
     return material;
   }
 
-  createStatic(path, team = 0, overrides = {}, tint, properties=[]) {
+  createStatic(path, team = 0, overrides = {}, tint, properties=[],nativeBuilding=false) {
     const source = this.load(path);
     if (!source) return null;
-    if(properties.includes("alternate")){
+    if(nativeBuilding){
       const instance=new NativeInstance(this,source,team,overrides);
-      instance.alternate=true;instance.nativeBuilding=true;instance.nativeAnimationProperties=[...properties];
+      instance.alternate=properties.includes("alternate");instance.nativeBuilding=true;instance.nativeAnimationProperties=[...properties];
       instance.sequence(/^stand\b/i);instance.updateAnimation(0);
       instance.nativeBounds=new THREE.Box3();
       const point=new THREE.Vector3();

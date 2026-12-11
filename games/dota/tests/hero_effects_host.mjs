@@ -6,7 +6,7 @@ import path from "node:path";
 
 const root=fileURLToPath(new URL("../../../",import.meta.url)),require=createRequire(path.join(root,"web/package.json")),base=path.join(root,".local/dota/assets");
 const manifest=JSON.parse(await readFile(path.join(base,"manifest.json"))),objects=new Set(Object.values(manifest.assets).map(asset=>asset.file));
-const build=await require("esbuild").build({entryPoints:[path.join(root,"games/dota/tests/hero_effects_scene.mjs")],bundle:true,minify:true,write:false,format:"esm",target:"chrome110",nodePaths:[path.join(root,"web/node_modules")]});
+const build=await require("esbuild").build({entryPoints:[path.join(root,"games/dota/tests/hero_effects_scene.mjs")],bundle:true,minify:true,write:false,format:"esm",target:"chrome110",nodePaths:[path.join(root,"web/node_modules")],define:{"import.meta.env":JSON.stringify({BASE_URL:"/"})},plugins:[{name:"hero-effects-platform-assets",setup(build){build.onResolve({filter:/\.html\?raw$/},args=>({path:path.resolve(args.resolveDir,args.path.slice(0,-4)),namespace:"html"}));build.onLoad({filter:/.*/,namespace:"html"},async args=>({contents:"export default "+JSON.stringify(await readFile(args.path,"utf8")),loader:"js"}));build.onLoad({filter:/\.css$/},()=>({contents:"",loader:"js"}));}}]});
 const pages=new Map();
 pages.set("/",[await readFile(path.join(root,"games/dota/web/index.html")),"text/html"]);
 pages.set("/style.css",[await readFile(path.join(root,"games/dota/web/style.css")),"text/css"]);

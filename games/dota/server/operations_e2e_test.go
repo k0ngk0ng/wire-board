@@ -3,6 +3,7 @@ package dota
 import (
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
 	"testing"
 )
 
@@ -21,6 +22,54 @@ func TestStreamOperationEncoding(t *testing.T) {
 	}
 	if _, err := packOperations([]Operation{{Type: "invalid"}}); err == nil {
 		t.Fatal("unknown operation accepted")
+	}
+}
+
+func TestQueuedOperationStream(t *testing.T) {
+	var ops []Operation
+	if err := json.Unmarshal([]byte(`[{"type":"move","actor":9,"sequence":1,"frame":12,"arg":65535,"x":-8192,"y":8191,"queue":true},{"type":"cast","actor":9,"sequence":2,"frame":13,"target":4294967295,"queue":true},{"type":"stop","actor":9,"sequence":3,"frame":14},{"type":"unitAttack","actor":9,"sequence":4,"frame":15,"unit":4294967295,"target":4275878552,"queue":true}]`), &ops); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := packOperations(ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(data) != 68 {
+		t.Fatal("queued operation sizes", len(data), err)
+	}
+	if data[0] != 0x82 || data[20] != 0x89 || data[36] != 3 || data[48] != 0x94 || binary.LittleEndian.Uint16(data[2:]) != 65535 || binary.LittleEndian.Uint32(data[60:]) != 4294967295 || binary.LittleEndian.Uint32(data[64:]) != 4275878552 {
+		t.Fatal("queued flag or compact payload lost")
+	}
+	raw, err := json.Marshal(ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored []map[string]any
+	if err = json.Unmarshal(raw, &stored); err != nil || stored[0]["queue"] != true || stored[1]["queue"] != true || stored[3]["queue"] != true {
+		t.Fatal("queued flag not retained in authority operations", err)
+	}
+}
+
+func TestQueuedOperationConfigurationReject(t *testing.T) {
+	for _, kind := range []string{"pick", "learn", "buy", "sell", "restart", "autocastOn", "autocastOff"} {
+		raw, err := json.Marshal(map[string]any{"type": kind, "queue": true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var op Operation
+		if err = json.Unmarshal(raw, &op); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = packOperations([]Operation{op}); err == nil {
+			t.Fatal("configuration operation accepted queued flag", kind)
+		}
+	}
+	for _, raw := range []string{`{"type":"move","queue":"true"}`, `{"type":"move","queue":1}`} {
+		var op Operation
+		if err := json.Unmarshal([]byte(raw), &op); err == nil {
+			t.Fatal("malformed queue flag accepted", raw)
+		}
 	}
 }
 

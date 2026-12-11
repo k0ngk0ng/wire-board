@@ -6,8 +6,13 @@ export type SpatialOptions = {
   listener: SpatialListener;
   volume?: number;
   maxDistance?: number;
+  minDistance?: number;
+  distanceCutoff?: number;
+  pitchMilli?: number;
+  group?: string;
 };
-export type NormalizedSpatialOptions = SpatialOptions & { volume: number; maxDistance: number; centered?: true };
+export type TransientOptions = Pick<SpatialOptions, "playbackID" | "volume" | "pitchMilli" | "group">;
+export type NormalizedSpatialOptions = SpatialOptions & { volume: number; maxDistance: number; pitchMilli: number; centered?: true };
 type SpatialBuffer = { pending?: Promise<AudioBuffer>; abort: AbortController; bytes: number };
 type SpatialVoice = {
   identity: string;
@@ -33,13 +38,21 @@ export function normalizeSpatialOptions(options: SpatialOptions | undefined): No
   if (!options || typeof options.playbackID !== "string" || !options.playbackID || options.playbackID.length > 256 ||
     !pointValid(options.source) || !spatialListenerValid(options.listener) ||
     (options.volume !== undefined && !Number.isFinite(options.volume)) ||
-    (options.maxDistance !== undefined && (!Number.isFinite(options.maxDistance) || options.maxDistance <= 0))) return;
+    (options.maxDistance !== undefined && (!Number.isFinite(options.maxDistance) || options.maxDistance <= 0)) ||
+    (options.minDistance !== undefined && (!Number.isFinite(options.minDistance) || Math.round(options.minDistance * 256) < 0 || Math.round(options.minDistance * 256) > Math.round((options.maxDistance ?? 2400) * 256))) ||
+    (options.distanceCutoff !== undefined && (!Number.isFinite(options.distanceCutoff) || Math.round(options.distanceCutoff * 256) <= 0)) ||
+    (options.pitchMilli !== undefined && (!Number.isSafeInteger(options.pitchMilli) || options.pitchMilli < 250 || options.pitchMilli > 4000)) ||
+    (options.group !== undefined && (typeof options.group !== "string" || !/^[a-zA-Z0-9:_-]{1,64}$/.test(options.group)))) return;
   return {
     playbackID: options.playbackID,
     source: { ...options.source },
     listener: { ...options.listener },
     volume: Math.max(0, Math.min(1, options.volume ?? 1)),
     maxDistance: options.maxDistance ?? 2400,
+    ...(options.minDistance !== undefined ? { minDistance: options.minDistance } : {}),
+    ...(options.distanceCutoff !== undefined ? { distanceCutoff: options.distanceCutoff } : {}),
+    pitchMilli: options.pitchMilli ?? 1000,
+    ...(options.group !== undefined ? { group: options.group } : {}),
   };
 }
 
@@ -51,6 +64,7 @@ export class NativeSpatialAudio {
   private readonly available: () => boolean;
   private readonly voices = new Map<string, SpatialVoice>();
   private readonly buffers = new Map<string, SpatialBuffer>();
+  private readonly groups = new Map<string, number>();
   private listener: SpatialListener = { x: 0, y: 0, z: 0, yaw: 0 };
   private decodedBytes = 0;
   private closed = false;
@@ -204,6 +218,7 @@ export class NativeSpatialAudio {
     for (const source of sources) {
       try {
         const buffer = await this.decode(source);
+        if (Math.round(buffer.duration * 1000000) * 1000 > 5000000 * voice.options.pitchMilli) break;
         if (!this.current(voice) || now() - voice.requestedAt > 250) break;
         if (!(await output) || !this.current(voice) || now() - voice.requestedAt > 250) break;
         const node = this.context.createBufferSource();
@@ -214,6 +229,7 @@ export class NativeSpatialAudio {
         voice.panner = panner;
         node.buffer = buffer;
         node.loop = false;
+        if (voice.options.pitchMilli !== 1000) node.playbackRate.setValueAtTime(voice.options.pitchMilli / 1000, this.context.currentTime);
         node.connect(gain);
         gain.connect(panner);
         panner.connect(this.destination);
@@ -237,6 +253,14 @@ export class NativeSpatialAudio {
     this.publish();
   }
 
+  setGroupVolume(group: string, volumeBasisPoints: number) {
+    if (this.closed || !/^[a-zA-Z0-9:_-]{1,64}$/.test(group) || !Number.isSafeInteger(volumeBasisPoints) || volumeBasisPoints < 0 || volumeBasisPoints > 10000 || !this.groups.has(group) && this.groups.size >= 32) return false;
+    this.groups.set(group, volumeBasisPoints);
+    for (const voice of this.voices.values()) if (voice.options.group === group) this.tune(voice);
+    this.publish();
+    return true;
+  }
+
   private tune(voice: SpatialVoice) {
     if (!voice.gain || !voice.panner) return;
     const dx = voice.options.centered ? 0 : voice.options.source.x - this.listener.x;
@@ -245,9 +269,11 @@ export class NativeSpatialAudio {
     const distance = Math.hypot(dx, dy, dz);
     const horizontal = Math.hypot(dx, dy);
     const pan = horizontal ? Math.max(-1, Math.min(1, (dx * Math.sin(this.listener.yaw) - dy * Math.cos(this.listener.yaw)) / horizontal)) : 0;
-    const attenuation = Math.max(0, 1 - distance / voice.options.maxDistance);
+    const distanceFixed = Math.round(distance * 256), minimumFixed = Math.round((voice.options.minDistance ?? 0) * 256), maximumFixed = Math.round(voice.options.maxDistance * 256), cutoffFixed = Math.round((voice.options.distanceCutoff ?? voice.options.maxDistance) * 256);
+    const attenuation = distanceFixed > cutoffFixed ? 0 : voice.options.minDistance === undefined ? Math.max(0, 1 - distance / voice.options.maxDistance) : distanceFixed <= minimumFixed ? 1 : Math.max(0, (maximumFixed - distanceFixed) / Math.max(1, maximumFixed - minimumFixed));
+    const group = voice.options.group ? this.groups.get(voice.options.group) ?? 10000 : 10000;
     voice.panner.pan.setValueAtTime(pan, this.context.currentTime);
-    voice.gain.gain.setValueAtTime(voice.options.volume * attenuation * attenuation, this.context.currentTime);
+    voice.gain.gain.setValueAtTime(voice.options.volume * attenuation * attenuation * group / 10000, this.context.currentTime);
   }
 
   private ensureOutput(): Promise<boolean> {
@@ -299,7 +325,7 @@ export class NativeSpatialAudio {
     this.media.dataset.spatialDecodedBytes = String(this.decodedBytes);
     this.media.dataset.spatialVoices = JSON.stringify([...this.voices.values()].map(voice => ({ key: voice.key,
       playbackID: voice.options.playbackID, source: voice.options.source, pan: voice.panner?.pan.value,
-      gain: voice.gain?.gain.value, started: !!voice.node })));
+      gain: voice.gain?.gain.value, pitchMilli: voice.options.pitchMilli, group: voice.options.group, started: !!voice.node })));
   }
 
   stop() {

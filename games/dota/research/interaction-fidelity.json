@@ -2,8 +2,6 @@
   "status": "partial",
   "scope": "Current four-hero two-seat development preview; native assets, interaction, shadows, terrain-aware fog and timed stun, with five-kit candidate work continuing",
   "branch": "feat/dota",
-  "url": "http://172.27.0.201:43929/",
-  "cdn": "http://172.27.0.201:43930/bga/dota/",
   "ruleVersion": "6.83d-match-7",
   "release": {
     "manifestSHA256": "c1f79eb1064cc1c124029241dc69b0d96a97575b76eff8f5c5885ef60ad7c36f",
@@ -13,7 +11,6 @@
         "sha256": "cc9fa8796de732ccfc87a6dc41808b1a2a0ac01a4875bcaf437786acfb435e8e",
         "bytes": 931294,
         "mime": "text/javascript",
-        "url": "http://172.27.0.201:43930/bga/dota/cc9fa8796de732ccfc87a6dc41808b1a2a0ac01a4875bcaf437786acfb435e8e.js",
         "integrity": "sha256-zJ+oeW3nMsz8h6bcQYCLGioKwBpIdbyvQ3eGrPtDXo4="
       },
       "bootstrap": {
@@ -21,7 +18,6 @@
         "sha256": "dd1731fa25af3d41305ffacee25d31234bbdb4a4ea0b2a864676f185e7f392fd",
         "bytes": 689,
         "mime": "text/javascript",
-        "url": "http://172.27.0.201:43930/bga/dota/dd1731fa25af3d41305ffacee25d31234bbdb4a4ea0b2a864676f185e7f392fd.js",
         "integrity": "sha256-3Rcx+iWvPUEwX/rO4l0xI0u9tKTqCyqGRnbxhefzkv0="
       },
       "css": {
@@ -29,7 +25,6 @@
         "sha256": "24c0f2d6941fb7e1b25ba0d59204775a5bbd257ac5632c338f2b8bc5c919645d",
         "bytes": 4718,
         "mime": "text/css",
-        "url": "http://172.27.0.201:43930/bga/dota/24c0f2d6941fb7e1b25ba0d59204775a5bbd257ac5632c338f2b8bc5c919645d.css",
         "integrity": "sha256-JMDy1pQft+GyW6DVkgR3Wlu9JXrFYywzjyuLxckZZF0="
       }
     },
@@ -251,5 +246,6 @@
     "actualDeadlineFrame": 827,
     "statusModel": "abilities\\spells\\human\\thunderclap\\thunderclaptarget.mdx",
     "native35msMatchClockParityObserved": false
-  }
+  },
+  "privateConnectionReceipt": ".local/dota/validation/current-feedback/historical-docs/interaction-fidelity.json"
 }

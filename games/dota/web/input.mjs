@@ -17,12 +17,14 @@ export class DotaInput {
     this.pinch = null;
     this.hoverRevision = -1;
     this.touchTip = null;
+    this.selectionBox=document.createElement("div");this.selectionBox.className="dota-selection-box";this.selectionBox.hidden=true;this.selectionBox.setAttribute("aria-hidden","true");root.append(this.selectionBox);
     this.cursor = root.querySelector(".dota-cursor");
     this.installCursor();
     this.canvas.addEventListener("pointerdown", (event) => this.down(event));
     this.canvas.addEventListener("pointermove", (event) => this.move(event));
     this.canvas.addEventListener("pointerup", (event) => this.up(event));
     this.canvas.addEventListener("pointercancel", () => this.release());
+    this.canvas.addEventListener("lostpointercapture",event=>{if(this.points.has(event.pointerId))this.release();});
     this.canvas.addEventListener("pointerleave", () => {
       if (!this.locked()) {
         this.overGame = false;
@@ -51,7 +53,7 @@ export class DotaInput {
       if (document.hidden) this.release();
     });
     window.addEventListener("keydown", (event) => this.keydown(event));
-    window.addEventListener("keyup", (event) => this.keys.delete(event.key));
+    window.addEventListener("keyup", (event) => {this.keys.delete(event.key);if(event.key==="Shift")this.handlers.endQueue?.();});
     root.querySelector('[data-command="fullscreen"]').onclick = async () => {
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
@@ -136,6 +138,16 @@ export class DotaInput {
 
   inside(point){return this.world.containsFramePoint(point);}
 
+  fieldBottom(){return this.canvas.clientHeight*848/1200;}
+
+  modifiers(event){return {shiftKey:Boolean(event.shiftKey||this.keys?.has("Shift")),ctrlKey:Boolean(event.ctrlKey||this.keys?.has("Control")),altKey:Boolean(event.altKey),metaKey:Boolean(event.metaKey)};}
+
+  selectionBounds(first,second){return {left:Math.max(0,Math.min(first.x,second.x)),top:Math.max(0,Math.min(first.y,second.y)),right:Math.min(this.canvas.clientWidth,Math.max(first.x,second.x)),bottom:Math.min(this.fieldBottom(),Math.max(first.y,second.y))};}
+
+  drawSelection(first,second){const bounds=this.selectionBounds(first,second);if(!this.selectionBox)return;this.selectionBox.hidden=false;Object.assign(this.selectionBox.style,{left:bounds.left+"px",top:bounds.top+"px",width:Math.max(0,bounds.right-bounds.left)+"px",height:Math.max(0,bounds.bottom-bounds.top)+"px"});}
+
+  clearSelection(){if(this.selectionBox)this.selectionBox.hidden=true;}
+
   down(event) {
     const point = this.coordinates(event);
     if(!this.inside(point))return;
@@ -149,9 +161,10 @@ export class DotaInput {
       start: point,
       button: event.button,
       type: event.pointerType,
+      selectable:event.pointerType==="mouse"&&event.button===0&&point.y<this.fieldBottom()&&!this.handlers.targetRequested(),
     });
     if (!this.locked()) this.canvas.setPointerCapture(event.pointerId);
-    if (this.points.size === 2) {
+    if (this.points.size === 2&&[...this.points.values()].every(value=>value.type==="touch")) {
       this.pinch = this.pinchPosition();
       this.gestureUsed = true;
     }
@@ -179,7 +192,7 @@ export class DotaInput {
     this.hoverRevision = -1;
     this.overGame = event.pointerType !== "touch";
     const previous = this.points.get(event.pointerId);
-    if(!this.inside(point)){this.overGame=false;this.points.delete(event.pointerId);this.pinch=null;this.gestureUsed=this.points.size>0;this.handlers?.hover?.(null);return;}
+    if(!this.inside(point)){this.overGame=false;this.points.delete(event.pointerId);this.pinch=null;this.gestureUsed=this.points.size>0;this.clearSelection();this.handlers?.hover?.(null);return;}
     if (!previous) return;
     const dx = point.x - previous.x;
     const dy = point.y - previous.y;
@@ -189,6 +202,8 @@ export class DotaInput {
     );
     this.points.set(event.pointerId, { ...previous, ...point });
     if (this.points.size > 1) {
+      this.clearSelection();
+      if(![...this.points.values()].every(value=>value.type==="touch")){this.gestureUsed=true;return;}
       const current = this.pinchPosition();
       if (this.pinch) {
         this.world.panByPixels(
@@ -207,7 +222,8 @@ export class DotaInput {
     }
     if (previous.button !== 2 && (distance > 6 || this.gestureUsed)) {
       this.gestureUsed = true;
-      this.world.panByPixels(dx, dy);
+      if(previous.type==="touch"||previous.type==="pen"||previous.button===1)this.world.panByPixels(dx, dy);
+      else if(previous.selectable)this.drawSelection(previous.start,point);
     }
   }
 
@@ -216,11 +232,12 @@ export class DotaInput {
     const point = this.coordinates(event);
     this.points.delete(event.pointerId);
     this.pinch = null;
+    this.clearSelection();
     if (!previous) return;
     if(!this.inside(point)){this.overGame=false;if(this.points.size===0)this.gestureUsed=false;return;}
     const clicked = !this.gestureUsed;
     if (this.points.size === 0) this.gestureUsed = false;
-    if (!clicked) return;
+    if (!clicked) {if(previous.selectable&&this.points.size===0)this.handlers.selectRect?.(this.selectionBounds(previous.start,point),this.modifiers(event));return;}
     if (this.locked()) {
       const client=this.world.clientPoint(point.x,point.y);
       const button = document
@@ -233,7 +250,7 @@ export class DotaInput {
         return;
       }
     }
-    if (point.y >= this.canvas.clientHeight * 0.75) return;
+    if (point.y >= this.fieldBottom()) return;
     const object = this.world.pick(point.x, point.y);
     if (
       (event.button === 2 ||
@@ -246,9 +263,9 @@ export class DotaInput {
     ) {
       const target = this.world.groundAt(point.x, point.y);
       if (target)
-        this.handlers.move(target, event.timeStamp, object, event.button === 2);
+        this.handlers.move(target, event.timeStamp, object, event.button === 2,this.modifiers(event));
     } else {
-      this.handlers.select(object);
+      this.handlers.select(object,this.modifiers(event));
       if (event.pointerType === "touch" && object?.isTavern)
         this.touchTip = object;
       this.hoverRevision = -1;
@@ -257,20 +274,22 @@ export class DotaInput {
 
   keydown(event) {
     if (event.target.closest?.("input,textarea,[contenteditable]")) return;
+    if(event.key==="Shift"||event.key==="Control")this.keys.add(event.key);
     if (
       ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
     ) {
       this.keys.add(event.key);
       event.preventDefault();
     }
-    if (event.key === "Home" || event.key === " ") {
+    if ((event.key === "Home"&&!event.code?.startsWith("Numpad")) || event.key === " ") {
       if (event.key === " ") this.keys.add(" ");
       this.world.resetCamera();
       event.preventDefault();
     }
-    if (!event.repeat && this.handlers.shortcut(event.key))
+    if (!event.repeat && this.handlers.shortcut(event.key,event))
       event.preventDefault();
     if (event.key === "Escape") {
+      this.release();
       this.handlers.cancelTarget();
       if (this.locked()) document.exitPointerLock();
       else if (document.fullscreenElement === this.viewport)
@@ -314,7 +333,7 @@ export class DotaInput {
       const object =
         this.overGame &&
         this.points.size === 0 &&
-        point.y < this.canvas.clientHeight * 0.71
+        point.y < this.fieldBottom()
           ? this.world.pick(point.x, point.y)
           : this.touchTip;
       this.handlers.hover(object);
@@ -322,6 +341,8 @@ export class DotaInput {
   }
 
   release() {
+    this.clearSelection();
+    this.handlers.endQueue?.();
     this.points.clear();
     this.keys.clear();
     this.pinch = null;
@@ -356,7 +377,7 @@ export class DotaInput {
         const rect = element.getBoundingClientRect();
         const x = -8192 + ((event.clientX - rect.left) * 16384) / rect.width;
         const y = 8192 - ((event.clientY - rect.top) * 16384) / rect.height;
-        this.handlers.move({ x, y }, event.timeStamp, null, event.button === 2);
+        this.handlers.move({ x, y }, event.timeStamp, null, event.button === 2,this.modifiers(event));
         event.preventDefault();
         return;
       }

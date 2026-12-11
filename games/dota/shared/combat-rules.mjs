@@ -2,6 +2,8 @@ import {distance}from "./navigation.mjs";
 import {heroKeys,heroKit}from "./hero-kits/registry.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
 import {attributeAbility}from "./attribute-bonus.mjs";
+import {nativeAttributeAdjustments}from "./native-attributes.mjs";
+export {normalizedAttackType}from "./native-damage.mjs";
 export {ticks,worldPoint,baseUnit}from "./simulation-units.mjs";
 import {ticks,worldPoint}from "./simulation-units.mjs";
 
@@ -24,17 +26,17 @@ export const damageFactors = {
   chaos: { none: 100, hero: 100, fort: 40 },
   magic: { none: 100, hero: 75, fort: 35 },
 };
-const nativeAttackTypes={ATTACK_TYPE_MELEE:"normal",ATTACK_TYPE_PIERCE:"pierce",ATTACK_TYPE_SIEGE:"siege",ATTACK_TYPE_MAGIC:"magic",ATTACK_TYPE_CHAOS:"chaos",ATTACK_TYPE_HERO:"hero"};
-export function normalizedAttackType(value){return nativeAttackTypes[value]??value;}
 export function heroStats(match, unit) {
   const data = match.blueprint(unit);
   let attributes = {};
   const bonuses=match.itemRules.effects(unit);
+  const permanent=nativeAttributeAdjustments(unit);
   for (const attr of ["STR", "AGI", "INT"]) {
     attributes[attr] =
       (unit.attributeRank ?? 0) * (attributeAbility(match,unit)?.bonus??0) +
       data.attributesLevel1[attr] +
       Math.floor(((data.attributeGainHundredths?.[attr]??data.attributeGainTenths[attr]*10) * (unit.level - 1)) / 100) +
+      permanent[attr] +
       (bonuses[
         { STR: "strength", AGI: "agility", INT: "intelligence" }[attr]
       ] ?? 0) +
@@ -57,14 +59,15 @@ export function heroStats(match, unit) {
     10000 + attributes.AGI*100 + (bonuses.attackSpeedBasisPoints ?? 0)+positive.attack - modifiers.attack,
   );
   const speed = slowedSpeed(Math.round((data.moveSpeed+(bonuses.moveSpeed??0))*(10000+(warcry?1200:0)+positive.move)/10000),modifiers);
+  const manaUnclamped=((data.baseMana??0)+attributes.INT*data.manaPerIntelligence+(bonuses.mana??0))*100;
   const stats = {
     ...attributes,
     speed,
     hp:
       (data.baseHp + data.hpPerStrength * attributes.STR + (bonuses.hp ?? 0)) *
       100,
-    mana:
-      ((data.baseMana??0) + attributes.INT * data.manaPerIntelligence + (bonuses.mana ?? 0)) * 100,
+    mana:Math.max(0,manaUnclamped),
+    manaUnclamped,
     min: Math.floor(((base + dice.count) * attackPercent) / 10000) + damage,
     max:
       Math.floor(((base + dice.count * dice.sides) * attackPercent) / 10000) +

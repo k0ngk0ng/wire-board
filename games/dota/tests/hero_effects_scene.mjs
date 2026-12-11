@@ -8,6 +8,7 @@ import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {abilityCommand,spellCommands,spellTarget,autocastState}from "../shared/ability-commands.mjs";
 import {worldPoint}from "../shared/simulation-units.mjs";
 import {DotaSound}from "../web/sound.mjs";
+import {createHeroEffectsAudio}from "./hero_effects_audio.mjs";
 import {ModelSoundEvents}from "../web/model-sounds.mjs";
 import {MissFeedback}from "../web/miss-feedback.mjs";
 import {fixed}from "../shared/navigation.mjs";
@@ -31,9 +32,9 @@ try{
  let frozenVisuals=false,frozenTerrainRipples=false;
  const animate=field.animate.bind(field);field.animate=elapsed=>{animate(frozenVisuals?0:elapsed);if(frozenTerrainRipples)field.visuals.terrainRipples.sample(0);};
  const texts=new MissFeedback(root,world,data.attackRules.text);
- const sound=new DotaSound(root);await sound.prepare(assets,data.sounds);
+ const previewAudio=createHeroEffectsAudio(root),sound=new DotaSound(root,previewAudio.platform);await sound.prepare(assets,data.sounds);
  world.sound=sound;
- world.modelSounds=new ModelSoundEvents(data.modelSounds,key=>sound.play(key));
+ world.modelSounds=new ModelSoundEvents(data.modelSounds,(key,event)=>sound.modelEvent(key,event));
  const parameters=new URLSearchParams(location.search),key=parameters.get("hero")??"skeletonKing",roster=parameters.get("players")==="10"?[key,"sniper",...heroes.filter(value=>value!==key&&value!=="sniper").slice(0,8)]:[key,"sniper"];
  const match=new DotaMatch(new Uint8Array(assets.bytes.get("dota-pathing.bin")),data,"duel",roster.length===10?{playerTeams:[0,1,1,1,1,1,0,0,0,0]}:{});
  for(const [actor,picked]of roster.entries()){match.apply({actor,type:"pick",arg:heroes.indexOf(picked),sequence:1,frame:match.frame+1});match.advance();}
@@ -131,7 +132,7 @@ try{
    for(let n=0;n<60&&!match.events.some(event=>event.kind==="impact"&&event.source===hero.id);n++){match.advance();sync();}
    checkpoint=match.checkpoint();return match.frame;
   },
-  inspect:()=>({frame:match.frame,started:match.started,heroStats:match.stats(match.hero(0)),hero:match.hero(0),target:match.hero(1),ranged:match.units.get(ranged.id),night:match.isNight(),sight:match.sight(match.hero(0)),effects:field.visuals.inspect(),texts:texts.inspect(),soundEvents:world.modelSounds.inspect(),playedSounds:sound.played,explicitSounds:sound.recent??[],soundVariants:[...sound.clips].map(([key,clips])=>({key,count:Array.isArray(clips)?clips.length:1,expected:data.sounds[key].length})),audioState:sound.context?.state,animation:field.dynamic.get(hero.id).instance.source.model.sequences[field.dynamic.get(hero.id).instance.sequenceIndex].name,portraitAnimation:world.portrait?.source.model.sequences[world.portrait.sequenceIndex].name,checksum:match.checksum(),errors:[...errors,...world.errors,...field.visuals.emitters.errors]}),
+  inspect:()=>({frame:match.frame,started:match.started,heroStats:match.stats(match.hero(0)),hero:match.hero(0),target:match.hero(1),ranged:match.units.get(ranged.id),night:match.isNight(),sight:match.sight(match.hero(0)),effects:field.visuals.inspect(),texts:texts.inspect(),soundEvents:world.modelSounds.inspect(),playedSounds:sound.played,explicitSounds:sound.recent??[],soundVariants:[...sound.clips].map(([key,clips])=>({key,count:Array.isArray(clips)?clips.length:1,expected:data.sounds[key].length})),audioState:sound.context?.state,platformAudio:previewAudio.inspect(),animation:field.dynamic.get(hero.id).instance.source.model.sequences[field.dynamic.get(hero.id).instance.sequenceIndex].name,portraitAnimation:world.portrait?.source.model.sequences[world.portrait.sequenceIndex].name,checksum:match.checksum(),errors:[...errors,...world.errors,...field.visuals.emitters.errors]}),
   restore:()=>{field.visuals.reset();match.restore(checkpoint);seen=match.eventId;sync();},
   death:()=>{match.damage(match.hero(1),match.hero(0),match.hero(0).hp*2,"pure");sync();return match.frame;},
   hide:()=>{Object.assign(match.hero(1),worldPoint(6000,6000));sync();},
@@ -206,7 +207,11 @@ try{
    match.apply({actor:0,type:"attack",target:victim.id,sequence:match.sequences[0]+1,frame:match.frame+1});for(let n=0;n<80&&!match.events.some(event=>event.n>before&&event.kind==="windWalkBackstab");n++){match.advance();sync();}match.clearOrder(current);current.idleAggro=false;return match.events.filter(event=>event.n>before);
   },
   killEnemy:()=>{match.damage(match.hero(0),match.hero(1),match.hero(1).hp*2,"pure");sync();return match.events.filter(event=>event.kind==="bountyGold");},
-  foreignGold:()=>{const before=texts.inspect().length,actor=field.actor;field.actor=1;for(const event of match.events)if(event.kind==="bountyGold")texts.event(event,match);field.actor=actor;return {before,after:texts.inspect().length};},
+  foreignGold:(receiver={actor:1,team:0,observer:false},events=match.events.filter(event=>event.kind==="bountyGold"))=>{
+   const before=texts.inspect().length,burstsBefore=field.visuals.bursts.length,previous={actor:field.actor,localActor:field.localActor,observer:field.observer};
+   Object.assign(field,{actor:receiver.team,localActor:receiver.actor,observer:receiver.observer});
+   try{for(const event of events){texts.event(event,match);field.effect(event,match);}return {before,after:texts.inspect().length,burstsBefore,burstsAfter:field.visuals.bursts.length,round:match.round,currentEventId:match.eventId,victimsPresent:events.map(event=>match.units.has(event.target)),captured:events.map(event=>({n:event.n,target:event.target,source:event.source,frame:event.frame,round:match.round}))};}finally{Object.assign(field,previous);}
+  },
   setEnemyMana:value=>{match.hero(1).mana=value;sync();return match.frame;},
   setEnemyHealth:value=>{match.hero(1).hp=match.hero(1).maxHp=value;sync();return match.frame;},
   setEnemyCurrentHealth:value=>{match.hero(1).hp=Math.min(value,match.hero(1).maxHp);sync();return match.frame;},
@@ -248,7 +253,7 @@ try{
   visualPixels:(phase="fire")=>{
    const renderer=world.renderer,gl=renderer.getContext(),width=world.canvas.width,height=world.canvas.height;
    const before=new Uint8Array(width*height*4),after=new Uint8Array(before.length);
-   const meshes=[...field.visuals.attachments.values(),...field.visuals.skillEffects.values(),...field.visuals.flights.values(),...(field.visuals.lightnings?.links.values()??[]),...(field.treeEffects?.values()??[])].filter(item=>phase==="secondary"?match.effects.some(effect=>effect.secondary&&effect.source===item.source&&effect.begin===item.begin&&effect.at===item.end&&effect.x/fixed===item.sx&&effect.y/fixed===item.sy):item.phase===phase||item.kind===phase||item.path===phase).map(item=>item.mesh);
+   const meshes=[...field.visuals.attachments.values(),...field.visuals.skillEffects.values(),...field.visuals.flights.values(),...field.visuals.bursts,...(field.visuals.lightnings?.links.values()??[]),...(field.treeEffects?.values()??[])].filter(item=>phase==="secondary"?match.effects.some(effect=>effect.secondary&&effect.source===item.source&&effect.begin===item.begin&&effect.at===item.end&&effect.x/fixed===item.sx&&effect.y/fixed===item.sy):item.phase===phase||item.kind===phase||item.path===phase).map(item=>item.mesh);
    if(phase==="summoned")for(const object of field.dynamic.values())if(object.unit.kind==="summoned")meshes.push(object.instance);
    if(phase==="hero")meshes.push(field.dynamic.get(match.hero(0).id).instance);
    if(phase==="target-hero")meshes.push(field.dynamic.get(match.hero(1).id).instance);

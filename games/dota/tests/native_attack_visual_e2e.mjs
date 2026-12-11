@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import {mkdir,readFile,writeFile}from "node:fs/promises";
 import {spawnSync}from "node:child_process";
+import {createRequire}from "node:module";
 import vm from "node:vm";
 
 if(!process.execArgv.includes("--experimental-vm-modules")){const result=spawnSync(process.execPath,["--experimental-vm-modules",...process.execArgv,...process.argv.slice(1)],{stdio:"inherit"});process.exit(result.status??1);}
 const base=new URL("../../../.local/dota/",import.meta.url),out=new URL("validation/combat-framework/",base);await mkdir(out,{recursive:true});
 const report={passed:false,scope:"Actual BattleEffects flight and impact methods with original missile paths and isolated model allocation; no pixels or native Warcraft runtime observed",cases:[],nativeRuntimeObserved:false,pixelsObserved:false};await writeFile(new URL("native-attack-visual.json",out),JSON.stringify(report));
 try{
- const original=JSON.parse(await readFile(new URL("assets/combat.json",base))),source=await readFile(new URL("../web/battle-effects.mjs",import.meta.url),"utf8"),context=vm.createContext({performance,Map,Set,Math,Number,RegExp}),imports={"./effect-emitters.mjs":{EffectEmitters:class{}},"../shared/navigation.mjs":{fixed:256},three:{},"../shared/hero-kits/registry.mjs":{heroVisuals:()=>[]},"./lightning.mjs":{NativeLightning:class{}},"../shared/ability-commands.mjs":{abilityCommand:()=>({abilityId:"fixture"})},"./terrain-ripples.mjs":{TerrainRipples:class{}},"./model-attachments.mjs":{nativeModelTree:instance=>[instance]}};
+ const three=createRequire(new URL("../../../web/package.json",import.meta.url))("three"),original=JSON.parse(await readFile(new URL("assets/combat.json",base))),source=await readFile(new URL("../web/battle-effects.mjs",import.meta.url),"utf8"),context=vm.createContext({performance,Map,Set,Math,Number,RegExp}),imports={"./effect-emitters.mjs":{EffectEmitters:class{}},"../shared/navigation.mjs":{fixed:256},three,"../shared/hero-kits/registry.mjs":{heroVisuals:()=>[]},"./lightning.mjs":{NativeLightning:class{}},"../shared/ability-commands.mjs":{abilityCommand:()=>({abilityId:"fixture"})},"./terrain-ripples.mjs":{TerrainRipples:class{}},"./model-attachments.mjs":{nativeModelTree:instance=>[instance]}};report.threeRevision=three.REVISION;
  const module=new vm.SourceTextModule(source,{context});await module.link(async name=>{const value=imports[name];assert(value,"Unexpected renderer dependency "+name);return new vm.SyntheticModule(Object.keys(value),function(){for(const [key,item]of Object.entries(value))this.setExport(key,item);},{context});});await module.evaluate();
  function fixture(effect,ability={}){
   const paths=[],bursts=[],source={id:1,kind:"hero",key:"sniper",team:0,x:0,y:0,facing:0},target={id:2,kind:"hero",key:"sven",team:1,x:100*256,y:0,facing:0},melee={...original.heroes.sven,projectile:null},match={frame:1,round:1,players:[],units:new Map([[1,source],[2,target]]),effects:[effect],visibleTo(){return true;},blueprint(unit){return unit===source?melee:original.heroes.sven;}};
