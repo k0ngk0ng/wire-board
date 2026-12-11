@@ -536,6 +536,12 @@
       "sha256": "effc03c20317e120af6ea71d9c5220d43b6889ac6be03523d4a79a22d934831b",
       "passed": true,
       "available": true
+    },
+    "resourceGraph": {
+      "path": ".local/dota/validation/resource-graph/result.json",
+      "sha256": "179275c53c17d2c63db8d9108a95ef0fd10363e623c3e7b9376d1dd37539b12b",
+      "passed": true,
+      "available": true
     }
   },
   "nativeCounter": {

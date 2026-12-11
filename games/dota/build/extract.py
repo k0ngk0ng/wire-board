@@ -343,6 +343,10 @@ def main():
     from pathing import build as build_pathing
     build_pathing(store, manifest)
     manifest = json.loads((OUT / 'manifest.json').read_bytes())
+    from resource_graph import build_resource_graph
+    manifest['resourceGraph'] = build_resource_graph(manifest, combat, store.read, model_dependencies)
+    manifest['groups'] = {group: sorted(set(paths)) for group, paths in manifest['groups'].items()}
+    (OUT / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
     report = ROOT / '.local/dota/validation/assets'
     report.mkdir(parents=True, exist_ok=True)
     (report / 'extraction.json').write_text(json.dumps({'sources': manifest['sources'], 'summary': manifest['summary'], 'evidence': {a.path.name: a.evidence for a in store.archives}, 'missing': manifest['missing']}, indent=2) + '\n')
