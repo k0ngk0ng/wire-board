@@ -203,6 +203,7 @@ class CombatData:
             'attackTimeMs': integer(attack.get('cool' + weapon_suffix, 0), 1000),
             'attackPointMs': integer(attack.get('dmgpt' + weapon_suffix, 0), 1000), 'attackType': attack.get('atkType' + weapon_suffix, 'normal'), 'weaponVisual': weapon_visual,
             'weaponIndex': weapon_index, 'weaponType': attack.get('weapTp' + weapon_suffix, ''), 'targetTypes': [value for value in self.tables['UnitData'].get(ident, {}).get('targType', '').lower().split(',') if value and value != '_'],
+            'splash': {'radii': [integer(attack.get(field + weapon_suffix, 0)) for field in ['Farea', 'Harea', 'Qarea']], 'factorsBasisPoints': [10000, integer(attack.get('Hfact' + weapon_suffix, 0), 10000), integer(attack.get('Qfact' + weapon_suffix, 0), 10000)], 'targetTypes': [value for value in attack.get('splashTargs' + weapon_suffix, '').lower().split(',') if value and value != '_']} if attack.get('weapTp' + weapon_suffix) == 'msplash' else None,
             'unitTypes': [value for value in balance.get('type', '').lower().split(',') if value and value != '_'],
             'rootedTurning': bool(int(roots[0].get('DataC1', 0))) if roots else False,
             'nativeAbilityIds': native_abilities, 'trueSightRadius': true_sight,
@@ -480,6 +481,10 @@ class CombatData:
         lion = build_lion(self)
         heroes['lion'] = build_hero(self, lion['heroSpec'])
         abilities.update(lion['abilities'])
+        from shadow_shaman_data import build_shadow_shaman
+        shadow_shaman = build_shadow_shaman(self)
+        heroes['shadowShaman'] = build_hero(self, shadow_shaman['heroSpec'])
+        abilities.update(shadow_shaman['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -561,7 +566,9 @@ class CombatData:
         data['attackRules'] = build_attack_rules(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
-        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion)]
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman)]
+        for _, value in kit_sources:
+            data['summonedUnits'].update(value.get('summonedUnits', {}))
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}
         data['explicitSounds'] = {key: sound for _, value in kit_sources for key, sound in value.get('explicitSounds', {}).items()}
         sound_label_path = r'UI\SoundInfo\AbilitySounds.slk'

@@ -323,11 +323,11 @@ export class BattleEffects {
 
   syncAttachments(match,team){
     const active=new Set();
-    const definitions=heroVisuals(match);this.lightnings.sync(match,team,definitions);
+    const definitions=[...heroVisuals(match),...(match.corpses??[])];this.lightnings.sync(match,team,definitions);
     for(const definition of definitions){
       if(definition.audienceTeams&&!definition.audienceTeams.includes(team)&&!(this.world.battle.observer&&definition.observers))continue;
       const target=match.units.get(definition.target),object=this.world.battle.dynamic.get(definition.target)??this.world.battle.static.get(definition.target);
-      const spatial=definition.kind==="projectile"||definition.kind==="ground"||definition.kind==="unit",owner=target??match.units.get(definition.source);
+      const spatial=definition.kind==="projectile"||definition.kind==="ground"||definition.kind==="unit",owner=target??match.units.get(definition.source)??match.units.get(definition.ownerHeroId);
       if(!owner||!definition.model)continue;
       if(!spatial&&(!target||target.hp<=0&&!definition.allowDead||!match.visibleTo(team,target)||!object||!object.instance.visible&&!definition.allowDead))continue;
       const x=spatial?definition.x/fixed:target.x/fixed,y=spatial?definition.y/fixed:target.y/fixed;
@@ -336,7 +336,7 @@ export class BattleEffects {
       let item=this.attachments.get(definition.key);
       if(item&&item.path!==definition.model){this.release(item.mesh);this.attachments.delete(definition.key);item=null;}
       if(!item){
-        const playerColor=definition.kind==="unit"?this.world.battle.dynamic.get(definition.source)?.color??(owner.team?7:1):undefined;
+        const playerColor=definition.playerColor??(definition.kind==="unit"?this.world.battle.dynamic.get(definition.source)?.color??(owner.team?7:1):undefined);
         const mesh=this.spawn(definition.model,owner.team,new RegExp("^"+(definition.sequence??"stand")+"\\b","i"),definition.loop===false,definition.scale??object?.scale??1,playerColor);
         if(!mesh)continue;
         if(definition.begin!==undefined)mesh.elapsed=Math.max(0,(match.frame-definition.begin)*50);
@@ -348,6 +348,7 @@ export class BattleEffects {
         item.mesh.rotation.z=(definition.facingMilliRadians??0)/1000;
       }else this.positionStatus(item);
       item.mesh.nativeOpacityByte=definition.opacityByte??255;item.timeScaleMilli=definition.timeScaleMilli??1000;
+      if(definition.vertexColor)item.mesh.nativeTint=new THREE.Color(...definition.vertexColor.map(value=>value/255));
       if(definition.elapsedMs!==undefined)item.mesh.elapsed=definition.elapsedMs;
       active.add(definition.key);
     }

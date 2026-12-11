@@ -68,7 +68,7 @@ export class NativeLightning{
    const fraction=index/segments;point.lerpVectors(from,to,fraction);
    if(index&&index!==segments){point.addScaledVector(side,noise(link.seed,index,frame)*amplitude);point.addScaledVector(normal,noise(link.seed^49157,index,frame)*amplitude);}
    positions.setXYZ(index*2,point.x-side.x*half,point.y-side.y*half,point.z-side.z*half);positions.setXYZ(index*2+1,point.x+side.x*half,point.y+side.y*half,point.z+side.z*half);
-   const u=length*fraction/Math.max(1,settings.segmentLength)*settings.uvScaleBasisPoints/10000;uv.setXY(index*2,u,0);uv.setXY(index*2+1,u,1);
+   const u=length*fraction/Math.max(1,settings.segmentLength)*(settings.uvScaleBasisPoints??10000)/10000;uv.setXY(index*2,u,0);uv.setXY(index*2+1,u,1);
   }
   positions.needsUpdate=true;uv.needsUpdate=true;link.mesh.geometry.computeBoundingSphere();link.from=from.toArray();link.to=to.toArray();
  }

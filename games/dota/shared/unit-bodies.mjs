@@ -1,0 +1,72 @@
+import {fixed}from "./navigation.mjs";
+import {OpenCells}from "./movement.mjs";
+
+const cellSize=128*fixed;
+const turns=[[1024,0],[946,392],[724,724],[392,946],[0,1024]];
+
+export class UnitBodies{
+ constructor(match){this.match=match;this.invalidate();}
+ invalidate(){this.frame=-1;this.cells=new Map();this.keys=new Map();}
+ active(unit){return unit.hp>0&&unit.kind!=="structure"&&unit.kind!=="proxy"&&!unit.pathingDisabled&&unit.radius>0&&this.match.blueprint(unit).movementType!=="fly";}
+ cellKeys(x,y,radius){const result=[];for(let row=Math.floor((y-radius)/cellSize);row<=Math.floor((y+radius)/cellSize);row++)for(let column=Math.floor((x-radius)/cellSize);column<=Math.floor((x+radius)/cellSize);column++)result.push(column+":"+row);return result;}
+ insert(unit){if(!this.active(unit))return;const keys=this.cellKeys(unit.x,unit.y,Math.round(unit.radius*fixed));this.keys.set(unit.id,keys);for(const key of keys){if(!this.cells.has(key))this.cells.set(key,new Set());this.cells.get(key).add(unit);}}
+ refresh(){if(this.frame===this.match.frame)return;this.cells.clear();this.keys.clear();for(const unit of this.match.units.values())this.insert(unit);this.frame=this.match.frame;}
+ update(unit){for(const key of this.keys.get(unit.id)??[])this.cells.get(key)?.delete(unit);this.keys.delete(unit.id);this.insert(unit);}
+ blocked(unit,fromX,fromY,x,y){
+  const radius=Math.round(unit.radius*fixed),near=new Set(),dx=x-fromX,dy=y-fromY,length=dx*dx+dy*dy;
+  for(const key of this.cellKeys(Math.round((fromX+x)/2),Math.round((fromY+y)/2),radius+Math.max(Math.abs(dx),Math.abs(dy))))for(const other of this.cells.get(key)??[])near.add(other);
+  for(const other of near){
+   if(other===unit||!this.active(other))continue;const span=radius+Math.round(other.radius*fixed),ox=fromX-other.x,oy=fromY-other.y,old=ox*ox+oy*oy;
+   if(old<span*span&&ox*dx+oy*dy>=0)continue;
+   const numerator=Math.max(0,Math.min(length,(other.x-fromX)*dx+(other.y-fromY)*dy)),cx=length?Math.round(fromX+dx*numerator/length):fromX,cy=length?Math.round(fromY+dy*numerator/length):fromY,gapX=cx-other.x,gapY=cy-other.y;
+   if(gapX*gapX+gapY*gapY<span*span)return true;
+  }
+  return false;
+ }
+ standable(unit,x,y){
+  const radius=Math.round(unit.radius*fixed),near=new Set();for(const key of this.cellKeys(x,y,radius))for(const other of this.cells.get(key)??[])near.add(other);
+  for(const other of near){if(other===unit||!this.active(other))continue;const dx=x-other.x,dy=y-other.y,span=radius+Math.round(other.radius*fixed);if(dx*dx+dy*dy<span*span)return false;}return this.match.nav.walkable(x/fixed,y/fixed);
+ }
+ move(unit,x,y){
+  if(!this.active(unit)){unit.x=x;unit.y=y;return;}
+  this.refresh();const startX=unit.x,startY=unit.y,dx=x-startX,dy=y-startY,length=Math.round(Math.hypot(dx,dy)),steps=Math.max(1,Math.ceil(length/(8*fixed))),budget=Math.ceil(length/steps),sign=unit.id%2?1:-1;
+  for(let index=0;index<steps;index++){
+   const gapX=x-unit.x,gapY=y-unit.y,gap=Math.round(Math.hypot(gapX,gapY));if(!gap)break;const step=Math.min(budget,gap),stepX=Math.round(gapX*step/gap),stepY=Math.round(gapY*step/gap);let moved=false;
+   for(const side of [sign,-sign]){
+    for(const [cosine,sine]of turns){
+     const nextX=unit.x+Math.round((stepX*cosine-stepY*sine*side)/1024),nextY=unit.y+Math.round((stepX*sine*side+stepY*cosine)/1024);
+     if(!this.match.nav.walkable(nextX/fixed,nextY/fixed)||this.blocked(unit,unit.x,unit.y,nextX,nextY))continue;
+     unit.x=nextX;unit.y=nextY;moved=true;break;
+    }if(moved)break;
+   }
+   if(!moved)break;
+  }
+  const moved=Math.round(Math.hypot(unit.x-startX,unit.y-startY)),left=Math.round(Math.hypot(x-unit.x,y-unit.y)),progress=length-left;
+  if(length>0&&(moved<Math.floor(length/4)||progress<Math.floor(length/4))){unit.skillState??={};unit.skillState.bodyMotion??={blockedFrames:0,nextPath:0};unit.skillState.bodyMotion.blockedFrames++;}else if(unit.skillState?.bodyMotion)unit.skillState.bodyMotion.blockedFrames=0;
+  this.update(unit);
+ }
+
+ routeAround(unit,point){
+  const cell=16*fixed,radius=24,width=radius*2+1,start=radius*width+radius,originX=unit.x,originY=unit.y,gapX=point[0]-originX,gapY=point[1]-originY,gap=Math.round(Math.hypot(gapX,gapY)),span=Math.min(gap,320*fixed),goalX=gap?originX+Math.round(gapX*span/gap):originX,goalY=gap?originY+Math.round(gapY*span/gap):originY,goalColumn=Math.round((goalX-originX)/cell)+radius,goalRow=Math.round((goalY-originY)/cell)+radius;
+  const queue=new OpenCells(),costs=new Map([[start,0]]),parents=new Map(),closed=new Set(),staticCells=new Map(),directions=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]];queue.push(start,0);let end=-1,searched=0;
+  while(queue.items.length&&searched++<2048){
+   const current=queue.pop();if(closed.has(current))continue;closed.add(current);const column=current%width,row=Math.floor(current/width),x=originX+(column-radius)*cell,y=originY+(row-radius)*cell,dx=goalX-x,dy=goalY-y;
+   if(dx*dx+dy*dy<=cell*cell){end=current;break;}
+   for(const [dc,dr]of directions){
+    const nextColumn=column+dc,nextRow=row+dr;if(nextColumn<0||nextColumn>=width||nextRow<0||nextRow>=width)continue;const next=nextRow*width+nextColumn;if(closed.has(next))continue;
+    const nx=originX+(nextColumn-radius)*cell,ny=originY+(nextRow-radius)*cell;if(!staticCells.has(next))staticCells.set(next,this.match.nav.walkable(nx/fixed,ny/fixed));if(!staticCells.get(next)||this.blocked(unit,x,y,nx,ny))continue;
+    const cost=costs.get(current)+(dc&&dr?1414:1000);if(cost>=(costs.get(next)??0xffffffff))continue;costs.set(next,cost);parents.set(next,current);const gx=Math.abs(nextColumn-goalColumn),gy=Math.abs(nextRow-goalRow),estimate=Math.min(gx,gy)*1414+Math.abs(gx-gy)*1000;queue.push(next,cost+estimate);
+   }
+  }
+  if(end<0||end===start)return [];const route=[];for(let current=end;current!==start;current=parents.get(current))route.push([originX+(current%width-radius)*cell,originY+(Math.floor(current/width)-radius)*cell]);return route.reverse();
+ }
+
+ repath(unit){
+  const motion=unit.skillState?.bodyMotion;if(!this.active(unit)||!motion||motion.blockedFrames<6||motion.nextPath>this.match.frame||unit.cursor>=unit.route.length)return;
+  motion.nextPath=this.match.frame+15;let point=[unit.x,unit.y],budget=192*fixed,index=unit.cursor;
+  for(;index<unit.route.length;index++){const next=unit.route[index],dx=next[0]-point[0],dy=next[1]-point[1],gap=Math.round(Math.hypot(dx,dy));if(gap>=budget&&gap>0){point=[point[0]+Math.round(dx*budget/gap),point[1]+Math.round(dy*budget/gap)];break;}point=next;budget-=gap;}
+  index=Math.min(index,unit.route.length-1);let goal=this.standable(unit,...point)?point:null;
+  for(let radius=16*fixed;radius<=96*fixed&&!goal;radius+=16*fixed)for(const [dx,dy]of [[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]){const candidate=[point[0]+dx*radius,point[1]+dy*radius];if(this.standable(unit,...candidate)){goal=candidate;break;}}
+  if(!goal)return;const route=this.routeAround(unit,goal);if(!route.length)return;unit.route=[...route,...unit.route.slice(index)];unit.cursor=0;motion.blockedFrames=0;
+ }
+}

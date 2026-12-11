@@ -240,7 +240,7 @@ export class DotaWorld {
           .clone()
           .applyMatrix4(instance.matrixWorld.clone().invert());
         hit = ray.intersectBox(item.hitBox, new THREE.Vector3());
-        if (hit) hit.applyMatrix4(instance.matrixWorld);
+        if(hit){const bindings=instance.bindings.filter(binding=>binding.mesh.visible&&binding.mesh.material.opacity>0);hit=caster.intersectObjects(bindings.map(binding=>binding.mesh),false)[0]?.point??null;}
       }
       if (!hit) continue;
       const gap = hit.distanceTo(caster.ray.origin);

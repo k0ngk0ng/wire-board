@@ -47,7 +47,8 @@ while (match.phase !== "ended" && match.frame < 108000) {
       if (e.kind === "death" && match.units.get(e.target)?.kind === "structure")
         buildings.push([match.frame, match.units.get(e.target).key]);
     }
-  if (match.frame % 6000 === 0)
+  if (match.frame % 6000 === 0) {
+    await writeFile(new URL("last-checkpoint.json",output),JSON.stringify(match.checkpoint()));
     console.log(
       JSON.stringify({
         minutes: match.frame / 1200,
@@ -63,6 +64,7 @@ while (match.phase !== "ended" && match.frame < 108000) {
         buildings: buildings.length,
       }),
     );
+  }
 }
 assert.equal(
   match.phase,

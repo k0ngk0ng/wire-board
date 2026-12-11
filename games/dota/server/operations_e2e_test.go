@@ -23,3 +23,23 @@ func TestStreamOperationEncoding(t *testing.T) {
 		t.Fatal("unknown operation accepted")
 	}
 }
+
+func TestOwnedUnitStreamOperationEncoding(t *testing.T) {
+	ops := []Operation{{Type: "unitMove", Actor: 1, Unit: 0xffffffff, Sequence: 5, Frame: 50, X: -8192, Y: 8191}, {Type: "unitAttack", Actor: 0, Unit: 0x87654321, Target: 0xffffffff, Sequence: 6, Frame: 51}, {Type: "unitStop", Unit: 0xffffffff, Sequence: 7, Frame: 52}, {Type: "unitHold", Unit: 0x87654321, Sequence: 8, Frame: 53}}
+	encoded, err := packOperations(ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(data) != 72 {
+		t.Fatal("owned unit operation size", len(data), err)
+	}
+	if data[0] != 19 || data[20] != 20 || data[40] != 21 || data[56] != 22 || binary.LittleEndian.Uint32(data[12:]) != 0xffffffff || int16(binary.LittleEndian.Uint16(data[16:])) != -8192 || int16(binary.LittleEndian.Uint16(data[18:])) != 8191 || binary.LittleEndian.Uint32(data[32:]) != 0x87654321 || binary.LittleEndian.Uint32(data[36:]) != 0xffffffff || binary.LittleEndian.Uint32(data[52:]) != 0xffffffff || binary.LittleEndian.Uint32(data[68:]) != 0x87654321 {
+		t.Fatal("owned unit binary protocol differs")
+	}
+	for _, op := range []Operation{{Type: "unitMove", Unit: 1, X: -8193}, {Type: "unitMove", Unit: 1, Y: 8192}, {Type: "unitAttack", Unit: -1}, {Type: "unitStop", Unit: 0}, {Type: "unitHold", Unit: 0x100000000}} {
+		if _, err := packOperations([]Operation{op}); err == nil {
+			t.Fatal("invalid owned unit operation accepted", op)
+		}
+	}
+}

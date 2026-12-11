@@ -165,6 +165,7 @@ export class DotaHUD {
     const hero = match.hero(side);
     const unit = object?.battleId === undefined ? object?.unit : match.units.get(object.battleId);
     const own = actor >= 0 && Boolean(hero && unit?.id === hero.id);
+    const owned=actor>=0&&unit?.kind==="summoned"&&unit.controllable&&unit.ownerActor===actor;
     const info = unit?.kind === "hero" ? match.data.heroes[unit.key] : null;
     const sec = Math.max(0, Math.floor((match.frame - match.started) / 20));
     const clock =
@@ -232,6 +233,8 @@ export class DotaHUD {
       hero?.hp === 0 ? Math.ceil((hero.respawn - match.frame) / 20) : 0,
       object?.shop ? hero?.gold : 0,
       match.protected(unit ?? {}),
+      owned,
+      unit?.hp===0,
     ]);
     if (signature === this.signature) return;
     this.signature = signature;
@@ -379,6 +382,13 @@ export class DotaHUD {
         "攻击 " + stats.min + "–" + stats.max,
         "护甲 " + Math.round(stats.armor100 / 100),
       );
+      if(owned&&unit.hp>0){
+        const command=(raw,name,action,execute)=>{const definition=this.selectionCommands[raw];add(name,definition.icon,action,...definition.button,execute);};
+        if(stats.speed>0)command("CmdMove","移动 (M)","move",()=>controls.target("move"));
+        command("CmdStop","停止 (S)","stop",()=>controls.send("stop"));
+        command("CmdHoldPos","原地不动 (H)","hold",()=>controls.send("hold"));
+        if(stats.max>0)command("CmdAttack","攻击 (A)","attack",()=>controls.target("attack"));
+      }
     } else if (!object && !hero)
       lines(
         side === 0 ? "近卫军团" : "天灾军团",

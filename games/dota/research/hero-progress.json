@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 15,
+  "manualKits": 16,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-18",
+    "ruleVersion": "6.83d-match-19",
     "heroes": [
       "sven",
       "sniper",
@@ -43,9 +43,10 @@
       "phantomAssassin",
       "ursa",
       "crystalMaiden",
-      "lion"
+      "lion",
+      "shadowShaman"
     ],
-    "sourceCombatSha256": "a711b05523517bb58dfb8277404308fef695fbcbe4206a760185246aa74d4107"
+    "sourceCombatSha256": "5a8a97e8f1c1e2cc47e5d8afbc99d287ef0eb74e1de3ff7911290120585c921d"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -102,7 +103,7 @@
     },
     "luna": {
       "path": ".local/dota/validation/luna/match.json",
-      "sha256": "04022ff020dc610fb6987279c0ff7af4a2904de8cd516f4cf7dde2a95c9d06fe",
+      "sha256": "2d7b3ae652b8e3725eb97b80da46c9246499d9f7cdcb49642cee1e6feea4d1a2",
       "passed": true,
       "available": true
     },
@@ -240,7 +241,7 @@
     },
     "platformDesktop": {
       "path": ".local/dota/validation/platform/browser/result.json",
-      "sha256": "7bb397ec4cfe047135637f2759514857de10dcb69cb2686f773b96b1921f0135",
+      "sha256": "1b3d4e0f6875b077c5dd422f6b5df26cee4075fc8615ee12b808d31bb4238bd0",
       "passed": true,
       "available": true
     },
@@ -381,6 +382,48 @@
     "controlStatus": {
       "path": ".local/dota/validation/control-status/match.json",
       "sha256": "c95990f7301bc66c8cba3850de477cfeea3415afd77e2ceb1ef96e98d7760616",
+      "passed": true,
+      "available": true
+    },
+    "shadowShaman": {
+      "path": ".local/dota/validation/shadow-shaman/match.json",
+      "sha256": "7d15d2116e3be3c80d33ac103fd27fef8d7991e055424c4f24d67484b2a47ea3",
+      "passed": true,
+      "available": true
+    },
+    "shadowShamanBrowser": {
+      "path": ".local/dota/validation/shadow-shaman/browser/result.json",
+      "sha256": "dec5538218411b5c0cf99dd5effe90b275f33ca48e11230dba0e156611907092",
+      "passed": true,
+      "available": true
+    },
+    "shadowShamanFullMatch": {
+      "path": ".local/dota/validation/match/shadowShaman/victory.json",
+      "sha256": "68e20fe3f159354ea29d49365b02a1734af1384290a1b627a52326b4ed10ad54",
+      "passed": true,
+      "available": true
+    },
+    "summonedUnits": {
+      "path": ".local/dota/validation/summoned-units/match.json",
+      "sha256": "e55429eff17c611da0918491fc213c8cdf2b8b436ca020847c800e7a0f87acc3",
+      "passed": true,
+      "available": true
+    },
+    "summonedUnitsBrowser": {
+      "path": ".local/dota/validation/summoned-units/browser/result.json",
+      "sha256": "a2b8be718c50c5dc7c196bea6b6a16fea6233c1794dd5e55636944970362f952",
+      "passed": true,
+      "available": true
+    },
+    "crowdRecovery": {
+      "path": ".local/dota/validation/summoned-units/crowd-recovery.json",
+      "sha256": "f74b6c2167913383c32bdb82b5efd7f520d14f54606d3fe5622b8ef4927a53e1",
+      "passed": true,
+      "available": true
+    },
+    "nativeCritical": {
+      "path": ".local/dota/validation/native-critical/result.json",
+      "sha256": "615461f8cb2afc1a12d051575f60050cf65236fa3654870bd7cd304a670d8a3a",
       "passed": true,
       "available": true
     }
@@ -1527,7 +1570,7 @@
     },
     {
       "id": "Orkn",
-      "key": "Orkn",
+      "key": "shadowShaman",
       "name": "Shadow Shaman",
       "abilities": [
         "A010",
@@ -1535,7 +1578,7 @@
         "A00P",
         "A00H"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

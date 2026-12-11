@@ -148,6 +148,9 @@ try{
   primeDaggerCritical:()=>{match.seed=0;return match.frame;},
   nearbyEnemy:(dx=600,dy=0)=>{const current=match.hero(0);Object.assign(match.hero(1),worldPoint(current.x/fixed+dx,current.y/fixed+dy));sync();return match.frame;},
   inspectUnitAppearance:actor=>{const unit=match.hero(actor),object=field.dynamic.get(unit.id),instance=object.instance;return {frame:match.frame,unit,model:object.model,scaleMilli:Math.round(object.scale*1000),vertexColor:object.vertexColor,paused:isPaused(match,unit),heightAboveTerrainFixed:Math.round((instance.position.z-world.height(object.x,object.y))*fixed),materialColorsMilli:instance.bindings.filter(binding=>!binding.geoset).map(binding=>binding.mesh.material.color.toArray().map(value=>Math.round(value*1000))),elapsedMs:Math.round(instance.elapsed)};},
+  inspectLightningUV:()=>[...field.visuals.lightnings.links.values()].map(link=>({type:link.definition.type,uvFinite:link.mesh.geometry.attributes.uv.array.every(Number.isFinite),positionFinite:link.mesh.geometry.attributes.position.array.every(Number.isFinite)})),
+  inspectSummons:()=>[...match.units.values()].filter(unit=>unit.kind==="summoned").map(unit=>{const object=field.dynamic.get(unit.id),instance=object?.instance;return {unit,model:object?.model,sequence:instance?.source.model.sequences[instance.sequenceIndex]?.name};}),
+  killSummon:id=>{const unit=match.units.get(id);match.damage(match.hero(1),unit,unit.hp*2,"pure");sync();return match.frame;},
   minimapPixel:team=>{
    const current=match.hero(0),reveal={team,from:match.frame,until:match.frame+1},previous=current.skillState.directSightReveals;current.skillState.directSightReveals=[...(previous??[]),reveal];match.vision.updated=-1;match.vision.cached=null;match.vision.update(match,true);field.lastFrame=-1;field.sync(match,team);field.drawBars();
    const x=Math.floor((current.x/fixed+8192)/64),y=Math.floor((8192-current.y/fixed)/64),pixels=field.minimap.getContext("2d").getImageData(x-2,y-2,5,5).data;let ownPixels=0,enemyPixels=0;
@@ -169,6 +172,7 @@ try{
    const renderer=world.renderer,gl=renderer.getContext(),width=world.canvas.width,height=world.canvas.height;
    const before=new Uint8Array(width*height*4),after=new Uint8Array(before.length);
    const meshes=[...field.visuals.attachments.values(),...field.visuals.skillEffects.values(),...(field.visuals.lightnings?.links.values()??[]),...(field.treeEffects?.values()??[])].filter(item=>item.phase===phase||item.kind===phase||item.path===phase).map(item=>item.mesh),hidden=new Set(meshes);
+   if(phase==="summoned")for(const object of field.dynamic.values())if(object.unit.kind==="summoned")meshes.push(object.instance);
    const emitters=field.visuals.emitters,particles=emitters.particles,states=emitters.states;
    const visibility=meshes.map(mesh=>mesh.visible);
    renderer.setScissorTest(false);renderer.setViewport(0,0,width,height);renderer.clear();field.fog.render();gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,before);

@@ -21,6 +21,10 @@ const CODES = {
   pickup:16,
   useTarget:17,
   usePoint:18,
+  unitMove:19,
+  unitAttack:20,
+  unitStop:21,
+  unitHold:22,
 };
 const NAMES = Object.fromEntries(
   Object.entries(CODES).map(([name, code]) => [code, name]),
@@ -36,10 +40,18 @@ const lengths = {
   useTarget:16,
   usePoint:20,
   attack: 16,
+  unitMove:20,
+  unitAttack:20,
+  unitStop:16,
+  unitHold:16,
 };
 
 export function encodeOperation(operation) {
   if (!Object.hasOwn(CODES, operation.type)) throw Error("未知操作");
+  const owned=operation.type.startsWith("unit");
+  if(owned&&(!Number.isSafeInteger(operation.unit)||operation.unit<1||operation.unit>0xffffffff))throw Error("单位编号无效");
+  if(operation.type==="unitMove"&&![operation.x,operation.y].every(value=>Number.isSafeInteger(value)&&value>=-8192&&value<=8191))throw Error("单位位置无效");
+  if(operation.type==="unitAttack"&&(!Number.isSafeInteger(operation.target)||operation.target<0||operation.target>0xffffffff))throw Error("目标编号无效");
   const length = lengths[operation.type] ?? 12;
   const data = new ArrayBuffer(length);
   const view = new DataView(data);
@@ -48,6 +60,7 @@ export function encodeOperation(operation) {
   view.setUint16(2, operation.arg ?? 0, true);
   view.setUint32(4, operation.sequence, true);
   view.setUint32(8, operation.frame, true);
+  if(owned){view.setUint32(12,operation.unit,true);if(operation.type==="unitMove"){view.setInt16(16,operation.x,true);view.setInt16(18,operation.y,true);}if(operation.type==="unitAttack")view.setUint32(16,operation.target,true);return data;}
   if (length === 16) view.setUint32(12, operation.target ?? 0, true);
   if (length === 20) {
     view.setInt32(12, operation.x, true);
@@ -63,6 +76,7 @@ export function decodeOperation(data) {
   const type = NAMES[view.getUint8(0)];
   if (!type || data.byteLength !== (lengths[type] ?? 12))
     throw Error("操作类型无效");
+  if(type.startsWith("unit"))return {type,actor:view.getUint8(1),arg:view.getUint16(2,true),sequence:view.getUint32(4,true),frame:view.getUint32(8,true),unit:view.getUint32(12,true),target:type==="unitAttack"?view.getUint32(16,true):0,x:type==="unitMove"?view.getInt16(16,true):0,y:type==="unitMove"?view.getInt16(18,true):0};
   return {
     type,
     actor: view.getUint8(1),
@@ -88,7 +102,7 @@ export function decodeOperations(bytes){
   return result;
 }
 
-class OpenCells {
+export class OpenCells {
   constructor() {
     this.items = [];
   }

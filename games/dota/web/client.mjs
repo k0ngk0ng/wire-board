@@ -115,10 +115,12 @@ async function start() {
         world.project(obj, obj.instance.nativeBounds.max.z * obj.scale + 8),
       );
   };
+  const commanded=()=>{const selected=match&&world.selected?.battleId!==undefined?match.units.get(world.selected.battleId):null;return selected?.kind==="summoned"&&selected.controllable&&selected.ownerActor===stream.actor?selected:own();};
   const send = (type, fields = {}) => {
     if(intent)notify("");
     intent = null;
-    return stream.send(type, fields);
+    const unit=commanded(),operation=unit?.kind==="summoned"?{move:"unitMove",attack:"unitAttack",stop:"unitStop",hold:"unitHold"}[type]:null;
+    return stream.send(operation??type,operation?{...fields,unit:unit.id}:fields);
   };
   const own = () => match?.hero(Math.max(0, stream.actor));
   const focus = () => {
@@ -133,6 +135,7 @@ async function start() {
     focus,
     notify,
     target: (type) => {
+      const unit=commanded();if(!unit||unit.hp<=0||type==="move"&&match.stats(unit).speed<=0||type==="patrol"&&unit.kind==="summoned")return;
       intent = { type };
       notify(type === "move" ? "选择移动位置" : "选择攻击目标或地面");
     },
@@ -154,6 +157,7 @@ async function start() {
     },
     cast: (slot) => {
       const hero = own();
+      if(commanded()!==hero)return;
       if (!hero || !hero.skills[slot] || hero.hp <= 0) return;
       const a = combat.abilities[combat.heroes[hero.key].abilities[slot]];
       const targetMode=heroKit(hero.key)?.target(slot);
@@ -182,6 +186,7 @@ async function start() {
     },
     use: (slot) => {
       const hero=own(),entry=hero?.inventory[slot];
+      if(commanded()!==hero)return;
       if(!entry||hero.hp<=0)return;
       const active=combat.itemCatalog[entry.id].active;
       if(!active||active.automatic)return;
@@ -270,7 +275,7 @@ async function start() {
     targetRequested: () => Boolean(intent),
     cancelTarget: controls.back,
     move: (point, time, obj, right) => {
-      const hero = own();
+      const hero = commanded();
       if (!hero || hero.hp <= 0) return;
       if(right && intent){controls.back();return;}
       const slot = intent?.arg;
@@ -310,6 +315,7 @@ async function start() {
       }
       world.lastInput = { time, x: world.hero.x, y: world.hero.y };
       world.nativeInputToFrameMs = null;
+      if(hero.kind==="summoned"&&type==="attack"){send("hold");return;}
       if (send(type === "attack" ? "attackMove" : type==="patrol"?"patrol":"move", coords)) {
         sound.play(hero.key + "Move");
         field.visuals.confirmation(coords.x, coords.y, hero.team);
@@ -344,6 +350,7 @@ async function start() {
           return true;
         }
       }
+      if(commanded()!==hero)return false;
       if (
         menu === "learn" &&
         k === combat.attributeBonus.hotkey.toLowerCase()
@@ -384,7 +391,7 @@ async function start() {
     }
   };
   world.onFrame = (time) => {stream.update(time);if(match)misses.update(match);};
-  const targeting=new OriginalTargeting(root,world,()=>({intent,hero:own(),match}));
+  const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),match}));
   input.targeting=targeting;
   world.beforeFrame = (elapsed) => {input.update(elapsed);if(match)targeting.update(input.pointer);if(input.locked())input.placeCursor();};
   new ResizeObserver(() => world.resize()).observe(root);
@@ -395,6 +402,7 @@ async function start() {
   progress.hidden = true;
   window.dotaPlatform?.send("ready");
   window.dota = Object.freeze({
+    inspectPick:(x,y)=>{const object=world.pick(x,y);return object?{id:object.id,type:object.type,battleId:object.battleId}:null;},
     inspectModel: (path) => world.models.inspectStatic(path),
     inspectEffects: () => field.visuals.inspect(),
     inspectMisses:()=>misses.inspect(),
@@ -476,6 +484,7 @@ async function start() {
         id: item.id,
         type: item.type,
         screen: world.project(item),
+        selectionScreen:world.project(item,item.hitBox?(item.hitBox.min.z+item.hitBox.max.z)*item.scale/2:70),
         battleId: item.battleId,
         role: item.unit?.role,
         kind: item.unit?.kind,

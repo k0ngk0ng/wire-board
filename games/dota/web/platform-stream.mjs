@@ -11,7 +11,7 @@ export class PlatformStream extends OperationStream {
         else if(bytes==="control")this.onRejected?.("当前页面没有该席位的操作权限");
       }else{
         const op=decodeOperation(bytes);
-        this.platform.send("operation",{type:"operation",epoch:this.epoch,sequence:op.sequence,command:op.type,arg:op.arg,target:op.target,x:op.x,y:op.y});
+        this.platform.send("operation",{type:"operation",epoch:this.epoch,sequence:op.sequence,command:op.type,arg:op.arg,target:op.target,x:op.x,y:op.y,...(op.unit?{unit:op.unit}:{})});
       }
     }};
     this.platform.listen((message)=>{

@@ -13,7 +13,7 @@ export function run(kind,snapshot,argument) {
   else instance.restore(JSON.parse(snapshot));
   let op=null;
   if(kind==="input"){
-    op={type:args.command,actor:args.actor,sequence:args.sequence,frame:instance.frame+2,arg:args.arg??0,target:args.target??0,x:args.x??0,y:args.y??0};
+    op={type:args.command,actor:args.actor,sequence:args.sequence,frame:instance.frame+2,arg:args.arg??0,target:args.target??0,x:args.x??0,y:args.y??0};if(args.unit!==undefined)op.unit=args.unit;
     if(!instance.apply(op))throw Error("操作序号或参数无效");
   }
   if(kind==="advance")instance.advance(args.count);

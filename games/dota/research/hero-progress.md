@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-18`，另接入 Ursa、Crystal Maiden 和 Lion，Shadow Shaman 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-19`，另接入 Ursa、Crystal Maiden、Lion 和 Shadow Shaman，Juggernaut 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -24,6 +24,8 @@
 
 | Lion | 四级离散穿刺／抬升／落地眩晕、原鸡变形与还原、引导吸蓝和循环声、普通／神杖十六目标死亡一指、原模型顶点色、加速整局 | 原生吸蓝溢出和 tick、变形被动压制／移动加成、PauseUnit 事件顺序、原生链选取和伤害矩阵 |
 
+| Shadow Shaman | 四级叉状闪电／原鸡妖术／枷锁，三级普通与神杖十根蛇棒、物理弹道和溅射、原出生／死亡模型、独立操控及加速整局 | 原生 ANfl 锥形与目标顺序、枷锁 tick／断链／原护盾、AOwd 零召唤数分支、原生出生和尸体移除相位 |
+
 英雄测试经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。基础定义验证另覆盖 112 名英雄的原武器类型，区分近战的未使用声明速度与真正飞行攻击。
 
 树木使用 RJI 的六类原始 ID，保留 3675 个原 DOO 实例及其独立通行／遮挡模板。砍树重组原静态障碍和存活树木的重叠掩码，保留其他对局的缓存；R50 全局每 300 秒按原英雄 250 范围过滤尝试重生。原 Death 模型、重演和重开已有记录；原生枚举边界、死亡可见性和静态阴影仍需原机核对。
@@ -42,7 +44,13 @@ PauseUnit 使用独立 token，保留已有指令与前摇；穿刺抬升按 fix
 
 循环声音按稳定 token 播放和停止，检查点恢复从当前技能状态重建，避免重播旧事件。原 `BlizzardLoop1.wav` 已分别验证本地持续播放和平台原生 HTMLAudio 的循环、同实例重复更新与停止；这两项与水晶室女实际施法的浏览器记录分开保留。原 SoundInfo 的音量、距离等字段进入元数据，尚未证明原生衰减曲线。
 
-生产包继续按内容复用。十二英雄试玩的完整冷包为 32 个、45,718,626 字节；本次复用 30 个发布对象，只新增 5 个对象、5,608,041 字节。普通操作不超过 20 字节；实际试玩鼠标行走和触屏行走均无游玩中资源下载，热刷新不重新下载资源包。平台 PC、手机横竖屏及 Pad 核心操作有独立记录。全部英雄资源按本局选择分组、原版 5 对 5 席位、召唤物控制和各端自然整局仍未完成。
+生产包继续按内容复用。十二英雄试玩的完整冷包为 32 个、45,718,626 字节；本次复用 30 个发布对象，只新增 5 个对象、5,608,041 字节。普通操作不超过 20 字节；实际试玩鼠标行走和触屏行走均无游玩中资源下载，热刷新不重新下载资源包。平台 PC、手机横竖屏及 Pad 核心操作有独立记录。全部英雄资源按本局选择分组、原版 5 对 5 席位、编队与多单位技能控制以及各端自然整局仍未完成。
+
+召唤物保存原定义、主人席位和英雄、独立指令与定时寿命。原六种蛇棒采用实际物理攻击和三圈溅射，非英雄按原回复数值恢复生命。独立移动／攻击为 20 字节，停止／原地不动为 16 字节；主人死亡和受控不阻止合法微操。PC、手机横屏及 Pad 已通过真实输入验证，仍需扩展编队、巡逻、背包和召唤物技能。
+
+原图地面单位共用实体碰撞，十根蛇棒能实际围住英雄，杀掉一根后可以从缺口走出。局部避让配合有范围和搜索上限的动态绕路，避免密集兵线堵住原静态路径节点。保存的 668 单位现场通过 100 帧恢复，两名英雄离开卡点；更新后完整加速比赛在 2807.3 秒摧毁遗迹并重开。原生转向、推挤及碰撞优先级仍未原机校准。
+
+蛇棒的 940ms 原单位死亡字段与 2000ms MDX Death 序列分开保存；当前模拟配置先移除战斗实体，再让原死亡画面持续到模型结束，检查点可以恢复这段画面。LEAS 原表缺少 TexCoordScale，绘制层使用明确的默认倍率 1，保留原字段缺失及原生默认值未知。动态单位命中使用原模型可见几何，避免蛇棒的大包围盒遮住附近运输鸡的选择。
 
 ## 复跑入口
 
@@ -62,6 +70,10 @@ node games/dota/tests/phantom_assassin_match_e2e.mjs .local/dota/assets/combat.j
 node games/dota/tests/ursa_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/crystal_maiden_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/lion_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/shadow_shaman_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/summoned_units_e2e.mjs
+node games/dota/tests/crowd_recovery_e2e.mjs
+node games/dota/tests/native_critical_e2e.mjs
 node games/dota/tests/control_status_e2e.mjs
 node games/dota/tests/channeling_e2e.mjs
 node games/dota/tests/evasion_e2e.mjs .local/dota/assets/combat.json
@@ -82,6 +94,8 @@ python3 -B games/dota/tests/phantom_assassin_browser.py
 python3 -B games/dota/tests/ursa_browser.py
 python3 -B games/dota/tests/crystal_maiden_browser.py
 python3 -B games/dota/tests/lion_browser.py
+python3 -B games/dota/tests/shadow_shaman_browser.py
+python3 -B games/dota/tests/summoned_units_browser.py
 python3 -B games/dota/tests/sound_loop_browser.py
 python3 -B games/dota/tests/sound_loop_source_e2e.py
 python3 -B games/dota/tests/destructibles_browser.py
@@ -93,4 +107,4 @@ node games/dota/tests/match_victory.mjs lich
 node games/dota/tests/match_victory.mjs luna
 ```
 
-逐英雄状态、来源摘要和验收产物索引见 [hero-progress.json](hero-progress.json)。原版队伍结构、召唤物控制、动态技能、隐身与反隐、自动施法、剩余英雄以及跨设备自然完整比赛均属于仍在推进的目标。
+逐英雄状态、来源摘要和验收产物索引见 [hero-progress.json](hero-progress.json)。原版队伍结构、召唤物编队与技能、动态技能、隐身与反隐、自动施法、剩余英雄以及跨设备自然完整比赛均属于仍在推进的目标。

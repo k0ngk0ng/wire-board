@@ -18,6 +18,7 @@ type Operation struct {
 	Frame    int    `json:"frame"`
 	Arg      int    `json:"arg"`
 	Target   int    `json:"target,omitempty"`
+	Unit     int    `json:"unit,omitempty"`
 	X        int    `json:"x,omitempty"`
 	Y        int    `json:"y,omitempty"`
 }
@@ -29,6 +30,7 @@ type input struct {
 	Command  string `json:"command"`
 	Arg      int    `json:"arg"`
 	Target   int    `json:"target,omitempty"`
+	Unit     int    `json:"unit,omitempty"`
 	X        int    `json:"x,omitempty"`
 	Y        int    `json:"y,omitempty"`
 }
@@ -115,7 +117,7 @@ func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gamea
 	if e != nil {
 		return match, e
 	}
-	data, e := executeRules("input", s.Data.State, map[string]any{"command": in.Command, "actor": ctx.Actor, "sequence": in.Sequence, "arg": in.Arg, "target": in.Target, "x": in.X, "y": in.Y})
+	data, e := executeRules("input", s.Data.State, map[string]any{"command": in.Command, "actor": ctx.Actor, "sequence": in.Sequence, "arg": in.Arg, "target": in.Target, "unit": in.Unit, "x": in.X, "y": in.Y})
 	if e != nil {
 		return match, e
 	}
@@ -166,7 +168,7 @@ func bot(ctx gameapi.Context, match gameapi.Match) (json.RawMessage, error) {
 		return nil, nil
 	}
 	op := data.Operation
-	return json.Marshal(input{Type: "operation", Epoch: s.Epoch, Sequence: s.Data.Sequences[ctx.Actor] + 1, Command: op.Type, Arg: op.Arg, Target: op.Target, X: op.X, Y: op.Y})
+	return json.Marshal(input{Type: "operation", Epoch: s.Epoch, Sequence: s.Data.Sequences[ctx.Actor] + 1, Command: op.Type, Arg: op.Arg, Target: op.Target, Unit: op.Unit, X: op.X, Y: op.Y})
 }
 
 func reclaim(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) { return match, nil }

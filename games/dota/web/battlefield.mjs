@@ -295,7 +295,8 @@ export class Battlefield {
       obj.instance.rotation.z = u.facing / 1000;
       const presentation=u.kind==="hero"?heroKit(u.key)?.presentation?.(match,u):null;
       obj.instance.nativeOpacityByte=presentation?.opacityByte??255;obj.instance.timeScaleMilli=isPaused(match,u)?0:presentation?.timeScaleMilli??1000;
-      const override=u.hp>0&&u.animationOverride?.until>match.frame?u.animationOverride:null;
+      const birth=this.blueprint(u).nativeSequences?.birth,birthUntil=u.bornAt!==undefined&&birth?u.bornAt+Math.ceil(birth.durationMs/50):0;
+      const override=u.hp>0&&u.animationOverride?.until>match.frame?u.animationOverride:u.hp>0&&birthUntil>match.frame&&(u.action==="stand"||u.bornAt===match.frame)?{begin:u.bornAt,until:birthUntil,sequence:"birth"}:null;
       const animationToken=override?override.begin+":"+override.sequence:null;
       if(override){
         obj.instance.sequence(new RegExp("\\b"+override.sequence+"\\b","i"));obj.instance.effectOneShot=true;

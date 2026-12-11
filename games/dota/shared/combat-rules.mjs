@@ -1,7 +1,7 @@
 import {distance}from "./navigation.mjs";
 import {heroKeys,heroKit}from "./hero-kits/registry.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
-export {ticks,worldPoint}from "./simulation-units.mjs";
+export {ticks,worldPoint,baseUnit}from "./simulation-units.mjs";
 import {ticks,worldPoint}from "./simulation-units.mjs";
 
 export const teams = ["sentinel", "scourge"];
@@ -93,41 +93,6 @@ export function heroStats(match, unit) {
 export function armorDamage(raw, armor100) {
   if (armor100 >= 0) return Math.round((raw * 10000) / (10000 + armor100 * 6));
   return Math.round(raw * (2 - Math.pow(0.94, -armor100 / 100)));
-}
-
-export function baseUnit(id, kind, team, key, xy, hp,definition={}) {
-  return {
-    id,
-    kind,
-    team,
-    key,
-    ...worldPoint(...xy),
-    hp: Math.round(hp * 100),
-    deathNotified:false,
-    disjointGeneration:0,
-    maxHp: Math.round(hp * 100),
-    mana: Math.round((definition.mana??0)*100),
-    maxMana: Math.round((definition.maxMana??0)*100),
-    radius: kind === "structure" ? 96 : 24,
-    route: [],
-    cursor: 0,
-    order: null,
-    target: 0,
-    nextAttack: 0,
-    windup: null,
-    stunUntil: 0,
-    slowUntil: 0,
-    slowPercent: 0,
-    warcryUntil: 0,
-    warcryArmor: 0,
-    strengthUntil: 0,
-    strengthBonus: 0,
-    nextPath: 0,
-    waypoint: 0,
-    action: "stand",
-    actionAt: 0,
-    facing: 0,
-  };
 }
 
 export function shopInReach(match, hero, index) {

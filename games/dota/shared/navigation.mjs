@@ -43,6 +43,8 @@ class Navigation extends DotaMovement {
     x = Math.round(x);
     y = Math.round(y);
     if (x < -8192 || x >= 8192 || y < -8192 || y >= 8192) return [];
+    const dx=x*fixed-unit.x,dy=y*fixed-unit.y,gap=Math.round(Math.hypot(dx,dy));
+    if(gap<=1024*fixed){const steps=Math.max(1,Math.ceil(gap/(16*fixed)));let direct=true;for(let step=1;step<=steps;step++)if(!this.walkable((unit.x+Math.round(dx*step/steps))/fixed,(unit.y+Math.round(dy*step/steps))/fixed)){direct=false;break;}if(direct)return [[x*fixed,y*fixed]];}
     this.x = unit.x;
     this.y = unit.y;
     const key = [

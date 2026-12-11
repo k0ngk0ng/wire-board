@@ -14,3 +14,5 @@
 复跑 `python3 -B games/dota/tests/native_chance_source_e2e.py`，可重新产生完整 Evidence、来源摘要、四组断言与报告，位于 `.local/dota/validation/native-chance/`。比赛验证另见 `evasion_e2e.mjs`、`phantom_assassin_hooks.mjs` 和 `phantom_assassin_match_e2e.mjs`，覆盖相等与相邻整数、连续 64 次失败、命中效果禁止及检查点重演。
 
 复刻目前仍使用自身的确定性随机种子，尚未复现原生全部随机通道的种子与抽样顺序。多项闪避的原生枚举、暴击的完整目标准入、死亡和幻象生命周期、攻击与伤害事件顺序，以及骷髅王等其他英雄的原随机实现仍需接着核对。静态表项通过不等于这些交互已完成原机验收。
+
+共享 `native-critical.mjs` 已覆盖原表的正五个百分点档，按技能独立保存初始为 1 的计数。15%、20%、25%、30%、35% 的相等和相邻 23 位阈值，以及实际比赛单位的检查点重演见 `native_critical_e2e.mjs`。零概率和其他比例暂显式拒绝，避免在没有完整准入与量化证据时自行补全；该接口尚未替换所有旧英雄的随机实现。
