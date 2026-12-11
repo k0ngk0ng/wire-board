@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-17`，另接入 Ursa 和 Crystal Maiden，Lion 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-18`，另接入 Ursa、Crystal Maiden 和 Lion，Shadow Shaman 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -22,11 +22,15 @@
 | Ursa | 四级震撼大地／超强力量／怒意狂击、三级激怒，400% 攻速、攻击前摇次数、独立九位攻击加成、原双手特效与加速整局 | 原生攻速上限、首次怒意狂击与伤害捕获顺序、310ms 重置与攻击前摇相位 |
 | Crystal Maiden | 四级冰霜新星／冰封禁制／辉煌光环，三级普通与神杖极寒领域、全球回蓝、独立定身与 DOT、持续施法打断、原模型和循环音效、加速整局 | 原生持续施法同帧结束顺序、净化和免疫准入、原空间音效衰减 |
 
+| Lion | 四级离散穿刺／抬升／落地眩晕、原鸡变形与还原、引导吸蓝和循环声、普通／神杖十六目标死亡一指、原模型顶点色、加速整局 | 原生吸蓝溢出和 tick、变形被动压制／移动加成、PauseUnit 事件顺序、原生链选取和伤害矩阵 |
+
 英雄测试经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。基础定义验证另覆盖 112 名英雄的原武器类型，区分近战的未使用声明速度与真正飞行攻击。
 
 树木使用 RJI 的六类原始 ID，保留 3675 个原 DOO 实例及其独立通行／遮挡模板。砍树重组原静态障碍和存活树木的重叠掩码，保留其他对局的缓存；R50 全局每 300 秒按原英雄 250 范围过滤尝试重生。原 Death 模型、重演和重开已有记录；原生枚举边界、死亡可见性和静态阴影仍需原机核对。
 
 共用事件补充分别覆盖施法开始、被取消的合法原施法、物品开始、目标专属视野和单条生命的死亡通知。嵌套伤害致死只结算一次，检查点及复活保留正确的生命标记。死亡通知与原生重生的关系仍是声明的模拟配置；不能把规则夹具通过当成 AIrc／AOre 的原机事件证据。
+
+PauseUnit 使用独立 token，保留已有指令与前摇；穿刺抬升按 fixed256 记录原曲线，头像、血条和模型跟随高度。Hex 保留英雄身份与属性，换成原 Critter 模型、比例、颜色和速度，打断引导并限制攻击、技能和物品；攻击被动压制、移动加成叠加及原生事件顺序仍需核对。原模型顶点色每帧还原后应用，避免颜色累乘与实例池串色。
 
 定身和眩晕已分开：定身阻止走动与攻击，仍允许合法施法和物品。持续施法保存独立状态，正常结束、替换指令、停止、眩晕和死亡仅派发一次 ENDCAST；电脑的常规攻击与技能不会自行打断。全单位属性钩子与原非英雄魔法上限支持真实小兵回蓝。极寒领域当前使用明确的 99 次爆炸帧配置，不把该配置当成原生同帧时序。
 
@@ -57,6 +61,8 @@ node games/dota/tests/anti_mage_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/phantom_assassin_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/ursa_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/crystal_maiden_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/lion_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/control_status_e2e.mjs
 node games/dota/tests/channeling_e2e.mjs
 node games/dota/tests/evasion_e2e.mjs .local/dota/assets/combat.json
 python3 -B games/dota/tests/native_chance_source_e2e.py
@@ -75,6 +81,7 @@ python3 -B games/dota/tests/anti_mage_browser.py
 python3 -B games/dota/tests/phantom_assassin_browser.py
 python3 -B games/dota/tests/ursa_browser.py
 python3 -B games/dota/tests/crystal_maiden_browser.py
+python3 -B games/dota/tests/lion_browser.py
 python3 -B games/dota/tests/sound_loop_browser.py
 python3 -B games/dota/tests/sound_loop_source_e2e.py
 python3 -B games/dota/tests/destructibles_browser.py

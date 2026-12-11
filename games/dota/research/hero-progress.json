@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 14,
+  "manualKits": 15,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-17",
+    "ruleVersion": "6.83d-match-18",
     "heroes": [
       "sven",
       "sniper",
@@ -42,9 +42,10 @@
       "antiMage",
       "phantomAssassin",
       "ursa",
-      "crystalMaiden"
+      "crystalMaiden",
+      "lion"
     ],
-    "sourceCombatSha256": "db66cb6c6714122637cfe086a427b688ea065dda533c902809ecf07cdb707040"
+    "sourceCombatSha256": "a711b05523517bb58dfb8277404308fef695fbcbe4206a760185246aa74d4107"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -53,7 +54,7 @@
   "evidence": {
     "definitions": {
       "path": ".local/dota/validation/hero-data/definitions.json",
-      "sha256": "d547feb853ac1d480a8a127aa202e03315f7f6a5b7e2b07742a2172a25ae9803",
+      "sha256": "43480b9aeabcedf046e2b26993b71433cdd71a14dd833ab6869b4d10dd228ceb",
       "passed": true,
       "available": true
     },
@@ -71,7 +72,7 @@
     },
     "skeletonKingBrowser": {
       "path": ".local/dota/validation/hero-kits/browser/result.json",
-      "sha256": "939608a6df8d88a783d3a1fbbee32317fcff8488c33b1649ac0b144b311db0b6",
+      "sha256": "9bb5fad54636e2a42070af00bf8b662766d73712003307b730d372c9021df819",
       "passed": true,
       "available": true
     },
@@ -257,7 +258,7 @@
     },
     "antiMageBrowser": {
       "path": ".local/dota/validation/anti-mage/browser/result.json",
-      "sha256": "cb904089a98dae65947ffb5030817a7edfc4211ee5b082f426f1930d5103a9fd",
+      "sha256": "6c5321d0741d5068837c00df9d4aab8b937824e5ebd8108229f594b2bf6c8d36",
       "passed": true,
       "available": true,
       "pixelChange": 5685,
@@ -331,7 +332,7 @@
     },
     "crystalMaidenBrowser": {
       "path": ".local/dota/validation/crystal-maiden/browser/result.json",
-      "sha256": "2644128d661493edcf5c911d9b8a1d9fb05849e455abbc3213f18dab640ecd63",
+      "sha256": "f3bc85210e0addfe9ef3249fcad936ac0c9cbd6c1096cca88ef862a27bbaace3",
       "passed": true,
       "available": true
     },
@@ -356,6 +357,30 @@
     "soundLoopSource": {
       "path": ".local/dota/validation/sound-loop/source.json",
       "sha256": "5dc31bc00d1a864dd23810027d470b7eb62796a82afd426a2047204b8f0d9b20",
+      "passed": true,
+      "available": true
+    },
+    "lion": {
+      "path": ".local/dota/validation/lion/match.json",
+      "sha256": "f79edca86b5c3a8a3899017455a8a8c20713adbbb9e9a3aed559b146b7db4703",
+      "passed": true,
+      "available": true
+    },
+    "lionBrowser": {
+      "path": ".local/dota/validation/lion/browser/result.json",
+      "sha256": "f9364ef90f2a01679c453b3bd3d2f2fed7807a2a474c2fa90fc1b78e94503b07",
+      "passed": true,
+      "available": true
+    },
+    "lionFullMatch": {
+      "path": ".local/dota/validation/match/lion/victory.json",
+      "sha256": "6ffef2d86d86459d23cca5979e3f7c5f6f49deae7666ed9034881378898fb721",
+      "passed": true,
+      "available": true
+    },
+    "controlStatus": {
+      "path": ".local/dota/validation/control-status/match.json",
+      "sha256": "c95990f7301bc66c8cba3850de477cfeea3415afd77e2ceb1ef96e98d7760616",
       "passed": true,
       "available": true
     }
@@ -1684,7 +1709,7 @@
     },
     {
       "id": "UC18",
-      "key": "UC18",
+      "key": "lion",
       "name": "Demon Witch",
       "abilities": [
         "A0X5",
@@ -1692,7 +1717,7 @@
         "A02N",
         "A095"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

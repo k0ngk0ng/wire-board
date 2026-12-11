@@ -1,5 +1,6 @@
 import {distance,fixed}from "./navigation.mjs";
 import {heroKit}from "./hero-kits/registry.mjs";
+import {isPaused,isHexed}from "./status.mjs";
 import { spawn, teams, worldPoint, shopInReach } from "./combat-rules.mjs";
 
 export function computerOrder(match, actor) {
@@ -8,7 +9,7 @@ export function computerOrder(match, actor) {
     !hero ||
     hero.hp <= 0 ||
     match.phase !== "playing" ||
-    hero.stunUntil > match.frame
+    hero.stunUntil > match.frame||isPaused(match,hero)||isHexed(match,hero)
   )
     return null;
   const op = (type, fields = {}) => ({ type, actor, arg: 0, ...fields });

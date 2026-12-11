@@ -10,6 +10,7 @@ import {DotaSound}from "../web/sound.mjs";
 import {ModelSoundEvents}from "../web/model-sounds.mjs";
 import {MissFeedback}from "../web/miss-feedback.mjs";
 import {fixed}from "../shared/navigation.mjs";
+import {isPaused}from "../shared/status.mjs";
 
 const errors=[];
 window.addEventListener("error",event=>errors.push(event.error?.stack??event.message));
@@ -145,7 +146,8 @@ try{
   stopSound:token=>{sound.event({kind:"skillSoundStop",token},match,0,world);},
   inspectLoops:()=>({audioMs:Math.round((sound.context?.currentTime??0)*1000),played:sound.played,loops:[...sound.loops.values()].map(entry=>({token:entry.token,key:entry.key,nativeLoop:entry.voice?.loop??false,durationMs:Math.round((entry.clip.buffer?.duration??0)*1000),gainMilli:Math.round((entry.gain?.gain.value??0)*1000)})),errors:[...errors,...world.errors]}),
   primeDaggerCritical:()=>{match.seed=0;return match.frame;},
-  nearbyEnemy:()=>{const current=match.hero(0);Object.assign(match.hero(1),worldPoint(current.x/fixed+600,current.y/fixed));sync();return match.frame;},
+  nearbyEnemy:(dx=600,dy=0)=>{const current=match.hero(0);Object.assign(match.hero(1),worldPoint(current.x/fixed+dx,current.y/fixed+dy));sync();return match.frame;},
+  inspectUnitAppearance:actor=>{const unit=match.hero(actor),object=field.dynamic.get(unit.id),instance=object.instance;return {frame:match.frame,unit,model:object.model,scaleMilli:Math.round(object.scale*1000),vertexColor:object.vertexColor,paused:isPaused(match,unit),heightAboveTerrainFixed:Math.round((instance.position.z-world.height(object.x,object.y))*fixed),materialColorsMilli:instance.bindings.filter(binding=>!binding.geoset).map(binding=>binding.mesh.material.color.toArray().map(value=>Math.round(value*1000))),elapsedMs:Math.round(instance.elapsed)};},
   minimapPixel:team=>{
    const current=match.hero(0),reveal={team,from:match.frame,until:match.frame+1},previous=current.skillState.directSightReveals;current.skillState.directSightReveals=[...(previous??[]),reveal];match.vision.updated=-1;match.vision.cached=null;match.vision.update(match,true);field.lastFrame=-1;field.sync(match,team);field.drawBars();
    const x=Math.floor((current.x/fixed+8192)/64),y=Math.floor((8192-current.y/fixed)/64),pixels=field.minimap.getContext("2d").getImageData(x-2,y-2,5,5).data;let ownPixels=0,enemyPixels=0;

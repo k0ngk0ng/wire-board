@@ -16,7 +16,7 @@ export function endSpellCast(match,unit,reason="completed"){
 export function beginChannel(match,unit,options){
  if(!unit||unit.hp<=0||!Number.isSafeInteger(options.durationMs)||options.durationMs<1)return false;
  endChannel(match,unit,"order");const accepted=unit.skillState?.spellCast??{};unit.skillState??={};delete unit.skillState.spellCast;
- const record={kind:"hero",...accepted,...options,begin:match.frame,until:match.frame+ticks(options.durationMs)};unit.skillState.channel=record;match.clearMotion(unit);unit.action="spell";unit.actionAt=match.frame;unit.castSkill=record.slot;const {kind,...fields}=record;match.emit("channelStart",{source:unit.id,...fields,spellKind:kind});return true;
+ const record={kind:"hero",...accepted,...options,begin:match.frame,until:match.frame+ticks(options.durationMs)},animation=options.animation??match.data.abilities[record.ability]?.animation??unit.action;unit.skillState.channel=record;match.clearMotion(unit);unit.action=animation&&!["stand","walk","attack"].includes(animation)?animation:"spell";unit.actionAt=match.frame;unit.castSkill=record.slot;const {kind,...fields}=record;match.emit("channelStart",{source:unit.id,...fields,spellKind:kind});return true;
 }
 
 export function endChannel(match,unit,reason="order"){

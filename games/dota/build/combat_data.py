@@ -162,6 +162,8 @@ class CombatData:
         balance = self.tables['UnitBalance'][ident]
         attack = self.tables['UnitWeapons'].get(ident, {})
         graphics = self.tables['UnitUI'][ident]
+        unit_data = self.tables['UnitData'].get(ident, {})
+        default_fly_height = int((Decimal(str(unit_data.get('moveHeight', 0))) * 256 + Decimal('0.5')).to_integral_value(rounding='ROUND_FLOOR'))
         from interaction_data import unit_shadow
         shadow = unit_shadow(graphics)
         if shadow and shadow['width'] > 0 and shadow['height'] > 0:
@@ -192,6 +194,7 @@ class CombatData:
         return {
             'id': ident, 'name': clean(display.get('Name', graphics.get('name', ident))),
             'hp': int(balance.get('HP', 0)), 'mana': integer(balance.get('mana0', 0)), 'maxMana': integer(balance.get('manaN', 0)), 'range': int(attack.get('rangeN' + weapon_suffix, 0)),
+            'vertexColor': [integer(graphics.get(channel, 255)) for channel in ['red', 'green', 'blue']], 'defaultFlyHeightFixed': default_fly_height, 'defaultFlyHeight': default_fly_height / 256,
             'moveSpeed': int(balance.get('spd', 0)), 'armor': integer(balance.get('def', 0)),
             'armorHundredths': integer(balance.get('def', 0), 100), 'armorType': balance.get('defType', 'none'),
             'collision': int(balance.get('collision', 0)), 'experience': experience,
@@ -473,6 +476,10 @@ class CombatData:
         crystal_maiden = build_crystal_maiden(self)
         heroes['crystalMaiden'] = build_hero(self, crystal_maiden['heroSpec'])
         abilities.update(crystal_maiden['abilities'])
+        from lion_data import build_lion
+        lion = build_lion(self)
+        heroes['lion'] = build_hero(self, lion['heroSpec'])
+        abilities.update(lion['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -554,7 +561,7 @@ class CombatData:
         data['attackRules'] = build_attack_rules(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
-        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden)]
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion)]
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}
         data['explicitSounds'] = {key: sound for _, value in kit_sources for key, sound in value.get('explicitSounds', {}).items()}
         sound_label_path = r'UI\SoundInfo\AbilitySounds.slk'

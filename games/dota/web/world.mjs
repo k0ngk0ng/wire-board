@@ -150,7 +150,7 @@ export class DotaWorld {
     const point = new THREE.Vector3(
       object.x,
       object.y,
-      this.height(object.x, object.y) + offset,
+      this.height(object.x, object.y) + (object.flyHeight??0) + offset,
     ).project(this.camera);
     return [
       Math.round(((point.x + 1) * this.canvas.width) / 2),
@@ -257,7 +257,7 @@ export class DotaWorld {
     if (!this.assets.bytes.has(resourcePath(path))) path = object.model;
     const team = object.color ?? object.team;
     const alternate=object.unit?.kind==="hero"&&object.instance.alternate;
-    const key = resourcePath(path) + ":" + team+":"+Boolean(alternate);
+    const key = resourcePath(path) + ":" + team+":"+Boolean(alternate)+":"+(object.vertexColor??[]).join(":");
     if (this.portraitKey !== key) {
       if (this.portrait) {
         this.portraitScene.remove(this.portrait);
@@ -269,6 +269,7 @@ export class DotaWorld {
       this.portraitKey = key;
       if (!this.portrait) return;
       this.portrait.alternate=Boolean(alternate);
+      if(object.vertexColor)this.portrait.nativeTint=new THREE.Color(...object.vertexColor.slice(0,3).map(value=>value/255));
       this.portrait.sequence(/^portrait\b/i);
       this.portraitScene.add(this.portrait);
     }

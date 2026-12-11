@@ -10,7 +10,7 @@ import {tauntTarget,forceAttack,isSleeping,wakeUp,executeUnit}from "./control-ef
 import {transport,reveal,disjoint}from "./unit-position.mjs";
 import {Destructibles}from "./destructibles.mjs";
 import {evasionBasisPoints,rollEvasion,syncNativeEvasion,updateNativeEvasion}from "./evasion.mjs";
-import {isRooted,isAttackDisabled}from "./status.mjs";
+import {isRooted,isAttackDisabled,isPaused,isHexed,hexForm}from "./status.mjs";
 import {beginSpellCast,endSpellCast,beginChannel,endChannel,updateChannels}from "./channeling.mjs";
 import {inventoryOrder,updateItemEffects,stepInventoryOrder}from "./item-effects.mjs";
 import { advanceRoute, distance, fixed, navigationFor } from "./navigation.mjs";
@@ -31,7 +31,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-17";
+export const ruleVersion = "6.83d-match-18";
 const commands = new Set([
   "pick",
   "move",
@@ -220,7 +220,7 @@ export class DotaMatch {
     });
   }
 
-  unitStats(unit,stats){for(const owner of this.players)if(owner)stats=heroKit(owner.key)?.modifyUnitStats?.(this,owner,unit,stats)??stats;return stats;}
+  unitStats(unit,stats){for(const owner of this.players)if(owner)stats=heroKit(owner.key)?.modifyUnitStats?.(this,owner,unit,stats)??stats;const form=hexForm(this,unit);return form?{...stats,speed:form.moveSpeed}:stats;}
 
   beginSpellCast(unit,context){return beginSpellCast(this,unit,context);}
   endSpellCast(unit,reason="completed"){return endSpellCast(this,unit,reason);}
@@ -331,6 +331,7 @@ export class DotaMatch {
       this.emit("learn", { source: hero.id, skill: slot });
       return true;
     }
+    if(isPaused(this,hero)&&!["buy","sell"].includes(op.type)||isHexed(this,hero)&&["attack","cast","groundCast","use","useTarget","usePoint"].includes(op.type))return false;
     const taunt=this.tauntTarget(hero,op);
     if(taunt&&(op.type!=="attack"||op.target!==taunt.id))return false;
     if(op.type==="attack"&&hero.order?.type==="attack"&&hero.order.target===op.target&&this.canAttack(hero,this.units.get(op.target),true))return true;
@@ -434,7 +435,7 @@ export class DotaMatch {
   canCast(hero, slot, target) {
     const kit=heroKit(hero?.key),targetMode=kit?.target(slot);
     if (
-      !hero || hero.hp<=0 || !kit || targetMode==="passive" || targetMode==="unit"&&!target ||
+      !hero || hero.hp<=0 || !kit || isPaused(this,hero)||isHexed(this,hero)||targetMode==="passive" || targetMode==="unit"&&!target ||
       this.isSleeping(hero)||this.tauntTarget(hero,{type:"cast",arg:slot,target:target?.id??0})||
       !hero.skills[slot] ||
       hero.stunUntil > this.frame ||
@@ -906,6 +907,7 @@ export class DotaMatch {
 
   stepUnit(unit) {
     if (unit.hp <= 0) return;
+    if(isPaused(this,unit))return;
     if(unit.stunUntil>this.frame||this.isSleeping(unit)){unit.action="stand";return;}
     if(unit.skillState?.channel)return;
     if(unit.windup?.type==="attack"&&isAttackDisabled(this,unit)){unit.windup=null;unit.action="stand";}

@@ -145,7 +145,7 @@ func TestPlatformAuthenticatedLifecycle(t *testing.T) {
 	for time.Now().Before(deadline) {
 		final = a.snapshot(t)
 		state := final["state"].(map[string]any)
-		if state["phase"] == "playing" && state["frame"].(float64) > 30 {
+		if state["phase"] == "playing" && state["frame"].(float64) > 30 && len(state["pending"].([]any)) == 0 {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)

@@ -110,7 +110,7 @@ export class UnitShadows {
       records.push({object,def});groups.set(key,records);
     };
     for(const {object,def}of this.static)add(object,def);
-    for(const object of world.battle?.dynamic.values()??[])add(object,world.battle.blueprint(object.unit).shadow);
+    for(const object of world.battle?.dynamic.values()??[])add(object,world.battle.appearance(object.unit).shadow);
     for(const batch of this.batches.values())batch.count=0;
     for(const records of groups.values()){
       const batch=this.batch(records[0].def,records.length),position=batch.mesh.geometry.attributes.position;

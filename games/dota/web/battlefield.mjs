@@ -3,6 +3,7 @@ import { BattleEffects } from "./battle-effects.mjs";
 import { teams } from "../shared/combat-rules.mjs";
 import { fixed } from "../shared/navigation.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
+import {hexForm,isPaused,defaultFlyHeight}from "../shared/status.mjs";
 
 function heroesColor(def, side) {
   return def.abilities ? (side ? 7 : 1) : side ? 6 : 0;
@@ -92,6 +93,21 @@ export class Battlefield {
     return this.match.blueprint(unit);
   }
 
+  appearance(unit){const original=this.blueprint(unit);return hexForm(this.match,unit)??(unit.key==="sven"&&unit.strengthUntil>this.match.frame?{...original,...this.data.abilities.A1WH.transform}:original);}
+
+  applyAppearance(object,definition){
+    let changed=false;
+    if(object.model!==definition.model){const mesh=this.take(definition.model,object.color);if(!mesh)return;this.release(object.instance);object.instance=mesh;object.model=definition.model;object.appearanceKey=null;object.tintKey=null;object.animationToken=null;object.actionAt=null;changed=true;}
+    object.appearance=definition;const alternate=definition.animationProperties?.includes("alternate")??false,key=object.model+":"+definition.modelScale+":"+alternate;
+    if(object.appearanceKey!==key){
+      object.appearanceKey=key;object.scale=Number(definition.modelScale??1);object.fields.scale=definition.selectionScale??object.fields.scale??1;object.instance.alternate=alternate;object.instance.scale.setScalar(object.scale);object.instance.sequence(animations.stand);
+      const extent=object.instance.source.model.sequences[object.instance.sequenceIndex]?.extent??object.instance.source.model.extent;object.hitBox=new THREE.Box3(new THREE.Vector3().fromArray(extent.min),new THREE.Vector3().fromArray(extent.max));
+      if(object.hitBox.isEmpty()||object.hitBox.max.z<=object.hitBox.min.z)object.hitBox.set(new THREE.Vector3(-28,-28,0),new THREE.Vector3(28,28,110));changed=true;
+    }
+    const color=definition.vertexColor??[255,255,255],tintKey=color.join(":");if(object.tintKey!==tintKey){object.tintKey=tintKey;object.vertexColor=color;object.instance.nativeTint=new THREE.Color(color[0]/255,color[1]/255,color[2]/255);object.instance.updateAnimation(0,this.world.camera);changed=true;}
+    if(changed&&this.world.selected===object)this.world.selectPortrait(object);
+  }
+
   take(path, color,overrides={}) {
     const key = path + ":" + color+":"+JSON.stringify(overrides);
     const pool = this.pool.get(key);
@@ -101,6 +117,7 @@ export class Battlefield {
       instance.elapsed = 0;
       instance.alternate=false;
       instance.nativeOpacityByte=255;instance.timeScaleMilli=1000;instance.effectOneShot=false;
+      instance.nativeTint=null;
       instance.rotation.set(0, 0, 0);
       instance.scale.setScalar(1);
       instance.visible = true;
@@ -227,7 +244,7 @@ export class Battlefield {
         continue;
       }
       if (!obj) {
-        const d = this.blueprint(u),
+        const d = this.appearance(u),
           color =
             u.kind === "hero" ? (u.team === 0 ? 1 : 7) : u.team === 0 ? 0 : 6;
         const instance = this.take(d.model, color);
@@ -262,37 +279,22 @@ export class Battlefield {
             new THREE.Vector3(28, 28, 110),
           );
       }
-      if (u.key === "sven") {
-        const change =
-          u.strengthUntil > match.frame
-            ? this.data.abilities.A1WH.transform
-            : this.data.heroes.sven;
-        if (obj.model !== change.model) {
-          const mesh = this.take(change.model, obj.color);
-          if (mesh) {
-            this.release(obj.instance);
-            obj.instance = mesh;
-            obj.model = change.model;
-            obj.scale = Number(change.modelScale);
-            mesh.scale.setScalar(obj.scale);
-            if (world.selected === obj) world.selectPortrait(obj);
-          }
-        }
-      }
+      this.applyAppearance(obj,this.appearance(u));
       obj.unit = u;
       if(u.properName)obj.name=obj.displayName=u.properName;
       obj.goalX = x;
       obj.goalY = y;
       obj.motionSpeed = match.stats(u).speed;
-      if (obj.x === undefined || Math.hypot(x - obj.x, y - obj.y) > 220) {
+      if (obj.x === undefined || isPaused(match,u)||Math.hypot(x - obj.x, y - obj.y) > 220) {
         obj.x = x;
         obj.y = y;
         obj.instance.position.set(x, y, world.height(x, y));
       }
+      obj.flyHeight=(u.skillState?.nativeFlyHeightFixed??Math.round(defaultFlyHeight(match,u)*fixed))/fixed;obj.instance.position.set(obj.x,obj.y,world.height(obj.x,obj.y)+obj.flyHeight);
       obj.instance.visible = u.hp > 0;
       obj.instance.rotation.z = u.facing / 1000;
       const presentation=u.kind==="hero"?heroKit(u.key)?.presentation?.(match,u):null;
-      obj.instance.nativeOpacityByte=presentation?.opacityByte??255;obj.instance.timeScaleMilli=presentation?.timeScaleMilli??1000;
+      obj.instance.nativeOpacityByte=presentation?.opacityByte??255;obj.instance.timeScaleMilli=isPaused(match,u)?0:presentation?.timeScaleMilli??1000;
       const override=u.hp>0&&u.animationOverride?.until>match.frame?u.animationOverride:null;
       const animationToken=override?override.begin+":"+override.sequence:null;
       if(override){
@@ -352,7 +354,7 @@ export class Battlefield {
           );
           obj.x += dx * ratio;
           obj.y += dy * ratio;
-          obj.instance.position.set(obj.x, obj.y, world.height(obj.x, obj.y));
+          obj.instance.position.set(obj.x, obj.y, world.height(obj.x, obj.y)+(obj.flyHeight??0));
         }
       }
       const point = world.project(obj);

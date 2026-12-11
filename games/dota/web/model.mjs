@@ -563,7 +563,7 @@ export class NativeInstance extends THREE.Group {
           sequence?.interval,
         );
         binding.mesh.material.color.setRGB(color[2], color[1], color[0]);
-      }else if(this.nativeBuilding)binding.mesh.material.color.setHex(0xffffff);
+      }else binding.mesh.material.color.setHex(0xffffff);
       if(this.nativeTint)binding.mesh.material.color.multiply(this.nativeTint);
     }
     this.updateMatrixWorld(true);

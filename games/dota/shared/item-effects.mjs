@@ -1,6 +1,6 @@
 import {distance,fixed}from "./navigation.mjs";
 import {ticks,worldPoint,baseUnit}from "./combat-rules.mjs";
-import {applyStun}from "./status.mjs";
+import {applyStun,isPaused,isHexed}from "./status.mjs";
 import {broadcastHeroKits}from "./hero-kits/registry.mjs";
 
 export function itemTarget(match,hero,active,order){
@@ -53,7 +53,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
  }
  const entry=hero.inventory[slot];if(!entry)return false;
  const item=match.data.itemCatalog[entry.id],active=item.active;
- if(!active||active.automatic||hero.stunUntil>match.frame||match.isSleeping(hero)||match.tauntTarget(hero,order))return false;
+ if(!active||active.automatic||isPaused(match,hero)||isHexed(match,hero)||hero.stunUntil>match.frame||match.isSleeping(hero)||match.tauntTarget(hero,order))return false;
  const targeting=itemTarget(match,hero,active,order);
  if(!targeting.valid)return false;
  if(hero.mana<(active.manaCostHundredths??0)||(hero.itemCooldowns[item.cooldownGroup]??0)>now)return false;
