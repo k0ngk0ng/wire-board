@@ -6,7 +6,7 @@ import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
 import {canLearnAttributes}from "./attribute-bonus.mjs";
 import {isInvisible,detectedTo,directSightTo}from "./detection.mjs";
-import {isMagicImmune,nativeTargetClassAllowed,spellDamageTakenBasisPoints}from "./spell-protection.mjs";
+import {isMagicImmune,nativeTargetClassAllowed,spellDamageTakenBasisPoints,isLocustUnit}from "./spell-protection.mjs";
 import {tauntTarget,forceAttack,isSleeping,wakeUp,executeUnit}from "./control-effects.mjs";
 import {transport,reveal,disjoint}from "./unit-position.mjs";
 import {Destructibles}from "./destructibles.mjs";
@@ -36,7 +36,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-31";
+export const ruleVersion = "6.83d-match-32";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -457,7 +457,7 @@ export class DotaMatch {
     )
       return false;
     const rank = this.rank(hero, slot);
-    if(target&&!nativeTargetClassAllowed(this,target,this.data.abilities[command.abilityId],hero.skills[command.rankSlot]))return false;
+    if(target&&(isLocustUnit(this,target)||!nativeTargetClassAllowed(this,target,this.data.abilities[command.abilityId],hero.skills[command.rankSlot])))return false;
     if (hero.mana < (rank.mana??0) * 100) return false;
     return kit.canCast?Boolean(kit.canCast(this,hero,slot,target)):true;
   }

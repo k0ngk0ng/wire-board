@@ -1,6 +1,8 @@
 const immunity=["A0S6","A179","ACmi","A0SU","B014","A0H3"];
 const indicators=["B0BI","BNss","B0EV"];
 
+export function isLocustUnit(match,unit){return Boolean(unit&&hasUnitAbility(match,unit,"Aloc"));}
+
 export function isWardUnit(match,unit){const definition=match.blueprint(unit);return Boolean(unit.ward||definition.unitTypes?.includes("ward")||definition.targetTypes?.includes("ward"));}
 
 export function isOrganicUnit(match,unit){const definition=match.blueprint(unit);return !isWardUnit(match,unit)&&!unit.mechanical&&!definition.mechanical&&!definition.unitTypes?.includes("mechanical")&&!definition.targetTypes?.includes("mechanical");}

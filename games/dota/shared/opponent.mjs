@@ -2,6 +2,7 @@ import {distance,fixed}from "./navigation.mjs";
 import {heroKit}from "./hero-kits/registry.mjs";
 import {isPaused,isHexed}from "./status.mjs";
 import {canLearnAttributes}from "./attribute-bonus.mjs";
+import {isLocustUnit}from "./spell-protection.mjs";
 import { spawn, teams, worldPoint, shopInReach } from "./combat-rules.mjs";
 
 export function computerOrder(match, actor) {
@@ -71,7 +72,7 @@ export function computerOrder(match, actor) {
     return null;
   const enemies = match
     .enemies(hero, 1250)
-    .filter((u) => !match.protected(u) && match.visibleTo(hero.team, u));
+    .filter((u) => !isLocustUnit(match,u)&&!match.protected(u) && match.visibleTo(hero.team, u));
   enemies.sort((a, b) => distance(hero, a) - distance(hero, b) || a.id - b.id);
   const target =
     enemies.find((u) => u.kind === "hero") ??

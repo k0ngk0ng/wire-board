@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 23,
+  "manualKits": 24,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-31",
+    "ruleVersion": "6.83d-match-32",
     "heroes": [
       "sven",
       "sniper",
@@ -51,9 +51,10 @@
       "witchDoctor",
       "omniknight",
       "centaur",
-      "shadowFiend"
+      "shadowFiend",
+      "leshrac"
     ],
-    "sourceCombatSha256": "18766a384cdddbc02458569ad63de08061d15cd7b68adc5b5c2c759254c34293",
+    "sourceCombatSha256": "44458e056d06cf815d0d82298355a093c2b137dd37bc932dc4f17a328da7b6f0",
     "playerTeams": [
       0,
       0,
@@ -74,7 +75,7 @@
   "evidence": {
     "definitions": {
       "path": ".local/dota/validation/hero-data/definitions.json",
-      "sha256": "43480b9aeabcedf046e2b26993b71433cdd71a14dd833ab6869b4d10dd228ceb",
+      "sha256": "6f154e37b8e7a52563e5557c7409b644d42dd437f86e4805c163c5c0da87dc42",
       "passed": true,
       "available": true
     },
@@ -140,7 +141,7 @@
     },
     "modelAudio": {
       "path": ".local/dota/validation/hero-kits/audio/bodies.json",
-      "sha256": "731873451e3713403fad6821164df223be61779d4143a6637f32dfdf62e01cd3",
+      "sha256": "3a91e0bae5693f9f0d3a08642f08d8a79d57f1f817647b7377bee2c08274b53b",
       "passed": true,
       "available": true
     },
@@ -598,7 +599,7 @@
     },
     "resourceGraphSource": {
       "path": ".local/dota/validation/resource-graph/source.json",
-      "sha256": "fdcc2d6349c2ba8c65010463f0b0e74a73a7f870ec1d50bb72acf3f510718da5",
+      "sha256": "c50aaf3840a0abe1f49472af11f8e6bdc9d3db067b6e76efc684ce38e10f0f45",
       "passed": true,
       "available": true
     },
@@ -616,13 +617,13 @@
     },
     "teamSeatsModule": {
       "path": ".local/dota/validation/team-seats/module.json",
-      "sha256": "94b8f2b5a2cf0953179a0fcc3870990f3e4a5715eaa44991c5231dc68701bfe4",
+      "sha256": "a20f6c4f1dedf9a97db7bb729fec9bd7b23b497111768c4057f2810d21adbba4",
       "passed": true,
       "available": true
     },
     "teamSeatsHttp": {
       "path": ".local/dota/validation/team-seats/http/result.json",
-      "sha256": "a35e14e1e1b4595673d176ab51c8c2ad5a975ec030ca6387c4455b1cacf1af49",
+      "sha256": "eb444cb66f94f2decdf576167f4c2b620fa596b54dab30d14fab7ca5bbf6e6dc",
       "passed": true,
       "available": true
     },
@@ -737,12 +738,14 @@
     "auxiliaryAbilityCommands": {
       "path": ".local/dota/validation/ability-commands/match.json",
       "passed": true,
-      "available": true
+      "available": true,
+      "sha256": "91a31c39bf2790b55a21425a2bfa4ebdcdc3ff0bd4ac0122dfc41e9072d453e5"
     },
     "auxiliaryAbilityCommandsBrowser": {
       "path": ".local/dota/validation/ability-commands/browser/result.json",
       "passed": true,
-      "available": true
+      "available": true,
+      "sha256": "b27a3542393b847653be1d3d130c5b77d9d98a45d4ba62bff6302b3d2717165d"
     },
     "centaur": {
       "path": ".local/dota/validation/centaur/match.json",
@@ -819,6 +822,54 @@
     "attributeBonusBrowser": {
       "path": ".local/dota/validation/attribute-bonus/browser/result.json",
       "sha256": "51fffd5538c5e554dcd592fc24c51f52597b8c915c7eec6fe492a90ccc7a12fe",
+      "passed": true,
+      "available": true
+    },
+    "leshrac": {
+      "path": ".local/dota/validation/leshrac/match.json",
+      "sha256": "e77ab6cdd2ee25dd0e357247f3c12f01dbdc0a00b0139341df2c130c5df4a889",
+      "passed": true,
+      "available": true
+    },
+    "leshracSource": {
+      "path": ".local/dota/validation/leshrac/source.json",
+      "sha256": "5127e66ea8c687696393be790d8f974c12191c29b7a355a820005c70fa2a8e05",
+      "passed": true,
+      "available": true
+    },
+    "leshracHooks": {
+      "path": ".local/dota/validation/leshrac/hooks.json",
+      "sha256": "0762db557a118a0f5aa2f1b28f4e5e578f340dc19638766db1b6b7b70de4eb97",
+      "passed": true,
+      "available": true
+    },
+    "leshracBrowser": {
+      "path": ".local/dota/validation/leshrac/browser/result.json",
+      "sha256": "67001bf35788d1f82ced7f7a39269bdbffad066ecc58834d8719cef875e95531",
+      "passed": true,
+      "available": true
+    },
+    "leshracAcceptance": {
+      "path": ".local/dota/validation/leshrac/acceptance.json",
+      "sha256": "0bf3701ce1c322c4510f94d67c88b7372436b5633340b50449571d9cc9dc7d19",
+      "passed": true,
+      "available": true
+    },
+    "leshracFullMatch": {
+      "path": ".local/dota/validation/match/leshrac/victory.json",
+      "sha256": "ac1b4486dd2387338461ba1777e41d3a61fbdec1681cc4f9c19f30a6d518f3f5",
+      "passed": true,
+      "available": true
+    },
+    "locustDirect": {
+      "path": ".local/dota/validation/locust/match.json",
+      "sha256": "17e482ff713ccf9266de2a12c5897d6b68ff2c34ad385392e15ef6d69bcdb30a",
+      "passed": true,
+      "available": true
+    },
+    "locustBrowser": {
+      "path": ".local/dota/validation/locust/browser/result.json",
+      "sha256": "5e034f7a5686c9f3746d08b0c70c06cc8313518b11d6f30a5dd636a721169386",
       "passed": true,
       "available": true
     }
@@ -1120,7 +1171,7 @@
     },
     {
       "id": "Ekee",
-      "key": "Ekee",
+      "key": "leshrac",
       "name": "Tormented Soul",
       "abilities": [
         "A06W",
@@ -1128,7 +1179,7 @@
         "A06V",
         "A21F"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

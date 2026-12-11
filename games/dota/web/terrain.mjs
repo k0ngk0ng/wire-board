@@ -402,7 +402,8 @@ void main() {
  #include <colorspace_fragment>
 }`,
     });
-    this.group.add(new THREE.Mesh(geometry, material));
+    this.surfaceMesh=new THREE.Mesh(geometry,material);
+    this.group.add(this.surfaceMesh);
   }
 
   waterCells(offset) {

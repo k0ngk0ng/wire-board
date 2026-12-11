@@ -2,11 +2,12 @@ import {distance,fixed}from "./navigation.mjs";
 import {ticks,worldPoint,baseUnit}from "./combat-rules.mjs";
 import {applyStun,isPaused,isHexed}from "./status.mjs";
 import {broadcastHeroKits}from "./hero-kits/registry.mjs";
+import {isLocustUnit}from "./spell-protection.mjs";
 
 export function itemTarget(match,hero,active,order){
  const target=order.target?match.units.get(order.target):null;
  let point=order.type==="usePoint"?{x:order.x,y:order.y}:null;
- const alive=target&&target.hp>0;
+ const alive=target&&target.hp>0&&!isLocustUnit(match,target);
  const ally=alive&&target.team===hero.team&&target.kind!=="structure";
  const enemy=alive&&target.team!==hero.team&&target.kind!=="structure"&&match.visibleTo(hero.team,target);
  let valid=false,aim=target;

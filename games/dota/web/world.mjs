@@ -3,6 +3,7 @@ import { BuildingShadows,UnitShadows } from "./shadows.mjs";
 import { NativeModels } from "./model.mjs";
 import { DotaTerrain } from "./terrain.mjs";
 import { resourcePath } from "./assets.mjs";
+import {isLocustUnit}from "../shared/spell-protection.mjs";
 
 export class DotaWorld {
   constructor(canvas, assets, sceneData) {
@@ -228,6 +229,8 @@ export class DotaWorld {
     for (const item of candidates) {
       const instance = item.instance;
       if (!instance.visible) continue;
+      const battleUnit=this.battle?.match?.units.get(item.battleId);
+      if(battleUnit&&isLocustUnit(this.battle.match,battleUnit))continue;
       let hit;
       if (instance.nativeBounds) {
         if (!caster.ray.intersectsSphere(instance.nativeSphere)) continue;

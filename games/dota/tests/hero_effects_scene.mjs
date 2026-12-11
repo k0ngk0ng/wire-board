@@ -26,8 +26,8 @@ try{
  await world.load(await(await fetch("/scene.w3x")).arrayBuffer());
  const hud=new DotaHUD(root,assets,{...scene.selection,commands:scene.commands}),toggleDispatches=[];
  const field=new Battlefield(world,data,root);world.battle=field;await field.prepare();
- let frozenVisuals=false;
- const animate=field.animate.bind(field);field.animate=elapsed=>animate(frozenVisuals?0:elapsed);
+ let frozenVisuals=false,frozenTerrainRipples=false;
+ const animate=field.animate.bind(field);field.animate=elapsed=>{animate(frozenVisuals?0:elapsed);if(frozenTerrainRipples)field.visuals.terrainRipples.sample(0);};
  const texts=new MissFeedback(root,world,data.attackRules.text);
  const sound=new DotaSound(root);await sound.prepare(assets,data.sounds);
  world.sound=sound;
@@ -61,6 +61,13 @@ try{
  const baseline=match.checkpoint();
  const uiCast=slot=>{const current=match.hero(0),target=spellTarget(match,current,slot)==="none"?0:match.hero(1).id,previous=match.eventId,bytes=encodeOperation({actor:0,type:"cast",arg:slot,target,sequence:match.sequences[0]+1,frame:match.frame+1});if(!match.apply(decodeOperation(bytes)))throw Error("Real HUD cast operation was rejected");for(let n=0;n<80&&!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id);n++){match.advance();sync();}if(!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id))throw Error("Real HUD cast did not reach effect");};
  window.heroEffectsTest={
+  freezeTerrainRipples:()=>{frozenTerrainRipples=true;field.visuals.terrainRipples.sample(0);return field.visuals.terrainRipples.inspect();},
+  terrainState:()=>{
+   const geometry=world.terrain.surfaceMesh.geometry,hash=values=>{let result=2166136261;for(const value of new Uint8Array(values.buffer,values.byteOffset,values.byteLength))result=Math.imul(result^value,16777619)>>>0;return result.toString(16).padStart(8,"0");},current=match.hero(0),points=[[current.x/fixed,current.y/fixed],[current.x/fixed+300,current.y/fixed],[current.x/fixed+428,current.y/fixed+128]];return {geometry:hash(geometry.getAttribute("position").array),surface:hash(world.terrain.surfaceZ),uv:["cell","tileIds","variants","terrainLight"].map(name=>hash(geometry.getAttribute(name).array)),vision:points.map(([x,y])=>match.vision.height(Math.round(x*fixed),Math.round(y*fixed))),walkable:points.map(([x,y])=>match.nav.walkable(x,y))};
+  },
+  inspectLocustTarget:enabled=>{
+   const target=match.hero(1);target.nativeAbilities=(target.nativeAbilities??[]).filter(value=>value!=="Aloc");if(enabled)target.nativeAbilities.push("Aloc");sync();field.drawBars();const object=field.dynamic.get(target.id),middle=(object.hitBox.min.z+object.hitBox.max.z)*object.scale/2,point=world.project(object,middle);let pickable=false;for(const dx of [-12,0,12])for(const dy of [-12,0,12])if(world.pick(point[0]+dx,point[1]+dy,[object])?.battleId===target.id)pickable=true;const bar=world.project(object,138),barBody=field.overlay.getContext("2d").getImageData(Math.round(bar[0])-25,Math.round(bar[1])-1,50,6).data,miniX=Math.floor((target.x/fixed+8192)/64),miniY=Math.floor((8192-target.y/fixed)/64),miniBody=field.minimap.getContext("2d").getImageData(miniX-3,miniY-3,7,7).data;let barPixels=0,minimapPixels=0;for(let index=0;index<barBody.length;index+=4)if(barBody[index]===223&&barBody[index+1]===71&&barBody[index+2]===53)barPixels++;for(let index=0;index<miniBody.length;index+=4)if(miniBody[index]===239&&miniBody[index+1]===76&&miniBody[index+2]===57)minimapPixels++;return {enabled,visible:object.instance.visible,scriptVisible:match.visibleTo(0,target),pickable,barPixels,minimapPixels};
+  },
   inspectActor:actor=>match.hero(actor),
   faceHero:value=>{if(!Number.isSafeInteger(value))throw Error("Fixture facing must use integer milliradians");match.hero(0).facing=value;sync();return value;},
   nearbyActor:(actor,dx,dy)=>{const current=match.hero(0),unit=match.hero(actor);Object.assign(unit,worldPoint(current.x/fixed+dx,current.y/fixed+dy),{hp:2000000,maxHp:2000000,idleAggro:false,order:{type:"hold"},nextAttack:100000});match.unitBodies.invalidate();sync();return unit.id;},
@@ -89,11 +96,11 @@ try{
    for(let n=0;n<60&&!match.events.some(event=>event.kind==="impact"&&event.source===hero.id);n++){match.advance();sync();}
    checkpoint=match.checkpoint();return match.frame;
   },
-  inspect:()=>({frame:match.frame,hero:match.hero(0),target:match.hero(1),ranged:match.units.get(ranged.id),night:match.isNight(),sight:match.sight(match.hero(0)),effects:field.visuals.inspect(),texts:texts.inspect(),soundEvents:world.modelSounds.inspect(),playedSounds:sound.played,explicitSounds:sound.recent??[],soundVariants:[...sound.clips].map(([key,clips])=>({key,count:Array.isArray(clips)?clips.length:1,expected:data.sounds[key].length})),audioState:sound.context?.state,animation:field.dynamic.get(hero.id).instance.source.model.sequences[field.dynamic.get(hero.id).instance.sequenceIndex].name,portraitAnimation:world.portrait?.source.model.sequences[world.portrait.sequenceIndex].name,checksum:match.checksum(),errors:[...errors,...world.errors,...field.visuals.emitters.errors]}),
+  inspect:()=>({frame:match.frame,started:match.started,heroStats:match.stats(match.hero(0)),hero:match.hero(0),target:match.hero(1),ranged:match.units.get(ranged.id),night:match.isNight(),sight:match.sight(match.hero(0)),effects:field.visuals.inspect(),texts:texts.inspect(),soundEvents:world.modelSounds.inspect(),playedSounds:sound.played,explicitSounds:sound.recent??[],soundVariants:[...sound.clips].map(([key,clips])=>({key,count:Array.isArray(clips)?clips.length:1,expected:data.sounds[key].length})),audioState:sound.context?.state,animation:field.dynamic.get(hero.id).instance.source.model.sequences[field.dynamic.get(hero.id).instance.sequenceIndex].name,portraitAnimation:world.portrait?.source.model.sequences[world.portrait.sequenceIndex].name,checksum:match.checksum(),errors:[...errors,...world.errors,...field.visuals.emitters.errors]}),
   restore:()=>{field.visuals.reset();match.restore(checkpoint);seen=match.eventId;sync();},
   death:()=>{match.damage(match.hero(1),match.hero(0),match.hero(0).hp*2,"pure");sync();return match.frame;},
   hide:()=>{Object.assign(match.hero(1),worldPoint(6000,6000));sync();},
-  reset:()=>{field.visuals.reset();texts.clear();match.restore(baseline);seen=match.eventId;sync();},
+  reset:()=>{frozenTerrainRipples=false;field.visuals.reset();texts.clear();match.restore(baseline);seen=match.eventId;sync();},
   save:()=>{checkpoint=match.checkpoint();return match.checksum();},
   freezeVisuals:elapsedMs=>{frozenVisuals=true;for(const item of field.visuals.attachments.values())item.mesh.elapsed=elapsedMs;field.animate(0);return elapsedMs;},
   resumeVisuals:()=>{frozenVisuals=false;},
@@ -202,16 +209,18 @@ try{
    const meshes=[...field.visuals.attachments.values(),...field.visuals.skillEffects.values(),...field.visuals.flights.values(),...(field.visuals.lightnings?.links.values()??[]),...(field.treeEffects?.values()??[])].filter(item=>phase==="secondary"?match.effects.some(effect=>effect.secondary&&effect.source===item.source&&effect.begin===item.begin&&effect.at===item.end&&effect.x/fixed===item.sx&&effect.y/fixed===item.sy):item.phase===phase||item.kind===phase||item.path===phase).map(item=>item.mesh),hidden=new Set(meshes);
    if(phase==="summoned")for(const object of field.dynamic.values())if(object.unit.kind==="summoned")meshes.push(object.instance);
    if(phase==="hero")meshes.push(field.dynamic.get(match.hero(0).id).instance);
+   if(phase==="target-hero")meshes.push(field.dynamic.get(match.hero(1).id).instance);
    const emitters=field.visuals.emitters,particles=emitters.particles,states=emitters.states;
-   const visibility=meshes.map(mesh=>mesh.visible);
-   renderer.setScissorTest(false);renderer.setViewport(0,0,width,height);renderer.clear();field.fog.render();gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,before);
+   const visibility=meshes.map(mesh=>mesh.visible),terrainRipple=phase==="terrain-ripple"?field.visuals.terrainRipples:null;
+   renderer.setScissorTest(false);renderer.setViewport(0,0,width,height);renderer.clear();field.fog.render();gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,before);if(terrainRipple)terrainRipple.setVisible(false);
    for(const mesh of meshes)mesh.visible=false;
    emitters.particles=particles.filter(particle=>!hidden.has(particle.record.state.instance));emitters.states=new Set([...states].filter(state=>!hidden.has(state.instance)));emitters.draw();
    renderer.clear();field.fog.render();gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,after);
+   if(terrainRipple)terrainRipple.setVisible(true);
    meshes.forEach((mesh,index)=>mesh.visible=visibility[index]);emitters.particles=particles;emitters.states=states;emitters.draw();renderer.clear();field.fog.render();
    let pixels=0,maximum=0;
    for(let index=0;index<before.length;index+=4){const change=Math.max(...[0,1,2].map(channel=>Math.abs(before[index+channel]-after[index+channel])));if(change>8)pixels++;maximum=Math.max(maximum,change);}
-   return {pixels,maximum,phase,scope:"Only the selected original skill model and its own particles, same frame toggled"};
+   return {pixels,maximum,phase,scope:terrainRipple?"Only original ground vertex displacement, same frame toggled":"Only the selected original skill model and its own particles, same frame toggled"};
   },
  };
  document.body.dataset.ready="true";

@@ -1,11 +1,12 @@
 import {fixed}from "./navigation.mjs";
 import {launchAttackBounce}from "./attack-projectiles.mjs";
-import {isWardUnit,isOrganicUnit}from "./spell-protection.mjs";
+import {isWardUnit,isOrganicUnit,isLocustUnit}from "./spell-protection.mjs";
 
 const aliases={enemies:"enemy",allies:"ally",friend:"ally",friends:"ally"};
 function squared(a,b){const dx=a.x-b.x,dy=a.y-b.y;return dx*dx+dy*dy;}
 
 export function weaponTargetAllowed(match,source,target,declared=match.blueprint(source).attackTargetTypes){
+ if(isLocustUnit(match,target))return false;
  const types=(declared??[]).map(value=>aliases[value]??value);if(!types.length)return true;
  const hero=target.kind==="hero",allied=source.team===target.team,definition=match.blueprint(target),native=definition.targetTypes??[],ward=isWardUnit(match,target),organic=isOrganicUnit(match,target),relation=types.filter(value=>["enemy","ally","neutral"].includes(value));
  if(relation.length&&!(allied&&relation.includes("ally")||!allied&&relation.includes("enemy")||target.team<0&&relation.includes("neutral")))return false;

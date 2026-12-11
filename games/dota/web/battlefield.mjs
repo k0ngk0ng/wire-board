@@ -4,6 +4,7 @@ import { teams } from "../shared/combat-rules.mjs";
 import { fixed } from "../shared/navigation.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {hexForm,isPaused,defaultFlyHeight}from "../shared/status.mjs";
+import {isLocustUnit}from "../shared/spell-protection.mjs";
 
 function heroesColor(def, side) {
   return def.abilities ? (side ? 7 : 1) : side ? 6 : 0;
@@ -400,6 +401,7 @@ export class Battlefield {
       if (
         !u ||
         u.hp <= 0 ||
+        isLocustUnit(match,u)||
         !obj.instance.visible ||
         (u.kind === "structure" && u.hp === u.maxHp && world.selected !== obj)
       )
@@ -423,6 +425,7 @@ export class Battlefield {
       for (const unit of match.units.values()) {
         if (
           unit.hp <= 0 ||
+          isLocustUnit(match,unit)||
           (unit.team !== this.actor && !match.visibleTo(this.actor, unit))
         )
           continue;

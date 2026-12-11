@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {heroVisuals}from "../shared/hero-kits/registry.mjs";
 import {NativeLightning}from "./lightning.mjs";
 import {abilityCommand}from "../shared/ability-commands.mjs";
+import {TerrainRipples}from "./terrain-ripples.mjs";
 
 const birth = /^birth\b/i,
   stand = /^stand\b/i,
@@ -18,6 +19,7 @@ export class BattleEffects {
     this.take = take;
     this.put = release;
     this.emitters = new EffectEmitters(world);
+    this.terrainRipples=new TerrainRipples(world);
     this.flights = new Map();
     this.statuses=new Map();
     this.attachments=new Map();
@@ -323,8 +325,9 @@ export class BattleEffects {
 
   syncAttachments(match,team){
     const active=new Set();
-    const definitions=[...heroVisuals(match),...(match.corpses??[])];this.lightnings.sync(match,team,definitions);
+    const definitions=[...heroVisuals(match),...(match.corpses??[])];this.lightnings.sync(match,team,definitions);this.terrainRipples.sync(match,team,definitions);
     for(const definition of definitions){
+      if(definition.kind==="terrain-ripple")continue;
       if(definition.audienceTeams&&!definition.audienceTeams.includes(team)&&!(this.world.battle.observer&&definition.observers))continue;
       const target=match.units.get(definition.target),object=this.world.battle.dynamic.get(definition.target)??this.world.battle.static.get(definition.target);
       const spatial=definition.kind==="projectile"||definition.kind==="ground"||definition.kind==="unit",owner=target??match.units.get(definition.source)??match.units.get(definition.ownerHeroId);
@@ -513,6 +516,7 @@ export class BattleEffects {
   }
 
   animate(dt) {
+    this.terrainRipples.animate(dt);
     const now = performance.now(),
       partial = Math.max(0, Math.min(1, (now - this.time) / 50)),
       frame = this.frame + partial;
@@ -633,6 +637,7 @@ export class BattleEffects {
   }
 
   reset() {
+    this.terrainRipples.reset();
     for (const item of [
       ...this.flights.values(),
       ...this.bursts,
@@ -679,6 +684,7 @@ export class BattleEffects {
       };
     };
     return {
+      terrainRipples:this.terrainRipples.inspect(),
       flights: [
         ...this.flights.values(),
         ...this.salvos.filter((s) => s.mesh),
