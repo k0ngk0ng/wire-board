@@ -34,7 +34,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-25";
+export const ruleVersion = "6.83d-match-26";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",

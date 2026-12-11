@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-25`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle 和 Warlock，Witch Doctor 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-26`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle、Warlock 和 Witch Doctor，Omniknight 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -31,6 +31,8 @@
 | Dazzle | 四级毒性之触／薄葬／暗影波，三级普通与神杖编织、原毒镖与死亡序列、原 DarkHands 和友方倒计时、SPLK、四附着点、加速整局与平台回归 | 原生零计时器、完整伤害与生命事件交错、技能准入、重叠与净化、触发器注册顺序 |
 
 | Warlock | 四级致命链接／暗言术／剧变，三级普通与神杖混乱之祭、生命扣减与嵌套致死分支、真实地狱火微操／魔抗／献祭、独立 Awar 概率计数、原模型特效、平台与加速整局 | 原生伤害监听顺序、剧变结束与计时器相位、Awar 攻击阶段／伤害类型、召唤安装生命周期与原种子 |
+
+| Witch Doctor | 四级麻痹药剂／巫毒恢复／诅咒，三级普通与神杖死亡守卫、独立脚本与原弹道计时、330ms 恢复与零魔法关闭、原开关 BLP、诅咒飘字／死亡序列、十席位守卫弹跳、原 Victory／Stand 与次级弹道像素、加速整局与平台回归 | 原生 AEim 开关／净化／死亡顺序、ANto 召唤／无敌／移除生命周期、缺失默认字段、原生攻击及计时器相位 |
 
 英雄测试经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。基础定义验证另覆盖 112 名英雄的原武器类型，区分近战的未使用声明速度与真正飞行攻击。
 
@@ -121,6 +123,9 @@ python3 -B games/dota/tests/shadow_shaman_browser.py
 python3 -B games/dota/tests/juggernaut_browser.py
 python3 -B games/dota/tests/dazzle_browser.py
 python3 -B games/dota/tests/warlock_browser.py
+python3 -B games/dota/tests/witch_doctor_browser.py
+python3 -B games/dota/tests/witch_doctor_source_e2e.py
+node games/dota/tests/witch_doctor_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/team_seats_e2e.mjs
 python3 -B games/dota/tests/team_seats_browser.py
 node games/dota/tests/team_match_victory.mjs

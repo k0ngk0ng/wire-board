@@ -11,6 +11,7 @@ import {ModelSoundEvents}from "../web/model-sounds.mjs";
 import {MissFeedback}from "../web/miss-feedback.mjs";
 import {fixed}from "../shared/navigation.mjs";
 import {isPaused}from "../shared/status.mjs";
+import {encodeOperation,decodeOperation}from "../shared/movement.mjs";
 
 const errors=[];
 window.addEventListener("error",event=>errors.push(event.error?.stack??event.message));
@@ -30,9 +31,9 @@ try{
  const sound=new DotaSound(root);await sound.prepare(assets,data.sounds);
  world.sound=sound;
  world.modelSounds=new ModelSoundEvents(data.modelSounds,key=>sound.play(key));
- const match=new DotaMatch(new Uint8Array(assets.bytes.get("dota-pathing.bin")),data,"duel");
- const key=new URLSearchParams(location.search).get("hero")??"skeletonKing";
- for(const [actor,picked]of [[0,key],[1,"sniper"]]){match.apply({actor,type:"pick",arg:heroes.indexOf(picked),sequence:1,frame:match.frame+1});match.advance();}
+ const parameters=new URLSearchParams(location.search),key=parameters.get("hero")??"skeletonKing",roster=parameters.get("players")==="10"?[key,"sniper",...heroes.filter(value=>value!==key&&value!=="sniper").slice(0,8)]:[key,"sniper"];
+ const match=new DotaMatch(new Uint8Array(assets.bytes.get("dota-pathing.bin")),data,"duel",roster.length===10?{playerTeams:[0,1,1,1,1,1,0,0,0,0]}:{});
+ for(const [actor,picked]of roster.entries()){match.apply({actor,type:"pick",arg:heroes.indexOf(picked),sequence:1,frame:match.frame+1});match.advance();}
  for(const unit of match.units.values())if(unit.kind!=="hero")unit.hp=0;
  const hero=match.hero(0),target=match.hero(1);
  let origin;
@@ -57,7 +58,16 @@ try{
  root.querySelector(".dota-loading").hidden=true;
  world.onFrame=()=>{field.sync(match,0);texts.update(match);};
  const baseline=match.checkpoint();
+ const uiCast=slot=>{const current=match.hero(0),target=heroKit(current.key).target(slot)==="none"?0:match.hero(1).id,previous=match.eventId,bytes=encodeOperation({actor:0,type:"cast",arg:slot,target,sequence:match.sequences[0]+1,frame:match.frame+1});if(!match.apply(decodeOperation(bytes)))throw Error("Real HUD cast operation was rejected");for(let n=0;n<80&&!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id);n++){match.advance();sync();}if(!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id))throw Error("Real HUD cast did not reach effect");};
  window.heroEffectsTest={
+  inspectActor:actor=>match.hero(actor),
+  nearbyActor:(actor,dx,dy)=>{const current=match.hero(0),unit=match.hero(actor);Object.assign(unit,worldPoint(current.x/fixed+dx,current.y/fixed+dy),{hp:2000000,maxHp:2000000,idleAggro:false,order:{type:"hold"},nextAttack:100000});match.unitBodies.invalidate();sync();return unit.id;},
+  setHeroMana:value=>{match.hero(0).mana=Math.min(value,match.hero(0).maxMana);sync();return match.frame;},
+  configureSkills:skills=>{match.hero(0).skills=[...skills];sync();return match.frame;},
+  equipScepter:()=>{const current=match.hero(0),definition=data.abilities[data.heroes[current.key].abilities[3]],id=definition.scepter.itemIds[0];current.inventory[0]=match.itemRules.newEntry(id,0);match.syncInventory(current);sync();return match.frame;},
+  hurtEnemy:amount=>{const before=match.hero(1).hp,value=match.damage(match.hero(0),match.hero(1),amount,"pure");sync();return {before,amount:value,after:match.hero(1).hp};},
+  inspectOrdinaryFlights:()=>match.effects.filter(effect=>effect.kind==="attack").map(effect=>({...effect,secondary:Boolean(effect.secondary)})),
+  inspectAbilityCommand:slot=>{const current=match.hero(0),definition=data.abilities[data.heroes[current.key].abilities[slot]],presentation=heroKit(current.key).abilityPresentation?.(match,current,slot),path=presentation?.icon??definition.icon;hud.update(match,0,world.hero,"",{intent:()=>null,send:()=>{},target:()=>{},openSkills:()=>{},cast:uiCast,learn:()=>{},back:()=>{},use:()=>{},notify:()=>{},focus:()=>{}});const button=root.querySelector('[data-command="cast-'+slot+'"]'),canvas=button?.querySelector("canvas"),original=assets.image(path),actual=canvas?.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data,expected=original.getContext("2d").getImageData(0,0,original.width,original.height).data;return {active:button?.dataset.active==="true",disabled:button?.disabled,name:button?.getAttribute("aria-label"),grid:button?.style.gridArea,originalPixelsMatch:Boolean(actual&&actual.length===expected.length&&actual.every((value,index)=>value===expected[index]))};},
   paintAbilityToggle:active=>{
    const current=match.hero(0),definition=data.abilities[data.heroes[current.key].abilities[0]],icon=active?"replaceabletextures\\commandbuttons\\btncancel.blp":definition.icon,kit=heroKit(current.key),beforeChecksum=match.checksum();
    kit.abilityPresentation=(view,unit,slot)=>slot===0?{icon,name:active?"Cancel":definition.name,description:active?"Cancel":"",active}:undefined;
@@ -187,7 +197,7 @@ try{
   visualPixels:(phase="fire")=>{
    const renderer=world.renderer,gl=renderer.getContext(),width=world.canvas.width,height=world.canvas.height;
    const before=new Uint8Array(width*height*4),after=new Uint8Array(before.length);
-   const meshes=[...field.visuals.attachments.values(),...field.visuals.skillEffects.values(),...(field.visuals.lightnings?.links.values()??[]),...(field.treeEffects?.values()??[])].filter(item=>item.phase===phase||item.kind===phase||item.path===phase).map(item=>item.mesh),hidden=new Set(meshes);
+   const meshes=[...field.visuals.attachments.values(),...field.visuals.skillEffects.values(),...field.visuals.flights.values(),...(field.visuals.lightnings?.links.values()??[]),...(field.treeEffects?.values()??[])].filter(item=>phase==="secondary"?match.effects.some(effect=>effect.secondary&&effect.source===item.source&&effect.begin===item.begin&&effect.at===item.end&&effect.x/fixed===item.sx&&effect.y/fixed===item.sy):item.phase===phase||item.kind===phase||item.path===phase).map(item=>item.mesh),hidden=new Set(meshes);
    if(phase==="summoned")for(const object of field.dynamic.values())if(object.unit.kind==="summoned")meshes.push(object.instance);
    if(phase==="hero")meshes.push(field.dynamic.get(match.hero(0).id).instance);
    const emitters=field.visuals.emitters,particles=emitters.particles,states=emitters.states;

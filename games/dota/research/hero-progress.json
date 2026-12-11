@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 19,
+  "manualKits": 20,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-25",
+    "ruleVersion": "6.83d-match-26",
     "heroes": [
       "sven",
       "sniper",
@@ -47,9 +47,10 @@
       "shadowShaman",
       "juggernaut",
       "dazzle",
-      "warlock"
+      "warlock",
+      "witchDoctor"
     ],
-    "sourceCombatSha256": "c435723df79357ef7ff339f0dcac8616694096db6b607c1c3fd4907be3fd552d",
+    "sourceCombatSha256": "97af4a8da76cf27a9c12be821c082f9180555060389be8d9dfe940eaa1dc0fac",
     "playerTeams": [
       0,
       0,
@@ -153,8 +154,8 @@
       "available": true
     },
     "lint": {
-      "path": ".local/dota/validation/native-weapons/lint-final.log",
-      "sha256": "3d456cd1b4a0f8fba580818530a3ed4b7aa3869d293297ff1f0f5566bf585f01",
+      "path": ".local/dota/validation/witch-doctor/parent-lint-final.log",
+      "sha256": "4e2a18306006cd1369613dec373895ef0e0b0c6c253bab94aed65ce2ba699af7",
       "passed": true,
       "available": true
     },
@@ -256,7 +257,7 @@
     },
     "platformDesktop": {
       "path": ".local/dota/validation/platform/browser/result.json",
-      "sha256": "21654f05c5973cf39dcb9f013b579742dfbaad2b741d8633603aae01e89e5866",
+      "sha256": "4d1d5cd0f0609bd1a090891aae230bad6ce3d7c24df01269be30cd6d9ca661f8",
       "passed": true,
       "available": true
     },
@@ -408,7 +409,7 @@
     },
     "shadowShamanBrowser": {
       "path": ".local/dota/validation/shadow-shaman/browser/result.json",
-      "sha256": "dec5538218411b5c0cf99dd5effe90b275f33ca48e11230dba0e156611907092",
+      "sha256": "17a88b733370e671a47670a80eebfbc8b1481007107250a28d77a8b0e5e43327",
       "passed": true,
       "available": true
     },
@@ -570,7 +571,7 @@
     },
     "warlockBrowser": {
       "path": ".local/dota/validation/warlock/browser/result.json",
-      "sha256": "c42389626663c4380e2ef2c975a283ffcbb08f5ccf83106ceb2d027893749c21",
+      "sha256": "5031308666b01f768986a849dd4c4704141718bda19ba47660e85efa893902da",
       "passed": true,
       "available": true
     },
@@ -612,13 +613,13 @@
     },
     "teamSeatsModule": {
       "path": ".local/dota/validation/team-seats/module.json",
-      "sha256": "78da21dfd519428a261bd586f519c4f4fd52259eab6a128057efcfcd587876fa",
+      "sha256": "94b8f2b5a2cf0953179a0fcc3870990f3e4a5715eaa44991c5231dc68701bfe4",
       "passed": true,
       "available": true
     },
     "teamSeatsHttp": {
       "path": ".local/dota/validation/team-seats/http/result.json",
-      "sha256": "58cd58aa604a28eff4c4035b5adfa587d39a0f1dee01f6a0bfcac723c053a63d",
+      "sha256": "a35e14e1e1b4595673d176ab51c8c2ad5a975ec030ca6387c4455b1cacf1af49",
       "passed": true,
       "available": true
     },
@@ -661,6 +662,42 @@
     "togglePresentation": {
       "path": ".local/dota/validation/toggle-presentation/browser/result.json",
       "sha256": "41ae917c02a2d8988b942b65bca8dbd02c33af0838323a51043e7e0033c95e46",
+      "passed": true,
+      "available": true
+    },
+    "witchDoctor": {
+      "path": ".local/dota/validation/witch-doctor/match.json",
+      "sha256": "e539a8682da4c308b3d18cb04e3c4e5395e53a9f452588939d029e0a5eca90a3",
+      "passed": true,
+      "available": true
+    },
+    "witchDoctorSource": {
+      "path": ".local/dota/validation/witch-doctor/source.json",
+      "sha256": "e22d2dde522b5c806b4c3d8bf60f7335c881473ebdd6f76d201d195c7b5959a3",
+      "passed": true,
+      "available": true
+    },
+    "witchDoctorAcceptance": {
+      "path": ".local/dota/validation/witch-doctor/acceptance.json",
+      "sha256": "67b39cf367e26e258ff89e42ee19594cc3e3e48f9415ec5a75e2f679be8458d6",
+      "passed": true,
+      "available": true
+    },
+    "witchDoctorBrowser": {
+      "path": ".local/dota/validation/witch-doctor/browser/result.json",
+      "sha256": "bc6a27b45c4e3d5cf7535baf4edccb1446725d6df06604c636c67aea61dfe135",
+      "passed": true,
+      "available": true
+    },
+    "witchDoctorFullMatch": {
+      "path": ".local/dota/validation/match/witchDoctor/victory.json",
+      "sha256": "1c040398ea238eea17ad3817b5170d9074fb58b82d2134c630dd1417124a2d47",
+      "passed": true,
+      "available": true
+    },
+    "witchDoctorRenderRegression": {
+      "path": ".local/dota/validation/witch-doctor/regression/result.json",
+      "sha256": "5564857a48e78ef4afcfbb43e8b972072be1fe2c12fd7bde8bfd7ca467ba6a1a",
       "passed": true,
       "available": true
     }
@@ -741,7 +778,7 @@
     },
     {
       "id": "E01A",
-      "key": "E01A",
+      "key": "witchDoctor",
       "name": "Witch Doctor",
       "abilities": [
         "A0NM",
@@ -749,7 +786,7 @@
         "A0NO",
         "A0NT"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

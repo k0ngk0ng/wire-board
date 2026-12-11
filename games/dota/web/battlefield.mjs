@@ -19,7 +19,8 @@ const animations = {
 
 function animationPattern(action,instance){
   const words=action.toLowerCase().split(/[,\s]+/).filter(Boolean),pattern=animations[action]??new RegExp(words.map(word=>"(?=.*\\b"+word+"\\b)").join(""),"i");
-  return instance.source.model.sequences.some(item=>pattern.test(item.name.replace(/\balternate\b\s*/ig,"").trim())&&instance.alternate===/\balternate\b/i.test(item.name))?pattern:animations[words[0]]??pattern;
+  const accepts=expression=>instance.source.model.sequences.some(item=>expression.test(item.name.replace(/\balternate\b\s*/ig,"").trim())&&instance.alternate===/\balternate\b/i.test(item.name)),base=animations[words[0]];
+  return accepts(pattern)?pattern:base&&accepts(base)?base:accepts(animations.stand)?animations.stand:pattern;
 }
 
 export class Battlefield {
