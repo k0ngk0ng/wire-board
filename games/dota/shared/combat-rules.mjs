@@ -95,7 +95,7 @@ export function armorDamage(raw, armor100) {
   return Math.round(raw * (2 - Math.pow(0.94, -armor100 / 100)));
 }
 
-export function baseUnit(id, kind, team, key, xy, hp) {
+export function baseUnit(id, kind, team, key, xy, hp,definition={}) {
   return {
     id,
     kind,
@@ -106,8 +106,8 @@ export function baseUnit(id, kind, team, key, xy, hp) {
     deathNotified:false,
     disjointGeneration:0,
     maxHp: Math.round(hp * 100),
-    mana: 0,
-    maxMana: 0,
+    mana: Math.round((definition.mana??0)*100),
+    maxMana: Math.round((definition.maxMana??0)*100),
     radius: kind === "structure" ? 96 : 24,
     route: [],
     cursor: 0,

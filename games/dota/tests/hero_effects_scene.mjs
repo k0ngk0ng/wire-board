@@ -49,6 +49,7 @@ try{
  const sync=()=>{
   match.vision.update(match,true);field.lastFrame=-1;field.sync(match,0);field.fog.update(match,0);
   for(const event of match.events)if(event.n>seen){field.effect(event,match);if(event.kind==="skillText"||event.kind==="interfaceError"||event.floatingText)texts.event(event,match);seen=event.n;}
+  sound.sync(match,0,world);
   texts.update(match);
  };
  sync();world.setSelected(world.hero);world.selectPortrait(world.hero);
@@ -127,6 +128,10 @@ try{
   foreignSkillSound:()=>{const before=sound.played;for(const event of match.events)if(event.kind==="skillSound"&&event.audienceActor===0)sound.event(event,match,1,world);return {before,after:sound.played};},
   setTargetBuffs:ids=>{match.hero(1).buffs=[...ids];sync();return match.frame;},
   pauseCombat:()=>{for(const unit of match.players){match.clearOrder(unit);unit.idleAggro=false;}sync();return match.frame;},
+  attackUntil:kind=>{
+   const current=match.hero(0),victim=match.hero(1),before=match.eventId;match.apply({actor:0,type:"attack",target:victim.id,sequence:match.sequences[0]+1,frame:match.frame+1});
+   for(let n=0;n<80&&!match.events.some(event=>event.n>before&&event.kind===kind);n++){match.advance();sync();}match.clearOrder(current);current.idleAggro=false;if(!match.events.some(event=>event.n>before&&event.kind===kind))throw Error("Actual attack did not reach the expected event");return match.frame;
+  },
   viewEffects:team=>{field.visuals.sync(match,team);const result=field.visuals.inspect();field.visuals.sync(match,0);return result;},
   attackFromWind:()=>{
    const current=match.hero(0),victim=match.hero(1);Object.assign(victim,worldPoint(current.x/fixed+100,current.y/fixed));victim.hp=victim.maxHp=1000000;match.vision.update(match,true);const before=match.eventId;
@@ -135,6 +140,10 @@ try{
   killEnemy:()=>{match.damage(match.hero(0),match.hero(1),match.hero(1).hp*2,"pure");sync();return match.events.filter(event=>event.kind==="bountyGold");},
   foreignGold:()=>{const before=texts.inspect().length,actor=field.actor;field.actor=1;for(const event of match.events)if(event.kind==="bountyGold")texts.event(event,match);field.actor=actor;return {before,after:texts.inspect().length};},
   setEnemyMana:value=>{match.hero(1).mana=value;sync();return match.frame;},
+  setEnemyHealth:value=>{match.hero(1).hp=match.hero(1).maxHp=value;sync();return match.frame;},
+  loopSound:(key,token,options={})=>{sound.event({kind:"skillSound",source:match.hero(0).id,key,loop:true,token,global:true,...options,...(options.atCamera?{x:world.cameraTarget[0],y:world.cameraTarget[1]}:{})},match,0,world);},
+  stopSound:token=>{sound.event({kind:"skillSoundStop",token},match,0,world);},
+  inspectLoops:()=>({audioMs:Math.round((sound.context?.currentTime??0)*1000),played:sound.played,loops:[...sound.loops.values()].map(entry=>({token:entry.token,key:entry.key,nativeLoop:entry.voice?.loop??false,durationMs:Math.round((entry.clip.buffer?.duration??0)*1000),gainMilli:Math.round((entry.gain?.gain.value??0)*1000)})),errors:[...errors,...world.errors]}),
   primeDaggerCritical:()=>{match.seed=0;return match.frame;},
   nearbyEnemy:()=>{const current=match.hero(0);Object.assign(match.hero(1),worldPoint(current.x/fixed+600,current.y/fixed));sync();return match.frame;},
   minimapPixel:team=>{

@@ -4,14 +4,15 @@ import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
 
 export function castSpell(match,source,order){
  const slot=order.arg,target=match.units.get(order.target),allowed=match.canCast(source,slot,target);
- match.clearOrder(source);
- if(!allowed)return;
+ if(!allowed){match.clearOrder(source,"invalidated");return;}
+ match.clearMotion(source);
  const rank=match.rank(source,slot),ability=match.data.abilities[match.data.heroes[source.key].abilities[slot]];
  source.mana-=(rank.mana??0)*100;source.cooldowns[slot]=match.frame+ticks(rank.cooldownMs??0);
  source.action=ability.animation??"spell";source.actionAt=match.frame;source.castSkill=slot;
  match.emit("cast",{source:source.id,target:target?.id??0,skill:slot,x:order.x,y:order.y});
  broadcastHeroKits(match,"onSpellEffect",source,{ability:ability.id,slot,target:target?.id??0,kind:"hero"});
  heroKit(source.key)?.onCast?.(match,source,order,rank);
+ if(!source.skillState?.channel)match.endSpellCast(source,"completed");
 }
 
 export function spellImpact(match,source,target,hit){

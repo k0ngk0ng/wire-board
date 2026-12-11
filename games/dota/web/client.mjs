@@ -232,7 +232,7 @@ async function start() {
             event.kind === "attackImpact" ||
             event.kind === "shrapnelPulse" ||
             event.kind === "item"
-            || event.kind === "skillEffect" || event.kind === "skillSound"
+            || event.kind === "skillEffect" || event.kind === "skillSound" || event.kind === "skillSoundStop"
           ) {
             field.effect(event, authority);
           }
@@ -245,6 +245,7 @@ async function start() {
           if(event.floatingText)misses.event(event,authority);
           seenEvents = event.n;
         }
+      sound.sync(state,Math.max(0,stream.actor),world);
       hud.update(state, stream.actor, world.selected, menu, controls);
     },
     identity,

@@ -21,6 +21,7 @@ export function Board(props:BoardProps<View>){
   const sounds=new DotaSoundBank();
   const soundPreparations=new Map<string,Promise<boolean>>();
   let preparedSounds=0;
+  const activeLoops=new Set<string>();
   const base=new URL("/dota-delivery.json",location.href).href;
   const delivery=deliveryManifest(props.room.id+":"+props.room.matchId);
   const send=(type:string,value?:unknown)=>{
@@ -51,10 +52,14 @@ export function Board(props:BoardProps<View>){
     const source=sounds.get(String(value?.key));
     if(source&&Number.isSafeInteger(value?.sequence)&&value.sequence>0){
      const playbackID=id+":"+value.sequence;
-     if(value.spatial)void latest.current.audio.spatial("dota:"+value.key,[source],{...value.spatial,playbackID});
+     if(value.loop){
+      if(typeof value.token==="string"&&/^[a-zA-Z0-9:_-]{1,128}$/.test(value.token)&&Number.isSafeInteger(value.volumeMilli)&&value.volumeMilli>=0&&value.volumeMilli<=1000&&(activeLoops.has(value.token)||activeLoops.size<16)){activeLoops.add(value.token);void latest.current.audio.loop("dota-loop:"+value.token,[source],{volume:value.volumeMilli/1000});}
+     }
+     else if(value.spatial)void latest.current.audio.spatial("dota:"+value.key,[source],{...value.spatial,playbackID});
      else void latest.current.audio.transient("dota:"+value.key,[source],{playbackID});
     }
    }
+   if(type==="sound-stop"&&typeof value?.token==="string"&&activeLoops.delete(value.token))latest.current.audio.stopLoop("dota-loop:"+value.token);
   };
   window.addEventListener("message",handler);
   void(async()=>{

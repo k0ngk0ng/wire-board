@@ -191,7 +191,7 @@ class CombatData:
         weapon_visual = {'launchX': integer(attack.get('launchX', 0)), 'launchY': integer(attack.get('launchY', 0)), 'launchZ': integer(attack.get('launchZ', 0)), 'impactZ': integer(attack.get('impactZ', 0)), 'arcBasisPoints': integer(arcs[min(weapon_index - 1, len(arcs) - 1)], 10000), 'scale': graphics.get('modelScale', '1') if graphics.get('scaleBull') == '1' else '1'}
         return {
             'id': ident, 'name': clean(display.get('Name', graphics.get('name', ident))),
-            'hp': int(balance.get('HP', 0)), 'range': int(attack.get('rangeN' + weapon_suffix, 0)),
+            'hp': int(balance.get('HP', 0)), 'mana': integer(balance.get('mana0', 0)), 'maxMana': integer(balance.get('manaN', 0)), 'range': int(attack.get('rangeN' + weapon_suffix, 0)),
             'moveSpeed': int(balance.get('spd', 0)), 'armor': integer(balance.get('def', 0)),
             'armorHundredths': integer(balance.get('def', 0), 100), 'armorType': balance.get('defType', 'none'),
             'collision': int(balance.get('collision', 0)), 'experience': experience,
@@ -465,6 +465,14 @@ class CombatData:
         phantom_assassin = build_phantom_assassin(self)
         heroes['phantomAssassin'] = build_hero(self, phantom_assassin['heroSpec'])
         abilities.update(phantom_assassin['abilities'])
+        from ursa_data import build_ursa
+        ursa = build_ursa(self)
+        heroes['ursa'] = build_hero(self, ursa['heroSpec'])
+        abilities.update(ursa['abilities'])
+        from crystal_maiden_data import build_crystal_maiden
+        crystal_maiden = build_crystal_maiden(self)
+        heroes['crystalMaiden'] = build_hero(self, crystal_maiden['heroSpec'])
+        abilities.update(crystal_maiden['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -546,9 +554,16 @@ class CombatData:
         data['attackRules'] = build_attack_rules(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
-        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin)]
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden)]
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}
         data['explicitSounds'] = {key: sound for _, value in kit_sources for key, sound in value.get('explicitSounds', {}).items()}
+        sound_label_path = r'UI\SoundInfo\AbilitySounds.slk'
+        sound_labels = slk(self.read(sound_label_path))
+        for sound in data['explicitSounds'].values():
+            label = sound['source'].get('label')
+            if label in sound_labels:
+                sound['source']['labelSource'] = sound_label_path
+                sound['source']['labelFields'] = sound_labels[label]
         data['sounds'].update({key: value['paths'] for key, value in data['explicitSounds'].items()})
         data['source']['sounds'].update({key: {**value['source'], 'file': value['paths'][0]} for key, value in data['explicitSounds'].items()})
         from destructible_data import build_destructibles

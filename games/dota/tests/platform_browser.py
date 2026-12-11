@@ -110,6 +110,16 @@ try:
     assert not game('w.document.querySelector("main").dataset.dotaError'), game('w.document.querySelector(".dota-loading").textContent')
     report['preparedOriginalSounds'] = ev('Number(document.querySelector(\'iframe[title="DotA 战场"]\').dataset.dotaPreparedSounds)')
     assert report['preparedOriginalSounds'] > 32, report['preparedOriginalSounds']
+    sound_manifest = json.loads((root / '.local/dota/assets/manifest.json').read_bytes())
+    loop_key = sound_manifest['assets'][r'abilities\spells\human\blizzard\blizzardloop1.wav']['sha256']
+    game('w.dotaPlatform.send("sound",{key:' + json.dumps(loop_key) + ',sequence:1000001,loop:true,token:"platform-loop-acceptance",volumeMilli:1000})')
+    wait('(()=>{const a=document.querySelector(\'audio[data-platform-loop="dota-loop:platform-loop-acceptance"]\');return !!a&&a.loop&&!a.paused&&a.currentTime>=.25})()')
+    report['nativeLoop'] = ev('(()=>{const a=document.querySelector(\'audio[data-platform-loop="dota-loop:platform-loop-acceptance"]\');window.dotaLoopProbe={element:a,time:Math.round(a.currentTime*1000)};return {loop:a.loop,paused:a.paused,timeMs:window.dotaLoopProbe.time,durationMs:Math.round(a.duration*1000),sourceScheme:a.src.split(":")[0]}})()')
+    game('w.dotaPlatform.send("sound",{key:' + json.dumps(loop_key) + ',sequence:1000002,loop:true,token:"platform-loop-acceptance",volumeMilli:1000})')
+    assert ev('(()=>{const a=document.querySelector(\'audio[data-platform-loop="dota-loop:platform-loop-acceptance"]\');return a===window.dotaLoopProbe.element&&Math.round(a.currentTime*1000)>=window.dotaLoopProbe.time})()')
+    game('w.dotaPlatform.send("sound-stop",{token:"platform-loop-acceptance"})')
+    wait('!document.querySelector(\'audio[data-platform-loop="dota-loop:platform-loop-acceptance"]\')')
+    report['nativeLoopStopped'] = True
     game('(()=>{w.dotaBrowserInputs=[];for(const type of ["pointerdown","pointerup","keydown"])w.addEventListener(type,e=>{w.dotaBrowserInputs.push({type,key:e.key,x:e.clientX,y:e.clientY,button:e.button,target:e.target.outerHTML.slice(0,400)});if(w.dotaBrowserInputs.length>40)w.dotaBrowserInputs.shift()},true);return true})()')
     api_wait('fetch("/api/state").then(r=>r.json()).then(s=>!s.room.loading)')
     wait('!document.querySelector(\'[data-game-loading="dota"]\')')

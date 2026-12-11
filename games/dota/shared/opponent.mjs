@@ -53,6 +53,7 @@ export function computerOrder(match, actor) {
       return op("buy", { arg: candidates[0].index });
   }
   if (
+    hero.skillState?.channel ||
     hero.windup ||
     hero.order?.type === "cast" ||
     hero.order?.type === "groundCast"

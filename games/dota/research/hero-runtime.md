@@ -13,6 +13,7 @@ Runtime skill implementations live under `shared/hero-kits/`. Each module export
 | `onCastStart(match, source, order, rank)` | Run after legal range/target admission and before the windup and costs. False cancels a native start without its effect. |
 | `onSpellStart(match, caster, context)` | Broadcast each accepted hero/item spell start before costs, including a legal hero start subsequently cancelled by its own source callback. |
 | `onSpellEffect(match, caster, context)` | Broadcast the accepted hero/item effect before its kit or item effect; source filters decide whether a passive observes it. |
+| `onSpellEndCast(match, caster, context)` | Broadcast once for a cancelled windup, completed nonchannel effect or ended channel, with original ability/slot/target/item, reason and completed flag. Ordinary completion currently uses the effect frame; native backswing timing remains unobserved. |
 | `onUnitDeath(match, killer, victim, context)` | Broadcast once per native-death simulation before custom resurrection admission. KillUnit has null killer. Native AIrc/AOre event behavior remains unobserved. |
 | `onLearn(match, hero, slot)` | Initialize the successful skill rank at the exact learning frame. |
 | `onImpact(match, source, target, hit, rank)` | Apply a scheduled skill projectile impact. |
@@ -25,6 +26,7 @@ Runtime skill implementations live under `shared/hero-kits/`. Each module export
 | `onAllyAttackHit(match, auraOwner, source, target, hit, damage)` | Apply shared aura effects, with original range and unit filters. |
 | `onDeath(match, killer, hero)` | Return true to handle a special resurrection after Aegis priority and before normal bounty/death accounting. |
 | `modifyStats(match, hero, stats)` | Modify completed base hero stats without recursively calling `match.stats(hero)`. |
+| `modifyUnitStats(match, owner, target, stats)` | Apply a selected owner's aura to any unit's completed stats. Queries remain pure; each native aura owns strongest-source selection and stacking. Mana regeneration uses integer hundredths per second. |
 | `modifyIncomingDamage(match, source, target, amount, type, options)` | Return nonnegative integer hundredths after ordinary hero/item resistance and armor but before HP settlement. |
 | `onDisjoint(match, target)` | Cancel a kit's explicitly dodgeable native flights after the target generation changes. Script-tracked flights require separate source evidence. |
 | `presentation(match, hero)` | Return original model-only opacity/time scale or source minimap properties without changing rule state. |
@@ -32,8 +34,15 @@ Runtime skill implementations live under `shared/hero-kits/`. Each module export
 | `timeOfDay(match, hero)` | Return an active `{phase, begin, until}` override; caster death does not clear an independent original time effect. |
 | `aiOrder(match, hero, target)` | Receive the hero unit, return a legal spell operation or null; ordinary movement, shopping and objectives remain common. |
 | `visuals(match, hero)` | Return persistent original attachments with stable keys, unit targets, model paths and attachment names. |
+| `audioLoops(match, hero)` | Return current desired original loops as stable token/key/source records and optional captured world coordinates. Rendering reconciles them after restoration without replaying old sound events. |
 
 All extra gameplay state belongs in `hero.skillState` or a separately declared match checkpoint collection. Modules must not keep mutable gameplay state in closures. Snapshot restoration and checksums include that state. Imported frame/unit helpers belong in `shared/simulation-units.mjs`; the kit modules do not import `match.mjs` or `combat-rules.mjs`.
+
+`applyRoot` stores independent native-buff-bound roots and optional attack disable. It interrupts only an existing attack windup; spells, items and channels remain available. Native buff removal or the exact integer deadline ends the restriction. Original nonhero initial/max mana is retained from UnitBalance in hundredths, allowing global regeneration on real mana-bearing creeps and summons.
+
+`beginChannel(unit,{ability,slot,durationMs,target})` transfers the accepted spell lifecycle into checkpointed `skillState.channel`. Legal new combat orders/items, stop, stun and death end it once. Invalid actions, learning and purchases preserve it. Channel deadlines run after pending commands and before kit ticks; ordinary unit movement/attack waits, while kit timers continue. This is a declared frame simulation profile, including Freezing Field's 99 timer explosions; native same-frame ENDCAST ordering remains unobserved. Computer fallback orders wait until the channel ends.
+
+Explicit `skillSound` loop events use a bounded token and original prepared WAV. `skillSoundStop` addresses only that token. The platform routes these through its native `audio.loop`/`stopLoop` port, and pure desired-loop state restores playback after a checkpoint. SoundInfo label fields remain separate from explicit JASS overrides; native spatial attenuation is not established by retaining those fields.
 
 Persistent visuals are reconstructed from state by `visuals`, with stable `key`, `source`, `target`, `skill`, original `model` and `attachment`, `phase`, `sequence` and `loop`. A ground resurrection can specify `allowDead`. Original scripted flights can use `kind: "projectile"`, fixed-point `x/y`, world-unit `height` and optional `facingMilliRadians`. `kind: "ground"` uses the same coordinates with target zero and the current terrain visibility. Emitted `skillEffect` operations are transient unless marked `persistent`; persistent events are not drawn a second time. A model without Stand cannot silently loop Birth. Neither visual queries nor renderers change gameplay state.
 

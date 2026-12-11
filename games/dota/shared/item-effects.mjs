@@ -63,15 +63,16 @@ export function inventoryOrder(match,hero,order,immediate=false){
   match.clearOrder(hero);hero.order={type:"useItem",itemId:entry.id,input:{...order}};
   match.chase(hero,aim,range);return true;
  }
- const result=match.itemRules.use(hero,slot,{nowMs:now,targetId:order.target?target.id:null,point,validTarget:true,beforeUse:()=>broadcastHeroKits(match,"onSpellStart",hero,{ability:item.abilities?.[0]??"",slot,itemId:entry.id,target:target.id,kind:"item"})});
+ const result=match.itemRules.use(hero,slot,{nowMs:now,targetId:order.target?target.id:null,point,validTarget:true,beforeUse:()=>match.beginSpellCast(hero,{ability:item.abilities?.[0]??"",slot,itemId:entry.id,target:target.id,kind:"item"})});
  if(!result.ok){hero.itemError=result.reason;return false;}
- match.clearOrder(hero);match.syncInventory(hero);
+ match.clearMotion(hero);match.syncInventory(hero);
  for(const event of result.events){
   hero.mana-=event.effect?.manaCostHundredths??0;
   if(event.type==="item-use")broadcastHeroKits(match,"onSpellEffect",hero,{ability:item.abilities?.[0]??"",slot,itemId:entry.id,target:target.id,kind:"item"});
   applyItemEffect(match,hero,target,event.effect,event.point,entry.id);
   match.emit("item",{source:hero.id,target:target.id,paths:event.effect?.effects??[],...event});
  }
+ match.endSpellCast(hero,"completed");
  return true;
 }
 
@@ -140,7 +141,7 @@ function applyItemEffect(match,hero,target,e,point,itemId){
   }
   const id=e.unitId??e.nativeUnitId,def=match.data.summonedUnits[id];if(!def)break;
   const origin=point?[point.x,point.y]:[Math.round(hero.x/fixed),Math.round(hero.y/fixed)];
-  const unit=baseUnit(match.nextId++,"summoned",hero.team,id,origin,def.hp);
+  const unit=baseUnit(match.nextId++,"summoned",hero.team,id,origin,def.hp,def);
   unit.owner=hero.id;unit.radius=def.collision;unit.expires=e.durationMs?match.frame+ticks(e.durationMs):0;
   match.units.set(unit.id,unit);break;
  }

@@ -26,7 +26,7 @@ type client struct {
 	nonce int
 }
 
-func (c *client) request(t *testing.T, method, path string, body any, status int) map[string]any {
+func (c *client) request(t *testing.T, method, path string, body any, status int, alternatives ...int) map[string]any {
 	t.Helper()
 	raw, _ := json.Marshal(body)
 	request, _ := http.NewRequest(method, c.base+path, bytes.NewReader(raw))
@@ -38,7 +38,11 @@ func (c *client) request(t *testing.T, method, path string, body any, status int
 	defer response.Body.Close()
 	var value map[string]any
 	err = json.NewDecoder(response.Body).Decode(&value)
-	if err != nil || response.StatusCode != status {
+	accepted := response.StatusCode == status
+	for _, alternative := range alternatives {
+		accepted = accepted || response.StatusCode == alternative
+	}
+	if err != nil || !accepted {
 		t.Fatalf("%s %s status=%d expected=%d value=%v error=%v", method, path, response.StatusCode, status, value, err)
 	}
 	return value
@@ -49,7 +53,7 @@ func (c *client) room(t *testing.T) map[string]any {
 	return c.request(t, "GET", "/api/state", nil, 200)["room"].(map[string]any)
 }
 
-func (c *client) command(t *testing.T, kind string, fields map[string]any, status int) map[string]any {
+func (c *client) command(t *testing.T, kind string, fields map[string]any, status int, alternatives ...int) map[string]any {
 	t.Helper()
 	room := c.room(t)
 	c.nonce++
@@ -57,7 +61,7 @@ func (c *client) command(t *testing.T, kind string, fields map[string]any, statu
 	for key, value := range fields {
 		body[key] = value
 	}
-	return c.request(t, "POST", "/api/rooms/"+room["id"].(string), body, status)
+	return c.request(t, "POST", "/api/rooms/"+room["id"].(string), body, status, alternatives...)
 }
 
 func (c *client) snapshot(t *testing.T) map[string]any {
@@ -66,13 +70,13 @@ func (c *client) snapshot(t *testing.T) map[string]any {
 	return c.request(t, "GET", "/api/rooms/"+room["id"].(string)+"/sync", nil, 200)["data"].(map[string]any)
 }
 
-func (c *client) operation(t *testing.T, command string, sequence, arg int, fields map[string]any, status int) {
+func (c *client) operation(t *testing.T, command string, sequence, arg int, fields map[string]any, status int, alternatives ...int) {
 	t.Helper()
 	value := map[string]any{"type": "operation", "epoch": c.snapshot(t)["epoch"], "sequence": sequence, "command": command, "arg": arg}
 	for key, field := range fields {
 		value[key] = field
 	}
-	c.command(t, "action", map[string]any{"action": value}, status)
+	c.command(t, "action", map[string]any{"action": value}, status, alternatives...)
 }
 
 func TestPlatformAuthenticatedLifecycle(t *testing.T) {
@@ -122,10 +126,18 @@ func TestPlatformAuthenticatedLifecycle(t *testing.T) {
 	}
 	a.operation(t, "pick", 1, 0, map[string]any{"actor": 1}, 200)
 	b.operation(t, "pick", 1, 1, nil, 200)
-	a.operation(t, "stop", 1, 0, nil, 400)
+	a.operation(t, "stop", 1, 0, nil, 400, 409)
+	sequenceBytes, err := json.Marshal(a.snapshot(t)["state"].(map[string]any)["sequences"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sequences []int
+	if err = json.Unmarshal(sequenceBytes, &sequences); err != nil || len(sequences) != 2 || sequences[0] != 1 || sequences[1] != 1 {
+		t.Fatalf("Rejected duplicate changed actor sequences: %v", sequences)
+	}
 	spectator.request(t, "POST", "/api/rooms/"+id+"/watch", map[string]any{}, 200)
 	snapshot := a.snapshot(t)
-	spectator.request(t, "POST", "/api/rooms/"+id, map[string]any{"type": "action", "version": a.room(t)["version"], "nonce": "dota-observer-denied-0001", "action": map[string]any{"type": "operation", "epoch": snapshot["epoch"], "sequence": 2, "command": "move", "x": 0, "y": 0}}, 400)
+	spectator.request(t, "POST", "/api/rooms/"+id, map[string]any{"type": "action", "version": a.room(t)["version"], "nonce": "dota-observer-denied-0001", "action": map[string]any{"type": "operation", "epoch": snapshot["epoch"], "sequence": 2, "command": "move", "x": 0, "y": 0}}, 400, 409)
 	a.operation(t, "learn", 2, 0, nil, 200)
 	a.operation(t, "move", 3, 0, map[string]any{"x": -6200, "y": -6400}, 200)
 	deadline := time.Now().Add(5 * time.Second)

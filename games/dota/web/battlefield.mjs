@@ -84,7 +84,7 @@ export class Battlefield {
   }
 
   effect(event, match) {
-    if(event.kind==="skillSound"){this.world.sound?.event(event,match,this.actor,this.world);return;}
+    if(event.kind==="skillSound"||event.kind==="skillSoundStop"){this.world.sound?.event(event,match,this.actor,this.world);return;}
     this.visuals.event(event, match);
   }
 
