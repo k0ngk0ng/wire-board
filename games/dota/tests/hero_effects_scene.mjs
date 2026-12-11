@@ -5,6 +5,7 @@ import {DotaHUD}from "../web/hud.mjs";
 import {DotaMatch}from "../shared/match.mjs";
 import {baseUnit,heroes}from "../shared/combat-rules.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
+import {abilityCommand,spellTarget}from "../shared/ability-commands.mjs";
 import {worldPoint}from "../shared/simulation-units.mjs";
 import {DotaSound}from "../web/sound.mjs";
 import {ModelSoundEvents}from "../web/model-sounds.mjs";
@@ -58,16 +59,17 @@ try{
  root.querySelector(".dota-loading").hidden=true;
  world.onFrame=()=>{field.sync(match,0);texts.update(match);};
  const baseline=match.checkpoint();
- const uiCast=slot=>{const current=match.hero(0),target=heroKit(current.key).target(slot)==="none"?0:match.hero(1).id,previous=match.eventId,bytes=encodeOperation({actor:0,type:"cast",arg:slot,target,sequence:match.sequences[0]+1,frame:match.frame+1});if(!match.apply(decodeOperation(bytes)))throw Error("Real HUD cast operation was rejected");for(let n=0;n<80&&!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id);n++){match.advance();sync();}if(!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id))throw Error("Real HUD cast did not reach effect");};
+ const uiCast=slot=>{const current=match.hero(0),target=spellTarget(match,current,slot)==="none"?0:match.hero(1).id,previous=match.eventId,bytes=encodeOperation({actor:0,type:"cast",arg:slot,target,sequence:match.sequences[0]+1,frame:match.frame+1});if(!match.apply(decodeOperation(bytes)))throw Error("Real HUD cast operation was rejected");for(let n=0;n<80&&!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id);n++){match.advance();sync();}if(!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id))throw Error("Real HUD cast did not reach effect");};
  window.heroEffectsTest={
   inspectActor:actor=>match.hero(actor),
+  faceHero:value=>{if(!Number.isSafeInteger(value))throw Error("Fixture facing must use integer milliradians");match.hero(0).facing=value;sync();return value;},
   nearbyActor:(actor,dx,dy)=>{const current=match.hero(0),unit=match.hero(actor);Object.assign(unit,worldPoint(current.x/fixed+dx,current.y/fixed+dy),{hp:2000000,maxHp:2000000,idleAggro:false,order:{type:"hold"},nextAttack:100000});match.unitBodies.invalidate();sync();return unit.id;},
   setHeroMana:value=>{match.hero(0).mana=Math.min(value,match.hero(0).maxMana);sync();return match.frame;},
   configureSkills:skills=>{match.hero(0).skills=[...skills];sync();return match.frame;},
   equipScepter:()=>{const current=match.hero(0),definition=data.abilities[data.heroes[current.key].abilities[3]],id=definition.scepter.itemIds[0];current.inventory[0]=match.itemRules.newEntry(id,0);match.syncInventory(current);sync();return match.frame;},
   hurtEnemy:amount=>{const before=match.hero(1).hp,value=match.damage(match.hero(0),match.hero(1),amount,"pure");sync();return {before,amount:value,after:match.hero(1).hp};},
   inspectOrdinaryFlights:()=>match.effects.filter(effect=>effect.kind==="attack").map(effect=>({...effect,secondary:Boolean(effect.secondary)})),
-  inspectAbilityCommand:slot=>{const current=match.hero(0),definition=data.abilities[data.heroes[current.key].abilities[slot]],presentation=heroKit(current.key).abilityPresentation?.(match,current,slot),path=presentation?.icon??definition.icon;hud.update(match,0,world.hero,"",{intent:()=>null,send:()=>{},target:()=>{},openSkills:()=>{},cast:uiCast,learn:()=>{},back:()=>{},use:()=>{},notify:()=>{},focus:()=>{}});const button=root.querySelector('[data-command="cast-'+slot+'"]'),canvas=button?.querySelector("canvas"),original=assets.image(path),actual=canvas?.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data,expected=original.getContext("2d").getImageData(0,0,original.width,original.height).data;return {active:button?.dataset.active==="true",disabled:button?.disabled,name:button?.getAttribute("aria-label"),grid:button?.style.gridArea,originalPixelsMatch:Boolean(actual&&actual.length===expected.length&&actual.every((value,index)=>value===expected[index]))};},
+  inspectAbilityCommand:slot=>{const current=match.hero(0),definition=data.abilities[abilityCommand(match,current,slot).abilityId],presentation=heroKit(current.key).abilityPresentation?.(match,current,slot),path=presentation?.icon??definition.icon;hud.update(match,0,world.hero,"",{intent:()=>null,send:()=>{},target:()=>{},openSkills:()=>{},cast:uiCast,learn:()=>{},back:()=>{},use:()=>{},notify:()=>{},focus:()=>{}});const button=root.querySelector('[data-command="cast-'+slot+'"]'),canvas=button?.querySelector("canvas"),original=assets.image(path),actual=canvas?.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data,expected=original.getContext("2d").getImageData(0,0,original.width,original.height).data;return {active:button?.dataset.active==="true",disabled:button?.disabled,name:button?.getAttribute("aria-label"),grid:button?.style.gridArea,originalPixelsMatch:Boolean(actual&&actual.length===expected.length&&actual.every((value,index)=>value===expected[index]))};},
   paintAbilityToggle:active=>{
    const current=match.hero(0),definition=data.abilities[data.heroes[current.key].abilities[0]],icon=active?"replaceabletextures\\commandbuttons\\btncancel.blp":definition.icon,kit=heroKit(current.key),beforeChecksum=match.checksum();
    kit.abilityPresentation=(view,unit,slot)=>slot===0?{icon,name:active?"Cancel":definition.name,description:active?"Cancel":"",active}:undefined;
@@ -96,8 +98,8 @@ try{
   freezeVisuals:elapsedMs=>{frozenVisuals=true;for(const item of field.visuals.attachments.values())item.mesh.elapsed=elapsedMs;field.animate(0);return elapsedMs;},
   resumeVisuals:()=>{frozenVisuals=false;},
   castSkill:(slot,recipient="enemy")=>{
-   const current=match.hero(0),victim=heroKit(current.key).target(slot)==="none"?null:recipient==="ally"?ranged:recipient==="self"?current:match.hero(1);
-   current.mana=current.maxMana;current.cooldowns[slot]=0;
+   const current=match.hero(0),victim=spellTarget(match,current,slot)==="none"?null:recipient==="ally"?ranged:recipient==="self"?current:match.hero(1);
+   current.mana=current.maxMana;current.cooldowns[abilityCommand(match,current,slot).cooldownSlot]=0;
    match.apply({actor:0,type:"cast",arg:slot,target:victim?.id??0,sequence:match.sequences[0]+1,frame:match.frame+1});
    const begin=match.eventId;
    for(let n=0;n<80&&!match.events.some(event=>event.n>begin&&event.kind==="cast"&&event.source===current.id);n++){match.advance();sync();}
@@ -134,7 +136,7 @@ try{
   prepareCulling:()=>{const current=match.hero(0),victim=match.hero(1);match.clearOrder(victim);victim.nextAttack=100000;Object.assign(victim,worldPoint(current.x/256+100,current.y/256));victim.hp=match.rank(current,3).threshold*100;sync();return match.frame;},
   learnAura:()=>{const current=match.hero(0);heroKit(current.key).onLearn?.(match,current,2);sync();return match.frame;},
   castPoint:(slot,dx=900,dy=0)=>{
-   const current=match.hero(0);current.mana=current.maxMana;current.cooldowns[slot]=0;
+   const current=match.hero(0);current.mana=current.maxMana;current.cooldowns[abilityCommand(match,current,slot).cooldownSlot]=0;
    const before=match.eventId;match.apply({actor:0,type:"groundCast",arg:slot,x:Math.round(current.x/fixed)+dx,y:Math.round(current.y/fixed)+dy,sequence:match.sequences[0]+1,frame:match.frame+1});
    for(let n=0;n<80&&!match.events.some(event=>event.n>before&&event.kind==="cast");n++){match.advance();sync();}
    const cast=match.events.find(event=>event.n>before&&event.kind==="cast");if(!cast)throw Error("Original point spell did not execute");return cast.frame;

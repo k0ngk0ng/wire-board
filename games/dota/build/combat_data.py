@@ -513,6 +513,10 @@ class CombatData:
         centaur = build_centaur(self)
         heroes['centaur'] = build_hero(self, centaur['heroSpec'])
         abilities.update(centaur['abilities'])
+        from shadow_fiend_data import build_shadow_fiend
+        shadow_fiend = build_shadow_fiend(self)
+        heroes['shadowFiend'] = build_hero(self, shadow_fiend['heroSpec'])
+        abilities.update(shadow_fiend['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -594,7 +598,7 @@ class CombatData:
         data['attackRules'] = build_attack_rules(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
-        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle), ('warlock', warlock), ('witchDoctor', witch_doctor), ('omniknight', omniknight), ('centaur', centaur)]
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle), ('warlock', warlock), ('witchDoctor', witch_doctor), ('omniknight', omniknight), ('centaur', centaur), ('shadowFiend', shadow_fiend)]
         for _, value in kit_sources:
             data['summonedUnits'].update(value.get('summonedUnits', {}))
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}

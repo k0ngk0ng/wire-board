@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 22,
+  "manualKits": 23,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-29",
+    "ruleVersion": "6.83d-match-30",
     "heroes": [
       "sven",
       "sniper",
@@ -50,9 +50,10 @@
       "warlock",
       "witchDoctor",
       "omniknight",
-      "centaur"
+      "centaur",
+      "shadowFiend"
     ],
-    "sourceCombatSha256": "3967cdac91724b4abffbdf21f72a0c87e53b9277ddd3a2dd3161f6efe49e7aaa",
+    "sourceCombatSha256": "11827e54f4e9cdef8aa6d1a578b31bd2f148b20de159e3bfbcacda984eb110a8",
     "playerTeams": [
       0,
       0,
@@ -764,6 +765,42 @@
     "centaurFullMatch": {
       "path": ".local/dota/validation/match/centaur/victory.json",
       "sha256": "fec1afe148d2350edfc99630356a48c299dacacdb21714b752dc0dc07fe77aef",
+      "passed": true,
+      "available": true
+    },
+    "shadowFiend": {
+      "path": ".local/dota/validation/shadow-fiend/match.json",
+      "sha256": "51dc90ffc3e0268630a71a020dcd0ee07956b2c023b32fa93789d8c803df03f5",
+      "passed": true,
+      "available": true
+    },
+    "shadowFiendSource": {
+      "path": ".local/dota/validation/shadow-fiend/source.json",
+      "sha256": "dae86f149952ec24499eefa94833a1cf118edf2454fd34d1d72d1eaabf3fd01d",
+      "passed": true,
+      "available": true
+    },
+    "shadowFiendHooks": {
+      "path": ".local/dota/validation/shadow-fiend/hooks.json",
+      "sha256": "3db7e055a01d5c4dcc958371814b22ac725bc94b4208e7ddbc41025d2a17a702",
+      "passed": true,
+      "available": true
+    },
+    "shadowFiendBrowser": {
+      "path": ".local/dota/validation/shadow-fiend/browser/result.json",
+      "sha256": "4e9e080093c91112287abaf4a1ce9d02e5e9e0b0d68ebcffafc4bdfaca511293",
+      "passed": true,
+      "available": true
+    },
+    "shadowFiendFullMatch": {
+      "path": ".local/dota/validation/match/shadowFiend/victory.json",
+      "sha256": "ef90f0de88d4ca9899d37b6a8ee54206cb4a57dffa4589831c466c6b1229396f",
+      "passed": true,
+      "available": true
+    },
+    "shadowFiendAcceptance": {
+      "path": ".local/dota/validation/shadow-fiend/acceptance.json",
+      "sha256": "74cb1fd83f6757c851c043bf916ae2d8fd16b392553da3f6254cca8f48545745",
       "passed": true,
       "available": true
     }
@@ -1767,7 +1804,7 @@
     },
     {
       "id": "Nfir",
-      "key": "Nfir",
+      "key": "shadowFiend",
       "name": "Shadow Fiend",
       "abilities": [
         "A0EY",
@@ -1775,7 +1812,7 @@
         "A0FU",
         "A29J"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-29`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle、Warlock、Witch Doctor、Omniknight 和 Centaur，Shadow Fiend 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-30`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle、Warlock、Witch Doctor、Omniknight、Centaur 和 Shadow Fiend，Leshrac 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。23 英雄独立候选地址为 `http://172.27.0.201:43939/`，使用冻结的 rule30 服务；资源 38 包、57,823,624 字节，冷加载、键鼠／触屏、零游玩资源下载与零字节热刷新已有记录。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -33,6 +33,8 @@
 | Warlock | 四级致命链接／暗言术／剧变，三级普通与神杖混乱之祭、生命扣减与嵌套致死分支、真实地狱火微操／魔抗／献祭、独立 Awar 概率计数、原模型特效、平台与加速整局 | 原生伤害监听顺序、剧变结束与计时器相位、Awar 攻击阶段／伤害类型、召唤安装生命周期与原种子 |
 
 | Witch Doctor | 四级麻痹药剂／巫毒恢复／诅咒，三级普通与神杖死亡守卫、独立脚本与原弹道计时、330ms 恢复与零魔法关闭、原开关 BLP、诅咒飘字／死亡序列、十席位守卫弹跳、原 Victory／Stand 与次级弹道像素、加速整局与平台回归 | 原生 AEim 开关／净化／死亡顺序、ANto 召唤／无敌／移除生命周期、缺失默认字段、原生攻击及计时器相位 |
+
+| Shadow Fiend | 近、中、远影压共 12 个等级组合、真实收魂飞行／15至36上限、全单位减甲与滞留、三级魂之挽歌／死亡放魂、原 X/C 格位热键／触屏和 16 字节操作、原模型像素与加速整局 | 原 AHad 滞留相位、伤害类型矩阵、代理原生技能枚举与零计时器、原随机和事件顺序 |
 
 | Centaur | 四级马蹄践踏／双刃剑／反击，三级奔袭、攻击开始反伤、215 目标中心范围、自伤变换、独立友军碰撞与共享防重复标记、原图标／双脚特效和触屏、加速整局 | 原 AOws 目标枚举、负伤害准入、AEah 默认、光环叠加、零计时器与路径／死亡顺序 |
 
@@ -85,6 +87,10 @@ PauseUnit 使用独立 token，保留已有指令与前摇；穿刺抬升按 fix
 ```sh
 python3 -B games/dota/tests/hero_data_e2e.py
 node games/dota/tests/hero_runtime_e2e.mjs
+python3 -B games/dota/tests/shadow_fiend_source_e2e.py
+node games/dota/tests/shadow_fiend_hooks.mjs
+node games/dota/tests/shadow_fiend_match_e2e.mjs .local/dota/assets/combat.json
+python3 -B games/dota/tests/shadow_fiend_browser.py
 python3 -B games/dota/tests/centaur_source_e2e.py
 node games/dota/tests/centaur_match_e2e.mjs .local/dota/assets/combat.json
 python3 -B games/dota/tests/centaur_browser.py

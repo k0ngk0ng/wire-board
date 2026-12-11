@@ -20,8 +20,9 @@ import {warlockKit}from "./warlock.mjs";
 import {witchDoctorKit}from "./witch-doctor.mjs";
 import {omniknightKit}from "./omniknight.mjs";
 import {centaurKit}from "./centaur.mjs";
+import {shadowFiendKit}from "./shadow-fiend.mjs";
 
-const kits={sven:svenKit,sniper:sniperKit,skeletonKing:skeletonKingKit,lich:lichKit,luna:lunaKit,zeus:zeusKit,axe:axeKit,vengefulSpirit:vengefulSpiritKit,lina:linaKit,bountyHunter:bountyHunterKit,antiMage:antiMageKit,phantomAssassin:phantomAssassinKit,ursa:ursaKit,crystalMaiden:crystalMaidenKit,lion:lionKit,shadowShaman:shadowShamanKit,juggernaut:juggernautKit,dazzle:dazzleKit,warlock:warlockKit,witchDoctor:witchDoctorKit,omniknight:omniknightKit,centaur:centaurKit};
+const kits={sven:svenKit,sniper:sniperKit,skeletonKing:skeletonKingKit,lich:lichKit,luna:lunaKit,zeus:zeusKit,axe:axeKit,vengefulSpirit:vengefulSpiritKit,lina:linaKit,bountyHunter:bountyHunterKit,antiMage:antiMageKit,phantomAssassin:phantomAssassinKit,ursa:ursaKit,crystalMaiden:crystalMaidenKit,lion:lionKit,shadowShaman:shadowShamanKit,juggernaut:juggernautKit,dazzle:dazzleKit,warlock:warlockKit,witchDoctor:witchDoctorKit,omniknight:omniknightKit,centaur:centaurKit,shadowFiend:shadowFiendKit};
 export const heroKeys=Object.freeze(Object.keys(kits));
 
 export function heroKit(key){return kits[key];}
