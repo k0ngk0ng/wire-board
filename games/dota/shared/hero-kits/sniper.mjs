@@ -2,6 +2,7 @@ import {distance,fixed}from "../navigation.mjs";
 import {ticks,worldPoint}from "../simulation-units.mjs";
 import {launchSpellProjectile}from "../spell-projectiles.mjs";
 import {applyStun}from "../status.mjs";
+import {nativeTargetClassAllowed,isMagicImmune}from "../spell-protection.mjs";
 
 export const sniperKit={
  target(slot){return slot===0?"point":slot===3?"unit":"passive";},
@@ -27,6 +28,7 @@ export const sniperKit={
    const rank=match.rank(hero,0,zone.rank);
    for(const unit of match.units.values()){
     if(unit.team===hero.team||unit.hp<=0||unit.kind==="structure"||distance(unit,zone)>rank.aoe)continue;
+    if(!nativeTargetClassAllowed(match,unit,match.data.abilities.A2ZO,zone.rank)||isMagicImmune(match,unit))continue;
     if(!unit.shrapnelAt||match.frame>=unit.shrapnelAt+20){match.damage(hero,unit,rank.damagePerSecond*100,"magic");unit.shrapnelAt=match.frame;}
     unit.slowUntil=match.frame+20;unit.slowPercent=Math.round(rank.moveSlowBasisPoints/100);
    }

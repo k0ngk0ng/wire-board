@@ -1,7 +1,7 @@
 import {fixed}from "../navigation.mjs";
 import {ticks,worldPoint}from "../simulation-units.mjs";
 import {applyStun}from "../status.mjs";
-import {hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
+import {isOrganicUnit,hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 
 function state(hero){hero.skillState??={};return hero.skillState.antiMage??={sequence:0,shadows:[],pendingShadow:0,effects:[],sightSignature:""};}
 function ability(match,slot){return match.data.abilities[match.data.heroes.antiMage.abilities[slot]];}
@@ -9,7 +9,7 @@ function squared(a,b){const dx=a.x-b.x,dy=a.y-b.y;return dx*dx+dy*dy;}
 function within(a,b,radius){const limit=radius*fixed;return squared(a,b)<=limit*limit;}
 function classified(match,unit,kind){return Boolean(unit[kind]||match.blueprint(unit).unitTypes?.includes(kind));}
 function unitType(match,unit){return match.blueprint(unit).id??unit.key;}
-function organicTarget(match,hero,target){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&!classified(match,target,"mechanical")&&!hasUnitAbility(match,target,"Aloc"));}
+function organicTarget(match,hero,target){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&isOrganicUnit(match,target)&&!hasUnitAbility(match,target,"Aloc"));}
 
 function effect(match,hero,target,slot,art,point=null,destroyed=false){
  if(!art?.model)return;

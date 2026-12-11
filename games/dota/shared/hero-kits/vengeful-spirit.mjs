@@ -2,7 +2,7 @@ import {fixed}from "../navigation.mjs";
 import {ticks,worldPoint}from "../simulation-units.mjs";
 import {launchSpellProjectile}from "../spell-projectiles.mjs";
 import {applyStun}from "../status.mjs";
-import {hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
+import {isOrganicUnit,hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 
 function state(hero){hero.skillState??={};return hero.skillState.vengefulSpirit??={sequence:0,waves:[],waveBuffs:[],stuns:[],swaps:[],flagResets:[],pathingResets:[],effects:[],auraNext:null,auraMembers:[],auraOwners:[],deathRegistered:false,deathMonitors:[]};}
 function ability(match,slot){return match.data.abilities[match.data.heroes.vengefulSpirit.abilities[slot]];}
@@ -10,7 +10,7 @@ function within(a,b,radius){const dx=a.x-b.x,dy=a.y-b.y,limit=radius*fixed;retur
 function unitType(match,unit){return match.blueprint(unit).id??unit.key;}
 function classified(match,unit,kind){return Boolean(unit[kind]||match.blueprint(unit).unitTypes?.includes(kind));}
 function upgraded(match,hero){return hero.inventory?.some(entry=>entry&&ability(match,3).scepter.itemIds.includes(entry.id))??false;}
-function ordinaryVictim(match,hero,target){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&!classified(match,target,"mechanical")&&!isMagicImmune(match,target));}
+function ordinaryVictim(match,hero,target){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&isOrganicUnit(match,target)&&!isMagicImmune(match,target));}
 
 function effect(match,hero,target,slot,art,until=null,point=null){
  if(!art?.model)return 0;

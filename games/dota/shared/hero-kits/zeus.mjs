@@ -1,7 +1,7 @@
 import {fixed}from "../navigation.mjs";
 import {ticks,worldPoint}from "../simulation-units.mjs";
 import {applyStun}from "../status.mjs";
-import {isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
+import {isOrganicUnit,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 
 function state(hero){hero.skillState??={};return hero.skillState.zeus??={sequence:0,arcs:[],delayed:[],lightning:[],effects:[]};}
 function ability(match,slot){return match.data.abilities[match.data.heroes.zeus.abilities[slot]];}
@@ -11,7 +11,7 @@ function unitType(match,unit){return match.blueprint(unit).id??unit.key;}
 function classified(match,unit,kind){return Boolean(unit[kind]||match.blueprint(unit).unitTypes?.includes(kind));}
 function hasAbility(match,unit,id){return Boolean(unit.abilities?.includes?.(id)||unit.abilities?.[id]||unit.buffs?.includes?.(id)||unit.skillState?.buffs?.includes?.(id)||match.blueprint(unit).nativeAbilityIds?.includes(id));}
 function immune(match,target){return isMagicImmune(match,target);}
-function nativeVictim(match,hero,target){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&!classified(match,target,"mechanical")&&!immune(match,target));}
+function nativeVictim(match,hero,target){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&isOrganicUnit(match,target)&&!immune(match,target));}
 function upgraded(match,hero){return hero.inventory?.some(entry=>entry&&ability(match,3).scepter.itemIds.includes(entry.id))??false;}
 
 function shortEffect(match,hero,target,slot,art,point){

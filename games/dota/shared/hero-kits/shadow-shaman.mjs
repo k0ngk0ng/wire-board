@@ -1,7 +1,7 @@
 import {fixed}from "../navigation.mjs";
 import {ticks,worldPoint}from "../simulation-units.mjs";
 import {applyHex,isHexed,applyPause,removePause,isPaused}from "../status.mjs";
-import {hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
+import {isOrganicUnit,hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 
 function state(hero){hero.skillState??={};return hero.skillState.shadowShaman??={sequence:0,effects:[],lightning:[],hexes:[],shackles:[],watchers:[],wards:[]};}
 function ability(match,slot){return match.data.abilities[match.data.heroes.shadowShaman.abilities[slot]];}
@@ -12,7 +12,7 @@ function classified(match,unit,kind){return Boolean(unit[kind]||match.blueprint(
 function addBuff(unit,id){unit.skillState??={};unit.skillState.buffs??=[];if(!unit.skillState.buffs.includes(id))unit.skillState.buffs.push(id);}
 function removeBuff(unit,id){for(const current of [unit,unit.skillState])if(current)for(const key of ["buffs","nativeBuffs","abilities","nativeAbilities"]){const values=current[key];if(Array.isArray(values))current[key]=values.filter(value=>value!==id);else if(values&&typeof values==="object")delete values[id];}}
 function upgraded(match,hero){return hero.inventory?.some(entry=>entry&&ability(match,3).scepter.itemIds.includes(entry.id))??false;}
-function hostile(match,hero,target,organic=false){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&!hasUnitAbility(match,target,"Aloc")&&(!organic||!classified(match,target,"mechanical")));}
+function hostile(match,hero,target,organic=false){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&!hasUnitAbility(match,target,"Aloc")&&(!organic||isOrganicUnit(match,target)));}
 function nativeVictim(match,hero,target,organic=false){return hostile(match,hero,target,organic)&&!isMagicImmune(match,target);}
 
 function effect(match,hero,target,slot,art,until=null,point=null){

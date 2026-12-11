@@ -1,7 +1,7 @@
 import {fixed}from "../navigation.mjs";
 import {ticks,worldPoint}from "../simulation-units.mjs";
 import {applyRoot}from "../status.mjs";
-import {hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
+import {isOrganicUnit,hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 
 function state(hero){hero.skillState??={};return hero.skillState.crystalMaiden??={sequence:0,effects:[],slows:[],roots:[],frostbites:[],selfTimers:[],fields:[],novaDummies:[],sightSignature:"",auraCasterEffect:0,fieldSound:null};}
 function ability(match,slot){return match.data.abilities[match.data.heroes.crystalMaiden.abilities[slot]];}
@@ -12,7 +12,7 @@ function addBuff(unit,id){unit.skillState??={};unit.skillState.buffs??=[];if(!un
 function removeBuff(unit,id){for(const current of [unit,unit.skillState])if(current)for(const key of ["buffs","nativeBuffs","abilities","nativeAbilities"]){const values=current[key];if(Array.isArray(values))current[key]=values.filter(value=>value!==id);else if(values&&typeof values==="object")delete values[id];}}
 function upgraded(match,hero){return hero.inventory?.some(entry=>entry&&ability(match,3).scepter.itemIds.includes(entry.id))??false;}
 function baseFieldLevel(match,hero){const id=ability(match,3).id,override=hero.nativeAbilityLevels?.[id]??hero.skillState?.nativeAbilityLevels?.[id];return Number.isSafeInteger(override)?override:hero.removedNativeAbilities?.includes(id)||upgraded(match,hero)?0:hero.skills[3];}
-function organicVictim(match,hero,target){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&!classified(match,target,"mechanical")&&!hasUnitAbility(match,target,"Aloc"));}
+function organicVictim(match,hero,target){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&isOrganicUnit(match,target)&&!hasUnitAbility(match,target,"Aloc"));}
 function ca1(match,hero,target){const definition=ability(match,3);return target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!hasUnitAbility(match,target,definition.excludedMarker)&&(!classified(match,target,"ancient")||definition.allowedAncientTypes.includes(match.blueprint(target).id??target.key));}
 
 function effect(match,hero,target,slot,art,until=null,point=null){

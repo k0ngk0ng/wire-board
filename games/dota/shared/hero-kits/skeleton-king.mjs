@@ -2,7 +2,7 @@ import {fixed}from "../navigation.mjs";
 import {ticks}from "../simulation-units.mjs";
 import {launchSpellProjectile}from "../spell-projectiles.mjs";
 import {applyStun}from "../status.mjs";
-import {isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
+import {isOrganicUnit,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 
 function state(hero){
  hero.skillState??={};
@@ -40,8 +40,7 @@ function magicImmune(match,target){
 }
 
 function organic(match,unit){
- const definition=match.blueprint(unit);
- return !unit.mechanical&&!definition.mechanical&&!definition.unitTypes?.includes("mechanical")&&!definition.targetTypes?.includes("mechanical");
+ return isOrganicUnit(match,unit);
 }
 
 function illusion(unit){

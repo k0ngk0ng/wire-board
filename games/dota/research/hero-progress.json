@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-19",
+    "ruleVersion": "6.83d-match-20",
     "heroes": [
       "sven",
       "sniper",
@@ -424,6 +424,18 @@
     "nativeCritical": {
       "path": ".local/dota/validation/native-critical/result.json",
       "sha256": "615461f8cb2afc1a12d051575f60050cf65236fa3654870bd7cd304a670d8a3a",
+      "passed": true,
+      "available": true
+    },
+    "nativeTargetClasses": {
+      "path": ".local/dota/validation/native-targets/match.json",
+      "sha256": "4943d6bd4534a45fcd56200e0586771b745bc2c7ef868c594d114c8391bfbd53",
+      "passed": true,
+      "available": true
+    },
+    "nativeTargetSource": {
+      "path": ".local/dota/validation/native-targets/source.json",
+      "sha256": "f887e83e7b9a410bbc1b4bac0ec250f644894af0c26b5cad7b11468daa97bbb5",
       "passed": true,
       "available": true
     }

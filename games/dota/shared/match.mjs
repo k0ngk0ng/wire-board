@@ -5,7 +5,7 @@ import {highGroundMissChance}from "./attack-rules.mjs";
 import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
 import {isInvisible,detectedTo,directSightTo}from "./detection.mjs";
-import {isMagicImmune}from "./spell-protection.mjs";
+import {isMagicImmune,nativeTargetClassAllowed}from "./spell-protection.mjs";
 import {tauntTarget,forceAttack,isSleeping,wakeUp,executeUnit}from "./control-effects.mjs";
 import {transport,reveal,disjoint}from "./unit-position.mjs";
 import {Destructibles}from "./destructibles.mjs";
@@ -33,7 +33,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-19";
+export const ruleVersion = "6.83d-match-20";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -450,6 +450,7 @@ export class DotaMatch {
     )
       return false;
     const rank = this.rank(hero, slot);
+    if(target&&!nativeTargetClassAllowed(this,target,this.data.abilities[this.data.heroes[hero.key].abilities[slot]],hero.skills[slot]))return false;
     if (hero.mana < (rank.mana??0) * 100) return false;
     return kit.canCast?Boolean(kit.canCast(this,hero,slot,target)):true;
   }
@@ -715,6 +716,7 @@ export class DotaMatch {
 
   damage(source, target, raw, type,options={}) {
     if (!target || target.hp <= 0 || target.invulnerable || this.phase !== "playing") return 0;
+    if(type==="magic"&&isMagicImmune(this,target)&&!options.bypassMagicImmunity)return 0;
     let amount = raw;
     if (type === "magic" && target.kind === "hero")
       amount = Math.floor((amount * 75) / 100);

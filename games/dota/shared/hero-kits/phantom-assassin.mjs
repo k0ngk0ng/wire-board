@@ -1,6 +1,6 @@
 import {fixed}from "../navigation.mjs";
 import {ticks}from "../simulation-units.mjs";
-import {hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
+import {isOrganicUnit,hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 import {uniformDraw}from "../evasion.mjs";
 
 function state(hero){hero.skillState??={};return hero.skillState.phantomAssassin??={sequence:0,daggers:[],slows:[],strikes:[],effects:[],coupFailures:0,aggregateEvasionRank:0,inventoryCounts:[0,0,0],pendingAggregateAt:0,sightSignature:"[]",blur:{registered:false,next:0,counter:0,hidden:false,opacityByte:255,minimapHiddenForEnemies:false}};}
@@ -12,7 +12,7 @@ function classified(match,unit,kind){return Boolean(unit[kind]||match.blueprint(
 function unitType(match,unit){return match.blueprint(unit).id??unit.key;}
 function addBuff(unit,id){unit.skillState??={};unit.skillState.buffs??=[];if(!unit.skillState.buffs.includes(id))unit.skillState.buffs.push(id);}
 function removeBuff(unit,id){for(const current of [unit,unit.skillState])if(current)for(const key of ["buffs","nativeBuffs","abilities","nativeAbilities"]){const values=current[key];if(Array.isArray(values))current[key]=values.filter(value=>value!==id);else if(values&&typeof values==="object")delete values[id];}}
-function organic(match,target){return target.kind!=="structure"&&!classified(match,target,"mechanical")&&!hasUnitAbility(match,target,"Aloc");}
+function organic(match,target){return target.kind!=="structure"&&isOrganicUnit(match,target)&&!hasUnitAbility(match,target,"Aloc");}
 
 function effect(match,hero,target,slot,art,point=null,until=null,destroyed=false){
  if(!art?.model)return 0;

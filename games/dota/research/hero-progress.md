@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-19`，另接入 Ursa、Crystal Maiden、Lion 和 Shadow Shaman，Juggernaut 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-20`，另接入 Ursa、Crystal Maiden、Lion 和 Shadow Shaman，Juggernaut 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -52,6 +52,8 @@ PauseUnit 使用独立 token，保留已有指令与前摇；穿刺抬升按 fix
 
 蛇棒的 940ms 原单位死亡字段与 2000ms MDX Death 序列分开保存；当前模拟配置先移除战斗实体，再让原死亡画面持续到模型结束，检查点可以恢复这段画面。LEAS 原表缺少 TexCoordScale，绘制层使用明确的默认倍率 1，保留原字段缺失及原生默认值未知。动态单位命中使用原模型可见几何，避免蛇棒的大包围盒遮住附近运输鸡的选择。
 
+原 Ward 分类与机械、魔免分开。治疗守卫保留 HP5、移动速度 450 和 A04R／A058，不补造 ACmi；21 个定向技能、点范围伤害及闪电弹跳已按原目标字段排除不适用的 Ward。标准 `magic` 入伤对原 RKI4252、ACmi 和明确免疫状态归零，物理与纯粹伤害仍走各自规则；这不证明完整原攻击类型／伤害类型矩阵。更新后 Sven／Sniper 的加速整局在 2704.6 秒摧毁遗迹并重开。
+
 ## 复跑入口
 
 ```sh
@@ -74,6 +76,8 @@ node games/dota/tests/shadow_shaman_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/summoned_units_e2e.mjs
 node games/dota/tests/crowd_recovery_e2e.mjs
 node games/dota/tests/native_critical_e2e.mjs
+python3 -B games/dota/tests/native_target_classes_source_e2e.py
+node games/dota/tests/native_target_classes_e2e.mjs
 node games/dota/tests/control_status_e2e.mjs
 node games/dota/tests/channeling_e2e.mjs
 node games/dota/tests/evasion_e2e.mjs .local/dota/assets/combat.json
