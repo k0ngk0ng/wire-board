@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 17,
+  "manualKits": 18,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-21",
+    "ruleVersion": "6.83d-match-22",
     "heroes": [
       "sven",
       "sniper",
@@ -45,9 +45,10 @@
       "crystalMaiden",
       "lion",
       "shadowShaman",
-      "juggernaut"
+      "juggernaut",
+      "dazzle"
     ],
-    "sourceCombatSha256": "1b2dba35b45c4af1eb314c68c6d5742ec4c796eb5ec680b9cfe290ef4624d9d1"
+    "sourceCombatSha256": "4b7a1b0f8fb6eb293137a7171bf23550830a6df427d340b7882ccca8b8f91a98"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -139,8 +140,8 @@
       "available": true
     },
     "lint": {
-      "path": ".local/dota/validation/hero-kits/lint.json",
-      "sha256": "1eebd5d3ee0d3819f2cbea43d43acb311ffefce16ff40286ff36cdc5c129ddc5",
+      "path": ".local/dota/validation/dazzle/lint-final.log",
+      "sha256": "00ab3fcc3e58212cffd63a24a8f2ba14805c3ec6ba182e312532147ab0b3002c",
       "passed": true,
       "available": true
     },
@@ -242,7 +243,7 @@
     },
     "platformDesktop": {
       "path": ".local/dota/validation/platform/browser/result.json",
-      "sha256": "1b3d4e0f6875b077c5dd422f6b5df26cee4075fc8615ee12b808d31bb4238bd0",
+      "sha256": "64301fdf2cdd7b4530ea10c409b34bf6a1cb689cfc5d0641aeb9bf564e97fae5",
       "passed": true,
       "available": true
     },
@@ -460,7 +461,79 @@
     },
     "heroMetadata": {
       "path": ".local/dota/validation/hero-metadata/source.json",
-      "sha256": "0dd105fafa6332c82544347ac87b345f50ad695f51f29d0b6284fd5a65783880",
+      "sha256": "cc8de28444751facbda85f7dc33a6076b822692d47811fab9d43042f581fd96a",
+      "passed": true,
+      "available": true
+    },
+    "dazzle": {
+      "path": ".local/dota/validation/dazzle/match.json",
+      "sha256": "6e1cd8d9d3fb0c45226a0f2f6267b756312c470f166ac4de9993ca353a077d17",
+      "passed": true,
+      "available": true
+    },
+    "dazzleSource": {
+      "path": ".local/dota/validation/dazzle/source.json",
+      "sha256": "145ceff29e3ae98d156cfa8412ca2c8fa3c7fd76f39d2cdce7053990c5931b66",
+      "passed": true,
+      "available": true
+    },
+    "dazzleBrowser": {
+      "path": ".local/dota/validation/dazzle/browser/result.json",
+      "sha256": "72b29e3658eb1f3247efa84d88011db34beb59f0ab9627c37b2dd47bdfce886a",
+      "passed": true,
+      "available": true
+    },
+    "dazzleFullMatch": {
+      "path": ".local/dota/validation/match/dazzle/victory.json",
+      "sha256": "0ace43fb41f7c35269a67d2b39f41a5704de981605b9a7a58809fa6f0e103761",
+      "passed": true,
+      "available": true
+    },
+    "lifePhase": {
+      "path": ".local/dota/validation/life-phase/match.json",
+      "sha256": "7928065f0f0aff307d3cd6ea1357b65d8da74287943d3c65e4b841b9aee5fe9a",
+      "passed": true,
+      "available": true
+    },
+    "nativeLifeCap": {
+      "path": ".local/dota/validation/life-phase/clamp-proof/result.json",
+      "sha256": "c599e641ec61a547410222d6a273bc4fa5b1ee5caa552aff297d95efb728781f",
+      "passed": true,
+      "available": true
+    },
+    "nativeExecCounter": {
+      "path": ".local/dota/validation/native-clock/exec-proof/result.json",
+      "sha256": "a44807c2b4eb7580d544aec9d318240a6bafffb3a9284cbe5bdfc9ef8f5265c4",
+      "passed": true,
+      "available": true
+    },
+    "supportAi": {
+      "path": ".local/dota/validation/support/ai.json",
+      "sha256": "657fca539aceafe5ee8cec2fd8b255b4583fc148ef9d250fd7e228895fec669e",
+      "passed": true,
+      "available": true
+    },
+    "audienceBrowser": {
+      "path": ".local/dota/validation/support/browser/result.json",
+      "sha256": "0842f4ab2b0bb5d474d192670508ca5d04a84deaf65597383357193ee708de12",
+      "passed": true,
+      "available": true
+    },
+    "spellResistanceSource": {
+      "path": ".local/dota/validation/spell-resistance/source.json",
+      "sha256": "28b812f14e7aec1e899ac2fbfc54de366390ddbbc26233ae6b04bc1cd1b40200",
+      "passed": true,
+      "available": true
+    },
+    "spellResistance": {
+      "path": ".local/dota/validation/spell-resistance/match.json",
+      "sha256": "e65157dcd3a0df5a9698d6808b069f4a96cd99d13f497ebc74a46e0cec92c5c0",
+      "passed": true,
+      "available": true
+    },
+    "dazzleRegressions": {
+      "path": ".local/dota/validation/dazzle/regression/result.json",
+      "sha256": "effc03c20317e120af6ea71d9c5220d43b6889ac6be03523d4a79a22d934831b",
       "passed": true,
       "available": true
     }
@@ -1308,7 +1381,7 @@
     },
     {
       "id": "N01W",
-      "key": "N01W",
+      "key": "dazzle",
       "name": "Shadow Priest",
       "abilities": [
         "A2X6",
@@ -1316,7 +1389,7 @@
         "A0OR",
         "A10Q"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

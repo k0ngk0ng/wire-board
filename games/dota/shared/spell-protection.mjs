@@ -19,6 +19,17 @@ export function isMagicImmune(match,unit){
  return Boolean(unit.magicImmune||(rules?.abilities??immunity).some(id=>hasUnitAbility(match,unit,id))||unit.skillState?.nativeIntegers?.[key]===1||unit.nativeIntegers?.[key]===1);
 }
 
+export function spellDamageTakenBasisPoints(match,unit){
+ let intrinsic=10000,item=10000;
+ for(const entry of match.blueprint(unit).spellResistances??[])if(hasUnitAbility(match,unit,entry.ability)){
+  const factor=entry.damageTakenBasisPoints;if(!Number.isSafeInteger(factor)||factor<0||factor>10000)throw Error("Spell resistance factor must use integer basis points from0through10000");intrinsic=Math.min(intrinsic,factor);
+ }
+ for(const entry of unit.inventory??[])if(entry)for(const passive of match.data.itemCatalog[entry.id]?.passives??[])if(passive.type==="magicResistance"){
+  const factor=passive.damageTakenBasisPoints;if(!Number.isSafeInteger(factor)||factor<0||factor>10000)throw Error("Item resistance factor must use integer basis points from0through10000");item=Math.min(item,factor);
+ }
+ return Math.floor(intrinsic*item/10000);
+}
+
 export function spellBlockIndicator(match,unit){
  return (match.data.spellProtection?.spellBlock.indicators??indicators).find(id=>hasUnitAbility(match,unit,id));
 }

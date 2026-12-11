@@ -48,6 +48,7 @@ export const sniperKit={
   if(hero.skills[2])stats.range+=match.rank(hero,2).rangeBonus??0;
  },
  aiOrder(match,hero,target){
+  if(!target)return null;
   if(target.kind==="hero"&&match.canCast(hero,3,target)&&(target.hp<50000||distance(hero,target)>750))return {actor:hero.team,type:"cast",arg:3,target:target.id};
   if(target.kind!=="structure"&&match.canCast(hero,0)&&!match.zones.some(zone=>zone.source===hero.id&&distance(zone,target)<450))return {actor:hero.team,type:"groundCast",arg:0,x:Math.round(target.x/fixed),y:Math.round(target.y/fixed)};
   return null;

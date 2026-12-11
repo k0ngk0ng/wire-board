@@ -173,6 +173,7 @@ class CombatData:
         display = self.strings.get(ident, {})
         functions = self.func.get(ident, {})
         native_abilities = [value for value in self.tables['UnitAbilities'].get(ident, {}).get('abilList', '').split(',') if value and value != '_']
+        spell_resistances = [{'ability': ability, 'damageTakenBasisPoints': 10000 - integer(self.tables['AbilityData'][ability]['DataB1'], 10000)} for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'AIsr']
         roots = [self.tables['AbilityData'][ability] for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'Aroo']
         true_sight = max((integer(self.tables['AbilityData'][ability].get('Rng1', 0)) for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'Atru'), default=0)
         enabled_weapons = int(roots[0].get('DataA1', attack.get('weapsOn', 1))) if roots else int(attack.get('weapsOn', 1))
@@ -206,7 +207,7 @@ class CombatData:
             'splash': {'radii': [integer(attack.get(field + weapon_suffix, 0)) for field in ['Farea', 'Harea', 'Qarea']], 'factorsBasisPoints': [10000, integer(attack.get('Hfact' + weapon_suffix, 0), 10000), integer(attack.get('Qfact' + weapon_suffix, 0), 10000)], 'targetTypes': [value for value in attack.get('splashTargs' + weapon_suffix, '').lower().split(',') if value and value != '_']} if attack.get('weapTp' + weapon_suffix) == 'msplash' else None,
             'unitTypes': [value for value in balance.get('type', '').lower().split(',') if value and value != '_'],
             'rootedTurning': bool(int(roots[0].get('DataC1', 0))) if roots else False,
-            'nativeAbilityIds': native_abilities, 'trueSightRadius': true_sight,
+            'nativeAbilityIds': native_abilities, 'spellResistances': spell_resistances, 'trueSightRadius': true_sight,
             'animationProperties': [value.lower() for value in clean(functions.get('animProps', '')).replace(',', ' ').split() if value != '_'],
             'attackProjectileSpeed': declared_speed if projectile_weapon else 0, 'nativeAttackProjectileSpeed': declared_speed, 'projectile': missile, 'projectileVariants': projectiles,
             'bountyMin': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)),
@@ -489,6 +490,10 @@ class CombatData:
         juggernaut = build_juggernaut(self)
         heroes['juggernaut'] = build_hero(self, juggernaut['heroSpec'])
         abilities.update(juggernaut['abilities'])
+        from dazzle_data import build_dazzle
+        dazzle = build_dazzle(self)
+        heroes['dazzle'] = build_hero(self, dazzle['heroSpec'])
+        abilities.update(dazzle['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -570,7 +575,7 @@ class CombatData:
         data['attackRules'] = build_attack_rules(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
-        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut)]
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle)]
         for _, value in kit_sources:
             data['summonedUnits'].update(value.get('summonedUnits', {}))
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}

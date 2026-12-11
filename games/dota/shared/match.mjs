@@ -5,7 +5,7 @@ import {highGroundMissChance}from "./attack-rules.mjs";
 import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
 import {isInvisible,detectedTo,directSightTo}from "./detection.mjs";
-import {isMagicImmune,nativeTargetClassAllowed}from "./spell-protection.mjs";
+import {isMagicImmune,nativeTargetClassAllowed,spellDamageTakenBasisPoints}from "./spell-protection.mjs";
 import {tauntTarget,forceAttack,isSleeping,wakeUp,executeUnit}from "./control-effects.mjs";
 import {transport,reveal,disjoint}from "./unit-position.mjs";
 import {Destructibles}from "./destructibles.mjs";
@@ -33,7 +33,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-21";
+export const ruleVersion = "6.83d-match-22";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -729,16 +729,15 @@ export class DotaMatch {
       amount = Math.round((amount * multiplier) / 100);
       amount = armorDamage(amount, this.stats(target).armor100);
     }
-    if(type==="magic"){
-      let taken=10000;
-      for(const entry of target.inventory??[])if(entry)for(const passive of this.data.itemCatalog[entry.id]?.passives??[])if(passive.type==="magicResistance")taken=Math.min(taken,passive.damageTakenBasisPoints);
-      amount=Math.floor(amount*taken/10000);
-    }
+    if(type==="magic")amount=Math.floor(amount*spellDamageTakenBasisPoints(this,target)/10000);
     if(target.kind==="hero")amount=heroKit(target.key)?.modifyIncomingDamage?.(this,source,target,amount,type,options)??amount;
     if(!Number.isSafeInteger(amount)||amount<0)throw Error("Incoming damage must use nonnegative integer hundredths");
     if(source.team>=0&&source.team!==target.team&&target.kind==="hero"){target.lastPlayerDamageAtMs=(this.frame-this.started)*50;if(target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;delete target.teleport;}
+    const lifeContext=Object.freeze({hpBefore:target.hp,maxHp:target.maxHp,frame:this.frame});
+    broadcastHeroKits(this,"onBeforeLifeDamage",source,target,amount,type,lifeContext);
+    if(!Number.isSafeInteger(target.hp)||target.hp<0)throw Error("Damage life phase must retain nonnegative integer hundredths");
     target.hp = Math.max(0, target.hp - Math.max(0, amount));
-    broadcastHeroKits(this,"onDamage",source,target,amount,type);
+    broadcastHeroKits(this,"onDamage",source,target,amount,type,lifeContext);
     if (target.hp === 0&&!target.deathNotified) this.death(source, target,{creditHero:options.creditHero});
     return amount;
   }

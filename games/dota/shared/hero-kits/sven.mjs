@@ -33,6 +33,7 @@ export const svenKit={
    match.damage(source,other,Math.round(hit.amount*rank.damageBasisPoints/10000),"cleave");
  },
  aiOrder(match,hero,target){
+  if(!target)return null;
   const op=(arg=0)=>({type:"cast",actor:hero.team,arg,...(arg===0?{target:target.id}:{})});
   if(target.kind!=="structure"&&match.canCast(hero,0,target)&&distance(hero,target)<=match.rank(hero,0).castRange)return op();
   if(distance(hero,target)<550&&match.canCast(hero,3))return op(3);

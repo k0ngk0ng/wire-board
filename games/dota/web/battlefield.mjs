@@ -169,6 +169,7 @@ export class Battlefield {
 
   sync(match, actor) {
     this.observer=actor<0;
+    this.localActor=actor;
     const world = this.world,
       side = Math.max(actor, 0);
     const changed =

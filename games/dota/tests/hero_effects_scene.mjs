@@ -73,7 +73,7 @@ try{
   restore:()=>{field.visuals.reset();match.restore(checkpoint);seen=match.eventId;sync();},
   death:()=>{match.damage(match.hero(1),match.hero(0),match.hero(0).hp*2,"pure");sync();return match.frame;},
   hide:()=>{Object.assign(match.hero(1),worldPoint(6000,6000));sync();},
-  reset:()=>{field.visuals.reset();match.restore(baseline);seen=match.eventId;sync();},
+  reset:()=>{field.visuals.reset();texts.clear();match.restore(baseline);seen=match.eventId;sync();},
   save:()=>{checkpoint=match.checkpoint();return match.checksum();},
   freezeVisuals:elapsedMs=>{frozenVisuals=true;for(const item of field.visuals.attachments.values())item.mesh.elapsed=elapsedMs;field.animate(0);return elapsedMs;},
   resumeVisuals:()=>{frozenVisuals=false;},
@@ -142,7 +142,10 @@ try{
   foreignGold:()=>{const before=texts.inspect().length,actor=field.actor;field.actor=1;for(const event of match.events)if(event.kind==="bountyGold")texts.event(event,match);field.actor=actor;return {before,after:texts.inspect().length};},
   setEnemyMana:value=>{match.hero(1).mana=value;sync();return match.frame;},
   setEnemyHealth:value=>{match.hero(1).hp=match.hero(1).maxHp=value;sync();return match.frame;},
+  setEnemyCurrentHealth:value=>{match.hero(1).hp=Math.min(value,match.hero(1).maxHp);sync();return match.frame;},
+  setEnemyTeam:team=>{match.hero(1).team=team;sync();return match.frame;},
   setHeroHealth:value=>{match.hero(0).hp=Math.min(value,match.hero(0).maxHp);sync();return match.frame;},
+  hurtHero:(amount,type="pure")=>{const before=match.hero(0).hp,full=match.damage(match.hero(1),match.hero(0),amount,type);sync();return {before,amount:full,after:match.hero(0).hp};},
   loopSound:(key,token,options={})=>{sound.event({kind:"skillSound",source:match.hero(0).id,key,loop:true,token,global:true,...options,...(options.atCamera?{x:world.cameraTarget[0],y:world.cameraTarget[1]}:{})},match,0,world);},
   stopSound:token=>{sound.event({kind:"skillSoundStop",token},match,0,world);},
   inspectLoops:()=>({audioMs:Math.round((sound.context?.currentTime??0)*1000),played:sound.played,loops:[...sound.loops.values()].map(entry=>({token:entry.token,key:entry.key,nativeLoop:entry.voice?.loop??false,durationMs:Math.round((entry.clip.buffer?.duration??0)*1000),gainMilli:Math.round((entry.gain?.gain.value??0)*1000)})),errors:[...errors,...world.errors]}),
@@ -154,6 +157,8 @@ try{
   killSummon:id=>{const unit=match.units.get(id);match.damage(match.hero(1),unit,unit.hp*2,"pure");sync();return match.frame;},
   moveSummon:(id,dx,dy)=>{const unit=match.units.get(id);match.apply({actor:unit.ownerActor,type:"unitMove",unit:id,x:Math.round(unit.x/fixed)+dx,y:Math.round(unit.y/fixed)+dy,sequence:match.sequences[unit.ownerActor]+1,frame:match.frame+1});match.advance();sync();return match.frame;},
   primeNativeCritical:(ability,counter)=>{const unit=match.hero(0);unit.skillState.nativeCriticalPrd??={};unit.skillState.nativeCriticalPrd[ability]={counter};return match.frame;},
+  audienceText:(definition,audience,receiver)=>{const previous={actor:field.actor,localActor:field.localActor,observer:field.observer};Object.assign(field,{actor:receiver.team,localActor:receiver.actor,observer:receiver.observer});texts.clear();texts.event({kind:"graveCountdown",source:match.hero(0).id,target:match.hero(0).id,text:"5.0",frame:match.frame,floatingText:definition,...audience},match);const result=texts.inspect();Object.assign(field,previous);return result;},
+  audienceSound:(audience,receiver)=>{const previous={actor:field.actor,localActor:field.localActor,observer:field.observer};Object.assign(field,{actor:receiver.team,localActor:receiver.actor,observer:receiver.observer});const before=sound.played;sound.event({kind:"skillSound",source:match.hero(0).id,key:"stormBoltImpact",global:true,...audience},match,receiver.actor,world);const result={before,after:sound.played};Object.assign(field,previous);return result;},
   minimapPixel:team=>{
    const current=match.hero(0),reveal={team,from:match.frame,until:match.frame+1},previous=current.skillState.directSightReveals;current.skillState.directSightReveals=[...(previous??[]),reveal];match.vision.updated=-1;match.vision.cached=null;match.vision.update(match,true);field.lastFrame=-1;field.sync(match,team);field.drawBars();
    const x=Math.floor((current.x/fixed+8192)/64),y=Math.floor((8192-current.y/fixed)/64),pixels=field.minimap.getContext("2d").getImageData(x-2,y-2,5,5).data;let ownPixels=0,enemyPixels=0;

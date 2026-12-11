@@ -1,4 +1,5 @@
 import {heroKit}from "../shared/hero-kits/registry.mjs";
+import {audienceAllows}from "./audience.mjs";
 
 export class DotaSound {
   constructor(root) {
@@ -74,7 +75,7 @@ export class DotaSound {
   }
 
   event(event,match,actor,world){
-    if(event.audienceActor!==undefined&&event.audienceActor!==actor)return;
+    if(!audienceAllows(event,world.battle?.localActor??actor,world.battle?.actor??actor,world.battle?.observer))return;
     if(event.kind==="skillSoundStop"){this.stopLoop(event.token);return;}
     if(event.kind!=="skillSound")return;
     const source=match.units.get(event.source),definition=match.data.explicitSounds?.[event.key]?.source;

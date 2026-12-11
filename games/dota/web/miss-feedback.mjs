@@ -1,8 +1,10 @@
+import {audienceAllows}from "./audience.mjs";
+
 export class MissFeedback{
  constructor(root,world,definition){this.root=root;this.world=world;this.definition=definition;this.tags=[];}
 
  event(event,match){
-  if(event.audienceActor!==undefined&&event.audienceActor!==this.world.battle.actor)return;
+  if(!audienceAllows(event,this.world.battle.localActor??this.world.battle.actor,this.world.battle.actor,this.world.battle.observer))return;
   if(event.kind==="interfaceError"){
    for(const tag of this.tags)if(tag.interfaceError)tag.element.remove();this.tags=this.tags.filter(tag=>!tag.interfaceError);
    const previous=this.root.querySelector(".dota-feedback");if(previous)previous.textContent="";

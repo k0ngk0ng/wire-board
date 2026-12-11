@@ -79,9 +79,9 @@ export function computerOrder(match, actor) {
     enemies.find((u) => u.kind === "hero") ??
     enemies.find((u) => u.kind === "creep") ??
     enemies[0];
+  const spell=heroKit(hero.key)?.aiOrder?.(match,hero,target);
+  if(spell)return {...spell,actor};
   if (target) {
-    const spell=heroKit(hero.key)?.aiOrder?.(match,hero,target);
-    if(spell)return spell;
     if (hero.order?.type === "attack" && hero.order.target === target.id)
       return null;
     return op("attack", { target: target.id });
