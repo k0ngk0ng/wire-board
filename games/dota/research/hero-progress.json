@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 18,
+  "manualKits": 19,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-22",
+    "ruleVersion": "6.83d-match-23",
     "heroes": [
       "sven",
       "sniper",
@@ -46,9 +46,10 @@
       "lion",
       "shadowShaman",
       "juggernaut",
-      "dazzle"
+      "dazzle",
+      "warlock"
     ],
-    "sourceCombatSha256": "4b7a1b0f8fb6eb293137a7171bf23550830a6df427d340b7882ccca8b8f91a98"
+    "sourceCombatSha256": "93c372cd84cd92204ce6f420fd606709cca04730cb95aa750de69df31019038d"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -140,8 +141,8 @@
       "available": true
     },
     "lint": {
-      "path": ".local/dota/validation/dazzle/lint-final.log",
-      "sha256": "00ab3fcc3e58212cffd63a24a8f2ba14805c3ec6ba182e312532147ab0b3002c",
+      "path": ".local/dota/validation/warlock/parent-lint-final.log",
+      "sha256": "7dc097cd72e0140698fb1bb0a7de9c327ed7bf2c1f960f40f922401cd51ecfc0",
       "passed": true,
       "available": true
     },
@@ -243,7 +244,7 @@
     },
     "platformDesktop": {
       "path": ".local/dota/validation/platform/browser/result.json",
-      "sha256": "64301fdf2cdd7b4530ea10c409b34bf6a1cb689cfc5d0641aeb9bf564e97fae5",
+      "sha256": "ddd215cbae377cfe6a99239188716b991a68d817ff866a3dab40c7b5762d893b",
       "passed": true,
       "available": true
     },
@@ -479,7 +480,7 @@
     },
     "dazzleBrowser": {
       "path": ".local/dota/validation/dazzle/browser/result.json",
-      "sha256": "72b29e3658eb1f3247efa84d88011db34beb59f0ab9627c37b2dd47bdfce886a",
+      "sha256": "435bafec836b445b361521a3810e004d2e3eff28791244a6acb37af668a88381",
       "passed": true,
       "available": true
     },
@@ -540,6 +541,54 @@
     "resourceGraph": {
       "path": ".local/dota/validation/resource-graph/result.json",
       "sha256": "179275c53c17d2c63db8d9108a95ef0fd10363e623c3e7b9376d1dd37539b12b",
+      "passed": true,
+      "available": true
+    },
+    "warlock": {
+      "path": ".local/dota/validation/warlock/match.json",
+      "sha256": "56330c4968111517feee0b16d893193327d7755fdcb880ec281f6b486ba226a2",
+      "passed": true,
+      "available": true
+    },
+    "warlockSource": {
+      "path": ".local/dota/validation/warlock/source.json",
+      "sha256": "93a71806cf91a27765acd8cbdf3db57e7fad9359df24f62951aab6fd9d394faa",
+      "passed": true,
+      "available": true
+    },
+    "warlockBrowser": {
+      "path": ".local/dota/validation/warlock/browser/result.json",
+      "sha256": "c42389626663c4380e2ef2c975a283ffcbb08f5ccf83106ceb2d027893749c21",
+      "passed": true,
+      "available": true
+    },
+    "warlockFullMatch": {
+      "path": ".local/dota/validation/match/warlock/victory.json",
+      "sha256": "e6be42e297bcb1999fd61c96cb9f51b158c46add45adee46dbc3c49852adae47",
+      "passed": true,
+      "available": true
+    },
+    "warstompNative": {
+      "path": ".local/dota/validation/warlock/native/proof/result.json",
+      "sha256": "8bffe7d65cd1362b8cf0c27513640b88d9d52426eed20e7adf65c1c00737cf72",
+      "passed": true,
+      "available": true
+    },
+    "warlockRenderRegression": {
+      "path": ".local/dota/validation/warlock/regression/result.json",
+      "sha256": "e0fdfdec8c57b89e7f3d5e0d7e3907b54d9fe006e1e5c0c3701e1e68a3c5384c",
+      "passed": true,
+      "available": true
+    },
+    "resourceGraphSource": {
+      "path": ".local/dota/validation/resource-graph/source.json",
+      "sha256": "fdcc2d6349c2ba8c65010463f0b0e74a73a7f870ec1d50bb72acf3f510718da5",
+      "passed": true,
+      "available": true
+    },
+    "warlockAcceptance": {
+      "path": ".local/dota/validation/warlock/acceptance.json",
+      "sha256": "c6a71387fdd03ff62c092680283c5ba06bd927f4a63519a79c26393e69a31419",
       "passed": true,
       "available": true
     }
@@ -646,7 +695,7 @@
     },
     {
       "id": "E01C",
-      "key": "E01C",
+      "key": "warlock",
       "name": "Warlock",
       "abilities": [
         "A0J5",
@@ -654,7 +703,7 @@
         "A06P",
         "S008"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

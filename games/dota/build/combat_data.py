@@ -494,6 +494,10 @@ class CombatData:
         dazzle = build_dazzle(self)
         heroes['dazzle'] = build_hero(self, dazzle['heroSpec'])
         abilities.update(dazzle['abilities'])
+        from warlock_data import build_warlock
+        warlock = build_warlock(self)
+        heroes['warlock'] = build_hero(self, warlock['heroSpec'])
+        abilities.update(warlock['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -575,7 +579,7 @@ class CombatData:
         data['attackRules'] = build_attack_rules(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
-        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle)]
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle), ('warlock', warlock)]
         for _, value in kit_sources:
             data['summonedUnits'].update(value.get('summonedUnits', {}))
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}

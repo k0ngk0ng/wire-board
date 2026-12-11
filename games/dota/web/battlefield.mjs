@@ -17,8 +17,9 @@ const animations = {
   death: /^death\b/i,
 };
 
-function animationPattern(action){
-  return animations[action]??new RegExp(action.toLowerCase().split(/[,\s]+/).filter(Boolean).map(word=>"(?=.*\\b"+word+"\\b)").join(""),"i");
+function animationPattern(action,instance){
+  const words=action.toLowerCase().split(/[,\s]+/).filter(Boolean),pattern=animations[action]??new RegExp(words.map(word=>"(?=.*\\b"+word+"\\b)").join(""),"i");
+  return instance.source.model.sequences.some(item=>pattern.test(item.name.replace(/\balternate\b\s*/ig,"").trim())&&instance.alternate===/\balternate\b/i.test(item.name))?pattern:animations[words[0]]??pattern;
 }
 
 export class Battlefield {
@@ -303,7 +304,7 @@ export class Battlefield {
         obj.instance.sequence(new RegExp("\\b"+override.sequence+"\\b","i"));obj.instance.effectOneShot=override.loop!==true;
         if(obj.animationToken!==animationToken)obj.instance.elapsed=Math.max(0,(match.frame-override.begin)*50);
       }else{
-        obj.instance.effectOneShot=false;obj.instance.sequence(animationPattern(u.action??"stand"));
+        obj.instance.effectOneShot=false;obj.instance.sequence(animationPattern(u.action??"stand",obj.instance));
         if(obj.animationToken!==null&&obj.animationToken!==undefined||obj.actionAt!==u.actionAt&&!["walk","stand"].includes(u.action))obj.instance.elapsed=0;
       }
       obj.animationToken=animationToken;

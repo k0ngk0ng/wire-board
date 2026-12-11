@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-22`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut 和 Dazzle，Warlock 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-23`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle 和 Warlock，Witch Doctor 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -29,6 +29,8 @@
 | Juggernaut | 四级剑刃风暴／真实可移动治疗守卫／剑舞，三级普通与神杖无敌斩、原 Spin 循环、原治疗和刀光轨迹、插入普攻、加速整局 | 原 AOww 普攻／法球例外、原生同帧伤害顺序、治疗光环刷新与叠加、零计时器／跳跃／无敌相位、原暴击动画与飘字 |
 
 | Dazzle | 四级毒性之触／薄葬／暗影波，三级普通与神杖编织、原毒镖与死亡序列、原 DarkHands 和友方倒计时、SPLK、四附着点、加速整局与平台回归 | 原生零计时器、完整伤害与生命事件交错、技能准入、重叠与净化、触发器注册顺序 |
+
+| Warlock | 四级致命链接／暗言术／剧变，三级普通与神杖混乱之祭、生命扣减与嵌套致死分支、真实地狱火微操／魔抗／献祭、独立 Awar 概率计数、原模型特效、平台与加速整局 | 原生伤害监听顺序、剧变结束与计时器相位、Awar 攻击阶段／伤害类型、召唤安装生命周期与原种子 |
 
 英雄测试经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。基础定义验证另覆盖 112 名英雄的原武器类型，区分近战的未使用声明速度与真正飞行攻击。
 
@@ -114,6 +116,10 @@ python3 -B games/dota/tests/lion_browser.py
 python3 -B games/dota/tests/shadow_shaman_browser.py
 python3 -B games/dota/tests/juggernaut_browser.py
 python3 -B games/dota/tests/dazzle_browser.py
+python3 -B games/dota/tests/warlock_browser.py
+python3 -B games/dota/tests/warlock_source_e2e.py
+node games/dota/tests/warlock_match_e2e.mjs .local/dota/assets/combat.json
+python3 -B games/dota/tests/native_warstomp_source_e2e.py
 python3 -B games/dota/tests/audience_browser.py
 python3 -B games/dota/tests/dazzle_source_e2e.py
 node games/dota/tests/dazzle_match_e2e.mjs .local/dota/assets/combat.json
