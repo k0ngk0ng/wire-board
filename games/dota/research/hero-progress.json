@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 20,
+  "manualKits": 21,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-26",
+    "ruleVersion": "6.83d-match-27",
     "heroes": [
       "sven",
       "sniper",
@@ -48,9 +48,10 @@
       "juggernaut",
       "dazzle",
       "warlock",
-      "witchDoctor"
+      "witchDoctor",
+      "omniknight"
     ],
-    "sourceCombatSha256": "97af4a8da76cf27a9c12be821c082f9180555060389be8d9dfe940eaa1dc0fac",
+    "sourceCombatSha256": "ad5b6a4a0deae0d955747602fab78f40dba6040c02b65f4d30ce0b0d280d4467",
     "playerTeams": [
       0,
       0,
@@ -154,8 +155,8 @@
       "available": true
     },
     "lint": {
-      "path": ".local/dota/validation/witch-doctor/parent-lint-final.log",
-      "sha256": "4e2a18306006cd1369613dec373895ef0e0b0c6c253bab94aed65ce2ba699af7",
+      "path": ".local/dota/validation/omniknight/parent-lint-final.log",
+      "sha256": "6c2a83e4d80bbdd868442a043c34a40b6b1e7b542084fcd961798e442a4cf39c",
       "passed": true,
       "available": true
     },
@@ -698,6 +699,36 @@
     "witchDoctorRenderRegression": {
       "path": ".local/dota/validation/witch-doctor/regression/result.json",
       "sha256": "5564857a48e78ef4afcfbb43e8b972072be1fe2c12fd7bde8bfd7ca467ba6a1a",
+      "passed": true,
+      "available": true
+    },
+    "omniknight": {
+      "path": ".local/dota/validation/omniknight/match.json",
+      "sha256": "da2aaf2d2e635e196e1ae7c03afc60f6aabf31f6744d22ad77de9254f4b485b9",
+      "passed": true,
+      "available": true
+    },
+    "omniknightSource": {
+      "path": ".local/dota/validation/omniknight/source.json",
+      "sha256": "40c7ecfc78d3b1f193c3c0f492e715c347962697fa951cf6ad49962bcfa0be19",
+      "passed": true,
+      "available": true
+    },
+    "omniknightAcceptance": {
+      "path": ".local/dota/validation/omniknight/acceptance.json",
+      "sha256": "7e96c16a1b484a6cd06ea01a1722f6a72e79f77a079991d12def2792be8c8e41",
+      "passed": true,
+      "available": true
+    },
+    "omniknightBrowser": {
+      "path": ".local/dota/validation/omniknight/browser/result.json",
+      "sha256": "911c20469758a46aab57d9efca8f9b564358690d060b0f81394036324ffbb8a9",
+      "passed": true,
+      "available": true
+    },
+    "omniknightFullMatch": {
+      "path": ".local/dota/validation/match/omniknight/victory.json",
+      "sha256": "908ee8426da114c935c1425764049e6653ce2364f24d146977856fc5c4ed7fcb",
       "passed": true,
       "available": true
     }
@@ -1337,7 +1368,7 @@
     },
     {
       "id": "Harf",
-      "key": "Harf",
+      "key": "omniknight",
       "name": "Omniknight",
       "abilities": [
         "A08N",
@@ -1345,7 +1376,7 @@
         "A06A",
         "A0ER"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
