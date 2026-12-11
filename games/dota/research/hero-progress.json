@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-24",
+    "ruleVersion": "6.83d-match-25",
     "heroes": [
       "sven",
       "sniper",
@@ -49,7 +49,7 @@
       "dazzle",
       "warlock"
     ],
-    "sourceCombatSha256": "93c372cd84cd92204ce6f420fd606709cca04730cb95aa750de69df31019038d",
+    "sourceCombatSha256": "c435723df79357ef7ff339f0dcac8616694096db6b607c1c3fd4907be3fd552d",
     "playerTeams": [
       0,
       0,
@@ -153,8 +153,8 @@
       "available": true
     },
     "lint": {
-      "path": ".local/dota/validation/team-seats/lint-final.log",
-      "sha256": "b6ca6af2363d9908b1d611596845fccacae58b227e9d9105530bd616693ffea9",
+      "path": ".local/dota/validation/native-weapons/lint-final.log",
+      "sha256": "3d456cd1b4a0f8fba580818530a3ed4b7aa3869d293297ff1f0f5566bf585f01",
       "passed": true,
       "available": true
     },
@@ -612,13 +612,13 @@
     },
     "teamSeatsModule": {
       "path": ".local/dota/validation/team-seats/module.json",
-      "sha256": "2a7e1d2a6286ad1f730c7473d16bf6474fa49704438cd87f1caa777f56a8bdd7",
+      "sha256": "78da21dfd519428a261bd586f519c4f4fd52259eab6a128057efcfcd587876fa",
       "passed": true,
       "available": true
     },
     "teamSeatsHttp": {
       "path": ".local/dota/validation/team-seats/http/result.json",
-      "sha256": "6fd6d7f61532450566aab8e01b46424ac215bee2dfe2e2e6d59fad117a44bb3f",
+      "sha256": "58cd58aa604a28eff4c4035b5adfa587d39a0f1dee01f6a0bfcac723c053a63d",
       "passed": true,
       "available": true
     },
@@ -630,13 +630,37 @@
     },
     "teamSeatsFullMatch": {
       "path": ".local/dota/validation/team-seats/full-match/victory.json",
-      "sha256": "c98074013189cbfefaa20eba944bc58b548d3bfeeb56d3dd0512e92f0004995f",
+      "sha256": "0a0a4aabd05e271330f75bfc07d689584b423738be7d0d2653b3a0faf33ad1e8",
       "passed": true,
       "available": true
     },
     "teamSeatsRegression": {
       "path": ".local/dota/validation/team-seats/regression/result.json",
       "sha256": "ba3522f54e8a3ead6ec9015f53ba8c006628c16b62cbf97d59743bf0a1b3fc2e",
+      "passed": true,
+      "available": true
+    },
+    "nativeWeaponsSource": {
+      "path": ".local/dota/validation/native-weapons/source.json",
+      "sha256": "b460629314edf83b47f18cd96b27187010af5bcdb0c77d25fd413e3b197bcc2c",
+      "passed": true,
+      "available": true
+    },
+    "nativeWeapons": {
+      "path": ".local/dota/validation/native-weapons/match.json",
+      "sha256": "0fcf79808b0aa7cb12db37026d83b352d2e84cb435b1e933b90b7d1081db1fba",
+      "passed": true,
+      "available": true
+    },
+    "nativeWeaponsRegression": {
+      "path": ".local/dota/validation/native-weapons/regression/result.json",
+      "sha256": "9671c49f7cd3a3fa3ecfa1d74a3fff9347bce39baa7ab91cd2e9c7f84996bc2d",
+      "passed": true,
+      "available": true
+    },
+    "togglePresentation": {
+      "path": ".local/dota/validation/toggle-presentation/browser/result.json",
+      "sha256": "41ae917c02a2d8988b942b65bca8dbd02c33af0838323a51043e7e0033c95e46",
       "passed": true,
       "available": true
     }

@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-24`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle 和 Warlock，Witch Doctor 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-25`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle 和 Warlock，Witch Doctor 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -47,6 +47,8 @@ PauseUnit 使用独立 token，保留已有指令与前摇；穿刺抬升按 fix
 原 AEev 闪避的静态指令直接比较随机数，没有此前分析者指定的单位失败计数，现已改用原 23 位均匀抽样和严格小于阈值。AOcr 暴击另有原表与技能计数；幻影刺客 15% 使用原 `320/10000` 系数，并保留原包含相等的比较。证据、复跑入口和剩余范围见 [原生闪避与暴击](native-chance.md)。原机种子、完整事件顺序及其他英雄的迁移仍在继续。
 
 薄葬保留归一化后的完整伤害事件，在生命扣除前执行原脚本加生命逻辑，另以延迟队列扣除保护量。原 Game.dll 静态证据已证明 SetUnitState LIFE 受最大生命钳制；零计时器使用下一 50ms 帧的模拟配置，死亡状态、事件交错和多触发器顺序仍需原机核对。原倒计时仅向友方和观战者显示，声音和文字共享受众判断；电脑可在没有敌方目标时合法治疗或保护友方。
+
+普通武器读取原 targsN，死亡守卫所需的敌方英雄限定与原 mbounce 已进入共用物理弹道流程。真实两／五目标、650 定点边界、独立并发、落空、护甲、主人归属和重演已验证；缺失衰减字段的默认、原生枚举与攻击时序仍待核对。原技能开关展示有独立浏览器记录，使用原 BLP 并保留格位／快捷键；它只是共用 UI 合约，不能替代巫医实际技能验收。详见 [原武器目标与弹跳](native-weapons.md)。
 
 单位的 AIsr 魔抗从 UnitAbilities 与 DataB1 提取，非英雄与召唤物也进入共用魔法伤害计算；原生免疫与抗性分别处理。当前使用最强固有抗性乘最强物品抗性的整数配置，英雄基础魔抗另算，原生叠加和舍入仍待核对。
 

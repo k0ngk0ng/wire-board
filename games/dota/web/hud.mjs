@@ -1,4 +1,5 @@
 import { heroes } from "../shared/combat-rules.mjs";
+import {heroKit}from "../shared/hero-kits/registry.mjs";
 
 export class DotaHUD {
   constructor(root, assets, selection) {
@@ -120,7 +121,8 @@ export class DotaHUD {
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("aria-label", entry.name);
-      button.title = entry.name;
+      button.title = entry.description?entry.name+"\n"+entry.description.replaceAll("|n","\n"):entry.name;
+      if(entry.active!==undefined){button.setAttribute("aria-pressed",String(Boolean(entry.active)));button.dataset.active=String(Boolean(entry.active));}
       if (entry.action) button.dataset.command = entry.action;
       const path = entry.icon?.toLowerCase();
       if (path && this.assets.urls.has(path)) {
@@ -209,7 +211,9 @@ export class DotaHUD {
       hero?.cooldowns.map((f) =>
         Math.max(0, Math.ceil((f - match.frame) / 20)),
       ) ?? [];
+    const presentations=own&&info?info.abilities.map((id,slot)=>heroKit(hero.key)?.abilityPresentation?.(match,hero,slot)??null):[];
     const signature = JSON.stringify([
+      presentations,
       controls.intent()?.type,
       object?.id,
       unit?.id,
@@ -348,7 +352,7 @@ export class DotaHUD {
           cmd("CmdSelectSkill","英雄技能 (O)","skills",controls.openSkills);
           for (const [slot, id] of info.abilities.entries()) {
             if (!hero.skills[slot]) continue;
-            const a = match.data.abilities[id],
+            const original=match.data.abilities[id],presentation=presentations[slot],a={...original,icon:presentation?.icon??original.icon,name:presentation?.name??original.name},
               passive = a.kind==="passive";
             add(
               a.name + " (" + a.hotkey + ")",
@@ -357,6 +361,8 @@ export class DotaHUD {
               ...a.button,
               () => controls.cast(slot),
               {
+                active:presentation?.active,
+                description:presentation?.description,
                 disabled: passive || cooldowns[slot] > 0,
                 count:
                   cooldowns[slot] ||

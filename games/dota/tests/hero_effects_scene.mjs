@@ -22,7 +22,7 @@ try{
  const scene=await(await fetch("/scene.json")).json(),data=await(await fetch("/combat.json")).json();
  const world=new DotaWorld(root.querySelector("canvas"),assets,scene);
  await world.load(await(await fetch("/scene.w3x")).arrayBuffer());
- new DotaHUD(root,assets,{...scene.selection,commands:scene.commands});
+ const hud=new DotaHUD(root,assets,{...scene.selection,commands:scene.commands}),toggleDispatches=[];
  const field=new Battlefield(world,data,root);world.battle=field;await field.prepare();
  let frozenVisuals=false;
  const animate=field.animate.bind(field);field.animate=elapsed=>animate(frozenVisuals?0:elapsed);
@@ -58,6 +58,14 @@ try{
  world.onFrame=()=>{field.sync(match,0);texts.update(match);};
  const baseline=match.checkpoint();
  window.heroEffectsTest={
+  paintAbilityToggle:active=>{
+   const current=match.hero(0),definition=data.abilities[data.heroes[current.key].abilities[0]],icon=active?"replaceabletextures\\commandbuttons\\btncancel.blp":definition.icon,kit=heroKit(current.key),beforeChecksum=match.checksum();
+   kit.abilityPresentation=(view,unit,slot)=>slot===0?{icon,name:active?"Cancel":definition.name,description:active?"Cancel":"",active}:undefined;
+   hud.update(match,0,world.hero,"",{intent:()=>null,send:()=>{},target:()=>{},openSkills:()=>{},cast:slot=>toggleDispatches.push(slot),learn:()=>{},back:()=>{},use:()=>{}});
+   const button=root.querySelector('[data-command="cast-0"]'),canvas=button?.querySelector("canvas"),original=assets.image(icon),actual=canvas?.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data,expected=original.getContext("2d").getImageData(0,0,original.width,original.height).data;
+   return {active:button?.dataset.active==="true",pressed:button?.getAttribute("aria-pressed"),originalPixelsMatch:Boolean(actual&&actual.length===expected.length&&actual.every((value,index)=>value===expected[index])),beforeChecksum,afterChecksum:match.checksum(),grid:button?.style.gridArea,originalGrid:(definition.button[1]+1)+" / "+(definition.button[0]+1),name:button?.getAttribute("aria-label"),originalHotkey:definition.hotkey,disabled:button?.disabled,count:button?.querySelector(".dota-command-count")?.textContent??null};
+  },
+  inspectToggleDispatches:()=>[...toggleDispatches],
   advance:count=>{for(let n=0;n<count;n++){match.advance();sync();}},
   cast:()=>{
    match.apply({actor:0,type:"cast",arg:0,target:target.id,sequence:match.sequences[0]+1,frame:match.frame+1});

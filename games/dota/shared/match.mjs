@@ -14,6 +14,7 @@ import {isRooted,isAttackDisabled,isPaused,isHexed,hexForm}from "./status.mjs";
 import {beginSpellCast,endSpellCast,beginChannel,endChannel,updateChannels}from "./channeling.mjs";
 import {spawnSummoned,commandOwnedUnit,controlledUnit,ownedUnitCommands,weaponSplash}from "./summoned-units.mjs";
 import {UnitBodies}from "./unit-bodies.mjs";
+import {weaponTargetAllowed,bounceWeaponAttack}from "./weapon-attacks.mjs";
 import {inventoryOrder,updateItemEffects,stepInventoryOrder}from "./item-effects.mjs";
 import { advanceRoute, distance, fixed, navigationFor } from "./navigation.mjs";
 import {
@@ -33,7 +34,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-24";
+export const ruleVersion = "6.83d-match-25";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -610,7 +611,8 @@ export class DotaMatch {
       target.hp <= 0 ||
       target.id === source.id ||
       target.invulnerable ||
-      this.protected(target)
+      this.protected(target)||
+      !weaponTargetAllowed(this,source,target)
     )
       return false;
     if (source.team !== target.team) return true;
@@ -926,6 +928,7 @@ export class DotaMatch {
     }
     const damage=this.damage(source,target,hit.amount,"physical");
     weaponSplash(this,source,target,hit);
+    bounceWeaponAttack(this,source,target,hit);
     if(source.kind==="hero")heroKit(source.key)?.onAttackImpact?.(this,source,target,hit,damage);
     if(!hit.secondary){
       if(source.kind==="hero")heroKit(source.key)?.onAttackHit?.(this,source,target,hit,damage);
