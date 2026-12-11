@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-28`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle、Warlock、Witch Doctor 和 Omniknight，Shadow Fiend 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-29`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle、Warlock、Witch Doctor、Omniknight 和 Centaur，Shadow Fiend 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -33,6 +33,8 @@
 | Warlock | 四级致命链接／暗言术／剧变，三级普通与神杖混乱之祭、生命扣减与嵌套致死分支、真实地狱火微操／魔抗／献祭、独立 Awar 概率计数、原模型特效、平台与加速整局 | 原生伤害监听顺序、剧变结束与计时器相位、Awar 攻击阶段／伤害类型、召唤安装生命周期与原种子 |
 
 | Witch Doctor | 四级麻痹药剂／巫毒恢复／诅咒，三级普通与神杖死亡守卫、独立脚本与原弹道计时、330ms 恢复与零魔法关闭、原开关 BLP、诅咒飘字／死亡序列、十席位守卫弹跳、原 Victory／Stand 与次级弹道像素、加速整局与平台回归 | 原生 AEim 开关／净化／死亡顺序、ANto 召唤／无敌／移除生命周期、缺失默认字段、原生攻击及计时器相位 |
+
+| Centaur | 四级马蹄践踏／双刃剑／反击，三级奔袭、攻击开始反伤、215 目标中心范围、自伤变换、独立友军碰撞与共享防重复标记、原图标／双脚特效和触屏、加速整局 | 原 AOws 目标枚举、负伤害准入、AEah 默认、光环叠加、零计时器与路径／死亡顺序 |
 
 | Omniknight | 四级洗礼／驱逐／退化光环，三级普通与神杖守护天使、285 纯伤与严格生命边界、350 原光环、B014 定时魔免、原 +1000 护甲和 +25 生命恢复、全图友方建筑保护、原模型像素与加速整局 | 原 Aams 模式与驱散、原生光环相位／枚举、20ms AUfa 载体同帧顺序、法术准入和各类叠加 |
 
@@ -83,6 +85,9 @@ PauseUnit 使用独立 token，保留已有指令与前摇；穿刺抬升按 fix
 ```sh
 python3 -B games/dota/tests/hero_data_e2e.py
 node games/dota/tests/hero_runtime_e2e.mjs
+python3 -B games/dota/tests/centaur_source_e2e.py
+node games/dota/tests/centaur_match_e2e.mjs .local/dota/assets/combat.json
+python3 -B games/dota/tests/centaur_browser.py
 node games/dota/tests/skeleton_king_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/lich_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/luna_match_e2e.mjs .local/dota/assets/combat.json

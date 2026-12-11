@@ -9,7 +9,8 @@ subprocess.run([sys.executable, '-B', str(root / 'games/dota/build/combat_data.p
 assets = root / '.local/dota/assets'
 data = json.loads((assets / 'combat.json').read_bytes())
 assert data['source']['mapSha256'] == '326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495'
-assert set(data['heroes']) == {'sven', 'sniper', 'skeletonKing', 'lich', 'luna'}
+expected = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', 'import {heroKeys} from "./games/dota/shared/hero-kits/registry.mjs";process.stdout.write(JSON.stringify(heroKeys))'], cwd=root))
+assert set(data['heroes']) == set(expected)
 assert [data['heroes'][hero]['id'] for hero in ['sven', 'sniper']] == ['H001', 'Usyl']
 for hero in data['heroes'].values():
     assert len(hero['abilities']) == 4
@@ -19,7 +20,9 @@ for hero in data['heroes'].values():
         skill = data['abilities'][ident]
         assert skill['levels'] and skill['source']
         assert all(level['mana'] >= 0 and level['cooldownMs'] >= 0 for level in skill['levels'])
-assert len(data['abilities']) == 20
+canonical = {ident for hero in data['heroes'].values() for ident in hero['abilities']}
+assert canonical <= data['abilities'].keys()
+assert len(data['abilities']) >= len(canonical)
 assert data['attributeBonus']['id'] == 'Aamk'
 assert data['attributeBonus']['levels'] == 10
 assert data['attributeBonus']['bonus'] == 2

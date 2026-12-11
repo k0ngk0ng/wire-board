@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 21,
+  "manualKits": 22,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-28",
+    "ruleVersion": "6.83d-match-29",
     "heroes": [
       "sven",
       "sniper",
@@ -49,9 +49,10 @@
       "dazzle",
       "warlock",
       "witchDoctor",
-      "omniknight"
+      "omniknight",
+      "centaur"
     ],
-    "sourceCombatSha256": "ad5b6a4a0deae0d955747602fab78f40dba6040c02b65f4d30ce0b0d280d4467",
+    "sourceCombatSha256": "3967cdac91724b4abffbdf21f72a0c87e53b9277ddd3a2dd3161f6efe49e7aaa",
     "playerTeams": [
       0,
       0,
@@ -741,6 +742,30 @@
       "path": ".local/dota/validation/ability-commands/browser/result.json",
       "passed": true,
       "available": true
+    },
+    "centaur": {
+      "path": ".local/dota/validation/centaur/match.json",
+      "sha256": "445f1cf3988643ba169d3b66ef8d2287082cf680759bcf3bb85b864aa776a470",
+      "passed": true,
+      "available": true
+    },
+    "centaurSource": {
+      "path": ".local/dota/validation/centaur/source.json",
+      "sha256": "8ddd14d8eddab46e2fc46e1a37b033c7d5306eaefe21241ac81b5bcde7db8a06",
+      "passed": true,
+      "available": true
+    },
+    "centaurBrowser": {
+      "path": ".local/dota/validation/centaur/browser/result.json",
+      "sha256": "73b26f1b5ab919d1fd2d4fec8a37a2aa2a31f04bb983781fad4f21a89be303d5",
+      "passed": true,
+      "available": true
+    },
+    "centaurFullMatch": {
+      "path": ".local/dota/validation/match/centaur/victory.json",
+      "sha256": "fec1afe148d2350edfc99630356a48c299dacacdb21714b752dc0dc07fe77aef",
+      "passed": true,
+      "available": true
     }
   },
   "nativeCounter": {
@@ -1092,7 +1117,7 @@
     },
     {
       "id": "H000",
-      "key": "H000",
+      "key": "centaur",
       "name": "Centaur Warchief",
       "abilities": [
         "A00S",
@@ -1100,7 +1125,7 @@
         "A00V",
         "A2O6"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
