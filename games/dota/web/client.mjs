@@ -244,13 +244,13 @@ async function start() {
           if (event.kind === "level" && event.source === own()?.id)
             notify("英雄升级 · 可学习技能 (O)");
           if (event.kind === "respawn" && event.source === own()?.id) focus();
-          if(event.kind==="miss"&&authority.units.get(event.source)&&authority.visibleTo(Math.max(0,stream.actor),authority.units.get(event.source)))misses.event(event,authority);
-          if(event.kind==="skillText"&&authority.units.get(event.target)&&authority.visibleTo(Math.max(0,stream.actor),authority.units.get(event.target)))misses.event(event,authority);
+          if(event.kind==="miss"&&authority.units.get(event.source)&&authority.visibleTo(authority.teamOf(Math.max(0,stream.actor))??0,authority.units.get(event.source)))misses.event(event,authority);
+          if(event.kind==="skillText"&&authority.units.get(event.target)&&authority.visibleTo(authority.teamOf(Math.max(0,stream.actor))??0,authority.units.get(event.target)))misses.event(event,authority);
           if(event.kind==="interfaceError")misses.event(event,authority);
           if(event.floatingText)misses.event(event,authority);
           seenEvents = event.n;
         }
-      sound.sync(state,Math.max(0,stream.actor),world);
+      sound.sync(state,state.teamOf(Math.max(0,stream.actor))??0,world);
       hud.update(state, stream.actor, world.selected, menu, controls);
     },
     identity,
@@ -407,7 +407,7 @@ async function start() {
     inspectEffects: () => field.visuals.inspect(),
     inspectMisses:()=>misses.inspect(),
     inspectShadows:()=>({terrain:world.shadows.inspect(),units:world.unitShadows.inspect()}),
-    inspectVision:(x,y)=>({state:match.vision.stateAt(Math.max(0,stream.actor),Math.round(x*256),Math.round(y*256)),height:match.vision.height(Math.round(x*256),Math.round(y*256)),colors:match.data.vision.fogColors}),
+    inspectVision:(x,y)=>({state:match.vision.stateAt(match.teamOf(Math.max(0,stream.actor))??0,Math.round(x*256),Math.round(y*256)),height:match.vision.height(Math.round(x*256),Math.round(y*256)),colors:match.data.vision.fogColors}),
     inspectTerrain: (x, y) => ({
       height: world.height(x, y),
       screen: world.project({ x, y }, 0),

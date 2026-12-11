@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-23`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle 和 Warlock，Witch Doctor 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-24`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle 和 Warlock，Witch Doctor 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -56,7 +56,9 @@ PauseUnit 使用独立 token，保留已有指令与前摇；穿刺抬升按 fix
 
 资源清单已保存每个原模型的贴图、附加模型和全部原 SND 声音依赖，以及各已接入英雄的资源根。两次完整提取与真实打包已验证索引、素材摘要和输出清单稳定；修正了原提取中集合顺序导致的清单变动。这一步尚未启用按本局英雄裁剪下载，当前加载器仍准备完整清单。
 
-生产包继续按内容复用。十二英雄试玩的完整冷包为 32 个、45,718,626 字节；本次复用 30 个发布对象，只新增 5 个对象、5,608,041 字节。普通操作不超过 20 字节；实际试玩鼠标行走和触屏行走均无游玩中资源下载，热刷新不重新下载资源包。平台 PC、手机横竖屏及 Pad 核心操作有独立记录。全部英雄资源按本局选择分组、原版 5 对 5 席位、编队与多单位技能控制以及各端自然整局仍未完成。
+生产包继续按内容复用。十二英雄试玩的完整冷包为 32 个、45,718,626 字节；本次复用 30 个发布对象，只新增 5 个对象、5,608,041 字节。普通操作不超过 20 字节；实际试玩鼠标行走和触屏行走均无游玩中资源下载，热刷新不重新下载资源包。平台 PC、手机横竖屏及 Pad 核心操作有独立记录。全部英雄资源按本局选择分组、编队与多单位技能控制以及各端自然整局仍未完成。
+
+平台已接入二至十个席位，保留两种原阵营，每方最多五人。席位与单位阵营、原玩家颜色分别保存，输入／召唤物控制按席位鉴权，电脑目标与撤退、共享视野、界面和声音按阵营处理。十人真实平台房间验证两名真人与八个电脑、加载门槛、第五席位归属、重连及托管切换；浏览器另验证席位 4／9 的 PC、手机与 Pad 行走、停止和恢复。十英雄完整加速比赛在 2273.2 秒摧毁遗迹、600 帧双端重演一致并重开；这项加速测试与各端自然完整比赛分别登记。
 
 召唤物保存原定义、主人席位和英雄、独立指令与定时寿命。原六种蛇棒采用实际物理攻击和三圈溅射，非英雄按原回复数值恢复生命。独立移动／攻击为 20 字节，停止／原地不动为 16 字节；主人死亡和受控不阻止合法微操。PC、手机横屏及 Pad 已通过真实输入验证，仍需扩展编队、巡逻、背包和召唤物技能。
 
@@ -117,6 +119,9 @@ python3 -B games/dota/tests/shadow_shaman_browser.py
 python3 -B games/dota/tests/juggernaut_browser.py
 python3 -B games/dota/tests/dazzle_browser.py
 python3 -B games/dota/tests/warlock_browser.py
+node games/dota/tests/team_seats_e2e.mjs
+python3 -B games/dota/tests/team_seats_browser.py
+node games/dota/tests/team_match_victory.mjs
 python3 -B games/dota/tests/warlock_source_e2e.py
 node games/dota/tests/warlock_match_e2e.mjs .local/dota/assets/combat.json
 python3 -B games/dota/tests/native_warstomp_source_e2e.py
@@ -141,4 +146,4 @@ node games/dota/tests/match_victory.mjs lich
 node games/dota/tests/match_victory.mjs luna
 ```
 
-逐英雄状态、来源摘要和验收产物索引见 [hero-progress.json](hero-progress.json)。原版队伍结构、召唤物编队与技能、动态技能、隐身与反隐、自动施法、剩余英雄以及跨设备自然完整比赛均属于仍在推进的目标。
+逐英雄状态、来源摘要和验收产物索引见 [hero-progress.json](hero-progress.json)。召唤物编队与技能、动态技能、隐身与反隐、自动施法、剩余英雄以及跨设备自然完整比赛均属于仍在推进的目标。

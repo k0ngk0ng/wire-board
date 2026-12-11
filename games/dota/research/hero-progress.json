@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-23",
+    "ruleVersion": "6.83d-match-24",
     "heroes": [
       "sven",
       "sniper",
@@ -49,7 +49,19 @@
       "dazzle",
       "warlock"
     ],
-    "sourceCombatSha256": "93c372cd84cd92204ce6f420fd606709cca04730cb95aa750de69df31019038d"
+    "sourceCombatSha256": "93c372cd84cd92204ce6f420fd606709cca04730cb95aa750de69df31019038d",
+    "playerTeams": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -141,8 +153,8 @@
       "available": true
     },
     "lint": {
-      "path": ".local/dota/validation/warlock/parent-lint-final.log",
-      "sha256": "7dc097cd72e0140698fb1bb0a7de9c327ed7bf2c1f960f40f922401cd51ecfc0",
+      "path": ".local/dota/validation/team-seats/lint-final.log",
+      "sha256": "b6ca6af2363d9908b1d611596845fccacae58b227e9d9105530bd616693ffea9",
       "passed": true,
       "available": true
     },
@@ -244,7 +256,7 @@
     },
     "platformDesktop": {
       "path": ".local/dota/validation/platform/browser/result.json",
-      "sha256": "ddd215cbae377cfe6a99239188716b991a68d817ff866a3dab40c7b5762d893b",
+      "sha256": "21654f05c5973cf39dcb9f013b579742dfbaad2b741d8633603aae01e89e5866",
       "passed": true,
       "available": true
     },
@@ -372,7 +384,7 @@
     },
     "lionBrowser": {
       "path": ".local/dota/validation/lion/browser/result.json",
-      "sha256": "f9364ef90f2a01679c453b3bd3d2f2fed7807a2a474c2fa90fc1b78e94503b07",
+      "sha256": "2f52932c0502b16164ce05ce18b251ad2ee91e19d91ec97c199d44afcbc18102",
       "passed": true,
       "available": true
     },
@@ -450,7 +462,7 @@
     },
     "juggernautBrowser": {
       "path": ".local/dota/validation/juggernaut/browser/result.json",
-      "sha256": "a3649d773f777441f7822d2cceb8cb758175981a0699415368b5a668c452aacf",
+      "sha256": "840b90651fef2a801571ff26878c12c77fd43b6d4f2b7ba8a7a087d3d5c008f7",
       "passed": true,
       "available": true
     },
@@ -591,6 +603,42 @@
       "sha256": "c6a71387fdd03ff62c092680283c5ba06bd927f4a63519a79c26393e69a31419",
       "passed": true,
       "available": true
+    },
+    "teamSeatsEngine": {
+      "path": ".local/dota/validation/team-seats/engine.json",
+      "sha256": "9a91cb57a549a835302b8c696b0afa9441c1d8959d2107e9ed2b44ecfc1c1a75",
+      "passed": true,
+      "available": true
+    },
+    "teamSeatsModule": {
+      "path": ".local/dota/validation/team-seats/module.json",
+      "sha256": "2a7e1d2a6286ad1f730c7473d16bf6474fa49704438cd87f1caa777f56a8bdd7",
+      "passed": true,
+      "available": true
+    },
+    "teamSeatsHttp": {
+      "path": ".local/dota/validation/team-seats/http/result.json",
+      "sha256": "6fd6d7f61532450566aab8e01b46424ac215bee2dfe2e2e6d59fad117a44bb3f",
+      "passed": true,
+      "available": true
+    },
+    "teamSeatsBrowser": {
+      "path": ".local/dota/validation/team-seats/browser/result.json",
+      "sha256": "8a04f926e8f6b058a07aa6d24c756cd819092b2e9a7b0a5888e828069f4a1da8",
+      "passed": true,
+      "available": true
+    },
+    "teamSeatsFullMatch": {
+      "path": ".local/dota/validation/team-seats/full-match/victory.json",
+      "sha256": "c98074013189cbfefaa20eba944bc58b548d3bfeeb56d3dd0512e92f0004995f",
+      "passed": true,
+      "available": true
+    },
+    "teamSeatsRegression": {
+      "path": ".local/dota/validation/team-seats/regression/result.json",
+      "sha256": "ba3522f54e8a3ead6ec9015f53ba8c006628c16b62cbf97d59743bf0a1b3fc2e",
+      "passed": true,
+      "available": true
     }
   },
   "nativeCounter": {
@@ -609,7 +657,7 @@
   "remaining": [
     "All 112 complete skill kits and original visual/audio acceptance",
     "Autocast, summons, illusions, full spell-shield/immunity/item interactions",
-    "Original 5-versus-5 team/seat structure and unit control",
+    "Multi-selection, groups, patrol, summoned-unit native abilities and inventories",
     "Roster-scoped resource preparation and bounded preload cost",
     "Native runtime calibration of PRD, bouncing, collision, clocks and resurrection death events",
     "Natural full-match acceptance across desktop, phone and tablet"

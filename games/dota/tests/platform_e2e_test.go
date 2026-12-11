@@ -126,6 +126,17 @@ func TestPlatformAuthenticatedLifecycle(t *testing.T) {
 	}
 	a.operation(t, "pick", 1, 0, map[string]any{"actor": 1}, 200)
 	b.operation(t, "pick", 1, 1, nil, 200)
+	selectionDeadline := time.Now().Add(10 * time.Second)
+	for {
+		selected := a.snapshot(t)["state"].(map[string]any)
+		if selected["phase"] == "playing" {
+			break
+		}
+		if time.Now().After(selectionDeadline) {
+			t.Fatal("accepted hero choices did not reach the playing phase")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 	a.operation(t, "stop", 1, 0, nil, 400, 409)
 	sequenceBytes, err := json.Marshal(a.snapshot(t)["state"].(map[string]any)["sequences"])
 	if err != nil {

@@ -60,7 +60,7 @@ export function computerOrder(match, actor) {
     hero.order?.type === "groundCast"
   )
     return null;
-  const home = spawn[actor];
+  const home = spawn[hero.team];
   if (hero.hp * 5 < hero.maxHp) {
     if (hero.order?.type === "move" && hero.order.x === home[0]) return null;
     return op("move", { x: home[0], y: home[1] });
@@ -73,7 +73,7 @@ export function computerOrder(match, actor) {
     return null;
   const enemies = match
     .enemies(hero, 1250)
-    .filter((u) => !match.protected(u) && match.visibleTo(actor, u));
+    .filter((u) => !match.protected(u) && match.visibleTo(hero.team, u));
   enemies.sort((a, b) => distance(hero, a) - distance(hero, b) || a.id - b.id);
   const target =
     enemies.find((u) => u.kind === "hero") ??
@@ -86,17 +86,17 @@ export function computerOrder(match, actor) {
       return null;
     return op("attack", { target: target.id });
   }
-  const lane = match.data.lanes.middle[teams[actor]];
+  const lane = match.data.lanes.middle[teams[hero.team]];
   const tower = match.structures.find(
     (u) =>
       u.hp > 0 &&
-      u.team !== actor &&
+      u.team !== hero.team &&
       u.lane === "middle" &&
       u.role === "tower" &&
       !match.protected(u),
   );
   const ancient = match.structures.find(
-    (u) => u.team !== actor && u.role === "ancient",
+    (u) => u.team !== hero.team && u.role === "ancient",
   );
   const goal = tower ?? ancient;
   const objective = goal

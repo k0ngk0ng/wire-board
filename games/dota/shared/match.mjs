@@ -33,7 +33,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-23";
+export const ruleVersion = "6.83d-match-24";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -59,11 +59,17 @@ const teamIndex = (name) => teams.indexOf(name);
 const bounded = (v, min, max) =>
   Number.isSafeInteger(v) && v >= min && v <= max;
 
+function playerLayout(values){
+  if(!Array.isArray(values)||values.length<2||values.length>10||values.some(value=>!bounded(value,0,1))||![0,1].every(team=>{const count=values.filter(value=>value===team).length;return count>=1&&count<=5;}))throw Error("DotA seat layout requires two factions and at most five seats in each team");
+  return [...values];
+}
+
 export class DotaMatch {
-  constructor(grid, data, mode = "solo") {
+  constructor(grid, data, mode = "solo",options={}) {
     this.grid = grid;
     this.data = {...data,items:Object.fromEntries(Object.entries(data.itemCatalog).map(([k,v])=>[k,{...v,cost:v.nativeCost}])),shops:data.shopCatalog.map(s=>({...s,stock:s.offers.map(o=>o.itemId)}))};
     this.mode = mode;
+    this.playerTeams=playerLayout(Object.hasOwn(options,"playerTeams")?options.playerTeams:[0,1]);
     this.buildings = [
       ...data.structures,
       ...data.fountains.map((f) => ({ ...f, role: "fountain" })),
@@ -90,7 +96,7 @@ export class DotaMatch {
     this.phase = "picking";
     this.winner = -1;
     this.round = (this.round ?? 0) + 1;
-    this.sequences = [0, 0];
+    this.sequences = this.playerTeams.map(()=>0);
     this.pending = [];
     this.itemRules=new ItemRules(this.data);
     this.neutrals=new NeutralCamps(this.data,{random:(a,b)=>this.random(a,b)});
@@ -98,7 +104,7 @@ export class DotaMatch {
     this.seed = 683 + this.round;
     this.units = new Map();
     this.structures = [];
-    this.players = [null, null];
+    this.players = this.playerTeams.map(()=>null);
     this.wave = 0;
     this.nextId = 1000;
     this.effects = [];
@@ -138,6 +144,8 @@ export class DotaMatch {
     return this.players[actor];
   }
 
+  teamOf(actor){return this.playerTeams[actor];}
+
   emit(kind, fields = {}) {
     this.events.push({ n: ++this.eventId, frame: this.frame, kind, ...fields });
     if (this.events.length > 96) this.events.shift();
@@ -151,7 +159,7 @@ export class DotaMatch {
   apply(op) {
     if (
       !commands.has(op.type) ||
-      !bounded(op.actor, 0, 1) ||
+      !bounded(op.actor, 0, this.playerTeams.length-1) ||
       op.sequence !== this.sequences[op.actor] + 1 ||
       !bounded(op.frame, this.frame + 1, this.frame + 120)
     )
@@ -247,16 +255,19 @@ export class DotaMatch {
 
   pick(actor, index) {
     if (
+      !bounded(actor,0,this.playerTeams.length-1)||
       this.phase !== "picking" ||
       this.hero(actor) ||
       !this.data.heroes[heroes[index]] ||
       !heroKit(heroes[index]) ||
-      this.hero(1 - actor)?.key === heroes[index]
+      this.players.some(hero=>hero?.key===heroes[index])
     )
       return false;
     const key = heroes[index];
-    const unit = baseUnit(actor + 1, "hero", actor, key, spawn[actor], 0);
+    const unit = baseUnit(actor + 1, "hero", this.teamOf(actor), key, spawn[this.teamOf(actor)], 0);
     Object.assign(unit, {
+      actor,
+      playerColor:(this.teamOf(actor)===0?1:7)+this.playerTeams.slice(0,actor).filter(team=>team===this.teamOf(actor)).length,
       properName:this.data.heroes[key].properNames?.length?this.data.heroes[key].properNames[this.random(0,this.data.heroes[key].properNames.length-1)]:this.data.heroes[key].properName,
       gold: 4375,
       xp: 0,
@@ -624,7 +635,7 @@ export class DotaMatch {
 
   visibleTo(team, target) {
     if (target.team === team) return true;
-    const sniper = this.hero(team);
+    const sniper = this.players.find(hero=>hero?.team===team&&hero.key==="sniper");
     if (
       sniper?.key === "sniper" &&
       sniper.action === "spell" &&
@@ -1164,6 +1175,7 @@ export class DotaMatch {
 
   checkpoint() {
     const state = {
+      playerTeams:this.playerTeams,
       frame: this.frame,
       started: this.started,
       phase: this.phase,
@@ -1186,18 +1198,21 @@ export class DotaMatch {
   }
 
   restore(checkpoint) {
-    this.unitBodies.invalidate();
     const state = structuredClone(checkpoint);
-    const units = state.units;
+    const layout=playerLayout(state.playerTeams??[0,1]);
+    if(!Array.isArray(state.sequences)||state.sequences.length!==layout.length)throw Error("DotA checkpoint seat sequences do not match faction layout");
+    const units=state.units,unitMap=new Map(units.map(unit=>[unit.id,unit])),players=layout.map((team,actor)=>{const hero=unitMap.get(actor+1);if(!hero||hero.kind!=="hero")return null;if(hero.actor!==undefined&&hero.actor!==actor)throw Error("DotA checkpoint hero actor does not match its seat");hero.actor=actor;return hero;});
+    this.unitBodies.invalidate();
     delete state.units;
     Object.assign(this, state);
+    this.playerTeams=layout;
     this.corpses=state.corpses??[];
-    this.units = new Map(units.map((u) => [u.id, u]));
+    this.units = unitMap;
     this.itemRules.restore(state.itemState);this.neutrals.restore(state.neutralState);
     this.destructibles.restore(this.destroyedTrees??[]);
     this.vision.restore(state.visionState);
     this.structures = units.filter((u) => u.kind === "structure");
-    this.players = [this.units.get(1) ?? null, this.units.get(2) ?? null];
+    this.players = players;
     this.events = [];
   }
 
@@ -1219,6 +1234,7 @@ export class DotaMatch {
       ["move", "attackMove", "attack", "cast", "groundCast", "hold"].indexOf(
         value,
       );
+    includeState(this.playerTeams);
     for (const value of [
       this.frame,
       this.started,
@@ -1277,7 +1293,7 @@ export class DotaMatch {
       ])
         include(value ?? 0);
       for(const letter of unit.stunBuff??"")include(letter.charCodeAt(0));
-      includeState([unit.kind,unit.key,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration]);
+      includeState([unit.kind,unit.key,unit.team,unit.actor,unit.playerColor,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration]);
       if(unit.kind==="summoned")includeState([unit.definition,unit.ownerActor,unit.ownerHeroId,unit.owner,unit.ability,unit.controllable,unit.expires,unit.bornAt,unit.diedAt,unit.removeAt]);
       include(unit.route.length - unit.cursor);
       for (let i = unit.cursor; i < unit.route.length; i++) {

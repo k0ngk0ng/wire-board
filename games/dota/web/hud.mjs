@@ -161,8 +161,8 @@ export class DotaHUD {
   }
 
   update(match, actor, object, menu, controls) {
-    const side = Math.max(0, actor);
-    const hero = match.hero(side);
+    const side = match.teamOf(Math.max(0, actor))??0;
+    const hero = match.hero(Math.max(0, actor));
     const unit = object?.battleId === undefined ? object?.unit : match.units.get(object.battleId);
     const own = actor >= 0 && Boolean(hero && unit?.id === hero.id);
     const owned=actor>=0&&unit?.kind==="summoned"&&unit.controllable&&unit.ownerActor===actor;
@@ -171,7 +171,7 @@ export class DotaHUD {
     const clock =
       match.phase === "picking"
         ? hero
-          ? "等待对手选人"
+          ? "等待其他玩家选人"
           : ""
         : Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
     if (this.clock !== clock) {

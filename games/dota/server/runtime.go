@@ -18,16 +18,17 @@ type ruleRuntime struct {
 }
 
 type ruleResult struct {
-	State     json.RawMessage   `json:"state"`
-	Frame     int               `json:"frame"`
-	Phase     string            `json:"phase"`
-	Winner    int               `json:"winner"`
-	Round     int               `json:"round"`
-	Sequences []int             `json:"sequences"`
-	Checksum  string            `json:"checksum"`
-	Operation *Operation        `json:"operation"`
-	Players   []json.RawMessage `json:"players"`
-	Events    []json.RawMessage `json:"events"`
+	State       json.RawMessage   `json:"state"`
+	Frame       int               `json:"frame"`
+	Phase       string            `json:"phase"`
+	Winner      int               `json:"winner"`
+	Round       int               `json:"round"`
+	Sequences   []int             `json:"sequences"`
+	Checksum    string            `json:"checksum"`
+	Operation   *Operation        `json:"operation"`
+	Players     []json.RawMessage `json:"players"`
+	PlayerTeams []int             `json:"playerTeams"`
+	Events      []json.RawMessage `json:"events"`
 }
 
 var runtimePool sync.Pool

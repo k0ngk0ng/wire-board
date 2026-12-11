@@ -1,5 +1,6 @@
 import { DotaMatch,ruleVersion } from "./match.mjs";
 import { computerOrder } from "./opponent.mjs";
+import {heroes}from "./combat-rules.mjs";
 
 let ruleData,grid,instance;
 export function initialize(data,pathing) {
@@ -9,7 +10,7 @@ export function initialize(data,pathing) {
 }
 export function run(kind,snapshot,argument) {
   const args=JSON.parse(argument||"{}");
-  if(kind==="start"){instance=new DotaMatch(grid,ruleData,"duel");}
+  if(kind==="start"){instance=new DotaMatch(grid,ruleData,"duel",args.playerTeams?{playerTeams:args.playerTeams}:{});}
   else instance.restore(JSON.parse(snapshot));
   let op=null;
   if(kind==="input"){
@@ -20,10 +21,10 @@ export function run(kind,snapshot,argument) {
   if(kind==="bot"){
     if(instance.pending.some(op=>op.actor===args.actor))return JSON.stringify({operation:null});
     if(!instance.hero(args.actor)&&instance.phase==="picking"){
-      const other=instance.hero(1-args.actor);
-      if(!other&&args.automated?.some(value=>!value))return JSON.stringify({operation:null});
-      op={type:"pick",arg:other?other.key==="sven"?1:0:args.actor%2,actor:args.actor};
+      if(args.automated?.some((value,actor)=>!value&&!instance.hero(actor)))return JSON.stringify({operation:null});
+      const used=new Set([...instance.players.filter(Boolean).map(hero=>hero.key),...instance.pending.filter(input=>input.type==="pick").map(input=>heroes[input.arg])]),index=heroes.findIndex(key=>ruleData.heroes[key]&&!used.has(key));
+      if(index>=0)op={type:"pick",arg:index,actor:args.actor};
     }else op=computerOrder(instance,args.actor);
   }
-  return JSON.stringify({state:instance.checkpoint(),frame:instance.frame,phase:instance.phase,winner:instance.winner,round:instance.round,sequences:instance.sequences,checksum:instance.checksum(),operation:op,players:instance.players.map((p)=>p&&({key:p.key,level:p.level,kills:p.kills,deaths:p.deaths,lastHits:p.lastHits})),events:instance.events});
+  return JSON.stringify({state:instance.checkpoint(),playerTeams:instance.playerTeams,frame:instance.frame,phase:instance.phase,winner:instance.winner,round:instance.round,sequences:instance.sequences,checksum:instance.checksum(),operation:op,players:instance.players.map((p)=>p&&({key:p.key,actor:p.actor,team:p.team,level:p.level,kills:p.kills,deaths:p.deaths,lastHits:p.lastHits})),events:instance.events});
 }

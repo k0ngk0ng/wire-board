@@ -43,6 +43,40 @@ type state struct {
 	Revision   int         `json:"revision"`
 }
 
+type options struct {
+	PlayerTeams []int `json:"playerTeams"`
+}
+
+func teamOptions(players int, raw json.RawMessage) (options, error) {
+	var result options
+	if players < 2 || players > 10 {
+		return result, errors.New("DotA 需要二至十个席位")
+	}
+	if len(raw) > 0 && json.Unmarshal(raw, &result) != nil {
+		return result, errors.New("无效的 DotA 阵营设置")
+	}
+	if result.PlayerTeams == nil {
+		result.PlayerTeams = make([]int, players)
+		for actor := (players + 1) / 2; actor < players; actor++ {
+			result.PlayerTeams[actor] = 1
+		}
+	}
+	if len(result.PlayerTeams) != players {
+		return result, errors.New("DotA 阵营与席位数量不一致")
+	}
+	counts := [2]int{}
+	for _, team := range result.PlayerTeams {
+		if team < 0 || team > 1 {
+			return result, errors.New("无效的 DotA 阵营")
+		}
+		counts[team]++
+	}
+	if counts[0] < 1 || counts[1] < 1 || counts[0] > 5 || counts[1] > 5 {
+		return result, errors.New("DotA 双方各需一至五个席位")
+	}
+	return result, nil
+}
+
 func NewModule() (gameapi.Module, error) {
 	if _, e := newRuntime(); e != nil {
 		return gameapi.Module{}, e
@@ -51,14 +85,24 @@ func NewModule() (gameapi.Module, error) {
 }
 
 func Module() gameapi.Module {
-	return gameapi.Module{ID: "dota", Name: "DotA", MinPlayers: 2, MaxPlayers: 2, Realtime: true, Configure: configure, Start: start, Apply: apply, View: view, StreamView: streamView, SyncSnapshot: snapshot, BotAction: bot, Reclaim: reclaim, Restore: restore, OnTimer: timer, AcceptStale: acceptStale}
+	return gameapi.Module{ID: "dota", Name: "DotA", MinPlayers: 2, MaxPlayers: 10, Realtime: true, Configure: configure, Start: start, Apply: apply, View: view, StreamView: streamView, SyncSnapshot: snapshot, BotAction: bot, Reclaim: reclaim, Restore: restore, OnTimer: timer, AcceptStale: acceptStale}
 }
 
 func configure(players int, raw json.RawMessage) (json.RawMessage, error) {
-	if players != 2 {
-		return nil, errors.New("DotA 对战需要两个席位")
+	configuration, err := teamOptions(players, raw)
+	if err != nil {
+		return nil, err
 	}
-	return json.RawMessage("{}"), nil
+	var supplied options
+	if len(raw) > 0 {
+		if err = json.Unmarshal(raw, &supplied); err != nil {
+			return nil, err
+		}
+	}
+	if supplied.PlayerTeams == nil {
+		return json.RawMessage("{}"), nil
+	}
+	return json.Marshal(configuration)
 }
 
 func decode(match gameapi.Match) (state, error) {
@@ -72,12 +116,41 @@ func envelope(s state, computer bool) (gameapi.Match, error) {
 	if e != nil {
 		return gameapi.Match{}, e
 	}
-	m := gameapi.Match{Schema: 1, Data: raw, Actors: []int{0, 1}, Attention: []int{}, HasComputerPlayers: computer, SystemDeadline: s.Started + int64(s.Data.Frame+1)*50, CheckpointKey: fmt.Sprintf("%s:%d:%s", s.Epoch, s.Data.Round, s.Data.Phase)}
+	configuration := options{PlayerTeams: s.Data.PlayerTeams}
+	if configuration.PlayerTeams == nil {
+		if err := json.Unmarshal(s.Data.State, &configuration); err != nil {
+			return gameapi.Match{}, err
+		}
+	}
+	encoded, _ := json.Marshal(configuration)
+	configuration, e = teamOptions(len(s.Data.Sequences), encoded)
+	if e != nil {
+		return gameapi.Match{}, e
+	}
+	actors := make([]int, len(configuration.PlayerTeams))
+	for actor := range actors {
+		actors[actor] = actor
+	}
+	m := gameapi.Match{Schema: 1, Data: raw, Actors: actors, Attention: []int{}, HasComputerPlayers: computer, SystemDeadline: s.Started + int64(s.Data.Frame+1)*50, CheckpointKey: fmt.Sprintf("%s:%d:%s", s.Epoch, s.Data.Round, s.Data.Phase)}
 	m.PrivateSystemDeadline = true
 	if s.Data.Phase == "ended" {
-		ranks := []int{2, 2}
-		ranks[s.Data.Winner] = 1
-		m.Result = &gameapi.Result{Ranks: ranks, Winners: []int{s.Data.Winner}, Unrated: computer}
+		if s.Data.Winner < 0 || s.Data.Winner > 1 {
+			return gameapi.Match{}, errors.New("无效的 DotA 获胜阵营")
+		}
+		winners := []int{}
+		for actor, team := range configuration.PlayerTeams {
+			if team == s.Data.Winner {
+				winners = append(winners, actor)
+			}
+		}
+		ranks := make([]int, len(actors))
+		for actor, team := range configuration.PlayerTeams {
+			ranks[actor] = len(winners) + 1
+			if team == s.Data.Winner {
+				ranks[actor] = 1
+			}
+		}
+		m.Result = &gameapi.Result{Ranks: ranks, Winners: winners, Unrated: computer, Team: len(actors) > 2}
 		m.Actors = nil
 		m.SystemDeadline = 0
 	}
@@ -85,14 +158,15 @@ func envelope(s state, computer bool) (gameapi.Match, error) {
 }
 
 func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
-	if _, e := configure(ctx.Players, raw); e != nil {
+	configuration, e := teamOptions(ctx.Players, raw)
+	if e != nil {
 		return gameapi.Match{}, e
 	}
 	id := make([]byte, 16)
 	if _, e := rand.Read(id); e != nil {
 		return gameapi.Match{}, e
 	}
-	data, e := executeRules("start", nil, map[string]any{})
+	data, e := executeRules("start", nil, configuration)
 	if e != nil {
 		return gameapi.Match{}, e
 	}
@@ -102,7 +176,7 @@ func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
 
 func validate(ctx gameapi.Context, s state, raw json.RawMessage) (input, error) {
 	var in input
-	if len(raw) > 256 || json.Unmarshal(raw, &in) != nil || in.Type != "operation" || in.Epoch != s.Epoch || ctx.Actor < 0 || ctx.Actor > 1 || in.Sequence != s.Data.Sequences[ctx.Actor]+1 || in.Command == "restart" {
+	if len(raw) > 256 || json.Unmarshal(raw, &in) != nil || in.Type != "operation" || in.Epoch != s.Epoch || ctx.Actor < 0 || ctx.Actor >= len(s.Data.Sequences) || in.Sequence != s.Data.Sequences[ctx.Actor]+1 || in.Command == "restart" {
 		return in, errors.New("无效的 DotA 操作")
 	}
 	return in, nil

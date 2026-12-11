@@ -9,7 +9,7 @@ export function controlledUnit(match,actor,id){const unit=match.units.get(id);re
 export function spawnSummoned(match,owner,definition,xy,options={}){
  if(!owner||!definition?.id||!Number.isSafeInteger(definition.hp)||definition.hp<=0||xy.length!==2||!xy.every(Number.isFinite))throw Error("Invalid summoned unit definition");
  const unit=baseUnit(match.nextId++,"summoned",owner.team,definition.id,xy,definition.hp,definition),duration=options.durationMs??0;if(!Number.isSafeInteger(duration)||duration<0)throw Error("Summoned duration must use integer milliseconds");
- Object.assign(unit,{definition:structuredClone(definition),ownerActor:owner.ownerActor??owner.actor??owner.team,ownerHeroId:owner.ownerHeroId??owner.id,owner:owner.ownerHeroId??owner.id,ability:options.ability??"",controllable:options.controllable??false,expires:duration?match.frame+ticks(duration):0,bornAt:match.frame,order:{type:"hold"},idleAggro:true});
+ Object.assign(unit,{definition:structuredClone(definition),ownerActor:owner.ownerActor??owner.actor??owner.team,ownerHeroId:owner.ownerHeroId??owner.id,owner:owner.ownerHeroId??owner.id,playerColor:owner.playerColor,ability:options.ability??"",controllable:options.controllable??false,expires:duration?match.frame+ticks(duration):0,bornAt:match.frame,order:{type:"hold"},idleAggro:true});
  match.units.set(unit.id,unit);match.unitBodies?.invalidate();return unit;
 }
 

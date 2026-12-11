@@ -169,14 +169,15 @@ export class Battlefield {
   }
 
   sync(match, actor) {
+    const roleChanged=this.localActor!==actor;
     this.observer=actor<0;
     this.localActor=actor;
     const world = this.world,
-      side = Math.max(actor, 0);
+      local=Math.max(actor,0),side = match.teamOf(local)??0;
     const changed =
       this.lastFrame !== match.frame ||
       this.match !== match ||
-      this.revision !== world.cameraRevision;
+      this.revision !== world.cameraRevision||roleChanged;
     const roundChanged = this.round !== match.round;
     if (roundChanged) {
       for (const [id, obj] of this.dynamic) this.drop(id, obj);
@@ -200,7 +201,7 @@ export class Battlefield {
     this.lastFrame = match.frame;
     this.revision = world.cameraRevision;
     this.syncTrees(match);
-    if (world.hero && world.hero.unit?.key !== match.hero(side)?.key) {
+    if (world.hero && world.hero.unit?.key !== match.hero(local)?.key) {
       this.drop(world.hero.battleId, world.hero);
       world.hero = null;
       world.cameraTarget = [-7000, 6500];
@@ -233,7 +234,7 @@ export class Battlefield {
       if (!match.units.has(id)) this.drop(id, obj);
     for (const u of match.units.values()) {
       if (u.kind === "structure") continue;
-      const own = u.kind === "hero" && u.team === side;
+      const own = u.kind === "hero" && u.actor === local;
       const x = u.x / fixed,
         y = u.y / fixed;
       const near =
@@ -248,7 +249,7 @@ export class Battlefield {
       if (!obj) {
         const d = this.appearance(u),
           color =
-            u.kind === "hero" ? (u.team === 0 ? 1 : 7) : u.team === 0 ? 0 : 6;
+            u.playerColor??(u.kind === "hero" ? (u.team === 0 ? 1 : 7) : u.team === 0 ? 0 : 6);
         const instance = this.take(d.model, color);
         if (!instance) continue;
         instance.alternate=d.animationProperties?.includes("alternate")??false;
