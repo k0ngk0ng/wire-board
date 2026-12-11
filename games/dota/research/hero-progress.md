@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-20`，另接入 Ursa、Crystal Maiden、Lion 和 Shadow Shaman，Juggernaut 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-21`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman 和 Juggernaut，Dazzle 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -18,13 +18,15 @@
 | Lina | 四级龙破斩／光击阵／炽魂、普通与神杖神灭斩、双手原附着点、原投射物与闪电、加速整局 | 原生 AOsh 扫掠形状、Ablo 跨等级覆盖、原生 AOcl 时序与同类抗性 |
 | Bounty Hunter | 四级投镖／忍术／疾风步、三级追踪、原代理弹跳、目标专属视野、赏金和破隐原飘字、真实 AI 与检查点 | 原生渐隐、护盾消耗、原生重生是否派发死亡事件、原始原生弹道准入 |
 | Anti-Mage | 四级法力损毁／闪烁／法术护盾、三级法力虚空，原 h06K 人物残影与透明度、独立动画倍率、原法力虚空、魔抗叠加、真实躲弹道、加速整局 | 原生瞬移和 400ms 字段相位、原生抗性排序、显示单位与视野生效时刻 |
-| Phantom Assassin | 四级飞行匕首、友敌闪烁突袭、四次攻击前摇计数、800ms 模糊切换、原 63 透明度和敌方小地图隐藏、三级恩赐解脱、原模型和暴击飘字、加速整局 | 原伤害矩阵、视野生效相位、原技能准入及暴击／闪避／幻象／死亡排序 |
+| Phantom Assassin | 四级飞行匕首、友敌闪烁突袭、四次攻击前摇计数、800ms 模糊切换、原 63 透明度和敌方小地图隐藏、三级恩赐解脱、原模型和匕首暴击飘字、加速整局 | 原伤害矩阵、视野生效相位、原技能准入及暴击／闪避／幻象／死亡排序 |
 | Ursa | 四级震撼大地／超强力量／怒意狂击、三级激怒，400% 攻速、攻击前摇次数、独立九位攻击加成、原双手特效与加速整局 | 原生攻速上限、首次怒意狂击与伤害捕获顺序、310ms 重置与攻击前摇相位 |
 | Crystal Maiden | 四级冰霜新星／冰封禁制／辉煌光环，三级普通与神杖极寒领域、全球回蓝、独立定身与 DOT、持续施法打断、原模型和循环音效、加速整局 | 原生持续施法同帧结束顺序、净化和免疫准入、原空间音效衰减 |
 
 | Lion | 四级离散穿刺／抬升／落地眩晕、原鸡变形与还原、引导吸蓝和循环声、普通／神杖十六目标死亡一指、原模型顶点色、加速整局 | 原生吸蓝溢出和 tick、变形被动压制／移动加成、PauseUnit 事件顺序、原生链选取和伤害矩阵 |
 
 | Shadow Shaman | 四级叉状闪电／原鸡妖术／枷锁，三级普通与神杖十根蛇棒、物理弹道和溅射、原出生／死亡模型、独立操控及加速整局 | 原生 ANfl 锥形与目标顺序、枷锁 tick／断链／原护盾、AOwd 零召唤数分支、原生出生和尸体移除相位 |
+
+| Juggernaut | 四级剑刃风暴／真实可移动治疗守卫／剑舞，三级普通与神杖无敌斩、原 Spin 循环、原治疗和刀光轨迹、插入普攻、加速整局 | 原 AOww 普攻／法球例外、原生同帧伤害顺序、治疗光环刷新与叠加、零计时器／跳跃／无敌相位、原暴击动画与飘字 |
 
 英雄测试经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。基础定义验证另覆盖 112 名英雄的原武器类型，区分近战的未使用声明速度与真正飞行攻击。
 
@@ -54,6 +56,8 @@ PauseUnit 使用独立 token，保留已有指令与前摇；穿刺抬升按 fix
 
 原 Ward 分类与机械、魔免分开。治疗守卫保留 HP5、移动速度 450 和 A04R／A058，不补造 ACmi；21 个定向技能、点范围伤害及闪电弹跳已按原目标字段排除不适用的 Ward。标准 `magic` 入伤对原 RKI4252、ACmi 和明确免疫状态归零，物理与纯粹伤害仍走各自规则；这不证明完整原攻击类型／伤害类型矩阵。更新后 Sven／Sniper 的加速整局在 2704.6 秒摧毁遗迹并重开。
 
+剑刃风暴按已绑定原 TriggerEvaluate 指令修正为手动条件 0，加计时器条件 1..19 共二十跳，条件 20 在 5000ms 清理且不再伤害；原计时器调度与死亡交错仍单独待核对。原 266ms Spin 动画循环播放，原模型序列元数据仅保留运行所需数组，不重复下发无关原表。无敌斩原 Phoenix_Missile_mini 使用带状轨迹，浏览器验证分别核对原刀光 995 像素、原治疗光环及身体动画；实际数值和截图保存在验收目录。更新后的剑圣整局在 3033.5 秒结束并重开，属于加速验证。
+
 ## 复跑入口
 
 ```sh
@@ -73,6 +77,7 @@ node games/dota/tests/ursa_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/crystal_maiden_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/lion_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/shadow_shaman_match_e2e.mjs .local/dota/assets/combat.json
+node games/dota/tests/juggernaut_match_e2e.mjs .local/dota/assets/combat.json
 node games/dota/tests/summoned_units_e2e.mjs
 node games/dota/tests/crowd_recovery_e2e.mjs
 node games/dota/tests/native_critical_e2e.mjs
@@ -99,6 +104,7 @@ python3 -B games/dota/tests/ursa_browser.py
 python3 -B games/dota/tests/crystal_maiden_browser.py
 python3 -B games/dota/tests/lion_browser.py
 python3 -B games/dota/tests/shadow_shaman_browser.py
+python3 -B games/dota/tests/juggernaut_browser.py
 python3 -B games/dota/tests/summoned_units_browser.py
 python3 -B games/dota/tests/sound_loop_browser.py
 python3 -B games/dota/tests/sound_loop_source_e2e.py

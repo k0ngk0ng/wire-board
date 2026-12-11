@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 16,
+  "manualKits": 17,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-20",
+    "ruleVersion": "6.83d-match-21",
     "heroes": [
       "sven",
       "sniper",
@@ -44,9 +44,10 @@
       "ursa",
       "crystalMaiden",
       "lion",
-      "shadowShaman"
+      "shadowShaman",
+      "juggernaut"
     ],
-    "sourceCombatSha256": "5a8a97e8f1c1e2cc47e5d8afbc99d287ef0eb74e1de3ff7911290120585c921d"
+    "sourceCombatSha256": "1b2dba35b45c4af1eb314c68c6d5742ec4c796eb5ec680b9cfe290ef4624d9d1"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -436,6 +437,30 @@
     "nativeTargetSource": {
       "path": ".local/dota/validation/native-targets/source.json",
       "sha256": "f887e83e7b9a410bbc1b4bac0ec250f644894af0c26b5cad7b11468daa97bbb5",
+      "passed": true,
+      "available": true
+    },
+    "juggernaut": {
+      "path": ".local/dota/validation/juggernaut/match.json",
+      "sha256": "5430dc26783c7249ab9d42ff973d39af5610ca95a250178fa52572ad80bf7eb0",
+      "passed": true,
+      "available": true
+    },
+    "juggernautBrowser": {
+      "path": ".local/dota/validation/juggernaut/browser/result.json",
+      "sha256": "a3649d773f777441f7822d2cceb8cb758175981a0699415368b5a668c452aacf",
+      "passed": true,
+      "available": true
+    },
+    "juggernautFullMatch": {
+      "path": ".local/dota/validation/match/juggernaut/victory.json",
+      "sha256": "31c397940369e149457c1beebf61b6af2ea2cdf9fb1ccfd4cb075b464774a84f",
+      "passed": true,
+      "available": true
+    },
+    "heroMetadata": {
+      "path": ".local/dota/validation/hero-metadata/source.json",
+      "sha256": "0dd105fafa6332c82544347ac87b345f50ad695f51f29d0b6284fd5a65783880",
       "passed": true,
       "available": true
     }
@@ -1413,7 +1438,7 @@
     },
     {
       "id": "Nbbc",
-      "key": "Nbbc",
+      "key": "juggernaut",
       "name": "Juggernaut",
       "abilities": [
         "A05G",
@@ -1421,7 +1446,7 @@
         "A00K",
         "A0M1"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {

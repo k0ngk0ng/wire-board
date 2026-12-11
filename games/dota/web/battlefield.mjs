@@ -299,7 +299,7 @@ export class Battlefield {
       const override=u.hp>0&&u.animationOverride?.until>match.frame?u.animationOverride:u.hp>0&&birthUntil>match.frame&&(u.action==="stand"||u.bornAt===match.frame)?{begin:u.bornAt,until:birthUntil,sequence:"birth"}:null;
       const animationToken=override?override.begin+":"+override.sequence:null;
       if(override){
-        obj.instance.sequence(new RegExp("\\b"+override.sequence+"\\b","i"));obj.instance.effectOneShot=true;
+        obj.instance.sequence(new RegExp("\\b"+override.sequence+"\\b","i"));obj.instance.effectOneShot=override.loop!==true;
         if(obj.animationToken!==animationToken)obj.instance.elapsed=Math.max(0,(match.frame-override.begin)*50);
       }else{
         obj.instance.effectOneShot=false;obj.instance.sequence(animationPattern(u.action??"stand"));

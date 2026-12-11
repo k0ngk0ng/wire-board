@@ -667,7 +667,7 @@ export class BattleEffects {
           Math.round(((p.x + 1) * this.world.canvas.width) / 2),
           Math.round(((1 - p.y) * this.world.canvas.height) / 2),
         ],
-        painted: item.mesh.effectPaint >= this.world.frame - 2||this.emitters.particles.some(particle=>particle.record.state.instance===item.mesh&&particle.record.batch.painted>=this.world.frame-2),
+        painted: item.mesh.effectPaint >= this.world.frame - 2||this.emitters.particles.some(particle=>particle.record.state.instance===item.mesh&&particle.record.batch.painted>=this.world.frame-2)||[...this.emitters.states].some(state=>state.instance===item.mesh&&state.records.some(record=>record.kind==="ribbon"&&record.points.length>1&&record.batch.painted>=this.world.frame-2)),
         target:item.target,
         attachment:item.attachment,
         scale:item.mesh.scale.x,
