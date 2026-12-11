@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-30",
+    "ruleVersion": "6.83d-match-31",
     "heroes": [
       "sven",
       "sniper",
@@ -53,7 +53,7 @@
       "centaur",
       "shadowFiend"
     ],
-    "sourceCombatSha256": "11827e54f4e9cdef8aa6d1a578b31bd2f148b20de159e3bfbcacda984eb110a8",
+    "sourceCombatSha256": "18766a384cdddbc02458569ad63de08061d15cd7b68adc5b5c2c759254c34293",
     "playerTeams": [
       0,
       0,
@@ -801,6 +801,24 @@
     "shadowFiendAcceptance": {
       "path": ".local/dota/validation/shadow-fiend/acceptance.json",
       "sha256": "74cb1fd83f6757c851c043bf916ae2d8fd16b392553da3f6254cca8f48545745",
+      "passed": true,
+      "available": true
+    },
+    "attributeBonusSource": {
+      "path": ".local/dota/validation/attribute-bonus/source.json",
+      "sha256": "ee036bccc0c9617a66d04c5edcf339a0dadcc7ce4898acbe23e5aeb27a7287db",
+      "passed": true,
+      "available": true
+    },
+    "attributeBonus": {
+      "path": ".local/dota/validation/attribute-bonus/match.json",
+      "sha256": "72b56f1d2ad142ae605b6c951bfd526bf83b1c20be498c824124f12df092593c",
+      "passed": true,
+      "available": true
+    },
+    "attributeBonusBrowser": {
+      "path": ".local/dota/validation/attribute-bonus/browser/result.json",
+      "sha256": "51fffd5538c5e554dcd592fc24c51f52597b8c915c7eec6fe492a90ccc7a12fe",
       "passed": true,
       "available": true
     }

@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-30`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle、Warlock、Witch Doctor、Omniknight、Centaur 和 Shadow Fiend，Leshrac 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。23 英雄独立候选地址为 `http://172.27.0.201:43939/`，使用冻结的 rule30 服务；资源 38 包、57,823,624 字节，冷加载、键鼠／触屏、零游玩资源下载与零字节热刷新已有记录。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-31`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle、Warlock、Witch Doctor、Omniknight、Centaur 和 Shadow Fiend，Leshrac 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。23 英雄独立候选地址为 `http://172.27.0.201:43939/`，使用冻结的 rule30 服务；资源 38 包、57,823,624 字节，冷加载、键鼠／触屏、零游玩资源下载与零字节热刷新已有记录。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -39,6 +39,8 @@
 | Centaur | 四级马蹄践踏／双刃剑／反击，三级奔袭、攻击开始反伤、215 目标中心范围、自伤变换、独立友军碰撞与共享防重复标记、原图标／双脚特效和触屏、加速整局 | 原 AOws 目标枚举、负伤害准入、AEah 默认、光环叠加、零计时器与路径／死亡顺序 |
 
 | Omniknight | 四级洗礼／驱逐／退化光环，三级普通与神杖守护天使、285 纯伤与严格生命边界、350 原光环、B014 定时魔免、原 +1000 护甲和 +25 生命恢复、全图友方建筑保护、原模型像素与加速整局 | 原 Aams 模式与驱散、原生光环相位／枚举、20ms AUfa 载体同帧顺序、法术准入和各类叠加 |
+
+112 个原始英雄分别保留属性能力身份：98 个 Aamk、13 个隐藏按钮的 A0NR、Invoker 无通用属性学习；Drow 的 A0VC 虽以 Aamk 为原生基类，仍是独立英雄技能。学习面板与普通被动图标按原 BLP、格位和 Ihid 字段显示，不叠加自定义数字，原被动图标不再额外变灰。PC、手机和 Pad 的真实学习与 12 字节指令已有记录。原第六级累计属性字段缺失，保留原有每级加二的模拟配置，原生默认仍待校准。
 
 辅助施法指令与四个学习槽分开映射，支持共用学习等级和独立冷却；属性仍为独立学习项。原版按钮格位、负坐标隐藏、主动技能热键优先、键鼠和触屏已通过共用夹具验证，操作仍为 16 字节；这项验证不代替影魔实际技能验收。
 

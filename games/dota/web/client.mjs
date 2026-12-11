@@ -12,6 +12,7 @@ import { OperationStream } from "./synchronization.mjs";
 import {MissFeedback}from "./miss-feedback.mjs";
 import {abilityCommand,spellCommands,spellTarget}from "../shared/ability-commands.mjs";
 import {abilityButtonVisible}from "./ability-buttons.mjs";
+import {attributeAbility}from "../shared/attribute-bonus.mjs";
 import {ModelSoundEvents}from "./model-sounds.mjs";
 
 const root = document.querySelector(".dota-game");
@@ -353,9 +354,10 @@ async function start() {
         }
       }
       if(commanded()!==hero)return false;
+      const attributes=attributeAbility(match,hero);
       if (
         menu === "learn" &&
-        k === combat.attributeBonus.hotkey.toLowerCase()
+        attributes&&k === attributes.hotkey.toLowerCase()
       ) {
         controls.learn(4);
         return true;

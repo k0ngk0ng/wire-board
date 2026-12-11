@@ -4,6 +4,7 @@ import {DotaVision}from "./vision.mjs";
 import {highGroundMissChance}from "./attack-rules.mjs";
 import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
+import {canLearnAttributes}from "./attribute-bonus.mjs";
 import {isInvisible,detectedTo,directSightTo}from "./detection.mjs";
 import {isMagicImmune,nativeTargetClassAllowed,spellDamageTakenBasisPoints}from "./spell-protection.mjs";
 import {tauntTarget,forceAttack,isSleeping,wakeUp,executeUnit}from "./control-effects.mjs";
@@ -35,7 +36,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-30";
+export const ruleVersion = "6.83d-match-31";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -320,12 +321,7 @@ export class DotaMatch {
     if (!hero || hero.hp <= 0 || this.phase === "ended") return false;
     if (op.type === "learn") {
       if (op.arg === 4) {
-        if (
-          !hero.points ||
-          hero.attributeRank >= this.data.attributeBonus.levels ||
-          hero.level < 1 + 2 * hero.attributeRank
-        )
-          return false;
+        if (!canLearnAttributes(this,hero)) return false;
         hero.attributeRank++;
         hero.points--;
         this.updateVitals(hero);

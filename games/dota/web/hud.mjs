@@ -2,6 +2,7 @@ import { heroes } from "../shared/combat-rules.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {spellCommands,spellTarget}from "../shared/ability-commands.mjs";
 import {abilityButtonVisible}from "./ability-buttons.mjs";
+import {attributeAbility,canLearnAttributes}from "../shared/attribute-bonus.mjs";
 
 export class DotaHUD {
   constructor(root, assets, selection) {
@@ -125,6 +126,7 @@ export class DotaHUD {
       button.setAttribute("aria-label", entry.name);
       button.title = entry.description?entry.name+"\n"+entry.description.replaceAll("|n","\n"):entry.name;
       if(entry.active!==undefined){button.setAttribute("aria-pressed",String(Boolean(entry.active)));button.dataset.active=String(Boolean(entry.active));}
+      if(entry.passive)button.dataset.passive="true";
       if (entry.action) button.dataset.command = entry.action;
       const path = entry.icon?.toLowerCase();
       if (path && this.assets.urls.has(path)) {
@@ -325,19 +327,16 @@ export class DotaHUD {
               },
             );
           }
-          const attr = match.data.attributeBonus;
-          add(
+          const attr = attributeAbility(match,hero);
+          if(attr)add(
             "学习 " + attr.name,
-            attr.icon,
+            attr.researchIcon??attr.icon,
             "learn-4",
-            0,
-            1,
+            ...(attr.researchButton??[0,1]),
             () => controls.learn(4),
             {
               disabled:
-                !hero.points ||
-                hero.attributeRank >= attr.levels ||
-                hero.level < 1 + 2 * hero.attributeRank,
+                !canLearnAttributes(match,hero),
             },
           );
           add("返回", btn("cancel"), "back", 3, 2, controls.back);
@@ -352,6 +351,8 @@ export class DotaHUD {
           cmd("CmdAttack","攻击 (A)","attack",()=>controls.target("attack"));
           cmd("CmdPatrol","巡逻 (P)","patrol",()=>controls.target("patrol"));
           cmd("CmdSelectSkill","英雄技能 (O)","skills",controls.openSkills);
+          const attr=attributeAbility(match,hero);
+          if(attr&&hero.attributeRank>0&&!attr.hiddenByRank?.[hero.attributeRank-1]&&abilityButtonVisible(attr))add(attr.name,attr.icon,"attribute-bonus",...attr.button,null,{disabled:true,passive:true,description:attr.description});
           for (const [index,descriptor] of commands.entries()) {
             const {command,abilityId,rankSlot,cooldownSlot}=descriptor,original=match.data.abilities[abilityId];
             if (!hero.skills[rankSlot]||!abilityButtonVisible(original)) continue;
@@ -365,6 +366,7 @@ export class DotaHUD {
               () => controls.cast(command),
               {
                 active:presentation?.active,
+                passive,
                 description:presentation?.description,
                 disabled: passive || cooldowns[cooldownSlot] > 0,
                 count:

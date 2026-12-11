@@ -1,6 +1,7 @@
 import {distance,fixed}from "./navigation.mjs";
 import {heroKit}from "./hero-kits/registry.mjs";
 import {isPaused,isHexed}from "./status.mjs";
+import {canLearnAttributes}from "./attribute-bonus.mjs";
 import { spawn, teams, worldPoint, shopInReach } from "./combat-rules.mjs";
 
 export function computerOrder(match, actor) {
@@ -23,10 +24,7 @@ export function computerOrder(match, actor) {
       )
         return op("learn", { arg: slot });
     }
-    if (
-      hero.attributeRank < match.data.attributeBonus.levels &&
-      hero.level >= 1 + 2 * hero.attributeRank
-    )
+    if (canLearnAttributes(match,hero))
       return op("learn", { arg: 4 });
   }
   if (hero.bag.length < 6 && match.frame % 20 === 0) {

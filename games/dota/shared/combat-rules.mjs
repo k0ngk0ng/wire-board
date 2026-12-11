@@ -1,6 +1,7 @@
 import {distance}from "./navigation.mjs";
 import {heroKeys,heroKit}from "./hero-kits/registry.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
+import {attributeAbility}from "./attribute-bonus.mjs";
 export {ticks,worldPoint,baseUnit}from "./simulation-units.mjs";
 import {ticks,worldPoint}from "./simulation-units.mjs";
 
@@ -29,7 +30,7 @@ export function heroStats(match, unit) {
   const bonuses=match.itemRules.effects(unit);
   for (const attr of ["STR", "AGI", "INT"]) {
     attributes[attr] =
-      (unit.attributeRank ?? 0) * match.data.attributeBonus.bonus +
+      (unit.attributeRank ?? 0) * (attributeAbility(match,unit)?.bonus??0) +
       data.attributesLevel1[attr] +
       Math.floor(((data.attributeGainHundredths?.[attr]??data.attributeGainTenths[attr]*10) * (unit.level - 1)) / 100) +
       (bonuses[
