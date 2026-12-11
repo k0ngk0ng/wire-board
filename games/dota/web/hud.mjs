@@ -1,5 +1,7 @@
 import { heroes } from "../shared/combat-rules.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
+import {spellCommands,spellTarget}from "../shared/ability-commands.mjs";
+import {abilityButtonVisible}from "./ability-buttons.mjs";
 
 export class DotaHUD {
   constructor(root, assets, selection) {
@@ -211,7 +213,7 @@ export class DotaHUD {
       hero?.cooldowns.map((f) =>
         Math.max(0, Math.ceil((f - match.frame) / 20)),
       ) ?? [];
-    const presentations=own&&info?info.abilities.map((id,slot)=>heroKit(hero.key)?.abilityPresentation?.(match,hero,slot)??null):[];
+    const commands=own&&info?spellCommands(match,hero):[],presentations=commands.map(({command})=>heroKit(hero.key)?.abilityPresentation?.(match,hero,command)??null);
     const signature = JSON.stringify([
       presentations,
       controls.intent()?.type,
@@ -350,23 +352,24 @@ export class DotaHUD {
           cmd("CmdAttack","攻击 (A)","attack",()=>controls.target("attack"));
           cmd("CmdPatrol","巡逻 (P)","patrol",()=>controls.target("patrol"));
           cmd("CmdSelectSkill","英雄技能 (O)","skills",controls.openSkills);
-          for (const [slot, id] of info.abilities.entries()) {
-            if (!hero.skills[slot]) continue;
-            const original=match.data.abilities[id],presentation=presentations[slot],a={...original,icon:presentation?.icon??original.icon,name:presentation?.name??original.name},
-              passive = a.kind==="passive";
+          for (const [index,descriptor] of commands.entries()) {
+            const {command,abilityId,rankSlot,cooldownSlot}=descriptor,original=match.data.abilities[abilityId];
+            if (!hero.skills[rankSlot]||!abilityButtonVisible(original)) continue;
+            const presentation=presentations[index],a={...original,icon:presentation?.icon??original.icon,name:presentation?.name??original.name},
+              passive = a.kind==="passive"||spellTarget(match,hero,command)==="passive";
             add(
               a.name + " (" + a.hotkey + ")",
               a.icon,
-              "cast-" + slot,
+              "cast-" + command,
               ...a.button,
-              () => controls.cast(slot),
+              () => controls.cast(command),
               {
                 active:presentation?.active,
                 description:presentation?.description,
-                disabled: passive || cooldowns[slot] > 0,
+                disabled: passive || cooldowns[cooldownSlot] > 0,
                 count:
-                  cooldowns[slot] ||
-                  (unit.key === "sniper" && slot === 0
+                  cooldowns[cooldownSlot] ||
+                  (unit.key === "sniper" && command === 0
                     ? String(hero.charges)
                     : ""),
               },

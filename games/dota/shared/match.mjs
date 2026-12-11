@@ -15,6 +15,7 @@ import {beginSpellCast,endSpellCast,beginChannel,endChannel,updateChannels}from 
 import {spawnSummoned,commandOwnedUnit,controlledUnit,ownedUnitCommands,weaponSplash}from "./summoned-units.mjs";
 import {UnitBodies}from "./unit-bodies.mjs";
 import {weaponTargetAllowed,bounceWeaponAttack}from "./weapon-attacks.mjs";
+import {abilityCommand,spellCommands,spellTarget}from "./ability-commands.mjs";
 import {inventoryOrder,updateItemEffects,stepInventoryOrder}from "./item-effects.mjs";
 import { advanceRoute, distance, fixed, navigationFor } from "./navigation.mjs";
 import {
@@ -34,7 +35,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-27";
+export const ruleVersion = "6.83d-match-28";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -173,11 +174,8 @@ export class DotaMatch {
       return false;
     if (op.type === "pick" && (!bounded(op.arg ?? 0, 0, heroes.length - 1)||!this.data.heroes[heroes[op.arg??0]]))
       return false;
-    if (
-      ["learn", "cast", "groundCast"].includes(op.type) &&
-      !bounded(op.arg, 0, op.type === "learn" ? 4 : 3)
-    )
-      return false;
+    if(op.type==="learn"&&!bounded(op.arg,0,4))return false;
+    if(["cast","groundCast"].includes(op.type)&&(!bounded(op.arg,0,65535)||!abilityCommand(this,this.hero(op.actor),op.arg)))return false;
     if (op.type === "buy" && !bounded(op.arg, 0, this.itemIds.length - 1))
       return false;
     if (["sell", "use", "useTarget","usePoint"].includes(op.type) && !bounded(op.arg, 0, 5))
@@ -196,9 +194,9 @@ export class DotaMatch {
     return true;
   }
 
-  rank(unit, slot, rank = unit.skills[slot]) {
-    const id = this.data.heroes[unit.key].abilities[slot];
-    const base=this.data.abilities[id].levels[rank - 1]??{};
+  rank(unit, slot, rank) {
+    const command=abilityCommand(this,unit,slot);if(!command)return {};
+    const id=command.abilityId,level=rank??unit.skills[command.rankSlot],base=this.data.abilities[id].levels[level - 1]??{};
     return heroKit(unit.key)?.modifyRank?.(this,unit,slot,base)??base;
   }
 
@@ -265,6 +263,7 @@ export class DotaMatch {
     )
       return false;
     const key = heroes[index];
+    const cooldownSlots=Math.max(4,...spellCommands(this,{key}).map(command=>command.cooldownSlot+1));
     const unit = baseUnit(actor + 1, "hero", this.teamOf(actor), key, spawn[this.teamOf(actor)], 0);
     Object.assign(unit, {
       actor,
@@ -276,7 +275,7 @@ export class DotaMatch {
       points: 1,
       attributeRank: 0,
       skills: [0, 0, 0, 0],
-      cooldowns: [0, 0, 0, 0],
+      cooldowns: Array(cooldownSlots).fill(0),
       bag: [],
       inventory:Array(6).fill(null),itemCooldowns:{},
       charges: 3,
@@ -373,10 +372,10 @@ export class DotaMatch {
           !this.visibleTo(hero.team, target))
       )
         return false;
-      if (op.type === "cast" && (heroKit(hero.key)?.target(op.arg)==="point"||heroKit(hero.key)?.target(op.arg)==="unit-or-point"&&!target||!this.canCast(hero, op.arg, target)))
+      if (op.type === "cast" && (spellTarget(this,hero,op.arg)==="point"||spellTarget(this,hero,op.arg)==="unit-or-point"&&!target||!this.canCast(hero, op.arg, target)))
         return false;
     }
-    if (op.type === "groundCast" && (!["point","unit-or-point"].includes(heroKit(hero.key)?.target(op.arg))||!this.canCast(hero, op.arg))) return false;
+    if (op.type === "groundCast" && (!["point","unit-or-point"].includes(spellTarget(this,hero,op.arg))||!this.canCast(hero, op.arg))) return false;
     this.clearOrder(hero);
     hero.idleAggro = true;
     hero.order = {
@@ -452,17 +451,17 @@ export class DotaMatch {
   }
 
   canCast(hero, slot, target) {
-    const kit=heroKit(hero?.key),targetMode=kit?.target(slot);
+    const command=abilityCommand(this,hero,slot),kit=heroKit(hero?.key),targetMode=spellTarget(this,hero,slot);
     if (
-      !hero || hero.hp<=0 || !kit || isPaused(this,hero)||isHexed(this,hero)||targetMode==="passive" || targetMode==="unit"&&!target ||
+      !hero || !command || hero.hp<=0 || !kit || isPaused(this,hero)||isHexed(this,hero)||targetMode==="passive" || targetMode==="unit"&&!target ||
       this.isSleeping(hero)||this.tauntTarget(hero,{type:"cast",arg:slot,target:target?.id??0})||
-      !hero.skills[slot] ||
+      !hero.skills[command.rankSlot] ||
       hero.stunUntil > this.frame ||
-      hero.cooldowns[slot] > this.frame
+      hero.cooldowns[command.cooldownSlot] > this.frame
     )
       return false;
     const rank = this.rank(hero, slot);
-    if(target&&!nativeTargetClassAllowed(this,target,this.data.abilities[this.data.heroes[hero.key].abilities[slot]],hero.skills[slot]))return false;
+    if(target&&!nativeTargetClassAllowed(this,target,this.data.abilities[command.abilityId],hero.skills[command.rankSlot]))return false;
     if (hero.mana < (rank.mana??0) * 100) return false;
     return kit.canCast?Boolean(kit.canCast(this,hero,slot,target)):true;
   }
@@ -971,7 +970,8 @@ export class DotaMatch {
       const aim =
         order.type === "groundCast" ? worldPoint(order.x, order.y) : target;
       if (!aim || this.chase(unit, aim, rank.castRange)) {
-        this.beginSpellCast(unit,{ability:this.data.heroes[unit.key].abilities[order.arg],slot:order.arg,target:target?.id??0,kind:"hero"});
+        const command=abilityCommand(this,unit,order.arg),ability=this.data.abilities[command.abilityId];
+        this.beginSpellCast(unit,{ability:command.abilityId,slot:order.arg,target:target?.id??0,kind:"hero"});
         if(heroKit(unit.key)?.onCastStart?.(this,unit,order,rank)===false){this.clearOrder(unit);return;}
         unit.windup = {
           ...order,
@@ -981,7 +981,7 @@ export class DotaMatch {
               this.data.heroes[unit.key].castPointMs+(rank.castTimeMs??0),
             ),
         };
-        unit.action = this.data.abilities[this.data.heroes[unit.key].abilities[order.arg]].animation??"spell";
+        unit.action = ability.animation??"spell";
         unit.castSkill=order.arg;
         unit.actionAt = this.frame;
         unit.route = [];

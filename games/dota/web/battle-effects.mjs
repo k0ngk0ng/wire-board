@@ -3,6 +3,7 @@ import { fixed } from "../shared/navigation.mjs";
 import * as THREE from "three";
 import {heroVisuals}from "../shared/hero-kits/registry.mjs";
 import {NativeLightning}from "./lightning.mjs";
+import {abilityCommand}from "../shared/ability-commands.mjs";
 
 const birth = /^birth\b/i,
   stand = /^stand\b/i,
@@ -187,9 +188,8 @@ export class BattleEffects {
       !match.visibleTo(this.team, source)
     )
       return;
-    const hero = this.data.heroes[source.key],
-      target = match.units.get(event.target);
-    const a = this.data.abilities[hero.abilities[event.skill ?? 1]],
+    const target = match.units.get(event.target);
+    const a = this.data.abilities[abilityCommand(match,source,event.skill??1)?.abilityId],
       x = source.x / fixed,
       y = source.y / fixed;
     if (event.kind === "impact" && a?.projectile) {
@@ -404,7 +404,7 @@ export class BattleEffects {
       const def = match.blueprint(src),
         dest = match.blueprint(dst);
       const spell =
-        e.kind === "spell" ? this.data.abilities[def.abilities[e.skill]] : null;
+        e.kind === "spell" ? this.data.abilities[abilityCommand(match,src,e.skill)?.abilityId] : null;
       const path = spell ? spell.projectile : def.projectile;
       if (!path) continue;
       const x = e.x / fixed,

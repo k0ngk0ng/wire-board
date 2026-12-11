@@ -2,7 +2,7 @@
 
 目标仍为经典 6.83d 的全部 112 名英雄、原版操作与完整平台对局。当前工作分支为 `feat/dota`。尚未达到全量发布条件，目录、对象数据、按钮或 JASS 编译成功均不计为英雄技能完成。
 
-现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-27`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle、Warlock、Witch Doctor 和 Omniknight，Shadow Fiend 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
+现有试玩使用冻结的 `6.83d-match-15`，可选 Sven、Sniper、Skeleton King、Lich、Luna、Zeus、Axe、Vengeful Spirit、Lina、Bounty Hunter、Anti-Mage、Phantom Assassin。当前源码为 `6.83d-match-28`，另接入 Ursa、Crystal Maiden、Lion、Shadow Shaman、Juggernaut、Dazzle、Warlock、Witch Doctor 和 Omniknight，Shadow Fiend 继续开发。试玩连接、冻结服务程序与切换收据保存在忽略目录 `.local/dota/validation/roster-release/`。旧进程与候选源码分开，不能用新规则源码重启旧资源包。
 
 112 名英雄的基础属性、两位小数成长、模型、头像、原酒馆和格位已逐项核对。技能运行时改为独立英雄模块，共同处理施法准入、魔法和冷却、学技能、前摇、弹道、伤害、状态、死亡、电脑操作和检查点。额外状态进入校验；普通联网仍只传操作。
 
@@ -35,6 +35,8 @@
 | Witch Doctor | 四级麻痹药剂／巫毒恢复／诅咒，三级普通与神杖死亡守卫、独立脚本与原弹道计时、330ms 恢复与零魔法关闭、原开关 BLP、诅咒飘字／死亡序列、十席位守卫弹跳、原 Victory／Stand 与次级弹道像素、加速整局与平台回归 | 原生 AEim 开关／净化／死亡顺序、ANto 召唤／无敌／移除生命周期、缺失默认字段、原生攻击及计时器相位 |
 
 | Omniknight | 四级洗礼／驱逐／退化光环，三级普通与神杖守护天使、285 纯伤与严格生命边界、350 原光环、B014 定时魔免、原 +1000 护甲和 +25 生命恢复、全图友方建筑保护、原模型像素与加速整局 | 原 Aams 模式与驱散、原生光环相位／枚举、20ms AUfa 载体同帧顺序、法术准入和各类叠加 |
+
+辅助施法指令与四个学习槽分开映射，支持共用学习等级和独立冷却；属性仍为独立学习项。原版按钮格位、负坐标隐藏、主动技能热键优先、键鼠和触屏已通过共用夹具验证，操作仍为 16 字节；这项验证不代替影魔实际技能验收。
 
 英雄测试经过实际 `DotaMatch` 指令流程，包含各级、相邻整数边界和飞行／状态中的检查点重演。浏览器记录保留原模型路径、附着点、同帧 GPU 像素差与截图；这些记录属于 Three.js 复刻验证，不冒充原机截图。基础定义验证另覆盖 112 名英雄的原武器类型，区分近战的未使用声明速度与真正飞行攻击。
 

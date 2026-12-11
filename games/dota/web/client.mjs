@@ -10,7 +10,8 @@ import { itemTarget } from "../shared/item-effects.mjs";
 import { PlatformStream } from "./platform-stream.mjs";
 import { OperationStream } from "./synchronization.mjs";
 import {MissFeedback}from "./miss-feedback.mjs";
-import {heroKit}from "../shared/hero-kits/registry.mjs";
+import {abilityCommand,spellCommands,spellTarget}from "../shared/ability-commands.mjs";
+import {abilityButtonVisible}from "./ability-buttons.mjs";
 import {ModelSoundEvents}from "./model-sounds.mjs";
 
 const root = document.querySelector(".dota-game");
@@ -158,15 +159,16 @@ async function start() {
     cast: (slot) => {
       const hero = own();
       if(commanded()!==hero)return;
-      if (!hero || !hero.skills[slot] || hero.hp <= 0) return;
-      const a = combat.abilities[combat.heroes[hero.key].abilities[slot]];
-      const targetMode=heroKit(hero.key)?.target(slot);
+      const descriptor=abilityCommand(match,hero,slot);
+      if (!hero || !descriptor||!hero.skills[descriptor.rankSlot] || hero.hp <= 0) return;
+      const a = combat.abilities[descriptor.abilityId];
+      const targetMode=spellTarget(match,hero,slot);
       if (targetMode === "passive") return;
       if (hero.mana < match.rank(hero, slot).mana * 100) {
         notify("魔法不足");
         return;
       }
-      if (hero.cooldowns[slot] > match.frame) {
+      if (hero.cooldowns[descriptor.cooldownSlot] > match.frame) {
         notify("技能冷却中");
         return;
       }
@@ -359,9 +361,9 @@ async function start() {
         return true;
       }
       const ids = combat.heroes[hero.key].abilities;
-      let slot = ids.findIndex(
-        (id) => String(combat.abilities[id].hotkey ?? "").toLowerCase() === k,
-      );
+      let slot=menu==="learn"?ids.findIndex(id=>String(combat.abilities[id].hotkey??"").toLowerCase()===k):spellCommands(match,hero).find(({command,abilityId})=>{
+        const ability=combat.abilities[abilityId];return abilityButtonVisible(ability)&&ability.kind!=="passive"&&spellTarget(match,hero,command)!=="passive"&&String(ability.hotkey??"").toLowerCase()===k;
+      })?.command??-1;
       if (slot < 0) slot = ["q", "w", "e", "r"].indexOf(k);
       if (slot < 0) return false;
       if (menu === "learn") controls.learn(slot);

@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-27",
+    "ruleVersion": "6.83d-match-28",
     "heroes": [
       "sven",
       "sniper",
@@ -729,6 +729,16 @@
     "omniknightFullMatch": {
       "path": ".local/dota/validation/match/omniknight/victory.json",
       "sha256": "908ee8426da114c935c1425764049e6653ce2364f24d146977856fc5c4ed7fcb",
+      "passed": true,
+      "available": true
+    },
+    "auxiliaryAbilityCommands": {
+      "path": ".local/dota/validation/ability-commands/match.json",
+      "passed": true,
+      "available": true
+    },
+    "auxiliaryAbilityCommandsBrowser": {
+      "path": ".local/dota/validation/ability-commands/browser/result.json",
       "passed": true,
       "available": true
     }
