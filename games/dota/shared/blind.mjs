@@ -1,7 +1,8 @@
 import {ticks}from "./simulation-units.mjs";
 import {hasUnitAbility,isMagicImmune}from "./spell-protection.mjs";
+import {uniformDraw}from "./evasion.mjs";
 
-export const blindProfile=Object.freeze({supportedMissBasisPoints:Object.freeze([0,10000]),additionalRandomDraws:0,nativeRuntimeObserved:false,nativeRandomConsumerVerified:false,nativeNeverMissPriorityVerified:false,nativeOverlapPriorityVerified:false,nativeDataBStoredVerified:true,releasePhase:"after-existing-high-ground-before-evasion",existingMiss:"preserved",neverMiss:"existing-bypass-preserved-native-priority-pending",sameGroup:"latest-application",independentGroups:"maximum-supported-full-chance",nativeEngineSha256:"6d21bd9a0f9fbc8446f455c9e89ac994fed68174426fe608fcb9baefd4dec53c"});
+export const blindProfile=Object.freeze({supportedMissBasisPoints:Object.freeze([0,4000,5000,6000,7000,10000]),missCutoffs:Object.freeze({0:0,4000:3347055,5000:4185916,6000:5024777,7000:5863637,10000:8380220}),drawScale:8388608,nativeChannel:2,nativeComparisonEpsilonFloat32Bits:0x3a83126f,additionalRandomDraws:1,randomConsumption:"one-uniform23-draw-per-selected-active-buff-including-zero",noActiveBuff:"no-draw",nativeRuntimeObserved:false,nativeRandomConsumerVerified:true,nativeSeedVerified:false,nativeGlobalAttackOrderVerified:false,nativeDecimalParsingVerified:false,nativeNeverMissPriorityVerified:false,nativeOverlapPriorityVerified:false,nativeDataBStoredVerified:true,releasePhase:"after-existing-high-ground-before-evasion",existingMiss:"preserved-without-blind-draw",neverMiss:"existing-bypass-without-blind-draw-native-priority-pending",sameGroup:"latest-application",independentGroups:"maximum-canonical-chance-single-selected-consumer-profile",nativeEngineSha256:"6d21bd9a0f9fbc8446f455c9e89ac994fed68174426fe608fcb9baefd4dec53c"});
 
 function entries(target){return Array.isArray(target?.skillState?.blinds)?target.skillState.blinds:[];}
 function activeBlind(match,target,entry){return target.hp>0&&Number.isSafeInteger(entry.until)&&entry.until>match.frame&&blindProfile.supportedMissBasisPoints.includes(entry.missBasisPoints)&&(!entry.buff||hasUnitAbility(match,target,entry.buff));}
@@ -16,7 +17,7 @@ export function blindMissBasisPoints(match,attacker){
 export function isBlinded(match,target){return blindMissBasisPoints(match,target)>0;}
 
 export function rollBlind(match,attacker,hit={}){
- if(hit?.miss||hit?.neverMiss)return false;return blindMissBasisPoints(match,attacker)===10000;
+ if(hit?.miss||hit?.neverMiss||!attacker)return false;const active=entries(attacker).filter(entry=>activeBlind(match,attacker,entry));if(!active.length)return false;let chance=0;for(const entry of active)chance=Math.max(chance,entry.missBasisPoints);return uniformDraw(match,blindProfile.drawScale)<blindProfile.missCutoffs[chance];
 }
 
 export function applyBlind(match,target,durationMs,buff="",options={}){

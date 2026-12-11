@@ -1,0 +1,13 @@
+import {readFile}from "node:fs/promises";
+import {createServer}from "node:http";
+import {createRequire}from "node:module";
+import {fileURLToPath}from "node:url";
+import path from "node:path";
+
+const root=fileURLToPath(new URL("../../../",import.meta.url)),require=createRequire(path.join(root,"web/package.json")),base=path.join(root,".local/dota/assets"),resources=path.join(root,".local/dota/validation/dynamic-destructibles/render/resources"),manifest=JSON.parse(await readFile(path.join(base,"manifest.json"))),extra=JSON.parse(await readFile(path.join(resources,"manifest.json"))),definitions=JSON.parse(await readFile(path.join(resources,"definitions.json"))),proof=JSON.parse(await readFile(path.join(root,".local/dota/validation/dynamic-destructibles/match.json"))),sprout=JSON.parse(await readFile(path.join(root,".local/dota/validation/natures-prophet/data.json")));
+manifest.assets={...manifest.assets,...extra.assets};definitions.origin=proof.origin;definitions.treeDurationMs=sprout.abilities.A21E.levels[0].durationMs;const objects=new Set(Object.values(manifest.assets).map(asset=>asset.file));
+const bundle=await require("esbuild").build({entryPoints:[path.join(root,"games/dota/tests/dynamic_destructibles_scene.mjs")],bundle:true,minify:true,write:false,format:"esm",target:"chrome110",nodePaths:[path.join(root,"web/node_modules")]});
+const pages=new Map([["/",[await readFile(path.join(root,"games/dota/web/index.html")),"text/html"]],["/style.css",[await readFile(path.join(root,"games/dota/web/style.css")),"text/css"]],["/client.js",[bundle.outputFiles[0].contents,"text/javascript"]],["/manifest.json",[Buffer.from(JSON.stringify(manifest)),"application/json"]],["/definitions.json",[Buffer.from(JSON.stringify(definitions)),"application/json"]]]);
+for(const name of ["combat.json","scene.json","scene.w3x"])pages.set("/"+name,[await readFile(path.join(base,name)),name.endsWith("json")?"application/json":"application/octet-stream"]);
+const server=createServer(async(request,response)=>{try{const url=new URL(request.url,"http://localhost");let item=pages.get(url.pathname);if(!item&&url.pathname.startsWith("/objects/")&&objects.has(url.pathname.slice(9))){const file=url.pathname.slice(9);let content;try{content=await readFile(path.join(base,file));}catch{content=await readFile(path.join(resources,"objects",file));}item=[content,"application/octet-stream"];}if(!item){response.writeHead(404);response.end();return;}response.writeHead(200,{"Content-Type":item[1],"Content-Length":item[0].length});response.end(item[0]);}catch(error){console.error(error);response.writeHead(500);response.end();}});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));console.log("http://127.0.0.1:"+server.address().port);

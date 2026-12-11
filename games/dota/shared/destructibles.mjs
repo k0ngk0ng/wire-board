@@ -7,27 +7,35 @@ const catalogs=new WeakMap();
 
 function catalog(data){
  if(catalogs.has(data))return catalogs.get(data);
- const staticCells=new Uint8Array(512*512),staticOcclusion=new Int16Array(256*256),cells=new Map(),occlusion=new Map(),entries=new Map();
+ const staticCells=new Uint8Array(512*512),staticOcclusion=new Int16Array(256*256),cells=new Map(),occlusion=new Map(),entries=new Map();let maximumId=-1;
  for(const [start,count,flags]of data.staticPathing)staticCells.fill(flags,start,start+count);
  for(const [cell,height]of data.staticOccluders)staticOcclusion[cell]=height;
  for(const entry of data.entries){
-  entries.set(entry.id,entry);
+  entries.set(entry.id,entry);maximumId=Math.max(maximumId,entry.id);
   for(const [cell,flags]of entry.cells){const list=cells.get(cell)??[];list.push([entry.id,flags]);cells.set(cell,list);}
   for(const cell of entry.occlusionCells){const list=occlusion.get(cell)??[];list.push([entry.id,entry.occlusionHeight]);occlusion.set(cell,list);}
  }
- const result={staticCells,staticOcclusion,cells,occlusion,entries};catalogs.set(data,result);return result;
+ const result={staticCells,staticOcclusion,cells,occlusion,entries,maximumId};catalogs.set(data,result);return result;
 }
 
 export class Destructibles{
  constructor(match){this.match=match;this.data=match.data.destructibles;this.catalog=this.data?catalog(this.data):null;this.dead=new Set();this.temporary=new Map();this.temporaryCells=new Map();this.temporaryOcclusion=new Map();this.epoch=0;}
 
- alive(id){return Boolean(this.catalog?.entries.get(id)?.hp>0&&!this.dead.has(id));}
+ alive(id){const temporary=this.temporary.get(id);return temporary?temporary.hp>0:Boolean(this.catalog?.entries.get(id)?.hp>0&&!this.dead.has(id));}
 
- checkpoint(){return {schema:1,epoch:this.epoch,entries:structuredClone([...this.temporary.values()].sort((a,b)=>a.id-b.id))};}
+ checkpoint(){return {schema:2,epoch:this.epoch,entries:structuredClone([...this.temporary.values()].sort((a,b)=>a.id-b.id))};}
+
+ livingTrees(){
+  const types=this.data?.killTreeTypes??[],result=[];
+  for(const entry of this.catalog?.entries.values()??[])if(types.includes(entry.type)&&this.alive(entry.id))result.push({id:entry.id,type:entry.type,x:entry.x,y:entry.y,hp:entry.hp});
+  for(const entry of this.temporary.values())if(entry.tree&&types.includes(entry.type)&&entry.hp>0)result.push({id:entry.id,type:entry.type,x:entry.x,y:entry.y,hp:entry.hp});
+  return result.sort((a,b)=>a.id-b.id);
+ }
 
  restore(records,state){
   const restored=temporaryState(state);
-  if(!Array.isArray(records)||records.some(entry=>!Number.isSafeInteger(entry.id)||!this.catalog?.entries.has(entry.id)))throw Error("Invalid original destructible checkpoint");
+  if(!Array.isArray(records)||records.some(entry=>!Number.isSafeInteger(entry.id)||!this.catalog?.entries.has(entry.id))||new Set(records.map(entry=>entry.id)).size!==records.length)throw Error("Invalid original destructible checkpoint");
+  if(restored.entries.some(entry=>this.catalog?.entries.has(entry.id)||this.match.units.has(entry.id)))throw Error("Temporary destructible checkpoint identity collides with an original tree or unit");
   this.dead=new Set(records.map(entry=>entry.id));this.privateGrid=null;this.epoch=restored.epoch;this.temporary=new Map();this.temporaryCells=new Map();this.temporaryOcclusion=new Map();
   for(const entry of restored.entries)this.installTemporary(entry);
   this.match.nav=navigationFor(this.match.grid);this.match.vision.blockers=this.match.vision.baseBlockers;
@@ -37,20 +45,37 @@ export class Destructibles{
 
  installTemporary(entry){
   this.temporary.set(entry.id,entry);
+  if(entry.hp<=0)return;
   for(const [cell,flags]of entry.cells){const owners=this.temporaryCells.get(cell)??new Map();owners.set(entry.id,flags);this.temporaryCells.set(cell,owners);}
   for(const cell of entry.occlusionCells){const owners=this.temporaryOcclusion.get(cell)??new Map();owners.set(entry.id,entry.occlusionHeight);this.temporaryOcclusion.set(cell,owners);}
  }
 
  createTemporary(definition,options){
-  if(this.epoch===Number.MAX_SAFE_INTEGER||this.temporary.has(this.match.nextId))throw Error("Temporary destructible topology or identity exhausted");
-  const entry=temporaryRecord(definition,options,this.match.nextId,this.match.frame);this.match.nextId++;this.installTemporary(entry);this.recompose([entry]);return entry.id;
+  if(this.epoch===Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(this.match.nextId)||this.match.nextId<0)throw Error("Temporary destructible topology or identity exhausted");
+  let id=Math.max(this.match.nextId,(this.catalog?.maximumId??-1)+1);while(this.temporary.has(id)||this.match.units.has(id)){if(id>=Number.MAX_SAFE_INTEGER-1)throw Error("Temporary destructible identity exhausted");id++;}
+  const entry=temporaryRecord(definition,options,id,this.match.frame);this.match.nextId=id+1;this.installTemporary(entry);this.recompose([entry]);return entry.id;
+ }
+
+ uninstallTemporary(entry){
+  for(const [cell]of entry.cells){const owners=this.temporaryCells.get(cell);if(!owners)continue;owners.delete(entry.id);if(!owners.size)this.temporaryCells.delete(cell);}
+  for(const cell of entry.occlusionCells){const owners=this.temporaryOcclusion.get(cell);if(!owners)continue;owners.delete(entry.id);if(!owners.size)this.temporaryOcclusion.delete(cell);}
  }
 
  removeTemporary(id){
   const entry=this.temporary.get(id);if(!entry)return false;if(this.epoch===Number.MAX_SAFE_INTEGER)throw Error("Temporary destructible topology exhausted");this.temporary.delete(id);
-  for(const [cell]of entry.cells){const owners=this.temporaryCells.get(cell);owners.delete(id);if(!owners.size)this.temporaryCells.delete(cell);}
-  for(const cell of entry.occlusionCells){const owners=this.temporaryOcclusion.get(cell);owners.delete(id);if(!owners.size)this.temporaryOcclusion.delete(cell);}
+  this.uninstallTemporary(entry);
   this.recompose([entry]);return true;
+ }
+
+ killTreeEntry(id,source){
+  const temporary=this.temporary.get(id),entry=temporary??this.catalog?.entries.get(id);if(!entry||!this.data?.killTreeTypes.includes(entry.type)||!this.alive(id)||temporary&&!entry.tree)return null;
+  if(temporary){entry.hp=0;entry.diedAt=this.match.frame;entry.killedBy=source;this.uninstallTemporary(entry);}else{this.dead.add(id);this.match.destroyedTrees.push({id,at:this.match.frame});}
+  this.match.emit("treeDeath",{source,target:id,x:entry.x,y:entry.y,...(temporary?{temporary:true}:{})});return entry;
+ }
+
+ killTree(id,options={}){
+  const source=options?.source??0;if(!Number.isSafeInteger(id)||id<0||!Number.isSafeInteger(source)||source<0)return false;
+  if(this.epoch===Number.MAX_SAFE_INTEGER)throw Error("Destructible topology exhausted");const entry=this.killTreeEntry(id,source);if(!entry)return false;this.recompose([entry]);return true;
  }
 
  recompose(entries,advanceEpoch=true){
@@ -64,8 +89,8 @@ export class Destructibles{
 
  killSquare(x,y,radius){
   if(!this.data||![x,y,radius].every(Number.isSafeInteger)||radius<0)return 0;
-  const limit=radius*fixed,changed=this.data.entries.filter(entry=>this.alive(entry.id)&&Math.abs(entry.x-x)<=limit&&Math.abs(entry.y-y)<=limit);
-  for(const entry of changed){this.dead.add(entry.id);this.match.destroyedTrees.push({id:entry.id,at:this.match.frame});this.match.emit("treeDeath",{target:entry.id,x:entry.x,y:entry.y});}
+  const limit=radius*fixed,candidates=this.livingTrees().filter(entry=>Math.abs(entry.x-x)<=limit&&Math.abs(entry.y-y)<=limit),changed=[];
+  if(candidates.length&&this.epoch===Number.MAX_SAFE_INTEGER)throw Error("Destructible topology exhausted");for(const entry of candidates){const killed=this.killTreeEntry(entry.id,0);if(killed)changed.push(killed);}
   this.recompose(changed);return changed.length;
  }
 

@@ -557,6 +557,33 @@ class CombatData:
         viper = build_viper(self)
         heroes['viper'] = build_hero(self, viper['heroSpec'])
         abilities.update(viper['abilities'])
+        from queen_of_pain_data import build_queen_of_pain
+        queen_of_pain = build_queen_of_pain(self)
+        heroes['queenOfPain'] = build_hero(self, queen_of_pain['heroSpec'])
+        abilities.update(queen_of_pain['abilities'])
+        from sand_king_data import build_sand_king
+        sand_king = build_sand_king(self)
+        heroes['sandKing'] = build_hero(self, sand_king['heroSpec'])
+        abilities.update(sand_king['abilities'])
+        from tidehunter_data import build_tidehunter
+        tidehunter = build_tidehunter(self)
+        heroes['tidehunter'] = build_hero(self, tidehunter['heroSpec'])
+        abilities.update(tidehunter['abilities'])
+        from venomancer_data import build_venomancer
+        venomancer = build_venomancer(self)
+        heroes['venomancer'] = build_hero(self, venomancer['heroSpec'])
+        abilities.update(venomancer['abilities'])
+        from silencer_data import build_silencer
+        silencer = build_silencer(self)
+        heroes['silencer'] = build_hero(self, silencer['heroSpec'])
+        heroes['silencer']['intelligenceSteal'] = silencer['intelligence']
+        abilities.update(silencer['abilities'])
+        from earthshaker_data import build_earthshaker
+        earthshaker = build_earthshaker(self)
+        heroes['earthshaker'] = build_hero(self, earthshaker['heroSpec'])
+        abilities.update(earthshaker['abilities'])
+        earthshaker_stun = earthshaker['abilities']['A0SK']['stunAbility']['buff']
+        statuses[earthshaker_stun['id']] = earthshaker_stun
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -642,7 +669,7 @@ class CombatData:
         data['combatFeedback'] = build_combat_feedback(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
-        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle), ('warlock', warlock), ('witchDoctor', witch_doctor), ('omniknight', omniknight), ('centaur', centaur), ('shadowFiend', shadow_fiend), ('leshrac', leshrac), ('ogreMagi', ogre_magi), ('windrunner', windrunner), ('razor', razor), ('dragonKnight', dragon_knight), ('bane', bane), ('drowRanger', drow_ranger), ('viper', viper)]
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle), ('warlock', warlock), ('witchDoctor', witch_doctor), ('omniknight', omniknight), ('centaur', centaur), ('shadowFiend', shadow_fiend), ('leshrac', leshrac), ('ogreMagi', ogre_magi), ('windrunner', windrunner), ('razor', razor), ('dragonKnight', dragon_knight), ('bane', bane), ('drowRanger', drow_ranger), ('viper', viper), ('queenOfPain', queen_of_pain), ('sandKing', sand_king), ('tidehunter', tidehunter), ('venomancer', venomancer), ('silencer', silencer), ('earthshaker', earthshaker)]
         for _, value in kit_sources:
             data['summonedUnits'].update(value.get('summonedUnits', {}))
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}
@@ -661,6 +688,8 @@ class CombatData:
         data['source']['sounds'].update({key: {**value['source'], 'file': value['paths'][0]} for key, value in data['explicitSounds'].items()})
         from destructible_data import build_destructibles
         data['destructibles'] = build_destructibles(self)
+        from powerup_data import build_powerups
+        data['powerups'] = build_powerups(self)
         from model_sound_data import build_model_sounds
         model_sounds = build_model_sounds(self)
         data['modelSounds'] = model_sounds['events']

@@ -1,8 +1,16 @@
 import {fixed}from "./navigation.mjs";
 import {ticks}from "./simulation-units.mjs";
 import {broadcastHeroKits}from "./hero-kits/registry.mjs";
+import {updateUnitEntry}from "./unit-entry.mjs";
 
 const minimum=-8192*fixed,maximum=8192*fixed-1;
+
+export function forcePosition(match,unit,x,y){
+ if(!unit||!Number.isSafeInteger(unit.id)||match.units.get(unit.id)!==unit||!Number.isSafeInteger(x)||!Number.isSafeInteger(y))return false;
+ unit.x=x;unit.y=y;
+ if(unit.hp<=0&&unit.diedAt!==undefined){const deathId=`${match.round}:${unit.id}:${unit.diedAt}:${unit.deathSerial}`;for(const record of match.corpses??[])if(record.source===unit.id&&record.diedAt===unit.diedAt&&record.deathId===deathId){record.x=x;record.y=y;}}
+ updateUnitEntry(match,unit);match.unitBodies?.invalidate();if(match.vision){match.vision.updated=-1;match.vision.cached=null;match.vision.update(match,true);}return true;
+}
 
 export function transport(match,unit,x,y,options={}){
  if(!unit||!Number.isSafeInteger(x)||!Number.isSafeInteger(y))return false;

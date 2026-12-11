@@ -1,0 +1,20 @@
+# Generic original unit rendering
+
+## Failure scenarios before implementation
+
+- A nonhero's explicit `stats.timeScaleMilli=0`, `skillState.nativeTimeScaleMilli=0` or original definition time scale is replaced by the default1000. Cover0,1,999,1000 and scaled animation deltas without turning native time scale into PauseUnit, hidden, invulnerability or a physics/sight change.
+- Sand King's actual e00Q uses the original ImpaleTargetDust MDX at scale3 and a frozen Birth pose. Its original PRE2 visibility/emission must be sampled at that pose while particle lifetime/emission advances on the existing emitter clock. A frozen model must not produce an empty smoke cloud, advance Birth, loop an invented Stand or freeze particle lifetime.
+- A `model:null` original unit reaches `resourcePath`, fabricates a replacement MDX or fake hidden flag, leaves a stale prior render object, or gets removed from Match. Silencer o019 must retain200HP,1800/800 sight and A04R/Aloc with no drawable body or shadow.
+- A real origin effect attached to a model-less unit appears at(0,0), invents a bone or ignores the target's fixed coordinates and fly height. Removed, hidden or unseen targets must not keep new attachments alive.
+- A generic dynamic unit's own PRE2/RIBB or an original nested MDX is never bound, is bound twice, or fails to receive the actual world camera for billboards/UV tracks. Cover the original e00Q body, h0CP SpiritOfVengeanceMissile and already-authenticated Razor parent/child graph rather than inventing models or rewriting all static terrain.
+- Native model sound events from a generic body or its original children are omitted, share an incorrect source token, or replay historical one-shot events when a pooled/recovered unit reappears.
+- Pool release/reuse leaks active emitter bindings, child skeletons/materials, stale history, tint, opacity, clocks or active particles into the next unit. Original already-emitted particles may retire for their source lifetime; removal must stop new emissions and release all children.
+- Fog, offscreen removal, death, hidden units, round reset or checkpoint restore produce duplicate units/emitter states, leak effects into vision or mutate Match state. Rendering must leave checksum, position, hit points, native flags, sight and pathing unchanged. Preserve the existing original unit shadow path.
+- An isolated contract passes while actual NativeModels/Battlefield/WebGL rendering remains blank. The browser fixture must run a real DotaMatch with original-map navigation/vision and source-authenticated unit definitions/assets, capture real painted particle pixels, and retain repeatable JSON/screenshots.
+- Existing nativeOpacityByte150 must reach the generic model instance without inventing hidden flags. Do not infer that a pure-PRE2 model must become dimmer: original Mini/Uber alpha sinks currently map to geosets, and CloudOfFog has zero GEOS/ATCH. Preserve identical original-particle255/150/0 output while retaining the150field; original whole-skill pixels remain unobserved. The rejected modulation experiment remains separate evidence. Default255 must reproduce all legacy9classes/46frame pixel hashes exactly, without emission/lifetime/history/RGB changes or duplicate ancestor-alpha multiplication.
+
+## Repeatable artifacts
+
+All outputs and scratch data belong to `.local/dota/validation/unit-render/`. Source resource preparation only reads authenticated original archives/cached ranges and writes this validation directory; it never changes main assets, shared data, registry, Go or version files. Native source geometry and desktop browser output do not establish native Warcraft runtime parity or real phone hardware performance.
+
+- Source PowerUp I00K is intentionally absent from ordinary itemCatalog. Ground rendering must resolve powerupDefinition(match,id) without crashing, retain its original ground model/scale/bounds and normal pickable groundItem object, and preserve ordinary inventory-item priority. Atlas production GPU fixture supplies the independent exact crash/pickup regression.

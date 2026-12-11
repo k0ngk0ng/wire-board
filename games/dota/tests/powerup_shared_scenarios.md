@@ -1,0 +1,12 @@
+# Shared PowerUp Match integration
+
+These scenarios precede shared glue. The source owner supplies the prepared PowerUp service and its native-source arithmetic proofs. This gate uses registered heroes, compact pickup operations and real DotaMatch checkpoints; it does not enable the rune producer, register ordinary rune items or claim original runtime/render acceptance.
+
+- Empty, partial and full six-slot packs must admit I00K through the same native branch. Inventory slots, charges, mana and item cooldowns remain unchanged. The pickup hook sees an already-applied cached B01P bonus and the still-existing raw drop, receives one frozen itemId/dropId record, and cannot cause duplicate consumption through a repeated command.
+- All six source-recognized PowerUps must bypass ordinary item construction. The five unsupported consumers remain unconsumed in empty and full packs and emit no pickup callback. Inventory-incapable and illusion collectors remain unconsumed under the prepared admission profile.
+- Missing drops, cancelled pursuit and removal while approaching must not notify. Mid-pursuit JSON restore must preserve the native branch and produce one callback per replayed Match. Queued movement must remain available after successful pickup.
+- Two legal collectors approaching the same drop must produce one actual consumer, one callback and one native application; the other collector cannot acquire the cached bonus from the first collector's owner-only Roar.
+- Hero stats must add the cached native integer equally to min/max. Later primary-attribute and flat-item changes must not recalculate it. A native refresh must capture the new primary while excluding flat items. Broa/B01P refreshes share one cache and retain the longer duration; removing the wrong alias is inert and removing the active alias withdraws the bonus immediately.
+- A transient owner-qualified AIrr proxy need not remain in the Match unit map after application. The cached bonus and JSON replay must survive its absence. Per-frame upkeep must release expired or externally removed buffs in playing and explicit nonplaying phase fixtures without waiting for a stat query. Death removes the active cache on the next service frame.
+
+The genuine pre-glue red, checkpoints, compact-operation sizes, replay counts and final source hashes are retained under `.local/dota/validation/combat-framework/rule36-gates/powerups/`. A validation-only composite is labeled separately when root has not yet regenerated the source-built candidate.

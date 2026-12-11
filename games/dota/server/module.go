@@ -232,7 +232,11 @@ func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 		return match, e
 	}
 	s.Data = data
-	return envelope(s, match.HasComputerPlayers || slices.Contains(ctx.Automated, true))
+	result, e := envelope(s, match.HasComputerPlayers || slices.Contains(ctx.Automated, true))
+	if result.SystemDeadline != 0 && result.SystemDeadline <= ctx.Now.UnixMilli() {
+		result.SystemDeadline = ctx.Now.UnixMilli() + 50
+	}
+	return result, e
 }
 
 func bot(ctx gameapi.Context, match gameapi.Match) (json.RawMessage, error) {

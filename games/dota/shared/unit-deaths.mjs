@@ -1,6 +1,7 @@
 import {fixed}from "./navigation.mjs";
 import {ticks}from "./simulation-units.mjs";
 import {hexForm}from "./status.mjs";
+import {isScriptUnitRetained}from "./script-unit-references.mjs";
 
 export const deathPhaseProfile="complete-mdx-death-then-original-misc-preview";
 
@@ -43,5 +44,5 @@ export function updateUnitDeathVisuals(match){
 }
 
 export function removeDeadUnits(match){
- for(const unit of match.units.values())if(["creep","summoned","neutral","roshan"].includes(unit.kind)&&unit.hp===0&&unit.removeAt!==undefined&&unit.removeAt<=match.frame&&!match.effects.some(effect=>effect.source===unit.id||effect.target===unit.id))match.units.delete(unit.id);
+ for(const unit of match.units.values())if(["creep","summoned","neutral","roshan"].includes(unit.kind)&&unit.hp===0&&unit.removeAt!==undefined&&unit.removeAt<=match.frame&&!isScriptUnitRetained(match,unit.id)&&!match.effects.some(effect=>effect.source===unit.id||effect.target===unit.id))match.units.delete(unit.id);
 }

@@ -6,6 +6,9 @@ import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {hexForm,isPaused,defaultFlyHeight}from "../shared/status.mjs";
 import {isLocustUnit}from "../shared/spell-protection.mjs";
 import {DotaMinimap}from "./minimap.mjs";
+import {nativeModelTree}from "./model-attachments.mjs";
+import {DynamicDestructibles}from "./dynamic-destructibles.mjs";
+import {powerupDefinition}from "../shared/powerups.mjs";
 
 function heroesColor(def, side) {
   return def.abilities ? (side ? 7 : 1) : side ? 6 : 0;
@@ -64,6 +67,7 @@ export class Battlefield {
       (path, team) => this.take(path, team),
       (mesh) => this.release(mesh),
     );
+    this.dynamicDestructibles=new DynamicDestructibles(this);
   }
 
   async prepare() {
@@ -114,6 +118,7 @@ export class Battlefield {
   }
 
   take(path, color,overrides={}) {
+    if(!path)return null;
     const key = path + ":" + color+":"+JSON.stringify(overrides);
     const pool = this.pool.get(key);
     const instance = pool?.pop() ?? this.world.models.create(path, color,overrides);
@@ -123,6 +128,7 @@ export class Battlefield {
       instance.alternate=false;
       instance.nativeOpacityByte=255;instance.timeScaleMilli=1000;instance.effectOneShot=false;
       instance.nativeTint=null;
+      for(const model of nativeModelTree(instance))model.nativeEmitterHistory=undefined;
       instance.rotation.set(0, 0, 0);
       instance.scale.setScalar(1);
       instance.visible = true;
@@ -132,16 +138,16 @@ export class Battlefield {
   }
 
   release(instance) {
+    this.visuals?.unbindModel(instance);
     this.world.scene.remove(instance);
     const pool = this.pool.get(instance.poolKey) ?? [];
     if (pool.length < 12) {
       pool.push(instance);
       this.pool.set(instance.poolKey, pool);
     } else {
-      instance.skeleton.dispose();
-      for (const b of instance.bindings) {
-        b.animatedMap?.dispose();
-        b.mesh.material.dispose();
+      for(const model of nativeModelTree(instance)){
+        model.skeleton.dispose();
+        for(const binding of model.bindings){binding.animatedMap?.dispose();binding.mesh.material.dispose();}
       }
     }
   }
@@ -185,6 +191,7 @@ export class Battlefield {
       this.revision !== world.cameraRevision||roleChanged;
     const roundChanged = this.round !== match.round;
     if (roundChanged) {
+      this.dynamicDestructibles?.reset();
       for (const [id, obj] of this.dynamic) this.drop(id, obj);
       for (const [id, obj] of this.ground) this.drop(id, obj);
       world.hero = null;
@@ -206,6 +213,7 @@ export class Battlefield {
     this.lastFrame = match.frame;
     this.revision = world.cameraRevision;
     this.syncTrees(match);
+    this.dynamicDestructibles?.sync(match,this.observer?-1:side);
     if (world.hero && world.hero.unit?.key !== match.hero(local)?.key) {
       this.drop(world.hero.battleId, world.hero);
       world.hero = null;
@@ -252,8 +260,10 @@ export class Battlefield {
         if (obj) this.drop(u.id, obj);
         continue;
       }
+      const definition=this.appearance(u);
+      if(!definition.model){if(obj)this.drop(u.id,obj);continue;}
       if (!obj) {
-        const d = this.appearance(u),
+        const d = definition,
           color =
             u.playerColor??(u.kind === "hero" ? (u.team === 0 ? 1 : 7) : u.team === 0 ? 0 : 6);
         const instance = this.take(d.model, color);
@@ -290,7 +300,7 @@ export class Battlefield {
       }
       obj.unit = u;
       const stats=match.stats(u);
-      this.applyAppearance(obj,this.appearance(u),stats);
+      this.applyAppearance(obj,definition,stats);
       if(u.properName)obj.name=obj.displayName=u.properName;
       obj.goalX = x;
       obj.goalY = y;
@@ -304,7 +314,7 @@ export class Battlefield {
       obj.instance.visible = u.hp > 0;
       obj.instance.rotation.z = u.facing / 1000;
       const presentation=u.kind==="hero"?heroKit(u.key)?.presentation?.(match,u):null;
-      obj.instance.nativeOpacityByte=presentation?.opacityByte??255;obj.instance.timeScaleMilli=isPaused(match,u)?0:presentation?.timeScaleMilli??1000;
+      obj.instance.nativeOpacityByte=presentation?.opacityByte??u.skillState?.nativeOpacityByte??255;obj.instance.timeScaleMilli=isPaused(match,u)?0:presentation?.timeScaleMilli??stats.timeScaleMilli??u.skillState?.nativeTimeScaleMilli??definition.timeScaleMilli??1000;
       const birth=this.blueprint(u).nativeSequences?.birth,birthUntil=u.bornAt!==undefined&&birth?u.bornAt+Math.ceil(birth.durationMs/50):0;
       const override=u.hp>0&&u.animationOverride?.until>match.frame?u.animationOverride:u.hp>0&&birthUntil>match.frame&&(u.action==="stand"||u.bornAt===match.frame)?{begin:u.bornAt,until:birthUntil,sequence:"birth"}:null;
       const animationToken=override?override.begin+":"+override.sequence:null;
@@ -317,6 +327,8 @@ export class Battlefield {
       }
       obj.animationToken=animationToken;
       obj.actionAt = u.actionAt;
+      if(obj.instance.visible&&obj.emitterInstance!==obj.instance){obj.instance.updateAnimation(0,world.camera);this.visuals.bindModel(obj.instance);obj.emitterInstance=obj.instance;}
+      if(!obj.instance.visible&&obj.emitterInstance){this.visuals.unbindModel(obj.instance);obj.emitterInstance=null;}
       if (own && !world.hero) {
         world.hero = obj;
         world.cameraTarget = [x, y];
@@ -329,7 +341,7 @@ export class Battlefield {
       if(!match.visibleTo(side,{...drop,team:-2})){const object=this.ground.get(drop.id);if(object)this.drop(drop.id,object);continue;}
       let object=this.ground.get(drop.id);
       if(!object){
-        const definition=match.data.itemCatalog[drop.itemId],model=definition.groundModel;
+        const definition=match.data.itemCatalog[drop.itemId]??powerupDefinition(match,drop.itemId),model=definition?.groundModel;
         if(!model)continue;
         const instance=this.take(model,0);if(!instance)continue;
         const bounds=instance.source.model.extent;
@@ -376,10 +388,11 @@ export class Battlefield {
         point[1] > (world.frameHeight??world.canvas.height)
       )
         continue;
-      obj.instance.updateAnimation(elapsed*(obj.instance.timeScaleMilli??1000)/1000);
+      obj.instance.updateAnimation(elapsed*(obj.instance.timeScaleMilli??1000)/1000,world.camera);
       this.visuals.sampleSounds(obj.instance,"unit:"+this.match.round+":"+obj.unit.id+":"+(obj.animationToken??obj.unit.actionAt));
     }
     for(const [id,obj]of this.static)if(obj.instance.nativeBuilding&&obj.instance.visible)this.visuals.sampleSounds(obj.instance,"building:"+this.match.round+":"+id+":"+obj.unit.actionAt);
+    this.dynamicDestructibles?.animate(elapsed);
     this.visuals.animate(elapsed);
     for(const item of this.treeEffects.values()){
       item.mesh.updateAnimation(elapsed,this.world.camera);this.visuals.sampleSounds(item.mesh,item.soundToken,item.recovered);item.recovered=false;

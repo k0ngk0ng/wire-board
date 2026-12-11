@@ -3,6 +3,7 @@ import {ticks,worldPoint,baseUnit}from "./combat-rules.mjs";
 import {applyStun,isPaused,isHexed}from "./status.mjs";
 import {broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {isLocustUnit}from "./spell-protection.mjs";
+import {powerupDefinition,canPickupPowerup,consumePowerup}from "./powerups.mjs";
 
 export function itemTarget(match,hero,active,order){
  const target=order.target?match.units.get(order.target):null;
@@ -81,14 +82,18 @@ export function stepInventoryOrder(match,hero){
  const order=hero.order;
  if(order.type==="pickup"){
   const drop=match.drops.find(d=>d.id===order.target),slot=hero.inventory.indexOf(null);
-  if(!drop||slot<0){match.clearOrder(hero);return;}
+  if(!drop){match.clearOrder(hero);return;}
+  const powerup=powerupDefinition(match,drop.itemId);
+  if(powerup?!canPickupPowerup(match,hero,drop):slot<0){match.clearOrder(hero);return;}
   if(!match.chase(hero,drop,150))return;
+  if(powerup){match.clearOrder(hero);consumePowerup(match,hero,drop,context=>{match.emit("pickup",{source:hero.id,itemId:context.itemId});broadcastHeroKits(match,"onItemPickup",hero,context);});return;}
+  const pickupContext=Object.freeze({itemId:drop.itemId,dropId:drop.id});
   hero.inventory[slot]=match.itemRules.newEntry(drop.itemId,(match.frame-match.started)*50);
   hero.inventory[slot].charges=drop.charges;
   match.drops=match.drops.filter(d=>d.id!==drop.id);
   match.itemRules.combine(hero,(match.frame-match.started)*50);
   match.clearOrder(hero);match.syncInventory(hero);match.updateVitals(hero);
-  match.emit("pickup",{source:hero.id,itemId:drop.itemId});return;
+  match.emit("pickup",{source:hero.id,itemId:drop.itemId});broadcastHeroKits(match,"onItemPickup",hero,pickupContext);return;
  }
  const input=order.input,entry=hero.inventory[input.arg],active=entry&&match.data.itemCatalog[entry.id].active;
  if(entry?.id!==order.itemId||!active){match.clearOrder(hero);return;}

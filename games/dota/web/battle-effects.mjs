@@ -101,16 +101,23 @@ export class BattleEffects {
     mesh.effectPaint = -1;
     mesh.nativeEmitterHistory=undefined;
     mesh.updateAnimation(0,this.world.camera);
+    this.bindModel(mesh);
+    return mesh;
+  }
+
+  bindModel(mesh){
     for(const instance of nativeModelTree(mesh)){
+      if(this.emitters.active.has(instance))continue;
       instance.effectPaint=-1;
       for(const binding of instance.bindings)binding.mesh.onAfterRender=()=>{mesh.effectPaint=this.world.frame;instance.effectPaint=this.world.frame;};
       this.emitters.bind(instance);
     }
-    return mesh;
   }
 
+  unbindModel(mesh){for(const instance of nativeModelTree(mesh))this.emitters.release(instance);}
+
   release(mesh) {
-    for(const instance of nativeModelTree(mesh))this.emitters.release(instance);
+    this.unbindModel(mesh);
     mesh.effectOneShot = false;
     this.put(mesh);
   }
@@ -334,7 +341,13 @@ export class BattleEffects {
 
   positionStatus(status){
     const object=this.world.battle.dynamic.get(status.target)??this.world.battle.static.get(status.target);
-    if(!object)return false;
+    if(!object){
+      const match=this.world.battle.match,unit=match.units.get(status.target);
+      if(!unit||match.blueprint(unit).model||status.point!=="origin")return false;
+      const definition=match.blueprint(unit),x=unit.x/fixed,y=unit.y/fixed,height=(unit.skillState?.nativeFlyHeightFixed??definition.defaultFlyHeightFixed??0)/fixed;
+      status.mesh.position.set(x,y,this.world.height(x,y)+height);status.mesh.scale.setScalar(Number(definition.modelScale??1)*(match.stats(unit).modelScaleBasisPoints??10000)/10000);status.attachment="origin";
+      return true;
+    }
     const instance=object.instance,model=instance.source.model;
     const parts=status.point.toLowerCase().split(/[,\s-]+/).filter(Boolean);
     const attachment=model.attachments.find(node=>{const names=node.name.toLowerCase().split(/[,\s-]+/);return parts.every(part=>names.includes(part));});

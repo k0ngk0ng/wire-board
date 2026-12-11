@@ -3,6 +3,7 @@ import {heroKeys,heroKit}from "./hero-kits/registry.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
 import {attributeAbility}from "./attribute-bonus.mjs";
 import {nativeAttributeAdjustments}from "./native-attributes.mjs";
+import {nativeRoarDamageBonus}from "./powerups.mjs";
 export {normalizedAttackType}from "./native-damage.mjs";
 export {ticks,worldPoint,baseUnit}from "./simulation-units.mjs";
 import {ticks,worldPoint}from "./simulation-units.mjs";
@@ -47,7 +48,7 @@ export function heroStats(match, unit) {
   const dice = data.attackDice;
   const base = dice.base + primary;
   const skillDamage=skillAttackBonus(unit,match.frame);
-  const damage = (bonuses.damage ?? 0)+Math.floor(skillDamage/100);
+  const damage = (bonuses.damage ?? 0)+Math.floor(skillDamage/100)+nativeRoarDamageBonus(match,unit);
   const warcry = unit.warcryUntil > match.frame ? unit.warcryArmor : 0;
   const strength = unit.strengthUntil > match.frame ? unit.strengthBonus : 0;
   const attackPercent=Math.max(0,10000+strength*100+skillAttackPercentBonus(unit,match.frame));

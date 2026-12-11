@@ -14,7 +14,7 @@ try{
  {
   const {match,victim,source}=fixture(),events=[];victimKit.modifyIncomingDamage=(match,source,target,amount)=>Math.floor(amount/2);let context;
   ownerKit.onBeforeLifeDamage=(match,attacker,target,amount,type,record)=>{events.push({stage:"pre",amount,hp:target.hp,type});context=record;assert(Object.isFrozen(record));assert.equal(record.hpBefore,10000);assert.equal(record.maxHp,10000);assert.equal(record.frame,match.frame);return 0;};
-  ownerKit.onDamage=(match,attacker,target,amount,type,record)=>{events.push({stage:"post",amount,hp:target.hp,type});assert.equal(record,context);};const amount=match.damage(source,victim,1000,"magic");assert.equal(amount,375);assert.deepEqual(events,[{stage:"pre",amount:375,hp:10000,type:"magic"},{stage:"post",amount:375,hp:9625,type:"magic"}]);report.cases.push("all-owner-pre-life-sees-original-hp-after-native-profile-defenses-and-full-immutable-damage-context");
+  ownerKit.onDamage=(match,attacker,target,amount,type,record)=>{events.push({stage:"post",amount,hp:target.hp,type});assert.notEqual(record,context);assert(Object.isFrozen(record));assert.deepEqual(record,{...context,settlementHpBefore:10000});};const amount=match.damage(source,victim,1000,"magic");assert.equal(amount,375);assert.deepEqual(events,[{stage:"pre",amount:375,hp:10000,type:"magic"},{stage:"post",amount:375,hp:9625,type:"magic"}]);report.cases.push("all-owner-pre-life-keeps-original-hp-and-post-life-adds-final-settlement-in-a-separate-frozen-value-context");
  }
  victimKit.modifyIncomingDamage=saved.modify;
  {

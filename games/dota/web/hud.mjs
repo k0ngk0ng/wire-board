@@ -5,6 +5,7 @@ import {abilityButtonVisible,bindAbilityButtons}from "./ability-buttons.mjs";
 import {attributeAbility,canLearnAttributes}from "../shared/attribute-bonus.mjs";
 import {AutocastOverlay}from "./autocast-overlay.mjs";
 import {CooldownOverlay}from "./cooldown-overlay.mjs";
+import {powerupDefinition} from "../shared/powerups.mjs";
 
 export class DotaHUD {
   constructor(root, assets, selection) {
@@ -380,8 +381,9 @@ export class DotaHUD {
         }
       }
     } else if (object?.groundItem) {
-      const item=match.data.itemCatalog[object.groundItem.itemId];
-      lines(item.description.replace(/\|n/g,"\n"));
+      const id = object.groundItem.itemId;
+      const item = match.data.itemCatalog[id] ?? powerupDefinition(match, id);
+      if (item) lines(item.description.replace(/\|n/g,"\n"));
     } else if (unit) {
       const stats = derivedStats;
       lines(

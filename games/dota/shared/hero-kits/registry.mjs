@@ -36,8 +36,15 @@ import {baneKit}from "./bane.mjs";
 import {drowRangerKit}from "./drow-ranger.mjs";
 
 import {viperKit}from "./viper.mjs";
+import {queenOfPainKit}from "./queen-of-pain.mjs";
+import {sandKingKit}from "./sand-king.mjs";
+import {tidehunterKit}from "./tidehunter.mjs";
+import {venomancerKit}from "./venomancer.mjs";
+import {silencerKit}from "./silencer.mjs";
+import {earthshakerKit}from "./earthshaker.mjs";
+import {powerupVisuals}from "../powerups.mjs";
 
-const kits={sven:svenKit,sniper:sniperKit,skeletonKing:skeletonKingKit,lich:lichKit,luna:lunaKit,zeus:zeusKit,axe:axeKit,vengefulSpirit:vengefulSpiritKit,lina:linaKit,bountyHunter:bountyHunterKit,antiMage:antiMageKit,phantomAssassin:phantomAssassinKit,ursa:ursaKit,crystalMaiden:crystalMaidenKit,lion:lionKit,shadowShaman:shadowShamanKit,juggernaut:juggernautKit,dazzle:dazzleKit,warlock:warlockKit,witchDoctor:witchDoctorKit,omniknight:omniknightKit,centaur:centaurKit,shadowFiend:shadowFiendKit,leshrac:leshracKit,ogreMagi:ogreMagiKit,windrunner:windrunnerKit,razor:razorKit,dragonKnight:dragonKnightKit,bane:baneKit,drowRanger:drowRangerKit,viper:viperKit};
+const kits={sven:svenKit,sniper:sniperKit,skeletonKing:skeletonKingKit,lich:lichKit,luna:lunaKit,zeus:zeusKit,axe:axeKit,vengefulSpirit:vengefulSpiritKit,lina:linaKit,bountyHunter:bountyHunterKit,antiMage:antiMageKit,phantomAssassin:phantomAssassinKit,ursa:ursaKit,crystalMaiden:crystalMaidenKit,lion:lionKit,shadowShaman:shadowShamanKit,juggernaut:juggernautKit,dazzle:dazzleKit,warlock:warlockKit,witchDoctor:witchDoctorKit,omniknight:omniknightKit,centaur:centaurKit,shadowFiend:shadowFiendKit,leshrac:leshracKit,ogreMagi:ogreMagiKit,windrunner:windrunnerKit,razor:razorKit,dragonKnight:dragonKnightKit,bane:baneKit,drowRanger:drowRangerKit,viper:viperKit,queenOfPain:queenOfPainKit,sandKing:sandKingKit,tidehunter:tidehunterKit,venomancer:venomancerKit,silencer:silencerKit,earthshaker:earthshakerKit};
 export const heroKeys=Object.freeze(Object.keys(kits));
 
 export function heroKit(key){return kits[key];}
@@ -51,5 +58,5 @@ export function broadcastHeroKits(match,hook,...args){
 }
 
 export function heroVisuals(match){
- return match.players.flatMap(hero=>hero?heroKit(hero.key)?.visuals?.(match,hero)??[]:[]);
+ return [...match.players.flatMap(hero=>hero?heroKit(hero.key)?.visuals?.(match,hero)??[]:[]),...powerupVisuals(match)];
 }

@@ -10,7 +10,8 @@ import {canLearnAttributes}from "./attribute-bonus.mjs";
 import {isInvisible,detectedTo,directSightTo}from "./detection.mjs";
 import {isMagicImmune,nativeTargetClassAllowed,spellDamageTakenBasisPoints,isLocustUnit}from "./spell-protection.mjs";
 import {tauntTarget,forceAttack,isSleeping,wakeUp,executeUnit}from "./control-effects.mjs";
-import {transport,reveal,disjoint}from "./unit-position.mjs";
+import {transport,reveal,disjoint,forcePosition}from "./unit-position.mjs";
+import {retainScriptUnit,releaseScriptUnit,updateScriptUnitReferences,restoreScriptUnitReferences}from "./script-unit-references.mjs";
 import {Destructibles}from "./destructibles.mjs";
 import {evasionBasisPoints,rollEvasion,syncNativeEvasion,updateNativeEvasion}from "./evasion.mjs";
 import {isRooted,isAttackDisabled,isPaused,isHexed,hexForm}from "./status.mjs";
@@ -33,6 +34,7 @@ import {weaponTargetAllowed,bounceWeaponAttack}from "./weapon-attacks.mjs";
 import {abilityCommand,abilityRank,abilityAvailable,autocastState,spellSource,spellCommands,spellTarget}from "./ability-commands.mjs";
 import {canIssueAbilityOrder,issueAbilityOrder}from "./ability-orders.mjs";
 import {inventoryOrder,updateItemEffects,stepInventoryOrder}from "./item-effects.mjs";
+import {powerupDefinition,canPickupPowerup,castNativeRoar,removeNativeRoar,updatePowerups}from "./powerups.mjs";
 import { advanceRoute, distance, fixed, navigationFor } from "./navigation.mjs";
 import {
   armorDamage,
@@ -52,7 +54,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-35";
+export const ruleVersion = "6.83d-match-36";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -125,6 +127,7 @@ export class DotaMatch {
     this.itemRules=new ItemRules(this.data);
     this.neutrals=new NeutralCamps(this.data,{random:(a,b)=>this.random(a,b)});
     this.drops=[];this.reveals=[];this.corpses=[];
+    this.scriptUnitReferences=[];
     this.nativeAudio=createNativeAudioState();
     this.seed = 683 + this.round;
     this.units = new Map();
@@ -390,7 +393,7 @@ export class DotaMatch {
       return inventoryOrder(this,hero,op);
     if(op.type==="pickup"){
       const drop=this.drops.find(d=>d.id===op.target);
-      if(!drop||hero.inventory.indexOf(null)<0)return false;
+      if(!drop||(powerupDefinition(this,drop.itemId)?!canPickupPowerup(this,hero,drop):hero.inventory.indexOf(null)<0))return false;
       this.clearOrder(hero);hero.order={type:"pickup",target:drop.id};return true;
     }
     if (op.type === "stop" || op.type === "hold") {
@@ -523,6 +526,12 @@ export class DotaMatch {
   }
 
   transport(unit,x,y,options){const moved=transport(this,unit,x,y,options);if(moved)updateUnitEntry(this,unit);return moved;}
+
+  forcePosition(unit,x,y){return forcePosition(this,unit,x,y);}
+  retainScriptUnit(unitId,token,until=null){return retainScriptUnit(this,unitId,token,until);}
+  releaseScriptUnit(unitId,token){return releaseScriptUnit(this,unitId,token);}
+  castNativeRoar(request){return castNativeRoar(this,request);}
+  removeNativeRoar(unit,buffId){return removeNativeRoar(this,unit,buffId);}
 
   disjoint(unit){return disjoint(this,unit);}
 
@@ -794,8 +803,9 @@ export class DotaMatch {
     broadcastHeroKits(this,"onBeforeLifeDamage",source,target,amount,type,lifeContext);
     if(!Number.isSafeInteger(target.hp)||target.hp<0)throw Error("Damage life phase must retain nonnegative integer hundredths");
     const deathAppearance=amount>=target.hp?captureUnitDeathAppearance(this,target):undefined;
+    const settlementContext=Object.freeze({...lifeContext,settlementHpBefore:target.hp});
     target.hp = Math.max(0, target.hp - Math.max(0, amount));
-    broadcastHeroKits(this,"onDamage",source,target,amount,type,lifeContext);
+    broadcastHeroKits(this,"onDamage",source,target,amount,type,settlementContext);
     if (target.hp === 0&&!target.deathNotified) this.death(source, target,{creditHero:options.creditHero,appearance:deathAppearance});
     return amount;
   }
@@ -1160,6 +1170,7 @@ export class DotaMatch {
   advance(count = 1) {
     for (let i = 0; i < count; i++) {
       this.frame++;
+      updatePowerups(this);
       updateGlobalEntries(this);
       if(this.phase==="playing")this.vision.update(this);
       if(this.phase==="playing")updateCreepAggro(this);
@@ -1168,7 +1179,7 @@ export class DotaMatch {
         if (!this.command(op))
           this.emit("rejected", { actor: op.actor, type: op.type });
       }
-      if (this.phase !== "playing") {updateUnitDeathVisuals(this);continue;}
+      if (this.phase !== "playing") {updateUnitDeathVisuals(this);updateScriptUnitReferences(this);continue;}
       updateChannels(this);
       updateSilences(this);
       updateDisarms(this);
@@ -1228,6 +1239,7 @@ export class DotaMatch {
       this.effects = this.effects.filter((effect) => effect.at > this.frame);
       for (const effect of due) this.impact(effect);
       updateUnitDeathVisuals(this);
+      updateScriptUnitReferences(this);
       removeDeadUnits(this);
       this.destructibles.update();
     }
@@ -1251,6 +1263,7 @@ export class DotaMatch {
       effects: this.effects,
       zones: this.zones,
       corpses:this.corpses,
+      scriptUnitReferences:this.scriptUnitReferences,
       nativeAudio:this.nativeAudio,
       units: [...this.units.values()],
       itemState:this.itemRules.snapshot(),neutralState:this.neutrals.snapshot(),drops:this.drops,reveals:this.reveals,destroyedTrees:this.destroyedTrees,temporaryDestructibles:this.destructibles.checkpoint(),
@@ -1264,6 +1277,7 @@ export class DotaMatch {
     const layout=playerLayout(state.playerTeams??[0,1]);
     if(!Array.isArray(state.sequences)||state.sequences.length!==layout.length)throw Error("DotA checkpoint seat sequences do not match faction layout");
     const units=state.units,unitMap=new Map(units.map(unit=>[unit.id,unit])),players=layout.map((team,actor)=>{const hero=unitMap.get(actor+1);if(!hero||hero.kind!=="hero")return null;if(hero.actor!==undefined&&hero.actor!==actor)throw Error("DotA checkpoint hero actor does not match its seat");hero.actor=actor;return hero;});
+    const scriptUnitReferences=restoreScriptUnitReferences({frame:state.frame,units:unitMap},state.scriptUnitReferences);
     this.unitBodies.invalidate();
     delete state.units;
     Object.assign(this, state);
@@ -1272,6 +1286,7 @@ export class DotaMatch {
     this.corpses=state.corpses??[];
     this.nativeAudio=state.nativeAudio??createNativeAudioState();
     this.units = unitMap;
+    this.scriptUnitReferences=scriptUnitReferences;
     this.itemRules.restore(state.itemState);this.neutrals.restore(state.neutralState);
     this.destructibles.restore(this.destroyedTrees??[],state.temporaryDestructibles);
     this.vision.restore(state.visionState);
@@ -1301,6 +1316,7 @@ export class DotaMatch {
     includeState(this.playerTeams);
     includeState(this.destructibles.checkpoint());
     includeState(this.globalEntryRegistered);
+    if(this.scriptUnitReferences.length)includeState(this.scriptUnitReferences);
     for (const value of [
       this.frame,
       this.started,
