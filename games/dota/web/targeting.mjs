@@ -20,13 +20,14 @@ export class OriginalTargeting {
 
   update(pointer) {
     const {intent,hero,match}=this.state();
-    const bounds=this.root.getBoundingClientRect();
-    const field=pointer.y<this.world.canvas.clientHeight*.75&&document.elementFromPoint(bounds.left+pointer.x,bounds.top+pointer.y)===this.world.canvas;
+    const client=this.world.clientPoint(pointer.x,pointer.y),bounds=this.root.getBoundingClientRect();
+    const field=this.world.containsFramePoint(pointer)&&pointer.y<this.world.canvas.clientHeight*.75&&document.elementFromPoint(client.x,client.y)===this.world.canvas;
     const hit=intent&&field?this.world.pick(pointer.x,pointer.y):null;
     let mode="normal";
     this.area.visible=this.range.visible=false;
     if(intent && hero){
       mode="target";
+      if(field){
       if(intent.type==="item"){
         const active=match.data.itemCatalog[intent.itemId].active;
         const point=this.world.groundAt(pointer.x,pointer.y);
@@ -47,12 +48,14 @@ export class OriginalTargeting {
         const point=this.world.groundAt(pointer.x,pointer.y),rank=match.rank(hero,intent.arg);
         if(point){this.area.visible=true;this.area.position.set(point.x,point.y,this.world.height(point.x,point.y)+4);this.area.scale.setScalar(2*rank.aoe);}
       }else if(intent.type==="attack"&&hit?.unit&&match.canAttack(hero,hit.unit,true))mode="enemy";
+      }
     }
     const frames=this.sources.get(mode),index=Math.floor(performance.now()/67)%frames.length;
-    if(mode!==this.mode||index!==this.frame){
-      const f=frames[index];this.root.style.setProperty("--dota-cursor",'url("'+f.url+'") '+f.hotspot.join(" ")+", crosshair");
+    const scaleMillionths=Math.round(bounds.width/(this.world.frameWidth??this.world.canvas.clientWidth)*1000000);
+    if(mode!==this.mode||index!==this.frame||scaleMillionths!==this.scaleMillionths){
+      const f=frames[index],scale=scaleMillionths/1000000;f.scaled??=new Map();let url=f.scaled.get(scaleMillionths);if(!url){const scaled=document.createElement("canvas");scaled.width=Math.max(1,Math.round(f.canvas.width*scale));scaled.height=Math.max(1,Math.round(f.canvas.height*scale));scaled.getContext("2d").drawImage(f.canvas,0,0,scaled.width,scaled.height);url=scaled.toDataURL();f.scaled.set(scaleMillionths,url);}this.root.style.setProperty("--dota-cursor",'url("'+url+'") '+f.hotspot.map(value=>Math.round(value*scale)).join(" ")+", crosshair");
       this.cursor.getContext("2d").clearRect(0,0,32,32);this.cursor.getContext("2d").drawImage(f.canvas,0,0);
-      this.hotspot=f.hotspot;this.mode=mode;this.frame=index;this.root.dataset.targetMode=mode;
+      this.hotspot=f.hotspot;this.mode=mode;this.frame=index;this.scaleMillionths=scaleMillionths;this.root.dataset.targetMode=mode;
     }
   }
 }

@@ -52,8 +52,16 @@ def model_dependencies(data):
                 if name:
                     dependencies.append(name)
         elif kind == b'ATCH':
-            for name in re.findall(rb'[A-Za-z0-9_\\ ./-]+\.md[lx]', payload):
-                dependencies.append(name.decode('ascii'))
+            position = 0
+            while position < len(payload):
+                size, generic_size = struct.unpack_from('<II', payload, position)
+                if generic_size < 96 or size < generic_size + 268 or position + size > len(payload):
+                    raise ValueError('Original model attachment record is invalid')
+                start = position + 4 + generic_size
+                name = payload[start:start + 260].partition(b'\0')[0].decode('ascii')
+                if name:
+                    dependencies.append(model_path(name))
+                position += size
         cursor += 8 + size
     return dependencies
 
@@ -247,7 +255,9 @@ def main():
     skins = string_sections(store.read(r'UI\War3skins.txt'))
     skin = next(section for section in skins.values() if 'UnitTipBackground' in section)
     unit_tip = skin['UnitTipBackground'] if store.contains(skin['UnitTipBackground']) else skin['ToolTipBackground']
-    hud.extend([unit_tip, skin['ToolTipBorder']])
+    autocast_frame = normalize(model_path(next(row['CommandButtonAutocast'] for row in skins.values() if 'CommandButtonAutocast' in row)))
+    cooldown_frame = normalize(model_path(next(row['CommandButtonCooldown'] for row in skins.values() if 'CommandButtonCooldown' in row)))
+    hud.extend([unit_tip, skin['ToolTipBorder'], autocast_frame, cooldown_frame])
     for name in hud:
         add(name, 'hud')
     for name in ['BTNFelGuardBlue', 'BTNMove', 'BTNStop', 'BTNHoldPosition', 'BTNAttack', 'BTNSkillz']:
@@ -308,7 +318,7 @@ def main():
     for path in interaction_resources:
         add(path,'hud')
     scene['ramps'] = ramps
-    scene['selection'] = {'scaleFactor': int(selection['ScaleFactor']), 'baseZ': int(string_sections(store.read(r'Units\MiscData.txt'))['Misc']['SelectionCircleBaseZ']), 'texture': normalize(selection['Texture00'] + '.blp'), 'unitTip': normalize(unit_tip), 'tipBorder': normalize(skin['ToolTipBorder'])}
+    scene['selection'] = {'scaleFactor': int(selection['ScaleFactor']), 'baseZ': int(string_sections(store.read(r'Units\MiscData.txt'))['Misc']['SelectionCircleBaseZ']), 'texture': normalize(selection['Texture00'] + '.blp'), 'unitTip': normalize(unit_tip), 'tipBorder': normalize(skin['ToolTipBorder']), 'commandButtonAutocast': autocast_frame, 'commandButtonCooldown': cooldown_frame}
     (OUT / 'scene.json').write_text(json.dumps(scene, indent=2) + '\n')
     print('scene', len(units), flush=True)
     from combat_data import build_data

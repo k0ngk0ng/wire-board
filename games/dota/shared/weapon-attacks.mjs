@@ -18,9 +18,9 @@ export function weaponTargetAllowed(match,source,target,declared=match.blueprint
 }
 
 export function bounceWeaponAttack(match,source,previous,hit){
- const definition=match.blueprint(source),rules=definition.weaponBounce;if(definition.weaponType!=="mbounce"||!rules||hit.miss)return;
+ const definition=Object.hasOwn(hit,"weapon")?hit.weapon:match.blueprint(source),rules=definition?.weaponBounce;if(definition?.weaponType!=="mbounce"||!rules||hit.miss)return;
  const chain=hit.weaponBounce??{index:0,visited:[previous.id]};if(chain.index+1>=rules.maximumTargets)return;
  const targets=[...match.units.values()].filter(target=>!chain.visited.includes(target.id)&&match.canAttack(source,target)&&weaponTargetAllowed(match,source,target,rules.targetTypes)&&match.visibleTo(source.team,target)&&squared(previous,target)<=(rules.radius*fixed)**2).sort((a,b)=>squared(previous,a)-squared(previous,b)||a.id-b.id),target=targets[0];if(!target)return;
- const shot=launchAttackBounce(match,source,previous,target,hit,{damageBasisPoints:rules.retainedDamageBasisPoints});shot.weaponBounce={index:chain.index+1,visited:[...chain.visited,target.id]};shot.disjointable=true;shot.targetGeneration=target.disjointGeneration??0;
+ const shot=launchAttackBounce(match,source,previous,target,hit,{damageBasisPoints:rules.retainedDamageBasisPoints,weapon:definition});shot.weaponBounce={index:chain.index+1,visited:[...chain.visited,target.id]};shot.disjointable=true;shot.targetGeneration=target.disjointGeneration??0;
  match.emit("weaponBounce",{source:source.id,target:target.id,previous:previous.id,index:shot.weaponBounce.index,maximumTargets:rules.maximumTargets,amount:shot.amount,begin:shot.begin,at:shot.at});
 }

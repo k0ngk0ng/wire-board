@@ -43,3 +43,21 @@ func TestOwnedUnitStreamOperationEncoding(t *testing.T) {
 		}
 	}
 }
+
+func TestAbilityConfigurationStreamOperationEncoding(t *testing.T) {
+	ops := []Operation{{Type: "autocastOn", Actor: 9, Arg: 2, Sequence: 0xffffffff, Frame: 123}, {Type: "autocastOff", Actor: 4, Arg: 0, Sequence: 9, Frame: 124}, {Type: "abilityOrder", Actor: 0, Arg: 5, Sequence: 10, Frame: 125}}
+	encoded, err := packOperations(ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(data) != 36 {
+		t.Fatal("ability configuration stream size", len(data), err)
+	}
+	for i, op := range ops {
+		part := data[i*12 : (i+1)*12]
+		if part[0] != byte(23+i) || part[1] != byte(op.Actor) || binary.LittleEndian.Uint16(part[2:]) != uint16(op.Arg) || binary.LittleEndian.Uint32(part[4:]) != uint32(op.Sequence) || binary.LittleEndian.Uint32(part[8:]) != uint32(op.Frame) {
+			t.Fatal("ability configuration binary protocol differs", op)
+		}
+	}
+}

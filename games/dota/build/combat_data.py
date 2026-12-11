@@ -521,6 +521,34 @@ class CombatData:
         leshrac = build_leshrac(self)
         heroes['leshrac'] = build_hero(self, leshrac['heroSpec'])
         abilities.update(leshrac['abilities'])
+        from ogre_magi_data import build_ogre_magi
+        ogre_magi = build_ogre_magi(self)
+        heroes['ogreMagi'] = build_hero(self, ogre_magi['heroSpec'])
+        abilities.update(ogre_magi['abilities'])
+        from windrunner_data import build_windrunner
+        windrunner = build_windrunner(self)
+        heroes['windrunner'] = build_hero(self, windrunner['heroSpec'])
+        abilities.update(windrunner['abilities'])
+        from razor_data import build_razor
+        razor = build_razor(self)
+        heroes['razor'] = build_hero(self, razor['heroSpec'])
+        abilities.update(razor['abilities'])
+        from dragon_knight_data import build_dragon_knight
+        dragon_knight = build_dragon_knight(self)
+        heroes['dragonKnight'] = build_hero(self, dragon_knight['heroSpec'])
+        abilities.update(dragon_knight['abilities'])
+        from bane_data import build_bane
+        bane = build_bane(self)
+        heroes['bane'] = build_hero(self, bane['heroSpec'])
+        abilities.update(bane['abilities'])
+        from drow_ranger_data import build_drow_ranger
+        drow_ranger = build_drow_ranger(self)
+        heroes['drowRanger'] = build_hero(self, drow_ranger['heroSpec'])
+        abilities.update(drow_ranger['abilities'])
+        from viper_data import build_viper
+        viper = build_viper(self)
+        heroes['viper'] = build_hero(self, viper['heroSpec'])
+        abilities.update(viper['abilities'])
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -602,7 +630,7 @@ class CombatData:
         data['attackRules'] = build_attack_rules(self)
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
-        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle), ('warlock', warlock), ('witchDoctor', witch_doctor), ('omniknight', omniknight), ('centaur', centaur), ('shadowFiend', shadow_fiend), ('leshrac', leshrac)]
+        kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle), ('warlock', warlock), ('witchDoctor', witch_doctor), ('omniknight', omniknight), ('centaur', centaur), ('shadowFiend', shadow_fiend), ('leshrac', leshrac), ('ogreMagi', ogre_magi), ('windrunner', windrunner), ('razor', razor), ('dragonKnight', dragon_knight), ('bane', bane), ('drowRanger', drow_ranger), ('viper', viper)]
         for _, value in kit_sources:
             data['summonedUnits'].update(value.get('summonedUnits', {}))
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}
@@ -626,6 +654,8 @@ class CombatData:
         data['modelSounds'] = model_sounds['events']
         data['sounds'].update(model_sounds['sounds'])
         data['source']['sounds'].update({record['key']: {**record, 'file': model_sounds['sounds'][record['key']][0]} for record in model_sounds['events'].values() if record['available']})
+        from global_entry_data import build_global_entry, attach_global_entry_profiles
+        attach_global_entry_profiles(data, build_global_entry(self))
         data['resources'] = sorted(self.resources)
         return data
 

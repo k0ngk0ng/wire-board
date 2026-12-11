@@ -5,9 +5,21 @@ import { DotaTerrain } from "./terrain.mjs";
 import { resourcePath } from "./assets.mjs";
 import {isLocustUnit}from "../shared/spell-protection.mjs";
 
+export function originalFrameLayout(width,height,pixelRatio=1){
+  const availableWidth=Math.max(0,Math.round(width*256)),availableHeight=Math.max(0,Math.round(height*256)),unit=Math.floor(Math.min(availableWidth/4,availableHeight/3)),widthFixed=unit*4,heightFixed=unit*3,rasterUnit=Math.max(1,Math.min(400,Math.round(unit/256*Math.max(1,Math.min(2,pixelRatio)))));
+  return {logical:[1600,1200],viewport:[width,height],widthFixed,heightFixed,leftFixed:Math.floor((availableWidth-widthFixed)/2),topFixed:Math.floor((availableHeight-heightFixed)/2),scale:unit/(400*256),backing:[rasterUnit*4,rasterUnit*3]};
+}
+
+export function fitOriginalFrame(root){
+  let viewport=root.parentElement;
+  if(!viewport?.classList.contains("dota-viewport")){viewport=document.createElement("div");viewport.className="dota-viewport";root.before(viewport);viewport.append(root);}
+  const layout=originalFrameLayout(viewport.clientWidth,viewport.clientHeight,window.devicePixelRatio??1);root.style.transform="matrix("+layout.scale+",0,0,"+layout.scale+","+layout.leftFixed/256+","+layout.topFixed/256+")";root.dataset.originalFrame="true";return {viewport,layout};
+}
+
 export class DotaWorld {
   constructor(canvas, assets, sceneData) {
     this.canvas = canvas;
+    this.frameWidth=1600;this.frameHeight=1200;this.frameRoot=canvas.closest(".dota-game");const fitted=fitOriginalFrame(this.frameRoot);this.viewport=fitted.viewport;this.layout=fitted.layout;
     this.assets = assets;
     this.sceneData = sceneData;
     this.objects = [];
@@ -52,6 +64,7 @@ export class DotaWorld {
     this.portraitScene.add(key);
     this.portraitCamera = new THREE.PerspectiveCamera(40, 1, 1, 4000);
     this.portraitCamera.up.set(0, 0, 1);
+    this.frameObserver=new ResizeObserver(()=>{if(this.terrain)this.resize();else this.layout=fitOriginalFrame(this.frameRoot).layout;});this.frameObserver.observe(this.viewport);
   }
 
   async load(mapBytes) {
@@ -122,13 +135,24 @@ export class DotaWorld {
   }
 
   resize() {
-    const width = this.canvas.clientWidth;
-    const height = this.canvas.clientHeight;
+    const previous=this.layout;
+    if(this.frameRoot)this.layout=fitOriginalFrame(this.frameRoot).layout;
+    const [width,height]=this.layout?.backing??[this.canvas.clientWidth,this.canvas.clientHeight];
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
+    this.camera.aspect = (this.frameWidth??1600) / (this.frameHeight??1200);
     this.camera.updateProjectionMatrix();
+    if(this.portraitCamera){this.portraitCamera.aspect=225/214;this.portraitCamera.updateProjectionMatrix();}
+    if(previous&&this.layout&&(previous.leftFixed!==this.layout.leftFixed||previous.topFixed!==this.layout.topFixed||previous.widthFixed!==this.layout.widthFixed||previous.heightFixed!==this.layout.heightFixed))this.onLayoutChange?.(this.layout);
     this.updateCamera();
   }
+
+  framePoint(x,y){const rect=this.canvas.getBoundingClientRect(),width=this.frameWidth??1600,height=this.frameHeight??1200;return {x:rect.width?Math.round((x-rect.left)*width*256/rect.width)/256:-1,y:rect.height?Math.round((y-rect.top)*height*256/rect.height)/256:-1};}
+
+  clientPoint(x,y){const rect=this.canvas.getBoundingClientRect();return {x:rect.left+x*rect.width/(this.frameWidth??1600),y:rect.top+y*rect.height/(this.frameHeight??1200)};}
+
+  containsFramePoint(point){const x=Math.round(point.x*256),y=Math.round(point.y*256);return x>=0&&y>=0&&x<(this.frameWidth??1600)*256&&y<(this.frameHeight??1200)*256;}
+
+  destroyLayout(){this.frameObserver?.disconnect();}
 
   updateCamera() {
     this.cameraTarget = this.cameraTarget.map((value) =>
@@ -154,17 +178,18 @@ export class DotaWorld {
       this.height(object.x, object.y) + (object.flyHeight??0) + offset,
     ).project(this.camera);
     return [
-      Math.round(((point.x + 1) * this.canvas.width) / 2),
-      Math.round(((1 - point.y) * this.canvas.height) / 2),
+      Math.round(((point.x + 1) * (this.frameWidth??1600)) / 2),
+      Math.round(((1 - point.y) * (this.frameHeight??1200)) / 2),
     ];
   }
 
   groundAt(x, y) {
+    if(!this.containsFramePoint({x,y}))return null;
     const caster = new THREE.Raycaster();
     caster.setFromCamera(
       new THREE.Vector2(
-        (x / this.canvas.width) * 2 - 1,
-        1 - (y / this.canvas.height) * 2,
+        (x / (this.frameWidth??1600)) * 2 - 1,
+        1 - (y / (this.frameHeight??1200)) * 2,
       ),
       this.camera,
     );
@@ -183,7 +208,7 @@ export class DotaWorld {
   panByPixels(dx, dy) {
     const scale =
       (2 * this.distance * Math.tan((this.camera.fov * Math.PI) / 360)) /
-      this.canvas.height;
+      (this.frameHeight??1200);
     this.cameraTarget[0] = Math.max(
       -8000,
       Math.min(8000, this.cameraTarget[0] - dx * scale),
@@ -216,11 +241,12 @@ export class DotaWorld {
   }
 
   pick(x, y, candidates = this.objects) {
+    if(!this.containsFramePoint({x,y}))return null;
     const caster = new THREE.Raycaster();
     caster.setFromCamera(
       new THREE.Vector2(
-        (x / this.canvas.width) * 2 - 1,
-        1 - (y / this.canvas.height) * 2,
+        (x / (this.frameWidth??1600)) * 2 - 1,
+        1 - (y / (this.frameHeight??1200)) * 2,
       ),
       this.camera,
     );
@@ -230,7 +256,7 @@ export class DotaWorld {
       const instance = item.instance;
       if (!instance.visible) continue;
       const battleUnit=this.battle?.match?.units.get(item.battleId);
-      if(battleUnit&&isLocustUnit(this.battle.match,battleUnit))continue;
+      if(battleUnit&&(battleUnit.hidden||isLocustUnit(this.battle.match,battleUnit)))continue;
       let hit;
       if (instance.nativeBounds) {
         if (!caster.ray.intersectsSphere(instance.nativeSphere)) continue;
@@ -256,11 +282,12 @@ export class DotaWorld {
   }
 
   selectPortrait(object) {
-    let path = object.model.replace(/\.mdx$/i, "_Portrait.mdx");
+    let path = object.appearance?.portrait??object.model.replace(/\.mdx$/i, "_Portrait.mdx");
     if (!this.assets.bytes.has(resourcePath(path))) path = object.model;
     const team = object.color ?? object.team;
     const alternate=object.unit?.kind==="hero"&&object.instance.alternate;
-    const key = resourcePath(path) + ":" + team+":"+Boolean(alternate)+":"+(object.vertexColor??[]).join(":");
+    this.portraitPath=resourcePath(path);
+    const key = this.portraitPath + ":" + team+":"+Boolean(alternate)+":"+(object.vertexColor??[]).join(":");
     if (this.portraitKey !== key) {
       if (this.portrait) {
         this.portraitScene.remove(this.portrait);
@@ -282,8 +309,7 @@ export class DotaWorld {
     const from = camera?.position ?? [240, -260, 190];
     this.portraitCamera.fov =
       ((camera?.fieldOfView ?? Math.PI / 4) * 180) / Math.PI;
-    this.portraitCamera.aspect =
-      (this.canvas.width * 0.1) / (this.canvas.height * 0.192);
+    this.portraitCamera.aspect = 225/214;
     this.portraitCamera.near = camera?.nearClippingPlane ?? 1;
     this.portraitCamera.far = camera?.farClippingPlane ?? 2000;
     this.portraitCamera.position.fromArray(from);
@@ -364,12 +390,12 @@ export class DotaWorld {
       if (this.battle) this.battle.fog.render();
       else this.renderer.render(this.scene, this.camera);
       if (this.portrait) {
-        this.portrait.updateAnimation(elapsed);
+        this.portrait.updateAnimation(elapsed,this.portraitCamera);
         const box = [
-          Math.round(this.canvas.width * 0.207),
-          Math.round(this.canvas.height * 0.041),
-          Math.round(this.canvas.width * 0.1),
-          Math.round(this.canvas.height * 0.192),
+          Math.round(this.canvas.width * 415 / 1600),
+          Math.round(this.canvas.height * 61.25 / 1200),
+          Math.round(this.canvas.width * 180 / 1600),
+          Math.round(this.canvas.height * 171.2 / 1200),
         ];
         this.renderer.setScissorTest(true);
         this.renderer.setScissor(...box);

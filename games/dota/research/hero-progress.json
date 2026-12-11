@@ -2,7 +2,7 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 24,
+  "manualKits": 31,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
@@ -27,7 +27,7 @@
     "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-32",
+    "ruleVersion": "6.83d-match-34",
     "heroes": [
       "sven",
       "sniper",
@@ -52,9 +52,16 @@
       "omniknight",
       "centaur",
       "shadowFiend",
-      "leshrac"
+      "leshrac",
+      "ogreMagi",
+      "windrunner",
+      "razor",
+      "dragonKnight",
+      "bane",
+      "drowRanger",
+      "viper"
     ],
-    "sourceCombatSha256": "44458e056d06cf815d0d82298355a093c2b137dd37bc932dc4f17a328da7b6f0",
+    "sourceCombatSha256": "569f471a5c83f4c431fd662cdc7bf99c076d18a048a8e6fd28daec89f7a3d9e4",
     "playerTeams": [
       0,
       0,
@@ -66,7 +73,10 @@
       1,
       1,
       1
-    ]
+    ],
+    "status": "validated-local-preview",
+    "pendingPresentation": [],
+    "previewReceipt": ".local/dota/validation/roster-thirty-one/runtime/frozen-server.json"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -872,6 +882,162 @@
       "sha256": "5e034f7a5686c9f3746d08b0c70c06cc8313518b11d6f30a5dd636a721169386",
       "passed": true,
       "available": true
+    },
+    "ogreMagi": {
+      "path": ".local/dota/validation/ogre-magi/match.json",
+      "sha256": "53329374e1f4b480446cc4c11bb4790757af0b572dc0f0e23ada4a7e2ac96bbc",
+      "passed": true,
+      "available": true
+    },
+    "ogreMagiBrowser": {
+      "path": ".local/dota/validation/ogre-magi/browser/result.json",
+      "sha256": "5a76bbf73ad7f67b020081a3dff4b27737e65e1266e0254abc67a4d6bd9a7eee",
+      "passed": true,
+      "available": true
+    },
+    "windrunner": {
+      "path": ".local/dota/validation/windrunner/match.json",
+      "sha256": "ba98b4881d1166700ea175085c517167545fc992b22cb803fd41e986de4db82c",
+      "passed": true,
+      "available": true
+    },
+    "windrunnerBrowser": {
+      "path": ".local/dota/validation/windrunner/browser/result.json",
+      "sha256": "7068386db43193d02e227b7692465032c27712c0b3a282a2c8c454aea8d09f0b",
+      "passed": true,
+      "available": true
+    },
+    "razor": {
+      "path": ".local/dota/validation/razor/match.json",
+      "sha256": "3793190e9bddc6df93f26465c37eb61b8c7be61f7e42eeb1914405061932dcc0",
+      "passed": true,
+      "available": true
+    },
+    "razorBrowser": {
+      "path": ".local/dota/validation/razor/browser/result.json",
+      "sha256": "96585c33937eaa936a3cf48c5a4db515328c3b10904224a35625fb282716c321",
+      "passed": true,
+      "available": true
+    },
+    "dragonKnight": {
+      "path": ".local/dota/validation/dragon-knight/match.json",
+      "sha256": "71c2a72bca8ce064660602fda909302b9e4484285d8337d3dcd85c0fd889a530",
+      "passed": true,
+      "available": true
+    },
+    "dragonKnightBrowser": {
+      "path": ".local/dota/validation/dragon-knight/browser/result.json",
+      "sha256": "ba7158fcaa8b69e63db1707edcc5253c43b22e4e8b53030b57f1b767fec10d59",
+      "passed": true,
+      "available": true
+    },
+    "bane": {
+      "path": ".local/dota/validation/bane/match.json",
+      "sha256": "38e3cfdad07d0b79dc21d2763626ce9e648ba3e5cfc367a027b021b3a72e8144",
+      "passed": true,
+      "available": true
+    },
+    "baneBrowser": {
+      "path": ".local/dota/validation/bane/browser/result.json",
+      "sha256": "48230dddeb871ada070d961ae8dd60e8c72d9afaf721d19f370639cea022ebcd",
+      "passed": true,
+      "available": true
+    },
+    "drowRanger": {
+      "path": ".local/dota/validation/drow-ranger/match.json",
+      "sha256": "b815192407da690a34b79be5ec8a41564295575ea28be3432c937870bcb42b74",
+      "passed": true,
+      "available": true
+    },
+    "drowRangerBrowser": {
+      "path": ".local/dota/validation/drow-ranger/browser/result.json",
+      "sha256": "bd2513f96905b953603da1350f37882f37f9bc093dc425078fafd9e603492387",
+      "passed": true,
+      "available": true
+    },
+    "viper": {
+      "path": ".local/dota/validation/viper/match.json",
+      "sha256": "768c798d719c1f24682fa194464836ffe525963fcbccd555ac6e8b2d545a1b29",
+      "passed": true,
+      "available": true
+    },
+    "viperBrowser": {
+      "path": ".local/dota/validation/viper/browser/result.json",
+      "sha256": "42b7a8239ea6796c76aac951084aefeac97d3da889dd3ba33255b739cba97160",
+      "passed": true,
+      "available": true
+    },
+    "bigintCompiled": {
+      "path": ".local/dota/validation/bigint/verification.json",
+      "sha256": "0c2c9a668c8c312d6572fe8a3b9ba3681d53dfc91a7980e12d7e8c3370050826",
+      "available": true,
+      "passed": true
+    },
+    "expandedFullMatches": {
+      "path": ".local/dota/validation/roster-thirty-one/full-matches/verification.json",
+      "sha256": "53330c82bf53b52bcbb441f88b53996cc2e8677b9e9ec754010b220f996a1db2",
+      "available": true,
+      "passed": true
+    },
+    "cooldownWindows": {
+      "path": ".local/dota/validation/combat-framework/cooldowns/delivery.json",
+      "sha256": "dd6e6c8a1627c4261123881d6f4edabf0ef54dbabf4d20791d51a5e267164098",
+      "available": true,
+      "passed": true
+    },
+    "nestedModelSounds": {
+      "path": ".local/dota/validation/combat-framework/nested-model-sounds/delivery.json",
+      "sha256": "f5d8e8860c0b8f825071b914179949d7cff674695aafd206fc990705e2bb42c2",
+      "available": true,
+      "passed": true
+    },
+    "nativeInventoryLayout": {
+      "path": ".local/dota/validation/native-ui-layout/layout.json",
+      "sha256": "24e57f6f0898c264a8392ac616671ec9c21dc0edfe7cf7c9f54fcb2888d56ecb",
+      "available": true,
+      "passed": true
+    },
+    "nativeAsskMinimum": {
+      "path": ".local/dota/validation/stone-skin-defaults/result.json",
+      "sha256": "c184f9d7a48f993566f8672eef21155795fb82ef74d1d6eed4b4e79e48bdac56",
+      "available": true,
+      "passed": true
+    },
+    "originalCooldown": {
+      "path": ".local/dota/validation/cooldown/handoff.json",
+      "sha256": "ce6905ddae659c0f0d64977322a452c926dca1ed7d71d9ae6cbf7686253761b4",
+      "passed": true,
+      "available": true
+    },
+    "uniformLayout": {
+      "path": ".local/dota/validation/layout/handoff.json",
+      "sha256": "7b4a57bd8b12e6a4981b1d01cf5214ce9f2d9dddec1d7ce2daa9d8e74df15880",
+      "passed": true,
+      "available": true
+    },
+    "portraitUnderlay": {
+      "path": ".local/dota/validation/portrait-underlay/result.json",
+      "sha256": "b8c192d9958b8bd7083f958e7c1de9cebe7c892825f0eee8158e7d8b92392cd7",
+      "passed": true,
+      "available": true
+    },
+    "nativePortraitLayout": {
+      "path": ".local/dota/validation/native-portrait-layout/geometry.json",
+      "sha256": "0564b656290baf7aaba0c4b4c72feda8a911193ec63d6eaff2b9eac52afb179f",
+      "passed": true,
+      "available": true
+    },
+    "packedThirtyOneBrowser": {
+      "path": ".local/dota/validation/roster-thirty-one/packed-browser.json",
+      "sha256": "1e1ce4b894f07fd688ca881d6b4355c2366e24dc2a7717cc9b1ad6a7970968d0",
+      "passed": true,
+      "available": true
+    },
+    "nativePortrait": {
+      "path": ".local/dota/validation/native-portrait-layout/geometry.json",
+      "sha256": "0564b656290baf7aaba0c4b4c72feda8a911193ec63d6eaff2b9eac52afb179f",
+      "passed": true,
+      "available": true
     }
   },
   "nativeCounter": {
@@ -893,12 +1059,13 @@
     "Multi-selection, groups, patrol, summoned-unit native abilities and inventories",
     "Roster-scoped resource preparation and bounded preload cost",
     "Native runtime calibration of PRD, bouncing, collision, clocks and resurrection death events",
-    "Natural full-match acceptance across desktop, phone and tablet"
+    "Natural full-match acceptance across desktop, phone and tablet",
+    "Bundled BigInt rules and exact server replay across the expanded roster"
   ],
   "heroes": [
     {
       "id": "E002",
-      "key": "E002",
+      "key": "razor",
       "name": "Lightning Revenant",
       "abilities": [
         "A1E7",
@@ -906,7 +1073,7 @@
         "A1E6",
         "A1AO"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1132,7 +1299,7 @@
     },
     {
       "id": "EC77",
-      "key": "EC77",
+      "key": "viper",
       "name": "Netherdrake",
       "abilities": [
         "A09V",
@@ -1140,7 +1307,7 @@
         "A0MM",
         "A080"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1548,7 +1715,7 @@
     },
     {
       "id": "Hlgr",
-      "key": "Hlgr",
+      "key": "dragonKnight",
       "name": "Dragon Knight",
       "abilities": [
         "A03F",
@@ -1556,7 +1723,7 @@
         "A0CL",
         "A03G"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1574,7 +1741,7 @@
     },
     {
       "id": "Hmkg",
-      "key": "Hmkg",
+      "key": "ogreMagi",
       "name": "Ogre Magi",
       "abilities": [
         "A04W",
@@ -1582,7 +1749,7 @@
         "A083",
         "A088"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1730,7 +1897,7 @@
     },
     {
       "id": "N0EG",
-      "key": "N0EG",
+      "key": "windrunner",
       "name": "Windrunner",
       "abilities": [
         "A12J",
@@ -1738,7 +1905,7 @@
         "A14I",
         "A12P"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1860,7 +2027,7 @@
     },
     {
       "id": "Nbrn",
-      "key": "Nbrn",
+      "key": "drowRanger",
       "name": "Drow Ranger",
       "abilities": [
         "A026",
@@ -1868,7 +2035,7 @@
         "A2O2",
         "A0VC"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2029,7 +2196,7 @@
     },
     {
       "id": "Oshd",
-      "key": "Oshd",
+      "key": "bane",
       "name": "Bane Elemental",
       "abilities": [
         "A2OI",
@@ -2037,7 +2204,7 @@
         "A04Y",
         "A02Q"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2351,6 +2518,23 @@
       ],
       "status": "manual-scenarios-validated",
       "releaseReady": false
+    }
+  ],
+  "previews": [
+    {
+      "heroes": 12,
+      "ruleVersion": "6.83d-match-15",
+      "receipt": ".local/dota/validation/roster-release/live-switch.json"
+    },
+    {
+      "heroes": 23,
+      "ruleVersion": "6.83d-match-30",
+      "receipt": ".local/dota/validation/roster-release/frozen-twenty-three-server.json"
+    },
+    {
+      "heroes": 31,
+      "ruleVersion": "6.83d-match-34",
+      "receipt": ".local/dota/validation/roster-thirty-one/runtime/frozen-server.json"
     }
   ]
 }

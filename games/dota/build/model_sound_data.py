@@ -1,5 +1,5 @@
 from combat_data import sound_events
-from extract import slk
+from extract import model_dependencies, slk
 
 
 def build_model_sounds(combat):
@@ -7,12 +7,22 @@ def build_model_sounds(combat):
     sounds_path = r'UI\SoundInfo\AnimSounds.slk'
     lookups = slk(combat.read(lookup_path))
     definitions = slk(combat.read(sounds_path))
+    pending = sorted(model for model in combat.resources if model.endswith('.mdx'))
+    models = {}
+    while pending:
+        model = pending.pop()
+        if model in models:
+            continue
+        body = combat.read(model)
+        models[model] = body
+        for dependency in model_dependencies(body):
+            path = combat.resource(dependency)
+            if path and path.endswith('.mdx') and path not in models:
+                pending.append(path)
     events = {}
     sounds = {}
-    for model in sorted(combat.resources):
-        if not model.endswith('.mdx'):
-            continue
-        for event in sorted(sound_events(combat.read(model))):
+    for model, body in sorted(models.items()):
+        for event in sorted(sound_events(body)):
             lookup = lookups.get(event)
             if not lookup or lookup.get('SoundLabel') in [None, '', '_']:
                 continue

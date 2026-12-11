@@ -1,7 +1,7 @@
 import { DotaAssets, resourceDigest } from "./assets.mjs";
 import { DotaSound } from "./sound.mjs";
 import { Battlefield } from "./battlefield.mjs";
-import { DotaWorld } from "./world.mjs";
+import { DotaWorld,fitOriginalFrame } from "./world.mjs";
 import { OriginalTargeting } from "./targeting.mjs";
 import { DotaInput } from "./input.mjs";
 import { DotaHUD } from "./hud.mjs";
@@ -10,16 +10,20 @@ import { itemTarget } from "../shared/item-effects.mjs";
 import { PlatformStream } from "./platform-stream.mjs";
 import { OperationStream } from "./synchronization.mjs";
 import {MissFeedback}from "./miss-feedback.mjs";
-import {abilityCommand,spellCommands,spellTarget}from "../shared/ability-commands.mjs";
+import {abilityCommand,abilityRank,abilityAvailable,autocastState,spellCommands,spellTarget}from "../shared/ability-commands.mjs";
+import {canIssueAbilityOrder}from "../shared/ability-orders.mjs";
 import {abilityButtonVisible}from "./ability-buttons.mjs";
 import {attributeAbility}from "../shared/attribute-bonus.mjs";
 import {ModelSoundEvents}from "./model-sounds.mjs";
 
 const root = document.querySelector(".dota-game");
+fitOriginalFrame(root);
 const progress = root.querySelector(".dota-loading");
 const canvas = root.querySelector(".dota-world");
 performance.setResourceTimingBufferSize(3000);
 let world;
+const fitLoadingFrame=()=>{if(!world)fitOriginalFrame(root);};window.addEventListener("resize",fitLoadingFrame);
+const clientScreen=point=>{const value=world.clientPoint(point[0],point[1]);return [value.x,value.y];};
 let readyAt = 0;
 const errors = [];
 window.addEventListener("error", (event) => errors.push(event.message));
@@ -70,6 +74,7 @@ async function start() {
   ]);
   const scene = JSON.parse(new TextDecoder().decode(rawScene));
   world = new DotaWorld(canvas, assets, scene);
+  window.removeEventListener("resize",fitLoadingFrame);
   await world.load(mapBytes);
   const combat = JSON.parse(new TextDecoder().decode(rawCombat));
   const identity =
@@ -157,11 +162,15 @@ async function start() {
       menu = "";
       hud.signature = null;
     },
+    autocast:(slot)=>{
+      const hero=own();if(commanded()!==hero||!hero||hero.hp<=0||!match.canAutocast(hero,slot))return;const state=autocastState(match,hero,slot);if(state)send(state.enabled?"autocastOff":"autocastOn",{arg:slot});
+    },
     cast: (slot) => {
       const hero = own();
       if(commanded()!==hero)return;
       const descriptor=abilityCommand(match,hero,slot);
-      if (!hero || !descriptor||!hero.skills[descriptor.rankSlot] || hero.hp <= 0) return;
+      if (!hero || !descriptor||!abilityRank(match,hero,slot)||!abilityAvailable(match,hero,slot) || hero.hp <= 0) return;
+      if(descriptor.immediateOrder){if(canIssueAbilityOrder(match,hero,slot))stream.send("abilityOrder",{arg:slot});return;}
       const a = combat.abilities[descriptor.abilityId];
       const targetMode=spellTarget(match,hero,slot);
       if (targetMode === "passive") return;
@@ -364,7 +373,7 @@ async function start() {
       }
       const ids = combat.heroes[hero.key].abilities;
       let slot=menu==="learn"?ids.findIndex(id=>String(combat.abilities[id].hotkey??"").toLowerCase()===k):spellCommands(match,hero).find(({command,abilityId})=>{
-        const ability=combat.abilities[abilityId];return abilityButtonVisible(ability)&&ability.kind!=="passive"&&spellTarget(match,hero,command)!=="passive"&&String(ability.hotkey??"").toLowerCase()===k;
+        const ability=combat.abilities[abilityId];return abilityRank(match,hero,command)&&abilityAvailable(match,hero,command)&&abilityButtonVisible(ability)&&ability.kind!=="passive"&&spellTarget(match,hero,command)!=="passive"&&String(ability.hotkey??"").toLowerCase()===k;
       })?.command??-1;
       if (slot < 0) slot = ["q", "w", "e", "r"].indexOf(k);
       if (slot < 0) return false;
@@ -374,6 +383,7 @@ async function start() {
     },
   });
   const invite = root.querySelector(".dota-invite");
+  world.onLayoutChange=()=>{input.release();hud.abilityInputs.reset();};
   if (stream.room) invite.textContent = "邀请对手";
   invite.onclick = async () => {
     const url = new URL(location.href);
@@ -394,29 +404,37 @@ async function start() {
       window.prompt("将此链接发给对手", url.href);
     }
   };
-  world.onFrame = (time) => {stream.update(time);if(match)misses.update(match);};
+  world.onFrame = (time) => {stream.update(time);if(match)misses.update(match);hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);};
   const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),match}));
   input.targeting=targeting;
   world.beforeFrame = (elapsed) => {input.update(elapsed);if(match)targeting.update(input.pointer);if(input.locked())input.placeCursor();};
-  new ResizeObserver(() => world.resize()).observe(root);
+  window.addEventListener("pagehide",()=>{input.release();world.destroyLayout();hud.destroy();},{once:true});
   if (assets.unresolved.size)
     throw Error("原版场景缺少资源\n" + [...assets.unresolved].join("\n"));
   readyAt = performance.now();
   root.dataset.dotaReady = "true";
   progress.hidden = true;
   window.dotaPlatform?.send("ready");
+  const inspectLayout=()=>({logical:[world.frameWidth,world.frameHeight],viewport:[...world.layout.viewport],backing:[canvas.width,canvas.height],display:[canvas.getBoundingClientRect().left,canvas.getBoundingClientRect().top,canvas.getBoundingClientRect().width,canvas.getBoundingClientRect().height],scaleMillionths:Math.round(world.layout.scale*1000000),cameraAspectMillionths:Math.round(world.camera.aspect*1000000),portraitAspectMillionths:Math.round(world.portraitCamera.aspect*1000000),bodyInstance:world.hero?.instance.uuid??null,bodySkeleton:world.hero?.instance.skeleton.uuid??null,portraitInstance:world.portrait?.uuid??null,portraitSkeleton:world.portrait?.skeleton.uuid??null,portraitAnimationMs:Math.round(world.portrait?.elapsed??0)});
   window.dota = Object.freeze({
-    inspectPick:(x,y)=>{const object=world.pick(x,y);return object?{id:object.id,type:object.type,battleId:object.battleId}:null;},
+    inspectLayout,
+    inspectPick:(x,y)=>{const point=world.framePoint(x,y),object=world.pick(point.x,point.y);return object?{id:object.id,type:object.type,battleId:object.battleId}:null;},
     inspectModel: (path) => world.models.inspectStatic(path),
     inspectEffects: () => field.visuals.inspect(),
+    inspectAutocast:(command)=>hud.autocastOverlay.inspect(command),
+    inspectCooldown:(kind,slot)=>hud.cooldownOverlay?.inspect(kind,slot),
     inspectMisses:()=>misses.inspect(),
     inspectShadows:()=>({terrain:world.shadows.inspect(),units:world.unitShadows.inspect()}),
     inspectVision:(x,y)=>({state:match.vision.stateAt(match.teamOf(Math.max(0,stream.actor))??0,Math.round(x*256),Math.round(y*256)),height:match.vision.height(Math.round(x*256),Math.round(y*256)),colors:match.data.vision.fogColors}),
     inspectTerrain: (x, y) => ({
       height: world.height(x, y),
-      screen: world.project({ x, y }, 0),
+      screen: clientScreen(world.project({ x, y }, 0)),
+      frameScreen:world.project({x,y},0),
     }),
     inspect: () => ({
+      layout:inspectLayout(),
+      input:{sequence:stream.sequence,pointer:{...input.pointer},virtual:{...input.virtual},overGame:input.overGame,pointers:input.points.size},
+      selection:world.selected?{id:world.selected.id,battleId:world.selected.battleId??null,type:world.selected.type}:null,
       network: stream.inspect(),
       match: match && {
         frame:match.frame,
@@ -455,13 +473,14 @@ async function start() {
         id: item.id,
         type: item.type,
         name: item.displayName,
-        screen: world.project(item),
+        screen: clientScreen(world.project(item)),
+        frameScreen:world.project(item),
       })),
       camera: {
         target: [...world.cameraTarget],
         distance: world.distance,
         locked: input.locked(),
-        fullscreen: document.fullscreenElement === root,
+        fullscreen: document.fullscreenElement === world.viewport,
       },
       performance: {
         ...world.performance,
@@ -487,8 +506,10 @@ async function start() {
       visibleObjects: world.objects.map((item) => ({
         id: item.id,
         type: item.type,
-        screen: world.project(item),
-        selectionScreen:world.project(item,item.hitBox?(item.hitBox.min.z+item.hitBox.max.z)*item.scale/2:70),
+        screen: clientScreen(world.project(item)),
+        frameScreen:world.project(item),
+        selectionScreen:clientScreen(world.project(item,item.hitBox?(item.hitBox.min.z+item.hitBox.max.z)*item.scale/2:70)),
+        frameSelectionScreen:world.project(item,item.hitBox?(item.hitBox.min.z+item.hitBox.max.z)*item.scale/2:70),
         battleId: item.battleId,
         role: item.unit?.role,
         kind: item.unit?.kind,
@@ -530,7 +551,7 @@ async function start() {
             (new URL(entry.name).pathname.startsWith("/objects/") ||
               new URL(entry.name).pathname.endsWith(".pack.gz")),
         ).length,
-      errors: [...errors, ...world.errors, ...field.visuals.emitters.errors],
+      errors: [...errors, ...world.errors, ...field.visuals.emitters.errors,...hud.autocastOverlay.errors,...(hud.cooldownOverlay?.errors??[])],
     }),
   });
 }

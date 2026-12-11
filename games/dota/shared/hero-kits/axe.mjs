@@ -1,6 +1,7 @@
 import {fixed}from "../navigation.mjs";
 import {ticks,worldPoint}from "../simulation-units.mjs";
 import {hasUnitAbility,isMagicImmune,captureSpellBlock,spellBlockIndicator}from "../spell-protection.mjs";
+import {clearAbilityCooldown}from "../cooldowns.mjs";
 
 function state(hero){hero.skillState??={};return hero.skillState.axe??={sequence:0,calls:[],hungers:[],speedNext:null,helixFailures:0,helixUntil:0,animationResets:[],cullingBuffs:[],effects:[]};}
 function ability(match,slot){return match.data.abilities[match.data.heroes.axe.abilities[slot]];}
@@ -86,7 +87,7 @@ function removeCullingBuff(match,hero,record){
 function cullingBlade(match,hero,target,rank){
  const definition=ability(match,3);
  if(target.hp>rank.threshold*100){if(!isMagicImmune(match,target))match.damage(hero,target,rank.damage*100,"magic");return;}
- if(target.kind==="hero")hero.cooldowns[3]=match.frame;
+ if(target.kind==="hero")clearAbilityCooldown(hero,3,match.frame);
  match.emit("skillSound",{source:hero.id,target:target.id,skill:3,key:"axeCulling",global:!definition.sound.is3d});
  effect(match,hero,target,3,definition.targetEffect);
  match.executeUnit(hero,target,{purge:true,removeAbilities:definition.removeAbilities,nativeDamageProfile:{...definition.nativeExecuteDamageProfile,damage:definition.executeDamage}});

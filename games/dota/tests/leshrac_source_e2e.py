@@ -42,11 +42,12 @@ try:
     assert edict['periodUs'] == 250000 and edict['maximumPulses'] == 40 and edict['cleanupEvaluation'] == 41 and not edict['immediateEvaluate'] and edict['capturesRank'] and edict['scriptRadius'] == 500 and edict['structureDamageBasisPoints'] == 14000
     assert edict['requiredMarkerLevel'] == 0 and edict['invulnerabilityBooleanKey'] == 509 and edict['invulnerabilityAbility'] == 'Avul' and not edict['requiresVisibility']
     assert edict['nativeDamageProfile'] == {'p6iMode': 2, 'attackType': 'ATTACK_TYPE_HERO', 'damageType': 'DAMAGE_TYPE_NORMAL', 'attack': True, 'ranged': True} and edict['normalizedDamageOptions']['attackType'] == 'hero'
-    assert edict['proxy']['id'] == 'e00E' and edict['proxyLifetimeMs'] is None and not edict['proxyRemovedOnCleanup'] and edict['keepsRunningAfterCasterDeath']
+    assert edict['proxy']['id'] == 'e00E' and edict['proxyLifetimeMs'] == 20000 and edict['scriptProxyLifetimeMs'] is None and not edict['proxyRemovedOnCleanup'] and edict['keepsRunningAfterCasterDeath']
+    assert edict['proxy']['globalEntryProfile']['unitTypes'] == ['e00E', 'e022'] and edict['proxy']['globalEntryProfile']['actions'] == [{'kind': 'hidden', 'value': True}, {'kind': 'pathing', 'value': False}, {'kind': 'invulnerable', 'value': True}, {'kind': 'timedLife', 'durationMs': 20000, 'buff': 'BTLF'}]
     assert edict['emptyRandom'] == {'distanceMinFixed': 175 * 256, 'distanceMaxFixed': 400 * 256, 'angleMinMillionths': 0, 'angleMaxMillionths': 6000000, 'angleUnit': 'radians'}
     assert edict['effect']['model'] == r'abilities\weapons\steamtank\steamtankimpact.mdx' and edict['effect']['modelDurationMs'] == 1600 and edict['castEffect']['model'] == r'abilities\weapons\rocketmissile\rocketmissile.mdx' and edict['castEffect']['attachment'] == 'hand right' and edict['castEffect']['nativeSequences']['death']['durationMs'] == 6267
     assert edict['evaluationCounterProfile']['initial'] == 0 and edict['evaluationCounterProfile']['incrementBeforeCondition'] and edict['evaluationCounterProfile']['staticVerified'] and not edict['evaluationCounterProfile']['observed']
-    report['cases'].append('original-fan-of-knives-wrapper40quarter-second-captured-rank-physical-hero-edict-structure140percent-empty0through6radians-and-persistent-e00e')
+    report['cases'].append('original-fan-of-knives-wrapper40quarter-second-captured-rank-physical-hero-edict-structure140percent-empty0through6radians-and-source-global-af2-ag2-hidden20second-e00e')
     storm = skills['A06V']
     assert storm['nativeFields']['code'] == 'AOcl' and storm['target'] == 'unit' and storm['targetTypes'] == ['air', 'ground', 'enemy', 'neutral', 'organic']
     assert [rank['damageHundredths'] for rank in storm['levels']] == [8000, 14000, 20000, 26000] and [rank['maximumDamageTargets'] for rank in storm['levels']] == [4, 5, 6, 7]

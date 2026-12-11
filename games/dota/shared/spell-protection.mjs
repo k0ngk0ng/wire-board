@@ -7,9 +7,11 @@ export function isWardUnit(match,unit){const definition=match.blueprint(unit);re
 
 export function isOrganicUnit(match,unit){const definition=match.blueprint(unit);return !isWardUnit(match,unit)&&!unit.mechanical&&!definition.mechanical&&!definition.unitTypes?.includes("mechanical")&&!definition.targetTypes?.includes("mechanical");}
 
+export function isMechanicalUnit(match,unit){const definition=match.blueprint(unit);return Boolean(unit.mechanical||definition.mechanical||definition.unitTypes?.includes("mechanical")||definition.targetTypes?.includes("mechanical"));}
+
 export function nativeTargetClassAllowed(match,target,ability,rank){
  const types=(ability.targetTypes??String(ability.nativeFields?.["targs"+rank]??ability.nativeFields?.targs1??"").split(",")).map(value=>value.toLowerCase()).filter(Boolean);if(!types.length)return true;
- return (!isWardUnit(match,target)||types.includes("ward"))&&(!types.includes("organic")||isOrganicUnit(match,target));
+ const organic=types.includes("organic"),mechanical=types.includes("mechanical");return (!isWardUnit(match,target)||types.includes("ward"))&&(organic===mechanical||(organic?isOrganicUnit(match,target):isMechanicalUnit(match,target)));
 }
 
 export function hasUnitAbility(match,unit,id){

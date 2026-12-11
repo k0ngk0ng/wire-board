@@ -1,0 +1,9 @@
+import {readFile}from "node:fs/promises";
+import {createServer}from "node:http";
+import {createRequire}from "node:module";
+import {fileURLToPath}from "node:url";
+import path from "node:path";
+
+const root=fileURLToPath(new URL("../../../",import.meta.url)),base=path.join(root,".local/dota/assets"),require=createRequire(path.join(root,"web/package.json")),source=JSON.parse(await readFile(path.join(base,"manifest.json"))),keys=["ui\\feedback\\cooldown\\ui-cooldown-indicator.mdx","ui\\feedback\\cooldown\\cooldown.blp","ui\\feedback\\cooldown\\star4.blp"],manifest={assets:Object.fromEntries(keys.map(key=>[key,source.assets[key]]))};if(keys.some(key=>!source.assets[key]))throw Error("Original cooldown assets are not prepared");
+const build=await require("esbuild").build({entryPoints:[path.join(root,"games/dota/tests/cooldown_tracks_scene.mjs")],bundle:true,write:false,format:"esm",target:"chrome110",nodePaths:[path.join(root,"web/node_modules")]}),files=new Map([["/",[Buffer.from('<!doctype html><html><body><canvas></canvas><script type="module" src="/client.js"></script></body></html>'),"text/html"]],["/client.js",[build.outputFiles[0].contents,"text/javascript"]],["/manifest.json",[Buffer.from(JSON.stringify(manifest)),"application/json"]]]),objects=new Set(Object.values(manifest.assets).map(value=>value.file));
+const server=createServer(async(request,response)=>{try{let item=files.get(request.url);if(!item&&request.url.startsWith("/objects/")&&objects.has(request.url.slice(9)))item=[await readFile(path.join(base,request.url.slice(9))),"application/octet-stream"];if(!item){response.writeHead(404);response.end();return;}response.writeHead(200,{"Content-Type":item[1]});response.end(item[0]);}catch(error){response.writeHead(500);response.end(String(error));}});await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));console.log("http://127.0.0.1:"+server.address().port);

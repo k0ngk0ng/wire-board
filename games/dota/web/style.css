@@ -9,13 +9,26 @@ body {
   background: #000;
   overflow: hidden;
 }
-.dota-game {
+.dota-viewport {
   position: relative;
   width: 100%;
   height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+.dota-game {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1600px;
+  height: 1200px;
+  transform: scale(0);
+  transform-origin: 0 0;
+  overflow: hidden;
   color: #e5dbb5;
   background: #000;
   font-family: "Warcraft", "Times New Roman", serif;
+  font-size: 16px;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -37,7 +50,7 @@ body {
   background: #0c130dd9;
   color: #d3c89e;
   border: 1px solid #64664e;
-  font-size: clamp(13px, 2.25vh, 18px);
+  font-size: 18px;
   line-height: 1.25;
   min-width: 26px;
   padding: 0 4px;
@@ -63,7 +76,7 @@ body {
   border: 5px solid transparent;
   padding: 0 4px;
   background-clip: padding-box;
-  font-size: clamp(9px, 1.7vh, 14px);
+  font-size: 14px;
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
@@ -91,14 +104,14 @@ body {
   position: absolute;
   top: 0.6%;
   right: 23%;
-  font-size: clamp(8px, 1.2vh, 13px);
+  font-size: 13px;
 }
 .dota-minimap {
   position: absolute;
-  left: 1.1%;
-  top: 76.2%;
-  width: 16.6%;
-  height: 22.2%;
+  left: 18px;
+  top: 914px;
+  width: 267px;
+  height: 267px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -112,7 +125,7 @@ body {
   width: 28%;
   height: 3.4%;
   text-align: center;
-  font-size: clamp(8px, 2.5vh, 18px);
+  font-size: 18px;
   line-height: 1;
 }
 .dota-unit-details {
@@ -121,7 +134,7 @@ body {
   top: 80.8%;
   width: 17%;
   color: #d7cd86;
-  font-size: clamp(7px, 1.8vh, 14px);
+  font-size: 14px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   column-gap: 10%;
@@ -134,17 +147,18 @@ body {
 .dota-health,
 .dota-mana {
   position: absolute;
-  left: 20.8%;
-  width: 9.5%;
+  left: 428.75px;
+  width: 156.25px;
+  height: 23.75px;
   text-align: center;
-  font-size: clamp(7px, 1.7vh, 13px);
+  font-size: 13px;
 }
 .dota-health {
-  bottom: 3%;
+  top: 1143.4px;
   color: #24e82d;
 }
 .dota-mana {
-  bottom: 0.9%;
+  top: 1172.5px;
   color: #6b9ef5;
 }
 .dota-commands {
@@ -226,7 +240,7 @@ body {
   position: absolute;
   top: 0;
   left: 145px;
-  font-size: clamp(9px, 1.8vh, 13px);
+  font-size: 13px;
 }
 .dota-hero-icon {
   position: absolute;
@@ -242,7 +256,7 @@ body {
 .dota-score {
   position: absolute;
   top: 0.6%;
-  font-size: clamp(8px, 1.6vh, 14px);
+  font-size: 14px;
   pointer-events: none;
 }
 .dota-match-time {
@@ -253,13 +267,14 @@ body {
 }
 .dota-inventory {
   position: absolute;
-  left: 63.8%;
-  width: 10.7%;
-  top: 80%;
-  height: 16%;
+  left: 1032.5px;
+  width: 142.5px;
+  top: 976.25px;
+  height: 215px;
   display: grid;
-  gap: 3%;
-  grid-template: repeat(3, 1fr) / repeat(2, 1fr);
+  column-gap: 17.5px;
+  row-gap: 13.75px;
+  grid-template: repeat(3, 62.5px) / repeat(2, 62.5px);
 }
 .dota-inventory button {
   position: relative;
@@ -281,7 +296,7 @@ body {
   bottom: 2%;
   color: #ffec98;
   background: #090b09cf;
-  font-size: clamp(8px, 1.7vh, 15px);
+  font-size: 15px;
   pointer-events: none;
 }
 .dota-result {
@@ -298,28 +313,15 @@ body {
   display: block;
   margin-bottom: 0.7em;
   color: #ffe193;
-  font-size: clamp(18px, 4vh, 32px);
-}
-@media (max-width: 580px) {
-  .dota-invite {
-    left: 119px;
-  }
-  .dota-inventory {
-    min-height: 44px;
-  }
+  font-size: 32px;
 }
 .dota-sound {
   position: absolute;
   top: 0;
   left: calc(145px + 6em);
   font: inherit;
-  font-size: clamp(9px, 1.8vh, 13px);
+  font-size: 13px;
   color: #e1d8b3;
   background: #151b14;
   border: 1px solid #827b53;
-}
-@media (max-width: 580px) {
-  .dota-sound {
-    left: calc(119px + 6em);
-  }
 }

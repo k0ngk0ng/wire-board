@@ -23,7 +23,21 @@ import {centaurKit}from "./centaur.mjs";
 import {shadowFiendKit}from "./shadow-fiend.mjs";
 import {leshracKit}from "./leshrac.mjs";
 
-const kits={sven:svenKit,sniper:sniperKit,skeletonKing:skeletonKingKit,lich:lichKit,luna:lunaKit,zeus:zeusKit,axe:axeKit,vengefulSpirit:vengefulSpiritKit,lina:linaKit,bountyHunter:bountyHunterKit,antiMage:antiMageKit,phantomAssassin:phantomAssassinKit,ursa:ursaKit,crystalMaiden:crystalMaidenKit,lion:lionKit,shadowShaman:shadowShamanKit,juggernaut:juggernautKit,dazzle:dazzleKit,warlock:warlockKit,witchDoctor:witchDoctorKit,omniknight:omniknightKit,centaur:centaurKit,shadowFiend:shadowFiendKit,leshrac:leshracKit};
+import {ogreMagiKit}from "./ogre-magi.mjs";
+
+import {windrunnerKit}from "./windrunner.mjs";
+
+import {razorKit}from "./razor.mjs";
+
+import {dragonKnightKit}from "./dragon-knight.mjs";
+
+import {baneKit}from "./bane.mjs";
+
+import {drowRangerKit}from "./drow-ranger.mjs";
+
+import {viperKit}from "./viper.mjs";
+
+const kits={sven:svenKit,sniper:sniperKit,skeletonKing:skeletonKingKit,lich:lichKit,luna:lunaKit,zeus:zeusKit,axe:axeKit,vengefulSpirit:vengefulSpiritKit,lina:linaKit,bountyHunter:bountyHunterKit,antiMage:antiMageKit,phantomAssassin:phantomAssassinKit,ursa:ursaKit,crystalMaiden:crystalMaidenKit,lion:lionKit,shadowShaman:shadowShamanKit,juggernaut:juggernautKit,dazzle:dazzleKit,warlock:warlockKit,witchDoctor:witchDoctorKit,omniknight:omniknightKit,centaur:centaurKit,shadowFiend:shadowFiendKit,leshrac:leshracKit,ogreMagi:ogreMagiKit,windrunner:windrunnerKit,razor:razorKit,dragonKnight:dragonKnightKit,bane:baneKit,drowRanger:drowRangerKit,viper:viperKit};
 export const heroKeys=Object.freeze(Object.keys(kits));
 
 export function heroKit(key){return kits[key];}

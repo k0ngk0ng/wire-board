@@ -1,8 +1,10 @@
 import { heroes } from "../shared/combat-rules.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
-import {spellCommands,spellTarget}from "../shared/ability-commands.mjs";
-import {abilityButtonVisible}from "./ability-buttons.mjs";
+import {spellCommands,spellTarget,abilityRank,abilityAvailable,autocastState}from "../shared/ability-commands.mjs";
+import {abilityButtonVisible,bindAbilityButtons}from "./ability-buttons.mjs";
 import {attributeAbility,canLearnAttributes}from "../shared/attribute-bonus.mjs";
+import {AutocastOverlay}from "./autocast-overlay.mjs";
+import {CooldownOverlay}from "./cooldown-overlay.mjs";
 
 export class DotaHUD {
   constructor(root, assets, selection) {
@@ -27,6 +29,9 @@ export class DotaHUD {
       ),
     );
     this.commands = root.querySelector(".dota-commands");
+    this.abilityInputs=bindAbilityButtons(this.commands);
+    this.autocastOverlay=new AutocastOverlay(root,this.commands,assets,selection.commandButtonAutocast);
+    this.cooldownOverlay=new CooldownOverlay(root,assets,selection.commandButtonCooldown,this.autocastOverlay);
     this.name = root.querySelector(".dota-unit-name");
     this.details = root.querySelector(".dota-unit-details");
     this.tip = root.querySelector(".dota-unit-tip");
@@ -85,33 +90,14 @@ export class DotaHUD {
     context.clearRect(0, 0, 1600, 1200);
     context.fillStyle = "#000";
     context.fillRect(0, 910, 1600, 290);
-    context.clearRect(331, 900, 169, 252);
-    const atlas = document.createElement("canvas");
-    atlas.width = 1600;
-    atlas.height = 512;
-    const atlasContext = atlas.getContext("2d");
+    context.clearRect(415, 967.55, 180, 171.2);
     let x = 0;
     for (const tile of this.tiles) {
-      atlasContext.drawImage(tile, x, 0);
       if (x > 0)
         context.drawImage(tile, 0, 0, tile.width, 48, x, 0, tile.width, 48);
       x += tile.width;
     }
-    const source = [0, 300, 416, 620, 1024, 1600];
-    const target = [0, 300, 331, 500, 1024, 1600];
-    for (let index = 0; index < source.length - 1; index++) {
-      context.drawImage(
-        atlas,
-        source[index],
-        160,
-        source[index + 1] - source[index],
-        352,
-        target[index],
-        848,
-        target[index + 1] - target[index],
-        352,
-      );
-    }
+    for(const [index,sourceY,targetX,targetY,width,height]of [[0,160,0,848,512,352],[1,212,512,900,512,300],[2,160,1024,848,512,352],[3,160,1536,848,64,352]])context.drawImage(this.tiles[index],0,sourceY,width,height,targetX,targetY,width,height);
     const path = "war3mapmap.blp";
     if (this.assets.urls.has(path)) {
       context.drawImage(this.assets.image(path), 18, 914, 267, 267);
@@ -119,14 +105,18 @@ export class DotaHUD {
   }
 
   setCommands(entries) {
+    this.abilityInputs.update(entries);
     this.commands.replaceChildren();
     for (const entry of entries) {
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("aria-label", entry.name);
       button.title = entry.description?entry.name+"\n"+entry.description.replaceAll("|n","\n"):entry.name;
-      if(entry.active!==undefined){button.setAttribute("aria-pressed",String(Boolean(entry.active)));button.dataset.active=String(Boolean(entry.active));}
+      const active=entry.active??entry.autocast?.enabled;
+      if(active!==undefined){button.setAttribute("aria-pressed",String(Boolean(active)));button.dataset.active=String(Boolean(active));}
+      if(entry.autocast){button.dataset.autocast=String(entry.autocast.enabled);button.dataset.autocastModel=this.autocastOverlay.model;button.setAttribute("aria-description","右键或长按切换自动施法");}
       if(entry.passive)button.dataset.passive="true";
+      if(entry.cooldown){button.dataset.cooldownKind=entry.cooldown.kind;button.dataset.cooldownSlot=String(entry.cooldown.slot);if(entry.cooldown.active)button.style.filter="none";}
       if (entry.action) button.dataset.command = entry.action;
       const path = entry.icon?.toLowerCase();
       if (path && this.assets.urls.has(path)) {
@@ -138,16 +128,19 @@ export class DotaHUD {
         button.append(image);
       } else button.textContent = entry.name;
       button.style.gridArea = entry.row + 1 + " / " + (entry.column + 1);
-      button.disabled = Boolean(entry.disabled);
+      button.disabled = Boolean(entry.disabled&&!entry.autocast);
       if (entry.count) {
         const count = document.createElement("span");
         count.className = "dota-command-count";
         count.textContent = entry.count;
+        count.style.zIndex="5";
         button.append(count);
       }
       if (entry.execute) button.onclick = entry.execute;
       this.commands.append(button);
     }
+    this.autocastOverlay.sync();
+    this.cooldownOverlay.sync();
   }
 
   showCircle() {
@@ -211,13 +204,17 @@ export class DotaHUD {
         match.winner === 0 ? "近卫军团获胜" : "天灾军团获胜";
       result.querySelector("button").onclick = () => controls.send("restart");
     }
-    const cooldowns =
-      hero?.cooldowns.map((f) =>
-        Math.max(0, Math.ceil((f - match.frame) / 20)),
-      ) ?? [];
-    const commands=own&&info?spellCommands(match,hero):[],presentations=commands.map(({command})=>heroKit(hero.key)?.abilityPresentation?.(match,hero,command)??null);
+    this.cooldownOverlay.update(match,hero);
+    const cooldowns=hero?.cooldowns.map(until=>until>match.frame)??[];
+    const commands=own&&info?spellCommands(match,hero):[],presentations=commands.map(({command})=>heroKit(hero.key)?.abilityPresentation?.(match,hero,command)??null),availability=commands.map(({command})=>abilityAvailable(match,hero,command)),autocasts=commands.map(({command})=>autocastState(match,hero,command));
+    const derivedStats=unit?match.stats(unit):null;
     const signature = JSON.stringify([
+      derivedStats,
+      unit?.nativeAbilityLevels,
+      unit?.skillState?.nativeAbilityLevels,
       presentations,
+      availability,
+      autocasts,
       controls.intent()?.type,
       object?.id,
       unit?.id,
@@ -232,7 +229,7 @@ export class DotaHUD {
       hero?.attributeRank,
       hero?.bag,
       hero?.inventory,
-      hero&&Object.values(hero.itemCooldowns).map(t=>Math.max(0,Math.ceil((t-(match.frame-match.started)*50)/1000))),
+      hero&&Object.values(hero.itemCooldowns).map(until=>until>(match.frame-match.started)*50),
       hero?.charges,
       cooldowns,
       hero?.warcryUntil > match.frame,
@@ -292,7 +289,7 @@ export class DotaHUD {
           );
       }
     } else if (unit && info) {
-      const stats = match.stats(unit);
+      const stats = derivedStats;
       lines(
         "等级 " + unit.level + "  " + info.name,
         "攻击 " + stats.min + "–" + stats.max,
@@ -354,8 +351,8 @@ export class DotaHUD {
           const attr=attributeAbility(match,hero);
           if(attr&&hero.attributeRank>0&&!attr.hiddenByRank?.[hero.attributeRank-1]&&abilityButtonVisible(attr))add(attr.name,attr.icon,"attribute-bonus",...attr.button,null,{disabled:true,passive:true,description:attr.description});
           for (const [index,descriptor] of commands.entries()) {
-            const {command,abilityId,rankSlot,cooldownSlot}=descriptor,original=match.data.abilities[abilityId];
-            if (!hero.skills[rankSlot]||!abilityButtonVisible(original)) continue;
+            const {command,abilityId,cooldownSlot}=descriptor,original=match.data.abilities[abilityId];
+            if (!abilityRank(match,hero,command)||!availability[index]||!abilityButtonVisible(original)) continue;
             const presentation=presentations[index],a={...original,icon:presentation?.icon??original.icon,name:presentation?.name??original.name},
               passive = a.kind==="passive"||spellTarget(match,hero,command)==="passive";
             add(
@@ -366,12 +363,13 @@ export class DotaHUD {
               () => controls.cast(command),
               {
                 active:presentation?.active,
+                autocast:autocasts[index],
+                toggle:autocasts[index]?()=>controls.autocast(command):null,
                 passive,
                 description:presentation?.description,
-                disabled: passive || cooldowns[cooldownSlot] > 0,
-                count:
-                  cooldowns[cooldownSlot] ||
-                  (unit.key === "sniper" && command === 0
+                disabled: passive || cooldowns[cooldownSlot],
+                cooldown:{kind:"ability",slot:command,active:cooldowns[cooldownSlot]},
+                count:(unit.key === "sniper" && command === 0
                     ? String(hero.charges)
                     : ""),
               },
@@ -383,7 +381,7 @@ export class DotaHUD {
       const item=match.data.itemCatalog[object.groundItem.itemId];
       lines(item.description.replace(/\|n/g,"\n"));
     } else if (unit) {
-      const stats = match.stats(unit);
+      const stats = derivedStats;
       lines(
         unit.kind === "structure" && match.protected(unit)
           ? "无敌"
@@ -415,11 +413,11 @@ export class DotaHUD {
         button.title = object?.shop ? "出售 " + item.name : item.name;
         button.setAttribute("aria-label", button.title);
         button.dataset.item = String(slot);
+        button.dataset.cooldownKind="item";button.dataset.cooldownSlot=String(slot);
         button.style.gridArea=Math.floor(slot/2)+1+" / "+(slot%2+1);
         this.icon(button, item.icon);
-        const cooldown=Math.max(0,Math.ceil(((hero.itemCooldowns[item.cooldownGroup]??0)-(match.frame-match.started)*50)/1000));
-        if(cooldown||entry.charges>0){
-          const count=document.createElement("span");count.className="dota-command-count";count.textContent=String(cooldown||entry.charges);button.append(count);
+        if(entry.charges>0){
+          const count=document.createElement("span");count.className="dota-command-count";count.textContent=String(entry.charges);count.style.zIndex="5";button.append(count);
         }
         button.onclick = () => {
           if (object?.shop) controls.send("sell", { arg: slot });
@@ -435,4 +433,6 @@ export class DotaHUD {
     }
     this.setCommands(entries);
   }
+
+  destroy(){this.abilityInputs.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();}
 }

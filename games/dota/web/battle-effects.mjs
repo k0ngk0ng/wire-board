@@ -5,12 +5,14 @@ import {heroVisuals}from "../shared/hero-kits/registry.mjs";
 import {NativeLightning}from "./lightning.mjs";
 import {abilityCommand}from "../shared/ability-commands.mjs";
 import {TerrainRipples}from "./terrain-ripples.mjs";
+import {nativeModelTree}from "./model-attachments.mjs";
 
 const birth = /^birth\b/i,
   stand = /^stand\b/i,
   death = /^death\b/i;
 const keyOf = (e) => [e.kind, e.source, e.target, e.begin].join(":");
 const unitScale = (u) => Number(u.weaponVisual?.scale ?? 1);
+const projectileModel=value=>typeof value==="string"?value:value?.model??null;
 
 export class BattleEffects {
   constructor(world, data, take, release) {
@@ -94,18 +96,36 @@ export class BattleEffects {
     mesh.scale.setScalar(scale);
     mesh.rotation.set(0, 0, 0);
     mesh.effectPaint = -1;
-    for (const binding of mesh.bindings)
-      binding.mesh.onAfterRender = () => {
-        mesh.effectPaint = this.world.frame;
-      };
-    this.emitters.bind(mesh);
+    mesh.nativeEmitterHistory=undefined;
+    mesh.updateAnimation(0,this.world.camera);
+    for(const instance of nativeModelTree(mesh)){
+      instance.effectPaint=-1;
+      for(const binding of instance.bindings)binding.mesh.onAfterRender=()=>{mesh.effectPaint=this.world.frame;instance.effectPaint=this.world.frame;};
+      this.emitters.bind(instance);
+    }
     return mesh;
   }
 
   release(mesh) {
-    this.emitters.release(mesh);
+    for(const instance of nativeModelTree(mesh))this.emitters.release(instance);
     mesh.effectOneShot = false;
     this.put(mesh);
+  }
+
+  sampleSounds(mesh,token,recovered=false){for(const instance of nativeModelTree(mesh))if(instance.visible)this.world.modelSounds?.sample(instance,instance===mesh?token:token+":nested:"+instance.nativeAttachmentKey,recovered);}
+
+  flightSequence(mesh,age){
+    const sequences=mesh.source.model.sequences,birthIndex=sequences.findIndex(value=>birth.test(value.name)),standIndex=sequences.findIndex(value=>stand.test(value.name)),duration=birthIndex>=0?Math.max(0,sequences[birthIndex].interval[1]-sequences[birthIndex].interval[0]):0;
+    if(birthIndex>=0&&age<duration){mesh.sequenceIndex=birthIndex;mesh.elapsed=age;mesh.effectOneShot=true;}
+    else if(standIndex>=0){mesh.sequenceIndex=standIndex;mesh.elapsed=Math.max(0,age-duration);mesh.effectOneShot=Boolean(sequences[standIndex].nonLooping);}
+    else{mesh.sequenceIndex=Math.max(0,birthIndex);mesh.elapsed=age;mesh.effectOneShot=birthIndex>=0;}
+    return duration;
+  }
+
+  animateFlight(shot,dt){
+    const mesh=shot.mesh,previous=shot.visualAgeMs??0,next=previous+dt,duration=this.flightSequence(mesh,previous);this.sampleSounds(mesh,shot.soundToken,shot.recovered);
+    if(previous<duration&&next>=duration){this.flightSequence(mesh,Math.max(0,duration-1));mesh.elapsed=duration;mesh.updateAnimation(0,this.world.camera);this.sampleSounds(mesh,shot.soundToken,shot.recovered);}
+    this.flightSequence(mesh,next);mesh.updateAnimation(0,this.world.camera);this.sampleSounds(mesh,shot.soundToken,shot.recovered);shot.visualAgeMs=next;shot.recovered=false;
   }
 
   observe(kind, path, point, source, stage) {
@@ -179,7 +199,7 @@ export class BattleEffects {
             event.team,
             ending,
             event.source,
-            source ? unitScale(match.blueprint(source)) : 1,
+            Number(event.scale??(source ? unitScale(match.blueprint(source)) : 1)),
           );
       }
       return;
@@ -197,7 +217,7 @@ export class BattleEffects {
     if (event.kind === "impact" && a?.projectile) {
       for (let i = 0; i < (source.key==="sven"?2:1); i++)
         this.burst(
-          a.projectile,
+          projectileModel(event.projectile?.model??event.model??a.projectile),
           event.x,
           event.y,
           source.key==="sven"?0:target?match.blueprint(target).weaponVisual.impactZ:60,
@@ -353,6 +373,7 @@ export class BattleEffects {
       item.mesh.nativeOpacityByte=definition.opacityByte??255;item.timeScaleMilli=definition.timeScaleMilli??1000;
       if(definition.vertexColor)item.mesh.nativeTint=new THREE.Color(...definition.vertexColor.map(value=>value/255));
       if(definition.elapsedMs!==undefined)item.mesh.elapsed=definition.elapsedMs;
+      item.mesh.nativeEmitterHistory=definition.nativeEmitterHistory;
       active.add(definition.key);
     }
     for(const [key,item]of this.attachments)if(!active.has(key)){
@@ -408,7 +429,7 @@ export class BattleEffects {
         dest = match.blueprint(dst);
       const spell =
         e.kind === "spell" ? this.data.abilities[abilityCommand(match,src,e.skill)?.abilityId] : null;
-      const path = spell ? spell.projectile : def.projectile;
+      const captured=e.projectile??{},path=projectileModel(Object.hasOwn(captured,"model")?captured.model:spell?spell.projectile:def.projectile);
       if (!path) continue;
       const x = e.x / fixed,
         y = e.y / fixed,
@@ -419,19 +440,22 @@ export class BattleEffects {
       active.add(id);
       let shot = this.flights.get(id);
       if (!shot) {
-        const scale = spell?.flight?.scale ?? unitScale(def);
+        const scale = Number(captured.scale??spell?.flight?.scale ?? unitScale(def));
         const mesh = this.spawn(path, src.team, stand, false, scale);
         if (!mesh) continue;
-        const angle = this.world.battle.static.get(src.id)?.instance.rotation.z ?? src.facing / 1000,
+        const angle = captured.facingMilliRadians!==undefined?captured.facingMilliRadians/1000:this.world.battle.static.get(src.id)?.instance.rotation.z ?? src.facing / 1000,
           c = Math.cos(angle),
           s = Math.sin(angle),
-          v = def.weaponVisual;
-        const sx = e.secondary?x:x + v.launchX * c - v.launchY * s,
-          sy = e.secondary?y:y + v.launchX * s + v.launchY * c;
+          v = {...def.weaponVisual,...captured.weaponVisual},launchX=captured.launchX??v.launchX??0,launchY=captured.launchY??v.launchY??0,
+          sourceHeight=(src.skillState?.nativeFlyHeightFixed??def.defaultFlyHeightFixed??0)/fixed,destinationHeight=(dst.skillState?.nativeFlyHeightFixed??dest.defaultFlyHeightFixed??0)/fixed,
+          launchZ=e.launchZ??captured.launchZ??spell?.flight?.height??(v.launchZ??0)+sourceHeight,
+          impactZ=captured.impactZ??(captured.weaponVisual?.impactZ!==undefined?captured.weaponVisual.impactZ+destinationHeight:spell?.flight?.height??(dest.weaponVisual?.impactZ??60)+destinationHeight);
+        const sx = e.secondary?x:x + launchX * c - launchY * s,
+          sy = e.secondary?y:y + launchX * s + launchY * c;
         mesh.position.set(
           sx,
           sy,
-          this.world.height(sx, sy) + (e.launchZ??spell?.flight?.height ?? v.launchZ),
+          this.world.height(sx, sy) + launchZ,
         );
         mesh.updateAnimation(0, this.world.camera);
         shot = {
@@ -441,13 +465,16 @@ export class BattleEffects {
           kind: e.kind,
           sx,
           sy,
-          launchZ: e.launchZ??spell?.flight?.height ?? v.launchZ,
-          impactZ: spell?.flight?.height ?? dest.weaponVisual.impactZ,
-          arc: (spell ? (spell.arcBasisPoints ?? 0) : v.arcBasisPoints) / 10000,
+          launchZ,
+          impactZ,
+          arc: (captured.arcBasisPoints??(spell ? (spell.arcBasisPoints??spell.projectile?.arcBasisPoints??0) : v.arcBasisPoints??0)) / 10000,
           begin: e.begin,
           markedHalf: false,
           soundToken:"flight:"+match.round+":"+id,
+          visualAgeMs:Math.max(0,(match.frame-e.begin)*50),
+          recovered:match.frame>e.begin,
         };
+        this.flightSequence(mesh,shot.visualAgeMs);mesh.updateAnimation(0,this.world.camera);this.sampleSounds(mesh,shot.soundToken,shot.recovered);shot.recovered=false;
         this.flights.set(id, shot);
         this.observe(e.kind, path, mesh.position, src.id, "launch");
       }
@@ -458,7 +485,7 @@ export class BattleEffects {
         ty,
         end: e.at,
         homing: e.homing,
-        speed:e.speed??1000,
+        speed:captured.speed??e.speed??1000,
         radius: Math.hypot(tx - shot.sx, ty - shot.sy),
       });
     }
@@ -567,8 +594,8 @@ export class BattleEffects {
           shot.markedHalf = true;
         }
       }
-      mesh.updateAnimation(dt, this.world.camera);
-      this.world.modelSounds?.sample(mesh,shot.soundToken??"aim:"+shot.source);
+      if(shot.kind==="aim"){mesh.updateAnimation(dt,this.world.camera);this.sampleSounds(mesh,"aim:"+shot.source);}
+      else this.animateFlight(shot,dt);
     }
     this.salvos = this.salvos.filter((shell) => {
       if (frame < shell.begin) return true;
@@ -591,7 +618,7 @@ export class BattleEffects {
         shell.gap,
       );
       shell.mesh.updateAnimation(dt, this.world.camera);
-      this.world.modelSounds?.sample(shell.mesh,"salvo:"+shell.source+":"+shell.begin+":"+shell.tx+":"+shell.ty);
+      this.sampleSounds(shell.mesh,"salvo:"+shell.source+":"+shell.begin+":"+shell.tx+":"+shell.ty);
       if (t < 1) return true;
       this.release(shell.mesh);
       this.burst(
@@ -611,7 +638,7 @@ export class BattleEffects {
         return false;
       }
       b.mesh.updateAnimation(dt, this.world.camera);
-      this.world.modelSounds?.sample(b.mesh,b.soundToken);
+      this.sampleSounds(b.mesh,b.soundToken);
       return true;
     });
     for(const status of this.statuses.values()){
@@ -624,13 +651,14 @@ export class BattleEffects {
       if(/^birth\b/i.test(sequence?.name??"")&&item.mesh.elapsed>=sequence.interval[1]-sequence.interval[0]&&item.mesh.source.model.sequences.some(value=>stand.test(value.name))){
         item.mesh.sequence(stand);item.mesh.effectOneShot=false;
       }
+      this.sampleSounds(item.mesh,item.soundToken,item.recovered);
       item.mesh.updateAnimation(dt*(item.timeScaleMilli??1000)/1000,this.world.camera);
-      this.world.modelSounds?.sample(item.mesh,item.soundToken,item.recovered);item.recovered=false;
+      this.sampleSounds(item.mesh,item.soundToken,item.recovered);item.recovered=false;
     }
     for(const [key,item]of this.skillEffects){
       if(now>=item.until){this.release(item.mesh);this.skillEffects.delete(key);continue;}
       this.positionStatus(item);item.mesh.updateAnimation(dt,this.world.camera);
-      this.world.modelSounds?.sample(item.mesh,item.soundToken);
+      this.sampleSounds(item.mesh,item.soundToken);
     }
     this.emitters.update(dt);
     this.lightnings.animate();
@@ -660,19 +688,19 @@ export class BattleEffects {
   }
 
   inspect() {
+    const painted=instance=>instance.effectPaint>=this.world.frame-2||this.emitters.particles.some(particle=>particle.record.state.instance===instance&&particle.record.batch.painted>=this.world.frame-2)||[...this.emitters.states].some(state=>state.instance===instance&&state.records.some(record=>record.kind==="ribbon"&&record.points.length>1&&record.batch.painted>=this.world.frame-2));
     const visible = (item) => {
       const p = item.mesh.position.clone().project(this.world.camera);
+      const frameScreen=[Math.round(((p.x+1)*(this.world.frameWidth??this.world.canvas.width))/2),Math.round(((1-p.y)*(this.world.frameHeight??this.world.canvas.height))/2)],client=this.world.clientPoint?.(...frameScreen)??{x:frameScreen[0],y:frameScreen[1]};
       return {
         path: item.path,
         source: item.source,
         kind: item.kind ?? "impact",
         fraction: item.fraction ?? 0,
         world: item.mesh.position.toArray(),
-        screen: [
-          Math.round(((p.x + 1) * this.world.canvas.width) / 2),
-          Math.round(((1 - p.y) * this.world.canvas.height) / 2),
-        ],
-        painted: item.mesh.effectPaint >= this.world.frame - 2||this.emitters.particles.some(particle=>particle.record.state.instance===item.mesh&&particle.record.batch.painted>=this.world.frame-2)||[...this.emitters.states].some(state=>state.instance===item.mesh&&state.records.some(record=>record.kind==="ribbon"&&record.points.length>1&&record.batch.painted>=this.world.frame-2)),
+        screen:[client.x,client.y],frameScreen,
+        painted:nativeModelTree(item.mesh).some(painted),
+        nested:nativeModelTree(item.mesh).slice(1).map(instance=>({path:instance.source.path,key:instance.nativeAttachmentKey,nodeId:instance.nativeAttachmentOwner?.nativeAttachments.find(entry=>entry.instance===instance)?.definition.objectId,visible:instance.visible,ageMs:instance.nativeAttachmentAgeMs,elapsedMs:Math.round(instance.elapsed),sequence:instance.source.model.sequences[instance.sequenceIndex]?.name,world:instance.getWorldPosition(new THREE.Vector3()).toArray(),opacity:Math.max(0,...instance.bindings.map(binding=>binding.mesh.material.opacity)),painted:painted(instance)})),
         target:item.target,
         attachment:item.attachment,
         scale:item.mesh.scale.x,

@@ -5,7 +5,7 @@ import {DotaHUD}from "../web/hud.mjs";
 import {DotaMatch}from "../shared/match.mjs";
 import {baseUnit,heroes}from "../shared/combat-rules.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
-import {abilityCommand,spellTarget}from "../shared/ability-commands.mjs";
+import {abilityCommand,spellCommands,spellTarget,autocastState}from "../shared/ability-commands.mjs";
 import {worldPoint}from "../shared/simulation-units.mjs";
 import {DotaSound}from "../web/sound.mjs";
 import {ModelSoundEvents}from "../web/model-sounds.mjs";
@@ -13,6 +13,7 @@ import {MissFeedback}from "../web/miss-feedback.mjs";
 import {fixed}from "../shared/navigation.mjs";
 import {isPaused}from "../shared/status.mjs";
 import {encodeOperation,decodeOperation}from "../shared/movement.mjs";
+import {nativeModelTree}from "../web/model.mjs";
 
 const errors=[];
 window.addEventListener("error",event=>errors.push(event.error?.stack??event.message));
@@ -24,6 +25,7 @@ try{
  const scene=await(await fetch("/scene.json")).json(),data=await(await fetch("/combat.json")).json();
  const world=new DotaWorld(root.querySelector("canvas"),assets,scene);
  await world.load(await(await fetch("/scene.w3x")).arrayBuffer());
+ new ResizeObserver(()=>world.resize()).observe(root);
  const hud=new DotaHUD(root,assets,{...scene.selection,commands:scene.commands}),toggleDispatches=[];
  const field=new Battlefield(world,data,root);world.battle=field;await field.prepare();
  let frozenVisuals=false,frozenTerrainRipples=false;
@@ -48,18 +50,35 @@ try{
  const definition=data.creeps.sentinel.ranged,ranged=baseUnit(match.nextId++,"creep",0,definition.id,[origin[0]+220,origin[1]+100],definition.hp);
  Object.assign(ranged,{role:"ranged",lane:"middle",order:{type:"hold"},idleAggro:false,nextAttack:100000,nextPath:100000});match.units.set(ranged.id,ranged);
  world.cameraTarget=[origin[0]+260,origin[1]];world.updateCamera();
- let seen=match.eventId,checkpoint,treeFixture;
+ let seen=match.eventId,checkpoint,treeFixture,hudControls=null,hudRecipient="enemy";
+ const operations=[],apply=match.apply.bind(match);
+ match.apply=operation=>{const accepted=apply(operation);if(accepted)operations.push({...operation,bytes:encodeOperation(operation).byteLength});return accepted;};
  const sync=()=>{
   match.vision.update(match,true);field.lastFrame=-1;field.sync(match,0);field.fog.update(match,0);
   for(const event of match.events)if(event.n>seen){field.effect(event,match);if(event.kind==="skillText"||event.kind==="interfaceError"||event.floatingText)texts.event(event,match);seen=event.n;}
   sound.sync(match,0,world);
   texts.update(match);
+  if(hudControls)hud.update(match,0,world.hero,"",hudControls);
  };
  sync();world.setSelected(world.hero);world.selectPortrait(world.hero);
  root.querySelector(".dota-loading").hidden=true;
- world.onFrame=()=>{field.sync(match,0);texts.update(match);};
- const baseline=match.checkpoint();
- const uiCast=slot=>{const current=match.hero(0),target=spellTarget(match,current,slot)==="none"?0:match.hero(1).id,previous=match.eventId,bytes=encodeOperation({actor:0,type:"cast",arg:slot,target,sequence:match.sequences[0]+1,frame:match.frame+1});if(!match.apply(decodeOperation(bytes)))throw Error("Real HUD cast operation was rejected");for(let n=0;n<80&&!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id);n++){match.advance();sync();}if(!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id))throw Error("Real HUD cast did not reach effect");};
+ world.onFrame=time=>{field.sync(match,0);texts.update(match);hud.autocastOverlay?.render(time);hud.cooldownOverlay?.render(time);};
+ const baseline=match.checkpoint(),baselineCamera=[...world.cameraTarget];
+ const issueActorOrder=(actor,type,fields={})=>{const bytes=encodeOperation({actor,type,...fields,sequence:match.sequences[actor]+1,frame:match.frame+1});if(!match.apply(decodeOperation(bytes)))throw Error("Actual encoded fixture operation was rejected");return bytes.byteLength;};
+ const castActorSkill=(actor,slot,targetActor=1,recipient="enemy")=>{
+  const current=match.hero(actor),descriptor=abilityCommand(match,current,slot),targetKind=spellTarget(match,current,slot),victim=recipient==="self"?current:recipient==="ally"?ranged:match.hero(targetActor),previous=match.eventId;
+  const type=descriptor.immediateOrder?"abilityOrder":targetKind==="point"||targetKind==="unit-or-point"&&recipient==="point"?"groundCast":"cast",fields=type==="groundCast"?{arg:slot,x:Math.round(victim.x/fixed),y:Math.round(victim.y/fixed)}:{arg:slot,target:targetKind==="none"?0:victim.id};
+  issueActorOrder(actor,type,fields);
+  if(descriptor.immediateOrder){match.advance();sync();return match.frame;}
+  for(let n=0;n<80&&!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id);n++){match.advance();sync();}
+  if(!match.events.some(event=>event.n>previous&&event.kind==="cast"&&event.source===current.id))throw Error("Real HUD cast did not reach effect");return match.frame;
+ };
+ const uiCast=slot=>castActorSkill(0,slot,1,hudRecipient);
+ hudControls={intent:()=>null,send:operation=>{issueActorOrder(0,operation.type,operation);match.advance();sync();},target:()=>{},openSkills:()=>{},cast:uiCast,autocast:slot=>{const state=autocastState(match,match.hero(0),slot);issueActorOrder(0,state.enabled?"autocastOff":"autocastOn",{arg:slot});match.advance();sync();},learn:slot=>{issueActorOrder(0,"learn",{arg:slot});match.advance();sync();},back:()=>{},use:()=>{},notify:()=>{},focus:()=>{}};
+ const learnActorSkill=(actor,slot)=>{const current=match.hero(actor),rank=Math.max(1,current.skills[slot]);current.skills[slot]=rank-1;current.points=Math.max(1,current.points);issueActorOrder(actor,"learn",{arg:slot});match.advance();match.updateVitals(current);sync();return match.frame;};
+ const equipItem=(id,slot=0)=>{const current=match.hero(0);current.inventory[slot]=id===null?null:match.itemRules.newEntry(id,0);match.syncInventory(current);match.updateVitals(current,id!==null);sync();return match.frame;};
+ const inspectAutocastCommand=slot=>{hud.update(match,0,world.hero,"",hudControls);if(!hud.autocastOverlay)throw Error("Original MDX autocast overlay is not initialized");return hud.autocastOverlay.inspect(slot);};
+ window.addEventListener("keydown",event=>{if(event.repeat)return;const command=spellCommands(match,match.hero(0)).find(value=>String(data.abilities[value.abilityId].hotkey??"").toLowerCase()===event.key.toLowerCase()&&root.querySelector('[data-command="cast-'+value.command+'"]:not(:disabled)'));if(command){event.preventDefault();root.querySelector('[data-command="cast-'+command.command+'"]').click();}});
  window.heroEffectsTest={
   freezeTerrainRipples:()=>{frozenTerrainRipples=true;field.visuals.terrainRipples.sample(0);return field.visuals.terrainRipples.inspect();},
   terrainState:()=>{
@@ -69,14 +88,30 @@ try{
    const target=match.hero(1);target.nativeAbilities=(target.nativeAbilities??[]).filter(value=>value!=="Aloc");if(enabled)target.nativeAbilities.push("Aloc");sync();field.drawBars();const object=field.dynamic.get(target.id),middle=(object.hitBox.min.z+object.hitBox.max.z)*object.scale/2,point=world.project(object,middle);let pickable=false;for(const dx of [-12,0,12])for(const dy of [-12,0,12])if(world.pick(point[0]+dx,point[1]+dy,[object])?.battleId===target.id)pickable=true;const bar=world.project(object,138),barBody=field.overlay.getContext("2d").getImageData(Math.round(bar[0])-25,Math.round(bar[1])-1,50,6).data,miniX=Math.floor((target.x/fixed+8192)/64),miniY=Math.floor((8192-target.y/fixed)/64),miniBody=field.minimap.getContext("2d").getImageData(miniX-3,miniY-3,7,7).data;let barPixels=0,minimapPixels=0;for(let index=0;index<barBody.length;index+=4)if(barBody[index]===223&&barBody[index+1]===71&&barBody[index+2]===53)barPixels++;for(let index=0;index<miniBody.length;index+=4)if(miniBody[index]===239&&miniBody[index+1]===76&&miniBody[index+2]===57)minimapPixels++;return {enabled,visible:object.instance.visible,scriptVisible:match.visibleTo(0,target),pickable,barPixels,minimapPixels};
   },
   inspectActor:actor=>match.hero(actor),
+  inspectOperations:()=>operations.map(operation=>({...operation})),
+  inspectEvents:(afterEventId=0)=>match.events.filter(event=>event.n>afterEventId),
+  inspectUnitStats:id=>match.stats(match.units.get(id)),
+  inspectPoint:(x,y)=>({x,y,walkable:match.nav.walkable(x,y),height:match.vision.height(Math.round(x*fixed),Math.round(y*fixed))}),
+  inspectTargeting:(slot,targetActor=1)=>{const current=match.hero(0),target=match.hero(targetActor);return {visible:match.visibleTo(current.team,target),canCast:match.canCast(current,slot,target),target:target.id};},
+  setSeed:value=>{if(!Number.isSafeInteger(value))throw Error("Fixture seed must be an integer");match.seed=value;return match.frame;},
+  setHudRecipient:recipient=>{if(!["enemy","self","ally","point"].includes(recipient))throw Error("Unknown fixture HUD recipient");hudRecipient=recipient;return recipient;},
+  issueActorOrder:(actor,type,fields={})=>{const bytes=issueActorOrder(actor,type,fields);match.advance();sync();return {bytes,frame:match.frame};},
+  castActorSkill,
+  learnSkill:slot=>learnActorSkill(0,slot),
+  learnActorSkill,
+  equipItem,
+  inspectAutocastCommand,
+  inspectAutocastFrame:inspectAutocastCommand,
+  inspectCooldown:(kind,slot)=>hud.cooldownOverlay.inspect(kind,slot),
   faceHero:value=>{if(!Number.isSafeInteger(value))throw Error("Fixture facing must use integer milliradians");match.hero(0).facing=value;sync();return value;},
-  nearbyActor:(actor,dx,dy)=>{const current=match.hero(0),unit=match.hero(actor);Object.assign(unit,worldPoint(current.x/fixed+dx,current.y/fixed+dy),{hp:2000000,maxHp:2000000,idleAggro:false,order:{type:"hold"},nextAttack:100000});match.unitBodies.invalidate();sync();return unit.id;},
+  nearbyActor:(actor,dx,dy)=>{const current=match.hero(0),unit=match.hero(actor);Object.assign(unit,worldPoint(current.x/fixed+dx,current.y/fixed+dy),{hp:2000000,maxHp:2000000,idleAggro:false,order:{type:"hold"},nextAttack:0});match.unitBodies.invalidate();sync();return unit.id;},
   setHeroMana:value=>{match.hero(0).mana=Math.min(value,match.hero(0).maxMana);sync();return match.frame;},
-  configureSkills:skills=>{match.hero(0).skills=[...skills];sync();return match.frame;},
+  configureSkills:skills=>{const current=match.hero(0),previous=current.skills;current.skills=[...skills];for(let slot=0;slot<skills.length;slot++)if(skills[slot]!==previous[slot])heroKit(current.key).onLearn?.(match,current,slot);match.updateVitals(current);sync();return match.frame;},
+  configureActorSkills:(actor,skills)=>{match.hero(actor).skills=[...skills];match.updateVitals(match.hero(actor));sync();return match.frame;},
   equipScepter:()=>{const current=match.hero(0),definition=data.abilities[data.heroes[current.key].abilities[3]],id=definition.scepter.itemIds[0];current.inventory[0]=match.itemRules.newEntry(id,0);match.syncInventory(current);sync();return match.frame;},
   hurtEnemy:amount=>{const before=match.hero(1).hp,value=match.damage(match.hero(0),match.hero(1),amount,"pure");sync();return {before,amount:value,after:match.hero(1).hp};},
   inspectOrdinaryFlights:()=>match.effects.filter(effect=>effect.kind==="attack").map(effect=>({...effect,secondary:Boolean(effect.secondary)})),
-  inspectAbilityCommand:slot=>{const current=match.hero(0),definition=data.abilities[abilityCommand(match,current,slot).abilityId],presentation=heroKit(current.key).abilityPresentation?.(match,current,slot),path=presentation?.icon??definition.icon;hud.update(match,0,world.hero,"",{intent:()=>null,send:()=>{},target:()=>{},openSkills:()=>{},cast:uiCast,learn:()=>{},back:()=>{},use:()=>{},notify:()=>{},focus:()=>{}});const button=root.querySelector('[data-command="cast-'+slot+'"]'),canvas=button?.querySelector("canvas"),original=assets.image(path),actual=canvas?.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data,expected=original.getContext("2d").getImageData(0,0,original.width,original.height).data;return {active:button?.dataset.active==="true",disabled:button?.disabled,name:button?.getAttribute("aria-label"),grid:button?.style.gridArea,originalPixelsMatch:Boolean(actual&&actual.length===expected.length&&actual.every((value,index)=>value===expected[index]))};},
+  inspectAbilityCommand:(slot,recipient="enemy")=>{hudRecipient=recipient;const current=match.hero(0),definition=data.abilities[abilityCommand(match,current,slot).abilityId],presentation=heroKit(current.key).abilityPresentation?.(match,current,slot),path=presentation?.icon??definition.icon;hud.update(match,0,world.hero,"",hudControls);const button=root.querySelector('[data-command="cast-'+slot+'"]'),canvas=button?.querySelector("canvas"),original=assets.image(path),actual=canvas?.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data,expected=original.getContext("2d").getImageData(0,0,original.width,original.height).data;return {active:button?.dataset.active==="true",disabled:button?.disabled,name:button?.getAttribute("aria-label"),grid:button?.style.gridArea,originalPixelsMatch:Boolean(actual&&actual.length===expected.length&&actual.every((value,index)=>value===expected[index]))};},
   paintAbilityToggle:active=>{
    const current=match.hero(0),definition=data.abilities[data.heroes[current.key].abilities[0]],icon=active?"replaceabletextures\\commandbuttons\\btncancel.blp":definition.icon,kit=heroKit(current.key),beforeChecksum=match.checksum();
    kit.abilityPresentation=(view,unit,slot)=>slot===0?{icon,name:active?"Cancel":definition.name,description:active?"Cancel":"",active}:undefined;
@@ -100,7 +135,7 @@ try{
   restore:()=>{field.visuals.reset();match.restore(checkpoint);seen=match.eventId;sync();},
   death:()=>{match.damage(match.hero(1),match.hero(0),match.hero(0).hp*2,"pure");sync();return match.frame;},
   hide:()=>{Object.assign(match.hero(1),worldPoint(6000,6000));sync();},
-  reset:()=>{frozenTerrainRipples=false;field.visuals.reset();texts.clear();match.restore(baseline);seen=match.eventId;sync();},
+  reset:()=>{frozenTerrainRipples=false;hudRecipient="enemy";field.visuals.reset();texts.clear();match.restore(baseline);seen=match.eventId;world.cameraTarget=[...baselineCamera];world.updateCamera();sync();},
   save:()=>{checkpoint=match.checkpoint();return match.checksum();},
   freezeVisuals:elapsedMs=>{frozenVisuals=true;for(const item of field.visuals.attachments.values())item.mesh.elapsed=elapsedMs;field.animate(0);return elapsedMs;},
   resumeVisuals:()=>{frozenVisuals=false;},
@@ -123,12 +158,16 @@ try{
   setupAxe:()=>{
    const current=match.hero(0),victim=match.hero(1);Object.assign(victim,worldPoint(current.x/fixed+200,current.y/fixed),{hp:1000000,maxHp:1000000,nextAttack:0,order:{type:"hold"}});heroKit(current.key).onLearn?.(match,current,2);sync();return match.frame;
   },
-  setupTree:()=>{
+  setupTree:(mode="side")=>{
    for(const tree of data.destructibles.entries){
     if(Math.abs(tree.x)>7000*fixed||Math.abs(tree.y)>7000*fixed)continue;
     const x=tree.x/fixed,y=tree.y/fixed;
-    for(const [dx,dy]of [[256,0],[-256,0],[0,256],[0,-256]])if(match.nav.walkable(x+dx,y+dy)&&match.nav.walkable(x+dx+200,y+dy)){
-     treeFixture=tree;Object.assign(match.hero(0),worldPoint(x+dx,y+dy));Object.assign(match.hero(1),worldPoint(x+dx+200,y+dy));world.cameraTarget=[x,y];world.updateCamera();sync();return tree;
+    for(const [dx,dy]of [[256,0],[-256,0],[0,256],[0,-256]])if(match.nav.walkable(x+dx,y+dy)&&match.nav.walkable(mode==="line"?x+dx/2:x+dx+200,mode==="line"?y+dy/2:y+dy)){
+     const tx=mode==="line"?x+dx/2:x+dx+200,ty=mode==="line"?y+dy/2:y+dy;
+     if(mode==="line"&&match.vision.height(Math.round((x+dx)*fixed),Math.round((y+dy)*fixed))!==match.vision.height(Math.round(tx*fixed),Math.round(ty*fixed)))continue;
+     Object.assign(match.hero(0),worldPoint(x+dx,y+dy));Object.assign(match.hero(1),worldPoint(tx,ty));match.unitBodies.invalidate();sync();
+     if(mode==="line"&&!match.canCast(match.hero(0),0,match.hero(1)))continue;
+     treeFixture=tree;world.cameraTarget=[x,y];world.updateCamera();sync();return tree;
     }
    }
    throw Error("No original tree with adjacent walkable skill fixture");
@@ -156,10 +195,11 @@ try{
   foreignSkillSound:()=>{const before=sound.played;for(const event of match.events)if(event.kind==="skillSound"&&event.audienceActor===0)sound.event(event,match,1,world);return {before,after:sound.played};},
   setTargetBuffs:ids=>{match.hero(1).buffs=[...ids];sync();return match.frame;},
   pauseCombat:()=>{for(const unit of match.players){match.clearOrder(unit);unit.idleAggro=false;}sync();return match.frame;},
-  attackUntil:kind=>{
+  attackUntil:(kind,keepOrder=false)=>{
    const current=match.hero(0),victim=match.hero(1),before=match.eventId;match.apply({actor:0,type:"attack",target:victim.id,sequence:match.sequences[0]+1,frame:match.frame+1});
-   for(let n=0;n<80&&!match.events.some(event=>event.n>before&&event.kind===kind);n++){match.advance();sync();}match.clearOrder(current);current.idleAggro=false;if(!match.events.some(event=>event.n>before&&event.kind===kind))throw Error("Actual attack did not reach the expected event");return match.frame;
+   for(let n=0;n<80&&!match.events.some(event=>event.n>before&&event.kind===kind);n++){match.advance();sync();}if(!keepOrder){match.clearOrder(current);current.idleAggro=false;}if(!match.events.some(event=>event.n>before&&event.kind===kind))throw Error("Actual attack did not reach the expected event");return match.frame;
   },
+  enemyAttackUntil:(kind,limit=80)=>{const current=match.hero(0),victim=match.hero(1),before=match.eventId;victim.nextAttack=0;issueActorOrder(1,"attack",{target:current.id});for(let n=0;n<limit&&!match.events.some(event=>event.n>before&&event.kind===kind&&event.source===victim.id);n++){match.advance();sync();}match.clearOrder(victim);victim.idleAggro=false;if(!match.events.some(event=>event.n>before&&event.kind===kind&&event.source===victim.id))throw Error("Actual enemy attack did not reach the expected event");return match.frame;},
   viewEffects:team=>{field.visuals.sync(match,team);const result=field.visuals.inspect();field.visuals.sync(match,0);return result;},
   attackFromWind:()=>{
    const current=match.hero(0),victim=match.hero(1);Object.assign(victim,worldPoint(current.x/fixed+100,current.y/fixed));victim.hp=victim.maxHp=1000000;match.vision.update(match,true);const before=match.eventId;
@@ -179,6 +219,8 @@ try{
   primeDaggerCritical:()=>{match.seed=0;return match.frame;},
   nearbyEnemy:(dx=600,dy=0)=>{const current=match.hero(0);Object.assign(match.hero(1),worldPoint(current.x/fixed+dx,current.y/fixed+dy));sync();return match.frame;},
   inspectUnitAppearance:actor=>{const unit=match.hero(actor),object=field.dynamic.get(unit.id),instance=object.instance;return {frame:match.frame,unit,model:object.model,scaleMilli:Math.round(object.scale*1000),vertexColor:object.vertexColor,paused:isPaused(match,unit),heightAboveTerrainFixed:Math.round((instance.position.z-world.height(object.x,object.y))*fixed),materialColorsMilli:instance.bindings.filter(binding=>!binding.geoset).map(binding=>binding.mesh.material.color.toArray().map(value=>Math.round(value*1000))),elapsedMs:Math.round(instance.elapsed),sequence:instance.source.model.sequences[instance.sequenceIndex]?.name,oneShot:instance.effectOneShot};},
+  inspectForm:(actor=0)=>{const unit=match.hero(actor),object=field.dynamic.get(unit.id),instance=object?.instance,definition=field.appearance(unit),portrait=actor===0?world.portrait:null;world.unitShadows.update();return {definition,body:instance?{model:object.model,sequence:instance.source.model.sequences[instance.sequenceIndex]?.name,elapsedMs:Math.round(instance.elapsed),position:instance.position.toArray(),scaleMillionths:Math.round(instance.scale.x*1000000),heightAboveTerrainFixed:Math.round((instance.position.z-world.height(object.x,object.y))*fixed)}:null,portrait:portrait?{path:world.portraitPath??world.portraitKey.split(":")[0],key:world.portraitKey,cameraAspectMillionths:Math.round(world.portraitCamera.aspect*1000000),canvas:{width:world.canvas.width,height:world.canvas.height},sequence:portrait.source.model.sequences[portrait.sequenceIndex]?.name,elapsedMs:Math.round(portrait.elapsed),independentInstance:portrait!==instance,independentSkeleton:portrait.skeleton!==instance?.skeleton}:null,shadows:world.unitShadows.inspect().records.filter(record=>record.id===unit.id)};},
+  inspectBody:(recipient="hero")=>{const unit=recipient==="hero"?match.hero(0):recipient==="enemy"?match.hero(1):recipient==="ally"?ranged:match.units.get(recipient),object=field.dynamic.get(unit.id),definition=field.appearance(unit),stats=match.stats(unit),portrait=unit.id===match.hero(0).id?world.portrait:null;return {model:object?.model,portraitModel:portrait?world.portraitKey.split(":")[0]:null,baseScaleMillionths:Math.round(Number(definition.modelScale??1)*1000000),scaleMillionths:Math.round((object?.instance.scale.x??0)*1000000),portraitScaleMillionths:Math.round((portrait?.scale.x??0)*1000000),modelScaleBasisPoints:stats.modelScaleBasisPoints??10000,radius:definition.collision??0,collision:definition.collision??0,range:stats.range,sight:match.sight(unit),pathingDisabled:unit.pathingDisabled??false,attachmentOwnerScalesMillionths:[...field.visuals.attachments.values()].filter(item=>item.target===unit.id).map(item=>Math.round(item.mesh.scale.x*1000000))};},
   inspectLightningUV:()=>[...field.visuals.lightnings.links.values()].map(link=>({type:link.definition.type,uvFinite:link.mesh.geometry.attributes.uv.array.every(Number.isFinite),positionFinite:link.mesh.geometry.attributes.position.array.every(Number.isFinite)})),
   inspectSummons:()=>[...match.units.values()].filter(unit=>unit.kind==="summoned").map(unit=>{const object=field.dynamic.get(unit.id),instance=object?.instance;return {unit,model:object?.model,sequence:instance?.source.model.sequences[instance.sequenceIndex]?.name};}),
   killSummon:id=>{const unit=match.units.get(id);match.damage(match.hero(1),unit,unit.hp*2,"pure");sync();return match.frame;},
@@ -206,18 +248,24 @@ try{
   visualPixels:(phase="fire")=>{
    const renderer=world.renderer,gl=renderer.getContext(),width=world.canvas.width,height=world.canvas.height;
    const before=new Uint8Array(width*height*4),after=new Uint8Array(before.length);
-   const meshes=[...field.visuals.attachments.values(),...field.visuals.skillEffects.values(),...field.visuals.flights.values(),...(field.visuals.lightnings?.links.values()??[]),...(field.treeEffects?.values()??[])].filter(item=>phase==="secondary"?match.effects.some(effect=>effect.secondary&&effect.source===item.source&&effect.begin===item.begin&&effect.at===item.end&&effect.x/fixed===item.sx&&effect.y/fixed===item.sy):item.phase===phase||item.kind===phase||item.path===phase).map(item=>item.mesh),hidden=new Set(meshes);
+   const meshes=[...field.visuals.attachments.values(),...field.visuals.skillEffects.values(),...field.visuals.flights.values(),...(field.visuals.lightnings?.links.values()??[]),...(field.treeEffects?.values()??[])].filter(item=>phase==="secondary"?match.effects.some(effect=>effect.secondary&&effect.source===item.source&&effect.begin===item.begin&&effect.at===item.end&&effect.x/fixed===item.sx&&effect.y/fixed===item.sy):item.phase===phase||item.kind===phase||item.path===phase).map(item=>item.mesh);
    if(phase==="summoned")for(const object of field.dynamic.values())if(object.unit.kind==="summoned")meshes.push(object.instance);
    if(phase==="hero")meshes.push(field.dynamic.get(match.hero(0).id).instance);
    if(phase==="target-hero")meshes.push(field.dynamic.get(match.hero(1).id).instance);
+   if(phase==="portrait"&&world.portrait)meshes.push(world.portrait);
+   const hidden=new Set(meshes.flatMap(mesh=>nativeModelTree(mesh)));
+   world.unitShadows.update();
+   const shadow=phase==="hero-shadow"?world.unitShadows.records.find(record=>record.id===match.hero(0).id):null,batch=shadow?world.unitShadows.batches.get(shadow.texture+":"+shadow.onWater):null,shadowIndex=shadow?world.unitShadows.records.filter(record=>record.texture===shadow.texture&&record.onWater===shadow.onWater).findIndex(record=>record.id===shadow.id):-1,shadowAttribute=batch?.mesh.geometry.getAttribute("position"),shadowOffset=shadowIndex*48,shadowValues=shadowAttribute?.array.slice(shadowOffset,shadowOffset+48);
    const emitters=field.visuals.emitters,particles=emitters.particles,states=emitters.states;
    const visibility=meshes.map(mesh=>mesh.visible),terrainRipple=phase==="terrain-ripple"?field.visuals.terrainRipples:null;
-   renderer.setScissorTest(false);renderer.setViewport(0,0,width,height);renderer.clear();field.fog.render();gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,before);if(terrainRipple)terrainRipple.setVisible(false);
+   const draw=()=>{renderer.setScissorTest(false);renderer.setViewport(0,0,width,height);renderer.clear();field.fog.render();if(world.portrait){const box=[Math.round(width*0.207),Math.round(height*0.041),Math.round(width*0.1),Math.round(height*0.192)];renderer.setScissorTest(true);renderer.setScissor(...box);renderer.setViewport(...box);renderer.clearDepth();renderer.render(world.portraitScene,world.portraitCamera);}};
+   draw();gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,before);if(terrainRipple)terrainRipple.setVisible(false);
    for(const mesh of meshes)mesh.visible=false;
+   if(shadowAttribute){for(let index=0;index<16;index++)shadowAttribute.setXYZ(shadowIndex*16+index,shadowValues[0],shadowValues[1],shadowValues[2]);shadowAttribute.needsUpdate=true;}
    emitters.particles=particles.filter(particle=>!hidden.has(particle.record.state.instance));emitters.states=new Set([...states].filter(state=>!hidden.has(state.instance)));emitters.draw();
-   renderer.clear();field.fog.render();gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,after);
+   draw();gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,after);
    if(terrainRipple)terrainRipple.setVisible(true);
-   meshes.forEach((mesh,index)=>mesh.visible=visibility[index]);emitters.particles=particles;emitters.states=states;emitters.draw();renderer.clear();field.fog.render();
+   meshes.forEach((mesh,index)=>mesh.visible=visibility[index]);if(shadowAttribute){shadowAttribute.array.set(shadowValues,shadowOffset);shadowAttribute.needsUpdate=true;}emitters.particles=particles;emitters.states=states;emitters.draw();draw();
    let pixels=0,maximum=0;
    for(let index=0;index<before.length;index+=4){const change=Math.max(...[0,1,2].map(channel=>Math.abs(before[index+channel]-after[index+channel])));if(change>8)pixels++;maximum=Math.max(maximum,change);}
    return {pixels,maximum,phase,scope:terrainRipple?"Only original ground vertex displacement, same frame toggled":"Only the selected original skill model and its own particles, same frame toggled"};

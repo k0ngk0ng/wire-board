@@ -2,6 +2,8 @@ import * as THREE from "three";
 import mdxModule from "mdx-m3-viewer/dist/cjs/parsers/mdlx/model.js";
 import replaceableModule from "mdx-m3-viewer/dist/cjs/viewer/handlers/mdx/replaceableids.js";
 import { resourcePath } from "./assets.mjs";
+import {initializeModelAttachments,updateModelAttachments}from "./model-attachments.mjs";
+export {nativeModelTree}from "./model-attachments.mjs";
 
 const Model = mdxModule.default ?? mdxModule;
 const replacements = replaceableModule.default ?? replaceableModule;
@@ -54,7 +56,7 @@ function track(object, name, frame, globalTime, globals, fallback, interval) {
   );
   const a = animation.values[left];
   const b = animation.values[right];
-  if (name === "KGRT") {
+  if (name === "KGRT" || name === "KTAR") {
     const result = new THREE.Quaternion()
       .fromArray(a)
       .slerp(new THREE.Quaternion().fromArray(b), t);
@@ -96,6 +98,7 @@ export class NativeModels {
     this.staticBatches = new Map();
     this.animatedBuildings = [];
     this.animationTime = 0;
+    this.attachmentErrors=new Set();
   }
 
   texture(path, wrapMode = 0) {
@@ -122,7 +125,7 @@ export class NativeModels {
   }
 
   load(path) {
-    const key = resourcePath(path);
+    const key = resourcePath(path).replace(/\.mdl$/,".mdx");
     if (this.models.has(key)) return this.models.get(key);
     const bytes = this.assets.bytes.get(key);
     if (!bytes) {
@@ -345,17 +348,20 @@ export class NativeModels {
     counters.staticBatches = this.staticBatches.size;
   }
 
-  create(path, team = 0, overrides = {}) {
+  create(path, team = 0, overrides = {}, ancestry = []) {
+    const key=resourcePath(path).replace(/\.mdl$/,".mdx");
+    if(ancestry.includes(key)||ancestry.length>=32){this.attachmentErrors.add("Recursive original model attachment: "+[...ancestry,key].join(" -> "));return null;}
     const source = this.load(path);
     if (!source) return null;
-    return new NativeInstance(this, source, team, overrides);
+    return new NativeInstance(this, source, team, overrides,[...ancestry,key]);
   }
 }
 
 export class NativeInstance extends THREE.Group {
-  constructor(factory, source, team, overrides) {
+  constructor(factory, source, team, overrides,ancestry=[source.path]) {
     super();
     this.source = source;
+    this.teamColor=team;
     this.elapsed = 0;
     this.alternate = false;
     this.sequenceIndex = Math.max(
@@ -413,6 +419,7 @@ export class NativeInstance extends THREE.Group {
         });
       }
     }
+    initializeModelAttachments(this,factory,team,overrides,ancestry);
     this.updateAnimation(0);
   }
 
@@ -429,6 +436,7 @@ export class NativeInstance extends THREE.Group {
   updateAnimation(dt, camera) {
     this.elapsed += dt;
     const model = this.source.model;
+    const globalTime=this.nativeGlobalElapsedMs??this.elapsed;
     const sequence = model.sequences[this.sequenceIndex];
     const begin = sequence?.interval[0] ?? 0;
     const end = sequence?.interval[1] ?? 1;
@@ -445,7 +453,7 @@ export class NativeInstance extends THREE.Group {
             node,
             "KGTR",
             frame,
-            this.elapsed,
+            globalTime,
             model.globalSequences,
             [0, 0, 0],
             sequence?.interval,
@@ -457,7 +465,7 @@ export class NativeInstance extends THREE.Group {
           node,
           "KGRT",
           frame,
-          this.elapsed,
+          globalTime,
           model.globalSequences,
           [0, 0, 0, 1],
           sequence?.interval,
@@ -468,7 +476,7 @@ export class NativeInstance extends THREE.Group {
           node,
           "KGSC",
           frame,
-          this.elapsed,
+          globalTime,
           model.globalSequences,
           one.toArray(),
           sequence?.interval,
@@ -483,7 +491,7 @@ export class NativeInstance extends THREE.Group {
         binding.layer,
         "KMTA",
         frame,
-        this.elapsed,
+        globalTime,
         model.globalSequences,
         [binding.layer.alpha],
         sequence?.interval,
@@ -493,7 +501,7 @@ export class NativeInstance extends THREE.Group {
             binding.geoset,
             "KGAO",
             frame,
-            this.elapsed,
+            globalTime,
             model.globalSequences,
             [binding.geoset.alpha],
             sequence?.interval,
@@ -510,7 +518,7 @@ export class NativeInstance extends THREE.Group {
           uvTrack,
           "KTAT",
           frame,
-          this.elapsed,
+          globalTime,
           model.globalSequences,
           [0, 0, 0],
           sequence?.interval,
@@ -519,7 +527,7 @@ export class NativeInstance extends THREE.Group {
           uvTrack,
           "KTAR",
           frame,
-          this.elapsed,
+          globalTime,
           model.globalSequences,
           [0, 0, 0, 1],
           sequence?.interval,
@@ -528,22 +536,15 @@ export class NativeInstance extends THREE.Group {
           uvTrack,
           "KTAS",
           frame,
-          this.elapsed,
+          globalTime,
           model.globalSequences,
           [1, 1, 1],
           sequence?.interval,
         );
         const texture = binding.animatedMap;
         texture.matrixAutoUpdate = false;
-        texture.matrix.setUvTransform(
-          t[0],
-          t[1],
-          k[0],
-          k[1],
-          2 * Math.atan2(r[2], r[3]),
-          0.5,
-          0.5,
-        );
+        const cosine=1-2*r[2]*r[2],sine=2*r[2]*r[3],offsetX=t[0]-0.5,offsetY=t[1]-0.5;
+        texture.matrix.set(k[0]*cosine,-k[0]*sine,k[0]*(cosine*offsetX-sine*offsetY)+0.5,k[1]*sine,k[1]*cosine,k[1]*(sine*offsetX+cosine*offsetY)+0.5,0,0,1);
       }
       const nativeOpacity=Math.max(0,Math.min(255,this.nativeOpacityByte??255))/255,material=binding.mesh.material,transparent=binding.layer.filterMode>=2||nativeOpacity<1;
       if(material.transparent!==transparent){material.transparent=transparent;material.needsUpdate=true;}
@@ -557,7 +558,7 @@ export class NativeInstance extends THREE.Group {
           binding.geoset,
           "KGAC",
           frame,
-          this.elapsed,
+          globalTime,
           model.globalSequences,
           binding.geoset.color,
           sequence?.interval,
@@ -599,6 +600,7 @@ export class NativeInstance extends THREE.Group {
       target.matrix.multiplyMatrices(inverse, combined);
       target.updateMatrixWorld(true);
     }
+    updateModelAttachments(this,camera,track,frame,sequence);
   }
 }
 

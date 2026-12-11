@@ -1,0 +1,5 @@
+const [endpoint,page]=process.argv.slice(2),socket=new WebSocket(endpoint),pending=new Map();let sequence=0;
+socket.addEventListener("message",event=>{const result=JSON.parse(event.data),entry=pending.get(result.id);if(!entry)return;pending.delete(result.id);if(result.error)entry.reject(Error(result.error.message));else entry.resolve(result.result);});
+const send=(method,params,sessionId)=>new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params,sessionId}));});
+await new Promise((resolve,reject)=>{socket.addEventListener("open",resolve,{once:true});socket.addEventListener("error",reject,{once:true});});
+try{const targets=await send("Target.getTargets",{}),target=targets.targetInfos.find(value=>value.url===new URL(page).href);if(!target)throw Error("Production layout browser target missing");const {sessionId}=await send("Target.attachToTarget",{targetId:target.targetId,flatten:true});await send("Emulation.setTouchEmulationEnabled",{enabled:false},sessionId);await send("Target.detachFromTarget",{sessionId});}finally{socket.close();}

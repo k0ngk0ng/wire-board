@@ -25,6 +25,9 @@ const CODES = {
   unitAttack:20,
   unitStop:21,
   unitHold:22,
+  autocastOn:23,
+  autocastOff:24,
+  abilityOrder:25,
 };
 const NAMES = Object.fromEntries(
   Object.entries(CODES).map(([name, code]) => [code, name]),
@@ -48,6 +51,7 @@ const lengths = {
 
 export function encodeOperation(operation) {
   if (!Object.hasOwn(CODES, operation.type)) throw Error("未知操作");
+  if(["autocastOn","autocastOff","abilityOrder"].includes(operation.type)&&(!Number.isSafeInteger(operation.arg)||operation.arg<0||operation.arg>65535))throw Error("技能命令无效");
   const owned=operation.type.startsWith("unit");
   if(owned&&(!Number.isSafeInteger(operation.unit)||operation.unit<1||operation.unit>0xffffffff))throw Error("单位编号无效");
   if(operation.type==="unitMove"&&![operation.x,operation.y].every(value=>Number.isSafeInteger(value)&&value>=-8192&&value<=8191))throw Error("单位位置无效");

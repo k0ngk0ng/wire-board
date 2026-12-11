@@ -6,7 +6,7 @@ import (
 	"errors"
 )
 
-var operationCodes = map[string]byte{"pick": 1, "move": 2, "stop": 3, "attack": 5, "learn": 6, "buy": 7, "use": 8, "cast": 9, "groundCast": 10, "attackMove": 11, "hold": 12, "restart": 13, "sell": 14, "patrol": 15, "pickup": 16, "useTarget": 17, "usePoint": 18, "unitMove": 19, "unitAttack": 20, "unitStop": 21, "unitHold": 22}
+var operationCodes = map[string]byte{"pick": 1, "move": 2, "stop": 3, "attack": 5, "learn": 6, "buy": 7, "use": 8, "cast": 9, "groundCast": 10, "attackMove": 11, "hold": 12, "restart": 13, "sell": 14, "patrol": 15, "pickup": 16, "useTarget": 17, "usePoint": 18, "unitMove": 19, "unitAttack": 20, "unitStop": 21, "unitHold": 22, "autocastOn": 23, "autocastOff": 24, "abilityOrder": 25}
 
 func packOperations(operations []Operation) (string, error) {
 	data := make([]byte, 0, len(operations)*20)

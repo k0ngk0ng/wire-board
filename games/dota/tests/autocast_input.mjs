@@ -1,0 +1,8 @@
+const [endpoint,pageUrl,serialized]=process.argv.slice(2),actions=JSON.parse(serialized),socket=new WebSocket(endpoint),requests=new Map();let sequence=0;
+socket.addEventListener("message",event=>{const message=JSON.parse(event.data),request=requests.get(message.id);if(!request)return;requests.delete(message.id);if(message.error)request.reject(Error(message.error.message));else request.resolve(message.result);});
+const send=(method,params,sessionId)=>new Promise((resolve,reject)=>{const id=++sequence;requests.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params,sessionId}));});
+await new Promise((resolve,reject)=>{socket.addEventListener("open",resolve,{once:true});socket.addEventListener("error",reject,{once:true});});
+try{
+ const targets=await send("Target.getTargets",{}),target=targets.targetInfos.find(value=>value.url===new URL(pageUrl).href);if(!target)throw Error("Autocast browser target missing");const {sessionId}=await send("Target.attachToTarget",{targetId:target.targetId,flatten:true});await send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5},sessionId);
+ for(const action of actions){if(action.delayMs)await new Promise(resolve=>setTimeout(resolve,action.delayMs));if(action.method==="fixtureHide"){const hidden=await send("Target.createTarget",{url:"about:blank"});await send("Target.activateTarget",{targetId:hidden.targetId});await new Promise(resolve=>setTimeout(resolve,650));await send("Target.activateTarget",{targetId:target.targetId});await send("Target.closeTarget",{targetId:hidden.targetId});}else await send(action.method,action.params,sessionId);}await send("Target.detachFromTarget",{sessionId});
+}finally{socket.close();}

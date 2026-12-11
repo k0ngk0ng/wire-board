@@ -1,6 +1,8 @@
 import * as THREE from "three";
 
 const maxParticles = 12000;
+const maxHistoryMs = 2000;
+const maxHistorySamples = 256;
 const micro = 1000000;
 const axisX = new THREE.Vector3(1, 0, 0);
 const axisY = new THREE.Vector3(0, 1, 0);
@@ -239,6 +241,7 @@ export class EffectEmitters {
     this.states = new Set();
     this.batches = new Map();
     this.particles = [];
+    this.particleLimit = maxParticles;
     this.sampledTracks = new Set();
     this.errors = new Set();
     this.uvCells = new Set();
@@ -249,6 +252,10 @@ export class EffectEmitters {
     this.heads = 0;
     this.tails = 0;
     this.ribbonSegments = 0;
+    this.recoveredInstances = 0;
+    this.recoverySamples = 0;
+    this.historyClamped = 0;
+    this.historyUnavailable = 0;
     this.right = new THREE.Vector3();
     this.up = new THREE.Vector3();
     this.back = new THREE.Vector3();
@@ -259,7 +266,7 @@ export class EffectEmitters {
 
   reset(){
     this.active.clear();this.states.clear();this.particles=[];
-    this.serial=0;this.clock=0;this.emitted=0;this.dropped=0;
+    this.serial=0;this.clock=0;this.emitted=0;this.dropped=0;this.particleLimit=maxParticles;this.recoveredInstances=0;this.recoverySamples=0;this.historyClamped=0;this.historyUnavailable=0;
     for(const batch of this.batches.values()){batch.count=0;batch.flush();}
   }
 
@@ -325,6 +332,7 @@ export class EffectEmitters {
       sequence: instance.sequenceIndex,
       elapsed: Math.max(0, Math.round(instance.elapsed ?? 0)),
       previousElapsed: Math.max(0, Math.round(instance.elapsed ?? 0)),
+      historyReady: false,
       active: true,
       records: [],
       serial: ++this.serial,
@@ -395,7 +403,7 @@ export class EffectEmitters {
   }
 
   spawn(record, elapsed, preAge = 0) {
-    if (this.particles.length >= maxParticles) {
+    if (this.particles.length >= this.particleLimit) {
       this.dropped++;
       return;
     }
@@ -507,7 +515,7 @@ export class EffectEmitters {
         count = Math.floor(record.credit / micro);
       }
       record.credit -= count * micro;
-      const allowed = Math.min(count, maxParticles - this.particles.length);
+      const allowed = Math.min(count, this.particleLimit - this.particles.length);
       this.dropped += count - allowed;
       for (let i = 0; i < allowed; i++) this.spawn(record, elapsed, preAge);
     } else {
@@ -534,6 +542,48 @@ export class EffectEmitters {
     }
   }
 
+  advanceRibbon(record, dt) {
+    const seconds = dt / 1000;
+    for (const point of record.points) {
+      point.ageMs += dt;
+      point.velocity -= record.node.gravity * seconds;
+      point.above.z += point.velocity * seconds;
+      point.below.z += point.velocity * seconds;
+    }
+    record.points = record.points.filter(point=>point.ageMs<record.lifeMs);
+  }
+
+  recoverHistory(state, requestedElapsed) {
+    const history=state.instance.nativeEmitterHistory;
+    if(!Array.isArray(history)||!history.length)return null;
+    if(history.length>maxHistorySamples||history.some((point,index)=>!Number.isSafeInteger(point.elapsedMs)||point.elapsedMs<0||index>0&&point.elapsedMs<=history[index-1].elapsedMs||!Number.isSafeInteger(point.x)||!Number.isSafeInteger(point.y)||!Number.isFinite(point.height)||!Number.isSafeInteger(point.facingMilliRadians))){this.errors.add("原版发射器历史样本无效");return null;}
+    const through=Math.min(requestedElapsed,history[history.length-1].elapsedMs),lifetime=Math.max(...state.records.map(record=>record.lifeMs)),start=Math.max(history[0].elapsedMs,through-Math.min(lifetime,maxHistoryMs));
+    if(start>through)return null;
+    if(start>0||requestedElapsed>through)this.historyClamped++;
+    const instance=state.instance,saved={elapsed:instance.elapsed,position:instance.position.clone(),quaternion:instance.quaternion.clone(),scale:instance.scale.clone()},retained=this.particles.filter(particle=>particle.record.state!==state),previousLimit=this.particleLimit;
+    this.particles=[];this.particleLimit=Math.max(0,maxParticles-retained.length);
+    for(const record of state.records){record.points=[];record.token=null;record.credit=0;}
+    const times=new Set([start,through]);for(let elapsed=start+16;elapsed<through;elapsed+=16)times.add(elapsed);for(const point of history)if(point.elapsedMs>start&&point.elapsedMs<through)times.add(point.elapsedMs);
+    let samples=[...times].sort((a,b)=>a-b);if(samples.length>maxHistorySamples){const available=samples;samples=Array.from({length:maxHistorySamples},(_,index)=>available[Math.floor(index*(available.length-1)/(maxHistorySamples-1))]);this.historyClamped++;}
+    let index=0,previous=start;
+    const pose=elapsed=>{
+      while(index+1<history.length&&history[index+1].elapsedMs<=elapsed)index++;
+      const point=history[index],x=point.x/256,y=point.y/256;instance.position.set(x,y,(this.world.height?.(x,y)??0)+point.height);instance.rotation.z=point.facingMilliRadians/1000;instance.elapsed=elapsed;instance.updateAnimation(0,this.world.camera);instance.updateMatrixWorld(true);
+      for(const record of state.records){record.matrix.copy(record.bone.matrixWorld);record.matrix.decompose(record.position,record.rotation,record.scale);}
+    };
+    try{
+      for(const elapsed of samples){
+        const dt=elapsed-previous;for(const particle of this.particles)this.advanceParticle(particle,dt);this.particles=this.particles.filter(particle=>particle.ageMs<particle.lifeMs);for(const record of state.records)if(record.kind==="ribbon")this.advanceRibbon(record,dt);
+        pose(elapsed);for(const record of state.records){if(elapsed===start&&start>0&&record.kind==="particle"&&record.node.squirt){const emission=sample(state,record.node,"KP2E",elapsed,record.node.emissionRate);if(emission.ago>0)record.token=emission.token;}this.emit(record,elapsed,dt);}previous=elapsed;this.recoverySamples++;
+      }
+      const lag=requestedElapsed-through;if(lag){for(const particle of this.particles)this.advanceParticle(particle,lag);this.particles=this.particles.filter(particle=>particle.ageMs<particle.lifeMs);for(const record of state.records)if(record.kind==="ribbon")this.advanceRibbon(record,lag);}
+      for(const record of state.records){record.current.copy(record.matrix);record.previous.copy(record.matrix);}
+    }finally{
+      const recovered=this.particles;this.particles=retained.concat(recovered);this.particleLimit=previousLimit;instance.elapsed=saved.elapsed;instance.position.copy(saved.position);instance.quaternion.copy(saved.quaternion);instance.scale.copy(saved.scale);instance.updateAnimation(0,this.world.camera);instance.updateMatrixWorld(true);
+    }
+    if(requestedElapsed>0)this.recoveredInstances++;return requestedElapsed;
+  }
+
   update(elapsedMs) {
     if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
       this.errors.add("特效帧间隔无效");
@@ -546,10 +596,8 @@ export class EffectEmitters {
         0,
         Math.round(state.instance.elapsed ?? state.elapsed + delta),
       );
-      if (
-        state.sequence !== state.instance.sequenceIndex ||
-        now < state.elapsed
-      ) {
+      const changed=state.sequence!==state.instance.sequenceIndex,rewound=now<state.elapsed,jumped=now-state.elapsed>Math.max(100,delta*4),fresh=!state.historyReady;
+      if (changed || rewound) {
         state.sequence = state.instance.sequenceIndex;
         state.previousElapsed = 0;
         for (const record of state.records) {
@@ -557,6 +605,10 @@ export class EffectEmitters {
           record.credit = 0;
         }
       } else state.previousElapsed = state.elapsed;
+      if(fresh||!changed&&(rewound||jumped)){
+        const requested=Math.max(0,now-delta),restored=this.recoverHistory(state,requested);if(restored!==null)state.previousElapsed=restored;else if(requested>0&&Array.isArray(state.instance.nativeEmitterHistory))this.historyUnavailable++;
+      }
+      state.historyReady=true;
       state.elapsed = now;
       state.instance.updateMatrixWorld(true);
       for (const record of state.records) {
@@ -627,18 +679,7 @@ export class EffectEmitters {
     );
     for (const state of this.states)
       for (const record of state.records)
-        if (record.kind === "ribbon") {
-          const seconds = dt / 1000;
-          for (const point of record.points) {
-            point.ageMs += dt;
-            point.velocity -= record.node.gravity * seconds;
-            point.above.z += point.velocity * seconds;
-            point.below.z += point.velocity * seconds;
-          }
-          record.points = record.points.filter(
-            (point) => point.ageMs < record.lifeMs,
-          );
-        }
+        if (record.kind === "ribbon") this.advanceRibbon(record,dt);
   }
 
   particleQuad(particle, tail, scale, phase, factor) {
@@ -840,6 +881,12 @@ export class EffectEmitters {
           position: particle.position.toArray(),
         })),
       clockMs: this.clock,
+      recoveredInstances:this.recoveredInstances,
+      recoverySamples:this.recoverySamples,
+      historyClamped:this.historyClamped,
+      historyUnavailable:this.historyUnavailable,
+      historyBudgetMs:maxHistoryMs,
+      historyBudgetSamples:maxHistorySamples,
     };
   }
 }

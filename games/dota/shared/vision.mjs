@@ -117,7 +117,7 @@ export class DotaVision {
   this.cached=null;
   for(const values of this.visible)values.fill(0);
   for(const source of match.units.values()){
-   if(source.team<0||source.team>1||source.hp<=0)continue;
+   if(source.team<0||source.team>1||source.hp<=0||source.hidden)continue;
    this.reveal(this.visible[source.team],source,match.sight(source),match.blueprint(source).movementType==="fly",this.explored[source.team]);
    for(const team of [0,1])if(directSightTo(match,team,source)){
     const index=this.index(source.x,source.y);if(index>=0){this.visible[team][index]=1;this.explored[team][index]=1;}

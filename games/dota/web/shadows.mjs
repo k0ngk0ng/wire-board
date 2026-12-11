@@ -104,7 +104,7 @@ export class UnitShadows {
   update(){
     const world=this.world,groups=new Map();this.records=[];
     const add=(object,def)=>{
-      if(!def||!object.instance.visible||object.unit?.hp===0)return;
+      if(!def||!object.instance.visible||object.unit?.hp===0||object.unit?.hidden)return;
       if(Math.abs(object.x-world.cameraTarget[0])>world.distance*(world.camera.aspect+1)||Math.abs(object.y-world.cameraTarget[1])>world.distance*2)return;
       const key=def.texture+":"+def.onWater,records=groups.get(key)??[];
       records.push({object,def});groups.set(key,records);
@@ -121,7 +121,7 @@ export class UnitShadows {
           const z=def.onWater?Math.max(world.height(px,py),world.terrain.waterHeight(px,py)):world.height(px,py);
           position.setXYZ(index*16+y*4+x,px,py,z+3);
         }
-        this.records.push({id:object.battleId??object.sourceId,key:object.unit?.key,x:object.x,y:object.y,left,bottom,width:def.width,height:def.height,onWater:def.onWater,texture:def.texture});
+        this.records.push({id:object.battleId??object.sourceId,key:object.unit?.key,x:object.x,y:object.y,left,bottom,width:def.width,height:def.height,onWater:def.onWater,texture:def.texture,batchKey:def.texture+":"+def.onWater,index,vertexOffset:index*16,indexOffset:index*54,indexCount:54});
       }
       batch.count=records.length;batch.mesh.geometry.setDrawRange(0,records.length*54);position.needsUpdate=true;
     }

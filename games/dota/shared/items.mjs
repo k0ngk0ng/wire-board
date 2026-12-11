@@ -1,3 +1,5 @@
+import {setItemCooldown}from "./cooldowns.mjs";
+
 const failure = (reason) => ({ ok: false, reason, events: [] });
 const validTime = (value) => Number.isSafeInteger(value) && value >= 0;
 const copy = (value) => JSON.parse(JSON.stringify(value));
@@ -238,8 +240,7 @@ export class ItemRules {
       entry.charges--;
       if (entry.charges === 0) hero.inventory[slot] = null;
     }
-    hero.itemCooldowns ??= {};
-    hero.itemCooldowns[item.cooldownGroup] = context.nowMs + active.cooldownMs;
+    setItemCooldown(hero,item.cooldownGroup,context.nowMs,context.nowMs+active.cooldownMs);
     return {
       ok: true,
       events: [{ type: "item-use", itemId: entry.id, slot, atMs: context.nowMs, targetId, point: point ?? null, treeId: context.treeId ?? null, effect }],

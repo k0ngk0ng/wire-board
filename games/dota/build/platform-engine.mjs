@@ -8,7 +8,7 @@ import path from "node:path";
 const root=fileURLToPath(new URL("../../../",import.meta.url));
 const require=createRequire(path.join(root,"web/package.json"));
 const {build}=require("esbuild");
-const artifact=await build({entryPoints:[path.join(root,"games/dota/shared/platform-rules.mjs")],bundle:true,format:"iife",globalName:"DotaRules",target:"es2015",platform:"neutral",write:false,minify:false,legalComments:"none",nodePaths:[path.join(root,"web/node_modules")]});
+const artifact=await build({entryPoints:[path.join(root,"games/dota/shared/platform-rules.mjs")],bundle:true,format:"iife",globalName:"DotaRules",target:"es2015",supported:{bigint:true,"exponent-operator":true},platform:"neutral",write:false,minify:false,legalComments:"none",nodePaths:[path.join(root,"web/node_modules")]});
 const js=artifact.outputFiles[0].text.split("\n").filter((line)=>!line.trim().startsWith("//")).join("\n");
 const base=path.join(root,".local/dota/assets");
 const manifest=JSON.parse(await readFile(path.join(base,"manifest.json")));

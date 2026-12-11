@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import {readFile,mkdir,writeFile}from "node:fs/promises";
+import {worldPoint,ticks}from "../shared/simulation-units.mjs";
+import {evasionBasisPoints}from "../shared/evasion.mjs";
+
+const output=new URL("../../../.local/dota/validation/windrunner/",import.meta.url);await mkdir(output,{recursive:true});
+const report={passed:false,scope:"Complete source-derived Windrunner callbacks with integer geometry timers decay aura and prelife damage profiles",cases:[],nativeRuntimeObserved:false};await writeFile(new URL("hooks.json",output),JSON.stringify(report));
+try{
+ const {windrunnerKit:kit}=await import("../shared/hero-kits/windrunner.mjs"),prepared=JSON.parse(await readFile(new URL("data.json",output))),data={...prepared,heroes:{windrunner:prepared.heroSpec}};
+ function unit(id,team=1,x=200,y=0,kind="hero"){return {id,key:id===1?"windrunner":"fixture",team,actor:id===1?4:8,kind,...worldPoint(x,y),hp:1000000,maxHp:1000000,mana:100000,skills:id===1?[1,1,1,1]:[0,0,0,0],cooldowns:[0,0,0,0],inventory:[],skillState:{},stunUntil:0,order:{type:"hold"},definition:{id:id===1?"N0EG":"fixture",nativeAbilityIds:[],unitTypes:[],targetTypes:["ground"],movementType:"foot"}};}
+ function fixture(snapshot){
+  const hero=unit(1,0,0),target=unit(2),match={data,frame:100,nextId:100,players:[hero,target],units:new Map([[1,hero],[2,target]]),effects:[],reveals:[],events:[],deaths:[],trees:[],deadTrees:[]};
+  Object.assign(match,{blueprint(value){return value.definition;},isNight(){return false;},visibleTo(team,value){return value.team===team||!value.hidden&&!value.invisible;},emit(kind,fields){this.events.push({kind,...fields,frame:this.frame});},clearOrder(value,reason="order"){if(value.skillState.channel)this.endChannel(value,reason);value.order=null;value.windup=null;value.route=[];},clearMotion(value){value.order=null;value.windup=null;value.route=[];},forceAttack(source,victim){source.order={type:"attack",target:victim.id};},rank(value,slot){const rank=data.abilities[data.heroes.windrunner.abilities[slot]].levels[value.skills[slot]-1];return kit.modifyRank?.(this,value,slot,rank)??rank;},stats(value){return {speed:295,interval:30,windup:8,hpRegen:0,manaRegen:0,range:600};},beginChannel(value,options){value.skillState.channel={...options,begin:this.frame,until:this.frame+ticks(options.durationMs)};return true;},endChannel(value,reason="order"){const entry=value.skillState.channel;if(!entry)return false;delete value.skillState.channel;kit.onSpellEndCast?.(this,value,{...entry,reason,completed:reason==="completed"});return true;},damage(source,victim,raw,type,options={}){if(!victim||victim.hp<=0||victim.invulnerable||type==="magic"&&victim.magicImmune)return 0;const amount=type==="magic"&&victim.kind==="hero"?Math.floor(raw*75/100):raw;kit.onBeforeLifeDamage?.(this,source,victim,amount,type,{hpBefore:victim.hp,maxHp:victim.maxHp,frame:this.frame});victim.hp=Math.max(0,victim.hp-amount);this.emit("damage",{source:source.id,target:victim.id,amount,type,options});return amount;},killNoReward(source,victim,reason){victim.hp=0;this.deaths.push({source:source?.id??0,target:victim.id,ownerActor:victim.ownerActor,reason});},advance(count=1){for(let n=0;n<count;n++){this.frame++;for(const owner of this.players)if(owner.key==="windrunner"&&owner.skillState.channel?.until<=this.frame)this.endChannel(owner,"completed");for(const owner of this.players)if(owner.key==="windrunner")kit.onTick(this,owner);}},snapshot(){return JSON.stringify({frame:this.frame,nextId:this.nextId,players:this.players.map(value=>value.id),units:[...this.units.values()],effects:this.effects,reveals:this.reveals,events:this.events,deaths:this.deaths,trees:this.trees,deadTrees:this.deadTrees});}});
+  if(snapshot){const saved=JSON.parse(snapshot);Object.assign(match,{...saved,units:new Map(saved.units.map(value=>[value.id,value]))});match.players=saved.players.map(id=>match.units.get(id));}
+  match.destructibles={data:{entries:match.trees},alive(id){return !match.deadTrees.includes(id);},killSquare(x,y,radius){const list=match.trees.filter(value=>this.alive(value.id)&&Math.abs(value.x-x)<=radius*256&&Math.abs(value.y-y)<=radius*256);for(const entry of list)match.deadTrees.push(entry.id);return list.length;}};
+  return {match,hero:match.players[0],target:match.players[1]};
+ }
+ function cast(match,hero,slot,target=null,point=[2600,0]){const rank=match.rank(hero,slot);kit.onCast(match,hero,{arg:slot,target:target?.id??0,x:point[0],y:point[1]},rank);}
+ function replay(match,count){const peer=fixture(match.snapshot()).match;for(let n=0;n<count;n++){match.advance();peer.advance();assert.equal(match.snapshot(),peer.snapshot());}return peer;}
+ assert.deepEqual([0,1,2,3].map(slot=>kit.target(slot)),["unit","point","none","unit"]);
+ for(const kind of ["mechanical","ward","structure","immune","hidden","ally","locust"]){const {match,hero,target}=fixture();if(kind==="mechanical")target.definition.unitTypes=["mechanical"];if(kind==="ward")target.definition.targetTypes=["ward"];if(kind==="structure")target.kind="structure";if(kind==="immune")target.magicImmune=true;if(kind==="hidden")target.hidden=true;if(kind==="ally")target.team=0;if(kind==="locust")target.abilities=["Aloc"];assert.equal(kit.canCast(match,hero,0,target),false,kind);}
+ report.cases.push("native-organic-shackle-admission-filters");
+ for(let rank=1;rank<=4;rank++){
+  const {match,hero,target}=fixture();hero.skills[0]=rank;const secondary=unit(3,1,500);match.units.set(3,secondary);cast(match,hero,0,target);assert.equal(target.stunUntil,0);replay(match,4);const hit=match.events.find(value=>value.kind==="windrunnerShackleHit");assert.equal(hit.atUs,5132000);assert.equal(target.stunUntil,hit.frame+ticks([1500,2250,3000,3750][rank-1]));assert.equal(secondary.stunUntil,target.stunUntil);assert(kit.visuals(match,hero).some(value=>value.type==="MFPB"));assert.equal(hero.skillState.windrunner.links[0].until,hit.frame+ticks([1000,1750,2500,3250][rank-1]));assert.equal(target.hp,target.maxHp);
+ }
+ report.cases.push("four-rank-native-original-coldarrow-travel-unit-binding-two-stuns-zero-damage-distinct-link-clock-and-replay");
+ {
+  const {match,hero,target}=fixture();target.kind="creep";delete target.actor;target.playerColor=6;cast(match,hero,0,target);replay(match,4);const order=match.events.find(value=>value.kind==="windrunnerShackleStunOrder");assert.equal(order.ownerActor,null);assert.equal(order.ownerTeam,1);assert.equal(order.playerColor,6);report.cases.push("native-creep-owned-stun-proxy-keeps-color-without-inventing-human-seat-from-faction");
+ }
+ {
+  const {match,hero,target}=fixture(),secondary=unit(3,1,500);secondary.definition.unitTypes=["mechanical"];match.units.set(3,secondary);cast(match,hero,0,target);replay(match,4);const orders=match.events.filter(value=>value.kind==="windrunnerShackleStunOrder");assert.equal(orders.length,2);assert(orders.every(value=>value.ownerActor===8&&value.ownerTeam===1&&value.ability==="A12I"&&value.rank===2));assert.equal(orders[0].admitted,true);assert.equal(orders[1].admitted,false);assert.equal(target.stunUntil,133);assert.equal(secondary.stunUntil,0);assert.equal(hero.skillState.windrunner.links[0].target,secondary.id);report.cases.push("original-target-owned-e00e-actor8-team1-native-organic-rejects-selected-mechanical-secondary-with-link");
+ }
+ {
+  const {match,hero,target}=fixture();cast(match,hero,0,target);replay(match,4);assert.equal(target.stunUntil,match.events.find(value=>value.kind==="windrunnerShackleHit").frame+15);assert.equal(hero.skillState.windrunner.links.length,0);
+  const other=fixture();other.match.trees.push({id:900,type:data.abilities.A12J.treeTypes[0],hp:10000,...worldPoint(500,0)});cast(other.match,other.hero,0,other.target);replay(other.match,4);assert.equal(other.target.stunUntil,other.match.events.find(value=>value.kind==="windrunnerShackleHit").frame+30);assert.equal(other.hero.skillState.windrunner.links[0].tree,900);
+  report.cases.push("unbound750ms-versus-original-live-tree1500ms");
+ }
+ {
+  const {match,hero,target}=fixture();const angle=25*Math.PI/180,secondary=unit(3,1,200+300*Math.cos(angle),300*Math.sin(angle));secondary.x=Math.round(secondary.x);secondary.y=Math.round(secondary.y);match.units.set(3,secondary);match.trees.push({id:900,type:data.abilities.A12J.treeTypes[0],hp:10000,...worldPoint(500,0)});cast(match,hero,0,target);replay(match,4);assert.equal(hero.skillState.windrunner.links[0].target,secondary.id);assert.equal(hero.skillState.windrunner.links[0].tree,0);
+  report.cases.push("script-unit-priority-over-better-aligned-tree");
+ }
+ for(const tree of [false,true])for(const offset of [-1,1]){
+  const {match,hero,target}=fixture(),dx=300*256,limit=tree?21:26,y=Math.floor(Math.tan(limit*Math.PI/180)*dx)+offset,point={x:target.x+dx,y};
+  if(tree)match.trees.push({id:900,type:data.abilities.A12J.treeTypes[0],hp:10000,...point});else{const secondary=unit(3);Object.assign(secondary,point);match.units.set(3,secondary);}cast(match,hero,0,target);replay(match,4);assert.equal(match.events.find(value=>value.kind==="windrunnerShackleHit").bound,offset===-1);
+ }
+ report.cases.push("quantized-fixed256-unit26-and-tree21-degree-strict-boundary-adjacent-integers");
+ for(const mode of ["inside","edge","outside","onehp","onehpplus","dead","wrongtype"]){const {match,hero,target}=fixture(),tree={id:900,type:data.abilities.A12J.treeTypes[0],hp:10000,x:750*256,y:0};if(mode==="inside")tree.x--;if(mode==="outside")tree.x++;if(mode==="onehp")tree.hp=100;if(mode==="onehpplus")tree.hp=101;if(mode==="dead")match.deadTrees.push(tree.id);if(mode==="wrongtype")tree.type="LTlt";match.trees.push(tree);cast(match,hero,0,target);replay(match,4);assert.equal(match.events.find(value=>value.kind==="windrunnerShackleHit").bound,["inside","edge","onehpplus"].includes(mode));}
+ report.cases.push("tree550-inclusive-square-and-strict100hundredths-life-plus-alive-original-type-boundaries");
+ {
+  const {match,hero,target}=fixture();cast(match,hero,0,target);replay(match,4);const art=data.abilities.A12J.stunBuff;assert(kit.visuals(match,hero).some(value=>value.model===art.model&&value.sequence==="birth"&&!value.loop));replay(match,8);assert(kit.visuals(match,hero).some(value=>value.model===art.model&&value.sequence==="stand"&&value.loop));replay(match,6);assert(kit.visuals(match,hero).some(value=>value.model===art.model&&value.sequence==="death"&&!value.loop));report.cases.push("original-bpse-birth-to-looping-stand-then-native-death-no-birth-loop");
+ }
+ for(const mode of ["blocked","roshan","dead","disjoint","caster-dead"]){const {match,hero,target}=fixture();if(mode==="blocked")target.buffs=["B0BI"];if(mode==="roshan")target.definition.id="n00L";cast(match,hero,0,target);if(mode==="dead")target.hp=0;if(mode==="caster-dead")hero.hp=0;if(mode==="disjoint")target.disjointGeneration=5;replay(match,6);assert.equal(target.stunUntil>0,["disjoint","caster-dead"].includes(mode));}
+ report.cases.push("script-tracking-spellblock-roshan-victim-death-disjoint-and-caster-death");
+ for(let rank=1;rank<=4;rank++){
+  const {match,hero,target}=fixture();hero.skills[1]=rank;target.x=300*256;cast(match,hero,1);assert(hero.skillState.channel);replay(match,19);assert.equal(target.hp,target.maxHp);match.advance();assert.equal(hero.skillState.channel,undefined);assert.equal(hero.skillState.windrunner.powers[0].chargeUs,1000000);const stateBefore=match.snapshot();kit.visuals(match,hero);assert.equal(match.snapshot(),stateBefore);replay(match,30);const hits=match.events.filter(value=>value.kind==="windrunnerPowerHit"&&value.target===target.id);assert.equal(hits.length,1);assert.equal(hits[0].rawHundredths,[12000,20000,28000,36000][rank-1]);assert.equal(target.maxHp-target.hp,[9000,15000,21000,27000][rank-1]);assert.equal(match.events.filter(value=>value.kind==="windrunnerPowerStep").length,43);assert(match.deaths.some(value=>value.ownerActor===4));
+ }
+ report.cases.push("four-rank-one-second-real-channel-43-timer-evaluations-h078-damage-original-owner-and-replay");
+ {
+  const {match,hero,target}=fixture();target.x=300*256;cast(match,hero,1);replay(match,10);match.endChannel(hero,"order");replay(match,25);assert.equal(match.events.find(value=>value.kind==="windrunnerPowerHit").rawHundredths,6000);assert.equal(hero.skillState.windrunner.powers.filter(value=>value.active).length,0);
+  report.cases.push("half-charge-order-interruption-releases-half-damage-original-endcast");
+ }
+ {
+  const {match,hero,target}=fixture();target.x=300*256;const second=unit(3,1,600),immune=unit(4,1,900);immune.magicImmune=true;const last=unit(5,1,1200),cyclone=unit(6,1,300);cyclone.buffs=["Bcyc"];for(const value of [second,immune,last,cyclone])match.units.set(value.id,value);cast(match,hero,1);match.advance(20);replay(match,30);const hits=match.events.filter(value=>value.kind==="windrunnerPowerHit");assert.deepEqual(hits.map(value=>value.rawHundredths),[12000,10800,9720,8748]);assert.equal(immune.hp,immune.maxHp);assert.equal(cyclone.hp,cyclone.maxHp);assert.equal(hits[0].proxyOwnerActor,4);assert.equal(hits[0].creditHero,1);
+  report.cases.push("ca1-immune-counts-cyclone-excluded-once-only-progressive-unit-damage-and-arrow-speed-decay");
+ }
+ {
+  const {match,hero,target}=fixture();target.x=300*256;match.trees.push({id:900,type:data.abilities.A12J.treeTypes[0],hp:10000,...worldPoint(60,75)});cast(match,hero,1);match.advance(20);replay(match,30);assert.deepEqual(match.deadTrees,[900]);assert.equal(match.events.find(value=>value.kind==="windrunnerPowerHit").rawHundredths,11880);report.cases.push("square75-tree-boundary-original-upi-kill-before-damage-one-percent-decay");
+ }
+ for(let rank=1;rank<=4;rank++){
+  const {match,hero,target}=fixture();hero.skills[2]=rank;target.x=300*256;cast(match,hero,2);assert.equal(kit.evasionBasisPoints(match,hero),10000);assert.equal(kit.modifyUnitStats(match,hero,target,{speed:300}).speed,Math.floor(300*(10000-[800,1600,2400,3000][rank-1])/10000));replay(match,(rank+2)*20-1);assert.equal(kit.evasionBasisPoints(match,hero),10000);match.advance();assert.equal(kit.evasionBasisPoints(match,hero),evasionBasisPoints(match,hero));assert(hero.skillState.windrunner.effects.some(value=>value.attachment==="hand,left"&&value.releaseAt===null));match.advance(2);assert(hero.skillState.windrunner.effects.some(value=>value.attachment==="hand,left"&&value.releaseAt===match.frame));assert.equal(hero.skillState.windrunner.winds.length,0);
+ }
+ report.cases.push("four-rank50percent-speed100percent-evasion300-aura-exact-rule-deadline-extra100ms-hands-and-pure-stats");
+ {
+  const {match,hero,target}=fixture();cast(match,hero,2);target.definition.targetTypes=["ward"];assert.equal(kit.modifyUnitStats(match,hero,target,{speed:450}).speed,450);target.definition.targetTypes=["ground"];target.x=300*256+1;assert.equal(kit.modifyUnitStats(match,hero,target,{speed:450}).speed,450);target.x=300*256;assert.equal(kit.modifyUnitStats(match,hero,target,{speed:450}).speed,414);target.team=hero.team;assert.equal(kit.modifyUnitStats(match,hero,target,{speed:450}).speed,450);report.cases.push("original-aasl-no-ward300-inclusive-adjacent-fixed256-and-faction-aura-admission");
+ }
+ for(const scepter of [false,true])for(let rank=1;rank<=3;rank++){
+  const {match,hero,target}=fixture();hero.skills[3]=rank;if(scepter)hero.inventory=[{id:data.abilities.A12P.scepter.itemIds[0]}];const effective=match.rank(hero,3);assert.equal(effective.cooldownMs,scepter?15000:60000);cast(match,hero,3,target);assert.equal(hero.order.target,target.id);assert(hero.skillState.speedBonuses.some(value=>value.attackBasisPoints===100000));target.hp=500000;match.damage(hero,target,10000,"pure");assert.equal(target.hp,500000-10000+([scepter?[3000,1500,0][rank-1]:[5000,4000,3000][rank-1]][0]));const other=unit(3,1,250);match.units.set(3,other);kit.onAttackStart(match,hero,other);assert(!hero.skillState.speedBonuses.some(value=>value.attackBasisPoints===100000));target.hp=500000;match.damage(hero,target,10000,"pure");assert.equal(target.hp,500000-10000+effective.damageRefundBasisPoints);kit.onAttackStart(match,hero,target);assert(hero.skillState.speedBonuses.some(value=>value.attackBasisPoints===100000));target.hp=target.maxHp;match.damage(hero,target,10000,"pure");assert.equal(target.hp,target.maxHp-10000);replay(match,400);assert.equal(hero.skillState.windrunner.focus.length,0);assert(!hero.skillState.speedBonuses.some(value=>value.attackBasisPoints===100000));
+ }
+ report.cases.push("six-base-scepter-source-refund-ranks-all-damage-target-switch-reactivation-maxlife-clip-and20s-replay");
+ {
+  const {match,hero,target}=fixture();hero.inventory=[{id:data.abilities.A12P.scepter.itemIds[0]}];cast(match,hero,3,target);replay(match,300);cast(match,hero,3,target);assert.equal(hero.skillState.windrunner.focus.length,2);target.hp=500000;match.damage(hero,target,10000,"pure");assert.equal(target.hp,496000);replay(match,100);assert.equal(hero.skillState.windrunner.focus.length,1);assert(!hero.skillState.speedBonuses.some(value=>value.attackBasisPoints===100000));kit.onAttackStart(match,hero,target);assert(hero.skillState.speedBonuses.some(value=>value.attackBasisPoints===100000));
+  report.cases.push("literal15second-scepter-recast-retains-two-native-listeners-stacked-life-refunds-old-expiry-removes-book-new-attack-restores");
+ }
+ {
+  const {match,hero,target}=fixture();cast(match,hero,3,target);hero.skillState.buffs.push("A1FK","A1FL","A1FJ");kit.onAttackStart(match,hero,unit(3,1,300));assert(!hero.skillState.buffs.some(value=>["A1FK","A1FL","A1FJ"].includes(value)));report.cases.push("native-unused-reduction-marker-cleanup-on-target-switch");
+ }
+ assert.equal(report.nativeRuntimeObserved,false);report.passed=true;
+}finally{await writeFile(new URL("hooks.json",output),JSON.stringify(report,null,2)+"\n");}
+console.log(JSON.stringify(report));

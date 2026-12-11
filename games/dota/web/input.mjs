@@ -3,6 +3,7 @@ export class DotaInput {
     this.root = root;
     this.world = world;
     this.canvas = world.canvas;
+    this.viewport=world.viewport??root;
     this.handlers = handlers;
     this.points = new Map();
     this.keys = new Set();
@@ -33,6 +34,7 @@ export class DotaInput {
       (event) => {
         event.preventDefault();
         const point = this.coordinates(event);
+        if(!this.inside(point))return;
         world.zoomAt(point.x, point.y, Math.exp(event.deltaY * 0.001));
       },
       { passive: false },
@@ -53,7 +55,7 @@ export class DotaInput {
     root.querySelector('[data-command="fullscreen"]').onclick = async () => {
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
-        else await root.requestFullscreen();
+        else await this.viewport.requestFullscreen();
       } catch {
         handlers.feedback("浏览器未允许全屏");
       }
@@ -129,12 +131,16 @@ export class DotaInput {
 
   coordinates(event) {
     if (this.locked()) return { ...this.virtual };
-    const rect = this.canvas.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    return this.world.framePoint(event.clientX,event.clientY);
   }
+
+  inside(point){return this.world.containsFramePoint(point);}
 
   down(event) {
     const point = this.coordinates(event);
+    if(!this.inside(point))return;
+    if(this.points.size===0)this.gestureUsed=false;
+    if(!this.locked())this.clientPointer={clientX:event.clientX,clientY:event.clientY};
     this.touchTip = null;
     this.pointer = point;
     this.overGame = event.pointerType !== "touch";
@@ -153,29 +159,33 @@ export class DotaInput {
 
   move(event) {
     if (this.locked()) {
+      const rect=this.canvas.getBoundingClientRect(),sx=rect.width?this.canvas.clientWidth/rect.width:0,sy=rect.height?this.canvas.clientHeight/rect.height:0;
       this.virtual.x = Math.max(
         0,
-        Math.min(this.canvas.clientWidth - 1, this.virtual.x + event.movementX),
+        Math.min(this.canvas.clientWidth - 1, Math.round((this.virtual.x + event.movementX*sx)*256)/256),
       );
       this.virtual.y = Math.max(
         0,
         Math.min(
           this.canvas.clientHeight - 1,
-          this.virtual.y + event.movementY,
+          Math.round((this.virtual.y + event.movementY*sy)*256)/256,
         ),
       );
       this.placeCursor();
     }
+    else this.clientPointer={clientX:event.clientX,clientY:event.clientY};
     const point = this.coordinates(event);
     this.pointer = point;
     this.hoverRevision = -1;
     this.overGame = event.pointerType !== "touch";
     const previous = this.points.get(event.pointerId);
+    if(!this.inside(point)){this.overGame=false;this.points.delete(event.pointerId);this.pinch=null;this.gestureUsed=this.points.size>0;this.handlers?.hover?.(null);return;}
     if (!previous) return;
     const dx = point.x - previous.x;
     const dy = point.y - previous.y;
+    const scale=this.world.layout?.scale??this.canvas.getBoundingClientRect().width/this.canvas.clientWidth;
     const distance = Math.round(
-      Math.hypot(point.x - previous.start.x, point.y - previous.start.y),
+      Math.hypot(point.x - previous.start.x, point.y - previous.start.y)*scale,
     );
     this.points.set(event.pointerId, { ...previous, ...point });
     if (this.points.size > 1) {
@@ -207,17 +217,18 @@ export class DotaInput {
     this.points.delete(event.pointerId);
     this.pinch = null;
     if (!previous) return;
+    if(!this.inside(point)){this.overGame=false;if(this.points.size===0)this.gestureUsed=false;return;}
     const clicked = !this.gestureUsed;
     if (this.points.size === 0) this.gestureUsed = false;
     if (!clicked) return;
     if (this.locked()) {
-      const rect = this.root.getBoundingClientRect();
+      const client=this.world.clientPoint(point.x,point.y);
       const button = document
-        .elementFromPoint(rect.left + point.x, rect.top + point.y)
+        .elementFromPoint(client.x,client.y)
         ?.closest("button");
       if (button && this.root.contains(button)) {
         if (button.classList.contains("dota-minimap"))
-          this.locateMinimap(rect.left + point.x, rect.top + point.y);
+          this.locateMinimap(client.x,client.y);
         else button.click();
         return;
       }
@@ -262,12 +273,13 @@ export class DotaInput {
     if (event.key === "Escape") {
       this.handlers.cancelTarget();
       if (this.locked()) document.exitPointerLock();
-      else if (document.fullscreenElement === this.root)
+      else if (document.fullscreenElement === this.viewport)
         document.exitFullscreen().catch(() => {});
     }
   }
 
   update(elapsed) {
+    if(!this.locked()&&this.clientPointer&&this.points.size===0){this.pointer=this.coordinates(this.clientPointer);if(!this.inside(this.pointer))this.overGame=false;}
     const hero = this.world.hero;
     if (
       this.keys.has(" ") &&
@@ -281,7 +293,7 @@ export class DotaInput {
       (this.keys.has("ArrowRight") ? 1 : 0);
     let dy =
       (this.keys.has("ArrowUp") ? 1 : 0) - (this.keys.has("ArrowDown") ? 1 : 0);
-    if (this.overGame && this.points.size === 0) {
+    if (this.overGame && this.points.size === 0&&this.inside(this.pointer)) {
       const edge = 16;
       if (this.pointer.x < edge) dx++;
       if (this.pointer.x >= this.canvas.clientWidth - edge) dx--;
@@ -316,16 +328,20 @@ export class DotaInput {
     this.gestureUsed = false;
     this.overGame = false;
     this.touchTip = null;
+    this.clientPointer=null;
+    this.pointer={x:-1,y:-1};
     this.handlers.hover(null);
   }
 
   locateMinimap(x, y) {
     const rect = this.minimap.getBoundingClientRect();
+    const dx=Math.round((x-rect.left)*256),dy=Math.round((y-rect.top)*256);if(dx<0||dy<0||dx>=Math.round(rect.width*256)||dy>=Math.round(rect.height*256))return false;
     this.world.cameraTarget = [
       -8192 + ((x - rect.left) * 16384) / rect.width,
       8192 - ((y - rect.top) * 16384) / rect.height,
     ];
     this.world.updateCamera();
+    return true;
   }
 
   bindMinimap(element) {

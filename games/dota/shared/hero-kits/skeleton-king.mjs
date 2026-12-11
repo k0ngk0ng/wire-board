@@ -3,6 +3,7 @@ import {ticks}from "../simulation-units.mjs";
 import {launchSpellProjectile}from "../spell-projectiles.mjs";
 import {applyStun}from "../status.mjs";
 import {isOrganicUnit,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
+import {setAbilityCooldown}from "../cooldowns.mjs";
 
 function state(hero){
  hero.skillState??={};
@@ -237,7 +238,7 @@ export const skeletonKingKit={
   deathSlow(match,hero,data);
   if(hero.cooldowns[3]>match.frame||hero.mana<data.mana*100)return false;
   hero.mana-=data.mana*100;
-  hero.cooldowns[3]=match.frame+ticks(data.cooldownMs);
+  setAbilityCooldown(hero,3,match.frame,match.frame+ticks(data.cooldownMs));
   hero.respawn=match.frame+ticks(data.reviveMs);
   hero.stunUntil=hero.slowUntil=hero.attackSlowUntil=0;
   hero.skillState.slows=[];

@@ -24,9 +24,11 @@ export const damageFactors = {
   chaos: { none: 100, hero: 100, fort: 40 },
   magic: { none: 100, hero: 75, fort: 35 },
 };
+const nativeAttackTypes={ATTACK_TYPE_MELEE:"normal",ATTACK_TYPE_PIERCE:"pierce",ATTACK_TYPE_SIEGE:"siege",ATTACK_TYPE_MAGIC:"magic",ATTACK_TYPE_CHAOS:"chaos",ATTACK_TYPE_HERO:"hero"};
+export function normalizedAttackType(value){return nativeAttackTypes[value]??value;}
 export function heroStats(match, unit) {
-  const data = match.data.heroes[unit.key];
-  const attributes = {};
+  const data = match.blueprint(unit);
+  let attributes = {};
   const bonuses=match.itemRules.effects(unit);
   for (const attr of ["STR", "AGI", "INT"]) {
     attributes[attr] =
@@ -38,6 +40,7 @@ export function heroStats(match, unit) {
       ] ?? 0) +
       (bonuses.all ?? 0);
   }
+  attributes=heroKit(unit.key)?.modifyAttributes?.(match,unit,attributes)??attributes;
   const primary = attributes[data.primary];
   const dice = data.attackDice;
   const base = dice.base + primary;
