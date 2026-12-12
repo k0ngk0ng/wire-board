@@ -49,10 +49,10 @@
       "tinker",
       "riki"
     ],
-    "manifestSha256": "1d0d4d7babf64f5cec63af36b3538bdfc7e166cd2e0df4a1b81552936fe3971e",
-    "packs": 52,
-    "coldPackBytes": 74837512,
-    "connectionReceipt": ".local/dota/validation/tower-true-sight/runtime/frozen-server.json"
+    "manifestSha256": "fd4af10b3f95010e5e916a5d8da48bad286cd175ca785f38f56731d0f10cc65c",
+    "packs": 53,
+    "coldPackBytes": 74941211,
+    "connectionReceipt": ".local/dota/validation/rooted-visual-review/final/acceptance.json"
   },
   "candidate": {
     "ruleVersion": "6.83d-match-37",
@@ -97,7 +97,7 @@
       "tinker",
       "riki"
     ],
-    "sourceCombatSha256": "4d08141bf6a5e6d3f8844644b026a713a382922299ab9b5800ee684fe0f97b9f",
+    "sourceCombatSha256": "a9ba9e6125f2b6898ba0653b0c173dd592481af3561045e72c0639a43cd7eac2",
     "playerTeams": [
       0,
       0,
@@ -112,7 +112,7 @@
     ],
     "status": "validated-local-preview",
     "pendingPresentation": [],
-    "previewReceipt": ".local/dota/validation/tower-true-sight/runtime/frozen-server.json"
+    "previewReceipt": ".local/dota/validation/rooted-visual-review/final/acceptance.json"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -1132,6 +1132,30 @@
     "rule37GeneratedPayload": {
       "path": ".local/dota/validation/combat-payload/result.json",
       "sha256": "e9ca6ab06b7c50d602ecbaecfebd35208ddc33b02d7785958d34ee6b34b9e7df",
+      "passed": true,
+      "available": true
+    },
+    "rootedBuildingVisuals": {
+      "path": ".local/dota/validation/rooted-runtime/handoff.json",
+      "sha256": "99a21241700344bcc00b2baacbf49164693a56afd45a5b98ee5be25780fb389a",
+      "passed": true,
+      "available": true
+    },
+    "rootedDeathHeading": {
+      "path": ".local/dota/validation/rooted-death-heading/handoff.json",
+      "sha256": "08acc3d4ad1cd7a114687db1027e8ea914241ac9681bd8091aca33de87e03566",
+      "passed": true,
+      "available": true
+    },
+    "rootedHotfixData": {
+      "path": ".local/dota/validation/rooted-hotfix/intermediate-green-data.json",
+      "sha256": "d21366df2ca3061c94d785bcfd306f48efe37d836342fcf8a82e0fa72bd9bdf2",
+      "passed": true,
+      "available": true
+    },
+    "rootedVisualComparison": {
+      "path": ".local/dota/validation/rooted-visual-review/final/acceptance.json",
+      "sha256": "79cb8626eb3f00b44542e449b267a9549ac0c55d4fc899c267a8874ee39e39dd",
       "passed": true,
       "available": true
     }
@@ -2646,6 +2670,12 @@
       "heroes": 39,
       "ruleVersion": "6.83d-match-37",
       "receipt": ".local/dota/validation/tower-true-sight/runtime/frozen-server.json"
+    },
+    {
+      "heroes": 39,
+      "ruleVersion": "6.83d-match-37",
+      "receipt": ".local/dota/validation/rooted-visual-review/final/acceptance.json",
+      "scope": "Rooted Ancient pose, facing and ground splat correction"
     }
   ]
 }

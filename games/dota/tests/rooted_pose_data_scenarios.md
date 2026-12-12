@@ -1,10 +1,9 @@
-# Root-capable building pose metadata
+# Rooted Sentinel building poses
 
-These failure cases precede the data change. The user's required appearance is the original sitting Stand and stone-throwing Attack. The unresolved native Root state and animation-property mapping is retained separately; this gate does not claim original runtime parity.
+Compare each placed Root-capable structure with the original Warcraft units. The script creates towers and barracks at 90 degrees, but Root applies its own heading and the grounded Alternate pose. In both barracks models the grounded trunk reaches the soil; the standing form has separated legs. Use the same camera, facing, and scale for the two model comparisons.
 
-- Scene extraction must expose the original Aro1/Aro2 ability ID independently of animation properties. The renderer must keep those buildings animated even when normal Stand is selected; alternate cannot double as a building classification.
-- All original placed Root-capable structures must choose the original normal pose. Keep map position, facing, scale, shadow, model and weapon data intact. Verify against original UnitAbilities/AbilityData rather than identifying a building by filename.
-- The common combat unit definition must expose the same original Root ability ID for death rendering and building classification. Ordinary heroes and ranged creeps keep null and their original animation properties.
-- Source extraction and the independent visible-pose/browser comparisons remain distinct. Five original model classes, actual tower Attack/stone pixels, shadows and death require renderer E2E acceptance.
+- All 20 placements across five models carry the original Root ability, the Alternate animation property, and the heading from Misc.RootAngle. Keep the script placement angle for pathing templates and its provenance. Placement data and combat definitions must agree on the visible form, including alternate death sequences.
+- The World Tree and ordinary lane units keep their authored model poses. Check a non-root model which has an unrelated Alternate property to preserve its behavior.
+- Verify visible textured roots and trunk in Stand, rooted tower Attack and stone flight, release after death, and a restored game. A name-only assertion cannot establish a visual match. Compare both variants of each original model with the actual War3 Protector, War and Lore screenshots. Account for the ground splat independently of skeletal pose.
 
-Reproduce with `python3 -B games/dota/tests/rooted_pose_data_source_e2e.py` after `python3 -B games/dota/build/extract.py`. Retain initial red and final source receipts under `.local/dota/validation/rooted-pose-data/`.
+Run `python3 -B games/dota/tests/rooted_pose_data_source_e2e.py` after the normal asset extraction. The current comparison and original frames are under `.local/dota/validation/rooted-visual-review/` and `.local/dota/validation/native-session/`.

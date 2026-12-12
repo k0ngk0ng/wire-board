@@ -188,8 +188,10 @@ export class Battlefield {
     const changed =
       this.lastFrame !== match.frame ||
       this.match !== match ||
+      this.unitMap!==match.units||
       this.revision !== world.cameraRevision||roleChanged;
     const roundChanged = this.round !== match.round;
+    const resetStaticAnimation=roundChanged||this.unitMap!==match.units||match.frame<this.lastFrame;
     if (roundChanged) {
       this.dynamicDestructibles?.reset();
       for (const [id, obj] of this.dynamic) this.drop(id, obj);
@@ -208,6 +210,7 @@ export class Battlefield {
     }
     this.round = match.round;
     this.match = match;
+    this.unitMap=match.units;
     this.actor = side;
     if (!changed && !roundChanged) return;
     this.lastFrame = match.frame;
@@ -229,15 +232,21 @@ export class Battlefield {
       }
       if(obj.instance.nativeBuilding){
         const unit=obj.unit,instance=obj.instance;
-        if(roundChanged){obj.attackAnimationUntil=0;obj.attackAnimationAt=null;instance.effectOneShot=false;instance.sequence(animations.stand);instance.elapsed=0;}
+        if(resetStaticAnimation){
+          obj.attackAnimationUntil=0;obj.attackAnimationAt=null;instance.effectOneShot=false;instance.sequence(animations.stand);instance.elapsed=0;
+          instance.rotation.z=((obj.rootFacing??obj.facing)*Math.PI)/180;instance.updateAnimation(0,world.camera);
+          instance.nativeInverse.copy(instance.matrixWorld).invert();instance.nativeSphere=instance.nativeBounds.getBoundingSphere(new THREE.Sphere()).applyMatrix4(instance.matrixWorld);instance.nativeSphere.radius+=40;
+        }
         if(!visible){obj.attackAnimationUntil=0;obj.attackAnimationAt=null;}
         else if(unit.action==="attack"&&obj.attackAnimationAt!==unit.actionAt){
-          instance.sequence(/\battack\b/i);instance.elapsed=0;instance.effectOneShot=true;
+          instance.sequence(/\battack\b/i);instance.elapsed=Math.max(0,(match.frame-unit.actionAt)*50);instance.effectOneShot=true;
           if(match.blueprint(unit).rootedTurning)instance.rotation.z=unit.facing/1000;
           instance.updateMatrixWorld(true);instance.nativeInverse.copy(instance.matrixWorld).invert();
           instance.nativeSphere=instance.nativeBounds.getBoundingSphere(new THREE.Sphere()).applyMatrix4(instance.matrixWorld);instance.nativeSphere.radius+=40;
           const sequence=instance.source.model.sequences[instance.sequenceIndex];
           obj.attackAnimationAt=unit.actionAt;obj.attackAnimationUntil=unit.actionAt+Math.ceil((sequence.interval[1]-sequence.interval[0])/50);
+          if(match.frame>=obj.attackAnimationUntil){instance.effectOneShot=false;instance.sequence(animations.stand);}
+          instance.updateAnimation(0,world.camera);
         }else if(match.frame>=(obj.attackAnimationUntil??0)){
           instance.effectOneShot=false;instance.sequence(animations.stand);
         }
@@ -393,6 +402,7 @@ export class Battlefield {
     }
     for(const [id,obj]of this.static)if(obj.instance.nativeBuilding&&obj.instance.visible)this.visuals.sampleSounds(obj.instance,"building:"+this.match.round+":"+id+":"+obj.unit.actionAt);
     this.dynamicDestructibles?.animate(elapsed);
+    world.buildingSplats?.update();
     this.visuals.animate(elapsed);
     for(const item of this.treeEffects.values()){
       item.mesh.updateAnimation(elapsed,this.world.camera);this.visuals.sampleSounds(item.mesh,item.soundToken,item.recovered);item.recovered=false;

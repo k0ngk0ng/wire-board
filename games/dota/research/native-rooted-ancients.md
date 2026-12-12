@@ -2,9 +2,7 @@
 
 原 Game.dll 的真实 `root` 订单置状态位 `0x80` 并添加动画 token `11`，`unroot` 要求该位已置、随后清除并删除 token `11`；原词表将此 token 命名为 `alternate`。这条订单／状态链已核对，不能只用类初始化函数命名两态。
 
-原生 token 列表最终如何进入原模型序列匹配器、是否与当前渲染器的 `instance.alternate` 字符串包含方向完全相同，仍待选择器或原机画面核验。五套原模型的普通／Alternate 轨道、声标和网格分别留证；顶点一致不替代最终 Root 视觉判定。本轮产品依用户指定使用普通 Stand／Attack 的坐下扔石 profile，保留独立 Root 能力字段，见末节。
-
-本报告验证静态原文和模型几何；尚未取得原机地图画面，`nativeRuntimeObserved=false`。Windows 原进程、DLL 版本与少量只读内存已另行核对，但不替代本报告的游戏内姿态验收。
+原图中五类可扎根古树各有两套姿态。普通 `Stand` 显示分开的腿。扎根后的 Alternate 让中央树干接地、根部展开，两侧前臂随之移动。39 英雄版最初使用普通待机和 JASS 创建朝向，并将其误记为用户要求的坐姿。原机的近卫一级塔、战争古树和知识古树截图，以及同模型、同角度的两套纹理渲染，已纠正该判断。[原机与两套模型并排](../../../.local/dota/validation/rooted-visual-review/alignment-inspection.png)
 
 ## 原始对象与地图创建
 
@@ -39,7 +37,7 @@ set OI0=CreateUnit(BO[0],1700884343,JQ,KQ,270)
 
 这些行在主函数的原始逻辑行 91740、91748、91759、91762、91776。原脚本还含同文的早期函数副本，场景枚举只取 `main`。全 JASS 对上述变量直接引用的动画／下令检索未命中 `SetUnitAnimation`、`SetUnitAnimationByIndex`、`AddUnitAnimationProperties` 或 Root 相关指令；此检索不声称已排除别名、间接调用与原生副作用。
 
-原 `Units\MiscData.txt` 另提供 `[Misc] RootAngle=250`；本次核对的 `Units\MiscGame.txt` 与 `war3mapMisc.txt` 没有 RootAngle 项。Root 原生路径确实读取 `Misc.RootAngle` 并做 360 度归一化。该字段应与姿态一起核对，不能仅沿用 JASS 创建行的 90／270 来声明原机最终朝向；当前未取得原机朝向值。
+原 `Units\MiscData.txt` 另提供 `[Misc] RootAngle=250`；本次核对的 `Units\MiscGame.txt` 与 `war3mapMisc.txt` 没有 RootAngle 项。Root 原生路径确实读取 `Misc.RootAngle` 并做 360 度归一化。该字段应与姿态一起核对，不能仅沿用 JASS 创建行的 90／270 来声明原机最终朝向；`0x6f063110` 从原配置读取 250 度、归一化并转为弧度，随后调用与原 `SetUnitFacing` 相同的写入函数 `0x6f474830`。这一步在 Root 检查转向选项前执行，`Aro1` 和 `Aro2` 共用该初始化路径。它确定的是扎根初始朝向，不能据此推断所有后续订单都锁定朝向。
 
 ## 原 Game.dll 的属性链
 
@@ -67,7 +65,7 @@ Root 的设置函数 `0x6f06beb0` 位于此 vtable 的 `+0x7c`。该函数设置
 | `root / 0xd00c5` | `0x6f074ae0 → 0x6f04dd40` 排内部事件 `0xd018f`；同 handler 再到 `0x6f05ac00 → vtable+0x338 → 0x6f054880 → 0x6f05aad0` | `0x6f0548ef` 处要求 `ability+0x20` 的 `0x80` 未置，随后置位；`0x6f05aafb` 压入 `11` 调 `0x6f27b460`，并排后续 stand token `4`。 |
 | `unroot / 0xd00c6` | 基类 `0x6f024210 → vtable+0x334 → 0x6f0688d0 → vtable+0x33c → 0x6f054950`；再经 `vtable+0x344 → 0x6f028590` 发内部 `0xd0190`；handler 到 `0x6f071560 → 0x6f071440` | `0x6f0549bf` 要求同一 `0x80` 已置，随后清除；`0x6f071497` 压入 `11` 调 `0x6f27b4f0`，并排后续 stand token `4`。 |
 
-这是实际订单到属性写入的互斥证据；不以 setup 加 token 代替最终状态，也不据此直接推定 Three.js 属性方向。`0x6f028600` 是两套武器位的启停消费函数，不是动画属性函数。
+订单分支给出了 Root 和 Uproot 的属性方向。用经过 HUD 确认的原机图像与同角度的原始 MDX 两态分别比对，可进一步判断 Three.js 应选择哪条序列。`0x6f028600` 是两套武器位的启停消费函数，不是动画属性函数。
 
 | 证据文件 | REA Evidence ID | 结论范围 |
 | --- | --- | --- |
@@ -110,7 +108,7 @@ Root 的设置函数 `0x6f06beb0` 位于此 vtable 的 `+0x7c`。该函数设置
 | Wind | 3,072 | 34,805 | 35,574 | 1,675 |
 | Wonder | 4,841 | 42,507 | 46,747 | 2,093 |
 
-数值为整数千分之一模型单位。五套模型的 Morph 起点均接近普通待机，终点接近 Alternate；反向 Morph Alternate 的结果也保留在 [poses.json](../../../.local/dota/validation/native-rooted-ancients/poses.json)。这是原轨道几何及其配套声标的证据，最终原机播放方向仍须与实际订单画面或原选择器核对。
+数值为整数千分之一模型单位。五套模型的 Morph 起点均接近普通待机，终点接近 Alternate；反向 Morph Alternate 的结果也保留在 [poses.json](../../../.local/dota/validation/native-rooted-ancients/poses.json)。带 Root 声音的原始变形终点最接近 Alternate，反向变形终点最接近普通待机。这与兵营及防御塔的原机轮廓一致。
 
 以下为同尺度网格／骨骼分析图，左普通、右 Alternate，不是原机截图：
 
@@ -129,10 +127,12 @@ node .local/dota/validation/native-rooted-ancients/pose_source.mjs
 
 源检查先核原图／JASS 身份，重读原能力、对象、主函数、声音表和模型，复用匹配的 REA archive range；新产物仅写 `.local/dota/validation/native-rooted-ancients/`。静态图形对照不覆盖相机 billboard、附着子模型、材质光照或原引擎序列选择的全部优先级。
 
-已向唯一渲染 owner 提供原始两态与完整数组。其 [显式 Alternate 实例对照快照](../../../.local/dota/validation/native-rooted-ancients/renderer-alt-comparison.json) 核对五模型 4,676 个可见顶点：同为序列起点／global0、量化至 1/1000 模型单位后，最大误差均为 0，geoset 可见性全部一致。这只证明旧的显式 Alt 实例忠实绘制了对应原轨道，不证明 Alt 必然是最终扎根视觉，也不用于阻止用户指定的坐姿修正。
+独立对照覆盖五类模型的 4,676 个可见顶点，显式 Alternate 实例在起始帧的顶点与原始 MDX 相符。[蒙皮比较](../../../.local/dota/validation/native-rooted-ancients/renderer-alt-comparison.json)
 
-本轮 preview 按用户明确的坐下扔石视觉要求，把真实 `Aro1/Aro2` 能力能力标记保存在独立 `nativeRootAbility`，视觉属性选择原普通 `Stand / Attack`，而不是把能力标记与 `alternate` 布尔值绑在一起。这是用户指定的视觉 profile，不回写原生订单和 token 来源的结论。实际 World／Battlefield 是否收到该 profile、使用哪份资源与场景状态，由渲染 owner 的原图浏览器场景验收记录。
+## 原机画面和最终场景
 
-本报告没有修改渲染、公共资源构建或其它游戏，也没有把静态结论写成原机实测。
+原机记录保留完整 HUD。一级塔待机时铺开根部，攻击时保持这个底座并抬臂扔石。知识古树两侧的灯外张，战争古树前臂的圆木端面朝向镜头。这些特征可以在同一地块、同尺度的前后画面中分别检查。世界之树使用地图导入的独立模型，本身没有 Root 能力和 Alternate 序列。[原机关键帧](../../../.local/dota/validation/native-session/runtime-tower-keyframes-annotated.png)
 
-原机交互通道的独立状态见 `.local/dota/validation/native-session/`：War3 位于活动会话 1，但新观察任务在实际启动、建立管道后被未确定来源的外部动作移除。尚无原图 Root／Uproot 的原机截图或输入验收。
+场景同时保留 JASS 的创建角与 Root 的朝向。前者用于地图放置与通行模板，后者用于扎根后的战场外形。脚下的青蓝根纹来自 UnitUI 的建筑地贴，与选中圈、建筑阴影和骨骼姿态分别处理。
+
+已在修复前和修复后的局域网试玩中分别通过正常酒馆选人、小地图定位与选中操作，记录了同地块的一级塔、知识古树、战争古树、两座基地塔和世界之树。六个对象的镜头中心、距离及地面投影前后一致。原机画面保留该次采集的光照与选中圈。[原机、旧版与修复后的同地块对照](../../../.local/dota/validation/rooted-visual-review/final/古树姿态对照.png)

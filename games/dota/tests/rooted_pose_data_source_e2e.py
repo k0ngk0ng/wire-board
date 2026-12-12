@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 
 sys.dont_write_bytecode = True
@@ -8,11 +9,12 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'games/dota/build'))
 from archive import AssetStore
 from combat_data import CombatData
+from extract import string_sections
 
 OUT = ROOT / '.local/dota/validation/rooted-pose-data'
 OUT.mkdir(parents=True, exist_ok=True)
 combat = CombatData(AssetStore(ROOT))
-report = {'passed': False, 'nativeRuntimeObserved': False, 'poseProfile': 'original-normal-Stand-user-requested-sitting', 'cases': [], 'buildings': []}
+report = {'passed': False, 'nativeRuntimeObserved': False, 'poseProfile': 'alternate-grounded-form-with-native-root-heading', 'cases': [], 'buildings': []}
 
 
 def case(name, run):
@@ -31,6 +33,9 @@ def root_ability(ident):
 
 
 def scene_buildings():
+    root_angle = int(string_sections(combat.read(r'Units\MiscData.txt'))['Misc']['RootAngle'])
+    assert root_angle == 250
+    main = combat.function('main')
     matched = []
     for unit in combat.scene['units']:
         ability = root_ability(unit['type'])
@@ -38,13 +43,16 @@ def scene_buildings():
             continue
         matched.append(unit)
         assert unit['nativeRootAbility'] == ability
-        assert unit['animationProperties'] == []
-        report['buildings'].append({'id': unit['id'], 'type': unit['type'], 'model': unit['model'], 'ability': ability, 'properties': unit['animationProperties']})
+        assert unit['animationProperties'] == ['alternate'], unit['id']
+        assert unit['rootFacing'] == root_angle
+        creation = re.search(r'(?m)^set ' + re.escape(unit['id']) + r'=CreateUnit\([^\n]+,([\d.]+)\)$', main)
+        assert creation and unit['facing'] == int(creation[1]), 'Pathing requires the original script angle'
+        report['buildings'].append({'id': unit['id'], 'type': unit['type'], 'model': unit['model'], 'ability': ability, 'properties': unit['animationProperties'], 'rootFacing': unit['rootFacing'], 'scriptFacing': unit['facing']})
     assert len(matched) == 20
     assert len({unit['model'] for unit in matched}) == 5
 
 
-case('twenty-placed-root-structures-use-five-original-normal-model-poses', scene_buildings)
+case('twenty-placed-root-structures-use-five-grounded-models-and-native-yaw', scene_buildings)
 
 
 def combat_definitions():
@@ -52,11 +60,16 @@ def combat_definitions():
     for ident in sorted(identifiers):
         definition = combat.unit(ident)
         assert definition['nativeRootAbility'] == root_ability(ident)
-        assert 'alternate' not in definition['animationProperties']
-    for ident in ['H001', 'Usyl', 'esen', 'edry', 'ugho', 'unec']:
+        assert 'alternate' in definition['animationProperties']
+        assert definition['rootFacing'] == 250
+    for ident in ['H001', 'Usyl', 'esen', 'edry', 'ugho', 'unec', 'etol']:
         definition = combat.unit(ident)
         assert definition['nativeRootAbility'] is None
+        assert 'rootFacing' not in definition
         assert 'alternate' not in definition['animationProperties']
+
+
+    assert combat.unit('Hmbr')['animationProperties'] == ['alternate']
 
 
 case('actual-common-unit-reader-preserves-original-ability-and-nonroot-units', combat_definitions)

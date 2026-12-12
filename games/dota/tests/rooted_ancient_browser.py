@@ -6,14 +6,14 @@ import subprocess
 import traceback
 
 root = Path(__file__).resolve().parents[3]
-out = root / '.local/dota/validation/unit-death/rooted/browser'
+out = root / '.local/dota/validation/rooted-runtime/legacy-browser'
 for directory in [out, out / 'profile', out / 'tmp', out / 'config', out / 'sockets']:
     directory.mkdir(parents=True, exist_ok=True)
-env = dict(os.environ, TMPDIR=str(out / 'tmp'), XDG_CONFIG_HOME=str(out / 'config'), AGENT_BROWSER_SOCKET_DIR=str((out / 'sockets').relative_to(root)), AGENT_BROWSER_NO_VERSION_CHECK='1')
+env = dict(os.environ, TMPDIR=str(out / 'tmp'), XDG_CONFIG_HOME=str(out / 'config'), AGENT_BROWSER_SOCKET_DIR=str((out / 'sockets').relative_to(root)), AGENT_BROWSER_NO_VERSION_CHECK='1', DOTA_DEATH_COMBAT=os.environ.get('DOTA_DEATH_COMBAT', str(root / '.local/dota/assets/combat.json')))
 session = subprocess.run(['agent-browser', 'session', 'id', '--scope', 'worktree', '--prefix', 'rooted'], cwd=root, env=env, capture_output=True, text=True, check=True).stdout.strip()
 log = (out / 'host.log').open('w')
 host = subprocess.Popen(['node', 'games/dota/tests/unit_death_host.mjs'], cwd=root, env=env, stdout=subprocess.PIPE, stderr=log, text=True)
-report = {'passed': False, 'scope': 'Actual original-map World static buildings and Battlefield source properties; original alternate semantics and skinning independently cross-checked, no original Warcraft runtime screenshot', 'cases': [], 'nativeRuntimeObserved': False}
+report = {'passed': False, 'scope': 'Actual original-map World and Battlefield use the user-confirmed rooted alternate family; this browser fixture is separate from the recorded native screenshots', 'cases': [], 'nativeRuntimeObserved': False}
 
 
 def browser(*args):
@@ -36,9 +36,9 @@ try:
     for name in ['ancientprotector', 'ancientofwar', 'ancientoflore', 'ancientofwind', 'ancientofwonder']:
         state = ev('window.unitRenderTest.rootedView(' + json.dumps(name) + ')')
         report['cases'].append(state)
-        assert state['native'] and not state['alternate'] and not state['properties'] and state['nativeRootAbility'] in ['Aro1', 'Aro2'], state
-        assert state['sequence'].lower().startswith('stand') and 'alternate' not in state['sequence'].lower(), state
-        browser('screenshot', out / (name + '-original-normal-stand-seated.png'))
+        assert state['native'] and state['alternate'] and state['properties'] == ['alternate'] and state['nativeRootAbility'] in ['Aro1', 'Aro2'], state
+        assert state['sequence'].lower().startswith('stand') and 'alternate' in state['sequence'].lower(), state
+        browser('screenshot', out / (name + '-original-rooted-stand-alternate.png'))
     tower = ev('window.unitRenderTest.towerAttack()')
     frames = []
     for index in range(60):
@@ -50,9 +50,9 @@ try:
             proof = ev('window.unitRenderTest.towerPixels(' + str(tower['id']) + ')')
             if proof['pixels'] > 0:
                 report['towerPixels'] = proof
-                browser('screenshot', out / 'seated-original-attack-and-rock-flight.png')
+                browser('screenshot', out / 'rooted-original-attack-and-rock-flight.png')
     report['tower'] = {'definition': tower, 'frames': frames}
-    assert any(state['sequence'].lower().startswith('attack') and not state['alternate'] and state['native'] for state in frames), frames
+    assert any(state['sequence'].lower().startswith('attack') and state['alternate'] and state['native'] for state in frames), frames
     assert any(flight['path'] == tower['projectile'] and flight['painted'] for state in frames for flight in state['flights']), frames
     assert report.get('towerPixels', {}).get('pixels', 0) > 0, report.get('towerPixels')
     assert any(event['kind'] == 'attackImpact' for state in frames for event in state['events']), frames

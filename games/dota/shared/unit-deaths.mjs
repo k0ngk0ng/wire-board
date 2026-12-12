@@ -25,16 +25,21 @@ function schedule(match,appearance,begin){
 }
 function currentPhase(record,index){const phase=record.phases[index];return {...record,...phase,phaseIndex:index,key:`corpse:${record.deathId}:${phase.phase}`};}
 
+function rootedFacingMilliRadians(unit,definition){
+ const degrees=definition.rootFacing;if(unit.kind!=="structure"||definition.nativeRootAbility!=="Aro1"&&definition.nativeRootAbility!=="Aro2"||definition.rootedTurning!==false||!Array.isArray(definition.animationProperties)||!definition.animationProperties.includes("alternate")||!Number.isSafeInteger(degrees)||degrees<0||degrees>=360)return undefined;
+ return Math.round(degrees*Math.PI/180*1000);
+}
+
 export function captureUnitDeathAppearance(match,unit){
- const base=match.blueprint(unit),form=hexForm(match,unit)??(unit.key==="sven"&&unit.strengthUntil>match.frame?match.data.abilities.A1WH?.transform:null),definition=form?{...base,...form}:base,source=form?.model&&form.model!==base.model?form:definition;
- return structuredClone({kind:unit.kind,model:definition.model??null,modelScale:definition.modelScale??1,modelScaleBasisPoints:match.stats(unit).modelScaleBasisPoints??10000,vertexColor:definition.vertexColor??null,animationProperties:definition.animationProperties??[],defaultFlyHeightFixed:definition.defaultFlyHeightFixed??Math.round((definition.defaultFlyHeight??0)*fixed),deathMs:definition.deathMs,deathVisual:source.deathVisual,nativeSequences:source.nativeSequences});
+ const base=match.blueprint(unit),form=hexForm(match,unit)??(unit.key==="sven"&&unit.strengthUntil>match.frame?match.data.abilities.A1WH?.transform:null),definition=form?{...base,...form}:base,source=form?.model&&form.model!==base.model?form:definition,facingMilliRadians=rootedFacingMilliRadians(unit,definition);
+ return structuredClone({kind:unit.kind,model:definition.model??null,modelScale:definition.modelScale??1,modelScaleBasisPoints:match.stats(unit).modelScaleBasisPoints??10000,vertexColor:definition.vertexColor??null,animationProperties:definition.animationProperties??[],defaultFlyHeightFixed:definition.defaultFlyHeightFixed??Math.round((definition.defaultFlyHeight??0)*fixed),deathMs:definition.deathMs,deathVisual:source.deathVisual,nativeSequences:source.nativeSequences,...(facingMilliRadians===undefined?{}:{facingMilliRadians})});
 }
 
 export function markUnitDeath(match,unit,appearance=captureUnitDeathAppearance(match,unit)){
  const duration=Number.isSafeInteger(appearance.deathMs)&&appearance.deathMs>=0?appearance.deathMs:1000;unit.diedAt=match.frame;unit.removeAt=match.frame+ticks(duration);unit.deathSerial=(unit.deathSerial??0)+1;match.unitBodies.invalidate();
  if(!appearance.model)return;
  const phases=schedule(match,appearance,match.frame);if(!phases.length)return;
- const record={kind:"unit",source:unit.id,...(unit.ownerHeroId!==undefined?{ownerHeroId:unit.ownerHeroId}:{}),team:unit.team,hidden:unit.hidden??false,deathId:`${match.round}:${unit.id}:${match.frame}:${unit.deathSerial}`,diedAt:match.frame,deathMs:duration,model:appearance.model,scale:Number(appearance.modelScale)*appearance.modelScaleBasisPoints/10000,vertexColor:appearance.vertexColor,animationProperties:appearance.animationProperties,playerColor:unit.playerColor??(unit.team===0?0:6),loop:false,x:unit.x,y:unit.y,height:(unit.skillState?.nativeFlyHeightFixed??appearance.defaultFlyHeightFixed??0)/fixed,facingMilliRadians:unit.facing??0,phaseProfile:deathPhaseProfile,nativeTimingObserved:false,phases};
+ const record={kind:"unit",source:unit.id,...(unit.ownerHeroId!==undefined?{ownerHeroId:unit.ownerHeroId}:{}),team:unit.team,hidden:unit.hidden??false,deathId:`${match.round}:${unit.id}:${match.frame}:${unit.deathSerial}`,diedAt:match.frame,deathMs:duration,model:appearance.model,scale:Number(appearance.modelScale)*appearance.modelScaleBasisPoints/10000,vertexColor:appearance.vertexColor,animationProperties:appearance.animationProperties,playerColor:unit.playerColor??(unit.team===0?0:6),loop:false,x:unit.x,y:unit.y,height:(unit.skillState?.nativeFlyHeightFixed??appearance.defaultFlyHeightFixed??0)/fixed,facingMilliRadians:appearance.facingMilliRadians??unit.facing??0,phaseProfile:deathPhaseProfile,nativeTimingObserved:false,phases};
  match.corpses.push(currentPhase(record,0));
 }
 

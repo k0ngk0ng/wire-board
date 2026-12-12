@@ -38,6 +38,27 @@ def model_path(name):
     return re.sub(r'\.(?:mdl|mdx)$', '', name, flags=re.I) + '.mdx'
 
 
+def root_facing(read):
+    angle = None
+    for path in (r'Units\MiscData.txt', r'Units\MiscGame.txt', 'war3mapMisc.txt'):
+        value = string_sections(read(path)).get('Misc', {}).get('RootAngle')
+        if value is not None:
+            angle = int(value) % 360
+    if angle is None:
+        raise ValueError('Missing original RootAngle')
+    return angle
+
+
+def placed_root(abilities, target_types, angle, properties=()):
+    root = next(iter(abilities), None) if 'structure' in target_types else None
+    result = {'nativeRootAbility': root, 'animationProperties': list(properties)}
+    if root:
+        result['rootFacing'] = angle
+        if 'alternate' not in result['animationProperties']:
+            result['animationProperties'].append('alternate')
+    return result
+
+
 def model_dependencies(data):
     dependencies = []
     if data[:4] != b'MDLX':
@@ -284,12 +305,12 @@ def main():
     units = scene_units(jass, unit_ui)
     unit_abilities = slk(store.read(r'Units\UnitAbilities.slk'))
     ability_data = slk(store.read(r'Units\AbilityData.slk'))
+    rooted_angle = root_facing(store.read)
     for unit in units:
         abilities = unit_abilities.get(unit['type'], {}).get('abilList', '').split(',')
         roots = [ident for ident in abilities if ability_data.get(ident, {}).get('code') == 'Aroo']
-        rooted = 'structure' in tables[r'Units\UnitData.slk'][unit['type']].get('targType', '').split(',') and bool(roots)
-        unit['nativeRootAbility'] = roots[0] if rooted else None
-        unit['animationProperties'] = []
+        target_types = tables[r'Units\UnitData.slk'][unit['type']].get('targType', '').split(',')
+        unit.update(placed_root(roots, target_types, rooted_angle))
     tavern_ids = ['n01B', 'n01P', 'n0GK', 'n0LJ', 'n01N', 'n007', 'n005', 'n0LI', 'n008', 'n0GJ', 'n01D', 'n0LH']
     names = string_sections(store.read(r'Units\NeutralUnitStrings.txt'))
     taverns = {}
@@ -319,6 +340,11 @@ def main():
     scene.update(interactions)
     for path in interaction_resources:
         add(path,'hud')
+    from building_splat_data import building_splat_data
+    building_marks, splat_resources = building_splat_data(store, units)
+    scene.update(building_marks)
+    for path in sorted(splat_resources):
+        add(path, 'terrain')
     scene['ramps'] = ramps
     scene['selection'] = {'scaleFactor': int(selection['ScaleFactor']), 'baseZ': int(string_sections(store.read(r'Units\MiscData.txt'))['Misc']['SelectionCircleBaseZ']), 'texture': normalize(selection['Texture00'] + '.blp'), 'unitTip': normalize(unit_tip), 'tipBorder': normalize(skin['ToolTipBorder']), 'commandButtonAutocast': autocast_frame, 'commandButtonCooldown': cooldown_frame}
     (OUT / 'scene.json').write_text(json.dumps(scene, indent=2) + '\n')

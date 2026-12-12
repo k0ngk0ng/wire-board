@@ -7,7 +7,7 @@ import struct
 
 from archive import AssetStore, normalize
 from economy_data import build_economy
-from extract import model_path, slk, string_sections
+from extract import model_path, placed_root, root_facing, slk, string_sections
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / '.local/dota/assets'
@@ -127,6 +127,7 @@ class CombatData:
         self.items = string_sections(self.read(r'Units\ItemStrings.txt'))
         self.item_func = string_sections(self.read(r'Units\ItemFunc.txt'))
         self.misc = string_sections(self.read('war3mapMisc.txt'))['Misc']
+        self.rooted_angle = root_facing(self.read)
         apply_abilities(self.read('war3map.w3a'), self.tables['AbilityData'], self.tables['AbilityMetaData'])
         self.scene = json.loads((OUT / 'scene.json').read_bytes())
 
@@ -176,6 +177,8 @@ class CombatData:
         native_abilities = [value for value in self.tables['UnitAbilities'].get(ident, {}).get('abilList', '').split(',') if value and value != '_']
         spell_resistances = [{'ability': ability, 'damageTakenBasisPoints': 10000 - integer(self.tables['AbilityData'][ability]['DataB1'], 10000)} for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'AIsr']
         roots = [self.tables['AbilityData'][ability] for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'Aroo']
+        properties = [value.lower() for value in clean(functions.get('animProps', '')).replace(',', ' ').split() if value != '_']
+        pose = placed_root((row['alias'] for row in roots), unit_data.get('targType', '').split(','), self.rooted_angle, properties)
         sight_abilities = [self.tables['AbilityData'].get(ability, {}) for ability in native_abilities]
         true_sight = max((integer(row['Rng1']) for row in sight_abilities if row.get('code') == 'Atru'), default=0)
         sight_art = {}
@@ -225,9 +228,8 @@ class CombatData:
             'splash': {'radii': [integer(attack.get(field + weapon_suffix, 0)) for field in ['Farea', 'Harea', 'Qarea']], 'factorsBasisPoints': [10000, integer(attack.get('Hfact' + weapon_suffix, 0), 10000), integer(attack.get('Qfact' + weapon_suffix, 0), 10000)], 'targetTypes': [value for value in attack.get('splashTargs' + weapon_suffix, '').lower().split(',') if value and value != '_']} if attack.get('weapTp' + weapon_suffix) == 'msplash' else None,
             'unitTypes': [value for value in balance.get('type', '').lower().split(',') if value and value != '_'],
             'rootedTurning': bool(int(roots[0].get('DataC1', 0))) if roots else False,
-            'nativeRootAbility': roots[0]['alias'] if roots else None,
+            **pose,
             'nativeAbilityIds': native_abilities, 'spellResistances': spell_resistances, 'trueSightRadius': true_sight, **sight_art,
-            'animationProperties': [value.lower() for value in clean(functions.get('animProps', '')).replace(',', ' ').split() if value != '_'],
             'attackProjectileSpeed': declared_speed if projectile_weapon else 0, 'nativeAttackProjectileSpeed': declared_speed, 'projectile': missile, 'projectileVariants': projectiles,
             'bountyMin': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)),
             'bountyMax': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)) * int(balance.get('bountysides', 0)),

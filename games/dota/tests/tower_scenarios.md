@@ -14,18 +14,20 @@ The tests retain original MPQ/MDX evidence, pixel comparisons, screenshots and r
 
 ## Source-backed findings
 
-The four Sentinel tower types have original Aro2/Aroo rooted-weapons mask 2 and uprooted-weapons mask 1. Weapon 2 uses `AncientProtectorMissile`, a 600 ms attack point, speed 750 and arc 0.1. Reading weapon 1 instead selected the transparent Volcano missile body and a 400 ms attack point. The renderer now gives each ancient building its own skeleton, including camera-dependent billboard/UV sampling and independent attack/follow-through/reset state. The World Tree keeps its non-alternate model. Rooted turning follows the original ability field; missile launch orientation follows the actual building placement.
+The four Sentinel tower types have original Aro2/Aroo rooted-weapons mask 2 and uprooted-weapons mask 1. Weapon 2 uses `AncientProtectorMissile`, a 600 ms attack point, speed 750 and arc 0.1. Reading weapon 1 instead selected the transparent Volcano missile body and a 400 ms attack point. Each of the 20 placed ancient buildings keeps its own skeleton and original alternate stand/attack/death family. The user explicitly confirmed Alternate after full original-model comparison; ordinary Stand visibly has separated walking feet. Earlier normal-pose receipts mislabelled that visible pose as seated. Their historical images remain unchanged and are retained as red evidence.
 
-The old interval sampler was checked against mdx-m3-viewer: neither implementation carries arbitrary Morph keys into a sequence without authored keys. It was not changed. The original tower MDX contains an authored `Attack Alternate`; its construction Birth endpoint is much closer in actual pixels to Alternate than ordinary Stand. The two script animation-property removal paths are gated to unit type E02X and do not apply to tower types. These facts, the original Root data, paired images and reference-engine Root code support retaining alternate rather than reversing it.
+The World Tree and other models without the original Root capability keep their own non-alternate form. The original rooted heading is `Misc.RootAngle=250` degrees, consumed through the same native facing setter; it is distinct from the JASS creation angles 0/45/90/270. Source data preserves the creation angle and supplies `rootFacing`. World loading uses `rootFacing ?? facing`; non-turning rooted attacks, reset and restored corpses preserve the final rooted direction. No model yaw offset, terrain displacement or reduced scale substitutes for the original skeletal pose.
 
-The user-provided running entry was read through HTTP, and its hashed scene pack already contained 20 alternate placements. The failure was not repaired by merely asserting that metadata again. The GPU probes compare textured model output, actual attack/flight/impact pixels and independent placement state. Death removes the building and its runtime shadow; a new round clears the previous attack animation clock.
+The 22 original UnitUI ESMA/EMDA footprints use `AncientUberSplat.blp` on the terrain grid, independently from building shadows and from the 20 Root-capable model placements. The terrain artwork is visible at normal startup, follows original lifecycle fields, and retains its visible 2-second decay after death. Same-frame GPU toggles establish actual original body, footprint, rock and corpse pixels.
 
-Current remote inspection found no running War3 process or logged-in interactive user. There is no new native-game screenshot from this round. The paired images are independent renders of original MDX/assets, and the reference-engine source is corroboration rather than Warcraft native execution. Native RootAngle, matched-camera and exact original projectile pixel calibration remain unverified.
+Current acceptance is `.local/dota/validation/rooted-runtime/browser/result.json`, with old 39 and source-correct/renderer-red evidence beside it. It covers all 20 startup/prepare/reset placements, five original model paths, separate static-pose cache keys, real attacks and impacts, warm rollback, same-frame unit-map replacement, fresh attack phase, original alternate death, footprint decay/checkpoint recovery, PC/phone/Pad and checksum purity. Original native-session 028/045/079 are visual references; isolated original MDX views and web GPU checks are labelled separately and do not claim exact native framebuffer parity.
 
 ```sh
 python3 -B games/dota/tests/tower_source_e2e.py
 python3 -B games/dota/tests/tower_pose_browser.py
 python3 -B games/dota/tests/tower_browser.py
+python3 -B games/dota/tests/rooted_runtime_browser.py
+python3 -B games/dota/tests/rooted_ancient_browser.py
 ```
 
 The source check generates only an isolated candidate combat file under the validation directory. It does not run full extraction or overwrite `.local/dota/assets`. The match, hero rules and normal HUD/input paths are not modified by this fixture.

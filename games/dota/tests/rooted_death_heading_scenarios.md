@@ -1,0 +1,12 @@
+# Rooted death heading
+
+These cases precede the unit-death change. Root owns source extraction, the20world rooted props and main assets; this gate covers the17real combat structures with original Aro1/Aro2 definitions. An explicit `--fixture-root-metadata` mode overlays only alternate/rootFacing250 into an in-memory clone of old39data to verify the new capture contract before updated main assets arrive.
+
+- A static rooted tower fires at a real enemy and records the target bearing in unit.facing. Its visible body remains at original Misc RootAngle250degrees, so its death must use4363milliradians rather than that attack bearing, a default0 or its unrelated JASS placement angle. Use actual tower attack acquisition before ordinary lethal damage.
+- All11rooted towers and6rooted barracks select their original Death Alternate (including original case/index/timing), use the fixed root heading and retain model/scale/color/phase across wire JSON recovery. A later unit-facing or blueprint change must not rewrite a captured corpse.
+- A genuinely turnable rooted structure retains its current facing. Ordinary heroes and non-rooted structures remain unchanged even if an unrelated alternate pose or rootFacing-like field is present.
+- A qualified capture must snapshot heading before synchronous onDamage can rotate the unit or change metadata. Only rooted static headings are captured by this change; ordinary post-callback heading behavior remains the prior contract.
+- A0degree root angle is valid. Missing/null/malformed/out-of-range rootFacing, missing pose/turning/root qualification and absent unit-facing fields must stay finite and use the previous unit/default fallback without inventing root metadata.
+- Legacy appearance payloads without the new captured heading still use the previous unit/default path. Existing corpse records, including old records without a heading, are not retroactively reoriented from new blueprint data on restore. Death Alternate phase transitions and captured orientation remain JSON/checksum stable.
+
+`rootFacing` is source integer degrees normalized to0..359. The corpse interface remains facingMilliRadians; quantize once with round(degrees*pi/180*1000). No JASS placement angle, live target bearing, Match rule/version, renderer or source metadata file is changed by this owner. Preserve source-first red, actual-data green, checkpoints, input/source hashes and scoped lint under `.local/dota/validation/rooted-death-heading/`.

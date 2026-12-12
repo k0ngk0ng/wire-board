@@ -4,6 +4,7 @@ import { NativeModels } from "./model.mjs";
 import { DotaTerrain } from "./terrain.mjs";
 import { resourcePath } from "./assets.mjs";
 import {isLocustUnit}from "../shared/spell-protection.mjs";
+import {BuildingSplats}from "./building-splats.mjs";
 
 export function originalFrameLayout(width,height,pixelRatio=1){
   const availableWidth=Math.max(0,Math.round(width*256)),availableHeight=Math.max(0,Math.round(height*256)),unit=Math.floor(Math.min(availableWidth/4,availableHeight/3)),widthFixed=unit*4,heightFixed=unit*3,rasterUnit=Math.max(1,Math.min(400,Math.round(unit/256*Math.max(1,Math.min(2,pixelRatio)))));
@@ -87,7 +88,7 @@ export class DotaWorld {
       );
       if (!instance) continue;
       instance.position.set(unit.x, unit.y, this.height(unit.x, unit.y));
-      instance.rotation.z = (unit.facing * Math.PI) / 180;
+      instance.rotation.z = ((unit.rootFacing??unit.facing) * Math.PI) / 180;
       instance.scale.setScalar(unit.scale);
       this.objects.push({ ...unit, sourceId:unit.id, instance });
     }
@@ -125,6 +126,8 @@ export class DotaWorld {
     this.models.attachStatic(this.scene);
     this.shadows=new BuildingShadows(this,this.sceneData.shadows);
     this.unitShadows=new UnitShadows(this);
+    this.buildingSplats=new BuildingSplats(this,this.sceneData.buildingSplats??[]);
+    this.buildingSplats.update();
     for (const { instance } of this.objects)
       instance.nativeInverse = instance.matrixWorld.clone().invert();
     this.resize();
@@ -432,6 +435,7 @@ export class DotaWorld {
 
   destroy() {
     cancelAnimationFrame(this.frameHandle);
+    this.buildingSplats?.dispose();
     this.renderer.dispose();
   }
 }
