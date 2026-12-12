@@ -225,6 +225,7 @@ export class DotaHUD {
       autocasts,
       controls.intent()?.type,
       object?.id,
+      object?.displayName,
       unit?.id,
       own,
       menu,
@@ -286,16 +287,17 @@ export class DotaHUD {
       const items = object.shop.stock;
       for (const [i, id] of items.entries()) {
         const data = match.data.items[id],
+          cost = object.shop.offers[i].cost,
           index = match.itemIds.indexOf(id);
         if (data && i < 12)
           add(
-            data.name + " · " + data.cost + " 金",
+            data.name + " · " + cost + " 金",
             data.icon,
             "buy-" + id,
             i % 4,
             Math.floor(i / 4),
             () => controls.send("buy", { arg: index,target:object.shop.orderId }),
-            { disabled: !hero || hero.hp === 0 || hero.gold < data.cost },
+            { disabled: !hero || hero.hp === 0 || hero.gold < cost },
           );
       }
     } else if (unit && info) {
@@ -447,7 +449,7 @@ export class DotaHUD {
         }
         button.onclick = () => {
           if (object?.shop) controls.send("sell", { arg: slot });
-          else if (item.usable) controls.use(slot);
+          else if (item.usable||ownedAbilities.some(value=>value.itemSlot===slot)) controls.use(slot);
           else controls.notify(item.name);
         };
         this.bag.append(button);

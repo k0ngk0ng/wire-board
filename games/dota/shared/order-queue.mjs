@@ -29,7 +29,7 @@ function complete(match,unit){
  if(unit.windup||unit.skillState?.channel||unit.skillState?.spellCast||unit.teleport)return false;
  if(unit.kind==="summoned"){
   const owner=match.hero(unit.ownerActor);
-  if(owner&&heroKit(owner.key)?.ownedOrderBusy?.(match,owner,unit))return false;
+  if(owner&&(match.itemOrderBusy?.(owner,unit)||heroKit(owner.key)?.ownedOrderBusy?.(match,owner,unit)))return false;
  }
  const order=unit.order;if(!order||order.type==="hold")return true;
  if(order.type==="move")return unit.cursor>=unit.route.length;

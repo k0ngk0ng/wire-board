@@ -46,7 +46,8 @@ export class OriginalTargeting {
       }else if(intent.type==="item"){
         const active=match.data.itemCatalog[intent.itemId].active;
         const point=this.world.groundAt(pointer.x,pointer.y);
-        const valid=itemTarget(match,hero,active,{type:hit?.unit?"useTarget":"usePoint",target:hit?.battleId??0,x:Math.round(point?.x??0),y:Math.round(point?.y??0)}).valid;
+        const unitTarget=active.target!=="point"&&(hit?.unit||active.allowGroundItem&&hit?.groundItem);
+        const valid=itemTarget(match,hero,active,{type:unitTarget?"useTarget":"usePoint",arg:intent.arg,target:unitTarget?hit.groundItem?.id??hit.battleId:0,x:Math.round(point?.x??0),y:Math.round(point?.y??0)}).valid;
         mode=valid?"target":"invalid";
         if(point){this.area.visible=true;this.area.position.set(point.x,point.y,this.world.height(point.x,point.y)+4);this.area.scale.setScalar(2*(active.radius??32));this.area.material.color.setHex(valid?0x62ed54:0xff3d25);}
       }else if(intent.type==="cast"||intent.type==="mixedCast"){

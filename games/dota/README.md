@@ -2,7 +2,7 @@
 
 当前试玩已注册经典 DotA 6.83d 的 112 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。特殊技能联动与完整装备效果仍在验证，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
-局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本的身份、对局记录、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112/`。
+局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本的身份、对局记录、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-44/`。
 
 ## 试玩
 
@@ -22,9 +22,11 @@
 
 兵线每 30 秒刷新，第七波及其倍数加入攻城车。先拆同路外塔和高地塔，再拆敌方两座基地塔，即可攻击遗迹。摧毁兵营会加强对应兵线。阵亡的英雄按等级在泉水复活。
 
+河道开局放置两枚赏金神符，此后每两分钟刷新一枚赏金和一枚其他神符。魔瓶可以装符，信使可独立选中并交接物品。英雄主动装备使用原物品图标和冷却遮罩。装备和神符行为见 `tests/*_items_scenarios.md`。
+
 ## 资源包与部署
 
-112 英雄试玩版冷启动下载 82 个资源包，共 149,325,114 字节。其中 77 个包沿用原地址，5 个包为新增内容。脚本、样式、入口 HTML 和清单单独计量。刷新时复用 IndexedDB 中已校验的正文。
+含神符和装备的 112 英雄试玩版冷启动下载 85 个资源包，共 150,905,114 字节。其中 81 个包沿用原地址，4 个包为新增内容。脚本、样式、入口 HTML 和清单单独计量。刷新时复用 IndexedDB 中已校验的正文。
 
 生产构建的 `app/` 只含入口和资源清单，`rules/` 保存服务器裁定用的通行数据与规则数据，`cdn/` 保存带哈希的 JS、CSS 和 gzip 包。CDN 对 `.pack.gz` 按 `application/octet-stream` 原样返回，支持跨源 GET。文件名包含实际压缩正文的摘要，由客户端校验和解压。设置 `DOTA_CDN_BASE_URL` 为实际静态资源前缀后，可从仓库根目录执行以下命令。
 
@@ -49,6 +51,10 @@ node games/dota/build/serve.mjs --host 127.0.0.1 --port 0
 node games/dota/build/lint.mjs
 python3 -B games/dota/tests/combat_assets_e2e.py
 node games/dota/tests/match_e2e.mjs
+node games/dota/tests/extended_roster_e2e.mjs
+python3 -B games/dota/tests/full_roster_e2e.py
+node games/dota/tests/rune_items_match_e2e.mjs
+node games/dota/tests/shop_prices_e2e.mjs
 node games/dota/tests/network_e2e.mjs
 python3 -B games/dota/tests/match_browser.py
 node games/dota/tests/match_victory.mjs

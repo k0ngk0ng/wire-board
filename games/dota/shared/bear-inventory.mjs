@@ -29,7 +29,7 @@ export function bearPickupAllowed(match,unit,targetId){
  return Boolean(drop&&bearAllowsItem(match,unit,drop.itemId));
 }
 
-const targets={self:"none",point:"point",unit:"unit",ally:"unit",treeOrAlly:"unit",pointOrAlly:"unit-or-point",alliedBuildingOrPoint:"unit-or-point"};
+const targets={self:"none",point:"point",unit:"unit",anyUnit:"unit",ally:"unit",treeOrAlly:"unit-or-point",pointOrAlly:"unit-or-point",alliedBuildingOrPoint:"unit-or-point"};
 
 export function bearItemCommands(match,unit){
  if(!isSpiritBear(unit)||spiritBearFor(match,unit.ownerActor)!==unit||!match.itemRules.validHero(unit))return [];

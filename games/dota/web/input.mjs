@@ -327,7 +327,8 @@ export class DotaInput {
     }
     if (dx || dy)
       this.world.panByPixels(dx * elapsed * 0.45, dy * elapsed * 0.45);
-    if (this.hoverRevision !== this.world.cameraRevision) {
+    const removed=this.hoveredItem&&this.world.battle?.ground?.get(this.hoveredItem.groundItem.id)!==this.hoveredItem;
+    if (removed||this.hoverRevision !== this.world.cameraRevision) {
       this.hoverRevision = this.world.cameraRevision;
       const point = this.pointer;
       const object =
@@ -336,6 +337,7 @@ export class DotaInput {
         point.y < this.fieldBottom()
           ? this.world.pick(point.x, point.y)
           : this.touchTip;
+      this.hoveredItem=object?.groundItem?object:null;
       this.handlers.hover(object);
     }
   }

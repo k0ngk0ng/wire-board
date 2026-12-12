@@ -114,10 +114,11 @@ try{
   assert.equal(game.events.find(value=>value.kind==="facelessVoidSphereEnd").count,count);
   report.cases.push("Chronosphere-100ms-owner-pause-release-and-replay-"+(upgraded?"scepter":"normal")+"-"+rank);
  }
- {
+ for(const [seed,overlap] of [[1374141630,true],[687160581,false]]){
   const {game,caster,enemy}=fixture();learn(game,2,4);learn(game,3,3);
   caster.inventory[0]={id:"I016",charges:0,acquiredAtMs:0};game.syncInventory(caster);
   ground(game,3,0);replay(game,2);
+  game.seed=seed;
   send(game,"attack",{target:enemy.id});
   replay(game,120);
   const hit=game.events.find(event=>event.kind==="bashImpact"&&event.ability==="A081");
@@ -125,10 +126,11 @@ try{
   assert(hit);assert.equal(hit.amount,5250);assert.equal(supplement.length,1);
   assert.equal(supplement[0].rawHundredths,7000);assert.equal(supplement[0].amount,5250);
   assert(hit.n<supplement[0].n&&supplement[0].frame<=hit.frame+2);
-  assert(!isPaused(game,enemy));assert.equal(game.stats(enemy).timeScaleMilli,0);
+  assert(!isPaused(game,enemy));assert.equal(enemy.skillState.buffs.includes("B0C2"),overlap);
+  assert.equal(game.stats(enemy).timeScaleMilli,overlap?0:1000);
   send(game,"stop");replay(game,12);
   assert.equal(game.stats(enemy).timeScaleMilli,1000);assert(!enemy.skillState.buffs.includes("B0C2"));
-  report.cases.push("Time-Lock-actual-attack-scepter-sphere-single-supplement-and-ordered-unfreeze");
+  report.cases.push("Time-Lock-actual-attack-scepter-sphere-single-supplement-and-ordered-unfreeze-"+(overlap?"late":"early"));
  }
  assert(report.maxOperationBytes<=20);
  report.passed=true;

@@ -16,12 +16,20 @@ export function transport(match,unit,x,y,options={}){
  if(!unit||!Number.isSafeInteger(x)||!Number.isSafeInteger(y))return false;
  x=Math.max(minimum,Math.min(maximum,x));y=Math.max(minimum,Math.min(maximum,y));
  if(options.pathing!==false&&!unit.pathingDisabled&&!match.nav.walkableFor(unit,x/fixed,y/fixed,match.blueprint(unit))){
-  const column=Math.floor((x/fixed+8192)/32),row=Math.floor((y/fixed+8192)/32);let found=false;
-  for(let radius=1;radius<=12&&!found;radius++)for(let dy=-radius;dy<=radius&&!found;dy++)for(let dx=-radius;dx<=radius;dx++){
-   const px=(column+dx)*32-8176,py=(row+dy)*32-8176;
-   if(match.nav.walkableFor(unit,px,py,match.blueprint(unit))){x=px*fixed;y=py*fixed;found=true;break;}
+  const column=Math.floor((x/fixed+8192)/32),row=Math.floor((y/fixed+8192)/32),definition=match.blueprint(unit);
+  let best=null;
+  for(let radius=0;radius<=12;radius++){
+   if(best&&((radius*32-16)*fixed)**2>best.distance)break;
+   for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
+    if(Math.max(Math.abs(dx),Math.abs(dy))!==radius)continue;
+    const px=(column+dx)*32-8176,py=(row+dy)*32-8176;
+    const distance=(px*fixed-x)**2+(py*fixed-y)**2;
+    if(best&&distance>=best.distance)continue;
+    if(match.nav.walkableFor(unit,px,py,definition))best={x:px*fixed,y:py*fixed,distance};
+   }
   }
-  if(!found)return false;
+  if(!best)return false;
+  x=best.x;y=best.y;
  }
  match.clearOrder(unit);unit.x=x;unit.y=y;unit.nextPath=match.frame;
  match.emit("transport",{source:unit.id,x,y,profile:"nearest-original-grid-cell",pathing:options.pathing!==false&&!unit.pathingDisabled});return true;
@@ -29,7 +37,7 @@ export function transport(match,unit,x,y,options={}){
 
 export function reveal(match,source,point,radius,durationMs,options={}){
  if(!source||![0,1].includes(source.team)||![point?.x,point?.y,radius,durationMs].every(Number.isSafeInteger)||radius<0||durationMs<0)return null;
- const record={source:source.id,team:source.team,x:point.x,y:point.y,radius,from:match.frame,until:match.frame+ticks(durationMs),trueSightRadius:options.trueSightRadius??0,fly:options.fly??true,ability:options.ability};
+ const record={source:source.id,team:source.team,x:point.x,y:point.y,radius,from:match.frame,until:match.frame+ticks(durationMs),trueSightRadius:options.trueSightRadius??0,fly:options.fly??true,ability:options.ability??""};
  match.reveals.push(record);match.vision.updated=-1;return record;
 }
 

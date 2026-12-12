@@ -1,0 +1,13 @@
+# Team items and detection in the supplied DotA 6.83d map
+
+Run the source builder proof first, then actual compact four-seat DotaMatch orders and checkpoint recovery. Preserve separate static and live observations. Record reproducible results in .local/dota/validation/support-items.
+
+- Validate the eleven original item and ability IDs, self targeting, mana costs, cooldowns, native fields, aliases, function hashes and real art paths. Keep the existing Sentry placement and passive Gem. Do not transform Vladmir's Offering.
+- Mekansm applies A0CK armor at 750 and heals in 775. Check +250 HP capped at maximum for self, allies, lane units and exact edge. Exclude enemies, structures, A04R, dead units and 1/256 outside. Repeating before 25 seconds blocks hero healing but not creep healing. Check the +4 HP regeneration aura. Buckler lasts 25 seconds for heroes and 30 for other units.
+- Pipe uses YTO 925 search, CP1 hero or lane owner, B0BT/B0BU and A1EV 400 shield for 12 seconds. Test 50 s lockout, early depletion, physical and pure bypass, overflow, recast and bearer resistance. Check original shell removal on death and expiry.
+- Crimson Guard uses YMO 775, 2 armor and 50 physical weapon damage block for 10 seconds with 70 s hero lockout. Verify 80% passive 40 melee / 20 ranged block and bearer armor, no double block, magic bypass, deterministic RNG and errors.
+- Ancient Janggo gives 10% movement and attack for 6 seconds in 925 to CM1 and BJ1 eligible units. Verify 5% aura, six starting charges, zero rejection before spending, decrement and HQ0 final same-slot transformation with aura retained.
+- Shiva follows its caster for 37 timed 60 ms evaluations. Check first sample 171 and edge 927, 1/256 outside, invisible and dead targets, moving center, one hit per target, 200 magic, 40% movement slow, attack speed aura and original h091 model and vision cleanup.
+- Basilius and Aquila switch both ways. Verify +2 armor for heroes and ordinary units in normal mode, hero-only armor after switching, +0.65 mana regeneration in both modes, non-stacking duplicate effects, unchanged passive stats, acquisition age and slot.
+- Gem follows a living bearer with 1100 detection and allied marker, drops on death and clears on sale. Check Sentry 850 detection with only 75 natural vision. Dust uses two charges and radius 1050. Test 12 s of unit-following detection, enemies entering/leaving invisibility, 15% slowdown only on affected heroes, non-detectable effects, cleanse and source death.
+- Reject invalid or muted orders. Restore checkpoints around active effects, auras, cooldowns, death and after expiry. Visual callbacks must not alter checksums. Keep pre-registration fixture overlays local to the test process.

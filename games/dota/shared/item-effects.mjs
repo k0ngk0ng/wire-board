@@ -1,24 +1,29 @@
+import {itemFamily}from "./item-events.mjs";
+import {summonItems}from "./summon-items.mjs";
 import {distance,fixed}from "./navigation.mjs";
 import {ticks,worldPoint,baseUnit}from "./combat-rules.mjs";
 import {applyStun,isPaused,isHexed}from "./status.mjs";
 import {broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {isLocustUnit}from "./spell-protection.mjs";
-import {powerupDefinition,canPickupPowerup,consumePowerup}from "./powerups.mjs";
+import {powerupDefinition}from "./powerups.mjs";
+import {runeItems}from "./rune-items.mjs";
 import {bearAllowsItem,bearPickupAllowed,isSpiritBear}from "./bear-inventory.mjs";
 
 export function itemTarget(match,hero,active,order){
- const target=order.target?match.units.get(order.target):null;
+ const groundItem=active.allowGroundItem&&order.type==="useTarget"&&match.drops.find(value=>value.id===order.target);
+ const target=groundItem?hero:order.type==="useTarget"?match.units.get(order.target):null;
  let point=order.type==="usePoint"?{x:order.x,y:order.y}:null;
  const alive=target&&target.hp>0&&!isLocustUnit(match,target);
  const ally=alive&&target.team===hero.team&&target.kind!=="structure";
  const enemy=alive&&target.team!==hero.team&&target.kind!=="structure"&&match.visibleTo(hero.team,target);
- let valid=false,aim=target;
- if(active.target==="self"){valid=true;aim=null;}
+ let valid=false,aim=groundItem||target;
+ if(active.target==="self"){valid=order.type==="use";aim=null;}
+ if(active.target==="anyUnit")valid=Boolean(alive&&!target.hidden&&(target.team===hero.team||match.visibleTo(hero.team,target)));
  if(active.target==="unit")valid=Boolean(enemy);
- if(active.target==="ally")valid=Boolean(ally);
+ if(active.target==="ally")valid=Boolean(ally||order.type==="use"&&active.type==="regenerate");
  if(active.target==="point")valid=Boolean(point);
  if(active.target==="pointOrAlly")valid=Boolean(point||(ally&&target!==hero&&target.inventory?.some(e=>!e)));
- if(active.target==="treeOrAlly")valid=Boolean(ally&&target!==hero&&target.inventory?.some(e=>!e));
+ if(active.target==="treeOrAlly")valid=Boolean(point&&active.family||ally&&target!==hero&&target.inventory?.some(e=>!e));
  if(active.target==="alliedBuildingOrPoint"){
   const allowed=u=>u?.kind==="structure"&&u.team===hero.team&&u.hp>0;
   if(point){
@@ -29,7 +34,13 @@ export function itemTarget(match,hero,active,order){
   if(valid)point={x:Math.round(aim.x/fixed),y:Math.round(aim.y/fixed)};
  }
  if(!aim&&point)aim=worldPoint(point.x,point.y);
- return {valid,target:target??hero,point,aim,range:active.castRange??0};
+ if(valid&&active.family){
+  const family=itemFamily(active);
+  valid=Boolean(family&&family.canUse?.(match,hero,target??hero,active,order)!==false);
+  if(valid&&point)aim=family.aim?.(match,hero,active,order)??aim;
+ }
+ const range=active.contactRange&&target&&target!==hero?(hero.radius??0)+(target.radius??0):active.castRange??0;
+ return {valid,target:target??hero,point,aim,range};
 }
 
 export function inventoryOrder(match,hero,order,immediate=false){
@@ -58,7 +69,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
  if(hero.skillState?.itemMuteUntil>match.frame)return false;
  const entry=hero.inventory[slot];if(!entry)return false;
  const item=match.data.itemCatalog[entry.id],active=item.active;
- if(!active||active.automatic||isPaused(match,hero)||isHexed(match,hero)||hero.stunUntil>match.frame||match.isSleeping(hero)||match.tauntTarget(hero,order))return false;
+ if(!active||active.automatic||active.unavailable||isPaused(match,hero)||isHexed(match,hero)||hero.stunUntil>match.frame||match.isSleeping(hero)||match.tauntTarget(hero,order))return false;
  const targeting=itemTarget(match,hero,active,order);
  if(!targeting.valid)return false;
  if(hero.mana<(active.manaCostHundredths??0)||(hero.itemCooldowns[item.cooldownGroup]??0)>now)return false;
@@ -68,14 +79,18 @@ export function inventoryOrder(match,hero,order,immediate=false){
   match.clearOrder(hero);hero.order={type:"useItem",itemId:entry.id,input:{...order}};
   match.chase(hero,aim,range);return true;
  }
- const result=match.itemRules.use(hero,slot,{nowMs:now,targetId:order.target?target.id:null,point,validTarget:true,beforeUse:()=>match.beginSpellCast(hero,{ability:item.abilities?.[0]??"",slot,itemId:entry.id,target:target.id,kind:"item"})});
+ const ability=active.abilityId??item.abilities?.[0]??"";
+ const result=match.itemRules.use(hero,slot,{nowMs:now,targetId:order.type==="useTarget"?target.id:null,point,validTarget:true,beforeUse:()=>match.beginSpellCast(hero,{ability,slot,itemId:entry.id,target:target.id,kind:"item"})});
  if(!result.ok){hero.itemError=result.reason;return false;}
- match.clearMotion(hero);match.syncInventory(hero);
+ if(!active.preserveMotion)match.clearMotion(hero);
+ match.syncInventory(hero);
  for(const event of result.events){
   hero.mana-=event.effect?.manaCostHundredths??0;
-  if(event.type==="item-use")broadcastHeroKits(match,"onSpellEffect",hero,{ability:item.abilities?.[0]??"",slot,itemId:entry.id,target:target.id,kind:"item"});
-  applyItemEffect(match,hero,target,event.effect,event.point,entry.id);
-  match.emit("item",{source:hero.id,target:target.id,paths:event.effect?.effects??[],...event});
+  if(event.type==="item-use")broadcastHeroKits(match,"onSpellEffect",hero,{ability,slot,itemId:event.itemId,target:target.id,kind:"item"});
+  if(active.family)itemFamily(active).use(match,hero,target,event);
+  else applyItemEffect(match,hero,target,event.effect,event.point,event.itemId);
+  const {effect,...record}=event;
+  match.emit("item",{source:hero.id,target:target.id,paths:active.managesVisuals?[]:active.effects??[],...record,effect:active.family?{type:effect.type,abilityId:ability}:effect});
  }
  match.endSpellCast(hero,"completed");
  return true;
@@ -85,17 +100,17 @@ export function stepInventoryOrder(match,hero){
  const order=hero.order;
  if(order.type==="pickup"){
   const drop=match.drops.find(d=>d.id===order.target),slot=hero.inventory.indexOf(null);
-  if(!drop||isSpiritBear(hero)&&!bearPickupAllowed(match,hero,order.target)){match.clearOrder(hero);return;}
+  if(!drop||isSpiritBear(hero)&&!bearPickupAllowed(match,hero,order.target)||summonItems.isCourier(hero)&&!summonItems.pickupAllowed(match,hero,order.target)){match.clearOrder(hero);return;}
   const powerup=powerupDefinition(match,drop.itemId);
-  if(powerup?!canPickupPowerup(match,hero,drop):slot<0){match.clearOrder(hero);return;}
+  if(powerup?!runeItems.canPickup(match,hero,drop):slot<0){match.clearOrder(hero);return;}
   if(!match.chase(hero,drop,150))return;
-  if(powerup){match.clearOrder(hero);consumePowerup(match,hero,drop,context=>{match.emit("pickup",{source:hero.id,itemId:context.itemId});broadcastHeroKits(match,"onItemPickup",hero,context);});return;}
+  if(powerup){match.clearOrder(hero);runeItems.consume(match,hero,drop,context=>{match.emit("pickup",{source:hero.id,itemId:context.itemId});broadcastHeroKits(match,"onItemPickup",hero,context);});return;}
   const pickupContext=Object.freeze({itemId:drop.itemId,dropId:drop.id});
   hero.inventory[slot]=match.itemRules.newEntry(drop.itemId,(match.frame-match.started)*50);
   hero.inventory[slot].charges=drop.charges??hero.inventory[slot].charges;
   match.drops=match.drops.filter(d=>d.id!==drop.id);
   match.itemRules.combine(hero,(match.frame-match.started)*50);
-  match.clearOrder(hero);match.syncInventory(hero);match.updateVitals(hero);
+  match.clearOrder(hero);match.syncInventory(hero);if(!summonItems.isCourier(hero))match.updateVitals(hero);
   match.emit("pickup",{source:hero.id,itemId:drop.itemId});broadcastHeroKits(match,"onItemPickup",hero,pickupContext);return;
  }
  const input=order.input,entry=hero.inventory[input.arg],active=entry&&match.data.itemCatalog[entry.id].active;

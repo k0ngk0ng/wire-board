@@ -49,6 +49,8 @@ def action(method, *values, api='registeredEffects'):
 
 
 def probe(method, *values):
+    if method in {'state', 'initial', 'icon', 'mineIcon'}:
+        evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
     return action(method, *values, api='rubickBrowser')
 
 
@@ -102,6 +104,7 @@ def command(record, slot, mode, aim, cooldown=True):
     assert cast['source'] == record['initial']['source'] and cast['skill'] == slot, cast
     record['casts'].append({'event': cast, 'targeting': targeting})
     if cooldown:
+        browser('wait', '--fn', 'window.dota.inspectCooldown("ability",' + str(slot) + ').maskPixels>0', '--timeout', 8000)
         mask = action('inspectCooldown', 'ability', slot, api='dota')
         assert mask['maskPixels'] and mask['untilFrame'] == cast['frame'] + ability['levels'][0]['cooldownMs'] // 50
         record['casts'][-1].update({'maskPixels': mask['maskPixels'], 'untilFrame': mask['untilFrame']})

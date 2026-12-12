@@ -284,7 +284,15 @@ function fieldPulse(match,hero,current){
  current.next+=ticks(spell.periodMs);
 }
 
+function infestRelease(hero){
+ return hero?.skillState?.lifestealer?.infest?hero.skillState.rubick?.infestExit:null;
+}
+function infestOrder(order,release){
+ return order.type==="abilityOrder"?{...order,arg:order.arg===release.command?release.slot:-1}:order;
+}
 function commandSource(match,hero,slot){
+ const release=infestRelease(hero);
+ if(slot===7&&release)return release;
  const stolen=hero?.skillState?.rubick?.stolen;
  if(!stolen)return null;
  return slot===6?stolen:slot===7?stolen.auxiliary:slot===8?stolen.secondary:null;
@@ -298,8 +306,8 @@ function nativeCommand(match,key,slot,rank){
 }
 function auxiliaryCommands(match,hero,declared){
  const stolen=hero.skillState?.rubick?.stolen;
- if(!stolen)return declared;
- const commands=stolen.secondary?[...declared,{...declared.find(value=>value.command===7),command:8}]:declared;
+ if(!stolen&&!infestRelease(hero))return declared;
+ const commands=stolen?.secondary?[...declared,{...declared.find(value=>value.command===7),command:8}]:declared;
  return commands.map(original=>{
   const selected=commandSource(match,hero,original.command);
   if(!selected)return original;
@@ -330,7 +338,8 @@ function selectSpell(match,hero,target){
  const selected={...trace,id:pair?pair[Number(scepter)]:trace.id,scepter,auxiliary:null,command:6};
  const spec=match.data.heroes[selected.key];
  for(const aux of spec.auxiliaryAbilities??[]){
-  if(aux.rankSlot!==selected.rankSlot||aux.command===selected.slot||!spell.cleanup.includes(aux.abilityId))continue;
+  const consume=selected.id==="A0SW"&&aux.abilityId==="A0SX";
+  if(aux.rankSlot!==selected.rankSlot||aux.command===selected.slot||!consume&&!spell.cleanup.includes(aux.abilityId))continue;
   const command=nativeCommand(match,selected.key,aux.command,aux.fixedRank??selected.rank);
   if(!command)continue;
   if(!selected.auxiliary)selected.auxiliary={...command,command:7};
@@ -497,7 +506,7 @@ function delegate(match,hero,selection,hook,...args){
  const {actor,view,tag}=donor(match,hero,selection),before=match.effects.length;
  const result=kit[hook](view,actor,...args);
  for(let i=before;i<match.effects.length;i++)tag(match.effects[i]);
- return result;
+ return result===actor?hero:result;
 }
 function summonSource(hero,unit){
  if(!alive(unit)||unit.ownerHeroId!==hero.id||unit.ownerActor!==hero.actor||unit.team!==hero.team)return null;
@@ -534,6 +543,7 @@ function borrowedCast(match,hero,order,rank,starting){
  if(starting)return delegate(match,hero,selection,"onCastStart",original,rank);
  current.stolen.lastCast=match.frame;
  delegate(match,hero,selection,"onCast",original,rank);
+ if(selected.id==="A0SW"&&hero.skillState.lifestealer?.infest)current.infestExit=selected.auxiliary;
  match.emit("rubickBorrowedCast",{source:hero.id,skill:order.arg,ability:selected.id,rank:selected.rank,target:order.target??0});
 }
 function onTick(match,hero){
@@ -561,13 +571,16 @@ function onTick(match,hero){
  current.effects=current.effects.filter(entry=>entry.until>match.frame);
  current.lightning=current.lightning.filter(entry=>entry.until>match.frame);
  for(const selection of current.delegates)delegate(match,hero,selection,"onTick");
+ if(current.infestExit&&!hero.skillState.lifestealer?.infest)delete current.infestExit;
 }
 function onUnitDeath(match,killer,unit){
  for(const hero of match.players){
   const current=hero?.skillState?.rubick;
   if(!current)continue;
-  if(hero.skillState.phoenix&&(unit===hero||hero.skillState.phoenix.egg?.unit===unit.id)){
-   const selected=current.delegates.find(entry=>entry.key==="phoenix");
+  const phoenix=hero.skillState.phoenix,infest=hero.skillState.lifestealer?.infest;
+  const key=infest&&(unit===hero||infest.host===unit.id)?"lifestealer":phoenix&&(unit===hero||phoenix.egg?.unit===unit.id)?"phoenix":null;
+  if(key){
+   const selected=current.delegates.find(entry=>entry.key===key);
    if(selected){
     const {actor,view,kit}=donor(match,hero,selected,true);
     kit.onUnitDeath(view,killer===hero?actor:killer,unit===hero?actor:unit);
@@ -622,6 +635,7 @@ export const rubickKit={
   return ["unit","unit","passive","unit",null,"point"][slot];
  },
  abilityAvailable(match,hero,slot){
+  if(infestRelease(hero)&&slot!==7)return false;
   if(slot===0)return !activeLift(hero);
   if(slot===5)return Boolean(activeLift(hero));
   if(slot===6||slot===7||slot===8)return borrowedAvailable(match,hero,slot);
@@ -643,7 +657,23 @@ export const rubickKit={
   }
   return rank;
  },
+ orderWhilePaused(match,hero,command){
+  const release=infestRelease(hero);
+  return Boolean(release&&command===release.command&&delegate(match,hero,release,"orderWhilePaused",release.slot));
+ },
+ orderQueueUnit(match,hero,order){
+  const release=infestRelease(hero);
+  if(release)return delegate(match,hero,release,"orderQueueUnit",infestOrder(order,release));
+ },
+ pausedAiOrder(match,hero){
+  const release=infestRelease(hero);
+  if(!release)return null;
+  const order=delegate(match,hero,release,"pausedAiOrder");
+  return order?.arg===release.slot?{...order,arg:release.command}:null;
+ },
  controlOrder(match,hero,order){
+  const release=infestRelease(hero);
+  if(release)return delegate(match,hero,release,"controlOrder",infestOrder(order,release));
   const selected=commandSource(match,hero,6);
   if(selected?.key==="phoenix"&&hero.skillState.phoenix?.ray)return delegate(match,hero,selected,"controlOrder",order);
  },

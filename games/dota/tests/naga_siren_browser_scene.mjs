@@ -27,8 +27,15 @@ function nagaSirenInitial(){
 function nagaSirenState(){
  const match=stream.state,hero=match.hero(0),enemy=match.hero(1);
  return {frame:match.frame,enemyHp:enemy.hp,errors:nagaSirenAudio.inspect().errors,
+  cameraDistance:world.distance,listenerDistance:Math.hypot(world.camera.position.x-enemy.x/fixed,world.camera.position.y-enemy.y/fixed,world.camera.position.z-world.height(enemy.x/fixed,enemy.y/fixed)),
   loops:[...world.sound.loops.values()].map(item=>item.key),sleeping:match.isSleeping(enemy),invulnerable:enemy.invulnerable,
   rooted:enemy.skillState?.roots?.some(entry=>entry.until>match.frame)??false,song:hero.skillState?.nagaSiren?.song?.count??0};
+}
+
+function nagaSirenZoom(distance){
+ world.zoomAt((world.frameWidth??1600)/2,(world.frameHeight??1200)/2,distance/world.distance);
+ sync();
+ return nagaSirenState();
 }
 
 async function nagaSirenImages(){
@@ -43,4 +50,4 @@ async function nagaSirenImages(){
  });
 }
 
-Object.assign(window.registeredEffects,{nagaSirenInitial,nagaSirenState,nagaSirenImages,nagaSirenIcon});
+Object.assign(window.registeredEffects,{nagaSirenInitial,nagaSirenState,nagaSirenImages,nagaSirenIcon,nagaSirenZoom});

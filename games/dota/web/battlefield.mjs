@@ -113,7 +113,7 @@ export class Battlefield {
       object.appearanceKey=key;object.baseModelScale=Number(definition.modelScale??1);object.modelScaleBasisPoints=modelScaleBasisPoints;object.scale=object.baseModelScale*modelScaleBasisPoints/10000;object.fields.scale=definition.selectionScale??object.fields.scale??1;object.instance.alternate=alternate;object.instance.scale.setScalar(object.scale);
       if(poseChanged){object.instance.sequence(animations.stand);const extent=object.instance.source.model.sequences[object.instance.sequenceIndex]?.extent??object.instance.source.model.extent;object.hitBox=new THREE.Box3(new THREE.Vector3().fromArray(extent.min),new THREE.Vector3().fromArray(extent.max));if(object.hitBox.isEmpty()||object.hitBox.max.z<=object.hitBox.min.z)object.hitBox.set(new THREE.Vector3(-28,-28,0),new THREE.Vector3(28,28,110));}changed=true;
     }
-    const color=definition.vertexColor??[255,255,255],tintKey=color.join(":");if(object.tintKey!==tintKey){object.tintKey=tintKey;object.vertexColor=color;object.instance.nativeTint=new THREE.Color(color[0]/255,color[1]/255,color[2]/255);object.instance.updateAnimation(0,this.world.camera);changed=true;}
+    const color=object.unit?.skillState?.ethereal?.buff==="Aetl"?[192,255,128]:definition.vertexColor??[255,255,255],tintKey=color.join(":");if(object.tintKey!==tintKey){object.tintKey=tintKey;object.vertexColor=color;object.instance.nativeTint=new THREE.Color(color[0]/255,color[1]/255,color[2]/255);object.instance.updateAnimation(0,this.world.camera);changed=true;}
     if((changed||portraitChanged)&&this.world.selected===object)this.world.selectPortrait(object);
   }
 
@@ -312,7 +312,10 @@ export class Battlefield {
       obj.unit = u;
       const stats=match.stats(u);
       this.applyAppearance(obj,definition,stats);
-      if(u.properName)obj.name=obj.displayName=u.properName;
+      if(u.kind==="summoned"){
+        obj.type=definition.id??obj.type;
+        obj.name=obj.displayName=u.properName??definition.properName??definition.name??obj.name;
+      }else if(u.properName)obj.name=obj.displayName=u.properName;
       obj.goalX = x;
       obj.goalY = y;
       obj.motionSpeed = stats.speed;

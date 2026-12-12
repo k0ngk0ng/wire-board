@@ -792,6 +792,8 @@ class CombatData:
             if 'sequences' in value.get('appearance', {}):
                 data['heroKits'][key]['appearance'] = {'sequences': value['appearance']['sequences']}
         data['explicitSounds'] = {key: sound for _, value in kit_sources for key, sound in value.get('explicitSounds', {}).items()}
+        from active_item_data import build_active_items
+        build_active_items(self, data)
         sound_label_path = r'UI\SoundInfo\AbilitySounds.slk'
         sound_labels = slk(self.read(sound_label_path))
         for sound in data['explicitSounds'].values():
@@ -805,6 +807,8 @@ class CombatData:
         data['destructibles'] = build_destructibles(self)
         from powerup_data import build_powerups
         data['powerups'] = build_powerups(self)
+        from rune_items import build_rune_rules
+        data['runeRules'] = build_rune_rules(self, data['powerups'])
         from model_sound_data import build_model_sounds
         model_sounds = build_model_sounds(self)
         data['modelSounds'] = model_sounds['events']

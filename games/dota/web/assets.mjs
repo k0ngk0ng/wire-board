@@ -85,8 +85,7 @@ export class DotaAssets {
         else if (writable) {
           try {
             await cache.put(bodyKey(entry), data);
-          } catch (error) {
-            if (error.name !== "QuotaExceededError") throw error;
+          } catch {
             writable = false;
           }
         }

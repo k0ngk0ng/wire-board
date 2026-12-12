@@ -125,12 +125,17 @@ def check_device(device, record):
             action('step', 10)
             entry['song'] = measure(ability['effect']['model'])
             entry['sleep'] = measure(ability['sleep']['model'])
-            entry['state'] = action('nagaSirenState')
+            cutoff = int(combat['explicitSounds']['nagaSirenSleep']['source']['nativeFields']['DistanceCutoff'])
+            entry['far'] = action('nagaSirenState')
+            assert entry['far']['listenerDistance'] > cutoff and 'nagaSirenSleep' not in entry['far']['loops']
+            entry['state'] = action('nagaSirenZoom', 800)
+            assert entry['state']['listenerDistance'] < cutoff
             assert entry['state']['sleeping'] and entry['state']['invulnerable'] and 'nagaSirenSleep' in entry['state']['loops']
             assert action('nagaSirenIcon', 5, combat['abilities']['A24E']['icon']) == 0
         if slot == 5:
             entry['state'] = action('nagaSirenState')
             assert not entry['state']['sleeping'] and not entry['state']['invulnerable'] and not entry['state']['loops']
+            action('nagaSirenZoom', record['skills'][3]['far']['cameraDistance'])
         browser('screenshot', OUT / f'{device}-skill-{slot}.png')
         if slot < 3:
             mask = evaluate('window.dota.inspectCooldown("ability",' + str(slot) + ')')

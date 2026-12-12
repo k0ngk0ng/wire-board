@@ -2,7 +2,7 @@ import {distance,fixed}from "../navigation.mjs";
 import {ticks,worldPoint}from "../simulation-units.mjs";
 import {launchSpellProjectile}from "../spell-projectiles.mjs";
 import {applyStun}from "../status.mjs";
-import {nativeTargetClassAllowed,isMagicImmune}from "../spell-protection.mjs";
+import {captureSpellBlock,nativeTargetClassAllowed,isMagicImmune}from "../spell-protection.mjs";
 
 export const sniperKit={
  target(slot){return slot===0?"point":slot===3?"unit":"passive";},
@@ -15,6 +15,7 @@ export const sniperKit={
   }else if(order.arg===3)launchSpellProjectile(match,source,order,rank);
  },
  onImpact(match,source,target,hit,rank){
+  if(hit.blocked||captureSpellBlock(match,source,target,hit.skill))return;
   if(rank.stunMs)applyStun(match,target,rank.stunMs,match.data.abilities.A04P.stunBuff);
   match.damage(source,target,hit.amount,"magic");
   match.emit("impact",{source:source.id,target:target.id,skill:hit.skill,x:Math.round(target.x/fixed),y:Math.round(target.y/fixed)});

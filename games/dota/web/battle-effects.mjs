@@ -50,6 +50,7 @@ export class BattleEffects {
     if(this.data.combatFeedback?.bounty.effect?.model)models.add(this.data.combatFeedback.bounty.effect.model);
     for (const a of Object.values(this.data.abilities))
       for (const path of a.effects??[]) models.add(path);
+    for(const item of Object.values(this.data.itemCatalog??{}))for(const path of item.active?.effects??[])if(path.endsWith(".mdx"))models.add(path);
     for(const kit of Object.values(this.data.heroKits??{}))for(const path of kit.resources??[])if(path.endsWith(".mdx"))models.add(path);
     for(const status of Object.values(this.data.statuses??{}))models.add(status.model);
     for (const u of [
@@ -180,7 +181,9 @@ export class BattleEffects {
     const source = match.units.get(event.source);
     if(event.kind==="bountyGold"){
       const battle=this.world.battle,effect=event.effect;
-      if(effect?.model&&Number.isFinite(event.x)&&Number.isFinite(event.y)&&audienceAllows(event,battle.localActor??battle.actor,battle.actor,battle.observer))this.burst(effect.model,event.x,event.y,0,match.units.get(event.recipient)?.team??source?.team??battle.actor,new RegExp("^"+(effect.sequence??"stand")+"\\b","i"),event.source);
+      if(!effect?.model||!Number.isFinite(event.x)||!Number.isFinite(event.y)||!audienceAllows(event,battle.localActor??battle.actor,battle.actor,battle.observer))return;
+      if(effect.attachment==="overhead")return this.event({...event,...effect,kind:"skillEffect"},match);
+      this.burst(effect.model,event.x,event.y,0,match.units.get(event.recipient)?.team??source?.team??battle.actor,new RegExp("^"+(effect.sequence??"stand")+"\\b","i"),event.source);
       return;
     }
     if(event.kind==="skillEffect"){

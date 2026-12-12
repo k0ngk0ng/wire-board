@@ -14,6 +14,7 @@ import {VisageTags}from "./visage-tags.mjs";
 import {abilityCommand,abilityRank,abilityAvailable,autocastState,spellCommands,spellTarget}from "../shared/ability-commands.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {queuedOperationTypes,ownedAbilityTypes}from "../shared/movement.mjs";
+import {summonItems}from "../shared/summon-items.mjs";
 import {ownedOperation}from "./owned-targeting.mjs";
 import {canIssueAbilityOrder}from "../shared/ability-orders.mjs";
 import {abilityButtonVisible}from "./ability-buttons.mjs";
@@ -283,7 +284,7 @@ async function start() {
       if(!order)return false;
       const ability=combat.abilities[order.abilityId],item=combat.itemCatalog[order.itemId],level=ability?.levels?.[(order.rank??1)-1];
       if(order.until>match.frame){notify(item?"物品冷却中":"技能冷却中");return true;}
-      if(unit.mana<(item?.active?.manaCostHundredths??(level?.mana??0)*100)&&order.autocast===undefined){notify("魔法不足");return true;}
+      if(!summonItems.isCourier(unit)&&unit.mana<(item?.active?.manaCostHundredths??(level?.mana??0)*100)&&order.autocast===undefined){notify("魔法不足");return true;}
       if(!order.target||order.target==="none")return send("unitAbilityOrder",{unit:unit.id,arg:slot});
       intent={type:"owned",unit:unit.id,arg:slot,abilityId:order.abilityId,itemId:order.itemId,rank:order.rank??1,target:order.target};
       notify((ability??item).name+" · "+(order.target==="point"?"选择施放位置":"选择技能目标"));
@@ -295,7 +296,7 @@ async function start() {
       if(commanded()!==hero)return;
       if(!entry||hero.hp<=0)return;
       const active=combat.itemCatalog[entry.id].active;
-      if(!active||active.automatic)return;
+      if(!active||active.automatic||active.unavailable)return;
       if(hero.mana<(active.manaCostHundredths??0)){notify("魔法不足");return;}
       if((hero.itemCooldowns[combat.itemCatalog[entry.id].cooldownGroup]??0)>(match.frame-match.started)*50){notify("物品冷却中");return;}
       if(active.target==="self"){send("use",{arg:slot});return;}
@@ -344,6 +345,7 @@ async function start() {
             event.kind === "impact" ||
             event.kind === "strike" ||
             event.kind === "attackImpact" ||
+            event.kind === "bountyGold" ||
             event.kind === "shrapnelPulse" ||
             event.kind === "item"
             || event.kind === "skillEffect" || event.kind === "skillSound" || event.kind === "skillSoundStop"
@@ -419,7 +421,10 @@ async function start() {
       };
       if(type==="item"){
         const active=combat.itemCatalog[intent.itemId].active;
-        const operation={type:obj?.unit?"useTarget":"usePoint",arg:slot,target:obj?.battleId??0,...coords};
+        const unitTarget=active.target!=="point"&&(obj?.unit||active.allowGroundItem&&obj?.groundItem);
+        const centered=active.type==="bottleStore"&&(obj?.groundItem||obj?.unit?.role==="fountain")||active.target==="point"&&obj?.unit?.kind==="summoned";
+        const position=centered?{x:Math.round(obj.x),y:Math.round(obj.y)}:coords;
+        const operation=unitTarget?{type:"useTarget",arg:slot,target:obj.groundItem?.id??obj.battleId}:{type:"usePoint",arg:slot,...position};
         if(!itemTarget(match,hero,active,operation).valid){notify("目标无效");return;}
         send(operation.type,operation,modifiers);return;
       }

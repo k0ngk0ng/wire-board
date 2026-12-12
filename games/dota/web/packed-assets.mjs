@@ -105,8 +105,8 @@ export async function preparePacked(manifest, cache, digest, stats, progress, si
     if (!writable || !entries.length) return;
     try {
       await cache.putMany(entries);
-    } catch (error) {
-      if (error.name !== "QuotaExceededError") throw error;
+    } catch {
+      if (signal.aborted) throw signal.reason;
       writable = false;
     }
   };

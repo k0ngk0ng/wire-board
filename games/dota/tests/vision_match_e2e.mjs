@@ -46,6 +46,16 @@ Object.assign(enemy,worldPoint(6000,6000));hero.order={type:"hold"};enemy.order=
 copy.restore(match.checkpoint());match.advance(20);copy.advance(20);
 assert.equal(copy.checksum(),match.checksum());
 report.cases.push("deterministic-vision-replay");
+const record=match.reveal(hero,enemy,300,250);
+assert(record);
+copy.restore(JSON.parse(JSON.stringify(match.checkpoint())));
+assert.equal(copy.checksum(),match.checksum());
+for(let index=0;index<6;index++){
+ match.advance();copy.advance();
+ assert.equal(copy.checksum(),match.checksum());
+}
+assert(!match.reveals.includes(record));
+report.cases.push("anonymous-reveal-checkpoint-and-expiry");
 report.passed=true;report.pair=pair;report.visibility=match.vision.snapshot();
 await writeFile(new URL("validation/vision/rules.json",base),JSON.stringify(report,null,2)+"\n");
 console.log(JSON.stringify({passed:true,cases:report.cases}));

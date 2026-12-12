@@ -249,7 +249,11 @@ try{
   replay(match,59);
   assert(Math.abs(survivor.x-hero.x)>150*fixed);
   replay(match,1);
-  assert(Math.abs(survivor.x-hero.x)<=100*fixed&&Math.abs(survivor.y-hero.y)<=100*fixed);
+  const landing=match.events.findLast(event=>event.kind==="chenRecall"&&event.target===survivor.id);
+  assert(landing?.moved&&landing.frame===match.frame);
+  assert(match.nav.walkableFor(survivor,landing.x/fixed,landing.y/fixed,match.blueprint(survivor)));
+  assert.equal((landing.x-hero.x)**2+(landing.y-hero.y)**2,15392*fixed**2);
+  assert((landing.x-survivor.x)**2+(landing.y-survivor.y)**2<=Math.ceil(match.stats(survivor).speed*fixed/20)**2);
   clearAbilityCooldown(hero,5,0);
   cast(match,hero,5,survivor);
   assert(Math.abs(survivor.x+6864*fixed)<=160*fixed);
@@ -272,8 +276,10 @@ try{
    cast(match,hero,2,unit);
    if(enhanced)scepter(match,hero);
    unit.hp=100;
+   unit.nextAttack=match.frame+200;
    const other=match.spawnSummoned(ally,match.blueprint(unit),[-820,720],{controllable:true});
    other.hp=100;
+   other.nextAttack=match.frame+200;
    const inside=match.hero(1),threshold=match.hero(2),outside=match.hero(3);
    Object.assign(inside,worldPoint(-5000,3500),{hp:101});
    Object.assign(threshold,worldPoint(-5050,3500),{hp:100});
@@ -287,6 +293,7 @@ try{
    assert.equal(outside.hp,20000);
    assert.equal(ally.hp,90000+10000*(1+rank));
    assert.equal(target.hp,90000);
+   assert(!match.events.some(event=>event.kind==="chenHandOfGod"&&event.target===target.id));
    assert.equal(unit.hp,unit.maxHp);
    assert.equal(other.hp,100);
    assert(heroVisuals(match).some(value=>value.model===data.abilities.A0LT.art.model&&value.target===ally.id));

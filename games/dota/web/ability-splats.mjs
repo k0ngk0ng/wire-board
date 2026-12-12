@@ -6,7 +6,7 @@ export class AbilitySplats {
     this.world = world;
     this.records = new Map();
     this.settings = new Map();
-    for (const {ubersplat} of Object.values(data.abilities))
+    for (const {ubersplat} of [...Object.values(data.abilities),...Object.values(data.itemCatalog??{}).map(item=>item.active).filter(Boolean)])
       if (ubersplat) this.settings.set(ubersplat.id, ubersplat);
   }
 

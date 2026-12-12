@@ -238,6 +238,7 @@ export const heroKeys=Object.freeze(Object.keys(kits));
 export function heroKit(key){return kits[key];}
 
 export function broadcastHeroKits(match,hook,...args){
+ if(hook==="onSpellEffect"||hook==="onSpellEndCast"||hook==="onAttackStart")match.itemEvent?.(hook,...args);
  const selected=new Set();
  for(const hero of match.players){
   if(!hero||selected.has(hero.key))continue;
@@ -246,5 +247,5 @@ export function broadcastHeroKits(match,hook,...args){
 }
 
 export function heroVisuals(match){
- return [...match.players.flatMap(hero=>hero?heroKit(hero.key)?.visuals?.(match,hero)??[]:[]),...powerupVisuals(match)];
+ return [...match.players.flatMap(hero=>hero?heroKit(hero.key)?.visuals?.(match,hero)??[]:[]),...powerupVisuals(match),...match.itemVisuals?.()??[]];
 }

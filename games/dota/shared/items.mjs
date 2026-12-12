@@ -197,6 +197,7 @@ export class ItemRules {
     const item = this.catalog[entry.id];
     const active = item.active;
     if (active?.automatic) return failure("automatic-item");
+    if (active?.unavailable) return failure("unavailable-item");
     if (!item.usable) return failure("not-usable");
     if (!active) return failure("unimplemented-active");
     if ((item.perishable || active.consumeAllCharges) && entry.charges < 1) return failure("no-charges");
@@ -217,7 +218,7 @@ export class ItemRules {
     if (point && (!Number.isSafeInteger(point.x) || !Number.isSafeInteger(point.y))) {
       return failure("invalid-target");
     }
-    if (active.target === "unit" && targetId === null) return failure("invalid-target");
+    if ((["unit","anyUnit"].includes(active.target)||active.target==="ally"&&active.type!=="regenerate") && targetId === null) return failure("invalid-target");
     if (active.target === "point" && !point) return failure("invalid-target");
     const requiresTarget = ["treeOrAlly", "pointOrAlly", "alliedBuildingOrPoint"].includes(active.target);
     if (requiresTarget && targetId === null && !point && !context.treeId) {

@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import {writeFile}from "node:fs/promises";
 
 export async function auditRubickSpecials(input){
-  const {abilityCommand,spellCommands,spellTarget,abilityAvailable,report,data,out,isolated,fixture,cast,playUntil,send,learn,steal,learned,replay}=input;
+  const {abilityCommand,spellCommands,spellTarget,abilityAvailable,report,data,out,isolated,fixture,cast,position,playUntil,send,learn,steal,learned,replay}=input;
+  const {isPaused,applyPause,removePause}=await import("../shared/status.mjs");
+  const {canIssueAbilityOrder}=await import("../shared/ability-orders.mjs");
+  const {queuedOrders}=await import("../shared/order-queue.mjs");
+  const {computerOrder}=await import("../shared/opponent.mjs");
   const results={passed:false,isolated,registered:report.registered,combatSha256:report.combatSha256,heroCount:report.heroCount,ruleVersion:report.ruleVersion,cases:[]};
   function check(name,execute){
     const sample={name,passed:false};
@@ -129,6 +133,85 @@ export async function auditRubickSpecials(input){
     playUntil(match,()=>learned(hero));
     assert.equal(learned(hero).id,"A027");
     replay(match,8);
+  });
+  function infest(sample,creep=false){
+    const {match,hero,ally,enemy,other}=fixture(["sniper","rubick","lifestealer","lina"]);
+    position(match,other,-750);
+    position(match,ally,-1060);
+    learn(match,hero,3);
+    learn(match,enemy,3);
+    cast(match,enemy,3,other);
+    send(match,enemy,"abilityOrder",{arg:5});
+    assert(!enemy.hidden&&enemy.skillState.rubickTrace.id==="A0SW");
+    steal(match,hero,enemy);
+    assert(!abilityAvailable(match,hero,7));
+    const host=creep?match.spawnSummoned(enemy,data.creeps.scourge.melee,[-900,832],{controllable:false}):ally;
+    if(creep)Object.assign(host,{level:1,nextAttack:1000000,idleAggro:false,order:{type:"hold"}});
+    const at=cast(match,hero,6,host);
+    assert(hero.hidden&&hero.invulnerable&&hero.pathingDisabled&&isPaused(match,hero));
+    const descriptor=abilityCommand(match,hero,7);
+    sample.inside={at,host:host.id,release:descriptor?.abilityId,immediate:descriptor?.immediateOrder,enabled:abilityAvailable(match,hero,7)};
+    assert.equal(descriptor?.abilityId,"A0SX");
+    assert(descriptor.immediateOrder&&!abilityAvailable(match,hero,6));
+    assert(abilityAvailable(match,hero,7)&&canIssueAbilityOrder(match,hero,7));
+    assert(!match.command({actor:hero.actor,type:"cast",arg:0,target:enemy.id}));
+    return {match,hero,ally,enemy,host,at};
+  }
+  function exited(match,hero,at,expired=false){
+    assert(!hero.hidden&&!hero.invulnerable&&!hero.pathingDisabled&&!isPaused(match,hero));
+    assert.equal(hero.skillState.nativeIntegers[4310],2);
+    assert(!hero.skillState.lifestealer.infest);
+    assert(!abilityAvailable(match,hero,7)&&!canIssueAbilityOrder(match,hero,7));
+    if(!expired)assert.equal(hero.cooldowns[6],at+2000);
+    assert.equal(match.events.filter(row=>row.kind==="lifestealerExit"&&row.source===hero.id).length,1);
+    replay(match,40);
+    assert(!match.scriptUnitReferences.some(entry=>entry.token.startsWith("lifestealer:infest:")));
+  }
+  check("infest-allied-host-consume-and-ai",sample=>{
+    const {match,hero,host,at}=infest(sample);
+    const previous=structuredClone(host.order);
+    assert(!match.command({actor:hero.actor,type:"move",x:-600,y:832}));
+    assert.deepEqual(host.order,previous);
+    replay(match,5);
+    const ai=computerOrder(match,hero.actor);
+    assert.equal(ai?.type,"abilityOrder");
+    assert.equal(ai.arg,7);
+    applyPause(match,hero,{token:"external"});
+    assert(!canIssueAbilityOrder(match,hero,7));
+    removePause(match,hero,"external");
+    sample.bytes=send(match,hero,"abilityOrder",{arg:7});
+    assert(host.hp>0&&host.actor===0);
+    exited(match,hero,at);
+  });
+  check("infest-host-death-immediate-release",sample=>{
+    const {match,hero,host,enemy,at}=infest(sample);
+    match.damage(enemy,host,host.hp,"pure");
+    assert(!hero.hidden);
+    exited(match,hero,at);
+  });
+  check("infest-host-shift-move-then-consume",sample=>{
+    const {match,hero,host,at}=infest(sample,true);
+    assert.equal(host.ownerActor,hero.actor);
+    const x=host.x;
+    send(match,hero,"move",{x:-1100,y:832});
+    send(match,hero,"abilityOrder",{arg:7,queue:true});
+    assert.equal(queuedOrders(host)[0]?.type,"abilityOrder");
+    assert.equal(queuedOrders(hero).length,0);
+    assert(host.x!==x&&hero.hidden);
+    replay(match,45);
+    assert.equal(host.hp,0);
+    exited(match,hero,at);
+  });
+  check("infest-spell-expiry-while-hosted",sample=>{
+    const {match,hero,host,at}=infest(sample);
+    const until=learned(hero).until;
+    while(match.frame<until-2)match.advance();
+    replay(match,5);
+    assert(!learned(hero)&&hero.hidden&&host.hp>0);
+    assert.equal(abilityCommand(match,hero,7)?.abilityId,"A0SX");
+    assert(canIssueAbilityOrder(match,hero,7));
+    send(match,hero,"abilityOrder",{arg:7});
+    exited(match,hero,at,true);
   });
   results.replayedFrames=report.replayedFrames;
   results.maxOperationBytes=report.maxOperationBytes;

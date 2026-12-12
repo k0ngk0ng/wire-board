@@ -289,9 +289,10 @@ export class DotaWorld {
     let path = object.appearance?.portrait??object.model.replace(/\.mdx$/i, "_Portrait.mdx");
     if (!this.assets.bytes.has(resourcePath(path))) path = object.model;
     const team = object.color ?? object.team;
-    const alternate=object.unit?.kind==="hero"&&object.instance.alternate;
+    const summoned=object.unit?.kind==="summoned";
+    const alternate=(object.unit?.kind==="hero"||summoned)&&object.instance.alternate;
     this.portraitPath=resourcePath(path);
-    const key = this.portraitPath + ":" + team+":"+Boolean(alternate)+":"+(object.vertexColor??[]).join(":");
+    const key = this.portraitPath + ":" + team+":"+Boolean(alternate)+":"+summoned+":"+(object.vertexColor??[]).join(":");
     if (this.portraitKey !== key) {
       if (this.portrait) {
         this.portraitScene.remove(this.portrait);
@@ -304,7 +305,12 @@ export class DotaWorld {
       if (!this.portrait) return;
       this.portrait.alternate=Boolean(alternate);
       if(object.vertexColor)this.portrait.nativeTint=new THREE.Color(...object.vertexColor.slice(0,3).map(value=>value/255));
-      this.portrait.sequence(/^portrait\b/i);
+      if(summoned){
+        const idle=/^(?:stand\s+)?portrait\b(?!.*\btalk\b)/i;
+        if(alternate&&!this.portrait.source.model.sequences.some(({name})=>/\balternate\b/i.test(name)&&(idle.test(name)||/^stand\b/i.test(name))))this.portrait.alternate=false;
+        this.portrait.sequence(/^stand\b/i);
+        this.portrait.sequence(idle);
+      }else this.portrait.sequence(/^portrait\b/i);
       this.portraitScene.add(this.portrait);
     }
     const instance = this.portrait;

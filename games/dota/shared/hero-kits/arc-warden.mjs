@@ -339,7 +339,7 @@ function finishDouble(match,hero,entry){
 function itemMode(active){
  if(active.target==="self")return "none";
  if(active.target==="point")return "point";
- if(active.target==="pointOrAlly"||active.target==="alliedBuildingOrPoint")return "unit-or-point";
+ if(active.target==="pointOrAlly"||active.target==="alliedBuildingOrPoint"||active.target==="treeOrAlly")return "unit-or-point";
  return "unit";
 }
 

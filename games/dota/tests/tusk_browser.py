@@ -48,6 +48,8 @@ def action(method, *values, api='registeredEffects'):
 
 
 def probe(method, *values):
+    if method == 'state':
+        evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
     return action(method, *values, api='tuskBrowser')
 
 

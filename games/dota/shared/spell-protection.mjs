@@ -65,5 +65,6 @@ export function captureSpellBlock(match,source,target,slot){
  const buff=spellBlockIndicator(match,target);
  if(!buff)return false;
  match.emit("spellBlock",{source:source.id,target:target.id,skill:slot,buff});
+ match.itemEvent?.("onSpellBlock",source,target,slot,buff);
  return true;
 }
