@@ -14,8 +14,9 @@ export async function auditRubickSpecials(input){
     unit.inventory[0]=match.itemRules.newEntry("I0Q3",0);
     match.syncInventory(unit);
   }
-  function supernova(sample,donorUpgraded,rubickUpgraded){
-    const {match,hero,enemy,ally}=fixture(["sniper","rubick","phoenix","lina"]);
+  function supernova(sample,donorUpgraded,rubickUpgraded,reverse=false){
+    const group=fixture(reverse?["sniper","phoenix","rubick","lina"]:["sniper","rubick","phoenix","lina"]);
+    const {match}=group,hero=reverse?group.enemy:group.hero,enemy=reverse?group.hero:group.enemy,ally=reverse?group.other:group.ally;
     learn(match,hero,3);
     learn(match,enemy,3);
     if(donorUpgraded)equip(match,enemy);
@@ -58,13 +59,13 @@ export async function auditRubickSpecials(input){
       assert(!hero.skillState.phoenix.egg);
     });
   }
-  check("supernova-destroyed-by-hostile-hero",sample=>{
-    const {match,hero,enemy,egg}=supernova(sample,false,false);
+  for(const reverse of [false,true])check("supernova-destroyed-by-hostile-hero-"+Number(reverse),sample=>{
+    const {match,hero,enemy,ally,egg}=supernova(sample,reverse,reverse,reverse);
     const amount=match.damage(enemy,egg,1000000,"magic");
     sample.magicDamage=amount;
     sample.hpAfterMagic=egg.hp;
     const outcomes=[];
-    for(let i=0;i<5&&egg.hp>0;i++)outcomes.push(match.damage(enemy,egg,100000,"physical",{origin:"weapon",attack:true,ranged:true}));
+    for(let i=0;i<5&&egg.hp>0;i++)outcomes.push(match.damage(enemy,egg,100000,"physical",{origin:"weapon",attack:true,attackType:"hero",damageType:"DAMAGE_TYPE_NORMAL",ranged:true}));
     sample.physicalHits=outcomes;
     replay(match,130);
     sample.after={hidden:hero.hidden,hp:hero.hp,egg:hero.skillState.phoenix.egg?.unit??null};
@@ -72,6 +73,21 @@ export async function auditRubickSpecials(input){
     assert.deepEqual(outcomes,[100,100,100,100,100]);
     assert(!hero.hidden&&!hero.invulnerable&&hero.hp===0);
     assert(!hero.skillState.phoenix.egg);
+    assert.equal(hero.deaths,1);
+    assert.equal(match.events.filter(row=>row.kind==="supernovaBroken"&&row.source===hero.id).length,1);
+    assert.equal(match.events.filter(row=>row.kind==="death"&&row.target===hero.id).length,1);
+    assert(!learned(hero)&&!abilityAvailable(match,hero,6));
+    assert.equal(ally.deaths,Number(reverse));
+    assert(!ally.hidden&&!ally.invulnerable);
+    const deadline=hero.respawn;
+    assert(deadline>match.frame);
+    while(match.frame<deadline-2)match.advance();
+    replay(match,24);
+    assert(hero.hp>0&&!hero.hidden&&!hero.invulnerable);
+    assert(match.events.some(row=>row.kind==="respawn"&&row.source===hero.id));
+    assert(!hero.skillState.phoenix.egg);
+    assert(match.canCast(hero,3,enemy)||hero.cooldowns[3]<=match.frame);
+    sample.respawn={deadline,hp:hero.hp,frame:match.frame};
   });
   function sunRay(sample){
     const {match,hero,enemy,other}=fixture(["sniper","rubick","phoenix","lina"]);
@@ -95,8 +111,12 @@ export async function auditRubickSpecials(input){
     const start=hero.x;
     replay(match,8);
     assert(hero.x>start);
+    send(match,hero,"move",{x:Math.round(hero.x/256),y:1200});
+    assert.equal(hero.skillState.phoenix.ray.desired,90000);
     cast(match,hero,release[0]);
     assert(!hero.skillState.phoenix.ray);
+    assert(!hero.pathingDisabled);
+    assert(!abilityAvailable(match,hero,moving[0]));
   });
   check("sun-ray-interrupted-by-subsequent-steal",sample=>{
     const {match,hero,other}=sunRay(sample);
@@ -105,6 +125,7 @@ export async function auditRubickSpecials(input){
     hero.cooldowns[3]=0;
     cast(match,hero,3,other);
     assert(!hero.skillState.phoenix.ray);
+    assert(!hero.pathingDisabled);
     playUntil(match,()=>learned(hero));
     assert.equal(learned(hero).id,"A027");
     replay(match,8);

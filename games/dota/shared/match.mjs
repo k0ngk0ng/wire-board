@@ -59,7 +59,7 @@ import { computerOrder } from "./opponent.mjs";
 import {ownedAbilityTypes}from "./movement.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-42";
+export const ruleVersion = "6.83d-match-43";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",

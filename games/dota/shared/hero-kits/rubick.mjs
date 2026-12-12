@@ -287,7 +287,7 @@ function fieldPulse(match,hero,current){
 function commandSource(match,hero,slot){
  const stolen=hero?.skillState?.rubick?.stolen;
  if(!stolen)return null;
- return slot===6?stolen:slot===7?stolen.auxiliary:null;
+ return slot===6?stolen:slot===7?stolen.auxiliary:slot===8?stolen.secondary:null;
 }
 function nativeCommand(match,key,slot,rank){
  const spec=match.data.heroes[key],aux=spec?.auxiliaryAbilities?.find(entry=>entry.command===slot);
@@ -299,7 +299,8 @@ function nativeCommand(match,key,slot,rank){
 function auxiliaryCommands(match,hero,declared){
  const stolen=hero.skillState?.rubick?.stolen;
  if(!stolen)return declared;
- return declared.map(original=>{
+ const commands=stolen.secondary?[...declared,{...declared.find(value=>value.command===7),command:8}]:declared;
+ return commands.map(original=>{
   const selected=commandSource(match,hero,original.command);
   if(!selected)return original;
   const abilityId=match.data.abilities[selected.id]?.levels?.length>=selected.rank?selected.id:selected.baseId;
@@ -330,9 +331,10 @@ function selectSpell(match,hero,target){
  const spec=match.data.heroes[selected.key];
  for(const aux of spec.auxiliaryAbilities??[]){
   if(aux.rankSlot!==selected.rankSlot||aux.command===selected.slot||!spell.cleanup.includes(aux.abilityId))continue;
-  selected.auxiliary=nativeCommand(match,selected.key,aux.command,aux.fixedRank??selected.rank);
-  if(selected.auxiliary)selected.auxiliary.command=7;
-  break;
+  const command=nativeCommand(match,selected.key,aux.command,aux.fixedRank??selected.rank);
+  if(!command)continue;
+  if(!selected.auxiliary)selected.auxiliary={...command,command:7};
+  else if(command.immediateOrder&&command.baseId==="A205")selected.secondary={...command,command:8};
  }
  return selected;
 }
@@ -358,6 +360,9 @@ function forget(match,hero,reason){
  const current=state(hero),entry=current.stolen;
  if(!entry)return;
  const definition=ability(match,3);
+ if(entry.key==="phoenix"&&hero.skillState.phoenix?.ray&&entry.auxiliary?.id==="A1Z3"){
+  delegate(match,hero,entry,"onSpellEffect",{kind:"hero",slot:entry.auxiliary.slot,ability:entry.auxiliary.id});
+ }
  for(const id of definition.cleanup)remove(hero,id);
  setInteger(hero,definition.activeKey,-1);
  const delay=Math.max(1,definition.cleanupSeconds+1-Math.floor((match.frame-entry.lastCast)/20));
@@ -430,7 +435,7 @@ function cooldownView(hero,selection,values,empty){
   },
  });
 }
-function donor(match,hero,selection){
+function donor(match,hero,selection,singleOwner=false){
  const levels=selection.ranks?.slice()??[0,0,0,0];
  levels[selection.rankSlot]=selection.rank;
  const cooldowns=cooldownView(hero,selection,hero.cooldowns,0);
@@ -466,11 +471,11 @@ function donor(match,hero,selection){
  }
  const view=new Proxy(match,{get(game,key){
   if(key==="units")return units;
-  if(key==="players")return game.players.map(projected);
+  if(key==="players")return game.players.map(unit=>singleOwner&&unit?.key===selection.key?null:projected(unit));
   if(key==="hero")return seat=>seat===hero.actor?actor:game.hero(seat);
   if(key==="spawnSummoned")return (owner,...args)=>{
    const summoned=game.spawnSummoned(original(owner),...args);
-   if(summoned?.controllable&&summoned.ownerHeroId===hero.id){
+   if(summoned?.ownerHeroId===hero.id){
     summoned.skillState??={};
     summoned.skillState.rubickDonor=selection.key;
    }
@@ -512,6 +517,7 @@ function borrowedRank(match,hero,slot,base){
 function borrowedAvailable(match,hero,command){
  const selection=commandSource(match,hero,command);
  if(!selection)return false;
+ if(selection.key==="phoenix"&&selection.rankSlot===3)return !hero.skillState.phoenix?.egg;
  const {actor,view,kit}=donor(match,hero,selection);
  return kit.abilityAvailable?Boolean(kit.abilityAvailable(view,actor,selection.slot)):command===6||hasUnitAbility(match,hero,selection.id);
 }
@@ -519,7 +525,7 @@ function borrowedCast(match,hero,order,rank,starting){
  const selected=commandSource(match,hero,order.arg);
  if(!selected)return false;
  const current=state(hero),previous=current.delegates.find(entry=>entry.key===selected.key);
- const ranks=previous?.ranks.slice()??[0,0,0,0];
+ const ranks=previous?.ranks?.slice()??[0,0,0,0];
  if(order.arg===6)ranks[selected.rankSlot]=selected.rank;
  const selection={key:selected.key,slot:selected.slot,rankSlot:selected.rankSlot,rank:selected.rank,baseId:selected.baseId,id:selected.id,command:order.arg,ranks};
  if(!previous)current.delegates.push(selection);
@@ -560,13 +566,20 @@ function onUnitDeath(match,killer,unit){
  for(const hero of match.players){
   const current=hero?.skillState?.rubick;
   if(!current)continue;
+  if(hero.skillState.phoenix&&(unit===hero||hero.skillState.phoenix.egg?.unit===unit.id)){
+   const selected=current.delegates.find(entry=>entry.key==="phoenix");
+   if(selected){
+    const {actor,view,kit}=donor(match,hero,selected,true);
+    kit.onUnitDeath(view,killer===hero?actor:killer,unit===hero?actor:unit);
+   }
+  }
   if(unit===hero&&current.stolen)forget(match,hero,"death");
   for(const entry of current.lifts)if(entry.target===unit.id&&!entry.fall)beginFall(match,unit,entry);
  }
 }
 function canCast(match,hero,slot,target){
  if(slot===5)return Boolean(activeLift(hero));
- if(slot===6||slot===7){
+ if(slot===6||slot===7||slot===8){
   const selected=commandSource(match,hero,slot);
   if(!selected)return false;
   const {actor,view,kit}=donor(match,hero,selected);
@@ -601,7 +614,7 @@ function aiOrder(match,hero,target){
 export const rubickKit={
  auxiliaryCommands,
  target(slot,match,hero){
-  if(slot===6||slot===7){
+  if(slot===6||slot===7||slot===8){
    const selected=commandSource(match,hero,slot);
    if(!selected)return null;
    return match.kit(selected.key)?.target(selected.slot)??match.data.abilities[selected.baseId].target;
@@ -611,24 +624,32 @@ export const rubickKit={
  abilityAvailable(match,hero,slot){
   if(slot===0)return !activeLift(hero);
   if(slot===5)return Boolean(activeLift(hero));
-  if(slot===6||slot===7)return borrowedAvailable(match,hero,slot);
+  if(slot===6||slot===7||slot===8)return borrowedAvailable(match,hero,slot);
   return true;
  },
  abilityPresentation(match,hero,slot){
-  if(slot!==6&&slot!==7)return null;
+  if(slot!==6&&slot!==7&&slot!==8)return null;
   const selected=commandSource(match,hero,slot);
   if(!selected)return null;
   const base=match.data.abilities[selected.baseId],spell=match.data.abilities[selected.id]??base.variants?.find(value=>value.id===selected.id)??base,layout=ability(match,3).simulationProfile;
   const presentation=delegate(match,hero,selected,"abilityPresentation",selected.slot);
-  return {icon:spell.icon,name:spell.name,description:spell.description,...presentation,button:slot===6?layout.borrowedButton:layout.secondaryButton};
+  return {icon:spell.icon,name:spell.name,description:spell.description,...presentation,button:slot===7?layout.secondaryButton:layout.borrowedButton};
  },
  modifyRank(match,hero,slot,rank){
-  if(slot===6||slot===7)return borrowedRank(match,hero,slot,rank);
+  if(slot===6||slot===7||slot===8)return borrowedRank(match,hero,slot,rank);
   if(slot===3&&rank.rank&&withScepter(match,hero)){
    const native=ability(match,3).scepter;
    return {...native.levels[rank.rank-1],nativeAbility:native.ability,nativeRank:rank.rank,scepter:true};
   }
   return rank;
+ },
+ controlOrder(match,hero,order){
+  const selected=commandSource(match,hero,6);
+  if(selected?.key==="phoenix"&&hero.skillState.phoenix?.ray)return delegate(match,hero,selected,"controlOrder",order);
+ },
+ modifySummonDamage(match,hero,source,target,amount,type,options){
+  const selected=summonSource(hero,target);
+  return selected?delegate(match,hero,selected,"modifySummonDamage",source,target,amount,type,options)??amount:amount;
  },
  modifyUnitStats(match,owner,unit,stats){
   const speed=unit.skillState?.rubickFlightSpeed;
