@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BattleRecord } from "../web/battle-record.ts";
-import { editionOptions, resizeOptions } from "../web/labels.ts";
+import { resizeOptions } from "../web/labels.ts";
 import { mergeNetworkStream } from "../web/network-stream.ts";
 
 function packet(first, masks) {
@@ -24,7 +24,7 @@ function packet(first, masks) {
     data: btoa(String.fromCharCode(...raw)),
   };
 }
-test("edition changes preserve compatible choices and all seat assignments", () => {
+test("resizing a room keeps its edition, pace and chosen players", () => {
   const start = {
     arena: 6,
     characters: [0, 9, 0, 255],
@@ -33,13 +33,6 @@ test("edition changes preserve compatible choices and all seat assignments", () 
     edition: "modern",
     pace: 12,
   };
-  assert.deepEqual(editionOptions(start, false), {
-    arena: 6,
-    characters: [0, 9, 0, 255],
-    teamBattle: true,
-    oneVsThree: true,
-  });
-  assert.equal(editionOptions(editionOptions(start, false), true).pace, 8);
   assert.deepEqual(resizeOptions(start, 2), {
     ...start,
     characters: [0, 9],

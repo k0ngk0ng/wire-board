@@ -74,7 +74,7 @@ export function CreateRoom({
           value=""
           disabled={busy}
           renderCover={renderCover}
-          onChange={(kind, variant) => {
+          onChange={(kind) => {
             const game = gameModule(kind);
             if (
               busy ||
@@ -83,10 +83,6 @@ export function CreateRoom({
               !availableGames.includes(kind)
             )
               return;
-            const selected = game.creationVariants?.find(
-              (item) => item.id === variant,
-            );
-            if (variant && !selected) return;
             pending.current = true;
             const capacity = gameDefaultPlayers(game);
             onSubmit({
@@ -103,7 +99,7 @@ export function CreateRoom({
                           }
                         : undefined,
                   }
-                : { options: selected?.options ?? {} }),
+                : { options: {} }),
             });
           }}
         />

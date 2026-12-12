@@ -7,6 +7,7 @@ import { BattleRecord } from "../web/battle-record";
 import { BattlePlayback } from "../web/battle-playback";
 import { loadAssets } from "../web/assets";
 import { Cover } from "../web/Cover";
+import { createPainter } from "../web/modern-painter";
 import { Board } from "../web/Board";
 import { Preparation } from "../web/Preparation";
 import type { NetworkView, CheckpointResponse } from "../web/types";
@@ -142,9 +143,12 @@ let timer = 0;
 const start = () => {
   advance(0, 3);
   cursor = 3;
-  timer = window.setInterval(() => {
-    if (cursor < frames.length) show(frames[cursor++]);
-  }, 110);
+  timer = window.setInterval(
+    () => {
+      if (cursor < frames.length) show(frames[cursor++]);
+    },
+    room.capacity === 4 ? 200 : 110,
+  );
 };
 const finish = () => {
   clearInterval(timer);
@@ -155,6 +159,40 @@ const api = async (path: string) => {
     return { profiles: { "md-6": profile }, models: [] };
   state.syncs++;
   return { data: initial, version: 1 };
+};
+let still: Parameters<
+  NonNullable<Awaited<ReturnType<typeof createPainter>>>["paint"]
+>;
+let screen: HTMLCanvasElement;
+let painter: Awaited<ReturnType<typeof createPainter>>;
+const measure = async () => {
+  if (!painter) {
+    const stage = document.createElement("div");
+    stage.style.cssText =
+      "position:fixed;inset:0;overflow:hidden;background:black";
+    screen = document.createElement("canvas");
+    screen.style.cssText =
+      "width:100%;height:100%;object-fit:contain;display:block";
+    stage.appendChild(screen);
+    document.body.appendChild(stage);
+    painter = await createPainter(screen, () => {});
+    if (!painter) throw Error("WebGL 2 unavailable");
+  }
+  painter.paint(...still);
+  const gl = screen.getContext("webgl2")!;
+  return {
+    frame: still[2].frame,
+    dpr: devicePixelRatio,
+    width: gl.drawingBufferWidth,
+    height: gl.drawingBufferHeight,
+    screenWidth: screen.clientWidth,
+    screenHeight: screen.clientHeight,
+  };
+};
+const clearMeasure = () => {
+  painter?.dispose();
+  painter = undefined;
+  screen.parentElement?.remove();
 };
 const verify = async () => {
   const record = new BattleRecord();
@@ -178,8 +216,11 @@ const verify = async () => {
   const asset = runtime.load(0, raw);
   const player = new BattlePlayback(runtime, asset, record, end);
   try {
-    for (let i = 0; !player.ended && i < record.length; i++)
+    for (let i = 0; !player.ended && i < record.length; i++) {
       player.sample(160 * i);
+      if (i === 62 && player.view)
+        still = [player.pixels.slice(), player.plane.slice(), player.view, end];
+    }
     if (!player.ended || !player.view?.completed) throw Error("未回放至终局");
     return {
       frames: player.index,
@@ -202,6 +243,8 @@ Object.assign(window, {
     advance,
     api,
     verify,
+    measure,
+    clearMeasure,
     clear: () => mount(null),
   },
 });

@@ -319,7 +319,7 @@ void main() {
         FragColor = C;
         return;
     }
-    vec2 inv = vec2(1.0 / 1280.0, 1.0 / 896.0);
+    vec2 inv = 1.0 / vec2(textureSize(uSpriteHD, 0));
     vec4 U  = texture(uSpriteHD, vUV + vec2( 0.0,  1.0) * inv);
     vec4 D  = texture(uSpriteHD, vUV + vec2( 0.0, -1.0) * inv);
     vec4 L  = texture(uSpriteHD, vUV + vec2(-1.0,  0.0) * inv);

@@ -37,13 +37,12 @@ export async function createPainter(
     for (const release of cleanup.splice(0)) release();
   };
   try {
-    const scale = matchMedia("(pointer:coarse)").matches ? 2 : 4;
-    const width = nativeWidth * scale,
+    let scale = 4;
+    let width = nativeWidth * scale,
       height = nativeHeight * scale;
     canvas.width = width;
     canvas.height = height;
     const hud = new FightHUD();
-    await hud.ready();
     const shader = (type: number, src: string) => {
       const object = gl.createShader(type);
       if (!object) throw Error("无法建立着色器");
@@ -81,13 +80,7 @@ export async function createPainter(
     };
     const stage = link(FS_STAGE_PROC);
     const actors = link(FS_SPRITE_XBRZ);
-    const finish = link(
-      FS_SPRITE_CEL.replace("1280.0", width + ".0").replace(
-        "896.0",
-        height + ".0",
-      ),
-      true,
-    );
+    const finish = link(FS_SPRITE_CEL, true);
     const energy = link(FS_BLOOM_EXTRACT);
     const blur = link(FS_BLOOM_BLUR, true);
     const glow = link(FS_BLIT, true);
@@ -106,7 +99,17 @@ export async function createPainter(
         gl.texParameteri(gl.TEXTURE_2D, key, gl.CLAMP_TO_EDGE);
       for (const key of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
         gl.texParameteri(gl.TEXTURE_2D, key, linear ? gl.LINEAR : gl.NEAREST);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA8,
+        w,
+        h,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        null,
+      );
       const target = output ? gl.createFramebuffer() : null;
       if (output) {
         if (!target) throw Error("无法创建图层");
@@ -128,7 +131,7 @@ export async function createPainter(
     };
     const scene = surface(320, 224),
       sprite = surface(320, 224),
-      ink = surface(width, height, true);
+      ink = surface(width, height, true, true);
     const bars = surface(1280, 192, false, true);
     const light = surface(320, 224, true, true),
       soft = surface(320, 224, true, true);
@@ -152,6 +155,71 @@ export async function createPainter(
       );
     };
     const draw = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+    await hud.ready((packed) => {
+      gl.bindTexture(gl.TEXTURE_2D, sprite.texture);
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        packed,
+      );
+      actors.use(sprite, ink);
+      draw();
+      finish.use(ink);
+      gl.uniform3f(finish.uniform("uStageGain"), 1, 1, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      draw();
+      return canvas;
+    });
+    const maxScale = Math.min(
+      8,
+      Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE) / nativeWidth),
+    );
+    const host = canvas.parentElement ?? canvas;
+    let measured = false;
+    let ratio = 0;
+    const observer = new ResizeObserver(() => {
+      measured = false;
+    });
+    observer.observe(host);
+    cleanup.push(() => observer.disconnect());
+    const resize = (layer: Surface, w: number, h: number) => {
+      gl.bindTexture(gl.TEXTURE_2D, layer.texture);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA8,
+        w,
+        h,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        null,
+      );
+      layer.width = w;
+      layer.height = h;
+    };
+    const fit = () => {
+      if (measured && ratio === devicePixelRatio) return;
+      measured = true;
+      ratio = devicePixelRatio;
+      const visible = Math.min(
+        host.clientWidth / nativeWidth,
+        host.clientHeight / nativeHeight,
+      );
+      const next = Math.min(maxScale, Math.max(4, Math.ceil(visible * ratio)));
+      if (next === scale) return;
+      scale = next;
+      width = canvas.width = nativeWidth * scale;
+      height = canvas.height = nativeHeight * scale;
+      hud.resize(scale);
+      resize(bars, width, hud.canvas.height);
+      resize(ink, width, height);
+      if (gl.getError() !== gl.NO_ERROR) throw Error("高清画面尺寸不可用");
+    };
     let ready = false;
     const paint = (
       pixels: Uint8Array,
@@ -160,6 +228,7 @@ export async function createPainter(
       authority: NetworkView,
     ) => {
       if (gl.isContextLost()) throw Error("绘图环境已重置");
+      fit();
       const words = new Uint32Array(
         pixels.buffer,
         pixels.byteOffset,

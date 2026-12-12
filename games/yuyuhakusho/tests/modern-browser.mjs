@@ -187,19 +187,19 @@ const wait = async (expression) => {
       " " +
       JSON.stringify(
         await run(
-          "({syncs:window.probe?.state?.syncs,dom:JSON.stringify(document.querySelector('[data-yuyu-board]')?.dataset),errors:window.probe?.state?.errors})",
+          "({masks:window.probe?.state?.masks,syncs:window.probe?.state?.syncs,dom:JSON.stringify(document.querySelector('[data-yuyu-board]')?.dataset),errors:window.probe?.state?.errors})",
         ),
       ) +
       " " +
       log,
   );
 };
-const changeSize = async (width, height, touch) => {
+const changeSize = async (width, height, touch, dpr = 1) => {
   await call("Emulation.setDeviceMetricsOverride", {
     width,
     height,
     mobile: touch,
-    deviceScaleFactor: 1,
+    deviceScaleFactor: dpr,
   });
   await call("Emulation.setTouchEmulationEnabled", {
     enabled: touch,
@@ -239,10 +239,28 @@ try {
   ]) {
     await changeSize(width, height, touch);
     await run("probe.clear();probe.create()");
-    const editions = await run(
-      "Array.from(document.querySelectorAll('[data-game-edition]'),b=>b.textContent)",
+    assert.deepEqual(
+      await run(
+        "Array.from(document.querySelectorAll('.choose-games > button > span'),b=>b.textContent)",
+      ),
+      ["魔强统一战", "其它"],
     );
-    assert.deepEqual(editions, ["传统版", "现代版"]);
+    assert.equal(
+      await run("document.querySelectorAll('.choose-games button').length"),
+      2,
+    );
+    assert.equal(
+      await run(
+        "document.querySelectorAll('.choose-games > button .cover').length",
+      ),
+      2,
+    );
+    assert.equal(
+      await run(
+        "/传统版|现代版/.test(document.querySelector('.choose-games').innerText)",
+      ),
+      false,
+    );
     const click = async (selector) => {
       const point = await run(
         "(()=>{const b=document.querySelector(" +
@@ -268,19 +286,39 @@ try {
     );
     await screenshot("create-" + width);
     const n = await run("probe.state.submissions.length");
-    await click('[data-game-edition="modern"]');
+    await click(".choose-games > button:first-child");
     await wait("probe.state.submissions.length>" + n);
-    const created = await run("probe.state.submissions.at(-1)");
-    assert.equal(created.options.edition, "modern");
-    assert.equal(created.capacity, 4);
+    assert.equal(await run("probe.state.submissions.length"), n + 1);
+    assert.deepEqual(await run("probe.state.submissions.at(-1)"), {
+      kind: "yuyuhakusho",
+      capacity: 4,
+      options: {},
+    });
     await run(
-      "probe.clear();probe.create();document.querySelector('[data-game-edition=classic]').click()",
-    );
-    assert.deepEqual((await run("probe.state.submissions.at(-1)")).options, {});
-    await run(
-      "probe.clear();probe.create();document.querySelector('.choose-games > button').click()",
+      "probe.clear();probe.create();document.querySelector('.choose-games > button:last-child').click()",
     );
     assert.equal((await run("probe.state.submissions.at(-1)")).kind, "other");
+    await run("probe.clear();probe.prepare(false,true)");
+    assert.equal(
+      await run("document.querySelector('[aria-label=游戏版本]').value"),
+      "classic",
+    );
+    assert.equal(
+      await run("!!document.querySelector('[aria-label=电脑水平]')"),
+      false,
+    );
+    const switchVersion = async (edition) => {
+      await run(
+        "(()=>{const field=document.querySelector('[aria-label=游戏版本]');field.value=" +
+          JSON.stringify(edition) +
+          ";field.dispatchEvent(new Event('change',{bubbles:true}))})()",
+      );
+      assert.deepEqual(await run("probe.state.submissions.at(-1)"), {
+        type: "edition",
+        edition,
+      });
+    };
+    await switchVersion("modern");
     await run("probe.prepare(true,true)");
     assert.equal(
       await run("document.querySelector('[aria-label=游戏版本]').value"),
@@ -300,6 +338,7 @@ try {
       12,
     );
     await screenshot("roster-" + width);
+    await switchVersion("classic");
     await run("probe.clear();probe.prepare(false,false)");
     assert.equal(
       await run("document.querySelector('[aria-label=游戏版本]').disabled"),
@@ -376,6 +415,36 @@ try {
     "pixel",
   );
   const replay = await run("probe.verify()");
+  await run("probe.clear()");
+  const detail = [];
+  for (const [width, height, dpr] of [
+    [720, 504, 1],
+    [960, 672, 2],
+    [1920, 1080, 1],
+    [720, 504, 1],
+  ]) {
+    await changeSize(width, height, false, dpr);
+    const info = await run("probe.measure()");
+    detail.push(info);
+    await screenshot("quality-" + width + "-" + dpr);
+  }
+  await run("probe.clearMeasure()");
+  await writeFile(
+    path.join(out, "quality.json"),
+    JSON.stringify(detail, null, 2),
+  );
+  assert.equal(new Set(detail.map((x) => x.frame)).size, 1);
+  for (const info of detail) {
+    const pixels =
+      Math.min(info.screenWidth, (info.screenHeight * 10) / 7) * info.dpr;
+    assert.ok(
+      info.width >= Math.max(1280, Math.min(2560, Math.round(pixels))),
+      JSON.stringify(info),
+    );
+    assert.equal(info.width * 7, info.height * 10);
+  }
+  await changeSize(1024, 720, false);
+
   await run("probe.clear();probe.open(true)");
   await wait("probe.state.loaded");
   await run("probe.start()");
@@ -439,6 +508,7 @@ try {
   assert.deepEqual(await run("probe.state.errors"), []);
   assert.deepEqual(errors, []);
   const result = {
+    detail,
     screens: sizes,
     masks,
     windows: count,

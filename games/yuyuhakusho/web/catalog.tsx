@@ -5,10 +5,6 @@ export default {
   name: "魔强统一战",
   description: "浦饭幽助与伙伴的灵界格斗，支持二至四人混战、二对二和一对三。",
   category: "realtime",
-  creationVariants: [
-    { id: "classic", label: "传统版", options: {} },
-    { id: "modern", label: "现代版", options: { edition: "modern" } },
-  ],
   minPlayers: 2,
   maxPlayers: 4,
   playerCounts: [2, 3, 4],
