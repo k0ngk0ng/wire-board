@@ -1,0 +1,95 @@
+import {bountyFeedback}from "./combat-feedback.mjs";
+import {fixed}from "./navigation.mjs";
+import {ticks}from "./simulation-units.mjs";
+
+function heroOwner(match,unit){
+ if(!unit)return null;
+ const owner=unit.kind==="hero"?unit:match.units.get(unit.ownerHeroId??unit.owner)??match.hero(unit.ownerActor);
+ return owner?.kind==="hero"&&owner.team===unit.team&&match.hero(owner.actor)===owner?owner:null;
+}
+
+function contributors(match,team,victim){
+ const rule=match.data.topPanel.assists,history=match.recentHeroDamage;
+ const latest=new Map();
+ for(let i=history.length-1;i>=0&&i>=history.length-rule.maxEntries;i--){
+  const record=history[i],actor=record[1];
+  if((match.frame-record[0])*50>=rule.durationMs)break;
+  if(record[2]!==victim.actor||actor<0||latest.has(actor)||match.teamOf(actor)!==team)continue;
+  latest.set(actor,record);
+ }
+ const players=match.players.filter(player=>player&&player.team===team&&latest.has(player.actor));
+ return {players,latest};
+}
+
+function pay(match,source,victim,actor,amount,reason){
+ match.creditPlayerGold(actor,amount);
+ const player=match.hero(actor);
+ if(!player)return;
+ const feedback=bountyFeedback(match,source,victim,player,amount);
+ if(!feedback)return;
+ const {kind,...event}=feedback;
+ if(reason!=="heroKill"){
+  Object.assign(event,{target:player.id,textTarget:player.id,x:player.x/fixed,y:player.y/fixed,origin:"recipient-captured"});
+  event.effect.attachment="overhead";
+  if(player.hp<=50)event.effect.model="";
+ }
+ match.emit(kind,{...event,reason});
+}
+
+function share(match,source,victim,actors,amount,reason){
+ if(!actors.length)return;
+ const gold=Math.floor(amount/actors.length);
+ for(const actor of actors)pay(match,source,victim,actor,gold,reason);
+}
+
+function addKill(match,hero){
+ const state=hero.skillState;
+ hero.kills++;
+ state.streak=(state.streak??0)+1;
+ state.bestStreak=Math.max(state.bestStreak??0,state.streak);
+ state.multiKill=state.multiKillUntil>match.frame?state.multiKill+1:1;
+ state.multiKillUntil=match.frame+ticks(18000);
+ if(state.multiKill===2)state.doubleKills=(state.doubleKills??0)+1;
+ if(state.multiKill>=3)state.multiKills=(state.multiKills??0)+1;
+}
+
+export function settleHeroBounty(match,credited,victim,rawKiller=credited){
+ const team=credited?.team;
+ if(team!==0&&team!==1)return credited;
+ let killer=heroOwner(match,credited);
+ if(team===victim.team){
+  if(killer?.skillState.multiKillUntil>match.frame)killer.skillState.multiKillUntil=match.frame+ticks(18000);
+  return credited;
+ }
+ const {players,latest}=contributors(match,team,victim);
+ if(!killer&&rawKiller&&players.length===1)killer=players[0];
+ const final=killer??credited;
+ const source=rawKiller?.team===team?rawKiller:final;
+ const streak=victim.skillState.streak??0;
+ const amount=200+9*victim.level+60*Math.max(0,Math.min(8,streak-2));
+ match.factionKills[team]++;
+ if(killer){
+  addKill(match,killer);
+  pay(match,source,victim,killer.actor,amount,"heroKill");
+ }else{
+  match.factionGold[team]+=amount;
+  const actors=players.length?players.map(player=>player.actor):match.playerTeams.flatMap((side,actor)=>side===team?[actor]:[]);
+  share(match,source,victim,actors,amount,"armyShare");
+ }
+ for(const player of players){
+  if(player===killer)continue;
+  player.assists++;
+  latest.get(player.actor)[1]=-1;
+  match.emit("assist",{source:player.id,target:victim.id,killer:final.id});
+ }
+ victim.skillState.streak=0;
+ if(!match.firstBloodClaimed&&rawKiller?.team===team){
+  const owner=heroOwner(match,rawKiller);
+  const actors=owner?[owner.actor]:contributors(match,team,victim).players.map(player=>player.actor);
+  if(actors.length){
+   match.firstBloodClaimed=true;
+   share(match,rawKiller,victim,actors,150,"firstBlood");
+  }
+ }
+ return final;
+}

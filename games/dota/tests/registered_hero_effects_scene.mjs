@@ -226,6 +226,28 @@ function stockDust(slot){
 window.registeredEffects={reset,arrange,state,aim,awaitEvent,measure,measureCurrent,motion,replay,trace,fixtureDrop,dropPoint:id=>clickable(field.ground.get(id)),step:count=>{for(let n=0;n<count;n++)advance();return stream.state.frame;},roar:()=>getNativeRoar(stream.state,stream.state.hero(0))?.buff};
 window.specialOrders={
   stockDust,
+  inventorySync(phase){
+    const match=stream.state,hero=match.hero(0);
+    const now=(match.frame-match.started)*50;
+    if(phase==="start"){
+      hero.inventory.fill(null);
+      hero.inventory[0]=match.itemRules.newEntry("I05G",now);
+      hero.itemCooldowns={};
+    }else if(phase==="confirm")hero.inventory[0].acquiredAtMs+=50;
+    else if(phase==="adjacent")hero.inventory[1]=match.itemRules.newEntry("I05I",now);
+    else if(phase==="replace")hero.inventory[0]=match.itemRules.newEntry("I04H",now);
+    else if(phase==="empty")hero.inventory[0]=null;
+    else throw Error("Invalid inventory correction");
+    match.syncInventory(hero);
+    sync();
+    const current=document.querySelector('[data-item="0"]');
+    if(phase==="start"){
+      this.pressed=current;
+      const r=current.getBoundingClientRect();
+      return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)];
+    }
+    return {retained:this.pressed===current,first:hero.inventory[0]?.id,other:hero.inventory[1]?.id,charges:hero.inventory[0]?.charges};
+  },
   host(){
     const match=stream.state,hero=match.hero(0);
     const creep=[...match.units.values()].find(unit=>unit.kind==="creep"&&unit.team===hero.team&&unit.role==="melee");

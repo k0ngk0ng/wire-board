@@ -14,7 +14,7 @@ await writeFile(new URL("match.json",output),JSON.stringify(report));
 try{
  assert(heroes.includes("bountyHunter"),"Register the complete Bounty Hunter kit before actual-match cases");
  const {bountyHunterKit:kit}=await import("../shared/hero-kits/bounty-hunter.mjs");
- const data=JSON.parse(await readFile(process.argv[2]?pathToFileURL(process.argv[2]):new URL("validation/bounty-hunter/candidate/combat.json",base)));
+ const data=JSON.parse(await readFile(process.argv[2]?pathToFileURL(process.argv[2]):new URL("assets/combat.json",base)));
  const manifest=JSON.parse(await readFile(new URL("assets/manifest.json",base))),grid=new Uint8Array(await readFile(new URL("assets/"+manifest.assets["dota-pathing.bin"].file,base)));
  assert(data.heroes.bountyHunter,"Build the authenticated Bounty Hunter source candidate");
  function fixture(skills=[1,1,1,1],mode="duel"){
@@ -43,7 +43,7 @@ try{
  }
  report.cases.push("four-rank-real-fade-owned-invisibility-attack-break-physical-backstab-and-checkpoint");
  {
-  const {match,hero,target}=fixture([0,0,4,1]);cast(match,hero,3,target);cast(match,hero,2);match.advance(5);target.hp=armorDamage(match.stats(hero).max*100,match.stats(target).armor100)+1;const gold=hero.gold,frame=match.frame,previous=match.eventId;send(match,"attack",{target:target.id});for(let n=0;n<30&&target.hp>0;n++)match.advance();match.clearOrder(hero);assert.equal(target.hp,0);assert.equal(target.deaths,1);assert.equal(hero.kills,1);assert.equal(match.events.filter(value=>value.n>previous&&value.kind==="death"&&value.target===target.id).length,1);assert.equal(match.events.filter(value=>value.n>previous&&value.kind==="bountyGold"&&value.target===hero.id).reduce((sum,value)=>sum+value.amount,0),200);const period=ticks(data.rules.passiveGold.periodMs),passive=(Math.floor((match.frame-match.started)/period)-Math.floor((frame-match.started)/period))*data.rules.passiveGold.normal;assert.equal(hero.gold-gold,200+target.level*9+200+passive);replayFrames(match,12);
+  const {match,hero,target}=fixture([0,0,4,1]);cast(match,hero,3,target);cast(match,hero,2);match.advance(5);target.hp=armorDamage(match.stats(hero).max*100,match.stats(target).armor100)+1;const gold=hero.gold,frame=match.frame,previous=match.eventId;send(match,"attack",{target:target.id});for(let n=0;n<30&&target.hp>0;n++)match.advance();match.clearOrder(hero);assert.equal(target.hp,0);assert.equal(target.deaths,1);assert.equal(hero.kills,1);assert.equal(match.events.filter(value=>value.n>previous&&value.kind==="death"&&value.target===target.id).length,1);assert.equal(match.events.filter(value=>value.n>previous&&value.kind==="bountyGold"&&value.target===hero.id&&value.skill===3).reduce((sum,value)=>sum+value.amount,0),200);assert.equal(match.events.filter(value=>value.n>previous&&value.kind==="bountyGold"&&value.target===hero.id&&value.reason==="firstBlood").reduce((sum,value)=>sum+value.gold,0),150);const period=ticks(data.rules.passiveGold.periodMs),passive=(Math.floor((match.frame-match.started)/period)-Math.floor((frame-match.started)/period))*data.rules.passiveGold.normal;assert.equal(hero.gold-gold,200+target.level*9+200+150+passive);replayFrames(match,12);
   report.cases.push("actual-nested-wind-walk-kill-one-death-one-normal-bounty-one-track-bounty-and-replay");
  }
  for(let rank=1;rank<=3;rank++){

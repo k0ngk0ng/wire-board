@@ -24,7 +24,7 @@ class PanelBrowser(HeroBrowser):
         super().__init__('unit-panel', 'sven', 'H001', '')
         self.out = OUT / 'browser' / label
         self.out.mkdir(exist_ok=True, parents=True)
-        self.runtime = Path(tempfile.mkdtemp(dir=self.out, prefix='session-'))
+        self.runtime = Path(tempfile.mkdtemp(dir=self.out, prefix='p'))
 
     def start(self):
         for name in ['profile', 'tmp', 'config', 'cache', 'home', 's']:
@@ -64,7 +64,7 @@ class PanelBrowser(HeroBrowser):
             self.row['comparisons'][label] = comparison
             for kind, entry in comparison['zones'].items():
                 rect = sample['quick'] if kind == 'hero' else self.icon(sample, kind).get('rect')
-                original = entry['logical'] if kind == 'hero' else [814.875, 1064.875, 64, 64] if kind == 'primary' else [626.75, 1098.875 if kind == 'armor' and label in ('tower','sven') else 1036.375, 64, 64]
+                original = entry['logical'] if kind in ('hero', 'faction-gold') else [814.875, 1064.875, 64, 64] if kind == 'primary' else [626.75, 1098.875 if kind == 'armor' and label in ('tower','sven') else 1036.375, 64, 64]
                 self.check(self.aligned(rect, original, 6 if kind == 'hero' else 2), label + '-' + kind + '-anchor')
                 self.check(entry['correlation'] >= 4000, label + '-' + kind + '-screen-pixels')
         self.save()
@@ -360,6 +360,66 @@ class PanelBrowser(HeroBrowser):
         self.check(trace['pointers'] and all(event['trusted'] and event['kind'] == ('touch' if self.mobile else 'mouse') for event in trace['pointers']), key + '-trusted')
         self.check(not trace['errors'] and not trace['lateAssetRequests'], key + '-assets')
 
+    def faction_panel(self, label, data, amount):
+        field = 'faction-gold'
+        if amount is None:
+            self.check(field not in data['fields'] and not self.icon(data, field), label + '-private')
+            self.check(all(team not in data['details'] for team in self.combat['topPanel']['board']['teams']), label + '-team-hidden')
+            return
+        self.art(label, data, field, self.combat['topPanel']['icons'][0]['path'])
+        self.check(self.aligned(self.icon(data, field).get('rect'), [806.875, 1052.375, 28, 28], 1), label + '-coin')
+        self.check(data['faction'] == [amount, 0] and self.text(data, field) == str(amount), label + '-balance')
+        self.check(self.combat['topPanel']['board']['teams'][0] in data['details'], label + '-army')
+
+    def faction(self):
+        for key in ['tower', 'barracks']:
+            self.faction_panel(key, self.row['states'][key], 0)
+        for key in ['tavern', 'sven', 'maiden', 'sniper', 'hidden', 'fog']:
+            self.faction_panel(key, self.row['states'][key], None)
+        attacker = self.probe('panelFaction', 'army')
+        self.tap(attacker['point'])
+        before = self.sample('army-before')
+        self.faction_panel('army-before', before, 0)
+        army = self.probe('settleFaction', 'army')
+        self.row['lastHits'] = {'army': army}
+        earned = self.sample('army-earned')
+        self.check(army['impact'] and army.get('death', {}).get('source') == attacker['id'] and army['death']['target'] == army['target'], 'army-kill')
+        self.check(before['selected'] == earned['selected'] and earned['selected']['battleId'] == attacker['id'], 'army-live-selection')
+        amount = (earned['faction'] or [0])[0]
+        self.check(38 <= amount <= 48, 'army-melee-bounty')
+        self.faction_panel('army-earned', earned, amount)
+        self.click_target('tower')
+        self.faction_panel('army-tower', self.sample('army-tower'), amount)
+        enemy = self.probe('panelFaction', 'enemy')
+        self.tap(enemy['point'])
+        rival = self.sample('opponent-creep')
+        self.check(rival['selected'] and rival['selected']['battleId'] == enemy['id'], 'opponent-selected')
+        self.faction_panel('opponent-creep', rival, None)
+        absence = self.probe('panelFaction', 'hide')
+        hidden = self.sample('opponent-hidden')
+        self.check(not absence['rendered'] and not absence['visible'] and not hidden['selected'], 'opponent-hidden-cleared')
+        self.faction_panel('opponent-hidden', hidden, None)
+        self.click_target('focus')
+        target = self.probe('panelFaction', 'hero')
+        player = self.sample('player-before', False)
+        self.faction_panel('player-before', player, None)
+        self.command('attack', 'a')
+        self.tap(target['point'])
+        hero = self.probe('settleFaction', 'hero')
+        self.row['lastHits']['hero'] = hero
+        after = self.sample('player-earned')
+        self.check(after['last']['type'] == 'attack' and after['last']['target'] == target['id'] and hero.get('death', {}).get('source') == player['owner']['id'], 'player-kill')
+        self.check(after['faction'] == earned['faction'] and after['lastHits'] == player['lastHits'] + 1, 'separate-wallet')
+        for label, start, end, step, minimum, maximum in [('army',before,earned,army,0,0),('player',player,after,hero,38,48)]:
+            pay = self.combat['rules']['passiveGold']
+            ticks = pay['periodMs'] // 50
+            wages = ((end['frame']-step['started'])//ticks - (start['frame']-step['started'])//ticks) * pay['normal']
+            self.check(minimum <= end['playerGold'] - start['playerGold'] - wages <= maximum, label + '-wallet')
+        self.faction_panel('player-earned', after, None)
+        self.tap(self.probe('panelFaction', 'reselect')['point'])
+        self.faction_panel('army-return', self.sample('army-return'), amount)
+        self.trace('faction')
+
     def run(self):
         self.original()
         for device, width, height, mobile in [('pc', 1280, 960, False), ('phone', 844, 390, True), ('pad', 768, 1024, True)]:
@@ -395,19 +455,20 @@ class PanelBrowser(HeroBrowser):
             self.button('pick-crystalMaiden')
             self.hero('maiden', self.sample('maiden'), 'crystalMaiden')
             self.trace('maiden')
+            self.faction()
         self.report['passed'] = not self.report['failures']
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--label', choices=['red', 'check', 'inventory-red', 'final'], default='final')
+    parser.add_argument('--label', choices=['red', 'check', 'inventory-red', 'final', 'faction-red', 'faction'], default='final')
     page = PanelBrowser(parser.parse_args().label)
     try:
         page.start()
         page.run()
     except Exception:
         page.report['error'] = traceback.format_exc()
-        if page.session:
+        if page.session and page.report.get('cases'):
             page.browser('screenshot', page.out / 'failure.png')
     finally:
         page.stop()

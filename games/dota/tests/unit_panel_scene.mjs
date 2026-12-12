@@ -63,7 +63,7 @@ async function panelState(){
     const expected=match.data.itemCatalog[entry?.id]?.icon;
     return {slot:node.dataset.item,rect:panelRect(node),label:node.getAttribute("aria-label"),disabled:node.disabled,filter:getComputedStyle(node).filter,mask:node.hasAttribute("data-cooldown-slot"),charges:node.querySelector(".dota-command-count")?.textContent??null,pixels:panelPixels(node.querySelector("canvas"),expected)};
   });
-  return {bag,commandTip:panelRect(document.querySelector(".dota-command-tip")),intent:info.targeting.intent,frame:match.frame,unit:unit(selected),owner:unit(hero),selected:info.selection,layout:info.layout.display,quick:panelRect(quick),focus:panelFocus,
+  return {bag,faction:match.factionGold??null,playerGold:hero?.gold,lastHits:hero?.lastHits,commandTip:panelRect(document.querySelector(".dota-command-tip")),intent:info.targeting.intent,frame:match.frame,unit:unit(selected),owner:unit(hero),selected:info.selection,layout:info.layout.display,quick:panelRect(quick),focus:panelFocus,
     fields,icons,name:text(".dota-unit-name"),nameRect:panelRect(document.querySelector(".dota-unit-name")),details:text(".dota-unit-details"),
     health:text(".dota-health"),mana:text(".dota-mana"),commands:[...document.querySelectorAll("[data-command]")].map(v=>v.dataset.command),
     tip:panelRect(document.querySelector(".dota-unit-tip"))?text(".dota-unit-tip"):null,ops:operations.length,last:operations.at(-1)};
@@ -172,8 +172,8 @@ async function panelCompare(reference,observed,display){
   const zones={
     sven:{attack:[377,401,32,21],armor:[377,425,32,21],primary:[489,412,32,21],hero:[5,20,45,29]},
     tavern:{armor:[377,401,32,21]},
-    tower:{attack:[754,934,64,48],armor:[754,990,64,48]},
-    barracks:{armor:[754,934,64,48]},
+    tower:{attack:[754,934,64,48],armor:[754,990,64,48],"faction-gold":[968.25,947.1375,33.6,25.2]},
+    barracks:{armor:[754,934,64,48],"faction-gold":[968.25,947.1375,33.6,25.2]},
   };
   function sample(image,rect){
     const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
@@ -203,3 +203,55 @@ async function panelCompare(reference,observed,display){
   return {size:[native.width,native.height],zones:results};
 }
 Object.assign(window.registeredEffects,{panelTarget,panelEvent,panelCompare,panelTip});
+let factionAttacker,factionVictim,factionEnemy;
+async function panelFaction(kind){
+  const match=stream.state,hero=match.hero(0);
+  const creep=(team,role)=>[...match.units.values()].find(u=>u.team===team&&u.kind==="creep"&&u.role===role&&u.hp>0);
+  if(kind==="army"){
+    factionAttacker=creep(0,"melee");
+    factionVictim=creep(1,"melee");
+    factionEnemy=creep(1,"ranged");
+    panelPosition(hero,-860,960);
+    panelPosition(match.hero(1),-230,960);
+    panelPosition(factionAttacker,-640,960);
+    panelPosition(factionVictim,-536,960);
+    panelPosition(factionEnemy,-360,960);
+    factionVictim.hp=100;
+  }else if(kind==="enemy"){
+    panelPosition(factionAttacker,-640,960);
+    panelPosition(factionEnemy,-390,960);
+  }else if(kind==="hero"){
+    panelPosition(factionAttacker,-760,1080);
+    panelPosition(hero,-640,960);
+    panelPosition(factionEnemy,-425,960);
+    factionEnemy.invisible=false;
+    factionVictim=creep(1,"melee");
+    panelPosition(factionVictim,-500,960);
+    factionVictim.hp=100;
+    hero.nextAttack=0;
+  }else if(kind==="hide"){
+    factionEnemy.invisible=true;
+  }
+  panelRefresh();
+  center(-560,960);
+  await panelPaint();
+  const target=kind==="hero"?factionVictim:kind==="enemy"?factionEnemy:factionAttacker;
+  return {id:target.id,point:clickable(field.dynamic.get(target.id)),visible:match.visibleTo(0,factionEnemy),rendered:field.dynamic.has(factionEnemy.id)};
+}
+async function settleFaction(kind){
+  const match=stream.state,source=kind==="army"?factionAttacker:match.hero(0);
+  if(kind==="army"){
+    source.nextAttack=0;
+    match.forceAttack(source,factionVictim);
+  }
+  const start=match.frame,impact=[];
+  while(factionVictim.hp>0&&match.frame-start<80){
+    stream.step();
+    if(source.windup)impact.push([match.frame,source.windup.target,source.windup.at]);
+  }
+  sync();
+  await panelPaint();
+  const death=match.events.findLast(event=>event.kind==="death"&&event.target===factionVictim.id);
+  return {source:source.id,target:factionVictim.id,start,end:match.frame,impact,death,started:match.started};
+}
+Object.assign(window.registeredEffects,{panelFaction,settleFaction});

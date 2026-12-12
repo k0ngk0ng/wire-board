@@ -261,7 +261,8 @@ try{
   match.damage(target,victim,victim.hp,"pure");
   assert(victims.every(unit=>unit.hp===0));
   assert.equal(target.kills-kills,killed==="aegis"?0:1);
-  assert.equal(target.gold-gold,killed==="aegis"?0:200+hero.level*9);
+  assert.equal(target.gold-gold,killed==="aegis"?0:200+hero.level*9+150);
+  assert.equal(match.firstBloodClaimed,killed!=="aegis");
   assert.equal(hero.deaths,killed==="aegis"?0:1);
   const at=match.frame;
   replay(match,3);

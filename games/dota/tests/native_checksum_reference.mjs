@@ -19,6 +19,7 @@ export class NativeChecksumReference {
       );
     includeState(this.playerTeams);
     includeState(this.options);includeState(this.draft);include(this.roomSeed);includeState(this.recentHeroDamage);
+    includeState(this.factionGold);includeState(this.factionKills);includeState(this.firstBloodClaimed);includeState(this.bountyState);
     includeState(this.destructibles.checkpoint());
     includeState(this.globalEntryRegistered);
     if(this.solarClock)includeState(this.solarClock);

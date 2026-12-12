@@ -228,7 +228,21 @@ try:
     frame_click('[data-command="buy-I05I"]')
     game_wait('w.dota.inspect().match.hero.inventory.some(e=>e?.id==="I05I")')
     browser('press', 'F1')
+    game('''(()=>{
+      let start;
+      w.inventoryPress=[];
+      for(const type of ["pointerdown","pointerup","click"])w.addEventListener(type,event=>{
+        const item=event.target.closest?.("[data-item]");
+        if(item?.dataset.item!=="0")return;
+        if(type==="pointerdown")start=item;
+        w.inventoryPress.push({type,same:start===item,trusted:event.isTrusted,slot:item.dataset.item,frame:w.dota.inspect().network.frame});
+      },true);
+      return true;
+    })()''')
     frame_click('[data-item="0"]')
+    report['inventoryPress'] = game('w.inventoryPress')
+    assert [e['type'] for e in report['inventoryPress']] == ['pointerdown','pointerup','click']
+    assert all(e['same'] and e['trusted'] and e['slot'] == '0' for e in report['inventoryPress'])
     game_wait('w.dota.inspect().targeting.intent==="item"')
     report['wardTarget'] = game('(()=>{const s=w.dota.inspect(),h=s.hero;for(const [dx,dy]of [[240,0],[0,240],[-240,0],[0,-240],[200,200],[200,-200],[-200,200],[-200,-200],[360,0],[0,360],[-360,0],[0,-360]]){const x=h.x+dx,y=h.y+dy,p=w.dota.inspectTerrain(x,y).screen;if(p[0]<20||p[0]>w.innerWidth-20||p[1]<20||p[1]>w.innerHeight*.7)continue;if(s.visibleObjects.some(o=>Math.hypot(o.screen[0]-p[0],o.screen[1]-p[1])<90))continue;return {x,y,screen:p}}throw Error("No clear ground near hero for Observer Ward")})()')
     point_click(report['wardTarget']['screen'])
@@ -266,6 +280,42 @@ try:
     report['edgePan'] = []
     for force in [False, True]:
         report['edgePan'].append(fullscreen_pan(force))
+    if os.environ.get('DOTA_FACTION_REWARDS') == '1':
+        def wallets():
+            return ev('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>({frame:d.state.frame,army:d.state.factionGold,hero:d.state.units.find(u=>u.id===d.actor+1).gold,seed:d.state.bountyState,sequence:d.state.sequences[d.actor]}))')
+
+        def tower_panel():
+            return game('''(()=>{
+              const s=w.dota.inspect(),n=s.network;
+              return {army:Number(w.document.querySelector("[data-unit-field=faction-gold]")?.innerText),hero:Number(w.document.querySelector("[data-resource=gold]").innerText),
+                id:s.selection?.id,seq:s.input.sequence,checkpoints:n.checkpoints,frame:n.frame,confirmed:n.confirmedFrame,recoveries:n.recoveries,max:n.maxPayloadBytes,errors:s.errors,late:s.lateAssetRequests};
+            })()''')
+
+        audit = report['faction'] = {'initial': wallets()}
+        point_click(game('(()=>{const o=w.dota.inspect().visibleObjects.find(o=>o.id==="I70"),r=w.document.querySelector(".dota-minimap").getBoundingClientRect();return [r.x+(o.x+8192)*r.width/16384,r.y+(8192-o.y)*r.height/16384]})()'))
+        point_click(game('w.dota.inspect().visibleObjects.find(o=>o.id==="I70").selectionScreen'))
+        game_wait('w.dota.inspect().selection?.id==="I70"&&!!w.document.querySelector("[data-unit-field=faction-gold]")')
+        audit['before'] = tower_panel()
+        assert audit['before']['army'] == audit['initial']['army'][0] == 0
+        deadline = time.monotonic() + 185
+        while True:
+            if time.monotonic() > deadline:
+                raise TimeoutError('No allied last hit in the actual platform lane')
+            if game('Number(w.document.querySelector("[data-unit-field=faction-gold]")?.innerText)>0'):
+                break
+            time.sleep(1)
+        audit['lower'] = wallets()
+        game_wait('w.dota.inspect().network.frame>=' + str(audit['lower']['frame']))
+        audit['after'] = observed = tower_panel()
+        browser('screenshot', out / 'army-gold.png')
+        api_wait('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>d.state.frame>=' + str(observed['frame']) + ')')
+        audit['upper'] = wallets()
+        assert audit['lower']['frame'] <= observed['frame'] <= audit['upper']['frame']
+        assert audit['lower']['army'][0] <= observed['army'] <= audit['upper']['army'][0]
+        assert observed['id'] == 'I70' and 0 < observed['army'] < observed['hero']
+        assert observed['seq'] == audit['before']['seq'] and audit['initial']['sequence'] == audit['upper']['sequence']
+        assert audit['initial']['seed'] != audit['upper']['seed']
+        assert not observed['recoveries'] and not observed['errors'] and not observed['late'] and observed['max'] <= 20
     report['browserErrors'] = json.loads(browser('errors', '--json'))['data']['errors']
     assert not report['browserErrors'], report['browserErrors']
     report['policy'] = ev('window.dotaBrowserPolicy')

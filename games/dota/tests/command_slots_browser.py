@@ -87,8 +87,30 @@ def inactive(keys):
     assert before == trace['operations'] and trace['targeting']['intent'] is None, trace
 
 
+def confirm_item_click():
+    results = case['held'] = {}
+    for change in ['replace', 'empty', 'confirm', 'adjacent']:
+        point = evaluate('window.specialOrders.inventorySync("start")')
+        before = action('trace')
+        browser('mouse', 'move', *point)
+        browser('mouse', 'down', 'left')
+        observed = evaluate('window.specialOrders.inventorySync(' + json.dumps(change) + ')')
+        browser('mouse', 'up', 'left')
+        after = action('trace')
+        results[change] = {**observed, 'intent': after['targeting']['intent'], 'operations': len(after['operations']) - len(before['operations'])}
+        press('Escape')
+    for change, row in results.items():
+        assert row['operations'] == 0, results
+        if change in ('confirm', 'adjacent'):
+            assert row['retained'] and row['intent'] == 'item' and row['charges'] == 2 and row['first'] == 'I05G', results
+        else:
+            assert not row['retained'] and row['intent'] is None, results
+    assert results['adjacent']['other'] == 'I05I'
+
+
 def inventory():
     setup('sven', '')
+    confirm_item_click()
     codes = 'jklbnv'
     case['items'] = []
     for custom in (False, True):

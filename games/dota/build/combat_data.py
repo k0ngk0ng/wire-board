@@ -855,6 +855,10 @@ class CombatData:
         data['commandTips'] = build_command_tips(self, data)
         data['tooltipFrame'] = build_tooltip_frame(self, data)
         data['unitBuffs'] = build_unit_buffs(self, data)
+        from bounty_table import build_bounty_table
+        from faction_rewards import build_faction_rewards
+        data['bountyTable'] = build_bounty_table(self)
+        data['factionRewards'] = build_faction_rewards(self, data)
         data['resources'] = sorted(self.resources)
         data['source']['members'] = dict(sorted(self.members.items()))
         return data

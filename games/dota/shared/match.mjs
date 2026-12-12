@@ -35,7 +35,10 @@ import {dispatchOrder,advanceOrderQueue,clearQueuedOrders,validQueueFlag}from ".
 import {captureUnitDeathAppearance,markUnitDeath,updateUnitDeathVisuals,removeDeadUnits}from "./unit-deaths.mjs";
 import {nativeDamageContext,weaponDamageOptions}from "./native-damage.mjs";
 import {alliedAttackAllowed}from "./allied-targeting.mjs";
-import {bountyFeedback,denyFeedback,denyExperience}from "./combat-feedback.mjs";
+import {settleHeroBounty}from "./hero-bounty.mjs";
+import {newBountyState}from "./bounty-dice.mjs";
+import {payPlayer,payTeam,payStructureAward,nativeBounty,settleBounty,settleUnitBounty}from "./faction-rewards.mjs";
+import {denyFeedback,denyExperience}from "./combat-feedback.mjs";
 import {rollBlind,updateBlinds}from "./blind.mjs";
 import {beginSpellCast,endSpellCast,beginChannel,endChannel,updateChannels}from "./channeling.mjs";
 import {spawnSummoned,commandOwnedUnit,controlledUnit,ownedUnitCommands,weaponSplash}from "./summoned-units.mjs";
@@ -69,7 +72,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-53";
+export const ruleVersion = "6.83d-match-54";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -167,12 +170,16 @@ export class DotaMatch {
     this.sequences = this.playerTeams.map(()=>0);
     this.pending = [];
     this.itemRules=new ItemRules(this.data);
-    this.neutrals=new NeutralCamps(this.data,{random:(a,b)=>this.random(a,b)});
+    this.neutrals=new NeutralCamps(this.data,{random:(a,b)=>this.random(a,b),bounty:definition=>nativeBounty(this,definition)});
     this.drops=[];this.reveals=[];this.corpses=[];
     this.scriptUnitReferences=[];
     this.solarClock=null;
     this.nativeAudio=createNativeAudioState();
     this.seed = (this.roomSeed+this.round)>>>0;
+    this.bountyState=newBountyState(this.seed,this.data.bountyTable);
+    this.factionGold=[0,0];
+    this.factionKills=[0,0];
+    this.firstBloodClaimed=false;
     this.recentHeroDamage=[];
     this.units = new Map();
     this.structures = [];
@@ -224,6 +231,8 @@ export class DotaMatch {
   }
 
   teamOf(actor){return this.playerTeams[actor];}
+
+  creditPlayerGold(actor,amount){payPlayer(this,actor,amount);}
 
   emit(kind, fields = {}) {
     this.events.push({ n: ++this.eventId, frame: this.frame, kind, ...fields });
@@ -399,6 +408,11 @@ export class DotaMatch {
     this.units.set(unit.id, unit);
     this.updateVitals(unit);
     this.emit("pick", { source: unit.id });
+    const reliable=this.draft.opening?.reliableGold;
+    if(reliable?.[actor]){
+      creditBuybackGold(this,unit,reliable[actor]);
+      reliable[actor]=0;
+    }
     afterPick(this,actor);
     if (this.mode === "solo" && this.options.selection!=="ar" && !this.hero(1) && actor === 0)
       this.pick(1,setupModes.choices(this,1)[0]);
@@ -587,9 +601,10 @@ export class DotaMatch {
         this.neutrals.attach(record.token,unit.id);this.units.set(unit.id,unit);
       }
       if(e.type==="neutral-reward"){
-        const hero=this.units.get(e.killerId);
-        if(hero?.kind==="hero"){hero.gold+=e.gold;hero.lastHits++;this.giveExperience(hero,e.experience);}
-        if(e.teamGoldEach)for(const p of this.players)if(p&&p.team===e.team)p.gold+=e.teamGoldEach;
+        const source=this.units.get(e.killerId),victim=this.units.get(e.id);
+        if(source&&victim)settleBounty(this,source,victim,source,e.gold);
+        if(source?.kind==="hero")this.giveExperience(source,e.experience);
+        payTeam(this,e.team,e.teamGoldEach);
       }
       if(e.type==="item-drop")this.drops.push({id:this.nextId++,itemId:e.id,charges:e.charges,x:e.x,y:e.y});
       if(e.type==="aegis-expire")aegisExpiry.expire(this,e);
@@ -952,23 +967,6 @@ export class DotaMatch {
     if(this.recentHeroDamage.length>rule.maxEntries)this.recentHeroDamage.shift();
   }
 
-  grantAssists(killer,target){
-    const rule=this.data.topPanel?.assists;
-    if(!rule||killer.kind!=="hero"||killer.team===target.team)return;
-    const paid=new Set([killer.actor]);
-    for(let i=this.recentHeroDamage.length-1;i>=0;i--){
-      const record=this.recentHeroDamage[i],actor=record[1];
-      if((this.frame-record[0])*50>=rule.durationMs)break;
-      if(record[2]!==target.actor||actor<0||paid.has(actor)||this.teamOf(actor)!==killer.team)continue;
-      const player=this.hero(actor);
-      if(!player)continue;
-      player.assists=(player.assists??0)+1;
-      paid.add(actor);
-      record[1]=-1;
-      this.emit("assist",{source:player.id,target:target.id,killer:killer.id});
-    }
-  }
-
   damage(source, target, raw, type,options={}) {
     if(!Number.isSafeInteger(raw)||raw<0)throw Error("Raw damage must use nonnegative safe integer hundredths");
     const context=nativeDamageContext(this.blueprint(source),type,options);
@@ -1038,6 +1036,7 @@ export class DotaMatch {
     const creditHero=credited.kind==="hero"?credited.id:0;
     this.clearOrder(unit,"death");
     this.emit("death", { source: killer.id, target: unit.id,creditHero });
+    const event=this.events[this.events.length-1];
     dropRapiers(this,unit);
     itemEvent(this,"onDeath",killer,unit);
     broadcastHeroKits(this,"onUnitDeath",killer,unit,{creditHero,noRewards:false});
@@ -1076,7 +1075,8 @@ export class DotaMatch {
         this.syncInventory(unit);this.emit("reincarnate",{source:unit.id});return;
       }
       if(heroKit(unit.key)?.onDeath?.(this,killer,unit))return;
-      this.grantAssists(credited,unit);
+      const final=settleHeroBounty(this,credited,unit,killer);
+      if(final?.kind==="hero")event.creditHero=final.id;
       unit.deaths++;
       const respawnMs=buybackDeathDelayMs(this,unit)+this.data.rules.heroRespawn.secondsAtLevel[unit.level-1]*1000+(terms?.respawnPreScaleAddMs??0);
       unit.respawn=this.frame+ticks(Math.max(0,respawnMs-reductions.respawnReductionMs));
@@ -1091,26 +1091,9 @@ export class DotaMatch {
       if(unit.skillState?.slows)unit.skillState.slows=[];
     }
     const def = unit.kind === "hero" ? {} : this.blueprint(unit);
-    const reward =
-      def.bountyMin !== undefined
-        ? [def.bountyMin, def.bountyMax]
-        : [
-            unit.kind === "hero" ? 200 + unit.level * 9 : 150,
-            unit.kind === "hero" ? 200 + unit.level * 9 : 200,
-          ];
-    if (credited.kind === "hero"&&credited!==unit) {
-      if (ally) credited.denies++;
-      else {
-        const dice=def.bountyDice;
-        let settledGold=dice?dice.base:this.random(reward[0],reward[1]);
-        if(dice)for(let roll=0;roll<dice.count;roll++)settledGold+=this.random(1,dice.sides);
-        credited.gold+=settledGold;
-        if(unit.kind==="hero")creditBuybackGold(this,credited,settledGold);
-        const feedback=bountyFeedback(this,killer,unit,credited,settledGold);if(feedback){const {kind,...fields}=feedback;this.emit(kind,fields);}
-        if (unit.kind === "hero") credited.kills++;
-        if (unit.kind === "creep") credited.lastHits++;
-      }
-    }
+    if(ally&&credited.kind==="hero"&&credited!==unit)credited.denies++;
+    if(unit.kind!=="hero")settleUnitBounty(this,killer,unit,credited,def);
+    if(unit.kind==="structure")payStructureAward(this,unit,ally);
     if(ally&&credited!==unit){const feedback=denyFeedback(this,killer,unit);if(feedback){const {kind,...fields}=feedback;this.emit(kind,fields);}for(const reward of denyExperience(this,killer,unit)){const recipient=this.units.get(reward.target);if(recipient)this.giveExperience(recipient,reward.experience);}}
     if(unit.role==="baseBuilding"){
       if(!ally){
@@ -1121,11 +1104,6 @@ export class DotaMatch {
     }
     for (const hero of this.players) {
       if (!hero || hero.hp <= 0 || hero.team === unit.team) continue;
-      if (unit.kind === "structure"){
-        const amount=unit.role==="tower"?160:50;
-        hero.gold+=amount;
-        creditBuybackGold(this,hero,amount);
-      }
       if(ally)continue;
       if (distance(hero, unit) > 1300) continue;
       const gain =
@@ -1556,6 +1534,10 @@ export class DotaMatch {
       sequences: this.sequences,
       pending: this.pending,
       seed: this.seed,
+      bountyState:this.bountyState,
+      factionGold:this.factionGold,
+      factionKills:this.factionKills,
+      firstBloodClaimed:this.firstBloodClaimed,
       wave: this.wave,
       nextId: this.nextId,
       eventId: this.eventId,
@@ -1588,6 +1570,10 @@ export class DotaMatch {
     this.options=setupModes.normalize(state.options);
     this.roomSeed=state.roomSeed??683;
     this.recentHeroDamage=state.recentHeroDamage??[];
+    this.bountyState=state.bountyState??newBountyState((this.roomSeed+this.round)>>>0,this.data.bountyTable);
+    this.factionGold=state.factionGold??[0,0];
+    this.factionKills=state.factionKills??[0,0];
+    this.firstBloodClaimed=state.firstBloodClaimed??false;
     this.draft=state.draft??{round:state.round,slots:layout.map(()=>[])};
     this.buildings=setupModes.buildings(this,this.baseBuildings);
     this.globalEntryRegistered=state.globalEntryRegistered??true;
@@ -1636,6 +1622,7 @@ export class DotaMatch {
     const orderType = value => orderTypes.indexOf(value);
     includeState(this.playerTeams);
     includeState(this.options);includeState(this.draft);include(this.roomSeed);includeState(this.recentHeroDamage);
+    includeState(this.factionGold);includeState(this.factionKills);includeState(this.firstBloodClaimed);includeState(this.bountyState);
     includeState(this.destructibles.checkpoint());
     includeState(this.globalEntryRegistered);
     if(this.solarClock)includeState(this.solarClock);

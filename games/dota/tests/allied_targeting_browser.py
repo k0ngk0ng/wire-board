@@ -65,8 +65,10 @@ try:
     loaded_requests = ev('performance.getEntriesByType("resource").length')
     ev('window.heroEffectsTest.reset()')
     events = ev('window.heroEffectsTest.killEnemy()')
-    assert len(events) == 1, events
-    event = events[0]
+    assert len(events) == 2, events
+    event, report['firstBlood'] = events
+    assert event['reason'] == 'heroKill' and report['firstBlood']['reason'] == 'firstBlood'
+    assert report['firstBlood']['gold'] == 150 and report['firstBlood']['recipient'] == event['recipient']
     assert event['gold'] > 0 and event['text'] == '+' + str(event['gold'])
     assert event['effect']['model'] == model and event['effect']['sequence'] == 'stand'
     assert event['effect']['modelDurationMs'] == 1334 and event['audienceActor'] == 0

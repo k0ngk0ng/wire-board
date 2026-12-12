@@ -52,13 +52,16 @@ try:
     report['goldEvents'] = ev('window.heroEffectsTest.killEnemy()')
     report['gold'] = ev('window.heroEffectsTest.inspect()')
     report['trackGoldEvents'] = [event for event in report['goldEvents'] if event.get('skill') == 3]
-    report['nativeGoldEvents'] = [event for event in report['goldEvents'] if event.get('effect', {}).get('model') == data['combatFeedback']['bounty']['effect']['model'] and event.get('gold', 0) > 0]
-    assert len(report['goldEvents']) == 2 and len(report['trackGoldEvents']) == len(report['nativeGoldEvents']) == 1
+    report['nativeGoldEvents'] = [event for event in report['goldEvents'] if event.get('effect', {}).get('model') == data['combatFeedback']['bounty']['effect']['model'] and event.get('gold', 0) > 0 and event.get('reason') == 'heroKill']
+    first, = [row for row in report['goldEvents'] if row.get('reason') == 'firstBlood']
+    assert first['gold'] == 150 and first['recipient'] == report['gold']['hero']['id']
+    assert len(report['goldEvents']) == 3 and len(report['trackGoldEvents']) == len(report['nativeGoldEvents']) == 1
     track_gold, native_gold = report['trackGoldEvents'][0], report['nativeGoldEvents'][0]
     assert track_gold['amount'] == 200 and track_gold['text'] == '+200'
     assert native_gold['recipient'] == report['gold']['hero']['id'] and native_gold['target'] == report['gold']['target']['id']
     assert native_gold['text'] == '+' + str(native_gold['gold']) and native_gold['effect']['sequence'] == 'stand'
-    assert report['gold']['hero']['gold'] - gold_before == track_gold['amount'] + native_gold['gold']
+    assert report['gold']['hero']['gold'] - gold_before == track_gold['amount'] + native_gold['gold'] + first['gold']
+    assert any(text['text'] == '+150' and text['color'] == 'rgb(255, 220, 0)' for text in report['gold']['texts'])
     assert any(text['text'] == '+200' and text['color'] == 'rgb(255, 220, 0)' for text in report['gold']['texts'])
     assert any(text['text'] == native_gold['text'] and text['color'] == 'rgb(255, 220, 0)' for text in report['gold']['texts'])
     report['foreignGold'] = ev('window.heroEffectsTest.foreignGold()')

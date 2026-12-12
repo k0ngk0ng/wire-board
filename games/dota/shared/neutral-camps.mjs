@@ -15,6 +15,7 @@ export class NeutralCamps {
     this.data = data;
     this.camps = data.neutralCamps;
     this.randomSource = options.random ?? null;
+    this.bountySource=options.bounty??null;
     this.mapElapsedAtZeroMs = options.mapElapsedAtZeroMs ?? 0;
     if (!validTime(this.mapElapsedAtZeroMs)) throw new Error("invalid map time");
     this.state = {
@@ -242,6 +243,7 @@ export class NeutralCamps {
   }
 
   bounty(definition) {
+    if(this.bountySource)return this.bountySource(definition);
     const dice = definition.bountyDice;
     if (!dice) return this.random(definition.bountyMin, definition.bountyMax);
     let gold = dice.base;

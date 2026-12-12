@@ -428,41 +428,72 @@ export class DotaHUD {
       }
     }
     const carrying=controls.intent()?.type==="inventory";
-    const inventorySignature=showInventory?JSON.stringify([inventoryOwner.id,!!object?.shop,readOnly,actor<0,carrying,inventoryOwner.inventory,ownedAbilities.map(value=>value.itemSlot),bindings]):null;
-    if(inventorySignature!==this.inventorySignature){
-      this.inventorySignature=inventorySignature;
+    const inventoryMode=showInventory?JSON.stringify([match.round,inventoryOwner.id,!!object?.shop,readOnly,actor<0,carrying]):null;
+    if(inventoryMode!==this.inventoryMode){
+      this.inventoryMode=inventoryMode;
       this.bag.replaceChildren();
-      if(showInventory)for (const [slot,entry] of inventoryOwner.inventory.entries()) {
-        if(!entry&&(!carrying||readOnly))continue;
-        const button=document.createElement("button");
-        button.type="button";
-        button.dataset.item=String(slot);
-        button.style.gridArea=Math.floor(slot/2)+1+" / "+(slot%2+1);
+      this.slots=[];
+    }
+    if(showInventory){
+      let position=0;
+      for(const [slot,entry]of inventoryOwner.inventory.entries()){
+        const previous=this.slots[slot];
+        if(!entry&&(!carrying||readOnly)){
+          previous?.button.remove();
+          this.slots[slot]=null;
+          continue;
+        }
+        const same=previous&&previous.id===entry?.id&&previous.originalId===entry?.originalId;
+        const button=same?previous.button:document.createElement("button");
+        if(!same){
+          previous?.button.remove();
+          button.type="button";
+          button.dataset.item=String(slot);
+          button.style.gridArea=Math.floor(slot/2)+1+" / "+(slot%2+1);
+          button.disabled=readOnly;
+          this.slots[slot]={id:entry?.id,originalId:entry?.originalId,button};
+          const next=this.bag.children[position];
+          if(next)this.bag.insertBefore(button,next);
+          else this.bag.append(button);
+        }
+        position++;
         if(!entry){
           button.setAttribute("aria-label","移到物品栏第 "+(slot+1)+" 格");
           button.onclick=()=>controls.placeInSlot(slot);
-          this.bag.append(button);
           continue;
         }
         const item=match.data.itemCatalog[entry.id];
-        button.dataset.tooltipTitle = readOnly?item.name:object?.shop ? "出售 " + item.name : item.name + keySuffix(bindings,"item"+(slot+1));
-        button.setAttribute("aria-label", button.dataset.tooltipTitle);
-        button.disabled=readOnly;
-        if(!readOnly||actor<0){
-          button.dataset.cooldownKind="item";
-          button.dataset.cooldownSlot=String(slot);
+        const title=readOnly?item.name:object?.shop?"出售 "+item.name:item.name+keySuffix(bindings,"item"+(slot+1));
+        if(button.dataset.tooltipTitle!==title){
+          button.dataset.tooltipTitle=title;
+          button.setAttribute("aria-label",title);
         }
-        this.icon(button, item.icon);
+        if(!same){
+          if(!readOnly||actor<0){
+            button.dataset.cooldownKind="item";
+            button.dataset.cooldownSlot=String(slot);
+          }
+          this.icon(button,item.icon);
+        }
+        const record=this.slots[slot];
         if(entry.charges>0){
-          const count=document.createElement("span");count.className="dota-command-count";count.textContent=String(entry.charges);count.style.zIndex="5";button.append(count);
+          if(!record.count){
+            record.count=document.createElement("span");
+            record.count.className="dota-command-count";
+            record.count.style.zIndex="5";
+            button.append(record.count);
+          }
+          if(record.count.textContent!==String(entry.charges))record.count.textContent=String(entry.charges);
+        }else if(record.count){
+          record.count.remove();
+          record.count=null;
         }
-        if(!readOnly)button.onclick = () => {
+        if(!readOnly)button.onclick=()=>{
           if(controls.intent()?.type==="inventory")controls.placeInSlot(slot);
-          else if (object?.shop) controls.send("sell", { arg: slot });
-          else if (item.usable||ownedAbilities.some(value=>value.itemSlot===slot)) controls.use(slot);
+          else if(object?.shop)controls.send("sell",{arg:slot});
+          else if(item.usable||ownedAbilities.some(value=>value.itemSlot===slot))controls.use(slot);
           else controls.notify(item.name);
         };
-        this.bag.append(button);
       }
     }
     if(controls.intent()){

@@ -151,6 +151,9 @@ function defenses(parent,assets,match,panel,unit,definition,stats){
 function alliance(parent,assets,match,unit,clock){
  const panel=match.data.topPanel;
  label(parent,panel.board.teams[unit.team],188.125,62.5,gold);
+ icon(parent,assets,panel.icons[0].path,"faction-gold",188.125,80.5,28);
+ const balance=match.factionGold[unit.team];
+ value(parent,"faction-gold",226.125,86,balance,balance);
  for(const [index,text]of [[1,clock.minutes],[2,clock.seconds+"/0"]]){
   const y=80.5+index*28;
   icon(parent,assets,panel.icons[index].path,null,188.125,y,28);
@@ -219,7 +222,7 @@ export class UnitPanel{
   const clock=ally?TopPanel.view(match,actor):null;
   const buffs=visibleBuffs(match,unit,actor);
   const respawn=unit===hero&&hero?.hp===0?Math.max(0,Math.ceil((hero.respawn-match.frame)/20)):0;
-  const signature=JSON.stringify([name,object?.id,unit?.id,unit?.level,unit?.invulnerable,stats?.STR,stats?.AGI,stats?.INT,stats?.min,stats?.max,stats?.armor100,unit?.skillState?.nativeAttributes,unit?.growthDamage,definition?.id,definition?.attackType,definition?.armorType,buffs.map(row=>row.id),clock?.minutes,clock?.seconds,respawn]);
+  const signature=JSON.stringify([name,object?.id,unit?.id,unit?.level,unit?.invulnerable,stats?.STR,stats?.AGI,stats?.INT,stats?.min,stats?.max,stats?.armor100,unit?.skillState?.nativeAttributes,unit?.growthDamage,definition?.id,definition?.attackType,definition?.armorType,buffs.map(row=>row.id),clock?.minutes,clock?.seconds,ally?match.factionGold[unit.team]:null,respawn]);
   const changed=signature!==this.signature;
   if(changed){
    this.reset();

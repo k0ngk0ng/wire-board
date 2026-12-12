@@ -68,7 +68,7 @@ function teamRows(match,team,board){
     gold:privateStats?(match.draft?.opening?openingGold(match,unit.actor):number(unit.gold)):null,cooldown:privateStats?seconds((unit.cooldowns?.[3]??0)-match.frame):null};
   });
   const sum=field=>members.reduce((value,member)=>value+member[field],0);
-  return {name,color:board.playerColors[side*6],kills:sum("kills"),deaths:sum("deaths"),members};
+  return {name,color:board.playerColors[side*6],kills:match.factionKills?.[side]??sum("kills"),deaths:match.factionKills?.[1-side]??sum("deaths"),members};
  });
 }
 

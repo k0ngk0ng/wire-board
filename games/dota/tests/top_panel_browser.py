@@ -111,7 +111,8 @@ def run_case(record):
     call('arrange')
     selected = evaluate('window.dota.inspect().match')
     record['selectedGold'] = selected_gold = selected['hero']['gold']
-    assert selected_gold == (4125 if selected['wave'] == 0 else 4375)
+    debit = combat['rules']['setupModes']['gold']['apDebit']
+    assert debit == 250 and selected_gold == int(first['fields']['gold']['value']) - debit == 4125
     record['collapsed'] = collapsed = score(False)
     assert collapsed['fields']['gold']['value'] == str(selected_gold)
     assert '(0/0/0 - 0/0 - 0 )' in collapsed['score']
