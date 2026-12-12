@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import struct
 from decimal import Decimal
 
 root = Path(__file__).resolve().parents[3]
@@ -39,7 +40,9 @@ class SourceStore(AssetStore):
     def __init__(self):
         self.root = root
         source = root / '.local/dota/source'
-        paths = [root / '.local/dota/research/DotA v6.83d.w3x', *(source / name for name in ['War3Patch.mpq', 'War3xLocal.mpq', 'War3x.mpq', 'war3.mpq'])]
+        supplied = root / '.local/dota/provided/DotA v6.83d.w3x'
+        english = supplied if supplied.is_file() else root / '.local/dota/research/DotA v6.83d.w3x'
+        paths = [english, *(source / name for name in ['War3Patch.mpq', 'War3xLocal.mpq', 'War3x.mpq', 'war3.mpq'])]
         self.archives = [SourceArchive(path, root) for path in paths if path.is_file()]
         self.sources = {}
 
@@ -118,6 +121,38 @@ try:
     day_chance = Decimal(combat.tables['AbilityData']['A08C']['DataB5'])
     assert int(day_chance * 10000) == 1000
     expected['1000'] = 830473
+    bite = combat.tables['AbilityData']['A0BK']
+    assert bite['code'] == 'AIsb' and bite['UnitID1'] == 'A0BM'
+    haze = combat.tables['AbilityData'][bite['UnitID1']]
+    assert haze['code'] == 'ANdh' and Decimal(haze['DataB1']) * 10000 == 3000
+    probability = struct.unpack('<f', struct.pack('<f', float(haze['DataB1'])))[0]
+    assert struct.unpack('<I', struct.pack('<f', probability))[0] == 0x3e99999a
+    decisions = []
+    for draw in [2508193, 2508194, 2508195]:
+        bits = struct.unpack('<I', struct.pack('<f', abs(draw / 8388608 - probability)))[0]
+        decisions.append({'draw': draw, 'differenceBits': hex(bits), 'miss': bits >= 0x3a83126f})
+    assert [row['miss'] for row in decisions] == [True, False, False]
+    report['biteBoundaries'] = decisions
+    expected['3000'] = 2508194
+    blinding_light = combat.tables['AbilityData']['A10W']
+    assert blinding_light['code'] == 'ANdh' and blinding_light['levels'] == '3'
+    assert all(Decimal(blinding_light['DataB' + str(rank)]) * 10000 == 8000 for rank in range(1, 4))
+    expected['8000'] = 6702498
+    drunken_haze = combat.tables['AbilityData']['Acdh']
+    assert drunken_haze['code'] == 'ANdh' and drunken_haze['levels'] == '4'
+    report['drunkenHazeBoundaries'] = []
+    for rank, cutoff in enumerate([3766485, 4605346, 5444207, 6283068], 1):
+        field = drunken_haze['DataB' + str(rank)]
+        basis = int(Decimal(field) * 10000)
+        assert basis == 3500 + rank * 1000
+        chance = struct.unpack('<f', struct.pack('<f', float(field)))[0]
+        decisions = []
+        for draw in [cutoff - 1, cutoff, cutoff + 1]:
+            bits = struct.unpack('<I', struct.pack('<f', abs(draw / 8388608 - chance)))[0]
+            decisions.append({'draw': draw, 'differenceBits': hex(bits), 'miss': draw / 8388608 < chance and bits >= 0x3a83126f})
+        assert [row['miss'] for row in decisions] == [True, False, False]
+        report['drunkenHazeBoundaries'].append({'rank': rank, 'basisPoints': basis, 'decisions': decisions})
+        expected[str(basis)] = cutoff
     assert profile['supportedMissBasisPoints'] == sorted(map(int, expected)) and profile['nativeRuntimeObserved'] is False
     assert profile['missCutoffs'] == expected and profile['drawScale'] == 8388608 and profile['nativeChannel'] == 2
     assert profile['nativeRandomConsumerVerified'] is True and profile['nativeNeverMissPriorityVerified'] is False

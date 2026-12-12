@@ -1,0 +1,23 @@
+# Tiny 6.83d
+
+Use the supplied English map and original Warcraft III archives. Run `python3 -B games/dota/tests/tiny_source_e2e.py`, then `node games/dota/tests/tiny_match_e2e.mjs .local/dota/assets/combat.json` and `python3 -B games/dota/tests/tiny_browser.py`. Keep scoped test receipts under `.local/dota/validation/tiny/`. A pre-registration `--isolated` run uses the same Match with only the tiny kit and original hero object injected.
+
+## Failure cases
+
+- Ucrl has a different raw heroAbilList and button order. U01X is the Scepter form. Check the 6.83d English map and script hashes, n01B slot, original models, sequences, native attack data, original source function digests, spell buttons, costs, range and cooldown.
+- I64 commands A10M clusterrockets from an e00E and immediately evaluates I54. I54 creates another e00E and grants A10J without an explicit stomp order. I44 checks marker 4268 separately in range 275 + 24. Check all four ranks, ordinary four rocket damage pulses and stuns, seven I54 evaluations, tossed enemy extra damage, allies, magic immunity, boundaries, terrain and visuals. Do not accidentally apply both the dormant A10J and the active A10M damage.
+- UL3 chooses a random UY3 candidate within 275 at spell cast. Check nearest and farther candidates, visible and hidden, ancient, excluded RWI and RXI types, own units as destinations, ally destinations, the caster, and cancellation without cost when no candidates exist. The original item path checks C8O runes. Flag this path pending until shared item targeting is available.
+- UK3 attaches the original Flak effect, pauses and disables pathing, then UJ3 moves at 20ms for 65 evaluations. Check native fly height at evaluation 33, the four RNI exceptions, paused order rejection, exact 1000 and next fixed step displacement from the stored landing point, release of only this pause, restoring default height and pathing, death and checkpoint replay. Validate enemy-only additional damage, friendly throws, ground area victims, one-third damage to structures, trees and landing art, including the Scepter rider.
+- Craggy Exterior uses A19Q DataC armor and IO4 on attack start. Check 10/15/20/25 percent rolls before a strict 325 range test, A0BV dummy-owned 25/35/45/55 damage with 1/1.25/1.5/1.75 second stun, canceled attacks, immunity and non-organic exclusions. There is no hero-side nine-second lockout.
+- Grow uses R00E flat damage and move speed plus three different player-only AOae auras. Check each rank and 2s scale updates against the original 0.5 base. Check U01X, A2KK, A1W0 50 percent cleave in 400 and A1W4 175 percent damage to structures, attack range 235, inventory changes and duplicate stat queries.
+- Actual keyboard and touch-emulated browser inputs must pick Tiny in the tavern, learn all four spells, cast Avalanche and Toss, show original hero/BLP/ability pixels, cooldown masks and replay matching a checkpoint in flight. Actions must remain at most 20 bytes. Keep screen captures and per-device receipts. Check asset loading and rendering errors. Distinguish a controlled two-player loopback, a real network match, emulated touch and native game observation.
+
+## ANcs timing refinement
+
+The first flagged RNcs projectile activates XNcs on contact. Other projectiles are visual. Check that first contact at a 300-unit cast occurs at 750 ms and first periodic damage 20 ms later, followed by three more 250 ms apart. The 200-unit per second floor shortens travel at close range. Verify all twelve distinct launches, staggered positions and original missile pixels. A stationary target receives one stun on entering the area. A target that exits and enters again receives a second stun. I54 keeps its own independent 250 ms clock.
+
+The random launch rotation, timestamps and positions retained by the Tiny kit must be safe integers at every replay frame. Check the entire Tiny state recursively. The first projectile contact starts the effect. The later decorative projectiles cannot restart its damage clock.
+
+The original BNcs overhead art must appear on stunned targets even without a shared BNcs status registration. Check its attachment, rendered pixels and cleanup.
+
+Cast Dragon Knight's actual Elder Dragon Form in the same match and throw that dragon toward a ground target. The original RNI exception must preserve the dragon's own 250-unit height throughout the throw. An illusion of Tiny entering the world receives the current Grow level's scale through II4, including U01X and an enemy player's replica. Its scale must stay at the rank associated with its creation. Avoid applying the bonus twice when an illusion already copied hero stats.

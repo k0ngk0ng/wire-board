@@ -6,7 +6,7 @@ import {heroKit} from "../shared/hero-kits/registry.mjs";
 import {encodeOperation,decodeOperation} from "../shared/movement.mjs";
 
 const base=new URL("../../../.local/dota/assets/",import.meta.url);
-const out=new URL("../validation/roster-61/",base);
+const out=new URL("../validation/roster-81/",base);
 await mkdir(out,{recursive:true});
 const report={passed:false,ruleVersion,heroes:[...heroes],cases:[],maximumBytes:0};
 const additions=["deathProphet","nightStalker","bristleback","clinkz","bloodseeker","jakiro","pudge","abaddon","necrolyte","naturesProphet","slardar","facelessVoid"];
@@ -29,7 +29,11 @@ try{
   for(const ability of hero.abilities)assert(data.abilities[ability],key+" "+ability);
   for(const file of [hero.model,hero.portrait])if(file)assert(manifest.assets[file.toLowerCase()],file);
  }
- for(const roster of [additions.slice(0,10),[...additions.slice(10),"sven","sniper","deathProphet","bloodseeker","clinkz","abaddon","nightStalker","jakiro"],next]){
+ const batch71=['ancientApparition', 'nyxAssassin', 'spectre', 'kunkka', 'mirana', 'puck', 'chaosKnight', 'enchantress', 'darkSeer', 'tiny'];
+ assert.deepEqual(heroes.slice(61,71),batch71);
+ const batch81=['gyrocopter', 'stormSpirit', 'chen', 'undying', 'slark', 'batrider', 'pitLord', 'winterWyvern', 'phantomLancer', 'beastmaster'];
+ assert.deepEqual(heroes.slice(71,81),batch81);
+ for(const roster of [batch71,batch81,additions.slice(0,10),[...additions.slice(10),"sven","sniper","deathProphet","bloodseeker","clinkz","abaddon","nightStalker","jakiro"],next]){
   const make=()=>new DotaMatch(grid,data,"duel",{playerTeams:[0,0,0,0,0,1,1,1,1,1]});
   const host=make(),peer=make();
   const order=(actor,type,fields={})=>{

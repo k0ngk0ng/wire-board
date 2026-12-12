@@ -5,13 +5,15 @@ const within=(source,target,radius)=>{
  return dx*dx+dy*dy<=limit*limit;
 };
 
-export function isInvisible(match,unit){
+export function isInvisible(match,unit,hiddenFromTrueSightOnly=false){
  if(!unit)return false;
- return Boolean(unit.invisible||unit.invisibleUntil>match.frame||(unit.skillState?.invisibility??[]).some(effect=>effect.enabled!==false&&(effect.until===undefined||effect.until>match.frame)));
+ if(!hiddenFromTrueSightOnly&&(unit.invisible||unit.invisibleUntil>match.frame))return true;
+ return unit.skillState?.invisibility?.some(effect=>(!hiddenFromTrueSightOnly||effect.hiddenFromTrueSight===true)&&effect.enabled!==false&&(effect.until===undefined||effect.until>match.frame))??false;
 }
 
 export function detectedTo(match,team,target){
  if(target.team===team)return true;
+ if(isInvisible(match,target,true))return false;
  if((target.skillState?.trueSightReveals??[]).some(effect=>effect.team===team&&(effect.from??0)<=match.frame&&effect.until>match.frame))return true;
  for(const reveal of match.reveals){
   if(reveal.team!==team||reveal.until<=match.frame||(reveal.from??0)>match.frame||!reveal.trueSightRadius)continue;
@@ -26,5 +28,5 @@ export function detectedTo(match,team,target){
 }
 
 export function directSightTo(match,team,target){
- return Boolean(target.hp>0&&(target.skillState?.directSightReveals??[]).some(effect=>effect.team===team&&(effect.from??0)<=match.frame&&effect.until>match.frame));
+ return Boolean(target.hp>0&&target.skillState?.directSightReveals?.some(effect=>effect.team===team&&(effect.from??0)<=match.frame&&effect.until>match.frame)&&(target.team===team||!isInvisible(match,target,true)));
 }

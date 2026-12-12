@@ -66,6 +66,26 @@ import {skywrathMageKit} from "./skywrath-mage.mjs";
 import {treantProtectorKit} from "./treant-protector.mjs";
 import {disruptorKit} from "./disruptor.mjs";
 import {legionCommanderKit} from "./legion-commander.mjs";
+import {ancientApparitionKit} from "./ancient-apparition.mjs";
+import {nyxAssassinKit} from "./nyx-assassin.mjs";
+import {spectreKit} from "./spectre.mjs";
+import {kunkkaKit} from "./kunkka.mjs";
+import {miranaKit} from "./mirana.mjs";
+import {puckKit} from "./puck.mjs";
+import {chaosKnightKit} from "./chaos-knight.mjs";
+import {enchantressKit} from "./enchantress.mjs";
+import {darkSeerKit} from "./dark-seer.mjs";
+import {tinyKit} from "./tiny.mjs";
+import {gyrocopterKit} from "./gyrocopter.mjs";
+import {stormSpiritKit} from "./storm-spirit.mjs";
+import {chenKit} from "./chen.mjs";
+import {undyingKit} from "./undying.mjs";
+import {slarkKit} from "./slark.mjs";
+import {batriderKit} from "./batrider.mjs";
+import {pitLordKit} from "./pit-lord.mjs";
+import {winterWyvernKit} from "./winter-wyvern.mjs";
+import {phantomLancerKit} from "./phantom-lancer.mjs";
+import {beastmasterKit} from "./beastmaster.mjs";
 import {powerupVisuals}from "../powerups.mjs";
 
 const kits = {
@@ -130,6 +150,26 @@ const kits = {
   treantProtector: treantProtectorKit,
   disruptor: disruptorKit,
   legionCommander: legionCommanderKit,
+  ancientApparition: ancientApparitionKit,
+  nyxAssassin: nyxAssassinKit,
+  spectre: spectreKit,
+  kunkka: kunkkaKit,
+  mirana: miranaKit,
+  puck: puckKit,
+  chaosKnight: chaosKnightKit,
+  enchantress: enchantressKit,
+  darkSeer: darkSeerKit,
+  tiny: tinyKit,
+  gyrocopter: gyrocopterKit,
+  stormSpirit: stormSpiritKit,
+  chen: chenKit,
+  undying: undyingKit,
+  slark: slarkKit,
+  batrider: batriderKit,
+  pitLord: pitLordKit,
+  winterWyvern: winterWyvernKit,
+  phantomLancer: phantomLancerKit,
+  beastmaster: beastmasterKit,
 };
 export const heroKeys=Object.freeze(Object.keys(kits));
 

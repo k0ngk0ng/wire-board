@@ -322,6 +322,13 @@ async function start() {
             world.cameraTarget=[event.x,event.y];
             world.updateCamera();
           }
+          if(event.kind==="cameraPan"&&event.audienceActor===stream.actor&&stream.actor>=0){
+            const distance=Math.round(Math.hypot(world.camera.position.x-event.x,world.camera.position.y-event.y)*256);
+            if(!event.minimumDistance||distance>event.minimumDistance*256){
+              world.cameraTarget=[event.x,event.y];
+              world.updateCamera();
+            }
+          }
           if(event.kind==="miss"&&authority.units.get(event.source)&&authority.visibleTo(authority.teamOf(Math.max(0,stream.actor))??0,authority.units.get(event.source)))misses.event(event,authority);
           if(event.kind==="skillText"&&authority.units.get(event.target)&&authority.visibleTo(authority.teamOf(Math.max(0,stream.actor))??0,authority.units.get(event.target)))misses.event(event,authority);
           if(event.kind==="interfaceError")misses.event(event,authority);

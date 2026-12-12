@@ -20,7 +20,18 @@ export class DotaSound{
 
  async prepare(assets,manifest){
   if(!manifest)return;const paths=[...new Set(Object.values(manifest).flat())],prepared=new Map();let cursor=0;
-  const load=async()=>{while(cursor<paths.length){const path=paths[cursor++],body=assets.bytes.get(path);if(!body)continue;const bytes=new Uint8Array(body),parts=[];for(let offset=0;offset<bytes.length;offset+=32768)parts.push(String.fromCharCode(...bytes.subarray(offset,offset+32768)));const clip={path,key:assets.manifest.assets[path].sha256,source:"data:audio/wav;base64,"+btoa(parts.join("")),ready:false};if(this.platform?.prepareSound)try{clip.ready=await this.platform.prepareSound(clip.key,clip.source);}catch{}prepared.set(path,clip);}};
+  const load=async()=>{
+   while(cursor<paths.length){
+    const path=paths[cursor++],body=assets.bytes.get(path);
+    if(!body)continue;
+    const bytes=new Uint8Array(body),parts=[];
+    for(let offset=0;offset<bytes.length;offset+=32768)parts.push(String.fromCharCode(...bytes.subarray(offset,offset+32768)));
+    const mime=path.toLowerCase().endsWith(".mp3")?"audio/mpeg":"audio/wav";
+    const clip={path,key:assets.manifest.assets[path].sha256,source:"data:"+mime+";base64,"+btoa(parts.join("")),ready:false};
+    if(this.platform?.prepareSound)try{clip.ready=await this.platform.prepareSound(clip.key,clip.source);}catch{}
+    prepared.set(path,clip);
+   }
+  };
   await Promise.all(Array.from({length:4},load));for(const [key,values]of Object.entries(manifest))this.clips.set(key,values.map(path=>prepared.get(path)).filter(Boolean));
  }
 

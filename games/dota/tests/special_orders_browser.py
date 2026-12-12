@@ -73,6 +73,9 @@ try:
     assert evaluate('window.specialOrders.pan(1,true)') == [-845,832]
     assert evaluate('window.specialOrders.pan(0,false)') == [-845,832]
     assert evaluate('window.specialOrders.pan(0,true)') == [500,500]
+    for actor, distance, moved in [(1,0,False),(0,1451,False),(0,1449,True),(0,0,True)]:
+        view = evaluate('window.specialOrders.teleport('+str(actor)+','+str(distance)+')')
+        assert view['camera'] == (view['target'] if moved else [-845,832])
     report['passed'] = True
 finally:
     if not report['passed']:

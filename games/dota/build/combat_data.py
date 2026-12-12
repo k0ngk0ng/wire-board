@@ -619,13 +619,38 @@ class CombatData:
         from treant_protector_data import build_treant_protector
         from disruptor_data import build_disruptor
         from legion_commander_data import build_legion_commander
+        from ancient_apparition_data import build_ancient_apparition
+        from nyx_assassin_data import build_nyx_assassin
+        from spectre_data import build_spectre
+        from kunkka_data import build_kunkka
+        from mirana_data import build_mirana
+        from puck_data import build_puck
+        from chaos_knight_data import build_chaos_knight
+        from enchantress_data import build_enchantress
+        from dark_seer_data import build_dark_seer
+        from tiny_data import build_tiny
+        from gyrocopter_data import build_gyrocopter
+        from storm_spirit_data import build_storm_spirit
+        from chen_data import build_chen
+        from undying_data import build_undying
+        from slark_data import build_slark
+        from batrider_data import build_batrider
+        from pit_lord_data import build_pit_lord
+        from winter_wyvern_data import build_winter_wyvern
+        from phantom_lancer_data import build_phantom_lancer
+        from beastmaster_data import build_beastmaster
         additional_kits = []
         for builder in (build_tinker, build_riki, build_death_prophet, build_night_stalker,
                         build_bristleback, build_clinkz, build_bloodseeker, build_jakiro, build_pudge,
                         build_abaddon, build_necrolyte, build_natures_prophet, build_slardar, build_faceless_void,
                         build_huskar, build_lifestealer, build_pugna, build_weaver,
                         build_spirit_breaker, build_templar_assassin, build_skywrath_mage, build_treant_protector,
-                        build_disruptor, build_legion_commander):
+                        build_disruptor, build_legion_commander,
+                        build_ancient_apparition, build_nyx_assassin, build_spectre, build_kunkka,
+                        build_mirana, build_puck, build_chaos_knight, build_enchantress,
+                        build_dark_seer, build_tiny, build_gyrocopter, build_storm_spirit,
+                        build_chen, build_undying, build_slark, build_batrider,
+                        build_pit_lord, build_winter_wyvern, build_phantom_lancer, build_beastmaster):
             kit = builder(self)
             specification = kit['heroSpec']
             key = specification['key']

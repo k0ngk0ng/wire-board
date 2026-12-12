@@ -240,6 +240,12 @@ def scene_archive(store, names):
     return header + payload + encipher(hashes, name_hash('(hash table)', 3)) + encipher(blocks, name_hash('(block table)', 3))
 
 
+def combat_resource_group(name):
+    if name.endswith('.mdx'):
+        return 'models'
+    return 'audio' if name.endswith(('.wav', '.mp3')) else 'hud'
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     store = AssetStore(ROOT)
@@ -353,7 +359,7 @@ def main():
     combat = build_data(store)
     write_combat(OUT / 'combat.json', combat)
     for name in combat['resources']:
-        add(name, 'models' if name.endswith('.mdx') else 'audio' if name.endswith('.wav') else 'hud')
+        add(name, combat_resource_group(name))
     print('combat', len(combat['resources']), flush=True)
     initial_models = [unit['model'] for unit in units if unit['model']]
     for name in dict.fromkeys(initial_models):

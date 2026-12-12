@@ -1,6 +1,7 @@
 import {fixed}from "../navigation.mjs";
-import {ticks,worldPoint}from "../simulation-units.mjs";
-import {applyStun,applyPause,removePause,isPaused,setFlyHeight,defaultFlyHeight,applyHex,isHexed}from "../status.mjs";
+import {ticks}from "../simulation-units.mjs";
+import {isPaused,applyHex,isHexed}from "../status.mjs";
+import {castImpale,advanceImpale}from "./impale.mjs";
 import {isOrganicUnit,hasUnitAbility,isMagicImmune,captureSpellBlock}from "../spell-protection.mjs";
 
 function state(hero){hero.skillState??={};return hero.skillState.lion??={sequence:0,effects:[],waves:[],lifts:[],hexes:[],drains:[],lightning:[]};}
@@ -13,7 +14,6 @@ function addBuff(unit,id){unit.skillState??={};unit.skillState.buffs??=[];if(!un
 function removeBuff(unit,id){for(const current of [unit,unit.skillState])if(current)for(const key of ["buffs","nativeBuffs","abilities","nativeAbilities"]){const values=current[key];if(Array.isArray(values))current[key]=values.filter(value=>value!==id);else if(values&&typeof values==="object")delete values[id];}}
 function upgraded(match,hero){return hero.inventory?.some(entry=>entry&&ability(match,3).scepter.itemIds.includes(entry.id))??false;}
 function organicVictim(match,hero,target){return Boolean(target&&target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!target.invulnerable&&isOrganicUnit(match,target)&&!hasUnitAbility(match,target,"Aloc"));}
-function ca1(match,hero,target){const definition=ability(match,0);return target.hp>0&&target.team!==hero.team&&target.kind!=="structure"&&!hasUnitAbility(match,target,definition.excludedMarker)&&(!classified(match,target,"ancient")||definition.allowedAncientTypes.includes(match.blueprint(target).id??target.key));}
 
 function effect(match,hero,target,slot,art,until=null,point=null){
  if(!art?.model)return 0;const current=state(hero),position=point??target,entry={serial:++current.sequence,target:point?0:target.id,x:position.x,y:position.y,slot,art,begin:match.frame,until:until??match.frame+ticks(art.modelDurationMs),sustained:until!==null,releaseAt:null};current.effects.push(entry);
@@ -23,22 +23,6 @@ function releaseEffect(match,hero,serial){const entry=state(hero).effects.find(v
 function lightning(match,hero,source,target,slot,settings,until=null){const current=state(hero),entry={serial:++current.sequence,source:source.id,target:target.id,slot,settings,begin:match.frame,until:until??match.frame+ticks(settings.durationMs),x:source.x,y:source.y,tx:target.x,ty:target.y,sourceHeight:match.blueprint(source).weaponVisual?.launchZ??60,targetHeight:match.blueprint(target).weaponVisual?.impactZ??60,sustained:until!==null};current.lightning.push(entry);return entry.serial;}
 function endLightning(match,hero,serial){const entry=state(hero).lightning.find(value=>value.serial===serial);if(entry)entry.until=match.frame;}
 
-function beginLift(match,hero,target,wave,atUs){
- const current=state(hero),definition=ability(match,0),serial=++current.sequence,token=`lion:${hero.id}:impale:${serial}`,noFly=definition.lift.noFlyUnitTypes.includes(match.blueprint(target).id??target.key),entry={serial,token,target:target.id,beginUs:atUs,nextUs:atUs+definition.lift.periodUs,evaluations:0,height:defaultFlyHeight(match,target),noFly,damage:wave.damage,stunMs:wave.stunMs,complete:false};applyPause(match,target,{source:hero.id,ability:definition.id,token});effect(match,hero,target,0,definition.hitEffect,null,{x:target.x,y:target.y});current.lifts.push(entry);match.emit("impaleLift",{source:hero.id,target:target.id,skill:0,serial,sourceAtUs:atUs});
-}
-function impale(match,hero,order,rank){
- const definition=ability(match,0),target=match.units.get(order.target),point=target??worldPoint(order.x,order.y),angle=Math.atan2(point.y-hero.y,point.x-hero.x),dx=Math.round(Math.cos(angle)*1000000),dy=Math.round(Math.sin(angle)*1000000),skip=[];if(target&&captureSpellBlock(match,hero,target,0)&&!target.illusion&&!target.isIllusion)skip.push(target.id);
- state(hero).waves.push({serial:++state(hero).sequence,originX:hero.x,originY:hero.y,x:hero.x,y:hero.y,dx,dy,front:0,lastVisualX:hero.x,lastVisualY:hero.y,nextUs:match.frame*50000+definition.periodUs,damage:rank.damage,stunMs:rank.stunMs,hit:skip,complete:false});
-}
-function waveStep(match,hero,wave,atUs){
- const definition=ability(match,0);wave.front=Math.min(definition.length*fixed,wave.front+definition.stepFixed);wave.x=wave.originX+Math.round(wave.dx*wave.front/1000000);wave.y=wave.originY+Math.round(wave.dy*wave.front/1000000);
- for(const target of match.units.values())if(ca1(match,hero,target)&&!wave.hit.includes(target.id)&&!isMagicImmune(match,target)&&(target.skillState?.nativeIntegers?.[definition.excludedNativeIntegerKey]??target.nativeIntegers?.[definition.excludedNativeIntegerKey]??0)!==1&&within(wave,target,definition.radius)){wave.hit.push(target.id);beginLift(match,hero,target,wave,atUs);}
- if(squared(wave,{x:wave.lastVisualX,y:wave.lastVisualY})>=(definition.visualSpacing*fixed)**2){wave.lastVisualX=wave.x;wave.lastVisualY=wave.y;effect(match,hero,hero,0,definition.trailEffect,null,{x:wave.x,y:wave.y});}
- wave.complete=wave.front===definition.length*fixed;
-}
-function land(match,hero,entry){
- const target=match.units.get(entry.target),definition=ability(match,0);entry.complete=true;if(!target)return;removePause(match,target,entry.token);if(!entry.noFly)setFlyHeight(match,target,defaultFlyHeight(match,target));const admitted=!isMagicImmune(match,target),amount=admitted?match.damage(hero,target,entry.damage*100,"magic",definition.nativeDamageProfile):0;if(admitted&&!classified(match,target,"mechanical"))applyStun(match,target,entry.stunMs,definition.stun.buff.id);match.emit("impaleLand",{source:hero.id,target:target.id,skill:0,serial:entry.serial,evaluation:entry.evaluations,sourceAtUs:entry.beginUs+definition.lift.periodUs*entry.evaluations,damage:entry.damage,amount,stunMs:entry.stunMs});
-}
 function critterForm(match,target){const definition=ability(match,1),native=match.blueprint(target),movement=native.movementType,kind=movement==="fly"||native.targetTypes?.includes("air")&&!native.targetTypes.includes("ground")?"air":movement==="amph"?"amphibious":movement==="float"?"water":"ground",forms=definition.forms[kind];return forms[forms.length===1?0:match.random(0,forms.length-1)];}
 function endHex(match,hero,entry){if(entry.complete)return;entry.complete=true;const target=match.units.get(entry.target);if(target){if(!isHexed(match,target)||target.hp<=0)removeBuff(target,ability(match,1).buff.id);effect(match,hero,target,1,ability(match,1).effect);}}
 function voodoo(match,hero,target,rank){
@@ -67,12 +51,12 @@ export const lionKit={
  },
  modifyRank(match,hero,slot,rank){return slot===3&&upgraded(match,hero)?{...rank,...ability(match,3).scepter.levels[rank.rank-1],scepter:true}:rank;},
  onCastStart(match,hero,order){if(order.arg!==3)return true;const target=match.units.get(order.target);if(!target||!isMagicImmune(match,target))return true;const error=ability(match,3).castStartError,text=error.nativeText,prefix=text.prefix.slice(2);match.clearOrder(hero);match.emit("interfaceError",{source:hero.id,target:hero.id,skill:3,text:error.text,lifetimeMs:text.durationMs,color:[0,2,4,6].map(index=>Number.parseInt(prefix.slice(index,index+2),16)),nativePositionHundredths:[text.xBasisPoints/100,text.yBasisPoints/100],audienceActor:hero.actor??hero.team});match.emit("skillSound",{source:hero.id,target:hero.id,skill:3,key:error.sound,global:true,audienceActor:hero.actor??hero.team});return false;},
- onCast(match,hero,order,rank){if(order.arg===0)impale(match,hero,order,rank);else if(order.arg===1)voodoo(match,hero,match.units.get(order.target),rank);else if(order.arg===2)drain(match,hero,match.units.get(order.target),rank);else if(order.arg===3)finger(match,hero,match.units.get(order.target),rank);},
+ onCast(match,hero,order,rank){if(order.arg===0)castImpale(match,hero,order,rank,state(hero),ability(match,0));else if(order.arg===1)voodoo(match,hero,match.units.get(order.target),rank);else if(order.arg===2)drain(match,hero,match.units.get(order.target),rank);else if(order.arg===3)finger(match,hero,match.units.get(order.target),rank);},
  onSpellEndCast(match,caster,event){if(event.ability!==ability(match,2).id)return;for(const hero of owners(match)){if(hero.id!==caster.id)continue;const current=state(hero);for(const entry of current.drains)endDrain(match,hero,entry,event.reason??"endcast");current.drains=[];}},
  onUnitDeath(match,killer,victim){for(const hero of owners(match)){const current=state(hero);for(const entry of current.hexes)if(entry.target===victim.id)endHex(match,hero,entry);current.hexes=current.hexes.filter(value=>!value.complete);for(const entry of current.drains)if(entry.target===victim.id||hero.id===victim.id){match.endChannel(hero,"death");endDrain(match,hero,entry,"death");}current.drains=current.drains.filter(value=>!value.complete);}},
  onTick(match,hero){
-  const current=state(hero),impaleDefinition=ability(match,0),nowUs=match.frame*50000;for(const wave of current.waves)while(!wave.complete&&wave.nextUs<=nowUs){const atUs=wave.nextUs;wave.nextUs+=impaleDefinition.periodUs;waveStep(match,hero,wave,atUs);}current.waves=current.waves.filter(value=>!value.complete);
-  for(const entry of current.lifts)while(!entry.complete&&entry.nextUs<=nowUs){entry.nextUs+=impaleDefinition.lift.periodUs;entry.evaluations++;if(entry.evaluations>=impaleDefinition.lift.landingEvaluation){land(match,hero,entry);break;}if(!entry.noFly){entry.height=impaleDefinition.lift.heightBase-(entry.evaluations-impaleDefinition.lift.apexEvaluation)**2;const target=match.units.get(entry.target);if(target)setFlyHeight(match,target,entry.height);}}current.lifts=current.lifts.filter(value=>!value.complete);
+  const current=state(hero);
+  advanceImpale(match,hero,current,ability(match,0),effect);
   for(const entry of current.hexes){const target=match.units.get(entry.target);if(!target||target.hp<=0||entry.until<=match.frame||!isHexed(match,target))endHex(match,hero,entry);}current.hexes=current.hexes.filter(value=>!value.complete);
   for(const entry of current.drains)while(!entry.complete&&entry.next<=match.frame){entry.next+=ticks(ability(match,2).periodMs);drainTick(match,hero,entry);}current.drains=current.drains.filter(value=>!value.complete);
   for(const entry of current.effects){const target=match.units.get(entry.target);if(target){entry.x=target.x;entry.y=target.y;}}current.effects=current.effects.filter(value=>value.until>match.frame);for(const line of current.lightning)if(line.sustained){const source=match.units.get(line.source),target=match.units.get(line.target);if(source){line.x=source.x;line.y=source.y;}if(target){line.tx=target.x;line.ty=target.y;}}current.lightning=current.lightning.filter(value=>value.until>match.frame);

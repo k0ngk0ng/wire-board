@@ -24,10 +24,10 @@ def native_death_sequences(data):
                 raise ValueError('Original death sequence record is malformed')
             for index, cursor in enumerate(range(offset + 8, end, 132)):
                 name = data[cursor:cursor + 80].partition(b'\0')[0].decode('latin1')
-                begin, finish = struct.unpack_from('<II', data, cursor + 80)
-                if finish < begin:
-                    raise ValueError('Original death sequence interval is reversed')
                 if re.search(r'\b(death|decay|dissipate)\b', name, re.IGNORECASE):
+                    begin, finish = struct.unpack_from('<II', data, cursor + 80)
+                    if finish < begin:
+                        raise ValueError('Original death sequence interval is reversed')
                     sequences.append({'index': index, 'name': name, 'beginMs': begin, 'endMs': finish, 'durationMs': finish - begin, 'nonLooping': struct.unpack_from('<I', data, cursor + 92)[0]})
         offset = end
     return sequences

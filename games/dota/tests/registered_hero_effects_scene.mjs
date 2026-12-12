@@ -234,6 +234,13 @@ window.specialOrders={
     stream.state.emit("glimpseReturn",{ownerActor:actor,target:actor+1,x:500,y:500,moved});
     sync();
     return [...world.cameraTarget];
+  },
+  teleport(actor,minimumDistance){
+    center(-845,832);
+    const x=Math.round(world.camera.position.x),y=Math.round(world.camera.position.y);
+    stream.state.emit("cameraPan",{audienceActor:actor,x:x+1450,y,minimumDistance});
+    sync();
+    return {camera:[...world.cameraTarget],target:[x+1450,y]};
   }
 };
 await import("../web/client.mjs");

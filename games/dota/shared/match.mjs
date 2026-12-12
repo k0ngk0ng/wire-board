@@ -57,7 +57,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-39";
+export const ruleVersion = "6.83d-match-40";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -704,6 +704,7 @@ export class DotaMatch {
   visibleTo(team, target) {
     if(target.hidden)return false;
     if (target.team === team) return true;
+    if(isInvisible(this,target,true))return false;
     const sniper = this.players.find(hero=>hero?.team===team&&hero.key==="sniper");
     if (
       sniper?.key === "sniper" &&
@@ -989,6 +990,10 @@ export class DotaMatch {
       ...(accepted?{attackAbility:accepted}:{}),
     };
     if(unit.kind==="hero")heroKit(unit.key)?.onAttackRoll?.(this,unit,target,hit);
+    if(unit.kind==="summoned"){
+      const owner=this.hero(unit.ownerActor);
+      if(owner&&owner.id===unit.ownerHeroId)heroKit(owner.key)?.onOwnedAttackRoll?.(this,owner,unit,target,hit);
+    }
     hit.amount=Math.max(0,hit.amount);
     hit.projectile=captureAttackProjectile(this,unit,target,hit,stats);
     const delay=hit.projectile.speed?Math.max(1,ticks(1000*distance(unit,target)/hit.projectile.speed)):0;

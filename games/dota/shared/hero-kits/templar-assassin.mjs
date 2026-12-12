@@ -108,7 +108,7 @@ function offensiveCharge(match,hero,target){
  const definition=ability(match,0);
  if(shield.attacks>0){
   counter(hero,definition.attackKey,--shield.attacks);
-  shield.lastWindup=hero.windup.at;
+  shield.lastWindup=hero.windup?.at??0;
  }else{
   nativeAbility(hero,definition.attackAbility,0);
   nativeAbility(hero,definition.attackMarker,0);
