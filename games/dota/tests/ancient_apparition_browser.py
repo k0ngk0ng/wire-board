@@ -101,7 +101,9 @@ def observe(record):
     else:
         browser('wait','[data-command="cast-5"]:not([disabled])','--timeout',5000)
         assert not evaluate('Boolean(document.querySelector(\'[data-command="cast-3"]\'))')
-        assert 'Activate to release the Ice Blast' in evaluate('document.querySelector(\'[data-command="cast-5"]\').title')
+        text, label, native = evaluate('''(()=>{const button=document.querySelector('[data-command="cast-5"]');return [button.dataset.tooltipTitle,button.getAttribute("aria-label"),button.hasAttribute("title")]})()''')
+        assert not native and text and label and text.splitlines()[0] == label, (text, label, native)
+        assert 'Activate to release the Ice Blast' in text
         measure('tracer',True)
         record['tracerMotion'] = action('motion',ability['tracer']['model'])
         assert record['tracerMotion']['startFixed']!=record['tracerMotion']['endFixed']

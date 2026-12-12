@@ -133,31 +133,44 @@ body {
   padding: 0;
   touch-action: none;
 }
-.dota-unit-name {
-  position: absolute;
-  left: 33%;
-  top: 75.3%;
-  width: 28%;
-  height: 3.4%;
-  text-align: center;
-  font-size: 18px;
-  line-height: 1;
+.dota-unit-name,
+.dota-unit-details,
+.dota-inventory-heading,
+.dota-health,
+.dota-mana {
+  font-family: "DotA Master", "Warcraft", serif;
+  text-shadow: 2px 2px #000e;
 }
+.dota-unit-name,
 .dota-unit-details {
   position: absolute;
-  left: 39%;
-  top: 80.8%;
-  width: 17%;
-  color: #d7cd86;
-  font-size: 14px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 10%;
+  left: 618.75px;
+  top: 971.875px;
+  width: 376.25px;
+  color: white;
+  white-space: pre;
+  line-height: 1;
 }
-.dota-unit-details > :first-child {
-  grid-column: span 2;
+.dota-unit-name {
   text-align: center;
-  padding-bottom: 3%;
+  font-size: 26px;
+  text-shadow: 4px 4px #000e;
+}
+.dota-unit-details {
+  height: 228.125px;
+  font-size: 17px;
+}
+.dota-inventory-heading {
+  color: #fed312;
+  text-align: center;
+  font-size: 22px;
+  line-height: 1;
+  pointer-events: none;
+}
+.dota-ground-description {
+  white-space: pre-wrap;
+  overflow: hidden;
+  line-height: 1.1;
 }
 .dota-health,
 .dota-mana {
@@ -359,13 +372,16 @@ body {
 }
 .dota-hero-icon {
   position: absolute;
-  left: 0.5%;
-  top: 6%;
-  width: 4%;
-  min-width: 28px;
+  left: 8px;
+  top: 52px;
+  width: 76px;
+  height: 76px;
   padding: 0;
-  border: 1px solid #c6ab54;
-  background: #16181a;
+  border: 0;
+  background: transparent;
+}
+.dota-hero-icon > span {
+  pointer-events: none;
 }
 .dota-inventory {
   position: absolute;

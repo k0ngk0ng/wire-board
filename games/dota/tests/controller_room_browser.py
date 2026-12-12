@@ -464,7 +464,9 @@ def custom_profile(initial):
 def title(name, selector, suffix):
     query = json.dumps(selector)
     game_wait('!!w.document.querySelector(' + query + ')', 4000)
-    value = game('w.document.querySelector(' + query + ').title').splitlines()[0]
+    text, label, native = game('(()=>{const button=w.document.querySelector(' + query + ');return [button.dataset.tooltipTitle,button.getAttribute("aria-label"),button.hasAttribute("title")]})()')
+    assert not native and text and label and text.splitlines()[0] == label, (selector, text, label, native)
+    value = text.splitlines()[0]
     report.setdefault('titles', {})[name] = value
     if suffix:
         assert value.endswith('(' + suffix + ')'), value

@@ -145,8 +145,8 @@ def snapshot(name, slots, sequence=None, ground=False, applied=None):
 
 def equipment_title(slot, ident, expected):
     selector = json.dumps('[data-item="' + str(slot) + '"]')
-    value = game('w.document.querySelector(' + selector + ').title')
-    assert value == catalog[ident]['name'] + ' (' + expected + ')', value
+    value, label, native = game('(()=>{const button=w.document.querySelector(' + selector + ');return [button.dataset.tooltipTitle,button.getAttribute("aria-label"),button.hasAttribute("title")]})()')
+    assert not native and value == label == catalog[ident]['name'] + ' (' + expected + ')', (value, label, native)
     return value
 
 

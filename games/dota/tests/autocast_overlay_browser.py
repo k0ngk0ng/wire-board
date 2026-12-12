@@ -95,7 +95,7 @@ try:
     serial = second['instance']
     ev('window.overlayBeforeNativeLevel=document.querySelector("[data-command=cast-2]")')
     fixture('?nativeLevel=2')
-    wait('window.overlayBeforeNativeLevel!==document.querySelector("[data-command=cast-2]")')
+    wait('window.overlayBeforeNativeLevel!==document.querySelector("[data-command=cast-2]")&&document.querySelector("[data-command=cast-2]")?.dataset.abilityLevel==="2"')
     assert frame()['instance'] == serial and frame()['animationMs'] >= second['animationMs']
     wait('window.dota.inspectAutocast(2).animationMs>=' + str(second['animationMs'] + 1800))
     looped = frame()
@@ -152,7 +152,7 @@ try:
         else:
             raise TimeoutError('Original Drow Marksmanship did not poll distance ' + str(distance))
         expected = state['stats']['AGI']
-        wait('document.querySelector(".dota-unit-details").textContent.includes(' + json.dumps('敏捷 ' + str(expected)) + ')')
+        wait('Array.from(document.querySelector("[data-unit-field=agi]")?.innerText.matchAll(/[+-]?[0-9]+/g)??[], x=>Number(x[0])).reduce((a,b)=>a+b,0)===' + json.dumps(expected))
         if before is None:
             before = {'skills': hero['skills'], 'level': hero['level'], 'points': hero['points'], 'inventory': hero['inventory']}
         assert {'skills': hero['skills'], 'level': hero['level'], 'points': hero['points'], 'inventory': hero['inventory']} == before

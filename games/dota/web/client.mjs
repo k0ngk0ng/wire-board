@@ -643,6 +643,8 @@ async function start() {
     if(match)syncSelectionRings();
     if(input.locked()){
       input.placeCursor();
+      const point=world.clientPoint(input.virtual.x,input.virtual.y);
+      hud.commandTip.locked(point.x,point.y);
       if(carrying())inventoryGestures.update(input.virtual.x,input.virtual.y);
     }
     inventoryGestures.refresh();

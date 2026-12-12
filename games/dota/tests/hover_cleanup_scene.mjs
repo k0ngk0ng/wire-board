@@ -22,7 +22,14 @@ async function hoverState(){
  const obj=hoverDataset.pick(point.x,point.y);
  const name=obj&&(obj.unit||obj.isTavern||obj.seller||obj.shop||obj.groundItem)?obj.displayName??obj.name:null;
  const match=stream.state;
- return {frame:match.frame,moves:hoverMoves,revision:world.cameraRevision,pointer:point,picks:{...hoverDataset.count},visible:!tip.hidden&&!!tip.getClientRects().length,text:tip.hidden?null:tip.textContent,dom:tip.textContent,expected:name,hit:obj?.battleId??obj?.groundItem?.id??null,inventory:match.hero(0)?.inventory.map(entry=>entry?.id??null),buttons:[...document.querySelectorAll("[data-item]")].map(entry=>entry.title),ground:[...field.ground.values()].map(value=>value.name),enemyRendered:!!hoverLookup("enemy"),enemyAlive:match.hero(1)?.hp>0,ownerAlive:match.hero(0)?.hp>0,ownerVisible:hoverLookup("owner")?.instance.visible??false,enemyVisible:!!(match.hero(0)&&match.visibleTo(match.hero(0).team,match.hero(1))),courier:hoverLookup("courier")?.name??null};
+ const buttons=[...document.querySelectorAll("[data-item]")].map(button=>{
+  const title=button.dataset.tooltipTitle,label=button.getAttribute("aria-label");
+  if(button.hasAttribute("title")||!label)throw Error("Invalid inventory tooltip on "+button.dataset.item);
+  if(!button.querySelector("canvas"))return "";
+  if(title?.split("\n")[0]!==label)throw Error("Inventory tooltip mismatch on "+button.dataset.item);
+  return title;
+ });
+ return {frame:match.frame,moves:hoverMoves,revision:world.cameraRevision,pointer:point,picks:{...hoverDataset.count},visible:!tip.hidden&&!!tip.getClientRects().length,text:tip.hidden?null:tip.textContent,dom:tip.textContent,expected:name,hit:obj?.battleId??obj?.groundItem?.id??null,inventory:match.hero(0)?.inventory.map(entry=>entry?.id??null),buttons,ground:[...field.ground.values()].map(value=>value.name),enemyRendered:!!hoverLookup("enemy"),enemyAlive:match.hero(1)?.hp>0,ownerAlive:match.hero(0)?.hp>0,ownerVisible:hoverLookup("owner")?.instance.visible??false,enemyVisible:!!(match.hero(0)&&match.visibleTo(match.hero(0).team,match.hero(1))),courier:hoverLookup("courier")?.name??null};
 }
 async function hoverPoint(role){
  await hoverFrames();

@@ -43,10 +43,15 @@ def press(key):
     browser('press', key)
 
 
-def button(command):
-    selector = '[data-command="' + command + '"]'
+def tooltip(selector):
     browser('wait', selector, '--timeout', 2500)
-    return evaluate('document.querySelector(' + json.dumps(selector) + ').title.split("\\n")[0]')
+    title, label, native = evaluate('(()=>{const button=document.querySelector(' + json.dumps(selector) + ');return [button.dataset.tooltipTitle,button.getAttribute("aria-label"),button.hasAttribute("title")]})()')
+    assert not native and title and label and title.splitlines()[0] == label, (selector, title, label, native)
+    return title
+
+
+def button(command):
+    return tooltip('[data-command="' + command + '"]').splitlines()[0]
 
 
 def setup(hero, profile):
@@ -94,7 +99,7 @@ def inventory():
             count = evaluate(f'window.specialOrders.stockDust({slot})')
             default = 'Numpad' + digit
             key = codes[slot] if custom else default
-            title = evaluate(f'document.querySelector(\'[data-item="{slot}"]\').title')
+            title = tooltip(f'[data-item="{slot}"]')
             assert '(' + (key.upper() if custom else key) + ')' in title, title
             if custom:
                 inactive([default])

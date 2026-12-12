@@ -39,7 +39,7 @@ function inspectSlots(){
   for(let index=0;index<a.length;index++){if(a[index]!==b[index])channels++;if(index%4===3&&b[index])pixels++;}
   const rect=button.getBoundingClientRect(),center=[Math.round(rect.x+rect.width/2),Math.round(rect.y+rect.height/2)];
   const quarter=[Math.round((rect.left-bounds.left)*root.offsetWidth/bounds.width*4),Math.round((rect.top-bounds.top)*root.offsetHeight/bounds.height*4),Math.round(rect.width*root.offsetWidth/bounds.width*4),Math.round(rect.height*root.offsetHeight/bounds.height*4)];
-  return {id:entry.id,slot,title:button.title,label:button.getAttribute("aria-label"),icon:item.icon,text:button.innerText,channels,pixels,quarter,center,hittable:button.contains(document.elementFromPoint(...center))};
+  return {id:entry.id,slot,title:button.dataset.tooltipTitle,label:button.getAttribute("aria-label"),nativeTitle:button.hasAttribute("title"),icon:item.icon,text:button.innerText,channels,pixels,quarter,center,hittable:button.contains(document.elementFromPoint(...center))};
  });
 }
 

@@ -65,7 +65,9 @@ function awaitSince(kind,after,slot){
 function hud(){
   return [...document.querySelectorAll('[data-command^="cast-"]')].map(button=>{
     const rect=button.getBoundingClientRect();
-    return {slot:Number(button.dataset.command.slice(5)),title:button.title,passive:button.dataset.passive==="true",disabled:button.disabled,cell:[Number(button.style.gridRowStart),Number(button.style.gridColumnStart)],countLabels:[...button.querySelectorAll(".dota-command-count")].map(value=>value.textContent),square:Math.round(rect.width*1000)===Math.round(rect.height*1000),insideViewport:Math.round(rect.left)>=0&&Math.round(rect.top)>=0&&Math.round(rect.right)<=innerWidth&&Math.round(rect.bottom)<=innerHeight,widthMilliPixels:Math.round(rect.width*1000),heightMilliPixels:Math.round(rect.height*1000)};
+    const title=button.dataset.tooltipTitle,label=button.getAttribute("aria-label");
+    if(button.hasAttribute("title")||!label||title?.split("\n")[0]!==label)throw Error("Invalid command tooltip on "+button.dataset.command);
+    return {slot:Number(button.dataset.command.slice(5)),title,passive:button.dataset.passive==="true",disabled:button.disabled,cell:[Number(button.style.gridRowStart),Number(button.style.gridColumnStart)],countLabels:[...button.querySelectorAll(".dota-command-count")].map(value=>value.textContent),square:Math.round(rect.width*1000)===Math.round(rect.height*1000),insideViewport:Math.round(rect.left)>=0&&Math.round(rect.top)>=0&&Math.round(rect.right)<=innerWidth&&Math.round(rect.bottom)<=innerHeight,widthMilliPixels:Math.round(rect.width*1000),heightMilliPixels:Math.round(rect.height*1000)};
   }).sort((a,b)=>a.slot-b.slot);
 }
 function icon(command,path){

@@ -3,6 +3,7 @@ import {setupModes}from "../shared/setup-modes.mjs";
 import {buybackOffer}from "../shared/buyback.mjs";
 import {fortifyOffer}from "../shared/fortify.mjs";
 import {TopPanel}from "./top-panel.mjs";
+import {CommandTip}from "./command-tip.mjs";
 import { heroes } from "../shared/combat-rules.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {spellCommands,spellTarget,abilityRank,abilityAvailable,autocastState}from "../shared/ability-commands.mjs";
@@ -11,7 +12,7 @@ import {attributeAbility,canLearnAttributes}from "../shared/attribute-bonus.mjs"
 import {AutocastOverlay}from "./autocast-overlay.mjs";
 import {CooldownOverlay}from "./cooldown-overlay.mjs";
 import {TimeIndicator}from "./time-indicator.mjs";
-import {powerupDefinition} from "../shared/powerups.mjs";
+import {UnitPanel}from "./unit-panel.mjs";
 
 export class DotaHUD {
   constructor(root, assets, selection) {
@@ -83,6 +84,8 @@ export class DotaHUD {
     this.portraitFocus=document.createElement("button");this.portraitFocus.type="button";this.portraitFocus.className="dota-portrait-focus";this.portraitFocus.setAttribute("aria-label","居中所选单位");this.portraitFocus.disabled=true;root.append(this.portraitFocus);
     this.drawFrame();
     this.topPanel=new TopPanel(root,assets);
+    this.commandTip=new CommandTip(root,assets);
+    this.panel=new UnitPanel(root,assets,this.name,this.details,this.quickHero);
     this.timeIndicator=new TimeIndicator(this.context,this.skin,this.cooldownOverlay);
     this.showCircle();
   }
@@ -133,12 +136,13 @@ export class DotaHUD {
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("aria-label", entry.name);
-      button.title = entry.description?entry.name+"\n"+entry.description.replaceAll("|n","\n"):entry.name;
+      button.dataset.tooltipTitle = entry.description?entry.name+"\n"+entry.description.replaceAll("|n","\n"):entry.name;
       const active=entry.active??entry.autocast?.enabled;
       if(active!==undefined){button.setAttribute("aria-pressed",String(Boolean(active)));button.dataset.active=String(Boolean(active));}
       if(entry.autocast){button.dataset.autocast=String(entry.autocast.enabled);button.dataset.autocastModel=this.autocastOverlay.model;button.setAttribute("aria-description","右键或长按切换自动施法");}
       if(entry.passive)button.dataset.passive="true";
       if(entry.cooldown){button.dataset.cooldownKind=entry.cooldown.kind;button.dataset.cooldownSlot=String(entry.cooldown.slot);if(entry.cooldown.active)button.style.filter="none";}
+      if(entry.level!==undefined)button.dataset.abilityLevel=String(entry.level);
       if (entry.action) button.dataset.command = entry.action;
       const path = entry.icon?.toLowerCase();
       if (path && this.assets.urls.has(path)) {
@@ -166,8 +170,9 @@ export class DotaHUD {
   }
 
   showCircle() {
+    this.commandTip.reset();
     this.name.textContent = "Circle of Power";
-    this.details.replaceChildren();
+    this.panel.reset();
     this.setCommands([]);
     this.root.dataset.selected = "circle";
   }
@@ -183,14 +188,17 @@ export class DotaHUD {
 
   update(match, actor, object, menu, controls) {
     this.timeIndicator.update(match);
-    const side = match.teamOf(Math.max(0, actor))??0;
     const hero = match.hero(Math.max(0, actor));
-    const unit = object?.battleId === undefined ? object?.unit : match.units.get(object.battleId);
+    const selected = object?.battleId === undefined ? object?.unit : match.units.get(object.battleId);
+    if(selected&&selected.team!==match.teamOf(Math.max(0,actor))&&!match.visibleTo(match.teamOf(Math.max(0,actor)),selected))object=null;
+    const unit=object?selected:null;
     this.portraitFocus.disabled=!unit;this.portraitFocus.onclick=()=>controls.focusSelection?.();
     const own = actor >= 0 && Boolean(hero && unit?.id === hero.id);
     const owned=actor>=0&&unit?.kind==="summoned"&&unit.controllable&&unit.ownerActor===actor;
     const ownedAbilities=owned?match.ownedAbilities(actor,unit.id):[];
-    const inventoryOwner=owned?unit:hero;
+    const inspectInventory=unit?.kind==="hero"&&!own;
+    const inventoryOwner=owned||inspectInventory?unit:hero;
+    const readOnly=inspectInventory||actor<0;
     const info = unit?.kind === "hero" ? match.data.heroes[unit.key] : null;
     this.topPanel?.update(match,actor);
     const circle=object?.seller&&actor>=0&&hero?.playerColor===object.seller.seat;
@@ -220,10 +228,12 @@ export class DotaHUD {
         match.winner === 0 ? "近卫军团获胜" : "天灾军团获胜";
       result.querySelector("button").onclick = () => controls.send("restart");
     }
-    this.cooldownOverlay.update(match,inventoryOwner,owned?ownedAbilities:null,offers);
+    this.cooldownOverlay.update(match,inspectInventory&&actor>=0?null:inventoryOwner,owned?ownedAbilities:null,offers);
     const cooldowns=hero?.cooldowns.map(until=>until>match.frame)??[];
     const commands=own&&info?spellCommands(match,hero):[],presentations=commands.map(({command})=>heroKit(hero.key)?.abilityPresentation?.(match,hero,command)??null),availability=commands.map(({command})=>abilityAvailable(match,hero,command)),autocasts=commands.map(({command})=>autocastState(match,hero,command));
     const derivedStats=unit?match.stats(unit):null;
+    const showInventory=Boolean(inventoryOwner?.inventory&&(object?.shop||own||owned||inspectInventory));
+    const changed=this.panel?.update(match,actor,object,unit,derivedStats,showInventory);
     const signature = JSON.stringify([
       derivedStats,
       unit?.nativeAbilityLevels,
@@ -261,20 +271,13 @@ export class DotaHUD {
       ownedAbilities.map(value=>value.until>match.frame),
       unit?.hp===0,
     ]);
-    if (signature === this.signature) return;
+    if (signature === this.signature) {
+      if(changed)this.commandTip?.refresh();
+      return;
+    }
     this.signature = signature;
     const bindings=globalThis.window?.dotaPlatform?.bindings;
-    this.details.replaceChildren();
     this.root.dataset.selected = object?.id ?? "circle";
-    this.name.textContent =
-      object?.displayName ?? object?.name ?? "Circle of Power";
-    const lines = (...entries) => {
-      for (const value of entries) {
-        const line = document.createElement("div");
-        line.textContent = value;
-        this.details.append(line);
-      }
-    };
     const entries = [];
     const add = (name, icon, action, column, row, execute, options = {}) =>
       entries.push({ name, icon, action, column, row, execute, ...options });
@@ -291,7 +294,7 @@ export class DotaHUD {
         const command=slot===0?"buyback":"fortify",cooling=offer.remainingFrames>0;
         const title=offer.name+" ("+offer.hotkey+")"+(offer.cost&&!cooling?" · "+offer.cost+" 金":"");
         add(title,offer.available||cooling?offer.icon:offer.disabledIcon,command,...offer.button,()=>controls.send(command),{
-          disabled:!offer.available,description:offer.ubertip?.replace(/\|c[0-9a-f]{8}|\|r/gi,""),cooldown:{kind:"circle",slot,active:cooling},
+          gold:cooling?null:offer.cost,disabled:!offer.available,description:offer.ubertip?.replace(/\|c[0-9a-f]{8}|\|r/gi,""),cooldown:{kind:"circle",slot,active:cooling},
         });
       }
     }else if (object?.isTavern && !hero) {
@@ -306,7 +309,6 @@ export class DotaHUD {
             cooldown:match.draft?.opening?{kind:"stock",slot:d.button[0]+4*d.button[1],active:stocking}:undefined,
           });
       }
-      if (!entries.length) lines("请查看其他酒馆的英雄");
     } else if (object?.shop) {
       const items = object.shop.stock;
       for (const [i, id] of items.entries()) {
@@ -325,21 +327,6 @@ export class DotaHUD {
           );
       }
     } else if (unit && info) {
-      const stats = derivedStats;
-      lines(
-        "等级 " + unit.level + "  " + info.name,
-        "攻击 " + stats.min + "–" + stats.max,
-        "护甲 " + Math.round(stats.armor100 / 100),
-        "力量 " + stats.STR,
-        "敏捷 " + stats.AGI,
-        "智力 " + stats.INT,
-      );
-      if (own && hero.hp === 0)
-        lines(
-          "复活 " +
-            Math.max(0, Math.ceil((hero.respawn - match.frame) / 20)) +
-            " 秒",
-        );
       if (own && hero.hp > 0) {
         if (menu === "learn") {
           for (const [slot, id] of info.abilities.entries()) {
@@ -400,7 +387,8 @@ export class DotaHUD {
               ...a.button,
               () => controls.cast(command),
               {
-                active:presentation?.active,
+                displayName:presentation?.name,active:presentation?.active,
+                level:unit.skillState?.nativeAbilityLevels?.[abilityId]??unit.nativeAbilityLevels?.[abilityId]??abilityRank(match,hero,command),
                 autocast:autocasts[index],
                 toggle:autocasts[index]?()=>controls.autocast(command):null,
                 passive,
@@ -415,21 +403,8 @@ export class DotaHUD {
           }
         }
       }
-    } else if (object?.groundItem) {
-      const id = object.groundItem.itemId;
-      const item = match.data.itemCatalog[id] ?? powerupDefinition(match, id);
-      if (item) lines(item.description.replace(/\|n/g,"\n"));
     } else if (unit) {
       const stats = derivedStats;
-      lines(
-        unit.kind === "structure" && match.protected(unit)
-          ? "无敌"
-          : unit.team === side
-            ? "友军"
-            : "敌军",
-        "攻击 " + stats.min + "–" + stats.max,
-        "护甲 " + Math.round(stats.armor100 / 100),
-      );
       if(owned&&unit.hp>0){
         const command=(raw,name,action,execute)=>{const definition=this.selectionCommands[raw];add(name,definition.icon,action,...definition.button,execute);};
         if(stats.speed>0)command("CmdMove","移动 (M)","move",()=>controls.target("move"));
@@ -451,20 +426,14 @@ export class DotaHUD {
           });
         }
       }
-    } else if (!object && !hero)
-      lines(
-        side === 0 ? "近卫军团" : "天灾军团",
-        "力量一馆 · Sven",
-        "敏捷一馆 · Sniper",
-      );
+    }
     const carrying=controls.intent()?.type==="inventory";
-    const showInventory=Boolean(inventoryOwner?.inventory&&(object?.shop||own||owned));
-    const inventorySignature=showInventory?JSON.stringify([inventoryOwner.id,!!object?.shop,carrying,inventoryOwner.inventory,ownedAbilities.map(value=>value.itemSlot),bindings]):null;
+    const inventorySignature=showInventory?JSON.stringify([inventoryOwner.id,!!object?.shop,readOnly,actor<0,carrying,inventoryOwner.inventory,ownedAbilities.map(value=>value.itemSlot),bindings]):null;
     if(inventorySignature!==this.inventorySignature){
       this.inventorySignature=inventorySignature;
       this.bag.replaceChildren();
       if(showInventory)for (const [slot,entry] of inventoryOwner.inventory.entries()) {
-        if(!entry&&!carrying)continue;
+        if(!entry&&(!carrying||readOnly))continue;
         const button=document.createElement("button");
         button.type="button";
         button.dataset.item=String(slot);
@@ -476,14 +445,18 @@ export class DotaHUD {
           continue;
         }
         const item=match.data.itemCatalog[entry.id];
-        button.title = object?.shop ? "出售 " + item.name : item.name + keySuffix(bindings,"item"+(slot+1));
-        button.setAttribute("aria-label", button.title);
-        button.dataset.cooldownKind="item";button.dataset.cooldownSlot=String(slot);
+        button.dataset.tooltipTitle = readOnly?item.name:object?.shop ? "出售 " + item.name : item.name + keySuffix(bindings,"item"+(slot+1));
+        button.setAttribute("aria-label", button.dataset.tooltipTitle);
+        button.disabled=readOnly;
+        if(!readOnly||actor<0){
+          button.dataset.cooldownKind="item";
+          button.dataset.cooldownSlot=String(slot);
+        }
         this.icon(button, item.icon);
         if(entry.charges>0){
           const count=document.createElement("span");count.className="dota-command-count";count.textContent=String(entry.charges);count.style.zIndex="5";button.append(count);
         }
-        button.onclick = () => {
+        if(!readOnly)button.onclick = () => {
           if(controls.intent()?.type==="inventory")controls.placeInSlot(slot);
           else if (object?.shop) controls.send("sell", { arg: slot });
           else if (item.usable||ownedAbilities.some(value=>value.itemSlot===slot)) controls.use(slot);
@@ -497,7 +470,8 @@ export class DotaHUD {
       add("取消 (Esc)",cancel.icon,"cancel",...cancel.button,controls.back);
     }
     this.setCommands(entries);
+    this.commandTip?.update(match,{actor,unit:object?.shop?inventoryOwner:unit,object,bindings,readOnly,intent:controls.intent()},entries);
   }
 
-  destroy(){this.topPanel?.destroy();this.abilityInputs.destroy();this.timeIndicator.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}
+  destroy(){this.panel?.destroy();this.commandTip?.destroy();this.topPanel?.destroy();this.abilityInputs.destroy();this.timeIndicator.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}
 }

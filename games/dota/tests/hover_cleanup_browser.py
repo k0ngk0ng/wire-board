@@ -156,7 +156,8 @@ def run_device(device, record):
             before = point_at(probe('hoverPoint', 'enemy'), event)
             if event == 'hide':
                 browser('press', 'a')
-                check(probe('trace')['targeting']['mode'] == 'enemy', 'aim-visible-enemy')
+                aimed = state('aim-visible-enemy')
+                check(aimed['pointer'] == before['pointer'] and aimed['hit'] == before['hit'] and probe('trace')['targeting']['mode'] == 'enemy', 'aim-visible-enemy')
             after = state(event + '-after', probe('hoverEvent', event))
             stationary(before, after, event)
             check(after['enemyAlive'] and (after['enemyRendered'] if event == 'away' else not after['enemyRendered']), event + '-model-presence')

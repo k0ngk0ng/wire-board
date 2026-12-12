@@ -186,9 +186,11 @@ function circleCommands(){
   const rect=button.getBoundingClientRect(),point=[Math.round(rect.left+rect.width/2),Math.round(rect.top+rect.height/2)];
   const logical=[(rect.left-root.left)*1600/root.width,(rect.top-root.top)*1200/root.height,rect.width*1600/root.width,rect.height*1200/root.height];
   const description=offer.ubertip.replace(/\|c[0-9a-f]{8}|\|r/gi,"").replaceAll("|n","\n").trim();
+  const title=button.dataset.tooltipTitle,label=button.getAttribute("aria-label");
+  if(button.hasAttribute("title")||!label||title?.split("\n")[0]!==label)throw Error("Invalid circle tooltip on "+action);
   return {
    action,disabled:button.disabled,path,slot:Number(button.dataset.cooldownSlot),area:button.style.gridArea.split("/").map(Number),
-   title:button.title,label:button.getAttribute("aria-label"),descriptionMatches:button.title.includes(description),
+   title,label,descriptionMatches:title.includes(description),
    mismatchedChannels:differences,pixels:count,textureSize:[canvas.width,canvas.height],logical,center:point,
    hittable:button.contains(document.elementFromPoint(...point)),text:button.textContent,digits:button.querySelectorAll(".dota-command-count").length,
   };

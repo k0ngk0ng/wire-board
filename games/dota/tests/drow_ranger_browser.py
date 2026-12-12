@@ -140,7 +140,9 @@ try:
         assert item['disabled'] == (slot == 3), item
         report['buttons'].append(item)
     browser('click', 'main canvas')
-    wait('window.heroEffectsTest.inspect().audioState==="running"')
+    wait('window.heroEffectsTest.inspect().platformAudio.unlocked===true')
+    report['platformAudio'] = ev('window.heroEffectsTest.inspect().platformAudio')
+    assert report['platformAudio']['prepared'] > 0 and not report['platformAudio']['errors']
     report['heroPixels'] = ev('window.heroEffectsTest.visualPixels("hero")')
     assert report['heroPixels']['pixels'] > 30, report['heroPixels']
     before = reset([1, 0, 0, 0])
@@ -231,7 +233,7 @@ try:
     ev('window.heroEffectsTest.advance(2)')
     far = view()
     command(3)
-    assert '敏捷 ' + str(far['heroStats']['AGI']) in ev('document.querySelector(".dota-unit-details").innerText')
+    assert far['heroStats']['AGI'] == ev('Array.from(document.querySelector("[data-unit-field=agi]").innerText.matchAll(/[+-]?[0-9]+/g), x=>Number(x[0])).reduce((a,b)=>a+b)')
     browser('screenshot', out / 'original-marksmanship-agility-active.png')
     ev('window.heroEffectsTest.nearbyEnemy(425)')
     ev('window.heroEffectsTest.advance(2)')
@@ -241,7 +243,7 @@ try:
     assert far['heroStats']['armor100'] - near['heroStats']['armor100'] == 40 * data['heroes']['drowRanger']['armorPerAgilityHundredths']
     assert far['heroStats']['interval'] < near['heroStats']['interval']
     command(3)
-    assert '敏捷 ' + str(near['heroStats']['AGI']) in ev('document.querySelector(".dota-unit-details").innerText')
+    assert near['heroStats']['AGI'] == ev('Array.from(document.querySelector("[data-unit-field=agi]").innerText.matchAll(/[+-]?[0-9]+/g), x=>Number(x[0])).reduce((a,b)=>a+b)')
     report['marksmanship'] = {'far': far['heroStats'], 'near': near['heroStats'], 'hud': ev('document.querySelector(".dota-unit-details").innerText')}
     browser('screenshot', out / 'original-marksmanship-disabled-proximity.png')
     report['cases'].append('registered-marksmanship425boundary-derived-attributes-damage-armor-ias-and-painted-native-hud')

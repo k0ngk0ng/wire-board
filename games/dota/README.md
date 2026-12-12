@@ -2,7 +2,7 @@
 
 当前试玩已注册经典 DotA 6.83d 的 112 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。特殊技能联动与完整装备效果仍在验证，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
-局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-52` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-52/`。较早版本正常时钟整局的记录保存在 `.local/dota/validation/roster-112-49/live/`。
+局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-53` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-53/`。较早版本正常时钟整局的记录保存在 `.local/dota/validation/roster-112-49/live/`。
 
 ## 试玩
 
@@ -13,6 +13,10 @@
 在平台的「控制器设置」中选择 DotA，可分别设置六个物品格、四个主技能和两个附加技能的主键和替代键。配置跟随账号，保存后在当前房间生效。技能格显示「英雄原键」时按所选英雄的原始学习键和施放键操作。例如 Sven 的风暴之锤用 T，火枪的榴霰弹用 R。希望统一使用 Q、W、E、R 时，把它们依次绑定到四个主技能即可。未改的格位沿用各自默认操作。
 
 清空物品键会解除该格键盘绑定，清空技能键会恢复英雄原键。「恢复默认键位」会重置整个方案。主技能改键也用于学习和同格后续技能，附加技能按当前面板位置排列。独立试玩不登录平台，使用默认按键。
+
+鼠标停在酒馆、商店、物品或命令图标上可以看说明。改键后，技能和物品会提示当前主键与替代键。在学习菜单里查看下一级的要求，回到命令栏查看当前等级的效果和耗魔。英文地图的技能与物品保留英文，移动、攻击等基础指令使用中文安装包的原文。
+
+左上头像下方的生命与魔法条一直对应自己的英雄。选中其他单位后，中下面板跟随选择变化。英雄经验条按当前等级计算。攻击、护甲和属性的加成用绿色标出，减益用红色标出。将鼠标移到状态图标上可查看说明。视野内的其他英雄会显示物品、剩余次数和说明。你无法使用或移动他们的物品，也看不到他们的物品冷却。失去视野后，物品栏和说明会一起关闭。
 
 | 操作 | 桌面 | 触屏 |
 | --- | --- | --- |
@@ -43,7 +47,7 @@
 
 ## 资源包与部署
 
-这版独立试玩在选边前只读取入口、脚本、样式和加载图。入场冷启动实测下载 90 个资源包，共 152,146,070 字节。与 49 版试玩相比，88 个包沿用原地址，新规则数据和新增贴图占两个包，共 1,650,704 字节。脚本、样式、入口 HTML、加载图和清单单独计量。刷新时复用 IndexedDB 中已校验的资源。
+这版独立试玩在选边前只读取入口、脚本、样式和加载图。入场冷启动实测下载 93 个资源包，共 152,994,182 字节。与 52 版试玩相比，91 个包沿用原地址，新规则数据和新增贴图占两个包，共 2,029,509 字节。脚本、样式、入口 HTML、加载图和清单单独计量。刷新时复用 IndexedDB 中已校验的资源。
 
 生产构建的 `app/` 只含入口和资源清单，`rules/` 保存服务器裁定用的通行数据与规则数据，`cdn/` 保存带哈希的 JS、CSS、加载图和 gzip 包。CDN 对 `.pack.gz` 按 `application/octet-stream` 原样返回，支持跨源 GET。文件名包含实际压缩正文的摘要，由客户端校验和解压。设置 `DOTA_CDN_BASE_URL` 为实际静态资源前缀后，可从仓库根目录执行以下命令。
 
@@ -80,7 +84,16 @@ node games/dota/tests/aegis_expiry_match_e2e.mjs
 python3 -B games/dota/tests/command_keys_source_e2e.py
 node games/dota/tests/command_keys_e2e.mjs
 node games/dota/tests/controller_bridge_e2e.mjs
+python3 -B games/dota/tests/command_tips_source_e2e.py --registered
+python3 -B games/dota/tests/tooltip_frame_source_e2e.py
+python3 -B games/dota/tests/unit_panel_source_e2e.py
+python3 -B games/dota/tests/unit_buffs_source_e2e.py
+node games/dota/tests/unit_buffs_match_e2e.mjs
+node games/dota/tests/unit_buffs_roster_e2e.mjs
+node games/dota/tests/command_tip_model_e2e.mjs
 python3 -B games/dota/tests/command_slots_browser.py
+python3 -B games/dota/tests/unit_panel_browser.py
+python3 -B games/dota/tests/command_tips_room_browser.py
 python3 -B games/dota/tests/controller_room_browser.py
 node games/dota/tests/unit_pick_source_e2e.mjs
 python3 -B games/dota/tests/unit_pick_browser.py

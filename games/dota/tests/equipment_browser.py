@@ -76,14 +76,15 @@ def run_case(record):
 
     def slots(expected):
         wait('document.querySelectorAll(".dota-inventory [data-item] canvas").length===6')
-        wait('Array.from(document.querySelectorAll(".dota-inventory [data-item]")).map(n=>n.title).join("|")===' + json.dumps('|'.join(catalog[key]['name'] for key in expected)))
+        titles = [catalog[key]['name'] + ' (Numpad' + digit + ')' for key, digit in zip(expected, '784512')]
+        wait('Array.from(document.querySelectorAll(".dota-inventory [data-item]")).map(n=>n.getAttribute("aria-label")).join("|")===' + json.dumps('|'.join(titles)))
         rows = call('inspectSlots')
         assert [row['id'] for row in rows] == expected
         assert len(set(tuple(row['center']) for row in rows)) == len(rows) == 6
         for slot, row in enumerate(rows):
             item = catalog[row['id']]
             assert row['icon'] == item['icon'] and row['icon'] in manifest['assets']
-            assert row['title'] == row['label'] == item['name']
+            assert not row['nativeTitle'] and row['title'] == row['label'] == titles[slot], row
             assert row['pixels'] > 0 and row['channels'] == 0 and not row['text'] and row['hittable'], row
             assert row['quarter'] == [4130 + slot % 2 * 320, 3905 + slot // 2 * 305, 250, 250], row
         record['slots'].append(rows)

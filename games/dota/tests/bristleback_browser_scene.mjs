@@ -17,7 +17,12 @@ DotaMatch.prototype.damage=function(source,target,raw,type,options){
 };
 function inspect(){
  const match=stream.state,hero=match.hero(0),enemy=match.hero(1),state=hero.skillState.bristleback;
- return {frame:match.frame,skills:hero.skills,source:hero.id,target:enemy.id,hp:hero.hp,mana:hero.mana,cooldowns:hero.cooldowns,warCount:state?.warCount??0,warTimes:[...(state?.warTimers??[])],damageBonus:hero.skillState.attackBonuses?.find(item=>item.ability==="G21")?.damageHundredths??0,goo:enemy.skillState.bristlebackGoo??null,buffs:enemy.skillState.buffs??[],events:match.events.slice(-32),buttons:[...document.querySelectorAll("[data-command^=cast-]")].map(item=>({key:item.dataset.command,disabled:item.disabled,title:item.title})),checksum:match.checksum()};
+ const buttons=[...document.querySelectorAll("[data-command^=cast-]")].map(button=>{
+  const title=button.dataset.tooltipTitle,label=button.getAttribute("aria-label");
+  if(button.hasAttribute("title")||!label||title?.split("\n")[0]!==label)throw Error("Invalid command tooltip on "+button.dataset.command);
+  return {key:button.dataset.command,disabled:button.disabled,title};
+ });
+ return {frame:match.frame,skills:hero.skills,source:hero.id,target:enemy.id,hp:hero.hp,mana:hero.mana,cooldowns:hero.cooldowns,warCount:state?.warCount??0,warTimes:[...(state?.warTimers??[])],damageBonus:hero.skillState.attackBonuses?.find(item=>item.ability==="G21")?.damageHundredths??0,goo:enemy.skillState.bristlebackGoo??null,buffs:enemy.skillState.buffs??[],events:match.events.slice(-32),buttons,checksum:match.checksum()};
 }
 function enemyOrder(type,fields={}){
  const match=stream.state,op=encodeOperation({actor:1,type,...fields,sequence:match.sequences[1]+1,frame:match.frame+1});

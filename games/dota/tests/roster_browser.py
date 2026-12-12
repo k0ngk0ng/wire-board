@@ -103,8 +103,9 @@ try:
     available = {}
     for tavern in report['initial']['taverns']:
         click(tavern['screen'])
-        entries = ev('Array.from(document.querySelectorAll("[data-command^=pick-]")).map(button=>({key:button.dataset.command.slice(5),position:button.style.gridArea,name:button.getAttribute("aria-label")||button.title}))')
+        entries = ev('Array.from(document.querySelectorAll("[data-command^=pick-]")).map(button=>({key:button.dataset.command.slice(5),position:button.style.gridArea,name:button.getAttribute("aria-label"),tooltip:button.dataset.tooltipTitle,native:button.hasAttribute("title")}))')
         for entry in entries:
+            assert not entry['native'] and entry['name'] and entry['tooltip'].splitlines()[0] == entry['name'], entry
             definition = data['heroes'][entry['key']]
             assert definition['tavern'] == tavern['type']
             assert entry['position'] == str(definition['button'][1] + 1) + ' / ' + str(definition['button'][0] + 1)

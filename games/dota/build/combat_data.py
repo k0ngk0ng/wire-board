@@ -847,6 +847,14 @@ class CombatData:
         data['inventoryOrders'] = build_inventory_orders(self)
         from rapier_data import build_rapier
         data['rapier'] = build_rapier(self, data)
+        from unit_panel import build_unit_panel
+        from command_tips import build_command_tips
+        from tooltip_frame import build_tooltip_frame
+        from unit_buffs import build_unit_buffs
+        data['unitPanel'] = build_unit_panel(self, data)
+        data['commandTips'] = build_command_tips(self, data)
+        data['tooltipFrame'] = build_tooltip_frame(self, data)
+        data['unitBuffs'] = build_unit_buffs(self, data)
         data['resources'] = sorted(self.resources)
         data['source']['members'] = dict(sorted(self.members.items()))
         return data

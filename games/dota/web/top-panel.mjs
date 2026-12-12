@@ -83,7 +83,7 @@ function texture(assets,path){
  return assets.bytes.has(path)?assets.image(path):null;
 }
 
-function drawBackdrop(assets,board,canvas,width,height,path){
+export function drawBackdrop(assets,board,canvas,width,height,path){
  const border=texture(assets,board.border),background=texture(assets,path);
  canvas.width=Math.round(width);canvas.height=Math.round(height);
  if(!background||!border)return;

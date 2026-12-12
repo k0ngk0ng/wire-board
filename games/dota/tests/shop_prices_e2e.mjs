@@ -6,7 +6,7 @@ import {heroes}from "../shared/combat-rules.mjs";
 import {DotaMatch,ruleVersion}from "../shared/match.mjs";
 import {encodeOperation,decodeOperation}from "../shared/movement.mjs";
 
-const base=new URL("../../../.local/dota/",import.meta.url),out=new URL("validation/utility-items/shop-prices/",base);
+const base=new URL("../../../.local/dota/",import.meta.url),out=new URL(process.argv.includes("--tooltip-contract")?"validation/command-tips/contract/":"validation/utility-items/shop-prices/",base);
 await mkdir(out,{recursive:true});
 const report={passed:false,ruleVersion,browserObserved:false,scope:"HUD commands with memory elements and encoded purchases on original shops",cases:[],offers:[],failures:[]};
 const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
@@ -52,7 +52,8 @@ try{
  function verifyButton(button,shop,index,hero){
   const offer=shop.offers[index],item=data.itemCatalog[offer.itemId];
   const label=item.name+" · "+offer.cost+" 金";
-  assert.equal(button.title,label);assert.equal(button.attributes["aria-label"],label);
+  assert(!Object.hasOwn(button,"title")&&!Object.hasOwn(button.attributes,"title"),"Native title on shop command "+item.id);
+  assert.equal(button.dataset.tooltipTitle,label);assert.equal(button.attributes["aria-label"],label);
   assert.equal(button.dataset.command,"buy-"+item.id);assert.equal(button.disabled,hero.hp===0||hero.gold<offer.cost);
   assert.equal(button.style.gridArea,(Math.floor(index/4)+1)+" / "+(index%4+1));
  }
@@ -79,7 +80,7 @@ try{
       assert.equal(panel.issued[0].target,shop.orderId);assert.equal(match.itemIds[panel.issued[0].arg],id);
       assert.equal(hero.inventory[0].id,id);
      }
-     report.cases.push({shop:shop.id,id,gold,dead,disabled:button.disabled,title:button.title,balance:hero.gold});
+     report.cases.push({shop:shop.id,id,gold,dead,disabled:button.disabled,title:button.dataset.tooltipTitle,balance:hero.gold});
     });
    }
   }

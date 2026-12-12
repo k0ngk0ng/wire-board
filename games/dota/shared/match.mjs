@@ -69,7 +69,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-52";
+export const ruleVersion = "6.83d-match-53";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
