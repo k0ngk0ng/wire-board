@@ -34,6 +34,7 @@ export type RuntimeReply = {
   drawRequests?: number;
   spritePixels?: number;
   soundRequests?: number[];
+  soundFrames?: { frame: string; paused: boolean; codes: number[] }[];
 };
 export interface NetworkWasm {
   request(
@@ -208,8 +209,6 @@ export function loadNetworkWasm(
   return pending.finally(() => subscribers.delete(report));
 }
 
-// Replay windows and checkpoints remain opaque. The Go adapter alone decodes
-// uint64 presentation state and the compact twelve-bit input stream.
 export function replay(
   wasm: NetworkWasm,
   session: number,

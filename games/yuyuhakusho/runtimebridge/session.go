@@ -315,6 +315,10 @@ func (s *Session) StepControlledWithSounds(held [4]engine.Buttons, automated uin
 	return s.stepControlled(held, automated, true, true)
 }
 
+func (s *Session) AdvanceControlledWithSounds(held [4]engine.Buttons, automated uint8) (Frame, error) {
+	return s.stepControlled(held, automated, true, false)
+}
+
 // AdvancePredictionControlled replays previously presented intermediate ticks
 // without constructing disposable pixels. A newly discovered terminal tick
 // still renders its actual callback-time events before committing that state.

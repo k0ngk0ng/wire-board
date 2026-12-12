@@ -548,7 +548,18 @@ try {
   const masks = await run("probe.state.masks");
   await run("probe.finish();probe.clear()");
   const remastered = [];
+  let matchSounds;
   if (process.env.YUYU_REMASTER_TRACE === "1") {
+    const sounds = await run("probe.checkMatchSounds()");
+    assert.ok(sounds.expected.length > 0);
+    assert.equal(sounds.rejected, true);
+    assert.equal(sounds.heard.length, sounds.beforeInvalid);
+    assert.deepEqual(sounds.heard, sounds.expected);
+    matchSounds = {
+      expected: sounds.expected.length,
+      heard: sounds.heard.length,
+      rejected: sounds.rejected,
+    };
     for (const arena of [0, 2, 4, 6, 8, 10, 12, 14]) {
       await changeSize(1200, 860, false);
       const start = requests.length;
@@ -640,6 +651,7 @@ try {
   assert.deepEqual(errors, []);
   const result = {
     remastered,
+    matchSounds,
     detail,
     screens: sizes,
     masks,

@@ -27,6 +27,12 @@ type command struct {
 	Automated   uint8                    `json:"automated"`
 	Replay      syncwire.InputWindow     `json:"replay"`
 	TargetFrame string                   `json:"targetFrame"`
+	LiveSounds  bool                     `json:"liveSounds,omitempty"`
+}
+type soundFrame struct {
+	Frame  string   `json:"frame"`
+	Paused bool     `json:"paused"`
+	Codes  []uint16 `json:"codes"`
 }
 type reply struct {
 	OK                 bool                `json:"ok"`
@@ -42,6 +48,7 @@ type reply struct {
 	DrawRequests       int                 `json:"drawRequests,omitempty"`
 	SpritePixels       int                 `json:"spritePixels,omitempty"`
 	SoundRequests      []uint16            `json:"soundRequests,omitempty"`
+	SoundFrames        []soundFrame        `json:"soundFrames,omitempty"`
 }
 type entry struct {
 	asset   uint32
@@ -245,6 +252,7 @@ func main() {
 						break
 					}
 					var last runtimebridge.Frame
+					var sounds []soundFrame
 					advanced := false
 					for _, input := range frames {
 						if input.Frame <= current {
@@ -260,7 +268,17 @@ func main() {
 						// Authority consumes the same canonical tick without
 						// constructing pixels nobody requested. A requested final
 						// image still uses its exact callback-time draw events.
-						if len(args) > 1 && input.Frame == target {
+						draw := len(args) > 1 && input.Frame == target
+						if req.LiveSounds {
+							if draw {
+								last, err = working.StepControlledWithSounds(input.Held, input.Automated)
+							} else {
+								last, err = working.AdvanceControlledWithSounds(input.Held, input.Automated)
+							}
+							if err == nil && len(last.SoundRequests) != 0 {
+								sounds = append(sounds, soundFrame{Frame: last.View.Frame, Paused: last.View.Paused, Codes: last.SoundRequests})
+							}
+						} else if draw {
 							last, err = working.StepControlled(input.Held, input.Automated)
 						} else {
 							_, err = working.AdvanceControlled(input.Held, input.Automated)
@@ -280,6 +298,7 @@ func main() {
 					if err == nil {
 						sessions[req.Session] = entry{value.asset, working}
 						session = working
+						out.SoundFrames = sounds
 					}
 				}
 				// Prediction consumes pixels and the small view. Confirmed

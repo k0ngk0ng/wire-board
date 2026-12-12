@@ -66,6 +66,7 @@
     "games/yuyuhakusho/tests/network-stream.test.mjs",
     "games/yuyuhakusho/tests/recovery-browser.mjs",
     "games/yuyuhakusho/web/network-scene.ts",
+    "games/yuyuhakusho/web/wasm.ts",
     "games/yuyuhakusho/tests/recovery-server.mjs",
     "games/yuyuhakusho/tests/recovery-lifecycle.mjs",
     "games/yuyuhakusho/web/audio-resources.ts",

@@ -60,3 +60,25 @@ test("corrections, mute and recovery do not replay old combat sounds", t => {
   assert.equal(calls.length, 2);
   assert.deepEqual(calls.map(call => call.options.playbackID), ["epoch:10:0:119", "epoch:21:0:119"]);
 });
+
+test("live confirmation delivers missing cries once and keeps simultaneous hits", t => {
+  const { audio, calls } = setup(t);
+  audio.consume({ frame: "9", paused: false }, []);
+  audio.consume({ frame: "10", paused: false }, [0x77]);
+  audio.consume({ frame: "12", paused: false }, []);
+  const confirm = (frame, codes) => audio.consume({ frame, paused: false, confirmed: true }, codes);
+  confirm("9", [0x37]);
+  confirm("10", [0x37, 0x77, 0x77]);
+  confirm("10", [0x37, 0x77, 0x77]);
+  assert.deepEqual(calls.map(c => c.sources[0].split("/").at(-1)), ["77.flac", "37.flac", "37.flac", "77.flac"]);
+  audio.suspend();
+  audio.consume({ frame: "13", paused: false }, []);
+  audio.sync({ phase: "playing", options: { arena: 0 } }, undefined, true, true, false);
+  confirm("12", [0x37]);
+  confirm("13", [0x37]);
+  audio.discardThrough("19");
+  confirm("18", [0x37]);
+  confirm("20", [0x37]);
+  assert.equal(calls.length, 5);
+  assert.equal(calls.at(-1).options.playbackID, "epoch:20:0:55");
+});

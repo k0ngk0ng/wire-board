@@ -1,4 +1,6 @@
 import { GameAudio } from "../../../web/src/audio";
+import { NetworkScene } from "../web/network-scene";
+import { MatchAudio } from "../web/audio";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { CreateRoom } from "../../../web/src/ui/create-room";
@@ -248,9 +250,96 @@ const verify = async () => {
     runtime.request({ op: "disposeAssets", asset });
   }
 };
+const checkMatchSounds = async () => {
+  const trace = await (await fetch("/arena-0.json")).json();
+  const first: NetworkView = trace.initial.view;
+  const updates: NetworkView[] = trace.views.slice(0, 53);
+  const runtime = await loadNetworkWasm(
+    location.origin + "/yuyuhakusho/v1/runtime",
+  );
+  const raw = await loadAssets(
+    location.origin,
+    0,
+    first.resourceDescriptorSHA256,
+    new AbortController().signal,
+    () => {},
+  );
+  const asset = runtime.load(0, raw);
+  const checkpoint = trace.initial.checkpoint;
+  const { session } = runtime.request({
+    op: "restoreCheckpoint",
+    asset,
+    checkpoint,
+  });
+  const pixels = new Uint8Array(320 * 224 * 4);
+  const expected: string[] = [],
+    heard: string[] = [];
+  const port = (log: string[]) =>
+    new MatchAudio(
+      {
+        ...audio,
+        transient: async (_key, _sources, options) => {
+          log.push(options.playbackID);
+          return true;
+        },
+        music: async () => true,
+        stop: () => {},
+      },
+      location.origin,
+      first.epoch,
+      0,
+    );
+  const reference = port(expected),
+    live = port(heard);
+  const scene = new NetworkScene(runtime, asset, 0, (tick, codes) =>
+    live.consume(tick, codes),
+  );
+  try {
+    scene.restore(checkpoint, first);
+    for (const player of [reference, live]) {
+      player.restore(first);
+      player.sync(first, undefined, true, true, false);
+    }
+    const automated = first.inputs.reduce(
+      (mask, input, i) => (input.automated ? mask | (1 << i) : mask),
+      0,
+    );
+    for (let i = 0; i < Number(updates.at(-1)!.frame); i++) {
+      const result = runtime.request(
+        { op: "step", session, held: [0, 0, 0, 0], automated },
+        pixels,
+      );
+      reference.consume(result.view!, result.soundRequests ?? []);
+    }
+    const digests = runtime.request({ op: "digests", session });
+    if (
+      digests.rulesDigest !== updates.at(-1)!.digest ||
+      digests.presentationDigest !== updates.at(-1)!.presentationDigest
+    )
+      throw Error("音效对照输入不一致");
+    for (const update of updates) {
+      scene.accept(update, []);
+      scene.accept(update, []);
+    }
+    const beforeInvalid = heard.length;
+    let rejected = false;
+    try {
+      scene.accept({ ...trace.views[60], digest: "0".repeat(64) }, []);
+    } catch {
+      rejected = true;
+    }
+    return { expected, heard, rejected, beforeInvalid };
+  } finally {
+    reference.dispose();
+    live.dispose();
+    runtime.request({ op: "dispose", session });
+    scene.dispose();
+  }
+};
 Object.assign(window, {
   probe: {
     state,
+    checkMatchSounds,
     create,
     prepare,
     open,

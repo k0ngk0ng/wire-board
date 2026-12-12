@@ -63,7 +63,10 @@ export class NetworkScene {
     private wasm: NetworkWasm,
     private asset: number,
     seat: number,
-    private onSound?: (view: RuntimeView, codes: readonly number[]) => void,
+    private onSound?: (
+      view: Pick<RuntimeView, "frame" | "paused"> & { confirmed?: boolean },
+      codes: readonly number[],
+    ) => void,
   ) {
     this.localSeat = seat;
   }
@@ -170,17 +173,20 @@ export class NetworkScene {
     const terminal =
       (!!this.recording || view.options.edition === "remastered") &&
       view.phase === "result";
-    const result = terminal
-      ? this.wasm.request(
-          {
-            op: "replay",
-            session: this.confirmed,
-            replay: view.replay,
-            targetFrame: view.frame,
-          },
-          ...this.buffers,
-        )
-      : replay(this.wasm, this.confirmed, view.replay, view.frame);
+    const liveSounds = view.options.edition === "remastered" && !!this.onSound;
+    const result =
+      terminal || liveSounds
+        ? this.wasm.request(
+            {
+              op: "replay",
+              session: this.confirmed,
+              replay: view.replay,
+              targetFrame: view.frame,
+              liveSounds,
+            },
+            ...(terminal ? this.buffers : []),
+          )
+        : replay(this.wasm, this.confirmed, view.replay, view.frame);
     this.check(result, view);
     this.recording?.append(view.replay, target);
     if (terminal) this.rendered = view.frame;
@@ -193,6 +199,10 @@ export class NetworkScene {
         ? previousTarget
         : this.confirmedFrame;
     if (this.replayTarget > limit) this.replayTarget = limit;
+    if (liveSounds) {
+      for (const { frame, paused, codes } of result.soundFrames ?? [])
+        this.onSound?.({ frame, paused, confirmed: true }, codes);
+    }
     return true;
   }
   private rebuild(pending: LocalEvent[]) {
