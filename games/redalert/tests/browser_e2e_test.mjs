@@ -13,9 +13,12 @@ const config = resolve(state, 'config.json');
 const initialization = resolve(state, 'network-init.js');
 writeFileSync(initialization, `window.raKeys=[];window.addEventListener('keydown',event=>{window.raKeys.push({code:event.code,ctrl:event.ctrlKey});if(window.raKeys.length>50)window.raKeys.shift();},true);window.redalertSyncRequests=0;window.redalertSockets=[];const request=window.fetch.bind(window);window.fetch=(...args)=>{const path=String(args[0] instanceof Request?args[0].url:args[0]);if(path.endsWith('/sync'))window.redalertSyncRequests++;return request(...args);};window.WebSocket=new Proxy(window.WebSocket,{construct(target,args){const socket=new target(...args);window.redalertSockets.push(socket);return socket;}});`);
 writeFileSync(config, JSON.stringify({ profile: resolve(state, 'profile'), restoreSave: 'never', args: `--disable-breakpad,--disable-crash-reporter,--password-store=basic,--use-mock-keychain,--disk-cache-dir=${resolve(state, 'cache')}` }));
-const environment = { ...process.env, AGENT_BROWSER_INIT_SCRIPTS: initialization, AGENT_BROWSER_SOCKET_DIR: resolve(state, 'sockets'), AGENT_BROWSER_DOWNLOAD_PATH: resolve(state, 'downloads'), AGENT_BROWSER_NO_VERSION_CHECK: '1', TMPDIR: resolve(state, 'tmp') };
+const environment = { ...process.env, AGENT_BROWSER_INIT_SCRIPTS: initialization, AGENT_BROWSER_SOCKET_DIR: process.env.AGENT_BROWSER_SOCKET_DIR || resolve(state, 'sockets'), AGENT_BROWSER_DOWNLOAD_PATH: resolve(state, 'downloads'), AGENT_BROWSER_NO_VERSION_CHECK: '1', TMPDIR: resolve(state, 'tmp') };
+const named = spawnSync('agent-browser', ['session', 'id', '--scope', 'worktree', '--prefix', 'ra'], { cwd: root, env: environment, encoding: 'utf8' });
+assert.equal(named.status, 0);
+const session = named.stdout.trim();
 const browser = (args, input) => {
-  const result = spawnSync('agent-browser', ['--session', 'redalert-ui', '--config', config, '--json', ...args], { cwd: root, env: environment, input, encoding: 'utf8', timeout: 60000, maxBuffer: 8388608 });
+  const result = spawnSync('agent-browser', ['--session', session, '--config', config, '--json', ...args], { cwd: root, env: environment, input, encoding: 'utf8', timeout: 60000, maxBuffer: 8388608 });
   if (result.status !== 0) throw new Error(result.stderr || result.stdout);
   const parsed = JSON.parse(result.stdout);
   if (!parsed.success) throw new Error(JSON.stringify(parsed));
@@ -119,7 +122,7 @@ try {
   evaluate(`if(document.pointerLockElement)document.exitPointerLock();true`);
   browser(['wait', '[data-redalert-board][data-pointer-locked="false"]']);
   const beforeWheel = evaluate(`(() => { const stage = document.querySelector('[data-redalert-stage]'); return { x: Number(stage.dataset.cameraX), y: Number(stage.dataset.cameraY), zoom: Number(stage.dataset.zoom) }; })()`);
-  evaluate(`(() => { const stage = document.querySelector('[data-redalert-stage]'); const rect = stage.getBoundingClientRect(); const cx = Math.round(rect.left + rect.width / 2), cy = Math.round(rect.top + rect.height / 2); const fire = init => { const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, ...init }); if (init.wheelDeltaY !== undefined) Object.defineProperty(event, 'wheelDeltaY', { value: init.wheelDeltaY }); stage.dispatchEvent(event); }; fire({ deltaMode: 0, deltaX: 36, deltaY: 0, wheelDeltaY: 0 }); fire({ deltaMode: 0, deltaX: 0, deltaY: 24, wheelDeltaY: -72 }); return true; })()`);
+  evaluate(`(() => { const stage = document.querySelector('[data-redalert-stage]'); const rect = stage.getBoundingClientRect(); const cx = Math.round(rect.left + rect.width / 2), cy = Math.round(rect.top + rect.height / 2); const fire = init => { const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, ...init }); if (init.wheelDeltaY !== undefined) Object.defineProperty(event, 'wheelDeltaY', { value: init.wheelDeltaY }); stage.dispatchEvent(event); }; const dx = Number(stage.dataset.cameraX) > 1536 ? -36 : 36; const dy = Number(stage.dataset.cameraY) > 1536 ? -24 : 24; fire({ deltaMode: 0, deltaX: dx, deltaY: 0, wheelDeltaY: 0 }); fire({ deltaMode: 0, deltaX: 0, deltaY: dy, wheelDeltaY: -3 * dy }); return true; })()`);
   browser(['wait', '--fn', `Number(document.querySelector('[data-redalert-stage]').dataset.cameraX)!==${beforeWheel.x}&&Number(document.querySelector('[data-redalert-stage]').dataset.cameraY)!==${beforeWheel.y}`]);
   const afterTrackpadPan = evaluate(`(() => { const stage = document.querySelector('[data-redalert-stage]'); return { x: Number(stage.dataset.cameraX), y: Number(stage.dataset.cameraY), zoom: Number(stage.dataset.zoom) }; })()`);
   assert.equal(afterTrackpadPan.zoom, beforeWheel.zoom, 'trackpad two-finger pan changed zoom');
@@ -138,6 +141,38 @@ try {
   browser(['wait','--fn',`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r>${beforeRemap})`]);
   browser(['wait','--fn',`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.s>${beforeRemap})`]);
   browser(['wait','[data-input-enabled="true"][data-selected-count="1"]']);
+  evaluate(`(() => {
+    const stage = document.querySelector('[data-redalert-stage]');
+    const readings = window.raPlayback = [];
+    const read = now => {
+      if (readings.length >= 300) return;
+      readings.push([Math.round(now * 1000), Number(stage.dataset.frame)]);
+      requestAnimationFrame(read);
+    };
+    performance.clearMeasures('redalert-input-to-pixel');
+    requestAnimationFrame(read);
+    return true;
+  })()`);
+  for (let index = 0; index < 8; index++) {
+    browser(['wait', '--fn', `window.raPlayback.length >= ${index * 30 + 20}`]);
+    browser(['press', 'q']);
+  }
+  browser(['wait', '--fn', 'window.raPlayback.length >= 300']);
+  const playback = evaluate(`(async () => ({ readings: window.raPlayback, inputs: performance.getEntriesByName('redalert-input-to-pixel').map(entry => Math.round(entry.duration * 1000)), applied: (await (await fetch('/api/state')).json()).room.game.data.s }))()`);
+  const updates = playback.readings.filter((item,index,rows) => !index || item[1] !== rows[index - 1][1]);
+  const intervals = updates.slice(1).map(([time],index) => time - updates[index][0]).sort((a,b) => a-b);
+  const playbackMetrics = {
+    updates: updates.length, durationUS: playback.readings.at(-1)[0] - playback.readings[0][0],
+    maxGapUS: intervals.at(-1), p95US: intervals[Math.ceil(intervals.length * 95 / 100) - 1],
+    resets: updates.slice(1).filter((row,index) => row[1] < updates[index][1]).length,
+    applied: playback.applied - beforeRemap - 1, inputsUS: playback.inputs,
+  };
+  writeFileSync(resolve(output, 'playback.json'), JSON.stringify({ playbackMetrics, playback }) + '\n');
+  assert.equal(playbackMetrics.applied, 8);
+  assert.equal(playbackMetrics.resets, 0);
+  assert.ok((updates.length - 1) * 1000000 >= 55 * playbackMetrics.durationUS, JSON.stringify(playbackMetrics));
+  assert.ok(playbackMetrics.maxGapUS < 100000 && playbackMetrics.p95US <= 34000, JSON.stringify(playbackMetrics));
+  assert.ok(playback.inputs.length >= 8 && Math.max(...playback.inputs) <= 50000, JSON.stringify(playbackMetrics));
   const beforeGroups = evaluate(`fetch('/api/state').then(response=>response.json()).then(state=>state.room.game.data.r)`);
   await nativeControlGroup();
   browser(['mouse', 'move', '10', '80']);browser(['mouse', 'down', 'right']);browser(['mouse', 'up', 'right']);

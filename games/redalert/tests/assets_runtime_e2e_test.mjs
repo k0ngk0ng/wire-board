@@ -64,6 +64,28 @@ try {
   assert.notDeepEqual(first, second);
   assert.ok(first.some((value, index) => index % 4 === 3 && value === 255));
   assert.ok(first.some((value, index) => index % 4 === 3 && value === 0));
+  const shadowChecks = [];
+  for (const [theater, palette, remaps, alpha, extension] of [['temperate', assets.palette, assets.remaps, 130, 'TEM'], ['snow', assets.snowPalette, assets.snowRemaps, 75, 'SNO']]) {
+    for (const name of ['POWR.SHP', 'PROC.SHP', 'E1.SHP', 'MCV.SHP', '2TNK.SHP', 'T01.' + extension]) {
+      const sprite = assets.shapes.get(name);
+      const pixels = sprite.pixels.subarray(0, sprite.width * sprite.height);
+      const marks = pixels.filter(pixel => pixel === 4).length;
+      assert.ok(marks > 0);
+      for (let color = -1; color < 8; color++) {
+        const raw = indexedRGBA(sprite, 0, palette, remaps, color);
+        const shaded = indexedRGBA(sprite, 0, palette, remaps, color, alpha);
+        for (const [i, index] of pixels.entries()) {
+          if (index === 4) {
+            assert.deepEqual([...shaded.subarray(i * 4, i * 4 + 4)], [0, 0, 0, alpha], name + ' drew a green shadow');
+            assert.equal(raw[i * 4 + 3], 255);
+          } else {
+            for (let c = 0; c < 4; c++) assert.equal(shaded[i * 4 + c], raw[i * 4 + c], name + ' changed non-shadow pixel');
+          }
+        }
+      }
+      shadowChecks.push({ theater, name, marks, alpha });
+    }
+  }
   const before = requests.length;
   await loadGameAssets(base, () => {}, new AbortController().signal);
   assert.equal(requests.length, before, 'prepared assets downloaded again');
@@ -72,5 +94,5 @@ try {
   assert.equal(progress.at(-1).total, total);
   assert.equal(progress.at(-1).percent, 100);
   for (let index = 1; index < progress.length; index++) assert.ok(progress[index].loaded >= progress[index - 1].loaded);
-  writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed: true, shapes: assets.shapes.size, frames: [...assets.shapes.values()].reduce((sum, shape) => sum + shape.frames, 0), fonts: assets.fonts.size, sounds: assets.sounds.size, originalUI, originalFramesCompared: references.length, coldRequests: before, repeatRequests: requests.length - before, loaded: total, total, playerRemaps: true }, null, 2) + '\n');
+  writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed: true, shapes: assets.shapes.size, frames: [...assets.shapes.values()].reduce((sum, shape) => sum + shape.frames, 0), fonts: assets.fonts.size, sounds: assets.sounds.size, originalUI, originalFramesCompared: references.length, coldRequests: before, repeatRequests: requests.length - before, loaded: total, total, playerRemaps: true, shadowChecks }, null, 2) + '\n');
 } finally { await new Promise((resolve) => server.close(resolve)); }

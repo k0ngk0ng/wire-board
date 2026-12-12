@@ -27,7 +27,7 @@ for (const name of ['sockets', 'profile', 'downloads', 'cache', 'tmp']) mkdirSyn
 mkdirSync(resolve(root, '.local/redalert/s'), { recursive: true });
 const config = resolve(state, 'config.json');
 writeFileSync(config, JSON.stringify({ profile: resolve(state, 'profile'), restoreSave: 'never', args: `--disable-breakpad,--disable-crash-reporter,--password-store=basic,--use-mock-keychain,--disk-cache-dir=${resolve(state, 'cache')}` }));
-const environment = { ...process.env, AGENT_BROWSER_SOCKET_DIR: resolve(root, '.local/redalert/s'), AGENT_BROWSER_DOWNLOAD_PATH: resolve(state, 'downloads'), AGENT_BROWSER_NO_VERSION_CHECK: '1', TMPDIR: resolve(state, 'tmp') };
+const environment = { ...process.env, AGENT_BROWSER_SOCKET_DIR: process.env.AGENT_BROWSER_SOCKET_DIR || resolve(root, '.local/redalert/s'), AGENT_BROWSER_DOWNLOAD_PATH: resolve(state, 'downloads'), AGENT_BROWSER_NO_VERSION_CHECK: '1', TMPDIR: resolve(state, 'tmp') };
 const named = spawnSync('agent-browser', ['session', 'id', '--scope', 'worktree', '--prefix', 'rw'], { cwd: root, env: environment, encoding: 'utf8' });
 assert.equal(named.status, 0, named.stderr);
 const session = named.stdout.trim();
@@ -82,6 +82,42 @@ try {
   assert.ok(rendering.warning.includes('UNKNOWN_ANIM'));
   assert.equal(rendering.mine, true, 'native ore mine image alias is missing');
   report.rendering = rendering;
+  const shadows = evaluate(`(async () => {
+    const { Scene, loadGameAssets } = await import('/src/qa-scene.js');
+    const assets = await loadGameAssets('', () => {}, new AbortController().signal);
+    const result = [];
+    for (const map of ['EIGHT', 'DESOLATE']) {
+      const scene = new Scene(assets, map);
+      for (const [asset, type] of [['E1', 1], ['MCV', 2], ['POWR', 4], ['T01', 5]]) {
+        const name = asset + (type === 5 ? scene.theaterExt : '.SHP');
+        const shape = assets.shapes.get(name);
+        const index = shape.pixels.indexOf(4);
+        const x = index % shape.width, y = Math.floor(index / shape.width);
+        const sample = canvas => [...canvas.getContext('2d').getImageData(x, y, 1, 1).data];
+        const object = { asset, type, frame: 0, sub: 0, flags: type === 5 ? 4112 : 4400, owner: type === 5 ? -1 : 12, color: 0 };
+        const plain = scene.sprite({ ...object, flags: 0 });
+        const shaded = scene.sprite(object);
+        const canvas = document.createElement('canvas');
+        canvas.width = shape.width;
+        canvas.height = shape.height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(shaded, 0, 0);
+        result.push({ map, name, plain: sample(plain), shadow: sample(shaded), onWhite: sample(canvas), cached: scene.sprite(object) === shaded });
+      }
+    }
+    return result;
+  })()`);
+  for (const sample of shadows) {
+    const alpha = sample.map === 'DESOLATE' ? 75 : 130;
+    assert.deepEqual(sample.plain, [84, 252, 84, 255]);
+    assert.deepEqual(sample.shadow, [0, 0, 0, alpha]);
+    assert.deepEqual(sample.onWhite, [255 - alpha, 255 - alpha, 255 - alpha, 255]);
+    assert.ok(sample.cached);
+  }
+  report.shadows = shadows;
+
   evaluate(`if(document.pointerLockElement)document.exitPointerLock();true`);
   browser(['wait', '[data-redalert-board][data-pointer-locked="false"]']);
   const cursors = {};

@@ -12,6 +12,7 @@ export type CursorSprite = { canvas: HTMLCanvasElement; width: number; height: n
 type Surface = HTMLCanvasElement | OffscreenCanvas;
 type Painter = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 const colors = ['#e7c447', '#73a8e6', '#c95955', '#7dbb69', '#df9657', '#83c6c0', '#bd8bca', '#baad96'];
+const SHAPE_GHOST = 0x1000;
 const SKIP_ASSETS = new Set(['ACK', 'INVISIBLE', 'NONE']);
 const ASSET_ALIASES: Record<string, string> = {
   OREMINE: 'MINE',
@@ -100,8 +101,8 @@ export class Scene {
     miniCtx.drawImage(this.map, 0, 0, this.minimapBase.width, this.minimapBase.height);
   }
 
-  image(name: string, frame = 0, color = -1, shadow = false): Surface {
-    const key = `${name}:${frame}:${color}:${shadow ? 1 : 0}`;
+  image(name: string, frame = 0, color = -1, shadow = false, shadowAlpha = 0): Surface {
+    const key = `${name}:${frame}:${color}:${shadow ? -1 : shadowAlpha}`;
     const cached = this.images.get(key);
     if (cached) {
       if (this.images.size > 2048) { this.images.delete(key); this.images.set(key, cached); }
@@ -111,7 +112,7 @@ export class Scene {
     if (!shape || frame < 0 || frame >= shape.frames) throw new Error(`红警图形不完整：${name} / ${frame}`);
     const canvas = surface(shape.width, shape.height);
     const ctx = canvas.getContext('2d') as Painter;
-    const rgba = indexedRGBA(shape, frame, this.palette, this.remaps, color);
+    const rgba = indexedRGBA(shape, frame, this.palette, this.remaps, color, shadowAlpha);
     if (shadow) for (let index = 0; index < rgba.length; index += 4) { rgba[index] = 0; rgba[index + 1] = 0; rgba[index + 2] = 0; rgba[index + 3] = Math.floor(rgba[index + 3] / 3); }
     ctx.putImageData(new ImageData(rgba, shape.width, shape.height), 0, 0);
     this.images.set(key, { canvas, bytes: rgba.length });
@@ -125,7 +126,7 @@ export class Scene {
     return canvas;
   }
 
-  private resolveSprite(object: WorldObject): { name: string; shape?: Shape; color: number; shadow: boolean } | undefined {
+  private resolveSprite(object: WorldObject): { name: string; shape?: Shape; color: number; shadow: boolean; shadowAlpha: number } | undefined {
     const theater = object.type === 5 || object.type === 8 || object.type === 9;
     const source = object.asset.toUpperCase().replace(/\.(SHP|TEM|SNO|TGA)$/, '');
     if (SKIP_ASSETS.has(source)) return undefined;
@@ -134,13 +135,15 @@ export class Scene {
     const alternate = base + (theater ? '.SHP' : this.theaterExt);
     const name = this.assets.shapes.has(preferred) ? preferred : alternate;
     const color = object.owner >= 12 && object.owner <= 19 && object.color >= 0 && object.color < 8 ? object.color : -1;
-    return { name, shape: this.assets.shapes.get(name), color, shadow: object.sub > 0 && (object.flags & 768) === 768 };
+    const shadow = object.sub > 0 && (object.flags & 768) === 768;
+    const shadowAlpha = !shadow && (object.flags & SHAPE_GHOST) !== 0 ? (this.layout.theater === 1 ? 75 : 130) : 0;
+    return { name, shape: this.assets.shapes.get(name), color, shadow, shadowAlpha };
   }
 
   sprite(object: WorldObject) {
     const resolved = this.resolveSprite(object);
     if (!resolved) throw new Error(`红警图形不完整：${object.asset} / ${object.frame}`);
-    return this.image(resolved.name, object.frame, resolved.color, resolved.shadow);
+    return this.image(resolved.name, object.frame, resolved.color, resolved.shadow, resolved.shadowAlpha);
   }
 
   cursorFrame(mode: string, valid: boolean, now: number, edgeFrame = 0) {
@@ -233,7 +236,7 @@ export class Scene {
       const y = object.y - (centered ? shape.height / 2 : 0);
       if (Math.round(x + shape.width) < camera.x || Math.round(y + shape.height) < camera.y || Math.round(x) > viewRight || Math.round(y) > viewBottom) continue;
       let image: Surface;
-      try { image = this.image(resolved.name, object.frame, resolved.color, resolved.shadow); }
+      try { image = this.image(resolved.name, object.frame, resolved.color, resolved.shadow, resolved.shadowAlpha); }
       catch (failure) { warning ??= failure instanceof Error ? failure.message : '红警图像绘制失败'; continue; }
       ctx.drawImage(image, Math.round(x), Math.round(y));
       if (object.sub === 0 && object.maxStrength > 0 && (object.selected || object.strength < object.maxStrength)) {

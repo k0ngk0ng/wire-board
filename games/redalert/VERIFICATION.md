@@ -12,6 +12,9 @@
 | 原生核弹及强制攻击、超时空两阶段 | `engine/special_e2e_test.go`、`engine/chrono_e2e_test.go` | `world/nuclear-launch.json`、`world/chronosphere.json` |
 | Go 与 V8 的完整规则及 CRC 重演 | `tests/lockstep_e2e_test.mjs`、`tests/special_replay_e2e_test.mjs` | `lockstep/v8-replay.json`、`special-replay/result.json` |
 | 预测、回滚、拒绝输入与恢复窗口 | `tests/prediction_e2e_test.mjs` | `prediction/result.json` |
+| 八席连续下令、拒绝、提前确认与 60 / 90 / 120 Hz 播放 | `tests/eight_seat_playback_e2e_test.mjs` | `eight-seat-playback/playback-*.json`，含逐次战场帧变化间隔、跳帧、位移和回滚次数 |
+| 正式八席页面连续按键 | `tests/browser_e2e_test.mjs` | `browser/playback.json`，一名浏览器玩家和七个电脑席位，记录刷新时刻、画布帧号、按键到绘制耗时和实际执行数 |
+| 温带与雪地阴影、正常队色和贴图缓存隔离 | `tests/assets_runtime_e2e_test.mjs`、`tests/waiting_e2e_test.mjs` | `client-assets/result.json` 的 `shadowChecks` 和 `waiting/browser-result.json` 的 `shadows`，含画布白底合成像素 |
 | 真实八席鉴权 HTTP／WebSocket | `TestRedalertAuthenticatedEightSeatStreamE2E` | `platform/http-stream.json` |
 | 8 席房间以实际 2～8 人开局、准备与队伍边界、最快时钟 | `TestRedalertUnfilledRoomStartE2E` | `waiting/http-start.json` |
 | 原生首击后基地存活与迷雾 | `TestOriginalConstructionYardFirstHitE2E` | `world/construction-yard-first-hit.json` |
@@ -62,3 +65,12 @@
 绘制故障注入使用夹具专用的开发脚本入口，不改变正式页面的资源驻留策略。性能 profile、常驻内存与累计分配分别记录，不能将本地结果当作生产主机的故障归因。服务器阻塞、磁盘读取及 OOM 的结论按实际证据区分。
 
 本轮本地修复的源码身份、检查命令和产物摘要汇总在 `fixes/completion.json`，仅在相应检查全部通过后生成。CPU 与常驻内存的本机对比保存于 `.local/redalert/diagnostics/performance/resident-comparison.json`，重复测量入口为同目录 `benchmark.py`，运行时须使用上述受控 Go 环境及规则资源。对比的旧版为 15 规则帧／秒，修复版为 60 规则帧／秒，不能当作同速度压力上限或生产容量结论。
+
+
+## 八席播放回归
+
+完成规则资源准备后，先运行 `TestOriginalCommandReplayWithDifferentRenderSchedulesE2E` 生成八席检查点，再在仓库根目录执行 `node games/redalert/tests/eight_seat_playback_e2e_test.mjs`。常规完整 CI 已包含该步骤。独立实例按命令顺序推进，主客户端按不同显示频率接收同一组消息。提前到达的首包、时钟错位、延迟阶跃、重复摘要、命令拒绝和校验损坏均单独覆盖。
+
+正式八席页面沿用上面的 waiting 构建步骤，保留 `WIRE_BOARD_REDALERT_WEB_DIR` 指向 `verification/waiting/web-dist`。不设置 waiting 和 mobile 开关，夹具输出和停止标记使用 `verification/browser/`，页面验收运行 `node games/redalert/tests/browser_e2e_test.mjs`。如嵌套 worktree 路径超过系统 Unix 套接字路径上限，可提前在当前仓库的 `.local/redalert/` 内创建较短的专用目录并设置 `AGENT_BROWSER_SOCKET_DIR`。
+
+刷新回调次数和真正提交不同战场帧的次数分开统计。开局以首个推进包建立播放时钟，稳态统计排除初始缓冲。正常操作要保留即时选择、预测与服务器校正。浏览器测试的按键计时截至画布绘制提交，实际网络负载由八个鉴权账号的 WebSocket 测试单独测量。触屏仿真不代表实体手机及平板的性能结果。

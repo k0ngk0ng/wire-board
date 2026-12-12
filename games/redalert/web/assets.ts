@@ -157,7 +157,9 @@ export async function loadGameAssets(base: string, progress: (value: AssetProgre
   catch (error) { cached.delete(key); throw error; }
 }
 
-export function indexedRGBA(shape: Shape, frame: number, palette: Uint8Array, remaps: Uint8Array, color = -1) {
+const SHADOW_INDEX = 4;
+
+export function indexedRGBA(shape: Shape, frame: number, palette: Uint8Array, remaps: Uint8Array, color = -1, shadowAlpha = 0) {
   if (!Number.isInteger(frame) || frame < 0 || frame >= shape.frames || !Number.isInteger(color) || color < -1 || color > 7) throw new Error('红警图像帧或配色无效');
   const length = shape.width * shape.height;
   const pixels = shape.pixels.subarray(frame * length, (frame + 1) * length);
@@ -165,6 +167,10 @@ export function indexedRGBA(shape: Shape, frame: number, palette: Uint8Array, re
   for (let index = 0; index < length; index++) {
     const original = pixels[index];
     if (original === 0) continue;
+    if (original === SHADOW_INDEX && shadowAlpha) {
+      rgba[index * 4 + 3] = shadowAlpha;
+      continue;
+    }
     const value = color < 0 ? original : remaps[color * 256 + original];
     rgba[index * 4] = palette[value * 3] * 4;
     rgba[index * 4 + 1] = palette[value * 3 + 1] * 4;
