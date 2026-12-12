@@ -845,7 +845,7 @@ func withChallengeSummary(r *Room, result map[string]any) map[string]any {
 // Encode a detached response under the state lock, then perform network I/O
 // after releasing it. A slow HTTP reader must not stall unrelated rooms.
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	status, raw := s.statePayload(r)
+	status, raw := s.statePayload(r, nil)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_, _ = w.Write(raw)
@@ -854,7 +854,7 @@ func stateError(status int, message string) (int, []byte) {
 	raw, _ := json.Marshal(map[string]string{"error": message})
 	return status, raw
 }
-func (s *Server) statePayload(r *http.Request) (int, []byte) {
+func (s *Server) statePayload(r *http.Request, cursor *streamConnectionCursor) (int, []byte) {
 	if err := s.resumeOfflinePlayer(r); err != nil {
 		return stateError(503, "无法恢复离线对局，请重试")
 	}
@@ -924,7 +924,7 @@ func (s *Server) statePayload(r *http.Request) (int, []byte) {
 		return stateError(500, "无法读取游戏视图")
 	}
 	if projectionRoom != nil {
-		view, err := s.moduleView(projectionRoom, projectionSeat)
+		view, err := s.stateModuleView(projectionRoom, projectionSeat, cursor)
 		if err != nil {
 			return stateError(500, "无法读取游戏视图")
 		}
@@ -944,6 +944,8 @@ func (s *Server) statePayload(r *http.Request) (int, []byte) {
 		if err != nil {
 			return stateError(500, "无法读取游戏视图")
 		}
+	} else if cursor != nil {
+		*cursor = streamConnectionCursor{}
 	}
 	return http.StatusOK, raw
 }

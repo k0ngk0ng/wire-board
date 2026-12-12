@@ -155,7 +155,8 @@ type Module struct {
 	// StreamView receives a detached match outside the host lock. It must be
 	// pure and safe concurrently with other callbacks. The opaque cursor is
 	// private to this authenticated connection; gaps must use SyncSnapshot.
-	StreamView func(Match, int, string) (StreamViewResult, error) `json:"-"`
+	StreamView        func(Match, int, string) (StreamViewResult, error) `json:"-"`
+	StreamViewOnState bool                                               `json:"-"`
 	// IsInputRelease is an explicit realtime-only exception to the manual-action
 	// guard while the authenticated human seat is in autoplay. Return true only
 	// for a valid release of that seat's existing transport controls, after
@@ -251,6 +252,9 @@ func (m Module) Validate() error {
 	}
 	if m.IsInputRelease != nil && !m.Realtime {
 		return fmt.Errorf("input release requires realtime registration: %s", m.ID)
+	}
+	if m.StreamViewOnState && m.StreamView == nil {
+		return fmt.Errorf("socket state baseline requires stream projection: %s", m.ID)
 	}
 	if m.StreamView != nil && (!m.Realtime || m.SyncSnapshot == nil) {
 		return fmt.Errorf("stream view requires realtime recovery: %s", m.ID)

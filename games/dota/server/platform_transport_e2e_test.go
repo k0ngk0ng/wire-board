@@ -8,7 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
@@ -27,6 +29,114 @@ func transportReceipt(t *testing.T, name string, report map[string]any) {
 	}
 	if err = os.WriteFile(filepath.Join(dir, name), data, 0644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestIdleRuntimeExpiry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var slot runtimeSlot
+		first, replacement := &ruleRuntime{}, &ruleRuntime{}
+		if slot.take() != nil || !slot.put(first) || slot.put(replacement) {
+			t.Fatal("idle runtime retention exceeded one instance")
+		}
+		time.Sleep(30*time.Second - time.Nanosecond)
+		if slot.take() != first || slot.take() != nil || !slot.put(replacement) {
+			t.Fatal("runtime was evicted early or borrowed twice")
+		}
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		if slot.take() != replacement || !slot.put(first) {
+			t.Fatal("stale expiry removed a different instance")
+		}
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		if slot.take() != nil {
+			t.Fatal("idle runtime remained reachable at the deadline")
+		}
+		time.Sleep(time.Nanosecond)
+		if slot.take() != nil {
+			t.Fatal("expired runtime became reachable again")
+		}
+	})
+}
+
+func TestPlatformRuntimeReuse(t *testing.T) {
+	report := map[string]any{"scope": "First input after garbage collection and two concurrent rooms"}
+	defer transportReceipt(t, "runtime.json", report)
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	report["heapBeforeBytes"] = before.HeapAlloc
+	if _, err := newRuntime(); err != nil {
+		t.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	cold := after.TotalAlloc - before.TotalAlloc
+	report["initializationBytes"] = cold
+	module := Module()
+	ctx := gameapi.Context{Players: 2, Now: time.UnixMilli(1800000000000), Automated: []bool{false, false}}
+	type command struct {
+		context gameapi.Context
+		match   gameapi.Match
+		action  json.RawMessage
+	}
+	var commands [2]command
+	var expected [2]gameapi.Match
+	for seat := range commands {
+		match, err := module.Start(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snapshot, err := module.SyncSnapshot(match, seat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		epoch := snapshot.(map[string]any)["epoch"]
+		ctx.Actor = seat
+		action := json.RawMessage(fmt.Sprintf(`{"type":"operation","epoch":%q,"sequence":1,"command":"pick","arg":%d}`, epoch, seat))
+		commands[seat] = command{ctx, match, action}
+		expected[seat], err = module.Apply(ctx, match, action)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	runtime.GC()
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	report["heapAfterCollectionBytes"] = before.HeapAlloc
+	began := time.Now()
+	first := commands[0]
+	replayed, err := module.Apply(first.context, first.match, first.action)
+	report["inputMicroseconds"] = time.Since(began).Microseconds()
+	runtime.ReadMemStats(&after)
+	allocated := after.TotalAlloc - before.TotalAlloc
+	report["inputBytes"] = allocated
+	if err != nil || !bytes.Equal(replayed.Data, expected[0].Data) {
+		t.Fatal("garbage collection changed the operation result", err)
+	}
+	if allocated >= cold/2 {
+		t.Errorf("first input allocated %d bytes after collection, interpreter initialization costs %d", allocated, cold)
+	}
+	type response struct {
+		seat  int
+		match gameapi.Match
+		err   error
+	}
+	ready := make(chan struct{})
+	results := make(chan response, len(commands))
+	for seat, cmd := range commands {
+		go func() {
+			<-ready
+			match, err := module.Apply(cmd.context, cmd.match, cmd.action)
+			results <- response{seat, match, err}
+		}()
+	}
+	close(ready)
+	for range commands {
+		result := <-results
+		if result.err != nil || !bytes.Equal(result.match.Data, expected[result.seat].Data) {
+			t.Errorf("concurrent result diverged for seat %d: %v", result.seat, result.err)
+		}
 	}
 }
 

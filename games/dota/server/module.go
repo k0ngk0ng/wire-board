@@ -80,14 +80,21 @@ func teamOptions(players int, raw json.RawMessage) (options, error) {
 }
 
 func NewModule() (gameapi.Module, error) {
-	if _, e := newRuntime(); e != nil {
+	runtime, e := acquireRuntime()
+	if e != nil {
 		return gameapi.Module{}, e
 	}
+	releaseRuntime(runtime)
 	return Module(), nil
 }
 
 func Module() gameapi.Module {
-	return gameapi.Module{ID: "dota", Name: "DotA", MinPlayers: 2, MaxPlayers: 10, Realtime: true, Configure: configure, Start: start, Apply: apply, View: view, StreamView: streamView, SyncSnapshot: snapshot, BotAction: bot, Reclaim: reclaim, Restore: restore, OnTimer: timer, AcceptStale: acceptStale}
+	return gameapi.Module{
+		ID: "dota", Name: "DotA", MinPlayers: 2, MaxPlayers: 10, Realtime: true,
+		Configure: configure, Start: start, Apply: apply, View: view,
+		StreamView: streamView, StreamViewOnState: true, SyncSnapshot: snapshot,
+		BotAction: bot, Reclaim: reclaim, Restore: restore, OnTimer: timer, AcceptStale: acceptStale,
+	}
 }
 
 func configure(players int, raw json.RawMessage) (json.RawMessage, error) {

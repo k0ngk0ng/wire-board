@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"sync"
+	"time"
 
 	"github.com/dop251/goja"
 )
@@ -31,7 +32,44 @@ type ruleResult struct {
 	Events      []json.RawMessage `json:"events"`
 }
 
-var runtimePool sync.Pool
+type runtimeSlot struct {
+	mu     sync.Mutex
+	idle   *ruleRuntime
+	expiry *time.Timer
+}
+
+func (slot *runtimeSlot) take() *ruleRuntime {
+	slot.mu.Lock()
+	defer slot.mu.Unlock()
+	runtime := slot.idle
+	if runtime != nil {
+		slot.expiry.Stop()
+		slot.idle, slot.expiry = nil, nil
+	}
+	return runtime
+}
+
+func (slot *runtimeSlot) put(runtime *ruleRuntime) bool {
+	slot.mu.Lock()
+	defer slot.mu.Unlock()
+	if slot.idle != nil {
+		return false
+	}
+	slot.idle = runtime
+	var expiry *time.Timer
+	expiry = time.AfterFunc(30*time.Second, func() {
+		slot.mu.Lock()
+		defer slot.mu.Unlock()
+		if slot.expiry == expiry {
+			slot.idle, slot.expiry = nil, nil
+		}
+	})
+	slot.expiry = expiry
+	return true
+}
+
+var warmRuntime runtimeSlot
+var spareRuntimes sync.Pool
 var runtimeInit sync.Once
 var runtimeProgram *goja.Program
 var runtimeError error
@@ -90,28 +128,43 @@ func newRuntime() (*ruleRuntime, error) {
 	return &ruleRuntime{vm: vm, run: call}, nil
 }
 
-func executeRules(kind string, state json.RawMessage, args any) (ruleResult, error) {
-	var runtime *ruleRuntime
-	if cached := runtimePool.Get(); cached != nil {
-		runtime = cached.(*ruleRuntime)
-	} else {
-		var e error
-		runtime, e = newRuntime()
-		if e != nil {
-			return ruleResult{}, e
-		}
+func acquireRuntime() (*ruleRuntime, error) {
+	if runtime := warmRuntime.take(); runtime != nil {
+		return runtime, nil
 	}
-	defer runtimePool.Put(runtime)
+	if cached := spareRuntimes.Get(); cached != nil {
+		return cached.(*ruleRuntime), nil
+	}
+	return newRuntime()
+}
+
+func releaseRuntime(runtime *ruleRuntime) {
+	if !warmRuntime.put(runtime) {
+		spareRuntimes.Put(runtime)
+	}
+}
+
+func executeRules(kind string, state json.RawMessage, args any) (ruleResult, error) {
 	raw, e := json.Marshal(args)
+	if e != nil {
+		return ruleResult{}, e
+	}
+	runtime, e := acquireRuntime()
 	if e != nil {
 		return ruleResult{}, e
 	}
 	result, e := runtime.run(goja.Undefined(), runtime.vm.ToValue(kind), runtime.vm.ToValue(string(state)), runtime.vm.ToValue(string(raw)))
 	if e != nil {
+		if _, ok := e.(*goja.Exception); ok {
+			e = errors.New(e.Error())
+			releaseRuntime(runtime)
+		}
 		return ruleResult{}, e
 	}
+	encoded := result.String()
+	releaseRuntime(runtime)
 	var decoded ruleResult
-	if e = json.Unmarshal([]byte(result.String()), &decoded); e != nil {
+	if e = json.Unmarshal([]byte(encoded), &decoded); e != nil {
 		return ruleResult{}, e
 	}
 	return decoded, nil

@@ -79,13 +79,9 @@ func (c *client) operation(t *testing.T, command string, sequence, arg int, fiel
 	c.command(t, "action", map[string]any{"action": value}, status, alternatives...)
 }
 
-func TestPlatformAuthenticatedLifecycle(t *testing.T) {
-	root, err := filepath.Abs("../../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	output := filepath.Join(root, ".local/dota/validation/platform/http")
-	if err = os.MkdirAll(output, 0755); err != nil {
+func newPlatformMatch(t *testing.T, output string) (*client, *client, *client, string) {
+	t.Helper()
+	if err := os.MkdirAll(output, 0755); err != nil {
 		t.Fatal(err)
 	}
 	database, err := os.MkdirTemp(output, "database-")
@@ -116,6 +112,15 @@ func TestPlatformAuthenticatedLifecycle(t *testing.T) {
 	a.command(t, "ready", nil, 200)
 	b.command(t, "ready", nil, 200)
 	a.command(t, "start", nil, 200)
+	return a, b, spectator, id
+}
+
+func TestPlatformAuthenticatedLifecycle(t *testing.T) {
+	output, err := filepath.Abs("../../../.local/dota/validation/platform/http")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b, spectator, id := newPlatformMatch(t, output)
 	before := a.snapshot(t)
 	a.operation(t, "pick", 1, 0, nil, 400)
 	for _, player := range []*client{a, b} {

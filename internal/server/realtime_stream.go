@@ -56,10 +56,14 @@ type streamAck struct {
 
 type streamFrameNotice struct{ immediate bool }
 
-func (s *Server) streamCommand(r *http.Request, raw []byte) streamAck {
-	receivedAt := time.Now()
+type streamMessage struct {
+	raw        []byte
+	receivedAt time.Time
+}
+
+func (s *Server) streamCommand(r *http.Request, message streamMessage) streamAck {
 	var input streamInput
-	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder := json.NewDecoder(bytes.NewReader(message.raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&input); err != nil {
 		return streamAck{Type: "ack", Status: 400, Error: "无效实时输入"}
@@ -76,7 +80,7 @@ func (s *Server) streamCommand(r *http.Request, raw []byte) streamAck {
 		return streamAck{Type: "ack", Nonce: input.Nonce, Status: 400, Error: "该游戏不使用实时输入"}
 	}
 	body, _ := json.Marshal(map[string]any{"type": "action", "version": input.Version, "nonce": input.Nonce, "action": input.Action, "serverInstance": input.ServerInstance})
-	request := r.Clone(context.WithValue(r.Context(), realtimeReceivedKey{}, receivedAt))
+	request := r.Clone(context.WithValue(r.Context(), realtimeReceivedKey{}, message.receivedAt))
 	request.Method = http.MethodPost
 	request.Body = io.NopCloser(bytes.NewReader(body))
 	request.ContentLength = int64(len(body))
@@ -104,6 +108,13 @@ type streamConnectionCursor struct {
 	Envelope [sha256.Size]byte
 }
 
+func (c streamConnectionCursor) forViewer(room *Room, viewer int) string {
+	if c.RoomID == room.ID && c.Viewer == viewer {
+		return c.Value
+	}
+	return ""
+}
+
 type streamGameUnchanged struct{}
 
 func streamEnvelopeFingerprint(packet map[string]any) ([sha256.Size]byte, error) {
@@ -120,6 +131,31 @@ func streamEnvelopeFingerprint(packet map[string]any) ([sha256.Size]byte, error)
 func (s *Server) streamGame(r *http.Request) (any, bool) {
 	packet, _, ok := s.streamGameCursor(r, streamConnectionCursor{})
 	return packet, ok
+}
+
+func (s *Server) stateModuleView(room *Room, viewer int, cursor *streamConnectionCursor) (map[string]any, error) {
+	module := s.modules[room.Kind]
+	if cursor == nil {
+		return s.moduleView(room, viewer)
+	}
+	previous := cursor.forViewer(room, viewer)
+	*cursor = streamConnectionCursor{}
+	if room.Status != "playing" || !module.StreamViewOnState {
+		return s.moduleView(room, viewer)
+	}
+	match := *room.Module
+	projection, err := module.StreamView(match, viewer, previous)
+	if err == nil && projection.Unchanged && previous != "" {
+		projection, err = module.StreamView(match, viewer, "")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if projection.Unchanged {
+		return s.moduleView(room, viewer)
+	}
+	*cursor = streamConnectionCursor{RoomID: room.ID, Viewer: viewer, Value: projection.Cursor}
+	return moduleViewData(room, match, projection.Data), nil
 }
 
 func (s *Server) streamGameCursor(r *http.Request, previous streamConnectionCursor) (any, streamConnectionCursor, bool) {
@@ -150,10 +186,7 @@ func (s *Server) streamGameCursor(r *http.Request, previous streamConnectionCurs
 		return packet, streamConnectionCursor{}, err == nil
 	}
 	next := streamConnectionCursor{RoomID: room.ID, Viewer: viewer}
-	cursor := ""
-	if previous.RoomID == room.ID && previous.Viewer == viewer {
-		cursor = previous.Value
-	}
+	cursor := previous.forViewer(room, viewer)
 	// Both the match (including Data) and public envelope are deep snapshots
 	// from one room version. No room-owned pointers escape the platform lock.
 	match := cloneModuleMatch(*room.Module)
@@ -249,6 +282,7 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 	changed, frames := make(chan struct{}, 1), make(chan streamFrameNotice, 1)
 	networkChanged := make(chan struct{}, 1)
 	replies := make(chan streamAck, 32)
+	inputs := make(chan streamMessage, 32)
 	s.mu.Lock()
 	if s.streamFrames == nil {
 		s.streamFrames = make(map[chan struct{}]chan streamFrameNotice)
@@ -277,13 +311,28 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 		defer cancel()
 		for {
 			kind, raw, err := conn.Read(ctx)
-			if err != nil {
+			if err != nil || kind != websocket.MessageText {
 				return
 			}
-			if kind != websocket.MessageText {
+			select {
+			case inputs <- streamMessage{raw: raw, receivedAt: time.Now()}:
+			case <-ctx.Done():
 				return
 			}
-			ack := s.streamCommand(r, raw)
+		}
+	}()
+	go func() {
+		for {
+			var message streamMessage
+			select {
+			case <-ctx.Done():
+				return
+			case message = <-inputs:
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			ack := s.streamCommand(r, message)
 			select {
 			case replies <- ack:
 			case <-ctx.Done():
@@ -302,7 +351,8 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 	}
 	cursor := streamConnectionCursor{}
 	state := func() bool {
-		status, raw := s.statePayload(r)
+		next := cursor
+		status, raw := s.statePayload(r, &next)
 		if status != http.StatusOK {
 			return false
 		}
@@ -312,7 +362,7 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 		}{"state", raw}) {
 			return false
 		}
-		cursor = streamConnectionCursor{}
+		cursor = next
 		return true
 	}
 	if !state() {
