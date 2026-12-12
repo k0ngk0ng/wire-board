@@ -215,7 +215,7 @@ function clearBottleSlow(match,unit) {
 
 function refill(match,unit,slot) {
   const bottle=match.data.runeRules.bottle,entry=unit.inventory[slot];
-  unit.inventory[slot]=match.itemRules.newEntry(bottle.full,entry.acquiredAtMs);
+  unit.inventory[slot]=match.itemRules.transformed(entry,bottle.full);
   clearBottleSlow(match,unit);
   match.syncInventory(unit);
   emitArt(match,unit,bottle.effect);
@@ -226,14 +226,14 @@ function refill(match,unit,slot) {
 function capture(match,unit,slot,point) {
   const profile=match.data.runeRules.bottle;
   const target=locate(match,point),entry=unit.inventory[slot];
-  if(!target||entry?.id!==profile.empty)return false;
+  if(!target||(entry?.originalId??entry?.id)!==profile.empty)return false;
   if(target.role==="fountain") {
     refill(match,unit,slot);
     return true;
   }
   const id=profile.forms[target.itemId];
   if(!id)return false;
-  const filled=match.itemRules.newEntry(id,entry.acquiredAtMs);
+  const filled=match.itemRules.transformed(entry,id);
   filled.storedRune={id:target.itemId,owner:unit.id,slot,begin:match.frame,until:match.frame+ticks(profile.autoMs)};
   unit.inventory[slot]=filled;
   match.drops=match.drops.filter(value=>value!==target);
@@ -247,7 +247,7 @@ function capture(match,unit,slot,point) {
 
 function bound(match,unit,slot,entry) {
   const stored=entry?.storedRune;
-  return Boolean(stored&&stored.owner===unit.id&&stored.slot===slot&&match.data.runeRules.bottle.forms[stored.id]===entry.id);
+  return Boolean(stored&&stored.owner===unit.id&&stored.slot===slot&&match.data.runeRules.bottle.forms[stored.id]===(entry.originalId??entry.id));
 }
 
 function release(match,unit,slot,automatic) {
@@ -255,7 +255,7 @@ function release(match,unit,slot,automatic) {
   if(!alive(unit)||image(unit)||!bound(match,unit,slot,entry))return false;
   const rune=entry.storedRune.id;
   const value=createDrop(match,rune,unit,{releasedFromBottle:true});
-  unit.inventory[slot]=match.itemRules.newEntry(bottle.full,entry.acquiredAtMs);
+  unit.inventory[slot]=match.itemRules.transformed(entry,bottle.full);
   match.syncInventory(unit);
   const result=consume(match,unit,value,context=>{
     match.emit("pickup",{source:unit.id,itemId:context.itemId});
@@ -281,7 +281,7 @@ function updateBottles(match,unit) {
     if(!entry)continue;
     if(entry.storedRune?.until<=match.frame&&bound(match,unit,slot,entry)) {
       if(!release(match,unit,slot,true))entry.storedRune.until+=ticks(profile.autoMs);
-    } else if(checkFountain&&profile.partial.includes(entry.id)&&entry.userData!==0) {
+    } else if(checkFountain&&profile.partial.includes(entry.originalId??entry.id)&&entry.userData!==0) {
       const near=match.structures.some(value=>value.role==="fountain"&&value.team===unit.team&&alive(value)&&within(unit,value,profile.refillRadius));
       if(near)refill(match,unit,slot);
     }
@@ -325,7 +325,7 @@ export const runeItems={
   canUse(match,unit,target,def,order) {
     if(!alive(unit)||image(unit)||!unit.inventory||!match.data.runeRules)return false;
     const entry=unit.inventory[order.arg];
-    if(def.type==="bottleStore")return order.type==="usePoint"&&entry?.id===match.data.runeRules.bottle.empty&&Boolean(locate(match,order));
+    if(def.type==="bottleStore")return order.type==="usePoint"&&(entry?.originalId??entry?.id)===match.data.runeRules.bottle.empty&&Boolean(locate(match,order));
     if(def.type==="bottleRune")return order.type==="use"&&bound(match,unit,order.arg,entry);
     return false;
   },

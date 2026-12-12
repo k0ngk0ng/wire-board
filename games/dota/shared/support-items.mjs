@@ -238,7 +238,7 @@ function syncGem(match,unit) {
   const def=active(match,"I0GH")?.gem;
   if(!def) return;
   const current=unit.skillState?.supportItems;
-  const held=unit.hp>0&&equipped(unit,def.id);
+  const held=unit.hp>0&&unit.inventory.some(entry=>entry?.id===def.id||entry?.originalId===def.id&&match.data.itemCatalog[entry.id].abilities.includes(def.ability));
   if(held&&!current?.gem) {
     state(unit).gem={begin:match.frame,previous:unit.trueSightRadius??match.blueprint(unit).trueSightRadius??0};
     unit.trueSightRadius=Math.max(unit.trueSightRadius??match.blueprint(unit).trueSightRadius??0,def.radius);
@@ -364,9 +364,10 @@ function onDeath(match,killer,unit) {
   let changed=false;
   if(unit.inventory&&gem?.dropOnDeath&&!unit.illusion&&!unit.isIllusion&&!unit.skillState?.arcWardenDouble) {
     for(const [index,entry] of unit.inventory.entries()) {
-      if(!entry||entry.id!==gem.id&&entry.id!==gem.courierId)continue;
+      if(!entry||entry.id!==gem.id&&entry.id!==gem.courierId&&entry.originalId!==gem.id)continue;
       unit.inventory[index]=null;
       const drop={id:match.nextId++,itemId:gem.id,charges:entry.charges,x:unit.x,y:unit.y};
+      if(entry.owner!==undefined)drop.owner=entry.owner;
       match.drops.push(drop);
       match.emit("gemDropped",{source:unit.id,itemId:drop.itemId,dropId:drop.id,x:unit.x,y:unit.y});
       changed=true;

@@ -123,7 +123,16 @@ def run_device(device, record):
     click(shop['point'], mobile)
     stocked = state('shop')
     check(any(name == '出售 ' + chest['first']['name'] for name in stocked['buttons']), 'shop-shows-sale-title')
-    tap('[data-item="0"]')
+    if mobile:
+        tap('[data-item="0"]')
+    else:
+        point = evaluate('''(()=>{const b=document.querySelector('[data-item="0"]').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2].map(Math.round)})()''')
+        browser('mouse', 'move', *point)
+        browser('mouse', 'down', 'left')
+        income = probe('shopIncome')
+        browser('mouse', 'up', 'left')
+        record['shopIncome'] = income
+        check(income['before'] + 1 == income['after'] and income['item'] and income['command'], 'shop-income-retains-pressed-item-and-offer')
     sold = state('sold')
     check(not sold['inventory'][0] and all(chest['first']['name'] not in name for name in sold['buttons']), 'sale-clears-sold-title-and-slot')
     check(not sold['visible'], 'sale-no-old-map-tip')

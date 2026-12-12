@@ -54,11 +54,14 @@ try:
             ev('window.hudFixture.show(' + json.dumps(mode) + ')')
             layout = ev('window.hudFixture.inspect()')
             layout['mode'] = mode
+            frame_left, frame_top, frame_width, frame_height = layout['frame']
+            assert round(frame_width * 256) * 3 == round(frame_height * 256) * 4
+            assert round(frame_width * 256) == width * 256 or round(frame_height * 256) == height * 256
             for command in layout['commands']:
                 row, column = map(int, command['area'].split('/'))
                 left, top, button_width, button_height = command['rect']
-                center_x = round((left + button_width / 2) * 1600 * 1000 / width)
-                center_y = round((top + button_height / 2) * 1200 * 1000 / height)
+                center_x = round((left - frame_left + button_width / 2) * 1600 * 1000 / frame_width)
+                center_y = round((top - frame_top + button_height / 2) * 1200 * 1000 / frame_height)
                 expected_x = (columns[column - 1][0] + columns[column - 1][1]) * 500
                 expected_y = (rows[row - 1][0] + rows[row - 1][1]) * 500
                 drift = [abs(center_x - expected_x), abs(center_y - expected_y)]
@@ -84,10 +87,11 @@ try:
     hosts.append(game_host)
     origin = game_host.stdout.readline().strip()
     browser('set', 'viewport', 1280, 720)
-    browser('open', origin + '/?solo=hud-' + secrets.token_hex(4))
+    browser('open', origin + '/?practice=hud-' + secrets.token_hex(4))
     browser('wait', '[data-dota-ready="true"],[data-dota-error="true"]', '--timeout', 60000)
     assert not ev('document.querySelector("main").dataset.dotaError')
     click(ev('window.dota.inspect().taverns.find(t=>t.type==="n01B").screen'))
+    browser('wait', '[data-command="pick-sven"]:not([disabled])', '--timeout', 36000)
     browser('click', '[data-command="pick-sven"]')
     browser('wait', '--fn', 'window.dota.inspect().match?.phase==="playing"')
     points = ev('''(()=>{const s=window.dota.inspect(),center=q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]};return [{name:"hero",point:s.visibleObjects.find(o=>o.battleId===1).screen},{name:"ground",point:[900,300]},{name:"commands",point:center('[data-command="attack"]')},{name:"minimap",point:center(".dota-minimap")}]})()''')

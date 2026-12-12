@@ -1,6 +1,6 @@
 # 对局校验和
 
-以 `6be6018f` 的原校验函数作为独立对照。运行 `node games/dota/tests/native_checksum_e2e.mjs`，再以 `GOMAXPROCS=1 go test -p 1 -parallel 1 -count=1 -run '^TestNativeChecksum$' -v games/dota/tests/native_checksum_goja_test.go` 复测。集成前可设 `DOTA_CHECKSUM_PATCH=1` 临时加载 `.local/dota/validation/sight-codec/checksum-patch.json`。结果分别写入同目录 `checksum/node.json` 和 `checksum/goja.json`。测试在内存中编译两份校验方法，不重建主规则。
+以 `6be6018f` 的逐项序列化方法作为独立对照。52 版在两条路径中增加地面物品、商店库存和正在执行的物品指令。验证改动地面充能、库存或订单类型、来源格位和获得时刻时摘要各自改变。还原快照时显式连接原来的 itemState.stocks。运行 `node games/dota/tests/native_checksum_e2e.mjs`，再以 `GOMAXPROCS=1 go test -p 1 -parallel 1 -count=1 -run '^TestNativeChecksum$' -v games/dota/tests/native_checksum_goja_test.go` 复测。集成前可设 `DOTA_CHECKSUM_PATCH=1` 临时加载 `.local/dota/validation/sight-codec/checksum-patch.json`。结果分别写入同目录 `checksum/node.json` 和 `checksum/goja.json`。测试在内存中编译两份校验方法，不重建主规则。
 
 - 从嵌入的地图和寻路数据开局。双席与十席实际执行选人、学习、移动、攻击、施法操作，对照逐帧校验和、重复调用、保存后读档及同步推进的每一帧。玩家、兵线、路线游标、延迟弹道、状态和视野都要保留。
 - 验证空席和物品空槽、缺省属性、显式 undefined、连续缺省值、稀疏数组、嵌套对象、顺序不同的键、正负零、安全整数边界、小数、非有限数与布尔值。覆盖长度为零的字符串、双引号与反斜线、换行及控制字符、中文、组合字符和含代理对的表情。比较原有异常，不屏蔽无法序列化的 BigInt。

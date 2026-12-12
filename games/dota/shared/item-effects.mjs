@@ -1,3 +1,4 @@
+import {canCollectItem,collectItem,noteItemUse,combinedItem,mayLeave}from "./inventory-orders.mjs";
 import {buybackPawn}from "./buyback.mjs";
 import {itemFamily}from "./item-events.mjs";
 import {summonItems}from "./summon-items.mjs";
@@ -48,6 +49,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
  const now=(match.frame-match.started)*50,slot=order.arg;
  if(isSpiritBear(hero)&&(!["use","usePoint","useTarget"].includes(order.type)||!bearAllowsItem(match,hero,hero.inventory?.[slot]?.id)))return false;
  if(order.type==="buy"||order.type==="sell"){
+  if(order.type==="sell"&&!mayLeave(match,hero,hero.inventory[slot]))return false;
   const id=match.itemIds[slot];
   const range=order.type==="sell"?match.data.economyRules.pawnRange:match.data.economyRules.purchaseRange;
   const shop=match.shops.find(s=>(!order.target||s.orderId===order.target)&&(order.type==="sell"||s.stock.includes(id))&&(order.target&&order.type==="buy"||distance(s,hero)<=range));
@@ -65,7 +67,10 @@ export function inventoryOrder(match,hero,order,immediate=false){
    for(const item of receiver.inventory)if(item)match.drops.push({id:match.nextId++,owner:hero.id,itemId:item.id,charges:item.charges,...worldPoint(...origin)});
   }
   match.syncInventory(hero);match.updateVitals(hero,order.type==="buy");
-  for(const event of result.events)match.emit(event.type==="item-combine"?"combine":order.type,{source:hero.id,...event});
+  for(const event of result.events){
+   if(event.type==="item-combine")combinedItem(match,hero,event);
+   else match.emit(order.type,{source:hero.id,...event});
+  }
   return true;
  }
  if(hero.skillState?.itemMuteUntil>match.frame)return false;
@@ -84,6 +89,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
  const ability=active.abilityId??item.abilities?.[0]??"";
  const result=match.itemRules.use(hero,slot,{nowMs:now,targetId:order.type==="useTarget"?target.id:null,point,validTarget:true,beforeUse:()=>match.beginSpellCast(hero,{ability,slot,itemId:entry.id,target:target.id,kind:"item"})});
  if(!result.ok){hero.itemError=result.reason;return false;}
+ noteItemUse(match,hero,entry);
  if(!active.preserveMotion)match.clearMotion(hero);
  match.syncInventory(hero);
  for(const event of result.events){
@@ -101,19 +107,15 @@ export function inventoryOrder(match,hero,order,immediate=false){
 export function stepInventoryOrder(match,hero){
  const order=hero.order;
  if(order.type==="pickup"){
-  const drop=match.drops.find(d=>d.id===order.target),slot=hero.inventory.indexOf(null);
+  const drop=match.drops.find(d=>d.id===order.target);
   if(!drop||isSpiritBear(hero)&&!bearPickupAllowed(match,hero,order.target)||summonItems.isCourier(hero)&&!summonItems.pickupAllowed(match,hero,order.target)){match.clearOrder(hero);return;}
   const powerup=powerupDefinition(match,drop.itemId);
-  if(powerup?!runeItems.canPickup(match,hero,drop):slot<0){match.clearOrder(hero);return;}
-  if(!match.chase(hero,drop,150))return;
+  if(powerup?!runeItems.canPickup(match,hero,drop):!canCollectItem(match,hero,drop)){match.clearOrder(hero);return;}
+  const reach=match.data.inventoryOrders.pickupRange;
+  if((drop.x-hero.x)**2+(drop.y-hero.y)**2>(reach*fixed)**2){match.chase(hero,drop,reach-1);return;}
   if(powerup){match.clearOrder(hero);runeItems.consume(match,hero,drop,context=>{match.emit("pickup",{source:hero.id,itemId:context.itemId});broadcastHeroKits(match,"onItemPickup",hero,context);});return;}
-  const pickupContext=Object.freeze({itemId:drop.itemId,dropId:drop.id});
-  hero.inventory[slot]=match.itemRules.newEntry(drop.itemId,(match.frame-match.started)*50);
-  hero.inventory[slot].charges=drop.charges??hero.inventory[slot].charges;
-  match.drops=match.drops.filter(d=>d.id!==drop.id);
-  match.itemRules.combine(hero,(match.frame-match.started)*50);
-  match.clearOrder(hero);match.syncInventory(hero);if(!summonItems.isCourier(hero))match.updateVitals(hero);
-  match.emit("pickup",{source:hero.id,itemId:drop.itemId});broadcastHeroKits(match,"onItemPickup",hero,pickupContext);return;
+  if(!collectItem(match,hero,drop))match.clearOrder(hero);
+  return;
  }
  const input=order.input,entry=hero.inventory[input.arg],active=entry&&match.data.itemCatalog[entry.id].active;
  if(entry?.id!==order.itemId||!active||hero.skillState?.itemMuteUntil>match.frame){match.clearOrder(hero);return;}

@@ -288,7 +288,9 @@ export class DotaInput {
       if (button && this.root.contains(button)) {
         if (button.classList.contains("dota-minimap"))
           this.locateMinimap(client.x,client.y);
-        else button.click();
+        else if(event.button===2&&button.dataset.item!==undefined)this.handlers.takeItem?.(Number(button.dataset.item));
+        else if(event.button===2&&this.handlers.targetRequested())this.handlers.cancelTarget();
+        else if(event.button===0)button.click();
         return;
       }
     }

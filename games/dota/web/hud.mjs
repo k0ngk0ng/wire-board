@@ -116,6 +116,18 @@ export class DotaHUD {
 
   setCommands(entries) {
     this.abilityInputs.update(entries);
+    const commandSignature=JSON.stringify(entries.map(({disabled,execute,toggle,...visual})=>visual));
+    if(commandSignature===this.commandSignature&&entries.length===this.commands.children.length){
+      for(const [index,entry]of entries.entries()){
+        const button=this.commands.children[index];
+        button.disabled=Boolean(entry.disabled&&!entry.autocast);
+        button.onclick=entry.execute??null;
+      }
+      this.autocastOverlay.sync();
+      this.cooldownOverlay.sync();
+      return;
+    }
+    this.commandSignature=commandSignature;
     this.commands.replaceChildren();
     for (const entry of entries) {
       const button = document.createElement("button");
@@ -242,7 +254,7 @@ export class DotaHUD {
       hero?.strengthUntil > match.frame,
       hero?.hp === 0,
       hero?.hp === 0 ? Math.ceil((hero.respawn - match.frame) / 20) : 0,
-      object?.shop ? hero?.gold : 0,
+      object?.shop&&hero?object.shop.offers.map(offer=>hero.gold>=offer.cost):null,
       match.protected(unit ?? {}),
       owned,
       ownedAbilities,
@@ -253,7 +265,6 @@ export class DotaHUD {
     this.signature = signature;
     const bindings=globalThis.window?.dotaPlatform?.bindings;
     this.details.replaceChildren();
-    this.bag.replaceChildren();
     this.root.dataset.selected = object?.id ?? "circle";
     this.name.textContent =
       object?.displayName ?? object?.name ?? "Circle of Power";
@@ -446,23 +457,35 @@ export class DotaHUD {
         "力量一馆 · Sven",
         "敏捷一馆 · Sniper",
       );
-    if (inventoryOwner?.inventory && (object?.shop || own || owned)) {
-      for (const [slot,entry] of inventoryOwner.inventory.entries()) {
-        if(!entry)continue;
-        const item = match.data.itemCatalog[entry.id],
-          button = document.createElement("button");
-        button.type = "button";
+    const carrying=controls.intent()?.type==="inventory";
+    const showInventory=Boolean(inventoryOwner?.inventory&&(object?.shop||own||owned));
+    const inventorySignature=showInventory?JSON.stringify([inventoryOwner.id,!!object?.shop,carrying,inventoryOwner.inventory,ownedAbilities.map(value=>value.itemSlot),bindings]):null;
+    if(inventorySignature!==this.inventorySignature){
+      this.inventorySignature=inventorySignature;
+      this.bag.replaceChildren();
+      if(showInventory)for (const [slot,entry] of inventoryOwner.inventory.entries()) {
+        if(!entry&&!carrying)continue;
+        const button=document.createElement("button");
+        button.type="button";
+        button.dataset.item=String(slot);
+        button.style.gridArea=Math.floor(slot/2)+1+" / "+(slot%2+1);
+        if(!entry){
+          button.setAttribute("aria-label","移到物品栏第 "+(slot+1)+" 格");
+          button.onclick=()=>controls.placeInSlot(slot);
+          this.bag.append(button);
+          continue;
+        }
+        const item=match.data.itemCatalog[entry.id];
         button.title = object?.shop ? "出售 " + item.name : item.name + keySuffix(bindings,"item"+(slot+1));
         button.setAttribute("aria-label", button.title);
-        button.dataset.item = String(slot);
         button.dataset.cooldownKind="item";button.dataset.cooldownSlot=String(slot);
-        button.style.gridArea=Math.floor(slot/2)+1+" / "+(slot%2+1);
         this.icon(button, item.icon);
         if(entry.charges>0){
           const count=document.createElement("span");count.className="dota-command-count";count.textContent=String(entry.charges);count.style.zIndex="5";button.append(count);
         }
         button.onclick = () => {
-          if (object?.shop) controls.send("sell", { arg: slot });
+          if(controls.intent()?.type==="inventory")controls.placeInSlot(slot);
+          else if (object?.shop) controls.send("sell", { arg: slot });
           else if (item.usable||ownedAbilities.some(value=>value.itemSlot===slot)) controls.use(slot);
           else controls.notify(item.name);
         };

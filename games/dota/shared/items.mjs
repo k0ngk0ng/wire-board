@@ -51,6 +51,17 @@ export class ItemRules {
     };
   }
 
+  transformed(entry,id) {
+    const next=this.newEntry(id,entry.acquiredAtMs);
+    if(entry.owner!==undefined)next.owner=entry.owner;
+    const profile=this.data.inventoryOrders?.profiles[next.id];
+    if(entry.originalId&&profile?.sharedId){
+      next.originalId=next.id;
+      next.id=profile.sharedId;
+    }
+    return next;
+  }
+
   matchRecipe(inventory, recipe) {
     const slots = [];
     const indices = inventory.length === 7 ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5];
@@ -236,7 +247,7 @@ export class ItemRules {
       effect.chargesUsed = entry.charges;
       entry.charges = 0;
     }
-    if (active.transformTo) hero.inventory[slot] = this.newEntry(active.transformTo, entry.acquiredAtMs);
+    if (active.transformTo) hero.inventory[slot] = this.transformed(entry,active.transformTo);
     else if (item.perishable) {
       entry.charges--;
       if (entry.charges === 0) hero.inventory[slot] = null;

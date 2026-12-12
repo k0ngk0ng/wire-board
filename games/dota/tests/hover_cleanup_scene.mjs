@@ -71,6 +71,14 @@ Object.assign(window.registeredEffects,{
   center(shop.x,shop.y);
   return hoverPoint("shop");
  },
+ async shopIncome(){
+  const self=stream.state.hero(0),command=document.querySelector('[data-command^="buy-"]:not(:disabled)'),item=document.querySelector('[data-item="0"]');
+  const gold=self.gold;
+  self.gold++;
+  sync();
+  await hoverFrames();
+  return {before:gold,after:self.gold,command:!!command?.isConnected,item:!!item?.isConnected};
+ },
  async hoverEvent(kind){
   const match=stream.state,owner=match.hero(0),enemy=match.hero(1);
   if(kind==="away")match.forcePosition(enemy,-72*fixed,960*fixed);

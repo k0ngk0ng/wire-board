@@ -7,6 +7,7 @@ import {itemEvent,itemVisuals,itemStats,itemDamage,itemDeathTerms,updateItemStat
 import {NeutralCamps}from "./neutral-camps.mjs";
 import {allowRoshanStep,attackRoshan,provokeRoshan,roshanAcquisition,roshanReturn,updateRoshanGuard}from "./roshan-leash.mjs";
 import {roshanCombat}from "./roshan-combat.mjs";
+import {aegisExpiry}from "./aegis-expiry.mjs";
 import {DotaVision}from "./vision.mjs";
 import {highGroundMissChance}from "./attack-rules.mjs";
 import {captureAttackProjectile}from "./attack-projectiles.mjs";
@@ -63,13 +64,15 @@ import {
 } from "./combat-rules.mjs";
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
-import {ownedAbilityTypes}from "./movement.mjs";
+import {inventoryOperationTypes,ownedAbilityTypes}from "./movement.mjs";
+import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryCatalog,canCollectItem,dropRapiers}from "./inventory-orders.mjs";
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-51";
+export const ruleVersion = "6.83d-match-52";
 const commands = new Set([
   ...ownedUnitCommands,
+  ...inventoryOperationTypes,
   "buyback",
   "fortify",
   "pick",
@@ -127,7 +130,7 @@ export class DotaMatch {
 
   constructor(grid, data, mode = "solo",options={},timed=false) {
     this.grid = grid;
-    this.data = {...data,items:Object.fromEntries(Object.entries(data.itemCatalog).map(([k,v])=>[k,{...v,cost:v.nativeCost}])),shops:data.shopCatalog.map(s=>({...s,stock:s.offers.map(o=>o.itemId)}))};
+    this.data = {...data,itemCatalog:inventoryCatalog(data),items:Object.fromEntries(Object.entries(data.itemCatalog).map(([k,v])=>[k,{...v,cost:v.nativeCost}])),shops:data.shopCatalog.map(s=>({...s,stock:s.offers.map(o=>o.itemId)}))};
     this.mode = mode;
     this.playerTeams=playerLayout(Object.hasOwn(options,"playerTeams")?options.playerTeams:[0,1]);
     this.options=setupModes.normalize(options);
@@ -241,6 +244,7 @@ export class DotaMatch {
       !bounded(op.frame, this.frame + 1, this.frame + 120)
     )
       return false;
+    if(inventoryOperationTypes.has(op.type)&&!validInventoryOrder(this,op))return false;
     if((ownedAbilityTypes.has(op.type)||op.type==="unitPickup")&&!this.validOwnedOrder(op))return false;
     if(ownedUnitCommands.has(op.type)&&(!bounded(op.unit,1,0xffffffff)||!controlledUnit(this,op.actor,op.unit)))return false;
     if (
@@ -452,6 +456,7 @@ export class DotaMatch {
   }
 
   executeCommand(op) {
+    if(inventoryOperationTypes.has(op.type))return beginInventoryOrder(this,op);
     if(ownedAbilityTypes.has(op.type)||op.type==="unitPickup"){
       if(!this.validOwnedOrder(op))return false;
       const hero=this.hero(op.actor),unit=this.units.get(op.unit);
@@ -518,7 +523,7 @@ export class DotaMatch {
       return inventoryOrder(this,hero,op);
     if(op.type==="pickup"){
       const drop=this.drops.find(d=>d.id===op.target);
-      if(!drop||(powerupDefinition(this,drop.itemId)?!runeItems.canPickup(this,hero,drop):hero.inventory.indexOf(null)<0))return false;
+      if(!drop||(powerupDefinition(this,drop.itemId)?!runeItems.canPickup(this,hero,drop):!canCollectItem(this,hero,drop)))return false;
       this.clearOrder(hero);hero.order={type:"pickup",target:drop.id};return true;
     }
     if (op.type === "stop" || op.type === "hold") {
@@ -559,7 +564,7 @@ export class DotaMatch {
     if(summonItems.syncInventory(this,hero))return;
     if(bearInventory.isSpiritBear(hero))bearInventory.syncBearInventory(this,hero);
     itemEvent(this,"onInventorySync",hero);
-    hero.bag=hero.inventory.filter(Boolean).map(e=>this.itemIds.indexOf(e.id));
+    hero.bag=hero.inventory.filter(Boolean).map(e=>this.itemIds.indexOf(e.originalId??e.id));
     syncNativeEvasion(this,hero);
     broadcastHeroKits(this,"onInventorySync",hero);
   }
@@ -587,7 +592,7 @@ export class DotaMatch {
         if(e.teamGoldEach)for(const p of this.players)if(p&&p.team===e.team)p.gold+=e.teamGoldEach;
       }
       if(e.type==="item-drop")this.drops.push({id:this.nextId++,itemId:e.id,charges:e.charges,x:e.x,y:e.y});
-      if(e.type==="aegis-expire")for(const p of this.players)if(p){this.itemRules.expireAegis(p,{nowMs:e.atMs});this.syncInventory(p);}
+      if(e.type==="aegis-expire")aegisExpiry.expire(this,e);
       if(e.type==="neutral-return")roshanReturn(this,e);
       if(e.type==="roshan-growth"||e.type==="roshan-ability-level")roshanCombat.onEvent(this,e);
     }
@@ -1000,6 +1005,7 @@ export class DotaMatch {
     });
     broadcastHeroKits(this,"onBeforeLifeDamage",source,target,amount,type,lifeContext);
     if(target.kind==="hero")heroKit(target.key)?.onNativeDamagedAction?.(this,target,{phase:"native-damaged-action",eventDamageHundredths:amount,atUs:this.frame*50000});
+    if(target.skillState?.aegisExpiry)aegisExpiry.damaged(this,target,amount);
     if(!Number.isSafeInteger(target.hp)||target.hp<0)throw Error("Damage life phase must retain nonnegative integer hundredths");
     const deathAppearance=amount>=target.hp?captureUnitDeathAppearance(this,target):undefined;
     const settlementContext=Object.freeze({...lifeContext,settlementHpBefore:target.hp});
@@ -1032,6 +1038,7 @@ export class DotaMatch {
     const creditHero=credited.kind==="hero"?credited.id:0;
     this.clearOrder(unit,"death");
     this.emit("death", { source: killer.id, target: unit.id,creditHero });
+    dropRapiers(this,unit);
     itemEvent(this,"onDeath",killer,unit);
     broadcastHeroKits(this,"onUnitDeath",killer,unit,{creditHero,noRewards:false});
     const ally = credited.team === unit.team;
@@ -1136,6 +1143,7 @@ export class DotaMatch {
     if(!target||target.hp<=0)return false;
     const appearance=captureUnitDeathAppearance(this,target);target.hp=0;target.deathNotified=true;this.markUnitDeath(target,appearance);this.clearOrder(target,"death");
     this.emit("death",{source:source?.id??0,target:target.id,noRewards:true,reason});
+    dropRapiers(this,target);
     itemEvent(this,"onDeath",null,target);
     broadcastHeroKits(this,"onUnitDeath",null,target,{source:source?.id??0,creditHero:0,noRewards:true,reason});
     return true;
@@ -1266,7 +1274,9 @@ export class DotaMatch {
         this.clearOrder(unit);unit.order={type:"attackMove",x:order.lastKnownX,y:order.lastKnownY};this.go(unit,order.lastKnownX,order.lastKnownY);return;
       }
     }
-    if (order?.type === "pickup" || order?.type === "useItem") {
+    if (inventoryOperationTypes.has(order?.type)) {
+      stepInventoryTransfer(this,unit);
+    } else if (order?.type === "pickup" || order?.type === "useItem") {
       stepInventoryOrder(this,unit);
     } else if (order?.type === "cast" || order?.type === "groundCast") {
       if(stepAttackAbility(this,unit,order))return;
@@ -1482,6 +1492,7 @@ export class DotaMatch {
       }
       for (const hero of this.players) {
         if(!hero)continue;
+        if(hero.skillState?.aegisExpiry)aegisExpiry.tick(this,hero);
         updateItemEffects(this,hero);
         heroKit(hero.key)?.onTick?.(this,hero);
         if (
@@ -1691,6 +1702,7 @@ export class DotaMatch {
         hash = Math.imul(hash ^ (numbers[i] ?? 0), 16777619);
       for(const letter of unit.stunBuff??"")include(letter.charCodeAt(0));
       includeState([unit.kind,unit.key,unit.team,unit.actor,unit.playerColor,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.hidden,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration,unit.diedAt,unit.removeAt,unit.deathSerial]);
+      if(inventoryOperationTypes.has(unit.order?.type)||unit.order?.type==="useItem")includeState(unit.order);
       if(unit.kind==="summoned")includeState([unit.definition,unit.ownerActor,unit.ownerHeroId,unit.owner,unit.ability,unit.controllable,unit.expires,unit.bornAt,unit.diedAt,unit.removeAt]);
       include(unit.route.length - unit.cursor);
       for (let i = unit.cursor; i < unit.route.length; i++) {
@@ -1731,6 +1743,8 @@ export class DotaMatch {
       ])
         include(value);
     const vision=this.vision.snapshot();
+    includeState(this.drops);
+    includeState(this.itemRules.stocks);
     includeState(this.reveals);
     includeState(this.destroyedTrees);
     includeState(this.corpses);

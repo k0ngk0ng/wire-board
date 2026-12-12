@@ -2,7 +2,7 @@
 
 当前试玩已注册经典 DotA 6.83d 的 112 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。特殊技能联动与完整装备效果仍在验证，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
-局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-51` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-51/`。较早版本正常时钟整局的记录保存在 `.local/dota/validation/roster-112-49/live/`。
+局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-52` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-52/`。较早版本正常时钟整局的记录保存在 `.local/dota/validation/roster-112-49/live/`。
 
 ## 试玩
 
@@ -23,10 +23,13 @@
 | 行走和攻击 | 右键地面行走，右键敌人攻击。按 A 再点地面可沿途攻击；按 S 停止 | 轻点空地行走，轻点敌人攻击。点攻击命令再点地面可沿途攻击 |
 | 施法 | 点已学的技能或按技能快捷键，再选择单位或地面。战吼和神之力量直接生效 | 点技能图标，再点目标 |
 | 使用物品 | 小键盘左列从上到下为 7、4、1，右列为 8、5、2。顶排数字用于编队 | 点物品格，再按需要选目标 |
+| 整理背包 | 右键点物品拿起，左键点目标格位、地面、友方单位或商店。右键或 Esc 取消。按住 Shift 可把放下、交付或回售排到队尾 | 长按物品 450 毫秒后拖放，或松手再点目标 |
 | 购物 | 在商人附近选中商人，点命令栏中的商品。选中商人时点击背包物品可出售 | 相同 |
 | 买活和防御符文 | 选中泉水附近自己的能量环，阵亡后按 R 买活，按 F 使用全队共享的防御符文 | 点能量环，再点对应图标 |
 | 镜头 | 全屏时鼠标靠近屏幕边缘连续移屏，移开即停。也可使用方向键，滚轮缩放。F1、英雄头像或中下方头像定位单位，小地图可连续定位或下令 | 单指拖动、双指缩放，轻点小地图定位，点英雄头像返回 |
 | 新一局 | 一方遗迹被摧毁后，独立试玩点「再来一局」沿用本局设置。平台可返回等待房间 | 相同 |
+
+放下物品的距离是 100，拾取、交付和回售距离是 150。单位会自动走近再执行。地上的物品可在满包时叠加或参与合成，直接交付则要求接收方留有空位。临时禁丢的物品可作为来源换到空格。另一名玩家持有的装备采用原图的代持形态，允许的能力和属性由物编决定。
 
 准备时间默认 1 分钟，从进图开始计时。还可选 30 秒、1 分 30 秒、2 分钟、3 分钟或原版时长。全员共用右上角倒计时，提前选完不跳过，重连按原时间继续，重开按房间设置重新计时。AP 和阵营选择的酒馆在第 15 秒解锁，SD 可直接三选一，AR 按原席位每半秒处理一个位置。每方平分 4375 金，AP 和 SD 手选扣 250 金，阵营选择手选净扣 75 金，AR 不扣。AP 保留开局前 76 秒的免扣期，之后仅在剩余 74 秒到 1 秒之间每秒对尚未选人的玩家扣 1 金。
 
@@ -65,6 +68,15 @@ node games/dota/build/serve.mjs --host 127.0.0.1 --port 0
 
 ```sh
 node games/dota/build/lint.mjs
+python3 -B games/dota/tests/inventory_orders_source_e2e.py
+node games/dota/tests/inventory_orders_match_e2e.mjs
+node games/dota/tests/inventory_wire_e2e.mjs
+python3 -B games/dota/tests/inventory_gesture_browser.py
+python3 -B games/dota/tests/inventory_room_browser.py
+python3 -B games/dota/tests/rapier_source_e2e.py
+node games/dota/tests/rapier_match_e2e.mjs
+python3 -B games/dota/tests/aegis_expiry_source_e2e.py
+node games/dota/tests/aegis_expiry_match_e2e.mjs
 python3 -B games/dota/tests/command_keys_source_e2e.py
 node games/dota/tests/command_keys_e2e.mjs
 node games/dota/tests/controller_bridge_e2e.mjs

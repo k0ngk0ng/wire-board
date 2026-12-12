@@ -843,6 +843,10 @@ class CombatData:
                 research_key = clean(self.ability_strings[ident]['Researchhotkey'])
                 if research_key != ability['hotkey']:
                     ability['researchHotkey'] = research_key
+        from inventory_orders import build_inventory_orders
+        data['inventoryOrders'] = build_inventory_orders(self)
+        from rapier_data import build_rapier
+        data['rapier'] = build_rapier(self, data)
         data['resources'] = sorted(self.resources)
         data['source']['members'] = dict(sorted(self.members.items()))
         return data

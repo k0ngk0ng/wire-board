@@ -5,6 +5,8 @@ import { Battlefield } from "./battlefield.mjs";
 import { DotaWorld,fitOriginalFrame } from "./world.mjs";
 import { OriginalTargeting } from "./targeting.mjs";
 import { DotaInput } from "./input.mjs";
+import {bindInventoryGestures}from "./inventory-gestures.mjs";
+import {inventoryActor,inventoryArgument,validInventoryOrder}from "../shared/inventory-orders.mjs";
 import { DotaHUD } from "./hud.mjs";
 import { ruleVersion } from "../shared/match.mjs";
 import { itemTarget } from "../shared/item-effects.mjs";
@@ -16,7 +18,7 @@ import {abilityCommand,abilityRank,abilityAvailable,autocastState,spellTarget}fr
 import {buybackOffer}from "../shared/buyback.mjs";
 import {fortifyOffer}from "../shared/fortify.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
-import {queuedOperationTypes,ownedAbilityTypes}from "../shared/movement.mjs";
+import {inventoryOperationTypes,queuedOperationTypes,ownedAbilityTypes}from "../shared/movement.mjs";
 import {summonItems}from "../shared/summon-items.mjs";
 import {ownedOperation}from "./owned-targeting.mjs";
 import {canIssueAbilityOrder}from "../shared/ability-orders.mjs";
@@ -155,7 +157,7 @@ async function start() {
     }else applySelection(ownedUnit(unit)&&ownedUnit(target)?[unit.id]:[],object);
     menu="";intent=null;
   };
-  const notify = (message) => {
+  const notify = (message,duration=3000) => {
     clearTimeout(feedbackTimeout);
     if (waitingForOpponent) {
       feedback.textContent = "等待对方进入战场";
@@ -164,7 +166,7 @@ async function start() {
     feedback.textContent = message;
     feedbackTimeout = setTimeout(() => {
       feedback.textContent = "";
-    }, 3000);
+    }, duration);
   };
   const select = (obj,modifiers={}) => {
     if (!obj || (!obj.isTavern && !obj.seller && !obj.unit && !obj.shop && !obj.groundItem)) return;
@@ -197,7 +199,7 @@ async function start() {
     const queued=queuedOperationTypes.has(type)&&(fields.queue===true||modifiers.shiftKey||input?.keys.has("Shift")||window.dotaPlatform?.controllerModifiers?.()?.shift),values={...fields};if(queued)values.queue=true;else delete values.queue;
     if(queued&&intent)intent={...intent,queued:true};
     if(!queued){if(intent)notify("");intent=null;}
-    if(configurationCommands.has(type))return stream.send(type,values);
+    if(configurationCommands.has(type)||inventoryOperationTypes.has(type))return stream.send(type,values);
     if(ownedAbilityTypes.has(type)||type==="unitPickup"){
       if(commanded()?.id!==values.unit||!match.validOwnedOrder({...values,type,actor:stream.actor}))return false;
       return stream.send(type,values);
@@ -225,7 +227,43 @@ async function start() {
     const members=(controlGroups.get(digit)??[]).filter(id=>selectableUnit(match?.units.get(id)));if(!members.length)return true;
     const unit=match.units.get(members[0]);world.cameraTarget=[unit.x/256,unit.y/256];world.updateCamera();field.sync(match,stream.actor);applySelection(members);menu="";intent=null;hud.update(match,stream.actor,world.selected,menu,controls);return true;
   };
+  const carrying=()=>intent?.type==="inventory";
+  const carriedItem=()=>{
+    if(!carrying())return null;
+    const unit=commanded(),entry=unit?.inventory?.[intent.slot];
+    return unit?.id===intent.unit&&entry?.id===intent.itemId&&entry.acquiredAtMs===intent.acquiredAtMs?entry:null;
+  };
+  const takeItem=slot=>{
+    if(!match||stream.actor<0||match.phase==="ended"||window.dotaPlatform?.inputBlocked?.())return false;
+    if(world.selected?.shop&&world.hero)select(world.hero);
+    const unit=commanded();
+    if(!unit||inventoryActor(match,stream.actor,unit.id)!==unit)return false;
+    const entry=unit.inventory[slot];
+    if(!entry)return false;
+    intent={type:"inventory",unit:unit.id,slot,itemId:entry.id,acquiredAtMs:entry.acquiredAtMs};
+    notify("");
+    hud.update(match,stream.actor,world.selected,menu,controls);
+    return true;
+  };
+  const placeItem=(type,fields={},destination=0,modifiers={})=>{
+    if(!carriedItem()||window.dotaPlatform?.inputBlocked?.())return;
+    const op={unit:intent.unit,arg:inventoryArgument(match,commanded(),intent.slot,destination),...fields};
+    if(!validInventoryOrder(match,{...op,type,actor:stream.actor}))return;
+    if(send(type,op,modifiers))controls.back();
+  };
+  const placeInSlot=destination=>{
+    if(!carrying())return;
+    if(destination===intent.slot){controls.back();return;}
+    placeItem("unitSwapItem",{},destination);
+  };
+  const placeOnMap=(obj,point,modifiers)=>{
+    if(!point)return;
+    if(obj?.shop)placeItem("unitSellItem",{target:obj.shop.orderId},0,modifiers);
+    else if(obj?.unit)placeItem("unitGiveItem",{target:obj.battleId},0,modifiers);
+    else if(!obj||obj.groundItem)placeItem("unitDropItem",{x:Math.round(point.x),y:Math.round(point.y)},0,modifiers);
+  };
   const controls = {
+    placeInSlot,
     confirmedFrame:()=>stream.anchor?.frame,
     send,
     intent:()=>intent,
@@ -300,7 +338,7 @@ async function start() {
       if(!unit||unit.kind!=="summoned")return false;
       const order=match.ownedAbilities(stream.actor,unit.id).find(value=>value.command===slot);
       if(!order)return false;
-      const ability=combat.abilities[order.abilityId],item=combat.itemCatalog[order.itemId],level=ability?.levels?.[(order.rank??1)-1];
+      const ability=combat.abilities[order.abilityId],item=match.data.itemCatalog[order.itemId],level=ability?.levels?.[(order.rank??1)-1];
       if(order.until>match.frame){notify(item?"物品冷却中":"技能冷却中");return true;}
       if(!summonItems.isCourier(unit)&&unit.mana<(item?.active?.manaCostHundredths??(level?.mana??0)*100)&&order.autocast===undefined){notify("魔法不足");return true;}
       if(!order.target||order.target==="none")return send("unitAbilityOrder",{unit:unit.id,arg:slot});
@@ -313,10 +351,10 @@ async function start() {
       const hero=own(),entry=hero?.inventory[slot];
       if(commanded()!==hero)return;
       if(!entry||hero.hp<=0)return;
-      const active=combat.itemCatalog[entry.id].active;
+      const active=match.data.itemCatalog[entry.id].active;
       if(!active||active.automatic||active.unavailable)return;
       if(hero.mana<(active.manaCostHundredths??0)){notify("魔法不足");return;}
-      if((hero.itemCooldowns[combat.itemCatalog[entry.id].cooldownGroup]??0)>(match.frame-match.started)*50){notify("物品冷却中");return;}
+      if((hero.itemCooldowns[match.data.itemCatalog[entry.id].cooldownGroup]??0)>(match.frame-match.started)*50){notify("物品冷却中");return;}
       if(active.target==="self"){send("use",{arg:slot});return;}
       intent={type:"item",arg:slot,itemId:entry.id};
     },
@@ -375,6 +413,10 @@ async function start() {
           ) {
             field.effect(event, authority);
           }
+          if(event.kind==="itemAnnouncement"&&stream.actor>=0&&authority.teamOf(stream.actor)===event.team){
+            const buyer=authority.units.get(event.source);
+            if(buyer)notify((buyer.properName??combat.heroes[buyer.key]?.name??buyer.key)+" "+event.message,4000);
+          }
           if (event.kind === "level" && event.source === own()?.id)
             notify("英雄升级 · 可学习技能 (O)");
           if (event.kind === "respawn" && event.source === own()?.id) focus();
@@ -395,6 +437,7 @@ async function start() {
           if(event.floatingText)misses.event(event,authority);
           seenEvents = event.n;
         }
+      if(carrying()&&!carriedItem())controls.back();
       if(intent?.type==="owned"&&(commanded()?.id!==intent.unit||!state.ownedAbilities(stream.actor,intent.unit).some(value=>value.command===intent.arg&&value.itemId===intent.itemId&&value.abilityId===intent.abilityId)))controls.back();
       sound.sync(state,state.teamOf(Math.max(0,stream.actor))??0,world);
       hud.update(state, stream.actor, world.selected, menu, controls);
@@ -407,6 +450,7 @@ async function start() {
     select,
     selectRect,
     feedback: notify,
+    takeItem:slot=>{if(carrying())controls.back();else takeItem(slot);},
     hover: (obj) => {
       const visible =
         obj && (obj.unit || obj.isTavern || obj.seller || obj.shop || obj.groundItem) ? obj : null;
@@ -427,6 +471,7 @@ async function start() {
       const hero = commanded();
       if (!hero || hero.hp <= 0) return;
       if(right && intent){controls.back();return;}
+      if(carrying()){placeOnMap(obj,point,modifiers);return;}
       if(right&&obj?.unit&&hero.kind==="hero"){
         const order=heroKit(hero.key)?.smartTargetOrder?.(match,hero,obj.unit);
         if(order){send(order.type,{arg:order.arg,target:order.target},modifiers);return;}
@@ -443,7 +488,7 @@ async function start() {
         y: Math.max(-8192, Math.min(8191, Math.round(point.y))),
       };
       if(type==="item"){
-        const active=combat.itemCatalog[intent.itemId].active;
+        const active=match.data.itemCatalog[intent.itemId].active;
         const unitTarget=active.target!=="point"&&(obj?.unit||active.allowGroundItem&&obj?.groundItem);
         const centered=active.type==="bottleStore"&&(obj?.groundItem||obj?.unit?.role==="fountain")||active.target==="point"&&obj?.unit?.kind==="summoned";
         const position=centered?{x:Math.round(obj.x),y:Math.round(obj.y)}:coords;
@@ -503,7 +548,7 @@ async function start() {
       const unit=commanded();
       if(!parts||!unit||stream.actor<0||unit.hp<=0||match.phase==="ended")return;
       const index=Number(parts[2])-1;
-      if(parts[1]==="item"){controls.use(index);return;}
+      if(parts[1]==="item"){if(carrying())placeInSlot(index);else controls.use(index);return;}
       if(unit!==own())return;
       if(menu==="learn"){
         if(index<4)controls.learn(index);
@@ -571,12 +616,38 @@ async function start() {
       return true;
     },
   });
-  world.onLayoutChange=()=>{input.release();hud.abilityInputs.reset();};
+  const inventoryGestures=bindInventoryGestures(root,{
+    take:takeItem,
+    cancel:controls.back,
+    active:carrying,
+    image:()=>{
+      const entry=carriedItem(),icon=entry&&match.data.itemCatalog[entry.id]?.icon;
+      return icon&&assets.urls.has(icon.toLowerCase())?assets.image(icon.toLowerCase()):null;
+    },
+    place:(x,y)=>{
+      const node=document.elementFromPoint(x,y);
+      const slot=node?.closest(".dota-inventory button[data-item]");
+      if(slot&&root.contains(slot)){placeInSlot(Number(slot.dataset.item));return;}
+      if(node!==canvas)return;
+      const point=world.framePoint(x,y);
+      if(!input.inside(point)||point.y>=input.fieldBottom())return;
+      placeOnMap(world.pick(point.x,point.y),world.groundAt(point.x,point.y),{});
+    },
+  });
+  world.onLayoutChange=()=>{input.release();hud.abilityInputs.reset();inventoryGestures.reset();};
   world.onFrame = (time) => {stream.update(time);world.camera.updateMatrixWorld();sound.updateListener(world);if(match){misses.update(match);visageTags.update(match,stream.actor);}hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);};
   const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),units:selectedUnits(),match}));
   input.targeting=targeting;
-  world.beforeFrame = (elapsed) => {input.update(elapsed);if(match)syncSelectionRings();if(input.locked())input.placeCursor();};
-  window.addEventListener("pagehide",()=>{input.release();visageTags.clear();world.destroyLayout();hud.destroy();},{once:true});
+  world.beforeFrame = (elapsed) => {
+    input.update(elapsed);
+    if(match)syncSelectionRings();
+    if(input.locked()){
+      input.placeCursor();
+      if(carrying())inventoryGestures.update(input.virtual.x,input.virtual.y);
+    }
+    inventoryGestures.refresh();
+  };
+  window.addEventListener("pagehide",()=>{inventoryGestures.destroy();input.release();visageTags.clear();world.destroyLayout();hud.destroy();},{once:true});
   if (assets.unresolved.size)
     throw Error("原版场景缺少资源\n" + [...assets.unresolved].join("\n"));
   readyAt = performance.now();
@@ -626,7 +697,7 @@ async function start() {
           points: own().points,
           skills: [...own().skills],
           bag: own().bag.map((i) => match.data.items[match.itemIds[i]].name),
-          inventory:own().inventory.map(e=>e&&({...e,name:combat.itemCatalog[e.id].name})),
+          inventory:own().inventory.map(e=>e&&({...e,name:match.data.itemCatalog[e.id].name})),
           itemCooldowns:own().itemCooldowns,
           cooldowns: own().cooldowns,
         },
@@ -668,7 +739,7 @@ async function start() {
         frameIntervalsUs: [...world.frameTimes],
         drawCallsPerFrame: [...world.drawCounts],
       },
-      targeting:{mode:targeting.mode,range:targeting.range.visible,area:targeting.area.visible,intent:intent?.type??null},
+      targeting:{mode:targeting.mode,range:targeting.range.visible,area:targeting.area.visible,intent:intent?.type??null,carried:carrying()?{unit:intent.unit,slot:intent.slot,itemId:intent.itemId}:null},
       buildingShadows:world.shadows.records.length,
       animations:world.objects.filter((o)=>o.unit?.kind==="creep").map((o)=>({key:o.unit.key,action:o.unit.action,sequence:o.instance.source.model.sequences[o.instance.sequenceIndex].name})),
       selectionVisible: Boolean(world.selection?.visible),

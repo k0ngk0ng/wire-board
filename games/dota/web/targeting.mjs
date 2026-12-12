@@ -78,7 +78,7 @@ export class OriginalTargeting {
     let mode="normal";
     this.area.visible=this.range.visible=false;
     if(intent && hero){
-      mode="target";
+      mode=intent.type==="inventory"?"normal":"target";
       if(field){
       if(intent.type==="owned"){
         const point=this.world.groundAt(pointer.x,pointer.y),operation=ownedOperation(match,hero,intent,hit,point);

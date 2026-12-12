@@ -4,6 +4,7 @@ import {isLocustUnit,isMagicImmune,isOrganicUnit,hasUnitAbility,captureSpellBloc
 import {isPaused,isHexed}from "./status.mjs";
 import {isSilenced}from "./silence.mjs";
 import {clearQueuedOrders}from "./order-queue.mjs";
+import {giveInventoryItem,dropInventoryItem}from "./inventory-orders.mjs";
 import {setAbilityCooldown}from "./cooldowns.mjs";
 
 const kinds=new Set(["midas","dominate","necronomicon","courier"]);
@@ -282,14 +283,18 @@ function pickupAllowed(match,unit,targetId){
  if(!isCourier(unit)||!unit.controllable||!alive(unit)||!unit.inventory.includes(null)||!Number.isSafeInteger(targetId)||targetId<=0)return false;
  const drop=match.drops.find(value=>value.id===targetId);
  if(!drop||!match.data.itemCatalog[drop.itemId]||match.data.powerups?.items?.[drop.itemId])return false;
+ return cargoAllowed(match,unit,drop.itemId);
+}
+
+function cargoAllowed(match,unit,id){
  const definition=courierDefinition(match,unit);
- return !definition.excludedItems.includes(drop.itemId)&&!(drop.itemId===definition.upgradeItem&&(definition.flying||unit.skillState.itemCourier.change));
+ return !definition.excludedItems.includes(id)&&!(id===definition.upgradeItem&&(definition.flying||unit.skillState.itemCourier.change));
 }
 
 function syncInventory(match,unit){
  if(!isCourier(unit))return false;
  const current=unit.skillState.itemCourier,definition=courierDefinition(match,unit);
- unit.bag=unit.inventory.filter(Boolean).map(entry=>match.itemIds.indexOf(entry.id));
+ unit.bag=unit.inventory.filter(Boolean).map(entry=>match.itemIds.indexOf(entry.originalId??entry.id));
  if(!definition.flying&&!current.change&&alive(unit)&&unit.inventory.some(value=>value?.id===definition.upgradeItem)){
   current.change={upgrade:true,stage:0,at:match.frame+ticks(definition.upgradeStageMs)};
  }
@@ -347,8 +352,7 @@ function dropCargo(match,hero,unit){
  const point=atBase&&destination?worldPoint(...destination.xy):{x:unit.x,y:unit.y};
  for(const [slot,entry]of unit.inventory.entries()){
   if(!entry||definition.excludedItems.includes(entry.id)||match.data.itemCatalog[entry.id]?.droppable===false)continue;
-  match.drops.push({id:match.nextId++,owner:hero.id,itemId:entry.id,charges:entry.charges,x:point.x,y:point.y});
-  unit.inventory[slot]=null;
+  dropInventoryItem(match,unit,slot,point);
  }
  syncInventory(match,unit);
 }
@@ -370,16 +374,10 @@ function deliver(match,unit){
   if(unit.cursor>=unit.route.length||unit.nextPath<=match.frame){match.go(unit,Math.round(target.x/fixed),Math.round(target.y/fixed));unit.nextPath=match.frame+ticks(250);}
   return;
  }
- const slot=target.inventory.indexOf(null);
- target.inventory[slot]=entry;
- unit.inventory[order.slot]=null;
+ const slot=giveInventoryItem(match,unit,order.slot,target);
  current.delivery=null;
  match.clearOrder(unit);
- match.itemRules.combine(target,(match.frame-match.started)*50);
- match.syncInventory(target);
- match.updateVitals(target);
- syncInventory(match,unit);
- match.emit("courierDelivered",{source:unit.id,target:target.id,itemId:entry.id,slot});
+ if(slot>=0)match.emit("courierDelivered",{source:unit.id,target:target.id,itemId:entry.id,slot});
 }
 
 function courierOrder(match,hero,unit,descriptor,target){
@@ -613,4 +611,4 @@ function visuals(match){
  return result;
 }
 
-export const summonItems={canUse,use,onDeath,onTick,modifyStats,modifyDamage,onBeforeAttackDamage:feedback,visuals,ownedAbilities,canOwnedTarget,onOwnedAbilityOrder,ownedOrderBusy,pickupAllowed,syncInventory,isCourier};
+export const summonItems={canUse,use,onDeath,onTick,modifyStats,modifyDamage,onBeforeAttackDamage:feedback,visuals,ownedAbilities,canOwnedTarget,onOwnedAbilityOrder,ownedOrderBusy,pickupAllowed,cargoAllowed,syncInventory,isCourier};

@@ -268,7 +268,11 @@ try{
   const item=unit.inventory[0];
   assert(item?.id==="I05F");
   send(match,hero.actor,"unitAbilityTarget",{unit:unit.id,arg:8,target:ally.id});
-  assert.equal(ally.inventory[0]?.id,"I05F");
+  assert.equal(ally.inventory[0]?.id,"I0PZ");
+  assert.equal(ally.inventory[0].originalId,"I05F");
+  assert.equal(ally.inventory[0].owner,hero.id);
+  assert.equal(ally.inventory[0].charges,item.charges);
+  assert.equal(match.data.itemCatalog[ally.inventory[0].id].usable,false);
   assert.equal(unit.inventory[0],null);
   pickup(match,hero,unit,"I045");
   const old=unit.key;

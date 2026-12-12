@@ -85,25 +85,27 @@ class EconomyData:
             raise ValueError('Unexpected positive inventory rawcode count')
         return {'initialization': 'main-inline', 'rows': self.rows, 'aliases': self.aliases, 'canonicalMapping': 'one-level G10; E71', 'sourceFunctions': ['main', 'CHO', 'CGO', 'E71', 'EB1', 'EC1', 'FO1', 'FI1']}
 
-    def flatten_abilities(self, ids, seen=None):
-        seen = set() if seen is None else seen
+    def flatten_abilities(self, ids, ancestors=frozenset()):
         result = []
         for ident in ids:
-            if ident in seen:
+            if ident in ancestors:
                 continue
-            seen.add(ident)
             result.append(ident)
             row = self.combat.tables['AbilityData'][ident]
             if row['code'] == 'Aspb':
-                result.extend(self.flatten_abilities(ability_ids(row.get('DataA1', '')), seen))
+                result.extend(self.flatten_abilities(ability_ids(row.get('DataA1', '')), ancestors | {ident}))
         return result
 
     def passive_effects(self, ids):
         effects, passives, unresolved = {}, [], []
         simple = {'AIab', 'AIat', 'AIde', 'AIms', 'AIml', 'AImm', 'AIas', 'Arel', 'AIrm'}
+        applied = set()
         for ident in ids:
             row = self.combat.tables['AbilityData'][ident]
             base = row['code']
+            if ident in applied and base not in {'AIat', 'AIab'}:
+                continue
+            applied.add(ident)
             if base in simple:
                 for key, value in self.combat.item_effects([ident]).items():
                     effects[key] = effects.get(key, 0) + value

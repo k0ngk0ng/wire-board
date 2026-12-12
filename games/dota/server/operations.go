@@ -6,20 +6,43 @@ import (
 	"errors"
 )
 
-var operationCodes = map[string]byte{"pick": 1, "move": 2, "stop": 3, "attack": 5, "learn": 6, "buy": 7, "use": 8, "cast": 9, "groundCast": 10, "attackMove": 11, "hold": 12, "restart": 13, "sell": 14, "patrol": 15, "pickup": 16, "useTarget": 17, "usePoint": 18, "unitMove": 19, "unitAttack": 20, "unitStop": 21, "unitHold": 22, "autocastOn": 23, "autocastOff": 24, "abilityOrder": 25, "unitAbilityOrder": 26, "unitAbilityTarget": 27, "unitAbilityPoint": 28, "unitPickup": 29, "buyback": 30, "fortify": 31}
-var queuedOperationCodes = map[string]bool{"move": true, "attack": true, "stop": true, "hold": true, "patrol": true, "attackMove": true, "pickup": true, "cast": true, "groundCast": true, "use": true, "useTarget": true, "usePoint": true, "unitMove": true, "unitAttack": true, "unitStop": true, "unitHold": true, "abilityOrder": true, "unitAbilityOrder": true, "unitAbilityTarget": true, "unitAbilityPoint": true, "unitPickup": true}
+var operationCodes = map[string]byte{
+	"pick": 1, "move": 2, "stop": 3, "attack": 5, "learn": 6, "buy": 7, "use": 8, "cast": 9,
+	"groundCast": 10, "attackMove": 11, "hold": 12, "restart": 13, "sell": 14, "patrol": 15,
+	"pickup": 16, "useTarget": 17, "usePoint": 18,
+	"unitMove": 19, "unitAttack": 20, "unitStop": 21, "unitHold": 22,
+	"autocastOn": 23, "autocastOff": 24, "abilityOrder": 25,
+	"unitAbilityOrder": 26, "unitAbilityTarget": 27, "unitAbilityPoint": 28, "unitPickup": 29,
+	"buyback": 30, "fortify": 31,
+	"unitSwapItem": 32, "unitDropItem": 33, "unitGiveItem": 34, "unitSellItem": 35,
+}
+
+var queuedOperationCodes = map[string]bool{
+	"move": true, "attack": true, "stop": true, "hold": true, "patrol": true, "attackMove": true,
+	"pickup": true, "cast": true, "groundCast": true, "use": true, "useTarget": true, "usePoint": true,
+	"unitMove": true, "unitAttack": true, "unitStop": true, "unitHold": true, "abilityOrder": true,
+	"unitAbilityOrder": true, "unitAbilityTarget": true, "unitAbilityPoint": true, "unitPickup": true,
+	"unitDropItem": true, "unitGiveItem": true, "unitSellItem": true,
+}
 
 type queueFlag bool
 
 type operationPayload struct {
-	unit   bool
-	point  bool
-	target bool
-	length int
+	inventory bool
+	unit      bool
+	point     bool
+	target    bool
+	length    int
 }
 
 func payloadFor(command string) operationPayload {
 	switch command {
+	case "unitSwapItem":
+		return operationPayload{inventory: true, unit: true, length: 16}
+	case "unitDropItem":
+		return operationPayload{inventory: true, unit: true, point: true, length: 20}
+	case "unitGiveItem", "unitSellItem":
+		return operationPayload{inventory: true, unit: true, target: true, length: 20}
 	case "unitMove", "unitAbilityPoint":
 		return operationPayload{unit: true, point: true, length: 20}
 	case "unitAttack", "unitAbilityTarget", "unitPickup":
@@ -33,6 +56,20 @@ func payloadFor(command string) operationPayload {
 	default:
 		return operationPayload{length: 12}
 	}
+}
+
+func validInventoryArgument(command string, arg int) bool {
+	if arg < 64 || arg > 65535 {
+		return false
+	}
+	source, destination := (arg>>3)&7, arg&7
+	if source > 5 || destination > 5 {
+		return false
+	}
+	if command == "unitSwapItem" {
+		return source != destination
+	}
+	return destination == 0
 }
 
 func (value *queueFlag) UnmarshalJSON(data []byte) error {
@@ -61,6 +98,9 @@ func packOperations(operations []Operation) (string, error) {
 			return "", errors.New("invalid DotA circle command")
 		}
 		payload := payloadFor(op.Type)
+		if payload.inventory && !validInventoryArgument(op.Type, op.Arg) {
+			return "", errors.New("invalid DotA inventory order")
+		}
 		if (op.Type == "unitAbilityOrder" || op.Type == "unitAbilityTarget" || op.Type == "unitAbilityPoint") && (op.Arg < 0 || op.Arg > 65535) {
 			return "", errors.New("invalid summon ability order")
 		}

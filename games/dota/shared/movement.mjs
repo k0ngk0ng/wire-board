@@ -3,8 +3,16 @@ const CELL = 32;
 const ORIGIN = -8192;
 const STEP = (295 * SCALE) / 20;
 export const ownedAbilityTypes=new Set(["unitAbilityOrder","unitAbilityTarget","unitAbilityPoint"]);
-const ownedPoints=new Set(["unitMove","unitAbilityPoint"]),ownedTargets=new Set(["unitAttack","unitAbilityTarget","unitPickup"]);
-export const queuedOperationTypes=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder",...ownedAbilityTypes,"unitPickup"]);
+const queuedInventoryOrders = ["unitDropItem", "unitGiveItem", "unitSellItem"];
+export const inventoryOperationTypes = new Set(["unitSwapItem", ...queuedInventoryOrders]);
+const ownedPoints = new Set(["unitMove", "unitAbilityPoint", "unitDropItem"]);
+const ownedTargets = new Set(["unitAttack", "unitAbilityTarget", "unitPickup", "unitGiveItem", "unitSellItem"]);
+export const queuedOperationTypes = new Set([
+  "move", "attack", "stop", "hold", "patrol", "attackMove",
+  "pickup", "cast", "groundCast", "use", "useTarget", "usePoint",
+  "unitMove", "unitAttack", "unitStop", "unitHold", "abilityOrder",
+  ...ownedAbilityTypes, "unitPickup", ...queuedInventoryOrders,
+]);
 const CODES = {
   pick: 1,
   move: 2,
@@ -37,6 +45,10 @@ const CODES = {
   unitPickup:29,
   buyback:30,
   fortify:31,
+  unitSwapItem: 32,
+  unitDropItem: 33,
+  unitGiveItem: 34,
+  unitSellItem: 35,
 };
 const NAMES = Object.fromEntries(
   Object.entries(CODES).map(([name, code]) => [code, name]),
@@ -60,7 +72,26 @@ const lengths = {
   unitAbilityTarget:20,
   unitAbilityPoint:20,
   unitPickup:20,
+  unitSwapItem: 16,
+  unitDropItem: 20,
+  unitGiveItem: 20,
+  unitSellItem: 20,
 };
+
+function validateUnitOperation({ type, unit, arg, target, x, y }) {
+  if (!Number.isSafeInteger(unit) || unit < 1 || unit > 0xffffffff)
+    throw Error("单位编号无效");
+  if (ownedPoints.has(type) && ![x, y].every(value => Number.isSafeInteger(value) && value >= -8192 && value <= 8191))
+    throw Error("单位位置无效");
+  if (ownedTargets.has(type) && (!Number.isSafeInteger(target) || target < (type === "unitAttack" ? 0 : 1) || target > 0xffffffff))
+    throw Error("目标编号无效");
+  if (!inventoryOperationTypes.has(type)) return;
+  if (!Number.isSafeInteger(arg) || arg < 64 || arg > 65535)
+    throw Error("物品编号无效");
+  const source = (arg >> 3) & 7, destination = arg & 7;
+  if (source > 5 || destination > 5 || (type === "unitSwapItem" ? source === destination : destination !== 0))
+    throw Error("物品格位无效");
+}
 
 export function encodeOperation(operation) {
   if (!Object.hasOwn(CODES, operation.type)) throw Error("未知操作");
@@ -68,9 +99,7 @@ export function encodeOperation(operation) {
   if(["autocastOn","autocastOff","abilityOrder",...ownedAbilityTypes].includes(operation.type)&&(!Number.isSafeInteger(operation.arg)||operation.arg<0||operation.arg>65535))throw Error("技能命令无效");
   if((operation.type==="buyback"||operation.type==="fortify")&&(operation.arg??0)!==0)throw Error("能量环命令无效");
   const owned=operation.type.startsWith("unit");
-  if(owned&&(!Number.isSafeInteger(operation.unit)||operation.unit<1||operation.unit>0xffffffff))throw Error("单位编号无效");
-  if(ownedPoints.has(operation.type)&&![operation.x,operation.y].every(value=>Number.isSafeInteger(value)&&value>=-8192&&value<=8191))throw Error("单位位置无效");
-  if(ownedTargets.has(operation.type)&&(!Number.isSafeInteger(operation.target)||operation.target<(operation.type==="unitAttack"?0:1)||operation.target>0xffffffff))throw Error("目标编号无效");
+  if (owned) validateUnitOperation(operation);
   const length = lengths[operation.type] ?? 12;
   const data = new ArrayBuffer(length);
   const view = new DataView(data);
@@ -96,7 +125,22 @@ export function decodeOperation(data) {
   if (!type || data.byteLength !== (lengths[type] ?? 12))
     throw Error("操作类型无效");
   if(queue&&!queuedOperationTypes.has(type))throw Error("排队操作无效");
-  if(type.startsWith("unit"))return {type,actor:view.getUint8(1),arg:view.getUint16(2,true),sequence:view.getUint32(4,true),frame:view.getUint32(8,true),unit:view.getUint32(12,true),target:ownedTargets.has(type)?view.getUint32(16,true):0,x:ownedPoints.has(type)?view.getInt16(16,true):0,y:ownedPoints.has(type)?view.getInt16(18,true):0,...(queue?{queue:true}:{})};
+  if (type.startsWith("unit")) {
+    const operation = {
+      type,
+      actor: view.getUint8(1),
+      arg: view.getUint16(2, true),
+      sequence: view.getUint32(4, true),
+      frame: view.getUint32(8, true),
+      unit: view.getUint32(12, true),
+      target: ownedTargets.has(type) ? view.getUint32(16, true) : 0,
+      x: ownedPoints.has(type) ? view.getInt16(16, true) : 0,
+      y: ownedPoints.has(type) ? view.getInt16(18, true) : 0,
+      ...(queue ? { queue: true } : {}),
+    };
+    validateUnitOperation(operation);
+    return operation;
+  }
   return {
     type,
     actor: view.getUint8(1),

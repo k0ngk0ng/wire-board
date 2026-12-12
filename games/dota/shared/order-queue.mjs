@@ -1,5 +1,6 @@
 import {activeBattle}from "./opening.mjs";
-import {queuedOperationTypes,ownedAbilityTypes}from "./movement.mjs";
+import {queuedOperationTypes,ownedAbilityTypes,inventoryOperationTypes}from "./movement.mjs";
+import {inventoryActor,validInventoryOrder}from "./inventory-orders.mjs";
 import {ownedUnitCommands,controlledUnit}from "./summoned-units.mjs";
 import {abilityCommand}from "./ability-commands.mjs";
 import {heroKit}from "./hero-kits/registry.mjs";
@@ -11,6 +12,7 @@ const pointCommands=new Set(["move","attackMove","patrol","groundCast","usePoint
 const bounded=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=max;
 
 function orderUnit(match,operation){
+ if(inventoryOperationTypes.has(operation.type))return inventoryActor(match,operation.actor,operation.unit);
  if(ownedUnitCommands.has(operation.type))return controlledUnit(match,operation.actor,operation.unit);
  const hero=match.hero(operation.actor);
  const control=hero&&heroKit(hero.key)?.orderQueueUnit?.(match,hero,operation);
@@ -18,6 +20,7 @@ function orderUnit(match,operation){
 }
 function entries(unit){return Array.isArray(unit?.skillState?.orderQueue)?unit.skillState.orderQueue:[];}
 function structuralOrder(match,operation){
+ if(inventoryOperationTypes.has(operation.type))return validInventoryOrder(match,operation);
  if(ownedAbilityTypes.has(operation.type)||operation.type==="unitPickup")return match.validOwnedOrder(operation);
  if(pointCommands.has(operation.type)&&(!bounded(operation.x,-8192,8191)||!bounded(operation.y,-8192,8191)))return false;
  if(targetCommands.has(operation.type)&&!bounded(operation.target??0,0,0xffffffff))return false;

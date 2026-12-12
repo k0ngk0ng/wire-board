@@ -4,7 +4,7 @@ import {mkdir,readFile,writeFile}from "node:fs/promises";
 import {createRequire,registerHooks}from "node:module";
 import {inflateSync}from "node:zlib";
 import {heroes,worldPoint}from "../shared/combat-rules.mjs";
-import {encodeOperation,decodeOperation}from "../shared/movement.mjs";
+import {encodeOperation,decodeOperation,inventoryOperationTypes}from "../shared/movement.mjs";
 import {NativeChecksumReference}from "./native_checksum_reference.mjs";
 
 const root=new URL("../../../",import.meta.url);
@@ -45,6 +45,7 @@ const samples=[];
 function decorate(state,kind){
  state.units=new Map(state.units.map(unit=>[unit.id,unit]));
  state.destructibles={checkpoint:()=>state.temporaryDestructibles};
+ state.itemRules={stocks:state.itemState.stocks};
  state.vision={snapshot:()=>state.visionState};
  if(kind==="values"){
   const sparse=new Array(37);
@@ -135,6 +136,30 @@ function replay(count){
  advance(4);
  capture("wave-"+count,left);
  if(count===2){
+  const probe=make(New);
+  probe.restore(JSON.parse(JSON.stringify(left.checkpoint())));
+  const seen=new Set();
+  function distinct(label){
+   const hash=probe.checksum();
+   assert(!seen.has(hash),label);
+   seen.add(hash);
+   capture(label,probe);
+  }
+  distinct("inventory-before");
+  probe.drops.push({id:probe.nextId,itemId:"I05G",x:100,y:200,charges:2});
+  distinct("ground-item");
+  probe.drops.at(-1).charges=1;
+  distinct("ground-charges");
+  probe.itemRules.stocks.example={quantity:1,nextAtMs:60000,lastAtMs:0};
+  distinct("shop-stock");
+  const order=probe.hero(0).order={type:"unitDropItem",unit:1,actor:0,arg:64,target:0,x:0,y:0,acquiredAtMs:50};
+  distinct("drop-start");
+  order.type="unitGiveItem";
+  distinct("transfer-kind");
+  order.acquiredAtMs++;
+  distinct("transfer-origin");
+  order.arg+=8;
+  distinct("transfer-slot");
   capture("special-values",left,"values");
   capture("bigint",left,"bigint");
   capture("low-byte",left,"seed");
@@ -161,7 +186,7 @@ try{
  report.passed=true;
  if(process.argv.includes("--goja")){
   const {transform}=createRequire(new URL("web/package.json",root))("esbuild");
-  const body=support+"\nclass Legacy {"+before+"}\nclass Current {"+after+"}\n"+decorate.toString()+"\n"+variant.toString()+"\nfunction prepare(i){const sample=samples[i],state=decorate(JSON.parse(sample.raw),sample.kind);return function(native,seed){if(seed!==undefined)state.frame=seed;return variant((native?Current:Legacy).prototype.checksum,state);};}";
+  const body="const inventoryOperationTypes=new Set("+JSON.stringify([...inventoryOperationTypes])+");\n"+support+"\nclass Legacy {"+before+"}\nclass Current {"+after+"}\n"+decorate.toString()+"\n"+variant.toString()+"\nfunction prepare(i){const sample=samples[i],state=decorate(JSON.parse(sample.raw),sample.kind);return function(native,seed){if(seed!==undefined)state.frame=seed;return variant((native?Current:Legacy).prototype.checksum,state);};}";
   const {code}=await transform(body,{target:"es2015",supported:{bigint:true,"exponent-operator":true},legalComments:"none"});
   process.stdout.write(JSON.stringify({code,samples,report}));
  }else console.log(JSON.stringify(report));
