@@ -1,8 +1,8 @@
 # DotA
 
-源码已注册经典 DotA 6.83d 的 31 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。全部 112 英雄的目标仍在推进，预备套件不计为已完成；具体范围见[全英雄复刻进度](research/hero-progress.md)。
+当前试玩已注册经典 DotA 6.83d 的 51 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。全部 112 英雄的目标仍在推进，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
-已发布的本地试玩保持冻结，旧对局继续运行。实际入口、资源地址、版本与摘要保存在忽略目录的验收收据中；31 英雄基线见 `.local/dota/validation/roster-thirty-one/`，本轮操作、死亡、声场和反馈修复见 `.local/dota/validation/current-feedback/`。源码修改不直接覆盖旧试玩。
+局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本的身份、对局记录、浏览器截图及验收结果保存在 `.local/dota/validation/roster-51/`。
 
 ## 试玩
 
@@ -24,7 +24,7 @@
 
 ## 资源包与部署
 
-试玩使用合包入口。已冻结的 31 英雄基线冷启动为 43 包、67,647,207 字节；新反馈版的实际新增量另随其收据记录。脚本、样式、入口 HTML 和清单单独计量。刷新复用 IndexedDB 中已校验的正文；增量构建继续引用未变资源的原包、地址和偏移。
+51 英雄试玩版冷启动下载 58 个资源包，共 88,397,949 字节。其中 52 个包沿用原地址，6 个包为新增内容。脚本、样式、入口 HTML 和清单单独计量。刷新时复用 IndexedDB 中已校验的正文。
 
 生产构建的 `app/` 只含入口和资源清单，`rules/` 保存服务器裁定用的通行数据与规则数据，`cdn/` 保存带哈希的 JS、CSS 和 gzip 包。CDN 对 `.pack.gz` 按 `application/octet-stream` 原样返回，支持跨源 GET。文件名包含实际压缩正文的摘要，由客户端校验和解压。设置 `DOTA_CDN_BASE_URL` 为实际静态资源前缀后，可从仓库根目录执行以下命令。
 
@@ -37,7 +37,7 @@ node games/dota/build/release.mjs --packed .local/dota/production --output .loca
 
 ## 本地运行和复核
 
-源码位于 `games/dota/`。将原版安装包放在 `.local/dota/source/`，将已核对摘要的英文 6.83d 地图放在 `.local/dota/research/`。第一次提取语音前，准备经固定摘要核验的 StormLib 解码辅助。源码、构建缓存、素材及验收产物均放在 `.local/dota/`。
+源码位于 `games/dota/`。仓库根目录下的 `.local/dota/source/` 保存本机提供的 Warcraft III 档案，`.local/dota/provided/` 保存用户提供的英中两份 6.83d 地图。构建优先使用其中的英文版，校验摘要后读取。原图和提取物保留在本地。第一次提取语音前，准备经固定摘要核验的 StormLib 解码辅助。
 
 ```sh
 python3 -B games/dota/build/prepare_codec.py

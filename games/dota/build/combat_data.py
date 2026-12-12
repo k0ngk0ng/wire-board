@@ -597,8 +597,22 @@ class CombatData:
         statuses[earthshaker_stun['id']] = earthshaker_stun
         from tinker_data import build_tinker
         from riki_data import build_riki
+        from death_prophet_data import build_death_prophet
+        from night_stalker_data import build_night_stalker
+        from bristleback_data import build_bristleback
+        from clinkz_data import build_clinkz
+        from bloodseeker_data import build_bloodseeker
+        from jakiro_data import build_jakiro
+        from pudge_data import build_pudge
+        from abaddon_data import build_abaddon
+        from necrolyte_data import build_necrolyte
+        from natures_prophet_data import build_natures_prophet
+        from slardar_data import build_slardar
+        from faceless_void_data import build_faceless_void
         additional_kits = []
-        for builder in (build_tinker, build_riki):
+        for builder in (build_tinker, build_riki, build_death_prophet, build_night_stalker,
+                        build_bristleback, build_clinkz, build_bloodseeker, build_jakiro, build_pudge,
+                        build_abaddon, build_necrolyte, build_natures_prophet, build_slardar, build_faceless_void):
             kit = builder(self)
             specification = kit['heroSpec']
             key = specification['key']

@@ -185,7 +185,9 @@ export class Battlefield {
     this.localActor=actor;
     const world = this.world,
       local=Math.max(actor,0),side = match.teamOf(local)??0;
+    const fogChanged=this.fog.vision!==match.vision||this.fog.visualRevision!==match.vision.visualRevision||this.actor!==side||this.fog.active!==(match.phase!=="picking");
     const changed =
+      fogChanged ||
       this.lastFrame !== match.frame ||
       this.match !== match ||
       this.unitMap!==match.units||
@@ -359,7 +361,7 @@ export class Battlefield {
       }
       object.groundItem=drop;object.x=drop.x/fixed;object.y=drop.y/fixed;object.instance.position.set(object.x,object.y,world.height(object.x,object.y));
     }
-    if (match.frame % 4 === 0 || roundChanged || !this.fog.active)
+    if (fogChanged || roundChanged || roleChanged)
       this.fog.update(match, side);
   }
 
@@ -495,6 +497,8 @@ void main(){float depth=texture2D(depthMap,screenUv).r;vec4 p=inverseProjection*
   }
 
   update(match, side) {
+    this.vision=match.vision;
+    this.visualRevision=match.vision.visualRevision;
     this.active = match.phase !== "picking";
     if (!this.active) return;
     const vision=match.vision;

@@ -1,9 +1,10 @@
 import {fixed}from "../navigation.mjs";
+import {setTimeOverride,timeOverrideFor}from "../solar-clock.mjs";
 import {ticks}from "../simulation-units.mjs";
 import {launchAttackBounce}from "../attack-projectiles.mjs";
 import {applyStun}from "../status.mjs";
 
-function state(hero){hero.skillState??={};return hero.skillState.luna??={sequence:0,glaives:[],eclipses:[],visualEffects:[],nightUntil:0,nightBegin:0};}
+function state(hero){hero.skillState??={};return hero.skillState.luna??={sequence:0,glaives:[],eclipses:[],visualEffects:[]};}
 function ability(match,slot){return match.data.abilities[match.data.heroes.luna.abilities[slot]];}
 function within(a,b,radius){const dx=a.x-b.x,dy=a.y-b.y,limit=radius*fixed;return dx*dx+dy*dy<=limit*limit;}
 function squared(a,b){const dx=a.x-b.x,dy=a.y-b.y;return dx*dx+dy*dy;}
@@ -106,7 +107,7 @@ export const lunaKit={
    if(beamRank===0&&unitType(match,hero)!=="E005")beamRank=definition.nonLunaFallbackBeamRank;
    const eclipse={serial:++current.sequence,beamRank,maximum:rank.beams,limit:rank.scepter?definition.scepter.perTargetLimit:definition.perTargetLimit,hits:{},next:match.frame+ticks(definition.periodMs),counterProfile:{...definition.evaluationCounterProfile},evaluations:definition.evaluationCounterProfile.initial};
    current.eclipses.push(eclipse);evaluateEclipse(match,hero,eclipse,true);current.eclipses=current.eclipses.filter(value=>!value.complete);
-   current.nightBegin=match.frame;current.nightUntil=Math.max(current.nightUntil,match.frame+ticks(definition.night.durationMs));
+   setTimeOverride(match,{durationMs:definition.night.durationMs,hour:0,source:hero.id});
   }
  },
  onTick(match,hero){
@@ -141,7 +142,7 @@ export const lunaKit={
   const researched=unit.skillState?.luna?.sightResearched||match.players.some(hero=>hero?.key==="luna"&&(hero.actor??hero.team)===(unit.actor??unit.team)&&hero.skillState?.luna?.sightResearched);
   return researched&&isNight?Math.min(match.blueprint(unit).sight.day,baseSight+ability(match,2).sightUpgrade.bonus):baseSight;
  },
- timeOfDay(match,hero){const current=hero.skillState?.luna;return current?.nightUntil>match.frame?{phase:"night",until:current.nightUntil,begin:current.nightBegin}:null;},
+ timeOfDay(match,hero){return timeOverrideFor(match,hero.id);},
  aiOrder(match,hero,target){
   if(!target||!match.visibleTo(hero.team,target))return null;
   if(hero.skills[3]&&match.canCast(hero,3)&&within(hero,target,ability(match,3).radius))return {actor:hero.team,type:"cast",arg:3};

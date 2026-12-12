@@ -435,6 +435,7 @@ export class DotaWorld {
 
   destroy() {
     cancelAnimationFrame(this.frameHandle);
+    this.battle?.visuals?.abilitySplats?.reset();
     this.buildingSplats?.dispose();
     this.renderer.dispose();
   }

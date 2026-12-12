@@ -64,6 +64,8 @@ export function computerOrder(match, actor) {
     return null;
   const home = spawn[hero.team];
   if (hero.hp * 5 < hero.maxHp) {
+    const order = heroKit(hero.key)?.retreatAiOrder?.(match, hero);
+    if (order) return { ...order, actor };
     if (hero.order?.type === "move" && hero.order.x === home[0]) return null;
     return op("move", { x: home[0], y: home[1] });
   }

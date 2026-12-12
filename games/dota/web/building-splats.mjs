@@ -17,34 +17,7 @@ export class BuildingSplats {
       const object = world.objects.find((value) => value.sourceId === def.id);
       if (!object)
         throw Error("Original building ubersplat source missing " + def.id);
-      const material = new THREE.MeshBasicMaterial({
-        map: this.loadTexture(def.texture),
-        color: 0xffffff,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        forceSinglePass: true,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.SrcAlphaFactor,
-        blendDst: THREE.OneMinusSrcAlphaFactor,
-        blendSrcAlpha: THREE.SrcAlphaFactor,
-        blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-      });
-      material.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <alphatest_fragment>",
-          "if(diffuseColor.a<=4.0/255.0)discard;",
-        );
-      };
-      material.customProgramCacheKey = () =>
-        "dota-original-building-ubersplat-1";
-      const mesh = new THREE.Mesh(
-        this.createGeometry(def, object.x, object.y),
-        material,
-      );
-      mesh.renderOrder = 1;
-      mesh.visible = false;
-      world.scene.add(mesh);
+      const mesh = this.createMesh(def, object.x, object.y);
       this.records.push({
         def,
         object,
@@ -61,11 +34,39 @@ export class BuildingSplats {
     }
   }
 
+  createMesh(def, x, y) {
+    const material = new THREE.MeshBasicMaterial({
+      map: this.loadTexture(def.texture),
+      color: 0xffffff,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      forceSinglePass: true,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.SrcAlphaFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    });
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <alphatest_fragment>",
+        "if(diffuseColor.a<=4.0/255.0)discard;",
+      );
+    };
+    material.customProgramCacheKey = () => "dota-original-building-ubersplat-1";
+    const mesh = new THREE.Mesh(this.createGeometry(def, x, y), material);
+    mesh.renderOrder = 1;
+    mesh.visible = false;
+    this.world.scene.add(mesh);
+    return mesh;
+  }
+
   loadTexture(name) {
     if (this.textures.has(name)) return this.textures.get(name);
     const body = this.world.assets.bytes.get(name);
     if (!body)
-      throw Error("Original building ubersplat texture missing " + name);
+      throw Error("Original ubersplat texture missing " + name);
     const parser = new BlpImage();
     parser.load(body);
     const mipmaps = [];
@@ -76,9 +77,10 @@ export class BuildingSplats {
         width: pixels.width,
         height: pixels.height,
       });
+      if (pixels.width === 1 && pixels.height === 1) break;
     }
     if (!mipmaps.length)
-      throw Error("Original building ubersplat mipmaps missing " + name);
+      throw Error("Original ubersplat mipmaps missing " + name);
     const first = mipmaps[0],
       texture = new THREE.DataTexture(
         first.data,

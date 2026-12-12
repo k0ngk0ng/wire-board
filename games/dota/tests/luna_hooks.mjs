@@ -14,6 +14,7 @@ try{
  function fixture(snapshot){
   const hero=unit(1,0,"hero",0),target=unit(2,1),match={data,frame:100,seed:1,rngCalls:0,primaryProcs:0,players:[hero,target],units:new Map([[1,hero],[2,target]]),events:[],effects:[]};
   Object.assign(match,{
+   stats(value){return {projectile:value.key==="luna"?data.abilities.A041.speed:0};},
    blueprint(value){return value.definition;},visibleTo(team,value){return !value.hidden;},emit(kind,fields){this.events.push({kind,...fields,frame:this.frame});},clearOrder(value){value.windup=null;value.order=null;},
    rank(value,slot){const rank=data.abilities[data.heroes[value.key].abilities[slot]].levels[value.skills[slot]-1];return kit.modifyRank?.(this,value,slot,rank)??rank;},
    canCast(value,slot,target){return value.hp>0&&value.skills[slot]>0&&kit.target(slot)!=="passive"&&value.stunUntil<=this.frame&&value.cooldowns[slot]<=this.frame&&value.mana>=this.rank(value,slot).mana*100&&kit.canCast(this,value,slot,target);},

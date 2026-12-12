@@ -8,15 +8,18 @@ export class UnitBodies{
  constructor(match){this.match=match;this.invalidate();}
  invalidate(){this.frame=-1;this.cells=new Map();this.keys=new Map();}
  active(unit){return unit.hp>0&&unit.kind!=="structure"&&unit.kind!=="proxy"&&!unit.pathingDisabled&&unit.radius>0&&this.match.blueprint(unit).movementType!=="fly";}
+ phased(unit){const until=unit.skillState?.unitCollisionPhasingUntil;return Number.isSafeInteger(until)&&until>this.match.frame;}
  cellKeys(x,y,radius){const result=[];for(let row=Math.floor((y-radius)/cellSize);row<=Math.floor((y+radius)/cellSize);row++)for(let column=Math.floor((x-radius)/cellSize);column<=Math.floor((x+radius)/cellSize);column++)result.push(column+":"+row);return result;}
- insert(unit){if(!this.active(unit))return;const keys=this.cellKeys(unit.x,unit.y,Math.round(unit.radius*fixed));this.keys.set(unit.id,keys);for(const key of keys){if(!this.cells.has(key))this.cells.set(key,new Set());this.cells.get(key).add(unit);}}
+ insert(unit){if(!this.active(unit)||this.phased(unit))return;const keys=this.cellKeys(unit.x,unit.y,Math.round(unit.radius*fixed));this.keys.set(unit.id,keys);for(const key of keys){if(!this.cells.has(key))this.cells.set(key,new Set());this.cells.get(key).add(unit);}}
  refresh(){if(this.frame===this.match.frame)return;this.cells.clear();this.keys.clear();for(const unit of this.match.units.values())this.insert(unit);this.frame=this.match.frame;}
  update(unit){for(const key of this.keys.get(unit.id)??[])this.cells.get(key)?.delete(unit);this.keys.delete(unit.id);this.insert(unit);}
  blocked(unit,fromX,fromY,x,y){
+  if(this.phased(unit))return false;
+  this.refresh();
   const radius=Math.round(unit.radius*fixed),near=new Set(),dx=x-fromX,dy=y-fromY,length=dx*dx+dy*dy;
   for(const key of this.cellKeys(Math.round((fromX+x)/2),Math.round((fromY+y)/2),radius+Math.max(Math.abs(dx),Math.abs(dy))))for(const other of this.cells.get(key)??[])near.add(other);
   for(const other of near){
-   if(other===unit||!this.active(other))continue;const span=radius+Math.round(other.radius*fixed),ox=fromX-other.x,oy=fromY-other.y,old=ox*ox+oy*oy;
+   if(other===unit||this.phased(other)||!this.active(other))continue;const span=radius+Math.round(other.radius*fixed),ox=fromX-other.x,oy=fromY-other.y,old=ox*ox+oy*oy;
    if(old<span*span&&ox*dx+oy*dy>=0)continue;
    const numerator=Math.max(0,Math.min(length,(other.x-fromX)*dx+(other.y-fromY)*dy)),cx=length?Math.round(fromX+dx*numerator/length):fromX,cy=length?Math.round(fromY+dy*numerator/length):fromY,gapX=cx-other.x,gapY=cy-other.y;
    if(gapX*gapX+gapY*gapY<span*span)return true;
@@ -24,8 +27,11 @@ export class UnitBodies{
   return false;
  }
  standable(unit,x,y){
+  if(!this.match.nav.walkable(x/fixed,y/fixed))return false;
+  if(this.phased(unit))return true;
+  this.refresh();
   const radius=Math.round(unit.radius*fixed),near=new Set();for(const key of this.cellKeys(x,y,radius))for(const other of this.cells.get(key)??[])near.add(other);
-  for(const other of near){if(other===unit||!this.active(other))continue;const dx=x-other.x,dy=y-other.y,span=radius+Math.round(other.radius*fixed);if(dx*dx+dy*dy<span*span)return false;}return this.match.nav.walkable(x/fixed,y/fixed);
+  for(const other of near){if(other===unit||this.phased(other)||!this.active(other))continue;const dx=x-other.x,dy=y-other.y,span=radius+Math.round(other.radius*fixed);if(dx*dx+dy*dy<span*span)return false;}return true;
  }
  move(unit,x,y){
   if(!this.active(unit)){

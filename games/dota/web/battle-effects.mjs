@@ -5,6 +5,7 @@ import {heroVisuals}from "../shared/hero-kits/registry.mjs";
 import {NativeLightning}from "./lightning.mjs";
 import {abilityCommand}from "../shared/ability-commands.mjs";
 import {TerrainRipples}from "./terrain-ripples.mjs";
+import {AbilitySplats}from "./ability-splats.mjs";
 import {nativeModelTree}from "./model-attachments.mjs";
 import {audienceAllows}from "./audience.mjs";
 
@@ -25,6 +26,7 @@ export class BattleEffects {
     this.put = release;
     this.emitters = new EffectEmitters(world);
     this.terrainRipples=new TerrainRipples(world);
+    this.abilitySplats=new AbilitySplats(world, data);
     this.flights = new Map();
     this.statuses=new Map();
     this.trueSightEffects=new Map();
@@ -40,6 +42,7 @@ export class BattleEffects {
   }
 
   async prime() {
+    this.abilitySplats.prime();
     const models = new Set([
       this.data.targetPointConfirm,
       this.data.abilities.A2ZO.artillery.model,
@@ -373,8 +376,9 @@ export class BattleEffects {
   syncAttachments(match,team){
     const active=new Set();
     const corpses=new Set(match.corpses??[]),definitions=[...heroVisuals(match),...corpses];this.lightnings.sync(match,team,definitions);this.terrainRipples.sync(match,team,definitions);
+    this.abilitySplats.sync(match,team,definitions);
     for(const definition of definitions){
-      if(definition.kind==="terrain-ripple")continue;
+      if(definition.kind==="terrain-ripple"||definition.kind==="ubersplat")continue;
       if(definition.audienceTeams&&!definition.audienceTeams.includes(team)&&!(this.world.battle.observer&&definition.observers))continue;
       const corpse=corpses.has(definition);
       const target=match.units.get(definition.target),object=this.world.battle.dynamic.get(definition.target)??this.world.battle.static.get(definition.target);
@@ -723,6 +727,7 @@ export class BattleEffects {
 
   reset() {
     this.terrainRipples.reset();
+    this.abilitySplats.reset();
     for (const item of [
       ...this.flights.values(),
       ...this.bursts,
@@ -773,6 +778,7 @@ export class BattleEffects {
     };
     return {
       terrainRipples:this.terrainRipples.inspect(),
+      abilitySplats:this.abilitySplats.inspect(),
       flights: [
         ...this.flights.values(),
         ...this.salvos.filter((s) => s.mesh),

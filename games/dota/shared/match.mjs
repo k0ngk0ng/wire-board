@@ -19,6 +19,8 @@ import {isSilenced,updateSilences}from "./silence.mjs";
 import {updateDisarms}from "./disarm.mjs";
 import {nativeIntelligence,setNativeIntelligence,changeNativeIntelligence}from "./native-attributes.mjs";
 import {createNativeAudioState}from "./native-audio.mjs";
+import {solarTimeAt,isSolarNight,restoreSolarClock,solarSightChanged}from "./solar-clock.mjs";
+import {castNativeChain}from "./native-chain.mjs";
 import {notifyCreepAggroOrder,notifyCreepAggroAttack,updateCreepAggro}from "./creep-aggro.mjs";
 import {dispatchOrder,advanceOrderQueue,clearQueuedOrders,validQueueFlag}from "./order-queue.mjs";
 import {captureUnitDeathAppearance,markUnitDeath,updateUnitDeathVisuals,removeDeadUnits}from "./unit-deaths.mjs";
@@ -54,7 +56,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-37";
+export const ruleVersion = "6.83d-match-38";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -128,6 +130,7 @@ export class DotaMatch {
     this.neutrals=new NeutralCamps(this.data,{random:(a,b)=>this.random(a,b)});
     this.drops=[];this.reveals=[];this.corpses=[];
     this.scriptUnitReferences=[];
+    this.solarClock=null;
     this.nativeAudio=createNativeAudioState();
     this.seed = 683 + this.round;
     this.units = new Map();
@@ -538,6 +541,8 @@ export class DotaMatch {
   retainScriptUnit(unitId,token,until=null){return retainScriptUnit(this,unitId,token,until);}
   releaseScriptUnit(unitId,token){return releaseScriptUnit(this,unitId,token);}
   castNativeRoar(request){return castNativeRoar(this,request);}
+  castNativeChain(request){return castNativeChain(this,request);}
+  notifySpellEffect(source,event){broadcastHeroKits(this,"onSpellEffect",source,event);}
   removeNativeRoar(unit,buffId){return removeNativeRoar(this,unit,buffId);}
 
   disjoint(unit){return disjoint(this,unit);}
@@ -673,14 +678,7 @@ export class DotaMatch {
     return alliedAttackAllowed(this,source,target,explicit);
   }
 
-  isNight(){
-    let selected;
-    for(const hero of this.players){
-      const override=hero&&heroKit(hero.key)?.timeOfDay?.(this,hero);
-      if(override&&override.until>this.frame&&(!selected||(override.begin??0)>=(selected.begin??0)))selected=override;
-    }
-    return selected?selected.phase==="night":Math.floor((this.frame-this.started)/4800)%2===1;
-  }
+  isNight(){return isSolarNight(solarTimeAt(this));}
 
   sight(unit) {
     const night=this.isNight(),base=this.blueprint(unit).sight[night?"night":"day"];
@@ -806,8 +804,12 @@ export class DotaMatch {
     if(target.kind==="hero")amount=heroKit(target.key)?.modifyIncomingDamage?.(this,source,target,amount,type,options)??amount;
     if(!Number.isSafeInteger(amount)||amount<0)throw Error("Incoming damage must use nonnegative integer hundredths");
     if(source.team>=0&&source.team!==target.team&&target.kind==="hero"){target.lastPlayerDamageAtMs=(this.frame-this.started)*50;if(target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;delete target.teleport;}
-    const lifeContext=Object.freeze({hpBefore:target.hp,maxHp:target.maxHp,frame:this.frame});
+    const lifeContext=Object.freeze({
+      ...(source.kind==="hero"?heroKit(source.key)?.lifeDamageContext?.(this,source,target,raw,amount,type,options):null),
+      hpBefore:target.hp,maxHp:target.maxHp,frame:this.frame,
+    });
     broadcastHeroKits(this,"onBeforeLifeDamage",source,target,amount,type,lifeContext);
+    if(target.kind==="hero")heroKit(target.key)?.onNativeDamagedAction?.(this,target,{phase:"native-damaged-action",eventDamageHundredths:amount,atUs:this.frame*50000});
     if(!Number.isSafeInteger(target.hp)||target.hp<0)throw Error("Damage life phase must retain nonnegative integer hundredths");
     const deathAppearance=amount>=target.hp?captureUnitDeathAppearance(this,target):undefined;
     const settlementContext=Object.freeze({...lifeContext,settlementHpBefore:target.hp});
@@ -820,14 +822,23 @@ export class DotaMatch {
   death(killer, unit,context={}) {
     if(unit.deathNotified)return false;unit.deathNotified=true;
     this.markUnitDeath(unit,context.appearance);
+    let terms;
+    if(unit.kind==="hero"){
+      for(const player of this.players){
+        if(!player)continue;
+        terms=heroKit(player.key)?.deathTerms?.(this,killer,unit);
+        if(terms)break;
+      }
+    }
+    const override=this.units.get(terms?.creditSourceId);
     const requestedCredit=typeof context.creditHero==="object"?context.creditHero:this.units.get(context.creditHero);
     const owner=this.units.get(killer.ownerHeroId??killer.owner);
-    const credited=requestedCredit?.kind==="hero"&&requestedCredit.team===killer.team?requestedCredit:owner?.kind==="hero"&&owner.team===killer.team?owner:killer;
+    const credited=override?.kind==="hero"?override:requestedCredit?.kind==="hero"&&requestedCredit.team===killer.team?requestedCredit:owner?.kind==="hero"&&owner.team===killer.team?owner:killer;
     const creditHero=credited.kind==="hero"?credited.id:0;
     this.clearOrder(unit,"death");
     this.emit("death", { source: killer.id, target: unit.id,creditHero });
     broadcastHeroKits(this,"onUnitDeath",killer,unit,{creditHero,noRewards:false});
-    const ally = killer.team === unit.team;
+    const ally = credited.team === unit.team;
     if(unit.kind==="neutral"||unit.kind==="roshan"){this.neutralEvents(this.neutrals.kill(unit,credited,(this.frame-this.started)*50).events);return;}
     if (unit.role === "tower") {
       const protection = this.data.rules.buildingProtection;
@@ -863,9 +874,9 @@ export class DotaMatch {
       }
       if(heroKit(unit.key)?.onDeath?.(this,killer,unit))return;
       unit.deaths++;
-      unit.respawn =
-        this.frame +
-        this.data.rules.heroRespawn.secondsAtLevel[unit.level - 1] * 20;
+      const respawnMs=this.data.rules.heroRespawn.secondsAtLevel[unit.level-1]*1000+(terms?.respawnPreScaleAddMs??0);
+      unit.respawn=this.frame+ticks(respawnMs);
+      if(terms?.buybackBlockedForDeath)unit.skillState.buybackBlockedForDeath=true;
       unit.gold = Math.max(0, unit.gold - 30 * unit.level);
       unit.strengthUntil =
         unit.warcryUntil =
@@ -1121,6 +1132,7 @@ export class DotaMatch {
       const x = unit.x,
         y = unit.y;
       const cursor=unit.cursor;advanceRoute(unit, this.stats(unit).speed);const nextX=unit.x,nextY=unit.y,nextCursor=unit.cursor;unit.x=x;unit.y=y;this.unitBodies.move(unit,nextX,nextY);unit.cursor=unit.x===nextX&&unit.y===nextY?nextCursor:cursor;
+      if(unit.kind==="hero")heroKit(unit.key)?.onMoveResolved?.(this,unit,x,y);
       this.unitBodies.repath(unit);
       if(unit.x!==x||unit.y!==y)unit.facing = Math.round(Math.atan2(unit.y - y, unit.x - x) * 1000);
       unit.action = "walk";
@@ -1180,7 +1192,7 @@ export class DotaMatch {
       this.frame++;
       updatePowerups(this);
       updateGlobalEntries(this);
-      if(this.phase==="playing")this.vision.update(this);
+      if(this.phase==="playing")this.vision.update(this,solarSightChanged(this));
       if(this.phase==="playing")updateCreepAggro(this);
       const acceptedActors=new Set();
       while (this.pending.length && this.pending[0].frame <= this.frame) {
@@ -1228,6 +1240,7 @@ export class DotaMatch {
             idleAggro: true,
           });
           delete hero.aegisPosition;
+          delete hero.skillState.buybackBlockedForDeath;
           this.emit("respawn", { source: hero.id });
         }
       }
@@ -1276,6 +1289,7 @@ export class DotaMatch {
       zones: this.zones,
       corpses:this.corpses,
       scriptUnitReferences:this.scriptUnitReferences,
+      solarClock:this.solarClock,
       nativeAudio:this.nativeAudio,
       units: [...this.units.values()],
       itemState:this.itemRules.snapshot(),neutralState:this.neutrals.snapshot(),drops:this.drops,reveals:this.reveals,destroyedTrees:this.destroyedTrees,temporaryDestructibles:this.destructibles.checkpoint(),
@@ -1290,6 +1304,7 @@ export class DotaMatch {
     if(!Array.isArray(state.sequences)||state.sequences.length!==layout.length)throw Error("DotA checkpoint seat sequences do not match faction layout");
     const units=state.units,unitMap=new Map(units.map(unit=>[unit.id,unit])),players=layout.map((team,actor)=>{const hero=unitMap.get(actor+1);if(!hero||hero.kind!=="hero")return null;if(hero.actor!==undefined&&hero.actor!==actor)throw Error("DotA checkpoint hero actor does not match its seat");hero.actor=actor;return hero;});
     const scriptUnitReferences=restoreScriptUnitReferences({frame:state.frame,units:unitMap},state.scriptUnitReferences);
+    const solarClock=restoreSolarClock(state,players);
     this.unitBodies.invalidate();
     delete state.units;
     Object.assign(this, state);
@@ -1299,6 +1314,7 @@ export class DotaMatch {
     this.nativeAudio=state.nativeAudio??createNativeAudioState();
     this.units = unitMap;
     this.scriptUnitReferences=scriptUnitReferences;
+    this.solarClock=solarClock;
     this.itemRules.restore(state.itemState);this.neutrals.restore(state.neutralState);
     this.destructibles.restore(this.destroyedTrees??[],state.temporaryDestructibles);
     this.vision.restore(state.visionState);
@@ -1328,6 +1344,7 @@ export class DotaMatch {
     includeState(this.playerTeams);
     includeState(this.destructibles.checkpoint());
     includeState(this.globalEntryRegistered);
+    if(this.solarClock)includeState(this.solarClock);
     if(this.scriptUnitReferences.length)includeState(this.scriptUnitReferences);
     for (const value of [
       this.frame,

@@ -5,6 +5,7 @@ import {abilityButtonVisible,bindAbilityButtons}from "./ability-buttons.mjs";
 import {attributeAbility,canLearnAttributes}from "../shared/attribute-bonus.mjs";
 import {AutocastOverlay}from "./autocast-overlay.mjs";
 import {CooldownOverlay}from "./cooldown-overlay.mjs";
+import {TimeIndicator}from "./time-indicator.mjs";
 import {powerupDefinition} from "../shared/powerups.mjs";
 
 export class DotaHUD {
@@ -76,6 +77,7 @@ export class DotaHUD {
     this.quickHero = root.querySelector(".dota-hero-icon");
     this.portraitFocus=document.createElement("button");this.portraitFocus.type="button";this.portraitFocus.className="dota-portrait-focus";this.portraitFocus.setAttribute("aria-label","居中所选单位");this.portraitFocus.disabled=true;root.append(this.portraitFocus);
     this.drawFrame();
+    this.timeIndicator=new TimeIndicator(this.context,this.skin,this.cooldownOverlay);
     this.showCircle();
   }
 
@@ -162,6 +164,7 @@ export class DotaHUD {
   }
 
   update(match, actor, object, menu, controls) {
+    this.timeIndicator.update(match);
     const side = match.teamOf(Math.max(0, actor))??0;
     const hero = match.hero(Math.max(0, actor));
     const unit = object?.battleId === undefined ? object?.unit : match.units.get(object.battleId);
@@ -438,5 +441,5 @@ export class DotaHUD {
     this.setCommands(entries);
   }
 
-  destroy(){this.abilityInputs.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}
+  destroy(){this.abilityInputs.destroy();this.timeIndicator.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}
 }

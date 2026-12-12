@@ -30,6 +30,7 @@ export class DotaVision {
   if(data?.schema!==1||data.cellSize!==64||data.cornerLevels.length!==data.cornerWidth*data.cornerHeight)throw Error("原图视野数据不匹配");
   this.data=data;this.columns=(data.cornerWidth-1)*2;this.rows=(data.cornerHeight-1)*2;this.origin=data.origin;
   const count=this.columns*this.rows;
+  this.visualRevision=0;
   const cached=maps.get(data);
   this.ground=cached?.ground??new Int16Array(count);this.blockers=cached?.blockers??new Int16Array(count);this.baseBlockers=this.blockers;
   this.visible=[new Uint8Array(count),new Uint8Array(count)];this.explored=[new Uint8Array(count),new Uint8Array(count)];
@@ -42,6 +43,7 @@ export class DotaVision {
  }
 
  reset(){
+  this.visualRevision++;
   this.blockers=this.baseBlockers;
   this.updated=-1;
   this.cached=null;
@@ -113,6 +115,7 @@ export class DotaVision {
  update(match,force=false){
   const revision=Math.floor(match.frame/4);
   if(!force&&this.updated===revision)return;
+  this.visualRevision++;
   this.updated=revision;
   this.cached=null;
   for(const values of this.visible)values.fill(0);
@@ -159,5 +162,6 @@ export class DotaVision {
   this.updated=state.updated;
   this.cached=state;
   for(let i=0;i<2;i++){install(this.visible[i],state.visible[i]);install(this.explored[i],state.explored[i]);}
+  this.visualRevision++;
  }
 }

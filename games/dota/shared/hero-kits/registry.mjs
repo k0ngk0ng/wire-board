@@ -44,6 +44,18 @@ import {silencerKit}from "./silencer.mjs";
 import {earthshakerKit}from "./earthshaker.mjs";
 import {tinkerKit} from "./tinker.mjs";
 import {rikiKit} from "./riki.mjs";
+import {deathProphetKit} from "./death-prophet.mjs";
+import {nightStalkerKit} from "./night-stalker.mjs";
+import {bristlebackKit} from "./bristleback.mjs";
+import {clinkzKit} from "./clinkz.mjs";
+import {bloodseekerKit} from "./bloodseeker.mjs";
+import {jakiroKit} from "./jakiro.mjs";
+import {pudgeKit} from "./pudge.mjs";
+import {abaddonKit} from "./abaddon.mjs";
+import {necrolyteKit} from "./necrolyte.mjs";
+import {naturesProphetKit} from "./natures-prophet.mjs";
+import {slardarKit} from "./slardar.mjs";
+import {facelessVoidKit} from "./faceless-void.mjs";
 import {powerupVisuals}from "../powerups.mjs";
 
 const kits = {
@@ -86,6 +98,18 @@ const kits = {
   earthshaker: earthshakerKit,
   tinker: tinkerKit,
   riki: rikiKit,
+  deathProphet: deathProphetKit,
+  nightStalker: nightStalkerKit,
+  bristleback: bristlebackKit,
+  clinkz: clinkzKit,
+  bloodseeker: bloodseekerKit,
+  jakiro: jakiroKit,
+  pudge: pudgeKit,
+  abaddon: abaddonKit,
+  necrolyte: necrolyteKit,
+  naturesProphet: naturesProphetKit,
+  slardar: slardarKit,
+  facelessVoid: facelessVoidKit,
 };
 export const heroKeys=Object.freeze(Object.keys(kits));
 

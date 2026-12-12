@@ -81,10 +81,50 @@ export class DotaMinimap{
   for(const unit of match.units.values()){if(unit.hp<=0||isLocustUnit(match,unit)||unit.team!==team&&!match.visibleTo(team,unit))continue;if(unit.kind==="hero"&&unit.team!==team&&!observer&&heroKit(unit.key)?.presentation?.(match,unit)?.minimapHiddenForEnemies)continue;const point=this.mapPoint([unit.x,unit.y],bounds);if(point[0]<0||point[1]<0||point[0]>size*pixelFixed||point[1]>size*pixelFixed)continue;const extent=unit.kind==="hero"?5:unit.kind==="structure"?3:2;this.context.fillStyle=unit.kind==="hero"&&unit.team===team?"#fff365":unit.team===team?"#4ceb53":"#ef4c39";this.context.fillRect(point[0]/pixelFixed-extent/2,point[1]/pixelFixed-extent/2,extent,extent);ids.push(unit.id);}return ids;
  }
 
+ pings(match,team,bounds){
+  const teleport=match.data.abilities?.A01O,indicator=teleport?.minimapIndicator;
+  if(!indicator||match.phase!=="playing")return [];
+  const result=[],context=this.context;
+  for(const hero of match.players){
+   if(hero?.team!==team)continue;
+   for(const ping of hero.skillState?.naturesProphet?.pings??[]){
+    if(match.frame<ping.begin||match.frame>=ping.until)continue;
+    this.pingModel??=this.world.models.create(indicator.model);
+    const instance=this.pingModel,elapsed=(match.frame-ping.begin)*50,death=elapsed>=teleport.allyPingMs;
+    instance.sequence(death?/^death$/i:/^stand$/i);
+    instance.effectOneShot=death;
+    instance.elapsed=death?elapsed-teleport.allyPingMs:elapsed;
+    instance.nativeGlobalElapsedMs=elapsed;
+    instance.updateAnimation(0);
+    const point=this.mapPoint([ping.x,ping.y],bounds).map(value=>value/pixelFixed);
+    const scale=this.world.frameWidth/0.8*size/this.canvas.offsetWidth;
+    if(!Number.isFinite(scale))continue;
+    const layers=[];
+    context.save();
+    context.globalCompositeOperation="lighter";
+    for(const {mesh,geosetIndex}of instance.bindings){
+     if(!mesh.visible)continue;
+     const texture=mesh.material.map.image;
+     const topLeft=mesh.getVertexPosition(0,this.rayVertices[0]);
+     const bottomLeft=mesh.getVertexPosition(1,this.rayVertices[1]);
+     const topRight=mesh.getVertexPosition(2,this.rayVertices[2]);
+     context.globalAlpha=mesh.material.opacity;
+     context.setTransform((topRight.x-topLeft.x)*scale,(topLeft.y-topRight.y)*scale,(bottomLeft.x-topLeft.x)*scale,(topLeft.y-bottomLeft.y)*scale,point[0]+topLeft.x*scale,point[1]-topLeft.y*scale);
+     context.drawImage(texture,0,0,1,1);
+     layers.push(geosetIndex);
+    }
+    context.restore();
+    result.push({source:hero.id,point,sequence:instance.source.model.sequences[instance.sequenceIndex].name,layers,elapsed});
+   }
+  }
+  return result;
+ }
+
  draw(match,team,options={}){
   if(!match||![0,1].includes(team))return;const bounds=this.bounds(match),fog=this.fog(match,team),viewport=this.footprint(bounds),context=this.context;context.save();context.setTransform(1,0,0,1,0,0);context.globalAlpha=1;context.clearRect(0,0,size,size);context.drawImage(this.original,0,0,size,size);context.drawImage(this.fogCanvas,0,0);context.beginPath();context.rect(0,0,size,size);context.clip();const markerIds=this.markers(match,team,Boolean(options.observer),bounds),polygon=viewport.clippedMapFixed;let lineWidthFixed=256;
   if(options.showViewport!==false&&polygon.length>=3){const displayWidth=Math.round(this.canvas.getBoundingClientRect().width*pixelFixed);if(displayWidth>0)lineWidthFixed=Math.max(256,Math.round(size*pixelFixed*pixelFixed/displayWidth));context.strokeStyle="#f5f3ca";context.lineWidth=lineWidthFixed/pixelFixed;context.lineJoin="round";context.beginPath();polygon.forEach((point,index)=>{if(index)context.lineTo(point[0]/pixelFixed,point[1]/pixelFixed);else context.moveTo(point[0]/pixelFixed,point[1]/pixelFixed);});context.closePath();context.stroke();}
-  context.restore();this.last={terrain:{path:resource,sourceWidth:this.original.width,sourceHeight:this.original.height,canvasSize:[size,size]},fog,viewport,markerIds,viewportDrawn:options.showViewport!==false&&polygon.length>=3,lineWidthFixed};
+  const pings=options.observer||options.showPings===false?[]:this.pings(match,team,bounds);
+  context.restore();this.last={terrain:{path:resource,sourceWidth:this.original.width,sourceHeight:this.original.height,canvasSize:[size,size]},fog,viewport,markerIds,pings,viewportDrawn:options.showViewport!==false&&polygon.length>=3,lineWidthFixed};
  }
 
  inspect(){return this.last?structuredClone(this.last):null;}

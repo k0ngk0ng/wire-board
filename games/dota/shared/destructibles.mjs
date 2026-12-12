@@ -32,6 +32,21 @@ export class Destructibles{
   return result.sort((a,b)=>a.id-b.id);
  }
 
+ queryNativeCircle(point,radius,options){
+  const targets=this.match.data.abilities?.AEfn?.nativeTargets;
+  if(!targets||options?.targetMask!==64||options.alive!==true||![point?.x,point?.y,radius].every(Number.isSafeInteger)||radius<0||radius>100000*fixed||Math.abs(point.x)>8192*fixed||Math.abs(point.y)>8192*fixed)return [];
+  const result=[];
+  const visit=entry=>{
+   const target=targets[entry.type];
+   if(!target||!(target.targetMask&options.targetMask)||entry.hp<=0||this.dead.has(entry.id))return;
+   const dx=entry.x-point.x,dy=entry.y-point.y,limit=radius+target.radiusFixed256;
+   if(dx*dx+dy*dy<=limit*limit)result.push({id:entry.id,type:entry.type,x:entry.x,y:entry.y,hp:entry.hp});
+  };
+  for(const entry of this.catalog?.entries.values()??[])visit(entry);
+  for(const entry of this.temporary.values())if(entry.tree)visit(entry);
+  return result;
+ }
+
  restore(records,state){
   const restored=temporaryState(state);
   if(!Array.isArray(records)||records.some(entry=>!Number.isSafeInteger(entry.id)||!this.catalog?.entries.has(entry.id))||new Set(records.map(entry=>entry.id)).size!==records.length)throw Error("Invalid original destructible checkpoint");

@@ -281,7 +281,9 @@ class AssetStore:
     def __init__(self, root=None):
         self.root = Path(root or Path(__file__).resolve().parents[3])
         source = self.root / '.local/dota/source'
-        paths = [self.root / '.local/dota/research/DotA v6.83d.w3x', *(source / name for name in ['War3Patch.mpq', 'War3xLocal.mpq', 'War3x.mpq', 'war3.mpq'])]
+        supplied = self.root / '.local/dota/provided/DotA v6.83d.w3x'
+        classic = supplied if supplied.exists() else self.root / '.local/dota/research/DotA v6.83d.w3x'
+        paths = [classic, *(source / name for name in ['War3Patch.mpq', 'War3xLocal.mpq', 'War3x.mpq', 'war3.mpq'])]
         self.archives = [Archive(path, self.root) for path in paths if path.is_file()]
         if not self.archives or self.archives[0].sha256 != '326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495':
             raise ValueError('Classic DotA map is absent or differs')

@@ -1,0 +1,51 @@
+# Death Prophet source and failure inventory
+
+Classic English6.83d UC76/Krobelus owns A02M/A0P6/A02C/A073 in command order R/E/C/X, tavern n01D at[2,0]. Original map/JASS hashes and authenticated source objects belong under `.local/dota/validation/death-prophet/`. Native primitive names and a static catalog entry do not establish executable behavior, rendering acceptance or selectable readiness.
+
+- Modern Spirit Siphon, modern talent/Scepter behavior or a copied tooltip replaces the original four skills. UC76 is absent from EF1's Scepter mapping; an ordinary Scepter must not create a new Exorcism effect.
+- Catalog-owned PA5/P95/P85 is mistakenly applied to Death Prophet. Its explicit caster guard is E02X/Grand Magus; only that separate caster gets a zero-timer alternate-property removal. The original UC76 appearance/animation must follow its own native AUls lifecycle.
+- Hero values differ from original STR19/AGI14/INT20, gains190/140/300 hundredths, primary INT,280move,600range,1.7s BAT,560ms attack point, original Banshee body/portrait/1.35scale and DragonHawk missile1000.
+- Business thresholds use fixed256 positions, integer microseconds, hundredth health/mana and basis-point multipliers. Equal and adjacent integer boundaries, timer/service quantization and native binary32 unknowns are explicit.
+
+## Carrion Swarm and Silence
+
+- Carrion Swarm uses the wrong native family, current Dota values, a circle or an instantaneous cone instead of the original traveling AUcs geometry. Damage is100/175/250/300, native start area110, distance700, final area300, speed1100 and total-damage field99999; cast range600 is separate from wave travel.
+- Native unit-target and ground-target Carrion orders are collapsed into a point-only command. ZE1's original hero guidance explicitly distinguishes casting on the ground from directly on a unit; native target handling, live unit aim, target death and ordinary compact command shape require their own cases.
+- A wave loses its native per-missile BUcs hit marker, ignores the source damage budget, admits native-ineligible structures/locust/ward/mechanical/immune/invulnerable units, or incorrectly requires target visibility at area impact. The native100ms queries refresh the same missile's marker for120ms; a victim continuously within the wave is rejected while a marker exists, and leave/reentry after expiry must not become an invented permanent hit-once set. Each query accepts at most64targets, divides current budget by its new-target count, clamps by DataA and subtracts actual LIFE loss after mitigation/overkill.
+- Aim, wave movement, expanding radius, crossing target movement, exact end distance, death, disjoint and physical/spell damage classification are mixed. Unresolved native geometry/collision/service behavior remains a declared gate.
+- Silence uses radius425, range900,80mana,15s cooldown and3/4/5/6s duration before Witchcraft. It must use independent shared silence, not stun/root/pause; source reqLevel1 and no invulnerable flag explicitly reject immunity/invulnerability rather than borrowing the ultimate exception.
+- Silenced targets lose ordinary movement, attacks or items; an accepted hero cast/channel survives a source interrupting silence; an item channel is accidentally cancelled. Purge, death, source overlap, refresh and exact expiry must remain native-buff bound.
+
+## Witchcraft and native replacement
+
+- ANeg is emulated only as displayed cooldown text while the cast identity, target ability object, original icon/hotkey or numerical rank remains the base skill. Actual native IDs must follow each replacement chain.
+- The source0/1/2/3/4 Witchcraft matrices are not preserved: Carrion IDs A02M/A06N/A072/A074/A078, Silence IDs A0P6/A07H/A07I/A07J/A07M, Exorcism IDs A073/A03J/A04J/A04M/A04N.
+- Carrion reductions use a linear10mana per passive rank rather than original10/15/20/25; Silence reductions are likewise10/15/20/25. Existing cooldowns, spell ranks, points, current casts and checkpointed native replacement levels are reset or double charged.
+- Movement speed0/5/10/15/20percent is added after the shared speed cap or compounded twice with items/slows. It must enter the existing native movement modifier stage, remain a pure stat query and survive death/revival/restore correctly.
+- Existing Exorcism is silently retrofitted when Witchcraft/ultimate rank changes mid-swarm. Native capture-versus-live fields must be traced and tested separately before choosing behavior.
+
+## Exorcism and original ghosts
+
+- Native AUls is replaced with a cosmetic orbit plus periodic area damage. Actual release, target selection, ghost movement, weapon strike, return threshold and heal settlement need native evidence and corresponding deterministic state.
+- Original rank counts4/12/21 and passive variants7/15/24,8/16/25,9/17/26,10/18/27 are wrong; the0.1s release field is interpreted as attack interval; the32-per-target field is interpreted as total ghost count.
+- The source30s duration,700area,25percent return factor and99999damage-return threshold are conflated. Healing is granted instantly at cast end, guessed from tooltip raw damage, granted repeatedly or received before the corresponding ghost actually returns.
+- Ghost template u00G is replaced by a modern model or wrong missile: original PossessionMissile body, LocustMissile weapon500/arc0.15,500move,150fly height,53-58hero weapon,1s BAT,10range,65HP,collision8,A04R+Aloc,0/0sight and original shadow/animations remain distinct fields.
+- Generic creep AI, normal attack cadence, pathing, aggro, bounty, targeting, aura admission, evasion, neverMiss, spell resistance or raw damage observer behavior is assumed equivalent to CAbilityLocust. Native locust admission/strike/event/source-credit semantics must be proved; a missing shared consumer is a dependency rather than a private derived-stat workaround.
+- Ghosts chase dead, hidden, removed, invulnerable or invalid targets forever; ignore an original owner attack target; exceed original target limits; teleport through return instead of moving; freeze if the owner walks or dies; or leak actual units/effects after completion.
+- Caster death, removal, revival, interrupted cast, dispel, recast/refresh and overlapping contexts leave damage or healing alive incorrectly. Original retirement, return/cancel timing and same-frame ordering are explicitly tested.
+- Healing ignores actual native damage accounting, overkill, mitigation, interrupted attacks, failed impacts, fractional quarter-health quantization, maximum-life cap or caster death before arrival. Native29b730 first delivers the damage event and then passes min(current target LIFE, defense-settled damage) through276920/ability+170/Aloc110410. A synchronous Dazzle LIFE write therefore precedes the clamp. The shared callback must expose final pre-subtraction LIFE after all synchronous life guards; the earlier frozen lifeContext.hpBefore cannot stand in for it. Store the fractional quarter reserve until return and clear it once after delivery. It must not become a generic health-regeneration bonus.
+- The shared guard is considered integrated without a registered DP producing real u00G weapon impacts. Compare real unguarded overkill and an ordinary commanded Dazzle Grave on a low-life target; observe the actual delegated DP onDamage callback and frozen settlementHpBefore, and verify the actual per-spirit reserve delta. Do not replace another kit or call the consumer directly to manufacture this gate. Isolate unrelated player weapons with fixture setup while leaving actual ghost weapons and defenses intact.
+- Returning ghosts heal before reaching the moving caster, deliver reserve twice after JSON restore or revive/caster death, continue release after death, retain an owned old loop after a recast of an already-returning context, or ignore release order. Observe actual emit calls outside the96-entry event window and cross one declared service quantum after terminal events without pretending that profile is original native micro-order.
+- Wounded-target priority or equal-weight/distance stable-ID selection changes across replicas. Use registered heroes and real Exorcism target events, preserve per-owner reservations, and bind the observed deterministic profile separately from unobserved native RNG/turning parity.
+- Checkpoints lose ghost ID, owner actor/faction/player color, positions/facing, targets, native ability rank, release queue, attack/return state, damage ledger, heal budget, effect identity or deterministic random stream.
+
+## Visuals, audio, operations and acceptance
+
+- Original models, textures, portrait, effects, SND events or TornadoLoop source metadata are omitted. Ghosts are duplicated as both real units and kit visuals, hidden to evade rendering, or drawn with a guessed attachment/loop sequence.
+- Combat sounds play without actual world origin, ignore the camera's original distance cutoff or bypass platform audio; loops/pitch/native groups or recovery replay old sound. Frozen shared audio is consumed through its current API and never modified by this task.
+- AI enumerates hidden enemies, uses faction as actor, resets attack/cast windup, performs direct damage/health changes or emits an illegal point/unit/none command. Ordinary operations remain at most20bytes.
+- An isolated hook or source extraction is presented as selectable/native/runtime acceptance. Root alone registers the completed candidate and owns main assets, registry, Match, Go and version changes; actual-match tests fail explicitly until that candidate is present.
+
+Source red, isolated-hook red and actual-match red precede implementation. Source/hook/actual reports and any native evidence remain repeatable under this validation directory. `prepared` is separate from actual completion and native observation.
+
+For the registered41 pass, reuse the sealed source5/hooks20 evidence and run the root complete candidate. Bind candidate, manifest/pathing and relevant source hashes dynamically. Main resources remain a separate gate until root extracts41; never inject the DP kit into an old39 candidate or overwrite root assets. PC/trusted emulated touch will use original tavern/learning/command controls and real original wave, silence, body/ghost/missile models plus physical-return/loop cleanup.
