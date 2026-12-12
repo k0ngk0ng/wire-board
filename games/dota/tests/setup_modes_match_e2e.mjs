@@ -61,9 +61,9 @@ try{
   assert.deepEqual(m.options,{selection:"ap",easy:false});assert.equal(m.phase,"picking");
   assert.equal(setupModes.choices(m,0).length,112);
   assert(!setupModes.allowPick(m,2,1));assert.deepEqual(setupModes.choices(m,-1),[]);
-  send(m,0,"pick",heroes.indexOf("doom"));assert.equal(m.hero(0).gold,4375);
+  send(m,0,"pick",heroes.indexOf("doom"));assert.equal(m.hero(0).gold,4125);
   send(m,1,"pick",heroes.indexOf("doom"),false);
-  send(m,1,"pick",heroes.indexOf("sven"));assert.equal(m.hero(1).gold,4375);
+  send(m,1,"pick",heroes.indexOf("sven"));assert.equal(m.hero(1).gold,4125);
   const before=m.checksum();
   assert.equal(setupModes.apply(m,{selection:"ar",easy:true}),false);assert.equal(m.checksum(),before);
   assert.throws(()=>encodeOperation({type:"mode",actor:0,frame:m.frame+1,sequence:2}));
@@ -84,7 +84,7 @@ try{
   const m=create("ap",false,[1,0,1,1,0]);
   const same=heroes.indexOf("sven");
   send(m,0,"pick",same);send(m,2,"pick",same,false);finish(m);
-  assert.deepEqual(m.players.map(hero=>hero.gold),[1458,2187,1458,1458,2187]);
+  assert.deepEqual(m.players.map(hero=>hero.gold),[1208,1937,1208,1208,1937]);
   resume(m,22);
  });
  test("AR swap draw uses original DC0 order for both factions and restarts deterministically",()=>{
@@ -150,7 +150,7 @@ try{
   assert.equal(towers,22);finish(easy);finish(regular);
   for(const m of [regular,easy]){
    const hero=m.hero(1),before=hero.gold;
-   assert.equal(before,875);
+   assert.equal(before,625);
    m.giveExperience(hero,100);assert.equal(hero.xp,m.options.easy?150:100);
    m.advance(11);assert.equal(hero.gold,before);
    m.advance();assert.equal(hero.gold,before+(m.options.easy?2:1));

@@ -1,3 +1,6 @@
+const scrollUnitsPerSecond=3000;
+const scrollBorder=16;
+
 export class DotaInput {
   constructor(root, world, handlers) {
     this.root = root;
@@ -13,13 +16,23 @@ export class DotaInput {
       y: this.canvas.clientHeight / 2,
     };
     this.overGame = false;
+    this.edgeX=0;
+    this.edgeY=0;
     this.gestureUsed = false;
     this.pinch = null;
     this.hoverRevision = -1;
+    this.hovered = null;
     this.touchTip = null;
     this.selectionBox=document.createElement("div");this.selectionBox.className="dota-selection-box";this.selectionBox.hidden=true;this.selectionBox.setAttribute("aria-hidden","true");root.append(this.selectionBox);
     this.cursor = root.querySelector(".dota-cursor");
     this.installCursor();
+    this.viewport.addEventListener("pointermove",event=>{
+      if(event.target!==this.canvas&&!this.locked())this.trackEdge(event,this.coordinates(event));
+    },true);
+    this.viewport.addEventListener("pointerdown",()=>this.stopEdge(),true);
+    this.viewport.addEventListener("pointerleave",()=>{if(!this.locked())this.stopEdge();});
+    this.viewport.addEventListener("pointercancel",()=>this.stopEdge(),true);
+    document.addEventListener("fullscreenchange",()=>this.stopEdge());
     this.canvas.addEventListener("pointerdown", (event) => this.down(event));
     this.canvas.addEventListener("pointermove", (event) => this.move(event));
     this.canvas.addEventListener("pointerup", (event) => this.up(event));
@@ -28,9 +41,15 @@ export class DotaInput {
     this.canvas.addEventListener("pointerleave", () => {
       if (!this.locked()) {
         this.overGame = false;
+        this.hovered = null;
         this.handlers.hover(null);
       }
     });
+    root.addEventListener("pointerdown", event=>{
+      if(event.target===this.canvas||!this.touchTip)return;
+      this.touchTip=null;
+      this.handlers.hover(null);
+    },true);
     this.canvas.addEventListener(
       "wheel",
       (event) => {
@@ -138,6 +157,19 @@ export class DotaInput {
 
   inside(point){return this.world.containsFramePoint(point);}
 
+  stopEdge(){
+    this.edgeX=0;
+    this.edgeY=0;
+  }
+
+  trackEdge(event,point){
+    this.stopEdge();
+    if(event.pointerType!=="mouse"||event.buttons||this.points.size||event.target?.closest?.("button,input,textarea,select,[contenteditable]"))return;
+    if(!this.inside(point)&&document.fullscreenElement!==this.viewport&&!window.frameElement?.closest("[data-room-fullscreen]"))return;
+    this.edgeX=point.x<scrollBorder?-1:point.x>=this.canvas.clientWidth-scrollBorder?1:0;
+    this.edgeY=point.y<scrollBorder?1:point.y>=this.canvas.clientHeight-scrollBorder?-1:0;
+  }
+
   fieldBottom(){return this.canvas.clientHeight*848/1200;}
 
   modifiers(event){return {shiftKey:Boolean(event.shiftKey||this.keys?.has("Shift")),ctrlKey:Boolean(event.ctrlKey||this.keys?.has("Control")),altKey:Boolean(event.altKey),metaKey:Boolean(event.metaKey)};}
@@ -152,8 +184,8 @@ export class DotaInput {
     const point = this.coordinates(event);
     if(!this.inside(point))return;
     if(this.points.size===0)this.gestureUsed=false;
-    if(!this.locked())this.clientPointer={clientX:event.clientX,clientY:event.clientY};
     this.touchTip = null;
+    if(event.pointerType==="touch")this.hoverRevision=-1;
     this.pointer = point;
     this.overGame = event.pointerType !== "touch";
     this.points.set(event.pointerId, {
@@ -186,8 +218,8 @@ export class DotaInput {
       );
       this.placeCursor();
     }
-    else this.clientPointer={clientX:event.clientX,clientY:event.clientY};
     const point = this.coordinates(event);
+    this.trackEdge(event,point);
     this.pointer = point;
     this.hoverRevision = -1;
     this.overGame = event.pointerType !== "touch";
@@ -298,7 +330,6 @@ export class DotaInput {
   }
 
   update(elapsed) {
-    if(!this.locked()&&this.clientPointer&&this.points.size===0){this.pointer=this.coordinates(this.clientPointer);if(!this.inside(this.pointer))this.overGame=false;}
     const hero = this.world.hero;
     if (
       this.keys.has(" ") &&
@@ -307,42 +338,42 @@ export class DotaInput {
         this.world.cameraTarget[1] !== hero.y)
     )
       this.world.resetCamera();
-    let dx =
-      (this.keys.has("ArrowLeft") ? 1 : 0) -
-      (this.keys.has("ArrowRight") ? 1 : 0);
-    let dy =
-      (this.keys.has("ArrowUp") ? 1 : 0) - (this.keys.has("ArrowDown") ? 1 : 0);
-    if (this.overGame && this.points.size === 0&&this.inside(this.pointer)) {
-      const edge = 16;
-      if (this.pointer.x < edge) dx++;
-      if (this.pointer.x >= this.canvas.clientWidth - edge) dx--;
-      if (this.pointer.y < edge) dy++;
-      const fieldBottom = Math.round((this.canvas.clientHeight * 848) / 1200);
-      if (
-        (this.pointer.y >= fieldBottom - edge &&
-          this.pointer.y < fieldBottom) ||
-        this.pointer.y >= this.canvas.clientHeight - edge
-      )
-        dy--;
+    const dx=Number(this.keys.has("ArrowRight"))-Number(this.keys.has("ArrowLeft"))+this.edgeX;
+    const dy=Number(this.keys.has("ArrowUp"))-Number(this.keys.has("ArrowDown"))+this.edgeY;
+    if((dx||dy)&&elapsed>0){
+      const distance=scrollUnitsPerSecond*elapsed/1000;
+      this.world.panByWorld(Math.sign(dx)*distance,Math.sign(dy)*distance);
     }
-    if (dx || dy)
-      this.world.panByPixels(dx * elapsed * 0.45, dy * elapsed * 0.45);
-    const removed=this.hoveredItem&&this.world.battle?.ground?.get(this.hoveredItem.groundItem.id)!==this.hoveredItem;
-    if (removed||this.hoverRevision !== this.world.cameraRevision) {
-      this.hoverRevision = this.world.cameraRevision;
-      const point = this.pointer;
-      const object =
-        this.overGame &&
-        this.points.size === 0 &&
-        point.y < this.fieldBottom()
-          ? this.world.pick(point.x, point.y)
-          : this.touchTip;
-      this.hoveredItem=object?.groundItem?object:null;
-      this.handlers.hover(object);
+    this.updateHover();
+  }
+
+  updateHover() {
+    const {world,pointer,hovered}=this;
+    const changed=this.hoverRevision!==world.cameraRevision;
+    let candidate=null;
+    if(!changed){
+      if(!hovered)return;
+      const {object}=hovered;
+      const current=object.groundItem?world.battle.ground.get(object.groundItem.id):world.battle.dynamic.get(object.battleId);
+      if(current===object&&object.instance.visible){
+        if(object.x===hovered.x&&object.y===hovered.y&&object.flyHeight===hovered.flyHeight&&object.displayName===hovered.displayName&&object.instance===hovered.instance)return;
+        candidate=object;
+      }
+    }else if(this.hoverRevision!==-1)this.touchTip=null;
+    this.hoverRevision=world.cameraRevision;
+    let object=this.touchTip;
+    if(this.overGame&&this.points.size===0&&pointer.y<this.fieldBottom()){
+      object=candidate&&world.pick(pointer.x,pointer.y,[candidate]);
+      object??=world.pick(pointer.x,pointer.y);
     }
+    this.hovered=object&&(object.groundItem||object.unit&&object.unit.kind!=="structure")
+      ? {object,x:object.x,y:object.y,flyHeight:object.flyHeight,displayName:object.displayName,instance:object.instance}
+      : null;
+    this.handlers.hover(object);
   }
 
   release() {
+    this.stopEdge();
     this.clearSelection();
     this.handlers.endQueue?.();
     this.points.clear();
@@ -350,8 +381,8 @@ export class DotaInput {
     this.pinch = null;
     this.gestureUsed = false;
     this.overGame = false;
+    this.hovered = null;
     this.touchTip = null;
-    this.clientPointer=null;
     this.pointer={x:-1,y:-1};
     this.handlers.hover(null);
   }

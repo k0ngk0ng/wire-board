@@ -1,3 +1,4 @@
+import {activeBattle,waveFrame}from "./opening.mjs";
 import {fixed} from "./navigation.mjs";
 import {ticks,worldPoint} from "./simulation-units.mjs";
 import {canPickupPowerup,consumePowerup,powerupDefinition} from "./powerups.mjs";
@@ -85,11 +86,11 @@ function spawn(match,clock,producer) {
 
 function produce(match) {
   const producer=match.data.powerups?.runeProducer;
-  if(!producer?.enabled||!match.players[0])return;
-  const holder=match.players[0];
-  const clock=holder.skillState.runeProducer??={
+  const holder=match.draft?.opening??match.players[0]?.skillState;
+  if(!producer?.enabled||!holder||match.frame<waveFrame(match))return;
+  const clock=holder.runeProducer??={
     first:producer.selection.firstSpawnDoubleBounty,previous:producer.selection.initialPrevious,
-    next:match.started+(producer.initialization.immediateAtGameStart?0:ticks(producer.periodMs)),
+    next:waveFrame(match)+(producer.initialization.immediateAtGameStart?0:ticks(producer.periodMs)),
   };
   if(clock.next<=match.frame)spawn(match,clock,producer);
 }
@@ -107,7 +108,7 @@ function bounty(match,unit,drop) {
   const flag=match.data.powerups.runeProducer.firstSpawnKey;
   const initial=drop.nativeBooleans?.[flag]??false;
   if(typeof initial!=="boolean")return false;
-  const minute=Math.floor(Math.min(match.frame*50,profile.clockLimitMs)/profile.minuteMs);
+  const minute=Math.floor(Math.min((match.frame-(match.draft?.opening?match.started:0))*50,profile.clockLimitMs)/profile.minuteMs);
   const amount=value=>initial?value.initial:value.base+value.perMinute*minute;
   const gold=amount(profile.gold),xp=unit.kind==="hero"?amount(profile.experience):0;
   if(xp)match.giveExperience(unit,xp);
@@ -288,7 +289,7 @@ function updateBottles(match,unit) {
 }
 
 function tick(match) {
-  if(match.phase!=="playing"||!match.data.runeRules)return;
+  if(!activeBattle(match)||!match.data.runeRules)return;
   produce(match);
   for(const unit of match.units.values()) {
     const current=status(unit);

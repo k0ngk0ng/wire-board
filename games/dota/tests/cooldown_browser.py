@@ -5,18 +5,20 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
+import sys
 from urllib.request import urlopen
 
 root = Path(__file__).resolve().parents[3]
-out = root / '.local/dota/validation/cooldown/browser'
-for path in [out / 'profile', out / 'tmp', out / 'config', root / '.local/dota/tmp']:
+snapshot = '--snapshot' in sys.argv
+out = root / '.local/dota/validation' / ('cooldown-finish/client' if snapshot else 'cooldown/browser')
+for path in [out / 'profile', out / 'tmp', out / 'config', out / 'cache', out / 'home', out / 's']:
     path.mkdir(parents=True, exist_ok=True)
-env = dict(os.environ, TMPDIR=str(out / 'tmp'), XDG_CONFIG_HOME=str(out / 'config'), AGENT_BROWSER_SOCKET_DIR=str(root / '.local/dota/tmp'), AGENT_BROWSER_NO_VERSION_CHECK='1')
-session = subprocess.run(['agent-browser', 'session', 'id', '--scope', 'worktree', '--prefix', 'cooldown'], cwd=root, env=env, check=True, capture_output=True, text=True).stdout.strip()
+env = dict(os.environ, TMPDIR=str(out / 'tmp'), XDG_CONFIG_HOME=str(out / 'config'), HOME=str(out / 'home'), XDG_CACHE_HOME=str(out / 'cache'), AGENT_BROWSER_HOME=str(out / 'home'), AGENT_BROWSER_SOCKET_DIR='s', AGENT_BROWSER_SCREENSHOT_DIR=str(out), AGENT_BROWSER_NO_VERSION_CHECK='1')
+session = subprocess.run(['agent-browser', 'session', 'id', '--scope', 'worktree', '--prefix', 'cooldown'], cwd=out, env=env, check=True, capture_output=True, text=True).stdout.strip()
 
 
 def browser(*args):
-    run = subprocess.run(['agent-browser', '--session', session, '--profile', str(out / 'profile'), *map(str, args)], cwd=root, env=env, capture_output=True, text=True)
+    run = subprocess.run(['agent-browser', '--session', session, '--profile', str(out / 'profile'), *map(str, args)], cwd=out, env=env, capture_output=True, text=True)
     if run.returncode:
         raise RuntimeError(run.stderr or run.stdout)
     return run.stdout.strip()
@@ -46,7 +48,7 @@ def point(selector):
 
 
 def touch(point):
-    subprocess.run(['node', 'games/dota/tests/touch_input.mjs', browser('get', 'cdp-url'), browser('get', 'url'), *map(lambda value: str(round(value)), point)], cwd=root, env=env, check=True, capture_output=True)
+    subprocess.run(['node', str(root / 'games/dota/tests/touch_input.mjs'), browser('get', 'cdp-url'), browser('get', 'url'), *map(lambda value: str(round(value)), point)], cwd=out, env=env, check=True, capture_output=True)
 
 
 def inspect(kind, slot):
@@ -71,7 +73,7 @@ def cast(slot, target='self', touch_input=False):
 
 
 def start(hero='dazzle'):
-    process = subprocess.Popen(['node', 'games/dota/tests/cooldown_host.mjs'], cwd=root, env=dict(env, DOTA_CD_HERO=hero), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    process = subprocess.Popen(['node', 'games/dota/tests/cooldown_host.mjs', *(['--snapshot'] if snapshot else [])], cwd=root, env=dict(env, DOTA_CD_HERO=hero), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     address = process.stdout.readline().strip()
     if not address:
         raise RuntimeError(process.stderr.read())
@@ -136,7 +138,7 @@ try:
     assert report['samples'][-1]['maskPixels'] * 8 < report['samples'][3]['maskPixels']
     saved_frame = fixture('?save=1')['state']['frame']
     saved = inspect('ability', 3)
-    ev('window.cooldownBoundary=[];window.cooldownWatch=true;function watchCooldown(){const sample=window.dota.inspectCooldown("ability",3);if(sample.remainingFrames<=4)window.cooldownBoundary.push({remainingFrames:sample.remainingFrames,phase:sample.phase,maskPixels:sample.maskPixels,disabled:document.querySelector("[data-command=cast-3]").disabled});if(window.cooldownWatch)requestAnimationFrame(watchCooldown)}requestAnimationFrame(watchCooldown)')
+    ev('window.cooldownBoundary=[];window.cooldownWatch=true;function watchCooldown(){const sample=window.dota.inspectCooldown("ability",3);if(sample.remainingFrames<=4)window.cooldownBoundary.push({remainingFrames:sample.remainingFrames,phase:sample.phase,maskPixels:sample.maskPixels,pixels:sample.pixels,sequence:sample.sequence,painted:sample.painted,disabled:document.querySelector("[data-command=cast-3]").disabled});if(window.cooldownWatch)requestAnimationFrame(watchCooldown)}requestAnimationFrame(watchCooldown)')
     current = fixture()['state']['frame']
     if current < source['untilFrame'] - 4:
         fixture('?advanceTo=' + str(source['untilFrame'] - 4))
@@ -144,8 +146,10 @@ try:
     report['boundary'] = ev('window.cooldownWatch=false;window.cooldownBoundary')
     assert any(value['remainingFrames'] == 1 and value['disabled'] and value['phase'] == 'stand' for value in report['boundary']), report['boundary']
     assert any(value['remainingFrames'] == 0 and not value['disabled'] and value['maskPixels'] == 0 for value in report['boundary']), report['boundary']
-    wait('window.dota.inspectCooldown("ability",3).completionPixels>0')
-    report['readyCue'] = inspect('ability', 3)
+    ready = [sample for sample in report['boundary'] if sample['remainingFrames'] == 0]
+    assert ready and all(sample['phase'] == 'idle' and sample['sequence'] is None and not sample['painted'] and sample['pixels'] == 0 for sample in ready), ready
+    report['ready'] = inspect('ability', 3)
+    assert report['ready']['phase'] == 'idle' and report['ready']['pixels'] == 0
     fixture('?restore=1')
     wait('window.dota.inspectCooldown("ability",3).phase==="stand"')
     restored = inspect('ability', 3)
@@ -201,7 +205,7 @@ finally:
         except (RuntimeError, ValueError, KeyError):
             pass
     (out / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
-    subprocess.run(['agent-browser', '--session', session, 'close'], cwd=root, env=env, capture_output=True)
+    subprocess.run(['agent-browser', '--session', session, 'close'], cwd=out, env=env, capture_output=True)
     if host is not None and host.poll() is None:
         host.terminate()
         host.wait(timeout=10)

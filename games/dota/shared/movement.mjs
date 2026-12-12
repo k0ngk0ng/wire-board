@@ -259,11 +259,38 @@ export class DotaMovement {
   }
 
   findRoute(x, y) {
+    if(DotaMovement.nativeRoute)return DotaMovement.nativeRoute(this.cells,this.x,this.y,x,y);
     const startColumn = Math.floor((this.x / SCALE - ORIGIN) / CELL);
     const startRow = Math.floor((this.y / SCALE - ORIGIN) / CELL);
     let endColumn = Math.floor((x - ORIGIN) / CELL);
     let endRow = Math.floor((y - ORIGIN) / CELL);
-    if (!this.walkable(x, y)) {
+    const precise = this.walkable(x, y);
+    let endpoint;
+    if (precise && !this.freeCell(endColumn, endRow)) {
+      const candidates = [];
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const column = endColumn + dx, row = endRow + dy;
+          if (!this.freeCell(column, row)) continue;
+          const cx = column * CELL + ORIGIN + 16, cy = row * CELL + ORIGIN + 16;
+          candidates.push({ column, row, cx, cy, cost: (cx-x)**2 + (cy-y)**2 });
+        }
+      }
+      candidates.sort((a,b) => a.cost - b.cost);
+      const entry = candidates.find(({cx,cy}) => {
+        const steps = Math.max(Math.abs(cx-x), Math.abs(cy-y));
+        for (let i = 1; i < steps; i++) {
+          if (!this.walkable(cx+(x-cx)*i/steps, cy+(y-cy)*i/steps)) return false;
+        }
+        return true;
+      });
+      if (!entry) return [];
+      endpoint = [Math.round(x*SCALE), Math.round(y*SCALE)];
+      endColumn = entry.column;
+      endRow = entry.row;
+      x = entry.cx;
+      y = entry.cy;
+    } else if (!precise) {
       let found = false;
       for (let radius = 1; radius <= 12 && !found; radius++) {
         for (let dy = -radius; dy <= radius && !found; dy++) {
@@ -308,7 +335,8 @@ export class DotaMovement {
     while (queue.items.length && searched++ < 100000) {
       const cell = queue.pop();
       if (cell === target) {
-        const route = [[Math.round(x * SCALE), Math.round(y * SCALE)]];
+        const route = endpoint ? [endpoint] : [];
+        route.push([Math.round(x * SCALE), Math.round(y * SCALE)]);
         let current = parents[cell];
         while (current !== -1 && current !== start) {
           route.push([

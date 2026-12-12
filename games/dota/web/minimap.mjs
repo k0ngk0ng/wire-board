@@ -47,6 +47,15 @@ export class DotaMinimap{
 
  edgeRay(ray,x,y){const approximate=this.world.groundAt(x,y),height=approximate?.z??this.world.height(...this.world.cameraTarget);if(ray.direction.z>=0)return null;const distance=(height-ray.origin.z)/ray.direction.z;return distance>=0?ray.at(distance,this.rayBest):null;}
 
+ currentFog(match,team){
+  const vision=match.vision,revision=vision.visualRevision;
+  const previous=this.fogCache;
+  if(previous?.vision===vision&&previous.revision===revision&&previous.team===team)return previous.profile;
+  const profile=this.fog(match,team);
+  this.fogCache={vision,revision,team,profile};
+  return profile;
+ }
+
  fog(match,team){
   const vision=match.vision,visible=vision.visible[team],explored=vision.explored[team],colors=match.data.vision.fogColors,partial=Boolean(match.data.vision.maskedAreasPartiallyVisible),pixels=this.fogImage.data,counts={visible:0,explored:0,unexplored:0};let changed=false;
   const dim=colors.FoggedTerrain,black=colors.BlackMaskedTerrain,dimAlpha=Math.min(dim[0],this.alphaCeilings.explored),blackAlpha=Math.min(black[0],this.alphaCeilings.unexplored);
@@ -144,7 +153,7 @@ export class DotaMinimap{
  }
 
  draw(match,team,options={}){
-  if(!match||![0,1].includes(team))return;const bounds=this.bounds(match),fog=this.fog(match,team),viewport=this.footprint(bounds),context=this.context;context.save();context.setTransform(1,0,0,1,0,0);context.globalAlpha=1;context.clearRect(0,0,size,size);context.drawImage(this.original,0,0,size,size);context.drawImage(this.fogCanvas,0,0);context.beginPath();context.rect(0,0,size,size);context.clip();const markerIds=this.markers(match,team,Boolean(options.observer),bounds),polygon=viewport.clippedMapFixed;let lineWidthFixed=256;
+  if(!match||![0,1].includes(team))return;const bounds=this.bounds(match),fog=this.currentFog(match,team),viewport=this.footprint(bounds),context=this.context;context.save();context.setTransform(1,0,0,1,0,0);context.globalAlpha=1;context.clearRect(0,0,size,size);context.drawImage(this.original,0,0,size,size);context.drawImage(this.fogCanvas,0,0);context.beginPath();context.rect(0,0,size,size);context.clip();const markerIds=this.markers(match,team,Boolean(options.observer),bounds),polygon=viewport.clippedMapFixed;let lineWidthFixed=256;
   if(options.showViewport!==false&&polygon.length>=3){const displayWidth=Math.round(this.canvas.getBoundingClientRect().width*pixelFixed);if(displayWidth>0)lineWidthFixed=Math.max(256,Math.round(size*pixelFixed*pixelFixed/displayWidth));context.strokeStyle="#f5f3ca";context.lineWidth=lineWidthFixed/pixelFixed;context.lineJoin="round";context.beginPath();polygon.forEach((point,index)=>{if(index)context.lineTo(point[0]/pixelFixed,point[1]/pixelFixed);else context.moveTo(point[0]/pixelFixed,point[1]/pixelFixed);});context.closePath();context.stroke();}
   const pings=options.showPings===false?[]:this.pings(match,team,bounds,Boolean(options.observer));
   context.restore();this.last={terrain:{path:resource,sourceWidth:this.original.width,sourceHeight:this.original.height,canvasSize:[size,size]},fog,viewport,markerIds,pings,viewportDrawn:options.showViewport!==false&&polygon.length>=3,lineWidthFixed};

@@ -15,7 +15,7 @@ identity = subprocess.run(['agent-browser', 'session', 'id', '--scope', 'worktre
 if identity.returncode:
     raise RuntimeError(identity.stderr or identity.stdout)
 session = identity.stdout.strip()
-source_paths = [root / 'games/dota' / relative for relative in ['web/minimap.mjs', 'web/battlefield.mjs', 'web/world.mjs', 'web/input.mjs', 'web/hud.mjs', 'tests/minimap_browser.py', 'tests/minimap_scene.mjs', 'tests/minimap_host.mjs', 'tests/minimap_scenarios.md']]
+source_paths = [root / 'games/dota' / relative for relative in ['web/minimap.mjs', 'web/model.mjs', 'web/battlefield.mjs', 'web/world.mjs', 'web/input.mjs', 'web/hud.mjs', 'tests/minimap_browser.py', 'tests/minimap_scene.mjs', 'tests/minimap_host.mjs', 'tests/minimap_scenarios.md']]
 report = {'passed': False, 'scope': 'Original BLP full terrain, preview thin fog, real main-camera HUD-excluded minimap footprint and actual desktop/touch camera input in the independent production Three.js scene', 'nativeRuntimeObserved': False, 'nativeFogAlphaObserved': False, 'releaseReady': False, 'cases': [], 'stage': 'initialization'}
 host = None
 
@@ -72,8 +72,13 @@ try:
     browser('wait', '[data-ready="true"],[data-failed]', '--timeout', 60000)
     assert not ev('document.body.dataset.failed'), ev('document.body.dataset.failed')
     report['snapshot'] = browser('snapshot', '-i')
-    browser('click', 'main canvas')
+    browser('click', 'main canvas.dota-world')
     report['initial'] = inspect()
+    report['stage'] = 'pan-work'
+    report['pan'] = ev('window.minimapTest.panWork()')
+    pan = report['pan']
+    assert pan['changed'] > 0 and pan['checks'] > 0 and pan['viewportMoved'], pan
+    assert pan['redundant'] == 0 and pan['fogBuilds'] == 0 and pan['invalidations'] == 3, pan
     assert report['initial']['originalMap']['sha256'] == 'aef8ab6857093e44119653715e37b94e06df682cb6726bc1470b1876fdeb52f8'
     (out / 'original-map.png').write_bytes(base64.b64decode(ev('window.minimapTest.originalImage()').split(',', 1)[1]))
     ev('performance.setResourceTimingBufferSize(10000);performance.clearResourceTimings();0')

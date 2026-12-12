@@ -37,6 +37,8 @@ func TestTenSeatRuleLifecycle(t *testing.T) {
 	if err != nil || len(initial.Data.Sequences) != 10 || len(match.Actors) != 10 {
 		t.Fatal("ten-seat initialization failed", initial, err)
 	}
+	match = advanceOpening(t, module, &ctx, match, tavernUnlockFrame)
+	now = ctx.Now
 	ctx.Actor = 1
 	if action, err := module.BotAction(ctx, match); err != nil || len(action) > 0 {
 		t.Fatal("bot occupied an unchosen human hero", string(action), err)

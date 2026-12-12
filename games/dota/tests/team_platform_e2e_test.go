@@ -68,6 +68,7 @@ func TestPlatformTenSeatAuthenticatedLifecycle(t *testing.T) {
 		player.command(t, "load_begin", fields, 200)
 		player.command(t, "load_ready", fields, 200)
 	}
+	opened := awaitTavernStock(t, b, 18)
 	a.operation(t, "pick", 1, 0, nil, 200)
 	b.operation(t, "pick", 1, 18, map[string]any{"actor": 0}, 200)
 	deadline := time.Now().Add(10 * time.Second)
@@ -75,7 +76,7 @@ func TestPlatformTenSeatAuthenticatedLifecycle(t *testing.T) {
 	for time.Now().Before(deadline) {
 		final = b.snapshot(t)
 		state := final["state"].(map[string]any)
-		if state["phase"] == "playing" && state["frame"].(float64) > 10 {
+		if state["phase"] == "playing" && int(state["frame"].(float64)) > opened+10 {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)

@@ -21,8 +21,8 @@ const server = spawn(
   { cwd: root, stdio: ["ignore", "pipe", "pipe"] },
 );
 const sockets = [];
-const wait = async (predicate) => {
-  for (let i = 0; i < 200; i++) {
+const wait = async (predicate, attempts = 200) => {
+  for (let i = 0; i < attempts; i++) {
     if (predicate()) return;
     await new Promise((resolve) => setTimeout(resolve, 40));
   }
@@ -98,6 +98,10 @@ try {
   watch.socket.send("control");
   await wait(() => watch.rejected === 1);
   send(solo, "pick");
+  await wait(() => solo.rejected === 1);
+  assert.equal(solo.state.sequences[0],0);
+  await wait(() => solo.state.frame>=300,500);
+  send(solo, "pick");
   await wait(
     () => solo.state.phase === "playing" && watch.state.phase === "playing",
   );
@@ -119,6 +123,7 @@ try {
     encodeOperation({ type: "pick", arg: 0, actor: 0, sequence: 1, frame: 1 }),
   );
   await wait(() => b.rejected === 1);
+  await wait(()=>a.state.frame>=300&&b.state.frame>=300,500);
   send(a, "pick");
   send(b, "pick", 1);
   await wait(() => a.state.phase === "playing" && b.state.phase === "playing");

@@ -84,17 +84,23 @@ try:
     click('[data-faction="1"]', True)
     started = wait_game()
     assert started['options'] == {'selection': 'ar', 'easy': False}
-    assert started['hero']['key'] and started['phase'] == 'playing' and started['team'] == 1
+    assert not started.get('hero') and started['phase'] == 'picking' and started['team'] == 1
     assert started['actor'] == 1 and started['frame'] == 0
     assert evaluate('document.querySelector(".dota-feedback").textContent') == '等待对方进入战场'
     browser('reload')
     returned = wait_game()
-    assert returned['actor'] == 1 and returned['hero']['key'] == started['hero']['key']
+    assert returned['actor'] == 1 and not returned.get('hero') and returned['frame'] == 0
     assert evaluate('document.querySelector(".dota-feedback").textContent') == '等待对方进入战场'
     browser('screenshot', out / 'waiting.png')
     evaluate('(()=>{const url=new URL("/play",location.href);url.protocol=location.protocol==="https:"?"wss:":"ws:";url.search=new URL(location.href).search;window.opponent=new WebSocket(url);return true})()')
     browser('wait', '--fn', 'window.dota.inspect().match.frame>3&&document.querySelector(".dota-feedback").textContent===""')
-    report['duel'] = {'settings': started['options'], 'hero': started['hero']['key'], 'opponentJoined': True}
+    browser('wait', '--fn', 'window.dota.inspect().match.phase==="playing"&&!!window.dota.inspect().match.hero', '--timeout', 15000)
+    assigned = evaluate('window.dota.inspect().match')
+    assert assigned['frame'] >= 60 and assigned['team'] == 1 and assigned['wave'] == 0
+    browser('reload')
+    recovered = wait_game()
+    assert recovered['hero']['key'] == assigned['hero']['key'] and recovered['actor'] == 1
+    report['duel'] = {'settings': started['options'], 'hero': assigned['hero']['key'], 'opponentJoined': True}
     setup('landscape', 844, 390)
     setup('tablet', 768, 1024)
     report['passed'] = True

@@ -303,16 +303,18 @@ record("pulling a living camp outside its rectangle permits original camp stacki
   assert.ok(camps.snapshot().units.filter((unit) => unit.alive).length > moved.length);
 });
 
-record("Roshan returns on first and alternating outside checks using the source flag", () => {
+record("Roshan returns on second and alternating outside checks without resetting inside", () => {
   const camps = new NeutralCamps(data, { seed: 456 });
   const unit = roshanEvent(camps.advance(0, [])).units[0];
   camps.attach(unit.token, 901);
   const outside = { ...unit, id: 901, x: 100000 * fixed, y: 100000 * fixed };
-  assert.equal(camps.advance(10000, [outside]).filter((event) => event.type === "neutral-return").length, 1);
-  assert.equal(camps.advance(20000, [outside]).filter((event) => event.type === "neutral-return").length, 0);
+  assert.equal(camps.advance(10000, [outside]).filter((event) => event.type === "neutral-return").length, 0);
+  assert.equal(camps.advance(20000, [outside]).filter((event) => event.type === "neutral-return").length, 1);
   const home = { ...unit, id: 901 };
   camps.advance(30000, [home]);
-  assert.equal(camps.advance(40000, [outside]).filter((event) => event.type === "neutral-return").length, 1);
+  assert.equal(camps.advance(40000, [outside]).filter((event) => event.type === "neutral-return").length, 0);
+  camps.advance(50000, [home]);
+  assert.equal(camps.advance(60000, [outside]).filter((event) => event.type === "neutral-return").length, 1);
 });
 
 record("Roshan rewards, held Aegis expiry and minimum respawn are exact", () => {

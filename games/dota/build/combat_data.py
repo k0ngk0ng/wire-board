@@ -767,10 +767,17 @@ class CombatData:
         from fortify_data import build_fortify
         from setup_modes import build_setup_modes
         structures.extend(build_base_buildings(self))
+        from lane_opening import lane_opening
         rules = self.rules(structures)
+        rules['laneOpening'] = lane_opening(self, lanes, point)
         rules['buyback'] = build_buyback(self)
         rules['fortify'] = build_fortify(self)
         rules['setupModes'] = build_setup_modes(self)
+        from opening_audio import build_opening_audio
+        horn = build_opening_audio(self)
+        sounds[horn['soundKey']] = [horn['soundPath']]
+        sound_sources[horn['soundKey']] = horn['soundSource']
+        rules['openingHorn'] = {key: horn[key] for key in ['soundKey', 'leadMs', 'volume', 'durationMs']}
         buyer = rules['buyback']
         sounds[buyer['soundKey']] = [buyer['soundPath']]
         sound_sources[buyer['soundKey']] = buyer['soundSource']

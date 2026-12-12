@@ -104,9 +104,13 @@ func TestCompiledWindrunnerPowershotBigIntParity(t *testing.T) {
 	}
 	indices := make(map[string]int)
 	wanted := []string{"sven", "windrunner", "sniper", "lion"}
+	ready := bigintCall(t, runtime, "start", nil, map[string]any{"playerTeams": []int{0, 0, 1, 1}})
+	ready = bigintCall(t, runtime, "advance", ready.State, map[string]any{"count": tavernUnlockFrame})
+	if ready.Frame != tavernUnlockFrame || ready.Phase != "picking" {
+		t.Fatal("embedded hero probe must begin when taverns open", ready.Frame, ready.Phase)
+	}
 	for index := 0; index < len(definitions.Heroes); index++ {
-		probe := bigintCall(t, runtime, "start", nil, map[string]any{"playerTeams": []int{0, 0, 1, 1}})
-		probe = bigintCall(t, runtime, "input", probe.State, map[string]any{"command": "pick", "actor": 0, "sequence": 1, "arg": index})
+		probe := bigintCall(t, runtime, "input", ready.State, map[string]any{"command": "pick", "actor": 0, "sequence": 1, "arg": index})
 		probe = bigintCall(t, runtime, "advance", probe.State, map[string]any{"count": 2})
 		if len(probe.Players) != 4 {
 			t.Fatal("Original four-seat hero probe did not preserve all seats")
@@ -130,7 +134,7 @@ func TestCompiledWindrunnerPowershotBigIntParity(t *testing.T) {
 		t.Fatal("Embedded hero protocol did not expose all Powershot fixture seats", indices)
 	}
 	report["heroProtocolIndices"], report["heroProbeLimit"] = indices, len(definitions.Heroes)
-	result := bigintCall(t, runtime, "start", nil, map[string]any{"playerTeams": []int{0, 0, 1, 1}})
+	result := ready
 	for actor, key := range wanted {
 		result = bigintCall(t, runtime, "input", result.State, map[string]any{"command": "pick", "actor": actor, "sequence": result.Sequences[actor] + 1, "arg": indices[key]})
 		result = bigintCall(t, runtime, "advance", result.State, map[string]any{"count": 2})

@@ -8,7 +8,7 @@ import time
 root = Path(__file__).resolve().parents[3]
 out = root / '.local/dota/validation/platform/browser'
 cache = root / '.local/dota/cache'
-for path in [out / 'acceptance-profile', out / 'tmp', out / 'config', cache / 'go-build', cache / 'go-mod', cache / 'go-path', cache / 'go-tmp']:
+for path in [out / 'acceptance-profile', out / 'tmp', out / 'config', cache / 'go-build', cache / 'go-mod', cache / 'go-path', cache / 'go-tmp', root / '.local/dota/tmp']:
     path.mkdir(parents=True, exist_ok=True)
 env = dict(os.environ, TMPDIR=str(out / 'tmp'), XDG_CONFIG_HOME=str(out / 'config'), AGENT_BROWSER_SOCKET_DIR=str(root / '.local/dota/tmp'), AGENT_BROWSER_NO_VERSION_CHECK='1', GOTOOLCHAIN='local', GOCACHE=str(cache / 'go-build'), GOMODCACHE=str(cache / 'go-mod'), GOPATH=str(cache / 'go-path'), GOTMPDIR=str(cache / 'go-tmp'), GOTELEMETRY='off', DOTA_PLATFORM_BROWSER='1')
 proxy = root / '.local/go-mod/cache/download'
@@ -65,6 +65,73 @@ def point_click(point, button='left'):
     browser('mouse', 'move', round(box[0] + point[0]), round(box[1] + point[1]))
     browser('mouse', 'down', button)
     browser('mouse', 'up', button)
+
+
+def exit_fullscreen():
+    xy = ev('''(()=>{
+      const button=document.querySelector("[data-room-fullscreen] [data-fullscreen-toggle]");
+      const b=button.getBoundingClientRect(),x=Math.round(b.x+b.width/2),y=Math.round(b.y+b.height/2);
+      if(!button.contains(document.elementFromPoint(x,y)))throw Error("Platform exit button covered");
+      return [x,y];
+    })()''')
+    browser('mouse', 'move', *xy)
+    browser('mouse', 'down', 'left')
+    browser('mouse', 'up', 'left')
+    wait('!document.querySelector("[data-room-fullscreen]")&&!document.fullscreenElement')
+
+
+def fullscreen_pan(force_page):
+    surface = 'document.querySelector("[data-game-fullscreen-surface]")'
+    if ev('!!document.querySelector("[data-room-fullscreen]")'):
+        exit_fullscreen()
+    if force_page:
+        ev('(()=>{const s=' + surface + ';s.requestFullscreen=undefined;s.webkitRequestFullscreen=undefined;return true})()')
+    ev(surface + '.querySelector("[data-fullscreen-board]").focus()||true')
+    browser('press', 'F11')
+    wait('!!document.querySelector("[data-room-fullscreen]")')
+    if not force_page:
+        wait('!document.querySelector("[data-fullscreen-toggle]").disabled')
+    game_wait('w.innerWidth===innerWidth&&w.innerHeight===innerHeight&&w.dota.inspectLayout().viewport.join(",")===[innerWidth,innerHeight].join(",")', 5000)
+    mode = ev(surface + '.dataset.roomFullscreen')
+    if force_page:
+        assert mode == 'page'
+    width, height = ev('[innerWidth,innerHeight]')
+    browser('mouse', 'move', width // 2, height // 2)
+    initial = game('w.dota.inspect()')
+    assert initial['layout']['display'][0] > 2
+    game('''(()=>{
+      const samples=[],x=()=>Math.round(w.dota.inspectTerrain(-5500,-5500).screen[0]*256);
+      const pan=w.dotaEdgeTest={samples,initial:x()};
+      const sample=now=>{
+        samples.push({elapsedUs:Math.round((w.performance.now()-pan.began)*1000),frameUs:Math.round(now*1000),x:x()});
+        if(samples.length<18)w.requestAnimationFrame(sample);
+      };
+      w.addEventListener("pointermove",event=>{
+        pan.began=w.performance.now();
+        pan.trusted=event.isTrusted;
+        pan.clientX=event.clientX;
+        w.requestAnimationFrame(sample);
+      },{once:true,capture:true});
+      return true;
+    })()''')
+    browser('mouse', 'move', width - 1, height // 2)
+    game_wait('w.dotaEdgeTest.samples.length===18', 5000)
+    browser('mouse', 'move', width // 2, height // 2)
+    row = game('w.dotaEdgeTest')
+    row.update(mode=mode, forcedPage=force_page, layout=initial['layout'])
+    assert row['trusted'] and row['clientX'] == width - 1, row
+    xs = [sample['x'] for sample in row['samples']]
+    assert all(a >= b for a, b in zip(xs, xs[1:])) and len(set(xs)) >= 16, row
+    row['firstChangeUs'] = next(s['elapsedUs'] for s in row['samples'] if s['x'] < row['initial'])
+    row['stop'] = game('w.dota.inspect().camera.target')
+    browser('screenshot', out / ('edge-page.png' if force_page else 'edge-fullscreen.png'))
+    after = game('w.dota.inspect()')
+    assert after['camera']['target'] == row['stop'] and after['input']['sequence'] == initial['input']['sequence'], row
+    assert after['camera']['target'][0] > initial['camera']['target'][0], row
+    exit_fullscreen()
+    if force_page:
+        ev('(()=>{const s=' + surface + ';delete s.requestFullscreen;delete s.webkitRequestFullscreen;return true})()')
+    return row
 
 
 report = {'passed': False, 'scope': 'Authenticated two-seat platform transport, tavern, audio, hero movement, targeting, purchases and summoned wards'}
@@ -124,10 +191,19 @@ try:
     wait('!document.querySelector(\'[data-game-loading="dota"]\')')
     browser('scrollintoview', 'iframe[title="DotA 战场"]')
     point_click(game('w.dota.inspect().taverns.find(t=>t.type==="n01B").screen'))
+    game_wait('!!w.document.querySelector(\'[data-command="pick-sven"]\')')
+    game_wait('w.dota.inspect().match.frame>15&&w.dota.inspectCooldown("stock",6)?.painted===true')
+    report['stock'] = game('(()=>{const b=w.document.querySelector(\'[data-command="pick-sven"]\');return {disabled:b.disabled,frame:w.dota.inspect().match.frame,overlay:w.dota.inspectCooldown("stock",Number(b.dataset.cooldownSlot))}})()')
+    assert report['stock']['disabled'] and report['stock']['frame'] < 300 and report['stock']['overlay']['pixels'] > 0, report['stock']
+    browser('screenshot', out / 'tavern-stock.png')
+    wait('(()=>{const w=document.querySelector(\'iframe[title="DotA 战场"]\').contentWindow;const b=w.document.querySelector(\'[data-command="pick-sven"]\');return b&&!b.disabled})()', 32000)
+    report['unlock'] = game('w.dota.inspect().network')
+    assert report['unlock']['confirmedFrame'] >= 300, report['unlock']
     frame_click('[data-command="pick-sven"]')
     game_wait('w.dota.inspect().match?.phase==="playing"', 15000)
     report['initial'] = game('w.dota.inspect()')
     assert report['initial']['match']['hero']['key'] == 'sven'
+    assert report['initial']['match']['hero']['gold'] == 4125 and report['initial']['match']['wave'] == 0
     wait('(()=>{const a=document.querySelector("audio[data-platform-spatial]");return !!a&&a.dataset.spatialState==="playing"&&a.currentTime>0})()')
     report['audio'] = ev('(()=>{const a=document.querySelector("audio[data-platform-spatial]");return {state:a.dataset.spatialState,currentTime:a.currentTime,decodedBytes:Number(a.dataset.spatialDecodedBytes),buffers:Number(a.dataset.spatialBuffers),tracks:a.srcObject.getAudioTracks().map(t=>({kind:t.kind,state:t.readyState}))}})()')
     browser('press', 'o')
@@ -187,6 +263,9 @@ try:
     game('w.dotaPlatform.send("sound-stop",{token:"platform-loop-acceptance"})')
     wait('!document.querySelector(\'audio[data-platform-loop="dota-loop:platform-loop-acceptance"]\')')
     report['nativeLoopStopped'] = True
+    report['edgePan'] = []
+    for force in [False, True]:
+        report['edgePan'].append(fullscreen_pan(force))
     report['browserErrors'] = json.loads(browser('errors', '--json'))['data']['errors']
     assert not report['browserErrors'], report['browserErrors']
     report['policy'] = ev('window.dotaBrowserPolicy')

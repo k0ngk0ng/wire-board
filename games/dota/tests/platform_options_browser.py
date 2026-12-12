@@ -259,7 +259,7 @@ def play_state(mode, easy, pick=False):
         assert current['phase'] == 'picking'
         if mode != 'sd':
             click_game(game('w.dota.inspect().taverns.find(t=>t.type==="n01B").screen'))
-        wait('!!document.querySelector(' + json.dumps(frame) + ').contentDocument.querySelector(\'[data-command^="pick-"]:not([disabled])\')')
+        wait('!!document.querySelector(' + json.dumps(frame) + ').contentDocument.querySelector(\'[data-command^="pick-"]:not([disabled])\')', 26000)
         offered = game('Array.from(w.document.querySelectorAll(\'[data-command^="pick-"]:not([disabled])\'),e=>e.dataset.command)')
         if mode == 'sd':
             assert len(offered) == 3

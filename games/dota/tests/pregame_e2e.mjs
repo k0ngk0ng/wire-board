@@ -47,7 +47,7 @@ function message(peer){
   peer.addEventListener("message",event=>{
    clearTimeout(timer);
    if(typeof event.data==="string")resolve(JSON.parse(event.data));
-   else resolve(JSON.parse(inflateRawSync(Buffer.from(event.data).subarray(1))));
+   else resolve({bytes:event.data.byteLength,...decodeOperation(event.data)});
   },{once:true});
  });
 }
@@ -97,9 +97,11 @@ try{
  assert.equal(opponent.actor,0);
  assert(!opponent.waiting);
  const ready=await resumed;
- assert(!ready.waiting);
- assert.equal(ready.state.frame,0);
- assert.deepEqual(ready.state.draft,opponent.state.draft);
+ assert.equal(ready.type,"clock");
+ assert.equal(ready.bytes,12);
+ assert.equal(ready.frame,0);
+ assert.deepEqual(joined.state.draft,opponent.state.draft);
+ report.startClockBytes=ready.bytes;
  joined.peer.send("sentinel");
  assert.equal((await message(joined.peer)).type,"rejected");
  const back=await connect({room:duo,token:seat.token});
@@ -121,7 +123,9 @@ try{
    match.restore(packet.state);
    assert.deepEqual(match.options,options);
    assert.deepEqual(match.draft,a.state.draft);
-   assert.equal(match.phase,selection==="ar"?"playing":"picking");
+   assert.equal(match.phase,"picking");
+   assert.equal(match.wave,0);
+   assert.equal(match.draft.opening.waveAt,({ap:3020,normal:2120,ar:1820,sd:2420})[selection]);
    assert(!match.apply({actor:0,type:"mode",selection:"ar",frame:match.frame+1,sequence:1}));
    assert(!match.apply({actor:0,type:"fortify",arg:1,frame:match.frame+1,sequence:1}));
    assert(!match.apply({actor:0,type:"buyback",queue:true,frame:match.frame+1,sequence:1}));

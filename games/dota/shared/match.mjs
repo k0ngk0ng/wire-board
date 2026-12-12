@@ -1,9 +1,11 @@
 import {buyback,buybackDeathDelayMs,buybackDeathLoss,creditBuybackGold,updateBuybacks}from "./buyback.mjs";
 import {fortify,fortifyDeath,updateFortify}from "./fortify.mjs";
 import {setupModes}from "./setup-modes.mjs";
+import {activeBattle,afterPick,openingTick,originalSeat,waveFrame}from "./opening.mjs";
 import {ItemRules}from "./items.mjs";
 import {itemEvent,itemVisuals,itemStats,itemDamage,itemDeathTerms,updateItemStates,attackLifesteal}from "./item-events.mjs";
 import {NeutralCamps}from "./neutral-camps.mjs";
+import {allowRoshanStep,attackRoshan,provokeRoshan,roshanAcquisition,roshanReturn,updateRoshanGuard}from "./roshan-leash.mjs";
 import {DotaVision}from "./vision.mjs";
 import {highGroundMissChance}from "./attack-rules.mjs";
 import {captureAttackProjectile}from "./attack-projectiles.mjs";
@@ -55,7 +57,6 @@ import {
   teams,
   ticks,
   worldPoint,
-  rangedSpawns,
   damageFactors,
   normalizedAttackType,
 } from "./combat-rules.mjs";
@@ -65,7 +66,7 @@ import {ownedAbilityTypes}from "./movement.mjs";
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-45";
+export const ruleVersion = "6.83d-match-48";
 const commands = new Set([
   ...ownedUnitCommands,
   "buyback",
@@ -103,7 +104,11 @@ function playerLayout(values){
 }
 
 export class DotaMatch {
-  constructor(grid, data, mode = "solo",options={}) {
+  static open(grid,data,mode="solo",options={}) {
+    return new DotaMatch(grid,data,mode,options,true);
+  }
+
+  constructor(grid, data, mode = "solo",options={},timed=false) {
     this.grid = grid;
     this.data = {...data,items:Object.fromEntries(Object.entries(data.itemCatalog).map(([k,v])=>[k,{...v,cost:v.nativeCost}])),shops:data.shopCatalog.map(s=>({...s,stock:s.offers.map(o=>o.itemId)}))};
     this.mode = mode;
@@ -125,17 +130,17 @@ export class DotaMatch {
       ...shop,
       ...worldPoint(...shop.xy),
     }));
-    this.reset();
+    this.reset(0,timed);
   }
 
-  reset(frame=0) {
+  reset(frame=0,timed=Boolean(this.draft?.opening)) {
     this.draft={};
     this.globalEntryRegistered=false;
     this.unitBodies.invalidate();
     this.vision.reset();
     this.destroyedTrees=[];this.destructibles.restore(this.destroyedTrees);
     this.frame = frame;
-    this.started = 0;
+    this.started = frame;
     this.phase = "picking";
     this.winner = -1;
     this.round = (this.round ?? 0) + 1;
@@ -187,7 +192,11 @@ export class DotaMatch {
       this.units.set(unit.id, unit);
     }
     this.globalEntryRegistered=true;
-    setupModes.apply(this);
+    setupModes.apply(this,this.options,timed);
+    if(timed){
+      this.neutralEvents(this.neutrals.advance(0,[...this.units.values()]));
+      this.vision.update(this,true);
+    }
   }
 
   hero(actor) {
@@ -223,7 +232,7 @@ export class DotaMatch {
     )
       return false;
     if((op.type==="buyback"||op.type==="fortify")&&(op.arg??0)!==0)return false;
-    if (op.type === "pick" && !setupModes.allowPick(this,op.actor,op.arg??0))
+    if (op.type === "pick" && !setupModes.allowPick(this,op.actor,op.arg??0,Math.max(this.frame,op.frame-2)))
       return false;
     if(op.type==="learn"&&!bounded(op.arg,0,4))return false;
     if(["cast","groundCast"].includes(op.type)){const descriptor=abilityCommand(this,this.hero(op.actor),op.arg);if(!bounded(op.arg,0,65535)||!descriptor||descriptor.immediateOrder)return false;}
@@ -281,9 +290,11 @@ export class DotaMatch {
     if (unit.kind === "hero") return this.unitStats(unit,heroStats(this,unit));
     const d = this.blueprint(unit);
     const skillDamage=skillAttackBonus(unit,this.frame),growth=unit.growthDamage??0,bonus=Math.floor(skillDamage/100),attackPercent=Math.max(0,10000+skillAttackPercentBonus(unit,this.frame));
+    const laneSpeed=unit.skillState?.laneSpeed;
+    const initialSpeed=laneSpeed?.until>this.frame?laneSpeed.moveBasisPoints:0;
     const modifiers=slowModifiers(unit,this.frame),positive=speedModifiers(unit,this.frame),attackSpeed=Math.max(2000,10000+positive.attack-modifiers.attack);
     return this.unitStats(unit,{
-      speed: d.moveSpeed?slowedSpeed(Math.round(d.moveSpeed*(10000+positive.move+(unit.warcryUntil>this.frame?1200:0))/10000),modifiers):0,
+      speed: d.moveSpeed?slowedSpeed(Math.round(d.moveSpeed*(10000+initialSpeed+positive.move+(unit.warcryUntil>this.frame?1200:0))/10000),modifiers):0,
       range: d.range ?? 0,
       min: Math.floor(((d.attackMin??0)+growth)*attackPercent/10000)+bonus,
       max: Math.floor(((d.attackMax??0)+growth)*attackPercent/10000)+bonus,
@@ -322,14 +333,14 @@ export class DotaMatch {
   setHeroInt(unit,value,permanent=true){return setNativeIntelligence(this,unit,value,permanent);}
   changeNativeIntelligence(unit,delta){return changeNativeIntelligence(this,unit,delta);}
 
-  pick(actor, index) {
+  pick(actor, index, automatic=false) {
     if (
       !bounded(actor,0,this.playerTeams.length-1)||
       this.phase !== "picking" ||
       this.hero(actor) ||
       !this.data.heroes[heroes[index]] ||
       !heroKit(heroes[index]) ||
-      !setupModes.allowPick(this,actor,index)
+      (automatic?this.options.selection!=="ar"||this.draft.slots[actor][0]!==index:!setupModes.allowPick(this,actor,index))
     )
       return false;
     const key = heroes[index];
@@ -337,7 +348,7 @@ export class DotaMatch {
     const unit = baseUnit(actor + 1, "hero", this.teamOf(actor), key, spawn[this.teamOf(actor)], 0);
     Object.assign(unit, {
       actor,
-      playerColor:(this.teamOf(actor)===0?1:7)+this.playerTeams.slice(0,actor).filter(team=>team===this.teamOf(actor)).length,
+      playerColor:originalSeat(this,actor),
       properName:this.data.heroes[key].properNames?.length?this.data.heroes[key].properNames[this.random(0,this.data.heroes[key].properNames.length-1)]:this.data.heroes[key].properName,
       gold: setupModes.startingGold(this,actor),
       xp: 0,
@@ -364,12 +375,15 @@ export class DotaMatch {
     this.units.set(unit.id, unit);
     this.updateVitals(unit);
     this.emit("pick", { source: unit.id });
+    afterPick(this,actor);
     if (this.mode === "solo" && this.options.selection!=="ar" && !this.hero(1) && actor === 0)
       this.pick(1,setupModes.choices(this,1)[0]);
     if (this.phase === "picking" && this.players.every(Boolean)) {
       this.phase = "playing";
-      this.started = this.frame;
-      this.spawnWave();
+      if(!this.draft.opening){
+        this.started = this.frame;
+        this.spawnWave();
+      }
       this.vision.update(this,true);
     }
     return true;
@@ -398,7 +412,7 @@ export class DotaMatch {
   }
 
   validOwnedOrder(op) {
-    if(this.phase!=="playing"||!bounded(op.unit,1,0xffffffff)||!bounded(op.actor,0,this.players.length-1))return false;
+    if(!activeBattle(this)||!bounded(op.unit,1,0xffffffff)||!bounded(op.actor,0,this.players.length-1))return false;
     const unit=controlledUnit(this,op.actor,op.unit);
     if(!unit)return false;
     if(op.type==="unitPickup")return bounded(op.target,1,0xffffffff)&&(summonItems.isCourier(unit)?summonItems.pickupAllowed(this,unit,op.target):bearInventory.bearPickupAllowed(this,unit,op.target));
@@ -554,10 +568,7 @@ export class DotaMatch {
       }
       if(e.type==="item-drop")this.drops.push({id:this.nextId++,itemId:e.id,charges:e.charges,x:e.x,y:e.y});
       if(e.type==="aegis-expire")for(const p of this.players)if(p){this.itemRules.expireAegis(p,{nowMs:e.atMs});this.syncInventory(p);}
-      if(e.type==="roshan-return"){
-        const unit=[...this.units.values()].find(u=>u.token===e.token);
-        if(unit){unit.x=e.x;unit.y=e.y;this.clearOrder(unit);}
-      }
+      if(e.type==="neutral-return")roshanReturn(this,e);
       if(e.type==="roshan-growth"){
         const unit=[...this.units.values()].find(u=>u.token===e.token);
         if(unit){unit.hp+=e.hpAddedHundredths;unit.maxHp+=e.hpAddedHundredths;unit.attackMin=e.attackMin;unit.attackMax=e.attackMax;unit.armorHundredths=e.armorHundredths;}
@@ -591,7 +602,7 @@ export class DotaMatch {
   canAutocast(hero,slot){return Boolean(hero&&abilityRank(this,hero,slot)&&abilityAvailable(this,hero,slot)&&autocastState(this,hero,slot)&&typeof heroKit(hero.key)?.onAutocastOrder==="function");}
 
   stepAutocastOrder(unit){
-    if(this.phase!=="playing"||unit.kind!=="hero"||this.hero(unit.actor)!==unit||unit.hp<=0||unit.order||unit.windup||unit.skillState?.spellCast||unit.skillState?.channel||unit.teleport||unit.skillState?.orderQueue?.length)return false;
+    if(!activeBattle(this)||unit.kind!=="hero"||this.hero(unit.actor)!==unit||unit.hp<=0||unit.order||unit.windup||unit.skillState?.spellCast||unit.skillState?.channel||unit.teleport||unit.skillState?.orderQueue?.length)return false;
     const offer=heroKit(unit.key)?.autocastOrder?.(this,unit);
     if(!offer||offer.actor!==unit.actor||offer.type!=="cast"||!validQueueFlag(offer)||offer.queue===true||!bounded(offer.arg,0,65535)||!bounded(offer.target??0,0,0xffffffff)||!this.canAutocast(unit,offer.arg)||!autocastState(this,unit,offer.arg)?.enabled)return false;
     return this.command({actor:unit.actor,type:"cast",arg:offer.arg,target:offer.target??0});
@@ -692,12 +703,33 @@ export class DotaMatch {
         : 0;
     const level = Math.min(
       upgrade.maxLevel,
-      Math.floor((this.frame - this.started) / ticks(g.statPeriodMs)) + mega,
+      Math.floor((this.frame - waveFrame(this)) / ticks(g.statPeriodMs)) + mega,
     );
     const max = (this.blueprint(unit).hp + level * upgrade.hpPerLevel) * 100;
     if (unit.hp > 0) unit.hp += max - unit.maxHp;
     unit.maxHp = max;
     unit.growthDamage = level * upgrade.damagePerLevel;
+  }
+
+  barracksWorking(){
+    if(!this.wave||this.phase==="ended")return false;
+    const period=ticks(this.data.rules.wavePeriodMs),lead=ticks(this.data.rules.laneOpening.workLeadMs);
+    return (this.frame-waveFrame(this))%period>=period-lead;
+  }
+
+  placeCreep(unit){
+    const spacing=32*fixed;
+    for(let ring=0;ring<=12;ring++){
+      for(let dy=-ring;dy<=ring;dy++)for(let dx=-ring;dx<=ring;dx++){
+        if(Math.max(Math.abs(dx),Math.abs(dy))!==ring)continue;
+        const x=unit.x+dx*spacing,y=unit.y+dy*spacing;
+        if(!this.unitBodies.standable(unit,x,y))continue;
+        unit.x=x;
+        unit.y=y;
+        this.unitBodies.update(unit);
+        return;
+      }
+    }
   }
 
   spawnWave() {
@@ -709,8 +741,8 @@ export class DotaMatch {
           this.data.rules.buildingProtection.firstWaveUnlocks.includes(unit.key)
         )
           unit.invulnerable = false;
-    const ms = (this.frame - this.started) * 50;
-    for (const [laneIndex, lane] of lanes.entries())
+    const ms = (this.frame - waveFrame(this)) * 50;
+    for (const lane of lanes)
       for (const team of [0, 1]) {
         const track = this.data.lanes[lane][teams[team]];
         for (const role of ["melee", "ranged", "siege"]) {
@@ -732,7 +764,7 @@ export class DotaMatch {
             role
           ];
           const origin =
-            role === "melee" ? track.spawn : rangedSpawns[team][lane];
+            role === "melee" ? track.spawn : track.rangedSpawn;
           for (let i = 0; i < count; i++) {
             const unit = baseUnit(
               this.nextId++,
@@ -743,19 +775,19 @@ export class DotaMatch {
               d.hp,
               d,
             );
-            const dx = 32 * (((i + 1) % 3) - 1),
-              dy = 32 * Math.floor((i + 1) / 3);
-            if (i && this.nav.walkable(origin[0] + dx, origin[1] + dy)) {
-              unit.x += dx * fixed;
-              unit.y += dy * fixed;
+            const aura=track.openingSpeed;
+            if(role!=="siege"&&aura&&(this.frame-this.started)*50<aura.beforeMs){
+              unit.skillState={laneSpeed:{ability:aura.ability,buff:aura.buff,moveBasisPoints:aura.moveBasisPoints,until:this.frame+ticks(aura.durationMs)}};
             }
             Object.assign(unit, {
               role,
               lane,
               super: improved,
-              nextPath: this.frame + laneIndex,
+              nextPath: this.frame+1,
+              facing: Math.round(this.data.rules.laneOpening.facingDegrees*Math.PI*1000/180),
               radius: d.collision,
             });
+            this.placeCreep(unit);
             this.updateGrowth(unit);
             this.units.set(unit.id, unit);
           }
@@ -845,6 +877,7 @@ export class DotaMatch {
     let best = null,
       score = Infinity;
     for (const u of this.enemies(unit, radius)) {
+      if((unit.kind==="roshan"||u.kind==="roshan")&&!roshanAcquisition(this,unit,u))continue;
       if (!this.canAttack(unit, u)) continue;
       if(!this.visibleTo(unit.team,u))continue;
       const rank = distance(unit, u) + (u.kind === "structure" ? 1100 : 0);
@@ -869,6 +902,7 @@ export class DotaMatch {
     unit.route = [];
     unit.cursor = 0;
     if (unit.nextAttack <= this.frame) {
+      if(target.kind==="roshan"&&!attackRoshan(this,unit,target))return false;
       unit.windup = {
         type: "attack",
         target: target.id,
@@ -916,7 +950,7 @@ export class DotaMatch {
   damage(source, target, raw, type,options={}) {
     if(!Number.isSafeInteger(raw)||raw<0)throw Error("Raw damage must use nonnegative safe integer hundredths");
     const context=nativeDamageContext(this.blueprint(source),type,options);
-    if (!target || target.hp <= 0 || target.invulnerable || this.phase !== "playing") return 0;
+    if (!target || target.hp <= 0 || target.invulnerable || !activeBattle(this)) return 0;
     if(type==="magic"&&isMagicImmune(this,target)&&!options.bypassMagicImmunity)return 0;
     let amount=etherealDamage(this,target,raw,type);
     if(type==="physical"&&amount===0&&raw>0)return 0;
@@ -954,6 +988,7 @@ export class DotaMatch {
     const settlementContext=Object.freeze({...lifeContext,settlementHpBefore:target.hp});
     this.trackHeroDamage(source,target);
     target.hp = Math.max(0, target.hp - Math.max(0, amount));
+    if(target.kind==="roshan"&&amount>0)provokeRoshan(this,target,source);
     broadcastHeroKits(this,"onDamage",source,target,amount,type,settlementContext);
     itemEvent(this,"onDamage",source,target,amount,type,{...options,...settlementContext});
     if (target.hp === 0&&!target.deathNotified) this.death(source, target,{creditHero:options.creditHero,appearance:deathAppearance});
@@ -1090,6 +1125,7 @@ export class DotaMatch {
   }
 
   markUnitDeath(unit,appearance){
+    if(unit.skillState?.laneSpeed)delete unit.skillState.laneSpeed;
     fortifyDeath(this,unit);
     if(unit.kind==="structure")this.destructibles.releaseBuilding(unit);
     return markUnitDeath(this,unit,appearance);
@@ -1189,6 +1225,7 @@ export class DotaMatch {
     if(isPaused(this,unit))return;
     if(unit.stunUntil>this.frame||this.isSleeping(unit)){unit.action="stand";return;}
     if(unit.skillState?.channel)return;
+    if(unit.kind==="roshan")updateRoshanGuard(this,unit);
     if(unit.windup?.type==="attack"&&isAttackDisabled(this,unit)){unit.windup=null;unit.action="stand";}
     if (unit.windup) {
       if (this.frame < unit.windup.at) return;
@@ -1264,7 +1301,7 @@ export class DotaMatch {
             ? this.stats(unit).range
             : unit.kind === "hero"
               ? Math.max(500,this.stats(unit).range + 125)
-              : 650;
+              : unit.kind==="roshan"?this.data.roshan.acquireRange:650;
         if (radius > 0) target = this.nearest(unit, radius);
         if (target) unit.target = target.id;
       }
@@ -1298,7 +1335,9 @@ export class DotaMatch {
     if (unit.cursor < unit.route.length) {
       const x = unit.x,
         y = unit.y;
-      const cursor=unit.cursor;advanceRoute(unit, this.stats(unit).speed);const nextX=unit.x,nextY=unit.y,nextCursor=unit.cursor;unit.x=x;unit.y=y;this.unitBodies.move(unit,nextX,nextY);unit.cursor=unit.x===nextX&&unit.y===nextY?nextCursor:cursor;
+      const cursor=unit.cursor;advanceRoute(unit, this.stats(unit).speed);const nextX=unit.x,nextY=unit.y,nextCursor=unit.cursor;unit.x=x;unit.y=y;
+      if(unit.kind==="roshan"&&!allowRoshanStep(this,unit,nextX,nextY))return;
+      this.unitBodies.move(unit,nextX,nextY);unit.cursor=unit.x===nextX&&unit.y===nextY?nextCursor:cursor;
       if(unit.kind==="hero")heroKit(unit.key)?.onMoveResolved?.(this,unit,x,y);
       this.unitBodies.repath(unit);
       if(unit.x!==x||unit.y!==y)unit.facing = Math.round(Math.atan2(unit.y - y, unit.x - x) * 1000);
@@ -1357,11 +1396,18 @@ export class DotaMatch {
   advance(count = 1) {
     for (let i = 0; i < count; i++) {
       this.frame++;
+      openingTick(this);
+      if(this.phase==="picking"&&this.frame<this.draft.opening?.waveAt&&!this.pending.length&&!this.players.some(Boolean)){
+        this.neutralEvents(this.neutrals.advance((this.frame-this.started)*50,[...this.units.values()]));
+        continue;
+      }
       updateFortify(this);
       updatePowerups(this);
       updateGlobalEntries(this);
-      if(this.phase==="playing")this.vision.update(this,solarSightChanged(this));
-      if(this.phase==="playing")updateCreepAggro(this);
+      if(activeBattle(this)){
+        this.vision.update(this,solarSightChanged(this));
+        updateCreepAggro(this);
+      }
       const acceptedActors=new Set();
       while (this.pending.length && this.pending[0].frame <= this.frame) {
         const op = this.pending.shift();
@@ -1369,14 +1415,16 @@ export class DotaMatch {
           this.emit("rejected", { actor: op.actor, type: op.type });
         else acceptedActors.add(op.actor);
       }
-      if (this.phase !== "playing") {updateUnitDeathVisuals(this);updateScriptUnitReferences(this);continue;}
+      if (!activeBattle(this)) {updateUnitDeathVisuals(this);updateScriptUnitReferences(this);continue;}
       updateChannels(this);
       updateSilences(this);
       updateDisarms(this);
       updateBlinds(this);
       this.reveals=this.reveals.filter(reveal=>reveal.until>this.frame);
       const elapsed = this.frame - this.started;
+      const waveElapsed=this.frame-waveFrame(this);
       runeItems.tick(this);
+      if(waveElapsed===0&&this.wave===0)this.spawnWave();
       if(elapsed&&elapsed%20===0)for(const unit of this.structures){
         const well=this.blueprint(unit).moonWell;
         if(!well||unit.hp<=well.minimumLife*100||elapsed%ticks(well.periodMs)!==0)continue;
@@ -1384,26 +1432,32 @@ export class DotaMatch {
         unit.mana=Math.max(0,Math.min(unit.maxMana,unit.mana+100*(day?-well.dayLoss:well.nightGain)));
       }
       if (
-        elapsed &&
+        waveElapsed>0 &&
         elapsed % ticks(this.data.rules.passiveGold.periodMs) === 0
-      )
-        for (const hero of this.players)
-          hero.gold += setupModes.passiveGold(this);
+      ){
+        const amount=setupModes.passiveGold(this);
+        for(const [actor,hero]of this.players.entries()){
+          if(hero)hero.gold+=amount;
+          else this.draft.opening.balances[actor]+=amount;
+        }
+      }
       if (
-        elapsed &&
-        elapsed % ticks(this.data.rules.creepGrowth.statPeriodMs) === 0
+        waveElapsed>0 &&
+        waveElapsed % ticks(this.data.rules.creepGrowth.statPeriodMs) === 0
       )
         for (const u of this.units.values())
           if (u.kind === "creep") this.updateGrowth(u);
-      if (elapsed && elapsed % ticks(this.data.rules.wavePeriodMs) === 0)
+      if (waveElapsed>0 && waveElapsed % ticks(this.data.rules.wavePeriodMs) === 0)
         this.spawnWave();
       if (elapsed && elapsed % 20 === 0) this.second();
       for(const unit of this.units.values()){
+        if(unit.skillState?.laneSpeed?.until<=this.frame)delete unit.skillState.laneSpeed;
         updateNativeEvasion(this,unit);
         updateItemStates(this,unit);
         if(unit.kind==="summoned"&&unit.hp>0&&unit.inventory)updateItemEffects(this,unit);
       }
       for (const hero of this.players) {
+        if(!hero)continue;
         updateItemEffects(this,hero);
         heroKit(hero.key)?.onTick?.(this,hero);
         if (
@@ -1432,7 +1486,7 @@ export class DotaMatch {
       }
       updateSpells(this);
       for (const unit of this.units.values()) {
-        if (this.phase !== "playing") break;
+        if (!activeBattle(this)) break;
         const queued=Boolean(unit.skillState?.orderQueue?.length);
         advanceOrderQueue(this,unit,operation=>this.executeCommand(operation));
         if(unit.kind==="hero"&&!queued&&!acceptedActors.has(unit.actor))this.stepAutocastOrder(unit);
@@ -1451,7 +1505,11 @@ export class DotaMatch {
   }
 
   checkpoint() {
-    const state = {
+    return structuredClone(this.snapshotData());
+  }
+
+  snapshotData() {
+    return {
       playerTeams:this.playerTeams,
       options:this.options,draft:this.draft,roomSeed:this.roomSeed,recentHeroDamage:this.recentHeroDamage,
       globalEntryRegistered:this.globalEntryRegistered,
@@ -1476,11 +1534,13 @@ export class DotaMatch {
       itemState:this.itemRules.snapshot(),neutralState:this.neutrals.snapshot(),drops:this.drops,reveals:this.reveals,destroyedTrees:this.destroyedTrees,temporaryDestructibles:this.destructibles.checkpoint(),
       visionState:this.vision.snapshot(),
     };
-    return structuredClone(state);
   }
 
   restore(checkpoint) {
-    const state = structuredClone(checkpoint);
+    this.restoreOwned(structuredClone(checkpoint));
+  }
+
+  restoreOwned(state) {
     const layout=playerLayout(state.playerTeams??[0,1]);
     if(!Array.isArray(state.sequences)||state.sequences.length!==layout.length)throw Error("DotA checkpoint seat sequences do not match faction layout");
     const units=state.units,unitMap=new Map(units.map(unit=>[unit.id,unit])),players=layout.map((team,actor)=>{const hero=unitMap.get(actor+1);if(!hero||hero.kind!=="hero")return null;if(hero.actor!==undefined&&hero.actor!==actor)throw Error("DotA checkpoint hero actor does not match its seat");hero.actor=actor;return hero;});

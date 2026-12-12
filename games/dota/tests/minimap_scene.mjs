@@ -27,6 +27,66 @@ try{
  const compose=()=>{compositeContext.clearRect(0,0,256,256);compositeContext.drawImage(base,0,0);compositeContext.drawImage(field.minimap,0,0,256,256);return compositeContext.getImageData(0,0,256,256).data;};
  const inspect=()=>({phase:match.phase,checksum:match.checksum(),cameraRevision:world.cameraRevision,cameraTarget:[...world.cameraTarget],cameraTargetFixed:world.cameraTarget.map(value=>Math.round(value*fixed)),distanceMilli:Math.round(world.distance*1000),layout:{logical:[world.frameWidth,world.frameHeight],backing:[world.canvas.width,world.canvas.height],viewport:[...world.layout.viewport],leftFixed:world.layout.leftFixed,topFixed:world.layout.topFixed,scaleMillionths:Math.round(world.layout.scale*1000000)},minimap:field.minimapView?.inspect()??null,originalMap:{path:"war3mapmap.blp",sha256:manifest.assets["war3mapmap.blp"].sha256,width:mapImage.width,height:mapImage.height},fogMetadata:data.vision.fogColors,maskedAreasPartiallyVisible:data.vision.maskedAreasPartiallyVisible,commands:[...commands],errors:[...errors,...world.errors,...field.visuals.emitters.errors]});
  window.minimapTest={
+  panWork:()=>{
+   const report={samples:0,visible:0,changed:0,redundant:0,fogBuilds:0,checks:0,panUs:0};
+   const batches=[...world.models.staticBatches.values()],renderer=field.minimapView,prior=renderer.fog,seen=new Map();
+   const from=[...world.cameraTarget],checksum=match.checksum(),planes=new THREE.Frustum(),projection=new THREE.Matrix4();
+   const step=()=>{
+    world.updateCamera();
+    const start=performance.now();
+    world.models.updateStatic(world.camera,world.cameraRevision,0,world.performance);
+    renderer.draw(match,0);
+    report.panUs+=Math.round((performance.now()-start)*1000);
+    planes.setFromProjectionMatrix(projection.multiplyMatrices(world.camera.projectionMatrix,world.camera.matrixWorldInverse));
+    for(const batch of batches){
+     const placements=batch.placements.filter(item=>item.visible&&planes.intersectsSphere(item.nativeSphere));
+     report.visible+=placements.length;
+     for(const {mesh}of batch.meshes){
+      const old=seen.get(mesh),version=mesh.instanceMatrix.version;
+      if(mesh.count!==placements.length)throw Error("stale visible instance count");
+      const copy=mesh.instanceMatrix.array;
+      for(const [index,item]of placements.entries()){
+       if(item.matrixWorld.elements.some((v,i)=>Math.fround(v)!==copy[index*16+i]))throw Error("stale visible instance matrix");
+       report.checks++;
+      }
+      if(old&&version!==old.version){
+       if(placements.every((p,i)=>old.placements[i]===p))report.redundant++;
+       else report.changed++;
+      }
+      seen.set(mesh,{placements,version});
+     }
+    }
+    report.samples++;
+    return renderer.viewport.clippedMapFixed[0][0];
+   };
+   try{
+    renderer.fog=function(...args){report.fogBuilds++;return prior.apply(this,args);};
+    world.cameraTarget=[-1500,256];
+    step();
+    const terrain=[...world.doodads.values()].find(({instance})=>instance.visible&&planes.intersectsSphere(instance.nativeSphere));
+    terrain.instance.visible=false;
+    try{step();}finally{terrain.instance.visible=true;}
+    step();
+    report.fogBuilds=0;
+    const first=step();
+    for(let i=0;i<60;i++){world.cameraTarget[0]+=50;step();}
+    report.viewportMoved=step()!==first;
+    const scans=report.fogBuilds;
+    renderer.draw(match,1);
+    renderer.draw(match,0);
+    const snapshot=match.vision.snapshot();
+    match.vision.restore(snapshot);
+    renderer.draw(match,0);
+    report.invalidations=report.fogBuilds-scans;
+    report.fogBuilds=scans;
+    if(checksum!==match.checksum())throw Error("pan mutated match");
+    return report;
+   }finally{
+    renderer.fog=prior;
+    world.cameraTarget=from;
+    world.updateCamera();
+   }
+  },
   inspect,
   render:()=>{const before=match.checksum();field.drawBars();return {before,after:match.checksum(),view:inspect()};},
   scenario:mode=>{match.restore(baseline);world.cameraTarget=[-700,832];world.distance=1650;world.updateCamera();if(mode==="picking")match.phase="picking";if(["unseen","visible","memory"].includes(mode)){match.vision.visible[0].fill(mode==="visible"?1:0);match.vision.explored[0].fill(mode==="unseen"?0:1);match.vision.cached=null;}sync();return inspect();},

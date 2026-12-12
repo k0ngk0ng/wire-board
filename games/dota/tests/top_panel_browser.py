@@ -109,13 +109,18 @@ def run_case(record):
     click(position['tavern'])
     button('[data-command="pick-sven"]')
     call('arrange')
+    selected = evaluate('window.dota.inspect().match')
+    record['selectedGold'] = selected_gold = selected['hero']['gold']
+    assert selected_gold == (4125 if selected['wave'] == 0 else 4375)
     record['collapsed'] = collapsed = score(False)
+    assert collapsed['fields']['gold']['value'] == str(selected_gold)
     assert '(0/0/0 - 0/0 - 0 )' in collapsed['score']
     capture('collapsed')
     button('.dota-score button')
     record['expanded'] = expanded = score(True)
     assert 'The Sentinel' in expanded['score'] and 'The Scourge' in expanded['score']
-    assert expanded['score'].count('4375') == 1
+    assert expanded['fields']['gold']['value'] == str(selected_gold)
+    assert expanded['score'].count(str(selected_gold)) == 1
     capture('expanded')
     button('.dota-score button')
     record['closed'] = score(False)

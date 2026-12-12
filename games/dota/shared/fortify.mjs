@@ -1,15 +1,16 @@
+import {activeBattle}from "./opening.mjs";
 import {fixed}from "./navigation.mjs";
 import {ticks}from "./simulation-units.mjs";
 import {hasUnitAbility,isLocustUnit}from "./spell-protection.mjs";
 
 function owner(match,team){
- return match.players.find(hero=>hero?.team===team);
+ return match.players.find(hero=>hero?.team===team&&hero.skillState?.fortify)??match.players.find(hero=>hero?.team===team);
 }
 
 export function fortifyOffer(match,actor){
  const rules=match.data.rules?.fortify;
  const hidden={visible:false,available:false,reason:"unavailable"};
- if(!rules||match.phase!=="playing"||!Number.isSafeInteger(actor)||actor<0||actor>=match.players.length)return hidden;
+ if(!rules||!activeBattle(match)||!Number.isSafeInteger(actor)||actor<0||actor>=match.players.length)return hidden;
  const hero=match.hero(actor),team=match.teamOf(actor),profile=rules.teams[team];
  if(!profile||hero?.kind!=="hero"||hero.actor!==actor||hero.team!==team||hero.illusion||hero.isIllusion)return hidden;
  const seat=profile.seats[match.playerTeams.slice(0,actor).filter(value=>value===team).length];

@@ -226,6 +226,7 @@ async function start() {
     const unit=match.units.get(members[0]);world.cameraTarget=[unit.x/256,unit.y/256];world.updateCamera();field.sync(match,stream.actor);applySelection(members);menu="";intent=null;hud.update(match,stream.actor,world.selected,menu,controls);return true;
   };
   const controls = {
+    confirmedFrame:()=>stream.anchor?.frame,
     send,
     intent:()=>intent,
     focus,
@@ -331,7 +332,8 @@ async function start() {
         intent = null;
         menu = "";
         if (!state.hero(Math.max(0, stream.actor))) {
-          world.cameraTarget = [-7000, 6500];
+          const side=state.teamOf(Math.max(0,stream.actor))??0;
+          world.cameraTarget = state.options.selection==="ar"?[...combat.rules.buyback.respawnCenters[side]]:[-7000,6500];
           world.updateCamera();
           hud.showCircle();
         }
@@ -585,6 +587,8 @@ async function start() {
         winner: match.winner,
         round: match.round,
         wave: match.wave,
+        stockAt:match.draft?.opening?.stockAt,
+        waveAt:match.draft?.opening?.waveAt,
         entities: match.units.size,
         actor: stream.actor,
         hero: own() && {
@@ -655,6 +659,7 @@ async function start() {
         frameSelectionScreen:world.project(item,item.hitBox?(item.hitBox.min.z+item.hitBox.max.z)*item.scale/2:70),
         battleId: item.battleId,
         role: item.unit?.role,
+        lane: item.unit?.lane,
         kind: item.unit?.kind,
         team: item.unit?.team,
         hp: item.unit?.hp,

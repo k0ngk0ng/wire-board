@@ -1,3 +1,4 @@
+import {openingGold,prepareOpening}from "./opening.mjs";
 import {heroKeys}from "./hero-kits/registry.mjs";
 
 function normalize(options={}){
@@ -42,8 +43,9 @@ function drawAll(match,slots,rule){
   slots[actor]=[pool[index]];
   pool[index]=pool.at(-1);pool.pop();
  }
+ if(match.draft.opening)return;
  for(const actor of seats){
-  if(!match.pick(actor,slots[actor][0]))throw Error("DotA 全随机选人失败");
+  if(!match.pick(actor,slots[actor][0],true))throw Error("DotA 全随机选人失败");
  }
 }
 
@@ -60,29 +62,35 @@ function drawThree(match,slots,rule){
  }
 }
 
-function apply(match,options=match.options){
+function apply(match,options=match.options,timed=false){
  if(match.phase!=="picking"||match.draft?.round===match.round||match.players.some(Boolean))return false;
  const settings=normalize(options);
  if(match.options&&(match.options.selection!==settings.selection||match.options.easy!==settings.easy))return false;
  const slots=match.playerTeams.map(()=>[]);
  match.draft={round:match.round,slots};
+ if(timed)match.draft.opening=prepareOpening(match);
  if(settings.selection==="ar")drawAll(match,slots,definition(match));
  if(settings.selection==="sd")drawThree(match,slots,definition(match));
  return true;
 }
 
-function allowPick(match,actor,index){
+function offered(match,actor,index){
  if(match.phase!=="picking"||!Number.isInteger(actor)||actor<0||actor>=match.players.length||match.players[actor])return false;
  if(!Number.isInteger(index)||index<0||index>=heroKeys.length)return false;
  const key=heroKeys[index],hero=match.data.heroes[key];
  if(!hero||match.players.some(other=>other?.key===key))return false;
  const selection=match.options.selection;
+ if(selection==="ar")return false;
  if(selection==="ap")return true;
  if(selection==="normal"){
   const rule=definition(match),position=rule.heroes.indexOf(hero.id);
   return position>=0&&match.playerTeams[actor]===(position<rule.sentinelCount?0:1);
  }
  return Boolean(match.draft?.slots?.[actor]?.includes(index));
+}
+
+function allowPick(match,actor,index,frame=match.frame){
+ return frame>=(match.draft?.opening?.stockAt??0)&&offered(match,actor,index);
 }
 
 function choices(match,actor){
@@ -94,9 +102,8 @@ function choices(match,actor){
 
 function startingGold(match,actor){
  const gold=match.data.rules.setupModes?.gold??{team:4375};
- const team=match.playerTeams[actor],count=match.playerTeams.filter(value=>value===team).length;
- if(!count)throw Error("DotA 开局席位无效");
- const share=Math.floor(gold.team/count);
+ const share=openingGold(match,actor);
+ if(match.options.selection==="ap")return share-(gold.apDebit??gold.price??0);
  if(match.options.selection==="sd")return share-gold.price;
  if(match.options.selection==="normal")return share-gold.price+gold.normalRefund;
  return share;
@@ -119,4 +126,4 @@ function buildings(match,base){
  });
 }
 
-export const setupModes=Object.freeze({normalize,apply,allowPick,choices,startingGold,experience,passiveGold,buildings});
+export const setupModes=Object.freeze({normalize,apply,offered,allowPick,choices,startingGold,experience,passiveGold,buildings});

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { BattleEffects } from "./battle-effects.mjs";
 import { teams } from "../shared/combat-rules.mjs";
+import {originalSeat}from "../shared/opening.mjs";
 import { fixed } from "../shared/navigation.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {hexForm,isPaused,defaultFlyHeight}from "../shared/status.mjs";
@@ -193,7 +194,7 @@ export class Battlefield {
     this.localActor=actor;
     const world = this.world,
       local=Math.max(actor,0),side = match.teamOf(local)??0;
-    const fogChanged=this.fog.vision!==match.vision||this.fog.visualRevision!==match.vision.visualRevision||this.actor!==side||this.fog.active!==(match.phase!=="picking");
+    const fogChanged=this.fog.vision!==match.vision||this.fog.visualRevision!==match.vision.visualRevision||this.actor!==side||this.fog.active!==(match.phase!=="picking"||Boolean(match.draft?.opening));
     const changed =
       fogChanged ||
       this.lastFrame !== match.frame ||
@@ -222,8 +223,9 @@ export class Battlefield {
     this.match = match;
     this.unitMap=match.units;
     this.actor = side;
-    if(roleChanged||roundChanged||this.circleOwner!==match.hero(actor)?.playerColor){
-      this.circleOwner=match.hero(actor)?.playerColor;
+    const seat=actor<0?undefined:match.hero(actor)?.playerColor??(match.draft?.opening?originalSeat(match,actor):undefined);
+    if(roleChanged||roundChanged||this.circleOwner!==seat){
+      this.circleOwner=seat;
       for(const circle of this.circles??[]){
         const owner=actor>=0&&this.circleOwner===circle.seller.seat;
         circle.instance.nativeAlpha=(owner?circle.seller.ownerAlpha:circle.seller.otherAlpha)/255;
@@ -249,8 +251,10 @@ export class Battlefield {
       }
       if(obj.instance.nativeBuilding){
         const unit=obj.unit,instance=obj.instance;
+        const producing=unit.role==="barracks"&&match.barracksWorking();
+        const idle=producing?/^stand\s+work$/i:unit.role==="barracks"?/^stand$/i:animations.stand;
         if(resetStaticAnimation){
-          obj.attackAnimationUntil=0;obj.attackAnimationAt=null;instance.effectOneShot=false;instance.sequence(animations.stand);instance.elapsed=0;
+          obj.attackAnimationUntil=0;obj.attackAnimationAt=null;instance.effectOneShot=false;instance.sequence(idle);instance.elapsed=producing?((match.frame-(match.draft.opening?.waveAt??match.started))*50+match.data.rules.laneOpening.workLeadMs)%match.data.rules.wavePeriodMs:0;
           instance.rotation.z=((obj.rootFacing??obj.facing)*Math.PI)/180;instance.updateAnimation(0,world.camera);
           instance.nativeInverse.copy(instance.matrixWorld).invert();instance.nativeSphere=instance.nativeBounds.getBoundingSphere(new THREE.Sphere()).applyMatrix4(instance.matrixWorld);instance.nativeSphere.radius+=40;
         }
@@ -265,7 +269,7 @@ export class Battlefield {
           if(match.frame>=obj.attackAnimationUntil){instance.effectOneShot=false;instance.sequence(animations.stand);}
           instance.updateAnimation(0,world.camera);
         }else if(match.frame>=(obj.attackAnimationUntil??0)){
-          instance.effectOneShot=false;instance.sequence(animations.stand);
+          instance.effectOneShot=false;instance.sequence(idle);
         }
       }
     }
@@ -520,7 +524,7 @@ void main(){float depth=texture2D(depthMap,screenUv).r;vec4 p=inverseProjection*
   update(match, side) {
     this.vision=match.vision;
     this.visualRevision=match.vision.visualRevision;
-    this.active = match.phase !== "picking";
+    this.active = match.phase !== "picking"||Boolean(match.draft?.opening);
     if (!this.active) return;
     const vision=match.vision;
     for(let i=0;i<this.values.length;i++)this.values[i]=vision.visible[side][i]?255:vision.explored[side][i]||match.data.vision.maskedAreasPartiallyVisible?128:0;

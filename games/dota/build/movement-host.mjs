@@ -36,7 +36,7 @@ export async function movementHost(
     return room.seats.findIndex((s) => s.peer === peer);
   }
   function waiting(room) {
-    return room.match.options.selection==="ar"&&room.seats.some(seat=>!seat.joined);
+    return room.match.mode==="duel"&&room.seats.some(seat=>!seat.joined);
   }
   function free(room,seat){
     return !seat.peer&&!seat.reserved&&(room.match.mode==="solo"||!seat.token||room.match.phase!=="playing");
@@ -86,7 +86,10 @@ export async function movementHost(
     seat.reserved=0;
     seat.joined=true;
     if (previous && previous !== peer) previous.close(1000, "reconnected");
-    if(paused&&!waiting(room))for(const other of room.peers)if(other!==peer&&other.readyState===1)checkpoint(room,other);
+    if(paused&&!waiting(room)){
+      const start=encodeOperation({type:"clock",actor:255,frame:room.match.frame,sequence:parseInt(room.match.checksum(),16)});
+      for(const other of room.peers)if(other!==peer&&other.readyState===1)other.send(start);
+    }
     if(vacancy)refreshLobby(room);
   }
   function vacant(room) {
@@ -131,7 +134,7 @@ export async function movementHost(
       if(settings.selection==="ar"||settings.selection==="sd")settings.roomSeed=randomBytes(4).readUInt32LE();
       if(mode==="solo"&&url.searchParams.get("side")==="1")settings.playerTeams=[1,0];
       rooms.set(name, {
-        match: new DotaMatch(grid, data, mode,settings),
+        match: DotaMatch.open(grid, data, mode,settings),
         peers: new Set(),
         lobby:new Set(),
         seats: Array.from({ length: mode === "solo" ? 1 : 2 }, () => ({

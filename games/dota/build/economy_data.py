@@ -362,8 +362,23 @@ class EconomyData:
                 values.append(values[-1] * experience['previousMultiplier'] + rank * experience['levelMultiplier'] + experience['add'])
             if unit['experience'] != values[level - 1]:
                 raise ValueError('Native neutral experience formula differs for ' + ident)
-        roshan['leashPolicy'] = 'firstOutsideThenAlternatingOutsideChecksWithoutInsideReset'
-        del roshan['outsideChecksBeforeReturn']
+        check, start, attacked = (self.combat.function(name) for name in ['B4O', 'B5O', 'AD2'])
+        if 'call SaveBoolean(LY,(S5I),(91),(true))' not in start or 'if(LoadBoolean(LY,(S5I),(91)))==true then\ncall SaveBoolean(LY,(S5I),(91),(false))\nelse\ncall SetUnitX(u,GetRectCenterX(P4))\ncall SetUnitY(u,GetRectCenterY(P4))' not in check:
+            raise ValueError('Roshan return flag or pit changed')
+        if 'IsUnitInRegion(R60,GetAttacker())==false' not in attacked or 'call KillUnit(GetAttacker())' not in attacked:
+            raise ValueError('Roshan attack region changed')
+        error = rawcode(re.search(r'PZI\(GetOwningPlayer\(GetAttacker\(\)\),GetObjectName\((\d+)\)\)', attacked)[1])
+        style = re.search(r'DisplayTimedTextToPlayer\(PVI,([-\d.]+),([-\d.]+),([\d.]+),"\|c([0-9a-fA-F]+)"', self.combat.function('PZI'))
+        roshan['attackError'] = {'text': clean(self.combat.strings[error]['Name']), 'sound': 'supportError', 'durationMs': integer(style[3], 1000), 'position': [integer(value, 100) for value in style.group(1, 2)], 'color': list(bytes.fromhex(style[4]))}
+        roshan['sourceFunctions'].extend(['AD2', 'PZI'])
+        roshan['leashPolicy'] = 'secondOutsideThenAlternatingOutsideChecksWithoutInsideReset'
+        roshan['acquireRange'] = integer(re.search(r'SetUnitAcquireRange\(N0,([\d.]+)\)', self.main)[1])
+        roshan['leashCheckMs'] = integer(re.search(r'TriggerRegisterTimerEvent\(t,([\d.]+),true\)', start)[1], 1000)
+        roshan['leashRegions'] = [self.rects[name] for name in re.findall(r'RegionAddRect\(r,(\w+)\)', check)]
+        roshan['attackRegions'] = [self.rects[name] for name in re.findall(r'RegionAddRect\(R60,(\w+)\)', self.main)]
+        roshan['guardDistance'] = integer(self.combat.misc['GuardDistance'])
+        roshan['maxGuardDistance'] = integer(self.combat.misc['MaxGuardDistance'])
+        roshan['guardReturnMs'] = integer(self.combat.misc['GuardReturnTime'], 1000)
         purchase_ability = self.combat.tables['AbilityData']['Aneu']
         purchase_range = integer(purchase_ability['DataA1'])
         if purchase_range != integer(purchase_ability['Rng1']):

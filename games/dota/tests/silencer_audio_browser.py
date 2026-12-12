@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -63,6 +64,7 @@ finally:
     if host and host.poll() is None:
         host.terminate()
         host.wait(timeout=10)
+    shutil.rmtree(out / 'profile', ignore_errors=True)
     (out / ('camera.json' if '--camera-only' in sys.argv else 'result.json')).write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
 print(json.dumps(report, ensure_ascii=False))
 raise SystemExit(0 if report['passed'] else 1)

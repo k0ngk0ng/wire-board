@@ -27,6 +27,19 @@ const start=async()=>{
   const loopKey="native-group-loop",loopSource="data:audio/wav;base64,"+data.clips[data.combat.sounds.crystalMaidenField[0]].base64;check(await port.loop(loopKey,[loopSource],{volume:1,pitchMilli:1200,group:"SOUND_VOLUMEGROUP_SPELLS"}),"Native grouped file loop did not start");const loop=document.querySelector('audio[data-platform-loop="'+loopKey+'"]');check(loop&&Math.round(loop.playbackRate*1000)===1200,"Native file loop lost1200 pitch");await delay(120);const loopTime=loop.currentTime;check(port.volumeGroup("SOUND_VOLUMEGROUP_SPELLS",0),"Loop group mute rejected");await delay(180);check(Math.round(loop.volume*10000)===0&&Math.round((loop.currentTime-loopTime)*1000)>=100,"Group mute stopped native file loop instead of changing gain");check(port.volumeGroup("SOUND_VOLUMEGROUP_SPELLS",10000),"Loop group reset rejected");check(Math.round(loop.volume*10000)===10000&&Math.round(loop.playbackRate*1000)===1200,"Loop reset changed source phase or pitch");port.stopLoop(loopKey);probe.cases.push("native-file-loop-group-gain-preserves-media-time-and1200-pitch-without-reload");
   check(!await port.transient("too-slow",[loopSource],{playbackID:"too-slow:1",pitchMilli:250}),"Pitch slowdown exceeded the platform five-second transient bound");for(const value of [-1,10001,0.5,NaN,Number.MAX_SAFE_INTEGER+1])check(port.volumeGroup("SOUND_VOLUMEGROUP_SPELLS",value)===false,"Invalid group gain entered platform state");check(port.volumeGroup("bad group",0)===false,"Invalid group key entered platform state");for(const pitchMilli of [0,249,4001,1200.5,NaN])check(!await port.transient("bad-pitch",[loopSource],{playbackID:"bad:"+pitchMilli,pitchMilli}),"Invalid pitch entered platform state");
   const decodeCount=probe.decodes;phase("platform-muted");audio.setEnabled(false);resetNativeVolumeGroups(match);match.frame+=20;sound.sync(match,0,world);await delay(180);check(native().voices.length===0,"Platform mute left live native voice");audio.setEnabled(true);sound.sync(match,0,world);await delay(180);check(probe.nodes.length===nodeCount,"Group reset resurrected voice stopped by platform mute");check(probe.decodes===decodeCount,"Mute reset reloaded or decoded an old voice");probe.cases.push("platform-mute-priority-clears-native-voices-and-group-reset-unmute-do-not-replay-history");
-  probe.summary={nodes:probe.nodes.length,decodes:probe.decodes,mediaPlays:probe.mediaPlays,listener:listenerMessage.value.listener,requests:probe.requests.map(value=>({type:value.type,pitchMilli:value.value?.pitchMilli,group:value.value?.group,spatial:value.value?.spatial}))};probe.passed=true;
+  const opening=data.combat.source.sounds.openingHorn;
+  const sample="data:audio/wav;base64,"+data.clips[data.combat.sounds.openingHorn[0]].base64;
+  phase("opening-horn");
+  check(await sound.event({kind:"skillSound",key:"openingHorn",global:true,volume:opening.volume},match,0,world),"Opening horn could not start");
+  const horn=[...document.querySelectorAll("audio[data-platform-audio]")].find(node=>node.src===sample);
+  check(horn&&Math.round(horn.duration*1000)===opening.durationMs&&!horn.paused,"Missing original horn media");
+  await delay(5300);
+  const hornMs=Math.round(horn.currentTime*1000);
+  check(hornMs>5000&&!horn.paused&&Math.round(horn.volume*1000)>0,"Long original horn stopped at short voice limit");
+  const hornVolume=Math.round(horn.volume*1000);
+  audio.setEnabled(false);await delay(50);
+  check(horn.paused,"Platform mute did not stop the horn");
+  probe.cases.push("original-global-opening-horn-advances-past-five-seconds-and-stops-on-mute");
+  probe.summary={hornMs,hornVolume,nodes:probe.nodes.length,decodes:probe.decodes,mediaPlays:probe.mediaPlays,listener:listenerMessage.value.listener,requests:probe.requests.map(value=>({type:value.type,pitchMilli:value.value?.pitchMilli,group:value.value?.group,spatial:value.value?.spatial}))};probe.passed=true;
  }catch(error){probe.errors.push(String(error.stack??error));probe.passed=false;}finally{probe.done=true;}
 };document.getElementById("begin").onclick=()=>{if(!probe.started){probe.started=true;void start();}};probe.ready=true;

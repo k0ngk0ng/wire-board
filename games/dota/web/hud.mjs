@@ -183,6 +183,8 @@ export class DotaHUD {
     const circle=object?.seller&&actor>=0&&hero?.playerColor===object.seller.seat;
     const offers=circle?[buybackOffer(match,hero),fortifyOffer(match,actor)]:[];
     const draft=match.options?.selection==="sd"&&!hero&&actor>=0&&match.phase==="picking";
+    const stockFrame=Math.min(match.frame,controls.confirmedFrame?.()??match.frame);
+    const stocking=Boolean(!hero&&object?.isTavern&&match.draft?.opening?.stockAt>stockFrame);
     this.root.querySelector(".dota-health").textContent = unit
       ? Math.ceil(unit.hp / 100) + " / " + Math.ceil(unit.maxHp / 100)
       : "";
@@ -219,7 +221,7 @@ export class DotaHUD {
       controls.intent()?.type,
       object?.id,
       object?.displayName,
-      actor,draft,offers.map(offer=>[offer.available,offer.visible,offer.cooldownUntil,offer.cost,offer.reason]),
+      actor,draft,stocking,offers.map(offer=>[offer.available,offer.visible,offer.cooldownUntil,offer.cost,offer.reason]),
       unit?.id,
       own,
       menu,
@@ -284,11 +286,12 @@ export class DotaHUD {
         const d = match.data.heroes[key];
         if (
           d?.tavern === object.type &&
-          (match.options?setupModes.allowPick(match,actor,index):!match.players.some((p) => p?.key === key))
+          (match.options?setupModes.offered(match,actor,index):!match.players.some((p) => p?.key === key))
         )
-          add(d.properName, d.icon, "pick-" + key, ...d.button, () =>
-            controls.send("pick", { arg: index }),
-          );
+          add(d.properName,d.icon,"pick-"+key,...d.button,()=>controls.send("pick",{arg:index}),{
+            disabled:stocking,
+            cooldown:match.draft?.opening?{kind:"stock",slot:d.button[0]+4*d.button[1],active:stocking}:undefined,
+          });
       }
       if (!entries.length) lines("请查看其他酒馆的英雄");
     } else if (object?.shop) {

@@ -99,7 +99,7 @@ def assert_geometry(value):
 def select_sniper():
     tavern = ev('window.dota.inspect().taverns.find(value=>value.type==="n01N").screen')
     click(tavern)
-    wait('!!document.querySelector("[data-command=pick-sniper]")')
+    wait('!!document.querySelector("[data-command=pick-sniper]:enabled")')
     click(point('[data-command=pick-sniper]'))
     wait('window.dota.inspect().match?.hero?.key==="sniper"&&window.dota.inspect().match.phase==="playing"')
     browser('press', 'Home')

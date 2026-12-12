@@ -96,6 +96,7 @@ export class OperationStream {
     this.messages.push({ type: op.type, bytes: bytes.byteLength });
     if (this.messages.length > 100) this.messages.shift();
     if (op.type === "clock") {
+      this.waiting=false;
       this.anchor = { frame: op.frame, time: performance.now() };
       const local = this.hashes.get(op.frame);
       if (local !== undefined && local !== op.sequence) this.recover();
@@ -271,6 +272,7 @@ export class OperationStream {
     const unit = this.state?.hero(Math.max(0, this.actor));
     return {
       frame: this.state?.frame ?? 0,
+      confirmedFrame: this.anchor?.frame ?? 0,
       controller: this.actor >= 0,
       actor: this.actor,
       position: unit ? [unit.x / 256, unit.y / 256] : null,

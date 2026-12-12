@@ -274,7 +274,7 @@ function updateAxes(match,hero,entry){
 function castTrance(match,hero,rank){
  const current=state(hero),definition=skill(match,3),until=match.frame+ticks(definition.durationUs/1000);
  for(const ally of match.players){
-  if(ally.team!==hero.team||illusion(ally)||!sameRange({x:0,y:0},ally,definition.radius)||!allowed(match,ally,definition))continue;
+  if(!ally||ally.team!==hero.team||illusion(ally)||!sameRange({x:0,y:0},ally,definition.radius)||!allowed(match,ally,definition))continue;
   ability(ally,definition.book,true,rank.rank);
   ability(ally,definition.art,true);
   ability(ally,rank.aura,true);

@@ -149,8 +149,8 @@ func TestRoomOptionsEngineLock(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if selection == "ap" && first.Data.Phase != "picking" {
-					t.Fatal("AP must preserve manual picking")
+				if first.Data.Phase != "picking" {
+					t.Fatal("All modes begin before the first hero is assigned", selection)
 				}
 				initialView, err := m.StreamView(match, 0, "")
 				if err != nil {
@@ -166,6 +166,11 @@ func TestRoomOptionsEngineLock(t *testing.T) {
 						t.Fatalf("invalid in-game mode change %s", cmd)
 					}
 				}
+				baseFrame := 0
+				if selection == "ap" || selection == "normal" {
+					baseFrame = tavernUnlockFrame
+					match = advanceOpening(t, m, &ctx, match, baseFrame)
+				}
 				if selection == "ap" {
 					op, err := json.Marshal(map[string]any{"type": "operation", "epoch": first.Epoch, "sequence": 1, "command": "pick", "arg": 0, "selection": "ar", "easy": !easy})
 					if err != nil {
@@ -176,11 +181,7 @@ func TestRoomOptionsEngineLock(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				ctx.Now = now.Add(150 * time.Millisecond)
-				match, err = m.OnTimer(ctx, match)
-				if err != nil {
-					t.Fatal(err)
-				}
+				match = advanceOpening(t, m, &ctx, match, baseFrame+3)
 				checkOptionsSnapshot(t, match, selection, easy, teams)
 				if selection != "ar" {
 					ctx.Automated = []bool{true, true, true}
@@ -211,11 +212,11 @@ func TestRoomOptionsEngineLock(t *testing.T) {
 						t.Fatal("Match options leaked into an operation delta")
 					}
 				}
-				ctx.Now = now.Add(300 * time.Millisecond)
-				match, err = m.OnTimer(ctx, match)
-				if err != nil {
-					t.Fatal(err)
+				finalFrame := baseFrame + 6
+				if selection == "ar" {
+					finalFrame = 60
 				}
+				match = advanceOpening(t, m, &ctx, match, finalFrame)
 				checkOptionsSnapshot(t, match, selection, easy, teams)
 				ctx.Now = now.Add(60 * time.Second)
 				match, err = m.Restore(ctx, match)
@@ -237,7 +238,7 @@ func TestRoomOptionsEngineLock(t *testing.T) {
 					}
 				}
 				final, err := decode(match)
-				if err != nil || final.Epoch != first.Epoch || final.Data.Frame != 6 || final.Data.Phase != "playing" {
+				if err != nil || final.Epoch != first.Epoch || final.Data.Frame != finalFrame || final.Data.Phase != "playing" {
 					t.Fatal("restore changed epoch or frame", err)
 				}
 				cases = append(cases, map[string]any{"selection": selection, "easy": easy, "teams": teams, "phase": final.Data.Phase, "frame": final.Data.Frame, "checksum": final.Data.Checksum, "players": final.Data.Players, "pickBytes": 12 * len(final.Operations)})

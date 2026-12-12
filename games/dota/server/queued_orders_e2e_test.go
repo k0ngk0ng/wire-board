@@ -93,6 +93,8 @@ func TestPlatformQueuedOrders(t *testing.T) {
 		t.Fatal("platform hero missing")
 		return unitProjection{}
 	}
+	match = advanceOpening(t, module, &ctx, match, tavernUnlockFrame)
+	start = ctx.Now
 	action(0, "pick", 1, map[string]any{"arg": 0})
 	action(1, "pick", 1, map[string]any{"arg": 1})
 	advance(100)

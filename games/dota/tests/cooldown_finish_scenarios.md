@@ -1,0 +1,8 @@
+# Cooldown completion regression checks
+
+Run `python3 -B games/dota/tests/cooldown_finish_browser.py`. The controlled browser advances actual compact commands and paints the production HUD at selected frames, then samples the rendered overlay through the old one-second completion interval. Keep traces and PNGs under .local/dota/validation/cooldown-finish/. The existing cooldown_browser.py test exercises trusted desktop and touch input through WebSocket.
+
+- A native Stand mask must appear on the original icon during cooldown, have distinct checksums at quarter intervals, diminish near completion, and not restart or show Star4 on its final frame. At the exact deadline the first render must be idle and transparent. There must be no extra GPU draws, alpha pixels, death sequence, flash or fade afterward, even on another render at the same simulation time.
+- Exercise a hero ability, two slots sharing an item cooldown and the original charge counts, a Visage familiar's Stone Form, both Circle of Power commands, and the complete original tavern stock row. Other still-active slots must keep their masks when one finishes. Use the original icon pixels and disabled state where applicable.
+- Capture interruption during cast windup, refresh while a mask is visible, immediate use after readiness, and a dropped or skipped frame at the deadline. Never restart an old animation next to a newly cast one. Distinguish a real recast from a stale completion.
+- Restore JSON checkpoints both mid-cooldown and at expiry, including a late first observation. Never replay a completed overlay or alter the match checksum. Ensure all tests cover logical and physical pixels across desktop, scaled phone and tablet layouts. Do not claim a native desktop observation.

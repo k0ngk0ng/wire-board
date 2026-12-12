@@ -1,3 +1,4 @@
+import {activeBattle}from "./opening.mjs";
 import {baseUnit}from "./simulation-units.mjs";
 import {fixed}from "./navigation.mjs";
 import {isPaused,isHexed}from "./status.mjs";
@@ -22,7 +23,7 @@ export function spawnSummoned(match,owner,definition,xy,options={}){
 }
 
 export function commandOwnedUnit(match,op){
- const unit=controlledUnit(match,op.actor,op.unit);if(!unit||match.phase!=="playing"||isPaused(match,unit))return false;
+ const unit=controlledUnit(match,op.actor,op.unit);if(!unit||!activeBattle(match)||isPaused(match,unit))return false;
  if(op.type==="unitMove"&&(!Number.isSafeInteger(op.x)||!Number.isSafeInteger(op.y)||op.x< -8192||op.x>8191||op.y< -8192||op.y>8191||match.stats(unit).speed<=0))return false;
  if(op.type==="unitAttack"&&(isHexed(match,unit)||!match.canAttack(unit,match.units.get(op.target),true)||!match.visibleTo(unit.team,match.units.get(op.target))))return false;
  const taunt=match.tauntTarget(unit,{...op,type:op.type==="unitAttack"?"attack":"move"});if(taunt&&(op.type!=="unitAttack"||op.target!==taunt.id))return false;

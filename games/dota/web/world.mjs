@@ -5,6 +5,7 @@ import { DotaTerrain } from "./terrain.mjs";
 import { resourcePath } from "./assets.mjs";
 import {isLocustUnit}from "../shared/spell-protection.mjs";
 import {BuildingSplats}from "./building-splats.mjs";
+import {cameraBounds,boundedCamera}from "./camera-bounds.mjs";
 
 const circleRadiiSquared=new WeakMap();
 
@@ -90,6 +91,7 @@ export class DotaWorld {
       this.sceneData.ramps,
     );
     this.terrain.buildWater(this.sceneData.water);
+    this.cameraBounds=cameraBounds(this.terrain);
     this.scene.add(this.terrain.group);
     for (const unit of this.sceneData.units) {
       const instance = this.models.createStatic(
@@ -98,7 +100,7 @@ export class DotaWorld {
         {},
         unit.vertexColor,
         unit.animationProperties,
-        Boolean(unit.nativeRootAbility||unit.type==="ncop"),
+        Boolean(unit.nativeRootAbility||["ncop","utod","usep"].includes(unit.type)),
       );
       if (!instance) continue;
       instance.position.set(unit.x, unit.y, this.height(unit.x, unit.y));
@@ -172,13 +174,11 @@ export class DotaWorld {
 
   destroyLayout(){this.frameObserver?.disconnect();}
 
-  updateCamera() {
-    this.cameraTarget = this.cameraTarget.map((value) =>
-      THREE.MathUtils.clamp(value, -8000, 8000),
-    );
-    const [x, y] = this.cameraTarget;
-    const z = this.height(x, y);
-    const angle = (56 * Math.PI) / 180;
+  updateCamera(point=this.cameraTarget) {
+    const {x,y,z,angle}=boundedCamera(this.terrain,this.cameraBounds,point,this.distance,this.camera);
+    if(point!==this.cameraTarget&&x===this.cameraTarget[0]&&y===this.cameraTarget[1])return;
+    this.cameraTarget=[x,y];
+    this.cameraAngle=angle;
     this.camera.position.set(
       x,
       y - Math.cos(angle) * this.distance,
@@ -227,18 +227,11 @@ export class DotaWorld {
     const scale =
       (2 * this.distance * Math.tan((this.camera.fov * Math.PI) / 360)) /
       (this.frameHeight??1200);
-    this.cameraTarget[0] = Math.max(
-      -8000,
-      Math.min(8000, this.cameraTarget[0] - dx * scale),
-    );
-    this.cameraTarget[1] = Math.max(
-      -8000,
-      Math.min(
-        8000,
-        this.cameraTarget[1] + (dy * scale) / Math.sin((56 * Math.PI) / 180),
-      ),
-    );
-    this.updateCamera();
+    this.panByWorld(-dx*scale,dy*scale/Math.sin(this.cameraAngle));
+  }
+
+  panByWorld(dx,dy){
+    this.updateCamera([this.cameraTarget[0]+dx,this.cameraTarget[1]+dy]);
   }
 
   zoomAt(x, y, factor) {
@@ -408,7 +401,7 @@ export class DotaWorld {
       const elapsed = Math.max(0, Math.min(50, now - previous));
       previous = now;
       const started = performance.now();
-      this.beforeFrame?.(elapsed);
+      this.beforeFrame?.(Math.max(0,now-previousFrame));
       this.models.updateStatic(
         this.camera,
         this.cameraRevision,

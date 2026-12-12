@@ -267,6 +267,7 @@ func TestPlatformSocketContinuity(t *testing.T) {
 			t.Error(err)
 		}
 	}()
+	report["tavernOpeningFrame"] = awaitTavernStock(t, a, 0)
 	fast := openPlatformSocket(t, a, roomID, 0)
 	report["fast"] = fast
 	fast.send(t, 1, "pick")

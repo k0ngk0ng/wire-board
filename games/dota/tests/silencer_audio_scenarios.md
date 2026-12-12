@@ -2,6 +2,7 @@
 
 Rules/audio.md and the platform GameAudioPort contract are read before implementation. The original NJ3 mutes UnitSounds, Combat, Spells and Music, then each independent rank-plus-two-second timer calls VolumeGroupReset. The original Venomancer Gale event declares pitchMilli1200. No static source extraction, mocked port call or silently skipped sound establishes native playback acceptance.
 
+- The 12.121-second opening horn would be discarded by the five-second transient limit. Verify the prepared original WAV can start, advance beyond five seconds at the scripted volume, and stop on mute.
 - Audio state exists only in the96-event presentation ring, so late join, reconnect, event cursor recovery or checkpoint restoration loses a currently muted group or incorrectly replays old sound.
 - A later overlapping cast extends all resets or the earlier original reset is ignored. Same-frame operations lose deterministic order; a reset changes only four groups when the original resets every volume group.
 - A client changes rule state while querying volume groups, or a visibility, actor, camera or faction filter suppresses the global operation.

@@ -1,3 +1,4 @@
+import {activeBattle}from "./opening.mjs";
 import {ticks,worldPoint}from "./simulation-units.mjs";
 
 function owner(match,hero){
@@ -31,7 +32,7 @@ function restriction(match,hero,definition,remaining,cost){
 export function buybackOffer(match,hero){
  const definition=match.data.rules?.buyback;
  const hidden={visible:false,available:false,reason:"unavailable"};
- if(!definition||match.phase!=="playing"||!owner(match,hero)||!Number.isSafeInteger(hero.level)||hero.level<1||hero.level>match.data.rules.maxHeroLevel)return hidden;
+ if(!definition||!activeBattle(match)||!owner(match,hero)||!Number.isSafeInteger(hero.level)||hero.level<1||hero.level>match.data.rules.maxHeroLevel)return hidden;
  const seat=(hero.team===0?1:7)+match.playerTeams.slice(0,hero.actor).filter(team=>team===hero.team).length;
  const seller=definition.sellers.find(entry=>entry.team===hero.team&&entry.seat===seat);
  if(!seller||hero.playerColor!==seat)return hidden;
@@ -140,7 +141,7 @@ export function buybackPawn(match,hero){
 
 export function updateBuybacks(match){
  const definition=match.data.rules?.buyback;
- if(!definition||match.phase!=="playing")return;
+ if(!definition||!activeBattle(match))return;
  const elapsed=match.frame-match.started;
  const poll=elapsed%ticks(definition.goldPollMs)===0,reliablePoll=elapsed%ticks(definition.reliablePollMs)===0;
  for(const hero of match.players){

@@ -145,7 +145,7 @@ function buildRing(match,hero,entry){
   if(match.visibleTo(1-hero.team,unit))entry.seen=true;
  }
  for(const target of match.players){
-  if(target.team!==hero.team&&inside(target,entry,definition.trapHalfWidth)&&eligible(match,target,definition)){
+  if(target&&target.team!==hero.team&&inside(target,entry,definition.trapHalfWidth)&&eligible(match,target,definition)){
    target.x=entry.x;
    target.y=entry.y;
   }
@@ -237,7 +237,7 @@ function updateShock(match,hero,entry){
 
 function flash(match,hero,entry){
  if(entry.atUs>now(match))return true;
- const definition=skill(match,1),source=match.players.find(unit=>unit.team!==hero.team);
+ const definition=skill(match,1),source=match.players.find(unit=>unit&&unit.team!==hero.team);
  if(source)match.reveal(source,entry,definition.visionRadius,definition.visionMs,{ability:definition.id,fly:false});
  return false;
 }

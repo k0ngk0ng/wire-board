@@ -625,6 +625,7 @@ class StaticModelBatch {
       tint && new THREE.Color(tint[0] / 255, tint[1] / 255, tint[2] / 255);
     this.alpha = (tint?.[3] ?? 255) / 255;
     this.placements = [];
+    this.matrixSources = [];
     this.meshes = [];
     this.count = 0;
     this.revision = -1;
@@ -693,19 +694,27 @@ mat4 nativeSkin(float index) {
 
   selectVisible(frustum, revision) {
     let count = 0;
+    let changed = false;
     for (const placement of this.placements) {
       if (
         !placement.visible ||
         !frustum.intersectsSphere(placement.nativeSphere)
       )
         continue;
-      for (const entry of this.meshes)
-        entry.mesh.setMatrixAt(count, placement.matrixWorld);
+      if (this.matrixSources[count] !== placement) {
+        this.matrixSources[count] = placement;
+        changed = true;
+        for (const entry of this.meshes)
+          entry.mesh.setMatrixAt(count, placement.matrixWorld);
+      }
       count++;
     }
-    for (const entry of this.meshes) {
-      entry.mesh.count = count;
-      entry.mesh.instanceMatrix.needsUpdate = true;
+    if (changed || count !== this.count || this.revision === -1) {
+      for (const {mesh} of this.meshes) {
+        mesh.count = count;
+        if (!count) mesh.visible = false;
+        if (changed) mesh.instanceMatrix.needsUpdate = true;
+      }
     }
     this.count = count;
     this.revision = revision;

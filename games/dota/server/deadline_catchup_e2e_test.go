@@ -135,7 +135,10 @@ func TestDeadlineCatchupPublicModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	base = advanceOpening(t, module, &context, base, tavernUnlockFrame)
+	opened := context.Now
 	initial := deadlineRead(t, module, base)
+	report["openingFrame"] = initial.Frame
 	applyInput := func(current *testing.T, match gameapi.Match, now time.Time, actor int, command string, fields map[string]any) gameapi.Match {
 		current.Helper()
 		checkpoint := deadlineRead(current, module, match)
@@ -156,7 +159,7 @@ func TestDeadlineCatchupPublicModule(t *testing.T) {
 		return next
 	}
 	for actor := 0; actor < 2; actor++ {
-		base = applyInput(t, base, start, actor, "pick", map[string]any{"arg": actor})
+		base = applyInput(t, base, opened, actor, "pick", map[string]any{"arg": actor})
 	}
 	deadlineWrite(t, output, "initial-checkpoint.json", base)
 	reference := deadlineJSON(t, base)
@@ -164,15 +167,15 @@ func TestDeadlineCatchupPublicModule(t *testing.T) {
 	trace := []map[string]any{}
 	for frame := 1; frame <= 120; frame++ {
 		ctx := context
-		ctx.Actor, ctx.Now = -1, start.Add(time.Duration(frame)*50*time.Millisecond)
+		ctx.Actor, ctx.Now = -1, opened.Add(time.Duration(frame)*50*time.Millisecond)
 		reference, err = module.OnTimer(ctx, reference)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if deadlineRead(t, module, reference).Frame != frame {
+		if deadlineRead(t, module, reference).Frame != initial.Frame+frame {
 			t.Fatal("one-frame reference did not execute exactly one frame", frame)
 		}
-		trace = append(trace, map[string]any{"frame": frame, "checksum": deadlineChecksum(t, module, reference)})
+		trace = append(trace, map[string]any{"frame": initial.Frame + frame, "checksum": deadlineChecksum(t, module, reference)})
 		if frame >= 119 {
 			forks[frame] = deadlineJSON(t, reference)
 		}
@@ -186,7 +189,7 @@ func TestDeadlineCatchupPublicModule(t *testing.T) {
 			defer func() { entry["passed"] = !t.Failed() }()
 			match := deadlineJSON(t, base)
 			ctx := context
-			ctx.Actor, ctx.Now = -1, start.Add(time.Duration(debt)*50*time.Millisecond)
+			ctx.Actor, ctx.Now = -1, opened.Add(time.Duration(debt)*50*time.Millisecond)
 			before := deadlineRead(t, module, match)
 			deadlineWrite(t, output, fmt.Sprintf("before-%d.json", debt), match)
 			match, err = module.OnTimer(ctx, match)
@@ -297,7 +300,7 @@ func TestDeadlineCatchupPublicModule(t *testing.T) {
 					match.SystemDeadline = 0
 				}
 				ctx := context
-				ctx.Actor, ctx.Now = -1, start.Add(time.Duration(milliseconds)*time.Millisecond)
+				ctx.Actor, ctx.Now = -1, opened.Add(time.Duration(milliseconds)*time.Millisecond)
 				next, e := module.OnTimer(ctx, match)
 				if e != nil || !reflect.DeepEqual(next, match) {
 					t.Fatal("no-debt callback changed frame/deadline", milliseconds, zero, e)
@@ -307,7 +310,7 @@ func TestDeadlineCatchupPublicModule(t *testing.T) {
 		report["noDebtZeroDeadline"] = true
 	})
 	t.Run("public-restore-pending-json", func(t *testing.T) {
-		match := applyInput(t, deadlineJSON(t, forks[120]), start.Add(120*50*time.Millisecond), 0, "learn", map[string]any{"arg": 0})
+		match := applyInput(t, deadlineJSON(t, forks[120]), opened.Add(120*50*time.Millisecond), 0, "learn", map[string]any{"arg": 0})
 		ctx := context
 		ctx.Actor, ctx.Now = -1, start.Add(time.Hour)
 		restored, e := module.Restore(ctx, deadlineJSON(t, match))
@@ -318,7 +321,7 @@ func TestDeadlineCatchupPublicModule(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		anchor := ctx.Now.UnixMilli() - 120*50
+		anchor := ctx.Now.UnixMilli() - int64(initial.Frame+120)*50
 		if deadlineAnchor(t, restored) != anchor || restored.SystemDeadline != ctx.Now.UnixMilli()+50 || deadlineChecksum(t, module, restored) != deadlineChecksum(t, module, match) {
 			t.Fatal("public Restore changed its explicit offline rebase contract")
 		}
@@ -334,7 +337,7 @@ func TestDeadlineCatchupPublicModule(t *testing.T) {
 			}
 		}
 		checkpoint := deadlineRead(t, module, restored)
-		if checkpoint.Frame != 122 || len(checkpoint.State.Pending) != 0 || checkpoint.State.Sequences[0] != 2 {
+		if checkpoint.Frame != initial.Frame+122 || len(checkpoint.State.Pending) != 0 || checkpoint.State.Sequences[0] != 2 {
 			t.Fatal("restored pending operation was lost or repeated")
 		}
 		report["publicRestore"] = map[string]any{"frame": checkpoint.Frame, "checksum": deadlineChecksum(t, module, restored), "started": anchor}
@@ -370,7 +373,7 @@ func TestDeadlineCatchupPublicModule(t *testing.T) {
 		}
 		match.SystemDeadline = 0
 		ctx := context
-		ctx.Actor, ctx.Now = -1, start.Add(241*50*time.Millisecond)
+		ctx.Actor, ctx.Now = -1, opened.Add(241*50*time.Millisecond)
 		next, e := module.OnTimer(ctx, match)
 		if e != nil || next.SystemDeadline != 0 || next.Result == nil || !reflect.DeepEqual(next.Result.Winners, []int{0}) || deadlineAnchor(t, next) != start.UnixMilli() {
 			t.Fatal("ended fixture rearmed its timer or lost platform winners", e)

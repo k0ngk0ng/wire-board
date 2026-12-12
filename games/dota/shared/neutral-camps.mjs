@@ -39,6 +39,12 @@ export class NeutralCamps {
     };
   }
 
+  scheduleCamps(delayMs) {
+    if(!validTime(delayMs)||this.state.nowMs!==-1)throw Error("Invalid camp start time");
+    this.state.campOriginMs=delayMs;
+    this.state.nextCampMs=delayMs+this.camps.firstSpawnMs;
+  }
+
   random(minimum, maximum) {
     let value;
     if (this.randomSource) value = this.randomSource(minimum, maximum);
@@ -107,7 +113,7 @@ export class NeutralCamps {
     state.respawnAtMs = null;
     state.aegisExpireAtMs = null;
     state.nextCheckMs = atMs + this.data.roshan.leashCheckMs;
-    state.leashFlag = false;
+    state.leashFlag = true;
     const unit = this.unit(this.data.roshan.unit.id, this.data.roshan.spawn, "roshan", "roshan", atMs);
     Object.assign(unit, this.roshanStats(atMs));
     unit.hp = unit.maxHp;
@@ -205,7 +211,8 @@ export class NeutralCamps {
       if (next === roshan.nextCheckMs) events.push(...this.checkRoshan(next, entities));
       if (next === this.state.nextCampMs) {
         events.push(...this.spawnCamps(next, entities));
-        this.state.nextCampMs = next === this.camps.firstSpawnMs ? this.camps.periodMs : next + this.camps.periodMs;
+        const origin=this.state.campOriginMs??0;
+        this.state.nextCampMs = next === origin+this.camps.firstSpawnMs ? origin+this.camps.periodMs : next + this.camps.periodMs;
       }
     }
     this.state.nowMs = nowMs;
@@ -267,6 +274,7 @@ export class NeutralCamps {
     if (!snapshot || snapshot.version !== 1 || !Number.isSafeInteger(snapshot.nowMs) || snapshot.nowMs < -1 || !validTime(snapshot.seed) || snapshot.seed > 4294967295 || !validTime(snapshot.sequence) || !validTime(snapshot.nextCampMs) || !validTime(snapshot.nextGrowthMs) || !validTime(snapshot.mapElapsedAtZeroMs) || !Array.isArray(snapshot.units) || !snapshot.previousGroups || typeof snapshot.previousGroups !== "object" || Array.isArray(snapshot.previousGroups) || !snapshot.roshan) {
       throw new Error("invalid neutral snapshot");
     }
+    if(snapshot.campOriginMs!==undefined&&!validTime(snapshot.campOriginMs))throw Error("invalid camp start checkpoint");
     const tokens = new Set();
     const ids = new Set();
     for (const unit of snapshot.units) {

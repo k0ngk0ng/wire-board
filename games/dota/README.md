@@ -2,7 +2,7 @@
 
 当前试玩已注册经典 DotA 6.83d 的 112 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。特殊技能联动与完整装备效果仍在验证，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
-局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-45` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-45/`。上版正常时钟整局的记录保存在 `.local/dota/validation/roster-112-44/live-soak.json`。
+局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-48` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-48/`。较早版本正常时钟整局的记录保存在 `.local/dota/validation/roster-112-44/live-soak.json`。
 
 ## 试玩
 
@@ -20,16 +20,20 @@
 | 施法 | 点已学的技能或按技能快捷键，再选择单位或地面。战吼和神之力量直接生效 | 点技能图标，再点目标 |
 | 购物 | 在商人附近选中商人，点命令栏中的商品。选中商人时点击背包物品可出售 | 相同 |
 | 买活和防御符文 | 选中泉水附近自己的能量环，阵亡后按 R 买活，按 F 使用全队共享的防御符文 | 点能量环，再点对应图标 |
-| 镜头 | 边缘移屏或方向键，滚轮缩放。F1、英雄头像或中下方头像定位单位，小地图可连续定位或下令 | 单指拖动、双指缩放，轻点小地图定位，点英雄头像返回 |
+| 镜头 | 全屏时鼠标靠近屏幕边缘连续移屏，移开即停。也可使用方向键，滚轮缩放。F1、英雄头像或中下方头像定位单位，小地图可连续定位或下令 | 单指拖动、双指缩放，轻点小地图定位，点英雄头像返回 |
 | 新一局 | 一方遗迹被摧毁后，独立试玩点「再来一局」沿用本局设置。平台可返回等待房间 | 相同 |
 
-兵线每 30 秒刷新，第七波及其倍数加入攻城车。先拆同路外塔和高地塔，再拆敌方两座基地塔，即可攻击遗迹。摧毁兵营会加强对应兵线。阵亡的英雄按等级在泉水复活。
+开局看右上角分、秒倒计时。AP 和阵营选择的酒馆在第 15 秒解锁，SD 可直接三选一，AR 按原席位每半秒处理一个位置。每方平分 4375 金，AP 和 SD 手选扣 250 金，阵营选择手选净扣 75 金，AR 不扣。AP 倒计时剩 74 秒至 1 秒时，每秒对尚未选人的玩家扣 1 金。
 
-河道开局放置两枚赏金神符，此后每两分钟刷新一枚赏金和一枚其他神符。魔瓶可以装符，信使可独立选中并交接物品。英雄主动装备使用原物品图标和冷却遮罩。装备和神符行为见 `tests/*_items_scenarios.md`。
+英雄入场即可行动。第一波兵在 AP 第 151 秒、阵营选择第 106 秒、AR 第 91 秒、SD 第 121 秒从双方高地同时出发。每路 3 个近战、1 个远程，之后每 30 秒刷新，第七波及其倍数加入攻城车。先拆同路外塔和高地塔，再拆敌方两座基地塔，即可攻击遗迹。摧毁兵营会加强对应兵线。阵亡的英雄按等级在泉水复活。
+
+首波出兵时河道放置两枚赏金神符，此后每两分钟刷新一枚赏金和一枚其他神符。魔瓶可以装符，信使可独立选中并交接物品。技能、物品、召唤物、能量环和酒馆的冷却遮罩逐步转开，恢复时直接消失。装备和神符行为见 `tests/*_items_scenarios.md`。
+
+肉山出生和重生后主动寻找 150 范围内的目标。请进巢穴附近攻击，站在原图限定的攻击区外会停止普通攻击。肉山追到 600 的守卫距离附近会掉头回巢，地图另有独立的越界检查。
 
 ## 资源包与部署
 
-这版独立试玩在选边前只读取入口、脚本、样式和加载图。入场冷启动实测下载 88 个资源包，共 151,155,452 字节。与上一版试玩相比，84 个包沿用原地址，另 4 个包共 1,873,410 字节。脚本、样式、入口 HTML、加载图和清单单独计量。刷新时复用 IndexedDB 中已校验的资源。
+这版独立试玩在选边前只读取入口、脚本、样式和加载图。入场冷启动实测下载 89 个资源包，共 152,137,722 字节。与 47 版试玩相比，88 个包沿用原地址，更新的规则包为 1,642,356 字节。脚本、样式、入口 HTML、加载图和清单单独计量。刷新时复用 IndexedDB 中已校验的资源。
 
 生产构建的 `app/` 只含入口和资源清单，`rules/` 保存服务器裁定用的通行数据与规则数据，`cdn/` 保存带哈希的 JS、CSS、加载图和 gzip 包。CDN 对 `.pack.gz` 按 `application/octet-stream` 原样返回，支持跨源 GET。文件名包含实际压缩正文的摘要，由客户端校验和解压。设置 `DOTA_CDN_BASE_URL` 为实际静态资源前缀后，可从仓库根目录执行以下命令。
 
@@ -56,6 +60,20 @@ node games/dota/build/serve.mjs --host 127.0.0.1 --port 0
 node games/dota/build/lint.mjs
 python3 -B games/dota/tests/loading_screen_e2e.py
 python3 -B games/dota/tests/cover_e2e.py
+python3 -B games/dota/tests/opening_timeline_source_e2e.py
+python3 -B games/dota/tests/opening_gold_source_e2e.py
+python3 -B games/dota/tests/opening_audio_source_e2e.py
+node games/dota/tests/opening_match_e2e.mjs
+node games/dota/tests/opening_lanes_e2e.mjs
+node games/dota/tests/opening_partial_heroes_e2e.mjs
+node games/dota/tests/opening_path_e2e.mjs
+node games/dota/tests/opening_ai_e2e.mjs
+python3 -B games/dota/tests/first_wave_browser.py
+python3 -B games/dota/tests/roshan_leash_source_e2e.py
+node games/dota/tests/roshan_leash_match_e2e.mjs
+python3 -B games/dota/tests/minimap_browser.py
+python3 -B games/dota/tests/edge_pan_browser.py
+python3 -B games/dota/tests/cooldown_finish_browser.py
 node games/dota/tests/pregame_e2e.mjs
 node games/dota/tests/faction_seats_e2e.mjs
 python3 -B games/dota/tests/pregame_browser.py
@@ -75,6 +93,8 @@ python3 -B games/dota/tests/packed_browser.py
 python3 -B games/dota/tests/ramp_walk.py
 python3 -B games/dota/tests/visual_combat.py
 ```
+
+`roster_browser.py` 接受试玩 URL、规则数据路径和英雄代号。使用 `sven --opening --roshan` 可用正常时钟验证选人、重连、走到巢穴、引出肉山、撤退、再次进坑和高地第一波出兵。
 
 `match_browser.py` 在正常时钟下用鼠标和触摸选人、购物、学习和施法，并检查刷新后的资源复用。`match_soak.py` 使用独立回环服务，把测试时钟设为 24 倍。测试玩家只发合法操作，浏览器独立重演兵线、死亡、复活和拆塔，直到显示胜负，再重新开局。结果、操作记录与截图保存在 `.local/dota/validation/match/`。
 

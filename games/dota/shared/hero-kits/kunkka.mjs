@@ -358,7 +358,7 @@ function updateShip(match,hero,entry){
    if(living(wake))wake.skillState.nativeOpacityByte=ship.skillState.nativeOpacityByte;
   }else ship.skillState.nativeOpacityByte=opacity.steady;
   for(const ally of match.players){
-   if(ally.team!==ship.team||entry.served.includes(ally.id)||!within(ally,ship,definition.rumRadius)||!permitted(match,ally,definition))continue;
+   if(!ally||ally.team!==ship.team||entry.served.includes(ally.id)||!within(ally,ship,definition.rumRadius)||!permitted(match,ally,definition))continue;
    entry.served.push(ally.id);
    startRum(match,hero,ally,when);
   }

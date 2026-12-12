@@ -105,7 +105,8 @@ socket.onmessage = async ({ data: packet }) => {
     const report = {
       passed: true,
       winner: sim.winner,
-      gameSeconds: (sim.frame - sim.started) / 20,
+      gameSeconds: (sim.frame - (sim.draft.opening?.waveAt ?? sim.started)) / 20,
+      mapSeconds: (sim.frame - sim.started) / 20,
       frames: sim.frame - firstFrame,
       clocks,
       ops,
@@ -145,6 +146,7 @@ socket.onmessage = async ({ data: packet }) => {
   }
   if (playing && !inFlight) {
     if (!sim.hero(0)) {
+      if (sim.frame < sim.draft.opening.stockAt) return;
       firstFrame = sim.frame;
       send({ type: "pick", arg: 0 });
     } else {

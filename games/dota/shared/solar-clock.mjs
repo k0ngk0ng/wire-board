@@ -7,7 +7,12 @@ function validPhase(value){return validFrame(value)&&value<period;}
 function wrapped(value){return (value%period+period)%period;}
 
 function naturalTime(match,frame){
- return wrapped(dawn+frame%period-(match.started??0)%period);
+ const opening=match.draft?.opening;
+ if(opening&&frame<opening.waveAt){
+  const rule=match.data.rules.setupModes.opening;
+  return wrapped(dawn+Math.floor((frame-match.started)*rule.dayScaleMilli/rule.waveScaleMilli));
+ }
+ return wrapped(dawn+frame%period-(opening?.waveAt??match.started??0)%period);
 }
 
 export function solarTimeAt(match){

@@ -77,10 +77,15 @@ try:
     for group, pool in zip(data['attributes'], data['pools'], strict=True):
         assert all(heroes[ident]['primary'] == group for ident in pool)
     assert data['arStepMs'] == 500
+    assert data['opening']['stockMs'] == 15000
+    assert data['opening']['durationMs'] == {'normal': 91000, 'ar': 91000, 'sd': 121000, 'ap': 151000}
+    assert data['opening']['penaltyBelowMs'] == 75000
+    assert data['opening']['sight'] == 700
+    assert data['opening']['centers'] == [[-6976, 6784], [-6992, 6768]]
     report['cases'].append('three exact source pools including DY0 indirect row and original AR cadence')
-    assert data['gold'] == {'team': 4375, 'price': 250, 'normalRefund': 175, 'apDebitVerified': False}
+    assert data['gold'] == {'team': 4375, 'price': 250, 'normalRefund': 175, 'apDebit': 250}
     assert all(int(combat.tables['UnitBalance'][ident]['goldcost']) == 250 for ident in heroes)
-    report['cases'].append('independent faction budgets, manual rate, J2 credit, unverified AP net')
+    report['cases'].append('independent faction budgets, manual rate, normal credit and AP net')
     easy = data['easy']
     assert (easy['upgrade'], easy['hpDelta'], easy['attackDelta']) == ('R004', -300, -30)
     towers = [unit for unit in current['structures'] if unit['role'] == 'tower']

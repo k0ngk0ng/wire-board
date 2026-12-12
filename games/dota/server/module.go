@@ -261,7 +261,7 @@ func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gamea
 	if in.Queue {
 		arguments["queue"] = true
 	}
-	data, e := executeRules("input", s.Data.State, arguments)
+	data, e := acceptInput(s.Data, arguments)
 	if e != nil {
 		return match, e
 	}
@@ -278,6 +278,39 @@ func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gamea
 	return result, e
 }
 
+func acceptInput(before ruleResult, arguments map[string]any) (ruleResult, error) {
+	switch arguments["command"] {
+	case "learn", "buy", "sell", "move", "attackMove", "patrol", "hold", "stop", "attack", "buyback", "fortify":
+	default:
+		return executeRules("input", before.State, arguments)
+	}
+	var state map[string]json.RawMessage
+	if err := json.Unmarshal(before.State, &state); err != nil {
+		return ruleResult{}, err
+	}
+	queue, err := json.Marshal(map[string]json.RawMessage{
+		"frame": state["frame"], "playerTeams": state["playerTeams"],
+		"sequences": state["sequences"], "pending": state["pending"],
+	})
+	if err != nil {
+		return ruleResult{}, err
+	}
+	result, err := executeRules("enqueue", queue, arguments)
+	if err != nil {
+		return ruleResult{}, err
+	}
+	state["pending"] = result.Pending
+	state["sequences"], err = json.Marshal(result.Sequences)
+	if err != nil {
+		return ruleResult{}, err
+	}
+	before.State, err = json.Marshal(state)
+	before.Operation = result.Operation
+	before.Sequences = result.Sequences
+	before.Events = []json.RawMessage{}
+	return before, err
+}
+
 func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 	s, e := decode(match)
 	if e != nil {
@@ -289,24 +322,11 @@ func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 		return match, nil
 	}
 	count = min(count, 120)
-	for remaining := count; remaining > 0; {
-		steps := remaining
-		if ctx.YieldRequested != nil {
-			steps = 1
-		}
-		data, err := executeRules("advance", s.Data.State, map[string]any{"count": steps})
-		if err != nil {
-			return match, err
-		}
-		if remaining != count {
-			data.Events = append(s.Data.Events, data.Events...)
-		}
-		s.Data = data
-		remaining -= steps
-		if s.Data.Phase == "ended" || remaining > 0 && ctx.YieldRequested != nil && ctx.YieldRequested() {
-			break
-		}
+	data, err := executeInterruptible("advance", s.Data.State, map[string]any{"count": count}, ctx.YieldRequested)
+	if err != nil {
+		return match, err
 	}
+	s.Data = data
 	result, e := envelope(s, match.HasComputerPlayers || slices.Contains(ctx.Automated, true))
 	if result.SystemDeadline != 0 && result.SystemDeadline <= ctx.Now.UnixMilli() {
 		result.SystemDeadline = ctx.Now.UnixMilli() + 50
@@ -319,7 +339,7 @@ func bot(ctx gameapi.Context, match gameapi.Match) (json.RawMessage, error) {
 	if e != nil {
 		return nil, e
 	}
-	data, e := executeRules("bot", s.Data.State, map[string]any{"actor": ctx.Actor, "automated": ctx.Automated})
+	data, e := executeRules("propose", s.Data.State, map[string]any{"actor": ctx.Actor, "automated": ctx.Automated})
 	if e != nil {
 		return nil, e
 	}

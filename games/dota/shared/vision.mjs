@@ -73,6 +73,7 @@ export class DotaVision {
  }
 
  reveal(values,source,radius,flying=false,explored){
+  if(DotaVision.nativeReveal)return DotaVision.nativeReveal(values,explored,this.ground,this.blockers,this.columns,this.rows,this.origin[0],this.origin[1],source.x,source.y,this.height(source.x,source.y),radius,flying);
   const sourceIndex=this.index(source.x,source.y);if(sourceIndex<0||radius<=0)return;
   values[sourceIndex]=1;
   if(explored)explored[sourceIndex]=1;

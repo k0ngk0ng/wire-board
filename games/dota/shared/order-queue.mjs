@@ -1,3 +1,4 @@
+import {activeBattle}from "./opening.mjs";
 import {queuedOperationTypes,ownedAbilityTypes}from "./movement.mjs";
 import {ownedUnitCommands,controlledUnit}from "./summoned-units.mjs";
 import {abilityCommand}from "./ability-commands.mjs";
@@ -47,7 +48,7 @@ export function dispatchOrder(match,operation,execute){
  if(!queuedOperationTypes.has(operation.type))return execute(operation);
  const unit=orderUnit(match,operation);
  if(operation.queue===true){
-  if(!unit||unit.hp<=0||match.phase!=="playing"||!structuralOrder(match,operation)||entries(unit).length>=orderQueueLimit)return false;
+  if(!unit||unit.hp<=0||!activeBattle(match)||!structuralOrder(match,operation)||entries(unit).length>=orderQueueLimit)return false;
   unit.skillState??={};unit.skillState.orderQueue=[...entries(unit),capture(operation)];return true;
  }
  const accepted=execute(operation);if(accepted&&unit)clearQueuedOrders(unit);return accepted;

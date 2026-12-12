@@ -80,6 +80,9 @@ func TestPlatformOptionsCreationAndLock(t *testing.T) {
 	before := owner.snapshot(t)
 	initial := before["state"].(map[string]any)
 	verify(initial, "ar", true, "loading checkpoint")
+	if initial["phase"] != "picking" {
+		t.Fatal("AR assigned heroes before the map clock started")
+	}
 	if len(initial["playerTeams"].([]any)) != 2 {
 		t.Fatal("Unused capacity leaked into the actual teams")
 	}
@@ -90,6 +93,7 @@ func TestPlatformOptionsCreationAndLock(t *testing.T) {
 		person.command(t, "load_begin", fields, 200)
 		person.command(t, "load_ready", fields, 200)
 	}
+	owner.operation(t, "pick", 1, 0, nil, 400)
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		if owner.snapshot(t)["state"].(map[string]any)["phase"] == "playing" {
@@ -98,7 +102,7 @@ func TestPlatformOptionsCreationAndLock(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	playing := owner.snapshot(t)["state"].(map[string]any)
-	if playing["phase"] != "playing" {
+	if playing["phase"] != "playing" || int(playing["frame"].(float64)) < 60 {
 		t.Fatalf("AR did not begin with two heroes %v", playing["phase"])
 	}
 	verify(playing, "ar", true, "playing")

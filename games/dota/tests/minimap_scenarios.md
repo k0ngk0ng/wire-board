@@ -13,6 +13,7 @@
 - PC原鼠标连续拖小地图、真实CDP触屏touchStart/move/end/cancel均须连续定位镜头，松开/取消后移指不再拖镜头，不发送单位指令。小地图输入与本模块绘制独立，不写client/input。
 - 纯绘制/inspect不改Match checksum或可见/已探状态，不触发网络。启动完成后清空并扩容resourceTiming，游玩请求和下载量必须为0。
 - 记录同一场景60次小地图独立绘制耗时，冻结平均3000us预算；原HUD遮罩/投影可缓存，不能每帧反复读取整张HUD像素或重载原图。
+- 沿河连续移屏，逐帧以独立视锥筛选对照所有原始静态模型的实例顺序、变换和可见数量。剔除所有实例、恢复遮挡树木、同一位置重复刷新时不允许残影或重复上传未变化的矩阵。已绘制视野在单纯移屏时不得重复扫描 65,536 格，切换阵营或恢复检查点后必须刷新。小地图边框仍逐帧跟随镜头，地图内容与规则校验保持一致。
 - 封存原baseline红截图、原图对照、薄雾四象限像素、边框同帧隐藏差分、真实投影回验、PC/手机/Pad截图及源码摘要。只把独立Three.js原图浏览器夹具作为本项范围，不冒充原版WC3运行或全平台发布。
 
 入口：`PYTHONDONTWRITEBYTECODE=1 python3 games/dota/tests/minimap_browser.py`。产物写`.local/dota/validation/minimap/`。`battlefield.mjs`由Dragon接线，`client/input/targeting`由Bane负责，模块仅新增`web/minimap.mjs`。

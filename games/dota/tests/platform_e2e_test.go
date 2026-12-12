@@ -129,6 +129,7 @@ func TestPlatformAuthenticatedLifecycle(t *testing.T) {
 		player.command(t, "load_begin", fields, 200)
 		player.command(t, "load_ready", fields, 200)
 	}
+	opened := awaitTavernStock(t, a, 0)
 	a.operation(t, "pick", 1, 0, map[string]any{"actor": 1}, 200)
 	b.operation(t, "pick", 1, 1, nil, 200)
 	selectionDeadline := time.Now().Add(10 * time.Second)
@@ -161,7 +162,7 @@ func TestPlatformAuthenticatedLifecycle(t *testing.T) {
 	for time.Now().Before(deadline) {
 		final = a.snapshot(t)
 		state := final["state"].(map[string]any)
-		if state["phase"] == "playing" && state["frame"].(float64) > 30 && len(state["pending"].([]any)) == 0 {
+		if state["phase"] == "playing" && int(state["frame"].(float64)) > opened+30 && len(state["pending"].([]any)) == 0 {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)

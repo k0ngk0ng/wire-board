@@ -15,10 +15,6 @@ export const spawn = [
   [-6864, -6784],
   [6400, 6096],
 ];
-export const rangedSpawns = [
-  { top: [-6192, -4304], middle: [-4832, -5648], bottom: [-4096, -6720] },
-  { top: [2896, 5520], middle: [4240, 3904], bottom: [6176, 3600] },
-];
 export const damageFactors = {
   hero: { none: 100, hero: 100, fort: 50 },
   normal: { none: 100, hero: 75, fort: 70 },

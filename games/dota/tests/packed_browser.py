@@ -89,6 +89,7 @@ try:
     browser('mouse', 'move', str(tavern['screen'][0]), str(tavern['screen'][1]))
     browser('mouse', 'down', 'left')
     browser('mouse', 'up', 'left')
+    browser('wait', '[data-command="pick-sven"]:enabled', '--timeout', 22000)
     browser('click', '[data-command="pick-sven"]')
     browser('wait', '[data-selected="sven"]')
     before = evaluate('window.dota.inspect().hero')

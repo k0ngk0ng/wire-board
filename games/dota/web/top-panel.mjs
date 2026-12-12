@@ -1,3 +1,5 @@
+import {hasScoreboard,openingGold,openingSeconds}from "../shared/opening.mjs";
+
 const frameMs=50;
 const family='"DotA Master","Warcraft",serif';
 const pixels=value=>value+"px";
@@ -6,6 +8,7 @@ const seconds=frames=>Math.floor(Math.max(0,frames)*frameMs/1000);
 const timer=(unit,frame)=>unit?.hp===0?seconds((unit.respawn??0)-frame):0;
 
 function clockSeconds(match,clock){
+ if(match.draft?.opening)return openingSeconds(match);
  if(match.phase!=="picking")return seconds(match.frame-match.started);
  const elapsed=match.frame*frameMs;
  if(elapsed<clock.initialPeriodMs)return 0;
@@ -15,11 +18,27 @@ function clockSeconds(match,clock){
  return number(clock.lobbySeconds-Math.floor(lobby/clock.lobbyPeriodMs)*clock.lobbyPeriodMs/1000);
 }
 
+function resourceValues(match,actor,panel){
+ const local=Number.isInteger(actor)&&actor>=0&&actor<match.players.length;
+ const elapsed=clockSeconds(match,panel.clock);
+ const timed=match.draft?.opening;
+ const showBoard=local&&(timed?hasScoreboard(match):match.phase!=="picking"||match.frame*frameMs>=panel.clock.modeSeconds*1000);
+ const gold=local?(timed?openingGold(match,actor):number(match.hero(actor)?.gold??panel.goldPool)):null;
+ return {minutes:Math.floor(elapsed/panel.clock.minuteSeconds),seconds:elapsed%panel.clock.minuteSeconds,version:panel.version,
+  gold,showBoard};
+}
+
+function scoreboard(match,actor,expanded,values){
+ if(!values.showBoard)return {...values,title:[],teams:[]};
+ const team=match.teamOf(actor),board=match.data.topPanel.board;
+ return {...values,title:titleParts(match,match.hero(actor),team,board,values.gold),teams:expanded?teamRows(match,team,board):[]};
+}
+
 function teamOrder(match,team){
  return match.players.filter(player=>player&&player.team===team).sort((a,b)=>a.playerColor-b.playerColor||a.actor-b.actor);
 }
 
-function titleParts(match,hero,team,board){
+function titleParts(match,hero,team,board,gold){
  const parts=[],colors=board.colors;
  for(const side of [1-team,team]){
   const waiting=teamOrder(match,side).filter(unit=>timer(unit,match.frame)>0);
@@ -34,7 +53,7 @@ function titleParts(match,hero,team,board){
  }
  const [kills,deaths,assists,lastHits,denies,reliable]=board.fields.map(field=>number(field==="reliableGold"?hero?.skillState?.buyback?.reliableGold:hero?.[field]));
  parts.push({text:" ("+kills+"/"+deaths+"/"+assists+" - "+lastHits+"/"+denies+" - ",color:colors.title});
- parts.push({text:String(Math.min(reliable,number(hero?.gold))),color:colors.reliable});
+ parts.push({text:String(Math.min(reliable,gold)),color:colors.reliable});
  parts.push({text:" )",color:colors.title});
  return parts;
 }
@@ -46,7 +65,7 @@ function teamRows(match,team,board){
    const privateStats=team===unit.team;
    return {actor:unit.actor,name:unit.playerName??unit.properName??native.name,icon:native.icon,color:board.playerColors[unit.playerColor],
     kills:number(unit.kills),deaths:number(unit.deaths),assists:number(unit.assists),level:unit.level,respawn:timer(unit,match.frame),
-    gold:privateStats?number(unit.gold):null,cooldown:privateStats?seconds((unit.cooldowns?.[3]??0)-match.frame):null};
+    gold:privateStats?(match.draft?.opening?openingGold(match,unit.actor):number(unit.gold)):null,cooldown:privateStats?seconds((unit.cooldowns?.[3]??0)-match.frame):null};
   });
   const sum=field=>members.reduce((value,member)=>value+member[field],0);
   return {name,color:board.playerColors[side*6],kills:sum("kills"),deaths:sum("deaths"),members};
@@ -144,14 +163,7 @@ export class TopPanel{
  }
 
  static view(match,actor,expanded=false){
-  const panel=match.data.topPanel,clock=panel.clock,board=panel.board;
-  const local=Number.isInteger(actor)&&actor>=0&&actor<match.players.length;
-  const hero=local?match.hero(actor):null;
-  const elapsed=clockSeconds(match,clock),team=local?match.teamOf(actor):-1;
-  const showBoard=local&&(match.phase!=="picking"||match.frame*frameMs>=clock.modeSeconds*1000);
-  return {minutes:Math.floor(elapsed/clock.minuteSeconds),seconds:elapsed%clock.minuteSeconds,version:panel.version,
-   gold:local?number(hero?.gold??panel.goldPool):null,showBoard,
-   title:showBoard?titleParts(match,hero,team,board):[],teams:showBoard&&expanded?teamRows(match,team,board):[]};
+  return scoreboard(match,actor,expanded,resourceValues(match,actor,match.data.topPanel));
  }
 
  mount(panel){
@@ -216,19 +228,18 @@ export class TopPanel{
    this.expanded=false;this.boardKey=null;this.round=match.round;
   }
   this.match=match;this.actor=actor;
-  const elapsed=clockSeconds(match,panel.clock);
-  const local=Number.isInteger(actor)&&actor>=0&&actor<match.players.length;
-  const values=[local?match.hero(actor)?.gold??panel.goldPool:"",Math.floor(elapsed/panel.clock.minuteSeconds),elapsed%panel.clock.minuteSeconds,panel.version];
+  const current=resourceValues(match,actor,panel);
+  const values=[current.gold??"",current.minutes,current.seconds,current.version];
   for(const [index,node]of this.labels.entries()){
    const value=String(values[index]);
    if(node.textContent!==value)node.textContent=value;
   }
   const timeLabel=values[1]+" 分 "+values[2]+" 秒";
   if(timeLabel!==this.timeLabel){this.time.setAttribute("aria-label",timeLabel);this.timeLabel=timeLabel;}
-  const boardKey=match.phase+":"+Math.floor(match.frame*frameMs/panel.board.intervalMs);
+  const boardKey=match.phase+":"+current.showBoard+":"+Math.floor(match.frame*frameMs/panel.board.intervalMs);
   if(this.boardKey===boardKey)return;
   this.boardKey=boardKey;
-  const view=TopPanel.view(match,actor,this.expanded);
+  const view=scoreboard(match,actor,this.expanded,current);
   const signature=JSON.stringify([view.showBoard,this.expanded,view.title,view.teams]);
   if(signature===this.signature)return;
   this.signature=signature;

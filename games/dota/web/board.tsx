@@ -9,7 +9,7 @@ import {deliveryManifest}from "./delivery";
 import {DotaSoundBank}from "./sound-bank";
 
 type View={epoch:string;frame:number;phase:string;checksum:string;revision:number;operations?:string;automated?:boolean[]};
-type SoundMessage={key?:unknown;source?:unknown;sequence?:unknown;loop?:unknown;token?:unknown;volumeMilli?:unknown;pitchMilli?:unknown;group?:unknown;volumeBasisPoints?:unknown;spatial?:unknown;listener?:unknown};
+type SoundMessage={key?:unknown;source?:unknown;longClip?:unknown;sequence?:unknown;loop?:unknown;token?:unknown;volumeMilli?:unknown;pitchMilli?:unknown;group?:unknown;volumeBasisPoints?:unknown;spatial?:unknown;listener?:unknown};
 
 export function createDotaAudioBridge(audio:()=>GameAudioPort,epoch:string,onPrepared:(count:number)=>void=()=>{}){
  const sounds=new DotaSoundBank(),preparations=new Map<string,Promise<boolean>>(),loops=new Set<string>();let prepared=0,lastSequence=0;
@@ -29,7 +29,9 @@ export function createDotaAudioBridge(audio:()=>GameAudioPort,epoch:string,onPre
    lastSequence=value.sequence;const playbackID=epoch+":"+value.sequence,pitchMilli=value.pitchMilli as number|undefined,group=value.group as string|undefined;
    if(value.loop){if(typeof value.token!=="string"||!/^[a-zA-Z0-9:_-]{1,128}$/.test(value.token)||typeof value.volumeMilli!=="number"||!Number.isSafeInteger(value.volumeMilli)||value.volumeMilli<0||value.volumeMilli>1000||!loops.has(value.token)&&loops.size>=16)return false;loops.add(value.token);return audio().loop("dota-loop:"+value.token,[source],{volume:value.volumeMilli/1000,pitchMilli,group});}
    if(value.spatial){if(typeof value.spatial!=="object"||Array.isArray(value.spatial))return false;const options=normalizeSpatialOptions({...value.spatial as SpatialOptions,playbackID,pitchMilli,group});return options?audio().spatial("dota:"+value.key,[source],options):false;}
-   const volume=value.volumeMilli===undefined?1:typeof value.volumeMilli==="number"&&Number.isSafeInteger(value.volumeMilli)&&value.volumeMilli>=0&&value.volumeMilli<=1000?value.volumeMilli/1000:null;return volume===null?false:audio().transient("dota:"+value.key,[source],{playbackID,pitchMilli,group,volume});
+   const volume=value.volumeMilli===undefined?1:typeof value.volumeMilli==="number"&&Number.isSafeInteger(value.volumeMilli)&&value.volumeMilli>=0&&value.volumeMilli<=1000?value.volumeMilli/1000:null;if(volume===null)return false;
+   if(value.longClip===true&&pitchMilli===1000)return audio().play([source],{volume});
+   return audio().transient("dota:"+value.key,[source],{playbackID,pitchMilli,group,volume});
   },
   dispose(){loops.clear();audio().stop();},
  };

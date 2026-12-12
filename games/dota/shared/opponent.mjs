@@ -1,3 +1,4 @@
+import {activeBattle}from "./opening.mjs";
 import {distance,fixed}from "./navigation.mjs";
 import {heroKit}from "./hero-kits/registry.mjs";
 import {isPaused,isHexed}from "./status.mjs";
@@ -6,12 +7,23 @@ import {canIssueAbilityOrder}from "./ability-orders.mjs";
 import {isLocustUnit}from "./spell-protection.mjs";
 import { spawn, teams, worldPoint, shopInReach } from "./combat-rules.mjs";
 
+function openingRally(match,hero,op){
+ const first=match.structures.find(u=>u.team===hero.team&&u.lane==="middle"&&u.tier===1&&u.role==="tower");
+ if(!first)return null;
+ const waypoint=match.data.lanes.middle[teams[hero.team]].waypoints[0];
+ const x=Math.round((Math.round(first.x/fixed)+3*Math.round(waypoint[0]))/4);
+ const y=Math.round((Math.round(first.y/fixed)+3*Math.round(waypoint[1]))/4);
+ if(distance(hero,worldPoint(x,y))<=200)return hero.order?.type==="hold"?null:op("hold");
+ if(hero.order?.type==="move"&&hero.order.x===x&&hero.order.y===y)return null;
+ return op("move",{x,y});
+}
+
 export function computerOrder(match, actor) {
   const hero = match.hero(actor);
   if (
     !hero ||
     hero.hp <= 0 ||
-    match.phase !== "playing" ||
+    !activeBattle(match) ||
     hero.stunUntil > match.frame||isHexed(match,hero)
   )
     return null;
@@ -81,8 +93,11 @@ export function computerOrder(match, actor) {
     hero.hp * 5 < hero.maxHp * 4
   )
     return null;
+  const waiting=Boolean(match.draft?.opening&&!match.wave);
+  const guarding=waiting?match.structures.filter(u=>u.team!==hero.team&&u.role==="tower"&&u.hp>0):[];
   const enemies = match
     .enemies(hero, 1250)
+    .filter(u=>!waiting||u.kind!=="structure"&&u.team>=0&&!guarding.some(tower=>distance(tower,u)<=match.blueprint(tower).range+hero.radius+180))
     .filter((u) => !isLocustUnit(match,u)&&!match.protected(u) && match.visibleTo(hero.team, u));
   const priority = (unit) => unit.kind === "hero" ? 0 : unit.kind === "creep" ? 1 : 2;
   enemies.sort((a, b) => priority(a) - priority(b) || distance(hero, a) - distance(hero, b) || a.id - b.id);
@@ -94,6 +109,7 @@ export function computerOrder(match, actor) {
       return null;
     return op("attack", { target: target.id });
   }
+  if(waiting)return openingRally(match,hero,op);
   const lane = match.data.lanes.middle[teams[hero.team]];
   const tower = match.structures.find(
     (u) =>

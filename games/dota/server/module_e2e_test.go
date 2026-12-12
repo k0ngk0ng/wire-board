@@ -47,6 +47,8 @@ func TestPlatformRuleLifecycle(t *testing.T) {
 		}
 		match = next
 	}
+	match = advanceOpening(t, module, &ctx, match, tavernUnlockFrame)
+	now = ctx.Now
 	input(0, "pick", 1, 0)
 	for i := 0; i < 100; i++ {
 		ctx.Now = now.Add(time.Duration(i+1) * 50 * time.Millisecond)
@@ -97,6 +99,8 @@ func TestBotActsBetweenClockMultiples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	match = advanceOpening(t, module, &ctx, match, tavernUnlockFrame)
+	now = ctx.Now
 	for actor := 0; actor < 2; actor++ {
 		ctx.Actor = actor
 		raw, _ := json.Marshal(input{Type: "operation", Epoch: initial.Epoch, Command: "pick", Sequence: 1, Arg: actor})
@@ -129,6 +133,7 @@ func TestBotKeepsHumanHeroChoiceOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	match = advanceOpening(t, module, &ctx, match, tavernUnlockFrame)
 	action, err := module.BotAction(ctx, match)
 	if err != nil || len(action) > 0 {
 		t.Fatal("computer picked before the human chose", string(action), err)
@@ -139,6 +144,7 @@ func TestBotKeepsHumanHeroChoiceOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	match = advanceOpening(t, module, &ctx, match, tavernUnlockFrame)
 	action, err = module.BotAction(ctx, match)
 	if err != nil || len(action) == 0 {
 		t.Fatal("all-computer selection deadlocked", string(action), err)

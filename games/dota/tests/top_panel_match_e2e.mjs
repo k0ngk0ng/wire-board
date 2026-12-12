@@ -29,11 +29,53 @@ try{
   report.samples[name]=snapshot;
   return snapshot;
  };
- function send(actor,type,fields){
-  const packet=encodeOperation({actor,type,...fields,sequence:game.sequences[actor]+1,frame:game.frame+1});
-  assert(game.apply(decodeOperation(packet)));
+ function send(actor,type,fields,match=game){
+  const packet=encodeOperation({actor,type,...fields,sequence:match.sequences[actor]+1,frame:match.frame+1});
+  assert(match.apply(decodeOperation(packet)));
   report.operations++;report.maxBytes=Math.max(report.maxBytes,packet.byteLength);
-  game.advance();
+  match.advance();
+ }
+ {
+  const {hasScoreboard,openingGold,openingSeconds}=await import("../shared/opening.mjs");
+  const timed=DotaMatch.open(grid,data,"duel",{selection:"ap"});
+  assert(timed.draft?.opening);
+  function sample(name,actor=0){
+   const value=TopPanel.view(timed,actor,true);
+   report.samples[name]=value;
+   const clock=openingSeconds(timed);
+   assert.deepEqual([value.minutes,value.seconds],[Math.floor(clock/60),clock%60]);
+   assert.equal(value.gold,actor<0?null:openingGold(timed,actor));
+   assert.equal(value.showBoard,actor>=0&&hasScoreboard(timed));
+   if(!value.showBoard)assert.deepEqual([value.title,value.teams],[[],[]]);
+   return value;
+  }
+  assert.equal(sample("AP-initial").gold,4375);
+  timed.advance(5);
+  const initial=sample("AP-first-clock");
+  assert.deepEqual([initial.minutes,initial.seconds],[2,30]);
+  timed.advance(295);
+  send(0,"pick",{arg:heroes.indexOf("sven")},timed);
+  assert.equal(sample("AP-sven").gold,4125);
+  assert.equal(sample("AP-other-seat",1).gold,4375);
+  sample("AP-observer",-1);
+  send(1,"pick",{arg:heroes.indexOf("sniper")},timed);
+  assert.equal(timed.phase,"playing");
+  const ready=sample("AP-both-picked");
+  assert.equal(ready.gold,4125);
+  assert.equal(sample("AP-sniper",1).gold,4125);
+  assert(ready.minutes>0&&ready.showBoard);
+  assert.equal(ready.teams[0].members[0].gold,ready.gold);
+  assert.equal(ready.teams[1].members[0].gold,null);
+  const restored=new DotaMatch(grid,data,"duel");
+  restored.restore(JSON.parse(JSON.stringify(timed.checkpoint())));
+  assert.deepEqual(TopPanel.view(restored,0,true),ready);
+  report.cases.push("AP-opening-250-manual-selection-balance-and-scoreboard");
+  for(const [frame,minutes,remaining]of [[1820,1,0],[1824,1,0],[1825,0,59],[3020,0,0],[3039,0,0],[3040,0,1]]){
+   timed.advance(frame-timed.frame);
+   const view=sample("AP-clock-"+frame);
+   assert.deepEqual([view.minutes,view.seconds],[minutes,remaining]);
+  }
+  report.cases.push("AP-quarter-second-countdown-and-post-wave-clock");
  }
  {
   const initial=read("initial");

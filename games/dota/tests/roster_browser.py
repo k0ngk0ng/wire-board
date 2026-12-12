@@ -29,10 +29,61 @@ def ev(source):
     return json.loads(browser('eval', source, '--json'))['data']['result']
 
 
-def click(point):
+def click(point, button='left'):
     browser('mouse', 'move', *map(round, point))
-    browser('mouse', 'down', 'left')
-    browser('mouse', 'up', 'left')
+    browser('mouse', 'down', button)
+    browser('mouse', 'up', button)
+
+
+def pull_roshan():
+    boss = 'window.dota.inspect().visibleObjects.find(u=>u.kind==="roshan")'
+    row = report['roshan'] = {}
+    left, top, width, height = ev('(()=>{const b=document.querySelector(".dota-minimap").getBoundingClientRect();return [b.x,b.y,b.width,b.height]})()')
+    click([left + width * (8192 + 3650) / 16384, top + height * (8192 + 2288) / 16384])
+    row['approach'] = ev('window.dota.inspectTerrain(4050,-2288).screen')
+    click(row['approach'], 'right')
+    browser('wait', '--fn', 'window.dota.inspect().hero.x>=3800&&!!' + boss, '--timeout', 80000)
+    row['first'] = ev(boss)
+    target = ev('''(()=>{
+      const u=window.dota.inspect().visibleObjects.find(o=>o.kind==="roshan");
+      for(const point of [u.selectionScreen,u.screen]) {
+        const [x,y]=point.map(Math.round);
+        if(window.dota.inspectPick(x,y)?.battleId===u.battleId)return [x,y];
+      }
+      throw Error("Visible Roshan could not be selected");
+    })()''')
+    click(target, 'right')
+    browser('wait', '--fn', '(' + boss + '?.hp??Infinity)<' + str(row['first']['hp']), '--timeout', 5500)
+    row['hit'] = ev(boss)
+    browser('screenshot', out / 'roshan-fight.png')
+    ev('''(()=>{
+      window.dotaPull=[];
+      const start=performance.now();
+      const tick=()=>{
+        const s=window.dota.inspect(),r=s.visibleObjects.find(u=>u.kind==="roshan");
+        window.dotaPull.push({frame:s.match.frame,heroX:Math.round(s.hero.x),hp:s.hero.hp,x:r?Math.round(r.x):null,y:r?Math.round(r.y):null,action:r?.action});
+        if(performance.now()-start<7000)setTimeout(tick,50);
+        else window.dotaPullDone=true;
+      };
+      tick();
+      return true;
+    })()''')
+    click(ev('window.dota.inspectTerrain(3160,-2288).screen'), 'right')
+    browser('wait', '--fn', 'window.dotaPull.some(p=>p.x!==null&&p.x<4050)', '--timeout', 5000)
+    browser('screenshot', out / 'roshan-pull.png')
+    browser('wait', '--fn', '!!window.dotaPullDone', '--timeout', 8500)
+    row['samples'] = ev('window.dotaPull')
+    row['maxVisibleGap'] = max(round(((s['x'] - 4176) ** 2 + (s['y'] + 2288) ** 2) ** 0.5) for s in row['samples'] if s['x'] is not None)
+    assert 126 <= row['maxVisibleGap'] <= 600 and row['samples'][-1]['heroX'] < 3400
+    click(ev('window.dota.inspectTerrain(3870,-2288).screen'), 'right')
+    browser('wait', '--fn', 'window.dota.inspect().hero.x>=3770&&!!' + boss, '--timeout', 6000)
+    browser('press', 'h')
+    row['home'] = ev(boss)
+    row['hero'] = ev('window.dota.inspect().hero')
+    browser('screenshot', out / 'roshan-home.png')
+    assert row['home']['battleId'] == row['first']['battleId'] and [round(row['home'][axis]) for axis in ['x','y']] == [4176,-2288], row['home']
+    assert row['hero']['hp'] > 0
+    assert ev('window.dota.inspect().lateAssetRequests===0&&window.dota.inspect().network.maxPayloadBytes<=20')
 
 
 def ready():
@@ -60,6 +111,7 @@ try:
     report['available'] = available
     tavern = next(value for value in report['initial']['taverns'] if value['type'] == data['heroes'][picked]['tavern'])
     click(tavern['screen'])
+    browser('wait', '[data-command="pick-' + picked + '"]:enabled', '--timeout', 23000)
     browser('click', '[data-command="pick-' + picked + '"]')
     browser('wait', '[data-selected="' + picked + '"]')
     report['selected'] = ev('window.dota.inspect()')
@@ -89,6 +141,34 @@ try:
     report['warm'] = ready()
     assert report['warm']['packRequests'] == 0 and report['warm']['wireBytes'] == 0
     assert report['warm']['match']['hero']['key'] == picked
+    if '--roshan' in sys.argv:
+        assert picked == 'sven'
+        pull_roshan()
+    if '--opening' in sys.argv:
+        assert report['warm']['match']['stockAt'] == 300 and report['warm']['match']['waveAt'] == 3020
+        assert report['selected']['match']['hero']['gold'] == 4125
+        assert report['warm']['match']['wave'] == 0
+        box = ev('(()=>{const b=document.querySelector(".dota-minimap").getBoundingClientRect();return [b.left,b.top,b.width,b.height]})()')
+        click([box[0] + box[2] * (8192 - 4770) / 16384, box[1] + box[3] * (8192 + 5450) / 16384])
+        browser('mouse', 'move', 770, 450)
+        report['opening'] = {}
+        for label, frame in [('countdown', 2800), ('ready', 2990), ('departure', 3025), ('march', 3050)]:
+            browser('wait', '--fn', 'window.dota.inspect().match.frame>=' + str(frame), '--timeout', 200000)
+            sample = ev('''(()=>{
+              const s=window.dota.inspect(),value=field=>Number(document.querySelector('[data-resource="'+field+'"]').textContent);
+              return {frame:s.match.frame,wave:s.match.wave,minutes:value("minutes"),seconds:value("seconds"),late:s.lateAssetRequests,errors:s.errors,checkpoints:s.network.checkpoints,
+                creeps:s.visibleObjects.filter(u=>u.kind==="creep"&&u.team===0&&u.lane==="middle"&&Math.abs(u.x+4770)<1200&&Math.abs(u.y+5450)<1200)};
+            })()''')
+            report['opening'][label] = sample
+            browser('screenshot', out / (label + '.png'))
+            assert not sample['errors'] and sample['late'] == 0 and sample['checkpoints'] == 1, sample
+            if frame < 3020:
+                assert sample['frame'] < 3020 and sample['wave'] == 0 and not sample['creeps'] and sample['seconds'] > 0, sample
+            else:
+                assert sample['wave'] == 1 and len(sample['creeps']) == 4, sample
+                assert sorted(row['role'] for row in sample['creeps']) == ['melee', 'melee', 'melee', 'ranged']
+        for first, last in zip(report['opening']['departure']['creeps'], report['opening']['march']['creeps']):
+            assert first['battleId'] == last['battleId'] and round(last['y']) > round(first['y'])
     report['passed'] = True
 finally:
     if not report['passed']:

@@ -87,15 +87,17 @@ func TestPlatformRuntimeReuse(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		inputContext := ctx
+		match = advanceOpening(t, module, &inputContext, match, tavernUnlockFrame)
 		snapshot, err := module.SyncSnapshot(match, seat)
 		if err != nil {
 			t.Fatal(err)
 		}
 		epoch := snapshot.(map[string]any)["epoch"]
-		ctx.Actor = seat
+		inputContext.Actor = seat
 		action := json.RawMessage(fmt.Sprintf(`{"type":"operation","epoch":%q,"sequence":1,"command":"pick","arg":%d}`, epoch, seat))
-		commands[seat] = command{ctx, match, action}
-		expected[seat], err = module.Apply(ctx, match, action)
+		commands[seat] = command{inputContext, match, action}
+		expected[seat], err = module.Apply(inputContext, match, action)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,6 +150,8 @@ func TestPlatformCatchupYieldsBetweenFrames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	base = advanceOpening(t, module, &ctx, base, tavernUnlockFrame)
+	opened := ctx.Now
 	initial := deadlineRead(t, module, base)
 	for seat := range 2 {
 		ctx.Actor = seat
@@ -162,7 +166,7 @@ func TestPlatformCatchupYieldsBetweenFrames(t *testing.T) {
 	defer transportReceipt(t, "yield.json", report)
 	reference := []gameapi.Match{base}
 	for frame := 1; frame <= 12; frame++ {
-		ctx.Now = start.Add(time.Duration(frame) * 50 * time.Millisecond)
+		ctx.Now = opened.Add(time.Duration(frame) * 50 * time.Millisecond)
 		next, err := module.OnTimer(ctx, reference[frame-1])
 		if err != nil {
 			t.Fatal(err)
@@ -176,7 +180,7 @@ func TestPlatformCatchupYieldsBetweenFrames(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			calls := 0
 			current := ctx
-			current.Now = start.Add(time.Duration(probe.debt) * 50 * time.Millisecond)
+			current.Now = opened.Add(time.Duration(probe.debt) * 50 * time.Millisecond)
 			current.YieldRequested = func() bool {
 				calls++
 				return calls == probe.signalAt
@@ -186,15 +190,15 @@ func TestPlatformCatchupYieldsBetweenFrames(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := deadlineRead(t, module, out)
-			report[name] = map[string]any{"frame": got.Frame, "expected": probe.want, "checks": calls}
-			if got.Frame != probe.want || deadlineAnchor(t, out) != start.UnixMilli() || out.SystemDeadline != current.Now.UnixMilli()+50 {
+			report[name] = map[string]any{"frame": got.Frame, "expected": initial.Frame + probe.want, "checks": calls}
+			if got.Frame != initial.Frame+probe.want || deadlineAnchor(t, out) != start.UnixMilli() || out.SystemDeadline != current.Now.UnixMilli()+50 {
 				t.Fatal("yield changed the time anchor, step count or next deadline", got.Frame, probe.want)
 			}
 			if deadlineChecksum(t, module, out) != deadlineChecksum(t, module, reference[probe.want]) {
 				t.Fatal("yielded state differs from one-frame execution")
 			}
 			whole := ctx
-			whole.Now = start.Add(time.Duration(probe.want) * 50 * time.Millisecond)
+			whole.Now = opened.Add(time.Duration(probe.want) * 50 * time.Millisecond)
 			direct, err := module.OnTimer(whole, base)
 			if err != nil || !bytes.Equal(out.Data, direct.Data) {
 				t.Fatal("checkpoint or events differ from an uninterrupted batch", err)
@@ -213,14 +217,14 @@ func TestPlatformCatchupYieldsBetweenFrames(t *testing.T) {
 			}
 			current.Actor = -1
 			for frame := probe.want + 1; frame <= probe.debt+1; frame++ {
-				current.Now = start.Add(time.Duration(frame) * 50 * time.Millisecond)
+				current.Now = opened.Add(time.Duration(frame) * 50 * time.Millisecond)
 				expected, err = module.OnTimer(current, expected)
 				if err != nil {
 					t.Fatal(err)
 				}
 			}
 			recovered, err := module.OnTimer(current, active)
-			if err != nil || deadlineRead(t, module, recovered).Frame != probe.debt+1 || deadlineChecksum(t, module, recovered) != deadlineChecksum(t, module, expected) {
+			if err != nil || deadlineRead(t, module, recovered).Frame != initial.Frame+probe.debt+1 || deadlineChecksum(t, module, recovered) != deadlineChecksum(t, module, expected) {
 				t.Fatal("recovery did not replay the remaining steps and pending input", err)
 			}
 		})
@@ -329,6 +333,8 @@ func TestPlatformOperationRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	match = advanceOpening(t, module, &ctx, match, tavernUnlockFrame)
+	start = ctx.Now
 	epoch := snapshot().(map[string]any)["epoch"]
 	for actor := 0; actor < 2; actor++ {
 		apply(actor, json.RawMessage(fmt.Sprintf(`{"type":"operation","epoch":%q,"sequence":1,"command":"pick","arg":%d}`, epoch, actor)))

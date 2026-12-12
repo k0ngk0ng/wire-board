@@ -27,6 +27,7 @@ type ruleResult struct {
 	Sequences   []int             `json:"sequences"`
 	Checksum    string            `json:"checksum"`
 	Operation   *Operation        `json:"operation"`
+	Pending     json.RawMessage   `json:"pending,omitempty"`
 	Players     []json.RawMessage `json:"players"`
 	PlayerTeams []int             `json:"playerTeams"`
 	Events      []json.RawMessage `json:"events"`
@@ -95,6 +96,12 @@ func newRuntime() (*ruleRuntime, error) {
 		return nil, runtimeError
 	}
 	vm := goja.New()
+	if err := installRoutes(vm); err != nil {
+		return nil, err
+	}
+	if err := installSight(vm); err != nil {
+		return nil, err
+	}
 	if _, e := vm.RunString(`globalThis.structuredClone=function(value){return JSON.parse(JSON.stringify(value));};Object.hasOwn=Object.hasOwn||function(obj,key){return Object.prototype.hasOwnProperty.call(obj,key);};if(!Array.prototype.at)Array.prototype.at=function(index){return this[index<0?this.length+index:index];};`); e != nil {
 		return nil, e
 	}
@@ -145,6 +152,10 @@ func releaseRuntime(runtime *ruleRuntime) {
 }
 
 func executeRules(kind string, state json.RawMessage, args any) (ruleResult, error) {
+	return executeInterruptible(kind, state, args, nil)
+}
+
+func executeInterruptible(kind string, state json.RawMessage, args any, yield func() bool) (ruleResult, error) {
 	raw, e := json.Marshal(args)
 	if e != nil {
 		return ruleResult{}, e
@@ -153,7 +164,11 @@ func executeRules(kind string, state json.RawMessage, args any) (ruleResult, err
 	if e != nil {
 		return ruleResult{}, e
 	}
-	result, e := runtime.run(goja.Undefined(), runtime.vm.ToValue(kind), runtime.vm.ToValue(string(state)), runtime.vm.ToValue(string(raw)))
+	hook := goja.Undefined()
+	if yield != nil {
+		hook = runtime.vm.ToValue(yield)
+	}
+	result, e := runtime.run(goja.Undefined(), runtime.vm.ToValue(kind), runtime.vm.ToValue(string(state)), runtime.vm.ToValue(string(raw)), hook)
 	if e != nil {
 		if _, ok := e.(*goja.Exception); ok {
 			e = errors.New(e.Error())
