@@ -15,6 +15,7 @@ const keyOf = (e) => [e.kind, e.source, e.target, e.begin].join(":");
 const unitScale = (u) => Number(u.weaponVisual?.scale ?? 1);
 const projectileModel=value=>typeof value==="string"?value:value?.model??null;
 const soundOrigin=new THREE.Vector3();
+const attachmentMatrix=new THREE.Matrix4(),attachmentPosition=new THREE.Vector3(),attachmentRotation=new THREE.Quaternion(),attachmentScale=new THREE.Vector3();
 
 export class BattleEffects {
   constructor(world, data, take, release) {
@@ -26,6 +27,7 @@ export class BattleEffects {
     this.terrainRipples=new TerrainRipples(world);
     this.flights = new Map();
     this.statuses=new Map();
+    this.trueSightEffects=new Map();
     this.attachments=new Map();
     this.skillEffects=new Map();
     this.lightnings=new NativeLightning(world);
@@ -54,7 +56,7 @@ export class BattleEffects {
       ...this.data.structures,
       ...this.data.fountains,
     ])
-      if (u.projectile) models.add(u.projectile);
+      {if (u.projectile) models.add(u.projectile);if(u.trueSightEffect?.model)models.add(u.trueSightEffect.model);}
     const meshes = [];
     const unitModels=new Set(Object.values(this.data.abilities).flatMap(ability=>ability.shadow?.model?[ability.shadow.model]:[]));
     const lightning=this.lightnings.prime(this.data);
@@ -348,13 +350,17 @@ export class BattleEffects {
       status.mesh.position.set(x,y,this.world.height(x,y)+height);status.mesh.scale.setScalar(Number(definition.modelScale??1)*(match.stats(unit).modelScaleBasisPoints??10000)/10000);status.attachment="origin";
       return true;
     }
-    const instance=object.instance,model=instance.source.model;
+    const instance=object.instance,pose=instance.source?instance:instance.nativePose,model=pose?.source.model;
+    if(!model)return false;
     const parts=status.point.toLowerCase().split(/[,\s-]+/).filter(Boolean);
     const attachment=model.attachments.find(node=>{const names=node.name.toLowerCase().split(/[,\s-]+/);return parts.every(part=>names.includes(part));});
     instance.updateMatrixWorld(true);
+    if(pose!==instance)pose.updateMatrixWorld(true);
     if(attachment){
-      status.mesh.position.fromArray(model.pivotPoints[attachment.objectId]).applyMatrix4(instance.bones[attachment.objectId].matrixWorld);
-      instance.bones[attachment.objectId].getWorldQuaternion(status.mesh.quaternion);
+      const bone=pose.bones[attachment.objectId];
+      if(pose===instance)attachmentMatrix.copy(bone.matrixWorld);else attachmentMatrix.multiplyMatrices(instance.matrixWorld,bone.matrixWorld);
+      status.mesh.position.fromArray(model.pivotPoints[attachment.objectId]).applyMatrix4(attachmentMatrix);
+      attachmentMatrix.decompose(attachmentPosition,attachmentRotation,attachmentScale);status.mesh.quaternion.copy(attachmentRotation);
       status.attachment=attachment.name;
     }else{
       status.mesh.position.copy(instance.position).add(new THREE.Vector3(0,0,status.point==="origin"?0:this.world.battle.match.blueprint(object.unit).weaponVisual?.impactZ??60));
@@ -438,6 +444,23 @@ export class BattleEffects {
     for(const [id,status]of this.statuses)if(!active.has(id)){
       this.release(status.mesh);this.statuses.delete(id);
     }
+  }
+
+  syncTrueSight(match,team){
+    const active=new Set();
+    for(const [id,object]of this.world.battle.static){
+      const unit=match.units.get(id),definition=unit&&match.blueprint(unit).trueSightEffect;
+      if(!definition?.model||!unit||unit.hp<=0||unit.hidden||!object.instance.visible||!match.visibleTo(team,unit)||!this.nearby(object.x,object.y))continue;
+      active.add(id);let item=this.trueSightEffects.get(id);
+      if(item&&item.path!==definition.model){this.release(item.mesh);this.trueSightEffects.delete(id);item=null;}
+      if(!item){
+        const mesh=this.spawn(definition.model,unit.team,birth,false,object.scale);if(!mesh)continue;
+        item={mesh,path:definition.model,target:id,source:id,point:definition.attachment,kind:"true-sight",ability:definition.ability,soundToken:"true-sight:"+match.round+":"+id,visualAgeMs:Math.max(0,(match.frame-(unit.bornAt??0))*50),recovered:match.frame>0};
+        this.flightSequence(mesh,item.visualAgeMs);this.trueSightEffects.set(id,item);
+      }
+      this.positionStatus(item);item.mesh.updateAnimation(0,this.world.camera);
+    }
+    for(const [id,item]of this.trueSightEffects)if(!active.has(id)){this.release(item.mesh);this.trueSightEffects.delete(id);}
   }
 
   sync(match, team) {
@@ -557,6 +580,7 @@ export class BattleEffects {
         this.flights.delete(key);
       }
     this.syncStatuses(match,team);
+    this.syncTrueSight(match,team);
     this.syncAttachments(match,team);
   }
 
@@ -676,6 +700,7 @@ export class BattleEffects {
       this.positionStatus(status);
       status.mesh.updateAnimation(dt,this.world.camera);
     }
+    for(const item of this.trueSightEffects.values()){this.positionStatus(item);this.animateFlight(item,dt);}
     for(const item of this.attachments.values()){
       if(item.kind!=="projectile"&&item.kind!=="ground"&&item.kind!=="unit")this.positionStatus(item);
       const sequence=item.mesh.source.model.sequences[item.mesh.sequenceIndex];
@@ -703,12 +728,14 @@ export class BattleEffects {
       ...this.bursts,
       ...this.salvos,
       ...this.statuses.values(),
+      ...this.trueSightEffects.values(),
       ...this.attachments.values(),
       ...this.skillEffects.values(),
     ])
       if (item.mesh) this.release(item.mesh);
     this.flights.clear();
     this.statuses.clear();
+    this.trueSightEffects.clear();
     this.attachments.clear();
     this.skillEffects.clear();
     this.lightnings.reset();
@@ -752,6 +779,7 @@ export class BattleEffects {
       ].map(visible),
       bursts: this.bursts.map(visible),
       statuses:[...this.statuses.values()].map(visible),
+      trueSight:[...this.trueSightEffects.values()].map(visible),
       attachments:[...this.attachments.values()].map(visible),
       skillEffects:[...this.skillEffects.values()].map(visible),
       lightnings:this.lightnings.inspect(),

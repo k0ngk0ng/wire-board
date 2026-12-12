@@ -1,0 +1,23 @@
+# Next-profile attack event phases
+
+These scenarios precede shared implementation and are isolated from the frozen37hero LAN release. They use compact operations, original pathing, registered Sniper at actor2/team0 and explicit generic callback fixtures with original prepared A2VO/A2UM metadata. They do not register Jakiro/Slardar, implement their complete kits, alter main assets or claim original Warcraft runtime timing.
+
+## Learned command versus native spell identity
+
+- Source ZX3/ZY3 learns slot2 A2VO at its original requirement and grants native A2UM; modified rank carries nativeAbility/nativeRank. Common attack start/release/end must resolve that identity through spellSource while preserving learned command, rank/cooldown slots and captured attack context. Fixed command.abilityId must not leak A2VO into the A2UM lifecycle or reject an otherwise valid native alias.
+- Source ZW3 registers ZZ3 only for EVENT_UNIT_SPELL_EFFECT abilityA2UM. A source-qualified manual attack ability with explicit descriptor spellEffect:true must deliver start, effect and end exactly once with A2UM/nativeRank/slot2/attackAbility identity. Effect delivery must precede onAttackRoll so its damage watch exists when the physical projectile is captured. No ordinary onCast substitute, duplicate mana/cooldown or second projectile is allowed.
+- Interrupted windup must end once without a release effect, cost or cooldown. A spellStart-only descriptor without spellEffect:true still emits no effect; AEpa class membership alone is not sufficient source qualification. Original no-spell-lifecycle manual attack descriptors and ordinary-attack automatic modifiers must retain their declared behavior; automatic modifier attacks must not acquire invented manual spell events. Jakiro's source disables native autocast, so the automatic control is explicitly generic rather than a playable Jakiro auto claim.
+- JSON restore during windup and flight must retain the resolved identity and ordering, with identical checksums. All four original A2UM ranks and zero mana costs remain source data; no API expands compact operations beyond20bytes.
+
+## Native marker before damage observers
+
+- A2UM is AEpa, not Apoi. Its raw marker is B0GX. The source ZH3 condition requires that marker, the saved source and a positive current A2UM rank, removes B0GX and destroys the watch before ZG3. The prepared generic fixture models only this callback precondition, not the complete native ability.
+- `onBeforeAttackDamage(match,source,target,hit)` must run for a surviving, non-disjointed physical attack after the miss return and before this.damage. It receives the captured hit. Marker admission must therefore precede existing pre-life/onDamage callbacks; a post-hit repair cannot satisfy the test.
+- Cover manual marked attack and ordinary automatic-modifier attack independently of lifecycle delivery by seeding an explicit generic damage watch. Both must observe B0GX during the real damage callback, consume it once and reach onAttackHit after consumption. Preserve real physical damage and in-flight JSON replay.
+- Actual evasion miss, disjoint and target death must never call the pre-damage producer or damage observer and must not leave B0GX. A clean unmarked attack still exercises the hook without fabricating a marker or watch consumption.
+
+## Independent spell-autocast proposal profile
+
+`native_spell_autocast_order_e2e.mjs` is a separate prepared test and receipt because proposal scheduling is a different change/commit from the two attack phase hooks. The pure kit.autocastOrder query is authoritative; an onTick trace event is not a command source. Only an idle owner with no accepted manual input this frame, active manual order, windup/spellCast/channel or queued work may consume a legal standard cast proposal. It must pass normal command validation, castpoint, mana, cooldown, effect and completion, preserve actor identity and never directly invoke onCast. Cover default-off, legal idle, manual command/queue priority, same-frame on/off ordering, a disabled switch against an offering provider, the final failed queued entry reserving its own frame, invalid or forged proposal, unchanged accepted network sequences, JSON and explicit manual-cast positive control. The chosen simulation service phase remains explicit; original Afae targeting/clock precedence is not established here.
+
+Run the attack and spell-autocast files independently. Both retain expected current-production reds, source/input digests, compact inputs, checkpoints, trace observations and declared controls under `.local/dota/validation/attack-event-phases/`. HP/event-bit/Bash precision belongs to a separate source-qualified task and is not tested or implemented here.

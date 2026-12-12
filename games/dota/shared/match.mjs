@@ -54,7 +54,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-36";
+export const ruleVersion = "6.83d-match-37";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -388,7 +388,7 @@ export class DotaMatch {
     if(isPaused(this,hero)&&!["buy","sell"].includes(op.type)||isHexed(this,hero)&&["attack","cast","groundCast","use","useTarget","usePoint"].includes(op.type))return false;
     const taunt=this.tauntTarget(hero,op);
     if(taunt&&(op.type!=="attack"||op.target!==taunt.id))return false;
-    if(op.type==="attack"&&hero.order?.type==="attack"&&hero.order.target===op.target&&this.canAttack(hero,this.units.get(op.target),true)){notifyCreepAggroOrder(this,hero,op);return true;}
+    if(op.type==="attack"&&hero.order?.type==="attack"&&hero.order.target===op.target&&this.canAttack(hero,this.units.get(op.target),true)&&this.visibleTo(hero.team,this.units.get(op.target))){notifyCreepAggroOrder(this,hero,op);return true;}
     if (op.type === "buy" || op.type === "sell" || op.type === "use" || op.type==="useTarget" || op.type==="usePoint")
       return inventoryOrder(this,hero,op);
     if(op.type==="pickup"){
@@ -491,6 +491,13 @@ export class DotaMatch {
   }
 
   canAutocast(hero,slot){return Boolean(hero&&abilityRank(this,hero,slot)&&abilityAvailable(this,hero,slot)&&autocastState(this,hero,slot)&&typeof heroKit(hero.key)?.onAutocastOrder==="function");}
+
+  stepAutocastOrder(unit){
+    if(this.phase!=="playing"||unit.kind!=="hero"||this.hero(unit.actor)!==unit||unit.hp<=0||unit.order||unit.windup||unit.skillState?.spellCast||unit.skillState?.channel||unit.teleport||unit.skillState?.orderQueue?.length)return false;
+    const offer=heroKit(unit.key)?.autocastOrder?.(this,unit);
+    if(!offer||offer.actor!==unit.actor||offer.type!=="cast"||!validQueueFlag(offer)||offer.queue===true||!bounded(offer.arg,0,65535)||!bounded(offer.target??0,0,0xffffffff)||!this.canAutocast(unit,offer.arg)||!autocastState(this,unit,offer.arg)?.enabled)return false;
+    return this.command({actor:unit.actor,type:"cast",arg:offer.arg,target:offer.target??0});
+  }
 
   canCast(hero, slot, target, capturedRankData) {
     const command=abilityCommand(this,hero,slot),kit=heroKit(hero?.key),targetMode=spellTarget(this,hero,slot);
@@ -991,6 +998,7 @@ export class DotaMatch {
       if(source.kind==="hero")heroKit(source.key)?.onAttackImpact?.(this,source,target,hit,0);
       return;
     }
+    if(source.kind==="hero")heroKit(source.key)?.onBeforeAttackDamage?.(this,source,target,hit);
     const weapon=Object.hasOwn(hit,"weapon")?hit.weapon:this.blueprint(source);
     const damage=this.damage(source,target,hit.amount,"physical",weaponDamageOptions(weapon,hit.attackType,this.data.attackRules.rangedWeaponTypes));
     weaponSplash(this,source,target,hit);
@@ -1174,10 +1182,12 @@ export class DotaMatch {
       updateGlobalEntries(this);
       if(this.phase==="playing")this.vision.update(this);
       if(this.phase==="playing")updateCreepAggro(this);
+      const acceptedActors=new Set();
       while (this.pending.length && this.pending[0].frame <= this.frame) {
         const op = this.pending.shift();
         if (!this.command(op))
           this.emit("rejected", { actor: op.actor, type: op.type });
+        else acceptedActors.add(op.actor);
       }
       if (this.phase !== "playing") {updateUnitDeathVisuals(this);updateScriptUnitReferences(this);continue;}
       updateChannels(this);
@@ -1226,12 +1236,14 @@ export class DotaMatch {
       for(const u of this.units.values())if((u.kind==="summoned"||u.skillState?.nativeTimedLife)&&u.hp>0&&u.expires&&u.expires<=this.frame)this.killNoReward(null,u,"timed-life");
       if (this.mode === "solo" && this.frame % 10 === 0) {
         const op = computerOrder(this, 1);
-        if (op) this.command(op);
+        if (op&&this.command(op))acceptedActors.add(op.actor);
       }
       updateSpells(this);
       for (const unit of this.units.values()) {
         if (this.phase !== "playing") break;
+        const queued=Boolean(unit.skillState?.orderQueue?.length);
         advanceOrderQueue(this,unit,operation=>this.executeCommand(operation));
+        if(unit.kind==="hero"&&!queued&&!acceptedActors.has(unit.actor))this.stepAutocastOrder(unit);
         this.stepUnit(unit);
         updateUnitEntry(this,unit);
       }

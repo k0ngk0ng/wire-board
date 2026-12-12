@@ -115,7 +115,10 @@ try:
     assert proof['consumer']['epsilonFloat32Bits'] == '0x3a83126f' and proof['cloudBinding']['slotValue'] == '0x6f1d5dd0'
     expected = {str(entry['basisPoints']): entry['missCountOf8388608'] for entry in proof['canonicalThresholdsWithStandardFloat32Probability']}
     assert expected == {'0': 0, '4000': 3347055, '5000': 4185916, '6000': 5024777, '7000': 5863637, '10000': 8380220}
-    assert profile['supportedMissBasisPoints'] == [0, 4000, 5000, 6000, 7000, 10000] and profile['nativeRuntimeObserved'] is False
+    day_chance = Decimal(combat.tables['AbilityData']['A08C']['DataB5'])
+    assert int(day_chance * 10000) == 1000
+    expected['1000'] = 830473
+    assert profile['supportedMissBasisPoints'] == sorted(map(int, expected)) and profile['nativeRuntimeObserved'] is False
     assert profile['missCutoffs'] == expected and profile['drawScale'] == 8388608 and profile['nativeChannel'] == 2
     assert profile['nativeRandomConsumerVerified'] is True and profile['nativeNeverMissPriorityVerified'] is False
     assert profile['nativeOverlapPriorityVerified'] is False and profile['additionalRandomDraws'] == 1

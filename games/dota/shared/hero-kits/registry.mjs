@@ -42,9 +42,51 @@ import {tidehunterKit}from "./tidehunter.mjs";
 import {venomancerKit}from "./venomancer.mjs";
 import {silencerKit}from "./silencer.mjs";
 import {earthshakerKit}from "./earthshaker.mjs";
+import {tinkerKit} from "./tinker.mjs";
+import {rikiKit} from "./riki.mjs";
 import {powerupVisuals}from "../powerups.mjs";
 
-const kits={sven:svenKit,sniper:sniperKit,skeletonKing:skeletonKingKit,lich:lichKit,luna:lunaKit,zeus:zeusKit,axe:axeKit,vengefulSpirit:vengefulSpiritKit,lina:linaKit,bountyHunter:bountyHunterKit,antiMage:antiMageKit,phantomAssassin:phantomAssassinKit,ursa:ursaKit,crystalMaiden:crystalMaidenKit,lion:lionKit,shadowShaman:shadowShamanKit,juggernaut:juggernautKit,dazzle:dazzleKit,warlock:warlockKit,witchDoctor:witchDoctorKit,omniknight:omniknightKit,centaur:centaurKit,shadowFiend:shadowFiendKit,leshrac:leshracKit,ogreMagi:ogreMagiKit,windrunner:windrunnerKit,razor:razorKit,dragonKnight:dragonKnightKit,bane:baneKit,drowRanger:drowRangerKit,viper:viperKit,queenOfPain:queenOfPainKit,sandKing:sandKingKit,tidehunter:tidehunterKit,venomancer:venomancerKit,silencer:silencerKit,earthshaker:earthshakerKit};
+const kits = {
+  sven: svenKit,
+  sniper: sniperKit,
+  skeletonKing: skeletonKingKit,
+  lich: lichKit,
+  luna: lunaKit,
+  zeus: zeusKit,
+  axe: axeKit,
+  vengefulSpirit: vengefulSpiritKit,
+  lina: linaKit,
+  bountyHunter: bountyHunterKit,
+  antiMage: antiMageKit,
+  phantomAssassin: phantomAssassinKit,
+  ursa: ursaKit,
+  crystalMaiden: crystalMaidenKit,
+  lion: lionKit,
+  shadowShaman: shadowShamanKit,
+  juggernaut: juggernautKit,
+  dazzle: dazzleKit,
+  warlock: warlockKit,
+  witchDoctor: witchDoctorKit,
+  omniknight: omniknightKit,
+  centaur: centaurKit,
+  shadowFiend: shadowFiendKit,
+  leshrac: leshracKit,
+  ogreMagi: ogreMagiKit,
+  windrunner: windrunnerKit,
+  razor: razorKit,
+  dragonKnight: dragonKnightKit,
+  bane: baneKit,
+  drowRanger: drowRangerKit,
+  viper: viperKit,
+  queenOfPain: queenOfPainKit,
+  sandKing: sandKingKit,
+  tidehunter: tidehunterKit,
+  venomancer: venomancerKit,
+  silencer: silencerKit,
+  earthshaker: earthshakerKit,
+  tinker: tinkerKit,
+  riki: rikiKit,
+};
 export const heroKeys=Object.freeze(Object.keys(kits));
 
 export function heroKit(key){return kits[key];}

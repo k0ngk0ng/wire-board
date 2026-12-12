@@ -1,0 +1,8 @@
+# Tower True Sight
+
+Classic 6.83d defines Tower Truesight as `Adts`, separate from the `Atru` ability on other detectors. The original map overrides the requirements and uses the caster's overhead attachment to show Magic Sentry. Read the ability, range, model and attachment from the original object data for both factions. A unit without this ability must retain its own vision and art.
+
+- Enumerate every tower on both sides, including both base towers. Check the exact original ability code, 900-unit range, empty requirements, overhead attachment, model, and presence in extracted resources. Do not assign this overhead effect to fountains or ordinary lane units.
+- Pick an actual stealth hero. Once invisible, entering an opposing tower's detection in ordinary shared sight must reveal the hero to that team and allow a hostile attack order. The last fixed coordinate inside, exactly 900 and the first coordinate outside must distinguish ordinary sight from detection. Do not grant a tower's detection to the opposite team.
+- Verify that detection does not create ordinary sight through terrain or explored fog. Destroy the tower while the hero is invisible and inside its range, then restore a checkpoint. Its detection must stop immediately while independent friendly vision can still see the terrain. A second living detector should still work where the two detection circles overlap.
+- Check the original marker in the browser on both tower models before any invisible target arrives, during attack and after reconnect. Release the overhead effect when the tower dies or cannot be seen. Record an actual rendered pixel comparison and the source model path.

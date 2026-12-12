@@ -32,3 +32,5 @@
 `applyBlind(match,target,durationMs,buff,{source,ability,missBasisPoints:10000,stackGroup:buff})`写目标`skillState.blinds`及原buff标记，不清订单；`isBlinded`和`blindMissBasisPoints`纯查询；`rollBlind(match,attacker,hit)`保留已有miss/neverMiss，只返回是否本次因blind落空；`updateBlinds(match)`每帧在单位攻击释放前清理死亡、驱散与到期记录。`allowMagicImmune`/`allowInvulnerable`仅显式准入，不替代原能力目标过滤。
 
 Match在既有高地判定后、evasion之前调用`rollBlind`，成功时写`hit.miss=true; hit.missReason="blind"`。已存在弹道及impact逻辑不变。所有状态只在unit.skillState，通过现有checkpoint/checksum保留；优先级和随机未决项保存在`blindProfile`，后续新概率必须补原证与红测试后再扩。
+
+白天使用伤残恐惧时，原 A08C 的第五级 DataB 为 0.1。取样 830472、830473、830474 分别应为落空、命中、命中。用真实攻击及重演验证三次取样，保留先前各概率与无状态时的抽样次数。

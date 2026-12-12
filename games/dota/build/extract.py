@@ -323,9 +323,9 @@ def main():
     scene['selection'] = {'scaleFactor': int(selection['ScaleFactor']), 'baseZ': int(string_sections(store.read(r'Units\MiscData.txt'))['Misc']['SelectionCircleBaseZ']), 'texture': normalize(selection['Texture00'] + '.blp'), 'unitTip': normalize(unit_tip), 'tipBorder': normalize(skin['ToolTipBorder']), 'commandButtonAutocast': autocast_frame, 'commandButtonCooldown': cooldown_frame}
     (OUT / 'scene.json').write_text(json.dumps(scene, indent=2) + '\n')
     print('scene', len(units), flush=True)
-    from combat_data import build_data
+    from combat_data import build_data, write_combat
     combat = build_data(store)
-    (OUT / 'combat.json').write_text(json.dumps(combat, indent=2) + '\n')
+    write_combat(OUT / 'combat.json', combat)
     for name in combat['resources']:
         add(name, 'models' if name.endswith('.mdx') else 'audio' if name.endswith('.wav') else 'hud')
     print('combat', len(combat['resources']), flush=True)

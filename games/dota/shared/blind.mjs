@@ -2,7 +2,17 @@ import {ticks}from "./simulation-units.mjs";
 import {hasUnitAbility,isMagicImmune}from "./spell-protection.mjs";
 import {uniformDraw}from "./evasion.mjs";
 
-export const blindProfile=Object.freeze({supportedMissBasisPoints:Object.freeze([0,4000,5000,6000,7000,10000]),missCutoffs:Object.freeze({0:0,4000:3347055,5000:4185916,6000:5024777,7000:5863637,10000:8380220}),drawScale:8388608,nativeChannel:2,nativeComparisonEpsilonFloat32Bits:0x3a83126f,additionalRandomDraws:1,randomConsumption:"one-uniform23-draw-per-selected-active-buff-including-zero",noActiveBuff:"no-draw",nativeRuntimeObserved:false,nativeRandomConsumerVerified:true,nativeSeedVerified:false,nativeGlobalAttackOrderVerified:false,nativeDecimalParsingVerified:false,nativeNeverMissPriorityVerified:false,nativeOverlapPriorityVerified:false,nativeDataBStoredVerified:true,releasePhase:"after-existing-high-ground-before-evasion",existingMiss:"preserved-without-blind-draw",neverMiss:"existing-bypass-without-blind-draw-native-priority-pending",sameGroup:"latest-application",independentGroups:"maximum-canonical-chance-single-selected-consumer-profile",nativeEngineSha256:"6d21bd9a0f9fbc8446f455c9e89ac994fed68174426fe608fcb9baefd4dec53c"});
+const missCutoffs = Object.freeze({
+  0: 0,
+  1000: 830473,
+  4000: 3347055,
+  5000: 4185916,
+  6000: 5024777,
+  7000: 5863637,
+  10000: 8380220,
+});
+
+export const blindProfile=Object.freeze({supportedMissBasisPoints:Object.freeze(Object.keys(missCutoffs).map(Number)),missCutoffs,drawScale:8388608,nativeChannel:2,nativeComparisonEpsilonFloat32Bits:0x3a83126f,additionalRandomDraws:1,randomConsumption:"one-uniform23-draw-per-selected-active-buff-including-zero",noActiveBuff:"no-draw",nativeRuntimeObserved:false,nativeRandomConsumerVerified:true,nativeSeedVerified:false,nativeGlobalAttackOrderVerified:false,nativeDecimalParsingVerified:false,nativeNeverMissPriorityVerified:false,nativeOverlapPriorityVerified:false,nativeDataBStoredVerified:true,releasePhase:"after-existing-high-ground-before-evasion",existingMiss:"preserved-without-blind-draw",neverMiss:"existing-bypass-without-blind-draw-native-priority-pending",sameGroup:"latest-application",independentGroups:"maximum-canonical-chance-single-selected-consumer-profile",nativeEngineSha256:"6d21bd9a0f9fbc8446f455c9e89ac994fed68174426fe608fcb9baefd4dec53c"});
 
 function entries(target){return Array.isArray(target?.skillState?.blinds)?target.skillState.blinds:[];}
 function activeBlind(match,target,entry){return target.hp>0&&Number.isSafeInteger(entry.until)&&entry.until>match.frame&&blindProfile.supportedMissBasisPoints.includes(entry.missBasisPoints)&&(!entry.buff||hasUnitAbility(match,target,entry.buff));}

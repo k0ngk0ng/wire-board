@@ -2,32 +2,12 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 31,
+  "manualKits": 39,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
-    "ruleVersion": "6.83d-match-15",
-    "heroes": [
-      "sven",
-      "sniper",
-      "skeletonKing",
-      "lich",
-      "luna",
-      "zeus",
-      "axe",
-      "vengefulSpirit",
-      "lina",
-      "bountyHunter",
-      "antiMage",
-      "phantomAssassin"
-    ],
-    "manifestSha256": "1b2f21bd3a878a1f6deaeacbe920e206b7682ddafa6c1c0b6d988a6f4f35df5e",
-    "packs": 32,
-    "coldPackBytes": 45718626,
-    "connectionReceipt": ".local/dota/validation/roster-release/live-switch.json"
-  },
-  "candidate": {
-    "ruleVersion": "6.83d-match-34",
+    "scope": "local-network-preview",
+    "ruleVersion": "6.83d-match-37",
     "heroes": [
       "sven",
       "sniper",
@@ -59,9 +39,65 @@
       "dragonKnight",
       "bane",
       "drowRanger",
-      "viper"
+      "viper",
+      "queenOfPain",
+      "sandKing",
+      "tidehunter",
+      "venomancer",
+      "silencer",
+      "earthshaker",
+      "tinker",
+      "riki"
     ],
-    "sourceCombatSha256": "569f471a5c83f4c431fd662cdc7bf99c076d18a048a8e6fd28daec89f7a3d9e4",
+    "manifestSha256": "1d0d4d7babf64f5cec63af36b3538bdfc7e166cd2e0df4a1b81552936fe3971e",
+    "packs": 52,
+    "coldPackBytes": 74837512,
+    "connectionReceipt": ".local/dota/validation/tower-true-sight/runtime/frozen-server.json"
+  },
+  "candidate": {
+    "ruleVersion": "6.83d-match-37",
+    "heroes": [
+      "sven",
+      "sniper",
+      "skeletonKing",
+      "lich",
+      "luna",
+      "zeus",
+      "axe",
+      "vengefulSpirit",
+      "lina",
+      "bountyHunter",
+      "antiMage",
+      "phantomAssassin",
+      "ursa",
+      "crystalMaiden",
+      "lion",
+      "shadowShaman",
+      "juggernaut",
+      "dazzle",
+      "warlock",
+      "witchDoctor",
+      "omniknight",
+      "centaur",
+      "shadowFiend",
+      "leshrac",
+      "ogreMagi",
+      "windrunner",
+      "razor",
+      "dragonKnight",
+      "bane",
+      "drowRanger",
+      "viper",
+      "queenOfPain",
+      "sandKing",
+      "tidehunter",
+      "venomancer",
+      "silencer",
+      "earthshaker",
+      "tinker",
+      "riki"
+    ],
+    "sourceCombatSha256": "4d08141bf6a5e6d3f8844644b026a713a382922299ab9b5800ee684fe0f97b9f",
     "playerTeams": [
       0,
       0,
@@ -76,7 +112,7 @@
     ],
     "status": "validated-local-preview",
     "pendingPresentation": [],
-    "previewReceipt": ".local/dota/validation/roster-thirty-one/runtime/frozen-server.json"
+    "previewReceipt": ".local/dota/validation/tower-true-sight/runtime/frozen-server.json"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -1038,6 +1074,66 @@
       "sha256": "0564b656290baf7aaba0c4b4c72feda8a911193ec63d6eaff2b9eac52afb179f",
       "passed": true,
       "available": true
+    },
+    "rule36BrowserEffects": {
+      "path": ".local/dota/validation/roster-thirty-seven/browser-effects/acceptance.json",
+      "sha256": "a636b71234057c684eb0a0f3ce14cf4c28e3bc1e5d0342472935436cccda093b",
+      "passed": true,
+      "available": true
+    },
+    "rule36FullMatches": {
+      "path": ".local/dota/validation/roster-thirty-seven/full-matches/run-832b66e8f5389bb1-108000-tPKOsO/summary.json",
+      "sha256": "096ed691d141b0ef7f69c7fcc33ef37d82da807e03fe40ee5936b78f8bd2180a",
+      "passed": true,
+      "available": true
+    },
+    "rule36ReleaseReadback": {
+      "path": ".local/dota/validation/roster-thirty-seven/readback/report.json",
+      "sha256": "f1313f22afba91d53597a52c0974c3c4c80038597d084cc566f08c19dbe4f5a3",
+      "passed": true,
+      "available": true
+    },
+    "rule36PlatformClock": {
+      "path": ".local/dota/validation/deadline-catchup/handoff.json",
+      "sha256": "a841d4b7efdc3b72dd5d1d16fb28110b0799aa8a0dce79ade689abf86b00c801",
+      "passed": true,
+      "available": true
+    },
+    "rule37TowerDetection": {
+      "path": ".local/dota/validation/tower-true-sight/match/handoff.json",
+      "sha256": "11ae67a056d86cc9abab4eea88f33e3ff489b196ebb8bb229235fba195de06f6",
+      "passed": true,
+      "available": true
+    },
+    "rule37TowerVisual": {
+      "path": ".local/dota/validation/tower-true-sight/browser/result.json",
+      "sha256": "183d563dd1e7e57aac5be51ad1b525f4e3bc81d202ef610b2fad6fcc851806cc",
+      "passed": true,
+      "available": true
+    },
+    "rule37ReleaseReadback": {
+      "path": ".local/dota/validation/tower-true-sight/readback/report.json",
+      "sha256": "d4a48886e2ef6fd76ea462bade614f79345f78f227530dcdd4c59f9217e9e34c",
+      "passed": true,
+      "available": true
+    },
+    "rule37Riki": {
+      "path": ".local/dota/validation/riki/match.json",
+      "sha256": "98ef5b3cf49bbc09e1e74407f565f30797aa99d76b5b7dfd7943f6f37b2d60f9",
+      "passed": true,
+      "available": true
+    },
+    "rule37Tinker": {
+      "path": ".local/dota/validation/tinker/match.json",
+      "sha256": "28c60476dd98701ce71266f376d82e1ca40b860a45312decbba3bd6a94a1a4b0",
+      "passed": true,
+      "available": true
+    },
+    "rule37GeneratedPayload": {
+      "path": ".local/dota/validation/combat-payload/result.json",
+      "sha256": "e9ca6ab06b7c50d602ecbaecfebd35208ddc33b02d7785958d34ee6b34b9e7df",
+      "passed": true,
+      "available": true
     }
   },
   "nativeCounter": {
@@ -1286,7 +1382,7 @@
     },
     {
       "id": "EC57",
-      "key": "EC57",
+      "key": "venomancer",
       "name": "Venomancer",
       "abilities": [
         "A173",
@@ -1294,7 +1390,7 @@
         "A0MS",
         "A013"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1650,7 +1746,7 @@
     },
     {
       "id": "HC92",
-      "key": "HC92",
+      "key": "riki",
       "name": "Stealth Assassin",
       "abilities": [
         "A0RG",
@@ -1658,7 +1754,7 @@
         "A0DZ",
         "A0K9"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1832,7 +1928,7 @@
     },
     {
       "id": "N01A",
-      "key": "N01A",
+      "key": "silencer",
       "name": "Silencer",
       "abilities": [
         "A14L",
@@ -1840,7 +1936,7 @@
         "A2NT",
         "A0L3"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2066,7 +2162,7 @@
     },
     {
       "id": "Ntin",
-      "key": "Ntin",
+      "key": "tinker",
       "name": "Tinker",
       "abilities": [
         "A049",
@@ -2074,7 +2170,7 @@
         "A0BQ",
         "A065"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2144,7 +2240,7 @@
     },
     {
       "id": "Ofar",
-      "key": "Ofar",
+      "key": "tidehunter",
       "name": "Tidehunter",
       "abilities": [
         "A046",
@@ -2152,7 +2248,7 @@
         "A226",
         "A29I"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2209,7 +2305,7 @@
     },
     {
       "id": "Otch",
-      "key": "Otch",
+      "key": "earthshaker",
       "name": "Earthshaker",
       "abilities": [
         "A0SK",
@@ -2217,7 +2313,7 @@
         "A0DJ",
         "A0DH"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2313,7 +2409,7 @@
     },
     {
       "id": "U00K",
-      "key": "U00K",
+      "key": "sandKing",
       "name": "Sand King",
       "abilities": [
         "A06O",
@@ -2321,7 +2417,7 @@
         "A0FA",
         "A06R"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2339,7 +2435,7 @@
     },
     {
       "id": "UC01",
-      "key": "UC01",
+      "key": "queenOfPain",
       "name": "Queen of Pain",
       "abilities": [
         "A0Q7",
@@ -2347,7 +2443,7 @@
         "A04A",
         "A306"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2535,6 +2631,21 @@
       "heroes": 31,
       "ruleVersion": "6.83d-match-34",
       "receipt": ".local/dota/validation/roster-thirty-one/runtime/frozen-server.json"
+    },
+    {
+      "heroes": 31,
+      "ruleVersion": "6.83d-match-35",
+      "receipt": ".local/dota/validation/current-feedback/runtime/frozen-server.json"
+    },
+    {
+      "heroes": 37,
+      "ruleVersion": "6.83d-match-36",
+      "receipt": ".local/dota/validation/roster-thirty-seven/runtime/frozen-server.json"
+    },
+    {
+      "heroes": 39,
+      "ruleVersion": "6.83d-match-37",
+      "receipt": ".local/dota/validation/tower-true-sight/runtime/frozen-server.json"
     }
   ]
 }

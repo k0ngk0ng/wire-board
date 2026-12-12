@@ -282,6 +282,7 @@ export class NativeModels {
     }
     const object = new THREE.Object3D();
     object.nativeBounds = pose.bounds;
+    object.nativePose=pose.instance;
     object.nativeAnimationProperties=properties;
     batch.placements.push(object);
     return object;

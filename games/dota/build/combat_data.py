@@ -176,7 +176,16 @@ class CombatData:
         native_abilities = [value for value in self.tables['UnitAbilities'].get(ident, {}).get('abilList', '').split(',') if value and value != '_']
         spell_resistances = [{'ability': ability, 'damageTakenBasisPoints': 10000 - integer(self.tables['AbilityData'][ability]['DataB1'], 10000)} for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'AIsr']
         roots = [self.tables['AbilityData'][ability] for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'Aroo']
-        true_sight = max((integer(self.tables['AbilityData'][ability].get('Rng1', 0)) for ability in native_abilities if self.tables['AbilityData'].get(ability, {}).get('code') == 'Atru'), default=0)
+        sight_abilities = [self.tables['AbilityData'].get(ability, {}) for ability in native_abilities]
+        true_sight = max((integer(row['Rng1']) for row in sight_abilities if row.get('code') == 'Atru'), default=0)
+        sight_art = {}
+        if 'Adts' in native_abilities:
+            ability = self.tables['AbilityData']['Adts']
+            caster = self.ability_func['Adts']
+            if ability['code'] != 'Adts' or clean(caster.get('Requires', '')):
+                raise ValueError('Original Tower Truesight requirements changed')
+            true_sight = max(true_sight, integer(ability['Rng1']))
+            sight_art['trueSightEffect'] = {'ability': 'Adts', 'model': self.resource(caster['Casterart']), 'attachment': clean(caster['Casterattach'])}
         enabled_weapons = int(roots[0].get('DataA1', attack.get('weapsOn', 1))) if roots else int(attack.get('weapsOn', 1))
         weapon_index = 2 if enabled_weapons == 2 else 1
         weapon_suffix = str(weapon_index)
@@ -217,7 +226,7 @@ class CombatData:
             'unitTypes': [value for value in balance.get('type', '').lower().split(',') if value and value != '_'],
             'rootedTurning': bool(int(roots[0].get('DataC1', 0))) if roots else False,
             'nativeRootAbility': roots[0]['alias'] if roots else None,
-            'nativeAbilityIds': native_abilities, 'spellResistances': spell_resistances, 'trueSightRadius': true_sight,
+            'nativeAbilityIds': native_abilities, 'spellResistances': spell_resistances, 'trueSightRadius': true_sight, **sight_art,
             'animationProperties': [value.lower() for value in clean(functions.get('animProps', '')).replace(',', ' ').split() if value != '_'],
             'attackProjectileSpeed': declared_speed if projectile_weapon else 0, 'nativeAttackProjectileSpeed': declared_speed, 'projectile': missile, 'projectileVariants': projectiles,
             'bountyMin': int(balance.get('bountyplus', 0)) + int(balance.get('bountydice', 0)),
@@ -584,6 +593,16 @@ class CombatData:
         abilities.update(earthshaker['abilities'])
         earthshaker_stun = earthshaker['abilities']['A0SK']['stunAbility']['buff']
         statuses[earthshaker_stun['id']] = earthshaker_stun
+        from tinker_data import build_tinker
+        from riki_data import build_riki
+        additional_kits = []
+        for builder in (build_tinker, build_riki):
+            kit = builder(self)
+            specification = kit['heroSpec']
+            key = specification['key']
+            heroes[key] = build_hero(self, specification)
+            abilities.update(kit['abilities'])
+            additional_kits.append((key, kit))
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
         for units in creeps.values():
             for role, unit in units.items():
@@ -670,6 +689,7 @@ class CombatData:
         from spell_protection_data import build_spell_protection
         data['spellProtection'] = build_spell_protection(self)
         kit_sources = [('skeletonKing', skeleton_king), ('lich', lich), ('luna', luna), ('zeus', zeus), ('axe', axe), ('vengefulSpirit', vengeful_spirit), ('lina', lina), ('bountyHunter', bounty_hunter), ('antiMage', anti_mage), ('phantomAssassin', phantom_assassin), ('ursa', ursa), ('crystalMaiden', crystal_maiden), ('lion', lion), ('shadowShaman', shadow_shaman), ('juggernaut', juggernaut), ('dazzle', dazzle), ('warlock', warlock), ('witchDoctor', witch_doctor), ('omniknight', omniknight), ('centaur', centaur), ('shadowFiend', shadow_fiend), ('leshrac', leshrac), ('ogreMagi', ogre_magi), ('windrunner', windrunner), ('razor', razor), ('dragonKnight', dragon_knight), ('bane', bane), ('drowRanger', drow_ranger), ('viper', viper), ('queenOfPain', queen_of_pain), ('sandKing', sand_king), ('tidehunter', tidehunter), ('venomancer', venomancer), ('silencer', silencer), ('earthshaker', earthshaker)]
+        kit_sources.extend(additional_kits)
         for _, value in kit_sources:
             data['summonedUnits'].update(value.get('summonedUnits', {}))
         data['heroKits'] = {key: {field: value[field] for field in ['nativeRuntimeObserved', 'pendingNativeChecks', 'resources']} for key, value in kit_sources}
@@ -705,8 +725,13 @@ def build_data(store=None):
     return CombatData(store or AssetStore(ROOT)).build()
 
 
+def write_combat(path, data):
+    text = json.dumps(data, separators=(',', ':'), allow_nan=False)
+    path.write_bytes((text + '\n').encode('utf-8'))
+
+
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     data = build_data()
-    (OUT / 'combat.json').write_text(json.dumps(data, indent=2) + '\n')
+    write_combat(OUT / 'combat.json', data)
     print(json.dumps({'heroes': len(data['heroes']), 'abilities': len(data['abilities']), 'items': len(data['items']), 'resources': len(data['resources'])}))
