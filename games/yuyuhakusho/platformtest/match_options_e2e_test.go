@@ -45,9 +45,28 @@ func TestRandomOneVsThreeRealRoomPersistence(t *testing.T) {
 }
 
 func TestOneVsThreeRealCheckpointClientReplay(t *testing.T) {
+	verifyTeamReplay(t, false)
+}
+func TestModernRoomInputReplay(t *testing.T) {
+	verifyTeamReplay(t, true)
+}
+func verifyTeamReplay(t *testing.T, modern bool) {
 	assets := cursorAssets(t)
 	h := gametest.NewHTTP(t, 4, registered(t), "yuyuhakusho")
-	h.Start(map[string]any{"arena": 0, "characters": []int{255, 255, 255, 255}, "teamBattle": true, "oneVsThree": true})
+	options := map[string]any{"arena": 0, "characters": []int{255, 255, 255, 255}, "teamBattle": true, "oneVsThree": true}
+	if modern {
+		options["edition"] = "modern"
+		options["pace"] = 4
+	}
+	h.Start(options)
+	if modern {
+		for _, p := range h.People {
+			current := wire(t, p)
+			if current.Options.Edition != "modern" || current.Options.Pace != 4 {
+				t.Fatal("lost room edition")
+			}
+		}
+	}
 	load(t, h)
 	initial := checkpoint(t, h.People[0])
 	client, err := runtimebridge.RestoreCheckpoint([]byte(initial.Checkpoint), assets)
@@ -58,6 +77,9 @@ func TestOneVsThreeRealCheckpointClientReplay(t *testing.T) {
 	for round := 0; round < 5; round++ {
 		h.People[1].Command("autoplay", map[string]any{"enabled": round%2 == 0}, 200)
 		view := wait(t, h.People[0], func(view game.View) bool { return view.Frame >= confirmed+10 })
+		if modern && (view.Inputs[1].Automated != (round%2 == 0) || view.Players[1].Computer != view.Inputs[1].Automated) {
+			t.Fatal("automation projection")
+		}
 		frames, err := syncwire.Decode(view.Replay)
 		if err != nil {
 			t.Fatal(err)
@@ -65,6 +87,9 @@ func TestOneVsThreeRealCheckpointClientReplay(t *testing.T) {
 		for _, input := range frames {
 			if input.Frame <= confirmed {
 				continue
+			}
+			if modern && input.Automated != 0 {
+				t.Fatal("modern bot replay used original AI")
 			}
 			if input.Frame != confirmed+1 {
 				t.Fatal("replay missed a frame", input.Frame, confirmed)

@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import type { OptionsProps } from "../../../web/src/game-api/module";
 import type { GameOptions } from "./types";
-import { randomArena, resizeOptions } from "./labels";
+import { EditionFields } from "./EditionFields";
+import { editionOptions, randomArena, resizeOptions } from "./labels";
 import { ArenaPicker } from "./ArenaPicker";
 export function OptionsForm({
   value,
@@ -18,6 +19,12 @@ export function OptionsForm({
   }, [capacity, value, onChange]);
   return (
     <div className="yuyu-options">
+      <EditionFields
+        value={value}
+        disabled={disabled}
+        edition={(modern) => onChange(editionOptions(value, modern))}
+        pace={(pace) => onChange({ ...value, pace })}
+      />
       <ArenaPicker
         value={value.arena ?? randomArena}
         disabled={disabled}

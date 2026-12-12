@@ -13,10 +13,38 @@ import {
   type RuntimeView,
 } from "./wasm";
 
+import { BattleRecord } from "./battle-record";
+import { BattlePlayback } from "./battle-playback";
+
 type Scheduled = LocalEvent & { frame: bigint };
 export class NetworkScene {
   readonly pixels = new Uint8Array(320 * 224 * 4);
+  private recording?: BattleRecord;
+  plane?: Uint8Array;
+  setLayers(enabled: boolean) {
+    this.plane = enabled ? new Uint8Array(this.pixels.length) : undefined;
+  }
   private confirmed = 0;
+  get replayStatus() {
+    return this.authority?.phase === "result" && this.recording?.length
+      ? this.recording.partial
+        ? "partial"
+        : "ready"
+      : "none";
+  }
+  replayBattle() {
+    if (!this.recording?.length || this.authority?.phase !== "result")
+      throw Error("暂无本局回放");
+    return new BattlePlayback(
+      this.wasm,
+      this.asset,
+      this.recording,
+      this.authority,
+    );
+  }
+  private get buffers() {
+    return this.plane ? [this.pixels, this.plane] : [this.pixels];
+  }
   private predicted = 0;
   private authority?: NetworkView;
   private confirmedFrame = 0n;
@@ -90,12 +118,21 @@ export class NetworkScene {
     this.confirmed = session;
     this.authority = view;
     this.confirmedFrame = frameNumber(view.frame);
+    if (view.options.edition === "modern") {
+      this.recording ??= new BattleRecord();
+      this.recording.restore(
+        checkpoint,
+        this.confirmedFrame,
+        view.phase === "loading",
+        view.replay,
+      );
+    }
     this.rebuild(pending);
     this.replayTarget = this.confirmedFrame;
     this.tickAt = undefined;
     const preview = this.wasm.request(
       { op: "preview", session: this.confirmed },
-      this.pixels,
+      ...this.buffers,
     );
     this.rendered = preview.renderedFrame ?? "";
   }
@@ -105,11 +142,21 @@ export class NetworkScene {
       view.epoch !== this.authority.epoch ||
       view.resourceDescriptorSHA256 !==
         this.authority.resourceDescriptorSHA256 ||
+      view.options.edition !== this.authority.options.edition ||
       view.options.arena !== this.authority.options.arena
     )
       throw Error("对局身份已变化");
     const target = frameNumber(view.frame);
     if (target < this.confirmedFrame) return false;
+    if (
+      this.recording &&
+      this.authority.phase === "loading" &&
+      view.phase !== "loading"
+    ) {
+      this.wasm.request({ op: "ready", session: this.confirmed });
+      this.authority = view;
+      this.rebuild(pending);
+    }
     if (target === this.confirmedFrame) {
       this.check(
         this.wasm.request({ op: "digests", session: this.confirmed }),
@@ -120,8 +167,21 @@ export class NetworkScene {
     }
     if (target - this.confirmedFrame > 120n) throw Error("权威帧超出重放窗口");
     const previousTarget = this.predictedFrame;
-    const result = replay(this.wasm, this.confirmed, view.replay, view.frame);
+    const terminal = !!this.recording && view.phase === "result";
+    const result = terminal
+      ? this.wasm.request(
+          {
+            op: "replay",
+            session: this.confirmed,
+            replay: view.replay,
+            targetFrame: view.frame,
+          },
+          ...this.buffers,
+        )
+      : replay(this.wasm, this.confirmed, view.replay, view.frame);
     this.check(result, view);
+    this.recording?.append(view.replay, target);
+    if (terminal) this.rendered = view.frame;
     this.confirmedFrame = target;
     this.authority = view;
     this.rebuild(pending);
@@ -145,7 +205,7 @@ export class NetworkScene {
     this.automated = 0;
     this.authority!.inputs.forEach((input, seat) => {
       this.held[seat] = input.appliedButtons;
-      if (input.automated) this.automated |= 1 << seat;
+      if (input.automated && !this.recording) this.automated |= 1 << seat;
     });
     let next = this.confirmedFrame + 1n;
     this.queue = pending
@@ -215,7 +275,7 @@ export class NetworkScene {
             held: this.held,
             automated: this.automated,
           },
-          this.pixels,
+          ...this.buffers,
         );
         if (!result.view) throw Error("本地画面不可用");
         this.current = result.view;

@@ -235,6 +235,7 @@ export type GameModule<Data = unknown, Options = unknown> = {
   // Allow only input cleanup during manual autoplay, never a gameplay action.
   // The server must independently declare and validate the same capability.
   isInputRelease?: (action: Record<string, unknown>) => boolean;
+  creationVariants?: readonly { id: string; label: string; options: Record<string, unknown> }[];
   defaultOptions?: Options;
   resizeOptions?: (options: Options, capacity: number) => Options;
   // Optional game-owned visual timeline. Preserve host room metadata; never

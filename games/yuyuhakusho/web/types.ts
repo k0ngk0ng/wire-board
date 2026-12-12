@@ -1,5 +1,7 @@
 import type { GameClock } from "../../../web/src/game-api/module";
 export type GameOptions = {
+  edition?: "modern";
+  pace?: number;
   arena: number;
   teamBattle: boolean;
   oneVsThree?: boolean;

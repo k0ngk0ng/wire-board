@@ -377,6 +377,59 @@ body:has(.room-page:not(.playing)) {
   background: #fff;
   color: #22302b;
 }
+.create-room-choosing .game-editions {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 44px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #d3dbd5;
+  border-radius: 16px;
+  background: #fff;
+  color: #22302b;
+}
+.create-room-choosing .game-editions > button {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 30px;
+  align-items: center;
+  justify-items: stretch;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: #22302b;
+  background: #fff;
+  border: 0;
+  border-radius: 0;
+}
+.create-room-choosing .choose-games .game-editions .cover {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+}
+.create-room-choosing .game-editions > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.create-room-choosing .game-editions > div button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: #edf3ed;
+  color: #20493e;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.create-room-choosing .game-editions > div button:last-child {
+  color: #fff;
+  background: #1a574b;
+}
+.create-room-choosing .game-editions button:is(:hover,:focus-visible) {
+  outline: 2px solid #b57f2c;
+  outline-offset: -3px;
+}
 .create-room-choosing .choose-games > button:hover,
 .create-room-choosing .choose-games > button:focus-visible {
   border-color: #a4762c;

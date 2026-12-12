@@ -1,3 +1,4 @@
+import license from "./renderer-license.txt?raw";
 const fighters = [
   {
     name: "浦饭幽助",
@@ -139,6 +140,10 @@ export function Rules() {
         混战中存活到最后的玩家获胜；组队中击败对方全队获胜，同时全灭为和局。
         可以使用房间里的添加电脑和托管功能。
       </p>
+      <h3>对战版本</h3>
+      <p>
+        建房时可选传统版或现代版，房主在准备区可切换。传统版沿用原有画面和电脑。现代版提供高清画面，电脑和托管共用休闲、进阶、高手、大师四档水平。结算后选择「查看最终画面」，可在房间内回放本局，返回准备区后清除。
+      </p>
       <h3>按键与通用操作</h3>
       <p>
         方向默认使用 W／S／A／D。下文的 A、B、C 指手柄按键：A 为重攻击，默认键盘
@@ -188,6 +193,12 @@ export function Rules() {
           {fighter.note && <p>{fighter.note}</p>}
         </details>
       ))}
+      <details>
+        <summary>现代版画面滤镜许可</summary>
+        <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {license}
+        </pre>
+      </details>
     </div>
   );
 }

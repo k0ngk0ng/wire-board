@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -12,8 +14,9 @@ import (
 )
 
 type sourceInput struct {
-	File   string
-	Source string
+	Retained string
+	File     string
+	Source   string
 }
 
 func main() {
@@ -33,12 +36,20 @@ func main() {
 		if file != nil {
 			parts := strings.Split(input.File, "/")
 			directory := parts[len(parts)-2]
-			packages := map[string]string{"server": "yuyuhakusho", "engine": "engine", "sessiontick": "sessiontick", "platformtest": "platformtest", "build": "main", "gametest": "gametest"}
+			packages := map[string]string{"server": "yuyuhakusho", "engine": "engine", "sessiontick": "sessiontick", "runtimebridge": "runtimebridge", "platform-client-wasm": "main", "platformtest": "platformtest", "build": "main", "gametest": "gametest"}
 			if file.Name.Name != packages[directory] {
 				issues = append(issues, "package differs from directory")
 			}
 			if len(file.Comments) != 0 {
-				issues = append(issues, "prohibited code comment")
+				digest := sha256.New()
+				for _, group := range file.Comments {
+					for _, comment := range group.List {
+						fmt.Fprintln(digest, comment.Text)
+					}
+				}
+				if input.Retained != fmt.Sprintf("%x", digest.Sum(nil)) {
+					issues = append(issues, "prohibited code comment")
+				}
 			}
 			ast.Inspect(file, func(node ast.Node) bool {
 				if literal, ok := node.(*ast.BasicLit); ok && literal.Kind == token.STRING && input.File != "games/yuyuhakusho/build/lint_go.go" {

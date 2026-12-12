@@ -26,6 +26,9 @@ func (s *State) advance(now int64) error {
 		return err
 	}
 	mask := s.currentMask()
+	if s.Options.modern() {
+		mask = 0
+	}
 	for step := int64(0); step < steps && !s.World.MatchComplete; step++ {
 		if s.Frame == ^uint64(0) {
 			return errors.New("网络帧计数已满")
@@ -35,14 +38,14 @@ func (s *State) advance(now int64) error {
 		for seat := range s.Inputs {
 			input := &s.Inputs[seat]
 			if input.Automated {
+				if s.Options.modern() {
+					held[seat] = s.think(seat, config)
+				}
 				input.Buttons = 0
 				input.Changes = nil
 				continue
 			}
 			held[seat] = s.World.Controllers[seat].Current
-			// With no pending transition, the transport's desired state owns
-			// the next sample. Restore/reclaim clear it without rewriting rule
-			// history; sampling zero here produces the original Released bits.
 			if len(input.Changes) == 0 {
 				held[seat] = input.Buttons
 			}

@@ -10,6 +10,7 @@ import {
   PhysicalController,
   mergeLogicalButtons,
 } from "../../../web/src/controllers/gamepad";
+import type { ReplayState } from "./battle-playback";
 import { NetworkClient } from "./network-client";
 import type { NetworkView, Progress } from "./types";
 import "./network.css";
@@ -17,9 +18,11 @@ import "./network.css";
 export function Board(props: BoardProps<NetworkView>) {
   const root = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
+    enhanced = useRef<HTMLCanvasElement>(null),
     client = useRef<NetworkClient | undefined>(undefined),
     latest = useRef(props);
   latest.current = props;
+  const [replay, setReplay] = useState<ReplayState>("none");
   const loadedNotice = useRef<
     { identity: string; inFlight: boolean; sent: boolean } | undefined
   >(undefined);
@@ -116,6 +119,7 @@ export function Board(props: BoardProps<NetworkView>) {
       physical: PhysicalController | undefined,
       changedProfile: ControllerProfile | undefined;
     setReadyIdentity("");
+    setReplay("none");
     setError("");
     setProfile(undefined);
     setProgress({ percent: 0, label: "加载控制器设置" });
@@ -151,6 +155,10 @@ export function Board(props: BoardProps<NetworkView>) {
       const created = new NetworkClient({
         root: root.current!,
         canvas: canvas.current!,
+        enhanced: enhanced.current ?? undefined,
+        onReplay: (state) => {
+          if (alive) setReplay(state);
+        },
         profile: saved,
         roomID: room.id,
         userID,
@@ -253,6 +261,7 @@ export function Board(props: BoardProps<NetworkView>) {
       ref={root}
       className="yuyu-board touch-controller-stage"
       data-yuyu-board
+      data-edition={data.options.edition}
       tabIndex={0}
       data-game-focus
       aria-label="魔强统一战比赛画面"
@@ -264,6 +273,57 @@ export function Board(props: BoardProps<NetworkView>) {
           height={224}
           aria-label="魔强统一战战场"
         />
+        {data.options.edition === "modern" && (
+          <canvas
+            ref={enhanced}
+            hidden
+            className="yuyu-hd"
+            aria-label="魔强统一战高清战场"
+          />
+        )}
+        {ready && replay !== "none" && data.phase === "result" && (
+          <div className="yuyu-replay">
+            {replay === "ready" || replay === "partial" ? (
+              <button
+                type="button"
+                aria-label={
+                  replay === "partial" ? "回放已记录片段" : "回放本局"
+                }
+                onClick={() => client.current?.controlReplay("play")}
+              >
+                {replay === "partial" ? "回放已记录片段" : "回放本局"}
+              </button>
+            ) : replay === "failed" ? (
+              <span role="status">回放校验失败</span>
+            ) : (
+              <>
+                {replay === "ended" ? (
+                  <button
+                    type="button"
+                    onClick={() => client.current?.controlReplay("play")}
+                  >
+                    再次回放
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={replay === "paused" ? "继续回放" : "暂停回放"}
+                    onClick={() => client.current?.controlReplay("pause")}
+                  >
+                    {replay === "paused" ? "继续" : "暂停"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="退出回放"
+                  onClick={() => client.current?.controlReplay("exit")}
+                >
+                  退出回放
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {!ready && !error && (
           <div className="yuyu-load" role="status">
             <progress max={100} value={progress.percent} />
@@ -282,26 +342,28 @@ export function Board(props: BoardProps<NetworkView>) {
           正在恢复连接
         </p>
       ) : null}
-      {profile && !watching && (
-        <div className="yuyu-controller touch-controller-overlay">
-          <MDController
-            profile={profile}
-            mode="play"
-            disabled={
-              !ready ||
-              !connected ||
-              !enabled(props) ||
-              data.phase === "loading"
-            }
-            sink={{
-              pressPointer: (id, buttons) =>
-                client.current?.pressPointer(id, buttons),
-              releasePointer: (id, cancelled) =>
-                client.current?.releasePointer(id, cancelled),
-            }}
-          />
-        </div>
-      )}
+      {profile &&
+        !watching &&
+        !(data.options.edition === "modern" && data.phase === "result") && (
+          <div className="yuyu-controller touch-controller-overlay">
+            <MDController
+              profile={profile}
+              mode="play"
+              disabled={
+                !ready ||
+                !connected ||
+                !enabled(props) ||
+                data.phase === "loading"
+              }
+              sink={{
+                pressPointer: (id, buttons) =>
+                  client.current?.pressPointer(id, buttons),
+                releasePointer: (id, cancelled) =>
+                  client.current?.releasePointer(id, cancelled),
+              }}
+            />
+          </div>
+        )}
     </div>
   );
 }

@@ -78,7 +78,26 @@
     "games/pvz/web/resident-assets.ts",
     "games/pal/tests/resident-assets.test.mjs",
     "games/pvz/tests/resident-assets.test.mjs",
-    "games/pvz/web/module.tsx"
+    "games/pvz/web/module.tsx",
+    "games/yuyuhakusho/server/module_clock.go",
+    "games/yuyuhakusho/server/module_view.go",
+    "games/yuyuhakusho/server/module_types.go",
+    "games/yuyuhakusho/server/modern_ai.go",
+    "games/yuyuhakusho/server/modern_e2e_test.go",
+    "games/yuyuhakusho/runtimebridge/modern_layers_test.go",
+    "games/yuyuhakusho/runtimebridge/layers.go",
+    "games/yuyuhakusho/runtimebridge/session.go",
+    "games/yuyuhakusho/cmd/platform-client-wasm/main_js.go",
+    "games/yuyuhakusho/web/network-client.ts",
+    "games/yuyuhakusho/web/EditionFields.tsx",
+    "games/yuyuhakusho/web/battle-record.ts",
+    "games/yuyuhakusho/web/battle-playback.ts",
+    "games/yuyuhakusho/web/modern-hud.ts",
+    "games/yuyuhakusho/web/modern-painter.ts",
+    "games/yuyuhakusho/web/modern-shaders.ts",
+    "games/yuyuhakusho/tests/modern.test.mjs",
+    "games/yuyuhakusho/tests/ModernFixture.tsx",
+    "games/yuyuhakusho/tests/modern-browser.mjs"
   ],
   "languages": {
     ".ts": {
@@ -102,7 +121,7 @@
       "comments": false
     },
     ".go": {
-      "directory": "^(?:games/yuyuhakusho/(?:server|engine|sessiontick|platformtest|build)/|internal/gametest/)",
+      "directory": "^(?:games/yuyuhakusho/(?:server|engine|sessiontick|runtimebridge|cmd/platform-client-wasm|platformtest|build)/|internal/gametest/)",
       "filename": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*\\.go$",
       "comments": false
     }
@@ -120,7 +139,8 @@
     "games/yuyuhakusho/tests/recovery-lifecycle.mjs",
     "games/yuyuhakusho/tests/resident-gameplay-browser.mjs",
     "games/basketball/tests/resident-gameplay-browser.mjs",
-    "games/pal/tests/resident-assets.test.mjs"
+    "games/pal/tests/resident-assets.test.mjs",
+    "games/yuyuhakusho/tests/modern-browser.mjs"
   ],
   "localOutputRoots": [
     ".local/yuyuhakusho/",
@@ -131,5 +151,9 @@
   ],
   "localInputPaths": [
     ".local/business.json"
-  ]
+  ],
+  "retainedGoComments": {
+    "games/yuyuhakusho/cmd/platform-client-wasm/main_js.go": "488caebc913d743f2dc89534e2501b80a577655516fcebc5e70fd6f35bb920e1",
+    "games/yuyuhakusho/runtimebridge/session.go": "9d0ca346c2e3ec95933c7cda9cb64475e95bd94ac45cd17772ebd634c4b539ab"
+  }
 }

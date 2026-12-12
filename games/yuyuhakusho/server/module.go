@@ -66,6 +66,9 @@ func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
 		return gameapi.Match{}, err
 	}
 	s := State{ResourceDescriptorSHA256: resources.descriptorSHA, Options: o, Epoch: hex.EncodeToString(sum[4:16]), ServerAt: ctx.Now.UnixMilli(), World: world, Presentation: visual, Inputs: make([]InputState, ctx.Players), Loading: &LoadingState{Ready: make([]bool, ctx.Players)}, History: []syncwire.InputFrame{}}
+	if o.modern() {
+		s.Brains = make([]modernBrain, len(s.Inputs))
+	}
 	for seat := range s.Inputs {
 		s.Inputs[seat].LastPacketAt = s.ServerAt
 	}

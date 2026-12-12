@@ -346,3 +346,42 @@
   .yuyu-controller.touch-controller-overlay { position: relative; grid-area: 1 / 1; min-height: 0; width: auto; height: auto; padding: 0; }
   [data-room-fullscreen] .yuyu-board { width: 100%; height: 100%; max-width: none; }
 }
+
+.yuyu-screen canvas[hidden] { display: none; }
+.yuyu-screen canvas.yuyu-hd { image-rendering: auto; }
+.yuyu-replay {
+  position: absolute;
+  z-index: 8;
+  inset: auto 0 max(12px,env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.yuyu-replay button, .yuyu-replay span {
+  border: 1px solid #7e9f9d;
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 0 18px;
+  background: #102932;
+  color: #ffefbd;
+  font-weight: 700;
+  pointer-events: auto;
+}
+.yuyu-replay button:hover { background: #235064; }
+
+@media (pointer: coarse) and (orientation: portrait) {
+  .yuyu-board[data-edition="modern"]:has(.yuyu-controller) {
+    grid-template-rows: minmax(0,1fr) clamp(212px,28vw,268px);
+    background: #0b1820;
+    border-radius: 10px;
+  }
+  .yuyu-board[data-edition="modern"] .yuyu-controller { grid-area: 2 / 1; }
+  .yuyu-board[data-edition="modern"] .yuyu-screen { border: 0; border-radius: 10px 10px 0 0; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .yuyu-board[data-edition="modern"] .yuyu-screen,
+  .yuyu-board[data-edition="modern"] .yuyu-screen canvas {
+    max-height: 100dvh;
+  }
+}

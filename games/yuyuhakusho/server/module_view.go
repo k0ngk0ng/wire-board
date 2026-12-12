@@ -42,6 +42,9 @@ func projectState(s State, seat int, history []syncwire.InputFrame) (any, error)
 			character = object.Tag
 			computer = object.InputChannel == 255
 		}
+		if s.Options.modern() {
+			computer = s.Inputs[platformSeat].Automated
+		}
 		view.Players = append(view.Players, PlayerView{Seat: platformSeat, Slot: slot, CharacterID: character, Computer: computer, Active: active, Health: object.Body.Health, Energy: int16(object.Energy >> 16), X: int16(object.Body.X >> 16), Y: int16(object.Body.Y >> 16)})
 		input := s.Inputs[platformSeat]
 		view.Inputs = append(view.Inputs, WireInput{Sequence: input.Sequence, AppliedSequence: input.AppliedSequence, Buttons: input.Buttons, AppliedButtons: s.World.Controllers[platformSeat].Current, Automated: input.Automated})

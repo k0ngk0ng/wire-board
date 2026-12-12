@@ -2,6 +2,7 @@ import type { PreparationProps } from "../../../web/src/game-api/module";
 import type { GameOptions } from "./types";
 import { CharacterPicker } from "./CharacterPicker";
 import { ArenaPicker } from "./ArenaPicker";
+import { EditionFields } from "./EditionFields";
 import { teamGroups } from "./labels";
 import "./network.css";
 export function Preparation({
@@ -38,6 +39,14 @@ export function Preparation({
   return (
     <section className="yuyu-preparation" aria-label="比赛准备">
       <div className="yuyu-room-rules">
+        <EditionFields
+          value={options}
+          disabled={busy || !host || !participating}
+          edition={(modern) =>
+            prepare({ type: "edition", edition: modern ? "modern" : "classic" })
+          }
+          pace={(pace) => prepare({ type: "pace", pace })}
+        />
         <ArenaPicker
           value={options.arena}
           disabled={busy || !host || !participating}

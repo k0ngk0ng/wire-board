@@ -9,6 +9,8 @@ import { loadAssets, assetURL } from "./assets";
 import { combineLoadingProgress, loadingStage } from "./loading-progress";
 import { MDInput, mdBits, type MDButton } from "./input";
 import { InputTransport } from "./network-input";
+import { createPainter } from "./modern-painter";
+import type { BattlePlayback, ReplayState } from "./battle-playback";
 import { NetworkScene } from "./network-scene";
 import { loadNetworkWasm } from "./wasm";
 import {
@@ -22,6 +24,8 @@ import {
 type ClientOptions = {
   root: HTMLElement;
   canvas: HTMLCanvasElement;
+  enhanced?: HTMLCanvasElement;
+  onReplay?: (state: ReplayState) => void;
   profile: ControllerProfile;
   roomID: string;
   userID: string;
@@ -61,11 +65,51 @@ function logicalMask(buttons: Set<string>) {
   if ((mask & 12) === 12) mask &= ~12;
   return mask;
 }
-/** Browser lifecycle/transport only; movement, combat and rendering stay in Go. */
 export class NetworkClient {
   private input: MDInput;
   private transport: InputTransport;
   private scene?: NetworkScene;
+  private painter?: Awaited<ReturnType<typeof createPainter>>;
+  private playback?: BattlePlayback;
+  private readonly fallback = () => {
+    const painter = this.painter;
+    this.painter = undefined;
+    this.scene?.setLayers(false);
+    painter?.dispose();
+    if (this.options.enhanced) this.options.enhanced.hidden = true;
+    this.options.canvas.hidden = false;
+    this.options.root.dataset.renderer = "pixel";
+    if (!this.closed && this.scene) this.paint();
+  };
+  private stopReplay() {
+    this.playback?.dispose();
+    this.playback = undefined;
+    delete this.options.root.dataset.replayFrame;
+  }
+  controlReplay(action: "play" | "pause" | "exit") {
+    if (!this.scene || this.closed || this.view?.phase !== "result") return;
+    try {
+      if (action === "exit") {
+        this.stopReplay();
+        this.paint();
+        this.options.onReplay?.(this.scene.replayStatus);
+      } else if (action === "pause" && this.playback) {
+        this.playback.toggle();
+        this.options.onReplay?.(this.playback.paused ? "paused" : "playing");
+      } else {
+        this.stopReplay();
+        this.playback = this.scene.replayBattle();
+        this.options.onReplay?.("playing");
+      }
+    } catch {
+      this.replayFailed();
+    }
+  }
+  private replayFailed() {
+    this.stopReplay();
+    this.paint();
+    this.options.onReplay?.("failed");
+  }
   private options: ClientOptions;
   private abort = new AbortController();
   private context: CanvasRenderingContext2D;
@@ -167,12 +211,24 @@ export class NetworkClient {
       const result = await this.options.loadCheckpoint();
       this.abort.signal.throwIfAborted();
       this.validate(result.data.view);
+      if (
+        result.data.view.options.edition === "modern" &&
+        this.options.enhanced
+      ) {
+        this.painter = await createPainter(
+          this.options.enhanced,
+          this.fallback,
+        ).catch(() => undefined);
+        if (this.closed) this.painter?.dispose();
+        this.abort.signal.throwIfAborted();
+      }
+      scene.setLayers(!!this.painter);
       scene.restore(result.data.checkpoint, result.data.view);
       this.audio?.restore(result.data.view);
       this.view = result.data.view;
       this.version = result.version;
-      this.transportBinding();
       this.paint();
+      this.transportBinding();
       this.initialized = true;
       this.options.onProgress(loadingStage(downloaded, 100, "比赛画面已就绪"));
       this.raf = requestAnimationFrame(this.tick);
@@ -244,7 +300,18 @@ export class NetworkClient {
       this.version = version;
       this.view = view;
       this.transportBinding();
-      if (!this.recovering) this.scene!.accept(view, this.transport.unapplied);
+      if (!this.recovering) {
+        const advanced = this.scene!.accept(view, this.transport.unapplied);
+        if (
+          advanced &&
+          view.phase === "result" &&
+          view.options.edition === "modern" &&
+          !this.playback
+        ) {
+          this.paint();
+          this.options.onReplay?.(this.scene!.replayStatus);
+        }
+      }
       this.refreshAudio();
     } catch (error) {
       void this.recover(error);
@@ -267,6 +334,7 @@ export class NetworkClient {
       this.version = result.version;
       this.failures = 0;
       this.paint();
+      this.options.onReplay?.(this.scene!.replayStatus);
     })()
       .catch((error) => {
         if (this.closed) return;
@@ -288,8 +356,35 @@ export class NetworkClient {
   }
   private paint() {
     if (!this.scene) return;
-    this.image.data.set(this.scene.pixels);
-    this.context.putImageData(this.image, 0, 0);
+    const displayed = this.playback ?? this.scene;
+    if (
+      this.painter &&
+      this.options.enhanced &&
+      displayed.plane &&
+      displayed.view &&
+      this.view
+    ) {
+      try {
+        this.painter.paint(
+          displayed.pixels,
+          displayed.plane,
+          displayed.view,
+          this.view,
+        );
+        this.options.enhanced.hidden = false;
+        this.options.canvas.hidden = true;
+        this.options.root.dataset.renderer = "webgl2";
+      } catch {
+        this.fallback();
+        return;
+      }
+    } else {
+      this.image.data.set(displayed.pixels);
+      this.context.putImageData(this.image, 0, 0);
+      this.options.canvas.hidden = false;
+      if (this.options.enhanced) this.options.enhanced.hidden = true;
+      this.options.root.dataset.renderer = "pixel";
+    }
     this.painted = true;
     const slot = this.view?.seatSlots[this.options.seat],
       local = this.scene.view?.players.find((player) => player.slot === slot);
@@ -305,9 +400,20 @@ export class NetworkClient {
   private tick = (now: number) => {
     if (this.closed) return;
     try {
+      if (this.playback) {
+        try {
+          if (this.playback.sample(now)) {
+            this.options.root.dataset.replayFrame = String(this.playback.index);
+            this.paint();
+            if (this.playback.ended) this.options.onReplay?.("ended");
+          }
+        } catch {
+          this.replayFailed();
+        }
+        this.raf = requestAnimationFrame(this.tick);
+        return;
+      }
       this.transport.pump();
-      // Loading intentionally has no ticking authority until every human is
-      // ready; terminal authority also stays still. Neither is a network stall.
       const waiting =
         this.view?.phase === "loading" || this.view?.phase === "result";
       const connected =
@@ -367,7 +473,7 @@ export class NetworkClient {
   }
   private visibility = () => {
     if (document.hidden) this.audio?.suspend();
-    else if (this.initialized && !this.closed)
+    else if (this.initialized && !this.closed && this.view?.phase !== "result")
       void this.recover(Error("恢复当前比赛声音"));
   };
   pressPointer = (pointer: number, buttons: readonly string[]) =>
@@ -384,6 +490,9 @@ export class NetworkClient {
     this.transport.dispose();
     this.input.dispose();
     this.options.clearPhysical?.();
+    this.stopReplay();
+    this.painter?.dispose();
+    this.painter = undefined;
     this.scene?.dispose();
     this.scene = undefined;
   }

@@ -14,7 +14,7 @@ export function GameChoices({
 }: {
   games: string[];
   value: string;
-  onChange: (kind: string) => void;
+  onChange: (kind: string, variant?: string) => void;
   renderCover: (kind: string) => ReactNode;
   disabled?: boolean;
   initialCategory?: string;
@@ -72,22 +72,57 @@ export function GameChoices({
         <p className="game-choice-description">{selectedGame.description}</p>
       )}
       <div className="choose-games" ref={list}>
-        {visible.map((id) => (
-          <button
-            type="button"
-            key={id}
-            className={id === value ? "selected" : ""}
-            aria-pressed={id === value}
-            disabled={disabled}
-            onClick={() => onChange(id)}
-          >
-            {renderCover(id)}
-            <span>
-              {gameName(id)}
-              {id === value && <Check size={16} />}
-            </span>
-          </button>
-        ))}
+        {visible.map((id) => {
+          const variants = gameModule(id)?.creationVariants;
+          if (!value && variants?.length)
+            return (
+              <div
+                className="game-editions"
+                role="group"
+                aria-label={gameName(id)}
+                key={id}
+              >
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label={gameName(id)}
+                  onClick={() => onChange(id, variants[0].id)}
+                >
+                  {renderCover(id)}
+                  <span>{gameName(id)}</span>
+                </button>
+                <div>
+                  {variants.map((variant) => (
+                    <button
+                      type="button"
+                      key={variant.id}
+                      data-game-edition={variant.id}
+                      disabled={disabled}
+                      onClick={() => onChange(id, variant.id)}
+                    >
+                      {variant.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          return (
+            <button
+              type="button"
+              key={id}
+              className={id === value ? "selected" : ""}
+              aria-pressed={id === value}
+              disabled={disabled}
+              onClick={() => onChange(id)}
+            >
+              {renderCover(id)}
+              <span>
+                {gameName(id)}
+                {id === value && <Check size={16} />}
+              </span>
+            </button>
+          );
+        })}
       </div>
       {!visible.length && (
         <p role="status" className="game-search-empty">

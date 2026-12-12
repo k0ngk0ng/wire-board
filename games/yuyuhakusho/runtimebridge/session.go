@@ -126,6 +126,7 @@ type View struct {
 	Frame          string       `json:"frame,omitempty"`
 }
 type Frame struct {
+	plane                                           visiblePlane
 	View                                            View
 	Pixels                                          []byte
 	DrawRequests, SpritePixels, ArenaSpriteRequests int
@@ -438,7 +439,7 @@ func renderPixels(next snapshot, slots presentation.TileSlots, hud presentation.
 	if e != nil {
 		return world, Frame{}, slots, e
 	}
-	result := Frame{Pixels: screen.RGBA().Pix, DrawRequests: draws, ArenaSpriteRequests: arenaSprites}
+	result := Frame{plane: visiblePlane{colors: background.Colors, owners: screen.Owners}, Pixels: screen.RGBA().Pix, DrawRequests: draws, ArenaSpriteRequests: arenaSprites}
 	for i, opaque := range sprites.Opaque {
 		if opaque && background.Visible[i/320] {
 			result.SpritePixels++
