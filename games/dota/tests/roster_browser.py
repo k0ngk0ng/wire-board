@@ -93,7 +93,9 @@ def ready():
 
 
 try:
-    url = origin + '/?practice=roster-' + secrets.token_hex(8)
+    original = '--original' in sys.argv
+    room = 'd5ap0t0_' + secrets.token_hex(12) if original else 'roster-' + secrets.token_hex(8)
+    url = origin + '/?practice=' + room
     browser('set', 'viewport', 1280, 720)
     browser('open', url)
     report['initial'] = ready()
@@ -141,18 +143,19 @@ try:
     report['warm'] = ready()
     assert report['warm']['packRequests'] == 0 and report['warm']['wireBytes'] == 0
     assert report['warm']['match']['hero']['key'] == picked
-    if '--roshan' in sys.argv:
+    if '--roshan' in sys.argv and original:
         assert picked == 'sven'
         pull_roshan()
     if '--opening' in sys.argv:
-        assert report['warm']['match']['stockAt'] == 300 and report['warm']['match']['waveAt'] == 3020
+        wave_at = 3020 if original else 1200
+        assert report['warm']['match']['stockAt'] == 300 and report['warm']['match']['waveAt'] == wave_at
         assert report['selected']['match']['hero']['gold'] == 4125
         assert report['warm']['match']['wave'] == 0
         box = ev('(()=>{const b=document.querySelector(".dota-minimap").getBoundingClientRect();return [b.left,b.top,b.width,b.height]})()')
         click([box[0] + box[2] * (8192 - 4770) / 16384, box[1] + box[3] * (8192 + 5450) / 16384])
         browser('mouse', 'move', 770, 450)
         report['opening'] = {}
-        for label, frame in [('countdown', 2800), ('ready', 2990), ('departure', 3025), ('march', 3050)]:
+        for label, frame in [('countdown', wave_at-220), ('ready', wave_at-30), ('departure', wave_at+5), ('march', wave_at+30)]:
             browser('wait', '--fn', 'window.dota.inspect().match.frame>=' + str(frame), '--timeout', 200000)
             sample = ev('''(()=>{
               const s=window.dota.inspect(),value=field=>Number(document.querySelector('[data-resource="'+field+'"]').textContent);
@@ -162,13 +165,16 @@ try:
             report['opening'][label] = sample
             browser('screenshot', out / (label + '.png'))
             assert not sample['errors'] and sample['late'] == 0 and sample['checkpoints'] == 1, sample
-            if frame < 3020:
-                assert sample['frame'] < 3020 and sample['wave'] == 0 and not sample['creeps'] and sample['seconds'] > 0, sample
+            if frame < wave_at:
+                assert sample['frame'] < wave_at and sample['wave'] == 0 and not sample['creeps'] and sample['seconds'] > 0, sample
             else:
                 assert sample['wave'] == 1 and len(sample['creeps']) == 4, sample
                 assert sorted(row['role'] for row in sample['creeps']) == ['melee', 'melee', 'melee', 'ranged']
         for first, last in zip(report['opening']['departure']['creeps'], report['opening']['march']['creeps']):
             assert first['battleId'] == last['battleId'] and round(last['y']) > round(first['y'])
+    if '--roshan' in sys.argv and not original:
+        assert picked == 'sven'
+        pull_roshan()
     report['passed'] = True
 finally:
     if not report['passed']:

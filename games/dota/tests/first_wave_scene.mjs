@@ -7,7 +7,7 @@ import {OperationStream}from "../web/synchronization.mjs";
 import {Battlefield}from "../web/battlefield.mjs";
 
 const side=Number(new URL(location.href).searchParams.get("team"));
-const options={selection:"ap",playerTeams:[side,1-side],roomSeed:6789};
+const options={selection:"ap",preparationSeconds:0,playerTeams:[side,1-side],roomSeed:6789};
 const packets=[],pointers=[],waves=[],checks=[],restores=[];
 let stream,world,field,peer,frames=0,replayed=0;
 document.addEventListener("pointerdown",e=>pointers.push({trusted:e.isTrusted,kind:e.pointerType,button:e.button,x:e.clientX,y:e.clientY}),true);

@@ -27,10 +27,12 @@ runtime = Path(tempfile.mkdtemp(dir=out, prefix='session-'))
 for key in ['tmp', 'cache', 'config', 'home', 'profile', 's']:
     (runtime / key).mkdir(parents=True, exist_ok=True)
 env = dict(os.environ, HOME=str(runtime / 'home'), XDG_CONFIG_HOME=str(runtime / 'config'), XDG_CACHE_HOME=str(runtime / 'cache'), TMPDIR=str(runtime / 'tmp'), AGENT_BROWSER_HOME=str(runtime / 'home'), AGENT_BROWSER_SOCKET_DIR='s', AGENT_BROWSER_NO_VERSION_CHECK='1')
-report = {'passed': False, 'physicalTouchObserved': False, 'scope': 'Authenticated options, emulated touch, four selection modes, AR reload and locked gameplay', 'screens': [], 'devices': []}
+report = {'passed': False, 'physicalTouchObserved': False, 'scope': 'Authenticated room settings, six preparation choices, first-wave frames, emulated touch, AR reload and settings locked on entry', 'screens': [], 'devices': []}
 session = ''
 opened = False
 select = '.room-settings select[aria-label="选人模式"]'
+preparation = '.room-settings select[aria-label="准备时间"]'
+durations = [['30', '30 秒'], ['60', '1 分钟'], ['90', '1 分 30 秒'], ['120', '2 分钟'], ['180', '3 分钟'], ['0', '原版']]
 checkbox = '.room-settings input[type="checkbox"]'
 frame = 'iframe[title="DotA 战场"]'
 
@@ -68,7 +70,21 @@ def snap(name):
 
 
 def visible():
-    wait('document.querySelector(' + json.dumps(select) + ')?.disabled===false&&document.querySelector(' + json.dumps(checkbox) + ')?.disabled===false')
+    wait('&&'.join('document.querySelector(' + json.dumps(selector) + ')?.disabled===false' for selector in [select, preparation, checkbox]))
+
+
+def duration_condition(seconds):
+    return '!Object.hasOwn(room.options,"preparationSeconds")' if seconds == 60 else 'room.options.preparationSeconds===' + str(seconds)
+
+
+def duration_selected(seconds):
+    room(duration_condition(seconds))
+    visible()
+    wait('document.querySelector(' + json.dumps(preparation) + ').value===' + json.dumps(str(seconds)))
+
+
+def options():
+    return evaluate('fetch("/api/state").then(r=>r.json()).then(({room})=>room.options)')
 
 
 def seat_layout():
@@ -133,6 +149,7 @@ def seat_layout():
 
 
 def switch_faction(team, mobile=False):
+    before = options()
     selector = '[data-join-faction="' + str(team) + '"]:not([disabled])'
     wait('!!document.querySelector(' + json.dumps(selector) + ')')
     browser('scrollintoview', selector + ':first-of-type')
@@ -144,12 +161,14 @@ def switch_faction(team, mobile=False):
         browser('mouse', 'down', 'left')
         browser('mouse', 'up', 'left')
     room('room.options.factions?.[room.you]===' + str(team))
-    visible()
+    duration_selected(before.get('preparationSeconds', 60))
+    after = options()
+    assert after['selection'] == before['selection'] and after['easy'] == before['easy']
     wait('!!document.querySelector(\'[data-dota-faction="' + str(team) + '"] [aria-current="true"]\')')
-    report.setdefault('switches', []).append({'team': team, 'touch': mobile, 'layout': seat_layout()})
+    report.setdefault('switches', []).append({'team': team, 'touch': mobile, 'preparationSeconds': after.get('preparationSeconds', 60), 'layout': seat_layout()})
 
 
-def faction_lifecycle():
+def faction_lifecycle(seconds):
     peer = build_opener(HTTPCookieProcessor(CookieJar()))
     def request(path, fields=None):
         raw = json.dumps(fields).encode() if fields is not None else None
@@ -167,6 +186,13 @@ def faction_lifecycle():
     command('join', host_room['version'])
     command('ready')
     room('room.seats.length===2&&room.seats[1].ready')
+    try:
+        command('room_settings', capacity=10, options={'selection': 'ar', 'easy': True, 'preparationSeconds': 30})
+        raise AssertionError('A guest changed the preparation time')
+    except HTTPError as error:
+        assert error.code == 400
+        report['guestStatus'] = error.code
+    duration_selected(seconds)
     wait('document.querySelectorAll("[data-waiting-seat]").length===2')
     browser('find', 'role', 'button', 'click', '--name', '我准备好了')
     room('room.seats.every(seat=>seat.ready)')
@@ -186,7 +212,7 @@ def faction_lifecycle():
     wait('document.querySelector(".waiting-actions .gold").disabled===false')
     browser('reload')
     browser('wait', '.waiting-seats')
-    visible()
+    duration_selected(seconds)
     room('room.options.factions.join()==="1,0"&&room.seats.every(seat=>seat.ready)')
     snap('waiting-reconnected')
     command('leave')
@@ -196,35 +222,65 @@ def faction_lifecycle():
     wait('!!document.querySelector("[data-dota-faction=\\"0\\"] .bot-remove")')
     switch_faction(0)
     room('room.seats.every(seat=>seat.ready)&&room.options.factions.join()==="0,1"&&room.options.selection==="ar"&&room.options.easy')
+    duration_selected(seconds)
     wait('!!document.querySelector("[data-dota-faction=\\"1\\"] .bot-remove")')
     snap('bot-switched')
     report['readyPreserved'] = True
 
 
-def configure(name, width, height, mode, easy):
+def configure(name, width, height, mode, easy, seconds):
     browser('set', 'viewport', width, height)
     visible()
-    browser('select', select, mode)
+    before = options()
+    if seconds != before.get('preparationSeconds', 60):
+        browser('select', preparation, str(seconds))
+    duration_selected(seconds)
+    expected = dict(before)
+    if seconds == 60:
+        expected.pop('preparationSeconds', None)
+    else:
+        expected['preparationSeconds'] = seconds
+    assert options() == expected
+    if mode != before['selection']:
+        browser('select', select, mode)
     room('room.options.selection===' + json.dumps(mode))
-    visible()
+    duration_selected(seconds)
+    expected['selection'] = mode
+    assert options() == expected
     browser('scrollintoview', checkbox)
-    pose = evaluate('(()=>{const select=document.querySelector(' + json.dumps(select) + '),checkbox=document.querySelector(' + json.dumps(checkbox) + '),label=checkbox.closest("label");const rect=element=>{const frame=element.getBoundingClientRect();return [frame.x,frame.y,frame.width,frame.height].map(Math.round)};return {width:innerWidth,height:innerHeight,scroll:document.documentElement.scrollWidth,choices:Array.from(select.options,row=>[row.value,row.textContent]),selected:select.value,label:label.textContent.trim(),select:rect(select),checkbox:rect(label),checked:checkbox.checked}})()')
+    pose = evaluate('''(()=>{
+      const [mode,time,check]=''' + json.dumps([select, preparation, checkbox]) + '''.map(selector=>document.querySelector(selector));
+      const rect=element=>{const frame=element.getBoundingClientRect();return [frame.x,frame.y,frame.width,frame.height].map(Math.round)};
+      const choices=element=>Array.from(element.options,row=>[row.value,row.textContent]);
+      const label=check.closest("label");
+      return {width:innerWidth,height:innerHeight,scroll:document.documentElement.scrollWidth,
+        choices:choices(mode),selected:mode.value,label:label.textContent.trim(),select:rect(mode),
+        preparation:rect(time),times:choices(time),seconds:time.value,title:time.closest("label").firstChild.textContent.trim(),
+        checkbox:rect(label),checked:check.checked};
+    })()''')
     assert pose['width'] == width and pose['height'] == height and pose['scroll'] <= width, pose
     assert pose['selected'] == mode and pose['checked'] != easy
     assert pose['choices'] == [['ap', '全阵营选择'], ['ar', '全随机'], ['normal', '阵营选择'], ['sd', '三选一']]
+    assert pose['title'] == '准备时间' and pose['times'] == durations and pose['seconds'] == str(seconds), pose
     assert '简单模式' in pose['label'] and 'EM' in pose['label']
-    for key in ('select', 'checkbox'):
+    controls = []
+    for key in ('select', 'preparation', 'checkbox'):
         x, y, w, h = pose[key]
-        assert x >= 0 and x + w <= width + 1 and h >= 44, pose
+        assert x >= 0 and x + w <= width + 1 and h >= 44 and w >= 44, pose
+        for left, top, right, bottom in controls:
+            assert x >= right or x + w <= left or y >= bottom or y + h <= top, pose
+        controls.append([x, y, x + w, y + h])
     x, y, w, h = pose['checkbox']
     if name == 'pc' or name.startswith('rematch-'):
         browser('click', checkbox)
     else:
         subprocess.run(['node', str(root / 'games/dota/tests/touch_input.mjs'), endpoint, evaluate('location.href'), str(x + w // 2), str(y + h // 2)], env=env, cwd=runtime, check=True, timeout=15)
     room('room.options.selection===' + json.dumps(mode) + '&&room.options.easy===' + json.dumps(easy))
-    visible()
+    duration_selected(seconds)
+    expected['easy'] = easy
+    assert options() == expected
     assert evaluate('document.querySelector(' + json.dumps(checkbox) + ').checked') == easy
-    report['devices'].append({'device': name, 'before': pose, 'selection': mode, 'easy': easy, 'seatsFixed64': seat_layout()})
+    report['devices'].append({'device': name, 'before': pose, 'selection': mode, 'easy': easy, 'preparationSeconds': seconds, 'seatsFixed64': seat_layout()})
     snap('waiting-' + name)
 
 
@@ -247,13 +303,31 @@ def ready():
     browser('scrollintoview', frame)
 
 
-def play_state(mode, easy, pick=False):
+def lock_options(seconds):
+    room('room.status!=="waiting"')
+    wait('!document.querySelector(' + json.dumps(preparation) + ')||document.querySelector(' + json.dumps(preparation) + ').disabled')
+    result = evaluate('''(async()=>{
+      const {room}=await (await fetch("/api/state")).json();
+      const {selection,easy,preparationSeconds=60}=room.options;
+      const options={selection,easy,preparationSeconds:preparationSeconds===30?90:30};
+      const body={type:"room_settings",nonce:''' + json.dumps(uuid4().hex) + ''',version:room.version,capacity:room.capacity,options};
+      const response=await fetch("/api/rooms/"+room.id,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      return {status:response.status,selection,preparationSeconds,loading:Boolean(room.loading),phase:room.game?.data?.phase};
+    })()''')
+    assert result['status'] in (400, 409) and result['preparationSeconds'] == seconds, result
+    room(duration_condition(seconds))
+    report.setdefault('locked', []).append(result)
+
+
+def play_state(mode, easy, seconds, pick=False):
     ready()
     expected = {'selection': mode, 'easy': easy}
+    if seconds != 60:
+        expected['preparationSeconds'] = seconds
     current = game('w.dota.inspect().match')
     assert current['options'] == expected
-    assert not evaluate('!!document.querySelector(".room-settings")')
-    assert not game('!!w.document.querySelector(\'.dota-pregame,[data-command="duel"],[aria-label="选人模式"],[name="selection"],[name="easy"]\')')
+    assert not evaluate('!!document.querySelector(\'.room-settings,[aria-label="准备时间"]\')')
+    assert not game('!!w.document.querySelector(\'.dota-pregame,[data-command="duel"],[aria-label="选人模式"],[aria-label="准备时间"],[name="preparationSeconds"],[name="selection"],[name="easy"]\')')
     offered = []
     if pick and mode != 'ar':
         assert current['phase'] == 'picking'
@@ -270,9 +344,27 @@ def play_state(mode, easy, pick=False):
         click_game(game('(()=>{const b=w.document.querySelector(' + json.dumps(selector) + ').getBoundingClientRect();return [Math.round(b.x+b.width/2),Math.round(b.y+b.height/2)]})()'))
     wait('document.querySelector(' + json.dumps(frame) + ').contentWindow.dota.inspect().match.phase==="playing"', 30000)
     room('room.game?.data?.phase==="playing"')
-    data = evaluate('(async()=>{const {room}=await (await fetch("/api/state")).json(),response=await (await fetch("/api/rooms/"+room.id+"/sync")).json(),state=response.data.state;return {options:state.options,phase:state.phase,teams:state.playerTeams,heroes:state.units.filter(u=>u.kind==="hero").map(u=>u.key),frame:state.frame,epoch:response.data.epoch}})()')
+    data = evaluate('''(async()=>{
+      const {room}=await (await fetch("/api/state")).json(),response=await (await fetch("/api/rooms/"+room.id+"/sync")).json(),state=response.data.state;
+      return {options:state.options,phase:state.phase,teams:state.playerTeams,heroes:state.units.filter(u=>u.kind==="hero").map(u=>u.key),
+        frame:state.frame,started:state.started,waveAt:state.draft.opening.waveAt,modeAt:state.draft.opening.modeAt,epoch:response.data.epoch};
+    })()''')
     assert data['options'] == expected and data['teams'] == [0, 1]
     assert data['phase'] == 'playing' and len(set(data['heroes'])) == 2, data
+    duration = seconds or {'ap': 151, 'ar': 91, 'sd': 121, 'normal': 106}[mode]
+    assert data['waveAt'] == current['waveAt'] == data['started'] + duration * 20, data
+    assert game('w.dota.inspect().match.waveAt') == data['waveAt']
+    data['clock'] = game('''(()=>{
+      const state=w.dota.inspect().match;
+      const bar=name=>w.document.querySelector('[data-resource="'+name+'"]');
+      const values=["minutes","seconds"].map(bar);
+      return {frame:state.frame,waveAt:state.waveAt,visible:values.every(element=>element?.getBoundingClientRect().width>0),
+        seconds:Number(values[0].textContent)*60+Number(values[1].textContent)};
+    })()''')
+    clock = data['clock']
+    assert clock['visible'] and clock['waveAt'] == data['waveAt']
+    if clock['frame'] >= data['modeAt'] + 5:
+        assert abs(clock['seconds'] - abs(data['waveAt'] - clock['frame']) // 20) <= 1, data
     assert not evaluate('!!document.querySelector("[data-join-faction]")')
     assert evaluate('Array.from(document.querySelectorAll("[data-player-group]"),group=>Array.from(group.querySelectorAll("[data-player-seat]"),row=>Number(row.dataset.playerSeat)))') == [[0], [1]]
     assert game('w.dota.inspect().match.options') == expected
@@ -285,7 +377,7 @@ def play_state(mode, easy, pick=False):
     return data
 
 
-def begin(mode, easy):
+def begin(mode, easy, seconds):
     browser('set', 'viewport', 1440, 960)
     if evaluate('!!document.querySelector("[data-add-bot]")') and evaluate('fetch("/api/state").then(r=>r.json()).then(s=>s.room.seats.length===1)'):
         browser('click', '[data-add-bot]')
@@ -305,10 +397,11 @@ def begin(mode, easy):
         browser('find', 'role', 'button', 'click', '--name', '我准备好了')
     wait('[...document.querySelectorAll(".waiting-actions button")].some(b=>b.textContent.includes("开始游戏")&&!b.disabled)')
     browser('find', 'role', 'button', 'click', '--name', '开始游戏')
-    receipt = play_state(mode, easy, True)
+    lock_options(seconds)
+    receipt = play_state(mode, easy, seconds, True)
     report.setdefault('matches', {})[mode] = receipt
     snap('playing-' + mode)
-    print(json.dumps({'selection': mode, 'easy': easy, 'hero': receipt['client']}), flush=True)
+    print(json.dumps({'selection': mode, 'easy': easy, 'hero': receipt['client'], 'preparationSeconds': seconds, 'waveAt': receipt['waveAt']}), flush=True)
 
 
 def back_to_room():
@@ -357,27 +450,30 @@ try:
     browser('wait', '.waiting-seats')
     visible()
     room('room.options.selection==="ap"&&room.options.easy===false')
-    configure('pc', 1440, 960, 'normal', True)
+    duration_selected(60)
+    configure('pc', 1440, 960, 'normal', True, 30)
     switch_faction(1)
     switch_faction(0)
-    configure('phone-landscape', 844, 390, 'sd', False)
-    configure('phone-portrait', 320, 690, 'ap', True)
+    configure('phone-landscape', 844, 390, 'sd', False, 0)
+    configure('phone-portrait', 320, 690, 'ap', True, 90)
     switch_faction(1, True)
     snap('phone-switched')
     switch_faction(0, True)
-    configure('pad-landscape', 1024, 768, 'ar', False)
-    configure('pad-portrait', 768, 1024, 'ar', True)
-    faction_lifecycle()
-    begin('ar', True)
+    configure('pad-landscape', 1024, 768, 'ar', False, 120)
+    configure('pad-portrait', 768, 1024, 'ar', True, 180)
+    faction_lifecycle(180)
+    begin('ar', True, 180)
     browser('reload')
-    restored = report['restored'] = play_state('ar', True)
+    restored = report['restored'] = play_state('ar', True, 180)
     assert restored['epoch'] == report['matches']['ar']['epoch']
     assert restored['heroes'] == report['matches']['ar']['heroes']
+    assert restored['waveAt'] == report['matches']['ar']['waveAt']
     snap('reconnected-ar-em')
-    for mode, easy in [('normal', False), ('sd', True), ('ap', False)]:
+    for mode, easy, seconds in [('normal', False, 60), ('sd', True, 120), ('ap', False, 0)]:
         back_to_room()
-        configure('rematch-' + mode, 1440, 960, mode, easy)
-        begin(mode, easy)
+        configure('rematch-' + mode, 1440, 960, mode, easy, seconds)
+        begin(mode, easy, seconds)
+    assert {row['preparationSeconds'] for row in report['devices']} == {int(value) for value, _ in durations}
     full_room()
     report['passed'] = True
 except Exception:

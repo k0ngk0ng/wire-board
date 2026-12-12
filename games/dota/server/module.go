@@ -47,29 +47,41 @@ type state struct {
 }
 
 type options struct {
-	Selection   string `json:"selection,omitempty"`
-	Easy        bool   `json:"easy"`
-	PlayerTeams []int  `json:"playerTeams,omitempty"`
-	Factions    []int  `json:"factions,omitempty"`
+	Selection          string `json:"selection,omitempty"`
+	Easy               bool   `json:"easy"`
+	PreparationSeconds *int   `json:"preparationSeconds,omitempty"`
+	PlayerTeams        []int  `json:"playerTeams,omitempty"`
+	Factions           []int  `json:"factions,omitempty"`
 }
+
+const defaultPreparationSeconds = 60
 
 func readOptions(raw json.RawMessage) (options, error) {
 	result := options{Selection: "ap"}
 	if len(raw) == 0 {
 		return result, nil
 	}
+	seconds := defaultPreparationSeconds
 	fields := &struct {
-		Selection   *string `json:"selection"`
-		Easy        *bool   `json:"easy"`
-		PlayerTeams []int   `json:"playerTeams"`
-		Factions    []int   `json:"factions"`
-	}{Selection: &result.Selection, Easy: &result.Easy}
-	if json.Unmarshal(raw, &fields) != nil || fields == nil || fields.Selection == nil || fields.Easy == nil {
+		Selection          *string `json:"selection"`
+		Easy               *bool   `json:"easy"`
+		PreparationSeconds *int    `json:"preparationSeconds"`
+		PlayerTeams        []int   `json:"playerTeams"`
+		Factions           []int   `json:"factions"`
+	}{Selection: &result.Selection, Easy: &result.Easy, PreparationSeconds: &seconds}
+	if json.Unmarshal(raw, &fields) != nil || fields == nil || fields.Selection == nil || fields.Easy == nil || fields.PreparationSeconds == nil {
 		return options{}, errors.New("无效的 DotA 开局设置")
+	}
+	switch *fields.PreparationSeconds {
+	case defaultPreparationSeconds:
+		fields.PreparationSeconds = nil
+	case 0, 30, 90, 120, 180:
+	default:
+		return options{}, errors.New("无效的 DotA 准备时间")
 	}
 	switch *fields.Selection {
 	case "ap", "ar", "normal", "sd":
-		return options{Selection: *fields.Selection, Easy: *fields.Easy, PlayerTeams: fields.PlayerTeams, Factions: fields.Factions}, nil
+		return options{Selection: *fields.Selection, Easy: *fields.Easy, PreparationSeconds: fields.PreparationSeconds, PlayerTeams: fields.PlayerTeams, Factions: fields.Factions}, nil
 	default:
 		return options{}, errors.New("无效的 DotA 选人模式")
 	}

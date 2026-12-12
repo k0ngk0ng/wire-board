@@ -32,15 +32,18 @@ else:
     host=subprocess.Popen(['node','games/dota/tests/fast_match_host.mjs'],cwd=root,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     origin=host.stdout.readline().strip()
 room='verify-'+secrets.token_hex(6)
-pilot=subprocess.Popen(['node','games/dota/tests/match_driver.mjs',origin,room,'live' if live else 'accelerated'],cwd=root,text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+pilot=None
 report={'passed':False,'url':origin,'clockMultiplier':1 if live else 24,'samples':[]}
 try:
-    assert pilot.stdout.readline().strip()=='READY'
     browser('set','viewport',1280,720)
     browser('open',origin+'/?watch=1&practice='+room)
     browser('wait','[data-dota-ready="true"]','--timeout',60000)
     assert ev('window.dota.inspect().network.actor')==-1
+    report['observedOpening']=ev('(()=>{const s=window.dota.inspect().match;return {frame:s.frame,stockAt:s.stockAt,waveAt:s.waveAt,wave:s.wave}})()')
+    assert report['observedOpening']['waveAt']==1200 and report['observedOpening']['wave']==0,report['observedOpening']
     started=time.monotonic()
+    pilot=subprocess.Popen(['node','games/dota/tests/match_driver.mjs',origin,room,'live' if live else 'accelerated'],cwd=root,text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    assert pilot.stdout.readline().strip()=='READY'
     pilot.stdin.write('start\n')
     pilot.stdin.flush()
     while time.monotonic()-started<(5500 if live else 310):
@@ -57,6 +60,9 @@ try:
     assert pilot.wait(timeout=10)==0,pilot.stderr.read()
     wire=json.loads((out/(prefix+'wire-victory.json')).read_text())
     assert sample['winner']==wire['winner'] and sample['wave']==wire['waves']
+    assert 300<=wire['pickFrame']<wire['firstWave']==1200
+    assert wire['settledAt']==wire['buildings'][-1]['frame']
+    assert wire['waves']==1+(wire['settledAt']-wire['firstWave'])//600
     assert ev('!document.querySelector(".dota-result").hidden')
     browser('screenshot',out/(prefix+'victory.png'))
     browser('click','[data-command="restart"]')

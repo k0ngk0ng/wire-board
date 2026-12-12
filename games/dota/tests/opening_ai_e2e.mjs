@@ -18,7 +18,7 @@ for(const team of [0,1]){
  assert(m.apply(decodeOperation(op)));m.advance();
  const bot=m.hero(1),home={x:bot.x,y:bot.y},enemies=m.structures.filter(u=>u.role==="tower"&&u.team===team);
  let minRange=10000;
- while(m.frame<3019){
+ while(m.frame<m.draft.opening.waveAt-1){
   m.advance();
   for(const tower of enemies)minRange=Math.min(minRange,distance(bot,tower)-m.blueprint(tower).range);
  }

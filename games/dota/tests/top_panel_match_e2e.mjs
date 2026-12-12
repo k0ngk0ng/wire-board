@@ -37,7 +37,7 @@ try{
  }
  {
   const {hasScoreboard,openingGold,openingSeconds}=await import("../shared/opening.mjs");
-  const timed=DotaMatch.open(grid,data,"duel",{selection:"ap"});
+  const timed=DotaMatch.open(grid,data,"duel",{selection:"ap",preparationSeconds:0});
   assert(timed.draft?.opening);
   function sample(name,actor=0){
    const value=TopPanel.view(timed,actor,true);

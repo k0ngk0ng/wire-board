@@ -23,6 +23,7 @@ export function openingSeconds(match){
   const elapsed=(match.frame-waveAt)*50;
   return Math.floor(Math.floor(elapsed/clock.initialPeriodMs)*clock.initialPeriodMs/1000);
  }
+ if(match.options.preparationSeconds!==0)return Math.ceil((waveAt-match.frame)*50/1000);
  if(match.frame<modeAt){
   const elapsed=(match.frame-match.started)*50;
   if(elapsed<clock.initialPeriodMs)return 0;
@@ -48,11 +49,11 @@ export function originalSeat(match,actor){
 }
 
 export function prepareOpening(match){
- const {selection}=match.options;
+ const {selection,preparationSeconds=60}=match.options;
  const rule=match.data.rules.setupModes.opening;
  const clock=match.data.topPanel.clock;
  const modeAt=match.frame+(selection==="normal"?ticks(clock.modeSeconds*1000):0);
- const waveAt=modeAt+ticks(rule.durationMs[selection]);
+ const waveAt=preparationSeconds===0?modeAt+ticks(rule.durationMs[selection]):match.frame+ticks(preparationSeconds*1000);
  const stockAt=match.frame+(selection==="sd"||selection==="ar"?0:ticks(rule.stockMs));
  const balances=match.playerTeams.map((_,actor)=>playerShare(match,actor));
  const draws=selection==="ar"?match.playerTeams.map((team,actor)=>{
@@ -77,7 +78,9 @@ export function openingTick(match){
   if(match.frame===frame&&!match.pick(actor,match.draft.slots[actor][0],true))throw Error("DotA 全随机英雄入场失败");
  }
  if(remaining===ticks(openingHorn.leadMs))match.emit("skillSound",{key:openingHorn.soundKey,global:true,volume:openingHorn.volume});
- if(match.options.selection==="ap"&&remaining>0&&remaining<ticks(rule.penaltyBelowMs)&&(match.frame-modeAt)%(rule.penaltyPollCount*ticks(match.data.topPanel.clock.lobbyPeriodMs))===0){
+ const elapsed=match.frame-modeAt;
+ const grace=ticks(rule.durationMs.ap-rule.penaltyBelowMs);
+ if(match.options.selection==="ap"&&elapsed>grace&&remaining>0&&remaining<ticks(rule.penaltyBelowMs)&&elapsed%(rule.penaltyPollCount*ticks(match.data.topPanel.clock.lobbyPeriodMs))===0){
   for(const [actor,hero]of match.players.entries())if(!hero)opening.balances[actor]=Math.max(0,opening.balances[actor]-rule.penaltyGold);
  }
 }

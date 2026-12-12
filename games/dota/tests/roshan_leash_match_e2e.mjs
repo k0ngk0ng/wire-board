@@ -48,7 +48,7 @@ try{
  }
  function setup(timed=false,key="sven"){
   const teams=timed?[0,0,0,0,0,1,1,1,1,1]:[0,1];
-  const match=timed?DotaMatch.open(grid,data,"duel",{selection:"ap",playerTeams:teams}):new DotaMatch(grid,data,"duel");
+  const match=timed?DotaMatch.open(grid,data,"duel",{selection:"ap",preparationSeconds:0,playerTeams:teams}):new DotaMatch(grid,data,"duel");
   if(timed)match.advance(match.draft.opening.stockAt);
   const keys=[key,"lina","razor","axe","zeus","kunkka","riki","huskar","pudge","trollWarlord"];
   for(let i=0;i<teams.length;i++)send(match,i,"pick",{arg:heroes.indexOf(keys[i])});

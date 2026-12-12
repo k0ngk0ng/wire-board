@@ -208,7 +208,7 @@ func TestRoomOptionsEngineLock(t *testing.T) {
 					if err != nil || len(bytes) != 12*len(teams) {
 						t.Fatal("Picking must use one 12-byte operation per actor", len(bytes), err)
 					}
-					if stream["options"] != nil || stream["selection"] != nil || stream["easy"] != nil {
+					if stream["options"] != nil || stream["selection"] != nil || stream["easy"] != nil || stream["preparationSeconds"] != nil {
 						t.Fatal("Match options leaked into an operation delta")
 					}
 				}
@@ -232,7 +232,7 @@ func TestRoomOptionsEngineLock(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				for _, field := range []string{"options", "selection", "easy"} {
+				for _, field := range []string{"options", "selection", "easy", "preparationSeconds"} {
 					if _, present := stream.Data.(map[string]any)[field]; present {
 						t.Fatal("ordinary stream included room options", field)
 					}
@@ -273,7 +273,7 @@ func TestRoomOptionsLegacyRestore(t *testing.T) {
 	if err = json.Unmarshal(state.Data.State, &checkpoint); err != nil {
 		t.Fatal(err)
 	}
-	for _, option := range []string{"", `{"selection":"wrong","easy":false}`, `{"selection":"ap","easy":3}`, `null`} {
+	for _, option := range []string{"", `{"selection":"wrong","easy":false}`, `{"selection":"ap","easy":3}`, `{"selection":"ar","preparationSeconds":null}`, `{"preparationSeconds":90.0}`, `{"preparationSeconds":150}`, `null`} {
 		if option == "" {
 			delete(checkpoint, "options")
 		} else {

@@ -66,7 +66,7 @@ import {ownedAbilityTypes}from "./movement.mjs";
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-48";
+export const ruleVersion = "6.83d-match-49";
 const commands = new Set([
   ...ownedUnitCommands,
   "buyback",

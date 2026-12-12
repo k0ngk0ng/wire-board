@@ -28,6 +28,9 @@ let sim,
   maxBytes = 0,
   peakUnits = 0,
   firstFrame = 0,
+  pickFrame = null,
+  firstWave = null,
+  finished = false,
   lastEvent = 0;
 const buildings = [],
   statistics = {};
@@ -45,6 +48,7 @@ function send(order) {
   maxBytes = Math.max(maxBytes, payload.byteLength);
 }
 socket.onmessage = async ({ data: packet }) => {
+  if (finished) return;
   if (typeof packet === "string") throw Error(packet);
   const bytes = new Uint8Array(packet);
   if (bytes[0] === 254) {
@@ -76,6 +80,8 @@ socket.onmessage = async ({ data: packet }) => {
     if (e.n > lastEvent) {
       lastEvent = e.n;
       statistics[e.kind] = (statistics[e.kind] ?? 0) + 1;
+      if (e.kind === "pick" && e.source === 1) pickFrame ??= e.frame;
+      if (e.kind === "wave") firstWave ??= e.frame;
       const target = sim.units.get(e.target);
       if (e.kind === "death" && target?.kind === "structure")
         buildings.push({
@@ -102,12 +108,17 @@ socket.onmessage = async ({ data: packet }) => {
     );
   }
   if (sim.phase === "ended") {
+    finished = true;
+    const settledAt = buildings.at(-1).frame;
     const report = {
       passed: true,
       winner: sim.winner,
-      gameSeconds: (sim.frame - (sim.draft.opening?.waveAt ?? sim.started)) / 20,
-      mapSeconds: (sim.frame - sim.started) / 20,
-      frames: sim.frame - firstFrame,
+      pickFrame,
+      firstWave,
+      settledAt,
+      gameSeconds: (settledAt - (sim.draft.opening?.waveAt ?? sim.started)) / 20,
+      mapSeconds: (settledAt - sim.started) / 20,
+      frames: settledAt - firstFrame,
       clocks,
       ops,
       bytesIn,

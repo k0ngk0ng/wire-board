@@ -20,8 +20,11 @@ for(const [type,code]of [["buyback",30],["fortify",31]]){
  assert.throws(()=>encodeOperation({...fields,arg:1}));
  assert.throws(()=>encodeOperation({...fields,queue:true}));
 }
-for(const type of ["changeMode","mode","switch","config","changeTeam"])assert.throws(()=>encodeOperation({type}));
-const {sessionOptions,sessionId}=await import("../shared/session-options.mjs");
+for(const type of ["changeMode","mode","switch","config","changeTeam","preparationSeconds"])assert.throws(()=>encodeOperation({type}));
+const {sessionOptions,sessionId,validSessionId}=await import("../shared/session-options.mjs");
+const choices=[30,60,90,120,180,0],original={ap:3020,normal:2120,ar:1820,sd:2420};
+const optionsFor=(selection,easy,seconds)=>seconds===60?{selection,easy}:{selection,easy,preparationSeconds:seconds};
+const waveFor=(selection,seconds)=>seconds===0?original[selection]:seconds*20;
 const server=await serveDota("127.0.0.1",0);
 if(!server.listening)await new Promise(resolve=>server.once("listening",resolve));
 const service={server,url:"http://127.0.0.1:"+server.address().port+"/"};
@@ -65,6 +68,27 @@ try{
  assert.deepEqual(sessionOptions("existing-room"),{selection:"ap",easy:false});
  assert.throws(()=>sessionId("bad",false,"0".repeat(24)));
  assert.throws(()=>sessionId("sd",2,"0".repeat(24)));
+ const nonce="0123456789abcdef01234567",identities=new Set();
+ for(const [selection,code]of Object.entries({ap:"ap",normal:"nm",sd:"sd",ar:"ar"}))for(const easy of [false,true]){
+  const legacy="d5"+code+Number(easy)+"_"+nonce;
+  assert.equal(sessionId(selection,easy,nonce),legacy);
+  for(const seconds of choices){
+   const id=sessionId(selection,easy,nonce,seconds);
+   assert.equal(id,seconds===60?legacy:"d5"+code+Number(easy)+"t"+seconds/30+"_"+nonce);
+   assert.match(id,/^[a-zA-Z0-9_-]{1,32}$/);
+   assert.deepEqual(sessionOptions(id),optionsFor(selection,easy,seconds));
+   assert(validSessionId(id));
+   identities.add(id);
+  }
+ }
+ assert.equal(identities.size,48);
+ for(const seconds of [-30,1,15,29,31,60.5,150,210,NaN,Infinity,null,"0","30",true,false,[],{}])assert.throws(()=>sessionId("sd",false,nonce,seconds));
+ for(const wrong of [nonce.slice(1),nonce+"0",nonce.toUpperCase(),nonce+"\n",null])assert.throws(()=>sessionId("sd",false,wrong,30));
+ for(const id of ["existing-room",null,{},["d5sd1_"+nonce],"d5sd1t2_"+nonce,"d5sd1t5_"+nonce,"d5sd1t9_"+nonce,"d5sd1t0_"+nonce+"0","d5sd1t3_"+nonce.slice(1),"d5ar2t1_"+nonce,"d5ar1t0_"+nonce+"\n"]){
+  assert(!validSessionId(id));
+  assert.deepEqual(sessionOptions(id),{selection:"ap",easy:false});
+ }
+ report.identities=identities.size;
  const seeds=new Set();
  for(const suffix of ["1","2","3","4"]){
   const room=sessionId("ar",false,suffix.repeat(24));
@@ -78,7 +102,7 @@ try{
  }
  assert(seeds.size>1);
  report.separateDraws=true;
- const duo=sessionId("ar",false,"a".repeat(24)),first=await lobby(duo),second=await lobby(duo);
+ const duo=sessionId("ar",false,"a".repeat(24),90),first=await lobby(duo),second=await lobby(duo);
  const status=message(second),ticket=message(first);
  first.send("scourge");
  const seat=await ticket;
@@ -89,6 +113,8 @@ try{
  const joined=await connect({room:duo,token:seat.token});
  assert.equal(joined.actor,1);
  assert(joined.waiting);
+ assert.deepEqual(joined.state.options,optionsFor("ar",false,90));
+ assert.equal(joined.state.draft.opening.waveAt,1800);
  const resumed=message(joined.peer);
  second.send("sentinel");
  const other=await message(second);
@@ -106,16 +132,20 @@ try{
  assert.equal((await message(joined.peer)).type,"rejected");
  const back=await connect({room:duo,token:seat.token});
  assert.equal(back.actor,1);
- const practice=await connect({solo:sessionId("normal",false,"b".repeat(24)),side:"1"});
+ const practiceId=sessionId("normal",false,"b".repeat(24),0);
+ const practice=await connect({solo:practiceId,side:"1",preparationSeconds:"30"});
  assert.deepEqual(practice.state.playerTeams,[1,0]);
- const same=await connect({solo:sessionId("normal",false,"b".repeat(24)),side:"0",token:practice.token});
+ assert.deepEqual(practice.state.options,optionsFor("normal",false,0));
+ assert.equal(practice.state.draft.opening.waveAt,original.normal);
+ const same=await connect({solo:practiceId,side:"0",token:practice.token,preparationSeconds:"60"});
  assert.deepEqual(same.state.playerTeams,[1,0]);
+ assert.deepEqual(same.state.options,practice.state.options);
  report.factions={raceRejected:true,reserved:seat.actor,opponent:other.actor,restored:back.actor,practice:same.state.playerTeams};
- for(const selection of ["ap","normal","sd","ar"])for(const easy of [false,true]){
-  const options={selection,easy},room=sessionId(selection,easy,"0".repeat(24));
+ for(const [index,selection]of ["ap","normal","sd","ar"].entries())for(const [easy,seconds]of [[false,60],[true,60],[false,0],[true,[30,90,120,180][index]]]){
+  const options=optionsFor(selection,easy,seconds),room=sessionId(selection,easy,"0".repeat(24),seconds);
   assert.match(room,/^[a-zA-Z0-9_-]{1,32}$/);
   assert.deepEqual(sessionOptions(room),options);
-  const a=await connect({room}),b=await connect({room,selection:"ar",easy:"1"}),watch=await connect({room,watch:"1"});
+  const a=await connect({room}),b=await connect({room,selection:"ar",easy:"1",preparationSeconds:"30"}),watch=await connect({room,watch:"1",preparationSeconds:"0"});
   assert.deepEqual([a.actor,b.actor,watch.actor],[0,1,-1]);
   for(const packet of [a,b,watch]){
    assert.deepEqual(packet.state.options,options);
@@ -125,7 +155,9 @@ try{
    assert.deepEqual(match.draft,a.state.draft);
    assert.equal(match.phase,"picking");
    assert.equal(match.wave,0);
-   assert.equal(match.draft.opening.waveAt,({ap:3020,normal:2120,ar:1820,sd:2420})[selection]);
+   assert.equal(match.draft.opening.waveAt,waveFor(selection,seconds));
+   assert.equal(match.draft.opening.stockAt,selection==="ap"||selection==="normal"?300:0);
+   assert.deepEqual(match.draft.opening.draws,selection==="ar"?[10,60]:[]);
    assert(!match.apply({actor:0,type:"mode",selection:"ar",frame:match.frame+1,sequence:1}));
    assert(!match.apply({actor:0,type:"fortify",arg:1,frame:match.frame+1,sequence:1}));
    assert(!match.apply({actor:0,type:"buyback",queue:true,frame:match.frame+1,sequence:1}));
@@ -134,7 +166,7 @@ try{
   assert.equal(recovered.actor,0);
   assert.deepEqual(recovered.state.options,options);
   assert.deepEqual(recovered.state.draft,a.state.draft);
-  report.cases.push({options,phase:recovered.state.phase,rejoined:true});
+  report.cases.push({options,phase:recovered.state.phase,waveAt:recovered.state.draft.opening.waveAt,rejoined:true});
   for(const peer of peers)peer.close();
  }
  report.passed=true;

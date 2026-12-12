@@ -14,7 +14,7 @@ import (
 
 func TestOpeningWavePlatform(t *testing.T) {
 	module := Module()
-	out := filepath.Join("..", "..", "..", ".local", "dota", "validation", "opening-go")
+	out := filepath.Join("..", "..", "..", ".local", "dota", "validation", "preparation-go")
 	if err := os.MkdirAll(out, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -26,12 +26,14 @@ func TestOpeningWavePlatform(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	current = advanceOpening(t, module, &ctx, current, 3016)
+	const waveAt = 1200
+	openingState(t, module, current, waveAt)
+	current = advanceOpening(t, module, &ctx, current, waveAt-4)
 	for actor := range ctx.Players {
 		current = openingAction(t, module, ctx, current, actor, input{Command: "pick", Arg: actor}, true)
 	}
-	current = advanceOpening(t, module, &ctx, current, 3019)
-	prior, heroes := openingState(t, module, current, 3020)
+	current = advanceOpening(t, module, &ctx, current, waveAt-1)
+	prior, heroes := openingState(t, module, current, waveAt)
 	if len(heroes) != 10 || prior.Phase != "playing" {
 		t.Fatal("incomplete draft", prior.Phase, len(heroes))
 	}
@@ -63,13 +65,13 @@ func TestOpeningWavePlatform(t *testing.T) {
 	}
 	before := bytes.Clone(current.Data)
 	began := time.Now()
-	start := advanceOpening(t, module, &ctx, current, 3020)
+	start := advanceOpening(t, module, &ctx, current, waveAt)
 	spawnUs := time.Since(began).Microseconds()
 	if !bytes.Equal(current.Data, before) {
 		t.Fatal("timer rewrote original room")
 	}
 	frame := read(start)
-	if frame.Wave != 1 || frame.Frame != 3020 {
+	if frame.Wave != 1 || frame.Frame != waveAt {
 		t.Fatal("incorrect launch time", frame.Wave, frame.Frame)
 	}
 	born := map[int]unit{}
@@ -134,7 +136,7 @@ func TestOpeningWavePlatform(t *testing.T) {
 		ticks = append(ticks, time.Since(began).Microseconds())
 	}
 	final := read(current)
-	if final.Frame != 3040 || final.Wave != 1 {
+	if final.Frame != waveAt+20 || final.Wave != 1 {
 		t.Fatal("lost a time step")
 	}
 	moved := 0

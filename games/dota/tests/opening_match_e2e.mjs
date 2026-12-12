@@ -15,7 +15,7 @@ const manifest=JSON.parse(await readFile(new URL("assets/manifest.json",base)));
 const grid=new Uint8Array(await readFile(new URL("assets/"+manifest.assets["dota-pathing.bin"].file,base)));
 const sha=value=>createHash("sha256").update(value).digest("hex");
 const report={passed:false,ruleVersion,combat:sha(raw),cases:[],commands:0,largest:0,checkpoints:0,failures:[]};
-const open=(selection="ap",playerTeams=[0,1],easy=false)=>DotaMatch.open(grid,data,"duel",{selection,playerTeams,easy,roomSeed:6789});
+const open=(selection="ap",playerTeams=[0,1],easy=false)=>DotaMatch.open(grid,data,"duel",{selection,playerTeams,easy,roomSeed:6789,preparationSeconds:0});
 const count=(m,kind)=>[...m.units.values()].filter(unit=>unit.kind===kind&&unit.hp>0).length;
 const events=(m,kind)=>m.events.filter(e=>e.kind===kind);
 const horn=m=>events(m,"skillSound").filter(e=>e.key==="openingHorn");

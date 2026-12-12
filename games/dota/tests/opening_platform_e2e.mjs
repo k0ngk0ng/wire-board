@@ -17,7 +17,7 @@ const call=(method,state,request={})=>JSON.parse(run(method,state,JSON.stringify
 const layout=[1,0,1,0,1,0,1,0,1,0];
 const settings={selection:"ap",playerTeams:layout};
 const untouched=JSON.stringify(call("start","",settings).state);
-const warm=JSON.stringify(call("advance",untouched,{count:3016}).state);
+const warm=JSON.stringify(call("advance",untouched,{count:1196}).state);
 const automated=layout.map(()=>true);
 let current=warm;
 const m=new DotaMatch(grid,JSON.parse(raw),"duel",settings);

@@ -1,11 +1,13 @@
 import {openingGold,prepareOpening}from "./opening.mjs";
 import {heroKeys}from "./hero-kits/registry.mjs";
+import {validPreparation}from "./preparation.mjs";
 
 function normalize(options={}){
  if(!options||typeof options!=="object"||Array.isArray(options))throw Error("DotA 开局模式无效");
- const {selection="ap",easy=false}=options;
+ const {selection="ap",easy=false,preparationSeconds=60}=options;
  if(!["ap","normal","ar","sd"].includes(selection)||typeof easy!=="boolean")throw Error("DotA 开局模式无效");
- return Object.freeze({selection,easy});
+ if(!validPreparation(preparationSeconds))throw Error("DotA 准备时间无效");
+ return Object.freeze(preparationSeconds===60?{selection,easy}:{selection,easy,preparationSeconds});
 }
 
 function definition(match){
@@ -65,7 +67,7 @@ function drawThree(match,slots,rule){
 function apply(match,options=match.options,timed=false){
  if(match.phase!=="picking"||match.draft?.round===match.round||match.players.some(Boolean))return false;
  const settings=normalize(options);
- if(match.options&&(match.options.selection!==settings.selection||match.options.easy!==settings.easy))return false;
+ if(match.options&&(match.options.selection!==settings.selection||match.options.easy!==settings.easy||match.options.preparationSeconds!==settings.preparationSeconds))return false;
  const slots=match.playerTeams.map(()=>[]);
  match.draft={round:match.round,slots};
  if(timed)match.draft.opening=prepareOpening(match);

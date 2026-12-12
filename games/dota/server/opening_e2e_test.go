@@ -135,7 +135,7 @@ func TestOpeningPublicRules(t *testing.T) {
 	start := func(t *testing.T, selection string, teams []int) (gameapi.Context, gameapi.Match) {
 		t.Helper()
 		ctx := gameapi.Context{Now: now, Players: len(teams), Actor: 0, Automated: make([]bool, len(teams))}
-		options, err := json.Marshal(map[string]any{"selection": selection, "playerTeams": teams})
+		options, err := json.Marshal(map[string]any{"selection": selection, "playerTeams": teams, "preparationSeconds": 0})
 		if err != nil {
 			t.Fatal(err)
 		}

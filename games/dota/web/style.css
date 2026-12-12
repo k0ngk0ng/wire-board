@@ -302,9 +302,14 @@ body {
 .dota-pregame button,.dota-pregame select {
   cursor: pointer;
 }
+.dota-pregame form div.dota-setup-link {
+  flex-wrap: nowrap;
+  width: min(100%, 530px);
+}
 .dota-pregame input[readonly] {
   font: 14px/1.5 system-ui;
-  width: min(82vw, 370px);
+  min-width: 0;
+  flex: 1;
 }
 .dota-pregame input[type="checkbox"] {
   accent-color: #dbc080;
@@ -319,6 +324,7 @@ body {
 }
 .dota-setup-teams span {
   color: #c7b996;
+  text-align: center;
 }
 .dota-pregame [data-faction="0"] {
   background: #193228;
@@ -343,9 +349,13 @@ body {
   .dota-pregame {font-size:15px}
   .dota-pregame form {gap:10px;padding:10px 8px max(12px,env(safe-area-inset-bottom))}
   .dota-pregame button {min-width:86px}
-  .dota-setup-teams span {flex-basis:100%;text-align:center}
+  .dota-setup-teams span {flex-basis:100%}
   .dota-pregame form div.dota-setup-teams {gap:8px}
   .dota-pregame button,.dota-pregame select {padding:6px 10px}
+}
+@media(max-width:540px){
+  .dota-pregame form div.dota-setup-options {gap:8px 12px}
+  .dota-pregame .dota-setup-time {flex-basis:100%}
 }
 .dota-hero-icon {
   position: absolute;
