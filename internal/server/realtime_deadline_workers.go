@@ -68,7 +68,15 @@ func (s *Server) runDeadlineFrame(ctx context.Context, id string, base, candidat
 	defer s.deadlineWG.Done()
 	now := time.Now()
 	version, matchID := candidate.Version, candidate.MatchID
-	event, err := computeDeadlineFrame(candidate, module, now)
+	yieldRequested := func() bool {
+		if ctx.Err() != nil {
+			return true
+		}
+		s.inputMu.Lock()
+		defer s.inputMu.Unlock()
+		return s.inputQueues[id] != nil
+	}
+	event, err := computeDeadlineFrame(candidate, module, now, yieldRequested)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.deadlineFrames, id)
@@ -93,11 +101,11 @@ func (s *Server) runDeadlineFrame(ctx context.Context, id string, base, candidat
 	}
 }
 
-func computeDeadlineFrame(candidate *Room, module gameapi.Module, now time.Time) (event realtimeFrame, err error) {
+func computeDeadlineFrame(candidate *Room, module gameapi.Module, now time.Time, yieldRequested func() bool) (event realtimeFrame, err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
 			err = fmt.Errorf("realtime rule panic: %v", failure)
 		}
 	}()
-	return computeRealtimeModuleFrame(candidate, module, now)
+	return computeRealtimeModuleFrame(candidate, module, now, yieldRequested)
 }

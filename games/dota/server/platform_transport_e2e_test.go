@@ -140,6 +140,93 @@ func TestPlatformRuntimeReuse(t *testing.T) {
 	}
 }
 
+func TestPlatformCatchupYieldsBetweenFrames(t *testing.T) {
+	module := Module()
+	start := time.UnixMilli(1800000000000)
+	ctx := gameapi.Context{Players: 2, Actor: -1, Now: start, Automated: []bool{false, false}}
+	base, err := module.Start(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial := deadlineRead(t, module, base)
+	for seat := range 2 {
+		ctx.Actor = seat
+		action := json.RawMessage(fmt.Sprintf(`{"type":"operation","epoch":%q,"sequence":1,"command":"pick","arg":%d}`, initial.Epoch, seat))
+		base, err = module.Apply(ctx, base, action)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx.Actor = -1
+	report := map[string]any{"scope": "Cooperative server timer, independent full-step reference, persisted recovery"}
+	defer transportReceipt(t, "yield.json", report)
+	reference := []gameapi.Match{base}
+	for frame := 1; frame <= 12; frame++ {
+		ctx.Now = start.Add(time.Duration(frame) * 50 * time.Millisecond)
+		next, err := module.OnTimer(ctx, reference[frame-1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		reference = append(reference, next)
+	}
+	for _, probe := range []struct {
+		debt, signalAt, want int
+	}{{1, 1, 1}, {2, 1, 1}, {3, 4, 3}, {4, 4, 4}, {5, 4, 4}, {11, 1, 1}, {11, 4, 4}, {11, 8, 8}, {11, 0, 11}} {
+		name := fmt.Sprintf("debt-%d-signal-%d", probe.debt, probe.signalAt)
+		t.Run(name, func(t *testing.T) {
+			calls := 0
+			current := ctx
+			current.Now = start.Add(time.Duration(probe.debt) * 50 * time.Millisecond)
+			current.YieldRequested = func() bool {
+				calls++
+				return calls == probe.signalAt
+			}
+			out, err := module.OnTimer(current, base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := deadlineRead(t, module, out)
+			report[name] = map[string]any{"frame": got.Frame, "expected": probe.want, "checks": calls}
+			if got.Frame != probe.want || deadlineAnchor(t, out) != start.UnixMilli() || out.SystemDeadline != current.Now.UnixMilli()+50 {
+				t.Fatal("yield changed the time anchor, step count or next deadline", got.Frame, probe.want)
+			}
+			if deadlineChecksum(t, module, out) != deadlineChecksum(t, module, reference[probe.want]) {
+				t.Fatal("yielded state differs from one-frame execution")
+			}
+			whole := ctx
+			whole.Now = start.Add(time.Duration(probe.want) * 50 * time.Millisecond)
+			direct, err := module.OnTimer(whole, base)
+			if err != nil || !bytes.Equal(out.Data, direct.Data) {
+				t.Fatal("checkpoint or events differ from an uninterrupted batch", err)
+			}
+			active := deadlineJSON(t, out)
+			current.YieldRequested = nil
+			current.Actor = 0
+			action := json.RawMessage(fmt.Sprintf(`{"type":"operation","epoch":%q,"sequence":2,"command":"stop"}`, initial.Epoch))
+			active, err = module.Apply(current, active, action)
+			if err != nil || active.SystemDeadline != out.SystemDeadline {
+				t.Fatal("input discarded the pending timer", err)
+			}
+			expected, err := module.Apply(current, reference[probe.want], action)
+			if err != nil {
+				t.Fatal(err)
+			}
+			current.Actor = -1
+			for frame := probe.want + 1; frame <= probe.debt+1; frame++ {
+				current.Now = start.Add(time.Duration(frame) * 50 * time.Millisecond)
+				expected, err = module.OnTimer(current, expected)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			recovered, err := module.OnTimer(current, active)
+			if err != nil || deadlineRead(t, module, recovered).Frame != probe.debt+1 || deadlineChecksum(t, module, recovered) != deadlineChecksum(t, module, expected) {
+				t.Fatal("recovery did not replay the remaining steps and pending input", err)
+			}
+		})
+	}
+}
+
 func TestPlatformOperationProjection(t *testing.T) {
 	s := state{
 		Epoch:    "session",

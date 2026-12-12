@@ -34,6 +34,7 @@ type Context struct {
 	Version, RequestedVersion int
 	Now                       time.Time
 	InputReceivedAt           time.Time
+	YieldRequested            func() bool `json:"-"`
 }
 
 // PreparationContext describes an authenticated waiting-room participant.

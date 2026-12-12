@@ -95,7 +95,6 @@ func (s *Server) realtimeInputAttempt(roomID string, jobs []*queuedRealtimeInput
 		candidate = next
 		entries = append(entries, realtimeJournalEntry{job: job, version: next.Version, record: record, at: next.Updated})
 		duplicates[key] = index
-		answers[index].Version = next.Version
 	}
 	if len(entries) > 0 {
 		var snapshot []byte
@@ -127,10 +126,11 @@ func (s *Server) realtimeInputAttempt(roomID string, jobs []*queuedRealtimeInput
 			if critical {
 				s.realtimeSaved(candidate)
 			}
-			for _, index := range duplicates {
-				answers[index].Status, answers[index].Error, answers[index].Durable = 200, "", critical
-				job := jobs[index]
-				checkpoint.remember(realtimeNonce{job.userID, job.input.Nonce}, answers[index])
+			for _, entry := range entries {
+				key := realtimeNonce{entry.job.userID, entry.job.input.Nonce}
+				ack := streamAck{Type: "ack", Nonce: entry.job.input.Nonce, Status: 200, Version: entry.version, Durable: critical}
+				answers[duplicates[key]] = ack
+				checkpoint.remember(key, ack)
 			}
 			if deferredOnly && !critical {
 				s.cancelStaleBotSearches()

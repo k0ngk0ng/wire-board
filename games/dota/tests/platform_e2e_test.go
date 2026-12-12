@@ -79,7 +79,7 @@ func (c *client) operation(t *testing.T, command string, sequence, arg int, fiel
 	c.command(t, "action", map[string]any{"action": value}, status, alternatives...)
 }
 
-func newPlatformMatch(t *testing.T, output string) (*client, *client, *client, string) {
+func newPlatformMatch(t *testing.T, output string, module gameapi.Module) (*client, *client, *client, string) {
 	t.Helper()
 	if err := os.MkdirAll(output, 0755); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func newPlatformMatch(t *testing.T, output string) (*client, *client, *client, s
 	if err != nil {
 		t.Fatal(err)
 	}
-	application, err := server.New(server.Config{DataDir: database, InviteCode: "dota-platform-acceptance", AdminUsername: "DotA验收管理员", AdminPassword: "dota-browser-test-password", ClientLoading: true, Modules: []gameapi.Module{dota.Module()}}, fstest.MapFS{"index.html": {Data: []byte("DotA authenticated lifecycle")}})
+	application, err := server.New(server.Config{DataDir: database, InviteCode: "dota-platform-acceptance", AdminUsername: "DotA验收管理员", AdminPassword: "dota-browser-test-password", ClientLoading: true, Modules: []gameapi.Module{module}}, fstest.MapFS{"index.html": {Data: []byte("DotA authenticated lifecycle")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestPlatformAuthenticatedLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, b, spectator, id := newPlatformMatch(t, output)
+	a, b, spectator, id := newPlatformMatch(t, output, dota.Module())
 	before := a.snapshot(t)
 	a.operation(t, "pick", 1, 0, nil, 400)
 	for _, player := range []*client{a, b} {

@@ -89,7 +89,7 @@ func (s *Server) runRealtimeModuleFrame(room *Room, now time.Time) error {
 	}
 	version := room.Version
 	s.mu.Unlock()
-	event, err := computeDeadlineFrame(candidate, module, now)
+	event, err := computeDeadlineFrame(candidate, module, now, nil)
 	s.mu.Lock()
 	if err != nil {
 		return err
@@ -100,7 +100,7 @@ func (s *Server) runRealtimeModuleFrame(room *Room, now time.Time) error {
 	return s.commitRealtimeModuleFrame(room, candidate, event, now)
 }
 
-func computeRealtimeModuleFrame(next *Room, module gameapi.Module, now time.Time) (realtimeFrame, error) {
+func computeRealtimeModuleFrame(next *Room, module gameapi.Module, now time.Time, yieldRequested func() bool) (realtimeFrame, error) {
 	event := realtimeFrame{Type: "realtime_frame", Deadline: next.Module.SystemDeadline, Timeouts: []int{}, Inputs: []realtimeInput{}}
 	// Snapshot the candidate list: a previous input can remove an actor, but
 	// cannot make the same actor run twice or reorder the loop underneath us.
@@ -136,6 +136,7 @@ func computeRealtimeModuleFrame(next *Room, module gameapi.Module, now time.Time
 			match, err = runPausedPresentationTimer(module, ctx, *next.Module)
 			event.PausedTimer, event.TimerAt = true, ctx.Now.UnixMilli()
 		} else {
+			ctx.YieldRequested = yieldRequested
 			match, err = module.OnTimer(ctx, *next.Module)
 		}
 		if err != nil {

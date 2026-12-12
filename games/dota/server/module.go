@@ -241,14 +241,25 @@ func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 	if count <= 0 {
 		return match, nil
 	}
-	if count > 120 {
-		count = 120
+	count = min(count, 120)
+	for remaining := count; remaining > 0; {
+		steps := remaining
+		if ctx.YieldRequested != nil {
+			steps = 1
+		}
+		data, err := executeRules("advance", s.Data.State, map[string]any{"count": steps})
+		if err != nil {
+			return match, err
+		}
+		if remaining != count {
+			data.Events = append(s.Data.Events, data.Events...)
+		}
+		s.Data = data
+		remaining -= steps
+		if s.Data.Phase == "ended" || remaining > 0 && ctx.YieldRequested != nil && ctx.YieldRequested() {
+			break
+		}
 	}
-	data, e := executeRules("advance", s.Data.State, map[string]any{"count": count})
-	if e != nil {
-		return match, e
-	}
-	s.Data = data
 	result, e := envelope(s, match.HasComputerPlayers || slices.Contains(ctx.Automated, true))
 	if result.SystemDeadline != 0 && result.SystemDeadline <= ctx.Now.UnixMilli() {
 		result.SystemDeadline = ctx.Now.UnixMilli() + 50

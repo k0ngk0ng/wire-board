@@ -1274,7 +1274,18 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		locked = false
 		s.mu.Unlock()
 		receivedAt, _ := r.Context().Value(realtimeReceivedKey{}).(time.Time)
-		ack := s.submitRealtimeInput(r, u.ID, input, receivedAt)
+		reply := s.enqueueRealtimeInput(r, u.ID, input, receivedAt)
+		if stream, ok := w.(*bufferedResponse); ok {
+			stream.pending = reply
+			return
+		}
+		var ack streamAck
+		select {
+		case ack = <-reply:
+		case <-r.Context().Done():
+			fail(w, 499, "连接已中断，请重新同步")
+			return
+		}
 		if ack.Status == 200 {
 			respond(w, 200, map[string]any{"version": ack.Version, "durable": ack.Durable})
 		} else {

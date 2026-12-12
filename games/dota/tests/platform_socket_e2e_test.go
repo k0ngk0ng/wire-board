@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	dota "github.com/k0ngk0ng/wire-board/games/dota/server"
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
 
 type streamSummary struct {
@@ -219,7 +221,34 @@ func (p *socketProbe) receiveThrough(t *testing.T, revision, acknowledgements in
 
 func TestPlatformSocketContinuity(t *testing.T) {
 	out := filepath.Join("..", "..", "..", ".local", "dota", "validation", "platform-transport")
-	a, b, _, roomID := newPlatformMatch(t, out)
+	module := dota.Module()
+	timer := module.OnTimer
+	type timing struct {
+		EndFrame  int   `json:"endFrame"`
+		ElapsedUs int64 `json:"elapsedUs"`
+		Waiting   bool  `json:"waiting"`
+	}
+	var ticks []timing
+	module.OnTimer = func(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
+		began := time.Now()
+		next, err := timer(ctx, match)
+		tick := timing{ElapsedUs: time.Since(began).Microseconds(), Waiting: ctx.YieldRequested != nil && ctx.YieldRequested()}
+		var envelope struct{ Data struct{ Frame int } }
+		if json.Unmarshal(next.Data, &envelope) == nil {
+			tick.EndFrame = envelope.Data.Frame
+		}
+		ticks = append(ticks, tick)
+		return next, err
+	}
+	t.Cleanup(func() {
+		raw, err := json.MarshalIndent(ticks, "", "  ")
+		if err != nil {
+			t.Error(err)
+		} else if err = os.WriteFile(filepath.Join(out, "socket-timers.json"), raw, 0644); err != nil {
+			t.Error(err)
+		}
+	})
+	a, b, _, roomID := newPlatformMatch(t, out, module)
 	for _, player := range []*client{a, b} {
 		gate := player.room(t)["loading"].(map[string]any)
 		fields := map[string]any{"loadToken": gate["token"], "loadBuild": gate["build"], "loadClient": player.name}
@@ -247,10 +276,19 @@ func TestPlatformSocketContinuity(t *testing.T) {
 	slow.send(t, 1, "pick")
 	slow.receiveThrough(t, 2, 1)
 	fast.receiveThrough(t, 2, 1)
+	burstStart := time.Now()
 	for seq := 2; seq <= 7; seq++ {
 		fast.send(t, seq, "move")
 	}
-	fast.receiveThrough(t, 8, 7)
+	func() {
+		defer func() {
+			report["burst"] = map[string]any{
+				"elapsedUs":    time.Since(burstStart).Microseconds(),
+				"acknowledged": fast.Acks - 1, "delivered": fast.revision - 2, "sent": 6,
+			}
+		}()
+		fast.receiveThrough(t, 8, 7)
+	}()
 	if slow.revision != 2 {
 		t.Fatal("the paused client was consumed during the burst")
 	}

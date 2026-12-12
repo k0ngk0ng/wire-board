@@ -27,7 +27,7 @@ type realtimeInputQueue struct {
 
 // A short per-room collection window orders concurrent inputs in memory.
 // Every accepted command keeps its own nonce, version and acknowledgement.
-func (s *Server) submitRealtimeInput(r *http.Request, userID string, input streamInput, receivedAt time.Time) streamAck {
+func (s *Server) enqueueRealtimeInput(r *http.Request, userID string, input streamInput, receivedAt time.Time) streamReply {
 	now := time.Now()
 	if receivedAt.IsZero() {
 		receivedAt = now
@@ -36,7 +36,7 @@ func (s *Server) submitRealtimeInput(r *http.Request, userID string, input strea
 	s.inputMu.Lock()
 	if s.inputClosing {
 		s.inputMu.Unlock()
-		return streamAck{Type: "ack", Nonce: input.Nonce, Status: 503, Error: "服务正在关闭，请稍后重试"}
+		return readyStreamReply(streamAck{Type: "ack", Nonce: input.Nonce, Status: 503, Error: "服务正在关闭，请稍后重试"})
 	}
 	if s.inputQueues == nil {
 		s.inputQueues = make(map[string]*realtimeInputQueue)
@@ -44,7 +44,7 @@ func (s *Server) submitRealtimeInput(r *http.Request, userID string, input strea
 	queue := s.inputQueues[input.RoomID]
 	if queue != nil && queue.outstanding >= 64 {
 		s.inputMu.Unlock()
-		return streamAck{Type: "ack", Nonce: input.Nonce, Status: 429, Error: "实时输入过于频繁，请稍后重试"}
+		return readyStreamReply(streamAck{Type: "ack", Nonce: input.Nonce, Status: 429, Error: "实时输入过于频繁，请稍后重试"})
 	}
 	fresh := queue == nil
 	if fresh {
@@ -58,12 +58,7 @@ func (s *Server) submitRealtimeInput(r *http.Request, userID string, input strea
 		go s.runRealtimeInputQueue(input.RoomID, queue)
 	}
 	s.inputMu.Unlock()
-	select {
-	case ack := <-job.result:
-		return ack
-	case <-r.Context().Done():
-		return streamAck{Type: "ack", Nonce: input.Nonce, Status: 499, Error: "连接已中断，请重新同步"}
-	}
+	return job.result
 }
 
 func (s *Server) runRealtimeInputQueue(roomID string, queue *realtimeInputQueue) {

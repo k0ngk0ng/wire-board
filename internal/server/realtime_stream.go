@@ -18,9 +18,10 @@ import (
 // A memory response lets both transports use the same authenticated command
 // rules, nonce deduplication and permissions. No loopback HTTP request.
 type bufferedResponse struct {
-	header http.Header
-	body   bytes.Buffer
-	status int
+	header  http.Header
+	body    bytes.Buffer
+	status  int
+	pending streamReply
 }
 
 func (b *bufferedResponse) Header() http.Header {
@@ -56,28 +57,36 @@ type streamAck struct {
 
 type streamFrameNotice struct{ immediate bool }
 
+type streamReply <-chan streamAck
+
+func readyStreamReply(ack streamAck) streamReply {
+	reply := make(chan streamAck, 1)
+	reply <- ack
+	return reply
+}
+
 type streamMessage struct {
 	raw        []byte
 	receivedAt time.Time
 }
 
-func (s *Server) streamCommand(r *http.Request, message streamMessage) streamAck {
+func (s *Server) streamCommand(r *http.Request, message streamMessage) streamReply {
 	var input streamInput
 	decoder := json.NewDecoder(bytes.NewReader(message.raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&input); err != nil {
-		return streamAck{Type: "ack", Status: 400, Error: "无效实时输入"}
+		return readyStreamReply(streamAck{Type: "ack", Status: 400, Error: "无效实时输入"})
 	}
 	var trailing any
 	if decoder.Decode(&trailing) != io.EOF || input.Type != "input" || len(input.RoomID) > 100 {
-		return streamAck{Type: "ack", Nonce: input.Nonce, Status: 400, Error: "无效实时输入"}
+		return readyStreamReply(streamAck{Type: "ack", Nonce: input.Nonce, Status: 400, Error: "无效实时输入"})
 	}
 	s.mu.Lock()
 	room := s.rooms[input.RoomID]
 	supported := room != nil && s.modules[room.Kind].Realtime
 	s.mu.Unlock()
 	if room != nil && !supported {
-		return streamAck{Type: "ack", Nonce: input.Nonce, Status: 400, Error: "该游戏不使用实时输入"}
+		return readyStreamReply(streamAck{Type: "ack", Nonce: input.Nonce, Status: 400, Error: "该游戏不使用实时输入"})
 	}
 	body, _ := json.Marshal(map[string]any{"type": "action", "version": input.Version, "nonce": input.Nonce, "action": input.Action, "serverInstance": input.ServerInstance})
 	request := r.Clone(context.WithValue(r.Context(), realtimeReceivedKey{}, message.receivedAt))
@@ -87,6 +96,9 @@ func (s *Server) streamCommand(r *http.Request, message streamMessage) streamAck
 	request.SetPathValue("id", input.RoomID)
 	response := &bufferedResponse{}
 	s.command(response, request)
+	if response.pending != nil {
+		return response.pending
+	}
 	ack := streamAck{Type: "ack", Nonce: input.Nonce, Status: response.status}
 	var result struct {
 		Version int    `json:"version"`
@@ -95,7 +107,7 @@ func (s *Server) streamCommand(r *http.Request, message streamMessage) streamAck
 	}
 	_ = json.Unmarshal(response.body.Bytes(), &result)
 	ack.Version, ack.Error, ack.Durable = result.Version, result.Error, result.Durable
-	return ack
+	return readyStreamReply(ack)
 }
 
 // The high frequency packet deliberately excludes lobby, configuration, chat
@@ -281,7 +293,7 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 	r = r.WithContext(ctx)
 	changed, frames := make(chan struct{}, 1), make(chan streamFrameNotice, 1)
 	networkChanged := make(chan struct{}, 1)
-	replies := make(chan streamAck, 32)
+	replies := make(chan streamReply, 8)
 	inputs := make(chan streamMessage, 32)
 	s.mu.Lock()
 	if s.streamFrames == nil {
@@ -332,9 +344,9 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 			if ctx.Err() != nil {
 				return
 			}
-			ack := s.streamCommand(r, message)
+			reply := s.streamCommand(r, message)
 			select {
-			case replies <- ack:
+			case replies <- reply:
 			case <-ctx.Done():
 				return
 			}
@@ -392,14 +404,20 @@ func (s *Server) streamSocket(w http.ResponseWriter, r *http.Request, user User)
 		cursor = nextCursor
 		return true
 	}
+	nextReply := replies
+	var pendingAck streamReply
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case ack := <-replies:
+		case pendingAck = <-nextReply:
+			nextReply = nil
+		case ack := <-pendingAck:
 			if !write(ack) {
 				return
 			}
+			pendingAck = nil
+			nextReply = replies
 		case <-networkChanged:
 			packet, valid := s.networkPacket(r, changed)
 			if !valid || !write(packet) {
