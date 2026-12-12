@@ -20,6 +20,7 @@ import {updateDisarms}from "./disarm.mjs";
 import {nativeIntelligence,setNativeIntelligence,changeNativeIntelligence}from "./native-attributes.mjs";
 import {createNativeAudioState}from "./native-audio.mjs";
 import {solarTimeAt,isSolarNight,restoreSolarClock,solarSightChanged}from "./solar-clock.mjs";
+import {etherealAttackBlocked,etherealDamage,fixedHitDamage}from "./ethereal.mjs";
 import {castNativeChain}from "./native-chain.mjs";
 import {notifyCreepAggroOrder,notifyCreepAggroAttack,updateCreepAggro}from "./creep-aggro.mjs";
 import {dispatchOrder,advanceOrderQueue,clearQueuedOrders,validQueueFlag}from "./order-queue.mjs";
@@ -56,7 +57,7 @@ import {
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
 
-export const ruleVersion = "6.83d-match-38";
+export const ruleVersion = "6.83d-match-39";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -197,6 +198,7 @@ export class DotaMatch {
       !bounded(op.frame, this.frame + 1, this.frame + 120)
     )
       return false;
+    if(op.type==="unitAbilityOrder"&&(!bounded(op.arg,0,65535)||this.ownedAbility(op.actor,op.unit)?.command!==op.arg))return false;
     if(ownedUnitCommands.has(op.type)&&(!bounded(op.unit,1,0xffffffff)||!controlledUnit(this,op.actor,op.unit)))return false;
     if (
       pointOrders.has(op.type) &&
@@ -348,7 +350,18 @@ export class DotaMatch {
     return dispatchOrder(this,op,operation=>this.executeCommand(operation));
   }
 
+  ownedAbility(actor,id) {
+    const unit=controlledUnit(this,actor,id),hero=this.hero(actor);
+    if(!unit||!hero||unit.ownerHeroId!==hero.id||unit.team!==hero.team)return null;
+    return heroKit(hero.key)?.ownedAbility?.(this,hero,unit)??null;
+  }
+
   executeCommand(op) {
+    if(op.type==="unitAbilityOrder"){
+      if(this.phase!=="playing"||!bounded(op.arg,0,65535)||this.ownedAbility(op.actor,op.unit)?.command!==op.arg)return false;
+      const hero=this.hero(op.actor);
+      return heroKit(hero.key)?.onOwnedAbilityOrder?.(this,hero,this.units.get(op.unit),op.arg)===true;
+    }
     if(ownedUnitCommands.has(op.type))return commandOwnedUnit(this,op);
     if (op.type === "restart") {
       if (this.phase !== "ended") return false;
@@ -362,6 +375,8 @@ export class DotaMatch {
     if (op.type === "pick") return this.pick(op.actor, op.arg ?? 0);
     const hero = this.hero(op.actor);
     if (!hero || hero.hp <= 0 || this.phase === "ended") return false;
+    const controlled = heroKit(hero.key)?.controlOrder?.(this,hero,op);
+    if(typeof controlled==="boolean")return controlled;
     if(op.type==="abilityOrder")return issueAbilityOrder(this,hero,op.arg);
     if(autocastOrders.has(op.type))return this.canAutocast(hero,op.arg)&&heroKit(hero.key).onAutocastOrder(this,hero,op.arg,op.type==="autocastOn")===true;
     if (op.type === "learn") {
@@ -670,6 +685,7 @@ export class DotaMatch {
       target.hp <= 0 ||
       target.id === source.id ||
       target.invulnerable ||
+      etherealAttackBlocked(this,target)||
       this.protected(target)||
       !weaponTargetAllowed(this,source,target)
     )
@@ -786,7 +802,8 @@ export class DotaMatch {
     const context=nativeDamageContext(this.blueprint(source),type,options);
     if (!target || target.hp <= 0 || target.invulnerable || this.phase !== "playing") return 0;
     if(type==="magic"&&isMagicImmune(this,target)&&!options.bypassMagicImmunity)return 0;
-    let amount = raw;
+    let amount=etherealDamage(this,target,raw,type);
+    if(type==="physical"&&amount===0&&raw>0)return 0;
     if(target.kind==="hero"&&heroKit(target.key)?.modifyRawDamage)amount=heroKit(target.key).modifyRawDamage(this,source,target,amount,type,context);
     if(!Number.isSafeInteger(amount)||amount<0)throw Error("Raw damage hook must return nonnegative safe integer hundredths");
     if (type === "magic" && target.kind === "hero")
@@ -801,7 +818,12 @@ export class DotaMatch {
       amount = Math.round((amount * multiplier) / 100);
     }
     if(type==="magic")amount=Math.floor(amount*spellDamageTakenBasisPoints(this,target)/10000);
+    amount=fixedHitDamage(this,source,target,amount);
     if(target.kind==="hero")amount=heroKit(target.key)?.modifyIncomingDamage?.(this,source,target,amount,type,options)??amount;
+    if(target.kind==="summoned"){
+      const owner=this.hero(target.ownerActor);
+      if(owner&&owner.id===target.ownerHeroId)amount=heroKit(owner.key)?.modifySummonDamage?.(this,owner,source,target,amount,type,options)??amount;
+    }
     if(!Number.isSafeInteger(amount)||amount<0)throw Error("Incoming damage must use nonnegative integer hundredths");
     if(source.team>=0&&source.team!==target.team&&target.kind==="hero"){target.lastPlayerDamageAtMs=(this.frame-this.started)*50;if(target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;delete target.teleport;}
     const lifeContext=Object.freeze({
@@ -821,6 +843,7 @@ export class DotaMatch {
 
   death(killer, unit,context={}) {
     if(unit.deathNotified)return false;unit.deathNotified=true;
+    if(unit.skillState)delete unit.skillState.itemMuteUntil;
     this.markUnitDeath(unit,context.appearance);
     let terms;
     if(unit.kind==="hero"){

@@ -7,6 +7,38 @@ const micro = 1000000;
 const axisX = new THREE.Vector3(1, 0, 0);
 const axisY = new THREE.Vector3(0, 1, 0);
 const axisZ = new THREE.Vector3(0, 0, 1);
+const basisX = new THREE.Vector3();
+const basisY = new THREE.Vector3();
+const basisZ = new THREE.Vector3();
+const basis = new THREE.Matrix4();
+
+function decomposeEmitter(matrix, position, rotation, scale) {
+  const m = matrix.elements;
+  const x = m[0] || m[1] || m[2];
+  const y = m[4] || m[5] || m[6];
+  const z = m[8] || m[9] || m[10];
+  if (x && y && z) {
+    matrix.decompose(position, rotation, scale);
+    return;
+  }
+  position.setFromMatrixPosition(matrix);
+  scale.setFromMatrixScale(matrix);
+  basisX.setFromMatrixColumn(matrix, 0).normalize();
+  basisY.setFromMatrixColumn(matrix, 1).normalize();
+  basisZ.setFromMatrixColumn(matrix, 2).normalize();
+  if (x && y) basisZ.crossVectors(basisX, basisY).normalize();
+  else if (y && z) basisX.crossVectors(basisY, basisZ).normalize();
+  else if (z && x) basisY.crossVectors(basisZ, basisX).normalize();
+  else {
+    if (x) rotation.setFromUnitVectors(axisX, basisX);
+    else if (y) rotation.setFromUnitVectors(axisY, basisY);
+    else if (z) rotation.setFromUnitVectors(axisZ, basisZ);
+    else rotation.identity();
+    return;
+  }
+  rotation.setFromRotationMatrix(basis.makeBasis(basisX, basisY, basisZ)).normalize();
+}
+
 const corners = [
   new THREE.Vector3(),
   new THREE.Vector3(),
@@ -569,7 +601,7 @@ export class EffectEmitters {
     const pose=elapsed=>{
       while(index+1<history.length&&history[index+1].elapsedMs<=elapsed)index++;
       const point=history[index],x=point.x/256,y=point.y/256;instance.position.set(x,y,(this.world.height?.(x,y)??0)+point.height);instance.rotation.z=point.facingMilliRadians/1000;instance.elapsed=elapsed;instance.updateAnimation(0,this.world.camera);instance.updateMatrixWorld(true);
-      for(const record of state.records){record.matrix.copy(record.bone.matrixWorld);record.matrix.decompose(record.position,record.rotation,record.scale);}
+      for(const record of state.records){record.matrix.copy(record.bone.matrixWorld);decomposeEmitter(record.matrix,record.position,record.rotation,record.scale);}
     };
     try{
       for(const elapsed of samples){
@@ -614,12 +646,14 @@ export class EffectEmitters {
       for (const record of state.records) {
         record.previous.copy(record.current);
         record.current.copy(record.bone.matrixWorld);
-        record.previous.decompose(
+        decomposeEmitter(
+          record.previous,
           record.fromPosition,
           record.fromRotation,
           record.fromScale,
         );
-        record.current.decompose(
+        decomposeEmitter(
+          record.current,
           record.toPosition,
           record.toRotation,
           record.toScale,

@@ -2,6 +2,7 @@ import {distance,fixed}from "./navigation.mjs";
 import {heroKit}from "./hero-kits/registry.mjs";
 import {isPaused,isHexed}from "./status.mjs";
 import {canLearnAttributes}from "./attribute-bonus.mjs";
+import {canIssueAbilityOrder}from "./ability-orders.mjs";
 import {isLocustUnit}from "./spell-protection.mjs";
 import { spawn, teams, worldPoint, shopInReach } from "./combat-rules.mjs";
 
@@ -11,9 +12,14 @@ export function computerOrder(match, actor) {
     !hero ||
     hero.hp <= 0 ||
     match.phase !== "playing" ||
-    hero.stunUntil > match.frame||isPaused(match,hero)||isHexed(match,hero)
+    hero.stunUntil > match.frame||isHexed(match,hero)
   )
     return null;
+  if(isPaused(match,hero)){
+    const order=heroKit(hero.key)?.pausedAiOrder?.(match,hero);
+    if(order?.type!=="abilityOrder"||!canIssueAbilityOrder(match,hero,order.arg))return null;
+    return {type:"abilityOrder",actor,arg:order.arg};
+  }
   const op = (type, fields = {}) => ({ type, actor, arg: 0, ...fields });
   if (hero.points) {
     for (const slot of [3, 0, 1, 2]) {

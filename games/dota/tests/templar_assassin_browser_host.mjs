@@ -1,0 +1,33 @@
+import {createHash}from "node:crypto";
+import {readFile}from "node:fs/promises";
+import {createServer}from "node:http";
+import {createRequire}from "node:module";
+import {fileURLToPath}from "node:url";
+import path from "node:path";
+
+const directory=fileURLToPath(new URL("./",import.meta.url)),root=path.resolve(directory,"../../..");
+const assets=path.join(root,".local/dota/assets"),require=createRequire(path.join(root,"web/package.json"));
+const parts=await Promise.all(["registered_hero_effects_scene.mjs","templar_assassin_browser_scene.mjs"].map(name=>readFile(path.join(directory,name),"utf8")));
+const built=await require("esbuild").build({
+ stdin:{contents:parts.join("\n"),resolveDir:directory,sourcefile:"templar-assassin-scene.mjs"},
+ bundle:true,minify:true,write:false,format:"esm",target:"chrome110",nodePaths:[path.join(root,"web/node_modules")]
+});
+const pages=new Map([["/client.js",[built.outputFiles[0].contents,"text/javascript"]]]);
+for(const [url,file,mime]of [
+ ["/",path.join(directory,"../web/index.html"),"text/html"],
+ ["/style.css",path.join(directory,"../web/style.css"),"text/css"],
+ ...["manifest.json","combat.json","scene.json","scene.w3x"].map(name=>["/"+name,path.join(assets,name),name.endsWith(".json")?"application/json":"application/octet-stream"])
+])pages.set(url,[await readFile(file),mime]);
+const permitted=new Set(Object.values(JSON.parse(pages.get("/manifest.json")[0]).assets).map(entry=>entry.file));
+const server=createServer(async(request,response)=>{
+ try{
+  const url=new URL(request.url,"http://localhost").pathname;
+  let page=pages.get(url);
+  if(!page&&url.startsWith("/objects/")&&permitted.has(url.slice(9)))page=[await readFile(path.join(assets,url.slice(9))),"application/octet-stream"];
+  if(!page){response.writeHead(404);response.end();return;}
+  response.writeHead(200,{"Content-Type":page[1],"Content-Length":page[0].length});response.end(page[0]);
+ }catch(error){console.error(error);response.writeHead(500);response.end();}
+});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const sha=url=>createHash("sha256").update(pages.get(url)[0]).digest("hex");
+console.log(JSON.stringify({origin:"http://127.0.0.1:"+server.address().port,combatSha256:sha("/combat.json"),manifestSha256:sha("/manifest.json"),clientSha256:sha("/client.js")}));

@@ -101,11 +101,12 @@ async function start() {
     seenEvents = 0,
     observedRound = 0;
   const selectedIds=new Set(),controlGroups=new Map(),selectionRings=new Map();
-  const queueCommands=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder"]);
+  const queueCommands=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder","unitAbilityOrder"]);
   const unitCommands={move:"unitMove",attack:"unitAttack",stop:"unitStop",hold:"unitHold"};
   const configurationCommands=new Set(["pick","learn","buy","sell","restart","autocastOn","autocastOff"]);
   const ownedUnit=unit=>Boolean(stream.actor>=0&&unit&&(unit.kind==="hero"?unit.actor===stream.actor:unit.kind==="summoned"&&unit.controllable&&unit.ownerActor===stream.actor));
-  const selectableUnit=unit=>ownedUnit(unit)&&unit.hp>0&&!unit.hidden;
+  const commandable=unit=>ownedUnit(unit)&&(!unit.hidden||Boolean(unit.skillState?.lifestealer?.infest));
+  const selectableUnit=unit=>commandable(unit)&&unit.hp>0;
   const selectedUnits=()=>[...selectedIds].sort((a,b)=>a-b).map(id=>match?.units.get(id)).filter(selectableUnit);
   const selectedObject=id=>world.objects.find(object=>object.battleId===id);
   const paintSelection=object=>{world.setSelected(object??null);if(object)world.selectPortrait(object);if(world.portrait)world.portrait.visible=Boolean(object);hud.signature=null;};
@@ -122,7 +123,7 @@ async function start() {
   };
   const syncSelection=()=>{
     const previous=selectedIds.size;
-    for(const id of selectedIds){const unit=match?.units.get(id);if(!ownedUnit(unit)||unit.hidden||unit.hp<=0&&unit.kind!=="hero")selectedIds.delete(id);}
+    for(const id of selectedIds){const unit=match?.units.get(id);if(!commandable(unit)||unit.hp<=0&&unit.kind!=="hero")selectedIds.delete(id);}
     if(selectedIds.size){const primary=selectedObject([...selectedIds].sort((a,b)=>a-b)[0]);if(primary&&world.selected!==primary)paintSelection(primary);}
     else if(previous)paintSelection(null);
     root.dataset.selectionCount=String(selectedIds.size);syncSelectionRings();
@@ -137,6 +138,8 @@ async function start() {
   };
   const select = (obj,modifiers={}) => {
     if (!obj || (!obj.isTavern && !obj.unit && !obj.shop && !obj.groundItem)) return;
+    const host=world.hero?.unit?.skillState?.lifestealer?.infest?.host;
+    if(host&&host===obj.battleId&&obj.unit?.skillState?.lifestealerHost===world.hero.battleId)obj=world.hero;
     if(intent)notify("");
     if(ownedUnit(obj.unit)){
       const ids=modifiers.shiftKey?[...selectedIds]:[];
@@ -165,6 +168,10 @@ async function start() {
     if(queued&&intent)intent={...intent,queued:true};
     if(!queued){if(intent)notify("");intent=null;}
     if(configurationCommands.has(type))return stream.send(type,values);
+    if(type==="unitAbilityOrder"){
+      if(commanded()?.id!==values.unit||match.ownedAbility(stream.actor,values.unit)?.command!==values.arg)return false;
+      return stream.send(type,values);
+    }
     const units=Object.hasOwn(unitCommands,type)?selectedUnits():[commanded()].filter(Boolean);let sent=false;
     for(const unit of units){
       if(type==="move"&&match.stats(unit).speed<=0||type==="attack"&&!match.canAttack(unit,match.units.get(fields.target),true))continue;
@@ -311,6 +318,10 @@ async function start() {
           if (event.kind === "level" && event.source === own()?.id)
             notify("英雄升级 · 可学习技能 (O)");
           if (event.kind === "respawn" && event.source === own()?.id) focus();
+          if(event.kind==="glimpseReturn"&&event.ownerActor===stream.actor&&event.moved){
+            world.cameraTarget=[event.x,event.y];
+            world.updateCamera();
+          }
           if(event.kind==="miss"&&authority.units.get(event.source)&&authority.visibleTo(authority.teamOf(Math.max(0,stream.actor))??0,authority.units.get(event.source)))misses.event(event,authority);
           if(event.kind==="skillText"&&authority.units.get(event.target)&&authority.visibleTo(authority.teamOf(Math.max(0,stream.actor))??0,authority.units.get(event.target)))misses.event(event,authority);
           if(event.kind==="interfaceError")misses.event(event,authority);
@@ -423,7 +434,12 @@ async function start() {
           return true;
         }
       }
-      if(commanded()!==hero)return false;
+      const primary=commanded();
+      if(primary!==hero){
+        const owned=primary&&match.ownedAbility(stream.actor,primary.id);
+        if(!owned||combat.abilities[owned.abilityId]?.hotkey?.toLowerCase()!==k)return false;
+        return send("unitAbilityOrder",{unit:primary.id,arg:owned.command});
+      }
       const attributes=attributeAbility(match,hero);
       if (
         menu === "learn" &&
@@ -433,7 +449,7 @@ async function start() {
         return true;
       }
       const ids = combat.heroes[hero.key].abilities;
-      let slot=menu==="learn"?ids.findIndex(id=>String(combat.abilities[id].hotkey??"").toLowerCase()===k):spellCommands(match,hero).find(({command,abilityId})=>{
+      let slot=menu==="learn"?ids.findIndex(id=>String(combat.abilities[id].researchHotkey??combat.abilities[id].hotkey??"").toLowerCase()===k):spellCommands(match,hero).find(({command,abilityId})=>{
         const ability=combat.abilities[abilityId];return abilityRank(match,hero,command)&&abilityAvailable(match,hero,command)&&abilityButtonVisible(ability)&&ability.kind!=="passive"&&spellTarget(match,hero,command)!=="passive"&&String(ability.hotkey??"").toLowerCase()===k;
       })?.command??-1;
       if (slot < 0) slot = ["q", "w", "e", "r"].indexOf(k);

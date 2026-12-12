@@ -53,6 +53,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
   for(const event of result.events)match.emit(event.type==="item-combine"?"combine":order.type,{source:hero.id,...event});
   return true;
  }
+ if(hero.skillState?.itemMuteUntil>match.frame)return false;
  const entry=hero.inventory[slot];if(!entry)return false;
  const item=match.data.itemCatalog[entry.id],active=item.active;
  if(!active||active.automatic||isPaused(match,hero)||isHexed(match,hero)||hero.stunUntil>match.frame||match.isSleeping(hero)||match.tauntTarget(hero,order))return false;
@@ -96,7 +97,7 @@ export function stepInventoryOrder(match,hero){
   match.emit("pickup",{source:hero.id,itemId:drop.itemId});broadcastHeroKits(match,"onItemPickup",hero,pickupContext);return;
  }
  const input=order.input,entry=hero.inventory[input.arg],active=entry&&match.data.itemCatalog[entry.id].active;
- if(entry?.id!==order.itemId||!active){match.clearOrder(hero);return;}
+ if(entry?.id!==order.itemId||!active||hero.skillState?.itemMuteUntil>match.frame){match.clearOrder(hero);return;}
  const targeting=itemTarget(match,hero,active,input);
  if(!targeting.valid){match.clearOrder(hero);return;}
  if(targeting.aim&&!match.chase(hero,targeting.aim,targeting.range))return;

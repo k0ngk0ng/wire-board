@@ -4,7 +4,7 @@ import {isPaused,isHexed}from "./status.mjs";
 import {weaponTargetAllowed}from "./weapon-attacks.mjs";
 import {updateUnitEntry,applyTimedLife}from "./unit-entry.mjs";
 
-export const ownedUnitCommands=new Set(["unitMove","unitAttack","unitStop","unitHold"]);
+export const ownedUnitCommands=new Set(["unitMove","unitAttack","unitStop","unitHold","unitAbilityOrder"]);
 
 export function controlledUnit(match,actor,id){const unit=match.units.get(id);return unit?.kind==="summoned"&&unit.controllable&&unit.ownerActor===actor&&unit.hp>0?unit:null;}
 

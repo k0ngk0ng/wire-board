@@ -171,6 +171,7 @@ export class DotaHUD {
     this.portraitFocus.disabled=!unit;this.portraitFocus.onclick=()=>controls.focusSelection?.();
     const own = actor >= 0 && Boolean(hero && unit?.id === hero.id);
     const owned=actor>=0&&unit?.kind==="summoned"&&unit.controllable&&unit.ownerActor===actor;
+    const ownedAbility=owned?match.ownedAbility(actor,unit.id):null;
     const info = unit?.kind === "hero" ? match.data.heroes[unit.key] : null;
     const sec = Math.max(0, Math.floor((match.frame - match.started) / 20));
     const clock =
@@ -245,6 +246,7 @@ export class DotaHUD {
       object?.shop ? hero?.gold : 0,
       match.protected(unit ?? {}),
       owned,
+      ownedAbility,
       unit?.hp===0,
     ]);
     if (signature === this.signature) return;
@@ -317,7 +319,7 @@ export class DotaHUD {
               rank = hero.skills[slot];
             const required = ability.minHeroLevel+rank*ability.levelSkip;
             add(
-              "学习 " + ability.name,
+              "学习 " + ability.name + (ability.researchHotkey?" ("+ability.researchHotkey+")":""),
               ability.researchIcon ?? ability.icon,
               "learn-" + slot,
               ...(ability.researchButton??[slot,0]),
@@ -362,7 +364,7 @@ export class DotaHUD {
             const presentation=presentations[index],a={...original,icon:presentation?.icon??original.icon,name:presentation?.name??original.name},
               passive = a.kind==="passive"||spellTarget(match,hero,command)==="passive";
             add(
-              a.name + " (" + a.hotkey + ")",
+              a.name + (a.hotkey?" ("+a.hotkey+")":""),
               a.icon,
               "cast-" + command,
               ...a.button,
@@ -404,6 +406,10 @@ export class DotaHUD {
         command("CmdStop","停止 (S)","stop",()=>controls.send("stop"));
         command("CmdHoldPos","原地不动 (H)","hold",()=>controls.send("hold"));
         if(stats.max>0)command("CmdAttack","攻击 (A)","attack",()=>controls.target("attack"));
+        if(ownedAbility){
+          const ability=match.data.abilities[ownedAbility.abilityId];
+          if(abilityButtonVisible(ability))add(ability.name+" ("+ability.hotkey+")",ability.icon,"unit-cast-"+ownedAbility.command,...ability.button,()=>controls.send("unitAbilityOrder",{unit:unit.id,arg:ownedAbility.command}));
+        }
       }
     } else if (!object && !hero)
       lines(

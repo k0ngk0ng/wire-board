@@ -215,4 +215,25 @@ function trace(){
   return {operations,pointers,keys,lateAssetRequests:window.dota.inspect().lateAssetRequests,errors:window.dota.inspect().errors,events:stream.state.events.slice(-14).map(e=>[e.kind,e.frame]),selection:window.dota.inspect().selection,targeting:window.dota.inspect().targeting};
 }
 window.registeredEffects={reset,arrange,state,aim,awaitEvent,measure,measureCurrent,motion,replay,trace,fixtureDrop,dropPoint:id=>clickable(field.ground.get(id)),step:count=>{for(let n=0;n<count;n++)advance();return stream.state.frame;},roar:()=>getNativeRoar(stream.state,stream.state.hero(0))?.buff};
+window.specialOrders={
+  host(){
+    const match=stream.state,hero=match.hero(0);
+    const creep=[...match.units.values()].find(unit=>unit.kind==="creep"&&unit.team===hero.team&&unit.role==="melee");
+    Object.assign(creep,worldPoint(-1100,832),{hp:creep.maxHp,order:{type:"hold"},idleAggro:false});
+    match.unitBodies.invalidate();
+    match.vision.update(match,true);
+    sync();
+    return clickable(field.dynamic.get(creep.id));
+  },
+  views(){
+    const hero=stream.state.hero(0);
+    return {hidden:hero.hidden===true,active:Boolean(hero.skillState?.lifestealer?.infest),visible:world.hero?.instance.visible??false,commands:Array.from(document.querySelectorAll("[data-command]"),b=>b.dataset.command),skills:hero.skills};
+  },
+  pan(actor,moved){
+    center(-845,832);
+    stream.state.emit("glimpseReturn",{ownerActor:actor,target:actor+1,x:500,y:500,moved});
+    sync();
+    return [...world.cameraTarget];
+  }
+};
 await import("../web/client.mjs");

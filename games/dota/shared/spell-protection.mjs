@@ -31,7 +31,22 @@ export function spellDamageTakenBasisPoints(match,unit){
  for(const entry of unit.inventory??[])if(entry)for(const passive of match.data.itemCatalog[entry.id]?.passives??[])if(passive.type==="magicResistance"){
   const factor=passive.damageTakenBasisPoints;if(!Number.isSafeInteger(factor)||factor<0||factor>10000)throw Error("Item resistance factor must use integer basis points from0through10000");item=Math.min(item,factor);
  }
- return Math.floor(intrinsic*item/10000);
+ let result=Math.floor(intrinsic*item/10000);
+ if(!unit.skillState?.spellDamageModifiers?.length)return result;
+ const groups=new Map();
+ for(const entry of unit.skillState.spellDamageModifiers){
+  if(!Number.isSafeInteger(entry.until)||!entry.ability)throw Error("Invalid spell amplification lifetime or ability");
+  if(entry.until<=match.frame)continue;
+  const factor=entry.damageTakenBasisPoints;
+  if(!Number.isSafeInteger(factor)||factor<10000||!Number.isSafeInteger(factor*10000))throw Error("Spell amplification must use integer basis points");
+  groups.set(entry.ability,Math.max(groups.get(entry.ability)??10000,factor));
+ }
+ for(const key of [...groups.keys()].sort()){
+  const scaled=result*groups.get(key);
+  if(!Number.isSafeInteger(scaled))throw Error("Spell amplification overflow");
+  result=Math.floor(scaled/10000);
+ }
+ return result;
 }
 
 export function spellBlockIndicator(match,unit){

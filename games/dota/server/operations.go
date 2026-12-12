@@ -6,8 +6,8 @@ import (
 	"errors"
 )
 
-var operationCodes = map[string]byte{"pick": 1, "move": 2, "stop": 3, "attack": 5, "learn": 6, "buy": 7, "use": 8, "cast": 9, "groundCast": 10, "attackMove": 11, "hold": 12, "restart": 13, "sell": 14, "patrol": 15, "pickup": 16, "useTarget": 17, "usePoint": 18, "unitMove": 19, "unitAttack": 20, "unitStop": 21, "unitHold": 22, "autocastOn": 23, "autocastOff": 24, "abilityOrder": 25}
-var queuedOperationCodes = map[string]bool{"move": true, "attack": true, "stop": true, "hold": true, "patrol": true, "attackMove": true, "pickup": true, "cast": true, "groundCast": true, "use": true, "useTarget": true, "usePoint": true, "unitMove": true, "unitAttack": true, "unitStop": true, "unitHold": true, "abilityOrder": true}
+var operationCodes = map[string]byte{"pick": 1, "move": 2, "stop": 3, "attack": 5, "learn": 6, "buy": 7, "use": 8, "cast": 9, "groundCast": 10, "attackMove": 11, "hold": 12, "restart": 13, "sell": 14, "patrol": 15, "pickup": 16, "useTarget": 17, "usePoint": 18, "unitMove": 19, "unitAttack": 20, "unitStop": 21, "unitHold": 22, "autocastOn": 23, "autocastOff": 24, "abilityOrder": 25, "unitAbilityOrder": 26}
+var queuedOperationCodes = map[string]bool{"move": true, "attack": true, "stop": true, "hold": true, "patrol": true, "attackMove": true, "pickup": true, "cast": true, "groundCast": true, "use": true, "useTarget": true, "usePoint": true, "unitMove": true, "unitAttack": true, "unitStop": true, "unitHold": true, "abilityOrder": true, "unitAbilityOrder": true}
 
 type queueFlag bool
 
@@ -24,7 +24,7 @@ func payloadFor(command string) operationPayload {
 		return operationPayload{unit: true, point: true, length: 20}
 	case "unitAttack":
 		return operationPayload{unit: true, target: true, length: 20}
-	case "unitStop", "unitHold":
+	case "unitStop", "unitHold", "unitAbilityOrder":
 		return operationPayload{unit: true, length: 16}
 	case "move", "groundCast", "attackMove", "patrol", "usePoint":
 		return operationPayload{point: true, length: 20}
@@ -58,6 +58,9 @@ func packOperations(operations []Operation) (string, error) {
 			return "", errors.New("invalid queued DotA operation")
 		}
 		payload := payloadFor(op.Type)
+		if op.Type == "unitAbilityOrder" && (op.Arg < 0 || op.Arg > 65535) {
+			return "", errors.New("invalid summon ability order")
+		}
 		if payload.unit && (op.Unit < 1 || op.Unit > 0xffffffff) || op.Type == "unitMove" && (op.X < -8192 || op.X > 8191 || op.Y < -8192 || op.Y > 8191) || op.Type == "unitAttack" && (op.Target < 0 || op.Target > 0xffffffff) {
 			return "", errors.New("invalid owned DotA unit operation")
 		}

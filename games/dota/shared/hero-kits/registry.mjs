@@ -56,6 +56,16 @@ import {necrolyteKit} from "./necrolyte.mjs";
 import {naturesProphetKit} from "./natures-prophet.mjs";
 import {slardarKit} from "./slardar.mjs";
 import {facelessVoidKit} from "./faceless-void.mjs";
+import {huskarKit} from "./huskar.mjs";
+import {lifestealerKit} from "./lifestealer.mjs";
+import {pugnaKit} from "./pugna.mjs";
+import {weaverKit} from "./weaver.mjs";
+import {spiritBreakerKit} from "./spirit-breaker.mjs";
+import {templarAssassinKit} from "./templar-assassin.mjs";
+import {skywrathMageKit} from "./skywrath-mage.mjs";
+import {treantProtectorKit} from "./treant-protector.mjs";
+import {disruptorKit} from "./disruptor.mjs";
+import {legionCommanderKit} from "./legion-commander.mjs";
 import {powerupVisuals}from "../powerups.mjs";
 
 const kits = {
@@ -110,6 +120,16 @@ const kits = {
   naturesProphet: naturesProphetKit,
   slardar: slardarKit,
   facelessVoid: facelessVoidKit,
+  huskar: huskarKit,
+  lifestealer: lifestealerKit,
+  pugna: pugnaKit,
+  weaver: weaverKit,
+  spiritBreaker: spiritBreakerKit,
+  templarAssassin: templarAssassinKit,
+  skywrathMage: skywrathMageKit,
+  treantProtector: treantProtectorKit,
+  disruptor: disruptorKit,
+  legionCommander: legionCommanderKit,
 };
 export const heroKeys=Object.freeze(Object.keys(kits));
 

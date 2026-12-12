@@ -266,7 +266,7 @@ export class Battlefield {
           world.distance * (1 + world.camera.aspect) &&
         Math.abs(y - world.cameraTarget[1]) < world.distance * 2;
       let obj = this.dynamic.get(u.id);
-      if(u.hidden){if(obj)this.drop(u.id,obj);continue;}
+      if(u.hidden&&!(own&&u.skillState?.lifestealer?.infest)){if(obj)this.drop(u.id,obj);continue;}
       if (!own && (!near || u.hp <= 0 || !match.visibleTo(side, u))) {
         if (obj) this.drop(u.id, obj);
         continue;
@@ -322,7 +322,7 @@ export class Battlefield {
         obj.instance.position.set(x, y, world.height(x, y));
       }
       obj.flyHeight=(u.skillState?.nativeFlyHeightFixed??Math.round(defaultFlyHeight(match,u)*fixed))/fixed;obj.instance.position.set(obj.x,obj.y,world.height(obj.x,obj.y)+obj.flyHeight);
-      obj.instance.visible = u.hp > 0;
+      obj.instance.visible = u.hp > 0&&!u.hidden;
       obj.instance.rotation.z = u.facing / 1000;
       const presentation=u.kind==="hero"?heroKit(u.key)?.presentation?.(match,u):null;
       obj.instance.nativeOpacityByte=presentation?.opacityByte??u.skillState?.nativeOpacityByte??255;obj.instance.timeScaleMilli=isPaused(match,u)?0:presentation?.timeScaleMilli??stats.timeScaleMilli??u.skillState?.nativeTimeScaleMilli??definition.timeScaleMilli??1000;

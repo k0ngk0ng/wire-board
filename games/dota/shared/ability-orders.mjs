@@ -7,7 +7,11 @@ import {ticks}from "./simulation-units.mjs";
 import {setAbilityCooldown,clearAbilityCooldown}from "./cooldowns.mjs";
 
 export function canIssueAbilityOrder(match,hero,command){
- const descriptor=abilityCommand(match,hero,command);if(!hero||hero.kind!=="hero"||hero.hp<=0||match.phase==="ended"||!descriptor?.immediateOrder||!abilityRank(match,hero,command)||!abilityAvailable(match,hero,command)||typeof heroKit(hero.key)?.onAbilityOrder!=="function"||isPaused(match,hero)||isHexed(match,hero)||isSilenced(match,hero)||hero.stunUntil>match.frame||isSleeping(match,hero)&&!descriptor.usableWhileSleeping||match.tauntTarget(hero,{type:"abilityOrder",arg:command,target:0})||hero.cooldowns[descriptor.cooldownSlot]>match.frame)return false;
+ const descriptor=abilityCommand(match,hero,command);
+ if(!hero||hero.kind!=="hero"||hero.hp<=0||match.phase==="ended"||!descriptor?.immediateOrder||!abilityRank(match,hero,command)||!abilityAvailable(match,hero,command))return false;
+ const kit=heroKit(hero.key);
+ if(typeof kit?.onAbilityOrder!=="function"||isPaused(match,hero)&&kit.orderWhilePaused?.(match,hero,command)!==true)return false;
+ if(isHexed(match,hero)||isSilenced(match,hero)||hero.stunUntil>match.frame||isSleeping(match,hero)&&!descriptor.usableWhileSleeping||match.tauntTarget(hero,{type:"abilityOrder",arg:command,target:0})||hero.cooldowns[descriptor.cooldownSlot]>match.frame)return false;
  const rank=match.rank(hero,command);return hero.mana>=(rank.mana??0)*100;
 }
 

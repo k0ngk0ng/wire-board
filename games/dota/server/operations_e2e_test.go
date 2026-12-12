@@ -7,6 +7,25 @@ import (
 	"testing"
 )
 
+func TestSummonedAbilityOrderWire(t *testing.T) {
+	for _, queue := range []queueFlag{false, true} {
+		op := Operation{Type: "unitAbilityOrder", Unit: 0xffffffff, Actor: 9, Arg: 65535, Frame: 7, Sequence: 5, Queue: queue}
+		encoded, err := packOperations([]Operation{op})
+		if err != nil {
+			t.Fatal(err)
+		}
+		buf, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil || len(buf) != 16 || buf[0]&127 != 26 || (buf[0]&128 != 0) != bool(queue) || buf[1] != 9 || binary.LittleEndian.Uint16(buf[2:]) != 65535 || binary.LittleEndian.Uint32(buf[12:]) != 0xffffffff {
+			t.Fatal("summon ability bytes differ", buf, err)
+		}
+	}
+	for _, op := range []Operation{{Type: "unitAbilityOrder"}, {Type: "unitAbilityOrder", Unit: 0x100000000}, {Type: "unitAbilityOrder", Unit: 1, Arg: -1}, {Type: "unitAbilityOrder", Unit: 1, Arg: 65536}} {
+		if _, err := packOperations([]Operation{op}); err == nil {
+			t.Fatal("invalid summon order", op)
+		}
+	}
+}
+
 func TestStreamOperationEncoding(t *testing.T) {
 	ops := []Operation{{Type: "move", Actor: 1, Sequence: 1, Frame: 12, X: -8192, Y: 8191}, {Type: "cast", Actor: 0, Arg: 3, Sequence: 11, Frame: 20, Target: 1000}, {Type: "stop", Actor: 1, Sequence: 2, Frame: 21}}
 	encoded, err := packOperations(ops)

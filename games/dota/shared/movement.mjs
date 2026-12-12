@@ -2,7 +2,7 @@ const SCALE = 256;
 const CELL = 32;
 const ORIGIN = -8192;
 const STEP = (295 * SCALE) / 20;
-export const queuedOperationTypes=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder"]);
+export const queuedOperationTypes=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder","unitAbilityOrder"]);
 const CODES = {
   pick: 1,
   move: 2,
@@ -29,6 +29,7 @@ const CODES = {
   autocastOn:23,
   autocastOff:24,
   abilityOrder:25,
+  unitAbilityOrder:26,
 };
 const NAMES = Object.fromEntries(
   Object.entries(CODES).map(([name, code]) => [code, name]),
@@ -48,12 +49,13 @@ const lengths = {
   unitAttack:20,
   unitStop:16,
   unitHold:16,
+  unitAbilityOrder:16,
 };
 
 export function encodeOperation(operation) {
   if (!Object.hasOwn(CODES, operation.type)) throw Error("未知操作");
   if(operation.queue!==undefined&&typeof operation.queue!=="boolean"||operation.queue===true&&!queuedOperationTypes.has(operation.type))throw Error("排队操作无效");
-  if(["autocastOn","autocastOff","abilityOrder"].includes(operation.type)&&(!Number.isSafeInteger(operation.arg)||operation.arg<0||operation.arg>65535))throw Error("技能命令无效");
+  if(["autocastOn","autocastOff","abilityOrder","unitAbilityOrder"].includes(operation.type)&&(!Number.isSafeInteger(operation.arg)||operation.arg<0||operation.arg>65535))throw Error("技能命令无效");
   const owned=operation.type.startsWith("unit");
   if(owned&&(!Number.isSafeInteger(operation.unit)||operation.unit<1||operation.unit>0xffffffff))throw Error("单位编号无效");
   if(operation.type==="unitMove"&&![operation.x,operation.y].every(value=>Number.isSafeInteger(value)&&value>=-8192&&value<=8191))throw Error("单位位置无效");

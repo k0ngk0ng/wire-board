@@ -609,14 +609,27 @@ class CombatData:
         from natures_prophet_data import build_natures_prophet
         from slardar_data import build_slardar
         from faceless_void_data import build_faceless_void
+        from huskar_data import build_huskar
+        from lifestealer_data import build_lifestealer
+        from pugna_data import build_pugna
+        from weaver_data import build_weaver
+        from spirit_breaker_data import build_spirit_breaker
+        from templar_assassin_data import build_templar_assassin
+        from skywrath_mage_data import build_skywrath_mage
+        from treant_protector_data import build_treant_protector
+        from disruptor_data import build_disruptor
+        from legion_commander_data import build_legion_commander
         additional_kits = []
         for builder in (build_tinker, build_riki, build_death_prophet, build_night_stalker,
                         build_bristleback, build_clinkz, build_bloodseeker, build_jakiro, build_pudge,
-                        build_abaddon, build_necrolyte, build_natures_prophet, build_slardar, build_faceless_void):
+                        build_abaddon, build_necrolyte, build_natures_prophet, build_slardar, build_faceless_void,
+                        build_huskar, build_lifestealer, build_pugna, build_weaver,
+                        build_spirit_breaker, build_templar_assassin, build_skywrath_mage, build_treant_protector,
+                        build_disruptor, build_legion_commander):
             kit = builder(self)
             specification = kit['heroSpec']
             key = specification['key']
-            heroes[key] = build_hero(self, specification)
+            heroes[key] = kit.get('resolvedHero') or build_hero(self, specification)
             abilities.update(kit['abilities'])
             additional_kits.append((key, kit))
         creeps = {team: {role: self.unit(ident) for role, ident in definitions.items()} for team, definitions in {'sentinel': {'melee': 'esen', 'ranged': 'edry', 'siege': 'ebal'}, 'scourge': {'melee': 'ugho', 'ranged': 'unec', 'siege': 'umtw'}}.items()}
@@ -734,6 +747,7 @@ class CombatData:
         from global_entry_data import build_global_entry, attach_global_entry_profiles
         attach_global_entry_profiles(data, build_global_entry(self))
         data['resources'] = sorted(self.resources)
+        data['source']['members'] = dict(sorted(self.members.items()))
         return data
 
 

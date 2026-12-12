@@ -6,15 +6,21 @@ import {heroKit} from "../shared/hero-kits/registry.mjs";
 import {encodeOperation,decodeOperation} from "../shared/movement.mjs";
 
 const base=new URL("../../../.local/dota/assets/",import.meta.url);
-const out=new URL("../validation/roster-51/",base);
+const out=new URL("../validation/roster-61/",base);
 await mkdir(out,{recursive:true});
 const report={passed:false,ruleVersion,heroes:[...heroes],cases:[],maximumBytes:0};
 const additions=["deathProphet","nightStalker","bristleback","clinkz","bloodseeker","jakiro","pudge","abaddon","necrolyte","naturesProphet","slardar","facelessVoid"];
+const next=["huskar","lifestealer","pugna","weaver","spiritBreaker","templarAssassin","skywrathMage","treantProtector","disruptor","legionCommander"];
 try{
  const data=JSON.parse(await readFile(new URL("combat.json",base)));
  const manifest=JSON.parse(await readFile(new URL("manifest.json",base)));
  const grid=new Uint8Array(await readFile(new URL(manifest.assets["dota-pathing.bin"].file,base)));
  assert.deepEqual(heroes.slice(37,51),["tinker","riki",...additions]);
+ assert.deepEqual(heroes.slice(51,61),next);
+ assert.match(data.heroes.huskar.model,/headhunter_v1\.mdx$/i);
+ assert.match(data.heroes.huskar.portrait,/headhunter_v1_portrait\.mdx$/i);
+ assert.equal(data.abilities.A0QQ.researchHotkey,"B");
+ assert.equal(data.abilities.A0QQ.hotkey,"");
  assert.deepEqual([...heroes].sort(),Object.keys(data.heroes).sort());
  for(const key of heroes){
   const hero=data.heroes[key];
@@ -23,7 +29,7 @@ try{
   for(const ability of hero.abilities)assert(data.abilities[ability],key+" "+ability);
   for(const file of [hero.model,hero.portrait])if(file)assert(manifest.assets[file.toLowerCase()],file);
  }
- for(const roster of [additions.slice(0,10),[...additions.slice(10),"sven","sniper","deathProphet","bloodseeker","clinkz","abaddon","nightStalker","jakiro"]]){
+ for(const roster of [additions.slice(0,10),[...additions.slice(10),"sven","sniper","deathProphet","bloodseeker","clinkz","abaddon","nightStalker","jakiro"],next]){
   const make=()=>new DotaMatch(grid,data,"duel",{playerTeams:[0,0,0,0,0,1,1,1,1,1]});
   const host=make(),peer=make();
   const order=(actor,type,fields={})=>{
