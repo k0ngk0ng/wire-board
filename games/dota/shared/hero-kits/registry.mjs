@@ -106,6 +106,17 @@ import {earthSpiritKit} from "./earth-spirit.mjs";
 import {enigmaKit} from "./enigma.mjs";
 import {invokerKit} from "./invoker.mjs";
 import {brewmasterKit} from "./brewmaster.mjs";
+import {morphlingKit} from "./morphling.mjs";
+import {nagaSirenKit} from "./naga-siren.mjs";
+import {techiesKit} from "./techies.mjs";
+import {meepoKit} from "./meepo.mjs";
+import {visageKit} from "./visage.mjs";
+import {alchemistKit} from "./alchemist.mjs";
+import {wispKit} from "./wisp.mjs";
+import {obsidianDestroyerKit} from "./obsidian-destroyer.mjs";
+import {doomKit} from "./doom.mjs";
+import {arcWardenKit} from "./arc-warden.mjs";
+import {rubickKit} from "./rubick.mjs";
 import {powerupVisuals}from "../powerups.mjs";
 
 const kits = {
@@ -210,6 +221,17 @@ const kits = {
   enigma: enigmaKit,
   invoker: invokerKit,
   brewmaster: brewmasterKit,
+  morphling: morphlingKit,
+  nagaSiren: nagaSirenKit,
+  techies: techiesKit,
+  meepo: meepoKit,
+  visage: visageKit,
+  alchemist: alchemistKit,
+  wisp: wispKit,
+  obsidianDestroyer: obsidianDestroyerKit,
+  doom: doomKit,
+  arcWarden: arcWardenKit,
+  rubick: rubickKit,
 };
 export const heroKeys=Object.freeze(Object.keys(kits));
 

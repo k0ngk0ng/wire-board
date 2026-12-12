@@ -5,14 +5,15 @@ import {abilityCommand,spellSource}from "./ability-commands.mjs";
 import {setAbilityCooldown}from "./cooldowns.mjs";
 
 export function castSpell(match,source,order){
- const slot=order.arg,target=match.units.get(order.target),allowed=match.canCast(source,slot,target,order.rankData);
+ const slot=order.arg,target=match.resolveCastTarget(order.target),allowed=match.canCast(source,slot,target,order.rankData);
  if(!allowed){match.clearOrder(source,"invalidated");return;}
  match.clearMotion(source);
  const command=abilityCommand(match,source,slot),rank=order.rankData??match.rank(source,slot),resolved=spellSource(match,source,slot,rank),ability=resolved.ability,native=rank.nativeAbility!==undefined||rank.nativeRank!==undefined,identity=native?{nativeRank:resolved.nativeRank}:{};
  source.mana-=(rank.mana??0)*100;setAbilityCooldown(source,command.cooldownSlot,match.frame,match.frame+ticks(rank.cooldownMs??0));
  source.action=ability.animation===""?source.action:ability.animation??"spell";source.actionAt=match.frame;source.castSkill=slot;
- match.emit("cast",{source:source.id,target:target?.id??0,skill:slot,x:order.x,y:order.y,...(native?{ability:ability.id,...identity}:{})});
- broadcastHeroKits(match,"onSpellEffect",source,{ability:ability.id,slot,target:target?.id??0,kind:"hero",...identity});
+ const aimTarget=target?.itemId!==undefined?{target:0,itemTarget:target.id}:{target:target?.id??0};
+ match.emit("cast",{source:source.id,...aimTarget,skill:slot,x:order.x,y:order.y,...(native?{ability:ability.id,...identity}:{})});
+ broadcastHeroKits(match,"onSpellEffect",source,{ability:ability.id,slot,...aimTarget,kind:"hero",...identity});
  heroKit(source.key)?.onCast?.(match,source,order,rank);
  if(!source.skillState?.channel)match.endSpellCast(source,"completed");
 }

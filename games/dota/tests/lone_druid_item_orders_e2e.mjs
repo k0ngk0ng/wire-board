@@ -131,7 +131,7 @@ try{
  assert([...match.units.values()].some(unit=>unit.key===wardAbility.unitId&&unit.owner===bear.id&&unit.x===at.x*256&&unit.y===at.y*256));
  assert.equal(bear.inventory[4]?.charges??0,wardCharges-1);
  if(bear.inventory[4]){
-  replay(match,20);
+  replay(20);
   send(hero.actor,"unitAbilityTarget",{unit:bear.id,arg:12,target:hero.id});
   assert.equal(hero.inventory[0]?.id,"I05G");
   assert.equal(hero.inventory[0].charges,1);

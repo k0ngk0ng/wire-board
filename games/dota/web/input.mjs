@@ -259,7 +259,7 @@ export class DotaInput {
           (!object ||
             object.groundItem ||
             (object.unit && object.unit.team !== this.world.battle?.actor)))) &&
-      this.world.hero
+      (this.handlers.hasCommandUnit?.()??Boolean(this.world.hero))
     ) {
       const target = this.world.groundAt(point.x, point.y);
       if (target)
@@ -371,7 +371,7 @@ export class DotaInput {
     element.addEventListener("pointerdown", (event) => {
       if (pointer !== null) return;
       if (
-        this.world.hero &&
+        (this.handlers.hasCommandUnit?.()??Boolean(this.world.hero)) &&
         (event.button === 2 || this.handlers.targetRequested())
       ) {
         const rect = element.getBoundingClientRect();

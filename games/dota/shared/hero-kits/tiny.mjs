@@ -148,16 +148,18 @@ function selectPassenger(match,hero,order){
 }
 
 function toss(match,hero,order){
- const definition=ability(match,1),current=state(hero),rider=match.units.get(order.tinyPassenger),target=match.units.get(order.target);
+ const definition=ability(match,1),current=state(hero),rider=match.units.get(order.tinyPassenger),target=match.resolveCastTarget(order.target);
  if(!rider||!target)return;
  const serial=++current.serial,token="tiny:"+hero.id+":"+serial;
- const entry={serial,token,passenger:rider.id,target:target.id,x:target.x,y:target.y,evaluation:0,begin:match.frame,nextUs:now(match)+definition.periodUs};
+ const destination=target.itemId!==undefined?{target:0,itemTarget:target.id}:{target:target.id};
+ const entry={serial,token,passenger:rider.id,...destination,x:target.x,y:target.y,evaluation:0,begin:match.frame,nextUs:now(match)+definition.periodUs};
  current.tosses.push(entry);
- match.retainScriptUnit(rider.id,token);match.retainScriptUnit(target.id,token);
+ match.retainScriptUnit(rider.id,token);
+ if(entry.target)match.retainScriptUnit(entry.target,token);
  applyPause(match,rider,{token,source:hero.id,ability:definition.id});
  rider.pathingDisabled=true;match.unitBodies.invalidate();
  setInteger(rider,definition.airborneKey,1);
- match.emit("tinyToss",{source:hero.id,skill:1,passenger:rider.id,target:target.id,x:entry.x,y:entry.y,animationIndex:definition.animationIndex});
+ match.emit("tinyToss",{source:hero.id,skill:1,passenger:rider.id,...destination,x:entry.x,y:entry.y,animationIndex:definition.animationIndex});
 }
 
 function releaseRider(match,hero,entry,rider,point){
@@ -182,7 +184,7 @@ function releaseRider(match,hero,entry,rider,point){
   const amount=match.damage(hero,unit,rawHundredths,"magic",definition.damageProfile);
   hits.push({target:unit.id,rawHundredths,amount});
  }
- match.emit("tinyLanding",{source:hero.id,skill:1,rank,passenger:rider.id,target:entry.target,x:point.x,y:point.y,riderRawHundredths,riderAmount,hits});
+ match.emit("tinyLanding",{source:hero.id,skill:1,rank,passenger:rider.id,target:entry.target,...(entry.itemTarget?{itemTarget:entry.itemTarget}:null),x:point.x,y:point.y,riderRawHundredths,riderAmount,hits});
 }
 
 function flightStep(match,hero,entry){
@@ -191,7 +193,8 @@ function flightStep(match,hero,entry){
  entry.evaluation++;entry.nextUs+=definition.periodUs;
  if(!rider||entry.evaluation>=definition.evaluations){
   if(rider)releaseRider(match,hero,entry,rider,point);
-  match.releaseScriptUnit(entry.passenger,entry.token);match.releaseScriptUnit(entry.target,entry.token);
+  match.releaseScriptUnit(entry.passenger,entry.token);
+  if(entry.target)match.releaseScriptUnit(entry.target,entry.token);
   entry.complete=true;
   return;
  }
@@ -307,6 +310,9 @@ function visuals(match,hero){
 export const tinyKit={
  target(slot){return ["point","unit","passive","passive"][slot];},
  canCast(match,hero,slot,target){return slot===0||slot===1&&destination(match,hero,target);},
+ canCastItem(match,hero,slot,drop){
+  return slot===1&&ability(match,1).runeIds.includes(drop.itemId)&&match.visibleTo(hero.team,{...drop,team:-2});
+ },
  onCastStart(match,hero,order){return order.arg!==1||selectPassenger(match,hero,order);},
  onCast(match,hero,order,level){
   if(order.arg===0)avalanche(match,hero,order,level);

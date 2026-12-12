@@ -13,3 +13,9 @@
 执行 `python3 -B games/dota/tests/nyx_assassin_source_e2e.py`、`node games/dota/tests/nyx_assassin_match_e2e.mjs --isolated`。正式数据注册后执行 `node games/dota/tests/nyx_assassin_match_e2e.mjs --registered --sha256 <combat.json 摘要>`。产物位于 `.local/dota/validation/nyx-assassin/`。
 
 正式浏览器验收使用 `python3 -B games/dota/tests/nyx_assassin_browser.py --sha256 <combat.json 摘要>`。桌面实际键鼠与 Chromium 模拟手机、平板双方向触摸依次检验选人、加点、点地穿刺和落地、法力燃烧目标与原模型、四个护甲挂件、复仇后的首次攻击。保存差异像素、截图、二进制指令、检查点和回放。渲染记录与单独的 Windows 原机核查分开。
+
+执行 `python3 -B games/dota/tests/nyx_assassin_windwalk_browser.py --sha256 <combat.json 摘要>` 检查 AOwk 的实色、渐隐未结束、完全隐形、真实视野、显式透明度和非 AOwk 状态，分别保留原始数据、渲染材质和实拍截图。满隐透明度来自用户安装的 Game.dll 1.26，摘要为 6d21bd9a0f9fbc8446f455c9e89ac994fed68174426fe608fcb9baefd4dec53c。CBuffWindWalk 经 0x6f171630、0x6f123fc0、0x6f28d7d0 到 0x6f284950，0x6f84de80 初始化的 1 写入 unit+0x118。0x6f284830 与 0x6f27a200 用 0x6f92f8a0、0x6f92f8a8 两个双精度常量求 255−128×进度。一般可见模型完成隐身后提交 127。只处理正常可见的 Wind Walk 分支。可见性仍由模拟层裁决，显式透明度优先。原生渐隐曲线、额外标志和特殊单位分支未作原机验证。
+
+执行 `node games/dota/tests/nyx_assassin_windwalk_e2e.mjs` 检查原始疾风步家族。双方相距 200 施放隐身，施法后保持游戏实际自动索敌开关。覆盖渐隐、满隐、敌方真视、手动点敌、A 地面、到期重新索敌、非疾风步基线、JSON 恢复和客户端视野。浏览器用相同操作核实透明度与角色可见性，保留视区和材质数据。
+
+原图 A09U、A025、A0CA、A07A 和 A0RV 的原生父技能均为 AOwk。Game.dll 中 CBuffWindWalk 的 +0x0c 事件处理 0x6f12cdf0 接收 0xd01de，经 0x6f124010、0x6f0cb7e0 增加 CAbilityAttack+0x220 并停用 +0x294 的定时器。0x6f0d1418 在该计数为正时跳过索敌分支，0x6f0cf25d 读取 +0x244 原生索敌范围。移除经 0x6f171710、0x6f1181a0、0x6f0cb7f0 释放。平台将保护起点设在施法效果建立、包括渐隐的时刻，避免上一帧自主追击跨入完全隐身。原机在渐隐期间的细粒度起点待实测，不宣称静态证据已覆盖这一时序。

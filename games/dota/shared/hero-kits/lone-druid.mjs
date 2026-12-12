@@ -103,9 +103,9 @@ function damageReceived(match,source,target,amount){
  if(Number.isSafeInteger(actor)&&match.hero(actor)&&source!==target&&amount>ability(match,0).damageThresholdHundredths)target.skillState.spiritBear.damageAt=match.frame;
  checkDamage(match,target);
 }
-function ownedAbility(match,hero,unit){
+function ownedAbility(match,hero,unit,includeCooldown=false){
  const definition=ability(match,0);
- if(!alive(hero)||unit!==spiritBearFor(match,hero.actor)||!hasUnitAbility(match,unit,definition.returnAbility)||injured(match,unit)||unit.cooldowns[0]>match.frame)return null;
+ if(!alive(hero)||unit!==spiritBearFor(match,hero.actor)||!hasUnitAbility(match,unit,definition.returnAbility)||injured(match,unit)||!includeCooldown&&unit.cooldowns[0]>match.frame)return null;
  return {abilityId:definition.returnAbility,command:0};
 }
 function returnBear(match,hero,unit){
@@ -256,7 +256,7 @@ export const loneDruidKit={
  target(slot){return slot===2?"passive":"none";},
  ownedAbility,
  ownedAbilities(match,hero,unit){
-  const recall=ownedAbility(match,hero,unit);
+  const recall=ownedAbility(match,hero,unit,true);
   return recall?[{...recall,target:"none",rank:1,until:unit.cooldowns[0]}]:[];
  },
  onOwnedAbilityOrder(match,hero,unit,command){return command===0&&returnBear(match,hero,unit);},

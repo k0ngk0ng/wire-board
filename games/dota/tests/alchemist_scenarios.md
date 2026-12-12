@@ -1,0 +1,14 @@
+# Goblin Alchemist 6.83d
+
+Run the original source extraction, the controlled DotaMatch with compact operations and restored peers, the camera visibility check and rendered browser cases. Preserve digests, evidence and screenshots in the local alchemist validation directory.
+
+## Failure cases
+
+- A selection marker or range display may leak between two different seats on the same team. Q62 creates a private range attachment for the exact owning player. Check local actor, teammate, opponent, observer, observer who was just the owner, spectator-enabled team visuals, unrestricted effects, visibility and role switch cleanup using the real BattleEffects attachment path. Existing team-only and public effects must keep their audience. Q32 countdown text is shared with allies and observers. QA2 bonus text is private to the killer.
+- N01I is the actual tavern form. Check ability order, icon paths, models, mana, attack timings and ranges. Chemical Rage needs all three original N01H, N01T and N01J forms, attack intervals, regeneration, mana preservation and original Morph, Alternate and return animations.
+- QY2 initializes counter 0. QW2 expires only at counter greater than 16. Verify 17 one-second physical damage pulses, timer 18 cleanup, live rank, same-cast armor rank, A0J4 625 armor and 650 damage radii with separate thresholds, B070 linger, overlap, immunity, caster death, enemies, buildings and exclusions.
+- Q62 and Q52 begin at 5.0 and flicker every 500ms. Test a completely uncharged throw, growth to maximum at 5s, a strict 5.5s timeout and the next timer evaluation at 6s, self-damage, recursive lethal self-hit protection and death while charging. Check A1NH replacing the button without resetting A1NI's cooldown. Q12 uses 18 world units every 20ms and no fuse check after launch. Test the moving h0BD and a delayed impact, enemy-only hero target admission, NNI spell block, captured charge versus live rank, QI2 group union, victim-owned DD1 stuns and all 24 DB1 thresholds.
+- Goblin's Greed requires direct enemy nonbuilding nonillusion kills. Check the actual QA2 formula, independently expiring 30-second stacks, gold and text, direct hero kills, exclusions and retained accounting after death and checkpoints. Do not replace normal kill bounties.
+- Check spell visuals and icon pixels with actual mouse or key and emulated touch events, no unexpected requests, the airborne bottle and checkpoint, customer-facing countdown visibility and cooldown mask. Distinguish native game timing, pure frontend visibility tests and controlled browser loopback.
+
+Run node games/dota/tests/alchemist_audience_e2e.mjs, python3 -B games/dota/tests/alchemist_source_e2e.py, node games/dota/tests/alchemist_match_e2e.mjs .local/dota/assets/combat.json and python3 -B games/dota/tests/alchemist_browser.py.

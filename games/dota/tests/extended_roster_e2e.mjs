@@ -6,7 +6,7 @@ import {heroKit} from "../shared/hero-kits/registry.mjs";
 import {encodeOperation,decodeOperation} from "../shared/movement.mjs";
 
 const base=new URL("../../../.local/dota/assets/",import.meta.url);
-const out=new URL("../validation/roster-101/",base);
+const out=new URL("../validation/roster-112/",base);
 await mkdir(out,{recursive:true});
 const report={passed:false,ruleVersion,heroes:[...heroes],cases:[],maximumBytes:0};
 const additions=["deathProphet","nightStalker","bristleback","clinkz","bloodseeker","jakiro","pudge","abaddon","necrolyte","naturesProphet","slardar","facelessVoid"];
@@ -37,7 +37,27 @@ try{
  assert.deepEqual(heroes.slice(81,91),batch91);
  const batch101=['loneDruid', 'clockwerk', 'terrorblade', 'phoenix', 'timbersaw', 'emberSpirit', 'earthSpirit', 'enigma', 'invoker', 'brewmaster'];
  assert.deepEqual(heroes.slice(91,101),batch101);
- for(const roster of [batch91,batch101,batch71,batch81,additions.slice(0,10),[...additions.slice(10),"sven","sniper","deathProphet","bloodseeker","clinkz","abaddon","nightStalker","jakiro"],next]){
+ const batch111=['morphling', 'nagaSiren', 'techies', 'meepo', 'visage', 'alchemist', 'wisp', 'obsidianDestroyer', 'doom', 'arcWarden'];
+ assert.deepEqual(heroes.slice(101,111),batch111);
+ const batch112=['rubick'];
+ assert.deepEqual(heroes.slice(111,112),batch112);
+ const catalog=JSON.parse(await readFile(new URL("../research/hero-catalog.json",base)));
+ const sourceIds=Object.keys(catalog.heroes).sort(),runtimeIds=heroes.map(key=>data.heroes[key].id).sort();
+ assert.equal(sourceIds.length,112);
+ assert.deepEqual(runtimeIds,sourceIds);
+ const occupied=new Set(),abilities=new Set();
+ for(const key of heroes){
+  const hero=data.heroes[key],native=catalog.heroes[hero.id],cell=[hero.tavern,...hero.button].join("/");
+  assert(native.taverns.some(tavern=>tavern.type===hero.tavern),key);
+  assert.deepEqual(hero.button,native.button,key);
+  assert(!occupied.has(cell),key);
+  occupied.add(cell);
+  assert.deepEqual([...hero.abilities].sort(),[...native.abilities].sort(),key);
+  for(const id of hero.abilities)abilities.add(id);
+ }
+ assert.deepEqual([...abilities].sort(),Object.keys(catalog.abilities).sort());
+ report.catalog={heroIds:runtimeIds.length,slots:occupied.size,skills:abilities.size};
+ for(const roster of [heroes.slice(0,10),heroes.slice(10,20),heroes.slice(20,30),heroes.slice(30,40),batch111,[...batch112,...batch111.slice(0,9)],batch91,batch101,batch71,batch81,additions.slice(0,10),[...additions.slice(10),"sven","sniper","deathProphet","bloodseeker","clinkz","abaddon","nightStalker","jakiro"],next]){
   const make=()=>new DotaMatch(grid,data,"duel",{playerTeams:[0,0,0,0,0,1,1,1,1,1]});
   const host=make(),peer=make();
   const order=(actor,type,fields={})=>{

@@ -51,7 +51,8 @@ export class OriginalTargeting {
         if(point){this.area.visible=true;this.area.position.set(point.x,point.y,this.world.height(point.x,point.y)+4);this.area.scale.setScalar(2*(active.radius??32));this.area.material.color.setHex(valid?0x62ed54:0xff3d25);}
       }else if(intent.type==="cast"||intent.type==="mixedCast"){
         const rank=match.rank(hero,intent.arg);
-        const valid=match.canCast(hero,intent.arg,hit?.unit);
+        const target=hit?.unit??(intent.type==="cast"?hit?.groundItem:undefined);
+        const valid=match.canCast(hero,intent.arg,target);
         if(hit)mode=valid?"enemy":"invalid";
         const point=this.world.groundAt(pointer.x,pointer.y);
         if(point){

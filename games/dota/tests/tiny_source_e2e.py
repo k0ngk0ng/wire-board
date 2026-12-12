@@ -43,6 +43,12 @@ try:
     assert (toss['airborneKey'], toss['excludedMarker'], toss['buildingDivisor'], toss['treeRadius']) == (4268, 'A04R', 3, 300)
     assert (toss['baseBasisPoints'], toss['growBasisPoints']) == (2000, 1500)
     assert (len(toss['excludedTargets']), len(toss['ancientExceptions']), len(toss['runeIds'])) == (21, 8, 6)
+    assert 'item' in toss['nativeFields']['targs1'].split(',')
+    assert set(toss['runeIds']) == {'I006', 'I008', 'I00J', 'I00K', 'I007', 'I0RC'}
+    assert 'C8O(GetItemTypeId(GetSpellTargetItem()))==false' in combat.function('UL3')
+    assert 'set x=GetItemX(GetSpellTargetItem())\nset y=GetItemY(GetSpellTargetItem())\nset P8I=null' in combat.function('UK3')
+    assert 'if P8I==null or QNI(x0,y0,x2,y2)>1000 then\nset x2=x0\nset y2=y0' in combat.function('UJ3')
+    report['cases'].append('C8O-six-runes-UK3-item-point-UJ3-null-unit-destination')
     assert set(toss['heightExceptions']) == {'H00E', 'H00F', 'H00G', 'O017'}
     assert toss['flight']['model'].endswith(r'flakcannons\flaktarget.mdx') and toss['landing']['model'].endswith(r'warstomp\warstompcaster.mdx')
     assert toss['messages'] == {'rune': 'Must target Rune', 'candidate': 'No valid unit to Toss', 'owner': 'Cannot Toss to your own units'}

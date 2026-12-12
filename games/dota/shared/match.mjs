@@ -59,7 +59,7 @@ import { computerOrder } from "./opponent.mjs";
 import {ownedAbilityTypes}from "./movement.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-41";
+export const ruleVersion = "6.83d-match-42";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -365,6 +365,10 @@ export class DotaMatch {
   }
 
   ownedAbility(actor,id) {
+    const unit=controlledUnit(this,actor,id),hero=this.hero(actor);
+    if(!unit)return null;
+    const kit=heroKit(hero.key);
+    if(kit?.ownedAbility)return kit.ownedAbility(this,hero,unit)??null;
     return this.ownedAbilities(actor,id).find(value=>value.abilityId)??null;
   }
 
@@ -463,7 +467,7 @@ export class DotaMatch {
       return true;
     }
     if (op.type === "attack" || op.type === "cast") {
-      const target = this.units.get(op.target);
+      const target = op.type === "cast" ? this.resolveCastTarget(op.target) : this.units.get(op.target);
       if (
         op.type === "attack" &&
         (!this.canAttack(hero, target, true) ||
@@ -559,6 +563,11 @@ export class DotaMatch {
     return this.command({actor:unit.actor,type:"cast",arg:offer.arg,target:offer.target??0});
   }
 
+  resolveCastTarget(id) {
+    if (!id) return undefined;
+    return this.units.get(id) ?? this.drops.find(drop => drop.id === id);
+  }
+
   canCast(hero, slot, target, capturedRankData) {
     const command=abilityCommand(this,hero,slot),kit=heroKit(hero?.key),targetMode=spellTarget(this,hero,slot);
     if (
@@ -570,8 +579,13 @@ export class DotaMatch {
     )
       return false;
     const rank = capturedRankData??this.rank(hero, slot),resolved=spellSource(this,hero,slot,rank);
-    if(target&&(isLocustUnit(this,target)||!nativeTargetClassAllowed(this,target,resolved.ability,resolved.nativeRank)))return false;
     if (hero.mana < (rank.mana??0) * 100) return false;
+    if (target?.itemId !== undefined) {
+      return targetMode === "unit" && resolved.ability.targetTypes?.includes("item") === true &&
+        this.drops.includes(target) && target.powerupCollector === undefined &&
+        kit.canCastItem?.(this,hero,slot,target) === true;
+    }
+    if(target&&(isLocustUnit(this,target)||!nativeTargetClassAllowed(this,target,resolved.ability,resolved.nativeRank)))return false;
     return kit.canCast?Boolean(kit.canCast(this,hero,slot,target)):true;
   }
 
@@ -1118,7 +1132,7 @@ export class DotaMatch {
       stepInventoryOrder(this,unit);
     } else if (order?.type === "cast" || order?.type === "groundCast") {
       if(stepAttackAbility(this,unit,order))return;
-      const target = this.units.get(order.target);
+      const target = this.resolveCastTarget(order.target);
       if (!this.canCast(unit, order.arg, target)) {
         this.clearOrder(unit);
         return;
@@ -1128,7 +1142,8 @@ export class DotaMatch {
         order.type === "groundCast" ? worldPoint(order.x, order.y) : target;
       if (!aim || this.chase(unit, aim, rank.castRange)) {
         const resolved=spellSource(this,unit,order.arg,rank),ability=resolved.ability,native=rank.nativeAbility!==undefined||rank.nativeRank!==undefined;
-        this.beginSpellCast(unit,{ability:ability.id,slot:order.arg,target:target?.id??0,kind:"hero",...(native?{nativeRank:resolved.nativeRank}:{})});
+        const aimTarget=target?.itemId!==undefined?{target:0,itemTarget:target.id}:{target:target?.id??0};
+        this.beginSpellCast(unit,{ability:ability.id,slot:order.arg,...aimTarget,kind:"hero",...(native?{nativeRank:resolved.nativeRank}:{})});
         if(heroKit(unit.key)?.onCastStart?.(this,unit,order,rank)===false){this.clearOrder(unit);return;}
         unit.windup = {
           ...order,
@@ -1160,7 +1175,10 @@ export class DotaMatch {
       if (
         !target &&
         (unit.kind === "hero" ? unit.idleAggro : unit.idleAggro!==false) &&
-        (this.frame + unit.id) % 5 === 0
+        (this.frame + unit.id) % 5 === 0 &&
+        (order?.type==="attackMove"||order?.type==="patrol"||!unit.skillState?.invisibility?.some(entry=>
+          (entry.until===undefined||entry.until>this.frame)&&this.data.abilities[entry.ability]?.nativeFields?.code==="AOwk"
+        ))
       ) {
         const radius =
           unit.kind === "structure"

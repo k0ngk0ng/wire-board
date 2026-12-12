@@ -176,6 +176,8 @@ try{
   assert(Math.abs(bear.x-hero.x)<=50*fixed&&Math.abs(bear.y-hero.y)<=50*fixed);
   const cooldown=match.ownedAbilities(hero.actor,bear.id).find(value=>value.abilityId==="A0A7");
   assert.equal(cooldown?.until,match.frame+100);
+  assert.equal(match.ownedAbility(hero.actor,bear.id),null);
+  assert.equal(heroKit("loneDruid").ownedAbility(match,hero,bear),null);
   assert.equal(bear.skillState.cooldowns[0].untilFrame,cooldown.until);
   const where=[bear.x,bear.y];
   send(match,hero.actor,"unitAbilityOrder",{unit:bear.id,arg:0});

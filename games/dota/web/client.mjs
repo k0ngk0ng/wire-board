@@ -394,6 +394,7 @@ async function start() {
           ),
       );
     },
+    hasCommandUnit:()=>Boolean(commanded()),
     targetRequested: () => Boolean(intent),
     cancelTarget: controls.back,
     endQueue:()=>{if(intent?.queued)controls.back();},
@@ -423,11 +424,13 @@ async function start() {
         send(operation.type,operation,modifiers);return;
       }
       if (type === "cast") {
-        if (!match.canCast(hero,slot,obj?.unit)) {
-          notify("目标无效");
+        const target=obj?.unit??obj?.groundItem;
+        if (!target||!match.canCast(hero,slot,target)) {
+          const ability=combat.abilities[abilityCommand(match,hero,slot)?.abilityId];
+          notify(obj?.groundItem&&ability?.messages?.rune||"目标无效");
           return;
         }
-        send("cast", { arg: slot, target: obj.battleId },modifiers);
+        send("cast", { arg: slot, target: target.id },modifiers);
         return;
       }
       if (type === "groundCast") {

@@ -163,6 +163,7 @@ def run_case(value):
     for slot in range(4):
         button('skills')
         button('learn-' + str(slot))
+    browser('wait', '[data-command="cast-0"] canvas', '--timeout', 8000)
     value['icons'] = call('inspectIcons')
     assert all(icon['pixels'] > 0 and icon['channels'] == 0 and icon['passive'] == icon['disabled'] for icon in value['icons'])
     cast(0)

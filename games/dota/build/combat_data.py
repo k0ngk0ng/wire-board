@@ -286,6 +286,7 @@ class CombatData:
         lookup_path = r'UI\SoundInfo\AnimLookups.slk'
         anim_path = r'UI\SoundInfo\AnimSounds.slk'
         ack = slk(self.read(ack_path))
+        ack_labels = {label.casefold(): label for label in ack}
         lookups = slk(self.read(lookup_path))
         animations = slk(self.read(anim_path))
         sounds = {}
@@ -301,7 +302,8 @@ class CombatData:
         for name, hero in heroes.items():
             sound = self.tables['UnitUI'][hero['id']]['unitSound']
             for event, suffix in [('Select', 'What'), ('Move', 'Yes')]:
-                label = sound + suffix
+                requested = sound + suffix
+                label = requested if requested in ack else ack_labels[requested.casefold()]
                 add(name + event, label, ack[label], ack_path, {'unit': hero['id'], 'unitSound': sound})
         for key, model, event in [('sniperAttack', heroes['sniper']['model'], 'KRIF'), ('stormBoltLaunch', abilities['A190']['projectile'], 'AHSL'), ('stormBoltImpact', abilities['A190']['projectile'], 'AHTB')]:
             if event not in sound_events(self.read(model)):
@@ -659,6 +661,17 @@ class CombatData:
         from enigma_data import build_enigma
         from invoker_data import build_invoker
         from brewmaster_data import build_brewmaster
+        from morphling_data import build_morphling
+        from naga_siren_data import build_naga_siren
+        from techies_data import build_techies
+        from meepo_data import build_meepo
+        from visage_data import build_visage
+        from alchemist_data import build_alchemist
+        from wisp_data import build_wisp
+        from obsidian_destroyer_data import build_obsidian_destroyer
+        from doom_data import build_doom
+        from arc_warden_data import build_arc_warden
+        from rubick_data import build_rubick
         additional_kits = []
         for builder in (build_tinker, build_riki, build_death_prophet, build_night_stalker,
                         build_bristleback, build_clinkz, build_bloodseeker, build_jakiro, build_pudge,
@@ -675,7 +688,10 @@ class CombatData:
                         build_lycan, build_broodmother, build_tusk, build_medusa,
                         build_oracle, build_elder_titan, build_lone_druid, build_clockwerk,
                         build_terrorblade, build_phoenix, build_timbersaw, build_ember_spirit,
-                        build_earth_spirit, build_enigma, build_invoker, build_brewmaster):
+                        build_earth_spirit, build_enigma, build_invoker, build_brewmaster,
+                        build_morphling, build_naga_siren, build_techies, build_meepo,
+                        build_visage, build_alchemist, build_wisp, build_obsidian_destroyer,
+                        build_doom, build_arc_warden, build_rubick):
             kit = builder(self)
             specification = kit['heroSpec']
             key = specification['key']
