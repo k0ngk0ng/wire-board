@@ -307,7 +307,9 @@ export function ControllerSettings({
                             ]
                               .filter(Boolean)
                               .map(keyLabel)
-                              .join(" / ") || "未绑定"}
+                              .join(" / ") ||
+                            model.keyboardFallbacks?.[button.id] ||
+                            "未绑定"}
                       </button>
                       <button
                         type="button"

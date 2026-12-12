@@ -2,13 +2,17 @@
 
 当前试玩已注册经典 DotA 6.83d 的 112 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。特殊技能联动与完整装备效果仍在验证，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
-局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-50` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-50/`。较早版本正常时钟整局的记录保存在 `.local/dota/validation/roster-112-44/live-soak.json`。
+局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-51` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-51/`。较早版本正常时钟整局的记录保存在 `.local/dota/validation/roster-112-49/live/`。
 
 ## 试玩
 
 打开独立试玩首页，在加载图下方选择准备时间和选人模式。可选全阵营选择（AP）、阵营选择、全随机（AR）或三选一（SD）。四种模式都可以勾选简单模式（EM）。选择「单人练习」或「双人对战」，再点近卫或天灾入场。双人对战请在选边前复制邀请链接，另一位玩家打开链接后即可选择空位。进入地图后模式、准备时间和阵营锁定，刷新恢复本局。要换模式，请重新打开首页。
 
 在平台上创建 DotA 房间，房主在等待区设置选人模式、准备时间和 EM。近卫和天灾每方最多五人，新玩家默认进入真人较少的一方，人数相同时优先近卫。开局前点击另一方空位可以换边，电脑自动补位。两边都有人且全员准备后，由房主开始游戏。平台创建列表和等待房间共用原版加载图的等比例裁切封面。
+
+在平台的「控制器设置」中选择 DotA，可分别设置六个物品格、四个主技能和两个附加技能的主键和替代键。配置跟随账号，保存后在当前房间生效。技能格显示「英雄原键」时按所选英雄的原始学习键和施放键操作。例如 Sven 的风暴之锤用 T，火枪的榴霰弹用 R。希望统一使用 Q、W、E、R 时，把它们依次绑定到四个主技能即可。未改的格位沿用各自默认操作。
+
+清空物品键会解除该格键盘绑定，清空技能键会恢复英雄原键。「恢复默认键位」会重置整个方案。主技能改键也用于学习和同格后续技能，附加技能按当前面板位置排列。独立试玩不登录平台，使用默认按键。
 
 | 操作 | 桌面 | 触屏 |
 | --- | --- | --- |
@@ -18,6 +22,7 @@
 | 学习技能 | 按 O 或点命令面板的红十字，再点技能。终极技能在 6、11、16 级可学 | 点红十字，再点技能 |
 | 行走和攻击 | 右键地面行走，右键敌人攻击。按 A 再点地面可沿途攻击；按 S 停止 | 轻点空地行走，轻点敌人攻击。点攻击命令再点地面可沿途攻击 |
 | 施法 | 点已学的技能或按技能快捷键，再选择单位或地面。战吼和神之力量直接生效 | 点技能图标，再点目标 |
+| 使用物品 | 小键盘左列从上到下为 7、4、1，右列为 8、5、2。顶排数字用于编队 | 点物品格，再按需要选目标 |
 | 购物 | 在商人附近选中商人，点命令栏中的商品。选中商人时点击背包物品可出售 | 相同 |
 | 买活和防御符文 | 选中泉水附近自己的能量环，阵亡后按 R 买活，按 F 使用全队共享的防御符文 | 点能量环，再点对应图标 |
 | 镜头 | 全屏时鼠标靠近屏幕边缘连续移屏，移开即停。也可使用方向键，滚轮缩放。F1、英雄头像或中下方头像定位单位，小地图可连续定位或下令 | 单指拖动、双指缩放，轻点小地图定位，点英雄头像返回 |
@@ -60,6 +65,14 @@ node games/dota/build/serve.mjs --host 127.0.0.1 --port 0
 
 ```sh
 node games/dota/build/lint.mjs
+python3 -B games/dota/tests/command_keys_source_e2e.py
+node games/dota/tests/command_keys_e2e.mjs
+node games/dota/tests/controller_bridge_e2e.mjs
+python3 -B games/dota/tests/command_slots_browser.py
+python3 -B games/dota/tests/controller_room_browser.py
+node games/dota/tests/unit_pick_source_e2e.mjs
+python3 -B games/dota/tests/unit_pick_browser.py
+python3 -B games/dota/tests/target_surface_browser.py
 python3 -B games/dota/tests/loading_screen_e2e.py
 python3 -B games/dota/tests/cover_e2e.py
 python3 -B games/dota/tests/opening_timeline_source_e2e.py

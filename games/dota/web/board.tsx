@@ -7,6 +7,7 @@ import html from "./index.html?raw";
 import "./platform.css";
 import {deliveryManifest}from "./delivery";
 import {DotaSoundBank}from "./sound-bank";
+import {createControllerBridge}from "./controller-bridge";
 
 type View={epoch:string;frame:number;phase:string;checksum:string;revision:number;operations?:string;automated?:boolean[]};
 type SoundMessage={key?:unknown;source?:unknown;longClip?:unknown;sequence?:unknown;loop?:unknown;token?:unknown;volumeMilli?:unknown;pitchMilli?:unknown;group?:unknown;volumeBasisPoints?:unknown;spatial?:unknown;listener?:unknown};
@@ -40,6 +41,8 @@ export function createDotaAudioBridge(audio:()=>GameAudioPort,epoch:string,onPre
 export function Board(props:BoardProps<View>){
  const latest=useRef(props);latest.current=props;
  const iframe=useRef<HTMLIFrameElement>(null);
+ const controller=useRef<ReturnType<typeof createControllerBridge>|null>(null);
+ const userId=!props.room.spectating&&props.room.you>=0?props.room.seats?.[props.room.you]?.id??"":"";
  const [document,setDocument]=useState("");
  const [failure,setFailure]=useState("");
  const channel=useRef("");
@@ -57,7 +60,7 @@ export function Board(props:BoardProps<View>){
   const handler=async(event:MessageEvent)=>{
    if(event.source!==iframe.current?.contentWindow||event.origin!==location.origin||event.data?.dota!==id)return;
    const {type,value}=event.data;
-   if(type==="hello")send("config",{manifestURL:base,manifest:await delivery});
+   if(type==="hello")send("config",{manifestURL:base,manifest:await delivery,bindings:controller.current?.bindings});
    if(type==="sync"){
     try{const checkpoint=await api("/rooms/"+encodeURIComponent(latest.current.room.id)+"/sync");send("checkpoint",checkpoint.data);send("view",{...latest.current.data,automated:latest.current.room.seats.map(s=>Boolean(s.bot||s.autoPlay))});}
     catch(error){send("error",String(error));}
@@ -86,8 +89,17 @@ export function Board(props:BoardProps<View>){
   return()=>{mounted=false;active.current=false;window.removeEventListener("message",handler);soundBridge.dispose();};
  },[props.room.id,props.data.epoch]);
  useEffect(()=>{
+  const bridge=createControllerBridge({
+   userId,frame:()=>iframe.current,enabled:canAct,
+   load:()=>api("/controllers?game=dota"),
+   send:(type,value)=>iframe.current?.contentWindow?.postMessage({dota:channel.current,type,value},location.origin),
+  });
+  controller.current=bridge;
+  return()=>{bridge.dispose();controller.current=null;};
+ },[userId,props.room.id]);
+ useEffect(()=>{
   iframe.current?.contentWindow?.postMessage({dota:channel.current,type:"view",value:{...props.data,automated:props.room.seats.map(s=>Boolean(s.bot||s.autoPlay))}},location.origin);
   iframe.current?.contentWindow?.postMessage({dota:channel.current,type:"enabled",value:canAct()},location.origin);
  },[props.data,props.room.seats,props.busy,props.room.you,props.room.spectating,props.inputWindow]);
- return <div className="dota-platform" data-fullscreen-protected>{failure?<div role="alert">{failure}</div>:document?<iframe ref={iframe} key={document} srcDoc={document} title="DotA 战场" allow="fullscreen; autoplay" />:null}</div>;
+ return <div className="dota-platform" data-fullscreen-protected>{failure?<div role="alert">{failure}</div>:document?<iframe ref={iframe} data-game-focus key={document} srcDoc={document} title="DotA 战场" allow="fullscreen; autoplay" />:null}</div>;
 }

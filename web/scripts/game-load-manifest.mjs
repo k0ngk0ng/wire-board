@@ -54,6 +54,11 @@ export function gameLoadManifest() {
           ),
         ),
       };
+      const controllerSettings = chunks.find((chunk) =>
+        Object.keys(chunk.modules).some((module) =>
+          module.endsWith("/web/src/controllers/Settings.tsx"),
+        ),
+      );
       const games = {};
       for (const c of chunks) {
         const id = Object.keys(c.modules)
@@ -61,6 +66,7 @@ export function gameLoadManifest() {
           .find(Boolean);
         if (id) {
           const files = graph(c.fileName);
+          if (controllerSettings) graph(controllerSettings.fileName, files);
           if (workerPath) files.add(workerPath);
           const modulePath = Object.keys(c.modules).find((p) =>
             p.endsWith(`/games/${id}/web/module.tsx`),

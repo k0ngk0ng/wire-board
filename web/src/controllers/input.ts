@@ -19,6 +19,7 @@ export type ControllerModel = {
   id: string;
   name: string;
   buttons: { id: string; label: string }[];
+  keyboardFallbacks?: Record<string, string>;
   defaults: ControllerProfile;
   continuous?: string[];
   gameId?: string;

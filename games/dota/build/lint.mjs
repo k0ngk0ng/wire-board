@@ -16,8 +16,11 @@ const issues = [];
 let checked = 0;
 function check(filename, source) {
   checked++;
-  if (!policy.directories.includes(filename.split("/")[0]))
+  const rootFile = policy.rootFiles.includes(filename);
+  if (!rootFile && !policy.directories.includes(filename.split("/")[0]))
     issues.push(filename + ": unexpected source directory");
+  if (!rootFile && policy.rootFiles.includes(path.basename(filename)))
+    issues.push(filename + ": file belongs in the game root");
   if (!new RegExp(policy.filename).test(path.basename(filename)))
     issues.push(filename + ": invalid filename");
   if (policy.forbiddenPayloadExtensions.includes(path.extname(filename)))
@@ -27,6 +30,13 @@ function check(filename, source) {
       issues.push(filename + ": obsolete local resource directory");
   }
   const suffix = path.extname(filename);
+  if (rootFile && suffix === ".json") {
+    try {
+      JSON.parse(source);
+    } catch {
+      issues.push(filename + ": invalid JSON");
+    }
+  }
   if ([".mjs",".ts",".tsx"].includes(suffix)) {
     const tree = ts.createSourceFile(
       filename,
@@ -130,8 +140,11 @@ function walk(directory) {
 }
 if (process.argv[2] === "--stdin")
   check(process.argv[3], readFileSync(0, "utf8"));
-else
+else {
+  for (const filename of policy.rootFiles)
+    check(filename, readFileSync(path.join(game, filename), "utf8"));
   for (const directory of policy.directories) walk(path.join(game, directory));
+}
 console.log(
   JSON.stringify(
     { passed: issues.length === 0, scope: "games/dota", checked, issues },

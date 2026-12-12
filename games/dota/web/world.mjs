@@ -6,6 +6,7 @@ import { resourcePath } from "./assets.mjs";
 import {isLocustUnit}from "../shared/spell-protection.mjs";
 import {BuildingSplats}from "./building-splats.mjs";
 import {cameraBounds,boundedCamera}from "./camera-bounds.mjs";
+import {pickDepth,unitCandidate,resolveUnit}from "./unit-picking.mjs";
 
 const circleRadiiSquared=new WeakMap();
 
@@ -264,11 +265,18 @@ export class DotaWorld {
     let closest = null;
     let distance = Infinity;
     let circle=null,circleDistance=Infinity;
+    const units=[];
     for (const item of candidates) {
       const instance = item.instance;
       if (!instance.visible) continue;
       const battleUnit=this.battle?.match?.units.get(item.battleId);
-      if(battleUnit&&(battleUnit.hidden||isLocustUnit(this.battle.match,battleUnit)))continue;
+      if(battleUnit&&(battleUnit.hp<=0||battleUnit.hidden||isLocustUnit(this.battle.match,battleUnit)))continue;
+      if(item.unit&&item.hitBox&&!instance.nativeBounds){
+        if(!battleUnit||battleUnit!==item.unit)continue;
+        const candidate=unitCandidate(caster,item);
+        if(candidate)units.push(candidate);
+        continue;
+      }
       let hit;
       if (instance.nativeBounds) {
         if (!caster.ray.intersectsSphere(instance.nativeSphere)) continue;
@@ -295,12 +303,14 @@ export class DotaWorld {
         if(hit){const bindings=instance.bindings.filter(binding=>binding.mesh.visible&&binding.mesh.material.opacity>0);hit=caster.intersectObjects(bindings.map(binding=>binding.mesh),false)[0]?.point??null;}
       }
       if (!hit) continue;
-      const gap = hit.distanceTo(caster.ray.origin);
+      const gap = pickDepth(hit.distanceTo(caster.ray.origin));
       if (gap < distance) {
         closest = item;
         distance = gap;
       }
     }
+    const unit=resolveUnit(caster,units);
+    if(unit&&unit.depth<distance)return unit.item;
     if(circle&&!closest?.groundItem&&(!closest?.unit||closest.unit.kind==="structure"))return circle;
     return closest;
   }

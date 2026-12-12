@@ -1,3 +1,4 @@
+import {keySuffix,mappedAction,skillActions}from "./command-keys.mjs";
 import {setupModes}from "../shared/setup-modes.mjs";
 import {buybackOffer}from "../shared/buyback.mjs";
 import {fortifyOffer}from "../shared/fortify.mjs";
@@ -250,6 +251,7 @@ export class DotaHUD {
     ]);
     if (signature === this.signature) return;
     this.signature = signature;
+    const bindings=globalThis.window?.dotaPlatform?.bindings;
     this.details.replaceChildren();
     this.bag.replaceChildren();
     this.root.dataset.selected = object?.id ?? "circle";
@@ -334,7 +336,7 @@ export class DotaHUD {
               rank = hero.skills[slot];
             const required = ability.minHeroLevel+rank*ability.levelSkip;
             add(
-              "学习 " + ability.name + (ability.researchHotkey?" ("+ability.researchHotkey+")":""),
+              "学习 " + ability.name + keySuffix(bindings,"skill"+(slot+1),ability.researchHotkey??ability.hotkey),
               ability.researchIcon ?? ability.icon,
               "learn-" + slot,
               ...(ability.researchButton??[slot,0]),
@@ -349,7 +351,7 @@ export class DotaHUD {
           }
           const attr = attributeAbility(match,hero);
           if(attr)add(
-            "学习 " + attr.name,
+            "学习 " + attr.name + (attr.hotkey&&!mappedAction(bindings,"Key"+attr.hotkey.toUpperCase())?" ("+attr.hotkey+")":""),
             attr.researchIcon??attr.icon,
             "learn-4",
             ...(attr.researchButton??[0,1]),
@@ -373,6 +375,7 @@ export class DotaHUD {
           cmd("CmdSelectSkill","英雄技能 (O)","skills",controls.openSkills,{count:hero.points>0?hero.points:null});
           const attr=attributeAbility(match,hero);
           if(attr&&hero.attributeRank>0&&!attr.hiddenByRank?.[hero.attributeRank-1]&&abilityButtonVisible(attr))add(attr.name,attr.icon,"attribute-bonus",...attr.button,null,{disabled:true,passive:true,description:attr.description});
+          const slots=skillActions(match,hero,commands);
           for (const [index,descriptor] of commands.entries()) {
             const {command,abilityId,cooldownSlot}=descriptor,original=match.data.abilities[abilityId];
             if (!abilityRank(match,hero,command)||!availability[index]) continue;
@@ -380,7 +383,7 @@ export class DotaHUD {
               passive = a.kind==="passive"||spellTarget(match,hero,command)==="passive";
             if(!abilityButtonVisible(a))continue;
             add(
-              a.name + (a.hotkey?" ("+a.hotkey+")":""),
+              a.name + (passive?"":keySuffix(bindings,"skill"+(slots.indexOf(command)+1),a.hotkey)),
               a.icon,
               "cast-" + command,
               ...a.button,
@@ -449,7 +452,7 @@ export class DotaHUD {
         const item = match.data.itemCatalog[entry.id],
           button = document.createElement("button");
         button.type = "button";
-        button.title = object?.shop ? "出售 " + item.name : item.name;
+        button.title = object?.shop ? "出售 " + item.name : item.name + keySuffix(bindings,"item"+(slot+1));
         button.setAttribute("aria-label", button.title);
         button.dataset.item = String(slot);
         button.dataset.cooldownKind="item";button.dataset.cooldownSlot=String(slot);

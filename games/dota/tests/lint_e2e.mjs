@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+const controls = JSON.stringify({layout: "game", actions: [{id: "item1", label: "物品栏左上", keys: ["Numpad7"]}]});
 const cases = [
+  ["controls.json", controls, true],
+  ["controls.json", "{", false],
+  ["control.json", controls, false],
+  ["web/controls.json", controls, false],
   [
     "research/native/observer.j",
     "function install takes nothing returns nothing\nendfunction\n",

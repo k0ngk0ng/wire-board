@@ -1,3 +1,6 @@
+import {mappedModifiersAllowed}from "../../../web/src/controllers/input.ts";
+import {mappedAction}from "./command-keys.mjs";
+
 const scrollUnitsPerSecond=3000;
 const scrollBorder=16;
 
@@ -70,6 +73,13 @@ export class DotaInput {
     window.addEventListener("blur", () => this.release());
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) this.release();
+    });
+    window.addEventListener("dota-bindings-change",()=>{
+      this.release();
+      this.handlers.bindingsChanged();
+    });
+    window.addEventListener("dota-controller-action",event=>{
+      if(!window.dotaPlatform?.inputBlocked?.())this.handlers.controllerAction(event.detail);
     });
     window.addEventListener("keydown", (event) => this.keydown(event));
     window.addEventListener("keyup", (event) => {this.keys.delete(event.key);if(event.key==="Shift")this.handlers.endQueue?.();});
@@ -305,15 +315,25 @@ export class DotaInput {
   }
 
   keydown(event) {
-    if (event.target.closest?.("input,textarea,[contenteditable]")) return;
+    if(event.defaultPrevented||event.isComposing||event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')||window.dotaPlatform?.inputBlocked?.())return;
+    const bindings=window.dotaPlatform?.bindings;
     if(event.key==="Shift"||event.key==="Control")this.keys.add(event.key);
+    if(mappedModifiersAllowed(bindings,event,false,()=>false)){
+      const action=mappedAction(bindings,event.code);
+      if(action&&this.handlers.acceptsAction?.(action)!==false){
+        event.preventDefault();
+        if(!event.repeat)this.handlers.controllerAction(action);
+        return;
+      }
+    }
+    if(event.code?.startsWith("Numpad"))return;
     if (
       ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
     ) {
       this.keys.add(event.key);
       event.preventDefault();
     }
-    if ((event.key === "Home"&&!event.code?.startsWith("Numpad")) || event.key === " ") {
+    if (event.key === "Home" || event.key === " ") {
       if (event.key === " ") this.keys.add(" ");
       this.world.resetCamera();
       event.preventDefault();
@@ -344,29 +364,27 @@ export class DotaInput {
       const distance=scrollUnitsPerSecond*elapsed/1000;
       this.world.panByWorld(Math.sign(dx)*distance,Math.sign(dy)*distance);
     }
-    this.updateHover();
+    this.updateHover(this.targeting?.update(this.pointer));
   }
 
-  updateHover() {
+  updateHover(aim) {
     const {world,pointer,hovered}=this;
     const changed=this.hoverRevision!==world.cameraRevision;
-    let candidate=null;
-    if(!changed){
+    const targeting=aim!==undefined&&this.overGame&&this.points.size===0;
+    if(!changed&&(!targeting||hovered?.object===aim)){
       if(!hovered)return;
       const {object}=hovered;
       const current=object.groundItem?world.battle.ground.get(object.groundItem.id):world.battle.dynamic.get(object.battleId);
       if(current===object&&object.instance.visible){
         if(object.x===hovered.x&&object.y===hovered.y&&object.flyHeight===hovered.flyHeight&&object.displayName===hovered.displayName&&object.instance===hovered.instance)return;
-        candidate=object;
       }
-    }else if(this.hoverRevision!==-1)this.touchTip=null;
+    }else if(changed&&this.hoverRevision!==-1)this.touchTip=null;
     this.hoverRevision=world.cameraRevision;
     let object=this.touchTip;
     if(this.overGame&&this.points.size===0&&pointer.y<this.fieldBottom()){
-      object=candidate&&world.pick(pointer.x,pointer.y,[candidate]);
-      object??=world.pick(pointer.x,pointer.y);
+      object=targeting?aim:world.pick(pointer.x,pointer.y);
     }
-    this.hovered=object&&(object.groundItem||object.unit&&object.unit.kind!=="structure")
+    this.hovered=object&&(targeting||object.groundItem||object.unit&&object.unit.kind!=="structure")
       ? {object,x:object.x,y:object.y,flyHeight:object.flyHeight,displayName:object.displayName,instance:object.instance}
       : null;
     this.handlers.hover(object);

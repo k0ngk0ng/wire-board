@@ -224,7 +224,7 @@ func TestPlatformBrowserHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	application, err := server.New(server.Config{DataDir: database, InviteCode: "dota-platform-acceptance", AdminUsername: "DotA验收管理员", AdminPassword: "dota-browser-test-password", ClientLoading: true, Modules: []gameapi.Module{dota.Module()}}, os.DirFS(filepath.Join(root, ".local/dota/platform/web-dist")))
+	application, err := server.New(server.Config{DataDir: database, InviteCode: "dota-platform-acceptance", AdminUsername: "DotA验收管理员", AdminPassword: "dota-browser-test-password", ClientLoading: true, Modules: []gameapi.Module{registeredDotaModule(t)}}, os.DirFS(filepath.Join(root, ".local/dota/platform/web-dist")))
 	if err != nil {
 		t.Fatal(err)
 	}

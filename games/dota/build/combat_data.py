@@ -837,6 +837,12 @@ class CombatData:
         attach_global_entry_profiles(data, build_global_entry(self))
         from top_panel_data import build_top_panel
         data['topPanel'] = build_top_panel(self)
+        for hero in data['heroes'].values():
+            for ident in hero['abilities']:
+                ability = data['abilities'][ident]
+                research_key = clean(self.ability_strings[ident]['Researchhotkey'])
+                if research_key != ability['hotkey']:
+                    ability['researchHotkey'] = research_key
         data['resources'] = sorted(self.resources)
         data['source']['members'] = dict(sorted(self.members.items()))
         return data

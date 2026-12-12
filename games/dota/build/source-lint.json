@@ -1,4 +1,5 @@
 {
+  "rootFiles": ["controls.json"],
   "directories": [
     "build",
     "research",

@@ -12,7 +12,7 @@ import { PlatformStream } from "./platform-stream.mjs";
 import { OperationStream } from "./synchronization.mjs";
 import {MissFeedback}from "./miss-feedback.mjs";
 import {VisageTags}from "./visage-tags.mjs";
-import {abilityCommand,abilityRank,abilityAvailable,autocastState,spellCommands,spellTarget}from "../shared/ability-commands.mjs";
+import {abilityCommand,abilityRank,abilityAvailable,autocastState,spellTarget}from "../shared/ability-commands.mjs";
 import {buybackOffer}from "../shared/buyback.mjs";
 import {fortifyOffer}from "../shared/fortify.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
@@ -20,8 +20,8 @@ import {queuedOperationTypes,ownedAbilityTypes}from "../shared/movement.mjs";
 import {summonItems}from "../shared/summon-items.mjs";
 import {ownedOperation}from "./owned-targeting.mjs";
 import {canIssueAbilityOrder}from "../shared/ability-orders.mjs";
-import {abilityButtonVisible}from "./ability-buttons.mjs";
-import {attributeAbility}from "../shared/attribute-bonus.mjs";
+import {nativeSkill,skillActions,visibleSkill}from "./command-keys.mjs";
+import {attributeAbility,canLearnAttributes}from "../shared/attribute-bonus.mjs";
 import {ModelSoundEvents}from "./model-sounds.mjs";
 
 const root = document.querySelector(".dota-game");
@@ -194,7 +194,7 @@ async function start() {
   };
   const commanded=()=>selectedUnits()[0]??null;
   const send = (type, fields = {},modifiers={}) => {
-    const queued=queuedOperationTypes.has(type)&&(fields.queue===true||modifiers.shiftKey||input?.keys.has("Shift")),values={...fields};if(queued)values.queue=true;else delete values.queue;
+    const queued=queuedOperationTypes.has(type)&&(fields.queue===true||modifiers.shiftKey||input?.keys.has("Shift")||window.dotaPlatform?.controllerModifiers?.()?.shift),values={...fields};if(queued)values.queue=true;else delete values.queue;
     if(queued&&intent)intent={...intent,queued:true};
     if(!queued){if(intent)notify("");intent=null;}
     if(configurationCommands.has(type))return stream.send(type,values);
@@ -249,6 +249,14 @@ async function start() {
       hud.signature = null;
     },
     learn: (slot) => {
+      const hero=own();
+      if(!hero||commanded()!==hero||hero.hp<=0||hero.points<=0)return;
+      if(slot===4){
+        if(!canLearnAttributes(match,hero))return;
+      }else{
+        const ability=combat.abilities[combat.heroes[hero.key].abilities[slot]],rank=hero.skills[slot];
+        if(!ability||rank>=ability.levels.length||hero.level<ability.minHeroLevel+rank*ability.levelSkip)return;
+      }
       send("learn", { arg: slot });
       menu = "";
       hud.signature = null;
@@ -480,6 +488,31 @@ async function start() {
         field.visuals.confirmation(coords.x, coords.y, hero.team);
       }
     },
+    bindingsChanged:()=>{
+      if(intent){intent=null;notify("");}
+      hud.abilityInputs.reset();
+      hud.signature=null;
+      if(match)hud.update(match,stream.actor,world.selected,menu,controls);
+    },
+    acceptsAction:action=>{
+      const unit=commanded();
+      return Boolean(unit&&(action.startsWith("item")||unit===own()));
+    },
+    controllerAction:action=>{
+      const parts=/^(item|skill)([1-6])$/.exec(action);
+      const unit=commanded();
+      if(!parts||!unit||stream.actor<0||unit.hp<=0||match.phase==="ended")return;
+      const index=Number(parts[2])-1;
+      if(parts[1]==="item"){controls.use(index);return;}
+      if(unit!==own())return;
+      if(menu==="learn"){
+        if(index<4)controls.learn(index);
+        return;
+      }
+      const command=skillActions(match,unit)[index];
+      const descriptor=abilityCommand(match,unit,command);
+      if(descriptor&&visibleSkill(match,unit,descriptor))controls.cast(command);
+    },
     shortcut: (key,event={}) => {
       const hero = own();
       if (!hero) return false;
@@ -487,8 +520,6 @@ async function start() {
       if(event.altKey||event.metaKey)return false;
       const digit=event.code?.match(/^Digit([0-9])$/)?.[1]??(!event.code&&/^[0-9]$/.test(k)?k:null);if(digit!==null)return controlGroup(digit,event);
       if(event.ctrlKey)return false;
-      const inventoryKey=event.code?.match(/^Numpad([0-9])$/)?.[1],inventorySlot={"7":0,"8":1,"4":2,"5":3,"1":4,"2":5}[inventoryKey];
-      if(inventorySlot!==undefined){controls.use(inventorySlot);return true;}
       if (k === "f1") {
         focus();
         return true;
@@ -501,7 +532,7 @@ async function start() {
         if(offers[slot].available)send(slot===0?"buyback":"fortify");
         return true;
       }
-      if (k === "o") {
+      if (k === "o" && menu !== "learn") {
         select(world.hero);
         controls.openSkills();
         return true;
@@ -533,11 +564,7 @@ async function start() {
         controls.learn(4);
         return true;
       }
-      const ids = combat.heroes[hero.key].abilities;
-      let slot=menu==="learn"?ids.findIndex(id=>String(combat.abilities[id].researchHotkey??combat.abilities[id].hotkey??"").toLowerCase()===k):spellCommands(match,hero).find(({command,abilityId})=>{
-        const ability=combat.abilities[abilityId];return abilityRank(match,hero,command)&&abilityAvailable(match,hero,command)&&abilityButtonVisible(ability)&&ability.kind!=="passive"&&spellTarget(match,hero,command)!=="passive"&&String(ability.hotkey??"").toLowerCase()===k;
-      })?.command??-1;
-      if (slot < 0) slot = ["q", "w", "e", "r"].indexOf(k);
+      const slot=nativeSkill(match,hero,window.dotaPlatform?.bindings,k,menu==="learn");
       if (slot < 0) return false;
       if (menu === "learn") controls.learn(slot);
       else controls.cast(slot);
@@ -548,7 +575,7 @@ async function start() {
   world.onFrame = (time) => {stream.update(time);world.camera.updateMatrixWorld();sound.updateListener(world);if(match){misses.update(match);visageTags.update(match,stream.actor);}hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);};
   const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),units:selectedUnits(),match}));
   input.targeting=targeting;
-  world.beforeFrame = (elapsed) => {input.update(elapsed);if(match){targeting.update(input.pointer);syncSelectionRings();}if(input.locked())input.placeCursor();};
+  world.beforeFrame = (elapsed) => {input.update(elapsed);if(match)syncSelectionRings();if(input.locked())input.placeCursor();};
   window.addEventListener("pagehide",()=>{input.release();visageTags.clear();world.destroyLayout();hud.destroy();},{once:true});
   if (assets.unresolved.size)
     throw Error("原版场景缺少资源\n" + [...assets.unresolved].join("\n"));

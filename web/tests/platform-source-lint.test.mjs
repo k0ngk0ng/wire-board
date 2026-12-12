@@ -11,6 +11,8 @@ const output = path.join(root, ".local/cs16/verification/lint");
 mkdirSync(output, { recursive: true });
 
 const cases = [
+  { file: "internal/gameapi/controllers.go", source: "package gameapi\ntype ControllerAction struct { ID string }\n", changedLines: [2], language: "go", passed: true },
+  { file: "internal/gameapi/controllers.go", source: "package gameapi\ntype Bad_action struct { ID string }\n", changedLines: [2], language: "go", passed: false },
   { file: "scripts/platform-admin/check-browser.py", source: "list_order = []\n", changedLines: [1], language: "python", passed: true },
   { file: "scripts/platform-admin/check-browser.py", source: "listOrder = []\n", changedLines: [1], language: "python", passed: false },
   { file: "scripts/platform-admin/check-browser.py", source: "# forbidden\nlist_order = []\n", changedLines: [1, 2], language: "python", passed: false },
@@ -62,7 +64,7 @@ test("new platform sources pass without importing or executing a game check", ()
   const sources = discoverPlatformSources(root);
   assert(sources.some(row => row.file === "web/src/audio-spatial.ts"));
   assert(sources.some(row => row.file === "web/src/game-api/default-players.ts"));
-  assert(sources.every(row => ["web/", "internal/server/", "assets/", "games/", "scripts/platform-admin/"].some(prefix => row.file.startsWith(prefix))));
+  assert(sources.every(row => ["web/", "internal/server/", "internal/gameapi/", "assets/", "games/", "scripts/platform-admin/"].some(prefix => row.file.startsWith(prefix))));
   const rows = inspectSources(sources);
   const report = { passed: rows.every(row => row.passed), files: rows, examples: cases.length };
   writeFileSync(path.join(output, "platform-source.json"), JSON.stringify(report, null, 2) + "\n");

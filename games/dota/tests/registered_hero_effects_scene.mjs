@@ -63,7 +63,7 @@ function clickable(object){
 function reset(hero){
   const match=new DotaMatch(stream.grid,stream.data,"duel");
   match.round=++round;key=hero;
-  const op=decodeOperation(encodeOperation({actor:1,type:"pick",arg:heroes.indexOf("sniper"),sequence:1,frame:1}));
+  const op=decodeOperation(encodeOperation({actor:1,type:"pick",arg:heroes.indexOf(hero==="sniper"?"sven":"sniper"),sequence:1,frame:1}));
   if(!match.apply(op))throw Error("Opponent pick rejected");
   match.advance();
   install(match.checkpoint());operations.length=0;pointers.length=0;keys.length=0;sync();
@@ -214,8 +214,18 @@ async function replay(slot){
 function trace(){
   return {operations,pointers,keys,lateAssetRequests:window.dota.inspect().lateAssetRequests,errors:window.dota.inspect().errors,events:stream.state.events.slice(-14).map(e=>[e.kind,e.frame]),selection:window.dota.inspect().selection,targeting:window.dota.inspect().targeting};
 }
+function stockDust(slot){
+  const match=stream.state,hero=match.hero(0);
+  hero.inventory.fill(null);
+  hero.inventory[slot]=match.itemRules.newEntry("I0GH",0);
+  hero.itemCooldowns={};
+  match.syncInventory(hero);
+  sync();
+  return hero.inventory[slot].charges;
+}
 window.registeredEffects={reset,arrange,state,aim,awaitEvent,measure,measureCurrent,motion,replay,trace,fixtureDrop,dropPoint:id=>clickable(field.ground.get(id)),step:count=>{for(let n=0;n<count;n++)advance();return stream.state.frame;},roar:()=>getNativeRoar(stream.state,stream.state.hero(0))?.buff};
 window.specialOrders={
+  stockDust,
   host(){
     const match=stream.state,hero=match.hero(0);
     const creep=[...match.units.values()].find(unit=>unit.kind==="creep"&&unit.team===hero.team&&unit.role==="melee");

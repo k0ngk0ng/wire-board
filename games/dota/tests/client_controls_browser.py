@@ -342,7 +342,7 @@ try:
     if not selected_case:
         browser('open', origin + '/rules')
         rules_text = browser('get', 'text', 'body')
-        assert all(word in rules_text for word in ['左键', '拖框', 'Shift', 'Ctrl+0–9', '中下头像', 'NumPad', '单指拖动移屏', '双指缩放'])
+        assert all(word in rules_text for word in ['左键', '拖框', 'Shift', 'Ctrl+0–9', '中下头像', 'NumPad', '7 和 8、4 和 5、1 和 2', '控制器设置', '未绑定的技能沿用英雄原键', '单指拖动移屏', '双指缩放'])
         report['rulesText'] = rules_text
         browser('screenshot', OUT / 'production-rules.png')
     report['passed'] = all(item['passed'] for item in report['cases']) and not report['errors']

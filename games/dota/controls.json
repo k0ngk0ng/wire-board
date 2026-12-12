@@ -1,0 +1,77 @@
+{
+  "layout": "game",
+  "actions": [
+    {
+      "id": "item1",
+      "label": "物品栏左上",
+      "keys": ["Numpad7"],
+      "gamepad": [{ "type": "button", "index": 6 }]
+    },
+    {
+      "id": "item2",
+      "label": "物品栏右上",
+      "keys": ["Numpad8"],
+      "gamepad": [{ "type": "button", "index": 7 }]
+    },
+    {
+      "id": "item3",
+      "label": "物品栏左中",
+      "keys": ["Numpad4"],
+      "gamepad": [{ "type": "button", "index": 14 }]
+    },
+    {
+      "id": "item4",
+      "label": "物品栏右中",
+      "keys": ["Numpad5"],
+      "gamepad": [{ "type": "button", "index": 15 }]
+    },
+    {
+      "id": "item5",
+      "label": "物品栏左下",
+      "keys": ["Numpad1"],
+      "gamepad": [{ "type": "button", "index": 12 }]
+    },
+    {
+      "id": "item6",
+      "label": "物品栏右下",
+      "keys": ["Numpad2"],
+      "gamepad": [{ "type": "button", "index": 13 }]
+    },
+    {
+      "id": "skill1",
+      "label": "主技能 1",
+      "keyboardFallback": "英雄原键",
+      "gamepad": [{ "type": "button", "index": 0 }]
+    },
+    {
+      "id": "skill2",
+      "label": "主技能 2",
+      "keyboardFallback": "英雄原键",
+      "gamepad": [{ "type": "button", "index": 1 }]
+    },
+    {
+      "id": "skill3",
+      "label": "主技能 3",
+      "keyboardFallback": "英雄原键",
+      "gamepad": [{ "type": "button", "index": 2 }]
+    },
+    {
+      "id": "skill4",
+      "label": "主技能 4（大招）",
+      "keyboardFallback": "英雄原键",
+      "gamepad": [{ "type": "button", "index": 3 }]
+    },
+    {
+      "id": "skill5",
+      "label": "附加技能 1",
+      "keyboardFallback": "英雄原键",
+      "gamepad": [{ "type": "button", "index": 4 }]
+    },
+    {
+      "id": "skill6",
+      "label": "附加技能 2",
+      "keyboardFallback": "英雄原键",
+      "gamepad": [{ "type": "button", "index": 5 }]
+    }
+  ]
+}

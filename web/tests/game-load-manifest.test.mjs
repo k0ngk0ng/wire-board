@@ -52,11 +52,27 @@ test("preload static programs only; lazy maps load on selection and legacy shell
           "assets/home.js",
           ["/index.html"],
           ["assets/shared.js"],
-          ["assets/modern.js", "assets/legacy.js"],
+          ["assets/modern.js", "assets/legacy.js", "assets/settings.js"],
         ),
         isEntry: true,
       },
       "assets/shared.js": chunk("assets/shared.js", ["/shared.ts"]),
+      "assets/settings.js": chunk(
+        "assets/settings.js",
+        ["/web/src/controllers/Settings.tsx"],
+        ["assets/pad.js", "assets/shared.js"],
+        ["assets/optional.js"],
+        ["assets/settings.css"],
+      ),
+      "assets/pad.js": chunk(
+        "assets/pad.js",
+        ["/web/src/controllers/FCController.tsx"],
+        [],
+        [],
+        ["assets/overlay.css"],
+      ),
+      "assets/settings.css": { type: "asset", fileName: "assets/settings.css" },
+      "assets/overlay.css": { type: "asset", fileName: "assets/overlay.css" },
       "assets/modern.js": chunk(
         "assets/modern.js",
         [modern],
@@ -148,13 +164,18 @@ test("preload static programs only; lazy maps load on selection and legacy shell
     assert.equal(manifest.owners["game-covers/contra.png"], "contra");
     assert.equal(manifest.owners["assets/modern-cover.png"], "modern");
     assert.equal(manifest.owners["assets/controller.woff2"], "_common");
+    assert.ok(!manifest.home.files.some((f) => f.url.includes("settings")));
     const modernURLs = manifest.games.modern.map((f) => path.basename(f.url));
     assert.deepEqual(modernURLs.sort(), [
       "controller.woff2",
       "modern-cover.png",
       "modern.css",
       "modern.js",
+      "overlay.css",
+      "pad.js",
       "resident-worker-qwertyui.js",
+      "settings.css",
+      "settings.js",
       "shared.js",
     ]);
     assert.deepEqual(
@@ -163,8 +184,12 @@ test("preload static programs only; lazy maps load on selection and legacy shell
         "controller.woff2",
         "legacy-static.js",
         "legacy.js",
+        "overlay.css",
+        "pad.js",
         "resident-worker-qwertyui.js",
         "room-ui.js",
+        "settings.css",
+        "settings.js",
         "shared.js",
       ],
     );

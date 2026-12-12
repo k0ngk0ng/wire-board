@@ -41,16 +41,17 @@ func validGamepadKey(key string) bool {
 }
 
 type controllerModel struct {
-	Continuous      []string                              `json:"continuous,omitempty"`
-	GameID          string                                `json:"gameId,omitempty"`
-	Layout          string                                `json:"layout"`
-	StandardGamepad map[string][]controllerGamepadBinding `json:"standardGamepad,omitempty"`
-	TurboTargets    map[string]string                     `json:"turboTargets,omitempty"`
-	legacyProfile   string
-	ID              string             `json:"id"`
-	Name            string             `json:"name"`
-	Buttons         []controllerButton `json:"buttons"`
-	Defaults        controllerProfile  `json:"defaults"`
+	KeyboardFallbacks map[string]string                     `json:"keyboardFallbacks,omitempty"`
+	Continuous        []string                              `json:"continuous,omitempty"`
+	GameID            string                                `json:"gameId,omitempty"`
+	Layout            string                                `json:"layout"`
+	StandardGamepad   map[string][]controllerGamepadBinding `json:"standardGamepad,omitempty"`
+	TurboTargets      map[string]string                     `json:"turboTargets,omitempty"`
+	legacyProfile     string
+	ID                string             `json:"id"`
+	Name              string             `json:"name"`
+	Buttons           []controllerButton `json:"buttons"`
+	Defaults          controllerProfile  `json:"defaults"`
 }
 
 // Models describe logical layouts, not game rules. Physical devices retain

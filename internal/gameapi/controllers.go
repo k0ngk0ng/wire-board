@@ -8,12 +8,13 @@ type ControllerDefinition struct {
 	Actions       []ControllerAction `json:"actions,omitempty"`
 }
 type ControllerAction struct {
-	Continuous  bool                        `json:"continuous,omitempty"`
-	ID          string                      `json:"id"`
-	Label       string                      `json:"label"`
-	Keys        []string                    `json:"keys,omitempty"`
-	Gamepad     []ControllerPhysicalBinding `json:"gamepad,omitempty"`
-	TurboTarget string                      `json:"turboTarget,omitempty"`
+	Continuous       bool                        `json:"continuous,omitempty"`
+	ID               string                      `json:"id"`
+	Label            string                      `json:"label"`
+	KeyboardFallback string                      `json:"keyboardFallback,omitempty"`
+	Keys             []string                    `json:"keys,omitempty"`
+	Gamepad          []ControllerPhysicalBinding `json:"gamepad,omitempty"`
+	TurboTarget      string                      `json:"turboTarget,omitempty"`
 }
 type ControllerPhysicalBinding struct {
 	Type      string `json:"type"`

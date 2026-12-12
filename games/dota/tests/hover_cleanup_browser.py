@@ -145,11 +145,19 @@ def run_device(device, record):
         for event in ['away', 'fog', 'hide']:
             probe('hoverMap')
             before = point_at(probe('hoverPoint', 'enemy'), event)
+            if event == 'hide':
+                browser('press', 'a')
+                check(probe('trace')['targeting']['mode'] == 'enemy', 'aim-visible-enemy')
             after = state(event + '-after', probe('hoverEvent', event))
             stationary(before, after, event)
             check(after['enemyAlive'] and (after['enemyRendered'] if event == 'away' else not after['enemyRendered']), event + '-model-presence')
             if event == 'hide':
-                probe('hoverEvent', 'show')
+                check(probe('trace')['targeting']['mode'] == 'target', 'aim-no-hidden-target')
+                shown = state('revealed', probe('hoverEvent', 'show'))
+                stationary(after, shown, 'revealed')
+                check(before['text'] == shown['text'] and probe('trace')['targeting']['mode'] == 'enemy', 'aim-reacquire-enemy')
+                screenshot('revealed')
+                browser('press', 'Escape')
             screenshot(event)
         probe('hoverMap')
         probe('hoverEvent', 'equip')

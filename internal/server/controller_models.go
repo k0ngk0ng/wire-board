@@ -57,6 +57,12 @@ func (s *Server) controllerModels() []controllerModel {
 					model.Continuous = append(model.Continuous, action.ID)
 				}
 				model.Buttons = append(model.Buttons, controllerButton{action.ID, action.Label})
+				if action.KeyboardFallback != "" {
+					if model.KeyboardFallbacks == nil {
+						model.KeyboardFallbacks = map[string]string{}
+					}
+					model.KeyboardFallbacks[action.ID] = action.KeyboardFallback
+				}
 				model.Defaults.Keyboard[action.ID] = ""
 				if len(action.Keys) > 0 {
 					model.Defaults.Keyboard[action.ID] = action.Keys[0]
