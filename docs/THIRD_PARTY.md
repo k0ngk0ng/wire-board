@@ -65,3 +65,7 @@ Carcassonne / 卡卡颂的名称、商标和商业美术归各自权利人。可
 《红色警戒》的完整规则核心基于 [Vanilla Conquer](https://github.com/TheAssemblyArmada/Vanilla-Conquer/tree/9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a) 固定提交 `9103a8e5aa9189ac222b74b5e439d0ae2c4fc39a`，采用 GPLv3 及 Electronic Arts 附加条款。完整许可见 `games/redalert/native/LICENSE.upstream`，应用包保留 `docs/LICENSE.REDALERT`，镜像保留于 `/usr/local/share/licenses/wire-board/`。原生适配、兼容处理与构建工具位于 `games/redalert/native/` 和 `build/`；对应源码随 Release 的 `redalert-source.zip` 提供，包含完整固定上游、原始法律声明和实际构建适配。
 
 原版侧栏、位图字体、单位、美术、固定地图与 311 段音效按独立清单提供。封面采用 [原版 Windows 数字封面](https://upload.wikimedia.org/wikipedia/en/7/71/Cncra-win-cover.jpg)，居中裁切、两侧同图延伸，处理后 SHA-256 为 `f3fd83ad5d19428b84bc380e7f41e2f13da41f19ed7eaa942e834eace4e780cc`。媒体身份见 `games/redalert/build/runtime-manifest.json`，完整本地原稿及处理记录保存在 `.local/redalert/`。原版媒体与商标归 EA／原权利人，代码开放许可不包含这些媒体的重新授权。客户端媒体不进入 Git、服务器包或镜像；服务端规则 ZIP 只含计算所需规则和无像素元数据。
+
+## 幽游白书：魔强统一战
+
+现代版画面滤镜改编自 [YYH-AI v2.0.0 的着色器](https://github.com/hellojiaru/yyh-ai/blob/23ae6da3ea8cbd95b396ed802e57fe7e82ac8b9e/hd_client/src/shaders.h)，按该版本的 [MIT 许可](https://github.com/hellojiaru/yyh-ai/blob/23ae6da3ea8cbd95b396ed802e57fe7e82ac8b9e/LICENSE)使用。完整版权及许可声明见 [renderer-license.txt](../games/yuyuhakusho/web/renderer-license.txt)，也可在游戏的「玩法速查」内查看。此项许可仅涉及所用滤镜源码。
