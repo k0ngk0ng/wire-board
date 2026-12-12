@@ -4,34 +4,46 @@ import {OpenCells}from "./movement.mjs";
 const cellSize=128*fixed;
 const turns=[[1024,0],[946,392],[724,724],[392,946],[0,1024]];
 
+function cellKey(column,row){
+ return column>=-128&&column<128?row*256+column:column+":"+row;
+}
+
 export class UnitBodies{
  constructor(match){this.match=match;this.invalidate();}
  invalidate(){this.frame=-1;this.cells=new Map();this.keys=new Map();}
  active(unit){return unit.hp>0&&unit.kind!=="structure"&&unit.kind!=="proxy"&&!unit.pathingDisabled&&unit.radius>0&&this.match.blueprint(unit).movementType!=="fly";}
  phased(unit){const until=unit.skillState?.unitCollisionPhasingUntil;return Number.isSafeInteger(until)&&until>this.match.frame;}
- cellKeys(x,y,radius){const result=[];for(let row=Math.floor((y-radius)/cellSize);row<=Math.floor((y+radius)/cellSize);row++)for(let column=Math.floor((x-radius)/cellSize);column<=Math.floor((x+radius)/cellSize);column++)result.push(column+":"+row);return result;}
+ cellKeys(x,y,radius){const result=[];for(let row=Math.floor((y-radius)/cellSize);row<=Math.floor((y+radius)/cellSize);row++)for(let column=Math.floor((x-radius)/cellSize);column<=Math.floor((x+radius)/cellSize);column++)result.push(cellKey(column,row));return result;}
  insert(unit){if(!this.active(unit)||this.phased(unit))return;const keys=this.cellKeys(unit.x,unit.y,Math.round(unit.radius*fixed));this.keys.set(unit.id,keys);for(const key of keys){if(!this.cells.has(key))this.cells.set(key,new Set());this.cells.get(key).add(unit);}}
  refresh(){if(this.frame===this.match.frame)return;this.cells.clear();this.keys.clear();for(const unit of this.match.units.values())this.insert(unit);this.frame=this.match.frame;}
  update(unit){for(const key of this.keys.get(unit.id)??[])this.cells.get(key)?.delete(unit);this.keys.delete(unit.id);this.insert(unit);}
- blocked(unit,fromX,fromY,x,y){
+ blocked(unit,fromX,fromY,x,y,placing=false){
   if(this.phased(unit))return false;
   this.refresh();
-  const radius=Math.round(unit.radius*fixed),near=new Set(),dx=x-fromX,dy=y-fromY,length=dx*dx+dy*dy;
-  for(const key of this.cellKeys(Math.round((fromX+x)/2),Math.round((fromY+y)/2),radius+Math.max(Math.abs(dx),Math.abs(dy))))for(const other of this.cells.get(key)??[])near.add(other);
-  for(const other of near){
-   if(other===unit||this.phased(other)||!this.active(other))continue;const span=radius+Math.round(other.radius*fixed),ox=fromX-other.x,oy=fromY-other.y,old=ox*ox+oy*oy;
-   if(old<span*span&&ox*dx+oy*dy>=0)continue;
-   const numerator=Math.max(0,Math.min(length,(other.x-fromX)*dx+(other.y-fromY)*dy)),cx=length?Math.round(fromX+dx*numerator/length):fromX,cy=length?Math.round(fromY+dy*numerator/length):fromY,gapX=cx-other.x,gapY=cy-other.y;
-   if(gapX*gapX+gapY*gapY<span*span)return true;
+  const radius=Math.round(unit.radius*fixed),dx=x-fromX,dy=y-fromY,length=dx*dx+dy*dy;
+  const left=Math.min(x,fromX),right=Math.max(x,fromX),bottom=Math.min(y,fromY),top=Math.max(y,fromY);
+  const minColumn=Math.floor((left-radius)/cellSize),maxColumn=Math.floor((right+radius)/cellSize);
+  const minRow=Math.floor((bottom-radius)/cellSize),maxRow=Math.floor((top+radius)/cellSize);
+  for(let row=minRow;row<=maxRow;row++)for(let column=minColumn;column<=maxColumn;column++){
+   const occupants=this.cells.get(cellKey(column,row));
+   if(!occupants)continue;
+   for(const other of occupants){
+    if(other===unit)continue;
+    const span=radius+Math.round(other.radius*fixed),ox=other.x,oy=other.y;
+    if(ox<=left-span||ox>=right+span||oy<=bottom-span||oy>=top+span)continue;
+    const vx=ox-fromX,vy=oy-fromY,projection=vx*dx+vy*dy;
+    if(!placing&&projection<=0)continue;
+    const along=Math.min(length,projection);
+    const gapX=(length?Math.round(fromX+dx*along/length):fromX)-ox;
+    const gapY=(length?Math.round(fromY+dy*along/length):fromY)-oy;
+    if(gapX*gapX+gapY*gapY<span*span&&!this.phased(other)&&this.active(other))return true;
+   }
   }
   return false;
  }
  standable(unit,x,y){
   if(!this.match.nav.walkable(x/fixed,y/fixed))return false;
-  if(this.phased(unit))return true;
-  this.refresh();
-  const radius=Math.round(unit.radius*fixed),near=new Set();for(const key of this.cellKeys(x,y,radius))for(const other of this.cells.get(key)??[])near.add(other);
-  for(const other of near){if(other===unit||this.phased(other)||!this.active(other))continue;const dx=x-other.x,dy=y-other.y,span=radius+Math.round(other.radius*fixed);if(dx*dx+dy*dy<span*span)return false;}return true;
+  return !this.blocked(unit,x,y,x,y,true);
  }
  move(unit,x,y){
   if(!this.active(unit)){
@@ -43,6 +55,7 @@ export class UnitBodies{
    const gapX=x-unit.x,gapY=y-unit.y,gap=Math.round(Math.hypot(gapX,gapY));if(!gap)break;const step=Math.min(budget,gap),stepX=Math.round(gapX*step/gap),stepY=Math.round(gapY*step/gap);let moved=false;
    for(const side of [sign,-sign]){
     for(const [cosine,sine]of turns){
+     if(!sine&&side!==sign)continue;
      const nextX=unit.x+Math.round((stepX*cosine-stepY*sine*side)/1024),nextY=unit.y+Math.round((stepX*sine*side+stepY*cosine)/1024);
      if(!this.match.nav.walkable(nextX/fixed,nextY/fixed)||this.blocked(unit,unit.x,unit.y,nextX,nextY))continue;
      unit.x=nextX;unit.y=nextY;moved=true;break;
@@ -63,8 +76,10 @@ export class UnitBodies{
    if(dx*dx+dy*dy<=cell*cell){end=current;break;}
    for(const [dc,dr]of directions){
     const nextColumn=column+dc,nextRow=row+dr;if(nextColumn<0||nextColumn>=width||nextRow<0||nextRow>=width)continue;const next=nextRow*width+nextColumn;if(closed.has(next))continue;
+    const cost=costs.get(current)+(dc&&dr?1414:1000);
+    if(cost>=(costs.get(next)??0xffffffff))continue;
     const nx=originX+(nextColumn-radius)*cell,ny=originY+(nextRow-radius)*cell;if(!staticCells.has(next))staticCells.set(next,this.match.nav.walkable(nx/fixed,ny/fixed));if(!staticCells.get(next)||this.blocked(unit,x,y,nx,ny))continue;
-    const cost=costs.get(current)+(dc&&dr?1414:1000);if(cost>=(costs.get(next)??0xffffffff))continue;costs.set(next,cost);parents.set(next,current);const gx=Math.abs(nextColumn-goalColumn),gy=Math.abs(nextRow-goalRow),estimate=Math.min(gx,gy)*1414+Math.abs(gx-gy)*1000;queue.push(next,cost+estimate);
+    costs.set(next,cost);parents.set(next,current);const gx=Math.abs(nextColumn-goalColumn),gy=Math.abs(nextRow-goalRow),estimate=Math.min(gx,gy)*1414+Math.abs(gx-gy)*1000;queue.push(next,cost+estimate);
    }
   }
   if(end<0||end===start)return [];const route=[];for(let current=end;current!==start;current=parents.get(current))route.push([originX+(current%width-radius)*cell,originY+(Math.floor(current/width)-radius)*cell]);return route.reverse();

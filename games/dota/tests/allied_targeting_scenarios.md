@@ -53,6 +53,8 @@
 
 ## 重复执行
 
+友军指令、反补和浏览器验证默认读取 `.local/dota/assets/combat.json`。如需对照另一份提取物，可传入对应的完整数据文件。旧的 31 英雄测试数据不包含兵线、出生朝向及当前对局参数，不能作为默认入口。
+
 先运行 `python3 -B games/dota/tests/allied_targeting_source_e2e.py`，再运行 `node games/dota/tests/allied_targeting_hooks.mjs`、`node games/dota/tests/allied_targeting_match_e2e.mjs <candidate-combat.json>`、`python3 -B games/dota/tests/allied_targeting_browser.py <candidate-combat.json>`。产物只写入 `.local/dota/validation/allied-targeting/`。本次完整候选为 `.local/dota/validation/current-feedback/candidate/combat-feedback.json`，摘要记录于验收 JSON。
 
 兼容回归运行 `python3 -B games/dota/tests/bounty_hunter_browser.py`，私有 session、profile 和结果位于上述验收目录的 `bounty-compat/`。

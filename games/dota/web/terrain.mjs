@@ -9,6 +9,44 @@ const War3Map = mapModule.default ?? mapModule;
 const Environment = environmentModule.default ?? environmentModule;
 const Doodads = dooModule.default ?? dooModule;
 const variationFor = variationsModule.default ?? variationsModule;
+const cliffProfiles=[[],[[64,17],[81,110]],[[64,17],[64,128],[81,238]]];
+
+function cliffPoint(terrain,x,y,w,h,base,lx,ly,lz){
+  const [left,bottom]=terrain.environment.centerOffset;
+  const localX=Math.round(lx),localY=Math.round(ly);
+  const edgeX=localX===0||localX===w*128;
+  const edgeY=localY===0||localY===h*128;
+  let wx=left+x*128+lx,wy=bottom+y*128+ly;
+  let rise=(base-2)*128+lz;
+  if(edgeX||edgeY){
+    const column=x+Math.floor(localX/128),row=y+Math.floor(localY/128);
+    const stride=terrain.columns+1,index=row*stride+column;
+    wx=left+x*128+localX;
+    wy=bottom+y*128+localY;
+    if(localX%128===0&&localY%128===0)return [wx,wy,terrain.surfaceZ[index]];
+    const adjacentX=edgeX?column+(localX===0?-1:0):column;
+    const adjacentY=edgeY?row+(localY===0?-1:0):row;
+    const next=index+(edgeX?stride:1);
+    const along=(edgeX?localY:localX)%128;
+    if(adjacentX>=0&&adjacentY>=0&&adjacentX<terrain.columns&&adjacentY<terrain.rows&&!terrain.isCliff(adjacentX,adjacentY)){
+      const start=terrain.surfaceZ[index];
+      return [wx,wy,start+(terrain.surfaceZ[next]-start)*along/128];
+    }
+    const corners=terrain.environment.corners;
+    const first=corners[row][column].layerHeight;
+    const last=corners[row+(edgeX?1:0)][column+(edgeY?1:0)].layerHeight;
+    const floor=(Math.min(first,last)-2)*128;
+    const anchor=cliffProfiles[Math.abs(first-last)]?.[Math.round((rise-floor)/128)];
+    if(anchor){
+      const [location,height]=anchor;
+      const offset=last>first?location:128-location;
+      if(edgeX)wy+=offset-along;
+      else wx+=offset-along;
+      rise=floor+height;
+    }
+  }
+  return [wx,wy,rise+terrain.baseHeight(wx,wy)];
+}
 
 export class DotaTerrain {
   constructor(assets, models, bytes, layout) {
@@ -85,7 +123,7 @@ export class DotaTerrain {
           corners[y + 1][x + 1],
         ];
         const levels = points.map((c) => c.layerHeight);
-        if (x > 0 && y > 0 && levels.some((h) => h !== levels[0]))
+        if (levels.some((h) => h !== levels[0]))
           this.steps[idx] = 1;
         if (
           !points.every((c) => c.ramp) ||
@@ -378,7 +416,7 @@ void main() {
   uv1=atlas(tileIds.y,variants.y);
   uv2=atlas(tileIds.z,variants.z);
   uv3=atlas(tileIds.w,variants.w);
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+  gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.0));
 }`,
       fragmentShader: `
 varying float lightFactor;
@@ -566,7 +604,7 @@ void main(){gl_FragColor=texture2D(water,vUv)*tint;}
   buildCliffs() {
     const corners = this.environment.corners;
     const batches = new Map();
-    const add = (x, y, base, path, fixedMaterial) => {
+    const add = (x, y, base, path, fixedMaterial, width=1, height=1) => {
       const index = fixedMaterial ?? corners[y][x].cliffTexture;
       const row = this.cliffs[index === 15 ? 1 : index];
       const source = this.models.load(path);
@@ -587,21 +625,14 @@ void main(){gl_FragColor=texture2D(water,vUv)*tint;}
           tiles: 0,
         });
       const batch = batches.get(texture);
-      const ox = this.environment.centerOffset[0] + x * 128,
-        oy = this.environment.centerOffset[1] + y * 128;
       for (const geometry of source.geometries) {
         const vertices = geometry.getAttribute("position"),
           normals = geometry.getAttribute("normal"),
           uv = geometry.getAttribute("uv");
         const start = batch.positions.length / 3;
         for (let i = 0; i < vertices.count; i++) {
-          const wx = ox + vertices.getY(i),
-            wy = oy - vertices.getX(i);
-          batch.positions.push(
-            wx,
-            wy,
-            vertices.getZ(i) + (base - 2) * 128 + this.baseHeight(wx, wy),
-          );
+          const [wx,wy,wz]=cliffPoint(this,x,y,width,height,base,vertices.getY(i),-vertices.getX(i),vertices.getZ(i));
+          batch.positions.push(wx,wy,wz);
           batch.normals.push(
             normals.getY(i),
             -normals.getX(i),
@@ -620,8 +651,8 @@ void main(){gl_FragColor=texture2D(water,vUv)*tint;}
       }
       batch.tiles++;
     };
-    for (const [x, y, , , base, path] of this.transitions)
-      add(x, y, base, path, this.borders[y * this.columns + x] - 1);
+    for (const [x, y, width, height, base, path] of this.transitions)
+      add(x, y, base, path, this.borders[y * this.columns + x] - 1,width,height);
     for (let y = 0; y < this.rows; y++)
       for (let x = 0; x < this.columns; x++) {
         const k = y * this.columns + x;

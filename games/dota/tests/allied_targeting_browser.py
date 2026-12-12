@@ -40,7 +40,7 @@ def visible_text():
 
 try:
     report['stage'] = 'loading'
-    candidate = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / '.local/dota/validation/current-feedback/candidate/combat.json'
+    candidate = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / '.local/dota/assets/combat.json'
     combat_bytes = candidate.read_bytes()
     data = json.loads(combat_bytes)
     assert 'combatFeedback' in data, 'Complete original candidate must contain source-derived combatFeedback before browser verification'

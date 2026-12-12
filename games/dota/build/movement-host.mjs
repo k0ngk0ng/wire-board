@@ -5,6 +5,9 @@ import { DotaMatch, ruleVersion } from "../shared/match.mjs";
 import {sessionOptions}from "../shared/session-options.mjs";
 import { decodeOperation, encodeOperation } from "../shared/movement.mjs";
 
+const tickMicroseconds=50000;
+const nowMicroseconds=()=>Math.round(performance.now()*1000);
+
 export async function movementHost(
   server,
   directory,
@@ -87,6 +90,7 @@ export async function movementHost(
     seat.joined=true;
     if (previous && previous !== peer) previous.close(1000, "reconnected");
     if(paused&&!waiting(room)){
+      room.processedAt=nowMicroseconds();
       const start=encodeOperation({type:"clock",actor:255,frame:room.match.frame,sequence:parseInt(room.match.checksum(),16)});
       for(const other of room.peers)if(other!==peer&&other.readyState===1)other.send(start);
     }
@@ -148,6 +152,7 @@ export async function movementHost(
     }
     const room = rooms.get(name);
     if(url.searchParams.get("lobby")==="1"){chooseFaction(room,peer);return;}
+    if(!room.peers.size)room.processedAt=nowMicroseconds();
     room.peers.add(peer);
     room.idle = 0;
     const supplied = url.searchParams.get("token");
@@ -202,8 +207,10 @@ export async function movementHost(
           ),
         );
         if (op.actor !== actor) throw Error("不能控制其他席位");
+        if(match.phase==="ended"&&op.type!=="restart")throw Error("对局已经结束");
         op.frame = match.frame + 2;
         if (!match.apply(op)) throw Error("操作序号或参数无效");
+        if(match.phase==="ended")room.processedAt=nowMicroseconds();
         publish(room, encodeOperation(op));
       } catch (error) {
         peer.send(
@@ -217,6 +224,7 @@ export async function movementHost(
     });
   });
   const interval = setInterval(() => {
+    const now=nowMicroseconds();
     for (const [name, room] of rooms) {
       for(const seat of room.seats)if(seat.reserved&&seat.reserved<=Date.now()){
         seat.reserved=0;
@@ -228,9 +236,16 @@ export async function movementHost(
         continue;
       }
       if(waiting(room))continue;
-      for (let i = 0; i < stepsPerPulse; i++) {
+      if(room.match.phase==="ended"&&!room.match.pending.some(op=>op.type==="restart"))continue;
+      const count=stepsPerPulse===1
+        ? Math.max(0,Math.min(4,Math.floor((now-room.processedAt)/tickMicroseconds)))
+        : stepsPerPulse;
+      if(stepsPerPulse===1)room.processedAt+=count*tickMicroseconds;
+      for (let i = 0; i < count; i++) {
+        const ended=room.match.phase==="ended";
         room.match.advance();
-        if (room.match.frame % 20 === 0)
+        const settled=room.match.phase==="ended";
+        if (ended!==settled || !settled&&room.match.frame%20===0)
           publish(
             room,
             encodeOperation({
@@ -240,6 +255,7 @@ export async function movementHost(
               sequence: parseInt(room.match.checksum(), 16),
             }),
           );
+        if(!ended&&settled)break;
       }
     }
   }, 50);

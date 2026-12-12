@@ -47,9 +47,10 @@ try:
     pilot.stdin.write('start\n')
     pilot.stdin.flush()
     while time.monotonic()-started<(5500 if live else 310):
-        sample=ev('(()=>{const s=window.dota.inspect();return {phase:s.match.phase,round:s.match.round,winner:s.match.winner,wave:s.match.wave,hero:s.match.hero,frame:s.network.frame,checkpoints:s.network.checkpoints,errors:s.errors,late:s.lateAssetRequests,draw:s.performance.drawCalls,objects:s.match.entities}})()')
+        sample=ev('(()=>{const s=window.dota.inspect();return {phase:s.match.phase,round:s.match.round,winner:s.match.winner,wave:s.match.wave,hero:s.match.hero,frame:s.network.frame,checkpoints:s.network.checkpoints,recoveries:s.network.recoveries??[],confirmedFrame:s.network.confirmedFrame,maxPayload:s.network.maxPayloadBytes,errors:s.errors,late:s.lateAssetRequests,draw:s.performance.drawCalls,objects:s.match.entities}})()')
         report['samples'].append(sample)
-        assert not sample['errors'] and sample['late']==0,sample
+        assert not sample['errors'] and sample['late']==0 and sample['maxPayload']<=20,sample
+        assert not any(row['reason'] in ('hash-mismatch','conflicting-hash','replay-input','invalid-operation') for row in sample['recoveries']),sample
         if sample['phase']=='ended':
             break
         if pilot.poll() is not None and pilot.returncode:
@@ -63,11 +64,17 @@ try:
     assert 300<=wire['pickFrame']<wire['firstWave']==1200
     assert wire['settledAt']==wire['buildings'][-1]['frame']
     assert wire['waves']==1+(wire['settledAt']-wire['firstWave'])//600
+    browser('wait','--fn','window.dota.inspect().network.confirmedFrame==='+str(wire['settledAt']),'--timeout',5000)
     assert ev('!document.querySelector(".dota-result").hidden')
     browser('screenshot',out/(prefix+'victory.png'))
+    report['settlement']=ev('(()=>{const s=window.dota.inspect();return {frame:s.network.frame,confirmed:s.network.confirmedFrame,winner:s.match.winner}})()')
+    assert report['settlement']=={'frame':wire['settledAt'],'confirmed':wire['settledAt'],'winner':wire['winner']}
     browser('click','[data-command="restart"]')
     browser('wait','--fn','window.dota.inspect().match.phase === "picking" && window.dota.inspect().match.round === 2')
     assert ev('window.dota.inspect().network.actor')==0
+    report['restartWaveAt']=ev('window.dota.inspect().match.waveAt')
+    assert report['restartWaveAt']==wire['settledAt']+2+1200
+    report.update(checkpoints=sample['checkpoints'],recoveries=sample['recoveries'],maxPayload=sample['maxPayload'])
     report.update(passed=True,wallSeconds=round(time.monotonic()-started,2),restart=True,naturalGameSeconds=wire['gameSeconds'])
 finally:
     (out/(prefix+'soak.json')).write_text(json.dumps(report,indent=2)+'\n')

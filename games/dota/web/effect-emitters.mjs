@@ -421,16 +421,22 @@ export class EffectEmitters {
     return state.records.length;
   }
 
-  release(instance) {
+  release(instance, options) {
     const state = this.active.get(instance);
     if (!state) return false;
+    state.active = false;
+    this.active.delete(instance);
+    if (options?.discard) {
+      this.states.delete(state);
+      this.particles = this.particles.filter(particle => particle.record.state !== state);
+      for (const record of state.records) record.points.length = 0;
+      return true;
+    }
     instance.updateMatrixWorld(true);
     for (const record of state.records) {
       record.current.copy(record.bone.matrixWorld);
       record.matrix.copy(record.current);
     }
-    state.active = false;
-    this.active.delete(instance);
     return true;
   }
 
@@ -644,7 +650,8 @@ export class EffectEmitters {
       state.elapsed = now;
       state.instance.updateMatrixWorld(true);
       for (const record of state.records) {
-        record.previous.copy(record.current);
+        const firstBurst = fresh && !state.instance.nativeEmitterHistory?.length && record.kind === "particle" && record.node.squirt;
+        record.previous.copy(firstBurst ? record.bone.matrixWorld : record.current);
         record.current.copy(record.bone.matrixWorld);
         decomposeEmitter(
           record.previous,

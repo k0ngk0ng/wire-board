@@ -2,7 +2,7 @@
 
 当前试玩已注册经典 DotA 6.83d 的 112 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。特殊技能联动与完整装备效果仍在验证，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
-局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-49` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-49/`。较早版本正常时钟整局的记录保存在 `.local/dota/validation/roster-112-44/live-soak.json`。
+局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-50` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-50/`。较早版本正常时钟整局的记录保存在 `.local/dota/validation/roster-112-44/live-soak.json`。
 
 ## 试玩
 
@@ -31,9 +31,11 @@
 
 肉山出生和重生后主动寻找 150 范围内的目标。请进巢穴附近攻击，站在原图限定的攻击区外会停止普通攻击。肉山追到 600 的守卫距离附近会掉头回巢，地图另有独立的越界检查。
 
+肉山每 15 秒可抵挡一次符合条件的指向法术。普攻重击的标称概率为 15%，额外伤害为 50，眩晕 1.65 秒。重踏范围为 350，造成 70 至 350 点基础伤害，降低移动和攻击速度。普通英雄持续 2 秒，普通小兵持续 4 秒。首波出兵后每 5 分钟提升一次生命、攻击和护甲，重踏的等级按地图时间计算。
+
 ## 资源包与部署
 
-这版独立试玩在选边前只读取入口、脚本、样式和加载图。入场冷启动实测下载 89 个资源包，共 152,137,722 字节。与 48 版试玩相比，89 个包全部沿用原地址。脚本、样式、入口 HTML、加载图和清单单独计量。刷新时复用 IndexedDB 中已校验的资源。
+这版独立试玩在选边前只读取入口、脚本、样式和加载图。入场冷启动实测下载 90 个资源包，共 152,146,070 字节。与 49 版试玩相比，88 个包沿用原地址，新规则数据和新增贴图占两个包，共 1,650,704 字节。脚本、样式、入口 HTML、加载图和清单单独计量。刷新时复用 IndexedDB 中已校验的资源。
 
 生产构建的 `app/` 只含入口和资源清单，`rules/` 保存服务器裁定用的通行数据与规则数据，`cdn/` 保存带哈希的 JS、CSS、加载图和 gzip 包。CDN 对 `.pack.gz` 按 `application/octet-stream` 原样返回，支持跨源 GET。文件名包含实际压缩正文的摘要，由客户端校验和解压。设置 `DOTA_CDN_BASE_URL` 为实际静态资源前缀后，可从仓库根目录执行以下命令。
 
@@ -72,6 +74,12 @@ node games/dota/tests/opening_ai_e2e.mjs
 python3 -B games/dota/tests/first_wave_browser.py
 python3 -B games/dota/tests/roshan_leash_source_e2e.py
 node games/dota/tests/roshan_leash_match_e2e.mjs
+python3 -B games/dota/tests/roshan_combat_source_e2e.py
+node games/dota/tests/roshan_combat_match_e2e.mjs
+python3 -B games/dota/tests/roshan_visual_browser.py
+node games/dota/tests/stream_cadence_e2e.mjs
+node games/dota/tests/structure_sight_e2e.mjs
+node games/dota/tests/body_motion_scale_e2e.mjs
 python3 -B games/dota/tests/minimap_browser.py
 python3 -B games/dota/tests/edge_pan_browser.py
 python3 -B games/dota/tests/cooldown_finish_browser.py

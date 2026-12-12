@@ -2,6 +2,11 @@ import { inflateSync, strFromU8 } from "fflate";
 import { DotaMatch } from "../shared/match.mjs";
 import { encodeOperation, decodeOperation } from "../shared/movement.mjs";
 
+const clockFrames = 20;
+const maxLead = clockFrames + 4;
+const maxReplay = 120;
+const historyStep = 10;
+
 export class OperationStream {
   constructor(grid, data, onChange, identity) {
     this.grid = grid;
@@ -13,10 +18,12 @@ export class OperationStream {
     this.messages = [];
     this.history = new Map();
     this.hashes = new Map();
+    this.confirmations = new Map();
     this.operations = [];
     this.unconfirmed = [];
     this.checkpoints = 0;
     this.recovering = false;
+    this.recoveries = [];
     this.retry = 0;
     this.room = new URL(location.href).searchParams.get("room") ?? "";
     this.solo =
@@ -92,20 +99,23 @@ export class OperationStream {
       this.installCheckpoint(packet);
       return;
     }
+    if (this.recovering) return;
     const op = decodeOperation(bytes);
     this.messages.push({ type: op.type, bytes: bytes.byteLength });
     if (this.messages.length > 100) this.messages.shift();
     if (op.type === "clock") {
-      this.waiting=false;
-      this.anchor = { frame: op.frame, time: performance.now() };
-      const local = this.hashes.get(op.frame);
-      if (local !== undefined && local !== op.sequence) this.recover();
-      else {
-        this.verifyFrame = op.frame;
-        this.verifyHash = op.sequence;
-      }
+      this.confirm(op.frame,op.sequence);
       return;
     }
+    if (op.frame > this.state.frame + maxReplay) {
+      if (this.anchor.frame - this.state.frame > maxReplay || op.frame > this.anchor.frame + maxReplay) {
+        this.recover("operation-gap");
+        return;
+      }
+      while (this.state.frame < this.anchor.frame && !this.recovering) this.step();
+      if (this.recovering) return;
+    }
+    if(op.type==="restart"&&this.state.phase==="ended")this.anchor.time=performance.now();
     this.operations.push(op);
     if (op.actor === this.actor)
       this.unconfirmed = this.unconfirmed.filter(
@@ -113,29 +123,74 @@ export class OperationStream {
       );
     if (op.frame > this.state.frame) {
       if (!this.state.apply(op)) {
-        this.recover();
+        this.recover("invalid-operation");
         return;
       }
     } else {
       const base = [...this.history.keys()].filter((f) => f < op.frame).at(-1);
       if (base === undefined) {
-        this.recover();
+        this.recover("missing-history");
         return;
       }
       const end = this.state.frame;
       this.state.restore(this.history.get(base));
       for (const f of this.history.keys()) if (f > base) this.history.delete(f);
+      for (const f of this.hashes.keys()) if (f > base) this.hashes.delete(f);
       for (const item of this.operations)
         if (
           item.sequence > this.state.sequences[item.actor] &&
           !this.state.apply(item)
         ) {
-          this.recover();
+          this.recover("replay-input");
           return;
         }
-      while (this.state.frame < end) this.step();
+      while (this.state.frame < end && !this.recovering) this.step();
     }
     this.predict();
+  }
+
+  confirm(frame, hash) {
+    const previous = this.anchor;
+    if (frame < previous.frame) return;
+    if (frame - this.state.frame > maxReplay) {
+      this.recover("clock-gap",frame);
+      return;
+    }
+    if (frame > previous.frame || this.waiting) {
+      const now = performance.now();
+      const expected = previous.time + (frame - previous.frame) * this.tickMs;
+      const driftUs = Math.round((now - expected) * 1000);
+      const steady = !this.waiting && Math.abs(driftUs) <= Math.round(this.tickMs * 1000);
+      this.anchor = {frame,time:steady ? expected + driftUs / 8000 : now};
+    }
+    this.waiting = false;
+    if (frame > this.state.frame) {
+      const prior = this.confirmations.get(frame);
+      if (prior !== undefined && prior !== hash) this.recover("conflicting-hash",frame);
+      else this.confirmations.set(frame,hash);
+      return;
+    }
+    const local = this.digestAt(frame);
+    if (local !== hash) this.recover(local===undefined?"missing-history":"hash-mismatch",frame);
+  }
+
+  digestAt(frame) {
+    if (this.hashes.has(frame)) return this.hashes.get(frame);
+    let match = this.state;
+    if (frame !== match.frame) {
+      const base = [...this.history.keys()].filter(f=>f<=frame).at(-1);
+      if (base === undefined) return;
+      match = new DotaMatch(this.grid,this.data,this.state.mode);
+      match.restore(this.history.get(base));
+      for (const op of this.operations) {
+        if (op.frame>frame || op.sequence<=match.sequences[op.actor]) continue;
+        if (!match.apply(op)) return;
+      }
+      match.advance(frame-base);
+    }
+    const hash = parseInt(match.checksum(),16);
+    this.hashes.set(frame,hash);
+    return hash;
   }
 
   installCheckpoint(packet) {
@@ -150,8 +205,7 @@ export class OperationStream {
     this.anchor = { frame: this.state.frame, time: performance.now() };
     this.history.clear();
     this.hashes.clear();
-    this.verifyFrame = undefined;
-    this.verifyHash = undefined;
+    this.confirmations.clear();
     this.history.set(this.state.frame, this.state.checkpoint());
     this.operations = [];
     this.unconfirmed = [];
@@ -207,7 +261,7 @@ export class OperationStream {
       return;
     }
     const prediction = new DotaMatch(this.grid, this.data, this.state.mode);
-    prediction.restore(this.state.checkpoint());
+    prediction.restoreOwned(this.state.checkpoint());
     for (const op of prediction.pending)
       if (op.actor === this.actor) op.frame = prediction.frame + 1;
     for (const op of this.unconfirmed)
@@ -220,8 +274,10 @@ export class OperationStream {
     this.prediction = prediction;
   }
 
-  recover() {
+  recover(reason="resync",frame=this.anchor?.frame) {
     if (this.recovering || this.socket.readyState !== WebSocket.OPEN) return;
+    this.recoveries.push({reason,frame,local:this.state?.frame});
+    if (this.recoveries.length>16) this.recoveries.shift();
     this.recovering = true;
     this.socket.send("checkpoint");
   }
@@ -229,33 +285,33 @@ export class OperationStream {
   step() {
     this.state.advance();
     const frame = this.state.frame;
-    if (frame % 10 === 0) {
+    if (frame % historyStep === 0) {
       this.history.set(frame, this.state.checkpoint());
       for (const key of this.history.keys())
-        if (key < frame - 120) this.history.delete(key);
-      this.operations = this.operations.filter((op) => op.frame > frame - 120);
+        if (key < frame - maxReplay) this.history.delete(key);
+      this.operations = this.operations.filter((op) => op.frame > frame - maxReplay);
+      for (const key of this.hashes.keys())
+        if (key < frame - maxReplay) this.hashes.delete(key);
     }
-    if (frame % 20 === 0) {
-      const hash = parseInt(this.state.checksum(), 16);
-      this.hashes.set(frame, hash);
-      this.hashes.delete(frame - 140);
-      if (frame === this.verifyFrame && hash !== this.verifyHash)
-        this.recover();
+    if (this.confirmations.has(frame)) {
+      const expected = this.confirmations.get(frame);
+      this.confirmations.delete(frame);
+      if (this.digestAt(frame)!==expected) this.recover("hash-mismatch",frame);
+    } else if (frame % clockFrames === 0 && frame > this.anchor.frame) {
+      this.digestAt(frame);
     }
   }
 
   update(time) {
     if (!this.state || this.recovering) return;
     if(this.waiting){this.onChange(this.state,this.state);return;}
-    const target =
-      this.anchor.frame +
-      Math.floor((time - this.anchor.time) / this.tickMs) +
-      1;
-    if (target - this.state.frame > 120) {
-      this.recover();
-      return;
+    const lead = Math.min(maxLead,Math.max(0,Math.floor((time-this.anchor.time)/this.tickMs)+1));
+    const target = this.anchor.frame + lead;
+    while (this.state.frame < target && !this.recovering) {
+      if(this.state.phase==="ended"&&this.state.frame>=this.anchor.frame&&!this.state.pending.some(op=>op.type==="restart"))break;
+      this.step();
     }
-    while (this.state.frame < target) this.step();
+    if (this.recovering) return;
     if (this.prediction) {
       if (
         !this.unconfirmed.length &&
@@ -278,6 +334,7 @@ export class OperationStream {
       position: unit ? [unit.x / 256, unit.y / 256] : null,
       checksum: this.state?.checksum(),
       checkpoints: this.checkpoints,
+      recoveries: [...this.recoveries],
       pending: this.unconfirmed.length,
       maxPayloadBytes: Math.max(0, ...this.messages.map((m) => m.bytes)),
       messages: [...this.messages],

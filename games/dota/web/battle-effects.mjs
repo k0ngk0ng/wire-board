@@ -120,10 +120,10 @@ export class BattleEffects {
     }
   }
 
-  unbindModel(mesh){for(const instance of nativeModelTree(mesh))this.emitters.release(instance);}
+  unbindModel(mesh,options){for(const instance of nativeModelTree(mesh))this.emitters.release(instance,options);}
 
-  release(mesh) {
-    this.unbindModel(mesh);
+  release(mesh,options) {
+    this.unbindModel(mesh,options);
     mesh.effectOneShot = false;
     this.put(mesh);
   }
@@ -421,12 +421,22 @@ export class BattleEffects {
       active.add(definition.key);
     }
     for(const [key,item]of this.attachments)if(!active.has(key)){
-      if(item.deathOnRemove&&item.mesh.source.model.sequences.some(sequence=>death.test(sequence.name))){
+      if(definitions.some(value=>value.key===key)){
+        this.release(item.mesh,{discard:true});
+      }else if(item.deathOnRemove&&item.mesh.source.model.sequences.some(sequence=>death.test(sequence.name))){
         item.mesh.sequence(death);item.mesh.elapsed=0;item.mesh.effectOneShot=true;
         const interval=item.mesh.source.model.sequences[item.mesh.sequenceIndex].interval;
         this.bursts.push({...item,until:performance.now()+Math.max(34,interval[1]-interval[0]),soundToken:item.soundToken+":death"});
       }else this.release(item.mesh);
       this.attachments.delete(key);
+    }
+    for(let i=(this.bursts?.length??0)-1;i>=0;i--){
+      const item=this.bursts[i];
+      if(!item.deathOnRemove||item.kind!=="attachment")continue;
+      const target=match.units.get(item.target),point=item.mesh.position;
+      if(target?match.visibleTo(team,target):match.vision.stateAt(team,Math.round(point.x*fixed),Math.round(point.y*fixed))===2)continue;
+      this.release(item.mesh,{discard:true});
+      this.bursts.splice(i,1);
     }
     for(const [key,item]of this.skillEffects)if(item.untilFrame<=match.frame||!match.units.has(item.target)||!match.visibleTo(team,match.units.get(item.target))){this.release(item.mesh);this.skillEffects.delete(key);}
   }

@@ -6,6 +6,7 @@ import {ItemRules}from "./items.mjs";
 import {itemEvent,itemVisuals,itemStats,itemDamage,itemDeathTerms,updateItemStates,attackLifesteal}from "./item-events.mjs";
 import {NeutralCamps}from "./neutral-camps.mjs";
 import {allowRoshanStep,attackRoshan,provokeRoshan,roshanAcquisition,roshanReturn,updateRoshanGuard}from "./roshan-leash.mjs";
+import {roshanCombat}from "./roshan-combat.mjs";
 import {DotaVision}from "./vision.mjs";
 import {highGroundMissChance}from "./attack-rules.mjs";
 import {captureAttackProjectile}from "./attack-projectiles.mjs";
@@ -66,7 +67,7 @@ import {ownedAbilityTypes}from "./movement.mjs";
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-49";
+export const ruleVersion = "6.83d-match-50";
 const commands = new Set([
   ...ownedUnitCommands,
   "buyback",
@@ -102,6 +103,22 @@ function playerLayout(values){
   if(!Array.isArray(values)||values.length<2||values.length>10||values.some(value=>!bounded(value,0,1))||![0,1].every(team=>{const count=values.filter(value=>value===team).length;return count>=1&&count<=5;}))throw Error("DotA seat layout requires two factions and at most five seats in each team");
   return [...values];
 }
+
+function checksumAsciiLiteral(text) {
+  const low = new Uint32Array(256);
+  for (let i = 0; i < low.length; i++) low[i] = i;
+  let factor = 1;
+  for (let i = -1; i < text.length; i++) {
+    const code = i < 0 ? text.length : text.charCodeAt(i);
+    factor = Math.imul(factor, 16777619);
+    for (let j = 0; j < low.length; j++)
+      low[j] = Math.imul(low[j] ^ code, 16777619);
+  }
+  return hash => (Math.imul(hash & -256, factor) + low[hash & 255]) | 0;
+}
+
+const checksumUndefined = checksumAsciiLiteral("undefined");
+const checksumNull = checksumAsciiLiteral("null");
 
 export class DotaMatch {
   static open(grid,data,mode="solo",options={}) {
@@ -260,9 +277,12 @@ export class DotaMatch {
 
   itemOrderBusy(owner,unit){return summonItems.ownedOrderBusy(this,owner,unit);}
 
-  itemEvent(name,...args){itemEvent(this,name,...args);}
+  itemEvent(name,...args){
+    if(name==="onSpellBlock")roshanCombat.onSpellBlock(this,...args);
+    itemEvent(this,name,...args);
+  }
 
-  itemVisuals(){return itemVisuals(this);}
+  itemVisuals(){return [...itemVisuals(this),...roshanCombat.visuals(this)];}
 
   castSpell(source,order){return castSpell(this,source,order);}
 
@@ -288,7 +308,7 @@ export class DotaMatch {
 
   stats(unit) {
     if (unit.kind === "hero") return this.unitStats(unit,heroStats(this,unit));
-    const d = this.blueprint(unit);
+    const d = unit.kind==="roshan"?roshanCombat.statsDefinition(this,unit):this.blueprint(unit);
     const skillDamage=skillAttackBonus(unit,this.frame),growth=unit.growthDamage??0,bonus=Math.floor(skillDamage/100),attackPercent=Math.max(0,10000+skillAttackPercentBonus(unit,this.frame));
     const laneSpeed=unit.skillState?.laneSpeed;
     const initialSpeed=laneSpeed?.until>this.frame?laneSpeed.moveBasisPoints:0;
@@ -569,10 +589,7 @@ export class DotaMatch {
       if(e.type==="item-drop")this.drops.push({id:this.nextId++,itemId:e.id,charges:e.charges,x:e.x,y:e.y});
       if(e.type==="aegis-expire")for(const p of this.players)if(p){this.itemRules.expireAegis(p,{nowMs:e.atMs});this.syncInventory(p);}
       if(e.type==="neutral-return")roshanReturn(this,e);
-      if(e.type==="roshan-growth"){
-        const unit=[...this.units.values()].find(u=>u.token===e.token);
-        if(unit){unit.hp+=e.hpAddedHundredths;unit.maxHp+=e.hpAddedHundredths;unit.attackMin=e.attackMin;unit.attackMax=e.attackMax;unit.armorHundredths=e.armorHundredths;}
-      }
+      if(e.type==="roshan-growth"||e.type==="roshan-ability-level")roshanCombat.onEvent(this,e);
     }
   }
 
@@ -1157,6 +1174,7 @@ export class DotaMatch {
       ...(accepted?{attackAbility:accepted}:{}),
     };
     if(unit.kind==="hero")heroKit(unit.key)?.onAttackRoll?.(this,unit,target,hit);
+    if(unit.kind==="roshan")roshanCombat.onAttackRoll(this,unit,target,hit);
     itemEvent(this,"onAttackRoll",unit,target,hit);
     if(unit.kind==="summoned"){
       const owner=this.hero(unit.ownerActor);
@@ -1206,6 +1224,7 @@ export class DotaMatch {
       return;
     }
     if(source.kind==="hero")heroKit(source.key)?.onBeforeAttackDamage?.(this,source,target,hit);
+    if(source.kind==="roshan")roshanCombat.onBeforeAttackDamage(this,source,target,hit);
     if(!hit.secondary)itemEvent(this,"onBeforeAttackDamage",source,target,hit);
     const weapon=Object.hasOwn(hit,"weapon")?hit.weapon:this.blueprint(source);
     const damage=this.damage(source,target,hit.amount,"physical",weaponDamageOptions(weapon,hit.attackType,this.data.attackRules.rangedWeaponTypes));
@@ -1225,7 +1244,10 @@ export class DotaMatch {
     if(isPaused(this,unit))return;
     if(unit.stunUntil>this.frame||this.isSleeping(unit)){unit.action="stand";return;}
     if(unit.skillState?.channel)return;
-    if(unit.kind==="roshan")updateRoshanGuard(this,unit);
+    if(unit.kind==="roshan"){
+      updateRoshanGuard(this,unit);
+      if(roshanCombat.stepUnit(this,unit))return;
+    }
     if(unit.windup?.type==="attack"&&isAttackDisabled(this,unit)){unit.windup=null;unit.action="stand";}
     if (unit.windup) {
       if (this.frame < unit.windup.at) return;
@@ -1397,7 +1419,8 @@ export class DotaMatch {
     for (let i = 0; i < count; i++) {
       this.frame++;
       openingTick(this);
-      if(this.phase==="picking"&&this.frame<this.draft.opening?.waveAt&&!this.pending.length&&!this.players.some(Boolean)){
+      const hasDueInput=this.pending.length>0&&this.pending[0].frame<=this.frame;
+      if(this.phase==="picking"&&this.frame<this.draft.opening?.waveAt&&!hasDueInput&&!this.players.some(Boolean)){
         this.neutralEvents(this.neutrals.advance((this.frame-this.started)*50,[...this.units.values()]));
         continue;
       }
@@ -1453,6 +1476,7 @@ export class DotaMatch {
       for(const unit of this.units.values()){
         if(unit.skillState?.laneSpeed?.until<=this.frame)delete unit.skillState.laneSpeed;
         updateNativeEvasion(this,unit);
+        if(unit.skillState?.roshanCombat)roshanCombat.onTick(this,unit);
         updateItemStates(this,unit);
         if(unit.kind==="summoned"&&unit.hp>0&&unit.inventory)updateItemEffects(this,unit);
       }
@@ -1572,21 +1596,33 @@ export class DotaMatch {
   checksum() {
     let hash = 2166136261;
     const include = (value) => {
-      hash = Math.imul(hash ^ value, 16777619) >>> 0;
+      hash = Math.imul(hash ^ value, 16777619);
     };
     const includeState=(value)=>{
-      if(Array.isArray(value)){
-        include(91);include(value.length);for(const child of value)includeState(child);include(93);
-      }else if(value&&typeof value==="object"){
+      if (value === undefined) {
+        hash = checksumUndefined(hash);
+      } else if (value === null) {
+        hash = checksumNull(hash);
+      } else if (Array.isArray(value)) {
+        include(91);
+        include(value.length);
+        for (let i = 0; i < value.length; i++) {
+          const child = value[i];
+          if (child === undefined) hash = checksumUndefined(hash);
+          else includeState(child);
+        }
+        include(93);
+      } else if (typeof value === "object") {
         include(123);for(const key of Object.keys(value).sort()){includeState(key);includeState(value[key]);}include(125);
       }else{
-        const text=JSON.stringify(value)??"undefined";include(text.length);for(const letter of text)include(letter.charCodeAt(0));
+        const text = JSON.stringify(value) ?? "undefined";
+        include(text.length);
+        for (const letter of text)
+          hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
       }
     };
-    const orderType = (value) =>
-      ["move", "attackMove", "attack", "cast", "groundCast", "hold"].indexOf(
-        value,
-      );
+    const orderTypes = ["move", "attackMove", "attack", "cast", "groundCast", "hold"];
+    const orderType = value => orderTypes.indexOf(value);
     includeState(this.playerTeams);
     includeState(this.options);includeState(this.draft);include(this.roomSeed);includeState(this.recentHeroDamage);
     includeState(this.destructibles.checkpoint());
@@ -1604,7 +1640,7 @@ export class DotaMatch {
     ])
       include(value);
     for (const unit of this.units.values()) {
-      for (const value of [
+      const numbers = [
         unit.id,
         unit.x,
         unit.y,
@@ -1650,8 +1686,9 @@ export class DotaMatch {
         ...(unit.skills ?? []),
         ...(unit.cooldowns ?? []),
         ...(unit.bag ?? []),
-      ])
-        include(value ?? 0);
+      ];
+      for (let i = 0; i < numbers.length; i++)
+        hash = Math.imul(hash ^ (numbers[i] ?? 0), 16777619);
       for(const letter of unit.stunBuff??"")include(letter.charCodeAt(0));
       includeState([unit.kind,unit.key,unit.team,unit.actor,unit.playerColor,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.hidden,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration,unit.diedAt,unit.removeAt,unit.deathSerial]);
       if(unit.kind==="summoned")includeState([unit.definition,unit.ownerActor,unit.ownerHeroId,unit.owner,unit.ability,unit.controllable,unit.expires,unit.bornAt,unit.diedAt,unit.removeAt]);
@@ -1699,7 +1736,9 @@ export class DotaMatch {
     includeState(this.corpses);
     includeState(this.nativeAudio);
     include(vision.updated);
-    for(const records of [...vision.visible,...vision.explored])for(const value of records)include(value);
-    return hash.toString(16).padStart(8, "0");
+    for (const records of [...vision.visible, ...vision.explored])
+      for (let i = 0; i < records.length; i++)
+        hash = Math.imul(hash ^ records[i], 16777619);
+    return (hash >>> 0).toString(16).padStart(8, "0");
   }
 }

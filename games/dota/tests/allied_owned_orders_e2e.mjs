@@ -7,7 +7,7 @@ import {heroes,teams,worldPoint}from "../shared/combat-rules.mjs";
 import {baseUnit}from "../shared/simulation-units.mjs";
 import {encodeOperation,decodeOperation}from "../shared/movement.mjs";
 
-const base=new URL("../../../.local/dota/",import.meta.url),out=new URL("validation/allied-targeting/owned-orders/",base),combat=process.argv[2]?pathToFileURL(process.argv[2]):new URL("validation/current-feedback/candidate/combat.json",base);await mkdir(out,{recursive:true});
+const base=new URL("../../../.local/dota/",import.meta.url),out=new URL("validation/allied-targeting/owned-orders/",base),combat=process.argv[2]?pathToFileURL(process.argv[2]):new URL("assets/combat.json",base);await mkdir(out,{recursive:true});
 const report={passed:false,scope:"Real owned unit explicit friendly execution, settled owner bounty, original army callback exclusion, release revalidation and wire checkpoints",cases:[],operations:[],replayFrames:0,maxOperationBytes:0,nativeRuntimeObserved:false};
 try{
  const raw=await readFile(combat),data=JSON.parse(raw),manifest=JSON.parse(await readFile(new URL("assets/manifest.json",base))),grid=new Uint8Array(await readFile(new URL("assets/"+manifest.assets["dota-pathing.bin"].file,base)));assert(data.combatFeedback);report.dataSha256=createHash("sha256").update(raw).digest("hex");

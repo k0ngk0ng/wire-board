@@ -329,6 +329,50 @@ class EconomyData:
             unit['nativeAbilities'] = {ability: self.combat.tables['AbilityData'][ability] for ability in unit['abilities']}
         return {'firstSpawnMs': 30000, 'periodMs': 60000, 'avoidConsecutiveGroup': True, 'camps': camps, 'groups': groups, 'units': units, 'blocking': {'ignoreDead': True, 'ignoreRemoved': True, 'ignoreUnitIds': sorted(ignore_units), 'ignoreAbilityIds': ignore_abilities, 'rectangleBoundary': 'inclusive', 'sourceFunctions': ['P2O', 'POO', 'IC1', 'RYI', 'RWI', 'RXI', 'N1I']}, 'sourceFunctions': ['IU2', 'IQ2', 'P3O', 'R1O'], 'nativePlacement': 'CreateUnit followed by SetUnitPosition at the same center; collision spreading requires runtime comparison'}
 
+    def roshan_combat(self, native, unit):
+        from jakiro_data import original_buff, original_effect
+        from troll_warlord_data import bash_data
+
+        combat = self.combat
+        combat.ability_func.setdefault('BPSE', string_sections(combat.read(r'Units\CommonAbilityFunc.txt'))['BPSE'])
+        bash = {'id': 'A14B', 'nativeFields': native['A14B'], 'levels': [{'rank': 1}]}
+        bash_data(combat, bash)
+        shield = native['ANss']
+        shield_art = string_sections(combat.read(r'Units\ItemAbilityFunc.txt'))['ANss']
+        slam = native['ACtc']
+        art = combat.ability_func['ACtc']
+        weapons = combat.tables['UnitWeapons'][unit['id']]
+        animation = ' '.join(art['Animnames'].split(','))
+        clip = original_effect(combat, unit['model'])['nativeSequences'][animation]
+        levels = []
+        for rank in range(1, int(slam['levels']) + 1):
+            n = str(rank)
+            if slam['targs' + n] != slam['targs1'] or slam['BuffID' + n] != slam['BuffID1'] or integer(slam.get('Cost' + n, 0)):
+                raise ValueError('Unexpected Roshan Slam targets, slow or mana cost')
+            levels.append({'rank': rank, 'damageHundredths': integer(slam['DataA' + n], 100), 'aoe': integer(slam['Area' + n]),
+                           'cooldownMs': integer(slam['Cool' + n], 1000), 'heroDurationMs': integer(slam['HeroDur' + n], 1000),
+                           'unitDurationMs': integer(slam['Dur' + n], 1000), 'moveBasisPoints': integer(slam['DataC' + n], 10000),
+                           'attackBasisPoints': integer(slam['DataD' + n], 10000)})
+
+        def caster(fields):
+            effect = original_effect(combat, fields['Casterart'], fields['Casterattach'])
+            effect['nativeSequences'] = {effect['sequence']: effect['nativeSequences'][effect['sequence']]}
+            return effect
+
+        if '1112437619' not in combat.function('NNI') or shield['BuffID1'] != rawcode(1112437619):
+            raise ValueError('Unexpected Roshan spell shield indicator')
+        return {
+            'bash': bash,
+            'shield': {'id': shield['alias'], 'buff': shield['BuffID1'], 'cooldownMs': integer(shield['Cool1'], 1000), 'effect': caster(shield_art)},
+            'aura': {'id': native['A142']['alias'], 'buff': native['A142']['BuffID1']},
+            'slam': {'id': slam['alias'], 'order': art['Order'], 'levels': levels, 'targetTypes': slam['targs1'].split(','),
+                     'castPointMs': integer(weapons['castpt'], 1000), 'castBackswingMs': integer(weapons['castbsw'], 1000),
+                     'animation': animation, 'animationMs': clip['durationMs'], 'effect': caster(art), 'buff': original_buff(combat, slam['BuffID1']),
+                     'ai': {'normalCount': 3, 'lowLifeCount': 2, 'lowLifeExclusive': 400, 'nativeRuntimeObserved': False},
+                     'packet': {'attackType': 'ATTACK_TYPE_NORMAL', 'damageType': 'DAMAGE_TYPE_SONIC', 'nativeDamageFlags': 64, 'attack': False, 'ranged': False},
+                     'nativeSource': ['Game.dll 1.26.0.6401 CAbilityCreepThunderClap', '0x6f14c400', '0x6f1607b0', '0x6f18f880', '0x6f18aa90']},
+        }
+
     def roshan(self):
         for name in ['NQO', 'B2O', 'B3O', 'B4O', 'B5O', 'B6O', 'B7O', 'B8O', 'B9O', 'BEO', 'BGO', 'X8O', 'NGO', 'NEO', 'NCO']:
             self.combat.function(name)
@@ -341,7 +385,35 @@ class EconomyData:
         if upgrade['effect2'] != 'rhpx' or upgrade['effect3'] != 'ratx':
             raise ValueError('Unexpected native Roshan growth effects')
         pit = self.rects['P4']
-        return {'unit': unit, 'spawn': [(pit[0] + pit[2]) // 2, (pit[1] + pit[3]) // 2], 'pitRect': pit, 'acquireRange': 150, 'leashRegions': [self.rects[name] for name in ['PA', 'QA', 'PB']], 'leashCheckMs': 10000, 'outsideChecksBeforeReturn': 2, 'respawnMinMs': 480000, 'respawnMaxMs': 660000, 'teamGold': 200, 'nativeAbilities': {ident: self.combat.tables['AbilityData'][ident] for ident in ids}, 'growth': {'periodMs': 300000, 'hpPerLevel': integer(upgrade['base2']), 'damagePerLevel': integer(upgrade['base3']), 'maxLevel': int(upgrade['maxlevel']), 'initialUpgradeLevel': 0, 'auraInitialRank': 1, 'auraArmorHundredthsPerRank': 50, 'auraMaxRank': 20, 'slamPeriodMs': 240000, 'slamClock': 'mapElapsedIncludingPregame', 'slamMaxRank': 15, 'nativeUpgrade': upgrade, 'sourceFunctions': ['IU2', 'B8O', 'BEO', 'B4O']}, 'aegis': {'itemId': self.rows[self.aliases['VL0'] - 1]['inventoryId'], 'reviveMs': 5000, 'restoreHpAndMana': True, 'expireAfterDeathMs': 300000, 'expiryScope': 'heldByOneOfTenHeroes', 'expiresAgainOnRespawn': True, 'expiryRegeneration': {'periodMs': 1000, 'ticks': 5, 'maxHpBasisPointsPerTick': 2000, 'maxManaBasisPointsPerTick': 2000, 'damageInterruptAlsoAppliesOneTick': True}, 'sourceFunctions': ['BEO', 'B9O', 'B3O', 'B2O', 'NGO', 'NEO', 'NCO']}, 'cheese': {'itemId': self.rows[self.aliases['ZE0'] - 1]['inventoryId'], 'firstLifetime': 3, 'sourceFunctions': ['BEO']}, 'sourceFunctions': ['NQO', 'B4O', 'B5O', 'B8O', 'BEO', 'BGO'], 'pendingMechanics': ['Native spell shield, bash, slam target filtering and collision need runtime comparison.', 'Ground Aegis is not removed by B9O; late pickup behavior needs runtime comparison.']}
+        abilities = {ident: self.combat.tables['AbilityData'][ident] for ident in ids}
+        combat = self.roshan_combat(abilities, unit)
+        aura = abilities['A142']
+        growth_trigger, update_rank = self.combat.function('IU2'), self.combat.function('B4O')
+        period = integer(re.search(r'TriggerRegisterTimerEvent\(FL0,([\d.]+),true\)', growth_trigger)[1], 1000)
+        slam_period = integer(re.search(r'TimerGetElapsed\(M\)\)/([\d.]+)', update_rank)[1], 1000)
+        growth = {'periodMs': period, 'clock': 'firstWave', 'hpPerLevel': integer(upgrade['base2']), 'damagePerLevel': integer(upgrade['base3']),
+                  'maxLevel': int(upgrade['maxlevel']), 'initialUpgradeLevel': 0, 'auraInitialRank': 1,
+                  'auraArmorHundredthsPerRank': integer(aura['DataA1'], 100), 'auraMaxRank': int(aura['levels']),
+                  'slamPeriodMs': slam_period, 'slamClock': 'mapElapsedIncludingPregame', 'slamMaxRank': len(combat['slam']['levels']),
+                  'nativeUpgrade': upgrade, 'sourceFunctions': ['IU2', 'B8O', 'BEO', 'B4O']}
+        if upgrade['base2'] != upgrade['mod2'] or upgrade['base3'] != upgrade['mod3']:
+            raise ValueError('Roshan upgrade increments changed')
+        for n in range(1, growth['auraMaxRank'] + 1):
+            if aura['targs' + str(n)] != 'self' or aura['BuffID' + str(n)] != combat['aura']['buff']:
+                raise ValueError('Roshan defensive aura changed')
+            if 'DataA' + str(n) in aura and integer(aura['DataA' + str(n)], 100) != growth['auraArmorHundredthsPerRank'] * n:
+                raise ValueError('Roshan defensive armor progression changed')
+        return {'unit': unit, 'spawn': [(pit[0] + pit[2]) // 2, (pit[1] + pit[3]) // 2], 'pitRect': pit, 'acquireRange': 150,
+                'leashRegions': [self.rects[name] for name in ['PA', 'QA', 'PB']], 'leashCheckMs': 10000, 'outsideChecksBeforeReturn': 2,
+                'respawnMinMs': 480000, 'respawnMaxMs': 660000, 'teamGold': 200, 'nativeAbilities': abilities, 'combat': combat, 'growth': growth,
+                'aegis': {'itemId': self.rows[self.aliases['VL0'] - 1]['inventoryId'], 'reviveMs': 5000, 'restoreHpAndMana': True,
+                          'expireAfterDeathMs': 300000, 'expiryScope': 'heldByOneOfTenHeroes', 'expiresAgainOnRespawn': True,
+                          'expiryRegeneration': {'periodMs': 1000, 'ticks': 5, 'maxHpBasisPointsPerTick': 2000, 'maxManaBasisPointsPerTick': 2000,
+                                                 'damageInterruptAlsoAppliesOneTick': True}, 'sourceFunctions': ['BEO', 'B9O', 'B3O', 'B2O', 'NGO', 'NEO', 'NCO']},
+                'cheese': {'itemId': self.rows[self.aliases['ZE0'] - 1]['inventoryId'], 'firstLifetime': 3, 'sourceFunctions': ['BEO']},
+                'sourceFunctions': ['NQO', 'B4O', 'B5O', 'B8O', 'BEO', 'BGO', 'NNI'],
+                'pendingMechanics': ['Native AI callback selection, spatial filters, shield timing and Bash seed require runtime comparison.',
+                                     'Ground Aegis is not removed by B9O; late pickup behavior needs runtime comparison.']}
 
     def build(self):
         registration = self.registration()

@@ -77,7 +77,7 @@ export class PlatformStream extends OperationStream {
       if (type === "rejected") {
         this.unconfirmed = [];
         this.prediction = null;
-        this.recover();
+        this.recover("rejected-input");
         this.onRejected?.(value);
       }
     });
@@ -114,7 +114,7 @@ export class PlatformStream extends OperationStream {
       return;
     }
     if (view.epoch !== this.epoch) {
-      this.recover();
+      this.recover("epoch-change");
       return;
     }
     const current = this.revision ?? 0;
@@ -126,7 +126,7 @@ export class PlatformStream extends OperationStream {
       this.state.sequences,
     );
     if (!Number.isSafeInteger(revision) || !missing) {
-      this.recover();
+      this.recover("revision-gap",view.frame);
       return;
     }
     for (const op of missing) {

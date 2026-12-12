@@ -1,4 +1,5 @@
 import { fixed } from "./navigation.mjs";
+import { roshanCombat } from "./roshan-combat.mjs";
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const validTime = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -43,6 +44,7 @@ export class NeutralCamps {
     if(!validTime(delayMs)||this.state.nowMs!==-1)throw Error("Invalid camp start time");
     this.state.campOriginMs=delayMs;
     this.state.nextCampMs=delayMs+this.camps.firstSpawnMs;
+    this.state.nextGrowthMs=delayMs+this.data.roshan.growth.periodMs;
   }
 
   random(minimum, maximum) {
@@ -90,7 +92,8 @@ export class NeutralCamps {
   roshanStats(atMs) {
     const definition = this.data.roshan;
     const growth = definition.growth;
-    const level = Math.min(growth.maxLevel, Math.floor(atMs / growth.periodMs));
+    const elapsed = Math.max(0, atMs - (this.state.campOriginMs ?? 0));
+    const level = Math.min(growth.maxLevel, Math.floor(elapsed / growth.periodMs));
     const rank = Math.min(growth.auraMaxRank, level + growth.auraInitialRank);
     return {
       growthLevel: level,
@@ -115,7 +118,7 @@ export class NeutralCamps {
     state.nextCheckMs = atMs + this.data.roshan.leashCheckMs;
     state.leashFlag = true;
     const unit = this.unit(this.data.roshan.unit.id, this.data.roshan.spawn, "roshan", "roshan", atMs);
-    Object.assign(unit, this.roshanStats(atMs));
+    Object.assign(unit, this.roshanStats(atMs), { slamRank: 1 });
     unit.hp = unit.maxHp;
     unit.drops = [];
     if (state.lifetime >= this.data.roshan.cheese.firstLifetime) {
@@ -123,6 +126,7 @@ export class NeutralCamps {
     }
     unit.drops.push({ id: this.data.roshan.aegis.itemId, charges: 1 });
     Object.assign(this.state.units[this.state.units.length - 1], copy(unit));
+    roshanCombat.spawn(this.data.roshan, unit);
     state.token = unit.token;
     return { type: "neutral-spawn", kind: "roshan", campId: "roshan", groupId: null, atMs, units: [unit] };
   }
@@ -165,7 +169,7 @@ export class NeutralCamps {
     const record = this.state.units.find((unit) => unit.token === state.token);
     const current = entities.find((unit) => unit.id === record.id && record.id !== null) ?? record;
     const stats = this.roshanStats(atMs);
-    const events = [{ type: "roshan-ability-level", token: state.token, slamRank: stats.slamRank, atMs }];
+    const events = [{ type: "roshan-ability-level", token: state.token, id: record.id, slamRank: stats.slamRank, atMs }];
     if (!this.data.roshan.leashRegions.some((rect) => inside(current, rect))) {
       if (state.leashFlag) state.leashFlag = false;
       else {
@@ -204,7 +208,13 @@ export class NeutralCamps {
       }
       if (next === this.state.nextGrowthMs) {
         if (roshan.alive) {
-          events.push({ type: "roshan-growth", token: roshan.token, ...this.roshanStats(next), hpAddedHundredths: this.data.roshan.growth.hpPerLevel * 100, atMs: next });
+          const record = this.state.units.find(unit => unit.token === roshan.token);
+          const stats = this.roshanStats(next);
+          if (record.growthLevel < stats.growthLevel) {
+            const added = stats.maxHp - record.maxHp;
+            events.push({ type: "roshan-growth", token: roshan.token, id: record.id, ...stats, hpAddedHundredths: added, atMs: next });
+            Object.assign(record, stats, { hp: record.hp + added });
+          }
         }
         this.state.nextGrowthMs += this.data.roshan.growth.periodMs;
       }

@@ -10,6 +10,8 @@ export function initialize(data,pathing) {
   proposalSnapshot=undefined;
   DotaMovement.nativeRoute=globalThis.dotaFindRoute;
   DotaVision.nativeReveal=globalThis.dotaReveal;
+  DotaVision.nativeRanges=globalThis.dotaVisionRanges;
+  DotaVision.nativeInstall=globalThis.dotaVisionInstall;
   ruleData=JSON.parse(data);grid=new Uint8Array(pathing);
   instance=new DotaMatch(grid,ruleData,"duel");
   return ruleVersion;

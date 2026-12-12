@@ -15,6 +15,9 @@ type sightField struct {
 }
 
 func installSight(vm *goja.Runtime) error {
+	if err := installSightCodec(vm); err != nil {
+		return err
+	}
 	return vm.Set("dotaReveal", func(call goja.FunctionCall) goja.Value {
 		columns, rows := int(call.Argument(4).ToInteger()), int(call.Argument(5).ToInteger())
 		x := call.Argument(8).ToInteger() - call.Argument(6).ToInteger()*sightScale

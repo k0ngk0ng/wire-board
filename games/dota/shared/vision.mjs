@@ -5,7 +5,21 @@ const octants=[[1,0,0,1],[0,1,1,0],[0,-1,1,0],[-1,0,0,1],[-1,0,0,-1],[0,-1,-1,0]
 const compare=(a,b,c,d)=>a*d-c*b;
 const maps=new WeakMap();
 
+function sameCells(a,b){
+ if(a.length!==b.length)return false;
+ for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+ return true;
+}
+
+function mergeSight(memory,mask){
+ const aligned=((memory.byteOffset|mask.byteOffset|mask.length)&3)===0;
+ const out=aligned?new Uint32Array(memory.buffer,memory.byteOffset,memory.length/4):memory;
+ const bits=aligned?new Uint32Array(mask.buffer,mask.byteOffset,mask.length/4):mask;
+ for(let i=0;i<bits.length;i++)out[i]|=bits[i];
+}
+
 function ranges(values){
+ if(DotaVision.nativeRanges)return DotaVision.nativeRanges(values);
  const result=[];
  let start=0;
  while((start=values.indexOf(1,start))>=0){
@@ -17,6 +31,10 @@ function ranges(values){
 
 function install(values,encoded){
  if(!Array.isArray(encoded)||encoded.length%2)throw Error("视野检查点无效");
+ if(DotaVision.nativeInstall){
+  if(!DotaVision.nativeInstall(values,encoded))throw Error("视野检查点越界");
+  return;
+ }
  values.fill(0);let previous=0;
  for(let i=0;i<encoded.length;i+=2){
   const start=encoded[i],count=encoded[i+1];
@@ -43,6 +61,7 @@ export class DotaVision {
  }
 
  reset(){
+  this.structureCache=null;
   this.visualRevision++;
   this.blockers=this.baseBlockers;
   this.updated=-1;
@@ -113,16 +132,41 @@ export class DotaVision {
   for(const transform of octants)cast(1,1,1,0,1,...transform);
  }
 
+ structureMasks(match){
+  const buildings=[],values=[];
+  for(const source of match.units.values()){
+   if(source.kind!=="structure"||source.team<0||source.team>1||source.hp<=0||source.hidden)continue;
+   const radius=match.sight(source),flying=match.blueprint(source).movementType==="fly";
+   buildings.push(source);
+   values.push(source.team,source.x,source.y,radius,Number(flying));
+  }
+  const prior=this.structureCache;
+  if(prior&&sameCells(prior.values,values)&&sameCells(prior.ground,this.ground)&&sameCells(prior.blockers,this.blockers))return prior.masks;
+  const masks=this.visible.map(field=>new Uint8Array(field.length));
+  for(let i=0;i<buildings.length;i++){
+   const source=buildings[i];
+   this.reveal(masks[source.team],source,values[i*5+3],Boolean(values[i*5+4]));
+  }
+  this.structureCache={values,ground:this.ground.slice(),blockers:this.blockers.slice(),masks};
+  return masks;
+ }
+
  update(match,force=false){
   const revision=Math.floor(match.frame/4);
   if(!force&&this.updated===revision)return;
   this.visualRevision++;
   this.updated=revision;
   this.cached=null;
-  for(const values of this.visible)values.fill(0);
+  const structures=DotaVision.nativeReveal?null:this.structureMasks(match);
+  for(let team=0;team<this.visible.length;team++){
+   if(structures){
+    this.visible[team].set(structures[team]);
+    mergeSight(this.explored[team],structures[team]);
+   }else this.visible[team].fill(0);
+  }
   for(const source of match.units.values()){
    if(source.team<0||source.team>1||source.hp<=0||source.hidden)continue;
-   this.reveal(this.visible[source.team],source,match.sight(source),match.blueprint(source).movementType==="fly",this.explored[source.team]);
+   if(!structures||source.kind!=="structure")this.reveal(this.visible[source.team],source,match.sight(source),match.blueprint(source).movementType==="fly",this.explored[source.team]);
    for(const team of [0,1])if(directSightTo(match,team,source)){
     const index=this.index(source.x,source.y);if(index>=0){this.visible[team][index]=1;this.explored[team][index]=1;}
    }
@@ -160,6 +204,7 @@ export class DotaVision {
 
  restore(state){
   if(state?.schema!==1||!Number.isSafeInteger(state.updated)||state.visible?.length!==2||state.explored?.length!==2)throw Error("视野检查点不匹配");
+  this.structureCache=null;
   this.updated=state.updated;
   this.cached=state;
   for(let i=0;i<2;i++){install(this.visible[i],state.visible[i]);install(this.explored[i],state.explored[i]);}
