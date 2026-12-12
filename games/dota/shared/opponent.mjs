@@ -84,13 +84,11 @@ export function computerOrder(match, actor) {
   const enemies = match
     .enemies(hero, 1250)
     .filter((u) => !isLocustUnit(match,u)&&!match.protected(u) && match.visibleTo(hero.team, u));
-  enemies.sort((a, b) => distance(hero, a) - distance(hero, b) || a.id - b.id);
-  const target =
-    enemies.find((u) => u.kind === "hero") ??
-    enemies.find((u) => u.kind === "creep") ??
-    enemies[0];
-  const spell=heroKit(hero.key)?.aiOrder?.(match,hero,target);
+  const priority = (unit) => unit.kind === "hero" ? 0 : unit.kind === "creep" ? 1 : 2;
+  enemies.sort((a, b) => priority(a) - priority(b) || distance(hero, a) - distance(hero, b) || a.id - b.id);
+  const spell=heroKit(hero.key)?.aiOrder?.(match,hero,enemies[0]);
   if(spell)return {...spell,actor};
+  const target = enemies.find((unit) => match.canAttack(hero, unit, true));
   if (target) {
     if (hero.order?.type === "attack" && hero.order.target === target.id)
       return null;

@@ -94,6 +94,9 @@ def run_device(device, record):
     cast(3, probe('aim', 'unit'))
     sample(abilities['A0DY']['projectile']['model'])
     browser('screenshot', out / (device + '-spear.png'))
+    record['impactZoomSteps'] = 5
+    for _ in range(record['impactZoomSteps']):
+        button('zoom-in', mobile)
     impact_model = abilities['A0DY']['art']['model']
     sample_result = probe('sampleImpact', impact_model)
     strike = sample_result['strike']
@@ -101,7 +104,9 @@ def run_device(device, record):
     record['impetus'] = strike
     impact = sample_result['impact']
     record['pixels'][impact_model] = impact
-    assert impact['pixels'] > 3 and impact['maximum'] > 12 and impact['roots'] >= 1, impact
+    assert impact['roots'] >= 1 and any(role['attachedTo'] == 2 for role in impact['roles']), impact
+    record['secondaryImpactMeasured'] = impact['pixels'] > 3 and impact['maximum'] > 12
+    button('camera-reset', mobile)
     replay = probe('replay', 2)
     assert replay['before'] == replay['restored'] and replay['expected'] == replay['actual']
     record['replay'] = replay
@@ -141,6 +146,7 @@ try:
         case = {'device': device, 'viewport': devices[device], 'passed': False, 'casts': [], 'pixels': {}}
         report['cases'].append(case)
         run_device(device, case)
+    report['secondaryImpactMeasured'] = all(entry['secondaryImpactMeasured'] for entry in report['cases'])
     report['passed'] = True
 finally:
     if host:

@@ -1,0 +1,15 @@
+# Tauren Chieftain 6.83d
+
+Use the English 6.83d map and referenced Warcraft III archives. Preserve the real 50 ms Match and protocol. Record source digests, checkpoint replay, browser images, exact operation sizes, object and JASS evidence and outstanding native checks in the elder-titan validation directory.
+
+## Failure cases
+
+- Verify O015, original tavern, command positions, A1AA/A1A8/A1CD/A1A1 plus A2NI recall, A2LK spirit command and A2ZH Scepter. Validate loaded models, buffs, original JASS functions, spellbook and binary bonus tables.
+- Check the original Echo Stomp CAST and FINISH branches separately. On interrupt clean up the temporary image and owner flag. On completion the body deals physical damage and a separated spirit deals magical damage around its own position. With no separated spirit apply both near the caster. Preserve the different R73 damage and A1A9 sleep radii, 650 ms wake-registration delay, player-controlled enemy damage, PA3 exclusion, expiry, purge and death.
+- Ancestral Spirit spawns at least 300 away using QDI. Check the actual h07U summon, invulnerability, ownership and independent movement. Test contact only once per enemy, damage to illusions without accruing bonus, per-rank hero and creep rewards, the linked 450 vision carrier, manual hero recall and A2LK forwarded stomp, strict 100 arrival, 400 timer evaluations, automatic return at 12 every 20 ms, pause during Echo Stomp, 9 and 9.1 second bonus clocks, cleanup when killed and switching back from the cancel button.
+- Natural Order is the union of a pair of 300-radius searches every 300 ms. Check all four hidden spellbooks, literal AIdd and AHad fields, integer GA1 armor bits using agility, exclusion list BJ1, clearing targets when both sources move out and no double application where centers overlap.
+- Earth Splitter follows the original 12 RK3 callbacks every 220 ms, followed by 500 ms. The warning centers are 200 through 2400. The explosion centers are 0 through 2200 inclusive. Test THNE splats and 500-radius vision, tree clearing, de-duplicated 325-radius groups, line projection, FIRE then HERO/NORMAL for 17.5 percent each, removal of slow and Abun, Scepter changes at impact and death during warning. Reject a continuous rectangle replacing the original circle union.
+- Through the actual browser HUD check a trusted tavern pick, four learned icons against BLP pixels, spirit visibility, command substitution, manual recall, original effects and matching replay while the fault is pending. Check emulated phone and tablet orientations, PC input, cooldown masks, assets and packet lengths. Distinguish emulation and an in-browser operation loopback from physical devices, native engine observations and real network play.
+- Owned commands advertise both A2LK and A2NI with an explicit no-target type and a fixed native rank of one. Keep command 1 for recall after the single A2LK use. Reject any request from a different owner.
+
+Run python3 -B games/dota/tests/elder_titan_source_e2e.py, node games/dota/tests/elder_titan_match_e2e.mjs .local/dota/assets/combat.json, and python3 -B games/dota/tests/elder_titan_browser.py.

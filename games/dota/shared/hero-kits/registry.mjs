@@ -86,6 +86,26 @@ import {pitLordKit} from "./pit-lord.mjs";
 import {winterWyvernKit} from "./winter-wyvern.mjs";
 import {phantomLancerKit} from "./phantom-lancer.mjs";
 import {beastmasterKit} from "./beastmaster.mjs";
+import {trollWarlordKit} from "./troll-warlord.mjs";
+import {keeperOfTheLightKit} from "./keeper-of-the-light.mjs";
+import {magnusKit} from "./magnus.mjs";
+import {shadowDemonKit} from "./shadow-demon.mjs";
+import {lycanKit} from "./lycan.mjs";
+import {broodmotherKit} from "./broodmother.mjs";
+import {tuskKit} from "./tusk.mjs";
+import {medusaKit} from "./medusa.mjs";
+import {oracleKit} from "./oracle.mjs";
+import {elderTitanKit} from "./elder-titan.mjs";
+import {loneDruidKit} from "./lone-druid.mjs";
+import {clockwerkKit} from "./clockwerk.mjs";
+import {terrorbladeKit} from "./terrorblade.mjs";
+import {phoenixKit} from "./phoenix.mjs";
+import {timbersawKit} from "./timbersaw.mjs";
+import {emberSpiritKit} from "./ember-spirit.mjs";
+import {earthSpiritKit} from "./earth-spirit.mjs";
+import {enigmaKit} from "./enigma.mjs";
+import {invokerKit} from "./invoker.mjs";
+import {brewmasterKit} from "./brewmaster.mjs";
 import {powerupVisuals}from "../powerups.mjs";
 
 const kits = {
@@ -170,6 +190,26 @@ const kits = {
   winterWyvern: winterWyvernKit,
   phantomLancer: phantomLancerKit,
   beastmaster: beastmasterKit,
+  trollWarlord: trollWarlordKit,
+  keeperOfTheLight: keeperOfTheLightKit,
+  magnus: magnusKit,
+  shadowDemon: shadowDemonKit,
+  lycan: lycanKit,
+  broodmother: broodmotherKit,
+  tusk: tuskKit,
+  medusa: medusaKit,
+  oracle: oracleKit,
+  elderTitan: elderTitanKit,
+  loneDruid: loneDruidKit,
+  clockwerk: clockwerkKit,
+  terrorblade: terrorbladeKit,
+  phoenix: phoenixKit,
+  timbersaw: timbersawKit,
+  emberSpirit: emberSpiritKit,
+  earthSpirit: earthSpiritKit,
+  enigma: enigmaKit,
+  invoker: invokerKit,
+  brewmaster: brewmasterKit,
 };
 export const heroKeys=Object.freeze(Object.keys(kits));
 

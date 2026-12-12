@@ -325,7 +325,10 @@ export class Battlefield {
       obj.instance.visible = u.hp > 0&&!u.hidden;
       obj.instance.rotation.z = u.facing / 1000;
       const presentation=u.kind==="hero"?heroKit(u.key)?.presentation?.(match,u):null;
-      obj.instance.nativeOpacityByte=presentation?.opacityByte??u.skillState?.nativeOpacityByte??255;obj.instance.timeScaleMilli=isPaused(match,u)?0:presentation?.timeScaleMilli??stats.timeScaleMilli??u.skillState?.nativeTimeScaleMilli??definition.timeScaleMilli??1000;
+      const windWalk=u.skillState?.invisibility?.some(entry=>entry.enabled!==false&&(entry.until===undefined||entry.until>match.frame)&&match.data.abilities[entry.ability]?.nativeFields?.code==="AOwk");
+      obj.instance.nativeOpacityByte=presentation?.opacityByte??u.skillState?.nativeOpacityByte??(windWalk&&obj.instance.visible&&match.visibleTo(side,u)?127:255);
+      const animateWhilePaused=u.hp>0&&u.animationOverride?.whilePaused===true&&u.animationOverride.begin<=match.frame&&u.animationOverride.until>match.frame;
+      obj.instance.timeScaleMilli=isPaused(match,u)&&!animateWhilePaused?0:presentation?.timeScaleMilli??stats.timeScaleMilli??u.skillState?.nativeTimeScaleMilli??definition.timeScaleMilli??1000;
       const birth=this.blueprint(u).nativeSequences?.birth,birthUntil=u.bornAt!==undefined&&birth?u.bornAt+Math.ceil(birth.durationMs/50):0;
       const override=u.hp>0&&u.animationOverride?.until>match.frame?u.animationOverride:u.hp>0&&birthUntil>match.frame&&(u.action==="stand"||u.bornAt===match.frame)?{begin:u.bornAt,until:birthUntil,sequence:"birth"}:null;
       const animationToken=override?override.begin+":"+override.sequence:null;

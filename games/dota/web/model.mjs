@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import {sha256}from "@noble/hashes/sha2.js";
+import {bytesToHex}from "@noble/hashes/utils.js";
 import mdxModule from "mdx-m3-viewer/dist/cjs/parsers/mdlx/model.js";
 import replaceableModule from "mdx-m3-viewer/dist/cjs/viewer/handlers/mdx/replaceableids.js";
 import { resourcePath } from "./assets.mjs";
@@ -6,6 +8,15 @@ import {initializeModelAttachments,updateModelAttachments}from "./model-attachme
 export {nativeModelTree}from "./model-attachments.mjs";
 
 const Model = mdxModule.default ?? mdxModule;
+
+function modelSource(key,bytes){
+  if(key!=="war3mapimported\\icebolt.mdx"||bytes.byteLength!==7990)return bytes;
+  const data=new Uint8Array(bytes);
+  if(bytesToHex(sha256(data))!=="45cde66088125ce43190ec936fe78be68292d6b53d23128b9b2c10ee1cfce714")return bytes;
+  const classic=data.slice().buffer;
+  new DataView(classic).setUint32(12,800,true);
+  return classic;
+}
 const replacements = replaceableModule.default ?? replaceableModule;
 const one = new THREE.Vector3(1, 1, 1);
 const pivot = new THREE.Vector3();
@@ -133,7 +144,7 @@ export class NativeModels {
       return null;
     }
     const model = new Model();
-    model.load(bytes);
+    model.load(modelSource(key,bytes));
     const objects = [
       ...model.bones,
       ...model.helpers,

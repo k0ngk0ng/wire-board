@@ -2,7 +2,9 @@ const SCALE = 256;
 const CELL = 32;
 const ORIGIN = -8192;
 const STEP = (295 * SCALE) / 20;
-export const queuedOperationTypes=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder","unitAbilityOrder"]);
+export const ownedAbilityTypes=new Set(["unitAbilityOrder","unitAbilityTarget","unitAbilityPoint"]);
+const ownedPoints=new Set(["unitMove","unitAbilityPoint"]),ownedTargets=new Set(["unitAttack","unitAbilityTarget","unitPickup"]);
+export const queuedOperationTypes=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder",...ownedAbilityTypes,"unitPickup"]);
 const CODES = {
   pick: 1,
   move: 2,
@@ -30,6 +32,9 @@ const CODES = {
   autocastOff:24,
   abilityOrder:25,
   unitAbilityOrder:26,
+  unitAbilityTarget:27,
+  unitAbilityPoint:28,
+  unitPickup:29,
 };
 const NAMES = Object.fromEntries(
   Object.entries(CODES).map(([name, code]) => [code, name]),
@@ -50,16 +55,19 @@ const lengths = {
   unitStop:16,
   unitHold:16,
   unitAbilityOrder:16,
+  unitAbilityTarget:20,
+  unitAbilityPoint:20,
+  unitPickup:20,
 };
 
 export function encodeOperation(operation) {
   if (!Object.hasOwn(CODES, operation.type)) throw Error("未知操作");
   if(operation.queue!==undefined&&typeof operation.queue!=="boolean"||operation.queue===true&&!queuedOperationTypes.has(operation.type))throw Error("排队操作无效");
-  if(["autocastOn","autocastOff","abilityOrder","unitAbilityOrder"].includes(operation.type)&&(!Number.isSafeInteger(operation.arg)||operation.arg<0||operation.arg>65535))throw Error("技能命令无效");
+  if(["autocastOn","autocastOff","abilityOrder",...ownedAbilityTypes].includes(operation.type)&&(!Number.isSafeInteger(operation.arg)||operation.arg<0||operation.arg>65535))throw Error("技能命令无效");
   const owned=operation.type.startsWith("unit");
   if(owned&&(!Number.isSafeInteger(operation.unit)||operation.unit<1||operation.unit>0xffffffff))throw Error("单位编号无效");
-  if(operation.type==="unitMove"&&![operation.x,operation.y].every(value=>Number.isSafeInteger(value)&&value>=-8192&&value<=8191))throw Error("单位位置无效");
-  if(operation.type==="unitAttack"&&(!Number.isSafeInteger(operation.target)||operation.target<0||operation.target>0xffffffff))throw Error("目标编号无效");
+  if(ownedPoints.has(operation.type)&&![operation.x,operation.y].every(value=>Number.isSafeInteger(value)&&value>=-8192&&value<=8191))throw Error("单位位置无效");
+  if(ownedTargets.has(operation.type)&&(!Number.isSafeInteger(operation.target)||operation.target<(operation.type==="unitAttack"?0:1)||operation.target>0xffffffff))throw Error("目标编号无效");
   const length = lengths[operation.type] ?? 12;
   const data = new ArrayBuffer(length);
   const view = new DataView(data);
@@ -68,7 +76,7 @@ export function encodeOperation(operation) {
   view.setUint16(2, operation.arg ?? 0, true);
   view.setUint32(4, operation.sequence, true);
   view.setUint32(8, operation.frame, true);
-  if(owned){view.setUint32(12,operation.unit,true);if(operation.type==="unitMove"){view.setInt16(16,operation.x,true);view.setInt16(18,operation.y,true);}if(operation.type==="unitAttack")view.setUint32(16,operation.target,true);return data;}
+  if(owned){view.setUint32(12,operation.unit,true);if(ownedPoints.has(operation.type)){view.setInt16(16,operation.x,true);view.setInt16(18,operation.y,true);}if(ownedTargets.has(operation.type))view.setUint32(16,operation.target,true);return data;}
   if (length === 16) view.setUint32(12, operation.target ?? 0, true);
   if (length === 20) {
     view.setInt32(12, operation.x, true);
@@ -85,7 +93,7 @@ export function decodeOperation(data) {
   if (!type || data.byteLength !== (lengths[type] ?? 12))
     throw Error("操作类型无效");
   if(queue&&!queuedOperationTypes.has(type))throw Error("排队操作无效");
-  if(type.startsWith("unit"))return {type,actor:view.getUint8(1),arg:view.getUint16(2,true),sequence:view.getUint32(4,true),frame:view.getUint32(8,true),unit:view.getUint32(12,true),target:type==="unitAttack"?view.getUint32(16,true):0,x:type==="unitMove"?view.getInt16(16,true):0,y:type==="unitMove"?view.getInt16(18,true):0,...(queue?{queue:true}:{})};
+  if(type.startsWith("unit"))return {type,actor:view.getUint8(1),arg:view.getUint16(2,true),sequence:view.getUint32(4,true),frame:view.getUint32(8,true),unit:view.getUint32(12,true),target:ownedTargets.has(type)?view.getUint32(16,true):0,x:ownedPoints.has(type)?view.getInt16(16,true):0,y:ownedPoints.has(type)?view.getInt16(18,true):0,...(queue?{queue:true}:{})};
   return {
     type,
     actor: view.getUint8(1),

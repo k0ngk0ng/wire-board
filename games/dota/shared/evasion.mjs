@@ -33,8 +33,19 @@ export function uniformDraw(match,scale){
  return word%scale;
 }
 
+function temporaryEvasion(match,target){
+ const entries=target?.skillState?.evasionBonuses;
+ if(!entries?.length||target.hp<=0)return 0;
+ let chance=0;
+ for(const entry of entries){
+  if(!Number.isSafeInteger(entry.until)||typeof entry.ability!=="string"||!entry.ability||!Number.isSafeInteger(entry.evasionBasisPoints)||entry.evasionBasisPoints<0||entry.evasionBasisPoints>10000)throw Error("Invalid temporary evasion ability, lifetime or probability");
+  if(entry.until>match.frame&&nativeLevel(match,target,entry.ability)>0)chance=Math.max(chance,entry.evasionBasisPoints);
+ }
+ return chance;
+}
+
 export function evasionBasisPoints(match,target,attacker,hit){
- if(hit?.neverMiss)return 0;let chance=0;
+ if(hit?.neverMiss)return 0;let chance=temporaryEvasion(match,target);
  for(const entry of target.inventory??[])if(entry)for(const passive of match.data.itemCatalog?.[entry.id]?.passives??[])if(passive.type==="evasion")chance=Math.max(chance,passive.basisPoints);
  const definition=metadata(match);if(definition?.stacking){
   const rank=nativeLevel(match,target,definition.id);if(rank)chance=Math.max(chance,definition.levels[rank-1]?.evasionBasisPoints??0);
@@ -45,7 +56,8 @@ export function evasionBasisPoints(match,target,attacker,hit){
 }
 
 export function rollEvasion(match,target,bp){
- if(!Number.isSafeInteger(bp)||bp<0||bp>10000)throw RangeError("Evasion probability must be integer basis points in0..10000");if(bp===0)return false;
+ if(!Number.isSafeInteger(bp)||bp<0||bp>10000)throw RangeError("Evasion probability must be integer basis points in0..10000");
+ bp=Math.max(bp,temporaryEvasion(match,target));if(bp===0)return false;
  const profile=metadata(match)?.evasionRandom;if(!profile?.staticVerified||profile.drawScale!==8388608||profile.comparison!=="strict-less-than")throw Error("The original static evasion random profile is required");
  const threshold=Math.ceil(Math.fround(bp/10000)*profile.drawScale);return uniformDraw(match,profile.drawScale)<threshold;
 }

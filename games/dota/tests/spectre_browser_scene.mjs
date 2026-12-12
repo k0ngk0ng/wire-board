@@ -1,5 +1,5 @@
 import {createHeroEffectsAudio} from "./hero_effects_audio.mjs";
-import {spectreKit} from "../shared/hero-kits/spectre.mjs";
+import {heroKit} from "../shared/hero-kits/registry.mjs";
 import {decodeOperation,encodeOperation} from "../shared/movement.mjs";
 
 const audio=createHeroEffectsAudio(document.querySelector(".dota-game"));
@@ -98,7 +98,7 @@ export function setupSpectre(current,pixels,clickable,advance){
       const {match,field}=current(),hero=match.hero(0);
       let latest;
       for(let i=0;i<=16;i++){
-        const keys=new Set(spectreKit.visuals(match,hero).filter(row=>row.skill===slot&&row.model===path).map(row=>row.key));
+        const keys=new Set(heroKit(hero.key).visuals(match,hero).filter(row=>row.skill===slot&&row.model===path).map(row=>row.key));
         const rows=[...field.visuals.attachments.values()].filter(row=>keys.has(row.key)&&row.mesh?.visible&&row.mesh.source.path===path);
         if(rows.length){
           for(let sample=0;sample<8;sample++){

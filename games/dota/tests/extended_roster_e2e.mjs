@@ -6,7 +6,7 @@ import {heroKit} from "../shared/hero-kits/registry.mjs";
 import {encodeOperation,decodeOperation} from "../shared/movement.mjs";
 
 const base=new URL("../../../.local/dota/assets/",import.meta.url);
-const out=new URL("../validation/roster-81/",base);
+const out=new URL("../validation/roster-101/",base);
 await mkdir(out,{recursive:true});
 const report={passed:false,ruleVersion,heroes:[...heroes],cases:[],maximumBytes:0};
 const additions=["deathProphet","nightStalker","bristleback","clinkz","bloodseeker","jakiro","pudge","abaddon","necrolyte","naturesProphet","slardar","facelessVoid"];
@@ -33,7 +33,11 @@ try{
  assert.deepEqual(heroes.slice(61,71),batch71);
  const batch81=['gyrocopter', 'stormSpirit', 'chen', 'undying', 'slark', 'batrider', 'pitLord', 'winterWyvern', 'phantomLancer', 'beastmaster'];
  assert.deepEqual(heroes.slice(71,81),batch81);
- for(const roster of [batch71,batch81,additions.slice(0,10),[...additions.slice(10),"sven","sniper","deathProphet","bloodseeker","clinkz","abaddon","nightStalker","jakiro"],next]){
+ const batch91=['trollWarlord', 'keeperOfTheLight', 'magnus', 'shadowDemon', 'lycan', 'broodmother', 'tusk', 'medusa', 'oracle', 'elderTitan'];
+ assert.deepEqual(heroes.slice(81,91),batch91);
+ const batch101=['loneDruid', 'clockwerk', 'terrorblade', 'phoenix', 'timbersaw', 'emberSpirit', 'earthSpirit', 'enigma', 'invoker', 'brewmaster'];
+ assert.deepEqual(heroes.slice(91,101),batch101);
+ for(const roster of [batch91,batch101,batch71,batch81,additions.slice(0,10),[...additions.slice(10),"sven","sniper","deathProphet","bloodseeker","clinkz","abaddon","nightStalker","jakiro"],next]){
   const make=()=>new DotaMatch(grid,data,"duel",{playerTeams:[0,0,0,0,0,1,1,1,1,1]});
   const host=make(),peer=make();
   const order=(actor,type,fields={})=>{

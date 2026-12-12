@@ -2,7 +2,6 @@ import {fixed}from "../navigation.mjs";
 import {ticks,worldPoint}from "../simulation-units.mjs";
 import {isPaused}from "../status.mjs";
 import {heroIllusionDamage,heroIllusionDefinition}from "../hero-illusions.mjs";
-import {castSpell}from "../spells.mjs";
 import {hasUnitAbility,isLocustUnit,isMagicImmune}from "../spell-protection.mjs";
 
 function ability(match,slot){
@@ -374,7 +373,7 @@ export const spectreKit={
   if(!match.canCast(hero,5)||![order.x,order.y].every(value=>Number.isSafeInteger(value)&&value>=-8192&&value<=8191))return false;
   match.clearOrder(hero);
   match.beginSpellCast(hero,{kind:"hero",slot:5,ability:ability(match,5).id,target:0});
-  castSpell(match,hero,order);
+  match.castSpell(hero,order);
   return true;
  },
  onCast(match,hero,order,rank){

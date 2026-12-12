@@ -3,9 +3,44 @@ package dota
 import (
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"testing"
 )
+
+func TestSummonedTargetAndPointWire(t *testing.T) {
+	ops := []Operation{
+		{Type: "unitAbilityOrder", Unit: 0xffffffff, Arg: 65535},
+		{Type: "unitAbilityTarget", Unit: 0xffffffff, Arg: 65535, Target: 0xffffffff},
+		{Type: "unitAbilityPoint", Unit: 0xffffffff, Arg: 1, X: -8192, Y: 8191},
+		{Type: "unitPickup", Unit: 0xffffffff, Target: 1},
+	}
+	for i := range ops {
+		ops[i].Actor, ops[i].Frame, ops[i].Sequence, ops[i].Queue = 9, 500, i+1, true
+	}
+	encoded, err := packOperations(ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || hex.EncodeToString(raw) != "9a09ffff01000000f4010000ffffffff9b09ffff02000000f4010000ffffffffffffffff9c09010003000000f4010000ffffffff00e0ff1f9d09000004000000f4010000ffffffff01000000" {
+		t.Fatal("summon stream differs from web replay", raw, err)
+	}
+	for _, op := range []Operation{
+		{Type: "unitAbilityTarget", Unit: 1, Target: 0},
+		{Type: "unitAbilityTarget", Unit: 1, Target: 0x100000000},
+		{Type: "unitAbilityTarget", Unit: 1, Target: 1, Arg: -1},
+		{Type: "unitAbilityPoint", Unit: 1, Arg: 65536},
+		{Type: "unitAbilityPoint", Unit: 1, X: -8193},
+		{Type: "unitAbilityPoint", Unit: 1, Y: 8192},
+		{Type: "unitPickup", Unit: 1, Target: -1},
+		{Type: "unitPickup", Unit: 0, Target: 1},
+	} {
+		if _, err = packOperations([]Operation{op}); err == nil {
+			t.Fatal("invalid summon payload accepted", op)
+		}
+	}
+}
 
 func TestSummonedAbilityOrderWire(t *testing.T) {
 	for _, queue := range []queueFlag{false, true} {

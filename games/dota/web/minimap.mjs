@@ -81,19 +81,42 @@ export class DotaMinimap{
   for(const unit of match.units.values()){if(unit.hp<=0||isLocustUnit(match,unit)||unit.team!==team&&!match.visibleTo(team,unit))continue;if(unit.kind==="hero"&&unit.team!==team&&!observer&&heroKit(unit.key)?.presentation?.(match,unit)?.minimapHiddenForEnemies)continue;const point=this.mapPoint([unit.x,unit.y],bounds);if(point[0]<0||point[1]<0||point[0]>size*pixelFixed||point[1]>size*pixelFixed)continue;const extent=unit.kind==="hero"?5:unit.kind==="structure"?3:2;this.context.fillStyle=unit.kind==="hero"&&unit.team===team?"#fff365":unit.team===team?"#4ceb53":"#ef4c39";this.context.fillRect(point[0]/pixelFixed-extent/2,point[1]/pixelFixed-extent/2,extent,extent);ids.push(unit.id);}return ids;
  }
 
- pings(match,team,bounds){
-  const teleport=match.data.abilities?.A01O,indicator=teleport?.minimapIndicator;
-  if(!indicator||match.phase!=="playing")return [];
+ pingTexture(texture,color){
+  if(!color||color.every(channel=>channel===255))return texture;
+  this.pingTints??=new WeakMap();
+  let variants=this.pingTints.get(texture);
+  if(!variants){variants=new Map();this.pingTints.set(texture,variants);}
+  const key=color.join(",");
+  if(variants.has(key))return variants.get(key);
+  const image=document.createElement("canvas");
+  image.width=texture.width;image.height=texture.height;
+  const context=image.getContext("2d");
+  context.drawImage(texture,0,0);
+  const pixels=context.getImageData(0,0,image.width,image.height);
+  for(let i=0;i<pixels.data.length;i+=4)for(let channel=0;channel<3;channel++)pixels.data[i+channel]=Math.round(pixels.data[i+channel]*color[channel]/255);
+  context.putImageData(pixels,0,0);
+  variants.set(key,image);
+  return image;
+ }
+
+ pings(match,team,bounds,observer=false){
+  if(match.phase!=="playing")return [];
   const result=[],context=this.context;
   for(const hero of match.players){
-   if(hero?.team!==team)continue;
-   for(const ping of hero.skillState?.naturesProphet?.pings??[]){
+   const relocate=hero?.key==="wisp";
+   if(!hero||!relocate&&(hero.team!==team||observer))continue;
+   const pings=relocate?hero.skillState?.wisp?.pings:hero.skillState?.naturesProphet?.pings;
+   if(!pings?.length)continue;
+   const ability=match.data.abilities?.[relocate?"A1TB":"A01O"],indicator=ability?.minimapIndicator;
+   if(!indicator)continue;
+   const duration=relocate?ability.pingMs:ability.allyPingMs;
+   for(const ping of pings){
     if(match.frame<ping.begin||match.frame>=ping.until)continue;
     this.pingModel??=this.world.models.create(indicator.model);
-    const instance=this.pingModel,elapsed=(match.frame-ping.begin)*50,death=elapsed>=teleport.allyPingMs;
+    const instance=this.pingModel,elapsed=(match.frame-ping.begin)*50,death=elapsed>=duration;
     instance.sequence(death?/^death$/i:/^stand$/i);
     instance.effectOneShot=death;
-    instance.elapsed=death?elapsed-teleport.allyPingMs:elapsed;
+    instance.elapsed=death?elapsed-duration:elapsed;
     instance.nativeGlobalElapsedMs=elapsed;
     instance.updateAnimation(0);
     const point=this.mapPoint([ping.x,ping.y],bounds).map(value=>value/pixelFixed);
@@ -104,7 +127,7 @@ export class DotaMinimap{
     context.globalCompositeOperation="lighter";
     for(const {mesh,geosetIndex}of instance.bindings){
      if(!mesh.visible)continue;
-     const texture=mesh.material.map.image;
+     const texture=this.pingTexture(mesh.material.map.image,indicator.color);
      const topLeft=mesh.getVertexPosition(0,this.rayVertices[0]);
      const bottomLeft=mesh.getVertexPosition(1,this.rayVertices[1]);
      const topRight=mesh.getVertexPosition(2,this.rayVertices[2]);
@@ -123,7 +146,7 @@ export class DotaMinimap{
  draw(match,team,options={}){
   if(!match||![0,1].includes(team))return;const bounds=this.bounds(match),fog=this.fog(match,team),viewport=this.footprint(bounds),context=this.context;context.save();context.setTransform(1,0,0,1,0,0);context.globalAlpha=1;context.clearRect(0,0,size,size);context.drawImage(this.original,0,0,size,size);context.drawImage(this.fogCanvas,0,0);context.beginPath();context.rect(0,0,size,size);context.clip();const markerIds=this.markers(match,team,Boolean(options.observer),bounds),polygon=viewport.clippedMapFixed;let lineWidthFixed=256;
   if(options.showViewport!==false&&polygon.length>=3){const displayWidth=Math.round(this.canvas.getBoundingClientRect().width*pixelFixed);if(displayWidth>0)lineWidthFixed=Math.max(256,Math.round(size*pixelFixed*pixelFixed/displayWidth));context.strokeStyle="#f5f3ca";context.lineWidth=lineWidthFixed/pixelFixed;context.lineJoin="round";context.beginPath();polygon.forEach((point,index)=>{if(index)context.lineTo(point[0]/pixelFixed,point[1]/pixelFixed);else context.moveTo(point[0]/pixelFixed,point[1]/pixelFixed);});context.closePath();context.stroke();}
-  const pings=options.observer||options.showPings===false?[]:this.pings(match,team,bounds);
+  const pings=options.showPings===false?[]:this.pings(match,team,bounds,Boolean(options.observer));
   context.restore();this.last={terrain:{path:resource,sourceWidth:this.original.width,sourceHeight:this.original.height,canvasSize:[size,size]},fog,viewport,markerIds,pings,viewportDrawn:options.showViewport!==false&&polygon.length>=3,lineWidthFixed};
  }
 

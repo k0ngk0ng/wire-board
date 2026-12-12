@@ -1,0 +1,14 @@
+# Magnataur 6.83d
+
+Use the supplied classic English map and original Warcraft III archives. Receipts stay in the local validation directory for magnus. Run the original source checks first. Then run the registered Match and browser checks. An isolated Match run loads the same hero kit through an in-memory hook pending main roster publication.
+
+## Failure cases
+
+- Check UC11, the MagnataurBlue original model and portrait, n0LJ tavern, original tint, attack timing, four spell buttons, icons, effects and sound paths against the map and its JASS hashes.
+- Shockwave uses AOsh as its only damage source. Check four ranks, the 1050 speed and 1000 travel distance, width 150, once per victim, attacking after the caster dies and rejecting immune, flying, mechanical, building and friendly targets. Verify spell projectile movement and cleanup through checkpoints.
+- Empower adds B00U and one hidden A1Q spellbook with AOac and ANca. Test the original 20 to 50 percent bonus and melee-only cleave, radius 200, allied hero and self casts, no targeting enemies, 40 seconds of duration, refresh, dispel poll, death, original B00U hand art and positional sound. Check that a second player on the same team receives their own bonus and cleave and its attacks retain their own hero credit.
+- Skewer moves by 19 units every 20 ms until the evaluation count exceeds the integer distance quotient. Include tiny, exact and long orders, the extra 25 in the source cap, original bounds with 75 margin, 95 LN rectangles and the four diagonal searches in BN1. D21 admits only enemy heroes without RKI, structures or A04R. Grab at most one per evaluation, maximum seven. Test passage through creeps, attack after delivery, pathing cleanup on death, tree removal, 4404 for 5 seconds, A1Q6 and B0CX for 2.5 seconds, 40 percent slow, damage and original head, blood and boulder art.
+- Reverse Polarity uses RI4 and R04 to displace eligible enemy units at 410 + 24 into a strip in front of the caster. Use two independent random draws per target. Only afterwards does the e00E use A06F stomp at 410. Check all three ranks, separate pull and stun checks, source immunity exception, invulnerability, hit and miss boundaries, continued and interrupted casts, proxy owner and original stun art.
+- Use real compact operations and stable replay from midflight and recovery. Check keyboard input, trusted emulated phone and tablet input in both orientations, four icon pixels, visible hero, original effects and cooldown mask in the actual browser scene. Track late asset requests, operation bytes, state and rendered evidence. Native-engine comparison, scripted loopback and physical device results remain separate.
+
+Run python3 -B games/dota/tests/magnus_source_e2e.py, node games/dota/tests/magnus_match_e2e.mjs .local/dota/assets/combat.json, and python3 -B games/dota/tests/magnus_browser.py.

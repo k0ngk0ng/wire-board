@@ -38,13 +38,14 @@ Object.assign(window.registeredEffects,{
   const strike=awaitEvent("impetus",3);
   let impact=null;
   for(let frame=0;frame<10;frame++){
+   if(frame)advance();
+   await new Promise(resolve=>requestAnimationFrame(resolve));
    const rows=models(path);
    if(rows.length){
     const current=pixels(rows);
-    if(!impact||current.pixels>impact.pixels)impact=current;
+    if(!impact||current.pixels>impact.pixels||current.pixels===impact.pixels&&current.maximum>impact.maximum)impact={...current,frame:stream.state.frame};
     if(current.pixels>3&&current.maximum>12)break;
    }
-   await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   return {strike,impact};
  }

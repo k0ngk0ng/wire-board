@@ -193,9 +193,9 @@ function offer(match,hero){
 }
 function visual(match,hero,entry,loop){
  const art=entry.caster?ability(match,entry.slot).casterArt:ability(match,entry.slot).art;
- const attachment=entry.slot===3&&art.attachment==="origin"?"chest":art.attachment;
+ const timing=entry.slot===3?{elapsedMs:(match.frame-entry.begin)*50}:{};
  const birth=ticks(art.nativeSequences.birth?.durationMs??0),stand=Boolean(loop&&match.frame>=entry.begin+birth&&art.nativeSequences.stand);
- return {kind:"attachment",source:hero.id,target:entry.target,skill:entry.slot,model:art.model,attachment,sequence:stand?"stand":art.sequence,loop:stand,deathOnRemove:Boolean(stand&&art.nativeSequences.death),begin:stand?entry.begin+birth:entry.begin,until:entry.until,key:["enchantress",hero.id,entry.serial,stand?"stand":"initial"].join(":")};
+ return {kind:"attachment",source:hero.id,target:entry.target,skill:entry.slot,model:art.model,attachment:art.attachment,...timing,sequence:stand?"stand":art.sequence,loop:stand,deathOnRemove:Boolean(stand&&art.nativeSequences.death),begin:stand?entry.begin+birth:entry.begin,until:entry.until,key:["enchantress",hero.id,entry.serial,stand?"stand":"initial"].join(":")};
 }
 
 export const enchantressKit={

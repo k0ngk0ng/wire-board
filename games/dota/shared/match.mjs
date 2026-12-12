@@ -56,8 +56,10 @@ import {
 } from "./combat-rules.mjs";
 import { castSpell, spellImpact, updateSpells } from "./spells.mjs";
 import { computerOrder } from "./opponent.mjs";
+import {ownedAbilityTypes}from "./movement.mjs";
+import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-40";
+export const ruleVersion = "6.83d-match-41";
 const commands = new Set([
   ...ownedUnitCommands,
   "pick",
@@ -198,7 +200,7 @@ export class DotaMatch {
       !bounded(op.frame, this.frame + 1, this.frame + 120)
     )
       return false;
-    if(op.type==="unitAbilityOrder"&&(!bounded(op.arg,0,65535)||this.ownedAbility(op.actor,op.unit)?.command!==op.arg))return false;
+    if((ownedAbilityTypes.has(op.type)||op.type==="unitPickup")&&!this.validOwnedOrder(op))return false;
     if(ownedUnitCommands.has(op.type)&&(!bounded(op.unit,1,0xffffffff)||!controlledUnit(this,op.actor,op.unit)))return false;
     if (
       pointOrders.has(op.type) &&
@@ -228,6 +230,10 @@ export class DotaMatch {
     );
     return true;
   }
+
+  kit(key){return heroKit(key);}
+
+  castSpell(source,order){return castSpell(this,source,order);}
 
   rank(unit, slot, capturedRank) {
     const command=abilityCommand(this,unit,slot);if(!command)return {};
@@ -350,17 +356,53 @@ export class DotaMatch {
     return dispatchOrder(this,op,operation=>this.executeCommand(operation));
   }
 
-  ownedAbility(actor,id) {
+  ownedAbilities(actor,id) {
     const unit=controlledUnit(this,actor,id),hero=this.hero(actor);
-    if(!unit||!hero||unit.ownerHeroId!==hero.id||unit.team!==hero.team)return null;
-    return heroKit(hero.key)?.ownedAbility?.(this,hero,unit)??null;
+    if(!unit)return [];
+    const kit=heroKit(hero.key);
+    const orders=kit?.ownedAbilities?.(this,hero,unit)??[kit?.ownedAbility?.(this,hero,unit)].filter(Boolean);
+    return bearInventory.isSpiritBear(unit)?[...orders,...bearInventory.bearItemCommands(this,unit)]:orders;
+  }
+
+  ownedAbility(actor,id) {
+    return this.ownedAbilities(actor,id).find(value=>value.abilityId)??null;
+  }
+
+  validOwnedOrder(op) {
+    if(this.phase!=="playing"||!bounded(op.unit,1,0xffffffff)||!bounded(op.actor,0,this.players.length-1))return false;
+    const unit=controlledUnit(this,op.actor,op.unit);
+    if(!unit)return false;
+    if(op.type==="unitPickup")return bounded(op.target,1,0xffffffff)&&bearInventory.isSpiritBear(unit)&&bearInventory.bearPickupAllowed(this,unit,op.target);
+    if(!bounded(op.arg,0,65535))return false;
+    const descriptor=this.ownedAbilities(op.actor,op.unit).find(row=>row.command===op.arg);
+    if(!descriptor)return false;
+    const mode=descriptor.target??"none";
+    if(op.type==="unitAbilityOrder")return mode==="none";
+    if(op.type==="unitAbilityTarget")return (mode==="unit"||mode==="unit-or-point")&&bounded(op.target,1,0xffffffff)&&this.units.has(op.target);
+    return op.type==="unitAbilityPoint"&&(mode==="point"||mode==="unit-or-point")&&bounded(op.x,-8192,8191)&&bounded(op.y,-8192,8191);
+  }
+
+  ownedInventoryOrder(unit,op) {
+    if(!unit||controlledUnit(this,op.actor,unit.id)!==unit||!unit.inventory||!bounded(op.arg,0,5)||!["use","usePoint","useTarget"].includes(op.type))return false;
+    if(isPaused(this,unit)||isHexed(this,unit)||unit.stunUntil>this.frame||this.isSleeping(unit)||this.tauntTarget(unit,op))return false;
+    return inventoryOrder(this,unit,op);
   }
 
   executeCommand(op) {
-    if(op.type==="unitAbilityOrder"){
-      if(this.phase!=="playing"||!bounded(op.arg,0,65535)||this.ownedAbility(op.actor,op.unit)?.command!==op.arg)return false;
-      const hero=this.hero(op.actor);
-      return heroKit(hero.key)?.onOwnedAbilityOrder?.(this,hero,this.units.get(op.unit),op.arg)===true;
+    if(ownedAbilityTypes.has(op.type)||op.type==="unitPickup"){
+      if(!this.validOwnedOrder(op))return false;
+      const hero=this.hero(op.actor),unit=this.units.get(op.unit);
+      if(op.type==="unitPickup"){
+        if(isPaused(this,unit)||isHexed(this,unit)||this.tauntTarget(unit,op))return false;
+        this.clearOrder(unit);
+        unit.order={type:"pickup",target:op.target};
+        return true;
+      }
+      if(bearInventory.isSpiritBear(unit)&&op.arg>=8){
+        const type=op.type==="unitAbilityOrder"?"use":op.type==="unitAbilityTarget"?"useTarget":"usePoint";
+        return this.ownedInventoryOrder(unit,{...op,type,arg:op.arg-8});
+      }
+      return heroKit(hero.key)?.onOwnedAbilityOrder?.(this,hero,unit,op.arg,op)===true;
     }
     if(ownedUnitCommands.has(op.type))return commandOwnedUnit(this,op);
     if (op.type === "restart") {
@@ -1094,7 +1136,7 @@ export class DotaMatch {
           at:
             this.frame +
             ticks(
-              this.data.heroes[unit.key].castPointMs+(rank.castTimeMs??0),
+              this.blueprint(unit).castPointMs+(rank.castTimeMs??0),
             ),
         };
         unit.action = ability.animation===""?unit.action:ability.animation??"spell";
@@ -1251,7 +1293,10 @@ export class DotaMatch {
       if (elapsed && elapsed % ticks(this.data.rules.wavePeriodMs) === 0)
         this.spawnWave();
       if (elapsed && elapsed % 20 === 0) this.second();
-      for(const unit of this.units.values())updateNativeEvasion(this,unit);
+      for(const unit of this.units.values()){
+        updateNativeEvasion(this,unit);
+        if(unit.kind==="summoned"&&unit.hp>0&&unit.inventory)updateItemEffects(this,unit);
+      }
       for (const hero of this.players) {
         updateItemEffects(this,hero);
         heroKit(hero.key)?.onTick?.(this,hero);

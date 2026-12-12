@@ -64,6 +64,8 @@ def measure(path):
 
 def prepare_host():
     original = (TESTS / 'registered_hero_effects_scene.mjs').read_text()
+    assert original.count('function pixels(rows){') == original.count('if(diff>8)') == 1
+    original = original.replace('function pixels(rows){', 'function pixels(rows,minimum=8){').replace('if(diff>8)', 'if(diff>minimum)')
     marker = 'await import("../web/client.mjs");'
     assert original.count(marker) == 1
     extension = (TESTS / 'pit_lord_browser_scene.mjs').read_text()
@@ -80,6 +82,7 @@ def prepare_host():
 def check_device(device, record):
     mobile = device != 'pc'
     width, height = DEVICES[device]
+    point_rift = height > width
     browser('set', 'viewport', width, height)
     browser('wait', '--fn', f'window.dota.inspectLayout().viewport.join(",")==="{width},{height}"', '--timeout', 7000)
     select = action('reset', 'pitLord')
@@ -100,12 +103,14 @@ def check_device(device, record):
         record['skills'].append(entry)
         if slot == 2:
             assert action('pitLordState')['aura']
-            entry['caster'] = measure(ability['caster']['model'])
+            entry['caster'] = action('pitLordCaster', ability['caster']['model'])
+            assert entry['caster']['roots'] == 1 and entry['caster']['maxima'] == [74, 112, 0, 255]
+            assert any(sample['visible'] and sample['opacity'] > 0 and sample['pixels'] > 0 and sample['maximum'] > 0 for sample in entry['caster']['samples'])
             entry['buff'] = measure(ability['buff']['model'])
             browser('screenshot', OUT / f'{device}-skill-{slot}.png')
             continue
         if slot == 3:
-            destination = action('pitLordDestination')
+            destination = action('pitLordDestination', point_rift)
         if mobile:
             command('cast-' + str(slot), True)
         else:
@@ -127,6 +132,7 @@ def check_device(device, record):
             observed = action('pitLordState')
             assert entry['markers']['roots'] == 16 and observed['rooted']
         if slot == 3:
+            assert event['target'] == (0 if point_rift else destination['unit'])
             action('step', 20)
             entry['hands'] = measure(ability['effect']['model'])
             entry['follow'] = measure(combat['summonedUnits'][ability['followUnit']]['model'])
@@ -151,7 +157,7 @@ def check_device(device, record):
         entry['replay'] = restore
     after = action('pitLordState')
     trace = action('trace')
-    assert [op['type'] for op in trace['operations']] == ['pick'] + ['learn'] * 4 + ['groundCast', 'groundCast', 'cast', 'abilityOrder'], trace
+    assert [op['type'] for op in trace['operations']] == ['pick'] + ['learn'] * 4 + ['groundCast', 'groundCast', 'groundCast' if point_rift else 'cast', 'abilityOrder'], trace
     assert all(0 < op['bytes'] <= 20 for op in trace['operations'])
     assert all(p['trusted'] for p in trace['pointers']) and any(p['kind'] == ('touch' if mobile else 'mouse') for p in trace['pointers'])
     if not mobile:

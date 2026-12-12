@@ -31,8 +31,13 @@ function darkSeerState(){
   shells:hero.skillState?.darkSeer?.shells?.length??0,wall:hero.skillState?.darkSeer?.walls?.[0]};
 }
 
-function darkSeerSelf(){
- return clickable(field.dynamic.get(stream.state.hero(0).id));
+async function darkSeerSelf(){
+ const object=field.dynamic.get(stream.state.hero(0).id);
+ for(let i=0;i<60;i++){
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  if(Math.hypot(object.x-object.goalX,object.y-object.goalY)<1)return clickable(object);
+ }
+ throw Error("Dark Seer movement interpolation did not settle");
 }
 
 async function darkSeerCross(){

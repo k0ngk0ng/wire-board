@@ -12,7 +12,7 @@ const source=await readFile(scene,"utf8"),marker='await import("../web/client.mj
 if(!source.includes(marker))throw Error("Missing controlled scene entry");
 const code=await readFile(new URL("chen_beastmaster_browser_scene.mjs",import.meta.url),"utf8");
 const build=await require("esbuild").build({
-  stdin:{contents:source.replace(marker,code+"\\n"+marker),resolveDir:path.dirname(scene),sourcefile:scene},
+  stdin:{contents:source.replace(marker,code+marker),resolveDir:path.dirname(scene),sourcefile:scene},
   bundle:true,minify:true,write:false,format:"esm",target:"chrome110",nodePaths:[path.join(root,"web/node_modules")]
 });
 const manifest=JSON.parse(await readFile(path.join(base,"manifest.json")));

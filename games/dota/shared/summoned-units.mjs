@@ -4,9 +4,14 @@ import {isPaused,isHexed}from "./status.mjs";
 import {weaponTargetAllowed}from "./weapon-attacks.mjs";
 import {updateUnitEntry,applyTimedLife}from "./unit-entry.mjs";
 
-export const ownedUnitCommands=new Set(["unitMove","unitAttack","unitStop","unitHold","unitAbilityOrder"]);
+import {ownedAbilityTypes}from "./movement.mjs";
 
-export function controlledUnit(match,actor,id){const unit=match.units.get(id);return unit?.kind==="summoned"&&unit.controllable&&unit.ownerActor===actor&&unit.hp>0?unit:null;}
+export const ownedUnitCommands=new Set(["unitMove","unitAttack","unitStop","unitHold","unitPickup",...ownedAbilityTypes]);
+
+export function controlledUnit(match,actor,id){
+ const unit=match.units.get(id),hero=match.hero(actor);
+ return hero&&unit?.kind==="summoned"&&unit.controllable&&unit.ownerActor===actor&&unit.ownerHeroId===hero.id&&unit.team===hero.team&&unit.hp>0?unit:null;
+}
 
 export function spawnSummoned(match,owner,definition,xy,options={}){
  if(!owner||!definition?.id||!Number.isSafeInteger(definition.hp)||definition.hp<=0||xy.length!==2||!xy.every(Number.isFinite))throw Error("Invalid summoned unit definition");

@@ -171,7 +171,8 @@ export class DotaHUD {
     this.portraitFocus.disabled=!unit;this.portraitFocus.onclick=()=>controls.focusSelection?.();
     const own = actor >= 0 && Boolean(hero && unit?.id === hero.id);
     const owned=actor>=0&&unit?.kind==="summoned"&&unit.controllable&&unit.ownerActor===actor;
-    const ownedAbility=owned?match.ownedAbility(actor,unit.id):null;
+    const ownedAbilities=owned?match.ownedAbilities(actor,unit.id):[];
+    const inventoryOwner=owned?unit:hero;
     const info = unit?.kind === "hero" ? match.data.heroes[unit.key] : null;
     const sec = Math.max(0, Math.floor((match.frame - match.started) / 20));
     const clock =
@@ -211,7 +212,7 @@ export class DotaHUD {
         match.winner === 0 ? "近卫军团获胜" : "天灾军团获胜";
       result.querySelector("button").onclick = () => controls.send("restart");
     }
-    this.cooldownOverlay.update(match,hero);
+    this.cooldownOverlay.update(match,inventoryOwner,owned?ownedAbilities:null);
     const cooldowns=hero?.cooldowns.map(until=>until>match.frame)??[];
     const commands=own&&info?spellCommands(match,hero):[],presentations=commands.map(({command})=>heroKit(hero.key)?.abilityPresentation?.(match,hero,command)??null),availability=commands.map(({command})=>abilityAvailable(match,hero,command)),autocasts=commands.map(({command})=>autocastState(match,hero,command));
     const derivedStats=unit?match.stats(unit):null;
@@ -235,8 +236,8 @@ export class DotaHUD {
       hero?.skills,
       hero?.attributeRank,
       hero?.bag,
-      hero?.inventory,
-      hero&&Object.values(hero.itemCooldowns).map(until=>until>(match.frame-match.started)*50),
+      inventoryOwner?.inventory,
+      Object.values(inventoryOwner?.itemCooldowns??{}).map(until=>until>(match.frame-match.started)*50),
       hero?.charges,
       cooldowns,
       hero?.warcryUntil > match.frame,
@@ -246,7 +247,8 @@ export class DotaHUD {
       object?.shop ? hero?.gold : 0,
       match.protected(unit ?? {}),
       owned,
-      ownedAbility,
+      ownedAbilities,
+      ownedAbilities.map(value=>value.until>match.frame),
       unit?.hp===0,
     ]);
     if (signature === this.signature) return;
@@ -360,9 +362,10 @@ export class DotaHUD {
           if(attr&&hero.attributeRank>0&&!attr.hiddenByRank?.[hero.attributeRank-1]&&abilityButtonVisible(attr))add(attr.name,attr.icon,"attribute-bonus",...attr.button,null,{disabled:true,passive:true,description:attr.description});
           for (const [index,descriptor] of commands.entries()) {
             const {command,abilityId,cooldownSlot}=descriptor,original=match.data.abilities[abilityId];
-            if (!abilityRank(match,hero,command)||!availability[index]||!abilityButtonVisible(original)) continue;
-            const presentation=presentations[index],a={...original,icon:presentation?.icon??original.icon,name:presentation?.name??original.name},
+            if (!abilityRank(match,hero,command)||!availability[index]) continue;
+            const presentation=presentations[index],a={...original,button:presentation?.button??original.button,icon:presentation?.icon??original.icon,name:presentation?.name??original.name},
               passive = a.kind==="passive"||spellTarget(match,hero,command)==="passive";
+            if(!abilityButtonVisible(a))continue;
             add(
               a.name + (a.hotkey?" ("+a.hotkey+")":""),
               a.icon,
@@ -406,9 +409,19 @@ export class DotaHUD {
         command("CmdStop","停止 (S)","stop",()=>controls.send("stop"));
         command("CmdHoldPos","原地不动 (H)","hold",()=>controls.send("hold"));
         if(stats.max>0)command("CmdAttack","攻击 (A)","attack",()=>controls.target("attack"));
-        if(ownedAbility){
-          const ability=match.data.abilities[ownedAbility.abilityId];
-          if(abilityButtonVisible(ability))add(ability.name+" ("+ability.hotkey+")",ability.icon,"unit-cast-"+ownedAbility.command,...ability.button,()=>controls.send("unitAbilityOrder",{unit:unit.id,arg:ownedAbility.command}));
+        const occupied=new Set(entries.map(entry=>entry.row*4+entry.column));
+        for(const descriptor of ownedAbilities){
+          if(!descriptor.abilityId)continue;
+          const ability=match.data.abilities[descriptor.abilityId],button=descriptor.button??ability?.button;
+          if(!abilityButtonVisible({button}))continue;
+          const preferred=button[1]*4+button[0],position=[preferred,8,9,10,11,4,5,6,7,0,1,2,3].find(id=>!occupied.has(id));
+          if(position===undefined)continue;
+          occupied.add(position);
+          const invoke=()=>controls.castOwned(descriptor.command),active=descriptor.until>match.frame,toggle=typeof descriptor.autocast==="boolean";
+          add(ability.name+(ability.hotkey?" ("+ability.hotkey+")":""),ability.icon,"unit-cast-"+descriptor.command,position%4,Math.floor(position/4),invoke,{
+            disabled:active,autocast:toggle?{enabled:descriptor.autocast}:null,toggle:toggle?invoke:null,
+            cooldown:{kind:"owned",slot:descriptor.command,active},
+          });
         }
       }
     } else if (!object && !hero)
@@ -417,8 +430,8 @@ export class DotaHUD {
         "力量一馆 · Sven",
         "敏捷一馆 · Sniper",
       );
-    if (hero && (object?.shop || own)) {
-      for (const [slot,entry] of hero.inventory.entries()) {
+    if (inventoryOwner?.inventory && (object?.shop || own || owned)) {
+      for (const [slot,entry] of inventoryOwner.inventory.entries()) {
         if(!entry)continue;
         const item = match.data.itemCatalog[entry.id],
           button = document.createElement("button");

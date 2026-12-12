@@ -1,4 +1,4 @@
-import {queuedOperationTypes}from "./movement.mjs";
+import {queuedOperationTypes,ownedAbilityTypes}from "./movement.mjs";
 import {ownedUnitCommands,controlledUnit}from "./summoned-units.mjs";
 import {abilityCommand}from "./ability-commands.mjs";
 import {heroKit}from "./hero-kits/registry.mjs";
@@ -17,7 +17,7 @@ function orderUnit(match,operation){
 }
 function entries(unit){return Array.isArray(unit?.skillState?.orderQueue)?unit.skillState.orderQueue:[];}
 function structuralOrder(match,operation){
- if(operation.type==="unitAbilityOrder")return bounded(operation.arg,0,65535)&&match.ownedAbility(operation.actor,operation.unit)?.command===operation.arg;
+ if(ownedAbilityTypes.has(operation.type)||operation.type==="unitPickup")return match.validOwnedOrder(operation);
  if(pointCommands.has(operation.type)&&(!bounded(operation.x,-8192,8191)||!bounded(operation.y,-8192,8191)))return false;
  if(targetCommands.has(operation.type)&&!bounded(operation.target??0,0,0xffffffff))return false;
  if(["use","useTarget","usePoint"].includes(operation.type)&&!bounded(operation.arg,0,5))return false;
@@ -27,6 +27,10 @@ function structuralOrder(match,operation){
 function capture(operation){const entry={type:operation.type,actor:operation.actor};for(const field of ["arg","target","x","y","unit"])if(operation[field]!==undefined)entry[field]=operation[field];return entry;}
 function complete(match,unit){
  if(unit.windup||unit.skillState?.channel||unit.skillState?.spellCast||unit.teleport)return false;
+ if(unit.kind==="summoned"){
+  const owner=match.hero(unit.ownerActor);
+  if(owner&&heroKit(owner.key)?.ownedOrderBusy?.(match,owner,unit))return false;
+ }
  const order=unit.order;if(!order||order.type==="hold")return true;
  if(order.type==="move")return unit.cursor>=unit.route.length;
  if(order.type==="attack"){const target=match.units.get(order.target);return !target||target.hp<=0;}

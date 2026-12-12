@@ -291,7 +291,11 @@ try{
   assert.equal(events[0].amount,expected);
   assert.equal(events[0].text,"+"+String(Math.floor(expected/100)));
   assert.deepEqual(events[0].floatingText.colorRgba,[3,216,216,216]);
-  assert(heroVisuals(match).some(entry=>entry.target===target.id&&entry.model===data.abilities.A0DY.art.model&&entry.attachment==="chest"));
+  const visual=heroVisuals(match).find(entry=>entry.target===target.id&&entry.model===data.abilities.A0DY.art.model);
+  assert.equal(visual.attachment,data.abilities.A0DY.art.attachment);
+  assert.equal(visual.elapsedMs,0);
+  replay(match,2);
+  assert.equal(heroVisuals(match).find(entry=>entry.key===visual.key).elapsedMs,100);
   assert(before-target.hp>expected);
   assert(!hasUnitAbility(match,target,"B03U"));
   report.ranks.push({impetus:rank,distance,bonusHundredths:expected});

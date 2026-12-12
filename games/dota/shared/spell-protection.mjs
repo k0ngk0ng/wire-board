@@ -28,6 +28,13 @@ export function spellDamageTakenBasisPoints(match,unit){
  for(const entry of match.blueprint(unit).spellResistances??[])if(hasUnitAbility(match,unit,entry.ability)){
   const factor=entry.damageTakenBasisPoints;if(!Number.isSafeInteger(factor)||factor<0||factor>10000)throw Error("Spell resistance factor must use integer basis points from0through10000");intrinsic=Math.min(intrinsic,factor);
  }
+ if(unit.skillState?.spellResistances?.length)for(const entry of unit.skillState.spellResistances){
+  if(!Number.isSafeInteger(entry.until)||entry.until<0||typeof entry.ability!=="string"||!entry.ability)throw Error("Invalid temporary spell resistance lifetime or ability");
+  if(entry.until<=match.frame||!hasUnitAbility(match,unit,entry.ability))continue;
+  const factor=entry.damageTakenBasisPoints;
+  if(!Number.isSafeInteger(factor)||factor<0||factor>10000)throw Error("Temporary spell resistance must use integer basis points in 0..10000");
+  intrinsic=Math.min(intrinsic,factor);
+ }
  for(const entry of unit.inventory??[])if(entry)for(const passive of match.data.itemCatalog[entry.id]?.passives??[])if(passive.type==="magicResistance"){
   const factor=passive.damageTakenBasisPoints;if(!Number.isSafeInteger(factor)||factor<0||factor>10000)throw Error("Item resistance factor must use integer basis points from0through10000");item=Math.min(item,factor);
  }

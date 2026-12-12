@@ -639,6 +639,26 @@ class CombatData:
         from winter_wyvern_data import build_winter_wyvern
         from phantom_lancer_data import build_phantom_lancer
         from beastmaster_data import build_beastmaster
+        from troll_warlord_data import build_troll_warlord
+        from keeper_of_the_light_data import build_keeper_of_the_light
+        from magnus_data import build_magnus
+        from shadow_demon_data import build_shadow_demon
+        from lycan_data import build_lycan
+        from broodmother_data import build_broodmother
+        from tusk_data import build_tusk
+        from medusa_data import build_medusa
+        from oracle_data import build_oracle
+        from elder_titan_data import build_elder_titan
+        from lone_druid_data import build_lone_druid
+        from clockwerk_data import build_clockwerk
+        from terrorblade_data import build_terrorblade
+        from phoenix_data import build_phoenix
+        from timbersaw_data import build_timbersaw
+        from ember_spirit_data import build_ember_spirit
+        from earth_spirit_data import build_earth_spirit
+        from enigma_data import build_enigma
+        from invoker_data import build_invoker
+        from brewmaster_data import build_brewmaster
         additional_kits = []
         for builder in (build_tinker, build_riki, build_death_prophet, build_night_stalker,
                         build_bristleback, build_clinkz, build_bloodseeker, build_jakiro, build_pudge,
@@ -650,7 +670,12 @@ class CombatData:
                         build_mirana, build_puck, build_chaos_knight, build_enchantress,
                         build_dark_seer, build_tiny, build_gyrocopter, build_storm_spirit,
                         build_chen, build_undying, build_slark, build_batrider,
-                        build_pit_lord, build_winter_wyvern, build_phantom_lancer, build_beastmaster):
+                        build_pit_lord, build_winter_wyvern, build_phantom_lancer, build_beastmaster,
+                        build_troll_warlord, build_keeper_of_the_light, build_magnus, build_shadow_demon,
+                        build_lycan, build_broodmother, build_tusk, build_medusa,
+                        build_oracle, build_elder_titan, build_lone_druid, build_clockwerk,
+                        build_terrorblade, build_phoenix, build_timbersaw, build_ember_spirit,
+                        build_earth_spirit, build_enigma, build_invoker, build_brewmaster):
             kit = builder(self)
             specification = kit['heroSpec']
             key = specification['key']

@@ -10,7 +10,11 @@ import { itemTarget } from "../shared/item-effects.mjs";
 import { PlatformStream } from "./platform-stream.mjs";
 import { OperationStream } from "./synchronization.mjs";
 import {MissFeedback}from "./miss-feedback.mjs";
+import {VisageTags}from "./visage-tags.mjs";
 import {abilityCommand,abilityRank,abilityAvailable,autocastState,spellCommands,spellTarget}from "../shared/ability-commands.mjs";
+import {heroKit}from "../shared/hero-kits/registry.mjs";
+import {queuedOperationTypes,ownedAbilityTypes}from "../shared/movement.mjs";
+import {ownedOperation}from "./owned-targeting.mjs";
 import {canIssueAbilityOrder}from "../shared/ability-orders.mjs";
 import {abilityButtonVisible}from "./ability-buttons.mjs";
 import {attributeAbility}from "../shared/attribute-bonus.mjs";
@@ -86,6 +90,7 @@ async function start() {
   const hud = new DotaHUD(root, assets, {...scene.selection,commands:scene.commands});
   const field = new Battlefield(world, combat, root);
   const misses=new MissFeedback(root,world,combat.attackRules.text);
+  const visageTags=new VisageTags(root,world);
   world.battle = field;
   const sound = new DotaSound(root,window.dotaPreviewAudio??window.dotaPlatform);
   await sound.prepare(assets, combat.sounds);
@@ -101,7 +106,6 @@ async function start() {
     seenEvents = 0,
     observedRound = 0;
   const selectedIds=new Set(),controlGroups=new Map(),selectionRings=new Map();
-  const queueCommands=new Set(["move","attack","stop","hold","patrol","attackMove","pickup","cast","groundCast","use","useTarget","usePoint","unitMove","unitAttack","unitStop","unitHold","abilityOrder","unitAbilityOrder"]);
   const unitCommands={move:"unitMove",attack:"unitAttack",stop:"unitStop",hold:"unitHold"};
   const configurationCommands=new Set(["pick","learn","buy","sell","restart","autocastOn","autocastOff"]);
   const ownedUnit=unit=>Boolean(stream.actor>=0&&unit&&(unit.kind==="hero"?unit.actor===stream.actor:unit.kind==="summoned"&&unit.controllable&&unit.ownerActor===stream.actor));
@@ -129,6 +133,22 @@ async function start() {
     root.dataset.selectionCount=String(selectedIds.size);syncSelectionRings();
   };
   const applySelection=(ids,object=null)=>{selectedIds.clear();for(const id of [...new Set(ids)].sort((a,b)=>a-b))if(ownedUnit(match?.units.get(id)))selectedIds.add(id);paintSelection(selectedIds.size?selectedObject([...selectedIds][0])??object:object);syncSelection();};
+  const selectByEvent=(event,authority)=>{
+    const actor=stream.actor;
+    if(actor<0||event.audienceActor!==actor||match.round!==authority.round||match.phase!=="playing")return;
+    const checkpoint=stream.history.values().next().value;
+    if(checkpoint?.round===authority.round&&event.n<=checkpoint.eventId)return;
+    const team=authority.teamOf(actor),unit=match.units.get(event.target),target=authority.units.get(event.target);
+    if(!unit||!target||unit.hp<=0||target.hp<=0||unit.hidden||target.hidden||unit.team!==team||target.team!==team)return;
+    if(!authority.visibleTo(team,target)||!match.visibleTo(team,unit))return;
+    const object=selectedObject(unit.id);
+    if(!object?.instance.visible)return;
+    if(event.additive){
+      if(!selectableUnit(unit)||!ownedUnit(target)||selectedIds.has(unit.id))return;
+      applySelection([...selectedUnits().map(member=>member.id),unit.id],object);
+    }else applySelection(ownedUnit(unit)&&ownedUnit(target)?[unit.id]:[],object);
+    menu="";intent=null;
+  };
   const notify = (message) => {
     clearTimeout(feedbackTimeout);
     feedback.textContent = message;
@@ -164,12 +184,12 @@ async function start() {
   };
   const commanded=()=>selectedUnits()[0]??null;
   const send = (type, fields = {},modifiers={}) => {
-    const queued=queueCommands.has(type)&&(fields.queue===true||modifiers.shiftKey||input?.keys.has("Shift")),values={...fields};if(queued)values.queue=true;else delete values.queue;
+    const queued=queuedOperationTypes.has(type)&&(fields.queue===true||modifiers.shiftKey||input?.keys.has("Shift")),values={...fields};if(queued)values.queue=true;else delete values.queue;
     if(queued&&intent)intent={...intent,queued:true};
     if(!queued){if(intent)notify("");intent=null;}
     if(configurationCommands.has(type))return stream.send(type,values);
-    if(type==="unitAbilityOrder"){
-      if(commanded()?.id!==values.unit||match.ownedAbility(stream.actor,values.unit)?.command!==values.arg)return false;
+    if(ownedAbilityTypes.has(type)||type==="unitPickup"){
+      if(commanded()?.id!==values.unit||!match.validOwnedOrder({...values,type,actor:stream.actor}))return false;
       return stream.send(type,values);
     }
     const units=Object.hasOwn(unitCommands,type)?selectedUnits():[commanded()].filter(Boolean);let sent=false;
@@ -256,7 +276,21 @@ async function start() {
           (intent.type === "groundCast" ? "选择施放位置" : "选择技能目标"),
       );
     },
+    castOwned:(slot)=>{
+      const unit=commanded();
+      if(!unit||unit.kind!=="summoned")return false;
+      const order=match.ownedAbilities(stream.actor,unit.id).find(value=>value.command===slot);
+      if(!order)return false;
+      const ability=combat.abilities[order.abilityId],item=combat.itemCatalog[order.itemId],level=ability?.levels?.[(order.rank??1)-1];
+      if(order.until>match.frame){notify(item?"物品冷却中":"技能冷却中");return true;}
+      if(unit.mana<(item?.active?.manaCostHundredths??(level?.mana??0)*100)&&order.autocast===undefined){notify("魔法不足");return true;}
+      if(!order.target||order.target==="none")return send("unitAbilityOrder",{unit:unit.id,arg:slot});
+      intent={type:"owned",unit:unit.id,arg:slot,abilityId:order.abilityId,itemId:order.itemId,rank:order.rank??1,target:order.target};
+      notify((ability??item).name+" · "+(order.target==="point"?"选择施放位置":"选择技能目标"));
+      return true;
+    },
     use: (slot) => {
+      if(commanded()?.kind==="summoned")return controls.castOwned(8+slot);
       const hero=own(),entry=hero?.inventory[slot];
       if(commanded()!==hero)return;
       if(!entry||hero.hp<=0)return;
@@ -293,6 +327,7 @@ async function start() {
       syncSelection();
       for (const event of authority.events)
         if (event.n > seenEvents) {
+          if(event.kind==="selectUnit")selectByEvent(event,authority);
           if (event.kind === "rejected" && event.actor === stream.actor)
             notify(
               {
@@ -335,6 +370,7 @@ async function start() {
           if(event.floatingText)misses.event(event,authority);
           seenEvents = event.n;
         }
+      if(intent?.type==="owned"&&(commanded()?.id!==intent.unit||!state.ownedAbilities(stream.actor,intent.unit).some(value=>value.command===intent.arg&&value.itemId===intent.itemId&&value.abilityId===intent.abilityId)))controls.back();
       sound.sync(state,state.teamOf(Math.max(0,stream.actor))??0,world);
       hud.update(state, stream.actor, world.selected, menu, controls);
     },
@@ -365,6 +401,15 @@ async function start() {
       const hero = commanded();
       if (!hero || hero.hp <= 0) return;
       if(right && intent){controls.back();return;}
+      if(right&&obj?.unit&&hero.kind==="hero"){
+        const order=heroKit(hero.key)?.smartTargetOrder?.(match,hero,obj.unit);
+        if(order){send(order.type,{arg:order.arg,target:order.target},modifiers);return;}
+      }
+      if(intent?.type==="owned"){
+        const operation=ownedOperation(match,hero,intent,obj,point);
+        if(!operation){notify("目标无效");return;}
+        send(operation.type,operation.fields,modifiers);return;
+      }
       const slot = intent?.arg;
       const type=intent?.type==="mixedCast"?(obj?.unit?"cast":"groundCast"):intent?.type;
       const coords = {
@@ -390,7 +435,10 @@ async function start() {
         return;
       }
       if(obj?.groundItem&&type!=="move"&&type!=="attack"){
-        send("pickup",{target:obj.groundItem.id},modifiers);return;
+        if(hero.kind==="summoned"){
+          if(!send("unitPickup",{unit:hero.id,target:obj.groundItem.id},modifiers))notify("该单位无法拾取此物品");
+        }else send("pickup",{target:obj.groundItem.id},modifiers);
+        return;
       }
       if (
         obj?.unit &&
@@ -401,7 +449,7 @@ async function start() {
         send("attack", { target: obj.battleId },modifiers);
         return;
       }
-      world.lastInput = { time, x: world.hero.x, y: world.hero.y };
+      world.lastInput = world.hero?{ time, x: world.hero.x, y: world.hero.y }:null;
       world.nativeInputToFrameMs = null;
       if(hero.kind==="summoned"&&type==="attack"){send("hold",{},modifiers);return;}
       if (send(type === "attack" ? "attackMove" : type==="patrol"?"patrol":"move", coords,modifiers)) {
@@ -443,9 +491,8 @@ async function start() {
       }
       const primary=commanded();
       if(primary!==hero){
-        const owned=primary&&match.ownedAbility(stream.actor,primary.id);
-        if(!owned||combat.abilities[owned.abilityId]?.hotkey?.toLowerCase()!==k)return false;
-        return send("unitAbilityOrder",{unit:primary.id,arg:owned.command});
+        const owned=primary&&match.ownedAbilities(stream.actor,primary.id).find(value=>value.abilityId&&combat.abilities[value.abilityId]?.hotkey?.toLowerCase()===k);
+        return owned?controls.castOwned(owned.command):false;
       }
       const attributes=attributeAbility(match,hero);
       if (
@@ -488,11 +535,11 @@ async function start() {
       window.prompt("将此链接发给对手", url.href);
     }
   };
-  world.onFrame = (time) => {stream.update(time);world.camera.updateMatrixWorld();sound.updateListener(world);if(match)misses.update(match);hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);};
+  world.onFrame = (time) => {stream.update(time);world.camera.updateMatrixWorld();sound.updateListener(world);if(match){misses.update(match);visageTags.update(match,stream.actor);}hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);};
   const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),units:selectedUnits(),match}));
   input.targeting=targeting;
   world.beforeFrame = (elapsed) => {input.update(elapsed);if(match){targeting.update(input.pointer);syncSelectionRings();}if(input.locked())input.placeCursor();};
-  window.addEventListener("pagehide",()=>{input.release();world.destroyLayout();hud.destroy();},{once:true});
+  window.addEventListener("pagehide",()=>{input.release();visageTags.clear();world.destroyLayout();hud.destroy();},{once:true});
   if (assets.unresolved.size)
     throw Error("原版场景缺少资源\n" + [...assets.unresolved].join("\n"));
   readyAt = performance.now();
@@ -508,6 +555,7 @@ async function start() {
     inspectAutocast:(command)=>hud.autocastOverlay.inspect(command),
     inspectCooldown:(kind,slot)=>hud.cooldownOverlay?.inspect(kind,slot),
     inspectMisses:()=>misses.inspect(),
+    inspectVisageTags:()=>visageTags.inspect(),
     inspectShadows:()=>({terrain:world.shadows.inspect(),units:world.unitShadows.inspect()}),
     inspectVision:(x,y)=>({state:match.vision.stateAt(match.teamOf(Math.max(0,stream.actor))??0,Math.round(x*256),Math.round(y*256)),height:match.vision.height(Math.round(x*256),Math.round(y*256)),colors:match.data.vision.fogColors}),
     inspectTerrain: (x, y) => ({

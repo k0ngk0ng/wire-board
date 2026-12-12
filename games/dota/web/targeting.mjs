@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {ownedOperation}from "./owned-targeting.mjs";
 import {itemTarget}from "../shared/item-effects.mjs";
 
 export class OriginalTargeting {
@@ -28,7 +29,21 @@ export class OriginalTargeting {
     if(intent && hero){
       mode="target";
       if(field){
-      if(intent.type==="item"){
+      if(intent.type==="owned"){
+        const point=this.world.groundAt(pointer.x,pointer.y),operation=ownedOperation(match,hero,intent,hit,point);
+        const level=match.data.abilities[intent.abilityId]?.levels?.[intent.rank-1]??match.data.itemCatalog[intent.itemId]?.active;
+        const invalid=!operation&&Boolean(hit?.unit||intent.target==="point");
+        if(invalid)mode="invalid";
+        else if(operation?.type==="unitAbilityTarget")mode="enemy";
+        if(point){
+          this.area.visible=true;this.area.position.set(point.x,point.y,this.world.height(point.x,point.y)+4);
+          this.area.scale.setScalar(2*(level?.aoe||level?.radius||32));this.area.material.color.setHex(invalid?0xff3d25:0x62ed54);
+        }
+        if(level?.castRange){
+          this.range.visible=true;this.range.position.set(hero.x/256,hero.y/256,this.world.height(hero.x/256,hero.y/256)+3);
+          this.range.scale.setScalar(2*level.castRange);this.range.material.opacity=.15;
+        }
+      }else if(intent.type==="item"){
         const active=match.data.itemCatalog[intent.itemId].active;
         const point=this.world.groundAt(pointer.x,pointer.y);
         const valid=itemTarget(match,hero,active,{type:hit?.unit?"useTarget":"usePoint",target:hit?.battleId??0,x:Math.round(point?.x??0),y:Math.round(point?.y??0)}).valid;

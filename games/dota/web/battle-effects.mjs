@@ -379,7 +379,7 @@ export class BattleEffects {
     this.abilitySplats.sync(match,team,definitions);
     for(const definition of definitions){
       if(definition.kind==="terrain-ripple"||definition.kind==="ubersplat")continue;
-      if(definition.audienceTeams&&!definition.audienceTeams.includes(team)&&!(this.world.battle.observer&&definition.observers))continue;
+      if(!audienceAllows(definition,this.world.battle.localActor??team,team,this.world.battle.observer))continue;
       const corpse=corpses.has(definition);
       const target=match.units.get(definition.target),object=this.world.battle.dynamic.get(definition.target)??this.world.battle.static.get(definition.target);
       const spatial=definition.kind==="projectile"||definition.kind==="ground"||definition.kind==="unit",owner=target??match.units.get(definition.source)??match.units.get(definition.ownerHeroId);

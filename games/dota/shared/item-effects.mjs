@@ -4,6 +4,7 @@ import {applyStun,isPaused,isHexed}from "./status.mjs";
 import {broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {isLocustUnit}from "./spell-protection.mjs";
 import {powerupDefinition,canPickupPowerup,consumePowerup}from "./powerups.mjs";
+import {bearAllowsItem,bearPickupAllowed,isSpiritBear}from "./bear-inventory.mjs";
 
 export function itemTarget(match,hero,active,order){
  const target=order.target?match.units.get(order.target):null;
@@ -33,6 +34,7 @@ export function itemTarget(match,hero,active,order){
 
 export function inventoryOrder(match,hero,order,immediate=false){
  const now=(match.frame-match.started)*50,slot=order.arg;
+ if(isSpiritBear(hero)&&(!["use","usePoint","useTarget"].includes(order.type)||!bearAllowsItem(match,hero,hero.inventory?.[slot]?.id)))return false;
  if(order.type==="buy"||order.type==="sell"){
   const id=match.itemIds[slot];
   const range=order.type==="sell"?match.data.economyRules.pawnRange:match.data.economyRules.purchaseRange;
@@ -83,14 +85,14 @@ export function stepInventoryOrder(match,hero){
  const order=hero.order;
  if(order.type==="pickup"){
   const drop=match.drops.find(d=>d.id===order.target),slot=hero.inventory.indexOf(null);
-  if(!drop){match.clearOrder(hero);return;}
+  if(!drop||isSpiritBear(hero)&&!bearPickupAllowed(match,hero,order.target)){match.clearOrder(hero);return;}
   const powerup=powerupDefinition(match,drop.itemId);
   if(powerup?!canPickupPowerup(match,hero,drop):slot<0){match.clearOrder(hero);return;}
   if(!match.chase(hero,drop,150))return;
   if(powerup){match.clearOrder(hero);consumePowerup(match,hero,drop,context=>{match.emit("pickup",{source:hero.id,itemId:context.itemId});broadcastHeroKits(match,"onItemPickup",hero,context);});return;}
   const pickupContext=Object.freeze({itemId:drop.itemId,dropId:drop.id});
   hero.inventory[slot]=match.itemRules.newEntry(drop.itemId,(match.frame-match.started)*50);
-  hero.inventory[slot].charges=drop.charges;
+  hero.inventory[slot].charges=drop.charges??hero.inventory[slot].charges;
   match.drops=match.drops.filter(d=>d.id!==drop.id);
   match.itemRules.combine(hero,(match.frame-match.started)*50);
   match.clearOrder(hero);match.syncInventory(hero);match.updateVitals(hero);

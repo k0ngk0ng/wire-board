@@ -1,4 +1,5 @@
 import {fixed}from "../shared/navigation.mjs";
+import {Color}from "three";
 
 export class DynamicDestructibles{
  constructor(field){this.field=field;this.world=field.world;this.records=new Map();this.round=null;this.match=null;this.team=-1;}
@@ -10,9 +11,14 @@ export class DynamicDestructibles{
   if(this.round!==match.round)this.reset();this.round=match.round;this.match=match;this.team=team;const active=new Set();
   for(const entry of match.destructibles?.temporary.values()??[]){
    const x=entry.x/fixed,y=entry.y/fixed;if(!entry.model||team>=0&&match.vision.stateAt(team,entry.x,entry.y)!==2||!this.field.visuals.nearby(x,y))continue;
-   active.add(entry.id);const signature=entry.model+":"+JSON.stringify(entry.replaceableTextures);let record=this.records.get(entry.id);
+   active.add(entry.id);const signature=entry.model+":"+JSON.stringify(entry.replaceableTextures)+":"+(entry.vertexColor??[]).join(",");let record=this.records.get(entry.id);
    if(record&&record.signature!==signature){this.field.release(record.mesh);this.records.delete(entry.id);record=null;}
-   if(!record){const mesh=this.field.take(entry.model,0,{...entry.replaceableTextures});if(!mesh)continue;record={id:entry.id,mesh,signature,entry,phase:null,begin:null,recovered:false};this.records.set(entry.id,record);}
+   if(!record){
+    const mesh=this.field.take(entry.model,0,{...entry.replaceableTextures});
+    if(!mesh)continue;
+    mesh.nativeTint=entry.vertexColor?new Color(...entry.vertexColor.map(channel=>channel/255)):null;
+    record={id:entry.id,mesh,signature,entry,phase:null,begin:null,recovered:false};this.records.set(entry.id,record);
+   }
    const phase=entry.hp>0?"alive":"death",begin=phase==="death"?entry.diedAt:entry.created,changed=record.phase!==phase||record.begin!==begin;record.entry=entry;record.mesh.position.set(x,y,this.world.height(x,y));record.mesh.rotation.set(0,0,entry.facingMilliDegrees*Math.PI/180000);record.mesh.scale.setScalar(entry.scaleBasisPoints/10000);record.mesh.visible=true;record.mesh.timeScaleMilli=1000;
    if(changed){this.field.visuals.unbindModel(record.mesh);record.mesh.sequence(phase==="death"?/^death\b/i:/^stand\b/i);record.mesh.effectOneShot=phase==="death";record.phase=phase;record.begin=begin;record.recovered=begin<match.frame;}
    record.mesh.elapsed=Math.max(0,(match.frame-begin)*50);record.mesh.updateAnimation(0,this.world.camera);this.field.visuals.bindModel(record.mesh);

@@ -5,7 +5,10 @@ function integer(value,minimum,maximum){return Number.isSafeInteger(value)&&valu
 export function spellCommands(match,hero){
  const definition=match.data.heroes[hero?.key];if(!definition)return [];
  const commands=definition.abilities.map((abilityId,command)=>({command,abilityId,rankSlot:command,cooldownSlot:command})),used=new Set(commands.map(value=>value.command));
- for(const value of definition.auxiliaryAbilities??[]){
+ const declared=definition.auxiliaryAbilities??[];
+ const auxiliary=heroKit(hero.key)?.auxiliaryCommands?.(match,hero,declared)??declared;
+ if(!Array.isArray(auxiliary))throw Error("Invalid auxiliary ability command mapping");
+ for(const value of auxiliary){
   if(!value||!integer(value.command,5,65535)||!integer(value.rankSlot,0,3)||!integer(value.cooldownSlot,0,31)||typeof value.abilityId!=="string"||!match.data.abilities[value.abilityId]||used.has(value.command))throw Error("Invalid auxiliary ability command mapping or slot");
   const hasFixedRank=Object.hasOwn(value,"fixedRank");if(hasFixedRank&&!integer(value.fixedRank,1,match.data.abilities[value.abilityId].levels.length))throw Error("Invalid fixed auxiliary ability rank");
   const flags={};for(const name of ["immediateOrder","usableWhileSleeping"])if(Object.hasOwn(value,name)){if(value[name]!==true||name==="usableWhileSleeping"&&value.immediateOrder!==true)throw Error("Invalid immediate ability order or sleep mapping");flags[name]=true;}
@@ -28,6 +31,6 @@ export function spellSource(match,hero,command,rank=match.rank(hero,command)){
 }
 
 export function spellTarget(match,hero,command){
- const descriptor=abilityCommand(match,hero,command);if(!descriptor)return null;const definition=match.data.abilities[descriptor.abilityId],native=heroKit(hero.key)?.target(command);
+ const descriptor=abilityCommand(match,hero,command);if(!descriptor)return null;const definition=match.data.abilities[descriptor.abilityId],native=heroKit(hero.key)?.target(command,match,hero);
  return command>=5?definition.target??native:native??definition.target;
 }
