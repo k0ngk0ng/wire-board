@@ -193,7 +193,17 @@ func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gamea
 	if e != nil {
 		return match, e
 	}
-	arguments := map[string]any{"command": in.Command, "actor": ctx.Actor, "sequence": in.Sequence, "arg": in.Arg, "target": in.Target, "unit": in.Unit, "x": in.X, "y": in.Y}
+	arguments := map[string]any{"command": in.Command, "actor": ctx.Actor, "sequence": in.Sequence, "arg": in.Arg}
+	payload := payloadFor(in.Command)
+	if payload.unit {
+		arguments["unit"] = in.Unit
+	}
+	if payload.point {
+		arguments["x"], arguments["y"] = in.X, in.Y
+	}
+	if payload.target {
+		arguments["target"] = in.Target
+	}
 	if in.Queue {
 		arguments["queue"] = true
 	}

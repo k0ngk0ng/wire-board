@@ -11,6 +11,30 @@ var queuedOperationCodes = map[string]bool{"move": true, "attack": true, "stop":
 
 type queueFlag bool
 
+type operationPayload struct {
+	unit   bool
+	point  bool
+	target bool
+	length int
+}
+
+func payloadFor(command string) operationPayload {
+	switch command {
+	case "unitMove":
+		return operationPayload{unit: true, point: true, length: 20}
+	case "unitAttack":
+		return operationPayload{unit: true, target: true, length: 20}
+	case "unitStop", "unitHold":
+		return operationPayload{unit: true, length: 16}
+	case "move", "groundCast", "attackMove", "patrol", "usePoint":
+		return operationPayload{point: true, length: 20}
+	case "attack", "cast", "buy", "pickup", "useTarget":
+		return operationPayload{target: true, length: 16}
+	default:
+		return operationPayload{length: 12}
+	}
+}
+
 func (value *queueFlag) UnmarshalJSON(data []byte) error {
 	switch string(data) {
 	case "true":
@@ -33,19 +57,12 @@ func packOperations(operations []Operation) (string, error) {
 		if bool(op.Queue) && !queuedOperationCodes[op.Type] {
 			return "", errors.New("invalid queued DotA operation")
 		}
-		owned := code >= 19 && code <= 22
-		if owned && (op.Unit < 1 || op.Unit > 0xffffffff) || op.Type == "unitMove" && (op.X < -8192 || op.X > 8191 || op.Y < -8192 || op.Y > 8191) || op.Type == "unitAttack" && (op.Target < 0 || op.Target > 0xffffffff) {
+		payload := payloadFor(op.Type)
+		if payload.unit && (op.Unit < 1 || op.Unit > 0xffffffff) || op.Type == "unitMove" && (op.X < -8192 || op.X > 8191 || op.Y < -8192 || op.Y > 8191) || op.Type == "unitAttack" && (op.Target < 0 || op.Target > 0xffffffff) {
 			return "", errors.New("invalid owned DotA unit operation")
 		}
-		length := 12
-		switch op.Type {
-		case "move", "groundCast", "attackMove", "patrol", "usePoint", "unitMove", "unitAttack":
-			length = 20
-		case "attack", "cast", "buy", "pickup", "useTarget", "unitStop", "unitHold":
-			length = 16
-		}
 		start := len(data)
-		data = append(data, make([]byte, length)...)
+		data = append(data, make([]byte, payload.length)...)
 		part := data[start:]
 		part[0], part[1] = code, byte(op.Actor)
 		if op.Queue {
@@ -54,21 +71,21 @@ func packOperations(operations []Operation) (string, error) {
 		binary.LittleEndian.PutUint16(part[2:], uint16(op.Arg))
 		binary.LittleEndian.PutUint32(part[4:], uint32(op.Sequence))
 		binary.LittleEndian.PutUint32(part[8:], uint32(op.Frame))
-		if owned {
+		if payload.unit {
 			binary.LittleEndian.PutUint32(part[12:], uint32(op.Unit))
-			if op.Type == "unitMove" {
+			if payload.point {
 				binary.LittleEndian.PutUint16(part[16:], uint16(int16(op.X)))
 				binary.LittleEndian.PutUint16(part[18:], uint16(int16(op.Y)))
 			}
-			if op.Type == "unitAttack" {
+			if payload.target {
 				binary.LittleEndian.PutUint32(part[16:], uint32(op.Target))
 			}
 			continue
 		}
-		if length == 16 {
+		if payload.target {
 			binary.LittleEndian.PutUint32(part[12:], uint32(op.Target))
 		}
-		if length == 20 {
+		if payload.point {
 			binary.LittleEndian.PutUint32(part[12:], uint32(op.X))
 			binary.LittleEndian.PutUint32(part[16:], uint32(op.Y))
 		}

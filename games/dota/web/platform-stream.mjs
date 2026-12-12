@@ -1,56 +1,162 @@
-import {OperationStream}from "./synchronization.mjs";
-import {encodeOperation,decodeOperation,decodeOperations}from "../shared/movement.mjs";
+import { OperationStream } from "./synchronization.mjs";
+import {
+  encodeOperation,
+  decodeOperation,
+  decodeOperations,
+} from "../shared/movement.mjs";
+
+const maxBufferedViews = 512;
+
+function platformAction(epoch, op) {
+  const action = {
+    type: "operation",
+    epoch,
+    sequence: op.sequence,
+    command: op.type,
+  };
+  for (const field of ["arg", "target", "unit", "x", "y"]) {
+    if (op[field]) action[field] = op[field];
+  }
+  if (op.queue) action.queue = true;
+  return action;
+}
+
+function pendingOperations(view, count, sequences) {
+  if (count === 0) return [];
+  if (view.recover || !view.operations || count > maxBufferedViews) return null;
+
+  let operations;
+  try {
+    const bytes = Uint8Array.from(atob(view.operations), (c) =>
+      c.charCodeAt(0),
+    );
+    operations = decodeOperations(bytes);
+  } catch {
+    return null;
+  }
+  if (operations.length < count) return null;
+  const missing = operations.slice(-count);
+  const expected = [...sequences];
+  for (const op of missing) {
+    if (op.actor >= expected.length || op.sequence !== expected[op.actor] + 1)
+      return null;
+    expected[op.actor] = op.sequence;
+  }
+  return missing;
+}
 
 export class PlatformStream extends OperationStream {
   connect() {
-    this.platform=window.dotaPlatform;
-    this.queue=[];
-    this.socket={readyState:1,send:(bytes)=>{
-      if(typeof bytes==="string"){
-        if(bytes==="checkpoint")this.platform.send("sync");
-        else if(bytes==="control")this.onRejected?.("当前页面没有该席位的操作权限");
-      }else{
-        const op=decodeOperation(bytes);
-        this.platform.send("operation",{type:"operation",epoch:this.epoch,sequence:op.sequence,command:op.type,arg:op.arg,target:op.target,x:op.x,y:op.y,...(op.unit?{unit:op.unit}:{})});
+    this.platform = window.dotaPlatform;
+    this.queue = [];
+    this.socket = {
+      readyState: WebSocket.OPEN,
+      send: (bytes) => {
+        if (bytes === "checkpoint") {
+          this.platform.send("sync");
+        } else if (bytes === "control") {
+          this.onRejected?.("当前页面没有该席位的操作权限");
+        } else {
+          this.platform.send(
+            "operation",
+            platformAction(this.epoch, decodeOperation(bytes)),
+          );
+        }
+      },
+    };
+    this.platform.listen(({ type, value }) => {
+      if (type === "checkpoint") this.restoreView(value);
+      if (type === "view") this.receiveView(value);
+      if (type === "error") {
+        if (!this.state) this.reject(Error(value));
+        else {
+          this.retrySync = this.recovering;
+          this.onRejected?.(value);
+        }
       }
-    }};
-    this.platform.listen((message)=>{
-      if(message.type==="checkpoint"){
-        const data=message.value;
-        this.epoch=data.epoch;
-        this.installCheckpoint({actor:data.actor,state:data.state,mode:"duel",tickMs:50,identity:data.identity,token:""});
-        const pending=this.queue;this.queue=[];
-        for(const view of pending)this.receiveView(view);
-      }
-      if(message.type==="view")this.receiveView(message.value);
-      if(message.type==="error"){if(!this.state)this.reject(Error(message.value));else this.onRejected?.(message.value);}
-      if(message.type==="rejected"){
-        this.unconfirmed=[];this.prediction=null;
-        this.sequence=this.state?.sequences[this.actor]??0;
-        this.onRejected?.(message.value);
+      if (type === "rejected") {
+        this.unconfirmed = [];
+        this.prediction = null;
+        this.recover();
+        this.onRejected?.(value);
       }
     });
     this.platform.send("sync");
   }
 
-  receiveView(view) {
-    if(!this.state){if(this.queue.length<512)this.queue.push(view);return;}
-    if(view.epoch!==this.epoch || view.recover){this.recover();return;}
-    for(const op of decodeOperations(Uint8Array.from(atob(view.operations??""),c=>c.charCodeAt(0)))){
-      if(op.sequence<=this.state.sequences[op.actor])continue;
-      this.receive(encodeOperation(op));
-      if(op.actor===this.actor)this.sequence=Math.max(this.sequence,op.sequence);
+  restoreView(data) {
+    this.installCheckpoint({
+      actor: data.actor,
+      state: data.state,
+      mode: "duel",
+      tickMs: 50,
+      identity: data.identity,
+      token: "",
+    });
+    this.epoch = data.epoch;
+    this.revision = data.revision;
+    this.retrySync = false;
+    const buffered = this.queue;
+    this.queue = [];
+    for (const view of buffered) {
+      if (view.epoch === this.epoch) this.receiveView(view);
     }
-    if(view.frame<this.anchor.frame)return;
-    this.receive(encodeOperation({type:"clock",actor:255,frame:view.frame,sequence:parseInt(view.checksum,16)}));
-    this.automated=view.automated??[];
   }
 
-  send(type,fields={}) {
-    if(this.platform.blocked() || this.automated?.[this.actor]){
-      this.onRejected?.(this.automated?.[this.actor]?"当前由电脑托管，请先取消托管":"实时连接尚未就绪");
+  receiveView(view) {
+    if (!this.state || this.recovering) {
+      if (this.queue.length === maxBufferedViews) this.queue.shift();
+      this.queue.push(view);
+      if (this.retrySync) {
+        this.retrySync = false;
+        this.platform.send("sync");
+      }
+      return;
+    }
+    if (view.epoch !== this.epoch) {
+      this.recover();
+      return;
+    }
+    const current = this.revision ?? 0;
+    const revision = view.revision ?? current;
+    if (revision < current) return;
+    const missing = pendingOperations(
+      view,
+      revision - current,
+      this.state.sequences,
+    );
+    if (!Number.isSafeInteger(revision) || !missing) {
+      this.recover();
+      return;
+    }
+    for (const op of missing) {
+      this.receive(encodeOperation(op));
+      if (this.recovering) return;
+      if (op.actor === this.actor)
+        this.sequence = Math.max(this.sequence, op.sequence);
+    }
+    this.revision = revision;
+    if (view.frame < this.anchor.frame) return;
+    this.receive(
+      encodeOperation({
+        type: "clock",
+        actor: 255,
+        frame: view.frame,
+        sequence: parseInt(view.checksum, 16),
+      }),
+    );
+    this.automated = view.automated ?? [];
+  }
+
+  send(type, fields = {}) {
+    if (this.platform.blocked() || this.automated?.[this.actor]) {
+      this.onRejected?.(
+        this.automated?.[this.actor]
+          ? "当前由电脑托管，请先取消托管"
+          : "实时连接尚未就绪",
+      );
       return false;
     }
-    return super.send(type,fields);
+    return super.send(type, fields);
   }
 }

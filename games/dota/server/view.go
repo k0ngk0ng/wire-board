@@ -2,9 +2,10 @@ package dota
 
 import (
 	"fmt"
-	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 	"strconv"
 	"strings"
+
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
 
 func snapshot(match gameapi.Match, actor int) (any, error) {
@@ -34,24 +35,39 @@ func streamView(match gameapi.Match, actor int, cursor string) (gameapi.StreamVi
 	if cursor == next {
 		return gameapi.StreamViewResult{Cursor: next, Unchanged: true}, nil
 	}
-	start := 0
-	parts := strings.Split(cursor, ":")
-	if len(parts) == 3 && parts[0] == s.Epoch {
-		start, _ = strconv.Atoi(parts[1])
-	}
-	ops := []Operation{}
-	for i, op := range s.Operations {
-		if s.Revision-len(s.Operations)+i+1 > start {
-			ops = append(ops, op)
-		}
-	}
 	v := project(s, actor)
-	v["operations"], e = packOperations(ops)
-	if e != nil {
-		return gameapi.StreamViewResult{}, e
+	result := gameapi.StreamViewResult{Data: v, Cursor: next}
+	if cursor == "" {
+		return result, nil
 	}
-	if start < s.Revision-len(s.Operations) {
+	start, ok := operationOffset(s, cursor)
+	if !ok {
 		v["recover"] = true
+		return result, nil
 	}
-	return gameapi.StreamViewResult{Data: v, Cursor: next}, nil
+	if start < len(s.Operations) {
+		encoded, err := packOperations(s.Operations[start:])
+		if err != nil {
+			return gameapi.StreamViewResult{}, err
+		}
+		v["operations"] = encoded
+	}
+	return result, nil
+}
+
+func operationOffset(s state, cursor string) (int, bool) {
+	parts := strings.Split(cursor, ":")
+	if len(parts) != 3 || parts[0] != s.Epoch {
+		return 0, false
+	}
+	revision, err := strconv.Atoi(parts[1])
+	if err != nil || revision < 0 || revision > s.Revision {
+		return 0, false
+	}
+	clock, err := strconv.Atoi(parts[2])
+	if err != nil || clock < 0 || clock > s.Data.Frame/20 {
+		return 0, false
+	}
+	missing := s.Revision - revision
+	return len(s.Operations) - missing, missing <= len(s.Operations)
 }

@@ -145,6 +145,8 @@ export class OperationStream {
     this.anchor = { frame: this.state.frame, time: performance.now() };
     this.history.clear();
     this.hashes.clear();
+    this.verifyFrame = undefined;
+    this.verifyHash = undefined;
     this.history.set(this.state.frame, this.state.checkpoint());
     this.operations = [];
     this.unconfirmed = [];
@@ -181,12 +183,14 @@ export class OperationStream {
       type,
       actor: this.actor,
       arg: fields.arg ?? 0,
-      sequence: ++this.sequence,
+      sequence: this.sequence + 1,
       frame: this.state.frame + 1,
     };
+    const bytes = encodeOperation(op);
+    this.sequence = op.sequence;
     this.unconfirmed.push(op);
     this.predict();
-    this.socket.send(encodeOperation(op));
+    this.socket.send(bytes);
     return true;
   }
 
