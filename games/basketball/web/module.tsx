@@ -208,7 +208,7 @@ export default defineGame<BasketballNetworkView, BasketballOptions>({
           : undefined,
     };
   },
-  Preparation,
+  WaitingSeats: Preparation,
   Rules,
   PlayerSummary: ({ data, seat }) => {
     const actor = data.seatActors?.[seat] ?? seat;

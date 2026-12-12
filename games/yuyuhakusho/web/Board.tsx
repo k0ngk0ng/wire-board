@@ -42,6 +42,7 @@ export function Board(props: BoardProps<NetworkView>) {
   const identity = [
     room.id,
     data.epoch,
+    data.options.edition ?? "classic",
     seat,
     userID,
     props.clock.epoch ?? 0,
@@ -156,6 +157,7 @@ export function Board(props: BoardProps<NetworkView>) {
         root: root.current!,
         canvas: canvas.current!,
         enhanced: enhanced.current ?? undefined,
+        edition: data.options.edition,
         onReplay: (state) => {
           if (alive) setReplay(state);
         },
@@ -273,7 +275,8 @@ export function Board(props: BoardProps<NetworkView>) {
           height={224}
           aria-label="魔强统一战战场"
         />
-        {data.options.edition === "modern" && (
+        {(data.options.edition === "modern" ||
+          data.options.edition === "remastered") && (
           <canvas
             ref={enhanced}
             hidden

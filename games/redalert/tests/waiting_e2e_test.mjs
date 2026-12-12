@@ -49,6 +49,7 @@ try {
     browser(['set', 'viewport', String(width), '900']);
     const rows = evaluate(`(() => {const rows=[...document.querySelectorAll('.ra-room-options [data-redalert-seat-options]')];return {count:rows.length,overflow:document.documentElement.scrollWidth>innerWidth,rows:rows.map(row=>{const parts=[...row.querySelectorAll('select')].map(element=>{const rect=element.getBoundingClientRect();return {x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)};});return parts;})};})()`);
     assert.equal(rows.count, 8, 'each seat must occupy one settings row');
+    assert.equal(evaluate(`document.querySelectorAll('.waiting-seat').length===8&&[...document.querySelectorAll('.waiting-seat')].every((row,i)=>row.dataset.waitingSeat===String(i)&&row.querySelector('.waiting-seat-status')&&row.querySelectorAll('[data-redalert-seat-options] select').length===2&&row.querySelector('[aria-label="席位 '+(i+1)+' 阵营"]')&&row.querySelector('[aria-label="席位 '+(i+1)+' 队伍"]')!==null)`),true);
     assert.equal(rows.overflow, false);
     for (const row of rows.rows) {
       assert.equal(row[0].y, row[1].y);

@@ -66,6 +66,20 @@ const server = createServer(async (req, res) => {
         '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ModernFixture.css"><div id="root"></div><script type="module" src="/ModernFixture.js"></script>',
       );
     if (url === "/trace.json") return res.end(trace);
+    if (/^\/arena-\d+\.json$/.test(url))
+      return res.end(
+        await readFile(
+          path.join(root, ".local/yuyuhakusho/remaster/probes", url),
+        ),
+      );
+    if (/^\/yuyuhakusho\/remaster\/[a-z0-9-]+\.(bin|webp)$/.test(url)) {
+      requests.push(url);
+      res.setHeader(
+        "Content-Type",
+        url.endsWith(".webp") ? "image/webp" : "application/octet-stream",
+      );
+      return res.end(await readFile(path.join(base, "assets/public", url)));
+    }
     if (url === "/mixed.json")
       return res.end(await readFile(path.join(out, "mixed.json")));
     const file = bundle.outputFiles.find(
@@ -257,7 +271,7 @@ try {
     );
     assert.equal(
       await run(
-        "/传统版|现代版/.test(document.querySelector('.choose-games').innerText)",
+        "/经典版|传统版|重置版|现代版|增强AI版/.test(document.querySelector('.choose-games').innerText)",
       ),
       false,
     );
@@ -299,6 +313,16 @@ try {
     );
     assert.equal((await run("probe.state.submissions.at(-1)")).kind, "other");
     await run("probe.clear();probe.prepare(false,true)");
+    assert.deepEqual(
+      await run(
+        "Array.from(document.querySelector('[aria-label=游戏版本]').options,o=>[o.value,o.text])",
+      ),
+      [
+        ["classic", "经典版"],
+        ["remastered", "重置版"],
+        ["modern", "增强AI版"],
+      ],
+    );
     assert.equal(
       await run("document.querySelector('[aria-label=游戏版本]').value"),
       "classic",
@@ -318,6 +342,20 @@ try {
         edition,
       });
     };
+    await switchVersion("remastered");
+    await run("probe.prepare(false,true,true)");
+    assert.equal(
+      await run("document.querySelector('[aria-label=游戏版本]').value"),
+      "remastered",
+    );
+    assert.equal(
+      await run("!!document.querySelector('[aria-label=电脑水平]')"),
+      false,
+    );
+    await wait(
+      "Array.from(document.querySelectorAll('.yuyu-preparation img')).every(i=>i.complete&&i.naturalWidth>0)",
+    );
+    await screenshot("remaster-prepare-" + width);
     await switchVersion("modern");
     await run("probe.prepare(true,true)");
     assert.equal(
@@ -357,6 +395,10 @@ try {
   await changeSize(1024, 720, false);
   await run("probe.clear();probe.open()");
   await wait("probe.state.loaded");
+  assert.equal(
+    requests.some((p) => p.includes("/remaster/") && p.endsWith(".bin")),
+    false,
+  );
   const network = requests.length;
   const count = await run("probe.state.frames");
   const step = async (from, to) => {
@@ -505,9 +547,99 @@ try {
   }
   const masks = await run("probe.state.masks");
   await run("probe.finish();probe.clear()");
+  const remastered = [];
+  if (process.env.YUYU_REMASTER_TRACE === "1") {
+    for (const arena of [0, 2, 4, 6, 8, 10, 12, 14]) {
+      await changeSize(1200, 860, false);
+      const start = requests.length;
+      await run("void probe.remastered(" + arena + ")");
+      await wait("probe.state.loaded");
+      await wait(
+        "document.querySelector('[data-yuyu-board]').dataset.renderer==='remastered'",
+      );
+      const ready = requests.length;
+      const selected = requests
+        .slice(start)
+        .filter((p) => p.includes("/remaster/"));
+      assert.ok(
+        selected.includes("/yuyuhakusho/remaster/arena-" + arena + ".bin"),
+      );
+      assert.equal(selected.filter((p) => p.includes("arena-")).length, 1);
+      assert.deepEqual(
+        await run(
+          "(()=>{const c=document.querySelector('.yuyu-screen canvas:not([hidden])');return [c.width,c.height]})()",
+        ),
+        [1280, 896],
+      );
+      await run("probe.start()");
+      await wait(
+        "Number(document.querySelector('[data-yuyu-board]').dataset.frame)>=382",
+      );
+      await screenshot("remastered-" + arena);
+      if (arena === 0) {
+        await call("Input.dispatchKeyEvent", {
+          type: "keyDown",
+          key: "j",
+          code: "KeyJ",
+        });
+        await wait("probe.state.masks.at(-1)===64");
+        await call("Input.dispatchKeyEvent", {
+          type: "keyUp",
+          key: "j",
+          code: "KeyJ",
+        });
+        await wait("probe.state.masks.at(-1)===0");
+      }
+      if (arena === 6) {
+        for (const [sw, sh] of [
+          [320, 640],
+          [844, 390],
+          [768, 1024],
+          [1024, 768],
+        ]) {
+          await changeSize(sw, sh, true);
+          assert.equal(
+            await run(
+              "document.documentElement.scrollWidth<=innerWidth && document.querySelector('.yuyu-screen').getBoundingClientRect().bottom<=innerHeight+1",
+            ),
+            true,
+          );
+          const points = await run(
+            `["[data-controller-dpad]","[data-controller-button=a]"].map((selector,index)=>{const box=document.querySelector(selector).getBoundingClientRect();return {id:index+1,x:box.left+box.width*(index===0?.2:.5),y:box.top+box.height/2,radiusX:3,radiusY:3,force:1}})`,
+          );
+          await call("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: points,
+          });
+          await wait("probe.state.masks.at(-1)===68");
+          await call("Input.dispatchTouchEvent", {
+            type: "touchCancel",
+            touchPoints: [],
+          });
+          await wait("probe.state.masks.at(-1)===0");
+          await screenshot("remastered-four-" + sw);
+        }
+      }
+
+      await wait(
+        "Number(document.querySelector('[data-yuyu-board]').dataset.frame)>=598",
+      );
+      assert.equal(ready, requests.length);
+      assert.equal(
+        await run(
+          "document.querySelector('[data-yuyu-board]').dataset.renderer",
+        ),
+        "remastered",
+      );
+      remastered.push({ arena, selected, extra: requests.length - ready });
+      await run("probe.finish()");
+      await run("probe.clear()");
+    }
+  }
   assert.deepEqual(await run("probe.state.errors"), []);
   assert.deepEqual(errors, []);
   const result = {
+    remastered,
     detail,
     screens: sizes,
     masks,

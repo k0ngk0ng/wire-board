@@ -11,6 +11,7 @@ export const campaignItemName = (id: number) =>
   campaignLabels.items[id]?.name ?? "未装备";
 const slots = ["上衣", "短裤", "鞋子"];
 type EditorProps = {
+  renderPosition?: PreparationProps<BasketballOptions>["renderSeat"];
   attributes?: CampaignAttributes;
   progress: CampaignProgress;
   teammates: [number, number];
@@ -105,7 +106,8 @@ export function CampaignPreparationEditor(p: EditorProps) {
       <section aria-label="热血队阵容">
         <h3>热血队阵容</h3>
         <div className="basketball-campaign-lineup">
-          {p.teammates.map((current, position) => (
+          {p.teammates.map((current, position) => {
+            const slot=(
             <div data-campaign-position={position} key={position}>
               <h4>
                 {position === 0 ? "一号位" : "二号位"} ·{" "}
@@ -137,7 +139,9 @@ export function CampaignPreparationEditor(p: EditorProps) {
                 ))}
               </div>
             </div>
-          ))}
+            )
+            return p.renderPosition?p.renderPosition(position,slot):slot
+          })}
         </div>
       </section>
       <section aria-label="共享装备">
@@ -320,6 +324,7 @@ export function CampaignPreparationEditor(p: EditorProps) {
 }
 
 export function CampaignWaitingPreparation({
+  renderSeat,
   room,
   options,
   host,
@@ -328,7 +333,7 @@ export function CampaignWaitingPreparation({
   prepare,
 }: PreparationProps<BasketballOptions>) {
   const c = options.campaign!;
-  if (!c.preparation) return <p>正在加载战役准备…</p>;
+  if (!c.preparation) return <><p>正在加载战役准备…</p>{renderSeat && <div className="seats-grid">{Array.from({length:room.capacity},(_,i)=>renderSeat(i))}</div>}</>;
   const participating = room.you >= 0 && !room.spectating;
   const characters = options.characters ?? [0, 1, 0, 1];
   const teammates: [number, number] = [characters[0], characters[1]];
@@ -337,6 +342,7 @@ export function CampaignWaitingPreparation({
     (room.seats.length === 2 && !!room.seats[0].bot !== !!room.seats[1].bot);
   return (
     <CampaignPreparationEditor
+      renderPosition={renderSeat?(position,slot)=>position<room.capacity?renderSeat(position,slot):slot:undefined}
       progress={c.preparation}
       attributes={c.attributes}
       teammates={teammates}

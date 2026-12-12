@@ -153,13 +153,18 @@ function OptionsForm({ value, onChange, disabled }: OptionsProps<Options>) {
     </div>
   );
 }
-function Preparation({
-  room,
-  options,
-  busy,
-  prepare,
-}: PreparationProps<Options>) {
-  if (room.you < 0) return null;
+function Preparation({room,options,busy,prepare,renderSeat}: PreparationProps<Options>) {
+  const mine=room.you
+  const controls=mine<0 || room.spectating || !room.seats[mine] ? undefined :
+    <VehicleChoice room={room} options={options} busy={busy} prepare={prepare} />
+  if(!renderSeat)return controls ?? null
+  return (
+    <div className="seats-grid racing-preparation-seats">
+      {Array.from({length:room.capacity},(entry,seat)=>renderSeat(seat,seat===mine?controls:undefined))}
+    </div>
+  )
+}
+function VehicleChoice({room,options,busy,prepare}: Pick<PreparationProps<Options>,"room"|"options"|"busy"|"prepare">) {
   const id =
     options.vehicles?.[room.you] ?? classicDefaultVehicleForSeat(room.you);
   const vehicle = classicVehicleByID(id);
@@ -249,7 +254,7 @@ export default defineGame<View, Options>({
   Board,
   Cover,
   Options: OptionsForm,
-  Preparation,
+  WaitingSeats: Preparation,
   WaitingSeatBadge,
   PlayerSummary: ({ room, data: d, seat }) => {
     const c = d.cars.find((c) => c.seat === seat);

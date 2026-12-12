@@ -54,7 +54,7 @@ export function Options({ value, onChange, disabled, capacity }: OptionsProps<Ga
   </div>;
 }
 
-export function Preparation({ room, options, host, busy, assets, prepare }: PreparationProps<GameOptions>) {
+export function Preparation({ room, options, host, busy, assets, prepare, renderSeat }: PreparationProps<GameOptions>) {
   const { manifest, error } = useManifest(assets);
   const participating = room.you >= 0 && !room.spectating;
   return <section className="hm-preparation" aria-label="混战准备">
@@ -70,8 +70,8 @@ export function Preparation({ room, options, host, busy, assets, prepare }: Prep
         const weapon = options.weapons[seat] ?? "pistol";
         const characterAsset = manifest?.characters.find(candidate => candidate.id === character);
         const weaponAsset = manifest?.weapons.find(candidate => candidate.id === weapon);
-        return <div className="hm-seat-choices" key={seat}>
-          <strong>{player?.name ?? "等待玩家"}{seat === room.you ? " · 你" : ""}</strong>
+        const choices = <div className="hm-seat-choices" key={seat}>
+          {!renderSeat && <strong>{player?.name ?? "等待玩家"}{seat === room.you ? " · 你" : ""}</strong>}
           <details className="hm-picker">
             <summary aria-label={`${player?.name ?? "空席"}的造型：${characterNames[character]}`} aria-disabled={!editable} onClick={event => { if (!editable) event.preventDefault(); }}>
               {manifest && characterAsset && <AssetImage manifest={manifest} reference={characterAsset.portrait} base={assets} label={characterNames[character]} className="hm-portrait" />}
@@ -101,6 +101,7 @@ export function Preparation({ room, options, host, busy, assets, prepare }: Prep
             </div>
           </details>
         </div>;
+        return renderSeat ? renderSeat(seat,choices) : choices;
       })}
     </div>
     {error && <p className="hm-error" role="alert">{error}</p>}

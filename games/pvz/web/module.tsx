@@ -1,3 +1,4 @@
+import { PairedSeats } from "../../../web/src/ui/paired-seats";
 import { useEffect } from "react";
 import { defineGame, type OptionsProps } from "../../../web/src/game-api/module";
 import catalog from "./catalog";
@@ -10,7 +11,7 @@ import type { ArtManifest } from "./art";
 import { ResultDetails } from "./ResultDetails";
 import "./style.css";
 
-function PvzOptions({ value, onChange, capacity, disabled }: OptionsProps<Options>) {
+function PvzOptions({ value, onChange, capacity, disabled, renderSeat,seatNames }: OptionsProps<Options>) {
   useEffect(() => {
     const mode = capacity === 4 ? "team" : "duel";
     if (value.teams.length !== capacity || value.mode !== mode)
@@ -24,14 +25,14 @@ function PvzOptions({ value, onChange, capacity, disabled }: OptionsProps<Option
     <label>布阵时间<select aria-label="植物大战僵尸布阵时间" disabled={disabled} value={value.prepSeconds} onChange={e => onChange({ ...value, prepSeconds: Number(e.target.value) })}>
       <option value={10}>10 秒</option><option value={20}>20 秒</option><option value={30}>30 秒</option>
     </select></label>
-    <label>首回合阵营<select aria-label="植物大战僵尸分队" disabled={disabled} value={value.teams.join(",")} onChange={e => onChange({ ...value, teams: e.target.value.split(",").map(Number) })}>
+    {renderSeat ? <PairedSeats seats={renderSeat} names={seatNames} teams={value.teams} capacity={capacity} disabled={disabled} change={teams=>onChange({...value,teams})} sides={["植物","僵尸"]} /> : <label>首回合阵营<select aria-label="植物大战僵尸分队" disabled={disabled} value={value.teams.join(",")} onChange={e => onChange({ ...value, teams: e.target.value.split(",").map(Number) })}>
       {capacity === 4 ? <><option value="0,1,0,1">座位 1、3 植物，座位 2、4 僵尸</option><option value="0,0,1,1">座位 1、2 植物，座位 3、4 僵尸</option><option value="0,1,1,0">座位 1、4 植物，座位 2、3 僵尸</option></> : <><option value="0,1">座位 1 植物，座位 2 僵尸</option><option value="1,0">座位 2 植物，座位 1 僵尸</option></>}
-    </select></label>
+    </select></label>}
   </div>;
 }
 
 export default defineGame<View, Options>({
-  ...catalog,
+  ...catalog, WaitingSeats: "options",
   asyncBoard: true,
   assetLoading: "board",
   resources: () => [],

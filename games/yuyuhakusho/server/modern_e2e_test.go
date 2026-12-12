@@ -22,6 +22,13 @@ func TestModernRoomEdition(t *testing.T) {
 	if err != nil || string(classic) != `{"arena":65535,"teamBattle":false,"characters":[255,255]}` {
 		t.Fatal(string(classic), err)
 	}
+	explicit, err := mod.Configure(2, json.RawMessage(`{"edition":"classic"}`))
+	if err != nil || !bytes.Equal(explicit, classic) {
+		t.Fatal(string(explicit), err)
+	}
+	if _, err = mod.Configure(2, json.RawMessage(`{"edition":"classic","pace":8}`)); err == nil || err.Error() != "经典版无需设置电脑水平" {
+		t.Fatal(err)
+	}
 	for _, bad := range []string{`{"edition":"fake"}`, `{"edition":null}`, `{"pace":8}`, `{"edition":"modern","pace":3}`, `{"edition":"modern","pace":5}`, `{"edition":"modern","pace":17}`, `{"edition":"modern","pace":0}`, `{"edition":"modern","characters":[11,1]}`, `{"characters":[11,12]}`, `{"edition":"modern","edition":"classic"}`} {
 		if _, err = mod.Configure(2, json.RawMessage(bad)); err == nil {
 			t.Fatal(bad)

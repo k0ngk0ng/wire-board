@@ -371,17 +371,17 @@
 .yuyu-replay button:hover { background: #235064; }
 
 @media (pointer: coarse) and (orientation: portrait) {
-  .yuyu-board[data-edition="modern"]:has(.yuyu-controller) {
+  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]):has(.yuyu-controller) {
     grid-template-rows: minmax(0,1fr) clamp(212px,28vw,268px);
     background: #0b1820;
     border-radius: 10px;
   }
-  .yuyu-board[data-edition="modern"] .yuyu-controller { grid-area: 2 / 1; }
-  .yuyu-board[data-edition="modern"] .yuyu-screen { border: 0; border-radius: 10px 10px 0 0; }
+  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]) .yuyu-controller { grid-area: 2 / 1; }
+  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]) .yuyu-screen { border: 0; border-radius: 10px 10px 0 0; }
 }
 @media (pointer: coarse) and (orientation: landscape) {
-  .yuyu-board[data-edition="modern"] .yuyu-screen,
-  .yuyu-board[data-edition="modern"] .yuyu-screen canvas {
+  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]) .yuyu-screen,
+  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]) .yuyu-screen canvas {
     max-height: 100dvh;
   }
 }

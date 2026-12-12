@@ -76,7 +76,7 @@ const create = () =>
       onSubmit={(body) => state.submissions.push(body)}
     />,
   );
-const prepare = (modern: boolean, host: boolean) =>
+const prepare = (modern: boolean, host: boolean, restored = false) =>
   mount(
     <Preparation
       assets={location.origin}
@@ -86,6 +86,7 @@ const prepare = (modern: boolean, host: boolean) =>
         arena: 0,
         teamBattle: false,
         ...(modern ? { edition: "modern" as const, pace: 8 } : {}),
+        ...(restored ? { edition: "remastered" as const } : {}),
       }}
       busy={false}
       host={host}
@@ -137,6 +138,21 @@ const open = async (classic = false, mixed = false) => {
 };
 const advance = (from: number, to: number) => {
   for (let i = from; i < to; i++) show(frames[i]);
+};
+const remastered = async (arena: number) => {
+  state.loaded = false;
+  const trace = await (await fetch("/arena-" + arena + ".json")).json();
+  initial = trace.initial;
+  frames = trace.views;
+  state.frames = frames.length;
+  room.capacity = initial.view.options.characters.length;
+  room.seats = initial.view.inputs.map((input, i) => ({
+    name: "玩家" + i,
+    id: "p" + (i + 1),
+    ready: true,
+    bot: input.automated,
+  }));
+  show(initial.view);
 };
 let cursor = 0;
 let timer = 0;
@@ -244,6 +260,7 @@ Object.assign(window, {
     api,
     verify,
     measure,
+    remastered,
     clearMeasure,
     clear: () => mount(null),
   },

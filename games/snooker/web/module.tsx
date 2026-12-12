@@ -1,3 +1,4 @@
+import { PairedSeats } from "../../../web/src/ui/paired-seats";
 import catalog from "./catalog";
 import { createPlayback } from "./playback";
 import { useEffect } from "react";
@@ -13,6 +14,8 @@ function OptionsForm({
   onChange,
   capacity,
   disabled,
+  renderSeat,
+  seatNames,
 }: OptionsProps<Options>) {
   useEffect(() => {
     if (value.teams.length !== capacity)
@@ -59,7 +62,7 @@ function OptionsForm({
           <option value="none">关闭辅助线</option>
         </select>
       </label>
-      {capacity === 4 && (
+      {renderSeat ? <PairedSeats seats={renderSeat} names={seatNames} teams={value.teams} capacity={capacity} disabled={disabled} change={teams=>onChange({...value,teams})} /> : capacity === 4 && (
         <label>
           双打分队
           <select
@@ -90,7 +93,7 @@ function OptionsForm({
   );
 }
 export default defineGame<View, Options>({
-  ...catalog,
+  ...catalog, WaitingSeats: "options",
   asyncBoard: true,
   createPresentation: createPlayback,
   defaultOptions: { bestOf: 1, teams: [0, 1], aimAssist: "line" },

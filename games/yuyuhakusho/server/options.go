@@ -72,7 +72,7 @@ func validateOptions(capacity int, o Options) error {
 		if o.Pace < 4 || o.Pace > 16 || o.Pace%4 != 0 {
 			return errors.New("电脑水平无效")
 		}
-	} else if o.Edition != "" || o.Pace != 0 {
+	} else if (o.Edition != "" && o.Edition != "remastered") || o.Pace != 0 {
 		return errors.New("版本设置无效")
 	}
 	if o.Arena != 65535 && (o.Arena > 14 || o.Arena&1 != 0) {
@@ -100,14 +100,17 @@ func configure(capacity int, raw json.RawMessage) (json.RawMessage, error) {
 		}
 		if o.Edition == "classic" {
 			o.Edition = ""
-		} else if fields["edition"] != nil && !o.modern() {
+		} else if fields["edition"] != nil && !o.modern() && o.Edition != "remastered" {
 			return nil, errors.New("未知游戏版本")
 		}
 		if o.modern() && fields["pace"] == nil {
 			o.Pace = 8
 		}
 		if !o.modern() && fields["pace"] != nil {
-			return nil, errors.New("传统版无需设置电脑水平")
+			if o.Edition == "remastered" {
+				return nil, errors.New("重置版无需设置电脑水平")
+			}
+			return nil, errors.New("经典版无需设置电脑水平")
 		}
 	}
 	if err := validateOptions(capacity, o); err != nil {
@@ -141,17 +144,24 @@ func prepare(ctx gameapi.PreparationContext, raw, action json.RawMessage) (json.
 	switch kind {
 	case "edition":
 		var edition string
-		if !ctx.Host || len(fields) != 2 || json.Unmarshal(fields["edition"], &edition) != nil || edition != "modern" && edition != "classic" {
+		if !ctx.Host || len(fields) != 2 || json.Unmarshal(fields["edition"], &edition) != nil {
 			return nil, errors.New("仅房主可选择游戏版本")
 		}
-		if edition == "classic" {
+		switch edition {
+		case "classic":
 			o.Edition, o.Pace = "", 0
-		} else if !o.modern() {
-			o.Edition, o.Pace = "modern", 8
+		case "remastered":
+			o.Edition, o.Pace = edition, 0
+		case "modern":
+			if !o.modern() {
+				o.Edition, o.Pace = edition, 8
+			}
+		default:
+			return nil, errors.New("未知游戏版本")
 		}
 	case "pace":
 		if !ctx.Host || !o.modern() || len(fields) != 2 || json.Unmarshal(fields["pace"], &o.Pace) != nil {
-			return nil, errors.New("仅房主可设置现代版电脑水平")
+			return nil, errors.New("仅房主可设置增强AI版电脑水平")
 		}
 	case "character":
 		if len(fields["character"]) == 0 || len(fields["arena"]) != 0 || len(fields["teamBattle"]) != 0 || len(fields["oneVsThree"]) != 0 {

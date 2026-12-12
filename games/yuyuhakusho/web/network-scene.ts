@@ -21,8 +21,8 @@ export class NetworkScene {
   readonly pixels = new Uint8Array(320 * 224 * 4);
   private recording?: BattleRecord;
   plane?: Uint8Array;
-  setLayers(enabled: boolean) {
-    this.plane = enabled ? new Uint8Array(this.pixels.length) : undefined;
+  setLayers(enabled: boolean, length = this.pixels.length) {
+    this.plane = enabled ? new Uint8Array(length) : undefined;
   }
   private confirmed = 0;
   get replayStatus() {
@@ -167,7 +167,9 @@ export class NetworkScene {
     }
     if (target - this.confirmedFrame > 120n) throw Error("权威帧超出重放窗口");
     const previousTarget = this.predictedFrame;
-    const terminal = !!this.recording && view.phase === "result";
+    const terminal =
+      (!!this.recording || view.options.edition === "remastered") &&
+      view.phase === "result";
     const result = terminal
       ? this.wasm.request(
           {

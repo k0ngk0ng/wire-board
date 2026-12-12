@@ -97,7 +97,13 @@
     "games/yuyuhakusho/web/modern-shaders.ts",
     "games/yuyuhakusho/tests/modern.test.mjs",
     "games/yuyuhakusho/tests/ModernFixture.tsx",
-    "games/yuyuhakusho/tests/modern-browser.mjs"
+    "games/yuyuhakusho/tests/modern-browser.mjs",
+    "games/yuyuhakusho/web/remaster-assets.ts",
+    "games/yuyuhakusho/web/remaster-painter.ts",
+    "games/yuyuhakusho/tests/remaster.test.mjs",
+    "games/yuyuhakusho/runtimebridge/remaster.go",
+    "games/yuyuhakusho/runtimebridge/remaster_test.go",
+    "games/yuyuhakusho/server/remaster_e2e_test.go"
   ],
   "languages": {
     ".ts": {

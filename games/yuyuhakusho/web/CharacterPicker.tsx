@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import portraits from "../assets/character-portraits.png";
 import { characters, randomCharacter } from "./labels";
 
-function Portrait({ character }: { character: number }) {
+function Portrait({ character, sheet }: { character: number; sheet?: string }) {
   if (character === randomCharacter)
     return (
       <span className="yuyu-portrait yuyu-random" aria-hidden="true">
@@ -19,10 +19,13 @@ function Portrait({ character }: { character: number }) {
   return (
     <span className="yuyu-portrait" aria-hidden="true">
       <img
-        src={portraits}
+        src={sheet ?? portraits}
         alt=""
         draggable={false}
-        style={{ left: `${-character * 100}%` }}
+        style={{
+          left: `${-character * 100}%`,
+          imageRendering: sheet ? "auto" : undefined,
+        }}
       />
     </span>
   );
@@ -200,7 +203,10 @@ export function ImagePicker({
   );
 }
 
-export function CharacterPicker(props: PickerProps & { seat: number }) {
+export function CharacterPicker({
+  sheet,
+  ...props
+}: PickerProps & { seat: number; sheet?: string }) {
   return (
     <ImagePicker
       {...props}
@@ -208,7 +214,7 @@ export function CharacterPicker(props: PickerProps & { seat: number }) {
         { value: randomCharacter, name: "随机" },
         ...characters.map((name, value) => ({ value, name })),
       ]}
-      renderImage={(value) => <Portrait character={value} />}
+      renderImage={(value) => <Portrait character={value} sheet={sheet} />}
     />
   );
 }

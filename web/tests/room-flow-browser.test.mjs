@@ -883,6 +883,12 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
               "document.querySelectorAll('.waiting-seat').length===4&&document.querySelectorAll('.yuyu-role').length===4",
             );
             check(
+              "every role belongs to exactly one player card " + width,
+              await evaluate(
+                "[...document.querySelectorAll('.waiting-seat')].every(s=>s.querySelectorAll('.yuyu-role').length===1&&s.querySelector('.waiting-seat-status')&&s.querySelector('[data-character-seat]')?.dataset.characterSeat===s.dataset.waitingSeat)",
+              ),
+            );
+            check(
               "four player preparation has one authoritative rule editor " +
                 width,
               await evaluate(

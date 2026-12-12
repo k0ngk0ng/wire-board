@@ -27,7 +27,7 @@ export default defineGame<NetworkView, GameOptions>({
   Board,
   Cover,
   Options: OptionsForm,
-  Preparation,
+  WaitingSeats: Preparation,
   Rules,
   PlayerSummary: ({ data, seat }) => {
     const player = data.players.find((value) => value.seat === seat);

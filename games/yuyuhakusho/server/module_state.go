@@ -126,7 +126,10 @@ func decode(m gameapi.Match) (State, error) {
 			}
 		}
 	} else if len(s.Brains) != 0 {
-		return State{}, errors.New("传统版不能包含现代版电脑")
+		if s.Options.Edition == "remastered" {
+			return State{}, errors.New("重置版不能包含增强AI版电脑")
+		}
+		return State{}, errors.New("经典版不能包含增强AI版电脑")
 	}
 	if s.Loading != nil {
 		if len(s.Loading.Ready) != n || s.Frame != 0 || s.World.ResourceBusy == 0 {

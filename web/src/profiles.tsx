@@ -32,6 +32,7 @@ export function PlayerName({
   ) : (
     <>
       <button
+        type="button"
         className="player-link player-name"
         title={`查看 ${user.name} 的玩家页面`}
         onClick={() => open(user.id)}

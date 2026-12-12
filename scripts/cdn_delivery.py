@@ -67,6 +67,7 @@ MIME['.otf']='font/otf'
 MIME['.zip']='application/zip'
 MIME.update({'.jpeg':'image/jpeg','.gif':'image/gif','.json':'application/json','.txt':'text/plain','.md':'text/plain','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.flac':'audio/flac','.idx':'application/octet-stream','.rgb':'application/octet-stream','.pvzr':'application/octet-stream'})
 SERVER_METADATA={'index.html','game-load-manifest.json','contra-delivery.json','cdn-assets-manifest.json'}
+REMASTER_MANIFEST=Path(__file__).resolve().parents[1]/'games/yuyuhakusho/assets/remaster.json'
 SHA256=re.compile(r'[a-f0-9]{64}\Z')
 PVZR_MAX_COMPRESSED_BYTES=16*1024*1024
 PVZR_MAX_DECODED_BYTES=64*1024*1024
@@ -197,6 +198,11 @@ def inventory(dist,base):
  if dist.is_symlink():raise ValueError('Symlink public directory')
  runtime_rows=contra_inventory(dist,base)
  manual_gzip=manual_gzip_inventory(dist,base)
+ atlas_root='yuyuhakusho/remaster'
+ atlases={}
+ if (dist/atlas_root).is_dir():
+  atlases={atlas_root+'/'+name+'.bin':record for name,record in json.loads(REMASTER_MANIFEST.read_bytes()).items()}
+  if not atlases:raise ValueError('Empty remaster atlas manifest')
  rows=[]
  for p in sorted(dist.rglob('*')):
   if p.is_symlink():raise ValueError('Symlink in public directory')
@@ -223,14 +229,19 @@ def inventory(dist,base):
     entry=entries[0];encoded=p.read_bytes();raw=gzip.decompress(encoded);json.loads(raw)
     if len(encoded)!=entry['gzip_bytes']or sha(encoded)!=entry['gzip_sha256']or len(raw)!=entry['raw_json_bytes']or sha(raw)!=entry['raw_json_sha256']:raise ValueError('Canonical gzip descriptor differs')
    except (ValueError,KeyError,OSError,EOFError)as error:raise ValueError('Invalid canonical gzip JSON: '+rel)from error
-  if p.suffix not in MIME:raise ValueError('Unexpected public asset type: '+rel)
+  atlas=atlases.pop(rel,None)
+  if atlas is None and p.suffix not in MIME:raise ValueError('Unexpected public asset type: '+rel)
   data=p.read_bytes()
   if not data:raise ValueError('Empty public asset: '+rel)
+  digest=sha(data)
+  if atlas is not None and atlas!={'bytes':len(data),'sha256':digest}:raise ValueError('Remaster atlas identity differs: '+rel)
   if p.suffix=='.pvzr':validate_pvzr(data)
   encoding='gzip' if p.suffix in ('.js','.css','.svg','.json','.txt','.md','.glb') else ''
-  row={'url':base+rel,'path':rel,'bytes':len(data),'sha256':sha(data),'mime':MIME[p.suffix],'encoding':encoding,'wireBytes':len(gzip.compress(data,mtime=0)) if encoding else len(data)}
+  mime='application/octet-stream' if atlas is not None else MIME[p.suffix]
+  row={'url':base+rel,'path':rel,'bytes':len(data),'sha256':digest,'mime':mime,'encoding':encoding,'wireBytes':len(gzip.compress(data,mtime=0)) if encoding else len(data)}
   if p.suffix in ('.mp3','.wav','.ogg','.flac'):row['requiresRange']=True
   rows.append(row)
+ if atlases:raise ValueError('Missing remaster atlas: '+min(atlases))
  rows.extend(runtime_rows)
  if not rows:raise ValueError('No published assets')
  load_manifest=dist/'game-load-manifest.json'

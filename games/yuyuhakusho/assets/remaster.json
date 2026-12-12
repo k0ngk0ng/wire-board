@@ -1,0 +1,90 @@
+{
+  "arena-0": {
+    "bytes": 977228,
+    "sha256": "4588807ded212e8865b8fa766edd06db88a6d5669b0181b513baf01e8510b4f0"
+  },
+  "arena-10": {
+    "bytes": 1067945,
+    "sha256": "06f3c20b5ec9720ece7cd260b8e6bf89c938da17877425fdbe69df9cdeeebf68"
+  },
+  "arena-12": {
+    "bytes": 1090524,
+    "sha256": "f63c9e5c67b01edaa9bfeea1b8fa43b4a40861b64f968156b1bec84e32047256"
+  },
+  "arena-14": {
+    "bytes": 1185805,
+    "sha256": "7caea0ef6ccebe6bcaf97f63e731648cbfd4ba0ed4c0a1f816e5f97a24dabeba"
+  },
+  "arena-2": {
+    "bytes": 1286319,
+    "sha256": "8d71e8d5181d38a4685622750d3c43ffe355624cd401a919fbcd66930bbd9f7f"
+  },
+  "arena-4": {
+    "bytes": 1122767,
+    "sha256": "770790651afa3beb63b6ea2974f427f8c0a7cc070ddb6404c578d244a1db880f"
+  },
+  "arena-6": {
+    "bytes": 1216045,
+    "sha256": "8d77c84a387537f8c0fde5abf4f32c3bd8bb2977bc219bbfe7c3750c0e5ae5cb"
+  },
+  "arena-8": {
+    "bytes": 945605,
+    "sha256": "3c3b1c0358424b6b8bb46aba30cb0fdfada3b99001f51ab65a7c5acd5c9865ed"
+  },
+  "effects": {
+    "bytes": 4396731,
+    "sha256": "b38ed5c75fc08f3e40be6e8dd6a769d527230fbaa978caa2c9d7ec94697ff8d9"
+  },
+  "fighter-0": {
+    "bytes": 3105551,
+    "sha256": "8b396bd7b501a7192f1fec3fb1b54706250f43d703ecd64f7ad5e205d15866cf"
+  },
+  "fighter-1": {
+    "bytes": 2818280,
+    "sha256": "495c0a076e7462800ff574193416c39b6d0f985531a8d271ffaf61159e072489"
+  },
+  "fighter-10": {
+    "bytes": 2027131,
+    "sha256": "1bd9118ec97eee24c5d50fe4868f0458a072556d4f717d830d0ac74c3b989f91"
+  },
+  "fighter-2": {
+    "bytes": 3201127,
+    "sha256": "dab4841bd2d870319ae58c34a06ea846fa2a5af3aee116bc6325aa2a0401231a"
+  },
+  "fighter-3": {
+    "bytes": 2322348,
+    "sha256": "6e8218754412bbf8e6c169fd732919b2ec37cc539fd82d14d4eefaef9eef9293"
+  },
+  "fighter-4": {
+    "bytes": 2498885,
+    "sha256": "f8b84b693eceb05e99e9ff33ead398c095f1bb47312a82cbfb56ee8f8a8e0a87"
+  },
+  "fighter-5": {
+    "bytes": 1524580,
+    "sha256": "be5783700d03c7e89b3eab727b4a74ebccf18b89f69941ab64a231a716d6c5c0"
+  },
+  "fighter-6": {
+    "bytes": 2523864,
+    "sha256": "51aca65d5da0a69e0a0b5bcf499048d91c431ebde9867123ad732795529fbe81"
+  },
+  "fighter-7": {
+    "bytes": 2454012,
+    "sha256": "4709b49d0fd68368cbf81d1d09ede8f6eb7d5ae3ecdbbfc45f08e1a9b6e3ecec"
+  },
+  "fighter-8": {
+    "bytes": 1471835,
+    "sha256": "0bd9c1d0738766fb825368f11381b0bf5867a23d3df6506fe4b96a72f222029b"
+  },
+  "fighter-9": {
+    "bytes": 2534753,
+    "sha256": "f1bb277af153180aa2c71455ff5cf219415f5691369ce70374f2bdb7a884ec54"
+  },
+  "portraits": {
+    "bytes": 688133,
+    "sha256": "513fa11de7ecb5f8807c82c654f3ef65dcac0789f81555873a36e2f1a1843652"
+  },
+  "titles": {
+    "bytes": 1018386,
+    "sha256": "cb267fce0cf7bacccf9157bbbfdbb694acbf74043d6dbf2bfd24c07ee830fab4"
+  }
+}

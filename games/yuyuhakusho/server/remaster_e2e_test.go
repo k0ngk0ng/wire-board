@@ -1,0 +1,138 @@
+package yuyuhakusho
+
+import (
+	"bytes"
+	"encoding/json"
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+	"os"
+	"reflect"
+	"strconv"
+	"testing"
+)
+
+func TestRemasterRoom(t *testing.T) {
+	mod := Module()
+	host := gameapi.PreparationContext{Capacity: 2, Host: true, Actor: 0, Bots: []bool{false, true}}
+	guest := host
+	guest.Host = false
+	edit := json.RawMessage(`{"type":"edition","edition":"remastered"}`)
+	raw := json.RawMessage(`{"characters":[3,5],"arena":2,"edition":"modern","pace":12}`)
+	if _, err := mod.Prepare(guest, raw, edit); err == nil {
+		t.Fatal("guest changed edition")
+	}
+	result, err := mod.Prepare(host, raw, edit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var choice Options
+	if json.Unmarshal(result, &choice) != nil || choice.Edition != "remastered" || choice.Pace != 0 || choice.Arena != 2 || !bytes.Equal(choice.Characters, []byte{3, 5}) {
+		t.Fatal(string(result))
+	}
+	if _, err = mod.Prepare(host, result, json.RawMessage(`{"type":"pace","pace":4}`)); err == nil {
+		t.Fatal("pace applied outside modern")
+	}
+	if _, err = mod.Configure(2, json.RawMessage(`{"edition":"remastered","pace":8}`)); err == nil {
+		t.Fatal("pace was accepted")
+	}
+	if _, err = mod.Configure(2, result); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := mod.Prepare(host, result, json.RawMessage(`{"type":"edition","edition":"classic"}`))
+	if err != nil || string(legacy) != `{"arena":2,"teamBattle":false,"characters":[3,5]}` {
+		t.Fatal(string(legacy), err)
+	}
+	back, err := mod.Prepare(host, result, json.RawMessage(`{"type":"edition","edition":"modern"}`))
+	if err != nil || !bytes.Contains(back, []byte(`"pace":8`)) {
+		t.Fatal(string(back), err)
+	}
+	for _, ids := range [][]uint8{{3, 5}, {0, 1, 2}, {1, 1, 10, 4}} {
+		for _, teams := range []bool{false, true} {
+			if teams && len(ids) != 4 {
+				continue
+			}
+			for arena := uint16(0); arena < 16; arena += 2 {
+				options := Options{Characters: ids, Arena: arena, TeamBattle: teams}
+				bots := []bool{false, true, false, true}[:len(ids)]
+				old, e := sessionOptions(options, bots, 21)
+				if e != nil {
+					t.Fatal(e)
+				}
+				options.Edition = "remastered"
+				current, e := sessionOptions(options, bots, 21)
+				if e != nil || !reflect.DeepEqual(old, current) {
+					t.Fatal("rules changed", e)
+				}
+			}
+		}
+	}
+	ctx := moduleContextTest(2, 1000, []bool{true, true})
+	m, err := mod.Start(ctx, result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = moduleTickTest(t, mod, ctx, m, 1300)
+	restored, err := mod.Restore(ctx, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := decode(restored)
+	if err != nil || state.Options.Edition != "remastered" || len(state.Brains) != 0 {
+		t.Fatal(err)
+	}
+	v, err := mod.View(restored, 0)
+	if err != nil || v.(View).Options.Edition != "remastered" {
+		t.Fatal("lost edition")
+	}
+}
+
+func TestRemasterSessions(t *testing.T) {
+	mod := Module()
+	traces := os.Getenv("YUYU_REMASTER_TRACE") == "1"
+	for index, characters := range [][]uint8{{3, 5}, {0, 1}, {2, 4, 8}, {1, 1, 6, 9}, {10, 7}, {6, 3}, {8, 10}, {4, 5, 0, 2}} {
+		n := len(characters)
+		ctx := moduleContextTest(n, 1000, []bool{false, true, true, true}[:n])
+		raw, err := json.Marshal(Options{Characters: characters, Edition: "remastered", Arena: uint16(index * 2), TeamBattle: n == 4, OneVsThree: index == 7})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := mod.Start(ctx, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx.Actor = 0
+		m = moduleActionTest(t, mod, ctx, m, map[string]any{"type": "loaded", "epoch": moduleViewTest(t, mod, m, 0).Epoch})
+		initial, err := mod.SyncSnapshot(m, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		views := []View{}
+		for k := 1; k <= 47 || traces && k <= 90; k++ {
+			m = moduleTickTest(t, mod, ctx, m, 1000+int64(k*200))
+			record, e := mod.View(m, 0)
+			if e != nil {
+				t.Fatal(e)
+			}
+			view := record.(View)
+			if view.Options.Edition != "remastered" || view.Options.Pace != 0 || !view.Players[1].Computer || view.Players[0].Computer {
+				t.Fatal("wrong controllers", index)
+			}
+			views = append(views, view)
+			if m.Result != nil {
+				break
+			}
+		}
+		if traces {
+			folder := "../../../.local/yuyuhakusho/remaster/probes"
+			if err = os.MkdirAll(folder, 0755); err != nil {
+				t.Fatal(err)
+			}
+			b, e := json.Marshal(map[string]any{"initial": initial, "views": views})
+			if e != nil {
+				t.Fatal(e)
+			}
+			if err = os.WriteFile(folder+"/arena-"+strconv.Itoa(index*2)+".json", b, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

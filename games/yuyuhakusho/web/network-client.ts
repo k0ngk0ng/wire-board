@@ -10,6 +10,8 @@ import { combineLoadingProgress, loadingStage } from "./loading-progress";
 import { MDInput, mdBits, type MDButton } from "./input";
 import { InputTransport } from "./network-input";
 import { createPainter } from "./modern-painter";
+import { loadRemaster, planeLength } from "./remaster-assets";
+import { remasterPainter } from "./remaster-painter";
 import type { BattlePlayback, ReplayState } from "./battle-playback";
 import { NetworkScene } from "./network-scene";
 import { loadNetworkWasm } from "./wasm";
@@ -25,6 +27,7 @@ type ClientOptions = {
   root: HTMLElement;
   canvas: HTMLCanvasElement;
   enhanced?: HTMLCanvasElement;
+  edition?: NetworkView["options"]["edition"];
   onReplay?: (state: ReplayState) => void;
   profile: ControllerProfile;
   roomID: string;
@@ -167,12 +170,18 @@ export class NetworkClient {
     options.canvas.height = 224;
   }
   async initialize() {
+    const restored = this.options.edition === "remastered";
     let runtimeProgress: Progress = { percent: 0, label: "加载游戏程序" },
       assetsProgress: Progress = { percent: 0, label: "读取资源清单" };
-    const report = (label: string) =>
-      this.options.onProgress(
-        combineLoadingProgress(runtimeProgress, assetsProgress, label),
+    const report = (label: string) => {
+      const progress = combineLoadingProgress(
+        runtimeProgress,
+        assetsProgress,
+        label,
       );
+      if (restored) progress.percent = Math.floor((progress.percent * 75) / 90);
+      this.options.onProgress(progress);
+    };
     const [wasm, raw] = await Promise.all([
       loadNetworkWasm(
         assetURL(this.options.assetsBase, "/yuyuhakusho/v1/runtime"),
@@ -198,7 +207,8 @@ export class NetworkClient {
       assetsProgress,
       "恢复比赛画面",
     );
-    this.options.onProgress(loadingStage(downloaded, 92, "恢复比赛画面"));
+    let progress = loadingStage(downloaded, restored ? 75 : 92, "恢复比赛画面");
+    this.options.onProgress(progress);
     const asset = wasm.load(this.options.arena, raw);
     const scene = new NetworkScene(
       wasm,
@@ -222,7 +232,35 @@ export class NetworkClient {
         if (this.closed) this.painter?.dispose();
         this.abort.signal.throwIfAborted();
       }
-      scene.setLayers(!!this.painter);
+      if (restored) {
+        if (!this.options.enhanced) throw Error("缺少重置版画布");
+        const sheets = await loadRemaster(
+          result.data.view.options,
+          this.options.assetsBase,
+          this.abort.signal,
+          (p) => {
+            progress = {
+              label: p.label,
+              percent: 75 + Math.floor(p.percent / 5),
+              loaded: (downloaded.loaded ?? 0) + (p.loaded ?? 0),
+              total: (downloaded.total ?? 0) + (p.total ?? 0),
+            };
+            this.options.onProgress(progress);
+          },
+        );
+        try {
+          this.abort.signal.throwIfAborted();
+          this.painter = remasterPainter(
+            this.options.enhanced,
+            result.data.view.options,
+            sheets,
+          );
+        } catch (error) {
+          sheets.forEach((s) => s.bitmap.close());
+          throw error;
+        }
+      }
+      scene.setLayers(!!this.painter, restored ? planeLength : undefined);
       scene.restore(result.data.checkpoint, result.data.view);
       this.audio?.restore(result.data.view);
       this.view = result.data.view;
@@ -230,7 +268,7 @@ export class NetworkClient {
       this.paint();
       this.transportBinding();
       this.initialized = true;
-      this.options.onProgress(loadingStage(downloaded, 100, "比赛画面已就绪"));
+      this.options.onProgress(loadingStage(progress, 100, "比赛画面已就绪"));
       this.raf = requestAnimationFrame(this.tick);
     } catch (error) {
       scene.dispose();
@@ -243,6 +281,8 @@ export class NetworkClient {
       !view ||
       view.protocol !== 1 ||
       view.epoch !== this.options.epoch ||
+      (view.options.edition === "remastered") !==
+        (this.options.edition === "remastered") ||
       view.options.arena !== this.options.arena ||
       view.resourceDescriptorSHA256 !== this.options.descriptorSHA ||
       view.localSeat !== this.options.seat ||
@@ -305,7 +345,8 @@ export class NetworkClient {
         if (
           advanced &&
           view.phase === "result" &&
-          view.options.edition === "modern" &&
+          (view.options.edition === "modern" ||
+            view.options.edition === "remastered") &&
           !this.playback
         ) {
           this.paint();
@@ -373,8 +414,11 @@ export class NetworkClient {
         );
         this.options.enhanced.hidden = false;
         this.options.canvas.hidden = true;
-        this.options.root.dataset.renderer = "webgl2";
-      } catch {
+        this.options.root.dataset.renderer =
+          this.options.edition === "remastered" ? "remastered" : "webgl2";
+      } catch (error) {
+        if (this.options.edition === "remastered" && !this.initialized)
+          throw error;
         this.fallback();
         return;
       }

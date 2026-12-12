@@ -83,7 +83,7 @@ func main() {
 			if len(args) < 2 || args[1].Type() != js.TypeObject || !args[1].InstanceOf(js.Global().Get("Uint8Array")) || args[1].Length() != 320*224*4 {
 				return errors.New("complete320x224 RGBA target required")
 			}
-			if len(args) > 2 && (len(args) != 3 || args[2].Type() != js.TypeObject || !args[2].InstanceOf(js.Global().Get("Uint8Array")) || args[2].Length() != 320*224*4 || args[1].Equal(args[2])) {
+			if len(args) > 2 && (len(args) != 3 || args[2].Type() != js.TypeObject || !args[2].InstanceOf(js.Global().Get("Uint8Array")) || args[2].Length() != 320*224*4 && args[2].Length() != runtimebridge.RemasterBytes || args[1].Equal(args[2])) {
 				return errors.New("invalid background plane target")
 			}
 			return nil
@@ -93,7 +93,9 @@ func main() {
 				return e
 			}
 			js.CopyBytesToJS(args[1], frame.Pixels)
-			if len(args) == 3 {
+			if len(args) == 3 && args[2].Length() == runtimebridge.RemasterBytes {
+				js.CopyBytesToJS(args[2], frame.RemasterPlane())
+			} else if len(args) == 3 {
 				js.CopyBytesToJS(args[2], frame.BackgroundPlane())
 			}
 			out.RenderedFrame = frame.View.Frame

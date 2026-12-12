@@ -439,7 +439,13 @@ func renderPixels(next snapshot, slots presentation.TileSlots, hud presentation.
 	if e != nil {
 		return world, Frame{}, slots, e
 	}
-	result := Frame{plane: visiblePlane{colors: background.Colors, owners: screen.Owners}, Pixels: screen.RGBA().Pix, DrawRequests: draws, ArenaSpriteRequests: arenaSprites}
+	result := Frame{
+		plane: visiblePlane{
+			colors: background.Colors, owners: screen.Owners, sources: background.Sources,
+			sprites: sprites.Opaque, rows: arenaFrame.Rows, events: events, parts: frame.Parts,
+		},
+		Pixels: screen.RGBA().Pix, DrawRequests: draws, ArenaSpriteRequests: arenaSprites,
+	}
 	for i, opaque := range sprites.Opaque {
 		if opaque && background.Visible[i/320] {
 			result.SpritePixels++
