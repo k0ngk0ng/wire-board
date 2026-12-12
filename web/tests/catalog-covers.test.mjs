@@ -21,6 +21,7 @@ const games = [
   "monopoly",
   "starfort",
   "doudizhu",
+  "dota",
   "football",
   "guandan",
   "shengji",

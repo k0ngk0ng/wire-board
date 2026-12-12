@@ -1,5 +1,6 @@
 import { DotaMatch,ruleVersion } from "./match.mjs";
 import { computerOrder } from "./opponent.mjs";
+import {setupModes}from "./setup-modes.mjs";
 import {heroes}from "./combat-rules.mjs";
 
 let ruleData,grid,instance;
@@ -10,7 +11,7 @@ export function initialize(data,pathing) {
 }
 export function run(kind,snapshot,argument) {
   const args=JSON.parse(argument||"{}");
-  if(kind==="start"){instance=new DotaMatch(grid,ruleData,"duel",args.playerTeams?{playerTeams:args.playerTeams}:{});}
+  if(kind==="start"){instance=new DotaMatch(grid,ruleData,"duel",args);}
   else instance.restore(JSON.parse(snapshot));
   let op=null;
   if(kind==="input"){
@@ -22,7 +23,7 @@ export function run(kind,snapshot,argument) {
     if(instance.pending.some(op=>op.actor===args.actor))return JSON.stringify({operation:null});
     if(!instance.hero(args.actor)&&instance.phase==="picking"){
       if(args.automated?.some((value,actor)=>!value&&!instance.hero(actor)))return JSON.stringify({operation:null});
-      const used=new Set([...instance.players.filter(Boolean).map(hero=>hero.key),...instance.pending.filter(input=>input.type==="pick").map(input=>heroes[input.arg])]),index=heroes.findIndex(key=>ruleData.heroes[key]&&!used.has(key));
+      const used=new Set([...instance.players.filter(Boolean).map(hero=>hero.key),...instance.pending.filter(input=>input.type==="pick").map(input=>heroes[input.arg])]),index=setupModes.choices(instance,args.actor).find(candidate=>!used.has(heroes[candidate]));
       if(index>=0)op={type:"pick",arg:index,actor:args.actor};
     }else op=computerOrder(instance,args.actor);
   }

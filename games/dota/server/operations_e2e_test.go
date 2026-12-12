@@ -8,6 +8,25 @@ import (
 	"testing"
 )
 
+func TestOriginalCircleCommands(t *testing.T) {
+	for command, code := range map[string]byte{"buyback": 30, "fortify": 31} {
+		order := Operation{Type: command, Actor: 9, Sequence: 123, Frame: 456}
+		encoded, err := packOperations([]Operation{order})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil || len(raw) != 12 || raw[0] != code || raw[1] != 9 || binary.LittleEndian.Uint32(raw[4:]) != 123 || binary.LittleEndian.Uint32(raw[8:]) != 456 {
+			t.Fatal(command, raw, err)
+		}
+		for _, bad := range []Operation{{Type: command, Queue: true}, {Type: command, Arg: 1}, {Type: "mode"}} {
+			if _, err = packOperations([]Operation{bad}); err == nil {
+				t.Fatal("illegal configuration or queued order", bad)
+			}
+		}
+	}
+}
+
 func TestSummonedTargetAndPointWire(t *testing.T) {
 	ops := []Operation{
 		{Type: "unitAbilityOrder", Unit: 0xffffffff, Arg: 65535},

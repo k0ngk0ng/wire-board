@@ -1,0 +1,5 @@
+# English 6.83d loading screen
+
+Run `python3 -B games/dota/tests/loading_screen_e2e.py`. Read the supplied map with an isolated authenticated archive cache and verify the original MDX and four TGA checksums. Use the independent published quadrant names for comparison against the decoded JPEG, including all four quadrants, edges and both seams. Require a repeatable 1024 by 768 JPEG smaller than 256 KiB, correct byte count and digest, no extra files, and a match to the original without extra art.
+
+Reject a missing or truncated referenced tile, invalid texture index, partial UV, malformed quadrilateral, overlapping geometry or unexpected pixel format without replacing a valid previous output. Reordered geometry and texture records with matching indices must still reproduce the same image. A reversed U axis in a controlled test must flip exactly its own tile, verifying that the renderer honors UVs instead of filename order. Store only the private result, evidence and JPEG in this repository's .local/dota/validation/loading-screen directory.

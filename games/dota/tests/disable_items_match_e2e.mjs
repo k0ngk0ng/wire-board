@@ -252,10 +252,12 @@ try{
   assert(!isPaused(m,target)&&!target.invulnerable);
   assert.equal(events(m,"itemCycloneImpact").length,1);
  });
- test("natural purchase, eight uses, empty blade, upgrade and shared recharge",()=>{
+ test("funded shop purchase, eight uses, empty blade, upgrade and shared recharge",()=>{
   const m=new DotaMatch(grid,data,"duel",{playerTeams:teams});
   for(const [index,name]of ["zeus","sniper","lina","sven","mirana"].entries())send(m,"pick",{actor:index,arg:heroes.indexOf(name)});
   const hero=m.hero(actor),ally=m.hero(0);
+  assert.equal(hero.gold,Math.floor(4375/2));
+  hero.gold=4375;
   const buy=id=>send(m,"buy",{arg:m.itemIds.indexOf(id)});
   buy("I044");replay(m,19);buy("I044");buy("I04W");buy("I06Y");
   const slot=hero.inventory.findIndex(entry=>entry?.id==="I08R");

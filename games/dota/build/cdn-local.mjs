@@ -37,7 +37,7 @@ export async function serveCdn({
     let type = "text/plain";
     try {
       if (!["GET", "HEAD"].includes(request.method)) status = 405;
-      else if (/^[0-9a-f]{64}\.(?:js|css|pack\.gz)$/.test(file)) {
+      else if (/^[0-9a-f]{64}\.(?:js|css|jpg|pack\.gz)$/.test(file)) {
         body = extra.has(file)
           ? extra.get(file).body
           : await readFile(await localPath(path.join(directory, "cdn", file)));
@@ -46,7 +46,7 @@ export async function serveCdn({
           ? "text/javascript"
           : file.endsWith(".css")
             ? "text/css"
-            : "application/octet-stream";
+            : file.endsWith(".jpg") ? "image/jpeg" : "application/octet-stream";
         status = 200;
         if (transform)
           ({

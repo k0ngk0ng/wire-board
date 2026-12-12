@@ -558,12 +558,11 @@ export class NativeInstance extends THREE.Group {
         const cosine=1-2*r[2]*r[2],sine=2*r[2]*r[3],offsetX=t[0]-0.5,offsetY=t[1]-0.5;
         texture.matrix.set(k[0]*cosine,-k[0]*sine,k[0]*(cosine*offsetX-sine*offsetY)+0.5,k[1]*sine,k[1]*cosine,k[1]*(sine*offsetX+cosine*offsetY)+0.5,0,0,1);
       }
-      const nativeOpacity=Math.max(0,Math.min(255,this.nativeOpacityByte??255))/255,material=binding.mesh.material,transparent=binding.layer.filterMode>=2||nativeOpacity<1;
+      const nativeOpacity=Math.max(0,Math.min(255,this.nativeOpacityByte??255))/255*(this.nativeBuilding?this.nativeAlpha??1:1),material=binding.mesh.material,transparent=binding.layer.filterMode>=2||nativeOpacity<1;
       if(material.transparent!==transparent){material.transparent=transparent;material.needsUpdate=true;}
       material.alphaTest=binding.layer.filterMode===1?0.75*Math.max(1/255,nativeOpacity):0;
       material.depthWrite=binding.layer.filterMode<=1&&!(binding.layer.flags&128)&&nativeOpacity===1;
       binding.mesh.material.opacity = alpha * geosetAlpha*nativeOpacity;
-      if(this.nativeBuilding)binding.mesh.material.opacity*=this.nativeAlpha??1;
       binding.mesh.visible = Math.round(alpha * geosetAlpha*nativeOpacity * 10000) > 0;
       if (binding.geoset) {
         const color = track(

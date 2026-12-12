@@ -2127,6 +2127,9 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 	default:
 		err = errors.New("未知房间操作")
 	}
+	if err == nil && next.Status == "waiting" && req.Type != "prepare" {
+		err = s.reconcileSeats(room, &next)
+	}
 	if err == nil && room.Status == "waiting" && next.Status == "waiting" && req.Type != "ready" {
 		ready := make(map[string]bool, len(room.Seats))
 		for _, seat := range room.Seats {

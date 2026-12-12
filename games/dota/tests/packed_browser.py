@@ -67,6 +67,12 @@ try:
 
     browser('set', 'viewport', '1280', '720')
     browser('open', config['app'])
+    browser('wait', '--fn', 'document.querySelector(".dota-pregame img")?.naturalWidth===1024')
+    preview = control({'type': 'logs'})
+    assert not any(row['path'].endswith('.pack.gz') for row in preview['cdn'])
+    assert [row['contentType'] for row in preview['cdn'] if row['path'].endswith('.jpg')] == ['image/jpeg']
+    browser('click', '[data-start=solo]')
+    browser('click', '[data-faction="0"]')
     cold = inspect()
     logs = control({'type': 'logs'})
     packs = [row for row in logs['cdn'] if row['path'].endswith('.pack.gz')]
@@ -77,9 +83,9 @@ try:
     assert all(row['path'] in ['/', '/manifest.json'] for row in logs['app'])
     assert sorted(path.name for path in (OUT / 'release/app').iterdir()) == ['index.html', 'manifest.json']
     assert sorted(path.name for path in (OUT / 'release/rules').iterdir()) == ['combat.json', 'pathing.bin']
-    assert len(logs['cdn']) == config['packs'] + 2
+    assert len(logs['cdn']) == config['packs'] + 3
     assert any(row['path'].endswith('.js') for row in logs['cdn']) and any(row['path'].endswith('.css') for row in logs['cdn'])
-    tavern = next(row for row in cold['visibleObjects'] if row['id'] == 'tavern-strength')
+    tavern = next(row for row in cold['taverns'] if row['type'] == 'n01B')
     browser('mouse', 'move', str(tavern['screen'][0]), str(tavern['screen'][1]))
     browser('mouse', 'down', 'left')
     browser('mouse', 'up', 'left')
@@ -98,13 +104,15 @@ try:
     assert playing['packRequests'] == cold['packRequests']
     assert playing['network']['maxPayloadBytes'] <= 20 and playing['network']['checkpoints'] == 1
     count = len(logs['cdn'])
-    browser('open', config['app'] + '?packed-warm=1')
+    browser('reload')
     hot = inspect()
     after = control({'type': 'logs'})
     assert not [row for row in after['cdn'][count:] if row['path'].endswith('.pack.gz')]
     assert hot['packRequests'] == 0 and hot['wireBytes'] == 0
     assert hot['reusedBytes'] == hot['loadedBytes']
     browser('screenshot', str(OUT / 'warm-playing.png'))
+    browser('open', config['app'])
+    browser('wait', '.dota-pregame')
     evaluate('import(' + json.dumps(config['probe']) + ').then(()=>true)')
     manifest = control({'type': 'manifest'})['manifest']
     entry = next(record for record in manifest['assets'].values() if record['bytes'] > 1000)
@@ -115,20 +123,21 @@ try:
 
     evaluate('window.packProbe.legacy(' + json.dumps(entry) + ')')
     migrated = run_probe(manifest)
-    assert migrated['passed'] and migrated['packRequests'] == 0
+    assert migrated['passed'] and migrated['packRequests'] == 0, migrated
     evaluate('window.packProbe.removeLegacy(' + json.dumps(entry) + ')')
     migration_repeated = run_probe(manifest)
-    assert migration_repeated['passed'] and migration_repeated['packRequests'] == 0
+    assert migration_repeated['passed'] and migration_repeated['packRequests'] == 0, migration_repeated
     cancelled = evaluate('window.packProbe.cancel(' + json.dumps(manifest) + ')')
     assert not cancelled['passed'] and cancelled['packRequests'] == 0 and cancelled['members'] == 0
     evaluate('window.packProbe.remove(' + json.dumps(entry) + ')')
     missing = run_probe(manifest)
-    assert missing['passed'] and missing['packRequests'] == 1
+    report.update(migration=migrated, migrationRepeat=migration_repeated, cancelled=cancelled, missing=missing)
+    assert missing['passed'] and missing['packRequests'] == 1, missing
     increment = control({'type': 'increment'})['manifest']
     added = run_probe(increment)
-    assert added['passed'] and added['packRequests'] == 1
+    assert added['passed'] and added['packRequests'] == 1, added
     repeated = run_probe(increment)
-    assert repeated['passed'] and repeated['packRequests'] == 0
+    assert repeated['passed'] and repeated['packRequests'] == 0, repeated
     failures = []
     for kind in ['corrupt', 'truncated', 'oversized', 'http', 'bad-gzip', 'bomb', 'member']:
         evaluate('window.packProbe.remove(' + json.dumps(entry) + ')')
@@ -136,7 +145,8 @@ try:
         result = run_probe(faulty)
         assert not result['passed'] and result['packRequests'] == 1, (kind, result)
         failures.append({'case': kind, **result})
-        assert run_probe(manifest)['passed']
+        restored = run_probe(manifest)
+        assert restored['passed'] and restored['packRequests'] == 1, (kind, restored)
     for kind in ['range', 'overlap', 'baseURL']:
         faulty = control({'type': 'manifest-fault', 'kind': kind})['manifest']
         result = run_probe(faulty)
@@ -152,9 +162,9 @@ try:
     historical_cold = run_probe(versions['old'])
     historical_update = run_probe(versions['history'])
     historical_repeat = run_probe(manifest)
-    assert historical_cold['passed'] and historical_cold['packRequests'] == versions['oldPacks']
-    assert historical_update['passed'] and historical_update['packRequests'] == versions['newPacks']
-    assert historical_repeat['passed'] and historical_repeat['packRequests'] == 0
+    assert historical_cold['passed'] and historical_cold['packRequests'] == versions['oldPacks'], historical_cold
+    assert historical_update['passed'] and historical_update['packRequests'] == versions['newPacks'], historical_update
+    assert historical_repeat['passed'] and historical_repeat['packRequests'] == 0, historical_repeat
     final_logs = control({'type': 'logs'})
     assert all(row['path'] in ['/', '/manifest.json'] for row in final_logs['app'])
     report.update(passed=True, config=config, cold=cold, playing=playing, hot=hot, migration=migrated, migrationRepeat=migration_repeated, cancelled=cancelled, missing=missing, incremental=added, incrementalRepeat=repeated, historicalCold=historical_cold, historicalUpdate=historical_update, historicalRepeat=historical_repeat, failures=failures, requests=final_logs)

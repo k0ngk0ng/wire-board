@@ -2,23 +2,26 @@
 
 当前试玩已注册经典 DotA 6.83d 的 112 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。特殊技能联动与完整装备效果仍在验证，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
-局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本的身份、对局记录、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-44/`。
+局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-45` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-45/`。上版正常时钟整局的记录保存在 `.local/dota/validation/roster-112-44/live-soak.json`。
 
 ## 试玩
 
-打开对应收据记录的试玩入口。默认进入本标签页的单人对局。刷新可恢复原对局，重连时校验地图和规则版本。双人对战请点击左上角「双人对战」，再点「邀请对手」，让另一位玩家在自己的浏览器打开同一链接。双方选人后开始出兵。
+打开独立试玩首页，在加载图下方选择全阵营选择（AP）、阵营选择、全随机（AR）或三选一（SD）。四种模式都可以勾选简单模式（EM）。选择「单人练习」或「双人对战」，再点近卫或天灾入场。双人对战请在选边前复制邀请链接，另一位玩家打开链接后即可选择空位。进入地图后模式和阵营锁定，刷新恢复本局。要换模式，请重新打开首页。
+
+在平台上创建 DotA 房间，房主在等待区设置选人模式和 EM。近卫和天灾每方最多五人，新玩家默认进入真人较少的一方，人数相同时优先近卫。开局前点击另一方空位可以换边，电脑自动补位。两边都有人且全员准备后，由房主开始游戏。平台创建列表和等待房间共用原版加载图的等比例裁切封面。
 
 | 操作 | 桌面 | 触屏 |
 | --- | --- | --- |
-| 选人 | 点酒馆，再点命令面板中可用的原英雄头像 | 相同 |
+| 选人 | AP 可选全部酒馆，阵营选择限本方英雄。SD 点三个候选头像中的一个，AR 自动分配 | 相同 |
 | 选择单位 | 左键选择，左键拖动框选自己的可控单位，Shift 追加或移除选择 | 轻点单位 |
 | 编队和队列 | Ctrl 加顶排数字保存编队，数字召回并切换镜头；按住 Shift 下令保留当前操作并排队 | 使用所选单位的原命令按钮 |
 | 学习技能 | 按 O 或点命令面板的红十字，再点技能。终极技能在 6、11、16 级可学 | 点红十字，再点技能 |
 | 行走和攻击 | 右键地面行走，右键敌人攻击。按 A 再点地面可沿途攻击；按 S 停止 | 轻点空地行走，轻点敌人攻击。点攻击命令再点地面可沿途攻击 |
 | 施法 | 点已学的技能或按技能快捷键，再选择单位或地面。战吼和神之力量直接生效 | 点技能图标，再点目标 |
 | 购物 | 在商人附近选中商人，点命令栏中的商品。选中商人时点击背包物品可出售 | 相同 |
+| 买活和防御符文 | 选中泉水附近自己的能量环，阵亡后按 R 买活，按 F 使用全队共享的防御符文 | 点能量环，再点对应图标 |
 | 镜头 | 边缘移屏或方向键，滚轮缩放。F1、英雄头像或中下方头像定位单位，小地图可连续定位或下令 | 单指拖动、双指缩放，轻点小地图定位，点英雄头像返回 |
-| 新一局 | 一方遗迹被摧毁后，点击「再来一局」回到酒馆 | 相同 |
+| 新一局 | 一方遗迹被摧毁后，独立试玩点「再来一局」沿用本局设置。平台可返回等待房间 | 相同 |
 
 兵线每 30 秒刷新，第七波及其倍数加入攻城车。先拆同路外塔和高地塔，再拆敌方两座基地塔，即可攻击遗迹。摧毁兵营会加强对应兵线。阵亡的英雄按等级在泉水复活。
 
@@ -26,9 +29,9 @@
 
 ## 资源包与部署
 
-含神符和装备的 112 英雄试玩版冷启动下载 85 个资源包，共 150,905,114 字节。其中 81 个包沿用原地址，4 个包为新增内容。脚本、样式、入口 HTML 和清单单独计量。刷新时复用 IndexedDB 中已校验的正文。
+这版独立试玩在选边前只读取入口、脚本、样式和加载图。入场冷启动实测下载 88 个资源包，共 151,155,452 字节。与上一版试玩相比，84 个包沿用原地址，另 4 个包共 1,873,410 字节。脚本、样式、入口 HTML、加载图和清单单独计量。刷新时复用 IndexedDB 中已校验的资源。
 
-生产构建的 `app/` 只含入口和资源清单，`rules/` 保存服务器裁定用的通行数据与规则数据，`cdn/` 保存带哈希的 JS、CSS 和 gzip 包。CDN 对 `.pack.gz` 按 `application/octet-stream` 原样返回，支持跨源 GET。文件名包含实际压缩正文的摘要，由客户端校验和解压。设置 `DOTA_CDN_BASE_URL` 为实际静态资源前缀后，可从仓库根目录执行以下命令。
+生产构建的 `app/` 只含入口和资源清单，`rules/` 保存服务器裁定用的通行数据与规则数据，`cdn/` 保存带哈希的 JS、CSS、加载图和 gzip 包。CDN 对 `.pack.gz` 按 `application/octet-stream` 原样返回，支持跨源 GET。文件名包含实际压缩正文的摘要，由客户端校验和解压。设置 `DOTA_CDN_BASE_URL` 为实际静态资源前缀后，可从仓库根目录执行以下命令。
 
 ```sh
 python3 -B games/dota/build/pack.py --output .local/dota/production
@@ -39,16 +42,25 @@ node games/dota/build/release.mjs --packed .local/dota/production --output .loca
 
 ## 本地运行和复核
 
-源码位于 `games/dota/`。仓库根目录下的 `.local/dota/source/` 保存本机提供的 Warcraft III 档案，`.local/dota/provided/` 保存用户提供的英中两份 6.83d 地图。构建优先使用其中的英文版，校验摘要后读取。原图和提取物保留在本地。第一次提取语音前，准备经固定摘要核验的 StormLib 解码辅助。
+源码位于 `games/dota/`。仓库根目录下的 `.local/dota/source/` 保存本机提供的 Warcraft III 档案，`.local/dota/provided/` 保存用户提供的英中两份 6.83d 地图。构建优先使用其中的英文版，校验摘要后读取。原图和提取物保留在本地。提取和封面构建需要 PATH 中有 `cjpeg`、`djpeg` 和 `hb-subset`。第一次提取语音前，准备经固定摘要核验的 StormLib 解码辅助。
 
 ```sh
 python3 -B games/dota/build/prepare_codec.py
 python3 -B games/dota/build/extract.py
+python3 -B games/dota/build/cover.py
+node games/dota/build/platform-engine.mjs
 node games/dota/build/serve.mjs --host 127.0.0.1 --port 0
 ```
 
 ```sh
 node games/dota/build/lint.mjs
+python3 -B games/dota/tests/loading_screen_e2e.py
+python3 -B games/dota/tests/cover_e2e.py
+node games/dota/tests/pregame_e2e.mjs
+node games/dota/tests/faction_seats_e2e.mjs
+python3 -B games/dota/tests/pregame_browser.py
+python3 -B games/dota/tests/platform_browser.py
+python3 -B games/dota/tests/platform_touch_browser.py
 python3 -B games/dota/tests/combat_assets_e2e.py
 node games/dota/tests/match_e2e.mjs
 node games/dota/tests/extended_roster_e2e.mjs

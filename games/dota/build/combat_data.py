@@ -110,6 +110,7 @@ class CombatData:
         self.store = store
         self.members = {}
         self.resources = set()
+        self.generated_assets = {}
         self.functions = {}
         self.death_models = {}
         self.jass = re.sub(r'\r\n?', '\n', self.read(r'scripts\war3map.j').decode('latin1'))
@@ -761,7 +762,18 @@ class CombatData:
         self.function('NUO')
         self.function('SQI')
         sounds, sound_sources = self.sounds(heroes, abilities)
+        from base_buildings import build_base_buildings
+        from buyback_data import build_buyback
+        from fortify_data import build_fortify
+        from setup_modes import build_setup_modes
+        structures.extend(build_base_buildings(self))
         rules = self.rules(structures)
+        rules['buyback'] = build_buyback(self)
+        rules['fortify'] = build_fortify(self)
+        rules['setupModes'] = build_setup_modes(self)
+        buyer = rules['buyback']
+        sounds[buyer['soundKey']] = [buyer['soundPath']]
+        sound_sources[buyer['soundKey']] = buyer['soundSource']
         from native_death_data import build_native_death_rules
         rules['nativeDeath'] = build_native_death_rules(self)
         fountains = self.fountains()
@@ -816,6 +828,8 @@ class CombatData:
         data['source']['sounds'].update({record['key']: {**record, 'file': model_sounds['sounds'][record['key']][0]} for record in model_sounds['events'].values() if record['available']})
         from global_entry_data import build_global_entry, attach_global_entry_profiles
         attach_global_entry_profiles(data, build_global_entry(self))
+        from top_panel_data import build_top_panel
+        data['topPanel'] = build_top_panel(self)
         data['resources'] = sorted(self.resources)
         data['source']['members'] = dict(sorted(self.members.items()))
         return data

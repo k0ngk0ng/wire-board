@@ -121,12 +121,6 @@ body {
 .dota-hud {
   pointer-events: none;
 }
-.dota-resources {
-  position: absolute;
-  top: 0.6%;
-  right: 23%;
-  font-size: 13px;
-}
 .dota-minimap {
   position: absolute;
   left: 18px;
@@ -250,18 +244,108 @@ body {
   display: block;
   pointer-events: none;
 }
-.dota-invite,
 .dota-result button {
   border: 1px solid #827b53;
   color: #e1d8b3;
   background: #151b14;
   font: inherit;
 }
-.dota-invite {
-  position: absolute;
-  top: 0;
-  left: 145px;
-  font-size: 13px;
+.dota-choosing .dota-game {
+  visibility: hidden;
+}
+.dota-pregame {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 75vw) auto;
+  justify-items: center;
+  align-content: center;
+  background: #070908;
+  color: #f0e5c9;
+  font: 16px/1.4 "Songti SC", "SimSun", serif;
+}
+.dota-pregame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+}
+.dota-pregame form {
+  display: flex;
+  width: min(100%, 1080px);
+  padding: 18px 16px max(20px,env(safe-area-inset-bottom));
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  border-top: 1px solid #78613b;
+}
+.dota-pregame form div:not([hidden]),.dota-pregame label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dota-pregame label {
+  gap: 7px;
+  cursor: pointer;
+  min-height: 40px;
+}
+.dota-pregame select,.dota-pregame button,.dota-pregame input[readonly] {
+  border: 1px solid #806e48;
+  background: #181c19;
+  color: inherit;
+  font: inherit;
+  min-height: 43px;
+  padding: 7px 16px;
+}
+.dota-pregame button,.dota-pregame select {
+  cursor: pointer;
+}
+.dota-pregame input[readonly] {
+  font: 14px/1.5 system-ui;
+  width: min(82vw, 370px);
+}
+.dota-pregame input[type="checkbox"] {
+  accent-color: #dbc080;
+  margin: 0;
+  width: 17px;
+  height: 17px;
+}
+.dota-pregame button {
+  background: linear-gradient(#333629,#181b16);
+  color: #ffdd8c;
+  min-width: 116px;
+}
+.dota-setup-teams span {
+  color: #c7b996;
+}
+.dota-pregame [data-faction="0"] {
+  background: #193228;
+  border-color: #608d66;
+  color: #c6e9ae;
+}
+.dota-pregame [data-faction="1"] {
+  background: #361f24;
+  border-color: #9c6158;
+  color: #ffb2a1;
+}
+.dota-pregame button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+.dota-pregame button:enabled:hover,.dota-pregame :focus-visible {
+  border-color: #f2c670;
+  outline: 1px solid #c1954c;
+  outline-offset: 2px;
+}
+@media(max-width:670px),(max-height:460px){
+  .dota-pregame {font-size:15px}
+  .dota-pregame form {gap:10px;padding:10px 8px max(12px,env(safe-area-inset-bottom))}
+  .dota-pregame button {min-width:86px}
+  .dota-setup-teams span {flex-basis:100%;text-align:center}
+  .dota-pregame form div.dota-setup-teams {gap:8px}
+  .dota-pregame button,.dota-pregame select {padding:6px 10px}
 }
 .dota-hero-icon {
   position: absolute;
@@ -272,19 +356,6 @@ body {
   padding: 0;
   border: 1px solid #c6ab54;
   background: #16181a;
-}
-.dota-match-time,
-.dota-score {
-  position: absolute;
-  top: 0.6%;
-  font-size: 14px;
-  pointer-events: none;
-}
-.dota-match-time {
-  right: 59%;
-}
-.dota-score {
-  right: 4%;
 }
 .dota-inventory {
   position: absolute;

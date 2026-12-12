@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 export type GameRoom = {
   ratingPolicy?: string;
@@ -209,6 +209,9 @@ export type PreparationProps<Options = unknown> = {
   assets: string;
   prepare: (action: Record<string, unknown>) => void;
 };
+export type WaitingSeatsProps<Options = unknown> = PreparationProps<Options> & {
+  renderSeat: (actor: number) => ReactNode;
+};
 export type PlayerGroup = {
   id: string;
   label: string;
@@ -251,6 +254,8 @@ export type GameModule<Data = unknown, Options = unknown> = {
   Options?: ComponentType<OptionsProps<Options>>;
   // Waiting-room extension inside the shared shell; never part of creation.
   Preparation?: ComponentType<PreparationProps<Options>>;
+  WaitingSeats?: ComponentType<WaitingSeatsProps<Options>>;
+  startBlockReason?: (room: GameRoom, options: Options) => string | undefined;
   WaitingSeatBadge?: ComponentType<{
     room: GameRoom;
     options: Options;

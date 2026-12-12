@@ -207,6 +207,72 @@ export function ModuleWaiting({
   const Preparation = module.Preparation;
   const WaitingSeatBadge = module.WaitingSeatBadge;
   const Options = module.preparationOwnsOptions && Preparation ? undefined : module.Options;
+  const WaitingSeats = module.WaitingSeats;
+  const options = room.options ?? module.defaultOptions ?? {};
+  const startBlockReason = module.startBlockReason?.(room, options);
+  const preparation = {
+    room,
+    options,
+    host,
+    busy,
+    assets,
+    prepare: (action: Record<string, unknown>) => command("prepare", { action }),
+  };
+  const renderSeat = (i: number) => {
+    const seat = room.seats[i];
+    const avatarBg = seat
+      ? (module.seatColor?.(i) ?? seatColors[i % seatColors.length])
+      : undefined;
+    return (
+      <div key={i} data-waiting-seat={i} className={`waiting-seat ${seat ? "filled" : ""}`}>
+        <span
+          className="avatar"
+          style={{
+            background: avatarBg,
+            color:
+              avatarBg && module.seatColor
+                ? compactAvatarInk(avatarBg)
+                : undefined,
+          }}
+        >
+          {seat ? seat.name[0] : <Plus size={22} />}
+        </span>
+        <h3>
+          {seat ? <PlayerName user={seat} /> : "虚位以待"}
+          {seat?.id === room.host && <Crown size={14} />}{" "}
+          {seat?.bot && <small className="bot-badge">AI</small>}
+        </h3>
+        <span className="waiting-seat-status">
+          {seat
+            ? seat.ready
+              ? "✓ 已准备"
+              : "等待准备"
+            : "邀请一位朋友"}
+        </span>
+        {seat && WaitingSeatBadge && (
+          <div className="waiting-seat-badge">
+            <WaitingSeatBadge
+              room={room}
+              options={options}
+              seat={i}
+              assets={assets}
+            />
+          </div>
+        )}
+        {host && seat?.bot && (
+          <button
+            className="bot-remove"
+            disabled={busy}
+            aria-label={`移除${seat.name}`}
+            title={`移除${seat.name}`}
+            onClick={() => command("remove_bot", { target: seat.id })}
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="waiting-layout">
       <div className="waiting-cover">
@@ -240,80 +306,21 @@ export function ModuleWaiting({
         >
           {Options && (
             <Options
-              value={room.options ?? module.defaultOptions ?? {}}
+              value={options}
               onChange={(options) => command("room_settings", { capacity: room.capacity, options })}
               capacity={room.capacity}
               disabled={!host || busy}
             />
           )}
         </RoomSettings>
-        {Preparation && (
-          <Preparation
-            room={room}
-            options={room.options ?? module.defaultOptions ?? {}}
-            host={host}
-            busy={busy}
-            assets={assets}
-            prepare={(action) => command("prepare", { action })}
-          />
+        {Preparation && <Preparation {...preparation} />}
+        {WaitingSeats ? (
+          <WaitingSeats {...preparation} renderSeat={renderSeat} />
+        ) : (
+          <div className="seats-grid">
+            {Array.from({ length: room.capacity }, (_, i) => renderSeat(i))}
+          </div>
         )}
-        <div className="seats-grid">
-          {Array.from({ length: room.capacity }, (_, i) => {
-            const seat = room.seats[i];
-            const avatarBg = seat
-              ? (module.seatColor?.(i) ?? seatColors[i % seatColors.length])
-              : undefined;
-            return (
-              <div key={i} className={`waiting-seat ${seat ? "filled" : ""}`}>
-                <span
-                  className="avatar"
-                  style={{
-                    background: avatarBg,
-                    color:
-                      avatarBg && module.seatColor
-                        ? compactAvatarInk(avatarBg)
-                        : undefined,
-                  }}
-                >
-                  {seat ? seat.name[0] : <Plus size={22} />}
-                </span>
-                <h3>
-                  {seat ? <PlayerName user={seat} /> : "虚位以待"}
-                  {seat?.id === room.host && <Crown size={14} />}{" "}
-                  {seat?.bot && <small className="bot-badge">AI</small>}
-                </h3>
-                <span className="waiting-seat-status">
-                  {seat
-                    ? seat.ready
-                      ? "✓ 已准备"
-                      : "等待准备"
-                    : "邀请一位朋友"}
-                </span>
-                {seat && WaitingSeatBadge && (
-                  <div className="waiting-seat-badge">
-                    <WaitingSeatBadge
-                      room={room}
-                      options={room.options ?? module.defaultOptions ?? {}}
-                      seat={i}
-                      assets={assets}
-                    />
-                  </div>
-                )}
-                {host && seat?.bot && (
-                  <button
-                    className="bot-remove"
-                    disabled={busy}
-                    aria-label={`移除${seat.name}`}
-                    title={`移除${seat.name}`}
-                    onClick={() => command("remove_bot", { target: seat.id })}
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
         {module.ratingPolicy === "coop_campaign_v1" && (
           <p className="muted small">
             {cooperativeRatingNotice(!!module.supportsBots)}
@@ -344,6 +351,7 @@ export function ModuleWaiting({
                 className="primary gold"
                 disabled={
                   busy ||
+                  !!startBlockReason ||
                   room.seats.length < module.minPlayers ||
                   (!!module.playerCounts &&
                     !module.playerCounts.includes(room.seats.length)) ||
@@ -357,8 +365,8 @@ export function ModuleWaiting({
             )}
           </div>
         )}
-        <p className="muted small">
-          {room.spectating
+        <p className="muted small" role={startBlockReason ? "status" : undefined}>
+          {startBlockReason ?? (room.spectating
             ? "等待玩家准备下一局。"
             : host
               ? module.supportsBots
@@ -366,7 +374,7 @@ export function ModuleWaiting({
                   : room.capacity === 1
                     ? "准备好后即可开始。"
                     : "好友到齐并准备好后即可开始。"
-              : "准备好后，等待房主开始游戏。"}
+              : "准备好后，等待房主开始游戏。")}
         </p>
       </div>
     </div>

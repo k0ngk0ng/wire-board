@@ -19,7 +19,7 @@ function catalog(data){
 }
 
 export class Destructibles{
- constructor(match){this.match=match;this.data=match.data.destructibles;this.catalog=this.data?catalog(this.data):null;this.dead=new Set();this.temporary=new Map();this.temporaryCells=new Map();this.temporaryOcclusion=new Map();this.epoch=0;}
+ constructor(match){this.match=match;this.data=match.data.destructibles;this.catalog=this.data?catalog(this.data):null;this.dead=new Set();this.releasedBuildings=new Set();this.releasedCells=new Map();this.temporary=new Map();this.temporaryCells=new Map();this.temporaryOcclusion=new Map();this.epoch=0;}
 
  alive(id){const temporary=this.temporary.get(id);return temporary?temporary.hp>0:Boolean(this.catalog?.entries.get(id)?.hp>0&&!this.dead.has(id));}
 
@@ -47,7 +47,28 @@ export class Destructibles{
   return result;
  }
 
- restore(records,state){
+ buildingFootprint(unit){
+  if(unit?.kind!=="structure"||unit.hp!==0||!unit.deathNotified||this.match.units.get(unit.id)!==unit||this.releasedBuildings.has(unit.id))return null;
+  const definition=this.match.blueprint(unit);
+  if(definition?.id!==unit.key||!definition.pathingCells?.length)return null;
+  return {cells:definition.pathingCells,occlusionCells:[]};
+ }
+
+ openFootprint(unit,entry){
+  this.releasedBuildings.add(unit.id);
+  for(const [cell,mask]of entry.cells)this.releasedCells.set(cell,(this.releasedCells.get(cell)??0)|mask);
+ }
+
+ releaseBuilding(unit){
+  const entry=this.buildingFootprint(unit);
+  if(!entry)return false;
+  if(this.epoch===Number.MAX_SAFE_INTEGER)throw Error("Building topology exhausted");
+  this.openFootprint(unit,entry);
+  this.recompose([entry]);
+  return true;
+ }
+
+ restore(records,state,units=[]){
   const restored=temporaryState(state);
   if(!Array.isArray(records)||records.some(entry=>!Number.isSafeInteger(entry.id)||!this.catalog?.entries.has(entry.id))||new Set(records.map(entry=>entry.id)).size!==records.length)throw Error("Invalid original destructible checkpoint");
   if(restored.entries.some(entry=>this.catalog?.entries.has(entry.id)||this.match.units.has(entry.id)))throw Error("Temporary destructible checkpoint identity collides with an original tree or unit");
@@ -55,6 +76,14 @@ export class Destructibles{
   for(const entry of restored.entries)this.installTemporary(entry);
   this.match.nav=navigationFor(this.match.grid);this.match.vision.blockers=this.match.vision.baseBlockers;
   const changed=[...[...this.dead].map(id=>this.catalog.entries.get(id)),...this.temporary.values()];
+  this.releasedBuildings.clear();
+  this.releasedCells.clear();
+  for(const unit of units){
+   const entry=this.buildingFootprint(unit);
+   if(!entry)continue;
+   this.openFootprint(unit,entry);
+   changed.push(entry);
+  }
   if(changed.length)this.recompose(changed,false);else if(this.epoch){this.privateGrid=this.match.grid.slice();this.match.nav=navigationFor(this.privateGrid);this.match.nav.invalidate(this.epoch);this.match.vision.blockers=this.match.vision.baseBlockers.slice();}
  }
 
@@ -97,7 +126,7 @@ export class Destructibles{
   const match=this.match,source=this.catalog;if(!entries.length)return;
   if(!this.privateGrid){this.privateGrid=match.grid.slice();match.nav=navigationFor(this.privateGrid);match.vision.blockers=match.vision.baseBlockers.slice();}
   const cells=new Set(entries.flatMap(entry=>entry.cells.map(([cell])=>cell))),occlusion=new Set(entries.flatMap(entry=>entry.occlusionCells));
-  for(const cell of cells){let flags=source?source.staticCells[cell]:match.grid[cell+16];for(const [id,mask]of source?.cells.get(cell)??[])if(this.alive(id))flags|=mask;for(const mask of this.temporaryCells.get(cell)?.values()??[])flags|=mask;match.nav.cells[cell]=flags;}
+  for(const cell of cells){let flags=(source?source.staticCells[cell]:match.grid[cell+16])&~(this.releasedCells.get(cell)??0);for(const [id,mask]of source?.cells.get(cell)??[])if(this.alive(id))flags|=mask;for(const mask of this.temporaryCells.get(cell)?.values()??[])flags|=mask;match.nav.cells[cell]=flags;}
   for(const cell of occlusion){let height=source?.staticOcclusion[cell]??0;for(const [id,value]of source?.occlusion.get(cell)??[])if(this.alive(id))height=Math.max(height,value);for(const value of this.temporaryOcclusion.get(cell)?.values()??[])height=Math.max(height,value);match.vision.blockers[cell]=source?(height?match.vision.ground[cell]+height:0):Math.max(match.vision.baseBlockers[cell],height?match.vision.ground[cell]+height:0);}
   if(advanceEpoch)this.epoch++;match.nav.invalidate(this.epoch);match.vision.updated=-1;match.vision.cached=null;
  }

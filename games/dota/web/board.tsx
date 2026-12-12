@@ -78,7 +78,7 @@ export function Board(props:BoardProps<View>){
    const bootstrap='<script type="module" crossorigin="anonymous" src="'+attribute(entry.bootstrap.url)+'"></script>';
    let page=html.replace('<link rel="stylesheet" href="/style.css" />','<link rel="stylesheet" href="'+attribute(entry.css.url)+'" crossorigin="anonymous" />').replace('<script type="module" src="/client.js"></script>',bootstrap);
    page=page.replace("<body>",'<body data-dota-channel="'+id+'" data-dota-parent-origin="'+attribute(location.origin)+'">');
-   page=page.replace("</head>",'<style>.dota-invite,.dota-sound,[data-command="fullscreen"],.dota-result{display:none!important}</style></head>');
+   page=page.replace("</head>",'<style>.dota-sound,[data-command="fullscreen"],.dota-result{display:none!important}</style></head>');
    if(mounted)setDocument(page);
   })().catch(error=>{if(mounted){setFailure(String(error));props.onLoadError?.(String(error));}});
   return()=>{mounted=false;active.current=false;window.removeEventListener("message",handler);soundBridge.dispose();};

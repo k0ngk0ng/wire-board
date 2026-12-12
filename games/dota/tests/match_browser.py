@@ -26,7 +26,7 @@ def state():
     return ev('window.dota.inspect()')
 
 def click(x, y):
-    browser('mouse','move',x,y)
+    browser('mouse','move',round(x),round(y))
     browser('mouse','down','left')
     browser('mouse','up','left')
 
@@ -58,9 +58,12 @@ def start():
 def open_match(url, width, height):
     browser('set','viewport',width,height)
     browser('open',url)
+    browser('click','[data-start="solo"]')
+    browser('click','[data-faction="0"]')
     browser('wait','[data-dota-ready="true"],[data-dota-error="true"]','--timeout',60000)
     assert ev('document.querySelector("main").dataset.dotaError') is None, ev('document.querySelector(".dota-loading").textContent')
-    wait_for('window.dota.inspect().match !== undefined')
+    wait_for('!!window.dota.inspect().match')
+    return ev('location.href')
 
 report={'passed':False}
 try:
@@ -74,6 +77,7 @@ try:
     ui('learn-0')
     wait_for('window.dota.inspect().match.hero.skills[0] === 1')
     mini(-6870,-7090)
+    wait_for('window.dota.inspect().camera.target.map(Math.round)[1]<-7000')
     shop=next(o for o in state()['visibleObjects'] if o['id']=='QQ')
     click(*shop['screen'])
     ui('buy-I02O')
@@ -114,8 +118,7 @@ try:
     warm=state()
     report['warm']={'reused':warm['reusedBytes'],'total':warm['loadedBytes'],'downloads':ev('performance.getEntriesByType("resource").filter(e=>new URL(e.name).pathname.startsWith("/objects/")).length')}
     assert report['warm']['downloads']==0 and warm['reusedBytes']==warm['loadedBytes']
-    phone=start()
-    open_match(phone,844,390)
+    phone=open_match(start(),844,390)
     endpoint=browser('get','cdp-url')
     tavern=next(o for o in state()['taverns'] if o['type']=='n01N')
     tap(endpoint,phone,tavern['screen'])

@@ -355,8 +355,17 @@ def main():
     scene['selection'] = {'scaleFactor': int(selection['ScaleFactor']), 'baseZ': int(string_sections(store.read(r'Units\MiscData.txt'))['Misc']['SelectionCircleBaseZ']), 'texture': normalize(selection['Texture00'] + '.blp'), 'unitTip': normalize(unit_tip), 'tipBorder': normalize(skin['ToolTipBorder']), 'commandButtonAutocast': autocast_frame, 'commandButtonCooldown': cooldown_frame}
     (OUT / 'scene.json').write_text(json.dumps(scene, indent=2) + '\n')
     print('scene', len(units), flush=True)
-    from combat_data import build_data, write_combat
-    combat = build_data(store)
+    from loading_screen import build_loading_screen
+    build_loading_screen(store, OUT)
+    from combat_data import CombatData, write_combat
+    builder = CombatData(store)
+    combat = builder.build()
+    for name, data in builder.generated_assets.items():
+        digest = hashlib.sha256(data).hexdigest()
+        filename = digest + Path(name).suffix
+        (OUT / filename).write_bytes(data)
+        manifest['assets'][name] = {'file': filename, 'bytes': len(data), 'sha256': digest, 'source': combat['topPanel']['font']['source']}
+        manifest['groups']['hud'].append(name)
     write_combat(OUT / 'combat.json', combat)
     for name in combat['resources']:
         add(name, combat_resource_group(name))

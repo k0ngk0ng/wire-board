@@ -42,6 +42,14 @@ export class Battlefield {
     this.minimap.width = this.minimap.height = 256;
     this.minimapView=new DotaMinimap(world,this.minimap);
     this.lastFrame = -1;
+    this.circles=[];
+    for(const seller of data.rules?.buyback?.sellers??[]){
+      const object=world.objects.find(value=>value.type===seller.id&&value.x===seller.x&&value.y===seller.y);
+      if(!object)continue;
+      object.seller=seller;
+      object.displayName=seller.name;
+      this.circles.push(object);
+    }
     for (const [index,original] of data.shopCatalog.entries()) {
       const shop={...original,stock:original.offers.map(o=>o.itemId),orderId:20000+index};
       const obj = world.objects.find((o) => o.x === shop.xy[0] && o.y === shop.xy[1]);
@@ -214,6 +222,13 @@ export class Battlefield {
     this.match = match;
     this.unitMap=match.units;
     this.actor = side;
+    if(roleChanged||roundChanged||this.circleOwner!==match.hero(actor)?.playerColor){
+      this.circleOwner=match.hero(actor)?.playerColor;
+      for(const circle of this.circles??[]){
+        const owner=actor>=0&&this.circleOwner===circle.seller.seat;
+        circle.instance.nativeAlpha=(owner?circle.seller.ownerAlpha:circle.seller.otherAlpha)/255;
+      }
+    }
     if (!changed && !roundChanged) return;
     this.lastFrame = match.frame;
     this.revision = world.cameraRevision;

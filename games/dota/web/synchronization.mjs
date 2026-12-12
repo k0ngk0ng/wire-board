@@ -41,7 +41,10 @@ export class OperationStream {
     const token = sessionStorage.getItem(this.storageKey);
     if (token) url.searchParams.set("token", token);
     if (this.room) url.searchParams.set("room", this.room);
-    else url.searchParams.set("solo", this.solo);
+    else {
+      url.searchParams.set("solo", this.solo);
+      if(new URL(location.href).searchParams.get("side")==="1")url.searchParams.set("side","1");
+    }
     if (new URL(location.href).searchParams.get("watch") === "1")
       url.searchParams.set("watch", "1");
     this.socket = new WebSocket(url);
@@ -138,6 +141,7 @@ export class OperationStream {
     if (packet.identity !== this.identity)
       throw Error("对局数据版本不同，请刷新页面");
     this.tickMs = packet.tickMs;
+    this.waiting=packet.waiting===true;
     this.actor = packet.actor;
     this.state = new DotaMatch(this.grid, this.data, packet.mode);
     this.state.restore(packet.state);
@@ -162,6 +166,7 @@ export class OperationStream {
   }
 
   send(type, fields = {}) {
+    if(this.waiting){this.onRejected?.("等待对方进入战场");return false;}
     if (
       !this.state ||
       this.recovering ||
@@ -240,6 +245,7 @@ export class OperationStream {
 
   update(time) {
     if (!this.state || this.recovering) return;
+    if(this.waiting){this.onChange(this.state,this.state);return;}
     const target =
       this.anchor.frame +
       Math.floor((time - this.anchor.time) / this.tickMs) +

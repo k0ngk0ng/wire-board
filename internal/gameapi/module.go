@@ -46,6 +46,12 @@ type PreparationContext struct {
 	Bots            []bool
 }
 
+type SeatChange struct {
+	Capacity int
+	Previous []int
+	Bots     []bool
+}
+
 // Match is a persisted envelope. Data belongs exclusively to the game. Actors
 // can act now; TimeoutActors owe a decision at Deadline (Unix milliseconds).
 // These lists differ for optional responses and simultaneous actions.
@@ -149,10 +155,11 @@ type Module struct {
 	Configure    func(capacity int, options json.RawMessage) (json.RawMessage, error) `json:"-"`
 	// Prepare optionally transforms waiting-room options for an authenticated seat.
 	// The host re-runs Configure on its result before atomically saving it.
-	Prepare func(PreparationContext, json.RawMessage, json.RawMessage) (json.RawMessage, error) `json:"-"`
-	Start   func(Context, json.RawMessage) (Match, error)                                       `json:"-"`
-	Apply   func(Context, Match, json.RawMessage) (Match, error)                                `json:"-"`
-	View    func(Match, int) (any, error)                                                       `json:"-"`
+	Prepare        func(PreparationContext, json.RawMessage, json.RawMessage) (json.RawMessage, error) `json:"-"`
+	ReconcileSeats func(SeatChange, json.RawMessage, json.RawMessage) (json.RawMessage, error)         `json:"-"`
+	Start          func(Context, json.RawMessage) (Match, error)                                       `json:"-"`
+	Apply          func(Context, Match, json.RawMessage) (Match, error)                                `json:"-"`
+	View           func(Match, int) (any, error)                                                       `json:"-"`
 	// StreamView receives a detached match outside the host lock. It must be
 	// pure and safe concurrently with other callbacks. The opaque cursor is
 	// private to this authenticated connection; gaps must use SyncSnapshot.

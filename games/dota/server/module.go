@@ -2,6 +2,7 @@ package dota
 
 import (
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -46,18 +47,62 @@ type state struct {
 }
 
 type options struct {
-	PlayerTeams []int `json:"playerTeams"`
+	Selection   string `json:"selection,omitempty"`
+	Easy        bool   `json:"easy"`
+	PlayerTeams []int  `json:"playerTeams,omitempty"`
+	Factions    []int  `json:"factions,omitempty"`
 }
 
-func teamOptions(players int, raw json.RawMessage) (options, error) {
-	var result options
-	if players < 2 || players > 10 {
-		return result, errors.New("DotA 需要二至十个席位")
+func readOptions(raw json.RawMessage) (options, error) {
+	result := options{Selection: "ap"}
+	if len(raw) == 0 {
+		return result, nil
 	}
-	if len(raw) > 0 && json.Unmarshal(raw, &result) != nil {
-		return result, errors.New("无效的 DotA 阵营设置")
+	fields := &struct {
+		Selection   *string `json:"selection"`
+		Easy        *bool   `json:"easy"`
+		PlayerTeams []int   `json:"playerTeams"`
+		Factions    []int   `json:"factions"`
+	}{Selection: &result.Selection, Easy: &result.Easy}
+	if json.Unmarshal(raw, &fields) != nil || fields == nil || fields.Selection == nil || fields.Easy == nil {
+		return options{}, errors.New("无效的 DotA 开局设置")
+	}
+	switch *fields.Selection {
+	case "ap", "ar", "normal", "sd":
+		return options{Selection: *fields.Selection, Easy: *fields.Easy, PlayerTeams: fields.PlayerTeams, Factions: fields.Factions}, nil
+	default:
+		return options{}, errors.New("无效的 DotA 选人模式")
+	}
+}
+
+func validatedOptions(players int, raw json.RawMessage, assignTeams bool) (options, error) {
+	if players < 2 || players > 10 {
+		return options{}, errors.New("DotA 需要二至十个席位")
+	}
+	result, err := readOptions(raw)
+	if err != nil {
+		return options{}, err
+	}
+	if result.Factions != nil {
+		if len(result.Factions) > players || result.PlayerTeams != nil {
+			return options{}, errors.New("阵营设置与座位不符")
+		}
+		counts := [2]int{}
+		for _, team := range result.Factions {
+			if team < 0 || team > 1 || counts[team] == 5 {
+				return options{}, errors.New("每个阵营最多五人")
+			}
+			counts[team]++
+		}
+		if !assignTeams {
+			return result, nil
+		}
+		result.PlayerTeams, result.Factions = result.Factions, nil
 	}
 	if result.PlayerTeams == nil {
+		if !assignTeams {
+			return result, nil
+		}
 		result.PlayerTeams = make([]int, players)
 		for actor := (players + 1) / 2; actor < players; actor++ {
 			result.PlayerTeams[actor] = 1
@@ -79,6 +124,10 @@ func teamOptions(players int, raw json.RawMessage) (options, error) {
 	return result, nil
 }
 
+func teamOptions(players int, raw json.RawMessage) (options, error) {
+	return validatedOptions(players, raw, true)
+}
+
 func NewModule() (gameapi.Module, error) {
 	runtime, e := acquireRuntime()
 	if e != nil {
@@ -91,25 +140,16 @@ func NewModule() (gameapi.Module, error) {
 func Module() gameapi.Module {
 	return gameapi.Module{
 		ID: "dota", Name: "DotA", MinPlayers: 2, MaxPlayers: 10, Realtime: true,
-		Configure: configure, Start: start, Apply: apply, View: view,
+		Configure: configure, Prepare: prepareFaction, ReconcileSeats: reconcileFactions, Start: start, Apply: apply, View: view,
 		StreamView: streamView, StreamViewOnState: true, SyncSnapshot: snapshot,
 		BotAction: bot, Reclaim: reclaim, Restore: restore, OnTimer: timer, AcceptStale: acceptStale,
 	}
 }
 
 func configure(players int, raw json.RawMessage) (json.RawMessage, error) {
-	configuration, err := teamOptions(players, raw)
+	configuration, err := validatedOptions(players, raw, false)
 	if err != nil {
 		return nil, err
-	}
-	var supplied options
-	if len(raw) > 0 {
-		if err = json.Unmarshal(raw, &supplied); err != nil {
-			return nil, err
-		}
-	}
-	if supplied.PlayerTeams == nil {
-		return json.RawMessage("{}"), nil
 	}
 	return json.Marshal(configuration)
 }
@@ -175,7 +215,14 @@ func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
 	if _, e := rand.Read(id); e != nil {
 		return gameapi.Match{}, e
 	}
-	data, e := executeRules("start", nil, configuration)
+	initial := struct {
+		options
+		RoomSeed uint32 `json:"roomSeed,omitempty"`
+	}{options: configuration}
+	if configuration.Selection == "ar" || configuration.Selection == "sd" {
+		initial.RoomSeed = binary.LittleEndian.Uint32(id[:4])
+	}
+	data, e := executeRules("start", nil, initial)
 	if e != nil {
 		return gameapi.Match{}, e
 	}
@@ -288,6 +335,21 @@ func restore(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 	s, e := decode(match)
 	if e != nil {
 		return match, e
+	}
+	var checkpoint struct {
+		Options json.RawMessage `json:"options"`
+	}
+	if e = json.Unmarshal(s.Data.State, &checkpoint); e != nil {
+		return match, e
+	}
+	if _, e = readOptions(checkpoint.Options); e != nil {
+		return match, e
+	}
+	if len(checkpoint.Options) == 0 {
+		s.Data, e = executeRules("restore", s.Data.State, struct{}{})
+		if e != nil {
+			return match, e
+		}
 	}
 	s.Started = ctx.Now.UnixMilli() - int64(s.Data.Frame)*50
 	return envelope(s, match.HasComputerPlayers)

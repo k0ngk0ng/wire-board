@@ -1,4 +1,5 @@
 import { DotaAssets, resourceDigest } from "./assets.mjs";
+import {prepareSession}from "./pregame.mjs";
 import { DotaSound } from "./sound.mjs";
 import { Battlefield } from "./battlefield.mjs";
 import { DotaWorld,fitOriginalFrame } from "./world.mjs";
@@ -12,6 +13,8 @@ import { OperationStream } from "./synchronization.mjs";
 import {MissFeedback}from "./miss-feedback.mjs";
 import {VisageTags}from "./visage-tags.mjs";
 import {abilityCommand,abilityRank,abilityAvailable,autocastState,spellCommands,spellTarget}from "../shared/ability-commands.mjs";
+import {buybackOffer}from "../shared/buyback.mjs";
+import {fortifyOffer}from "../shared/fortify.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {queuedOperationTypes,ownedAbilityTypes}from "../shared/movement.mjs";
 import {summonItems}from "../shared/summon-items.mjs";
@@ -37,6 +40,7 @@ window.addEventListener("unhandledrejection", (event) =>
 );
 
 async function start() {
+  await prepareSession();
   let manifest=window.dotaPlatform?.manifest;
   if(!manifest){
     const response=await fetch("/manifest.json");
@@ -105,10 +109,11 @@ async function start() {
     intent = null,
     menu = "",
     seenEvents = 0,
-    observedRound = 0;
+    observedRound = 0,
+    waitingForOpponent = false;
   const selectedIds=new Set(),controlGroups=new Map(),selectionRings=new Map();
   const unitCommands={move:"unitMove",attack:"unitAttack",stop:"unitStop",hold:"unitHold"};
-  const configurationCommands=new Set(["pick","learn","buy","sell","restart","autocastOn","autocastOff"]);
+  const configurationCommands=new Set(["pick","learn","buy","sell","buyback","fortify","restart","autocastOn","autocastOff"]);
   const ownedUnit=unit=>Boolean(stream.actor>=0&&unit&&(unit.kind==="hero"?unit.actor===stream.actor:unit.kind==="summoned"&&unit.controllable&&unit.ownerActor===stream.actor));
   const commandable=unit=>ownedUnit(unit)&&(!unit.hidden||Boolean(unit.skillState?.lifestealer?.infest));
   const selectableUnit=unit=>commandable(unit)&&unit.hp>0;
@@ -152,13 +157,17 @@ async function start() {
   };
   const notify = (message) => {
     clearTimeout(feedbackTimeout);
+    if (waitingForOpponent) {
+      feedback.textContent = "等待对方进入战场";
+      return;
+    }
     feedback.textContent = message;
     feedbackTimeout = setTimeout(() => {
       feedback.textContent = "";
     }, 3000);
   };
   const select = (obj,modifiers={}) => {
-    if (!obj || (!obj.isTavern && !obj.unit && !obj.shop && !obj.groundItem)) return;
+    if (!obj || (!obj.isTavern && !obj.seller && !obj.unit && !obj.shop && !obj.groundItem)) return;
     const host=world.hero?.unit?.skillState?.lifestealer?.infest?.host;
     if(host&&host===obj.battleId&&obj.unit?.skillState?.lifestealerHost===world.hero.battleId)obj=world.hero;
     if(intent)notify("");
@@ -309,6 +318,10 @@ async function start() {
     combat,
     (state, authority) => {
       match = state;
+      if (waitingForOpponent !== (stream.waiting === true)) {
+        waitingForOpponent = stream.waiting === true;
+        notify("");
+      }
       const previous = world.hero;
       if (observedRound !== state.round) {
         observedRound = state.round;
@@ -386,7 +399,7 @@ async function start() {
     feedback: notify,
     hover: (obj) => {
       const visible =
-        obj && (obj.unit || obj.isTavern || obj.shop || obj.groundItem) ? obj : null;
+        obj && (obj.unit || obj.isTavern || obj.seller || obj.shop || obj.groundItem) ? obj : null;
       hud.showTip(
         visible,
         visible &&
@@ -478,6 +491,14 @@ async function start() {
         focus();
         return true;
       }
+      if(world.selected?.seller){
+        if(stream.actor<0||world.selected.seller.seat!==hero.playerColor)return false;
+        const offers=[buybackOffer(match,hero),fortifyOffer(match,stream.actor)];
+        const slot=offers.findIndex(value=>value.visible&&value.hotkey.toLowerCase()===k);
+        if(slot<0)return false;
+        if(offers[slot].available)send(slot===0?"buyback":"fortify");
+        return true;
+      }
       if (k === "o") {
         select(world.hero);
         controls.openSkills();
@@ -521,28 +542,7 @@ async function start() {
       return true;
     },
   });
-  const invite = root.querySelector(".dota-invite");
   world.onLayoutChange=()=>{input.release();hud.abilityInputs.reset();};
-  if (stream.room) invite.textContent = "邀请对手";
-  invite.onclick = async () => {
-    const url = new URL(location.href);
-    if (!stream.room) {
-      url.searchParams.set(
-        "room",
-        Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) =>
-          v.toString(16).padStart(2, "0"),
-        ).join(""),
-      );
-      location.assign(url);
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(url.href);
-      notify("已复制双人对战链接");
-    } catch {
-      window.prompt("将此链接发给对手", url.href);
-    }
-  };
   world.onFrame = (time) => {stream.update(time);world.camera.updateMatrixWorld();sound.updateListener(world);if(match){misses.update(match);visageTags.update(match,stream.actor);}hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);};
   const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),units:selectedUnits(),match}));
   input.targeting=targeting;
@@ -578,6 +578,8 @@ async function start() {
       controlGroups:Object.fromEntries([...controlGroups].map(([digit,ids])=>[digit,[...ids]])),
       network: stream.inspect(),
       match: match && {
+        options:match.options,
+        team:match.teamOf(stream.actor),
         frame:match.frame,
         phase: match.phase,
         winner: match.winner,
@@ -661,6 +663,7 @@ async function start() {
         x: item.x,
         y: item.y,
         shop: item.shop?.name,
+        seller:item.seller?.seat,
         groundItem:item.groundItem,
         name: item.displayName,
       })),

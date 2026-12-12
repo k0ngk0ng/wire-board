@@ -52,8 +52,11 @@ export async function serveDota(host, port, stepsPerPulse = 1) {
     ),
   );
   inputs.set("/client.js", { body: code, type: "text/javascript" });
+  const page=inputs.get("/");
+  page.body=Buffer.from(page.body.toString().replace("<body>",'<body data-dota-standalone>'));
+  inputs.set("/loading-screen.jpg",{body:await readFile(path.join(directory,"loading-screen.jpg")),type:"image/jpeg"});
   for (const item of inputs.values())
-    if (item.type !== "application/octet-stream")
+    if (item.type !== "application/octet-stream"&&item.type!=="image/jpeg")
       item.gzip = gzipSync(item.body);
   const manifest = JSON.parse(inputs.get("/manifest.json").body);
   const objects = new Set(Object.values(manifest.assets).map((a) => a.file));

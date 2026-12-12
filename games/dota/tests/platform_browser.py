@@ -92,12 +92,21 @@ try:
     browser('find', 'role', 'button', 'click', '--name', '创建房间')
     browser('fill', '[aria-label="搜索可选游戏"]', 'DotA')
     browser('wait', '.choose-games button')
+    wait('document.querySelector(".choose-games button img")?.naturalWidth===480')
+    report['pickerCover'] = ev('document.querySelector(".choose-games button img").currentSrc')
+    wait('!document.getAnimations().some(a=>a.effect?.target?.contains(document.querySelector(".choose-games button img"))&&a.playState==="running")')
+    browser('screenshot', out / 'picker.png')
     browser('click', '.choose-games button')
     browser('wait', '.waiting-seats,[data-create-step=setup] input[name=name]')
     if ev('!!document.querySelector("[data-create-step=setup] input[name=name]")'):
         browser('fill', '[data-create-step=setup] input[name=name]', 'DotA 平台浏览器验收')
         browser('click', '[data-create-step=setup] button[type=submit]')
     browser('wait', '.waiting-seats')
+    wait('document.querySelector(".waiting-cover img")?.naturalHeight===285')
+    report['waitingCover'] = ev('document.querySelector(".waiting-cover img").currentSrc')
+    assert report['waitingCover'] == report['pickerCover'] and '/bga/dota/' in report['waitingCover']
+    assert ev('document.querySelectorAll("[data-dota-faction]").length') == 2
+    browser('screenshot', out / 'waiting.png')
     browser('click', '[data-add-bot]')
     api_wait('fetch("/api/state").then(r=>r.json()).then(s=>s.room.seats.length===2)')
     wait('[...document.querySelectorAll(".waiting-actions button")].some(b=>b.textContent.includes("我准备好了")&&!b.disabled)')

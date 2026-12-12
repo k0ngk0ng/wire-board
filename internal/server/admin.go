@@ -504,6 +504,10 @@ func (s *Server) adminManageUser(w http.ResponseWriter, r *http.Request) {
 				if humans == 0 {
 					next.Status, next.CloseReason = "closed", "admin"
 				}
+				if err := s.reconcileSeats(room, next); err != nil {
+					fail(w, 400, err.Error())
+					return
+				}
 			}
 			changed = append(changed, next)
 		}

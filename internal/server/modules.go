@@ -40,6 +40,10 @@ func (s *Server) createModule(w http.ResponseWriter, user User, module gameapi.M
 	}
 	now := time.Now().Unix()
 	r := &Room{ID: randomID(4), Name: name, Kind: module.ID, Options: options, Host: user.ID, Capacity: capacity, Seats: []Seat{{User: user, Ready: module.MaxPlayers == 1}}, Version: 1, Status: "waiting", Password: hash, Updated: now, LastActive: now, SupportsSave: module.SupportsSave}
+	if err = s.reconcileSeats(nil, r); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
 	if err = s.save(r); err != nil {
 		fail(w, 500, "无法保存房间")
 		return
@@ -117,6 +121,38 @@ func (s *Server) prepareModule(r *Room, actor int, action json.RawMessage) error
 	return nil
 }
 
+func (s *Server) reconcileSeats(previous, next *Room) error {
+	m := s.modules[next.Kind]
+	if m.ReconcileSeats == nil || next.Status != "waiting" || len(next.Seats) == 0 {
+		return nil
+	}
+	var prior json.RawMessage
+	if previous != nil {
+		prior = slices.Clone(previous.Options)
+	}
+	change := gameapi.SeatChange{Capacity: next.Capacity, Previous: make([]int, len(next.Seats)), Bots: make([]bool, len(next.Seats))}
+	for i, seat := range next.Seats {
+		change.Previous[i] = -1
+		if previous != nil {
+			change.Previous[i] = seatIndex(previous, seat.ID)
+		}
+		change.Bots[i] = seat.Bot
+	}
+	updated, err := m.ReconcileSeats(change, prior, slices.Clone(next.Options))
+	if err != nil {
+		return err
+	}
+	configured, err := m.Configure(next.Capacity, updated)
+	if err != nil {
+		return err
+	}
+	if !json.Valid(configured) || bytes.Equal(bytes.TrimSpace(configured), []byte("null")) {
+		return errors.New("无效的座位设置")
+	}
+	next.Options = slices.Clone(configured)
+	return nil
+}
+
 func (r *Room) setModule(match gameapi.Match, module gameapi.Module) error {
 	if err := module.ValidateMatch(match, len(r.Seats)); err != nil {
 		return err
@@ -163,7 +199,7 @@ func (s *Server) startModule(r *Room, actor int, now time.Time, participantOptio
 		return errors.New("游戏人数不符合要求")
 	}
 	raw := r.Options
-	if len(participantOptions) > 0 && len(participantOptions[0]) > 0 {
+	if m.ReconcileSeats == nil && len(participantOptions) > 0 && len(participantOptions[0]) > 0 {
 		raw = participantOptions[0]
 	}
 	options, err := m.Configure(len(r.Seats), raw)

@@ -48,6 +48,11 @@ export async function buildRelease({ output = path.join(local, "release"), packe
   manifest.runtime=runtime;
   let html = await readFile(path.join(root, "games/dota/web/index.html"), "utf8");
   const escape = (value) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+  const loading=await readFile(path.join(local,"assets/loading-screen.jpg"));
+  const screenHash=digest(loading),screenFile=screenHash+".jpg";
+  const screenURL=new URL(screenFile,baseURL).href;
+  objects.push({file:screenFile,sha256:screenHash,bytes:loading.length,mime:"image/jpeg",url:screenURL,body:loading});
+  html=html.replace("<body>",'<body data-dota-standalone="'+escape(screenURL)+'">');
   html = html.replace('href="/style.css"', 'href="' + escape(runtime.css.url) + '" integrity="' + runtime.css.integrity + '" crossorigin="anonymous"');
   html = html.replace('src="/client.js"', 'src="' + escape(runtime.js.url) + '" integrity="' + runtime.js.integrity + '" crossorigin="anonymous"');
   if (html.includes('src="/client.js"') || html.includes('href="/style.css"')) throw Error("生产入口仍引用应用源程序");

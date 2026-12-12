@@ -1,3 +1,4 @@
+import {buybackPawn}from "./buyback.mjs";
 import {itemFamily}from "./item-events.mjs";
 import {summonItems}from "./summon-items.mjs";
 import {distance,fixed}from "./navigation.mjs";
@@ -28,7 +29,7 @@ export function itemTarget(match,hero,active,order){
   const allowed=u=>u?.kind==="structure"&&u.team===hero.team&&u.hp>0;
   if(point){
    const reference=worldPoint(point.x,point.y);
-   aim=match.structures.filter(allowed).sort((a,b)=>distance(a,reference)-distance(b,reference)||a.id-b.id)[0];
+   aim=match.structures.filter(unit=>allowed(unit)&&!["emow","uzig"].includes(match.blueprint(unit).type)).sort((a,b)=>distance(a,reference)-distance(b,reference)||a.id-b.id)[0];
   }
   valid=Boolean(allowed(aim));
   if(valid)point={x:Math.round(aim.x/fixed),y:Math.round(aim.y/fixed)};
@@ -56,6 +57,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
   const context={shopId:shop.id,nowMs:now,inRange:true};
   const result=order.type==="buy"?match.itemRules.buy(receiver,id,context):match.itemRules.sell(hero,slot,context);
   if(!result.ok){hero.itemError=result.reason;return false;}
+  if(order.type==="sell")buybackPawn(match,hero);
   if(remote){
    hero.gold=receiver.gold;
    const playerId=hero.sourcePlayerId??(hero.team===0?1:7);

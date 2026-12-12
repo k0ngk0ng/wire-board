@@ -66,6 +66,14 @@ def ui(selector):
     tap(game('(()=>{const r=w.document.querySelector(' + query + ').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()'))
 
 
+def room_tap(selector):
+    query = json.dumps(selector)
+    browser('scrollintoview', selector)
+    wait('(()=>{const b=document.querySelector(' + query + '),r=b.getBoundingClientRect();return !b.disabled&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})()')
+    point = ev('(()=>{const r=document.querySelector(' + query + ').getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]})()')
+    subprocess.run(['node', 'games/dota/tests/touch_input.mjs', browser('get', 'cdp-url'), ev('location.href'), *map(str, point)], cwd=root, env=env, check=True)
+
+
 def ready():
     game_wait('w.document.querySelector("main").dataset.dotaReady==="true"', 60000)
     api_wait('fetch("/api/state").then(r=>r.json()).then(s=>!s.room.loading)')
@@ -101,12 +109,22 @@ try:
         browser('fill', '[data-create-step=setup] input[name=name]', 'DotA 触屏验收')
         browser('click', '[data-create-step=setup] button[type=submit]')
     browser('wait', '.waiting-seats')
-    browser('click', '[data-add-bot]')
+    wait('document.querySelector(".waiting-cover img")?.naturalWidth===480')
+    report['waitingCover'] = ev('document.querySelector(".waiting-cover img").currentSrc')
+    before = ev('Math.round(scrollY)')
+    gesture = [{'type': 'touchStart', 'points': [{'x': 180, 'y': 600, 'id': 1}]}]
+    gesture.extend({'type': 'touchMove', 'points': [{'x': 180, 'y': y, 'id': 1}]} for y in [550, 500, 450, 400, 350, 300])
+    gesture.append({'type': 'touchEnd', 'points': []})
+    subprocess.run(['node', 'games/dota/tests/touch_input.mjs', browser('get', 'cdp-url'), ev('location.href'), 'gesture', json.dumps(gesture)], cwd=root, env=env, check=True)
+    wait('Math.round(scrollY)>' + str(before) + '&&Math.round(document.querySelector("[data-add-bot]").getBoundingClientRect().bottom)<=innerHeight')
+    report['waitingScroll'] = ev('Math.round(scrollY)') - before
+    browser('screenshot', out / 'tablet-waiting.png')
+    room_tap('[data-add-bot]')
     api_wait('fetch("/api/state").then(r=>r.json()).then(s=>s.room.seats.length===2)')
     wait('[...document.querySelectorAll(".waiting-actions button")].some(b=>b.textContent.includes("我准备好了")&&!b.disabled)')
-    browser('find', 'role', 'button', 'click', '--name', '我准备好了')
+    room_tap('.waiting-actions button.primary:not(.gold)')
     wait('[...document.querySelectorAll(".waiting-actions button")].some(b=>b.textContent.includes("开始游戏")&&!b.disabled)')
-    browser('find', 'role', 'button', 'click', '--name', '开始游戏')
+    room_tap('.waiting-actions button.gold')
     ready()
     tap(game('w.dota.inspect().taverns.find(t=>t.type==="n01N").screen'))
     ui('[data-command="pick-sniper"]')

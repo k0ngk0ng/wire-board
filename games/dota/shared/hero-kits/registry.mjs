@@ -1,3 +1,4 @@
+import {fortifyVisuals}from "../fortify.mjs";
 import {svenKit}from "./sven.mjs";
 import {sniperKit}from "./sniper.mjs";
 import {skeletonKingKit}from "./skeleton-king.mjs";
@@ -247,5 +248,5 @@ export function broadcastHeroKits(match,hook,...args){
 }
 
 export function heroVisuals(match){
- return [...match.players.flatMap(hero=>hero?heroKit(hero.key)?.visuals?.(match,hero)??[]:[]),...powerupVisuals(match),...match.itemVisuals?.()??[]];
+ return [...match.players.flatMap(hero=>hero?heroKit(hero.key)?.visuals?.(match,hero)??[]:[]),...powerupVisuals(match),...fortifyVisuals(match),...(match.itemVisuals?.()??[])];
 }

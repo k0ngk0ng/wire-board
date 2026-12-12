@@ -6,6 +6,20 @@ import { resourcePath } from "./assets.mjs";
 import {isLocustUnit}from "../shared/spell-protection.mjs";
 import {BuildingSplats}from "./building-splats.mjs";
 
+const circleRadiiSquared=new WeakMap();
+
+function circleRadiusSquared(model){
+  if(circleRadiiSquared.has(model))return circleRadiiSquared.get(model);
+  let radius=0;
+  for(const geoset of model.geosets){
+    if(!model.materials[geoset.materialId].layers.some(layer=>layer.filterMode===0))continue;
+    const points=geoset.vertices;
+    for(let i=0;i<points.length;i+=3)radius=Math.max(radius,points[i]*points[i]+points[i+1]*points[i+1]);
+  }
+  circleRadiiSquared.set(model,radius);
+  return radius;
+}
+
 export function originalFrameLayout(width,height,pixelRatio=1){
   const availableWidth=Math.max(0,Math.round(width*256)),availableHeight=Math.max(0,Math.round(height*256)),unit=Math.floor(Math.min(availableWidth/4,availableHeight/3)),widthFixed=unit*4,heightFixed=unit*3,rasterUnit=Math.max(1,Math.min(400,Math.round(unit/256*Math.max(1,Math.min(2,pixelRatio)))));
   return {logical:[1600,1200],viewport:[width,height],widthFixed,heightFixed,leftFixed:Math.floor((availableWidth-widthFixed)/2),topFixed:Math.floor((availableHeight-heightFixed)/2),scale:unit/(400*256),backing:[rasterUnit*4,rasterUnit*3]};
@@ -84,7 +98,7 @@ export class DotaWorld {
         {},
         unit.vertexColor,
         unit.animationProperties,
-        Boolean(unit.nativeRootAbility),
+        Boolean(unit.nativeRootAbility||unit.type==="ncop"),
       );
       if (!instance) continue;
       instance.position.set(unit.x, unit.y, this.height(unit.x, unit.y));
@@ -256,6 +270,7 @@ export class DotaWorld {
     );
     let closest = null;
     let distance = Infinity;
+    let circle=null,circleDistance=Infinity;
     for (const item of candidates) {
       const instance = item.instance;
       if (!instance.visible) continue;
@@ -265,6 +280,17 @@ export class DotaWorld {
       if (instance.nativeBounds) {
         if (!caster.ray.intersectsSphere(instance.nativeSphere)) continue;
         const ray = caster.ray.clone().applyMatrix4(instance.nativeInverse);
+        if(item.type==="ncop"&&instance.source?.model){
+          if(ray.direction.z>=0||ray.origin.z<0)continue;
+          const at=-ray.origin.z/ray.direction.z;
+          const dx=ray.origin.x+ray.direction.x*at,dy=ray.origin.y+ray.direction.y*at;
+          const squared=dx*dx+dy*dy;
+          if(squared<=circleRadiusSquared(instance.source.model)&&squared<circleDistance){
+            circle=item;
+            circleDistance=squared;
+          }
+          continue;
+        }
         hit = ray.intersectBox(instance.nativeBounds, new THREE.Vector3());
         if (hit) hit.applyMatrix4(instance.matrixWorld);
       } else if (item.hitBox) {
@@ -282,6 +308,7 @@ export class DotaWorld {
         distance = gap;
       }
     }
+    if(circle&&!closest?.groundItem&&(!closest?.unit||closest.unit.kind==="structure"))return circle;
     return closest;
   }
 

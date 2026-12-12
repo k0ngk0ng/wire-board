@@ -1,0 +1,149 @@
+.dota-factions {
+  container-type: inline-size;
+}
+.dota-faction-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dota-faction,
+[data-player-group="dota-sentinel"] {
+  --dota-ink: #225b46;
+  --dota-tint: #eff6ee;
+  --dota-edge: #b8d4c3;
+  --dota-accent: #327559;
+}
+.dota-faction[data-dota-faction="1"],
+[data-player-group="dota-scourge"] {
+  --dota-ink: #893e3b;
+  --dota-tint: #fbf1ed;
+  --dota-edge: #e0c3bc;
+  --dota-accent: #a64a40;
+}
+.dota-faction {
+  min-width: 0;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--dota-ink);
+  background: var(--dota-tint);
+  border: 1px solid var(--dota-edge);
+  border-radius: 16px;
+}
+.dota-faction-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 4px 6px;
+}
+.dota-faction-heading h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+.dota-faction-count {
+  margin-left: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.dota-faction-own {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: white;
+  background: var(--dota-accent);
+}
+.dota-faction .dota-faction-player [data-waiting-seat] {
+  height: 56px;
+  border-radius: 10px;
+  color: #22302b;
+  background: white;
+  border-color: var(--dota-edge);
+}
+.dota-faction-player [data-waiting-seat]:not(:has(> button)) {
+  padding-right: 10px;
+}
+.dota-faction-player[aria-current] [data-waiting-seat] {
+  border-color: var(--dota-accent);
+}
+.dota-faction .dota-faction-player [data-waiting-seat] > h3 {
+  grid-column: -3 / -1;
+  grid-row: 1;
+  flex-wrap: nowrap;
+}
+.dota-faction-player [data-waiting-seat] > span:last-of-type {
+  grid-column: -3 / -1;
+  grid-row: 2;
+}
+.dota-faction-player [data-waiting-seat] > button {
+  top: 5px;
+}
+.dota-faction-vacancies {
+  display: grid;
+  gap: 6px;
+}
+.dota-faction .dota-faction-vacancy,
+.dota-faction .dota-faction-join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0;
+  background: #ffffffbf;
+  color: var(--dota-ink);
+  border: 1px dashed var(--dota-accent);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dota-faction .dota-faction-join {
+  min-height: 44px;
+}
+.dota-faction-vacancy:disabled,
+.dota-faction-join:disabled {
+  border-color: var(--dota-edge);
+  background: transparent;
+  color: var(--dota-ink);
+  opacity: 1;
+  cursor: default;
+}
+.dota-faction-vacancy:enabled:is(:hover, :focus-visible),
+.dota-faction-join:enabled:is(:hover, :focus-visible) {
+  color: white;
+  background: var(--dota-accent);
+}
+@container (width < 512px) {
+  .dota-faction-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dota-faction {
+    padding: 8px;
+  }
+  .dota-faction-vacancies {
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+    gap: 4px;
+  }
+  .dota-faction .dota-faction-vacancy {
+    min-height: 44px;
+  }
+  .dota-faction-vacancy span {
+    display: none;
+  }
+}
+[data-player-group="dota-sentinel"],
+[data-player-group="dota-scourge"] {
+  color: var(--dota-ink);
+  border-color: var(--dota-edge);
+  background: var(--dota-tint);
+}
+[data-player-group="dota-sentinel"]::before,
+[data-player-group="dota-scourge"]::before {
+  content: attr(aria-label);
+  display: block;
+  margin: 1px 4px 3px;
+  font-size: 12px;
+  font-weight: 700;
+}

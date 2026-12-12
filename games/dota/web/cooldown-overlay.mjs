@@ -15,8 +15,13 @@ export class CooldownOverlay {
   this.source=this.models.load(this.model);if(!this.source)throw Error("缺少原版技能冷却模型 "+this.model);for(const texture of this.source.model.textures)if(texture.path&&!this.models.texture(texture.path,texture.wrapMode))throw Error("缺少原版冷却模型材质 "+texture.path);this.stand=this.source.model.sequences.find(value=>/^stand$/i.test(value.name));this.death=this.source.model.sequences.find(value=>/^death$/i.test(value.name));if(!this.stand||!this.death)throw Error("原版技能冷却模型缺少原始动画");this.bounds=this.source.model.extent;this.camera=new THREE.OrthographicCamera(this.bounds.min[0],this.bounds.max[0],this.bounds.max[1],this.bounds.min[1],0.001,10);this.camera.position.set(0,0,1);this.camera.lookAt(0,0,0);this.camera.updateMatrixWorld();
  }
 
- update(match,hero,owned=null){
+ update(match,hero,owned=null,offers=[]){
   if(this.destroyed)return;const identity=hero?match.round+":"+hero.id:null;if(this.previousFrame!==match.frame||this.identity!==identity){this.observedAt=Math.round(performance.now());this.previousFrame=match.frame;}this.identity=identity;this.windows.clear();if(!hero)return;
+  for(const [slot,offer]of offers.entries()){
+   if(!offer.visible)continue;
+   const key="circle:"+slot,beginFrame=offer.cooldownBegin,untilFrame=offer.cooldownUntil;
+   this.windows.set(key,{kind:"circle",slot,beginFrame,untilFrame,beginMs:beginFrame*50,untilMs:untilFrame*50,nowMs:match.frame*50,durationMs:offer.cooldownFrames*50,remainingFrames:offer.remainingFrames,known:true,identity:identity+":"+key+":"+beginFrame+":"+untilFrame});
+  }
   if(owned)for(const descriptor of owned){
    if(!descriptor.abilityId)continue;
    const slot=descriptor.command,key="owned:"+slot,deadline=descriptor.until??0;

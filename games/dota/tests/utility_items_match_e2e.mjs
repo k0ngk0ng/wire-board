@@ -84,7 +84,7 @@ try{
  const buy=(m,id)=>send(m,"buy",{arg:m.itemIds.indexOf(id)});
  test("original shop converts ranged and melee blades and drops duplicates and Admiral's blade",()=>{
   for(const [key,result]of [["lina","I0HP"],["sven","I0HR"],["kunkka",null]]){
-   const {m,hero}=fixture([],key,true),previous=structuredClone(m.drops);buy(m,"I0HR");assert.equal(hero.gold,4375-225);
+   const {m,hero}=fixture([],key,true),previous=structuredClone(m.drops);buy(m,"I0HR");assert.equal(hero.gold,Math.floor(4375/2)-225);
    assert.equal(hero.inventory.find(Boolean)?.id??null,result);
    if(result){replay(m,19);buy(m,"I0HR");assert.equal(hero.inventory.filter(Boolean).length,1);}
    const blades=m.drops.filter(row=>row.itemId==="I0HR"||row.itemId==="I0HP");

@@ -1,3 +1,7 @@
+import {setupModes}from "../shared/setup-modes.mjs";
+import {buybackOffer}from "../shared/buyback.mjs";
+import {fortifyOffer}from "../shared/fortify.mjs";
+import {TopPanel}from "./top-panel.mjs";
 import { heroes } from "../shared/combat-rules.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {spellCommands,spellTarget,abilityRank,abilityAvailable,autocastState}from "../shared/ability-commands.mjs";
@@ -77,6 +81,7 @@ export class DotaHUD {
     this.quickHero = root.querySelector(".dota-hero-icon");
     this.portraitFocus=document.createElement("button");this.portraitFocus.type="button";this.portraitFocus.className="dota-portrait-focus";this.portraitFocus.setAttribute("aria-label","居中所选单位");this.portraitFocus.disabled=true;root.append(this.portraitFocus);
     this.drawFrame();
+    this.topPanel=new TopPanel(root,assets);
     this.timeIndicator=new TimeIndicator(this.context,this.skin,this.cooldownOverlay);
     this.showCircle();
   }
@@ -174,22 +179,10 @@ export class DotaHUD {
     const ownedAbilities=owned?match.ownedAbilities(actor,unit.id):[];
     const inventoryOwner=owned?unit:hero;
     const info = unit?.kind === "hero" ? match.data.heroes[unit.key] : null;
-    const sec = Math.max(0, Math.floor((match.frame - match.started) / 20));
-    const clock =
-      match.phase === "picking"
-        ? hero
-          ? "等待其他玩家选人"
-          : ""
-        : Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
-    if (this.clock !== clock) {
-      this.root.querySelector(".dota-match-time").textContent = clock;
-      this.clock = clock;
-    }
-    this.root.querySelector(".dota-score").textContent =
-      match.phase === "picking"
-        ? ""
-        : (match.hero(0)?.kills ?? 0) + " / " + (match.hero(1)?.kills ?? 0);
-    this.root.querySelector(".dota-resources").textContent = hero?.gold ?? 4375;
+    this.topPanel?.update(match,actor);
+    const circle=object?.seller&&actor>=0&&hero?.playerColor===object.seller.seat;
+    const offers=circle?[buybackOffer(match,hero),fortifyOffer(match,actor)]:[];
+    const draft=match.options?.selection==="sd"&&!hero&&actor>=0&&match.phase==="picking";
     this.root.querySelector(".dota-health").textContent = unit
       ? Math.ceil(unit.hp / 100) + " / " + Math.ceil(unit.maxHp / 100)
       : "";
@@ -212,7 +205,7 @@ export class DotaHUD {
         match.winner === 0 ? "近卫军团获胜" : "天灾军团获胜";
       result.querySelector("button").onclick = () => controls.send("restart");
     }
-    this.cooldownOverlay.update(match,inventoryOwner,owned?ownedAbilities:null);
+    this.cooldownOverlay.update(match,inventoryOwner,owned?ownedAbilities:null,offers);
     const cooldowns=hero?.cooldowns.map(until=>until>match.frame)??[];
     const commands=own&&info?spellCommands(match,hero):[],presentations=commands.map(({command})=>heroKit(hero.key)?.abilityPresentation?.(match,hero,command)??null),availability=commands.map(({command})=>abilityAvailable(match,hero,command)),autocasts=commands.map(({command})=>autocastState(match,hero,command));
     const derivedStats=unit?match.stats(unit):null;
@@ -226,6 +219,7 @@ export class DotaHUD {
       controls.intent()?.type,
       object?.id,
       object?.displayName,
+      actor,draft,offers.map(offer=>[offer.available,offer.visible,offer.cooldownUntil,offer.cost,offer.reason]),
       unit?.id,
       own,
       menu,
@@ -271,12 +265,26 @@ export class DotaHUD {
       entries.push({ name, icon, action, column, row, execute, ...options });
     const btn = (name) =>
       "replaceabletextures\\commandbuttons\\btn" + name + ".blp";
-    if (object?.isTavern && !hero) {
+    if(draft){
+      for(const [column,index]of setupModes.choices(match,actor).entries()){
+        const key=heroes[index],definition=match.data.heroes[key];
+        add(definition.properName??definition.name,definition.icon,"pick-"+key,column,0,()=>controls.send("pick",{arg:index}));
+      }
+    }else if(circle){
+      for(const [slot,offer]of offers.entries()){
+        if(!offer.visible)continue;
+        const command=slot===0?"buyback":"fortify",cooling=offer.remainingFrames>0;
+        const title=offer.name+" ("+offer.hotkey+")"+(offer.cost&&!cooling?" · "+offer.cost+" 金":"");
+        add(title,offer.available||cooling?offer.icon:offer.disabledIcon,command,...offer.button,()=>controls.send(command),{
+          disabled:!offer.available,description:offer.ubertip?.replace(/\|c[0-9a-f]{8}|\|r/gi,""),cooldown:{kind:"circle",slot,active:cooling},
+        });
+      }
+    }else if (object?.isTavern && !hero) {
       for (const [index, key] of heroes.entries()) {
         const d = match.data.heroes[key];
         if (
           d?.tavern === object.type &&
-          !match.players.some((p) => p?.key === key)
+          (match.options?setupModes.allowPick(match,actor,index):!match.players.some((p) => p?.key === key))
         )
           add(d.properName, d.icon, "pick-" + key, ...d.button, () =>
             controls.send("pick", { arg: index }),
@@ -462,5 +470,5 @@ export class DotaHUD {
     this.setCommands(entries);
   }
 
-  destroy(){this.abilityInputs.destroy();this.timeIndicator.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}
+  destroy(){this.topPanel?.destroy();this.abilityInputs.destroy();this.timeIndicator.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}
 }
