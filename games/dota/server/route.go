@@ -295,6 +295,20 @@ func routeArguments(vm *goja.Runtime, call goja.FunctionCall, coords []int) []by
 	return cells
 }
 
+func routeWaypoints(path [][2]int) [][2]int {
+	result := path[:0]
+	for _, p := range path {
+		if n := len(result); n >= 2 {
+			a, b := result[n-2], result[n-1]
+			if (b[0]-a[0])*(p[1]-b[1]) == (b[1]-a[1])*(p[0]-b[0]) {
+				result = result[:n-1]
+			}
+		}
+		result = append(result, p)
+	}
+	return result
+}
+
 func installRoutes(vm *goja.Runtime) error {
 	if err := vm.Set("dotaWalkable", func(call goja.FunctionCall) goja.Value {
 		var coords [2]int
@@ -303,14 +317,23 @@ func installRoutes(vm *goja.Runtime) error {
 	}); err != nil {
 		return err
 	}
-	return vm.Set("dotaFindRoute", func(call goja.FunctionCall) goja.Value {
-		var coords [4]int
-		cells := routeArguments(vm, call, coords[:])
-		path := findRouteNative(cells, coords[0], coords[1], coords[2], coords[3])
-		result := make([]any, len(path))
-		for index, pair := range path {
-			result[index] = vm.NewArray(pair[0], pair[1])
-		}
-		return vm.NewArray(result...)
-	})
+	bind := func(name string, compact bool) error {
+		return vm.Set(name, func(call goja.FunctionCall) goja.Value {
+			var coords [4]int
+			cells := routeArguments(vm, call, coords[:])
+			path := findRouteNative(cells, coords[0], coords[1], coords[2], coords[3])
+			if compact {
+				path = routeWaypoints(path)
+			}
+			result := make([]any, len(path))
+			for index, pair := range path {
+				result[index] = vm.NewArray(pair[0], pair[1])
+			}
+			return vm.NewArray(result...)
+		})
+	}
+	if err := bind("dotaFindRoute", false); err != nil {
+		return err
+	}
+	return bind("dotaFindWaypoints", true)
 }

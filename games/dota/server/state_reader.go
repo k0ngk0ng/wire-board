@@ -23,8 +23,8 @@ func readCell(data []byte) *atomic.Pointer[roomRead] {
 	return &roomReads[maphash.Bytes(readSeed, data)%uint64(len(roomReads))]
 }
 
-func rememberQueue(match gameapi.Match, s state) {
-	if s.Data.queueBase != nil && len(match.Data) <= readLimit {
+func rememberState(match gameapi.Match, s state) {
+	if len(match.Data) <= readLimit && len(s.Data.State) != 0 && bytes.Contains(match.Data, s.Data.State) {
 		readCell(match.Data).Store(&roomRead{data: bytes.Clone(match.Data), value: s})
 	}
 }
@@ -33,9 +33,9 @@ func (data ruleResult) withQueue(args map[string]any) json.RawMessage {
 	if data.queueBase == nil {
 		return data.State
 	}
-	args["pending"] = data.queued
+	args["pending"] = data.queueBase.Pending
 	args["sequences"] = data.Sequences
-	return data.queueBase
+	return data.queueBase.snapshot
 }
 
 func readState(match gameapi.Match) (state, error) {

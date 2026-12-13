@@ -220,6 +220,80 @@ func TestPlatformFrameCost(t *testing.T) {
 	}
 }
 
+func TestPlatformFirstProjection(t *testing.T) {
+	module, ctx, current := platformFrameRoom(t, false)
+	initial := bytes.Clone(current.Data)
+	ctx.Now = ctx.Now.Add(50 * time.Millisecond)
+	next, err := module.OnTimer(ctx, current)
+	if err != nil || !bytes.Equal(initial, current.Data) {
+		t.Fatal("timer changed previous state", err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	for seat := range ctx.Players {
+		view, err := module.StreamView(next, seat, "")
+		if err != nil || view.Unchanged || view.Data.(map[string]any)["frame"] != 1201 {
+			t.Fatal("first read", seat, err)
+		}
+		view.Data.(map[string]any)["sequences"].([]int)[0] = 999
+	}
+	runtime.ReadMemStats(&after)
+	allocated := after.TotalAlloc - before.TotalAlloc
+	full, err := decode(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compare := func() {
+		t.Helper()
+		view, err := module.SyncSnapshot(next, 0)
+		if err != nil || !bytes.Equal(view.(map[string]any)["state"].(json.RawMessage), full.Data.State) {
+			t.Fatal("reader changed snapshot", err)
+		}
+		view.(map[string]any)["state"].(json.RawMessage)[0] = '!'
+		meta, err := module.View(next, 0)
+		if err != nil || !slices.Equal(meta.(map[string]any)["sequences"].([]int), full.Data.Sequences) {
+			t.Fatal("reader changed sequences", err)
+		}
+	}
+	compare()
+	readCell(next.Data).Store(nil)
+	compare()
+	escaped := full
+	escaped.Data.State = json.RawMessage(`{"text":"<A&B>"}`)
+	marker, err := envelope(escaped, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rememberState(marker, escaped)
+	canonical, err := decode(marker)
+	if err != nil || bytes.Equal(canonical.Data.State, escaped.Data.State) {
+		t.Fatal("missing escaped fixture", err)
+	}
+	recovered, err := readState(marker)
+	if err != nil || !bytes.Equal(recovered.Data.State, canonical.Data.State) {
+		t.Fatal("escaped state differs", err)
+	}
+	large := marker
+	large.Data = append(bytes.Clone(marker.Data), bytes.Repeat([]byte(" "), readLimit)...)
+	cell := readCell(large.Data)
+	previous := cell.Load()
+	rememberState(large, canonical)
+	if cell.Load() != previous {
+		t.Fatal("oversized projection cached")
+	}
+	damaged := next
+	damaged.Data = bytes.Clone(next.Data)
+	damaged.Data[0] = '!'
+	if _, err := module.View(damaged, 0); err == nil {
+		t.Fatal("reused invalid snapshot")
+	}
+	report := map[string]any{"bytes": len(next.Data), "firstReadBytes": allocated, "seats": ctx.Players, "frame": full.Data.Frame}
+	defer platformFrameReport(t, "first", report)
+	if allocated >= uint64(len(next.Data)) {
+		t.Errorf("initial readers rebuilt full state %d >= %d", allocated, len(next.Data))
+	}
+}
+
 func TestPlatformFrameIsolation(t *testing.T) {
 	module, ctx, current := platformFrameRoom(t, true)
 	report := map[string]any{}

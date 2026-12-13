@@ -5,7 +5,7 @@ import {DotaMatch,ruleVersion}from "../shared/match.mjs";
 import {initialize,run}from "../shared/platform-rules.mjs";
 
 const root=new URL("../../../.local/dota/",import.meta.url);
-const out=new URL("validation/platform-perf/frames/",root);
+const out=new URL(process.argv.includes("--motion")?"validation/motion-59/":"validation/platform-perf/frames/",root);
 await mkdir(out,{recursive:true});
 const read=name=>readFile(new URL("assets/"+name,root));
 const manifest=JSON.parse(await read("manifest.json"));
@@ -72,6 +72,36 @@ try{
  }
  assert.equal(report.restores,initialRestores);
  const restored=JSON.stringify({...rawQueue,...queue});
+ const base=JSON.stringify(call("restore",split).state);
+ const tickRestores=report.restores;
+ advance(base);
+ report.afterRestore=report.restores-tickRestores;
+ const skill={command:"cast",actor:2,arg:0,target:6,sequence:queue.sequences[2]+1,queue:true};
+ const branch=JSON.stringify(call("restore",split).state);
+ const startRestores=report.restores;
+ const queuedCast=call("enqueueCast",branch,{...queue,...skill});
+ assert.deepEqual(Object.keys(queuedCast).sort(),["operation","pending","sequences"]);
+ assert.deepEqual(queuedCast,call("enqueueCast",branch,{...queue,...skill}));
+ const viaQueue=call("input",branch,{...queue,...skill});
+ report.afterQueue=report.restores-startRestores;
+ const viaFull=call("input",restored,skill);
+ assert.deepEqual(viaQueue,viaFull);
+ assert.deepEqual(queuedCast,{operation:viaFull.operation,pending:viaFull.state.pending,sequences:viaFull.sequences});
+ const freshCast={...skill,sequence:rawQueue.sequences[2]+1};
+ const single=call("enqueueCast",branch,freshCast);
+ assert.deepEqual(single,call("enqueueCast",branch,freshCast));
+ assert.deepEqual(call("advance",branch,{count:3,...queuedCast}),call("advance",JSON.stringify(viaFull.state),{count:3}));
+ assert.throws(()=>call("enqueueCast",branch,{...queue,...skill,arg:65535}),/操作序号或参数无效/);
+ assert.deepEqual(call("enqueueCast",branch,{...queue,...skill}),queuedCast);
+ assert.equal(viaQueue.state.pending.length,queue.pending.length+1);
+ assert.equal(viaQueue.state.pending.filter(op=>op.actor===2).length,2);
+ assert.equal(viaQueue.state.pending.find(op=>op.type==="cast").queue,true);
+ const next=advance(JSON.stringify(viaQueue.state),3);
+ for(const invalid of [{arg:65535},{sequence:skill.sequence-1},{target:-1},{command:"unitAttack",unit:6}]){
+  assert.throws(()=>call("input",split,{...queue,...skill,...invalid}),/操作序号或参数无效/);
+  assert.deepEqual(call("input",split,{...queue,...skill}),viaFull);
+ }
+ assert.equal(advance(JSON.stringify(viaFull.state),3),next);
  const partial=call("advance",split,{count:5,...queue},()=>true);
  assert.equal(partial.frame,rawQueue.frame+1);
  assert.deepEqual(partial,call("advance",restored,{count:1}));
@@ -114,6 +144,8 @@ try{
  assert.equal(initialize(raw,grid),ruleVersion);
  assert.equal(advance(checkpoint,1),recovered);
  assert.equal(report.uninterruptedRestores,0,"repeated restoration of immediately preceding authoritative frame");
+ assert.equal(report.afterRestore,0,"the first tick decoded the restored snapshot again");
+ assert.equal(report.afterQueue,0,"a skill after regular orders restored the same snapshot");
  report.passed=true;
 }catch(error){report.error=error.stack.slice(0,3500);}
 finally{

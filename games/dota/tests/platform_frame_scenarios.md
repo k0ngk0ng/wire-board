@@ -4,6 +4,8 @@
 
 运行 `node games/dota/tests/platform_frame_e2e.mjs` 检查同一个规则解释器。先走完整开局和首波，再逐席真实选人、下单、每帧读取电脑提案，使用强制恢复的独立对局逐次对照所有字段。相同输入状态连续推进时不应反复解析上次自己刚生成的完整快照。引入另一个局、不同待执行队列、无效输入、故意抛错的中断回调、恢复后零帧请求和解释器重新初始化，检查失效及重试。其他状态只允许在内容相同时复用，电脑提案即使改写计算用的临时对象也不得污染权威状态。
 
+使用 `node games/dota/tests/platform_frame_e2e.mjs --motion` 时，当前移动与指令队列对照的结果单独保存在 `.local/dota/validation/motion-59/`。参照 [移动及操作队列失败情形](platform_motion_scenarios.md) 核对恢复后的首帧与插入施法。
+
 ## 十人实战样本
 
 先运行 `node games/dota/tests/platform_scene_e2e.mjs`，再运行 `DOTA_PLATFORM_SCENES=1 go test ./games/dota/server -count=1 -run '^TestPlatformScenes$' -v`。数据在 `.local/dota/validation/platform-perf/scenes/`。JavaScript 以正式 AP 模式的两队各五人记录一局。十个席位分别通过同一电脑决策函数和真实二进制指令控制。第二份对局只收指令，逐秒核对摘要。另存首波、中期、单位最密集时和摧毁遗迹前各 20 帧的检查点、输入、逐帧预期和末帧摘要。Go 从每处起点进入公开平台模块，逐一 Apply 和 OnTimer，再为十席读取增量。它只验证取样区间，不代表十席鉴权 WebSocket 或正常时钟完整对局。测量规则帧、输入、投影分项，不含网络和渲染时间。

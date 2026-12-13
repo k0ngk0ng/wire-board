@@ -285,49 +285,12 @@ func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gamea
 	}
 	result, e := envelope(s, match.HasComputerPlayers || slices.Contains(ctx.Automated, true))
 	if e == nil {
-		rememberQueue(result, s)
+		rememberState(result, s)
 	}
 	if result.SystemDeadline > 0 {
 		result.SystemDeadline = match.SystemDeadline
 	}
 	return result, e
-}
-
-func acceptInput(before ruleResult, arguments map[string]any) (ruleResult, error) {
-	switch arguments["command"] {
-	case "learn", "buy", "sell", "move", "attackMove", "patrol", "hold", "stop", "attack", "buyback", "fortify":
-	default:
-		return executeRules("input", before.State, arguments)
-	}
-	var state map[string]json.RawMessage
-	if err := json.Unmarshal(before.State, &state); err != nil {
-		return ruleResult{}, err
-	}
-	queue, err := json.Marshal(map[string]json.RawMessage{
-		"frame": state["frame"], "playerTeams": state["playerTeams"],
-		"sequences": state["sequences"], "pending": state["pending"],
-	})
-	if err != nil {
-		return ruleResult{}, err
-	}
-	result, err := executeRules("enqueue", queue, arguments)
-	if err != nil {
-		return ruleResult{}, err
-	}
-	state["pending"] = result.Pending
-	state["sequences"], err = json.Marshal(result.Sequences)
-	if err != nil {
-		return ruleResult{}, err
-	}
-	if before.queueBase == nil {
-		before.queueBase = before.State
-	}
-	before.queued = result.Pending
-	before.State, err = json.Marshal(state)
-	before.Operation = result.Operation
-	before.Sequences = result.Sequences
-	before.Events = []json.RawMessage{}
-	return before, err
 }
 
 func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
@@ -349,6 +312,9 @@ func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 	}
 	s.Data = data
 	result, e := envelope(s, match.HasComputerPlayers || slices.Contains(ctx.Automated, true))
+	if e == nil {
+		rememberState(result, s)
+	}
 	if result.SystemDeadline != 0 && result.SystemDeadline <= ctx.Now.UnixMilli() {
 		result.SystemDeadline = ctx.Now.UnixMilli() + 50
 	}

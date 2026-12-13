@@ -19,8 +19,7 @@ type ruleRuntime struct {
 }
 
 type ruleResult struct {
-	queueBase   json.RawMessage
-	queued      json.RawMessage
+	queueBase   *inputQueue
 	State       json.RawMessage   `json:"state"`
 	Frame       int               `json:"frame"`
 	Phase       string            `json:"phase"`
@@ -90,6 +89,18 @@ func inflateSource(value string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(reader, 16<<20))
 }
 
+func ruleCallback(fn goja.Callable, args ...goja.Value) goja.Value {
+	result, err := fn(goja.Undefined(), args...)
+	if err != nil {
+		var exception *goja.Exception
+		if errors.As(err, &exception) {
+			panic(exception.Value())
+		}
+		panic(err)
+	}
+	return result
+}
+
 func newRuntime() (*ruleRuntime, error) {
 	runtimeInit.Do(func() {
 		runtimeProgram, runtimeError = goja.Compile("dota-rules", rulesProgram, false)
@@ -102,6 +113,9 @@ func newRuntime() (*ruleRuntime, error) {
 		return nil, err
 	}
 	if err := installRoutes(vm); err != nil {
+		return nil, err
+	}
+	if err := installBodyMotion(vm); err != nil {
 		return nil, err
 	}
 	if err := installSight(vm); err != nil {

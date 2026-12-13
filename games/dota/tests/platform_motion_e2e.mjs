@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import {mkdir,readFile,writeFile}from "node:fs/promises";
+import {createHash}from "node:crypto";
+import {createRequire}from "node:module";
+import {fileURLToPath}from "node:url";
+import {DotaMatch}from "../shared/match.mjs";
+import {motionSamples,rangeSamples}from "./platform_motion_scene.mjs";
+
+const root=new URL("../../../",import.meta.url),local=new URL(".local/dota/",root);
+const folder=new URL("validation/motion-59/",local);
+await mkdir(folder,{recursive:true});
+const load=p=>readFile(new URL(p,local));
+const hash=b=>createHash("sha256").update(b).digest("hex");
+const manifest=JSON.parse(await load("assets/manifest.json")),record=manifest.assets["dota-pathing.bin"];
+const grid=await load("assets/"+record.file);
+assert.equal(hash(grid),record.sha256);
+const samples=motionSamples(new Uint8Array(grid));
+assert.equal(samples.length,382);
+const ranges=rangeSamples(DotaMatch.prototype.enemies);
+assert.equal(ranges.length,211);
+assert.deepEqual(ranges[0],[3,2]);
+assert.deepEqual(ranges[2],[2,7,5,6]);
+const groups={};
+for(const [key]of samples)groups[key]=(groups[key]??0)+1;
+const paths=samples.filter(s=>s[0]==="layout");
+assert(paths.some(s=>s[4].length>=16));
+assert(paths.some(s=>s[4].length===0));
+for(const row of samples)if(row[0]==="tangent")assert.equal(row[5],row[4]>=0);
+for(const row of samples)if(row[0]==="refresh")assert.equal(row[2],row[1]==="clear"?90:-1);
+const topology=samples.at(-1)[1];
+assert.deepEqual(topology[0],topology[2]);
+assert.notDeepEqual(topology[0],topology[1]);
+const summary={passed:true,cases:samples.length,groups,ranges:hash(JSON.stringify(ranges)),pathing:hash(grid),samples:hash(JSON.stringify(samples)),
+ bodyCode:hash(await readFile(new URL("../shared/unit-bodies.mjs",import.meta.url)))};
+await writeFile(new URL("reference.json",folder),JSON.stringify({summary,samples,ranges})+"\n");
+if(process.argv.includes("--goja")){
+ const require=createRequire(new URL("web/package.json",root));
+ const {build}=require("esbuild");
+ const contents='export {motionSamples,rangeSamples} from "./platform_motion_scene.mjs";export {DotaMatch} from "../shared/match.mjs";export {navigationFor} from "../shared/navigation.mjs";export {DotaMovement} from "../shared/movement.mjs";export {PlatformBodies,withPlatformBodies} from "../shared/platform-bodies.mjs";';
+ const artifact=await build({stdin:{contents,resolveDir:fileURLToPath(new URL(".",import.meta.url))},bundle:true,platform:"neutral",format:"iife",globalName:"TestMotion",write:false,target:"es2015",supported:{bigint:true,"exponent-operator":true}});
+ process.stdout.write(JSON.stringify({summary,samples,ranges,code:artifact.outputFiles[0].text}));
+}else console.log(JSON.stringify(summary));

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -14,13 +15,17 @@ import (
 )
 
 type sceneTick struct {
-	Frame    int
-	Orders   []Operation
-	Checksum string
-	Phase    string
-	Wave     int
-	Units    int
-	Winner   int
+	Frame     int
+	Orders    []Operation
+	Checksum  string
+	Phase     string
+	Wave      int
+	Units     int
+	Winner    int
+	Motion    [][5]int
+	Events    json.RawMessage
+	Sequences []int
+	Pending   []Operation
 }
 
 type frameScene struct {
@@ -29,6 +34,28 @@ type frameScene struct {
 	Initial     json.RawMessage
 	InitialHash string
 	Ticks       []sceneTick
+}
+
+func compareMotionFrame(t *testing.T, actual ruleResult, tick sceneTick, units []json.RawMessage) {
+	t.Helper()
+	if len(units) != len(tick.Motion) || !slices.Equal(actual.Sequences, tick.Sequences) {
+		t.Fatal("different units or sequences", tick.Frame)
+	}
+	for index, raw := range units {
+		var unit struct{ ID, X, Y, HP, Cursor int }
+		if err := json.Unmarshal(raw, &unit); err != nil || [5]int{unit.ID, unit.X, unit.Y, unit.HP, unit.Cursor} != tick.Motion[index] {
+			t.Fatal("different unit", tick.Frame, index, unit, tick.Motion[index], err)
+		}
+	}
+	var orders struct{ Pending []Operation }
+	if err := json.Unmarshal(actual.State, &orders); err != nil || !slices.Equal(orders.Pending, tick.Pending) {
+		t.Fatal("different orders", tick.Frame, err)
+	}
+	raw, err := json.Marshal(actual.Events)
+	var got, want any
+	if err != nil || json.Unmarshal(raw, &got) != nil || json.Unmarshal(tick.Events, &want) != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("different events %d %.350s %.350s", tick.Frame, raw, tick.Events)
+	}
 }
 
 func TestPlatformScenes(t *testing.T) {
@@ -55,6 +82,8 @@ func TestPlatformScenes(t *testing.T) {
 		TapeSha256 string
 		Restart    bool
 		MaxBytes   int
+		Frame      int
+		Checksum   string
 	}
 	read("result", &record)
 	tape, err := os.ReadFile(filepath.Join(folder, "commands.bin"))
@@ -62,11 +91,16 @@ func TestPlatformScenes(t *testing.T) {
 	if err != nil || !record.Passed || !record.Restart || record.Identity != rulesIdentity || hex.EncodeToString(hash[:]) != record.TapeSha256 || record.MaxBytes > 20 {
 		t.Fatal("stale or incomplete input tape", err)
 	}
-	for _, key := range []string{"opening", "middle", "dense", "ending"} {
+	keys := []string{"opening", "middle", "dense", "ending"}
+	if os.Getenv("DOTA_PLATFORM_TAIL") == "1" {
+		keys = append(keys, "tail")
+	}
+	for _, key := range keys {
 		t.Run(key, func(t *testing.T) {
 			var scene frameScene
 			read(key, &scene)
-			if scene.Identity != rulesIdentity || len(scene.Ticks) != 20 {
+			count := len(scene.Ticks)
+			if scene.Identity != rulesIdentity || count < 20 || count > 120 || key != "tail" && count != 20 || key == "tail" && (scene.Start+count != record.Frame || scene.Ticks[count-1].Checksum != record.Checksum) {
 				t.Fatal("unexpected sample", key)
 			}
 			module := Module()
@@ -152,11 +186,19 @@ func TestPlatformScenes(t *testing.T) {
 				if err = json.Unmarshal(actual.Data.State, &details); err != nil || details.Wave != tick.Wave || len(details.Units) != tick.Units {
 					t.Fatal("unit count", tick.Frame, err)
 				}
+				if key == "tail" {
+					compareMotionFrame(t, actual.Data, tick, details.Units)
+				}
 			}
-			if (key == "ending") != (current.SystemDeadline == 0 && current.Result != nil) {
+			if (key == "ending" || key == "tail") != (current.SystemDeadline == 0 && current.Result != nil) {
 				t.Fatal("wrong settlement", key)
 			}
 			slices.Sort(times)
+			if key == "tail" {
+				platformFrameReport(t, key, map[string]any{"start": scene.Start, "tape": record.TapeSha256, "frames": samples, "totalUs": elapsed, "p50Us": times[(count-1)/2], "p95Us": times[(count*95-1)/100], "maxUs": times[count-1], "over50Ms": over, "withinBudget": elapsed <= int64(count)*50000})
+				t.Log(key, scene.Start, count, elapsed, times[count-1], over)
+				return
+			}
 			platformFrameReport(t, key, map[string]any{"start": scene.Start, "units": scene.Ticks[0].Units, "tape": record.TapeSha256, "frames": samples, "totalUs": elapsed, "p50Us": times[9], "p95Us": times[18], "maxUs": times[19], "over50Ms": over, "withinOneSecond": elapsed <= 1000000})
 			t.Log(key, scene.Start, scene.Ticks[0].Units, elapsed, times[18], times[19], over)
 		})

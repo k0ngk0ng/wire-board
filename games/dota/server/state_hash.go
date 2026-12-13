@@ -56,18 +56,6 @@ type stateHasher struct {
 	complexFields goja.Callable
 }
 
-func hashCall(fn goja.Callable, args ...goja.Value) goja.Value {
-	result, err := fn(goja.Undefined(), args...)
-	if err != nil {
-		var exception *goja.Exception
-		if errors.As(err, &exception) {
-			panic(exception.Value())
-		}
-		panic(err)
-	}
-	return result
-}
-
 func (encoder stateHasher) value(hash fieldHash, v goja.Value) fieldHash {
 	if v == nil || goja.IsUndefined(v) {
 		return hash.literal("undefined")
@@ -88,7 +76,7 @@ func (encoder stateHasher) value(hash fieldHash, v goja.Value) fieldHash {
 		for _, key := range keys {
 			for i := 0; i < len(key); i++ {
 				if key[i] >= 128 {
-					result := hashCall(encoder.complexFields, encoder.vm.ToValue(int32(hash.include(123))), obj)
+					result := ruleCallback(encoder.complexFields, encoder.vm.ToValue(int32(hash.include(123))), obj)
 					return fieldHash(result.ToInteger()).include(125)
 				}
 			}
@@ -123,7 +111,7 @@ func (encoder stateHasher) value(hash fieldHash, v goja.Value) fieldHash {
 			}
 		}
 	}
-	text := hashCall(encoder.stringify, v)
+	text := ruleCallback(encoder.stringify, v)
 	if goja.IsUndefined(text) {
 		return hash.literal("undefined")
 	}
