@@ -2,6 +2,7 @@
   "rootFiles": ["controls.json"],
   "directories": [
     "build",
+    "cmd",
     "research",
     "shared",
     "tests",
