@@ -175,7 +175,7 @@ func TestPlatformCatchupYieldsBetweenFrames(t *testing.T) {
 	}
 	for _, probe := range []struct {
 		debt, signalAt, want int
-	}{{1, 1, 1}, {2, 1, 1}, {3, 4, 3}, {4, 4, 4}, {5, 4, 4}, {11, 1, 1}, {11, 4, 4}, {11, 8, 8}, {11, 0, 11}} {
+	}{{1, 1, 1}, {2, 1, 1}, {3, 4, 3}, {4, 4, 4}, {5, 4, 4}, {11, 1, 1}, {11, 4, 4}, {11, 8, 8}, {11, 0, 11}, {12, 0, 12}, {13, 0, 12}, {119, 0, 12}, {120, 0, 12}, {121, 0, 12}, {120, 3, 3}} {
 		name := fmt.Sprintf("debt-%d-signal-%d", probe.debt, probe.signalAt)
 		t.Run(name, func(t *testing.T) {
 			calls := 0

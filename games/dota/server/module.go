@@ -303,7 +303,11 @@ func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 	if count <= 0 {
 		return match, nil
 	}
-	count = min(count, 120)
+	limit := 120
+	if ctx.YieldRequested != nil {
+		limit = 12
+	}
+	count = min(count, limit)
 	arguments := map[string]any{"count": count}
 	snapshot := s.Data.withQueue(arguments)
 	data, err := executeInterruptible("advance", snapshot, arguments, ctx.YieldRequested)

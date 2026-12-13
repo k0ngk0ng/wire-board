@@ -4,6 +4,8 @@ Exercise the platform adapter in both directions. An encoder-only check misses f
 
 ## Bursts, state packets and render coalescing
 
+- When the live deadline worker reports a large backlog, a single 120-frame calculation can hold the room for many seconds under memory pressure. Bound each cooperative timer call to 12 frames, half the client's 24-frame prediction window. Test 11, 12, 13, 119, 120 and 121 owed frames, including an input interrupt before the bound. Retain the original start time and debt through persistence. Compare every resulting checksum and subsequent stop with a one-step reference. The noninteractive restoration path must still handle 120 frames per batch.
+
 - Reproduce a final input committed in the same push as a natural victory. Two subscribed connections must each receive the delta from their own last delivered cursor. A new spectator, an HTTP request and modules without state deltas retain their ordinary view. Coalesce the previous input with settlement and a repeated result update before a single board render. Do not lose or replay commands, reset the seat, request a recovery checkpoint, merge across matches, or discard the winner.
 
 - Deliver the Go module's queued Shift moves and its stop delta to the real platform game decoder before committing a single view to the board. Also exercise a WebSocket state carrying the move body, a state carrying the stop body, a same-revision clock without commands, and an HTTP metadata refresh ahead of the next game packet. All three operations must reach the real adapter exactly once, with the original bytes, no recovery and the final authority checksum.
