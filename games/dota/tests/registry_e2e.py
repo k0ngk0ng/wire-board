@@ -127,7 +127,13 @@ def verify():
     run('node', '--input-type=module', '-e', build)
     public = work / 'platform/public'
     manifest = json.loads((public / 'dota-delivery.json').read_text())
-    assert manifest['delivery']['packs'] == packs and manifest['assets'] == control['assets']
+    assert set(manifest) == {'version', 'delivery', 'assets', 'runtime'}
+    assert manifest['version'] == control['version']
+    assert manifest['delivery']['packs'] == packs and manifest['delivery']['members'] == control['delivery']['members']
+    assert manifest['assets'].keys() == control['assets'].keys()
+    for name, entry in control['assets'].items():
+        assert manifest['assets'][name] == {k: v for k, v in entry.items() if k != 'source'}
+    assert json.loads((work / 'platform/registered/manifest.json').read_bytes()) == control
     for entry in [*packs.values(), *manifest['runtime'].values()]:
         body = (public / 'dota' / entry['file']).read_bytes()
         assert len(body) == entry['bytes'] and sha256(body).hexdigest() == entry['sha256']

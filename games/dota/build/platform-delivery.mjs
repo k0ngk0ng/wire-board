@@ -15,7 +15,7 @@ export function prepareDotaDelivery(root) {
  mkdirSync(packages,{recursive:true});
  const previous=path.join(packages,"manifest.json");
  const steps=[
-  registered?["python3",["-B","games/dota/build/runtime_inputs.py","restore"]]:["python3",["-B","games/dota/build/pack.py","--output",packages,...(existsSync(previous)?["--previous",previous]:[])]],
+  registered?["python3",["-B","games/dota/build/runtime_inputs.py","restore"]]:["python3",["-B","games/dota/build/pack.py","--lossless-audio","--output",packages,...(existsSync(previous)?["--previous",previous]:[])]],
   ["node",["games/dota/build/release.mjs","--packed",packages,"--output",release,"--cdn-base",base]],
  ];
  for(const [command,args]of steps){
@@ -26,7 +26,12 @@ export function prepareDotaDelivery(root) {
  const manifest=JSON.parse(readFileSync(path.join(release,"app/manifest.json"),"utf8"));
  const files=new Set([...Object.values(manifest.runtime),...Object.values(manifest.delivery.packs)].map(record=>record.file));
  for(const name of files)if(!/^[a-f0-9]{64}\.(?:pack\.gz|js|css)$/.test(name))throw Error("DotA 发布对象文件名无效");
- writeFileSync(path.join(directory,"dota-delivery.json"),JSON.stringify(manifest));
+ const assets=Object.fromEntries(Object.entries(manifest.assets).map(([name,entry])=>{
+  const {file,sha256,bytes,mime}=entry;
+  return [name,{file,sha256,bytes,mime}];
+ }));
+ const published={version:manifest.version,runtime:manifest.runtime,delivery:manifest.delivery,assets};
+ writeFileSync(path.join(directory,"dota-delivery.json"),JSON.stringify(published));
  for(const name of files)cpSync(path.join(release,"cdn",name),path.join(output,name));
  const publisher=process.env.DOTA_LOCAL_CDN_DIRECTORY;
  if(publisher){

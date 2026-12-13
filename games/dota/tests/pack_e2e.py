@@ -119,7 +119,15 @@ def main():
     command(ROOT, baseline)
     real, initial_plan = verify(ROOT, baseline)
     write_json(OUT / 'initial-plan.json', initial_plan)
-    assert 6 <= len(real['delivery']['packs']) <= 10
+    packs = real['delivery']['packs']
+    slots = sum((entry['rawBytes'] + TARGET - 1) // TARGET - 1 for entry in packs.values() if entry['rawBytes'] > TARGET)
+    minimum = (real['summary']['uniqueBytes'] + TARGET - 1) // TARGET - slots
+    purposes = {name for row in initial_plan['upload'] for name in row['purposes']}
+    assert minimum <= len(packs) <= minimum + len(purposes)
+    for key, record in packs.items():
+        if record['rawBytes'] > TARGET:
+            members = {entry['sha256'] for entry in real['assets'].values() if real['delivery']['members'][entry['file']][0] == key}
+            assert len(members) == 1
     assert len(initial_plan['upload']) == len(real['delivery']['packs'])
     for name, record in json.loads((ROOT / '.local/dota/assets/manifest.json').read_bytes())['assets'].items():
         assert all(real['assets'][name][key] == record[key] for key in ['file', 'sha256', 'bytes'])

@@ -203,6 +203,9 @@ func TestPlatformBrowserHost(t *testing.T) {
 	if err = os.MkdirAll(output, 0755); err != nil {
 		t.Fatal(err)
 	}
+	if err = os.Remove(filepath.Join(output, "stop")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	cdnFiles := http.StripPrefix("/bga/", http.FileServer(http.Dir(filepath.Join(root, ".local/dota/platform/web-dist"))))
 	cdn := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -230,9 +233,6 @@ func TestPlatformBrowserHost(t *testing.T) {
 	}
 	host := httptest.NewServer(application.Handler())
 	t.Cleanup(func() { host.Close(); application.Close(); os.RemoveAll(database) })
-	if err = os.Remove(filepath.Join(output, "stop")); err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
 	raw, _ := json.Marshal(map[string]any{"url": host.URL, "cdn": cdn.URL})
 	if err = os.WriteFile(filepath.Join(output, "server.json"), raw, 0644); err != nil {
 		t.Fatal(err)

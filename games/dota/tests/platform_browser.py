@@ -259,13 +259,11 @@ server_file.unlink(missing_ok=True)
 log = (out / 'host.log').open('w')
 host = subprocess.Popen(['go', 'test', './games/dota/tests', '-run', '^TestPlatformBrowserHost$', '-count=1', '-v'], cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
 try:
-    for _ in range(300):
-        if server_file.exists():
-            break
-        if host.poll() is not None:
-            raise RuntimeError((out / 'host.log').read_text())
+    deadline = time.monotonic() + 90
+    while not server_file.exists():
+        if host.poll() is not None or time.monotonic() >= deadline:
+            raise RuntimeError('Platform preview build did not start the server. ' + (out / 'host.log').read_text())
         time.sleep(0.1)
-    assert server_file.exists(), 'Platform fixture did not start'
     configuration = json.loads(server_file.read_text())
     report['configuration'] = configuration
     browser('set', 'viewport', 1440, 1000)
@@ -304,7 +302,15 @@ try:
     game_wait('w.document.querySelector("main")?.dataset.dotaReady==="true"||w.document.querySelector("main")?.dataset.dotaError==="true"', 60000)
     assert not game('w.document.querySelector("main").dataset.dotaError'), game('w.document.querySelector(".dota-loading").textContent')
     report['preparedOriginalSounds'] = ev('Number(document.querySelector(\'iframe[title="DotA 战场"]\').dataset.dotaPreparedSounds)')
-    assert report['preparedOriginalSounds'] > 32, report['preparedOriginalSounds']
+    sound_entries = game('Object.fromEntries(Object.entries(w.dotaPlatform.manifest.assets).filter(([k])=>k.endsWith(".wav")||k.endsWith(".mp3")).map(([k,v])=>[k,v.file]))')
+    sound_paths = set(sound_entries)
+    original_paths = set(json.loads((root / '.local/dota/assets/manifest.json').read_bytes())['groups']['audio'])
+    assert sound_paths == original_paths
+    report['originalSoundPaths'] = len(sound_paths)
+    report['distinctOriginalSounds'] = len({name.split('.')[0] for name in sound_entries.values()})
+    report['flacPaths'] = sum(name.endswith('.flac') for name in sound_entries.values())
+    assert report['preparedOriginalSounds'] == report['distinctOriginalSounds'] > 32, report['preparedOriginalSounds']
+    assert report['flacPaths'] > 0
     game('(()=>{w.dotaBrowserInputs=[];for(const type of ["pointerdown","pointerup","keydown"])w.addEventListener(type,e=>{w.dotaBrowserInputs.push({type,key:e.key,x:e.clientX,y:e.clientY,button:e.button,target:e.target.outerHTML.slice(0,400)});if(w.dotaBrowserInputs.length>40)w.dotaBrowserInputs.shift()},true);return true})()')
     api_wait('fetch("/api/state").then(r=>r.json()).then(s=>!s.room.loading)')
     wait('!document.querySelector(\'[data-game-loading="dota"]\')')
@@ -386,8 +392,7 @@ try:
     assert report['final']['network']['checkpoints'] <= 2
     assert report['final']['network']['maxPayloadBytes'] <= 20
     assert not report['final']['errors'], report['final']['errors']
-    sound_manifest = json.loads((root / '.local/dota/assets/manifest.json').read_bytes())
-    loop_key = sound_manifest['assets'][r'abilities\spells\human\blizzard\blizzardloop1.wav']['sha256']
+    loop_key = sound_entries[r'abilities\spells\human\blizzard\blizzardloop1.wav'].split('.')[0]
     game('w.dotaPlatform.send("sound",{key:' + json.dumps(loop_key) + ',sequence:1000001,loop:true,token:"platform-loop-acceptance",volumeMilli:1000})')
     wait('(()=>{const a=document.querySelector(\'audio[data-platform-loop="dota-loop:platform-loop-acceptance"]\');return !!a&&a.loop&&!a.paused&&a.currentTime>=.25})()')
     report['nativeLoop'] = ev('(()=>{const a=document.querySelector(\'audio[data-platform-loop="dota-loop:platform-loop-acceptance"]\');window.dotaLoopProbe={element:a,time:Math.round(a.currentTime*1000)};return {loop:a.loop,paused:a.paused,timeMs:window.dotaLoopProbe.time,durationMs:Math.round(a.duration*1000),sourceScheme:a.src.split(":")[0]}})()')
@@ -405,7 +410,7 @@ try:
         report['edgePan'].append(fullscreen_pan(force))
     if os.environ.get('DOTA_FACTION_REWARDS') == '1':
         def wallets():
-            return ev('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>({frame:d.state.frame,army:d.state.factionGold,hero:d.state.units.find(u=>u.id===d.actor+1).gold,seed:d.state.bountyState,sequence:d.state.sequences[d.actor]}))')
+            return ev('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>({frame:d.state.frame,army:d.state.factionGold,kills:d.state.factionKills,hero:d.state.units.find(u=>u.id===d.actor+1).gold,seed:d.state.bountyState,sequence:d.state.sequences[d.actor]}))')
 
         def tower_panel():
             return game('''(()=>{
@@ -421,24 +426,30 @@ try:
         audit['before'] = tower_panel()
         assert audit['before']['army'] == audit['initial']['army'][0] == 0
         deadline = time.monotonic() + 185
+        previous = 0
         while True:
             if time.monotonic() > deadline:
                 raise TimeoutError('No allied last hit in the actual platform lane')
-            if game('Number(w.document.querySelector("[data-unit-field=faction-gold]")?.innerText)>0'):
+            if not game('Number(w.document.querySelector("[data-unit-field=faction-gold]")?.innerText)>' + str(previous)):
+                time.sleep(1)
+                continue
+            audit['lower'] = wallets()
+            game_wait('w.dota.inspect().network.frame>=' + str(audit['lower']['frame']))
+            audit['after'] = observed = tower_panel()
+            browser('screenshot', out / ('army-gold.png' if not previous else 'army-rolled-gold.png'))
+            api_wait('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>d.state.frame>=' + str(observed['frame']) + ')')
+            audit['upper'] = wallets()
+            assert audit['lower']['frame'] <= observed['frame'] <= audit['upper']['frame']
+            assert audit['lower']['army'][0] <= observed['army'] <= audit['upper']['army'][0]
+            assert observed['id'] == 'I70' and previous < observed['army'] < observed['hero']
+            assert observed['seq'] == audit['before']['seq'] and audit['initial']['sequence'] == audit['upper']['sequence']
+            assert not observed['recoveries'] and not observed['errors'] and not observed['late'] and observed['max'] <= 20
+            if audit['initial']['seed'] != audit['upper']['seed']:
                 break
-            time.sleep(1)
-        audit['lower'] = wallets()
-        game_wait('w.dota.inspect().network.frame>=' + str(audit['lower']['frame']))
-        audit['after'] = observed = tower_panel()
-        browser('screenshot', out / 'army-gold.png')
-        api_wait('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>d.state.frame>=' + str(observed['frame']) + ')')
-        audit['upper'] = wallets()
-        assert audit['lower']['frame'] <= observed['frame'] <= audit['upper']['frame']
-        assert audit['lower']['army'][0] <= observed['army'] <= audit['upper']['army'][0]
-        assert observed['id'] == 'I70' and 0 < observed['army'] < observed['hero']
-        assert observed['seq'] == audit['before']['seq'] and audit['initial']['sequence'] == audit['upper']['sequence']
+            assert audit['upper']['kills'][0] > audit['initial']['kills'][0] and observed['army'] >= 209
+            audit.setdefault('fixed', []).append({key: audit[key] for key in ['lower', 'after', 'upper']})
+            previous = observed['army']
         assert audit['initial']['seed'] != audit['upper']['seed']
-        assert not observed['recoveries'] and not observed['errors'] and not observed['late'] and observed['max'] <= 20
     report['browserErrors'] = json.loads(browser('errors', '--json'))['data']['errors']
     assert not report['browserErrors'], report['browserErrors']
     report['policy'] = ev('window.dotaBrowserPolicy')

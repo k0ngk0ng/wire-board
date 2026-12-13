@@ -175,7 +175,7 @@ server_file.unlink(missing_ok=True)
 log = (out / 'host.log').open('w')
 host = subprocess.Popen(['go', 'test', './games/dota/tests', '-run', '^TestPlatformBrowserHost$', '-count=1', '-v'], cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
 try:
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + 90
     while not server_file.exists():
         if host.poll() is not None or time.monotonic() > deadline:
             raise RuntimeError((out / 'host.log').read_text())

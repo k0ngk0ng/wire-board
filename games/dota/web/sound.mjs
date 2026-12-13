@@ -15,21 +15,33 @@ function profile(match,key,positioned=false){
 function distanceFixed(source,listener){return Math.round(Math.hypot(source.x-listener.x,source.y-listener.y,source.z-listener.z)*256);}
 function attenuation(source,listener,definition){const distance=distanceFixed(source,listener),minimum=Math.round(definition.minDistance*256),maximum=Math.round(definition.maxDistance*256),cutoff=Math.round(definition.distanceCutoff*256);if(distance>cutoff)return 0;if(distance<=minimum)return 1;const amount=Math.max(0,(maximum-distance)/Math.max(1,maximum-minimum));return amount*amount;}
 
+function encodeSound(body){
+ const bytes=new Uint8Array(body);
+ if(typeof bytes.toBase64==="function")return bytes.toBase64();
+ const parts=[];
+ for(let offset=0;offset<bytes.length;offset+=32768)parts.push(String.fromCharCode(...bytes.subarray(offset,offset+32768)));
+ return btoa(parts.join(""));
+}
+
+async function prepareClip(platform,entry,path,body){
+ if(!platform?.prepareSound)return false;
+ const mime=entry.mime==="audio/flac"&&entry.file?.endsWith(".flac")?"audio/flac":path.toLowerCase().endsWith(".mp3")?"audio/mpeg":"audio/wav";
+ try{return await platform.prepareSound(entry.sha256,"data:"+mime+";base64,"+encodeSound(body));}
+ catch{return false;}
+}
+
 export class DotaSound{
  constructor(root,platform=window.dotaPlatform){this.root=root;this.platform=platform;this.clips=new Map();this.last=new Map();this.variants=new Map();this.loops=new Map();this.recent=[];this.groupLevels=new Map();this.played=0;this.listener=null;this.listenerSignature="";this.match=null;this.world=null;document.addEventListener("visibilitychange",()=>{if(document.hidden){this.stopLoops();this.platform?.send("sound-clear");}});}
 
  async prepare(assets,manifest){
-  if(!manifest)return;const paths=[...new Set(Object.values(manifest).flat())],prepared=new Map();let cursor=0;
+  if(!manifest)return;const paths=[...new Set(Object.values(manifest).flat())],prepared=new Map(),pending=new Map();let cursor=0;
   const load=async()=>{
    while(cursor<paths.length){
     const path=paths[cursor++],body=assets.bytes.get(path);
     if(!body)continue;
-    const bytes=new Uint8Array(body),parts=[];
-    for(let offset=0;offset<bytes.length;offset+=32768)parts.push(String.fromCharCode(...bytes.subarray(offset,offset+32768)));
-    const mime=path.toLowerCase().endsWith(".mp3")?"audio/mpeg":"audio/wav";
-    const clip={path,key:assets.manifest.assets[path].sha256,source:"data:"+mime+";base64,"+btoa(parts.join("")),ready:false};
-    if(this.platform?.prepareSound)try{clip.ready=await this.platform.prepareSound(clip.key,clip.source);}catch{}
-    prepared.set(path,clip);
+    const entry=assets.manifest.assets[path],key=entry.sha256;
+    if(!pending.has(key))pending.set(key,prepareClip(this.platform,entry,path,body));
+    prepared.set(path,{path,key,ready:await pending.get(key)});
    }
   };
   await Promise.all(Array.from({length:4},load));for(const [key,values]of Object.entries(manifest))this.clips.set(key,values.map(path=>prepared.get(path)).filter(Boolean));

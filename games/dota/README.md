@@ -73,7 +73,9 @@
 
 独立试玩在选边前只读取入口、脚本、样式和加载图。59 版独立试玩冷启动的 95 个包共 153,010,573 字节。59 版局域网平台首次加载 89 个包，共 153,126,909 字节，同一浏览器重载时没有再次下载游戏包。脚本、样式、入口、加载图和清单单独计量。
 
-60 版平台资源清单包含 4,589 个逻辑资源，合为 89 个包，共 153,127,116 字节。平台生产构建通过 GitHub 缓存恢复这些包、压缩清单和加载图。封面另行登记。前端运行时代码由当前源码构建，服务器只使用裁定所需的规则和通行数据。缓存不完整或与服务器规则不匹配时构建失败。
+60 版平台清单包含 4,589 个逻辑资源。沿用既有非音频包时，首次进入共读取 70 个包、125,529,221 字节。相对同版未做声音压缩的构建减少 27,597,895 字节。平台生产构建通过 GitHub 缓存恢复这些包、压缩清单和加载图。封面另行登记。前端运行时代码由当前源码构建，服务器只使用裁定所需的规则和通行数据。缓存不完整或与服务器规则不匹配时构建失败。
+
+平台保留全部 1,440 条原始声音路径，共 1,436 段不同的声音。打包时用本机 `flac` 无损压缩 WAV，逐段验证采样，保留体积更小的格式，已有 MP3 不转码。验收见[平台无损声音](tests/pack_audio_scenarios.md)。原图、原声音和完整依赖图留在本地，平台运行清单只携带加载所需字段。
 
 修改原料后，先生成匹配的服务器规则，再通过平台构建流程生成 `.local/dota/platform/packages/manifest.json`。执行以下命令登记本地输入，复核干净目录恢复与内容地址。登记只更新本地原料、资源元数据及 `.local/dota/platform/upload.json`，不会上传。具体边界见[资源恢复测试](tests/registry_scenarios.md)。
 
@@ -85,7 +87,7 @@ python3 -B games/dota/tests/registry_e2e.py
 生产构建的 `app/` 只含入口和资源清单，`rules/` 保存服务器裁定用的通行数据与规则数据，`cdn/` 保存带哈希的 JS、CSS、加载图和 gzip 包。CDN 对 `.pack.gz` 按 `application/octet-stream` 原样返回，支持跨源 GET。文件名包含实际压缩正文的摘要，由客户端校验和解压。设置 `DOTA_CDN_BASE_URL` 为实际静态资源前缀后，可从仓库根目录执行以下命令。
 
 ```sh
-python3 -B games/dota/build/pack.py --output .local/dota/production
+python3 -B games/dota/build/pack.py --lossless-audio --output .local/dota/production
 node games/dota/build/release.mjs --packed .local/dota/production --output .local/dota/release --cdn-base "$DOTA_CDN_BASE_URL"
 ```
 

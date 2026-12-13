@@ -133,7 +133,7 @@ def decode_pack(data, record):
     return raw
 
 
-def collect_inputs():
+def collect_inputs(lossless_audio=False):
     manifest, source_sha = read_json(SOURCE / 'manifest.json')
     if type(manifest.get('version')) is not int or manifest['version'] != 1 or not isinstance(manifest.get('assets'), dict) or 'delivery' in manifest:
         raise ValueError('Expected the unpacked DotA asset manifest')
@@ -174,7 +174,12 @@ def collect_inputs():
     for name, record in manifest['assets'].items():
         logical_name(name)
         asset_record(record)
-        add(name, record, read_file(SOURCE / record['file']), purposes.get(name, 'other'))
+        data = read_file(SOURCE / record['file'])
+        if lossless_audio and name.lower().endswith('.wav'):
+            from pack_audio import lossless_clip
+            record, data = lossless_clip(record, data)
+            manifest['assets'][name] = record
+        add(name, record, data, purposes.get(name, 'other'))
     for name, original in [('dota-scene.json', 'scene.json'), ('dota-combat.json', 'combat.json'), ('dota-scene.w3x', 'scene.w3x')]:
         if name in manifest['assets']:
             raise ValueError('Reserved generated asset name: ' + name)
@@ -299,7 +304,7 @@ def control_file(path, data):
         temporary.unlink(missing_ok=True)
 
 
-def build(output, previous=None):
+def build(output, previous=None, lossless_audio=False):
     output = safe_path(output)
     if not output.is_relative_to(LOCAL) or output == LOCAL or output.is_relative_to(SOURCE) or SOURCE.is_relative_to(output):
         raise ValueError('Output must be an independent directory under .local/dota')
@@ -316,8 +321,14 @@ def build(output, previous=None):
             raise ValueError('Existing output plan belongs to another format')
     if previous is None and current_path.exists():
         previous = current_path
-    manifest, members, bodies, source_sha = collect_inputs()
+    manifest, members, bodies, source_sha = collect_inputs(lossless_audio)
     history = PackHistory(previous, output) if previous is not None else None
+    converted = set()
+    if history and lossless_audio:
+        for name, old in history.manifest['assets'].items():
+            current = manifest['assets'].get(name)
+            if current and old['file'].endswith('.wav') and current['file'].endswith('.flac'):
+                converted.add(history.members[old['file']][0])
     packs = {}
     objects = {}
     assignments = {}
@@ -325,7 +336,7 @@ def build(output, previous=None):
     groups = {}
     purposes = {}
     for identity, body in sorted(bodies.items()):
-        if history is not None and identity in history.locations:
+        if history is not None and identity in history.locations and history.locations[identity][0] not in converted:
             ident, offset = history.locations[identity]
             data, raw = history.load(ident)
             if raw[offset:offset + identity[1]] != body['data']:
@@ -408,9 +419,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', required=True)
     parser.add_argument('--previous')
+    parser.add_argument('--lossless-audio', action='store_true')
     args = parser.parse_args()
     try:
-        summary = build(args.output, args.previous)
+        summary = build(args.output, args.previous, args.lossless_audio)
     except (ValueError, OSError, TypeError, KeyError) as error:
         print(json.dumps({'passed': False, 'error': str(error)}), file=sys.stderr)
         return 1
