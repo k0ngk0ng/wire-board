@@ -24,6 +24,29 @@ func TestPlatformRuleLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	relay := match
+	if match.SystemDeadline != 0 || len(match.Data) > 2048 {
+		t.Fatal("new room should start without a simulation clock", match.SystemDeadline, len(match.Data))
+	}
+	idle := ctx
+	idle.Now = now.Add(20 * time.Second)
+	idle.Actor = -1
+	unchanged, err := module.OnTimer(idle, relay)
+	if err != nil || string(unchanged.Data) != string(relay.Data) || unchanged.SystemDeadline != 0 {
+		t.Fatal("idle relay advanced the match", err)
+	}
+	idle.Actor = 1
+	if action, e := module.BotAction(idle, relay); e != nil || len(action) > 0 {
+		t.Fatal("relay attempted to play a computer seat", e)
+	}
+	legacy, err := Module().Start(ctx, json.RawMessage("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	match, err = module.Restore(ctx, deadlineJSON(t, legacy))
+	if err != nil || match.SystemDeadline != now.UnixMilli()+50 {
+		t.Fatal("lost the persisted simulation clock", err)
+	}
 	view, err := module.SyncSnapshot(match, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +99,11 @@ func TestPlatformRuleLifecycle(t *testing.T) {
 	if len(payload) > 150000 {
 		t.Fatal("oversized initialization")
 	}
-	result := map[string]any{"passed": true, "checkpointBytes": len(payload), "snapshot": snapshot}
+	final, err := decode(match)
+	if err != nil || final.Data.Frame != tavernUnlockFrame+100 || len(final.Data.Players) != 2 || final.Data.Sequences[0] != 1 || final.Data.Sequences[1] == 0 {
+		t.Fatal("restored rules lost hero selection or bot input", final.Data.Frame, final.Data.Sequences, err)
+	}
+	result := map[string]any{"passed": true, "initialRelayBytes": len(relay.Data), "checkpointBytes": len(payload), "snapshot": snapshot}
 	output := filepath.Join("..", "..", "..", ".local", "dota", "validation", "platform")
 	if err = os.MkdirAll(output, 0755); err != nil {
 		t.Fatal(err)
