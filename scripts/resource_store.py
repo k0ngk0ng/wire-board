@@ -22,7 +22,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCE_SUFFIXES = {'.png', '.webp', '.jpg', '.jpeg', '.gif', '.svg', '.bmp', '.ico', '.tif', '.tiff', '.avif', '.wav', '.mp3', '.ogg', '.flac', '.aac', '.m4a', '.mp4', '.webm', '.mov', '.woff', '.woff2', '.ttf', '.otf', '.wasm', '.gz', '.xz', '.zip', '.7z', '.tar', '.rar', '.glb', '.gltf', '.rgba', '.rgb', '.pvzr', '.fflate', '.bin', '.rom', '.nes', '.sfc', '.smc', '.mdx', '.exe', '.dll', '.so', '.dylib', '.pdf'}
 CONFIG_NAMES = ['PUBLIC_ORIGIN', 'CDN_ORIGIN', 'OSS_BUCKET', 'OSS_ENDPOINT', 'ASSETS_BASE_URL']
-RESOURCE_KEY = re.compile(r'bga/([a-z0-9_-]+)/([a-f0-9]{64})(-gzip)?(\.[a-z0-9]+)')
+RESOURCE_KEY = re.compile(r'bga/([a-z0-9_-]+)/([a-f0-9]{64})(-gzip)?(\.[a-z0-9]+|\.pack\.gz)')
 OWNERS = {'_common'} | {path.name for path in (ROOT / 'games').iterdir() if path.is_dir()}
 MIME = {'.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.wav': 'audio/wav', '.flac': 'audio/flac', '.glb': 'model/gltf-binary', '.pvzr': 'application/octet-stream', '.fflate': 'application/octet-stream', '.rgba': 'application/octet-stream', '.rgb': 'application/octet-stream', '.gz': 'application/gzip', '.xz': 'application/x-xz'}
 
@@ -77,8 +77,15 @@ def owner_for(path):
     return '_common'
 
 
+def resource_suffix(owner, filename):
+    if owner == 'dota' and str(filename).endswith('.pack.gz'):
+        return '.pack.gz'
+    return Path(filename).suffix.lower()
+
+
 def object_key(owner, body, suffix, encoding=''):
-    if owner not in OWNERS or not re.fullmatch(r'\.[a-z0-9]+', suffix):
+    packed = owner == 'dota' and suffix == '.pack.gz' and not encoding
+    if owner not in OWNERS or not packed and not re.fullmatch(r'\.[a-z0-9]+', suffix):
         raise ValueError('Invalid resource owner or file extension')
     if encoding not in ['', 'gzip']:
         raise ValueError('Invalid resource encoding')
@@ -91,6 +98,8 @@ def validate_record(record):
         raise ValueError('Invalid resource record')
     if bool(match[3]) != (record.get('encoding', '') == 'gzip') or record.get('encoding', '') not in ['', 'gzip']:
         raise ValueError('Resource encoding differs from its immutable key')
+    if match[4] == '.pack.gz' and (match[1] != 'dota' or match[3] or record['mime'] != 'application/octet-stream'):
+        raise ValueError('Invalid DotA pack identity')
     return record
 
 
@@ -104,11 +113,13 @@ def published_url(entry, owner, origin):
             raise ValueError('Invalid published resource URL')
         key = source.path.lstrip('/')
     else:
-        suffix = Path(entry.get('file') or entry.get('output', '')).suffix.lower()
+        suffix = resource_suffix(owner, entry.get('file') or entry.get('output', ''))
         key = entry.get('key') or 'bga/' + owner + '/' + entry['sha256'] + ('-gzip' if entry.get('encoding') == 'gzip' else '') + suffix
     match = RESOURCE_KEY.fullmatch(key)
     if not match or owner not in OWNERS or match[1] != owner or match[2] != entry['sha256'] or bool(match[3]) != (entry.get('encoding', '') == 'gzip') or entry.get('encoding', '') not in ['', 'gzip']:
         raise ValueError('Published resource belongs to another game')
+    if match[4] == '.pack.gz':
+        validate_record({**entry, 'key': key})
     return origin.rstrip('/') + '/' + key
 
 
@@ -173,7 +184,7 @@ class ObjectStore:
 
 
 def publish(client, owner, filename, body, mime=None, encoding=''):
-    suffix = Path(filename).suffix.lower()
+    suffix = resource_suffix(owner, filename)
     mime = mime or MIME.get(suffix) or mimetypes.guess_type(filename)[0] or 'application/octet-stream'
     record = {'key': object_key(owner, body, suffix, encoding), 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest(), 'mime': mime}
     if encoding:
@@ -236,7 +247,7 @@ def publish_manifest(client, manifest, root, owner, origin, execute=False, pack=
         body = target.read_bytes()
         if len(body) != entry.get('bytes') or hashlib.sha256(body).hexdigest() != entry.get('sha256'):
             raise ValueError('Local resource differs from manifest: ' + logical)
-        suffix = target.suffix.lower()
+        suffix = resource_suffix(owner, target.name)
         mime = entry.get('mime') or MIME.get(suffix) or mimetypes.guess_type(target.name)[0] or 'application/octet-stream'
         encoding = entry.get('encoding', '')
         record = {'key': object_key(owner, body, suffix, encoding), 'bytes': len(body), 'sha256': entry['sha256'], 'mime': mime}

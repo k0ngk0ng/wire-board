@@ -8,7 +8,8 @@
     "web/src/**",
     "games/*/assets/public/**",
     "games/*/web/**",
-    "games/contra/assets/audio-pack-v1.tar.xz"
+    "games/contra/assets/audio-pack-v1.tar.xz",
+    "games/dota/assets/runtime/**"
   ],
   "serverInputs": [
     "games/redalert/assets/public/redalert/*/core.wasm",
