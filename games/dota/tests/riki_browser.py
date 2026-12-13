@@ -82,9 +82,10 @@ def pick(slots, mobile, layout):
     button('pick-riki', mobile)
     state = action('arrange', layout)
     assert state['hero']['key'] == 'riki' and state['hero']['skills'] == [0, 0, 0, 0], state
+    button('skills', mobile)
     for slot in slots:
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
+    button('back', mobile)
     state = action('state')
     assert state['hero']['skills'] == [int(slot in slots) for slot in range(4)], state
     return state

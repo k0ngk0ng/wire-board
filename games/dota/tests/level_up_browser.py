@@ -41,9 +41,9 @@ def quick_anchors(view):
 
 
 class LevelBrowser(HeroBrowser):
-    def __init__(self, label):
+    def __init__(self, label, directory=OUT):
         super().__init__('level-up', 'sven', 'H001', '')
-        self.out = OUT / label
+        self.out = directory / label
         self.out.mkdir(parents=True, exist_ok=True)
         self.runtime = Path(tempfile.mkdtemp(dir=self.out, prefix='run-'))
         self.report.pop('hero')
@@ -186,6 +186,7 @@ class LevelBrowser(HeroBrowser):
         if double:
             self.button('skills')
             self.button('learn-3')
+            self.button('back')
         else:
             self.quick('initial', 'loop' if not self.mobile else 'motion', 1)
         self.command('cast-3' if double else 'attack', 't' if double else 'a')
@@ -211,8 +212,8 @@ class LevelBrowser(HeroBrowser):
         self.tap(focus['point'])
         selected = self.quick('focused', 'still', 2)
         self.check(focus['camera'] != selected['camera'] == selected['position'] and selected['selected'] == 1, 'focus-hero')
+        self.button('skills')
         for slot in [0, 2]:
-            self.button('skills')
             self.button('learn-' + str(slot))
         spent = self.quick('spent', 'still', 0)
         self.check(spent['skills'] == [1, 0, 1, 0], 'learn-after-upgrade')
@@ -259,6 +260,12 @@ class LevelBrowser(HeroBrowser):
         dead = self.quick('dead', 'death', 1)
         self.check(not dead['hp'] and self.row['dead']['death']['target'] == 1, 'hero-death')
         self.shot('death')
+        revived = self.record('revive', 'revivePixels')
+        self.shot('revived')
+        self.check(revived['hp'] > 0 and revived['at'] == [revived['frame']], 'revive-timer')
+        self.check(revived['count'] == revived['again'] == 1 and revived['target'] == 1 and
+                   revived['point'] == 'origin' and revived['model'] == r'abilities\spells\human\revivehuman\revivehuman.mdx', 'revive-model')
+        self.check(revived.get('sample', {}).get('pixels', 0) >= 4 and revived['sample']['maximum'] > 12, 'revive-pixels')
         return ['pick']
 
     def scenario(self, device, name):

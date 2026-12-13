@@ -60,9 +60,10 @@ def run_device(device, record):
     button('pick-enchantress', mobile)
     arranged = probe('arrange')
     assert arranged['hero'] == 'enchantress'
+    button('skills', mobile)
     for slot in range(4):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
+    button('back', mobile)
     assert probe('state', 0)['skills'] == [1, 1, 1, 1]
     assert evaluate('window.dota.inspect().heroVisibleGeosets') > 0
 

@@ -78,9 +78,10 @@ def run_device(device, record):
     click(tavern['tavern'], mobile)
     command('pick-jakiro', mobile)
     action('arrange')
+    command('skills', mobile)
     for slot in range(4):
-        command('skills', mobile)
         command('learn-' + str(slot), mobile)
+    command('back', mobile)
     initial = probe('jakiroBrowser.initial')
     record['initial'] = initial
     assert initial['body'] == hero['model'] and initial['portrait'] == hero['portrait'] and initial['bodyPixels']['pixels'] >= 4, initial

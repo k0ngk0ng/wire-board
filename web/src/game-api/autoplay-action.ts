@@ -1,5 +1,6 @@
 type InputReleaseCapability = {
   realtime?: boolean;
+  isHostControl?: (action: Record<string, unknown>) => boolean;
   isInputRelease?: (action: Record<string, unknown>) => boolean;
 };
 
@@ -10,5 +11,5 @@ export function blocksAutoplayAction(
   module: InputReleaseCapability | undefined,
   action: Record<string, unknown>,
 ): boolean {
-  return !!automated && !(module?.realtime && module.isInputRelease?.(action));
+  return !!automated && !(module?.realtime && (module.isInputRelease?.(action) || module.isHostControl?.(action)));
 }

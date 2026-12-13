@@ -82,9 +82,10 @@ def run_case(row):
     button('pick-weaver')
     start = probe('arrange')
     assert start['hero'] == 'weaver' and start['skills'] == [0, 0, 0, 0]
+    button('skills')
     for slot in range(4):
-        button('skills')
         button('learn-' + str(slot))
+    button('back')
     browser('wait', '[data-command="cast-3"]:not([disabled])', '--timeout', 7000)
     assert probe('state', 0)['skills'] == [1, 1, 1, 1]
     assert evaluate('document.querySelector(\'[data-command="cast-2"]\').disabled')

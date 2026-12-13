@@ -10,6 +10,8 @@ const root=path.resolve(directory,"../../..");
 const assets=path.join(root,".local/dota/assets");
 const require=createRequire(path.join(root,"web/package.json"));
 const scenes=["registered_hero_effects_scene.mjs","unit_pick_scene.mjs"];
+if(process.argv.includes("--portal"))scenes.push("town_portal_scene.mjs");
+if(process.argv.includes("--shops"))scenes.push("shop_access_scene.mjs");
 if(process.argv.includes("--surface"))scenes.push("target_surface_scene.mjs");
 const parts=await Promise.all(scenes.map(name=>readFile(path.join(directory,name),"utf8")));
 const bundle=await require("esbuild").build({

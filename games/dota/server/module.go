@@ -141,12 +141,8 @@ func teamOptions(players int, raw json.RawMessage) (options, error) {
 }
 
 func NewModule() (gameapi.Module, error) {
-	runtime, e := acquireRuntime()
-	if e != nil {
-		return gameapi.Module{}, e
-	}
-	releaseRuntime(runtime)
-	return Module(), nil
+	module := HostedModule()
+	return module, module.Validate()
 }
 
 func Module() gameapi.Module {
@@ -251,6 +247,9 @@ func validate(ctx gameapi.Context, s state, raw json.RawMessage) (input, error) 
 }
 
 func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gameapi.Match, error) {
+	if match.Schema == hostSchema {
+		return applyRelay(ctx, match, raw)
+	}
 	s, e := readState(match)
 	if e != nil {
 		return match, e
@@ -294,6 +293,9 @@ func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gamea
 }
 
 func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
+	if match.Schema == hostSchema {
+		return match, nil
+	}
 	s, e := readState(match)
 	if e != nil {
 		return match, e
@@ -326,6 +328,9 @@ func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 }
 
 func bot(ctx gameapi.Context, match gameapi.Match) (json.RawMessage, error) {
+	if match.Schema == hostSchema {
+		return nil, nil
+	}
 	s, e := readState(match)
 	if e != nil {
 		return nil, e
@@ -345,6 +350,15 @@ func bot(ctx gameapi.Context, match gameapi.Match) (json.RawMessage, error) {
 
 func reclaim(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) { return match, nil }
 func restore(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
+	if match.Schema == hostSchema {
+		s, err := readRelay(match)
+		if err != nil {
+			return match, err
+		}
+		s.Last = ctx.Now.UnixMilli()
+		s.Origin = s.Last - int64(s.Frame)*50
+		return relayEnvelope(s, match.HasComputerPlayers)
+	}
 	s, e := readState(match)
 	if e != nil {
 		return match, e
@@ -368,6 +382,10 @@ func restore(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 	return envelope(s, match.HasComputerPlayers)
 }
 func acceptStale(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {
+	if match.Schema == hostSchema {
+		_, err := applyRelay(ctx, match, raw)
+		return err == nil
+	}
 	s, e := readState(match)
 	if e != nil {
 		return false

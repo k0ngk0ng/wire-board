@@ -810,6 +810,8 @@ class CombatData:
         data['powerups'] = build_powerups(self)
         from rune_items import build_rune_rules
         data['runeRules'] = build_rune_rules(self, data['powerups'])
+        from respawn_effect import build_respawn_effect
+        data['rules']['heroRespawn']['effect'] = build_respawn_effect(self, data['heroes'])
         from model_sound_data import build_model_sounds
         model_sounds = build_model_sounds(self)
         data['modelSounds'] = model_sounds['events']

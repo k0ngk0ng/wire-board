@@ -1,4 +1,5 @@
 import {distance}from "./navigation.mjs";
+import {canTradeAtShop}from "./items.mjs";
 import {heroKeys,heroKit}from "./hero-kits/registry.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackRange,speedModifiers}from "./skill-modifiers.mjs";
 import {attributeAbility}from "./attribute-bonus.mjs";
@@ -99,6 +100,6 @@ export function armorDamage(raw, armor100) {
 export function shopInReach(match, hero, index) {
   const raw = match.itemIds[index];
   return match.shops.some(
-    (shop) => shop.stock.includes(raw) && distance(shop, hero) <= 1200,
+    (shop) => canTradeAtShop(hero,shop) && shop.stock.includes(raw) && distance(shop, hero) <= match.data.economyRules.purchaseRange,
   );
 }

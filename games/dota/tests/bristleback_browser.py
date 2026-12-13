@@ -89,9 +89,10 @@ def run_case(record):
     button('pick-bristleback', mobile)
     start = action('arrange')
     assert start['skills'] == [0, 0, 0, 0]
+    button('skills', mobile)
     for slot in range(4):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
+    button('back', mobile)
     browser('wait', '[data-command="cast-0"]:not([disabled])', '--timeout', 7000)
     learned = action('inspect', api='bristlebackBrowser')
     assert learned['skills'] == [1, 1, 1, 1]

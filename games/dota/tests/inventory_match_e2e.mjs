@@ -80,7 +80,7 @@ const copy=new DotaMatch(grid,data,"duel");copy.restore(match.checkpoint());
 match.advance(50);copy.advance(50);assert.equal(copy.checksum(),match.checksum());
 report.cases.push("checkpoint-replay");
 enemy.gold=50000;
-const merchant=match.shops.find(s=>s.stock.some(id=>data.itemCatalog[id].nativeCost>0&&data.itemCatalog[id].nativeCost<100));
+const merchant=match.shops.find(s=>s.team===enemy.team&&s.stock.some(id=>data.itemCatalog[id].nativeCost>0&&data.itemCatalog[id].nativeCost<100));
 const merchandise=merchant.stock.find(id=>data.itemCatalog[id].nativeCost>0&&data.itemCatalog[id].nativeCost<100);
 send(1,"buy",{arg:match.itemIds.indexOf(merchandise),target:merchant.orderId});
 const purchase=match.drops.find(d=>d.owner===enemy.id);

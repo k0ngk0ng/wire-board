@@ -10,6 +10,9 @@ import (
 )
 
 func snapshot(match gameapi.Match, actor int) (any, error) {
+	if match.Schema == hostSchema {
+		return relaySync(match, actor)
+	}
 	s, e := readState(match)
 	if e != nil {
 		return nil, e
@@ -21,6 +24,13 @@ func project(s state, actor int) map[string]any {
 	return map[string]any{"epoch": s.Epoch, "frame": s.Data.Frame, "phase": s.Data.Phase, "revision": s.Revision, "sequences": slices.Clone(s.Data.Sequences), "checksum": s.Data.Checksum}
 }
 func view(match gameapi.Match, actor int) (any, error) {
+	if match.Schema == hostSchema {
+		s, e := readRelay(match)
+		if e != nil {
+			return nil, e
+		}
+		return relayView(s, actor), nil
+	}
 	s, e := readState(match)
 	if e != nil {
 		return nil, e
@@ -28,6 +38,9 @@ func view(match gameapi.Match, actor int) (any, error) {
 	return project(s, actor), nil
 }
 func streamView(match gameapi.Match, actor int, cursor string) (gameapi.StreamViewResult, error) {
+	if match.Schema == hostSchema {
+		return relayStream(match, actor, cursor)
+	}
 	s, e := readState(match)
 	if e != nil {
 		return gameapi.StreamViewResult{}, e

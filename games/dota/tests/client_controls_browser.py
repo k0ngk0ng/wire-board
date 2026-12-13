@@ -125,12 +125,13 @@ def skill_count(item):
     assert not ev('!!document.querySelector("[data-command^=learn-] .dota-command-count")')
     browser('click', '[data-command=learn-0]')
     wait('window.dota.inspect().match.hero.points===2')
-    assert ev('document.querySelector("[data-command=skills] .dota-command-count")?.textContent') == '2'
+    assert ev('!!document.querySelector("[data-command=learn-0]:enabled")')
+    assert ev('document.querySelector(".dota-hero-icon [data-hero-points=count]")?.textContent') == '2'
     for remaining in [1, 0]:
-        browser('click', '[data-command=skills]')
         browser('wait', '[data-command=learn-0]')
         browser('click', '[data-command=learn-0]')
         wait('window.dota.inspect().match.hero.points===' + str(remaining))
+    browser('wait', '[data-command=skills]')
     assert not ev('!!document.querySelector("[data-command=skills] .dota-command-count")')
     item['learnOperations'] = [op for op in fixture()['operations'] if op['type'] == 'learn']
     assert len(item['learnOperations']) == 3 and all('queue' not in op for op in item['learnOperations'])
@@ -276,6 +277,7 @@ def cooldown_mask(item):
     browser('wait', '[data-command=learn-0]')
     browser('click', '[data-command=learn-0]')
     wait('window.dota.inspect().match.hero.skills[0]===1')
+    browser('click', '[data-command=back]')
     browser('click', '[data-command=cast-0]')
     wait('window.dota.inspect().targeting.intent==="cast"')
     click(ev('window.dota.inspect().visibleObjects.find(value=>value.kind==="hero"&&value.team===1).selectionScreen'))

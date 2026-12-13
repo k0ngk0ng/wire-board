@@ -81,10 +81,11 @@ def run_device(device, record):
     command('pick-invoker', mobile)
     initial = action('arrange')
     assert initial['hero'] == 'invoker'
+    command('skills', mobile)
     for slot in [0, 1, 2, 3, 3, 3, 3]:
-        command('skills', mobile)
         assert not evaluate("""Boolean(document.querySelector('[data-command="learn-4"]'))""")
         command('learn-' + str(slot), mobile)
+    command('back', mobile)
     assert action('state', 0)['skills'] == [1, 1, 1, 4]
 
     def press(letter):

@@ -165,6 +165,7 @@ type Module struct {
 	// private to this authenticated connection; gaps must use SyncSnapshot.
 	StreamView        func(Match, int, string) (StreamViewResult, error) `json:"-"`
 	StreamViewOnState bool                                               `json:"-"`
+	IsHostControl     func(Context, Match, json.RawMessage) bool         `json:"-"`
 	// IsInputRelease is an explicit realtime-only exception to the manual-action
 	// guard while the authenticated human seat is in autoplay. Return true only
 	// for a valid release of that seat's existing transport controls, after
@@ -257,6 +258,9 @@ func (m Module) Validate() error {
 	}
 	if m.OnPausedTimer != nil && !m.Realtime {
 		return fmt.Errorf("paused timer requires realtime registration: %s", m.ID)
+	}
+	if m.IsHostControl != nil && !m.Realtime {
+		return fmt.Errorf("host control requires realtime registration: %s", m.ID)
 	}
 	if m.IsInputRelease != nil && !m.Realtime {
 		return fmt.Errorf("input release requires realtime registration: %s", m.ID)

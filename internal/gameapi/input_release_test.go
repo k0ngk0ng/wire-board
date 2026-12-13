@@ -26,3 +26,16 @@ func TestInputReleaseCapabilityValidation(t *testing.T) {
 		t.Fatal("ordinary module changed", e)
 	}
 }
+
+func TestHostControlCapabilityValidation(t *testing.T) {
+	m := pausedClockModule()
+	m.OnPausedTimer = nil
+	m.IsHostControl = func(Context, Match, json.RawMessage) bool { return true }
+	if err := m.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	m.Realtime = false
+	if m.Validate() == nil {
+		t.Fatal("non-realtime host control")
+	}
+}

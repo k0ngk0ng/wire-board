@@ -4,6 +4,10 @@ const failure = (reason) => ({ ok: false, reason, events: [] });
 const validTime = (value) => Number.isSafeInteger(value) && value >= 0;
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
+export function canTradeAtShop(hero,shop) {
+  return (hero?.team === 0 || hero?.team === 1) && (shop?.team === -1 || shop?.team === hero.team);
+}
+
 export class ItemRules {
   constructor(data, options = {}) {
     if (!data.itemCatalog || !Array.isArray(data.recipes) || !data.economyRules) {
@@ -137,6 +141,7 @@ export class ItemRules {
     if (!item) return failure("unknown-item");
     const shop = this.shops.get(context.shopId);
     if (!shop) return failure("unknown-shop");
+    if (!canTradeAtShop(hero,shop)) return failure("unauthorized");
     if (context.inRange !== true) return failure("not-in-range");
     const offer = shop.offers.find((candidate) => candidate.itemId === id);
     if (!offer) return failure("not-in-stock");
@@ -177,7 +182,9 @@ export class ItemRules {
     if (!entry) return failure("empty-slot");
     const item = this.catalog[entry.id];
     if (!item.pawnable) return failure("not-pawnable");
-    if (!this.shops.has(context.shopId)) return failure("unknown-shop");
+    const shop = this.shops.get(context.shopId);
+    if (!shop) return failure("unknown-shop");
+    if (!canTradeAtShop(hero,shop)) return failure("unauthorized");
     if (context.inRange !== true) return failure("not-in-range");
     const chargeCount = item.perishable && item.initialCharges > 0 ? entry.charges : 1;
     const divisor = item.perishable && item.initialCharges > 0 ? item.initialCharges : 1;

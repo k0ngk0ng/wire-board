@@ -68,9 +68,10 @@ def run_case(value):
     assert selection['hero'] == key and selection['skills'] == [0, 0, 0, 0]
     value['heroPixels'] = call('measureDynamic', selection['source'])
     assert value['heroPixels']['model'] == definition['model']
+    button('skills', mobile)
     for slot in range(4):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
+    button('back', mobile)
     value['icons'] = call('inspectIcons')
     for icon in value['icons']:
         assert icon['channels'] == 0 and icon['pixels'] > 0 and icon['disabled'] == icon['passive'], icon

@@ -1,3 +1,4 @@
+from hosted_room import replay
 import base64
 import hashlib
 import json
@@ -116,6 +117,15 @@ def exit_fullscreen():
 
 
 def watch_inputs():
+    module = (root / 'games/dota/shared/movement.mjs').read_text().replace('export ', '')
+    ev('(()=>{' + module + '''
+      window.readHostOrders=value=>{
+        if(value.type!=="hostFrame")return value.type==="operation"?[value]:[];
+        const bytes=Uint8Array.from(atob(value.operations||""),c=>c.charCodeAt(0));
+        return decodeOperations(bytes).filter(o=>o.actor===0).map(({type,...fields})=>({...fields,command:type}));
+      };
+      return true;
+    })()''')
     ev('''(()=>{
       const f=document.querySelector('iframe[title="DotA 战场"]'),actions=[],keys=[],forwarded=[],problems=[];
       window.addEventListener("error",e=>{
@@ -132,8 +142,7 @@ def watch_inputs():
       });
       window.addEventListener("message",event=>{
         if(event.origin!==location.origin||event.source!==f.contentWindow||event.data?.type!=="operation")return;
-        const {command,sequence,arg}=event.data.value;
-        actions.push({command,sequence,arg:arg??0,editor:!!document.querySelector(".controller-settings")});
+        for(const op of window.readHostOrders(event.data.value))actions.push({...op,editor:!!document.querySelector(".controller-settings")});
       });
       window.roomEvidence={actions,keys,forwarded,problems};
       return true;
@@ -189,13 +198,7 @@ def ready():
 
 
 def authority():
-    return ev('fetch(' + json.dumps('/api/rooms/' + room_id + '/sync') + ''').then(r=>r.json()).then(({data:d})=>{
-      const h=d.state.units.find(u=>u.id===d.actor+1);
-      return {phase:d.state.phase,frame:d.state.frame,actor:d.actor,sequence:d.state.sequences[d.actor],
-        hero:h?.key,team:h?.team,skills:h?.skills,points:h?.points,mana:h?.mana,maxMana:h?.maxMana,cooldowns:h?.cooldowns,
-        inventory:h?.inventory?.map(e=>e&&{id:e.id,charges:e.charges}),
-        wards:d.state.units.filter(u=>u.kind==="summoned"&&u.key==="o004"&&u.team===h?.team&&u.hp>0).length};
-    })''')
+    return replay(ev, room_id, 'controller')
 
 
 def snapshot(name, condition=None):
@@ -406,7 +409,27 @@ def mobile_editor():
 
 def setting_checks():
     initial = open_editor()
+    scroll_center('.controller-diagram')
     report['settings']['default'] = initial
+    diagram = ev('''[...document.querySelectorAll("[data-control-slot]")].map(node=>{
+      const r=node.getBoundingClientRect();
+      return {id:node.dataset.controlSlot,left:Math.round(r.x),top:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height),key:node.querySelector("kbd").textContent};
+    })''')
+    cells = {item['id']: item for item in diagram}
+    assert len(cells) == len(diagram) == 12, cells
+    for i in range(1, 7):
+        current = cells['item' + str(i)]
+        assert current['left'] == cells['item' + str(1 if i % 2 else 2)]['left']
+        assert current['top'] == cells['item' + str(i if i % 2 else i - 1)]['top']
+        if i > 2:
+            assert current['top'] > cells['item' + str(i - 2)]['top']
+    assert cells['item1']['left'] < cells['item2']['left'] < cells['skill1']['left']
+    assert cells['skill5']['top'] == cells['skill6']['top'] < cells['skill1']['top']
+    assert cells['skill5']['left'] == cells['skill2']['left'] and cells['skill6']['left'] == cells['skill3']['left']
+    assert len({cells['skill' + str(i)]['top'] for i in range(1, 5)}) == 1
+    assert all(cells['skill' + str(i)]['left'] < cells['skill' + str(i + 1)]['left'] for i in range(1, 4))
+    report['diagram'] = diagram
+    capture('controller-diagram', dialog)
     expected = {'item' + str(slot): 'Numpad' + key for slot, key in enumerate('784512', 1)}
     expected.update({'skill' + str(slot): '' for slot in range(1, 7)})
     for action, code in expected.items():
@@ -428,7 +451,10 @@ def custom_profile(initial):
     browser('press', 's')
     browser('press', 'Backspace')
     wait('!!document.querySelector(".controller-settings [data-controller-save]")')
-    rebind('item1', 's')
+    click('[data-control-slot="item1"]')
+    wait('!!document.querySelector("[data-control-slot=item1].recording")')
+    browser('press', 's')
+    wait('document.querySelector("[data-control-slot=item1] kbd").textContent==="S"')
     rebind('item1', 'j')
     rebind('item1', 'k', 'alternate')
     click(action_button('skill1'))

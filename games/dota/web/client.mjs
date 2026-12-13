@@ -5,6 +5,7 @@ import { Battlefield } from "./battlefield.mjs";
 import { DotaWorld,fitOriginalFrame } from "./world.mjs";
 import { OriginalTargeting } from "./targeting.mjs";
 import { DotaInput } from "./input.mjs";
+import {shopInSelection}from "./unit-picking.mjs";
 import {bindInventoryGestures}from "./inventory-gestures.mjs";
 import {inventoryActor,inventoryArgument,validInventoryOrder}from "../shared/inventory-orders.mjs";
 import { DotaHUD } from "./hud.mjs";
@@ -22,8 +23,8 @@ import {inventoryOperationTypes,queuedOperationTypes,ownedAbilityTypes}from "../
 import {summonItems}from "../shared/summon-items.mjs";
 import {ownedOperation}from "./owned-targeting.mjs";
 import {canIssueAbilityOrder}from "../shared/ability-orders.mjs";
-import {nativeSkill,skillActions,visibleSkill}from "./command-keys.mjs";
-import {attributeAbility,canLearnAttributes}from "../shared/attribute-bonus.mjs";
+import {canLearnSkill,nativeSkill,skillActions,visibleSkill}from "./command-keys.mjs";
+import {attributeAbility}from "../shared/attribute-bonus.mjs";
 import {ModelSoundEvents}from "./model-sounds.mjs";
 
 const root = document.querySelector(".dota-game");
@@ -110,6 +111,7 @@ async function start() {
     input,
     intent = null,
     menu = "",
+    learningPoints = 0,
     seenEvents = 0,
     observedRound = 0,
     waitingForOpponent = false;
@@ -192,6 +194,10 @@ async function start() {
   const selectRect=(bounds,modifiers={})=>{
     const left=Math.round(bounds.left*256),top=Math.round(bounds.top*256),right=Math.round(bounds.right*256),bottom=Math.round(bounds.bottom*256),ids=[];
     for(const object of world.objects){if(!object.instance.visible||!selectableUnit(object.unit))continue;const [x,y]=world.project(object,0).map(value=>value*256);if(x>=left&&x<=right&&y>=top&&y<=bottom)ids.push(object.battleId);}
+    if(!ids.length&&!modifiers.shiftKey){
+      const shop=shopInSelection(world,bounds);
+      if(shop){select(shop);return;}
+    }
     applySelection(modifiers.shiftKey?[...selectedIds,...ids]:ids);menu="";intent=null;hud.signature=null;if(match)hud.update(match,stream.actor,world.selected,menu,controls);
   };
   const commanded=()=>selectedUnits()[0]??null;
@@ -277,6 +283,7 @@ async function start() {
     },
     openSkills: () => {
       menu = "learn";
+      learningPoints = own()?.points??0;
       intent = null;
       hud.signature = null;
     },
@@ -288,15 +295,8 @@ async function start() {
     },
     learn: (slot) => {
       const hero=own();
-      if(!hero||commanded()!==hero||hero.hp<=0||hero.points<=0)return;
-      if(slot===4){
-        if(!canLearnAttributes(match,hero))return;
-      }else{
-        const ability=combat.abilities[combat.heroes[hero.key].abilities[slot]],rank=hero.skills[slot];
-        if(!ability||rank>=ability.levels.length||hero.level<ability.minHeroLevel+rank*ability.levelSkip)return;
-      }
+      if(commanded()!==hero||!canLearnSkill(match,hero,slot))return;
       send("learn", { arg: slot });
-      menu = "";
       hud.signature = null;
     },
     autocast:(slot)=>{
@@ -387,9 +387,15 @@ async function start() {
       field.sync(state, stream.actor);
       if (world.hero && world.hero !== previous) select(world.hero);
       syncSelection();
+      if(menu==="learn"){
+        const hero=own();
+        if(!hero||commanded()!==hero||hero.hp<=0||hero.points<learningPoints&&![0,1,2,3,4].some(slot=>canLearnSkill(state,hero,slot)))menu="";
+        learningPoints=hero?.points??0;
+      }
       for (const event of authority.events)
         if (event.n > seenEvents) {
           if(event.kind==="selectUnit")selectByEvent(event,authority);
+          if(event.kind==="respawn"&&event.source===own()?.id)focus();
           if (event.kind === "rejected" && event.actor === stream.actor)
             notify(
               {
@@ -407,6 +413,7 @@ async function start() {
             event.kind === "strike" ||
             event.kind === "attackImpact" ||
             event.kind === "level" && event.eyeCandy ||
+            event.kind === "respawn" ||
             event.kind === "bountyGold" ||
             event.kind === "shrapnelPulse" ||
             event.kind === "item"
@@ -418,7 +425,7 @@ async function start() {
             const buyer=authority.units.get(event.source);
             if(buyer)notify((buyer.properName??combat.heroes[buyer.key]?.name??buyer.key)+" "+event.message,4000);
           }
-          if (event.kind === "respawn" && event.source === own()?.id) focus();
+
           if(event.kind==="glimpseReturn"&&event.ownerActor===stream.actor&&event.moved){
             world.cameraTarget=[event.x,event.y];
             world.updateCamera();
@@ -709,7 +716,7 @@ async function start() {
           itemCooldowns:own().itemCooldowns,
           cooldowns: own().cooldowns,
         },
-        events: match.events
+        events: (stream.hosted?stream.state:match).events
           .filter(
             (e) =>
               e.source === own()?.id || ["wave", "victory"].includes(e.kind),

@@ -121,9 +121,10 @@ def run_device(report, device):
     click(tavern['tavern'], mobile)
     button('pick-nightStalker', mobile)
     shared('arrange')
+    button('skills', mobile)
     for slot in range(4):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
+    button('back', mobile)
     assert game('status')['skills'] == [1, 1, 1, 1]
     report['dayVoid'] = cast(0, mobile)
     assert report['dayVoid']['skill'] == 0

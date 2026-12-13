@@ -74,9 +74,10 @@ def run_device(device, record):
     command('pick-skywrathMage', mobile)
     initial = action('arrange')
     assert initial['hero'] == 'skywrathMage'
+    command('skills', mobile)
     for slot in range(4):
-        command('skills', mobile)
         command('learn-' + str(slot), mobile)
+    command('back', mobile)
     assert action('state', 0)['skills'] == [1, 1, 1, 1]
     record['spells'] = []
     for slot, ident in enumerate(hero['abilities']):

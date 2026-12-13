@@ -69,6 +69,7 @@ def observe(record):
     assert initial['hero']==key and initial['skills'][slot]==0
     button('skills',mobile)
     button('learn-'+str(slot),mobile)
+    button('back',mobile)
     assert action('state',slot)['skills'][slot]==1
     record['models']=[]
     stem=f'{device}-{key}-{slot}'

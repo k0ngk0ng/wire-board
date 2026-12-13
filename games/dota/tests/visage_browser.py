@@ -102,9 +102,10 @@ def observe(case):
     device = case['device']
     touch = device != 'pc'
     setup = select_hero('visage', touch)
+    button('skills', touch)
     for slot in range(4):
-        button('skills', touch)
         button('learn-' + str(slot), touch)
+    button('back', touch)
     assert action('state', 0)['skills'] == [1,1,1,1]
     case['chill'] = cast('visage', 0, touch)
     case['chillMask'] = cooldown('ability', 0)
@@ -165,6 +166,7 @@ def observe(case):
     setup = select_hero('phoenix', touch)
     button('skills', touch)
     button('learn-3', touch)
+    button('back', touch)
     cast('phoenix', 3, touch)
     case['egg'] = action('awaitEvent', 'supernovaStart', 3)
     assert selection()['battleId'] == case['egg']['target'] and not selection()['units']

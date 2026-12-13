@@ -45,7 +45,7 @@ export class DotaMinimap{
   return Number.isFinite(best)?this.rayBest:this.edgeRay(ray,x,y);
  }
 
- edgeRay(ray,x,y){const approximate=this.world.groundAt(x,y),height=approximate?.z??this.world.height(...this.world.cameraTarget);if(ray.direction.z>=0)return null;const distance=(height-ray.origin.z)/ray.direction.z;return distance>=0?ray.at(distance,this.rayBest):null;}
+ edgeRay(ray,x,y){const approximate=this.world.groundAt(x,y,true),height=approximate?.z??this.world.height(...this.world.cameraTarget);if(ray.direction.z>=0)return null;const distance=(height-ray.origin.z)/ray.direction.z;return distance>=0?ray.at(distance,this.rayBest):null;}
 
  currentFog(match,team){
   const vision=match.vision,revision=vision.visualRevision;

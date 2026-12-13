@@ -1,5 +1,7 @@
 type View = {
   epoch: string;
+  term?: number;
+  serial?: number;
   frame: number;
   phase: string;
   checksum: string;
@@ -16,7 +18,9 @@ const maximumRevisions = 512;
 export function mergeDotaStreamData(previous: unknown, incoming: unknown): unknown {
   const before = previous as DotaView | undefined;
   const next = incoming as View;
-  if (!before || !next || before.epoch !== next.epoch || next.recover || before.recover) return incoming;
+  if (!before || !next || before.epoch !== next.epoch) return incoming;
+  if ((next.serial ?? 0) < (before.serial ?? 0)) return previous;
+  if (before.term !== next.term || next.recover || before.recover) return incoming;
   if (!Number.isSafeInteger(next.revision) || !Number.isSafeInteger(before.revision)) return incoming;
   if (before.revision > next.revision || before.frame > next.frame) return previous;
   const {history = [], ...last} = before;

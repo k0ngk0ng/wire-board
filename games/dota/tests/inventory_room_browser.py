@@ -1,3 +1,4 @@
+from hosted_room import replay
 import ast
 import base64
 import hashlib
@@ -93,8 +94,7 @@ def monitor():
       },true);
       window.addEventListener("message",e=>{
         if(e.origin!==location.origin||e.source!==f.contentWindow||e.data?.type!=="operation")return;
-        const {sequence,command,arg=0,unit,x,y,target}=e.data.value;
-        events.push({sequence,command,arg,unit,x,y,target});
+        for(const {sequence,command,arg=0,unit,x,y,target} of window.readHostOrders(e.data.value))events.push({sequence,command,arg,unit,x,y,target});
       });
       window.inventoryEvidence={events,mouse,changes};
       return true;
@@ -113,14 +113,7 @@ def record_inputs():
 
 
 def authority():
-    return ev('fetch(' + json.dumps('/api/rooms/' + room_id + '/sync') + ''').then(r=>r.json()).then(({data:d})=>{
-      const h=d.state.units.find(u=>u.id===d.actor+1);
-      return {phase:d.state.phase,frame:d.state.frame,started:d.state.started,actor:d.actor,sequence:d.state.sequences[d.actor],hero:h?.key,team:h?.team,x:h?.x/256,y:h?.y/256,order:h?.order?.type??null,
-        inventory:h?.inventory,deadline:h?.itemCooldowns,windows:h?.skillState?.itemCooldowns,
-        pending:d.state.pending?.filter(order=>order.actor===d.actor).length??0,
-        wards:d.state.units.filter(u=>u.kind==="summoned"&&u.key==="o004"&&u.team===h?.team&&u.hp>0).length,
-        drops:d.state.drops.filter(item=>["I05G","I0GH"].includes(item.itemId)).map(item=>({id:item.id,itemId:item.itemId,charges:item.charges,x:item.x/256,y:item.y/256,acquiredAtMs:item.entry?.acquiredAtMs}))};
-    })''')
+    return replay(ev, room_id, 'inventory')
 
 
 def snapshot(name, slots, sequence=None, ground=False, applied=None):

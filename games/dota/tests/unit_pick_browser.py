@@ -17,6 +17,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 class PickBrowser(HeroBrowser):
     host_options = ()
+    session_prefix = 'upick'
 
     def __init__(self, label):
         super().__init__('unit-picking', 'sven', 'H001', '')
@@ -28,7 +29,7 @@ class PickBrowser(HeroBrowser):
         for name in ['profile', 'tmp', 'config', 'cache', 'home', 's']:
             (self.runtime / name).mkdir(exist_ok=True)
         self.env = dict(os.environ, HOME=str(self.runtime / 'home'), TMPDIR=str(self.runtime / 'tmp'), XDG_CACHE_HOME=str(self.runtime / 'cache'), XDG_CONFIG_HOME=str(self.runtime / 'config'), AGENT_BROWSER_HOME=str(self.runtime / 'home'), AGENT_BROWSER_SOCKET_DIR='s', AGENT_BROWSER_NO_VERSION_CHECK='1', AGENT_BROWSER_SCREENSHOT_DIR=str(self.out))
-        self.session = subprocess.check_output(['agent-browser', 'session', 'id', '--scope', 'worktree', '--prefix', 'upick'], cwd=self.runtime, env=self.env, text=True).strip()
+        self.session = subprocess.check_output(['agent-browser', 'session', 'id', '--scope', 'worktree', '--prefix', self.session_prefix], cwd=self.runtime, env=self.env, text=True).strip()
         with (self.out / 'host.log').open('w') as log:
             self.host = subprocess.Popen(['node', str(ROOT / 'games/dota/tests/unit_pick_host.mjs'), *self.host_options], cwd=self.runtime, env=self.env, text=True, stdout=subprocess.PIPE, stderr=log)
             setup = json.loads(self.host.stdout.readline())
@@ -65,6 +66,7 @@ class PickBrowser(HeroBrowser):
         assert self.probe('arrange')['hero'] == 'sven'
         self.button('skills')
         self.button('learn-0')
+        self.button('back')
         self.check(self.probe('state', 0)['skills'][0] == 1, 'learn-storm')
         layout = self.probe('pickLayout', zoom, close)
         self.row['layout'] = layout

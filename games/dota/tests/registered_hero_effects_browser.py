@@ -79,6 +79,7 @@ def run_case(hero, device, record):
     assert setup['hero'] == hero and setup['skills'][slot] == 0, setup
     button('skills', mobile)
     button('learn-' + str(slot), mobile)
+    button('back', mobile)
     record['learn'] = action('state', slot)
     assert record['learn']['skills'][slot] == 1
     if mobile:
@@ -166,6 +167,7 @@ def check_powerup(device):
     actor = action('arrange')['source']
     button('skills', mobile)
     button('learn-1', mobile)
+    button('back', mobile)
     button('cast-1', mobile)
     action('awaitEvent', 'cast', 1)
     art = combat['powerups']['abilities']

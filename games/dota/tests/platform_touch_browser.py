@@ -1,3 +1,4 @@
+from hosted_room import replay
 import json
 import os
 from pathlib import Path
@@ -153,9 +154,14 @@ def charge_schedule(state, end, release=None):
 
 
 def confirm_shrapnel(wallet, prior):
-    api_wait(wallet + '.then(h=>h.sequence===' + str(prior['sequence'] + 1) + '&&h.cooldown>' + str(prior['frame']) +
-             '&&h.zones.includes(h.cooldown+16)&&!!(window.dotaConfirmedCast=h))')
-    confirmed = ev('window.dotaConfirmedCast')
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        confirmed = wallet()
+        if confirmed['sequence'] == prior['sequence'] + 1 and confirmed['cooldown'] > prior['frame'] and confirmed['cooldown'] + 16 in confirmed['zones']:
+            break
+        time.sleep(.05)
+    else:
+        raise TimeoutError('Shrapnel missing from confirmed commands')
     release = confirmed['cooldown']
     assert confirmed['actor'] == prior['actor'] and confirmed['id'] == prior['id'] and confirmed['hero'] == 'sniper'
     assert release > prior['cooldown'] and confirmed['sequence'] == prior['sequence'] + 1, confirmed
@@ -238,7 +244,9 @@ console.log(JSON.stringify(rows));'''
     learned_at = entries[0]['frame']
     report['learned'] = entries[0]
     room = ev('fetch("/api/state").then(r=>r.json()).then(s=>s.room.id)')
-    wallet = 'fetch(' + json.dumps('/api/rooms/' + room + '/sync') + ').then(r=>r.json()).then(({data:d})=>{const h=d.state.units.find(u=>u.id===d.actor+1),areas=d.state.zones.filter(z=>z.source===h.id).map(({x,y,first})=>({x,y,first}));return {epoch:d.epoch,frame:d.state.frame,actor:d.actor,id:h.id,hero:h.key,learnedAt:h.skillState.shrapnelLearnedAt,charges:h.charges,chargeAt:h.chargeAt??0,sequence:d.state.sequences[d.actor],cooldown:h.cooldowns[0],zones:areas.map(z=>z.first),areas}})'
+    def wallet():
+        return replay(ev, room, 'wallet')
+
     last_cast = None
     for name, width, height in [('tablet', 1024, 768), ('phone-landscape', 844, 390), ('phone-portrait', 390, 844)]:
         browser('set', 'viewport', width, height)
@@ -286,7 +294,7 @@ console.log(JSON.stringify(rows));'''
         ui('[data-command="stop"]')
         game_wait('w.dota.inspect().network.pending===0')
         frame = game('w.dota.inspect().match.frame')
-        prior = ev(wallet)
+        prior = wallet()
         assert prior['charges'] > 0 and prior['hero'] == 'sniper' and prior['learnedAt'] == learned_at, prior
         if last_cast:
             assert prior['epoch'] == last_cast['epoch'] and prior['cooldown'] == last_cast['cooldown']
@@ -334,7 +342,7 @@ console.log(JSON.stringify(rows));'''
         assert snapshot['match']['hero']['skills'][0] == 1
         assert not snapshot['errors'], snapshot['errors']
         assert snapshot['network']['maxPayloadBytes'] <= 20 and snapshot['lateAssetRequests'] == 0
-        assert ev(wallet)['sequence'] == confirmed['sequence']
+        assert wallet()['sequence'] == confirmed['sequence']
         pointers = game('w.dotaTouchLog')
         assert pointers and all(p['trusted'] and p['device'] == 'touch' for p in pointers)
         assert any(p['battlefield'] and p['type'] == 'pointerdown' and p['point'] == [drag_x, y] for p in pointers), pointers

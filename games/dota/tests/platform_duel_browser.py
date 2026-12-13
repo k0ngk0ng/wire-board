@@ -211,12 +211,11 @@ class Player:
 
 
 def authoritative():
-    return a.ev('fetch(' + json.dumps('/api/rooms/' + room_id + '/sync') + ''').then(r=>r.json()).then(({data:d})=>({
-      epoch:d.epoch,frame:d.frame,phase:d.state.phase,sequences:d.state.sequences,pending:d.state.pending.length,wave:d.state.wave,winner:d.state.winner,
-      fallen:d.state.units.filter(u=>u.kind==="structure"&&u.hp===0).map(u=>[u.id,u.team,u.role]),
-      heroes:d.state.units.filter(u=>u.kind==="hero").map(u=>({key:u.key,id:u.id,actor:u.actor,team:u.team,hp:u.hp,mana:u.mana,x:u.x,y:u.y,stun:u.stunUntil,skills:u.skills,order:u.order?.type})),
-      zones:d.state.zones.map(z=>({source:z.source,first:z.first}))
-    }))''')
+    data = a.ev('fetch(' + json.dumps('/api/rooms/' + room_id + '/sync') + ').then(r=>r.json()).then(r=>r.data)')
+    assert data['hosted'] and 'state' not in data and data['actor'] == 0
+    reference.stdin.write(json.dumps(data) + '\n')
+    reference.stdin.flush()
+    return json.loads(reference.stdout.readline())
 
 
 def snapshot(key):
@@ -351,16 +350,19 @@ def run(url):
     a.click(a.hero_point(1))
     a.until('w.duel.units.some(u=>u.stun>u.frame)', 10000)
     b.until('w.duel.units.some(u=>u.stun>u.frame)', 10000)
+    a.until('w.duel.impacts.some(e=>e.kind==="impact"&&e.ability==="A190"&&e.frame<=w.dota.inspect().network.confirmedFrame)')
     report['hit'] = authoritative()
     for client in players:
         client.screenshot('bolt')
     stage('storm-bolt')
     b.until('w.duel.units.some(u=>u.stun>0&&u.frame>=u.stun)')
+    b.until('w.duel.units.some(u=>u.stun>0&&w.dota.inspect().network.confirmedFrame>=u.stun)')
     b.ui('[data-command="cast-0"]')
     b.until('w.dota.inspect().targeting.intent==="groundCast"')
     b.click(b.game('w.dota.inspectTerrain(-680,-810).screen'))
     b.until('w.duel.impacts.some(e=>e.kind==="cast"&&e.source===2&&e.skill===0)')
     a.until('w.dota.inspect().network.messages.some(m=>m.type==="groundCast")')
+    b.until('w.duel.impacts.some(e=>e.kind==="cast"&&e.source===2&&e.skill===0&&e.frame<=w.dota.inspect().network.confirmedFrame)')
     fired = snapshot('counter')
     assert fired['server']['sequences'] == [4, 4] and any(z['source'] == 2 for z in fired['server']['zones']), fired
     for client in players:
@@ -390,6 +392,18 @@ def run(url):
     for key, state in report['states'].items():
         for side in ['a', 'b']:
             assert not state[side]['errors'] and not state[side]['recoveries'] and not state[side]['late'], (key, state[side])
+    current = authoritative()
+    assert current['host'] == 0 and current['term'] == 1
+    a.browser('open', 'about:blank')
+    b.until('w.dota.inspect().network.host===1&&w.dota.inspect().network.term===2', 12500)
+    b.until('w.dota.inspect().network.confirmedFrame>' + str(current['frame'] + 15))
+    a.browser('open', url)
+    a.ready()
+    a.until('w.dota.inspect().network.host===1&&w.dota.inspect().network.term===2')
+    migrated = snapshot('migrated')
+    assert migrated['server']['sequences'] == current['sequences'] and migrated['server']['frame'] > current['frame']
+    assert a.room()['bots'] == [False, False]
+    stage('host-transferred')
     if args.full:
         complete_match()
     else:
@@ -420,6 +434,7 @@ a = Player('a', 1280, 900)
 b = Player('b', 1024, 768)
 players = (a, b)
 host = None
+reference = subprocess.Popen(['node', 'games/dota/tests/browser_host_replay.mjs'], cwd=root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 try:
     executable = runtime / 'duelhost'
     with (out / 'host.log').open('w') as log:
@@ -442,6 +457,8 @@ except Exception:
     stage('failed')
     raise
 finally:
+    reference.stdin.close()
+    reference.wait(timeout=10)
     for player in players:
         try:
             player.browser('close')

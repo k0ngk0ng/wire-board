@@ -68,9 +68,10 @@ def observe(case):
     button('pick-chaosKnight', touch)
     before = action('arrange')
     assert before['hero'] == 'chaosKnight'
+    button('skills', touch)
     for slot in range(4):
-        button('skills', touch)
         button('learn-' + str(slot), touch)
+    button('back', touch)
     assert action('state', 0)['skills'] == [1, 1, 1, 1]
     case['weapon'] = sample(data['abilities']['A03N']['weapon']['model'])
     assert any(row['attachedTo'] == before['source'] and row['attachment'] == 'weapon' for row in case['weapon']['roles'])

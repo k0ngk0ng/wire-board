@@ -149,9 +149,10 @@ class HeroBrowser:
         self.button('pick-' + self.key)
         start = self.probe('arrange')
         assert start['hero'] == self.key and start['skills'] == [0, 0, 0, 0]
+        self.button('skills')
         for slot in range(4):
-            self.button('skills')
             self.button('learn-' + str(slot))
+        self.button('back')
         self.browser('wait', '[data-command="cast-3"]:not([disabled])', '--timeout', 7000)
         assert self.probe('state', 0)['skills'] == [1, 1, 1, 1]
         expected = check(self, start)

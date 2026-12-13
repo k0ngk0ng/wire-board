@@ -254,3 +254,73 @@
     width: calc(100% + 8px);
   }
 }
+.controller-diagram {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  margin: 4px 0 20px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #253d35;
+  color: #f9f6e8;
+}
+.controller-diagram section {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+}
+.controller-diagram h3 {
+  margin: 0 0 8px;
+  color: #e1e9df;
+  font-size: 13px;
+  font-weight: 600;
+}
+.controller-diagram section > div {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 5px;
+}
+.controller-diagram i {
+  border: 1px solid #446054;
+  border-radius: 6px;
+  background: #1e332c;
+}
+.controller-diagram button {
+  display: grid;
+  place-content: center;
+  min-width: 0;
+  min-height: 54px;
+  gap: 3px;
+  border: 1px solid #b7c6af;
+  border-radius: 6px;
+  padding: 5px 2px;
+  background: #fbfaf2;
+  color: #445349;
+  font: 12px system-ui;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.controller-diagram kbd {
+  color: #214838;
+  font: 700 13px system-ui;
+}
+.controller-diagram button:hover,
+.controller-diagram button:focus-visible,
+.controller-diagram button.recording {
+  background: #ffedbb;
+  outline: 2px solid #dcaa56;
+  outline-offset: -2px;
+}
+@media (max-width: 520px) {
+  .controller-diagram {
+    flex-direction: column;
+    padding: 8px;
+    gap: 10px;
+  }
+  .controller-diagram section > div {
+    gap: 3px;
+  }
+  .controller-diagram kbd {
+    font-size: 12px;
+  }
+}

@@ -8,7 +8,7 @@ import sys
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[3]
 BASE = ROOT / '.local/dota'
-OUT = BASE / 'validation/camera-bounds'
+OUT = BASE / 'validation/camera-61'
 OUT.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(ROOT / 'games/dota/build'))
 from archive import Archive

@@ -6,6 +6,7 @@ const center=new THREE.Vector3();
 const projected=new THREE.Vector3();
 const localRay=new THREE.Ray();
 const inverse=new THREE.Matrix4();
+const placed=new THREE.Matrix4();
 const spriteSphere=new THREE.Sphere();
 const depthScale=256;
 const squaredScale=depthScale*depthScale;
@@ -43,23 +44,62 @@ function shapes(model){
  return result;
 }
 
-function bodyDepth(ray,instance,parts){
+function bodyDepth(ray,instance,parts,placement){
  let depth=Infinity;
  for(const part of parts){
   const node=instance.bones[part.id]??instance;
-  const matrix=node.matrixWorld;
+  const matrix=placement?placed.multiplyMatrices(placement.matrixWorld,node.matrixWorld):node.matrixWorld;
   if(part.box){
    if(!localRay.copy(ray).applyMatrix4(inverse.copy(matrix).invert()).intersectBox(part.box,projected))continue;
    projected.applyMatrix4(matrix);
   }else{
    center.copy(part.origin).applyMatrix4(matrix);
    ray.closestPointToPoint(center,projected);
-   const radius=part.radius*instance.scale.x;
+   const radius=part.radius*(placement??instance).scale.x;
    if(Math.round(projected.distanceToSquared(center)*squaredScale)>Math.round(radius*radius*squaredScale))continue;
   }
   depth=Math.min(depth,pickDepth(ray.origin.distanceTo(projected)));
  }
  return depth;
+}
+
+export function placedBodyDepth(ray,placement){
+ const pose=placement.nativePose;
+ if(!pose)return null;
+ const parts=shapes(pose.source.model);
+ return parts.length?bodyDepth(ray,pose,parts,placement):null;
+}
+
+export function shopInSelection(world,bounds){
+ const middleX=(bounds.left+bounds.right)/2,middleY=(bounds.top+bounds.bottom)/2;
+ const direct=world.pick(middleX,middleY);
+ if(direct?.shop)return direct;
+ const projection=new THREE.Matrix4().multiplyMatrices(world.camera.projectionMatrix,world.camera.matrixWorldInverse);
+ const box=new THREE.Box3(),model=new THREE.Matrix4(),region=new THREE.Box3();
+ let selected=null,best=Infinity;
+ for(const item of world.objects){
+  const instance=item.instance;
+  if(!item.shop||!instance.visible)continue;
+  const pose=instance.nativePose,parts=pose&&shapes(pose.source.model);
+  region.makeEmpty();
+  if(parts?.length){
+   for(const part of parts){
+    const node=pose.bones[part.id]??pose;
+    model.multiplyMatrices(instance.matrixWorld,node.matrixWorld);
+    if(part.box)box.copy(part.box);
+    else box.setFromCenterAndSize(part.origin,center.setScalar(part.radius*2));
+    region.union(box.applyMatrix4(model));
+   }
+  }else region.copy(instance.nativeBounds).applyMatrix4(instance.matrixWorld);
+  region.applyMatrix4(projection);
+  if(region.min.z>1||region.max.z< -1)continue;
+  const left=pickDepth((1+region.min.x)*world.frameWidth/2),right=pickDepth((1+region.max.x)*world.frameWidth/2);
+  const top=pickDepth((1-region.max.y)*world.frameHeight/2),bottom=pickDepth((1-region.min.y)*world.frameHeight/2);
+  if(left>pickDepth(bounds.right)||right<pickDepth(bounds.left)||top>pickDepth(bounds.bottom)||bottom<pickDepth(bounds.top))continue;
+  const gap=(left+right-2*pickDepth(middleX))**2+(top+bottom-2*pickDepth(middleY))**2;
+  if(gap<best){selected=item;best=gap;}
+ }
+ return selected;
 }
 
 function meshDepth(caster,instance){

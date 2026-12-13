@@ -156,6 +156,7 @@ def run_case(record):
     assert all(value['maskPixels'] == 0 for value in evaluate('Array.from({length:6},(_,i)=>window.dota.inspectCooldown("item",i))'))
     command('skills')
     command('learn-2')
+    command('back')
     command('cast-2')
     record['warcry'] = call('awaitEvent', 'cast', 2)
     wait('window.dota.inspectCooldown("ability",2).maskPixels>0')

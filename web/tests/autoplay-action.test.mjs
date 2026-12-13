@@ -17,3 +17,10 @@ test("manual control preserves the ordinary action path", () => {
   assert.equal(blocksAutoplayAction(false, undefined, { type: "input" }), false);
   assert.equal(blocksAutoplayAction(undefined, undefined, {}), false);
 });
+
+test("host control forwards confirmations without restoring manual input", () => {
+  const host = { realtime: true, isHostControl: (a) => a.type === "hostFrame" };
+  assert.equal(blocksAutoplayAction(true, host, { type: "hostFrame" }), false);
+  assert.equal(blocksAutoplayAction(true, host, { type: "operation" }), true);
+  assert.equal(blocksAutoplayAction(true, { ...host, realtime: false }, { type: "hostFrame" }), true);
+});

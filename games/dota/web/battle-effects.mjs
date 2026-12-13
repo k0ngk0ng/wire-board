@@ -46,6 +46,7 @@ export class BattleEffects {
     const models = new Set([
       this.data.targetPointConfirm,
       this.data.levelUp?.model,
+      ...Object.values(this.data.rules.heroRespawn.effect?.models??{}),
       this.data.abilities.A2ZO.artillery.model,
     ]);
     if(this.data.combatFeedback?.bounty.effect?.model)models.add(this.data.combatFeedback.bounty.effect.model);
@@ -180,6 +181,13 @@ export class BattleEffects {
 
   event(event, match) {
     const source = match.units.get(event.source);
+    if(event.kind==="respawn"){
+      const effect=this.data.rules.heroRespawn.effect;
+      if(!effect||!source||source.hp<=0||event.reincarnation||this.skillEffects.has(event.n))return;
+      const model=effect.models[effect.races[this.data.heroes[source.key]?.id]];
+      if(!model)return;
+      return this.event({...event,kind:"skillEffect",target:source.id,model,attachment:effect.attachment,sequence:effect.sequence,phase:"respawn"},match);
+    }
     if(event.kind==="level"){
       const effect=this.data.levelUp;
       if(!event.eyeCandy||!effect||!source||!this.visibleHero(source.id)||this.skillEffects.has(event.n))return;

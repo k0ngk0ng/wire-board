@@ -233,3 +233,50 @@ async function levelQuick(kind){
 }
 
 Object.assign(window.registeredEffects,{levelArena,levelImpact,levelTimeline,levelMaximum,levelEnemy,levelFog,levelRestore,levelObservation,levelQuick});
+
+window.registeredEffects.revivePixels=async function(){
+ const game=stream.state,hero=game.hero(0),start=game.frame;
+ if(hero.hp>0)throw Error("Death not reached");
+ const model="abilities\\spells\\human\\revivehuman\\revivehuman.mdx";
+ while(hero.hp===0&&game.frame-start<1200)game.advance();
+ sync();
+ const rows=()=>[...field.visuals.skillEffects.values()].filter(item=>item.phase==="respawn");
+ let sample;
+ for(let i=0;i<60;i++){
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const effects=models(model);
+  if(!effects.length)break;
+  if(Math.round(effects[0].mesh.elapsed)<250)continue;
+  sample=pixels(effects);
+  if(sample.pixels>=4&&sample.maximum>12)break;
+ }
+ const one=rows()[0];
+ const result={hp:hero.hp,frame:game.frame,at:game.events.filter(event=>event.kind==="respawn"&&event.source===hero.id).map(e=>e.frame),
+   count:rows().length,model:one?.path,point:one?.point,target:one?.target,sample};
+ sync();result.again=rows().length;
+ return result;
+};
+
+async function skillMenuState(stage){
+  const match=stream.state,hero=match.hero(0);
+  if(stage==="last"){
+    Object.assign(hero,{level:1,skills:[0,1,1,0],points:2,attributeRank:1});
+    match.updateVitals(hero);
+    sync();
+  }
+  await panelPaint();
+  const button=document.querySelector('[data-command="skills"]');
+  const count=button?.querySelector(".dota-command-count"),overlay=button?.querySelector('[data-hero-points="overlay"]');
+  const rect=overlay?.getBoundingClientRect(),style=count&&getComputedStyle(count);
+  const command=world.sceneData.commands.CmdSelectSkill;
+  return {points:hero.points,skills:[...hero.skills],attributes:hero.attributeRank,quick:document.querySelector('.dota-hero-icon [data-hero-points="count"]')?.textContent??null,
+    rects:[button,overlay,count].map(panelRect),count:count?.textContent??null,button:button?.style.gridArea??null,
+    point:rect?[Math.round(rect.x+rect.width/2),Math.round(rect.y+rect.height/2)]:null,
+    source:button?panelPixels(button.querySelector("canvas"),command.icon):null,
+    overlay:overlay?panelPixels(overlay,match.data.levelUp.quick.numberOverlay):null,
+    style:style&&[style.fontFamily,style.fontSize,style.color,style.backgroundColor,style.textShadow],
+    learning:[...document.querySelectorAll("[data-command^=learn-]")].map(b=>({command:b.dataset.command,available:!b.disabled,count:Boolean(b.querySelector(".dota-command-count,[data-hero-points]"))})),
+    back:Boolean(document.querySelector("[data-command=back]"))};
+}
+
+Object.assign(window.registeredEffects,{skillMenuState});

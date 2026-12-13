@@ -60,6 +60,18 @@ export class HeroPoints {
     this.destroyed=false;
   }
 
+  appendCommandCount(button,count){
+    const overlay=this.overlay.cloneNode(),number=this.number.cloneNode();
+    overlay.getContext("2d").drawImage(this.overlay,0,0);
+    overlay.style.zIndex="4";
+    number.className="dota-command-count";
+    number.style.background="transparent";
+    number.style.zIndex="5";
+    number.textContent=String(count);
+    button.setAttribute("aria-description","可分配技能点 "+count);
+    button.append(overlay,number);
+  }
+
   sync(hero){
     if(this.destroyed)return;
     const count=hero?.hp>0&&hero.points>0?hero.points:0;

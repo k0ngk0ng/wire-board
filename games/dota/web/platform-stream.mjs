@@ -1,3 +1,4 @@
+import {HostedSession}from "./hosted-session.mjs";
 import { OperationStream } from "./synchronization.mjs";
 import {
   encodeOperation,
@@ -65,6 +66,13 @@ export class PlatformStream extends OperationStream {
       },
     };
     this.platform.listen(({ type, value }) => {
+      if(type==="transport"){
+       this.transport=value;
+       if(this.hosted){
+        this.hosted.latency=value.latency;
+        this.hosted.connected=value.connected;
+       }
+      }
       if (type === "checkpoint") this.restoreView(value);
       if (type === "view") this.receiveView(value);
       if (type === "error") {
@@ -75,6 +83,7 @@ export class PlatformStream extends OperationStream {
         }
       }
       if (type === "rejected") {
+        if(this.hosted){this.hosted.resync();return;}
         this.unconfirmed = [];
         this.prediction = null;
         this.recover("rejected-input");
@@ -85,6 +94,16 @@ export class PlatformStream extends OperationStream {
   }
 
   restoreView(data) {
+    if(data.hosted){
+      this.hosted=new HostedSession(this);
+      this.hosted.connected=this.transport?.connected===true;
+      this.hosted.latency=this.transport?.latency;
+      this.hosted.restore(data).catch(error=>{
+       if(!this.state)this.reject(error);
+       else{this.onRejected?.(error.message);this.retrySync=true;}
+      });
+      return;
+    }
     this.installCheckpoint({
       actor: data.actor,
       state: data.state,
@@ -111,6 +130,11 @@ export class PlatformStream extends OperationStream {
         this.retrySync = false;
         this.platform.send("sync");
       }
+      return;
+    }
+    if(this.hosted){
+      try{this.hosted.accept(view);}
+      catch{this.recover("invalid-relay",view.frame);}
       return;
     }
     if (view.epoch !== this.epoch) {
@@ -157,6 +181,18 @@ export class PlatformStream extends OperationStream {
       );
       return false;
     }
+    if(this.hosted)return this.hosted.order(type,fields,platformAction);
     return super.send(type, fields);
+  }
+
+  update(time){
+   if(this.hosted)return this.hosted.tick(time);
+   super.update(time);
+  }
+
+  inspect(){
+   const current=super.inspect();
+   if(this.hosted)Object.assign(current,{host:this.hosted.host,term:this.hosted.term,revision:this.revision,confirmedChecksum:this.hosted.view?.checksum});
+   return current;
   }
 }

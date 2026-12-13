@@ -131,9 +131,10 @@ def run(case):
     button('pick-templarAssassin', mobile)
     shared('arrange')
     game('placeVictim')
+    button('skills', mobile)
     for slot in range(4):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
+    button('back', mobile)
     start = case['start'] = game('status')
     assert start['skills'] == [1, 1, 1, 1] and start['range'] == 200
     buttons = {name: disabled for name, disabled, _ in start['controls']}

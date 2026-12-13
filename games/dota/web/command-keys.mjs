@@ -2,6 +2,7 @@ import {actionsForKey,keyLabel}from "../../../web/src/controllers/input.ts";
 import layout from "../controls.json" with {type:"json"};
 import {abilityAvailable,abilityRank,spellCommands,spellTarget}from "../shared/ability-commands.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
+import {canLearnAttributes}from "../shared/attribute-bonus.mjs";
 import {abilityButtonVisible}from "./ability-buttons.mjs";
 
 const defaults={keyboard:Object.fromEntries(layout.actions.map(({id,keys})=>[id,keys?.[0]??""]))};
@@ -47,6 +48,13 @@ export function skillActions(match,hero,commands=spellCommands(match,hero)){
  }
  extra.sort((a,b)=>a.cell-b.cell||a.command-b.command);
  return slots.concat(extra.slice(0,2).map(entry=>entry.command));
+}
+
+export function canLearnSkill(match,hero,slot){
+ if(!hero||hero.hp<=0||hero.points<=0)return false;
+ if(slot===4)return canLearnAttributes(match,hero);
+ const id=match.data.heroes[hero.key].abilities[slot],ability=match.data.abilities[id],rank=hero.skills[slot];
+ return Boolean(ability&&rank<ability.levels.length&&hero.level>=ability.minHeroLevel+rank*ability.levelSkip);
 }
 
 export function nativeSkill(match,hero,bindings,key,learning){

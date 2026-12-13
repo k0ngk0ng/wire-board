@@ -7,10 +7,11 @@ import {reactionItems}from "./reaction-items.mjs";
 import {runeItems}from "./rune-items.mjs";
 import {summonItems}from "./summon-items.mjs";
 import {supportItems}from "./support-items.mjs";
+import {townPortal}from "./town-portal.mjs";
 import {utilityItems}from "./utility-items.mjs";
 import {veilItems}from "./veil-items.mjs";
 
-const modules={attack:attackItems,disable:disableItems,mirror:mirrorItems,mobility:mobilityItems,protection:protectionItems,reaction:reactionItems,rune:runeItems,summon:summonItems,support:supportItems,utility:utilityItems,veil:veilItems};
+const modules={attack:attackItems,disable:disableItems,mirror:mirrorItems,mobility:mobilityItems,protection:protectionItems,reaction:reactionItems,rune:runeItems,summon:summonItems,support:supportItems,townPortal,utility:utilityItems,veil:veilItems};
 const handlers=new Map();
 for(const family of Object.values(modules)){
  for(const [name,fn]of Object.entries(family)){

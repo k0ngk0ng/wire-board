@@ -20,6 +20,35 @@ def ability_ids(value):
     return [ident for ident in value.split(',') if ident and ident != '_']
 
 
+def shop_teams(combat):
+    groups = []
+    for name, axis in [('EKO', 'X'), ('ELO', 'Y'), ('EXO', 'X'), ('EJO', 'Y')]:
+        script = combat.function(name)
+        matches = re.findall(r'(?m)^(?:else)?if (EEO==\w+(?: or EEO==\w+)*) then\nreturn ([^\n]+)$', script)
+        if len(matches) < 2:
+            raise ValueError('Missing original base shop groups in ' + name)
+        if name in ['EKO', 'ELO'] and [value for _, value in matches] != ['GetRectCenter' + axis + '(O4)', 'GetRectCenter' + axis + '(S3)']:
+            raise ValueError('Inconsistent base shop destinations in ' + name)
+        current = [re.findall(r'EEO==(\w+)', condition) for condition, _ in matches[:2]]
+        if [len(group) for group in current] != [10, 10] or len(set(current[0] + current[1])) != 20 or groups and current != groups:
+            raise ValueError('Inconsistent base shop membership in ' + name)
+        groups = current
+    return {ident: team for team, group in enumerate(groups) for ident in group}
+
+
+def shop_command(combat, proxy, occupied):
+    fields = combat.func[proxy]
+    icon = combat.resource(fields.get('Art', ''))
+    if not icon or not re.fullmatch(r'[0-3],[0-2]', fields.get('Buttonpos', '')) or len(occupied) >= 12:
+        raise ValueError('Invalid shop command ' + proxy)
+    column, row = map(int, fields['Buttonpos'].split(','))
+    slot = column + 4 * row
+    while slot in occupied:
+        slot = (slot + 1) % 12
+    occupied.add(slot)
+    return {'icon': icon, 'button': [slot % 4, slot // 4]}
+
+
 class EconomyData:
     def __init__(self, combat):
         self.combat = combat
@@ -142,6 +171,7 @@ class EconomyData:
         return recipes
 
     def shops(self):
+        teams = shop_teams(self.combat)
         proxy_rows = {}
         for row in self.rows:
             if row['shopProxyId']:
@@ -156,17 +186,25 @@ class EconomyData:
                 continue
             offers = []
             proxy_ids = list(dict.fromkeys(ability_ids(stock) + list(dynamic.get(unit['id'], {}))))
+            if not any(proxy in proxy_rows for proxy in proxy_ids):
+                continue
+            occupied = set()
             for proxy in proxy_ids:
                 row = proxy_rows.get(proxy)
-                if not row:
-                    continue
                 native = self.combat.tables['UnitBalance'][proxy]
+                command = shop_command(self.combat, proxy, occupied)
+                item_id = self.rows[row['canonicalIndex'] - 1]['inventoryId'] if row else None
+                cost = int(native.get('goldcost', 0))
+                if not item_id and (cost or 'Requires:' not in self.combat.strings[proxy].get('Ubertip', '')):
+                    raise ValueError('Unrecognized shop display proxy ' + proxy)
                 stock_rule = {'initial': int(native.get('stockMax', 0)), 'maximum': int(native.get('stockMax', 0)), 'regenerationMs': integer(native.get('stockRegen', 0), 1000), 'clockOrigin': 'VU2', 'nativeTimingRequiresRuntimeCheck': True}
                 stock_rule.update(dynamic.get(unit['id'], {}).get(proxy, {}))
-                offers.append({'proxyId': proxy, 'itemId': self.rows[row['canonicalIndex'] - 1]['inventoryId'], 'registrationIndex': row['index'], 'cost': int(native.get('goldcost', 0)), 'stock': stock_rule, 'sourceFunctions': ['main', 'VU2'] if proxy in dynamic.get(unit['id'], {}) else [], 'nativeFields': native})
+                offers.append({**command, 'proxyId': proxy, 'itemId': item_id, 'registrationIndex': row['index'] if row else None, 'cost': cost, 'stock': stock_rule, 'sourceFunctions': ['main', 'VU2'] if proxy in dynamic.get(unit['id'], {}) else [], 'nativeFields': native})
             real = [offer for offer in offers if offer['itemId']]
             if real:
-                result.append({'id': unit['id'], 'type': unit['type'], 'name': clean(self.combat.strings.get(unit['type'], {}).get('Name', unit['type'])), 'xy': [unit['x'], unit['y']], 'stock': list(dict.fromkeys(offer['itemId'] for offer in real)), 'offers': real, 'proxyOnlyOffers': [offer for offer in offers if not offer['itemId']]})
+                result.append({'id': unit['id'], 'team': teams.get(unit['id'], -1), 'type': unit['type'], 'name': clean(self.combat.strings.get(unit['type'], {}).get('Name', unit['type'])), 'xy': [unit['x'], unit['y']], 'stock': list(dict.fromkeys(offer['itemId'] for offer in real)), 'offers': real, 'proxyOnlyOffers': [offer for offer in offers if not offer['itemId']]})
+        if set(teams).difference(shop['id'] for shop in result):
+            raise ValueError('Missing placed base shop')
         return result
 
     def consumables(self):
@@ -206,9 +244,8 @@ class EconomyData:
                 elif row['code'] == 'AIrc':
                     active.update({'type': 'aegis', 'automatic': True, 'reviveMs': 5000})
                 elif ident == 'I05I':
-                    for name in ['Y1O', 'Y3O', 'XRO']:
-                        self.combat.function(name)
-                    active.update({'type': 'teleport', 'target': 'alliedBuildingOrPoint', 'channelMs': 3000, 'concurrentFirstMs': 5000, 'concurrentStepMs': 500, 'sourceFunctions': ['Y1O', 'Y3O', 'XRO']})
+                    from town_portal import build_town_portal
+                    active.update(build_town_portal(self.combat, item))
                 else:
                     continue
                 if 'manaCostHundredths' not in active:
@@ -275,7 +312,7 @@ class EconomyData:
                 continue
             active['nativeVisualFields'] = self.combat.ability_func.get(active.get('abilityId'), {})
             effects = list(active.get('effects', []))
-            functions = active.get('sourceFunctions', [])
+            functions = [] if active.get('managesVisuals') else active.get('sourceFunctions', [])
             for name in functions:
                 source = self.combat.function(name)
                 for path in re.findall(r'"([^"\n]+\.(?:mdl|mdx))"', source, flags=re.I):

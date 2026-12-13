@@ -26,6 +26,7 @@ const entry = (id, at = 0, charges = data.itemCatalog[id].initialCharges) => ({
 });
 const hero = (gold = 10000) => ({
   id: 77,
+  team: 0,
   gold,
   hp: 50000,
   mana: 50000,

@@ -67,9 +67,10 @@ def run_device(device, record):
     click(point('pick-clinkz'), mobile)
     base = probe('clinkzBrowser', 'arrange')
     assert base['key'] == 'clinkz' and base['model'] == hero['model'] and base['visible'], base
+    click(point('skills'), mobile)
     for slot in range(4):
-        click(point('skills'), mobile)
         click(point('learn-' + str(slot)), mobile)
+    click(point('back'), mobile)
     ids = hero['abilities']
     icons = [abilities[ids[0]]['icon'], abilities[ids[1]]['autocast']['activateIcon'], abilities[ids[2]]['icon'], abilities[ids[3]]['icon']]
     record['icons'] = [probe('clinkzBrowser', 'icon', slot, icon) for slot, icon in enumerate(icons)]

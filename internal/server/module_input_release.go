@@ -15,7 +15,7 @@ func (s *Server) moduleInputReleaseAllowed(r *Room, actor, version int, action j
 		}
 	}()
 	m, ok := s.modules[r.Kind]
-	if !ok || !m.Realtime || m.IsInputRelease == nil || r.Module == nil || r.Status != "playing" || r.Loading != nil || r.Module.Result != nil || actor < 0 || actor >= len(r.Seats) {
+	if !ok || !m.Realtime || (m.IsInputRelease == nil && m.IsHostControl == nil) || r.Module == nil || r.Status != "playing" || r.Loading != nil || r.Module.Result != nil || actor < 0 || actor >= len(r.Seats) {
 		return false
 	}
 	seat := r.Seats[actor]
@@ -23,5 +23,8 @@ func (s *Server) moduleInputReleaseAllowed(r *Room, actor, version int, action j
 		return false
 	}
 	detached := cloneModuleMatch(*r.Module)
-	return m.IsInputRelease(moduleContext(r, actor, version, now), detached, append(json.RawMessage(nil), action...))
+	if m.IsHostControl != nil && m.IsHostControl(moduleContext(r, actor, version, now), detached, append(json.RawMessage(nil), action...)) {
+		return true
+	}
+	return m.IsInputRelease != nil && m.IsInputRelease(moduleContext(r, actor, version, now), cloneModuleMatch(*r.Module), append(json.RawMessage(nil), action...))
 }

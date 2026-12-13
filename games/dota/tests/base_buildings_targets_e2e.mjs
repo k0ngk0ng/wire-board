@@ -66,7 +66,9 @@ try{
    send(match,owner.actor,mode,mode==="usePoint"?{arg:0,x,y}:{arg:0,target:excluded.id});
    const event=match.events.find(value=>value.kind==="item"&&value.itemId==="I05I");
    assert(event?.point);
-   const destination=match.structures.find(row=>row.team===team&&row.x===event.point.x*256&&row.y===event.point.y*256);
+   const destination=match.structures.find(row=>row.team===team&&row.id===event.target);
+   assert.equal(owner.skillState.channel?.target,destination?.id);
+   assert.deepEqual(event.point,{x,y});
    assert(destination);
    if(mode==="usePoint")assert(!["emow","uzig"].includes(match.blueprint(destination).type));
    else assert.equal(destination.key,excluded.key);

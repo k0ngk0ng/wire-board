@@ -121,6 +121,7 @@ class StrengthBrowser(HeroBrowser):
         else:
             self.command('skills', 'o')
             self.command('learn-3', 'r')
+            self.button('back')
             self.browser('wait', '[data-command="cast-3"]:not([disabled])', '--timeout', 7000)
             self.command('cast-3', 'r')
         result = self.record('timeline', 'strengthCast')

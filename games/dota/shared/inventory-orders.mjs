@@ -9,6 +9,7 @@ import {summonItems}from "./summon-items.mjs";
 import {inventoryOperationTypes,ownedAbilityTypes}from "./movement.mjs";
 import {broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {buybackPawn}from "./buyback.mjs";
+import {canTradeAtShop}from "./items.mjs";
 
 const validSlot=value=>Number.isSafeInteger(value)&&value>=0&&value<6;
 const coordinate=value=>Number.isSafeInteger(value)&&value>=-8192&&value<=8191;
@@ -199,7 +200,7 @@ function request(match,op){
  const rules=match.data.inventoryOrders;
  if(op.type==="unitSellItem"){
   const shop=match.shops.find(value=>value.orderId===op.target);
-  if(!shop||unit.kind!=="hero"||!mayLeave(match,unit,entry)||!match.data.itemCatalog[entry.id].pawnable)return null;
+  if(!canTradeAtShop(unit,shop)||unit.kind!=="hero"||!mayLeave(match,unit,entry)||!match.data.itemCatalog[entry.id].pawnable)return null;
   return {unit,slot,target:shop,range:rules.pawnRange};
  }
  if(!mayLeave(match,unit,entry))return null;

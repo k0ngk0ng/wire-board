@@ -41,6 +41,7 @@ try:
         page.probe('arrange')
         page.button('skills')
         page.button('learn-' + str(slot))
+        page.button('back')
         row['base'] = page.evaluate('window.windWalk.sample()')
         assert row['base']['opacity'] == 255
         page.button('cast-' + str(slot))

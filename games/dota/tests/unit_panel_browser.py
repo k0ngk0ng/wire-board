@@ -277,6 +277,7 @@ class PanelBrowser(HeroBrowser):
         self.check(equipped['unit']['min'] == level['unit']['min'] + 9 and self.numbers(equipped, 'attack') == [62,64,9] and '+' in self.text(equipped, 'attack'), 'damage-update')
         self.button('skills')
         self.button('learn-2')
+        self.button('back')
         self.hold_tip('skill')
         if not self.mobile:
             self.command('cast-2', self.combat['abilities']['A2IS']['hotkey'])

@@ -60,9 +60,10 @@ def run_device(device, record):
     button('pick-treantProtector', mobile)
     arranged = probe('arrange')
     assert arranged['hero'] == 'treantProtector'
+    button('skills', mobile)
     for slot in range(4):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
+    button('back', mobile)
     assert probe('state', 0)['skills'] == [1, 1, 1, 1]
     assert evaluate('window.dota.inspect().heroVisibleGeosets') > 0
     own = evaluate('(()=>{const o=window.dota.inspect().visibleObjects.find(row=>row.battleId===1);for(const [x,y] of [o.selectionScreen,o.screen])for(const dy of [0,-8,8,20,-20])if(window.dota.inspectPick(x,y+dy)?.battleId===1)return [Math.round(x),Math.round(y+dy)];return null;})()')

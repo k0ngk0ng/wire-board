@@ -1,3 +1,4 @@
+from hosted_room import replay
 import ast
 import base64
 import hashlib
@@ -53,12 +54,7 @@ def observe():
 
 
 def authority():
-    return ev('fetch(' + json.dumps('/api/rooms/' + room_id + '/sync') + ''').then(r=>r.json()).then(({data:d})=>{
-      const h=d.state.units.find(u=>u.id===d.actor+1);
-      return {phase:d.state.phase,frame:d.state.frame,actor:d.actor,sequence:d.state.sequences[d.actor],hero:h?.key,team:h?.team,skills:h?.skills,
-        pending:d.state.pending.filter(q=>q.actor===d.actor).length,gold:h?.gold,mana:h?.mana,maxMana:h?.maxMana,cooldowns:h?.cooldowns,
-        windows:h?.skillState?.cooldowns,inventory:h?.inventory?.map(item=>item&&{id:item.id,charges:item.charges})};
-    })''')
+    return replay(ev, room_id, 'tips')
 
 
 def snapshot(name, ready):

@@ -35,7 +35,7 @@ import (
 // Modules registers independent games. Add the game's server.Module() here;
 // its frontend is discovered from games/<id>/web/module.tsx automatically.
 func Modules() []gameapi.Module {
-	modules := []gameapi.Module{dota.Module(), basketball.Module(), monopoly.Module(), starfort.Module(), doudizhu.Module(), guandan.Module(), shengji.Module(), snooker.Module(), pairs.Module(), gomoku.Module(), junqi.Module(), chess.Module(), xiangqi.Module(), weiqi.Module(), racing.Module(), tetris.Module(), battlecity.Module(), bubbleparty.Module(), fortressblue.Module(), conquest.Module(), tabletennis.Module(), yuyuhakusho.Module(), pvz.Module()}
+	modules := []gameapi.Module{dota.HostedModule(), basketball.Module(), monopoly.Module(), starfort.Module(), doudizhu.Module(), guandan.Module(), shengji.Module(), snooker.Module(), pairs.Module(), gomoku.Module(), junqi.Module(), chess.Module(), xiangqi.Module(), weiqi.Module(), racing.Module(), tetris.Module(), battlecity.Module(), bubbleparty.Module(), fortressblue.Module(), conquest.Module(), tabletennis.Module(), yuyuhakusho.Module(), pvz.Module()}
 	modules = append(modules, pokepath.Module())
 	modules = append(modules, hotlinemiami.Module())
 	modules = append(modules, cs16.Module())

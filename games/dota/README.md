@@ -2,9 +2,13 @@
 
 当前试玩已注册经典 DotA 6.83d 的 112 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。特殊技能联动与完整装备效果仍在验证，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
+平台新局从 `6.83d-match-61` 起由房主浏览器执行战斗和电脑决策。其他玩家用开局种子和已确认的操作重演。平台保留加载门槛、席位权限、中继、重连和结算，旧协议房间保留原有计算路径。主机停止确认超过 2.5 秒后，已同步且在线的真人可接替。只有一位真人时，断开后等本人恢复。房间管理权限和英雄控制权保持不变。详见[主机与中继验收](tests/browser_host_scenarios.md)。
+
+点选或框选商店查看原图物品和配方。己方基地与中立商店可交易。回城卷轴消耗一张和 75 魔法，和飞鞋共享 65 秒冷却。末张消耗后，空格会保留冷却提示，放入物品即可覆盖。泉水复活播放原版动画。控制器设置可直接点按物品格与技能格改键。剩余点数可用时，加点后能继续选择技能。
+
 局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。本次局域网试玩版本 `6.83d-match-59` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-59/`。
 
-开发版 `6.83d-match-60` 更新了火枪手的榴霰弹、补弹节拍和地面视野。选点后立刻获得视野，经过 0.8 秒开始造成范围伤害。在线对局结算时，与胜负结果同时到达的操作依旧按顺序重放。可用[双浏览器实战](tests/platform_duel_scenarios.md)检查断线重连、施法和结算。
+`6.83d-match-60` 更新了火枪手的榴霰弹、补弹节拍和地面视野。选点后立刻获得视野，经过 0.8 秒开始造成范围伤害。在线对局结算时，与胜负结果同时到达的操作依旧按顺序重放。可用[双浏览器实战](tests/platform_duel_scenarios.md)检查断线重连、施法和结算。
 
 ## 试玩
 
@@ -73,6 +77,8 @@
 
 独立试玩在选边前只读取入口、脚本、样式和加载图。59 版独立试玩冷启动的 95 个包共 153,010,573 字节。59 版局域网平台首次加载 89 个包，共 153,126,909 字节，同一浏览器重载时没有再次下载游戏包。脚本、样式、入口、加载图和清单单独计量。
 
+61 版平台有 4,613 个逻辑资源。72 个游戏包共 125,581,749 字节，沿用上版 69 个包。
+
 60 版平台清单包含 4,589 个逻辑资源。沿用既有非音频包时，首次进入共读取 70 个包、125,529,221 字节。相对同版未做声音压缩的构建减少 27,597,895 字节。平台生产构建通过 GitHub 缓存恢复这些包、压缩清单和加载图。封面另行登记。前端运行时代码由当前源码构建，服务器只使用裁定所需的规则和通行数据。缓存不完整或与服务器规则不匹配时构建失败。
 
 平台保留全部 1,440 条原始声音路径，共 1,436 段不同的声音。打包时用本机 `flac` 无损压缩 WAV，逐段验证采样，保留体积更小的格式，已有 MP3 不转码。验收见[平台无损声音](tests/pack_audio_scenarios.md)。原图、原声音和完整依赖图留在本地，平台运行清单只携带加载所需字段。
@@ -107,6 +113,12 @@ node games/dota/build/serve.mjs --host 127.0.0.1 --port 0
 
 ```sh
 node games/dota/build/lint.mjs
+go test ./games/dota/server -count=1 -run '^TestBrowserHost'
+node games/dota/tests/browser_host_match_e2e.mjs
+node games/dota/tests/browser_host_victory_e2e.mjs
+python3 -B games/dota/tests/respawn_source_e2e.py
+node games/dota/tests/town_portal_match_e2e.mjs
+node games/dota/tests/shop_access_match_e2e.mjs
 python3 -B games/dota/tests/inventory_orders_source_e2e.py
 node games/dota/tests/inventory_orders_match_e2e.mjs
 node games/dota/tests/inventory_wire_e2e.mjs

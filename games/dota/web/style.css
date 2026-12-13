@@ -407,7 +407,7 @@ body {
 .dota-commands button {
   position: relative;
 }
-.dota-commands button:disabled:not([data-passive="true"]) {
+.dota-commands button:disabled:not([data-passive="true"],[data-command^="buy-"],[data-command^="recipe-"]) {
   filter: grayscale(0.8) brightness(0.65);
 }
 .dota-command-count {

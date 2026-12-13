@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { gameModule } from "../game-api/registry";
 import { Modal, api } from "../ui/board-host";
 import {
   actionsForKey,
@@ -77,6 +78,7 @@ export function ControllerSettings({
   const model = data?.models.find((m) => m.id === modelID),
     draft = drafts[modelID];
   const layout = model?.layout ?? model?.id;
+  const diagram = model?.gameId ? gameModule(model.gameId)?.controllerLayout : undefined;
   const classic = layout === "classic-2" || layout === "md-6";
   const VisualController = layout === "md-6" ? MDController : FCController;
   useEffect(() => {
@@ -266,6 +268,39 @@ export function ControllerSettings({
                   ? `请按下「${model.buttons.find((b) => b.id === waiting)?.label}」的新按键，Esc 取消。`
                   : "点击要修改的操作，再按下键盘按键。"}
               </p>
+              {diagram && (
+                <div className="controller-diagram">
+                  {diagram.map((group) => (
+                    <section key={group.name} style={{ flex: group.columns }}>
+                      <h3>{group.name}</h3>
+                      <div style={{ gridTemplateColumns: `repeat(${group.columns}, minmax(0, 1fr))` }}>
+                        {group.slots.map((slot, index) => {
+                          const button = model.buttons.find((b) => b.id === slot);
+                          if (!button) return <i key={index} aria-hidden="true" />;
+                          const binding = [draft.keyboard[slot], ...(draft.keyboardAlt?.[slot] ?? [])]
+                            .filter(Boolean)
+                            .map(keyLabel)
+                            .join(" / ") || model.keyboardFallbacks?.[slot] || "未绑定";
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              data-control-slot={slot}
+                              aria-label={`在示意图中修改 ${button.label}，当前${binding}`}
+                              className={waiting === slot ? "recording" : ""}
+                              disabled={busy}
+                              onClick={() => begin(slot)}
+                            >
+                              <span>{button.label.split("（")[0]}</span>
+                              <kbd>{waiting === slot ? "请按键" : binding}</kbd>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              )}
               {classic && (
                 <VisualController
                   profile={draft}

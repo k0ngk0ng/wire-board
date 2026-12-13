@@ -74,7 +74,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-60";
+export const ruleVersion = "6.83d-match-61";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -1004,7 +1004,7 @@ export class DotaMatch {
     }
     amount=itemDamage(this,source,target,amount,type,options);
     if(!Number.isSafeInteger(amount)||amount<0)throw Error("Incoming damage must use nonnegative integer hundredths");
-    if(source.team>=0&&source.team!==target.team&&target.kind==="hero"){target.lastPlayerDamageAtMs=(this.frame-this.started)*50;if(target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;delete target.teleport;}
+    if(source.team>=0&&source.team!==target.team&&target.kind==="hero"){target.lastPlayerDamageAtMs=(this.frame-this.started)*50;if(target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;}
     const lifeContext=Object.freeze({
       ...(source.kind==="hero"?heroKit(source.key)?.lifeDamageContext?.(this,source,target,raw,amount,type,options):null),
       hpBefore:target.hp,maxHp:target.maxHp,frame:this.frame,
@@ -1486,9 +1486,10 @@ export class DotaMatch {
             idleAggro: true,
           });
           if(!hero.aegisPosition)this.unitBodies.placeAtFountain(hero);
+          const reincarnation=Boolean(hero.aegisPosition);
           delete hero.aegisPosition;
           delete hero.skillState.buybackBlockedForDeath;
-          this.emit("respawn", { source: hero.id });
+          this.emit("respawn", { source: hero.id,...(reincarnation?{reincarnation:true}:{}) });
         }
       }
       this.neutralEvents(this.neutrals.advance(elapsed*50,[...this.units.values()]));

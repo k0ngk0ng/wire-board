@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True
 from registered_hero_browser import DEVICES, HeroBrowser
 
 ROOT = Path(__file__).resolve().parents[3]
-OUT = ROOT / '.local/dota/validation/camera-bounds'
+OUT = ROOT / '.local/dota/validation/camera-61'
 OUT.mkdir(parents=True, exist_ok=True)
 SCREENS = {'pc': DEVICES['pc'], 'wide': (1600, 900), 'cinema': (1680, 720), 'superwide': (2560, 720), **{key: value for key, value in DEVICES.items() if key != 'pc'}}
 
@@ -25,7 +25,7 @@ class CameraBrowser(HeroBrowser):
     def __init__(self, label):
         info = read_json(OUT / 'source.json')
         assert info['passed']
-        super().__init__('camera-bounds', 'sven', 'H001', info['mapSha256'])
+        super().__init__('camera-61', 'sven', 'H001', info['mapSha256'])
         self.out = OUT / label
         self.out.mkdir(exist_ok=True)
         self.runtime = Path(tempfile.mkdtemp(dir=OUT, prefix='session-'))
@@ -82,9 +82,14 @@ class CameraBrowser(HeroBrowser):
             x, y = view['center']
             u, v = sample['spot']
             errors = []
-            if not bounds[0] <= x <= bounds[2] or not bounds[1] <= y <= bounds[3]:
+            wanted = [min(bounds[i+2], max(bounds[i], value)) for i, value in enumerate(sample['point'])]
+            if [round(x*256), round(y*256)] != [round(v*256) for v in wanted]:
                 errors.append('native-bounds')
-            if sample['uncovered'] or max(sample['edges']) > 0 and (sample['critical'] or sample['id'] in ['northwest', 'northeast', 'southwest', 'southeast']):
+            if round(view['axis'] * 256) != self.row['layout']['logical'][0] * 128:
+                errors.append('off-axis')
+            if not sample['clipped'] or not sample['area']:
+                errors.append('minimap')
+            if sample['uncovered'] or max(sample['edges']) > 0 or sample.get('display', sample)['empty']:
                 errors.append('exposed-edge')
             if sample['critical'] and not (8 <= u <= self.row['layout']['logical'][0] - 8 and 55 <= v <= 895):
                 errors.append('unreachable')
@@ -96,7 +101,7 @@ class CameraBrowser(HeroBrowser):
                 errors.append('projection')
             if view['groundError'] > 0.1:
                 errors.append('ray')
-            if distance <= 1650 and abs(view['angle'] - 56) > 0.001:
+            if round(view['angle']*1000) != 56000:
                 errors.append('default-pitch')
             if sample['id'] == 'middle' and ([x, y] != [0, 0] or abs(view['angle'] - 56) > 0.001):
                 errors.append('interior')
@@ -106,11 +111,97 @@ class CameraBrowser(HeroBrowser):
             batch['failures'] = len(failures)
             self.report['failedViews'] += len(failures)
             self.report['issues'].append({'device': self.row['device'], 'distance': distance, 'errors': failures[:12]})
+        batch['displayRechecks'] = [item['display'] for item in samples if 'display' in item]
+        batch['exterior'] = sum(item['external'] for item in samples)
         batch['openPixels'] = sum(item['empty'] for item in samples)
         archive = self.out / (self.row['device'] + '-' + str(distance) + ('-edge' if extra else '') + '.json')
         archive.write_text(json.dumps(samples, separators=(',', ':')) + '\n')
         batch['file'] = archive.name
         self.row['batches'].append(batch)
+
+    def minimap(self):
+        rect = self.evaluate('(()=>{const r=document.querySelector(".dota-minimap").getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()')
+        first = [round(rect[i]+rect[i+2]*0.22) for i in [0, 1]]
+        second = [round(rect[i]+rect[i+2]*0.71) for i in [0, 1]]
+        beyond = [round(rect[0]+rect[2]*1.2), first[1]]
+        results = self.row['minimap'] = []
+
+        def target():
+            return [round(v) for v in self.camera('info')['center']]
+
+        def check(label, ok, *state):
+            result = {'case': label, 'passed': bool(ok), 'state': state}
+            results.append(result)
+            if not ok:
+                self.report['issues'].append({'device': self.row['device'], **result})
+
+        if self.mobile:
+            for phase in ['touchEnd', 'touchCancel']:
+                start, finish = [dict(x=x, y=y, id=1) for x, y in [first, second]]
+                gesture = [{'type': 'touchStart', 'points': [start]}, {'type': 'touchMove', 'points': [finish]}, {'type': phase, 'points': []}]
+                subprocess.run(['node', str(ROOT / 'games/dota/tests/touch_input.mjs'), self.endpoint, self.origin+'/', 'gesture', json.dumps(gesture)], cwd=self.runtime, env=self.env, check=True, timeout=25)
+                moved = target()
+                self.browser('mouse', 'move', *first)
+                check(phase, moved[0] > 0 > moved[1] and moved == target(), moved)
+                self.tap(first)
+                moved = target()
+                check(phase+'-retap', moved[0] < 0 < moved[1], moved)
+            return
+
+        def move(point):
+            self.browser('mouse', 'move', *point)
+
+        self.evaluate('window.cameraPointer=0;document.addEventListener("pointerdown",e=>window.cameraPointer=e.pointerId,true);0')
+        self.tap(first)
+        initial = target()
+        move(second)
+        check('tap-and-hover', initial == target() and initial[0] < 0 < initial[1], initial)
+        for label, event in [
+            ('retained', ''),
+            ('exit', ''),
+            ('blur', 'window.dispatchEvent(new Event("blur"))'),
+            ('cancel', 'el.dispatchEvent(new PointerEvent("pointercancel",{pointerId:id,pointerType:"mouse",bubbles:true}))'),
+            ('no-button', 'el.dispatchEvent(new PointerEvent("pointermove",{pointerId:id,pointerType:"mouse",buttons:0,bubbles:true,clientX:x,clientY:y}))'),
+            ('other-pointer-lost', 'el.dispatchEvent(new PointerEvent("lostpointercapture",{pointerId:id+10,pointerType:"touch",bubbles:true}))'),
+            ('escape', ''),
+        ]:
+            if label == 'escape' and self.evaluate('!!document.fullscreenElement'):
+                continue
+            move(first)
+            self.browser('mouse', 'down', 'left')
+            before = target()
+            if label == 'exit':
+                move(beyond)
+            if label == 'escape':
+                self.browser('press', 'Escape')
+            if event:
+                self.evaluate('(()=>{const el=document.querySelector(".dota-minimap"),id=window.cameraPointer,[x,y]='+json.dumps(second)+';'+event+';return true})()')
+            move(second)
+            after = target()
+            held = self.evaluate('document.querySelector(".dota-minimap").hasPointerCapture(window.cameraPointer)')
+            self.browser('mouse', 'up', 'left')
+            move(first)
+            active = label in ['retained', 'other-pointer-lost']
+            check(label, held == active and (after[0] > 0 > after[1] if active else after == before) and after == target(), before, after, held)
+        self.button('pointer-lock')
+        self.wait('document.pointerLockElement!==null')
+        move(first)
+        self.browser('mouse', 'down', 'left')
+        before = target()
+        move(second)
+        after = target()
+        self.browser('mouse', 'up', 'left')
+        move(first)
+        check('locked-drag-release', before[0] < 0 < before[1] and after[0] > 0 > after[1] and target() == after, before, after, target())
+        self.browser('press', 'Escape')
+        self.wait('document.pointerLockElement===null')
+        self.shot('minimap-release')
+        outside = self.camera('outsideClick')
+        move(outside['client'])
+        self.browser('mouse', 'down', 'right')
+        self.browser('mouse', 'up', 'right')
+        check('outside-clear', outside['rgba'] == [0, 0, 0, 255], outside['rgba'])
+        check('outside-no-command', outside['raw'][0] < -8192 and outside['outside'] and len(self.probe('trace')['operations']) == 1, outside)
 
     def run_view(self, device, extended):
         width, height = SCREENS[device]
@@ -178,6 +269,8 @@ class CameraBrowser(HeroBrowser):
         self.tap(minimap)
         self.wait('window.dota.inspect().camera.target[0]<-5000&&window.dota.inspect().camera.target[1]<-5000')
         self.shot('minimap')
+        if device in ['pc', 'wide'] or self.mobile:
+            self.minimap()
         trace = self.probe('trace')
         self.row['trace'] = trace
         assert [entry['type'] for entry in trace['operations']] == ['pick'], trace

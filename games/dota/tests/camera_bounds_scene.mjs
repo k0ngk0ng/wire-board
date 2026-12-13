@@ -1,3 +1,5 @@
+import {cameraExterior}from "./camera_edge_pixels.mjs";
+
 function placeCamera(x,y,distance){
  world.distance=distance;
  world.cameraTarget=[x,y];
@@ -25,26 +27,26 @@ function borderPixels(renderer,target,buffer){
  renderer.render(world.terrain.group,world.camera);
  renderer.readRenderTargetPixels(target,0,0,target.width,target.height,buffer);
  const {width,height}=target;
+ const outer=cameraExterior(world,buffer,width,height);
  const edges=[0,0,0,0];
- let empty=0,uncovered=0;
+ let empty=0,uncovered=0,external=0;
  const {columns,rows,environment}=world.terrain;
  const [left,bottom]=environment.centerOffset;
  let closest=null;
  for(let i=3;i<buffer.length;i+=4)if(buffer[i]===0){
+  if(outer[i>>2]){external++;continue;}
   empty++;
   const x=(i>>2)%width,y=Math.floor(i/(4*width));
   if(x===0)edges[0]++;
   if(y===0)edges[1]++;
   if(x===width-1)edges[2]++;
   if(y===height-1)edges[3]++;
-  if(x===0||x===width-1||y===0||y===height-1){
-   const p=world.groundAt((x+0.5)*world.frameWidth/width,1200-(y+0.5)*1200/height);
-   const margin=Math.min(p.x-left,left+columns*128-p.x,p.y-bottom,bottom+rows*128-p.y);
-   if(!closest||margin<closest.margin)closest={x:p.x,y:p.y,z:p.z,margin};
-   if(margin<=0)uncovered++;
-  }
+  const p=world.groundAt((x+0.5)*world.frameWidth/width,1200-(y+0.5)*1200/height,true);
+  const margin=Math.min(p.x-left,left+columns*128-p.x,p.y-bottom,bottom+rows*128-p.y);
+  if(!closest||margin<closest.margin)closest={x:p.x,y:p.y,z:p.z,margin};
+  if(margin<=0)uncovered++;
  }
- return {empty,edges,closest,uncovered};
+ return {empty,edges,closest,uncovered,external};
 }
 
 function cameraViews(){
@@ -68,6 +70,9 @@ function cameraSweep(distance,extra){
  if(extra)for(let point=-7808;point<=7808;point+=256){
   for(const [edge,x,y]of [["W",-9000,point],["E",9000,point],["S",point,-9000],["N",point,9000]])views.push([edge+point,x,y]);
  }
+ for(const delta of [-1,0,1]){
+  for(const [edge,x,y]of [["left",-7040+delta,0],["right",7040+delta,0],["bottom",0,-7680+delta],["top",0,7168+delta]])views.push([edge+delta,x,y]);
+ }
  const before=stream.state.checksum();
  try{
   for(const [id,x,y,critical]of views){
@@ -78,9 +83,19 @@ function cameraSweep(distance,extra){
    const logical=world.framePoint(Math.round(screen.x),Math.round(screen.y));
    const hit=critical&&world.containsFramePoint(logical)?world.pick(logical.x,logical.y):null;
    const uncovered=borderPixels(renderer,target,rgba);
+   if(extra&&uncovered.empty){
+    const nativeSize=new THREE.WebGLRenderTarget(world.canvas.width,world.canvas.height);
+    try{
+     const pixels=new Uint8Array(nativeSize.width*nativeSize.height*4);
+     uncovered.display={width:nativeSize.width,height:nativeSize.height,...borderPixels(renderer,nativeSize,pixels)};
+    }finally{nativeSize.dispose();}
+   }
+   const mini=world.battle.minimapView,polygon=mini.footprint(mini.bounds(stream.state)).clippedMapFixed;
+   const clipped=polygon.length>=3&&polygon.every(point=>point.every(n=>n>=0&&n<=65536));
+   const area=Math.abs(polygon.reduce((sum,[a,b],i)=>sum+a*polygon[(i+1)%polygon.length][1]-b*polygon[(i+1)%polygon.length][0],0));
    world.updateCamera();
    const shift=Math.hypot(world.cameraTarget[0]-camera.center[0],world.cameraTarget[1]-camera.center[1]);
-   records.push({id,point:[x,y],camera,critical:Boolean(critical),spot,pick:hit?.sourceId??null,shift,...uncovered});
+   records.push({id,clipped,area,point:[x,y],camera,critical:Boolean(critical),spot,pick:hit?.sourceId??null,shift,...uncovered});
   }
  }finally{
   renderer.setRenderTarget(prior);
@@ -122,4 +137,16 @@ async function cameraFrame(id,distance){
  return {id,camera:cameraInfo(),point,pick:window.dota.inspectPick(...point),layout:window.dota.inspectLayout()};
 }
 
-window.cameraBoundsProbe={info:cameraInfo,frame:cameraFrame,sweep:cameraSweep,zoomAndPan};
+async function outsideClick(){
+ placeCamera(-7040,0,3000);
+ const rgba=new Uint8Array(4),gl=world.renderer.getContext();
+ for(let i=0;i<2;i++)await new Promise(resolve=>requestAnimationFrame(()=>{
+  gl.readPixels(Math.floor(world.canvas.width/16),Math.floor(world.canvas.height*7/12),1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+  resolve();
+ }));
+ const point=world.clientPoint(world.frameWidth/16,500);
+ const raw=world.groundAt(world.frameWidth/16,500,true);
+ return {rgba:[...rgba],client:[Math.round(point.x),Math.round(point.y)],raw:[raw.x,raw.y],outside:!world.groundAt(world.frameWidth/16,500)};
+}
+
+window.cameraBoundsProbe={outsideClick,info:cameraInfo,frame:cameraFrame,sweep:cameraSweep,zoomAndPan};

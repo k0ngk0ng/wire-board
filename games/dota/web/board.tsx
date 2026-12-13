@@ -53,8 +53,10 @@ export function Board(props:BoardProps<DotaView>){
   if(!destination)return;
   const {data,room}=latest.current;
   const automated=room.seats.map(s=>Boolean(s.bot||s.autoPlay));
+  const connected=active.current&&(latest.current.inputWindow??0)>0&&!room.loading&&room.status==="playing";
+  destination.postMessage({dota:channel.current,type:"transport",value:{connected,latency:room.seats[room.you]?.network?.rttMs}},location.origin);
   for(const view of dotaViewsSince(data,forwarded.current)){
-   destination.postMessage({dota:channel.current,type:"view",value:{...view,automated}},location.origin);
+   destination.postMessage({dota:channel.current,type:"view",value:{...view,automated:view.automated??automated}},location.origin);
    forwarded.current=view.revision;
   }
  };
@@ -81,7 +83,7 @@ export function Board(props:BoardProps<DotaView>){
     catch(error){send("rejected",error instanceof Error?error.message:String(error));}
    }
    if(type==="progress")latest.current.onLoadProgress?.(Math.round(value.loaded*100/Math.max(1,value.total)),"DotA 原版资源",{loaded:value.loaded,total:value.total});
-   if(type==="ready"){active.current=true;send("enabled",canAct());latest.current.onReady?.();}
+   if(type==="ready"){active.current=true;forwardViews();send("enabled",canAct());latest.current.onReady?.();}
    if(type==="error"){setFailure(String(value));latest.current.onLoadError?.(String(value));}
    if(typeof type==="string"&&type.startsWith("sound")){const result=await soundBridge.handle(type,value);if(type==="sound-register"&&result&&typeof result==="object")send("sound-prepared",result);}
   };
@@ -111,7 +113,7 @@ export function Board(props:BoardProps<DotaView>){
  useEffect(()=>{
   forwardViews();
   iframe.current?.contentWindow?.postMessage({dota:channel.current,type:"enabled",value:canAct()},location.origin);
- },[props.data,props.room.seats,props.busy,props.room.you,props.room.spectating,props.inputWindow]);
+ },[props.data,props.room.seats,props.busy,props.room.you,props.room.spectating,props.room.loading,props.room.status,props.inputWindow]);
  return <div className="dota-platform">
   {failure?<div role="alert">{failure}</div>:document?<iframe ref={iframe} data-game-focus key={document} srcDoc={document} title="DotA 战场" allow="fullscreen; autoplay" />:null}
   <div className="dota-platform-hud" aria-hidden="true">

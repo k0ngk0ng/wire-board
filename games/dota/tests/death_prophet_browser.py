@@ -68,7 +68,6 @@ def button(name, mobile):
 
 def learn(slot, ranks, mobile):
     for _ in range(ranks):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
 
 
@@ -80,8 +79,10 @@ def prepare(device, full=True):
     state = action('arrange')
     assert state['hero']['key'] == 'deathProphet' and state['hero']['skills'] == [0, 0, 0, 0]
     skills = [4, 4, 4, 3] if full else [0, 0, 0, 1]
+    button('skills', mobile)
     for slot, count in enumerate(skills):
         learn(slot, count, mobile)
+    button('back', mobile)
     assert action('inspect')['hero']['skills'] == skills
     assert ev('(()=>{const button=document.querySelector("[data-command=cast-2]");return !button||button.disabled})()')
     return mobile

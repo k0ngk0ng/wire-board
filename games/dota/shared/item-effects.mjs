@@ -1,4 +1,6 @@
 import {canCollectItem,collectItem,noteItemUse,combinedItem,mayLeave}from "./inventory-orders.mjs";
+import {townPortalTarget}from "./town-portal.mjs";
+import {canTradeAtShop}from "./items.mjs";
 import {buybackPawn}from "./buyback.mjs";
 import {itemFamily}from "./item-events.mjs";
 import {summonItems}from "./summon-items.mjs";
@@ -27,13 +29,12 @@ export function itemTarget(match,hero,active,order){
  if(active.target==="pointOrAlly")valid=Boolean(point||(ally&&target!==hero&&target.inventory?.some(e=>!e)));
  if(active.target==="treeOrAlly")valid=Boolean(point&&active.family||ally&&target!==hero&&target.inventory?.some(e=>!e));
  if(active.target==="alliedBuildingOrPoint"){
-  const allowed=u=>u?.kind==="structure"&&u.team===hero.team&&u.hp>0;
-  if(point){
-   const reference=worldPoint(point.x,point.y);
-   aim=match.structures.filter(unit=>allowed(unit)&&!["emow","uzig"].includes(match.blueprint(unit).type)).sort((a,b)=>distance(a,reference)-distance(b,reference)||a.id-b.id)[0];
+  aim=townPortalTarget(match,hero,active,order);
+  valid=Boolean(aim);
+  if(valid){
+   if(!point)point={x:Math.round(aim.x/fixed),y:Math.round(aim.y/fixed)};
+   return {valid:itemFamily(active).canUse(match,hero,aim,active,order),target:aim,point,aim,range:active.castRange};
   }
-  valid=Boolean(allowed(aim));
-  if(valid)point={x:Math.round(aim.x/fixed),y:Math.round(aim.y/fixed)};
  }
  if(!aim&&point)aim=worldPoint(point.x,point.y);
  if(valid&&active.family){
@@ -52,7 +53,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
   if(order.type==="sell"&&!mayLeave(match,hero,hero.inventory[slot]))return false;
   const id=match.itemIds[slot];
   const range=order.type==="sell"?match.data.economyRules.pawnRange:match.data.economyRules.purchaseRange;
-  const shop=match.shops.find(s=>(!order.target||s.orderId===order.target)&&(order.type==="sell"||s.stock.includes(id))&&(order.target&&order.type==="buy"||distance(s,hero)<=range));
+  const shop=match.shops.find(s=>(!order.target||s.orderId===order.target)&&canTradeAtShop(hero,s)&&(order.type==="sell"||s.stock.includes(id))&&(order.target&&order.type==="buy"||distance(s,hero)<=range));
   if(!shop)return false;
   const remote=order.type==="buy"&&distance(shop,hero)>range;
   const receiver=remote?{...hero,inventory:Array(6).fill(null)}:hero;
@@ -62,7 +63,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
   if(order.type==="sell")buybackPawn(match,hero);
   if(remote){
    hero.gold=receiver.gold;
-   const playerId=hero.sourcePlayerId??(hero.team===0?1:7);
+   const playerId=hero.sourcePlayerId??hero.playerColor;
    const origin=match.data.economyRules.remotePurchase.initialDestinations.find(d=>d.sourcePlayerId===playerId).xy;
    for(const item of receiver.inventory)if(item)match.drops.push({id:match.nextId++,owner:hero.id,itemId:item.id,charges:item.charges,...worldPoint(...origin)});
   }
@@ -154,11 +155,6 @@ function applyItemEffect(match,hero,target,e,point,itemId){
   if(match.nav.walkable(x,y)){hero.x=x*fixed;hero.y=y*fixed;}
   break;
  }
- case "teleport":{
-  const destination=point??{x:Math.round(target.x/fixed),y:Math.round(target.y/fixed)};
-  hero.teleport={at:match.frame+ticks(e.channelMs),...destination};
-  hero.action="spell";hero.actionAt=match.frame;break;
- }
  case "smoke":
   for(const ally of match.players)if(ally&&ally.hp>0&&ally.team===hero.team&&distance(hero,ally)<=e.radius)ally.smokeUntil=match.frame+ticks(e.durationMs);break;
  case "ward":case "courier":{
@@ -183,12 +179,5 @@ export function updateItemEffects(match,hero){
  if(effect&&effect.until>=match.frame&&effect.next<=match.frame){
   hero.hp=Math.min(hero.maxHp,hero.hp+effect.hpPerSecond);hero.mana=Math.min(hero.maxMana,hero.mana+effect.manaPerSecond);effect.next+=20;
  }
- if(hero.teleport){
-  if(hero.stunUntil>match.frame){delete hero.teleport;return;}
-  if(hero.teleport.at<=match.frame){
-   const point=hero.teleport;delete hero.teleport;
-   const destination=match.nav.routeFor(hero,point.x,point.y).at(-1);
-   if(destination){hero.x=destination[0];hero.y=destination[1];match.clearOrder(hero);}
-  }
- }
+
 }

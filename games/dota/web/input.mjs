@@ -198,6 +198,13 @@ export class DotaInput {
     if(event.pointerType==="touch")this.hoverRevision=-1;
     this.pointer = point;
     this.overGame = event.pointerType !== "touch";
+    if(this.locked()){
+      const client=this.world.clientPoint(point.x,point.y);
+      if(document.elementFromPoint(client.x,client.y)?.closest(".dota-minimap")===this.minimap){
+        this.beginMinimap(event,client.x,client.y);
+        return;
+      }
+    }
     this.points.set(event.pointerId, {
       ...point,
       start: point,
@@ -233,6 +240,11 @@ export class DotaInput {
     this.pointer = point;
     this.hoverRevision = -1;
     this.overGame = event.pointerType !== "touch";
+    if(this.minimapPointer===event.pointerId){
+      const client=this.world.clientPoint(point.x,point.y);
+      this.moveMinimap(event,client.x,client.y);
+      return;
+    }
     const previous = this.points.get(event.pointerId);
     if(!this.inside(point)){this.overGame=false;this.points.delete(event.pointerId);this.pinch=null;this.gestureUsed=this.points.size>0;this.clearSelection();this.handlers?.hover?.(null);return;}
     if (!previous) return;
@@ -270,6 +282,7 @@ export class DotaInput {
   }
 
   up(event) {
+    if(this.minimapPointer===event.pointerId){this.endMinimap(event.pointerId);return;}
     const previous = this.points.get(event.pointerId);
     const point = this.coordinates(event);
     this.points.delete(event.pointerId);
@@ -287,9 +300,8 @@ export class DotaInput {
         ?.closest("button");
       if (button && this.root.contains(button)) {
         if(button.disabled)return;
-        if (button.classList.contains("dota-minimap"))
-          this.locateMinimap(client.x,client.y);
-        else if(event.button===2&&button.dataset.item!==undefined)this.handlers.takeItem?.(Number(button.dataset.item));
+        if(button===this.minimap)return;
+        if(event.button===2&&button.dataset.item!==undefined)this.handlers.takeItem?.(Number(button.dataset.item));
         else if(event.button===2&&this.handlers.targetRequested())this.handlers.cancelTarget();
         else if(event.button===0)button.click();
         return;
@@ -395,6 +407,7 @@ export class DotaInput {
 
   release() {
     this.stopEdge();
+    this.endMinimap();
     this.clearSelection();
     this.handlers.endQueue?.();
     this.points.clear();
@@ -408,44 +421,48 @@ export class DotaInput {
     this.handlers.hover(null);
   }
 
-  locateMinimap(x, y) {
-    const rect = this.minimap.getBoundingClientRect();
-    const dx=Math.round((x-rect.left)*256),dy=Math.round((y-rect.top)*256);if(dx<0||dy<0||dx>=Math.round(rect.width*256)||dy>=Math.round(rect.height*256))return false;
-    this.world.cameraTarget = [
-      -8192 + ((x - rect.left) * 16384) / rect.width,
-      8192 - ((y - rect.top) * 16384) / rect.height,
-    ];
-    this.world.updateCamera();
-    return true;
+  minimapPoint(x,y) {
+    const rect=this.minimap.getBoundingClientRect();
+    const dx=Math.round((x-rect.left)*256),dy=Math.round((y-rect.top)*256);
+    if(dx<0||dy<0||dx>=Math.round(rect.width*256)||dy>=Math.round(rect.height*256))return null;
+    return {x:-8192+(x-rect.left)*16384/rect.width,y:8192-(y-rect.top)*16384/rect.height};
+  }
+
+  beginMinimap(event,x,y) {
+    if(this.minimapPointer!=null||event.button!==0&&event.button!==2)return;
+    const point=this.minimapPoint(x,y);
+    if(!point)return;
+    event.preventDefault();
+    this.touchTip=null;
+    if((this.handlers.hasCommandUnit?.()??Boolean(this.world.hero))&&(event.button===2||this.handlers.targetRequested())){
+      this.handlers.move(point,event.timeStamp,null,event.button===2,this.modifiers(event));
+      return;
+    }
+    if(event.button!==0)return;
+    if(!this.locked())this.minimap.setPointerCapture(event.pointerId);
+    this.minimapPointer=event.pointerId;
+    this.world.updateCamera([point.x,point.y]);
+  }
+
+  moveMinimap(event,x,y) {
+    if(this.minimapPointer!==event.pointerId)return;
+    const point=event.buttons&1?this.minimapPoint(x,y):null;
+    if(!point){this.endMinimap(event.pointerId);return;}
+    this.world.updateCamera([point.x,point.y]);
+  }
+
+  endMinimap(id=this.minimapPointer) {
+    if(id==null||id!==this.minimapPointer)return;
+    this.minimapPointer=null;
+    if(this.minimap.hasPointerCapture(id))this.minimap.releasePointerCapture(id);
   }
 
   bindMinimap(element) {
-    this.minimap = element;
-    let pointer = null;
-    element.addEventListener("pointerdown", (event) => {
-      if (pointer !== null) return;
-      if (
-        (this.handlers.hasCommandUnit?.()??Boolean(this.world.hero)) &&
-        (event.button === 2 || this.handlers.targetRequested())
-      ) {
-        const rect = element.getBoundingClientRect();
-        const x = -8192 + ((event.clientX - rect.left) * 16384) / rect.width;
-        const y = 8192 - ((event.clientY - rect.top) * 16384) / rect.height;
-        this.handlers.move({ x, y }, event.timeStamp, null, event.button === 2,this.modifiers(event));
-        event.preventDefault();
-        return;
-      }
-      pointer = event.pointerId;
-      this.touchTip = null;
-      element.setPointerCapture(event.pointerId);
-      this.locateMinimap(event.clientX, event.clientY);
-    });
-    element.addEventListener("pointermove", (event) => {
-      if (pointer === event.pointerId)
-        this.locateMinimap(event.clientX, event.clientY);
-    });
-    element.addEventListener("lostpointercapture", () => {
-      pointer = null;
-    });
+    this.minimap=element;
+    this.minimapPointer=null;
+    element.addEventListener("pointerdown",event=>this.beginMinimap(event,event.clientX,event.clientY));
+    element.addEventListener("pointermove",event=>this.moveMinimap(event,event.clientX,event.clientY));
+    for(const name of ["pointerup","pointercancel","lostpointercapture"])
+      element.addEventListener(name,event=>this.endMinimap(event.pointerId));
   }
 }

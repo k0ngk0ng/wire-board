@@ -134,9 +134,10 @@ def run_case(record):
     start = action('arrange')
     assert start['skills'] == [0, 0, 0, 0]
     probe('prepare')
+    button('skills', mobile)
     for slot in range(4):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
+    button('back', mobile)
     initial = record['initial'] = probe('initial')
     assert initial['skills'] == [1, 1, 1, 1] and initial['body'] == hero['model'] and initial['portrait'] == hero['portrait']
     assert initial['bodyPixels']['pixels'] >= 4 and initial['bodyPixels']['maximum'] > 12

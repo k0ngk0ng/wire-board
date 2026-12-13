@@ -89,6 +89,7 @@ def check_device(device, record):
     action('arrange')
     command('skills', mobile)
     command('learn-1', mobile)
+    command('back', mobile)
     rune_id = 'I00K' if device in ['pc', 'phone-portrait', 'pad-portrait'] else 'I0RC'
     setup = action('groundItemSetup', rune_id)
     record['setup'] = setup
@@ -142,6 +143,7 @@ def check_device(device, record):
         action('arrange')
         command('skills', False)
         command('learn-0', False)
+        command('back', False)
         drops = action('groundItemSetup', 'I00K')
         command('cast-0', False)
         browser('mouse', 'move', *drops['ordinary']['screen'])

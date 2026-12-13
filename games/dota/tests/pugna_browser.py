@@ -87,9 +87,10 @@ def check_device(device, record):
     click(select['tavern'], mobile)
     command('pick-pugna', mobile)
     action('arrange')
+    command('skills', mobile)
     for slot in range(4):
-        command('skills', mobile)
         command('learn-' + str(slot), mobile)
+    command('back', mobile)
     initial = action('pugnaInitial')
     assert initial['model'] == hero['model'] and initial['portrait'] == hero['portrait']
     assert initial['bodyPixels'] >= 4 and initial['skills'] == [1, 1, 1, 1] and initial['iconDifferences'] == [0, 0, 0, 0]

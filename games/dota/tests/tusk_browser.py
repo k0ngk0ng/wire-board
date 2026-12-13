@@ -79,9 +79,10 @@ def run_case(record):
     button('pick-tusk')
     action('arrange')
     initial = record['initial'] = probe('arrange')
+    button('skills')
     for slot in range(4):
-        button('skills')
         button('learn-' + str(slot))
+    button('back')
     learned = record['learned'] = probe('state')
     assert learned['skills'] == [1,1,1,1] and learned['buttons'] == [True,False]
     assert learned['punchAudio'] and not learned['errors']

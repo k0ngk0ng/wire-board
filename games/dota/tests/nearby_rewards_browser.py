@@ -252,6 +252,7 @@ class RewardBrowser(HeroBrowser):
             if spell:
                 self.button('skills')
                 self.button('learn-3')
+                self.button('back')
             self.row['before'] = self.probe('rewardState')
             if role == 'hero':
                 self.shot(label + '-before')

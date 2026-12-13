@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {DotaAssets}from "../web/assets.mjs";
 import {NativeModels}from "../web/model.mjs";
 import {DotaWorld}from "../web/world.mjs";
+import {cameraExterior}from "./camera_edge_pixels.mjs";
 import {cameraBounds}from "../web/camera-bounds.mjs";
 import {DotaTerrain}from "../web/terrain.mjs";
 
@@ -45,12 +46,14 @@ try{
     water.visible=layer==="water";
     renderer.render(terrain.group,camera);
     renderer.readRenderTargetPixels(target,0,0,width,height,buffer);
-    let empty=0,edge=0,maxRun=0,run=0,first=null;
+    const exterior=cameraExterior(world,buffer,width,height);
+    let empty=0,edge=0,maxRun=0,run=0,offMap=0,first=null;
     for(let i=3;i<buffer.length;i+=4){
      if(buffer[i]!==0){run=0;continue;}
+     if(exterior[i>>2]){offMap++;run=0;continue;}
      const u=(i>>2)%width,v=Math.floor((i>>2)/width);
      if(!first){
-      const p=world.groundAt((u+0.5)*1600/width,1200-(v+0.5)*1200/height);
+      const p=world.groundAt((u+0.5)*1600/width,1200-(v+0.5)*1200/height,true);
       first={pixel:[u,height-v-1],world:[p.x,p.y,p.z].map(Math.round)};
      }
      empty++;
@@ -59,7 +62,7 @@ try{
      maxRun=Math.max(maxRun,run);
      if(!u||!v||u===width-1||v===height-1)edge++;
     }
-    result[layer]={empty,edge,maxRun,first,calls:renderer.info.render.calls};
+    result[layer]={offMap,empty,edge,maxRun,first,calls:renderer.info.render.calls};
    }
   }finally{
    water.visible=true;

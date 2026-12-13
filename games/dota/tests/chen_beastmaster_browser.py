@@ -62,9 +62,10 @@ def run_device(device, record):
     arranged = probe('arrange')
     assert arranged['hero'] == key
     layout = probe('prepare')
+    button('skills', mobile)
     for slot in range(4):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
+    button('back', mobile)
     assert probe('state', 0)['skills'] == [1, 1, 1, 1]
     assert evaluate('window.dota.inspect().heroVisibleGeosets') > 0
 

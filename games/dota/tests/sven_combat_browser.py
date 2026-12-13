@@ -69,6 +69,7 @@ class CombatBrowser(StrengthBrowser):
             slot = 2 if name == 'cast' else 1 if name in ('slash', 'miss') else 0
             self.command('skills', 'o')
             self.command('learn-' + str(slot), 'tcw'[slot])
+            self.button('back')
             self.browser('wait', '[data-command="cast-' + str(slot) + '"]', '--timeout', 7000)
             if slot == 1:
                 self.command('attack', 'a')

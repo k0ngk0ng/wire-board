@@ -45,7 +45,16 @@ try{
   const issued=[];
   function render(){
    hud.update(match,actor,{id:shop.id,name:shop.name,shop},"",{intent:()=>null,send(type,fields){issued.push(send(actor,type,fields));}});
-   assert.equal(hud.commands.children.length,shop.offers.length);return hud.commands.children;
+   const buttons=hud.commands.children;
+   assert.equal(buttons.length,shop.offers.length+shop.proxyOnlyOffers.length);
+   assert(new Set(buttons.map(b=>b.style.gridArea)).size===buttons.length);
+   for(const offer of shop.proxyOnlyOffers){
+    const button=buttons.find(b=>b.dataset.command==="recipe-"+offer.proxyId);
+    assert(button?.disabled);
+    assert.equal(button.style.gridArea,(offer.button[1]+1)+" / "+(offer.button[0]+1));
+    const count=issued.length;button.click();assert.equal(issued.length,count);
+   }
+   return shop.offers.map(o=>buttons.find(b=>b.dataset.command==="buy-"+o.itemId));
   }
   return {render,issued};
  }
@@ -55,7 +64,7 @@ try{
   assert(!Object.hasOwn(button,"title")&&!Object.hasOwn(button.attributes,"title"),"Native title on shop command "+item.id);
   assert.equal(button.dataset.tooltipTitle,label);assert.equal(button.attributes["aria-label"],label);
   assert.equal(button.dataset.command,"buy-"+item.id);assert.equal(button.disabled,hero.hp===0||hero.gold<offer.cost);
-  assert.equal(button.style.gridArea,(Math.floor(index/4)+1)+" / "+(index%4+1));
+  assert.equal(button.style.gridArea,(offer.button[1]+1)+" / "+(offer.button[0]+1));
  }
  function attempt(label,body){
   try{body();}

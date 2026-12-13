@@ -29,8 +29,8 @@ func TestPlatformUpgradeAndRestart(t *testing.T) {
 		t.Fatal("storage label missing")
 	}
 	generation, err := strconv.Atoi(string(label[1]))
-	if err != nil || generation <= 12 {
-		t.Fatal("generation 12 skips DotA rooms", generation)
+	if err != nil || generation <= 13 {
+		t.Fatal("generation 13 cannot resume browser-hosted rooms", generation)
 	}
 	out := filepath.Join(root, ".local", "dota", "validation", "upgrade")
 	if err = os.MkdirAll(out, 0755); err != nil {

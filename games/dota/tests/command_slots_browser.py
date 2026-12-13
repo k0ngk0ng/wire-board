@@ -77,6 +77,7 @@ def learn(slot, key, old=None):
         assert action('state', slot)['skills'][slot] == before
     press(key)
     assert action('state', slot)['skills'][slot] == before + 1
+    press('Escape')
 
 
 def inactive(keys):

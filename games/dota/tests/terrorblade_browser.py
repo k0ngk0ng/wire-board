@@ -87,9 +87,10 @@ def check_device(device, record):
     click(select['tavern'], mobile)
     command('pick-terrorblade', mobile)
     action('arrange')
+    command('skills', mobile)
     for slot in range(4):
-        command('skills', mobile)
         command('learn-' + str(slot), mobile)
+    command('back', mobile)
     browser('wait', '[data-command="cast-3"] canvas', '--timeout', 7000)
     initial = action('terrorbladeInitial')
     assert initial['model'] == hero['model'] and initial['portrait'] == hero['portrait']

@@ -1,3 +1,4 @@
+from hosted_room import replay
 import argparse
 import base64
 import hashlib
@@ -344,11 +345,8 @@ def play_state(mode, easy, seconds, pick=False):
         click_game(game('(()=>{const b=w.document.querySelector(' + json.dumps(selector) + ').getBoundingClientRect();return [Math.round(b.x+b.width/2),Math.round(b.y+b.height/2)]})()'))
     wait('document.querySelector(' + json.dumps(frame) + ').contentWindow.dota.inspect().match.phase==="playing"', 30000)
     room('room.game?.data?.phase==="playing"')
-    data = evaluate('''(async()=>{
-      const {room}=await (await fetch("/api/state")).json(),response=await (await fetch("/api/rooms/"+room.id+"/sync")).json(),state=response.data.state;
-      return {options:state.options,phase:state.phase,teams:state.playerTeams,heroes:state.units.filter(u=>u.kind==="hero").map(u=>u.key),
-        frame:state.frame,started:state.started,waveAt:state.draft.opening.waveAt,modeAt:state.draft.opening.modeAt,epoch:response.data.epoch};
-    })()''')
+    room_id = evaluate('fetch("/api/state").then(r=>r.json()).then(s=>s.room.id)')
+    data = replay(evaluate, room_id, 'options')
     assert data['options'] == expected and data['teams'] == [0, 1]
     assert data['phase'] == 'playing' and len(set(data['heroes'])) == 2, data
     duration = seconds or {'ap': 151, 'ar': 91, 'sd': 121, 'normal': 106}[mode]

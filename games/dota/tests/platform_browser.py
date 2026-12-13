@@ -1,3 +1,4 @@
+from hosted_room import replay
 import json
 import math
 import os
@@ -381,8 +382,8 @@ try:
     assert report['room']['kind'] == 'dota' and report['room']['automated'] == [False, True]
     assert not report['room'].get('loading')
     checkpoint_url = json.dumps('/api/rooms/' + report['room']['id'] + '/sync')
-    api_wait('fetch(' + checkpoint_url + ').then(r=>r.json()).then(s=>s.data.state.units.some(u=>u.kind==="summoned"&&u.key==="o004"))')
-    report['authority'] = ev('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>{const h=d.state.units.find(u=>u.id===d.actor+1);return {frame:d.state.frame,phase:d.state.phase,hero:{key:h.key,x:h.x,y:h.y,skills:h.skills,inventory:h.inventory},summoned:d.state.units.filter(u=>u.kind==="summoned").map(u=>({id:u.id,key:u.key,x:u.x,y:u.y,team:u.team}))}})')
+    game_wait('w.dota.inspect().network.confirmedFrame>=w.dota.inspect().match.frame-1')
+    report['authority'] = replay(ev, report['room']['id'], 'match')
     assert report['authority']['hero']['skills'][0] == 1
     assert report['authority']['hero']['inventory'][0]['id'] == 'I05G'
     assert report['authority']['hero']['inventory'][0]['charges'] == 1
@@ -410,7 +411,7 @@ try:
         report['edgePan'].append(fullscreen_pan(force))
     if os.environ.get('DOTA_FACTION_REWARDS') == '1':
         def wallets():
-            return ev('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>({frame:d.state.frame,army:d.state.factionGold,kills:d.state.factionKills,hero:d.state.units.find(u=>u.id===d.actor+1).gold,seed:d.state.bountyState,sequence:d.state.sequences[d.actor]}))')
+            return replay(ev, report['room']['id'], 'faction')
 
         def tower_panel():
             return game('''(()=>{
@@ -437,7 +438,7 @@ try:
             game_wait('w.dota.inspect().network.frame>=' + str(audit['lower']['frame']))
             audit['after'] = observed = tower_panel()
             browser('screenshot', out / ('army-gold.png' if not previous else 'army-rolled-gold.png'))
-            api_wait('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>d.state.frame>=' + str(observed['frame']) + ')')
+            api_wait('fetch(' + checkpoint_url + ').then(r=>r.json()).then(({data:d})=>d.frame>=' + str(observed['frame']) + ')')
             audit['upper'] = wallets()
             assert audit['lower']['frame'] <= observed['frame'] <= audit['upper']['frame']
             assert audit['lower']['army'][0] <= observed['army'] <= audit['upper']['army'][0]

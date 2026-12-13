@@ -6,7 +6,7 @@ import { resourcePath } from "./assets.mjs";
 import {isLocustUnit}from "../shared/spell-protection.mjs";
 import {BuildingSplats}from "./building-splats.mjs";
 import {cameraBounds,boundedCamera}from "./camera-bounds.mjs";
-import {pickDepth,unitCandidate,resolveUnit}from "./unit-picking.mjs";
+import {pickDepth,placedBodyDepth,unitCandidate,resolveUnit}from "./unit-picking.mjs";
 
 const circleRadiiSquared=new WeakMap();
 
@@ -205,12 +205,10 @@ export class DotaWorld {
   }
 
   updateCamera(point=this.cameraTarget) {
-    const {x,y,z,angle,offset}=boundedCamera(this.terrain,this.cameraBounds,point,this.distance,this.camera);
+    const {x,y,z,angle}=boundedCamera(this.terrain,this.cameraBounds,point);
     if(point!==this.cameraTarget&&x===this.cameraTarget[0]&&y===this.cameraTarget[1])return;
     this.cameraTarget=[x,y];
     this.cameraAngle=angle;
-    if(offset)this.camera.setViewOffset(this.frameWidth,this.frameHeight,offset*this.frameWidth,0,this.frameWidth,this.frameHeight);
-    else if(this.camera.view?.enabled)this.camera.clearViewOffset();
     this.camera.position.set(
       x,
       y - Math.cos(angle) * this.distance,
@@ -233,7 +231,7 @@ export class DotaWorld {
     ];
   }
 
-  groundAt(x, y) {
+  groundAt(x, y, includeExterior=false) {
     if(!this.containsFramePoint({x,y}))return null;
     const caster = new THREE.Raycaster();
     caster.setFromCamera(
@@ -250,6 +248,11 @@ export class DotaWorld {
       const distance = (height - caster.ray.origin.z) / caster.ray.direction.z;
       caster.ray.at(distance, point);
       height = this.height(point.x, point.y);
+    }
+    if(!includeExterior){
+      const {left,bottom,right,top}=this.cameraBounds;
+      const px=Math.round(point.x*256),py=Math.round(point.y*256);
+      if(px<left*256||px>=right*256||py<bottom*256||py>=top*256)return null;
     }
     point.z = height;
     return point;
@@ -311,6 +314,13 @@ export class DotaWorld {
       let hit;
       if (instance.nativeBounds) {
         if (!caster.ray.intersectsSphere(instance.nativeSphere)) continue;
+        if(item.shop||battleUnit?.role==="fountain"){
+          const depth=placedBodyDepth(caster.ray,instance);
+          if(depth!==null){
+            if(depth<distance){closest=item;distance=depth;}
+            continue;
+          }
+        }
         const ray = caster.ray.clone().applyMatrix4(instance.nativeInverse);
         if(item.type==="ncop"&&instance.source?.model){
           if(ray.direction.z>=0||ray.origin.z<0)continue;
@@ -342,7 +352,7 @@ export class DotaWorld {
     }
     const unit=resolveUnit(caster,units);
     if(unit&&unit.depth<distance)return unit.item;
-    if(circle&&!closest?.groundItem&&(!closest?.unit||closest.unit.kind==="structure"))return circle;
+    if(circle&&!closest?.shop&&!closest?.groundItem&&(!closest?.unit||closest.unit.kind==="structure"))return circle;
     return closest;
   }
 
@@ -473,6 +483,7 @@ export class DotaWorld {
         this.renderer.setViewport(...box);
         this.renderer.clearDepth();
         this.renderer.render(this.portraitScene, this.portraitCamera);
+        this.renderer.setClearColor(0x000000);
         this.portraitFrames++;
       }
       if (

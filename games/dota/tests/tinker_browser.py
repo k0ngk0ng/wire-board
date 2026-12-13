@@ -68,7 +68,6 @@ def button(name, mobile):
 
 def learn(slot, ranks, mobile):
     for _ in range(ranks):
-        button('skills', mobile)
         button('learn-' + str(slot), mobile)
 
 
@@ -79,8 +78,10 @@ def prepare(device, rearm_rank=1, six=True):
     button('pick-tinker', mobile)
     state = action('arrange')
     assert state['hero']['key'] == 'tinker' and state['hero']['skills'] == [0, 0, 0, 0], state
+    button('skills', mobile)
     for slot, ranks in [(0, 1), (1, 1), (2, 1), (3, rearm_rank)]:
         learn(slot, ranks, mobile)
+    button('back', mobile)
     assert action('inspect')['hero']['skills'] == [1, 1, 1, rearm_rank]
     return mobile
 
