@@ -89,7 +89,7 @@ class ResourceTrafficE2E(unittest.TestCase):
         self.objects['/' + record['key']] = (body, record['mime'])
         return record
 
-    def invoke(self, action, scope='game', game='splendor', budget=None, github_output=None):
+    def invoke(self, action, scope='game', game='splendor', budget=None, github_output=None, reuse=False):
         report = self.root / 'reports' / (action + '.json')
         command = [sys.executable, '-B', str(ROOT / 'scripts/ci/resources.py'), action, '--root', str(self.root), '--scope', scope, '--cache', str(self.cache), '--report', str(report)]
         if scope == 'game':
@@ -98,8 +98,67 @@ class ResourceTrafficE2E(unittest.TestCase):
             command += ['--max-download-bytes', str(budget)]
         if github_output is not None:
             command += ['--github-output', str(github_output)]
+        if reuse:
+            command.append('--reuse-platform-cache')
         result = subprocess.run(command, cwd=ROOT, env=self.environment, capture_output=True, text=True)
         return result, json.loads(report.read_text()) if report.exists() else {}
+
+    def test_manual_game_cache_reuses_only_verified_platform_objects_without_downloads(self):
+        result, plan = self.invoke('plan')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sources = []
+        for name, row in self.files.items():
+            if name.endswith('testdata/replay.bin') and name.startswith('games/splendor/'):
+                path = self.cache / 'objects' / row['key']
+            else:
+                scope = 'shared' if name.startswith('internal/') else 'frontend'
+                path = self.root / '.local' / 'ci-resource-cache' / (scope + '-platform') / 'objects' / row['key']
+                if name in plan['files']:
+                    sources.append(path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(self.objects['/' + row['key']][0])
+        result, report = self.invoke('prime', budget=0, reuse=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report['cacheKey'], plan['cacheKey'])
+        self.assertEqual(report['platformCacheHits'], len(sources))
+        self.assertEqual(report['downloadedBytes'], 0)
+        self.assertEqual(report['getRequests'], 0)
+        self.assertEqual(self.requests, [])
+        self.assertEqual({p.relative_to(self.cache / 'objects').as_posix() for p in self.cache.rglob('*') if p.is_file()}, {r['key'] for r in plan['files'].values()})
+        self.assertFalse((self.root / 'games/yuyuhakusho/engine/testdata/replay.bin').exists())
+        for path in sources:
+            path.unlink()
+        result, restored = self.invoke('restore')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(restored['cacheHits'], plan['objects'])
+        self.assertEqual(self.requests, [])
+
+    def test_platform_reuse_rejects_corrupt_and_linked_sources_without_fallback(self):
+        name = 'games/splendor/assets/public/splendor/card.webp'
+        row = self.files[name]
+        path = self.root / '.local' / 'ci-resource-cache' / 'frontend-platform' / 'objects' / row['key']
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b'not correct')
+        for variant in ['corrupt', 'symlink', 'absent']:
+            if variant == 'symlink':
+                path.unlink()
+                path.symlink_to(self.root / 'assets/resources.json')
+            if variant == 'absent':
+                path.unlink()
+            result, report = self.invoke('prime', budget=0, reuse=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(report['passed'])
+            self.assertEqual(report['downloadedBytes'], 0)
+            self.assertFalse((self.cache / 'objects' / row['key']).exists())
+        self.assertEqual(self.requests, [])
+
+    def test_platform_reuse_only_allowed_for_explicit_zero_budget_game_prime(self):
+        for action, scope, budget in [('prime', 'game', 1024), ('prime', 'frontend', 0), ('restore', 'game', 0), ('plan', 'game', 0)]:
+            result, report = self.invoke(action, scope=scope, budget=budget, reuse=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('zero-budget game', report['error'])
+        self.assertFalse(self.cache.exists())
+        self.assertEqual(self.requests, [])
 
     def test_cold_normal_ci_fails_before_any_paid_request(self):
         result, report = self.invoke('restore')

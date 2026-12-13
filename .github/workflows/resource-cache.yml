@@ -11,6 +11,10 @@ on:
         description: Game ID when scope is game
         default: ''
         type: string
+      reuse_platform_cache:
+        description: Seed a game from verified frontend and shared caches at zero OSS budget
+        type: boolean
+        default: false
       max_download_bytes:
         description: Explicit maximum OSS response bytes, at most 2147483648; zero refuses downloads
         default: '0'
@@ -49,16 +53,43 @@ jobs:
           path: ${{ steps.plan.outputs.path }}
           key: ${{ steps.plan.outputs.key }}
           restore-keys: ${{ steps.plan.outputs.prefix }}
+      - name: Select the frontend cache for a zero-budget manual game request
+        if: inputs.reuse_platform_cache
+        id: frontend
+        env:
+          RESOURCE_SCOPE: ${{ inputs.scope }}
+          MAX_DOWNLOAD_BYTES: ${{ inputs.max_download_bytes }}
+        run: |
+          test "$RESOURCE_SCOPE" = game && test "$MAX_DOWNLOAD_BYTES" = 0 || exit 1
+          python3 -B scripts/ci/resources.py plan --scope frontend --github-output "$GITHUB_OUTPUT"
+      - name: Select the shared cache
+        if: inputs.reuse_platform_cache
+        id: shared
+        run: python3 -B scripts/ci/resources.py plan --scope shared --github-output "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        if: inputs.reuse_platform_cache
+        with:
+          path: ${{ steps.frontend.outputs.path }}
+          key: ${{ steps.frontend.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        if: inputs.reuse_platform_cache
+        with:
+          path: ${{ steps.shared.outputs.path }}
+          key: ${{ steps.shared.outputs.key }}
+          fail-on-cache-miss: true
       - name: Prepare private inputs within the explicit byte budget
         id: prime
         env:
           RESOURCE_SCOPE: ${{ inputs.scope }}
           RESOURCE_GAME: ${{ inputs.game }}
           MAX_DOWNLOAD_BYTES: ${{ inputs.max_download_bytes }}
-          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
-          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          REUSE_PLATFORM: ${{ inputs.reuse_platform_cache }}
+          OSS_ACCESS_KEY_ID: ${{ !inputs.reuse_platform_cache && secrets.OSS_ACCESS_KEY_ID || '' }}
+          OSS_ACCESS_KEY_SECRET: ${{ !inputs.reuse_platform_cache && secrets.OSS_ACCESS_KEY_SECRET || '' }}
         run: |
           args=(prime --scope "$RESOURCE_SCOPE" --max-download-bytes "$MAX_DOWNLOAD_BYTES" --github-output "$GITHUB_OUTPUT")
+          if [ "$REUSE_PLATFORM" = true ]; then args+=(--reuse-platform-cache); fi
           if [ -n "$RESOURCE_GAME" ]; then args+=(--game "$RESOURCE_GAME"); fi
           python3 -B scripts/ci/resources.py "${args[@]}"
       - name: Replace only the repaired immutable GitHub cache key

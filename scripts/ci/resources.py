@@ -152,25 +152,44 @@ def workspace_path(root, path):
     return path
 
 
-def restore(plan, root, cache, action, budget, report):
+def restore(plan, root, cache, action, budget, report, reuse_platform_cache=False):
+    if reuse_platform_cache and (action != 'prime' or plan['scope'] != 'game' or budget != 0):
+        raise ValueError('Platform cache reuse requires an explicit zero-budget game prime')
+    donors = []
+    if reuse_platform_cache:
+        donors = [workspace_path(root, root / '.local/ci-resource-cache' / (name + '-platform')) for name in ('frontend', 'shared')]
     cache.mkdir(parents=True, exist_ok=True)
     records = {record['key']: record for record in plan['files'].values()}
     origins = {}
     for name, record in plan['files'].items():
         origins.setdefault(record['key'], destination(root, name))
-    available, missing, seeded = {}, {}, 0
+    available, missing, seeded, transferred = {}, {}, 0, 0
     for key, record in records.items():
         path = destination(cache, 'objects/' + key)
         if matches(path, record):
             available[key] = path
-        elif action == 'prime' and matches(origins[key], record):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(origins[key].read_bytes())
-            available[key] = path
+            continue
+        source = None
+        if action == 'prime' and matches(origins[key], record):
+            source = origins[key]
             seeded += 1
-        else:
+        for donor in donors:
+            if source is not None:
+                break
+            candidate = destination(donor, 'objects/' + key)
+            if matches(candidate, record):
+                source = candidate
+                transferred += 1
+        if source is None:
             missing[key] = record
-    report.update(cacheHits=len(available)-seeded, seededObjects=seeded, missingObjects=len(missing), repairedObjects=seeded+len(missing) if action == 'prime' else 0, cacheBytes=sum(records[key]['bytes'] for key in available))
+            continue
+        body = source.read_bytes()
+        if len(body) != record['bytes'] or hashlib.sha256(body).hexdigest() != record['sha256']:
+            raise ValueError('Verified source changed while preparing cache')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
+        available[key] = path
+    report.update(cacheHits=len(available)-seeded-transferred, seededObjects=seeded, platformCacheHits=transferred, missingObjects=len(missing), repairedObjects=seeded+transferred+len(missing) if action == 'prime' else 0, cacheBytes=sum(records[key]['bytes'] for key in available))
     limits = {key: record['bytes'] + (record['bytes'] // 1000 + 128 if record.get('encoding') else 0) for key, record in missing.items()}
     planned = sum(limit + 1 for limit in limits.values())
     report['plannedDownloadBytes'] = planned
@@ -236,6 +255,7 @@ def main():
     parser.add_argument('--cache', type=Path)
     parser.add_argument('--report', type=Path)
     parser.add_argument('--max-download-bytes', type=int, default=0)
+    parser.add_argument('--reuse-platform-cache', action='store_true')
     parser.add_argument('--github-output', type=Path)
     args = parser.parse_args()
     root = args.root.resolve()
@@ -248,6 +268,8 @@ def main():
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report = {'passed': False, 'action': args.action, 'scope': args.scope, 'game': args.game, 'downloadedBytes': 0, 'getRequests': 0, 'budgetBytes': args.max_download_bytes, 'missingObjects': 0}
     try:
+        if args.reuse_platform_cache and (args.action != 'prime' or args.scope != 'game' or args.max_download_bytes != 0):
+            raise ValueError('Platform cache reuse requires an explicit zero-budget game prime')
         if not 0 <= args.max_download_bytes <= min(POLICY['maintenanceMaxDownloadBytes'], 2147483648) or args.action != 'prime' and args.max_download_bytes != POLICY['normalDownloadBytes']:
             raise ValueError('Invalid paid download budget; normal CI requires zero bytes')
         manual_cache = os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch' and '/.github/workflows/resource-cache.yml@' in os.environ.get('GITHUB_WORKFLOW_REF', '')
@@ -261,7 +283,7 @@ def main():
                     output.write('key=' + plan['cacheKey'] + '\nprefix=' + plan['cachePrefix'] + '\npath=' + str(cache.relative_to(root)) + '\nreport=' + report_path.relative_to(root).as_posix() + '\n')
         else:
             report.update(cacheKey=plan['cacheKey'], objects=plan['objects'], logicalBytes=plan['logicalBytes'])
-            restore(plan, root, cache, args.action, args.max_download_bytes, report)
+            restore(plan, root, cache, args.action, args.max_download_bytes, report, args.reuse_platform_cache)
             if args.github_output and args.action == 'prime':
                 with args.github_output.open('a') as output:
                     output.write('repaired=' + ('true' if report['repairedObjects'] else 'false') + '\n')

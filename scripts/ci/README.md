@@ -63,6 +63,8 @@ gh workflow run resource-cache.yml --ref main -f scope=game -f game=gomoku -f ma
 
 示例预算不是自动授权；实际缺失量以本次计划和缓存报告为准。准备工作流只读取私有桶，不发布版本、不更新服务器。普通资源恢复步骤没有 OSS 密钥。资源缓存只保存经过摘要验证的内容，不保存凭据或旧的 `wire-board` 服务端二进制。
 
+单游戏缓存缺失时，若前端与共享缓存已经覆盖它的输入，可在手动准备任务中启用 `reuse_platform_cache`，并将下载预算设为 0。只从完整匹配的前端和共享缓存读取单游戏清单中的对象。缺失、损坏、符号链接、用途错误或非零预算都必须失败。不能恢复无关游戏文件，不能保存不完整的缓存，也不能让普通 CI 隐式预热。
+
 复跑以下验收只访问本机服务，不消耗线上资源流量。结果保存在 `.local/ci-traffic/`；并发发布结果仍保存在 `.local/resource-cleanup/cdn-concurrency/`。
 
 ```sh
