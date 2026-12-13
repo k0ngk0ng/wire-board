@@ -193,15 +193,25 @@ def manual_gzip_inventory(dist,base):
   rows[rel]={'url':base+rel,'path':rel,'bytes':len(encoded),'sha256':record['sha256'],'mime':'application/gzip','encoding':'','wireBytes':len(encoded)}
  return rows
 
-def inventory(dist,base):
+def inventory(dist,base,*,verified_ancestor=None):
  if not BASE.fullmatch(base):raise ValueError('Expected immutable commit-bound CDN base')
  if dist.is_symlink():raise ValueError('Symlink public directory')
  runtime_rows=contra_inventory(dist,base)
  manual_gzip=manual_gzip_inventory(dist,base)
+ delivery=dist/'cdn-assets-manifest.json'
+ if delivery.is_symlink():raise ValueError('Symlink delivery manifest')
+ delivery_document=json.loads(delivery.read_bytes()) if delivery.exists() else None
  atlas_root='yuyuhakusho/remaster'
  atlases={}
  if (dist/atlas_root).is_dir():
-  atlases={atlas_root+'/'+name+'.bin':record for name,record in json.loads(REMASTER_MANIFEST.read_bytes()).items()}
+  if verified_ancestor is None:
+   atlases={atlas_root+'/'+name+'.bin':record for name,record in json.loads(REMASTER_MANIFEST.read_bytes()).items()}
+  else:
+   if not delivery_document or delivery_document.get('sourceSHA')!=verified_ancestor or delivery_document.get('assetBase')!=base:
+    raise ValueError('Remaster atlas manifest differs from verified ancestor')
+   for name,record in delivery_document['files'].items():
+    if re.fullmatch('/'+atlas_root+r'/[a-z0-9-]+\.bin',name):
+     atlases[name[1:]]={'bytes':record['bytes'],'sha256':record['sha256']}
   if not atlases:raise ValueError('Empty remaster atlas manifest')
  rows=[]
  for p in sorted(dist.rglob('*')):
@@ -245,8 +255,6 @@ def inventory(dist,base):
  rows.extend(runtime_rows)
  if not rows:raise ValueError('No published assets')
  load_manifest=dist/'game-load-manifest.json'
- delivery=dist/'cdn-assets-manifest.json'
- delivery_document=json.loads(delivery.read_bytes()) if delivery.exists() else None
  mapping={path.lstrip('/'):record for path,record in delivery_document['files'].items()} if delivery_document is not None else json.loads(load_manifest.read_bytes()).get('assetMap') if load_manifest.exists() else None
  if mapping is not None:
   if set(mapping)!={row['path'] for row in rows}:raise ValueError('Asset mapping does not exactly match inventory')

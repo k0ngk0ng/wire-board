@@ -283,7 +283,7 @@ def published_baseline():
         previous = json.loads((folder / 'game-load-manifest.json').read_bytes())
         if previous.get('sourceSHA') != sha and previous['assetBase'] != configuration()['CDN_ORIGIN'] + '/bga/web/' + sha + '/':
             raise ValueError('Ancestor artifact is not bound to its source')
-        rows = cdn.inventory(folder, previous['assetBase'])
+        rows = cdn.inventory(folder, previous['assetBase'], verified_ancestor=sha)
         receipt = {'sourceSHA': sha, 'sourceRun': source_run, 'files': rows}
         if cached and json.loads(receipt_path.read_bytes()) != receipt:
             raise ValueError('Verified baseline cache changed')
