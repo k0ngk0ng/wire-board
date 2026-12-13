@@ -3,6 +3,7 @@ package dota
 import (
 	"errors"
 	"slices"
+	"strconv"
 
 	"github.com/dop251/goja"
 )
@@ -37,9 +38,34 @@ func (hash fieldHash) text(text goja.String) fieldHash {
 	return hash
 }
 
+func (hash fieldHash) quoted(text string) (fieldHash, bool) {
+	next := hash.include(int64(len(text) + 2)).include('"')
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		if c < 32 || c >= 128 || c == '"' || c == '\\' {
+			return hash, false
+		}
+		next = next.include(int64(c))
+	}
+	return next.include('"'), true
+}
+
 type stateHasher struct {
-	vm        *goja.Runtime
-	stringify goja.Callable
+	vm            *goja.Runtime
+	stringify     goja.Callable
+	complexFields goja.Callable
+}
+
+func hashCall(fn goja.Callable, args ...goja.Value) goja.Value {
+	result, err := fn(goja.Undefined(), args...)
+	if err != nil {
+		var exception *goja.Exception
+		if errors.As(err, &exception) {
+			panic(exception.Value())
+		}
+		panic(err)
+	}
+	return result
 }
 
 func (encoder stateHasher) value(hash fieldHash, v goja.Value) fieldHash {
@@ -59,24 +85,45 @@ func (encoder stateHasher) value(hash fieldHash, v goja.Value) fieldHash {
 			return hash.include(93)
 		}
 		keys := obj.Keys()
-		slices.SortFunc(keys, func(a, b string) int {
-			return encoder.vm.ToValue(a).(goja.String).CompareTo(encoder.vm.ToValue(b).(goja.String))
-		})
+		for _, key := range keys {
+			for i := 0; i < len(key); i++ {
+				if key[i] >= 128 {
+					result := hashCall(encoder.complexFields, encoder.vm.ToValue(int32(hash.include(123))), obj)
+					return fieldHash(result.ToInteger()).include(125)
+				}
+			}
+		}
+		slices.Sort(keys)
 		hash = hash.include(123)
 		for _, key := range keys {
-			hash = encoder.value(hash, encoder.vm.ToValue(key))
+			if next, ok := hash.quoted(key); ok {
+				hash = next
+			} else {
+				hash = encoder.value(hash, encoder.vm.ToValue(key))
+			}
 			hash = encoder.value(hash, obj.Get(key))
 		}
 		return hash.include(125)
 	}
-	text, err := encoder.stringify(goja.Undefined(), v)
-	if err != nil {
-		var exception *goja.Exception
-		if errors.As(err, &exception) {
-			panic(exception.Value())
+	switch primitive := v.Export().(type) {
+	case int64:
+		if primitive >= -9007199254740991 && primitive <= 9007199254740991 {
+			var buf [20]byte
+			return hash.literal(string(strconv.AppendInt(buf[:0], primitive, 10)))
 		}
-		panic(err)
+	case bool:
+		if primitive {
+			return hash.literal("true")
+		}
+		return hash.literal("false")
+	case string:
+		if _, ok := v.(goja.String); ok {
+			if next, plain := hash.quoted(primitive); plain {
+				return next
+			}
+		}
 	}
+	text := hashCall(encoder.stringify, v)
 	if goja.IsUndefined(text) {
 		return hash.literal("undefined")
 	}
@@ -88,7 +135,21 @@ func installStateHash(vm *goja.Runtime) error {
 	if !ok {
 		return errors.New("DotA checksum serialization unavailable")
 	}
-	encoder := stateHasher{vm: vm, stringify: stringify}
+	encoded, err := vm.RunString(`(hash,object)=>{
+ for(const key of Object.keys(object).sort()){
+  hash=dotaHashState(hash,key);
+  hash=dotaHashState(hash,object[key]);
+ }
+ return hash;
+ }`)
+	if err != nil {
+		return err
+	}
+	complexFields, ok := goja.AssertFunction(encoded)
+	if !ok {
+		return errors.New("DotA object checksum unavailable")
+	}
+	encoder := stateHasher{vm: vm, stringify: stringify, complexFields: complexFields}
 	return vm.Set("dotaHashState", func(call goja.FunctionCall) goja.Value {
 		hash := fieldHash(call.Argument(0).ToInteger())
 		if call.Argument(2).ToBoolean() {
