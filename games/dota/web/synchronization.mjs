@@ -238,6 +238,9 @@ export class OperationStream {
       return false;
     }
     if (this.unconfirmed.length >= 8) return false;
+    if (type === "restart" && (this.state.phase !== "ended" ||
+      this.unconfirmed.some(op => op.type === "restart") ||
+      this.state.pending.some(op => op.type === "restart"))) return false;
     const op = {
       ...fields,
       type,
@@ -256,7 +259,7 @@ export class OperationStream {
 
   predict() {
     const own = this.state.pending.some((op) => op.actor === this.actor);
-    if (!own && !this.unconfirmed.length) {
+    if (this.state.phase === "ended" || (!own && !this.unconfirmed.length)) {
       this.prediction = null;
       return;
     }

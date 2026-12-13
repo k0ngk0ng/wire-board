@@ -10,9 +10,8 @@ import tempfile
 import traceback
 
 sys.dont_write_bytecode = True
-from registered_hero_browser import ASSETS, DEVICES, HeroBrowser, ROOT
+from registered_hero_browser import ASSETS, DEVICES, HeroBrowser
 
-OUT = ROOT / '.local/dota/validation/sven-strength/browser'
 BLUE = r'units\demon\felgaurdblue\felgaurdblue.mdx'
 RED = r'units\demon\felgaurd\felgaurd.mdx'
 MODEL = r'war3mapimported\battlecrycaster.mdx'
@@ -38,9 +37,12 @@ def rendered(sample):
 
 
 class StrengthBrowser(HeroBrowser):
-    def __init__(self, label):
-        super().__init__('sven-strength', 'sven', 'H001', '')
-        self.out = OUT / label
+    scenarios = ('plain', 'scepter', 'scepter-expiry', 'enemy', 'hidden')
+
+    def __init__(self, label, directory='sven-strength'):
+        super().__init__(directory, 'sven', 'H001', '')
+        self.combat_case = directory == 'sven-combat'
+        self.out = self.out / label
         self.out.mkdir(parents=True, exist_ok=True)
         self.runtime = Path(tempfile.mkdtemp(dir=self.out, prefix='run-'))
         self.report.update(failures=[], scope='Local Three.js, game audio bridge, controlled fifty millisecond rule frames and Chromium touch emulation.')
@@ -52,10 +54,10 @@ class StrengthBrowser(HeroBrowser):
                         XDG_CACHE_HOME=str(self.runtime / 'cache'), XDG_CONFIG_HOME=str(self.runtime / 'config'),
                         AGENT_BROWSER_HOME=str(self.runtime / 'home'), AGENT_BROWSER_SOCKET_DIR='s',
                         AGENT_BROWSER_NO_VERSION_CHECK='1', AGENT_BROWSER_SCREENSHOT_DIR=str(self.out))
-        self.session = subprocess.check_output(['agent-browser', 'session', 'id', '--scope', 'worktree', '--prefix', 'svenstrength'],
+        self.session = subprocess.check_output(['agent-browser', 'session', 'id', '--scope', 'worktree', '--prefix', 'svencombat' if self.combat_case else 'svenstrength'],
                                                cwd=self.runtime, env=self.env, text=True).strip()
         with (self.runtime / 'host.log').open('w') as log:
-            self.host = subprocess.Popen(['node', str(Path(__file__).with_name('sven_strength_host.mjs').resolve())],
+            self.host = subprocess.Popen(['node', str(Path(__file__).with_name('sven_strength_host.mjs').resolve()), *(['--combat'] if self.combat_case else [])],
                                          cwd=self.runtime, env=self.env, text=True, stdout=subprocess.PIPE, stderr=log)
             build = json.loads(self.host.stdout.readline())
         self.report['build'] = build
@@ -287,7 +289,7 @@ class StrengthBrowser(HeroBrowser):
             width, height = DEVICES[device]
             self.browser('set', 'viewport', width, height)
             self.browser('wait', '--fn', 'window.dota.inspectLayout().viewport.join(",")==="' + str(width) + ',' + str(height) + '"', '--timeout', 8000)
-            for name in ['plain', 'scepter', 'scepter-expiry', 'enemy', 'hidden']:
+            for name in self.scenarios:
                 self.scenario(device, name)
         self.report['passed'] = all(row['passed'] for row in self.report['cases'])
         self.report['checks'] = sum(len(row['checks']) for row in self.report['cases'])

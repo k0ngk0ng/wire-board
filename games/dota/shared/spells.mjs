@@ -1,4 +1,5 @@
 import {fixed}from "./navigation.mjs";
+import {stepSvenBolt}from "./hero-kits/sven-bolt.mjs";
 import {ticks}from "./simulation-units.mjs";
 import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {abilityCommand,spellSource}from "./ability-commands.mjs";
@@ -31,6 +32,7 @@ export function updateSpells(match){
   const period=effect.stepMs??35,step=Math.max(1,Math.round((effect.speed??1000)*period*fixed/1000));
   while(effect.travelMs>=period){
    effect.travelMs-=period;
+   if(effect.ability==="A190")stepSvenBolt(match,match.units.get(effect.source),target,effect);
    const dx=target.x-effect.x,dy=target.y-effect.y,d=Math.round(Math.hypot(dx,dy));
    if(d<=step*(effect.impactSteps??2)){effect.x=target.x;effect.y=target.y;effect.at=match.frame;break;}
    effect.x+=Math.round(dx*step/d);effect.y+=Math.round(dy*step/d);

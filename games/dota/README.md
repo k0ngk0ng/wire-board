@@ -2,7 +2,7 @@
 
 当前试玩已注册经典 DotA 6.83d 的 112 套英雄技能。双方可补刀、反补、获取经验、升级，在原版商店购买和合成装备，推进三路兵线并摧毁敌方遗迹。平台支持二至十个席位，独立试玩支持单人对电脑和双人对战。特殊技能联动与完整装备效果仍在验证，具体范围见[全英雄复刻进度](research/hero-progress.md)。
 
-局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-57` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-57/`。
+局域网试玩使用单独打包的规则与资源，源码修改不影响已启动的版本。当前版本 `6.83d-match-58` 的规则摘要、浏览器截图及验收结果保存在 `.local/dota/validation/roster-112-58/`。
 
 ## 试玩
 
@@ -63,11 +63,13 @@
 
 升级光效跟着当前可见的英雄移动。一次奖励连升多级只播放一次，分别获得的奖励各自判断。米波正常共享经验时只更新等级与技能点。分身自己获得经验升级时，光效出现在分身身上。
 
+斯温用 T 选择敌方单位投出风暴之锤。命中时影响目标周围 280 范围内的敌人，普通目标眩晕 2 秒。魔法免疫会挡下伤害和眩晕，林肯法球成功抵挡或目标在飞行中成功闪避后不会爆炸。巨力挥舞只在普攻命中后触发，伤害斯温正前方的其他地面敌人。战吼默认用 W 施放，周围符合条件的友军获得 12% 移速和 4、8、12、16 点护甲，持续 8 秒。施放后再靠近的单位不会获得加成。
+
 斯温的神之力量默认用 R 施放。经过前摇，斯温转为红色形态，头顶出现战吼特效。自身加成按基础攻击平均值的 100%、150%、200% 计算，持续至施法生效后 25 秒。例如白字 73–75 时，一级大招额外增加 74 点攻击，装备的固定加攻另算。生效时拥有神杖可让附近能攻击的友军获得 50%、75%、100% 的增益。光环半径为 900，接触目标的碰撞范围才算进入。友军离开、斯温隐身或阵亡后，已获得的加成会保留至最后一次刷新后 4 秒。
 
 ## 资源包与部署
 
-这版独立试玩在选边前只读取入口、脚本、样式和加载图。入场冷启动的 95 个资源包共 153,009,728 字节。与 56 版宽屏试玩相比，94 个包沿用原地址，只更新 1 个 1,857,171 字节的战斗数据包。脚本、样式、入口 HTML、加载图和清单单独计量。刷新时复用 IndexedDB 中已校验的资源。
+这版独立试玩在选边前只读取入口、脚本、样式和加载图。入场冷启动的 95 个资源包共 153,010,573 字节。与 57 版相比，94 个包沿用原地址，只更新 1 个 1,858,016 字节的战斗数据包。脚本、样式、入口 HTML、加载图和清单单独计量。刷新时复用 IndexedDB 中已校验的资源。
 
 生产构建的 `app/` 只含入口和资源清单，`rules/` 保存服务器裁定用的通行数据与规则数据，`cdn/` 保存带哈希的 JS、CSS、加载图和 gzip 包。CDN 对 `.pack.gz` 按 `application/octet-stream` 原样返回，支持跨源 GET。文件名包含实际压缩正文的摘要，由客户端校验和解压。设置 `DOTA_CDN_BASE_URL` 为实际静态资源前缀后，可从仓库根目录执行以下命令。
 
@@ -165,6 +167,11 @@ python3 -B games/dota/tests/platform_touch_browser.py
 python3 -B games/dota/tests/combat_assets_e2e.py
 node games/dota/tests/match_e2e.mjs
 node games/dota/tests/extended_roster_e2e.mjs
+python3 -B games/dota/tests/sven_bolt_source_e2e.py
+python3 -B games/dota/tests/sven_combat_source_e2e.py
+node games/dota/tests/sven_bolt_match_e2e.mjs
+node games/dota/tests/sven_combat_match_e2e.mjs
+python3 -B games/dota/tests/sven_combat_browser.py
 python3 -B games/dota/tests/sven_strength_native_e2e.py
 python3 -B games/dota/tests/sven_strength_source_e2e.py
 node games/dota/tests/sven_strength_match_e2e.mjs

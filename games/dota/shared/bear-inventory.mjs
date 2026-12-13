@@ -110,7 +110,7 @@ export function bearInventoryStats(match,bear,stats){
  const definition=bear.definition,positive=speedModifiers(bear,match.frame),negative=slowModifiers(bear,match.frame);
  if(bonuses.moveSpeed){
   const speed=definition.moveSpeed+bonuses.moveSpeed;
-  stats.speed=slowedSpeed(Math.round(speed*(10000+positive.move+(bear.warcryUntil>match.frame?1200:0))/10000),negative);
+  stats.speed=slowedSpeed(Math.round(speed*(10000+positive.move+(bear.warcryUntil>match.frame?match.data.abilities.A2IS.levels[0].moveSpeedBasisPoints:0))/10000),negative);
  }
  if(bonuses.attackSpeedBasisPoints){
   const speed=Math.max(2000,10000+positive.attack-negative.attack+bonuses.attackSpeedBasisPoints);

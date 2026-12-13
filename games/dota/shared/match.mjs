@@ -13,6 +13,7 @@ import {highGroundMissChance}from "./attack-rules.mjs";
 import {captureAttackProjectile}from "./attack-projectiles.mjs";
 import {stepAttackAbility,beginAttackAbility,releaseAttackAbility}from "./attack-abilities.mjs";
 import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
+import {updateWarcry}from "./hero-kits/sven-combat.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackRange,speedModifiers}from "./skill-modifiers.mjs";
 import {canLearnAttributes}from "./attribute-bonus.mjs";
 import {isInvisible,detectedTo,directSightTo}from "./detection.mjs";
@@ -73,7 +74,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-57";
+export const ruleVersion = "6.83d-match-58";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -329,7 +330,7 @@ export class DotaMatch {
     const initialSpeed=laneSpeed?.until>this.frame?laneSpeed.moveBasisPoints:0;
     const modifiers=slowModifiers(unit,this.frame),positive=speedModifiers(unit,this.frame),attackSpeed=Math.max(2000,10000+positive.attack-modifiers.attack);
     return this.unitStats(unit,{
-      speed: d.moveSpeed?slowedSpeed(Math.round(d.moveSpeed*(10000+initialSpeed+positive.move+(unit.warcryUntil>this.frame?1200:0))/10000),modifiers):0,
+      speed: d.moveSpeed?slowedSpeed(Math.round(d.moveSpeed*(10000+initialSpeed+positive.move+(unit.warcryUntil>this.frame?this.data.abilities.A2IS.levels[0].moveSpeedBasisPoints:0))/10000),modifiers):0,
       range: d.range ?? 0,
       min: attack.min+bonus,
       max: attack.max+bonus,
@@ -1041,6 +1042,7 @@ export class DotaMatch {
     const event=this.events[this.events.length-1];
     dropRapiers(this,unit);
     itemEvent(this,"onDeath",killer,unit);
+    if(unit.skillState?.warcry)updateWarcry(this,unit);
     broadcastHeroKits(this,"onUnitDeath",killer,unit,{creditHero,noRewards:false});
     const ally = credited.team === unit.team;
     if(unit.kind==="neutral"||unit.kind==="roshan"){this.neutralEvents(this.neutrals.kill(unit,credited,(this.frame-this.started)*50).events);return;}
@@ -1109,6 +1111,7 @@ export class DotaMatch {
     this.emit("death",{source:source?.id??0,target:target.id,noRewards:true,reason});
     dropRapiers(this,target);
     itemEvent(this,"onDeath",null,target);
+    if(target.skillState?.warcry)updateWarcry(this,target);
     broadcastHeroKits(this,"onUnitDeath",null,target,{source:source?.id??0,creditHero:0,noRewards:true,reason});
     return true;
   }
@@ -1449,6 +1452,7 @@ export class DotaMatch {
       if (elapsed && elapsed % 20 === 0) this.second();
       for(const unit of this.units.values()){
         if(unit.skillState?.laneSpeed?.until<=this.frame)delete unit.skillState.laneSpeed;
+        if(unit.skillState?.warcry)updateWarcry(this,unit);
         const bonuses=unit.skillState?.attackPercentBonuses;
         if(bonuses?.some(entry=>entry.commandAura&&entry.until<=this.frame))unit.skillState.attackPercentBonuses=bonuses.filter(entry=>!entry.commandAura||entry.until>this.frame);
         updateNativeEvasion(this,unit);

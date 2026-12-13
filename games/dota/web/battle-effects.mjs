@@ -240,34 +240,20 @@ export class BattleEffects {
     )
       return;
     const target = match.units.get(event.target);
-    const a = this.data.abilities[abilityCommand(match,source,event.skill??1)?.abilityId],
+    const a = this.data.abilities[event.ability??abilityCommand(match,source,event.skill??1)?.abilityId],
       x = source.x / fixed,
       y = source.y / fixed;
     if (event.kind === "impact" && a?.projectile) {
-      for (let i = 0; i < (source.key==="sven"?2:1); i++)
+      for (let i = 0; i < (a.stormBolt?.impactCount??1); i++)
         this.burst(
           projectileModel(event.projectile?.model??event.model??a.projectile),
           event.x,
           event.y,
-          source.key==="sven"?0:target?match.blueprint(target).weaponVisual.impactZ:60,
+          a.stormBolt?.impactAttachment==="origin"?0:target?match.blueprint(target).weaponVisual.impactZ:60,
           source.team,
           death,
           source.id,
         );
-    } else if (
-      event.kind === "cast" &&
-      source.key === "sven" &&
-      event.skill === 2
-    ) {
-      this.burst(
-        a.effects.find((p) => p.endsWith("roarcaster.mdx")),
-        x,
-        y,
-        0,
-        source.team,
-        birth,
-        source.id,
-      );
     } else if (
       event.kind === "cast" &&
       source.key === "sniper" &&
@@ -317,21 +303,6 @@ export class BattleEffects {
           source.id,
         );
       }
-    } else if (
-      event.kind === "strike" &&
-      source.key === "sven" &&
-      source.skills[1] &&
-      target
-    ) {
-      this.burst(
-        a.effects[0],
-        target.x / fixed,
-        target.y / fixed,
-        match.blueprint(target).weaponVisual.impactZ,
-        source.team,
-        birth,
-        source.id,
-      );
     }
   }
 
@@ -411,6 +382,15 @@ export class BattleEffects {
         item.corpse=true;item.ruleAgeMs=Math.max(0,(match.frame-definition.begin)*50);item.mesh.elapsed=item.ruleAgeMs;
         const point={x:definition.x,y:definition.y,height:definition.height??0,facingMilliRadians:definition.facingMilliRadians??0};
         item.mesh.nativeEmitterHistory=item.ruleAgeMs>0?[{elapsedMs:0,...point},{elapsedMs:item.ruleAgeMs,...point}]:[{elapsedMs:0,...point}];
+      }
+      if(definition.ruleSequence){
+        const sequence=item.mesh.source.model.sequences[item.mesh.sequenceIndex];
+        if(sequence?.name!==definition.sequence){
+          item.mesh.sequence(new RegExp("^"+definition.sequence+"$","i"));
+          item.mesh.elapsed=Math.max(0,(match.frame-definition.begin)*50);
+        }
+        item.ruleSequence=true;
+        item.mesh.effectOneShot=definition.loop===false;
       }
       if(definition.vertexColor)item.mesh.nativeTint=new THREE.Color(...definition.vertexColor.map(value=>value/255));
       if(definition.elapsedMs!==undefined)item.mesh.elapsed=definition.elapsedMs;
@@ -725,7 +705,7 @@ export class BattleEffects {
     for(const item of this.attachments.values()){
       if(item.kind!=="projectile"&&item.kind!=="ground"&&item.kind!=="unit")this.positionStatus(item);
       const sequence=item.mesh.source.model.sequences[item.mesh.sequenceIndex];
-      if(/^birth\b/i.test(sequence?.name??"")&&item.mesh.elapsed>=sequence.interval[1]-sequence.interval[0]&&item.mesh.source.model.sequences.some(value=>stand.test(value.name))){
+      if(!item.ruleSequence&&/^birth\b/i.test(sequence?.name??"")&&item.mesh.elapsed>=sequence.interval[1]-sequence.interval[0]&&item.mesh.source.model.sequences.some(value=>stand.test(value.name))){
         item.mesh.sequence(stand);item.mesh.effectOneShot=false;
       }
       if(item.corpse)item.mesh.elapsed=item.ruleAgeMs+Math.min(49,Math.max(0,Math.round(now-this.time)));

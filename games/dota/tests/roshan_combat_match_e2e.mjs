@@ -136,7 +136,13 @@ try{
   assert.equal(state(unit).shieldReadyAt,blocked+300);
   assert.equal(visuals(match).find(row=>row.target===unit.id)?.model,combat.shield.effect.model);
   const advance=replay(match);
-  waitFor(match,()=>match.events.some(e=>e.kind==="impact"&&e.source===hero.id&&e.target===unit.id),30,advance);
+  const shot=match.effects.find(hit=>hit.source===hero.id&&hit.target===unit.id&&hit.ability==="A190");
+  assert(shot?.blocked&&shot.homing);
+  const originX=shot.x,originY=shot.y;
+  advance(1);
+  assert(match.effects.includes(shot)&&(shot.x!==originX||shot.y!==originY));
+  waitFor(match,()=>!match.effects.includes(shot),29,advance);
+  assert(!match.events.some(e=>e.kind==="impact"&&e.source===hero.id&&e.target===unit.id));
   assert.equal(unit.hp,life);
   assert.equal(unit.stunUntil,0);
   advance(blocked+299-match.frame);

@@ -401,17 +401,8 @@ class CombatData:
         original = json.loads((ROOT / 'games/dota/research/lane-data.json').read_bytes())
         abilities = {ident: self.ability(ident) for names in SKILLS.values() for ident in names}
         statuses = self.stun_status()
-        stun_buff, stun = next(iter(statuses.items()))
-        for rank in abilities['A190']['levels']:
-            rank.update({'damage': 25 + rank['rank'] * 75, 'stunMs': stun['durationMs'], 'aoe': 280, 'damageType': 'magic'})
-        abilities['A190'].update({'order': self.tables['AbilityData']['A190']['DataF1'], 'projectileSpeed': 1000, 'scriptFunctions': ['T03', 'SU3', 'SQ3', 'SP3'], 'projectile': self.resource(r'Abilities\Spells\Human\StormBolt\StormBoltMissile.mdl'), 'stunBuff': stun_buff})
-        abilities['A190']['effects'].append(self.resource(r'Abilities\Spells\Human\StormBolt\StormBoltMissile.mdl'))
-        hammer_type = code(re.search(r'local unit IG1=CreateUnit\(GetOwningPlayer\(P7I\),(\d+),', self.function('T03'))[1])
-        abilities['A190']['flight'] = {'dummy': hammer_type, 'height': int(self.tables['UnitData'][hammer_type]['moveHeight']), 'scale': integer(self.tables['UnitUI'][hammer_type]['modelScale'])}
-        for rank in abilities['A01K']['levels']:
-            rank.update({'damageBasisPoints': integer(self.tables['AbilityData']['A01K']['DataA' + str(rank['rank'])], 10000), 'aoe': 300})
-        for rank in abilities['A2IS']['levels']:
-            rank.update({'aoe': 925, 'armorBonus': rank['rank'] * 4, 'moveSpeedBasisPoints': 1200, 'durationMs': 8000})
+        from sven_bolt import attach_sven_bolt
+        attach_sven_bolt(self, {'abilities': abilities, 'statuses': statuses})
         abilities['A2IS']['scriptFunctions'] = ['SL3', 'SK3']
         abilities['A2IS']['effects'].append(self.resource(r'Abilities\Spells\NightElf\BattleRoar\RoarCaster.mdl'))
         abilities['A1WH']['scriptFunctions'] = ['ST3', 'SS3']
@@ -852,6 +843,8 @@ class CombatData:
         data['unitPanel'] = build_unit_panel(self, data)
         data['commandTips'] = build_command_tips(self, data)
         data['tooltipFrame'] = build_tooltip_frame(self, data)
+        from sven_combat import attach_sven_combat
+        attach_sven_combat(self, data)
         from sven_strength import build_sven_strength
         data['abilities']['A1WH']['godStrength'] = build_sven_strength(self, data)
         data['unitBuffs'] = build_unit_buffs(self, data)

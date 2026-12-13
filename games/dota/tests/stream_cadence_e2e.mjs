@@ -53,7 +53,7 @@ class Local extends OperationStream{
  }
 }
 function attach(m,actor=0,speed=1){
- const peer=new Local(grid,data,(visible,confirmed)=>{peer.last={frame:visible.frame,actual:confirmed.frame};},ruleVersion);
+ const peer=new Local(grid,data,(visible,confirmed)=>{peer.last={frame:visible.frame,actual:confirmed.frame,round:visible.round,phase:visible.phase,waveAt:visible.draft.opening?.waveAt};},ruleVersion);
  peer.installCheckpoint(begin(m,actor,speed));
  return peer;
 }
@@ -64,6 +64,38 @@ const verify=(name,fn)=>{
  catch(e){report.failures.push({name,error:e.stack});}
 };
 for(const speed of [1,24]){
+ verify("restart waits for its own authoritative frame at "+speed,()=>{
+  const m=restore();
+  m.phase="ended";m.winner=1;
+  const at=m.frame,own=attach(m,0,speed),other=attach(m,1,speed);
+  now+=5000;
+  assert(own.send("restart"));
+  own.update(now);
+  assert.equal(own.last.phase,"ended");
+  assert.equal(own.last.round,m.round);
+  assert(!own.send("restart"));
+  assert.equal(own.sent.length,1);
+  const bytes=packet(m,0,"restart");
+  for(const c of [own,other]){
+   c.receive(bytes);
+   c.update(now);
+   assert.equal(c.last.phase,"ended");
+   assert.equal(c.last.frame,at+1);
+   assert.equal(c.last.round,m.round);
+  }
+  assert(!own.send("restart"));
+  m.advance(2);
+  const restored=attach(m,0,speed);
+  for(const c of [own,other,restored]){
+   c.receive(clock(m));
+   c.update(now);
+   assert.equal(c.last.phase,"picking");
+   assert.equal(c.last.round,m.round);
+   assert.equal(c.last.waveAt,at+2+1200);
+   assert.equal(syncs(c),0);
+  }
+  return {speed,at,waveAt:own.last.waveAt,bytes:bytes.byteLength};
+ });
  verify("stalled confirmations at "+speed,()=>{
   const m=restore(),a=attach(m,0,speed),b=attach(m,1,speed);
   const tick=50/speed;

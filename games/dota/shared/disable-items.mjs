@@ -383,7 +383,7 @@ function modifyStats(match,unit,stats){
   boots=Math.max(boots,match.data.itemCatalog[entry.id].effects?.moveSpeed??0);
  }
  const speed=match.blueprint(unit).moveSpeed,bonus=speedModifiers(unit,match.frame);
- const factor=10000+bonus.move+(unit.warcryUntil>match.frame?1200:0);
+ const factor=10000+bonus.move+(unit.warcryUntil>match.frame?match.data.abilities.A2IS.levels[0].moveSpeedBasisPoints:0);
  const slow=slowModifiers(unit,match.frame);
  const derived=value=>slowedSpeed(Math.round((speed+value)*factor/10000),slow);
  return {...stats,speed:Math.min(522,Math.max(100,stats.speed+derived(active.speeds[level-1])-derived(boots)))};

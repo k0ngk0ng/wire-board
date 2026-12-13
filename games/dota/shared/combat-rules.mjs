@@ -54,7 +54,7 @@ export function heroStats(match, unit) {
     2000,
     10000 + attributes.AGI*100 + (bonuses.attackSpeedBasisPoints ?? 0)+positive.attack - modifiers.attack,
   );
-  const speed = slowedSpeed(Math.round((data.moveSpeed+(bonuses.moveSpeed??0))*(10000+(warcry?1200:0)+positive.move)/10000),modifiers);
+  const speed = slowedSpeed(Math.round((data.moveSpeed+(bonuses.moveSpeed??0))*(10000+(warcry?match.data.abilities.A2IS.levels[0].moveSpeedBasisPoints:0)+positive.move)/10000),modifiers);
   const manaUnclamped=((data.baseMana??0)+attributes.INT*data.manaPerIntelligence+(bonuses.mana??0))*100;
   const stats = {
     ...attributes,

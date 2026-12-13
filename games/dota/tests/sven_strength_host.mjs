@@ -9,6 +9,7 @@ const directory=fileURLToPath(new URL("./",import.meta.url));
 const root=path.resolve(directory,"../../.."),assets=path.join(root,".local/dota/assets");
 const require=createRequire(path.join(root,"web/package.json"));
 const scripts=["registered_hero_effects_scene.mjs","unit_panel_scene.mjs","nearby_rewards_scene.mjs","sven_strength_scene.mjs"];
+if(process.argv.includes("--combat"))scripts.push("sven_combat_scene.mjs");
 const parts=await Promise.all(scripts.map(name=>readFile(path.join(directory,name),"utf8")));
 const entry='await import("../web/client.mjs");';
 if(!parts[0].includes(entry))throw Error("Missing registered client entry");
