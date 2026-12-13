@@ -10,6 +10,28 @@ import (
 	"testing"
 )
 
+func TestRemasterDefaultRoom(t *testing.T) {
+	mod := Module()
+	for _, n := range []int{2, 3, 4} {
+		for _, raw := range []json.RawMessage{nil, json.RawMessage(`{}`), json.RawMessage(`{ }`)} {
+			initial, err := mod.Configure(n, raw)
+			var opts Options
+			if err != nil || json.Unmarshal(initial, &opts) != nil || opts.Edition != "remastered" || opts.Pace != 0 || opts.Arena != 65535 || !bytes.Equal(opts.Characters, bytes.Repeat([]byte{255}, n)) {
+				t.Fatal(n, string(initial), err)
+			}
+			host := gameapi.PreparationContext{Capacity: n, Host: true, Actor: 0, Bots: []bool{false, true}}
+			classic, err := mod.Prepare(host, initial, json.RawMessage(`{"type":"edition","edition":"classic"}`))
+			if err != nil || bytes.Contains(classic, []byte("edition")) {
+				t.Fatal(string(classic), err)
+			}
+			next, err := mod.Prepare(host, classic, json.RawMessage(`{"type":"character","seat":1,"character":10}`))
+			if err != nil || bytes.Contains(next, []byte("edition")) {
+				t.Fatal("classic room changed edition", string(next), err)
+			}
+		}
+	}
+}
+
 func TestRemasterRoom(t *testing.T) {
 	mod := Module()
 	host := gameapi.PreparationContext{Capacity: 2, Host: true, Actor: 0, Bots: []bool{false, true}}

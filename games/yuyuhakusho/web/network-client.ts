@@ -233,7 +233,7 @@ export class NetworkClient {
         this.abort.signal.throwIfAborted();
       }
       if (restored) {
-        if (!this.options.enhanced) throw Error("缺少重置版画布");
+        if (!this.options.enhanced) throw Error("缺少重制版画布");
         const sheets = await loadRemaster(
           result.data.view.options,
           this.options.assetsBase,

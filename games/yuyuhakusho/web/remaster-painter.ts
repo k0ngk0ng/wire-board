@@ -21,11 +21,11 @@ function surface(w: number, h: number) {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw Error("无法创建重置版图层");
+  if (!ctx) throw Error("无法创建重制版图层");
   return ctx;
 }
 
-type Cut = { sheet: Sheet; key: string; fighter: boolean };
+type Cut = { sheet: Sheet; key: string };
 const keyFor = (
   id: number,
   param: number,
@@ -41,48 +41,13 @@ const keyFor = (
     key += "-" + (bank & 2047).toString(16).toUpperCase().padStart(3, "0");
   return key;
 };
-function makeTints(source: number[], target: number[]) {
-  const swatches = source
-    .map((n, i) => ({ old: rgb[n], next: rgb[target[i]] }))
-    .slice(1);
-  const offsets = new Int16Array(32768 * 4);
-  return (pixels: Uint8ClampedArray) => {
-    for (let k = 0; k < pixels.length; k += 4) {
-      if (!pixels[k + 3]) continue;
-      const r = (pixels[k] & 248) + 4,
-        g = (pixels[k + 1] & 248) + 4,
-        b = (pixels[k + 2] & 248) + 4;
-      const key = 4 * (((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3));
-      if (!offsets[key + 3]) {
-        let red = 0,
-          green = 0,
-          blue = 0,
-          total = 0;
-        for (const { old, next } of swatches) {
-          const distance =
-            (r - old[0]) ** 2 + (g - old[1]) ** 2 + (b - old[2]) ** 2;
-          const weight = 1 / (distance + 256) ** 2;
-          red += weight * (next[0] - old[0]);
-          green += weight * (next[1] - old[1]);
-          blue += weight * (next[2] - old[2]);
-          total += weight;
-        }
-        offsets[key] = Math.round(red / total);
-        offsets[key + 1] = Math.round(green / total);
-        offsets[key + 2] = Math.round(blue / total);
-        offsets[key + 3] = 1;
-      }
-      for (let ch = 0; ch < 3; ch++) pixels[k + ch] += offsets[key + ch];
-    }
-  };
-}
 export function remasterPainter(
   canvas: HTMLCanvasElement,
   options: GameOptions,
   sheets: Map<string, Sheet>,
 ) {
   const ctx = canvas.getContext("2d", { alpha: false });
-  if (!ctx) throw Error("浏览器无法显示重置版");
+  if (!ctx) throw Error("浏览器无法显示重制版");
   canvas.width = 1280;
   canvas.height = 896;
   const stamp = new Map<string, Cut>();
@@ -96,14 +61,10 @@ export function remasterPainter(
   const back = surface(640, 448);
   const display = back.createImageData(640, 448);
   const flat = new Uint32Array(display.data.buffer);
-  const tinted = new Map<string, HTMLCanvasElement>();
-  const tones = new Map<string, ReturnType<typeof makeTints>>();
   for (const [name, sheet] of sheets) {
-    const fighter = name.startsWith("fighter-");
-    if (fighter)
+    if (name.startsWith("fighter-"))
       heroes.set(sheet.graphics, "C" + name.slice(8).padStart(2, "0"));
-    for (const key of Object.keys(sheet.frames))
-      stamp.set(key, { sheet, key, fighter });
+    for (const key of Object.keys(sheet.frames)) stamp.set(key, { sheet, key });
   }
   const draw = (
     cut: Cut,
@@ -111,37 +72,9 @@ export function remasterPainter(
     y: number,
     depth: number,
     attr: number,
-    palette: Uint16Array,
-    bank: number,
   ) => {
-    const { sheet, key, fighter } = cut;
+    const { sheet, key } = cut;
     const [sx, sy, sw, sh, ox, oy, w, h] = sheet.frames[key];
-    let tile: CanvasImageSource = sheet.bitmap;
-    if (fighter && bank && sheet.palette.length) {
-      const target = palette.subarray(bank * 16, bank * 16 + 16);
-      if (sheet.palette.some((c, i) => i >= 6 && target[i] !== c)) {
-        const id = sheet.graphics + "/" + target.join(".");
-        const cacheKey = key + "/" + id;
-        let cached = tinted.get(cacheKey);
-        if (!cached) {
-          const t = surface(sw, sh);
-          t.drawImage(sheet.bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
-          const px = t.getImageData(0, 0, sw, sh);
-          let apply = tones.get(id);
-          if (!apply) {
-            apply = makeTints(sheet.palette, Array.from(target));
-            if (tones.size >= 12) tones.clear();
-            tones.set(id, apply);
-          }
-          apply(px.data);
-          t.putImageData(px, 0, 0);
-          cached = t.canvas;
-          if (tinted.size >= 96) tinted.delete(tinted.keys().next().value!);
-          tinted.set(cacheKey, cached);
-        }
-        tile = cached;
-      }
-    }
     const scale = depth / 256;
     ctx.setTransform(
       attr & 2048 ? -4 : 4,
@@ -152,9 +85,9 @@ export function remasterPainter(
       y * 4,
     );
     ctx.drawImage(
-      tile,
-      tile === sheet.bitmap ? sx : 0,
-      tile === sheet.bitmap ? sy : 0,
+      sheet.bitmap,
+      sx,
+      sy,
       sw,
       sh,
       (ox + w / 2) * scale - w / 2,
@@ -227,7 +160,7 @@ export function remasterPainter(
     view: RuntimeView,
     auth: NetworkView,
   ) => {
-    if (plane.byteLength !== planeLength) throw Error("重置版画面数据不完整");
+    if (plane.byteLength !== planeLength) throw Error("重制版画面数据不完整");
     const meta = new Uint16Array(plane.buffer, plane.byteOffset + count * 5);
     const pal = meta.subarray(896, 960);
     const owners = plane.subarray(count * 4, count * 5);
@@ -256,7 +189,6 @@ export function remasterPainter(
         y,
         depth: meta[start + 6],
         attr,
-        bank: meta[start + 8],
       });
     }
     const stagePal = arena.palette;
@@ -334,7 +266,7 @@ export function remasterPainter(
     for (let j = cmds.length - 1; j >= 0; j--) {
       if (!visible[j + 1]) continue;
       const c = cmds[j];
-      if (c.cut) draw(c.cut, c.x, c.y, c.depth, c.attr, pal, c.bank);
+      if (c.cut) draw(c.cut, c.x, c.y, c.depth, c.attr);
       else if (c.shadow) {
         ctx.setTransform(4, 0, 0, 4, 0, 0);
         ctx.beginPath();
@@ -359,8 +291,6 @@ export function remasterPainter(
   return {
     paint,
     dispose: () => {
-      tinted.clear();
-      tones.clear();
       sheets.forEach((s) => s.bitmap.close());
       sheets.clear();
     },

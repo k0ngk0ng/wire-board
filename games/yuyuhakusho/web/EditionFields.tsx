@@ -26,7 +26,7 @@ export function EditionFields({ value, disabled, edition, pace }: Props) {
           }}
         >
           <option value="classic">经典版</option>
-          <option value="remastered">重置版</option>
+          <option value="remastered">重制版</option>
           <option value="modern">增强AI版</option>
         </select>
       </label>

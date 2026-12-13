@@ -10,6 +10,8 @@ import { BattlePlayback } from "../web/battle-playback";
 import { loadAssets } from "../web/assets";
 import { Cover } from "../web/Cover";
 import { createPainter } from "../web/modern-painter";
+import { loadRemaster, planeLength } from "../web/remaster-assets";
+import { remasterPainter } from "../web/remaster-painter";
 import { Board } from "../web/Board";
 import { Preparation } from "../web/Preparation";
 import type { NetworkView, CheckpointResponse } from "../web/types";
@@ -336,9 +338,117 @@ const checkMatchSounds = async () => {
     scene.dispose();
   }
 };
+const checkFighterColors = async () => {
+  const trace = await (await fetch("/arena-0.json")).json();
+  const source: NetworkView = trace.initial.view;
+  const runtime = await loadNetworkWasm(
+    location.origin + "/yuyuhakusho/v1/runtime",
+  );
+  const signal = new AbortController().signal;
+  const raw = await loadAssets(
+    location.origin,
+    0,
+    source.resourceDescriptorSHA256,
+    signal,
+    () => {},
+  );
+  const options = { ...source.options, characters: [10, 10] };
+  const sheets = await loadRemaster(options, location.origin, signal, () => {});
+  const fighter = sheets.get("fighter-10")!;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  const [x, y, w, h] = fighter.frames["C10-002"];
+  canvas.width = w;
+  canvas.height = h;
+  ctx.drawImage(fighter.bitmap, x, y, w, h, 0, 0, w, h);
+  const opacity = (left: number, top: number) =>
+    ctx.getImageData(left, top, 8, 8).data.filter((_, i) => i % 4 === 3);
+  const chest = Math.min(...opacity(62, 43));
+  const shoulder = Math.min(...opacity(34, 18));
+  const outside = Math.max(...opacity(0, 0));
+  const asset = runtime.load(0, raw);
+  const painter = remasterPainter(canvas, options, sheets);
+  const pixels = new Uint8Array(320 * 224 * 4);
+  const plane = new Uint8Array(planeLength);
+  const samples = [];
+  try {
+    for (const slots of [
+      [0, 3],
+      [0, 1, 2, 3],
+    ]) {
+      const team = slots.length === 4;
+      const auth = {
+        ...source,
+        options: {
+          ...options,
+          teamBattle: team,
+          characters: slots.map(() => 10),
+        },
+        seatSlots: slots,
+        inputs: slots.map(() => source.inputs[0]),
+      };
+      const sample = async (original: boolean) => {
+        const { session } = runtime.request({
+          op: "prepare",
+          asset,
+          options: {
+            Seed: 42,
+            Difficulty: 6,
+            TeamBattle: team,
+            Players: slots.map((Slot, i) => ({
+              Slot,
+              CharacterID: 10,
+              Color: original ? 0 : i,
+              HumanChannel: i,
+            })),
+          },
+        });
+        const frames = [];
+        try {
+          runtime.request({ op: "ready", session });
+          const targets = team ? [288] : [288, 808, 848, 872, 952];
+          for (let tick = 1; tick <= targets.at(-1)!; tick++) {
+            const input = [2, 4, 2, 66][Math.floor((tick - 818) / 3)] ?? 0;
+            const draw = targets.includes(tick);
+            const { view } = runtime.request(
+              {
+                op: draw ? "step" : "advance",
+                session,
+                held: [0, input, 0, 0],
+                automated: !team && tick <= 760 ? 1 : 0,
+              },
+              pixels,
+              plane,
+            );
+            if (!draw || !view) continue;
+            painter.paint(pixels, plane, view, auth);
+            const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const hash = await crypto.subtle.digest("SHA-256", image.data);
+            frames.push({
+              tick,
+              action: view.players[1].Action,
+              digest: Array.from(new Uint8Array(hash)).join("."),
+            });
+          }
+          return frames;
+        } finally {
+          runtime.request({ op: "dispose", session });
+        }
+      };
+      const original = await sample(true);
+      const actual = await sample(false);
+      samples.push({ players: slots.length, original, actual });
+    }
+    return { chest, shoulder, outside, samples };
+  } finally {
+    painter.dispose();
+    runtime.request({ op: "disposeAssets", asset });
+  }
+};
 Object.assign(window, {
   probe: {
     state,
+    checkFighterColors,
     checkMatchSounds,
     create,
     prepare,

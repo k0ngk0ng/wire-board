@@ -271,7 +271,7 @@ try {
     );
     assert.equal(
       await run(
-        "/经典版|传统版|重置版|现代版|增强AI版/.test(document.querySelector('.choose-games').innerText)",
+        "/经典版|传统版|重置版|重制版|现代版|增强AI版/.test(document.querySelector('.choose-games').innerText)",
       ),
       false,
     );
@@ -319,7 +319,7 @@ try {
       ),
       [
         ["classic", "经典版"],
-        ["remastered", "重置版"],
+        ["remastered", "重制版"],
         ["modern", "增强AI版"],
       ],
     );
@@ -549,6 +549,7 @@ try {
   await run("probe.finish();probe.clear()");
   const remastered = [];
   let matchSounds;
+  let fighterColors;
   if (process.env.YUYU_REMASTER_TRACE === "1") {
     const sounds = await run("probe.checkMatchSounds()");
     assert.ok(sounds.expected.length > 0);
@@ -646,12 +647,21 @@ try {
       await run("probe.finish()");
       await run("probe.clear()");
     }
+    fighterColors = await run("probe.checkFighterColors()");
+    assert.equal(fighterColors.samples[0].actual[2].action, 0x49);
+    assert.equal(fighterColors.samples[0].actual[4].action, 0);
+    for (const match of fighterColors.samples)
+      assert.deepEqual(match.actual, match.original);
+    assert.equal(fighterColors.chest, 255);
+    assert.equal(fighterColors.shoulder, 255);
+    assert.equal(fighterColors.outside, 0);
   }
   assert.deepEqual(await run("probe.state.errors"), []);
   assert.deepEqual(errors, []);
   const result = {
     remastered,
     matchSounds,
+    fighterColors,
     detail,
     screens: sizes,
     masks,

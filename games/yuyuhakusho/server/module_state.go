@@ -127,7 +127,7 @@ func decode(m gameapi.Match) (State, error) {
 		}
 	} else if len(s.Brains) != 0 {
 		if s.Options.Edition == "remastered" {
-			return State{}, errors.New("重置版不能包含增强AI版电脑")
+			return State{}, errors.New("重制版不能包含增强AI版电脑")
 		}
 		return State{}, errors.New("经典版不能包含增强AI版电脑")
 	}

@@ -18,7 +18,7 @@ import (
 
 func TestModernRoomEdition(t *testing.T) {
 	mod := Module()
-	classic, err := mod.Configure(2, nil)
+	classic, err := mod.Configure(2, json.RawMessage(`{"arena":65535,"teamBattle":false,"characters":[255,255]}`))
 	if err != nil || string(classic) != `{"arena":65535,"teamBattle":false,"characters":[255,255]}` {
 		t.Fatal(string(classic), err)
 	}

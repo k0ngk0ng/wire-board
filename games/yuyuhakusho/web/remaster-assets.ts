@@ -27,7 +27,7 @@ export function remasterFiles(options: GameOptions): Name[] {
     characters.length > 4 ||
     characters.some((n) => !Number.isInteger(n) || n < 0 || n > 10)
   )
-    throw Error("重置版对局素材未确定");
+    throw Error("重制版对局素材未确定");
   return [
     ...new Set([
       "arena-" + arena,
@@ -39,7 +39,7 @@ export function remasterFiles(options: GameOptions): Name[] {
   ] as Name[];
 }
 export function decodeArt(bytes: Uint8Array) {
-  const invalid = () => Error("重置版图集格式错误");
+  const invalid = () => Error("重制版图集格式错误");
   if (bytes.length < 20) throw invalid();
   const pos =
     4 + new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true);
@@ -95,7 +95,7 @@ export async function loadRemaster(
   const report = () => {
     const loaded = bytes.reduce((a, b) => a + b, 0);
     progress({
-      label: "加载重置版画面",
+      label: "加载重制版画面",
       loaded,
       total,
       percent: Math.floor((100 * loaded) / total),
@@ -135,7 +135,7 @@ export async function loadRemaster(
       ) {
         bitmap.close();
         signal.throwIfAborted();
-        throw Error("重置版图集尺寸不匹配");
+        throw Error("重制版图集尺寸不匹配");
       }
       stored.set(entry.sha256, data);
       sheets.set(key, { ...meta, map, bitmap });

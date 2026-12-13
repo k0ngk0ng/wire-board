@@ -21,7 +21,7 @@ export default defineGame<NetworkView, GameOptions>({
     groups: (room, data) =>
       teamGroups(data?.options ?? (room.options as GameOptions | undefined)),
   },
-  defaultOptions: { arena: randomArena, teamBattle: false, characters: defaults(2) },
+  defaultOptions: { edition: "remastered", arena: randomArena, teamBattle: false, characters: defaults(2) },
   resources: () => [],
   residentResources: (room, _media, assets) => yuyuAudioResources(room, localAudioFixture() ? assets : undefined),
   Board,

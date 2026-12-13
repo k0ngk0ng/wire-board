@@ -61,7 +61,7 @@ func defaultOptions(capacity int) Options {
 	for seat := range roster {
 		roster[seat] = 255
 	}
-	return Options{Arena: 65535, Characters: roster}
+	return Options{Edition: "remastered", Arena: 65535, Characters: roster}
 }
 func (o Options) modern() bool { return o.Edition == "modern" }
 func validateOptions(capacity int, o Options) error {
@@ -98,7 +98,7 @@ func configure(capacity int, raw json.RawMessage) (json.RawMessage, error) {
 		if err := json.Unmarshal(raw, &o); err != nil {
 			return nil, errors.New("比赛设置格式无效")
 		}
-		if o.Edition == "classic" {
+		if o.Edition == "classic" || len(fields) > 0 && fields["edition"] == nil {
 			o.Edition = ""
 		} else if fields["edition"] != nil && !o.modern() && o.Edition != "remastered" {
 			return nil, errors.New("未知游戏版本")
@@ -108,7 +108,7 @@ func configure(capacity int, raw json.RawMessage) (json.RawMessage, error) {
 		}
 		if !o.modern() && fields["pace"] != nil {
 			if o.Edition == "remastered" {
-				return nil, errors.New("重置版无需设置电脑水平")
+				return nil, errors.New("重制版无需设置电脑水平")
 			}
 			return nil, errors.New("经典版无需设置电脑水平")
 		}
