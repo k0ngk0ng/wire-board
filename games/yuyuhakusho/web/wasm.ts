@@ -15,6 +15,7 @@ export type RuntimePlayer = {
 };
 export type RuntimeView = {
   frame: string;
+  logic_frame: number;
   ready: boolean;
   paused: boolean;
   completed: boolean;

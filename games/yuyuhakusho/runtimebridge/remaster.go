@@ -27,9 +27,17 @@ func (f Frame) RemasterPlane() []byte {
 		put(meta[1792+2*i:], c)
 	}
 	actors := make(map[uint16]presentation.Actor)
+	grounds := meta[len(meta)-4*8:]
 	for _, e := range f.plane.events {
 		if e.Kind == "draw" && e.Draw != nil {
 			actors[e.ObjectID] = presentation.Actor(*e.Draw)
+			if e.Ground.Depth != 0 && e.ObjectID >= 0x8400 && e.ObjectID <= 0x9000 && e.ObjectID&1023 == 0 {
+				entry := grounds[(e.ObjectID-0x8400)/1024*8:]
+				put(entry, uint16(e.Ground.X))
+				put(entry[2:], uint16(e.Ground.Y))
+				put(entry[4:], e.Ground.Lift)
+				put(entry[6:], e.Ground.Depth)
+			}
 		}
 	}
 	owners := out[4*remasterPixels : 5*remasterPixels]

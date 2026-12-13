@@ -61,6 +61,38 @@ export function remasterPainter(
   const back = surface(640, 448);
   const display = back.createImageData(640, 448);
   const flat = new Uint32Array(display.data.buffer);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const shade = surface(288, 72);
+  shade.scale(1, 0.25);
+  const fade = shade.createRadialGradient(144, 144, 0, 144, 144, 144);
+  fade.addColorStop(0, "#00000078");
+  fade.addColorStop(0.25, "#00000065");
+  fade.addColorStop(0.5, "#00000038");
+  fade.addColorStop(0.75, "#00000010");
+  fade.addColorStop(1, "#00000000");
+  shade.fillStyle = fade;
+  shade.fillRect(0, 0, 288, 288);
+  const drawShadows = (meta: Uint16Array, view: RuntimeView) => {
+    const ground = new Int16Array(
+      meta.buffer,
+      meta.byteOffset + meta.byteLength - 32,
+      16,
+    );
+    for (const player of view.players) {
+      if (!player.active) continue;
+      const i = player.slot * 4;
+      const depth = ground[i + 3];
+      if (!depth) continue;
+      const x = ground[i] * 4;
+      const y = ground[i + 1] * 4;
+      const lift = ground[i + 2];
+      const width = Math.round((shade.canvas.width * depth) / 256);
+      const height = Math.round((shade.canvas.height * depth) / 256);
+      ctx.globalAlpha = 1 / (1 + lift / 94);
+      ctx.drawImage(shade.canvas, x - width / 2, y - height / 2, width, height);
+    }
+    ctx.globalAlpha = 1;
+  };
   for (const [name, sheet] of sheets) {
     if (name.startsWith("fighter-"))
       heroes.set(sheet.graphics, "C" + name.slice(8).padStart(2, "0"));
@@ -104,6 +136,11 @@ export function remasterPainter(
       ctx.fillRect(x, y, w, h);
     };
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const pulse = reducedMotion.matches
+      ? 1
+      : 0.6 - 0.4 * Math.cos(((view.logic_frame & 63) * Math.PI) / 32);
+    const healthHint = `rgb(255 ${255 - Math.round(112 * pulse)} ${255 - Math.round(196 * pulse)})`;
+    const energyHint = `rgb(${255 - Math.round(198 * pulse)} ${255 - Math.round(32 * pulse)} 255)`;
     for (let j = 0; j < n; j++) {
       const player = view.players.find((p) => p.slot === auth.seatSlots[j]);
       if (!player) continue;
@@ -133,6 +170,7 @@ export function remasterPainter(
       ctx.lineJoin = "round";
       ctx.textBaseline = "top";
       ctx.lineWidth = 6;
+      const alive = player.active && player.health > 0;
       for (const [text, dx, dy, c, font, max] of [
         [
           auth.inputs[j].automated ? "CP" : j + 1 + "P",
@@ -143,8 +181,22 @@ export function remasterPainter(
           53,
         ],
         [characters[id], 62, 137, "#ffffff", 35, 188],
-        ["体", 236, 66, "#ffffff", 24, 27],
-        ["霊", 236, 97, "#ffffff", 24, 27],
+        [
+          "体",
+          236,
+          66,
+          alive && player.health < 112 ? healthHint : "#ffffff",
+          24,
+          27,
+        ],
+        [
+          "霊",
+          236,
+          97,
+          alive && player.energy >= 200 ? energyHint : "#ffffff",
+          24,
+          27,
+        ],
       ] as const) {
         ctx.font = "bold " + font + "px system-ui";
         ctx.strokeStyle = "#10112b";
@@ -182,7 +234,6 @@ export function remasterPainter(
       if (cut || shadow || hits) mapped[j + 1] = 1;
       cmds.push({
         cut,
-        shadow,
         hits,
         p,
         x,
@@ -263,17 +314,12 @@ export function remasterPainter(
     ctx.drawImage(back.canvas, 0, 0, 1280, 896);
     ctx.save();
     ctx.clip(clip, "evenodd");
+    if (show) drawShadows(meta, view);
     for (let j = cmds.length - 1; j >= 0; j--) {
       if (!visible[j + 1]) continue;
       const c = cmds[j];
       if (c.cut) draw(c.cut, c.x, c.y, c.depth, c.attr);
-      else if (c.shadow) {
-        ctx.setTransform(4, 0, 0, 4, 0, 0);
-        ctx.beginPath();
-        ctx.ellipse(c.x, c.y, 24, 7, 0, 0, 2 * Math.PI);
-        ctx.fillStyle = "#000";
-        ctx.fill();
-      } else if (c.hits) {
+      else if (c.hits) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.font = "italic bold 29px system-ui";
         ctx.textBaseline = "middle";

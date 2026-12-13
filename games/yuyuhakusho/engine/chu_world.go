@@ -85,6 +85,11 @@ type ChuWorldLibrary struct {
 	Fighter4Dragon      Fighter4DragonLibrary
 }
 
+type FighterGround struct {
+	X, Y        int16
+	Lift, Depth uint16
+}
+
 // Events follow callback address order. A callback records its entry header
 // and saved stride; draw/HUD/start events are semantic renderer operations.
 // Physical sprite caches, VDP commands and F518 DMA cursors are not rules.
@@ -98,6 +103,7 @@ type ChuWorldEvent struct {
 	Start          MatchStartEvent
 	Draw           *WorldDraw    `json:",omitempty"`
 	RawArenaSprite *ArenaASprite `json:",omitempty"`
+	Ground         FighterGround `json:"-"`
 }
 
 // StepChuWorldObjects recovers one ready-match 3592 pass. A future slot created
@@ -598,7 +604,13 @@ func stepChuWorldFighter(state *ChuWorldState, object WorldObject, view ChuWorld
 		events = append(events, ChuWorldEvent{Kind: "hud", ObjectID: object.ObjectID, HUD: transfer})
 	}
 	if out.DrawRequested {
-		events = append(events, ChuWorldEvent{Kind: "draw", ObjectID: object.ObjectID})
+		body := next.Fighter.Body
+		floor := ProjectFighter(ProjectionState{WorldX: body.X, WorldY: body.Ground, CameraX: v.CameraX, CameraY: v.CameraY, Shake: v.CameraShake})
+		ground := FighterGround{
+			X: floor.ScreenX - 128, Y: floor.ScreenY - 128,
+			Lift: uint16(max(0, (body.Ground>>16)-(body.Y>>16))), Depth: body.Depth,
+		}
+		events = append(events, ChuWorldEvent{Kind: "draw", ObjectID: object.ObjectID, Ground: ground})
 	}
 	return events, nil
 }

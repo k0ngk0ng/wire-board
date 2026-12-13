@@ -22,6 +22,7 @@
     "games/yuyuhakusho/server/module_state.go",
     "games/yuyuhakusho/server/match_options_e2e_test.go",
     "games/yuyuhakusho/engine/chu_session.go",
+    "games/yuyuhakusho/engine/chu_world.go",
     "games/yuyuhakusho/engine/match_lifecycle.go",
     "games/yuyuhakusho/engine/one_vs_three_test.go",
     "games/yuyuhakusho/sessiontick/tick.go",
@@ -160,6 +161,7 @@
     ".local/business.json"
   ],
   "retainedGoComments": {
+    "games/yuyuhakusho/engine/chu_world.go": "67bb3811e2fded2a5935e17cdb4ce8c2cfa8b9a6c4590d8feb8413bfd2a8b31c",
     "games/yuyuhakusho/cmd/platform-client-wasm/main_js.go": "488caebc913d743f2dc89534e2501b80a577655516fcebc5e70fd6f35bb920e1",
     "games/yuyuhakusho/runtimebridge/session.go": "9d0ca346c2e3ec95933c7cda9cb64475e95bd94ac45cd17772ebd634c4b539ab"
   }

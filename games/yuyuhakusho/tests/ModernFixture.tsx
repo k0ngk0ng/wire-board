@@ -371,7 +371,115 @@ const checkFighterColors = async () => {
   const pixels = new Uint8Array(320 * 224 * 4);
   const plane = new Uint8Array(planeLength);
   const samples = [];
+  const shadows = [];
+  const letters = [];
   try {
+    for (const slots of [
+      [0, 3],
+      [0, 1, 3],
+      [0, 1, 2, 3],
+    ]) {
+      const auth = {
+        ...source,
+        options: { ...options, characters: slots.map(() => 10) },
+        seatSlots: slots,
+        inputs: slots.map(() => source.inputs[0]),
+      };
+      const { session } = runtime.request({
+        op: "prepare",
+        asset,
+        options: {
+          Seed: 42,
+          Difficulty: 6,
+          Players: slots.map((Slot, i) => ({
+            Slot,
+            CharacterID: 10,
+            Color: i,
+            HumanChannel: i,
+          })),
+        },
+      });
+      try {
+        runtime.request({ op: "ready", session });
+        for (let tick = 1; tick <= 291; tick++) {
+          const { view } = runtime.request(
+            {
+              op: tick < 288 ? "advance" : "step",
+              session,
+              held: [0, 0, 0, 0],
+              automated: 0,
+            },
+            pixels,
+            plane,
+          );
+          if (tick < 288 || !view) continue;
+          const anchors = new Int16Array(plane.buffer, plane.byteLength - 32);
+          const shade = () =>
+            slots.map((slot) => {
+              const [x, y] = anchors.subarray(4 * slot);
+              return [0, 16, 32, 38].map((offset) => {
+                const sampleX = x < 160 ? x + offset : x - offset;
+                const data = ctx.getImageData(
+                  4 * sampleX,
+                  4 * y + 8,
+                  2,
+                  2,
+                ).data;
+                return data[2] + data[6] + data[10] + data[14];
+              });
+            });
+          painter.paint(
+            pixels,
+            plane,
+            {
+              ...view,
+              players: view.players.map((p) => ({ ...p, active: false })),
+            },
+            auth,
+          );
+          const bare = shade();
+          painter.paint(pixels, plane, view, auth);
+          const shaded = shade();
+          shadows.push({
+            tick,
+            count: slots.length,
+            darkness: shaded.map((points, i) =>
+              points.map((v, k) =>
+                Math.round((100 * (bare[i][k] - v)) / Math.max(1, bare[i][k])),
+              ),
+            ),
+          });
+          if (slots.length !== 2 || tick !== 288) continue;
+          for (const logicFrame of [0, 1, 16, 32, 64]) {
+            const sample = {
+              ...view,
+              logic_frame: logicFrame,
+              players: view.players.map((p, i) => ({
+                ...p,
+                health: i ? 112 : 111,
+                energy: i ? 199 : 200,
+              })),
+            };
+            painter.paint(pixels, plane, sample, auth);
+            const brightness = (x: number, y: number) => {
+              const data = ctx.getImageData(x, y, 26, 24).data;
+              let total = 0;
+              for (let k = 0; k < data.length; k += 4)
+                total += data[k] + data[k + 1] + data[k + 2];
+              return total;
+            };
+            letters.push([
+              brightness(524, 66),
+              brightness(524, 97),
+              brightness(1100, 66),
+              brightness(1100, 97),
+            ]);
+          }
+        }
+      } finally {
+        runtime.request({ op: "dispose", session });
+      }
+    }
     for (const slots of [
       [0, 3],
       [0, 1, 2, 3],
@@ -439,7 +547,7 @@ const checkFighterColors = async () => {
       const actual = await sample(false);
       samples.push({ players: slots.length, original, actual });
     }
-    return { chest, shoulder, outside, samples };
+    return { chest, shoulder, outside, samples, shadows, letters };
   } finally {
     painter.dispose();
     runtime.request({ op: "disposeAssets", asset });
