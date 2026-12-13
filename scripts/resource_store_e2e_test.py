@@ -253,6 +253,20 @@ class ResourceStoreE2E(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.configuration(self.root)
 
+    def test_resource_signatures_are_prefixes_of_encoded_files(self):
+        for header in [bytes.fromhex(value) for value in [
+            '89504e470d0a1a0a', 'ffd8ffe000104a464946', '474946383961', '4f676753', '664c6143', '52494646', '0061736d', '1f8b08',
+        ]]:
+            encoded = base64.b64encode(header + bytes(range(144))).decode()
+            body = base64.b64encode(b'prefix' + header + bytes(range(144))).decode()
+            self.assertIn(encoded, body)
+            self.assertFalse(store.embedded_resources(body))
+            for prefix in ['', '"', "'", 'buffer=', 'file: ', '\n']:
+                self.assertTrue(store.embedded_resources(prefix + encoded))
+                self.assertTrue(store.embedded_resources(body + '\n' + prefix + encoded))
+        for mime in ['image/webp', 'audio/mpeg', 'video/mp4', 'font/woff2']:
+            self.assertTrue(store.embedded_resources('data:' + mime + ';base64,' + body))
+
     def test_resource_and_configuration_lint_rejects_payload_and_private_origin(self):
         self.assertTrue(store.is_resource('assets/cards.webp'))
         self.assertTrue(store.is_resource('assets/audio.tar.xz'))

@@ -61,7 +61,7 @@ def forbidden_origins(source, origins):
 
 
 def embedded_resources(source):
-    return bool(re.search(r'(?:iVBORw0KGg|/9j/|R0lGOD|T2dnUw|ZkxhQw|UklGR|AGFzbQ|H4sI)[A-Za-z0-9+/=]{64,}|data:(?:image|audio|video|font)/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]{64,}', source))
+    return bool(re.search(r'(?<![A-Za-z0-9+/])(?:iVBORw0KGg|/9j/|R0lGOD|T2dnUw|ZkxhQw|UklGR|AGFzbQ|H4sI)[A-Za-z0-9+/=]{64,}|data:(?:image|audio|video|font)/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]{64,}', source))
 
 
 def owner_for(path):
