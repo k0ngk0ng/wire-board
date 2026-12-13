@@ -64,5 +64,5 @@ ENV DATA_DIR=/data ADDR=:8080
 USER 10001:10001
 EXPOSE 8080
 VOLUME /data
-HEALTHCHECK --interval=2s --timeout=2s --start-period=2s --retries=15 CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
+HEALTHCHECK --interval=2s --start-interval=2s --timeout=2s --start-period=60s --retries=15 CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
 ENTRYPOINT ["/usr/local/bin/wire-board"]

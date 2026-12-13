@@ -2,6 +2,8 @@
 """Exercise update failure paths without Docker or root; all fixtures stay local."""
 import os
 import json
+import re
+import shlex
 from pathlib import Path
 import shutil
 import sqlite3
@@ -91,6 +93,38 @@ if a[0] == 'compose':
     sys.exit(0)
 sys.exit(2)
 '''
+
+
+class RuntimeStartupTests(unittest.TestCase):
+    def test_health_probe_allows_cold_start_and_remains_strict_after_ready(self):
+        lines = (ROOT / 'Dockerfile').read_text().splitlines()
+        probe = next(row for row in reversed(lines) if row.startswith('HEALTHCHECK '))
+        tokens = shlex.split(probe)
+        options = dict(item.split('=', 1) for item in tokens[1:tokens.index('CMD')])
+        def seconds(key):
+            return int(re.fullmatch(r'([0-9]+)s', options[key])[1])
+        interval = seconds('--interval')
+        grace = seconds('--start-period')
+        retries = int(options['--retries'])
+        self.assertEqual((interval, seconds('--timeout'), retries), (2, 2, 15))
+        self.assertEqual(tokens[-4:], ['http://127.0.0.1:8080/healthz', '||', 'exit', '1'])
+        deadlines = [int(n) for n in re.findall(r'--wait-timeout (\d+)', (ROOT / 'scripts/update.sh').read_text())]
+        self.assertEqual(len(deadlines), 2)
+        def probe_result(ready_at):
+            failed = 0
+            for elapsed in range(interval, min(deadlines) + 1, interval):
+                if ready_at is not None and elapsed >= ready_at:
+                    return 'healthy', elapsed
+                if elapsed >= grace:
+                    failed += 1
+                if failed == retries:
+                    return 'unhealthy', elapsed
+            return 'timeout', min(deadlines)
+        for ready in [1, 31, 33, 45, 46, 59, 60]:
+            state, elapsed = probe_result(ready)
+            self.assertEqual(state, 'healthy', (ready, elapsed))
+            self.assertLessEqual(elapsed - ready, interval)
+        self.assertEqual(probe_result(None)[0], 'unhealthy')
 
 
 class UpdateTests(unittest.TestCase):
