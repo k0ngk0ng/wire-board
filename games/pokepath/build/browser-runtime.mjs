@@ -28,12 +28,12 @@ function execute(args, env) {
 
 const unicodeDependency = {
   module: "golang.org/x/text",
-  version: "v0.34.0",
-  sum: "h1:oL/Qq0Kdaqxa1KbNeMKwQq0reLCCaFtqu2eNuSeNHbk=",
-  goModSum: "h1:homfLqTYRFyVYemLBFl5GgL/DWEiH5wcsQ5gSh1yziA=",
+  version: "v0.43.0",
+  sum: "h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=",
+  goModSum: "h1:hbSIYA/amXcRXTFSZqh8tWHEoqRvvbKPJ2uz/KU+a+s=",
   license: "BSD-3-Clause",
   licenseSHA256: "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
-  sourcePrefix: "go-module/golang.org/x/text@v0.34.0/"
+  sourcePrefix: "go-module/golang.org/x/text@v0.43.0/"
 };
 const unicodePackages = new Set(["golang.org/x/text/transform", "golang.org/x/text/unicode/norm"]);
 
@@ -50,7 +50,7 @@ export function verifyUnicodeDependency(module, cacheRoot) {
   if (!module || module.Path !== unicodeDependency.module || module.Version !== unicodeDependency.version || module.Sum !== unicodeDependency.sum || module.GoModSum !== unicodeDependency.goModSum || module.Replace) throw Error("Unapproved browser Unicode module identity or checksum");
   const directory = workspacePath(join(expectedRoot, `${unicodeDependency.module}@${unicodeDependency.version}`));
   if (workspacePath(module.Dir) !== directory) throw Error("Unicode dependency uses an unexpected module directory");
-  const goMod = workspacePath(join(expectedRoot, "cache/download/golang.org/x/text/@v/v0.34.0.mod"));
+  const goMod = workspacePath(join(expectedRoot, "cache/download/golang.org/x/text/@v/v0.43.0.mod"));
   if (workspacePath(module.GoMod) !== goMod) throw Error("Unicode dependency uses an unexpected module manifest");
   const sums = new Set(readFileSync(join(workspace, "go.sum"), "utf8").split(/\r?\n/));
   if (!sums.has(`${unicodeDependency.module} ${unicodeDependency.version} ${unicodeDependency.sum}`) || !sums.has(`${unicodeDependency.module} ${unicodeDependency.version}/go.mod ${unicodeDependency.goModSum}`)) throw Error("The pinned Unicode dependency is not bound by go.sum");

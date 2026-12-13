@@ -195,7 +195,7 @@ class NativeDeliveryE2E(unittest.TestCase):
         self.assertEqual(manifest['abi'], 'wire-board-pokepath-go-v1')
         dependencies = {item['module']: item for item in manifest.get('dependencies', [])}
         self.assertEqual(set(dependencies), {'golang.org/x/text'})
-        self.assertEqual(dependencies['golang.org/x/text']['version'], 'v0.34.0')
+        self.assertEqual(dependencies['golang.org/x/text']['version'], 'v0.43.0')
         self.assertEqual(dependencies['golang.org/x/text']['license'], 'BSD-3-Clause')
         for item in manifest['sourceFiles']:
             dependency = dependencies.get(item.get('dependency'))

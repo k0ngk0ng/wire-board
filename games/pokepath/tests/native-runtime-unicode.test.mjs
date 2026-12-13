@@ -20,13 +20,13 @@ test("the browser builder permits only the pinned Unicode dependency identity", 
   assert.equal(typeof builder.verifyUnicodeDependency, "function");
   const allowed = builder.verifyUnicodeDependency(module, cache);
   assert.equal(allowed.module, "golang.org/x/text");
-  assert.equal(allowed.version, "v0.34.0");
-  assert.equal(allowed.sum, "h1:oL/Qq0Kdaqxa1KbNeMKwQq0reLCCaFtqu2eNuSeNHbk=");
-  assert.equal(allowed.goModSum, "h1:homfLqTYRFyVYemLBFl5GgL/DWEiH5wcsQ5gSh1yziA=");
+  assert.equal(allowed.version, "v0.43.0");
+  assert.equal(allowed.sum, "h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=");
+  assert.equal(allowed.goModSum, "h1:hbSIYA/amXcRXTFSZqh8tWHEoqRvvbKPJ2uz/KU+a+s=");
   assert.equal(allowed.license, "BSD-3-Clause");
   for (const changed of [
     { Path: "github.com/dop251/goja" },
-    { Version: "v0.43.0" },
+    { Version: "v0.34.0" },
     { Sum: "h1:unverified" },
     { GoModSum: "h1:unverified" },
     { Dir: join(root, "games/starfort/server") },
@@ -54,7 +54,7 @@ test("real Wasm compilation inventories Unicode source and carries its fixed BSD
     assert.ok(!file.path.includes("upstream") && !file.path.endsWith(".js"));
   }
   const license = readFileSync(join(artifact.runtimeRoot, "go-runtime-LICENSE.txt"), "utf8");
-  assert.ok(license.includes("golang.org/x/text v0.34.0"));
+  assert.ok(license.includes("golang.org/x/text v0.43.0"));
   assert.ok(license.includes("Copyright 2009 The Go Authors."));
   assert.equal(dependency.licenseSHA256, sha(readFileSync(join(module.Dir, "LICENSE"))));
   scenarios.push({ name: "real-browser-wasm-source-and-license-inventory", passed: true, sourceSHA256: artifact.manifest.sourceSHA256, buildSHA256: artifact.manifest.buildSHA256, dependency, files: source });

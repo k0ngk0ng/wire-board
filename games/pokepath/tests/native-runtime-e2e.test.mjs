@@ -52,7 +52,7 @@ test("our native Go rules load as verified browser Wasm and replay the same traj
   const catalogIndex = await readFile(join(catalogRoot, "resources.json"));
   assert.equal(manifest.catalog.manifest.bytes, catalogIndex.length);
   assert.equal(manifest.catalog.manifest.sha256, digest(catalogIndex));
-  assert.ok(manifest.sourceFiles.every(file => file.path.startsWith("games/pokepath/engine/") || file.path.startsWith("games/pokepath/cmd/browser/") || ["go.mod", "go.sum"].includes(file.path) || manifest.dependencies.some(dependency => file.dependency === dependency.module && dependency.module === "golang.org/x/text" && dependency.version === "v0.34.0" && file.path.startsWith(dependency.sourcePrefix))));
+  assert.ok(manifest.sourceFiles.every(file => file.path.startsWith("games/pokepath/engine/") || file.path.startsWith("games/pokepath/cmd/browser/") || ["go.mod", "go.sum"].includes(file.path) || manifest.dependencies.some(dependency => file.dependency === dependency.module && dependency.module === "golang.org/x/text" && dependency.version === "v0.43.0" && file.path.startsWith(dependency.sourcePrefix))));
   assert.ok(manifest.sourceFiles.every(file => !file.path.includes("upstream") && !file.path.endsWith(".js")));
   for (const entry of manifest.files) {
     const bytes = await readFile(join(artifact.runtimeRoot, entry.path));

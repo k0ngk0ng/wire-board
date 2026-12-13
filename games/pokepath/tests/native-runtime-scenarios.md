@@ -25,4 +25,4 @@
 
 ## 固定 Unicode 依赖
 
-名称规范化使用项目已有的 `golang.org/x/text v0.34.0`。浏览器构建只允许其当前实际依赖的 `transform` 和 `unicode/norm` 包，核对模块元数据、版本、`go.sum` 中的模块／go.mod 摘要以及固定 BSD 许可证摘要。替换模块、其他版本、其他模块、越过仓库的缓存路径、研究 JavaScript 与其他游戏代码仍须拒绝。实际参与编译的每个 Go 源文件、模块文件和许可证记录独立摘要，标准化路径使用 `go-module/golang.org/x/text@v0.34.0/`，公开清单不写机器绝对路径。
+名称规范化使用项目已有的 `golang.org/x/text v0.43.0`。浏览器构建只允许其当前实际依赖的 `transform` 和 `unicode/norm` 包，核对模块元数据、版本、`go.sum` 中的模块／go.mod 摘要以及固定 BSD 许可证摘要。替换模块、其他版本、其他模块、越过仓库的缓存路径、研究 JavaScript 与其他游戏代码仍须拒绝。实际参与编译的每个 Go 源文件、模块文件和许可证记录独立摘要，标准化路径使用 `go-module/golang.org/x/text@v0.43.0/`，公开清单不写机器绝对路径。
