@@ -102,6 +102,7 @@ export function buyback(match,hero){
   hp:hero.maxHp,mana:hero.maxMana,respawn:0,deathNotified:false,idleAggro:true,action:"stand",actionAt:match.frame,
  });
  clearDeathState(hero,definition);
+ match.unitBodies.placeAtFountain(hero);
  const unitId=match.blueprint(hero).id;
  current.sightId=definition.vision.byUnit[unitId]??definition.vision.default;
  current.sightAt=match.frame;

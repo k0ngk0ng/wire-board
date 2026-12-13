@@ -74,7 +74,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-58";
+export const ruleVersion = "6.83d-match-59";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -410,6 +410,7 @@ export class DotaMatch {
     this.players[actor] = unit;
     this.units.set(unit.id, unit);
     this.updateVitals(unit);
+    this.unitBodies.placeAtFountain(unit);
     this.emit("pick", { source: unit.id });
     const reliable=this.draft.opening?.reliableGold;
     if(reliable?.[actor]){
@@ -1477,6 +1478,7 @@ export class DotaMatch {
             deathNotified:false,
             idleAggro: true,
           });
+          if(!hero.aegisPosition)this.unitBodies.placeAtFountain(hero);
           delete hero.aegisPosition;
           delete hero.skillState.buybackBlockedForDeath;
           this.emit("respawn", { source: hero.id });

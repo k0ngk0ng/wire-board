@@ -41,6 +41,25 @@ export class UnitBodies{
   }
   return false;
  }
+ placeAtFountain(hero){
+  if(this.match.playerTeams.length<=2)return;
+  this.invalidate();
+  const x=hero.x,y=hero.y;
+  if(this.standable(hero,x,y))return;
+  const enter=(dx,dy)=>{
+   const px=x+dx*fixed,py=y+dy*fixed;
+   if(!this.standable(hero,px,py))return false;
+   hero.x=px;hero.y=py;
+   this.update(hero);
+   return true;
+  };
+  for(const offset of [48,-48,96,-96])if(enter(offset,-offset))return;
+  for(let radius=32;radius<=128;radius+=32){
+   for(let dy=-radius;dy<=radius;dy+=32)for(let dx=-radius;dx<=radius;dx+=32){
+    if(Math.max(Math.abs(dx),Math.abs(dy))===radius&&enter(dx,dy))return;
+   }
+  }
+ }
  standable(unit,x,y){
   if(!this.match.nav.walkable(x/fixed,y/fixed))return false;
   return !this.blocked(unit,x,y,x,y,true);
