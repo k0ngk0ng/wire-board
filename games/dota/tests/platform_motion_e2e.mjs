@@ -7,7 +7,7 @@ import {DotaMatch}from "../shared/match.mjs";
 import {motionSamples,rangeSamples}from "./platform_motion_scene.mjs";
 
 const root=new URL("../../../",import.meta.url),local=new URL(".local/dota/",root);
-const folder=new URL("validation/motion-59/",local);
+const folder=new URL("validation/platform-motion/",local);
 await mkdir(folder,{recursive:true});
 const load=p=>readFile(new URL(p,local));
 const hash=b=>createHash("sha256").update(b).digest("hex");

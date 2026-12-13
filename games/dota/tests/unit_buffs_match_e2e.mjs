@@ -296,7 +296,7 @@ try{
   send(match,2,"cast",{arg:2});
   waitFor(match,()=>has(match,ally,"B0FP"));
   send(match,0,"groundCast",{arg:0,x:enemy.x/fixed,y:enemy.y/fixed});
-  waitFor(match,()=>enemy.shrapnelAt,55);
+  waitFor(match,()=>enemy.skillState?.shrapnelHit,55);
   assert(has(match,enemy,"B0BB",0));
   assert(!has(match,hero,"B0BB"));
   match.damage(enemy,ally,42000,"magic");

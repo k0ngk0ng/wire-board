@@ -105,7 +105,7 @@ export class OriginalTargeting {
         this.range.show(hero.x/256,hero.y/256,rank.castRange);
       }else if(intent.type==="groundCast"){
         const point=this.world.groundAt(pointer.x,pointer.y),rank=match.rank(hero,intent.arg);
-        if(point)this.area.show(point.x,point.y,rank.aoe);
+        if(point)this.area.show(point.x,point.y,rank.targetRadius??rank.aoe);
       }else if(intent.type==="attack"&&hit?.unit&&(units??[hero]).some(unit=>match.canAttack(unit,hit.unit,true)))mode="enemy";
       }
     }

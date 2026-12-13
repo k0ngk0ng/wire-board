@@ -78,7 +78,6 @@ function directStatuses(match,unit,profile){
  if(unit.warcryUntil>frame)ids.add(timers.warcry);
  if(unit.strengthUntil>frame)ids.add(unit.skillState?.godsStrength?.selfBuff??timers.strength);
  if(unit.attackSlowUntil>frame&&unit.slowUntil>frame)ids.add(timers.headshot);
- if(unit.shrapnelAt!==undefined&&unit.slowUntil>frame&&unit.shrapnelAt+20>frame)ids.add(timers.shrapnel);
  const regen=unit.itemRegeneration;
  if(regen?.until>frame&&regen.breakOnDamage){
   ids.add(regen.nativeBuff??profile.regeneration[regen.hpPerSecond+"/"+regen.manaPerSecond]);

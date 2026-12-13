@@ -1,6 +1,6 @@
 # 平台地面移动与局部绕行
 
-先运行 `node games/dota/tests/platform_motion_e2e.mjs` 生成浏览器共享规则的基准，再用 `go test ./games/dota/server -run '^TestPlatformMotion' -count=1 -v` 在平台实际解释器中对照。结果放在 `.local/dota/validation/motion-59/`。重演还需按 `platform_frame_scenarios.md` 运行十席原图对局与 Go 模块。每个场景的前后基础输入相同，保留初始快照、命令、逐帧校验和、单位数量和每席投影，不改动部署中的 59 版页面。移动只允许优化已有规则，不能增加网络字段或改变视野与行动顺序。
+先运行 `node games/dota/tests/platform_motion_e2e.mjs` 生成浏览器共享规则的基准，再用 `go test ./games/dota/server -run '^TestPlatformMotion' -count=1 -v` 在平台实际解释器中对照。结果放在 `.local/dota/validation/platform-motion/`。重演还需按 `platform_frame_scenarios.md` 运行十席原图对局与 Go 模块。每个场景的前后基础输入相同，保留初始快照、命令、逐帧校验和、单位数量和每席投影，不改动部署中的 59 版页面。移动只允许优化已有规则，不能增加网络字段或改变视野与行动顺序。
 
 在 `platform_scene_e2e.mjs` 的实战文件就绪后，依次运行 `node games/dota/tests/platform_motion_replay.mjs` 和 `DOTA_PLATFORM_SCENES=1 DOTA_PLATFORM_TAIL=1 go test ./games/dota/server -run '^TestPlatformScenes$/^tail$' -count=1 -v`。连续回放最后至多 120 帧，核对每个单位的坐标、生命和路线游标，以及队列、序号、逐帧事件、十个席位的操作和最终胜负。未生成样本、新旧版本不同、操作带哈希错误、状态分歧、事件重复、移动丢帧、提前结算或结果缺失均视为失败。独立验收目录下已复制并验证过样本时，脚本加 `--motion`，Go 以 `-overlay` 指向相同验收目录。
 

@@ -8,7 +8,7 @@ import {decodeOperation,encodeOperation}from "../shared/movement.mjs";
 import {fixed}from "../shared/navigation.mjs";
 
 const local=new URL("../../../.local/dota/",import.meta.url);
-const out=new URL("validation/motion-59/",local);
+const out=new URL("validation/platform-motion/",local);
 await mkdir(out,{recursive:true});
 const load=name=>readFile(new URL("assets/"+name,local));
 const sha=value=>createHash("sha256").update(value).digest("hex");

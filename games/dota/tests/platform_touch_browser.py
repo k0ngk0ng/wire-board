@@ -132,6 +132,8 @@ def same_hero(a, b):
 
 def charge_schedule(state, end, release=None):
     count, due = state['charges'], state['chargeAt']
+    learned = state['learnedAt']
+    assert 0 < learned <= state['frame'] and (due == 0 or (due - learned) % 20 == 0)
     assert 0 <= count <= 3 and (count == 3 and due == 0 or count < 3 and due > state['frame']), state
     assert end >= state['frame']
     if release is not None:
@@ -145,7 +147,7 @@ def charge_schedule(state, end, release=None):
         if release is not None:
             assert count > 0
             count -= 1
-            due = due or release + 800
+            due = due or learned + ((release - learned) // 20 + 40) * 20
             release = None
     return {'charges': count, 'chargeAt': due, 'remainingFrames': due - end if due else 0, 'restoredAt': restored}
 
@@ -216,10 +218,27 @@ try:
     ui('[data-command="pick-sniper"]')
     game_wait('w.dota.inspect().match.phase==="playing"')
     ui('[data-command="skills"]')
+    game('''(()=>{
+      w.dotaLearnPackets=[];
+      w.addEventListener("message",event=>{
+        const op=event.data?.value?.operations;
+        if(event.source===window&&event.data?.type==="view"&&op)w.dotaLearnPackets.push(op);
+      });
+      return true;
+    })()''')
     ui('[data-command="learn-0"]')
-    game_wait('w.dota.inspect().match.hero.skills[0]===1')
+    game_wait('w.dota.inspect().match.hero.skills[0]===1&&w.dota.inspect().network.pending===0&&w.dotaLearnPackets.length>0')
+    encoded = game('w.dotaLearnPackets')
+    decoder = '''import {decodeOperations} from "./games/dota/shared/movement.mjs";
+const batches=JSON.parse(process.argv[1]);
+const rows=batches.flatMap(s=>decodeOperations(Buffer.from(s,"base64"))).filter(op=>op.actor===0&&op.type==="learn"&&op.arg===0);
+console.log(JSON.stringify(rows));'''
+    entries = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', decoder, json.dumps(encoded)], cwd=root, env=env))
+    assert len(entries) == 1, entries
+    learned_at = entries[0]['frame']
+    report['learned'] = entries[0]
     room = ev('fetch("/api/state").then(r=>r.json()).then(s=>s.room.id)')
-    wallet = 'fetch(' + json.dumps('/api/rooms/' + room + '/sync') + ').then(r=>r.json()).then(({data:d})=>{const h=d.state.units.find(u=>u.id===d.actor+1),areas=d.state.zones.filter(z=>z.source===h.id).map(({x,y,first})=>({x,y,first}));return {epoch:d.epoch,frame:d.state.frame,actor:d.actor,id:h.id,hero:h.key,charges:h.charges,chargeAt:h.chargeAt??0,sequence:d.state.sequences[d.actor],cooldown:h.cooldowns[0],zones:areas.map(z=>z.first),areas}})'
+    wallet = 'fetch(' + json.dumps('/api/rooms/' + room + '/sync') + ').then(r=>r.json()).then(({data:d})=>{const h=d.state.units.find(u=>u.id===d.actor+1),areas=d.state.zones.filter(z=>z.source===h.id).map(({x,y,first})=>({x,y,first}));return {epoch:d.epoch,frame:d.state.frame,actor:d.actor,id:h.id,hero:h.key,learnedAt:h.skillState.shrapnelLearnedAt,charges:h.charges,chargeAt:h.chargeAt??0,sequence:d.state.sequences[d.actor],cooldown:h.cooldowns[0],zones:areas.map(z=>z.first),areas}})'
     last_cast = None
     for name, width, height in [('tablet', 1024, 768), ('phone-landscape', 844, 390), ('phone-portrait', 390, 844)]:
         browser('set', 'viewport', width, height)
@@ -268,7 +287,7 @@ try:
         game_wait('w.dota.inspect().network.pending===0')
         frame = game('w.dota.inspect().match.frame')
         prior = ev(wallet)
-        assert prior['charges'] > 0 and prior['hero'] == 'sniper'
+        assert prior['charges'] > 0 and prior['hero'] == 'sniper' and prior['learnedAt'] == learned_at, prior
         if last_cast:
             assert prior['epoch'] == last_cast['epoch'] and prior['cooldown'] == last_cast['cooldown']
             balance = charge_schedule(last_cast, prior['frame'])

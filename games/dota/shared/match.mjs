@@ -74,7 +74,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-59";
+export const ruleVersion = "6.83d-match-60";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -876,8 +876,15 @@ export class DotaMatch {
       return true;
     if(this.isInvisible(target)&&!this.detectedTo(team,target))return false;
     if(directSightTo(this,team,target))return true;
-    if(team>=0&&this.vision.stateAt(team,target.x,target.y)!==2)return false;
-    for (const reveal of this.reveals)if(reveal.team===team&&reveal.until>this.frame&&(reveal.from??0)<=this.frame&&distance(reveal,target)<=reveal.radius)return true;
+    const visibleCell=team<0||this.vision.stateAt(team,target.x,target.y)===2;
+    for(const reveal of this.reveals){
+      if(reveal.team!==team||reveal.until<=this.frame||(reveal.from??0)>this.frame)continue;
+      if(reveal.precise){
+        const dx=reveal.x-target.x,dy=reveal.y-target.y,radius=reveal.radius*fixed;
+        if(dx*dx+dy*dy<=radius*radius)return true;
+      }else if(visibleCell&&distance(reveal,target)<=reveal.radius)return true;
+    }
+    if(!visibleCell)return false;
     for (const u of this.units.values()) {
       if (u.team !== team || u.hp <= 0 || u.hidden) continue;
       const sight = this.sight(u);
@@ -1406,7 +1413,7 @@ export class DotaMatch {
       updatePowerups(this);
       updateGlobalEntries(this);
       if(activeBattle(this)){
-        this.vision.update(this,solarSightChanged(this));
+        this.vision.update(this,solarSightChanged(this)||this.reveals.some(record=>record.precise&&record.until===this.frame));
         updateCreepAggro(this);
       }
       const acceptedActors=new Set();
@@ -1720,6 +1727,7 @@ export class DotaMatch {
     for (const zone of this.zones)
       for (const value of [
         zone.source,
+        zone.first,
         zone.x,
         zone.y,
         zone.next,

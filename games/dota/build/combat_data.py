@@ -413,15 +413,8 @@ class CombatData:
         transformed_model = self.resource(model_path(transformed['file']))
         transformed_portrait = transformed_model[:-4] + '_portrait.mdx'
         abilities['A1WH']['transform'] = {'type': transformed_id, 'model': transformed_model, 'modelScale': transformed['modelScale'], 'portrait': self.resource(transformed_portrait) if self.store.contains(transformed_portrait) else transformed_model, 'deathMs': transformed_unit['deathMs'], 'deathVisual': transformed_unit['deathVisual'], 'animationProperties': transformed_unit['animationProperties']}
-        for rank in abilities['A2ZO']['levels']:
-            rank.update({'mana': 50, 'cooldownMs': 0, 'castRange': 1800, 'aoe': 475, 'damagePerSecond': rank['rank'] * 12, 'tickPeriodMs': 1000, 'ticks': 10, 'durationMs': 10000, 'initialDelayMs': 800, 'moveSlowBasisPoints': (rank['rank'] + 2) * 500, 'damageType': 'magic'})
-        abilities['A2ZO'].update({'order': 'blizzard', 'maxCharges': 3, 'chargeRestoreMs': 40000, 'runtimeAbilities': ['A2ZR', 'A2ZQ', 'A064', 'A2ZP'], 'scriptFunctions': ['NU3', 'NT3', 'NS3', 'NN3', 'NM3', 'NP3']})
-        abilities['A2ZO']['effects'].append(self.resource(r'Abilities\Weapons\FlyingMachine\FlyingMachineImpact.mdl'))
-        shell_script = self.function('NS3')
-        shell_type = code(re.search(r'set I01=CreateUnit\(GetOwningPlayer\(P7I\),(\d+),GetUnitX\(P7I\)', shell_script)[1])
-        shell_func = self.func[shell_type]
-        impacts = [[int(distance), int(angle)] for distance, angle in re.findall(r'(?m)^set d=(\d+)\nset a=(\d+)$', self.function('NN3'))]
-        abilities['A2ZO']['artillery'] = {'dummy': shell_type, 'count': int(re.search(r'exitwhen i>(\d+)', shell_script)[1]), 'radius': int(re.search(r'GetRandomReal\(0,(\d+)\)', shell_script)[1]), 'delayMs': 400 + integer(self.tables['UnitWeapons'][shell_type]['dmgpt1'], 1000), 'model': self.resource(shell_func['Missileart']), 'speed': int(shell_func['Missilespeed']), 'arcBasisPoints': integer(shell_func['Missilearc'], 10000), 'launchZ': int(self.tables['UnitData'][shell_type]['moveHeight']) + int(self.tables['UnitWeapons'][shell_type]['launchZ']), 'impacts': impacts}
+        from sniper_shrapnel import attach_shrapnel
+        attach_shrapnel(self, abilities['A2ZO'])
         for rank in abilities['A03S']['levels']:
             rank.update({'damage': rank['rank'] * 25 - 10, 'chanceBasisPoints': 4000, 'moveSlowBasisPoints': 10000, 'attackSlowBasisPoints': 10000, 'durationMs': 500, 'damageType': 'physical'})
         abilities['A03S']['scriptFunctions'] = ['S33', 'S53', 'S43']

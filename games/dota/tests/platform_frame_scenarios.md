@@ -4,7 +4,7 @@
 
 运行 `node games/dota/tests/platform_frame_e2e.mjs` 检查同一个规则解释器。先走完整开局和首波，再逐席真实选人、下单、每帧读取电脑提案，使用强制恢复的独立对局逐次对照所有字段。相同输入状态连续推进时不应反复解析上次自己刚生成的完整快照。引入另一个局、不同待执行队列、无效输入、故意抛错的中断回调、恢复后零帧请求和解释器重新初始化，检查失效及重试。其他状态只允许在内容相同时复用，电脑提案即使改写计算用的临时对象也不得污染权威状态。
 
-使用 `node games/dota/tests/platform_frame_e2e.mjs --motion` 时，当前移动与指令队列对照的结果单独保存在 `.local/dota/validation/motion-59/`。参照 [移动及操作队列失败情形](platform_motion_scenarios.md) 核对恢复后的首帧与插入施法。
+使用 `node games/dota/tests/platform_frame_e2e.mjs --motion` 时，当前移动与指令队列对照的结果单独保存在 `.local/dota/validation/platform-motion/`。参照 [移动及操作队列失败情形](platform_motion_scenarios.md) 核对恢复后的首帧与插入施法。
 
 ## 十人实战样本
 

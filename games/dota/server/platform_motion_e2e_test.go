@@ -13,7 +13,7 @@ import (
 
 func motionReport(t *testing.T, name string, report map[string]any) {
 	t.Helper()
-	out := filepath.Join("..", "..", "..", ".local", "dota", "validation", "motion-59")
+	out := filepath.Join("..", "..", "..", ".local", "dota", "validation", "platform-motion")
 	if err := os.MkdirAll(out, 0755); err != nil {
 		t.Fatal(err)
 	}

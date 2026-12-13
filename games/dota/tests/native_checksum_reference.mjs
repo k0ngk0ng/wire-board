@@ -118,6 +118,7 @@ export class NativeChecksumReference {
     for (const zone of this.zones)
       for (const value of [
         zone.source,
+        zone.first,
         zone.x,
         zone.y,
         zone.next,

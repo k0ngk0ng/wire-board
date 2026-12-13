@@ -38,7 +38,11 @@ export function transport(match,unit,x,y,options={}){
 export function reveal(match,source,point,radius,durationMs,options={}){
  if(!source||![0,1].includes(source.team)||![point?.x,point?.y,radius,durationMs].every(Number.isSafeInteger)||radius<0||durationMs<0)return null;
  const record={source:source.id,team:source.team,x:point.x,y:point.y,radius,from:match.frame,until:match.frame+ticks(durationMs),trueSightRadius:options.trueSightRadius??0,fly:options.fly??true,ability:options.ability??""};
- match.reveals.push(record);match.vision.updated=-1;return record;
+ if(options.precise)record.precise=true;
+ match.reveals.push(record);
+ match.vision.updated=-1;
+ if(record.precise)match.vision.update(match,true);
+ return record;
 }
 
 export function disjoint(match,unit){

@@ -5,7 +5,7 @@ import {DotaMatch,ruleVersion}from "../shared/match.mjs";
 import {decodeOperations}from "../shared/movement.mjs";
 
 const root=new URL("../../../.local/dota/",import.meta.url);
-const out=new URL(process.argv.includes("--motion")?"validation/motion-59/platform-perf/scenes/":"validation/platform-perf/scenes/",root);
+const out=new URL(process.argv.includes("--motion")?"validation/platform-motion/platform-perf/scenes/":"validation/platform-perf/scenes/",root);
 await mkdir(out,{recursive:true});
 const read=name=>readFile(new URL(name,out));
 const assets=name=>readFile(new URL("assets/"+name,root));

@@ -5,7 +5,7 @@ import {DotaMatch,ruleVersion}from "../shared/match.mjs";
 import {initialize,run}from "../shared/platform-rules.mjs";
 
 const root=new URL("../../../.local/dota/",import.meta.url);
-const out=new URL(process.argv.includes("--motion")?"validation/motion-59/":"validation/platform-perf/frames/",root);
+const out=new URL(process.argv.includes("--motion")?"validation/platform-motion/":"validation/platform-perf/frames/",root);
 await mkdir(out,{recursive:true});
 const read=name=>readFile(new URL("assets/"+name,root));
 const manifest=JSON.parse(await read("manifest.json"));

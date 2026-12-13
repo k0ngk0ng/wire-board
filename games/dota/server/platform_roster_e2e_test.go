@@ -21,7 +21,7 @@ func TestPlatformMotionRoster(t *testing.T) {
 	if err != nil {
 		t.Fatalf("roster reference %v %.900s", err, result)
 	}
-	content := readRouteFile(t, filepath.Join("..", "..", "..", ".local", "dota", "validation", "motion-59", "roster-reference.json"))
+	content := readRouteFile(t, filepath.Join("..", "..", "..", ".local", "dota", "validation", "platform-motion", "roster-reference.json"))
 	var source struct {
 		Identity string
 		Batches  []struct {
