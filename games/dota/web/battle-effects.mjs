@@ -45,6 +45,7 @@ export class BattleEffects {
     this.abilitySplats.prime();
     const models = new Set([
       this.data.targetPointConfirm,
+      this.data.levelUp?.model,
       this.data.abilities.A2ZO.artillery.model,
     ]);
     if(this.data.combatFeedback?.bounty.effect?.model)models.add(this.data.combatFeedback.bounty.effect.model);
@@ -179,6 +180,11 @@ export class BattleEffects {
 
   event(event, match) {
     const source = match.units.get(event.source);
+    if(event.kind==="level"){
+      const effect=this.data.levelUp;
+      if(!event.eyeCandy||!effect||!source||!this.visibleHero(source.id)||this.skillEffects.has(event.n))return;
+      return this.event({...event,kind:"skillEffect",target:source.id,model:effect.model,attachment:effect.attachment,sequence:effect.sequence,phase:"levelUp"},match);
+    }
     if(event.kind==="bountyGold"){
       const battle=this.world.battle,effect=event.effect;
       if(!effect?.model||!Number.isFinite(event.x)||!Number.isFinite(event.y)||!audienceAllows(event,battle.localActor??battle.actor,battle.actor,battle.observer))return;
@@ -347,6 +353,11 @@ export class BattleEffects {
     this.burst(this.data.targetPointConfirm, x, y, 3, team, birth, 0);
   }
 
+  visibleHero(id){
+    const object=this.world.battle.dynamic.get(id);
+    return object?.instance.visible&&object.unit.hp>0&&!object.unit.hidden;
+  }
+
   positionStatus(status){
     const object=this.world.battle.dynamic.get(status.target)??this.world.battle.static.get(status.target);
     if(!object){
@@ -438,7 +449,14 @@ export class BattleEffects {
       this.release(item.mesh,{discard:true});
       this.bursts.splice(i,1);
     }
-    for(const [key,item]of this.skillEffects)if(item.untilFrame<=match.frame||!match.units.has(item.target)||!match.visibleTo(team,match.units.get(item.target))){this.release(item.mesh);this.skillEffects.delete(key);}
+    for(const [key,item]of this.skillEffects){
+      const target=match.units.get(item.target);
+      const hidden=!target||!match.visibleTo(team,target)||item.phase==="levelUp"&&!this.visibleHero(item.target);
+      if(hidden||item.untilFrame<=match.frame){
+        this.release(item.mesh,{discard:hidden});
+        this.skillEffects.delete(key);
+      }
+    }
   }
 
   syncStatuses(match,team){

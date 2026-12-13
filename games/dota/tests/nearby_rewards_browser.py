@@ -171,7 +171,8 @@ class RewardBrowser(HeroBrowser):
                 expected.append(('nearby', 0, 54))
             level, xp, points = (6, 2450, 5) if spell else (1, 90, 1)
             self.check(levels == [(owner['id'], level + 1)] + ([] if near else [(ally['id'], 2)]), 'level-events')
-            self.check('英雄升级' in result['feedback'], 'level-feedback')
+            self.check('英雄升级' not in result['feedback'] and '可学习技能' not in result['feedback'] and
+                       all(row.get('eyeCandy') for row in result['events'] if row['kind'] == 'level'), 'level-feedback')
         else:
             ident, total, minimum, xp = ('ugho', 62, 38, 260) if role == 'melee' else ('unec', 41, 43, 291)
             self.check(self.row['target']['type'] == ident and self.row['target']['experience'] == total and

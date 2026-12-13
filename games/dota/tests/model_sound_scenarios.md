@@ -6,6 +6,7 @@ Before implementation, isolate these failure scenarios:
 - A dangling original AnimLookups label crashes extraction or receives a guessed replacement; unavailable definitions must remain explicit unavailable bindings with the exact original label and model references.
 - A sound referenced by the selected kits is omitted from the resident resource manifest or its original WAV body is corrupt.
 - A track from another sequence plays, an event at the first frame is lost, or the exact event boundary plays twice.
+- A 3D event is pinned to the model origin instead of its animated event bone. Check the level-up model at 32 and 33 ms under a translated, rotated and scaled transform. Moving the bone afterwards must not change the recorded coordinates. A model without a usable bone must keep its supplied world origin.
 - Duplicate original event objects with the same sound/time produce duplicate playback.
 - A non-looping animation repeats a sound, or a looping/global sequence misses its next cycle.
 - Restoring an attachment plays all historical sounds, or a pooled model inherits the prior instance's cursor.

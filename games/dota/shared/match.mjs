@@ -73,7 +73,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-55";
+export const ruleVersion = "6.83d-match-56";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -614,8 +614,8 @@ export class DotaMatch {
     }
   }
 
-  giveExperience(hero,amount,source="native") {
-    scriptExperience(this,hero,source==="script"?amount:setupModes.experience(this,amount));
+  giveExperience(hero,amount,source="native",showEyeCandy=true) {
+    scriptExperience(this,hero,source==="script"?amount:setupModes.experience(this,amount),showEyeCandy);
   }
 
   clearOrder(unit,reason="order") {

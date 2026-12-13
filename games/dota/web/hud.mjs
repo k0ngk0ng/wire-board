@@ -13,6 +13,7 @@ import {AutocastOverlay}from "./autocast-overlay.mjs";
 import {CooldownOverlay}from "./cooldown-overlay.mjs";
 import {TimeIndicator}from "./time-indicator.mjs";
 import {UnitPanel}from "./unit-panel.mjs";
+import {HeroPoints}from "./hero-points.mjs";
 
 export class DotaHUD {
   constructor(root, assets, selection) {
@@ -217,6 +218,7 @@ export class DotaHUD {
       this.quickHero.hidden = !picked;
       if (picked) {
         this.icon(this.quickHero, picked.icon);
+        this.heroPoints??=new HeroPoints(this.quickHero,this.autocastOverlay,match.data.levelUp.quick);
         this.quickHero.onclick = controls.focus;
       }
       this.iconKey = hero?.key;
@@ -234,6 +236,7 @@ export class DotaHUD {
     const derivedStats=unit?match.stats(unit):null;
     const showInventory=Boolean(inventoryOwner?.inventory&&(object?.shop||own||owned||inspectInventory));
     const changed=this.panel?.update(match,actor,object,unit,derivedStats,showInventory);
+    this.heroPoints?.sync(hero);
     const signature = JSON.stringify([
       derivedStats,
       unit?.nativeAbilityLevels,
@@ -504,5 +507,5 @@ export class DotaHUD {
     this.commandTip?.update(match,{actor,unit:object?.shop?inventoryOwner:unit,object,bindings,readOnly,intent:controls.intent()},entries);
   }
 
-  destroy(){this.panel?.destroy();this.commandTip?.destroy();this.topPanel?.destroy();this.abilityInputs.destroy();this.timeIndicator.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}
+  destroy(){this.panel?.destroy();this.commandTip?.destroy();this.topPanel?.destroy();this.abilityInputs.destroy();this.timeIndicator.destroy();this.heroPoints?.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}
 }

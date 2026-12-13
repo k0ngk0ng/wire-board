@@ -305,12 +305,16 @@ try{
   assert.equal(hit.amount,Math.round(hit.spiritBearBaseDamage*14000/10000));
  }
  report.cases.push("TQ3-strict-1100-and-roll-19-vs-20-TR3-TT3-TN3-T83-pulses-and-A0AH-Demolish");
- {
+ for(const xp of [0,24,25,26,10000]){
   const {match,hero,target}=fixture([4,0,0,0]),bear=summon(match,hero);
-  hero.xp=10000;
-  const hp=hero.hp,gold=target.gold;
+  hero.xp=xp;
+  const hp=hero.hp,gold=target.gold,level=hero.level,before=match.eventId;
   match.damage(target,bear,bear.hp,"pure");
-  assert.equal(hero.xp,9600);
+  assert.equal(hero.xp,xp);
+  assert.equal(hero.level,level);
+  const recent=match.events.filter(e=>e.n>before);
+  assert.equal(recent.find(e=>e.kind==="spiritBearDeath")?.xpLoss,0);
+  assert(!recent.some(e=>e.kind==="level"&&e.source===hero.id));
   assert.equal(hero.hp,hp-Math.floor(hero.maxHp/10));
   assert.equal(target.gold,gold+300);
   assert.equal(spiritBearFor(match,4),null);

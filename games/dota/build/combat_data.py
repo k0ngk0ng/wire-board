@@ -861,6 +861,8 @@ class CombatData:
         data['factionRewards'] = build_faction_rewards(self, data)
         from experience_data import build_experience
         data['experience'] = build_experience(self, data)
+        from level_up import build_level_up
+        data['levelUp'] = build_level_up(self, data)
         data['resources'] = sorted(self.resources)
         data['source']['members'] = dict(sorted(self.members.items()))
         return data

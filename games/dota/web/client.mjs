@@ -406,6 +406,7 @@ async function start() {
             event.kind === "impact" ||
             event.kind === "strike" ||
             event.kind === "attackImpact" ||
+            event.kind === "level" && event.eyeCandy ||
             event.kind === "bountyGold" ||
             event.kind === "shrapnelPulse" ||
             event.kind === "item"
@@ -417,8 +418,6 @@ async function start() {
             const buyer=authority.units.get(event.source);
             if(buyer)notify((buyer.properName??combat.heroes[buyer.key]?.name??buyer.key)+" "+event.message,4000);
           }
-          if (event.kind === "level" && event.source === own()?.id)
-            notify("英雄升级 · 可学习技能 (O)");
           if (event.kind === "respawn" && event.source === own()?.id) focus();
           if(event.kind==="glimpseReturn"&&event.ownerActor===stream.actor&&event.moved){
             world.cameraTarget=[event.x,event.y];
@@ -635,7 +634,7 @@ async function start() {
     },
   });
   world.onLayoutChange=()=>{input.release();hud.abilityInputs.reset();inventoryGestures.reset();};
-  world.onFrame = (time) => {stream.update(time);world.camera.updateMatrixWorld();sound.updateListener(world);if(match){misses.update(match);visageTags.update(match,stream.actor);}hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);};
+  world.onFrame = (time) => {stream.update(time);world.camera.updateMatrixWorld();sound.updateListener(world);if(match){misses.update(match);visageTags.update(match,stream.actor);}hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);hud.heroPoints?.render(time);};
   const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),units:selectedUnits(),match}));
   input.targeting=targeting;
   world.beforeFrame = (elapsed) => {
@@ -663,6 +662,7 @@ async function start() {
     inspectModel: (path) => world.models.inspectStatic(path),
     inspectEffects: () => field.visuals.inspect(),
     inspectAutocast:(command)=>hud.autocastOverlay.inspect(command),
+    inspectHeroPoints:()=>hud.heroPoints?.inspect()??null,
     inspectCooldown:(kind,slot)=>hud.cooldownOverlay?.inspect(kind,slot),
     inspectMisses:()=>misses.inspect(),
     inspectVisageTags:()=>visageTags.inspect(),
@@ -800,7 +800,7 @@ async function start() {
             (new URL(entry.name).pathname.startsWith("/objects/") ||
               new URL(entry.name).pathname.endsWith(".pack.gz")),
         ).length,
-      errors: [...errors, ...world.errors, ...field.visuals.emitters.errors,...hud.autocastOverlay.errors,...(hud.cooldownOverlay?.errors??[])],
+      errors: [...errors, ...world.errors, ...field.visuals.emitters.errors,...hud.autocastOverlay.errors,...(hud.cooldownOverlay?.errors??[]),...(hud.heroPoints?.errors??[])],
     }),
   });
 }

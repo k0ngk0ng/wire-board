@@ -1,3 +1,12 @@
+function soundPosition(instance,node,origin){
+ const bone=instance.bones?.[node.objectId],pivot=instance.source.model.pivotPoints?.[node.objectId];
+ if(bone&&pivot){
+  const point=bone.position.clone().fromArray(pivot).applyMatrix4(bone.matrixWorld);
+  if([point.x,point.y,point.z].every(Number.isFinite))return {x:point.x,y:point.y,z:point.z};
+ }
+ return origin&&[origin.x,origin.y,origin.z].every(Number.isFinite)?{x:origin.x,y:origin.y,z:origin.z}:null;
+}
+
 export class ModelSoundEvents{
  constructor(bindings,play){
   this.bindings=bindings??{};this.play=play;this.cursors=new WeakMap();this.seen=new Set();this.recent=[];
@@ -11,7 +20,7 @@ export class ModelSoundEvents{
   const before=same&&now>=cursor.elapsed?cursor.elapsed:recovered?now:-1;
   this.cursors.set(instance,{token,sequence:instance.sequenceIndex,elapsed:now});
   if(before===now)return;
-  const position=origin&&[origin.x,origin.y,origin.z].every(Number.isFinite)?{x:origin.x,y:origin.y,z:origin.z}:null,candidates=[];
+  const candidates=[];
   for(const node of model.eventObjects){
    if(!/^SND/i.test(node.name))continue;
    const event=node.name.slice(4).trim(),binding=this.bindings[event];
@@ -27,7 +36,8 @@ export class ModelSoundEvents{
      const at=offset+cycle*duration;
      if(at>now||!loops&&cycle>0)break;
      if(at<=before)continue;
-     candidates.push({event,key:binding.key,token,atMs:at,sequence:instance.sequenceIndex,...(position?{origin:{...position}}:{})});
+     const position=soundPosition(instance,node,origin);
+     candidates.push({event,key:binding.key,token,atMs:at,sequence:instance.sequenceIndex,...(position?{origin:position}:{})});
     }
    }
   }

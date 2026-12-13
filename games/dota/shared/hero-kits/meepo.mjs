@@ -69,20 +69,26 @@ function updateCopy(match,hero,unit){
 function shareExperience(match,hero,units){
  const current=state(hero);
  if(hero.hp<=100)return;
- const party=[hero,...units];
- let earned=0;
- for(const member of party)earned+=Math.max(0,member.xp-(current.lastXp[member.id]??member.xp));
- const total=(current.lastXp[hero.id]??hero.xp)+earned;
- if(total>hero.xp)match.giveExperience(hero,total-hero.xp,"script");
- for(const member of party){
-  member.xp=hero.xp;
-  member.level=hero.level;
-  current.lastXp[member.id]=member.xp;
+ const party=[hero,...units],deltas=party.map(member=>member.xp-(current.lastXp[member.id]??member.xp));
+ for(let i=0;i<party.length;i++){
+  if(deltas[i]<=0)continue;
+  for(const copy of units){
+   match.giveExperience(copy===party[i]?hero:copy,deltas[i],"script",false);
+  }
+ }
+ for(const member of party)current.lastXp[member.id]=member.xp;
+}
+function equalizeExperience(match,current,party){
+ for(let i=0;i<party.length;i++)for(let j=i+1;j<party.length;j++){
+  const first=party[i],second=party[j];
+  if(first.xp===second.xp)continue;
+  const unit=first.xp<second.xp?first:second,before=unit.xp;
+  match.giveExperience(unit,Math.abs(first.xp-second.xp),"script");
+  current.lastXp[unit.id]=(current.lastXp[unit.id]??before)+unit.xp-before;
  }
 }
 function copySkills(hero,unit){
  unit.skills=[...hero.skills];
- unit.level=hero.level;
  unit.attributeRank=hero.attributeRank;
 }
 function addCopy(match,hero){
@@ -99,7 +105,7 @@ function addCopy(match,hero){
  const key=definition.cloneKeys[current.clones.length];
  unit.skillState??={};
  unit.skillState.meepoClone={key,cast:null};
- Object.assign(unit,{properName:hero.properName,inventory:Array(6).fill(null),itemCooldowns:{},bag:[],gold:0,xp:hero.xp,cooldowns:[0,0,0,0],facing:0});
+ Object.assign(unit,{properName:hero.properName,inventory:Array(6).fill(null),itemCooldowns:{},bag:[],gold:0,xp:hero.xp,level:hero.level,cooldowns:[0,0,0,0],facing:0});
  copySkills(hero,unit);
  current.clones.push(unit.id);
  current.lastXp[unit.id]=hero.xp;
@@ -130,6 +136,7 @@ function share(match,hero,current,units){
  }
  if(current.nextSkills<=match.frame){
   current.nextSkills+=ticks(definition.skillsMs);
+  equalizeExperience(match,current,[hero,...units]);
   for(const unit of units)copySkills(hero,unit);
  }
  if(current.nextAttributes<=match.frame){

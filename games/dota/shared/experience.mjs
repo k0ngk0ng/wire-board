@@ -37,7 +37,7 @@ export function bonusCandidate(match,unit){
  return !ancient||rules.ancientExceptions.includes(id);
 }
 
-export function scriptExperience(match,unit,amount){
+export function scriptExperience(match,unit,amount,showEyeCandy=true){
  if(!Number.isSafeInteger(amount)||amount<0)throw Error("Expected nonnegative integer experience");
  if(!amount||illusion(unit)||unit.removed||unit.xpSuspended||unit.skillState?.arcWardenDouble?.xpSuspended)return;
  const rules=match.data.rules,limit=rules.heroExperienceThresholds[rules.maxHeroLevel-2];
@@ -55,7 +55,10 @@ export function scriptExperience(match,unit,amount){
   if(unit.kind==="hero"){
    unit.points++;
    match.updateVitals(unit,alive);
-   match.emit("level",{source:unit.id,level:unit.level});
+  }
+  if(isHero(match.data.experience,unit)){
+   const last=unit.level===rules.maxHeroLevel||unit.xp<rules.heroExperienceThresholds[unit.level-1];
+   match.emit("level",{source:unit.id,level:unit.level,eyeCandy:showEyeCandy&&last});
   }
  }
 }

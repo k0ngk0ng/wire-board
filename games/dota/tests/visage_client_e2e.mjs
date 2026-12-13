@@ -44,9 +44,10 @@ try{
  const noop=()=>{},elements=[],listeners={},sent=[],objects=new Map();
  let stream,world,handlers;
  const node=()=>({style:{},dataset:{},setAttribute:noop,replaceChildren(...children){this.children=children;},remove(){const i=elements.indexOf(this);if(i>=0)elements.splice(i,1);}});
- const root={dataset:{},ownerDocument:{createElement:node},querySelector:()=>node(),append(child){elements.push(child);}};
- globalThis.document={querySelector:()=>root};
  globalThis.window={addEventListener:(name,handler)=>{listeners[name]=handler;},removeEventListener:noop};
+ const root=Object.assign(new EventTarget(),{dataset:{},querySelector:()=>node(),append(child){elements.push(child);}});
+ globalThis.document=Object.assign(new EventTarget(),{querySelector:()=>root,createElement:node,defaultView:window});
+ root.ownerDocument=document;
  globalThis.location={href:"http://127.0.0.1/?room=fixture"};
  globalThis.sessionStorage={getItem:()=>null,setItem:noop};
  const bytes=value=>new TextEncoder().encode(JSON.stringify(value)).buffer;

@@ -74,15 +74,13 @@ function resummon(match,hero,rank){
  match.emit("spiritBearRecall",{source:hero.id,target:bear.id,skill:0,rank:rank.rank});
 }
 function bearDied(match,hero,bear,killer){
- const current=state(hero),definition=ability(match,0),level=definition.levels[hero.skills[0]-1];
+ const current=state(hero),definition=ability(match,0);
  if(current.bearId!==bear.id)return;
  storeBearInventory(match,hero,bear);
  current.bearId=0;
  current.watches=current.watches.filter(entry=>entry.bear!==bear.id);
- const loss=Math.floor(hero.xp/level.xpDivisor);
- hero.xp-=loss;
  const damage=killer&&alive(hero)?match.damage(killer,hero,Math.floor(hero.maxHp*definition.deathLossBasisPoints/10000),"pure",definition.deathDamageProfile):0;
- match.emit("spiritBearDeath",{source:killer?.id??0,target:hero.id,skill:0,bear:bear.id,xpLoss:loss,damage});
+ match.emit("spiritBearDeath",{source:killer?.id??0,target:hero.id,skill:0,bear:bear.id,xpLoss:0,damage});
 }
 function injured(match,bear){
  return Boolean(bear&&bear.skillState?.nativeIntegers?.[ability(match,0).returnKey]===1);
