@@ -20,6 +20,7 @@ body {
   position: absolute;
   left: 0;
   top: 0;
+  --dota-extra: 0px;
   width: 1600px;
   height: 1200px;
   transform: scale(0);
@@ -144,7 +145,7 @@ body {
 .dota-unit-name,
 .dota-unit-details {
   position: absolute;
-  left: 618.75px;
+  left: calc(618.75px + var(--dota-extra) / 2);
   top: 971.875px;
   width: 376.25px;
   color: white;
@@ -159,6 +160,10 @@ body {
 .dota-unit-details {
   height: 228.125px;
   font-size: 17px;
+}
+.dota-inventory-heading,
+.dota-inventory-cover {
+  transform: translateX(var(--dota-extra));
 }
 .dota-inventory-heading {
   color: #fed312;
@@ -191,8 +196,8 @@ body {
 }
 .dota-commands {
   position: absolute;
-  left: calc(100% * 1234 / 1600);
-  width: calc(100% * 341 / 1600);
+  right: 25px;
+  width: 341px;
   top: calc(100% * 933 / 1200);
   height: calc(100% * 254 / 1200);
   display: grid;
@@ -382,7 +387,7 @@ body {
 }
 .dota-inventory {
   position: absolute;
-  left: 1032.5px;
+  right: 425px;
   width: 142.5px;
   top: 976.25px;
   height: 215px;

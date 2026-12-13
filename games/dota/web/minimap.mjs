@@ -129,7 +129,7 @@ export class DotaMinimap{
     instance.nativeGlobalElapsedMs=elapsed;
     instance.updateAnimation(0);
     const point=this.mapPoint([ping.x,ping.y],bounds).map(value=>value/pixelFixed);
-    const scale=this.world.frameWidth/0.8*size/this.canvas.offsetWidth;
+    const scale=(this.world.frameHeight??1200)/0.6*size/this.canvas.offsetWidth;
     if(!Number.isFinite(scale))continue;
     const layers=[];
     context.save();

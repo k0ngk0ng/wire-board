@@ -99,11 +99,47 @@ export class DotaHUD {
     this.tip.style.top = point[1] + "px";
   }
 
+  resize(width){
+    if(!width||width===this.canvas.width)return;
+    const extra=width-1600,side=extra/2;
+    this.canvas.width=width;
+    this.drawFrame();
+    this.timeIndicator.time=undefined;
+    if(!extra)return;
+    const original=document.createElement("canvas");
+    original.width=1600;
+    original.height=1200;
+    original.getContext("2d").drawImage(this.canvas,0,0);
+    const ctx=this.context;
+    ctx.clearRect(0,0,width,1200);
+    let start=512,offset=side;
+    for(const [index,cut]of [997,1170,1344,1518].entries()){
+      ctx.drawImage(original,start,0,cut-start,48,start+offset,0,cut-start,48);
+      const next=side+Math.round(side*(index+1)/4);
+      if(next>offset)ctx.drawImage(original,cut-24,0,48,48,cut+offset,0,next-offset,48);
+      start=cut;
+      offset=next;
+    }
+    ctx.drawImage(original,start,0,1600-start,48,start+extra,0,1600-start,48);
+    ctx.drawImage(original,0,848,800,352,0,848,800,352);
+    ctx.drawImage(original,800,848,800,352,800+extra,848,800,352);
+    for(let left=800;left<800+extra;){
+      const segment=Math.min(160,(800+extra-left)/2);
+      ctx.save();
+      ctx.translate(left+800,0);
+      ctx.scale(-1,1);
+      ctx.drawImage(original,800-segment,848,segment,352,800-segment,848,segment,352);
+      ctx.restore();
+      ctx.drawImage(original,800-segment,848,segment,352,left+segment,848,segment,352);
+      left+=2*segment;
+    }
+  }
+
   drawFrame() {
     const context = this.context;
     context.clearRect(0, 0, 1600, 1200);
     context.fillStyle = "#000";
-    context.fillRect(0, 910, 1600, 290);
+    context.fillRect(0, 948, 1600, 252);
     context.clearRect(415, 967.55, 180, 171.2);
     let x = 0;
     for (const tile of this.tiles) {

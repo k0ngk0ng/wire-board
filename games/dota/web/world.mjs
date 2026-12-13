@@ -22,7 +22,15 @@ function circleRadiusSquared(model){
   return radius;
 }
 
-export function originalFrameLayout(width,height,pixelRatio=1){
+export function originalFrameLayout(width,height,pixelRatio=1,fullscreen=false){
+  if(fullscreen&&height>0&&width*3>height*4){
+    const logicalWidth=2*Math.ceil(600*width/height),scale=height/1200;
+    const widthFixed=Math.round(logicalWidth*scale*256);
+    const density=Math.min(scale*Math.max(1,Math.min(2,pixelRatio)),Math.sqrt(1600/logicalWidth));
+    const rasterHeight=Math.max(1,Math.floor(1200*density));
+    const rasterWidth=Math.max(1,Math.min(Math.floor(1920000/rasterHeight),Math.round(logicalWidth*rasterHeight/1200)));
+    return {logical:[logicalWidth,1200],viewport:[width,height],widthFixed,heightFixed:height*256,leftFixed:Math.floor((width*256-widthFixed)/2),topFixed:0,scale,backing:[rasterWidth,rasterHeight]};
+  }
   const availableWidth=Math.max(0,Math.round(width*256)),availableHeight=Math.max(0,Math.round(height*256)),unit=Math.floor(Math.min(availableWidth/4,availableHeight/3)),widthFixed=unit*4,heightFixed=unit*3,rasterUnit=Math.max(1,Math.min(400,Math.round(unit/256*Math.max(1,Math.min(2,pixelRatio)))));
   return {logical:[1600,1200],viewport:[width,height],widthFixed,heightFixed,leftFixed:Math.floor((availableWidth-widthFixed)/2),topFixed:Math.floor((availableHeight-heightFixed)/2),scale:unit/(400*256),backing:[rasterUnit*4,rasterUnit*3]};
 }
@@ -30,7 +38,13 @@ export function originalFrameLayout(width,height,pixelRatio=1){
 export function fitOriginalFrame(root){
   let viewport=root.parentElement;
   if(!viewport?.classList.contains("dota-viewport")){viewport=document.createElement("div");viewport.className="dota-viewport";root.before(viewport);viewport.append(root);}
-  const layout=originalFrameLayout(viewport.clientWidth,viewport.clientHeight,window.devicePixelRatio??1);root.style.transform="matrix("+layout.scale+",0,0,"+layout.scale+","+layout.leftFixed/256+","+layout.topFixed/256+")";root.dataset.originalFrame="true";return {viewport,layout};
+  const fullscreen=globalThis.document?.fullscreenElement===viewport||window.matchMedia?.("(display-mode: fullscreen)").matches||Boolean(window.frameElement?.closest?.("[data-room-fullscreen]"));
+  const layout=originalFrameLayout(viewport.clientWidth,viewport.clientHeight,window.devicePixelRatio??1,fullscreen);
+  root.style.width=layout.logical[0]+"px";
+  root.style.setProperty?.("--dota-extra",layout.logical[0]-1600+"px");
+  root.style.transform="matrix("+layout.scale+",0,0,"+layout.scale+","+layout.leftFixed/256+","+layout.topFixed/256+")";
+  root.dataset.originalFrame="true";
+  return {viewport,layout};
 }
 
 export class DotaWorld {
@@ -81,7 +95,16 @@ export class DotaWorld {
     this.portraitScene.add(key);
     this.portraitCamera = new THREE.PerspectiveCamera(40, 1, 1, 4000);
     this.portraitCamera.up.set(0, 0, 1);
-    this.frameObserver=new ResizeObserver(()=>{if(this.terrain)this.resize();else this.layout=fitOriginalFrame(this.frameRoot).layout;});this.frameObserver.observe(this.viewport);
+    this.syncLayout=()=>{if(this.terrain)this.resize();else this.layout=fitOriginalFrame(this.frameRoot).layout;};
+    this.frameObserver=new ResizeObserver(this.syncLayout);
+    this.frameObserver.observe(this.viewport);
+    document.addEventListener("fullscreenchange",this.syncLayout);
+    this.fullscreenMedia=window.matchMedia("(display-mode: fullscreen)");
+    this.fullscreenMedia.addEventListener("change",this.syncLayout);
+    if(window.frameElement){
+      this.roomObserver=new MutationObserver(this.syncLayout);
+      for(let node=window.frameElement;node;node=node.parentElement)this.roomObserver.observe(node,{attributes:true,attributeFilter:["data-room-fullscreen"]});
+    }
   }
 
   async load(mapBytes) {
@@ -158,6 +181,7 @@ export class DotaWorld {
   resize() {
     const previous=this.layout;
     if(this.frameRoot)this.layout=fitOriginalFrame(this.frameRoot).layout;
+    if(this.layout)[this.frameWidth,this.frameHeight]=this.layout.logical;
     const [width,height]=this.layout?.backing??[this.canvas.clientWidth,this.canvas.clientHeight];
     this.renderer.setSize(width, height, false);
     this.camera.aspect = (this.frameWidth??1600) / (this.frameHeight??1200);
@@ -173,13 +197,20 @@ export class DotaWorld {
 
   containsFramePoint(point){const x=Math.round(point.x*256),y=Math.round(point.y*256);return x>=0&&y>=0&&x<(this.frameWidth??1600)*256&&y<(this.frameHeight??1200)*256;}
 
-  destroyLayout(){this.frameObserver?.disconnect();}
+  destroyLayout(){
+    this.frameObserver?.disconnect();
+    this.roomObserver?.disconnect();
+    this.fullscreenMedia?.removeEventListener("change",this.syncLayout);
+    document.removeEventListener("fullscreenchange",this.syncLayout);
+  }
 
   updateCamera(point=this.cameraTarget) {
-    const {x,y,z,angle}=boundedCamera(this.terrain,this.cameraBounds,point,this.distance,this.camera);
+    const {x,y,z,angle,offset}=boundedCamera(this.terrain,this.cameraBounds,point,this.distance,this.camera);
     if(point!==this.cameraTarget&&x===this.cameraTarget[0]&&y===this.cameraTarget[1])return;
     this.cameraTarget=[x,y];
     this.cameraAngle=angle;
+    if(offset)this.camera.setViewOffset(this.frameWidth,this.frameHeight,offset*this.frameWidth,0,this.frameWidth,this.frameHeight);
+    else if(this.camera.view?.enabled)this.camera.clearViewOffset();
     this.camera.position.set(
       x,
       y - Math.cos(angle) * this.distance,
@@ -432,9 +463,9 @@ export class DotaWorld {
       if (this.portrait) {
         this.portrait.updateAnimation(elapsed,this.portraitCamera);
         const box = [
-          Math.round(this.canvas.width * 415 / 1600),
+          Math.round(this.canvas.width * 415 / this.frameWidth),
           Math.round(this.canvas.height * 61.25 / 1200),
-          Math.round(this.canvas.width * 180 / 1600),
+          Math.round(this.canvas.width * 180 / this.frameWidth),
           Math.round(this.canvas.height * 171.2 / 1200),
         ];
         this.renderer.setScissorTest(true);

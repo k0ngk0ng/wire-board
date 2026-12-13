@@ -56,7 +56,7 @@ try:
     wait('document.querySelector("main").dataset.dotaReady==="true"||document.querySelector("main").dataset.dotaError==="true"')
     assert not ev('document.querySelector("main").dataset.dotaError')
     click(ev('window.dota.inspect().taverns.find(value=>value.type===' + json.dumps(data['heroes']['ogreMagi']['tavern']) + ').screen'))
-    wait('!!document.querySelector("[data-command=pick-ogreMagi]")')
+    wait('!!document.querySelector("[data-command=pick-ogreMagi]:enabled")')
     click(point('[data-command=pick-ogreMagi]'))
     wait('window.dota.inspect().match.hero?.key==="ogreMagi"')
     browser('press', 'o')

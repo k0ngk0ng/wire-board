@@ -58,7 +58,7 @@ function sideDepth(edge,origin,y,z,distance,sine,cosine,vertical){
 
 export function boundedCamera(terrain,bounds,point,distance,camera){
  const vertical=Math.tan(camera.fov*Math.PI/360)/camera.zoom;
- const horizontal=vertical*camera.aspect;
+ const full=vertical*camera.aspect,horizontal=vertical*Math.min(camera.aspect,4/3);
  let x=clamp(point[0],bounds.native.left,bounds.native.right);
  let y=clamp(point[1],bounds.native.bottom,bounds.native.top);
  for(let index=0;index<12;index++){
@@ -71,9 +71,24 @@ export function boundedCamera(terrain,bounds,point,distance,camera){
   const west=sideDepth(bounds.west,bounds.bottom,nextY,z,distance,sine,cosine,vertical)*horizontal;
   const east=sideDepth(bounds.east,bounds.bottom,nextY,z,distance,sine,cosine,vertical)*horizontal;
   const nextX=clamp(x,bounds.left+west+1,bounds.right-east-1);
-  if(x===nextX&&y===nextY)return {x,y,z,angle};
+  if(x===nextX&&y===nextY)break;
   x=nextX;
   y=nextY;
  }
- return {x,y,z:terrain.height(x,y),angle:cameraPitch(bounds,x,distance,horizontal,vertical)};
+ const z=terrain.height(x,y),angle=cameraPitch(bounds,x,distance,horizontal,vertical);
+ if(full<=horizontal)return {x,y,z,angle,offset:0};
+ const sine=Math.sin(angle),cosine=Math.cos(angle);
+ const west=sideDepth(bounds.west,bounds.bottom,y,z,distance,sine,cosine,vertical);
+ const east=sideDepth(bounds.east,bounds.bottom,y,z,distance,sine,cosine,vertical);
+ const left=west?(x-bounds.left-1)/west:full;
+ const right=east?(bounds.right-x-1)/east:full;
+ const margin=full-horizontal;
+ const half=(bounds.right-bounds.left)/2;
+ const edge=Math.min(x-bounds.left,bounds.right-x);
+ const start=Math.min(half/2,horizontal*distance*2.5);
+ const length=Math.min(half-start,Math.max(2*horizontal,3*margin)*distance);
+ const weight=clamp((start+length-edge)/length,0,1);
+ const shift=margin*weight*weight*(3-2*weight)*(x-bounds.left<bounds.right-x?1:-1);
+ const offset=clamp(shift,full-left,right-full)/(2*full);
+ return {x,y,z,angle,offset};
 }

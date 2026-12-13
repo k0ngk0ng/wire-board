@@ -14,7 +14,7 @@ from registered_hero_browser import DEVICES, HeroBrowser
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / '.local/dota/validation/camera-bounds'
 OUT.mkdir(parents=True, exist_ok=True)
-SCREENS = {'pc': DEVICES['pc'], 'wide': (1600, 900), **{key: value for key, value in DEVICES.items() if key != 'pc'}}
+SCREENS = {'pc': DEVICES['pc'], 'wide': (1600, 900), 'cinema': (1680, 720), 'superwide': (2560, 720), **{key: value for key, value in DEVICES.items() if key != 'pc'}}
 
 
 def read_json(path):
@@ -86,13 +86,13 @@ class CameraBrowser(HeroBrowser):
                 errors.append('native-bounds')
             if sample['uncovered'] or max(sample['edges']) > 0 and (sample['critical'] or sample['id'] in ['northwest', 'northeast', 'southwest', 'southeast']):
                 errors.append('exposed-edge')
-            if sample['critical'] and not (8 <= u <= 1592 and 55 <= v <= 895):
+            if sample['critical'] and not (8 <= u <= self.row['layout']['logical'][0] - 8 and 55 <= v <= 895):
                 errors.append('unreachable')
             if sample['critical'] and sample['pick'] != sample['id'].removeprefix('well'):
                 errors.append('target-pick')
             if sample['shift'] > 0.02:
                 errors.append('unstable')
-            if view['distance'] != distance or view['fov'] != 50 or view['zoom'] != 1 or abs(view['aspect'] - 4 / 3) > 0.0001:
+            if view['distance'] != distance or view['fov'] != 50 or view['zoom'] != 1 or round(view['aspect'] * 1200) != self.row['layout']['logical'][0]:
                 errors.append('projection')
             if view['groundError'] > 0.1:
                 errors.append('ray')
@@ -113,16 +113,24 @@ class CameraBrowser(HeroBrowser):
         self.row['batches'].append(batch)
 
     def run_view(self, device, extended):
-        self.mobile = device not in ['pc', 'wide']
         width, height = SCREENS[device]
+        self.mobile = device not in ['pc', 'wide', 'cinema', 'superwide']
         self.row = {'passed': False, 'device': device, 'viewport': [width, height], 'batches': [], 'screenshots': {}}
         self.report['cases'].append(self.row)
         self.browser('set', 'viewport', width, height)
         self.wait('window.dota.inspectLayout().viewport.join(",")==="' + str(width) + ',' + str(height) + '"')
         layout = self.evaluate('window.dota.inspectLayout()')
         self.row['layout'] = layout
-        assert layout['cameraAspectMillionths'] == 1333333 and layout['logical'] == [1600, 1200]
-        assert abs(layout['display'][2] * 3 - layout['display'][3] * 4) < 0.1
+        logical = 1600
+        if self.out.name.startswith('widescreen'):
+            logical = max(1600, 2 * ((width * 600 + height-1)//height))
+            if not self.evaluate('!!document.fullscreenElement'):
+                self.button('fullscreen')
+            self.wait('window.dota.inspectLayout().logical[0]===' + str(logical))
+            layout = self.evaluate('window.dota.inspectLayout()')
+            self.row['layout'] = layout
+        assert layout['logical'] == [logical, 1200]
+        assert abs(layout['cameraAspectMillionths'] * 1200 - logical * 1000000) <= 600
         chosen = self.probe('reset', 'sven')
         self.shot('tavern')
         self.tap(chosen['tavern'])
@@ -182,8 +190,8 @@ class CameraBrowser(HeroBrowser):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--devices', nargs='+', choices=SCREENS, default=list(SCREENS))
-    parser.add_argument('--label', choices=['red', 'check', 'final'], default='final')
+    parser.add_argument('--devices', nargs='+', choices=SCREENS, default=[name for name in SCREENS if name not in ['cinema', 'superwide']])
+    parser.add_argument('--label', choices=['red', 'check', 'final', 'widescreen', 'widescreen-red'], default='final')
     parser.add_argument('--quick', action='store_true')
     args = parser.parse_args()
     page = CameraBrowser(args.label)

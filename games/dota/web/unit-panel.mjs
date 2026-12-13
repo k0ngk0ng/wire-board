@@ -177,6 +177,7 @@ export class UnitPanel{
  constructor(root,assets,name,details,quickHero){
   Object.assign(this,{root,assets,name,details,quickHero});
   this.cover=place(root,"canvas",944,850,256,350);
+  this.cover.className="dota-inventory-cover";
   this.cover.width=256;
   this.cover.height=350;
   this.cover.style.pointerEvents="none";

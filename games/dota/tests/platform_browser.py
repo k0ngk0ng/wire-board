@@ -1,4 +1,5 @@
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -80,25 +81,110 @@ def exit_fullscreen():
     wait('!document.querySelector("[data-room-fullscreen]")&&!document.fullscreenElement')
 
 
+def check_layout(fullscreen):
+    game_wait('w.dota.inspectLayout().viewport.join(",")===[w.innerWidth,w.innerHeight].join(",")')
+    game_wait('w.dota.inspectMinimap()?.viewport?.frame.join(",")===w.dota.inspectLayout().logical.join(",")')
+    view = game('''(()=>{
+      const d=w.document,layout=w.dota.inspectLayout(),surface=d.querySelector(".dota-world").getBoundingClientRect();
+      const box=node=>{
+        const r=d.querySelector(node).getBoundingClientRect();
+        return [r.left-surface.left,r.top-surface.top,r.width,r.height].map(value=>Math.round(value*1200*64/surface.height));
+      };
+      const names=[".dota-world",".dota-unit-bars",".dota-minimap",".dota-portrait-focus",".dota-unit-details",".dota-commands",".dota-inventory"];
+      const buttons=[".dota-portrait-focus",".dota-minimap",'[data-command="move"]','[data-command="skills"]','[data-item="0"]'];
+      const hit=buttons.map(selector=>{const b=d.querySelector(selector),r=b.getBoundingClientRect();return b.contains(d.elementFromPoint(r.x+r.width/2,r.y+r.height/2))});
+      const mini=w.dota.inspectMinimap(),xs=mini.viewport.screenFixed.map(p=>p[0]);
+      return {layout,boxes:Object.fromEntries(names.map(n=>[n,box(n)])),hit,sequence:w.dota.inspect().input.sequence,
+        minimap:{drawn:mini.viewportDrawn,reason:mini.viewport.reason,range:[Math.min(...xs),Math.max(...xs)]}};
+    })()''')
+    layout = view['layout']
+    width, height = layout['viewport']
+    wide = fullscreen and width * 3 > height * 4
+    logical = 2 * ((600 * width + height - 1) // height) if wide else 1600
+    assert layout['logical'] == [logical, 1200], view
+    assert layout['cameraAspectMillionths'] == (logical * 1000000 + 600) // 1200, view
+    assert layout['portraitAspectMillionths'] == 1051402, view
+    x, y, w, h = [round(value * 256) for value in layout['display']]
+    assert abs(2 * x + w - width * 256) <= 4 and abs(2 * y + h - height * 256) <= 4, view
+    assert abs(w * 1200 - h * logical) <= 4 * logical, view
+    if wide:
+        assert -h <= x * 1200 <= 0 and x + w >= width * 256 - 1 and abs(h - height * 256) <= 2, view
+    else:
+        size = min(width * 256 // 4, height * 256 // 3)
+        assert abs(w - 4 * size) <= 2 and abs(h - 3 * size) <= 2, view
+    bw, bh = layout['backing']
+    assert 0 < bw * bh <= 1920000 and abs(bw * 1200 - bh * logical) <= 1200 + logical, view
+    assert view['minimap'] == {'drawn': True, 'reason': None, 'range': [0, logical * 256 - 1]}, view
+    delta = logical - 1600
+    anchors = {
+        '.dota-world': [0, 0, logical, 1200],
+        '.dota-unit-bars': [0, 0, logical, 1200],
+        '.dota-minimap': [18, 914, 267, 267],
+        '.dota-portrait-focus': [415, 967.55, 180, 171.2],
+        '.dota-unit-details': [618.75 + delta // 2, 971.875, 376.25, 228.125],
+        '.dota-commands': [1234 + delta, 933, 341, 254],
+        '.dota-inventory': [1032.5 + delta, 976.25, 142.5, 215],
+    }
+    for key, expected in anchors.items():
+        assert all(abs(a - round(b * 64)) <= 2 for a, b in zip(view['boxes'][key], expected)), (key, view)
+    assert all(view['hit']), view
+    return view
+
+
+def side_points(layout):
+    width, height = layout['viewport']
+    margin = (width * 3 - height * 4) // 6
+    assert margin > 0, layout
+    results = []
+    for x in [margin // 2, width - 1 - margin // 2]:
+        point = game('''(()=>{
+          const x=''' + str(x) + ''',canvas=w.document.querySelector(".dota-world");
+          for(let i=6;i<=12;i++){
+            const y=Math.round(w.innerHeight*i/20);
+            if(w.document.elementFromPoint(x,y)!==canvas||w.dota.inspectPick(x,y))continue;
+            w.addEventListener("pointerdown",e=>{w.dotaSidePress={trusted:e.isTrusted,client:[e.clientX,e.clientY],canvas:e.target===canvas}},{capture:true,once:true});
+            return [x,y];
+          }
+          throw Error("No pickable ground in extended field");
+        })()''')
+        point_click(point)
+        observed = game('''(()=>{
+          const p=w.dota.inspect().input.pointer;
+          return {...w.dotaSidePress,logical:[Math.round(p.x*256),Math.round(p.y*256)]};
+        })()''')
+        assert observed['trusted'] and observed['canvas'] and observed['client'] == point, observed
+        left, top, w, h = layout['display']
+        expected = [math.floor((x - left) * layout['logical'][0] * 256 / w + .5), math.floor((point[1] - top) * 1200 * 256 / h + .5)]
+        assert observed['logical'] == expected, (observed, expected)
+        results.append(observed)
+    return results
+
+
 def fullscreen_pan(force_page):
     surface = 'document.querySelector("[data-game-fullscreen-surface]")'
     if ev('!!document.querySelector("[data-room-fullscreen]")'):
         exit_fullscreen()
+    ordinary = check_layout(False)
     if force_page:
         ev('(()=>{const s=' + surface + ';s.requestFullscreen=undefined;s.webkitRequestFullscreen=undefined;return true})()')
     ev(surface + '.querySelector("[data-fullscreen-board]").focus()||true')
     browser('press', 'F11')
     wait('!!document.querySelector("[data-room-fullscreen]")')
-    if not force_page:
-        wait('!document.querySelector("[data-fullscreen-toggle]").disabled')
+    wait('!!document.querySelector("[data-room-fullscreen] [data-fullscreen-toggle]:not([disabled])")')
     game_wait('w.innerWidth===innerWidth&&w.innerHeight===innerHeight&&w.dota.inspectLayout().viewport.join(",")===[innerWidth,innerHeight].join(",")', 5000)
     mode = ev(surface + '.dataset.roomFullscreen')
-    if force_page:
-        assert mode == 'page'
+    assert mode == ('page' if force_page else 'native'), mode
+    assert ev('document.fullscreenElement===' + surface) == (not force_page)
     width, height = ev('[innerWidth,innerHeight]')
     browser('mouse', 'move', width // 2, height // 2)
+    expanded = check_layout(True)
+    assert expanded['layout']['viewport'] == [width, height] and width * 3 > height * 4, expanded
+    for key in ['bodyInstance', 'bodySkeleton', 'portraitInstance', 'portraitSkeleton']:
+        assert ordinary['layout'][key] == expanded['layout'][key], (key, ordinary, expanded)
+    points = side_points(expanded['layout'])
+    browser('mouse', 'move', width // 2, height // 2)
     initial = game('w.dota.inspect()')
-    assert initial['layout']['display'][0] > 2
+    assert initial['input']['sequence'] == ordinary['sequence']
     game('''(()=>{
       const samples=[],x=()=>Math.round(w.dota.inspectTerrain(-5500,-5500).screen[0]*256);
       const pan=w.dotaEdgeTest={samples,initial:x()};
@@ -118,19 +204,41 @@ def fullscreen_pan(force_page):
     game_wait('w.dotaEdgeTest.samples.length===18', 5000)
     browser('mouse', 'move', width // 2, height // 2)
     row = game('w.dotaEdgeTest')
-    row.update(mode=mode, forcedPage=force_page, layout=initial['layout'])
+    row.update(mode=mode, forcedPage=force_page, layout=initial['layout'], ordinary=ordinary, expanded=expanded, sidePoints=points)
     assert row['trusted'] and row['clientX'] == width - 1, row
     xs = [sample['x'] for sample in row['samples']]
     assert all(a >= b for a, b in zip(xs, xs[1:])) and len(set(xs)) >= 16, row
     row['firstChangeUs'] = next(s['elapsedUs'] for s in row['samples'] if s['x'] < row['initial'])
     row['stop'] = game('w.dota.inspect().camera.target')
+    stopped_frame = game('w.dota.inspect().frame')
+    game_wait('w.dota.inspect().frame>=' + str(stopped_frame + 6))
     browser('screenshot', out / ('edge-page.png' if force_page else 'edge-fullscreen.png'))
     after = game('w.dota.inspect()')
     assert after['camera']['target'] == row['stop'] and after['input']['sequence'] == initial['input']['sequence'], row
     assert after['camera']['target'][0] > initial['camera']['target'][0], row
+    tower = game('''(()=>{
+      const o=w.dota.inspect().visibleObjects.find(item=>item.id==="I70"),r=w.document.querySelector(".dota-minimap").getBoundingClientRect();
+      return [r.x+(o.x+8192)*r.width/16384,r.y+(8192-o.y)*r.height/16384];
+    })()''')
+    point_click(tower)
+    target = game('w.dota.inspect().visibleObjects.find(o=>o.id==="I70").selectionScreen.map(Math.round)')
+    row['tower'] = {'minimap': tower, 'screen': target, 'hit': game('w.dota.inspectPick(...' + json.dumps(target) + ')')}
+    assert row['tower']['hit']['id'] == 'I70', row['tower']
+    point_click(target)
+    game_wait('w.dota.inspect().selection?.id==="I70"')
+    frame_click('.dota-hero-icon')
+    game_wait('w.dota.inspect().selection?.id==="sven"')
+    active = check_layout(True)
     exit_fullscreen()
     if force_page:
         ev('(()=>{const s=' + surface + ';delete s.requestFullscreen;delete s.webkitRequestFullscreen;return true})()')
+    game_wait('w.dota.inspectLayout().viewport.join(",")==="' + ','.join(map(str, ordinary['layout']['viewport'])) + '"')
+    row['exit'] = check_layout(False)
+    for key in ['bodyInstance', 'bodySkeleton', 'portraitInstance', 'portraitSkeleton']:
+        assert active['layout'][key] == row['exit']['layout'][key], (key, active, row['exit'])
+    assert active['sequence'] == row['exit']['sequence'] == ordinary['sequence'], row
+    assert not game('w.dota.inspect().errors.length||w.dota.inspect().lateAssetRequests')
+    browser('screenshot', out / ('exit-' + mode + '.png'))
     return row
 
 
@@ -279,6 +387,10 @@ try:
     report['nativeLoopStopped'] = True
     report['edgePan'] = []
     for force in [False, True]:
+        if force:
+            browser('set', 'viewport', 1536, 864)
+            browser('scrollintoview', 'iframe[title="DotA 战场"]')
+            game_wait('w.innerHeight===648&&w.dota.inspectLayout().viewport[1]===648')
         report['edgePan'].append(fullscreen_pan(force))
     if os.environ.get('DOTA_FACTION_REWARDS') == '1':
         def wallets():

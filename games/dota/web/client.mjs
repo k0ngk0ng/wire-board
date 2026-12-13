@@ -633,7 +633,12 @@ async function start() {
       placeOnMap(world.pick(point.x,point.y),world.groundAt(point.x,point.y),{});
     },
   });
-  world.onLayoutChange=()=>{input.release();hud.abilityInputs.reset();inventoryGestures.reset();};
+  const resizeHud=()=>{
+    hud.resize?.(world.frameWidth);
+    field.minimapView?.invalidateHud();
+  };
+  resizeHud();
+  world.onLayoutChange=()=>{input.release();hud.abilityInputs.reset();inventoryGestures.reset();resizeHud();};
   world.onFrame = (time) => {stream.update(time);world.camera.updateMatrixWorld();sound.updateListener(world);if(match){misses.update(match);visageTags.update(match,stream.actor);}hud.autocastOverlay.render(time);hud.cooldownOverlay?.render(time);hud.heroPoints?.render(time);};
   const targeting=new OriginalTargeting(root,world,()=>({intent,hero:commanded(),units:selectedUnits(),match}));
   input.targeting=targeting;
@@ -658,6 +663,7 @@ async function start() {
   const inspectLayout=()=>({logical:[world.frameWidth,world.frameHeight],viewport:[...world.layout.viewport],backing:[canvas.width,canvas.height],display:[canvas.getBoundingClientRect().left,canvas.getBoundingClientRect().top,canvas.getBoundingClientRect().width,canvas.getBoundingClientRect().height],scaleMillionths:Math.round(world.layout.scale*1000000),cameraAspectMillionths:Math.round(world.camera.aspect*1000000),portraitAspectMillionths:Math.round(world.portraitCamera.aspect*1000000),bodyInstance:world.hero?.instance.uuid??null,bodySkeleton:world.hero?.instance.skeleton.uuid??null,portraitInstance:world.portrait?.uuid??null,portraitSkeleton:world.portrait?.skeleton.uuid??null,portraitAnimationMs:Math.round(world.portrait?.elapsed??0)});
   window.dota = Object.freeze({
     inspectLayout,
+    inspectMinimap:()=>field.minimapView.inspect(),
     inspectPick:(x,y)=>{const point=world.framePoint(x,y),object=world.pick(point.x,point.y);return object?{id:object.id,type:object.type,battleId:object.battleId}:null;},
     inspectModel: (path) => world.models.inspectStatic(path),
     inspectEffects: () => field.visuals.inspect(),

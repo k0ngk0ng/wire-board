@@ -7,9 +7,10 @@ function placeCamera(x,y,distance){
 function cameraInfo(){
  const [x,y]=world.cameraTarget;
  const eye=world.camera.position;
- const ground=world.groundAt(800,600);
+ const axis=world.frameWidth*(1-world.camera.projectionMatrix.elements[8])/2;
+ const ground=world.groundAt(axis,600);
  return {
-  center:[x,y],distance:world.distance,fov:world.camera.fov,aspect:world.camera.aspect,zoom:world.camera.zoom,
+  center:[x,y],axis,distance:world.distance,fov:world.camera.fov,aspect:world.camera.aspect,zoom:world.camera.zoom,
   eye:[eye.x,eye.y,eye.z],angle:Math.acos(Math.max(-1,Math.min(1,(y-eye.y)/world.distance)))*180/Math.PI,
   groundError:Math.hypot(x-ground.x,y-ground.y),height:world.height(x,y),
  };
@@ -37,7 +38,7 @@ function borderPixels(renderer,target,buffer){
   if(x===width-1)edges[2]++;
   if(y===height-1)edges[3]++;
   if(x===0||x===width-1||y===0||y===height-1){
-   const p=world.groundAt((x+0.5)*1600/width,1200-(y+0.5)*1200/height);
+   const p=world.groundAt((x+0.5)*world.frameWidth/width,1200-(y+0.5)*1200/height);
    const margin=Math.min(p.x-left,left+columns*128-p.x,p.y-bottom,bottom+rows*128-p.y);
    if(!closest||margin<closest.margin)closest={x:p.x,y:p.y,z:p.z,margin};
    if(margin<=0)uncovered++;
@@ -61,7 +62,7 @@ function cameraSweep(distance,extra){
  const renderer=world.renderer,prior=renderer.getRenderTarget(),clear=renderer.getClearColor(new THREE.Color()),alpha=renderer.getClearAlpha();
  const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),test=renderer.getScissorTest();
  const size=extra?100:Math.max(1,Math.round(world.canvas.width/4));
- const target=new THREE.WebGLRenderTarget(size*4,size*3);
+ const target=new THREE.WebGLRenderTarget(size*4,Math.max(1,Math.round(size*4/world.camera.aspect)));
  const rgba=new Uint8Array(target.width*target.height*4);
  const views=cameraViews(),records=[];
  if(extra)for(let point=-7808;point<=7808;point+=256){
@@ -95,12 +96,12 @@ function cameraSweep(distance,extra){
 
 function zoomAndPan(){
  placeCamera(-960,832,1650);
- const screen=[870,540],before=world.groundAt(...screen);
+ const screen=[world.frameWidth/2+70,540],before=world.groundAt(...screen);
  world.zoomAt(...screen,0.85);
  const after=world.groundAt(...screen),delta=before.distanceTo(after);
- world.zoomAt(800,600,0.01);
+ world.zoomAt(world.frameWidth/2,600,0.01);
  const minimum=world.distance;
- world.zoomAt(800,600,100);
+ world.zoomAt(world.frameWidth/2,600,100);
  const maximum=world.distance;
  world.panByPixels(100000,-100000);
  const first=cameraInfo();

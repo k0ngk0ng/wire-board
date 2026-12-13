@@ -23,7 +23,7 @@ export class TimeIndicator {
         material.onBeforeCompile=glowCoverage;
       }
     }
-    const scale=context.canvas.width/0.8;
+    const scale=context.canvas.height/0.6;
     const left=Math.round(model.extent.min[0]*scale);
     const right=Math.round(model.extent.max[0]*scale);
     const bottom=context.canvas.height-Math.round(model.extent.min[1]*scale);
@@ -57,9 +57,10 @@ export class TimeIndicator {
     if (surface.width!==width || surface.height!==height) this.renderer.setSize(width,height,false);
     this.renderer.clear();
     this.renderer.render(this.scene,this.camera);
-    this.context.clearRect(this.left,0,width,height);
-    this.context.drawImage(this.background,this.left,0);
-    this.context.drawImage(surface,this.left,0);
+    const left=this.left+(this.context.canvas.width-1600)/2;
+    this.context.clearRect(left,0,width,height);
+    this.context.drawImage(this.background,left,0);
+    this.context.drawImage(surface,left,0);
   }
 
   destroy() {

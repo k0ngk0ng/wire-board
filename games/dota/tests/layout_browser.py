@@ -17,7 +17,7 @@ log = (out / 'host.stderr.log').open('w')
 frame_offset = [0, 0]
 frame_url = None
 parent_url = None
-report = {'passed': False, 'scope': 'Real production DotA client original4:3 uniform frame, bounded backing, translated mouse/touch/targeting/minimap/lock/full-screen and iframe input', 'stage': 'pre-implementation-layout', 'cases': [], 'viewports': [], 'nativeRuntimeObserved': False, 'releaseReady': False}
+report = {'passed': False, 'scope': 'Real production DotA client original window and widened full-screen frame, bounded backing, translated mouse/touch/targeting/minimap/lock/full-screen and iframe input', 'stage': 'pre-implementation-layout', 'cases': [], 'viewports': [], 'nativeRuntimeObserved': False, 'releaseReady': False}
 
 
 def browser(*args, source=None):
@@ -231,17 +231,23 @@ try:
     initial = ev('window.dota.inspectLayout()')
     click(point('[data-command=fullscreen]'))
     wait('window.dota.inspect().camera.fullscreen')
-    assert_geometry(geometry())
+    wait('window.dota.inspectLayout().logical[0]===Math.max(1600,Math.ceil(600*innerWidth/innerHeight)*2)')
+    wide = geometry()
+    assert wide['frame'] == wide['world'] == wide['hud'] == wide['bars'], wide
+    assert wide['minimap'][2] == wide['minimap'][3] and all(abs(button[2]-button[3]) <= 2 for button in wide['buttons']), wide
+    report['fullscreen'] = wide
+    browser('screenshot', out / 'production-fullscreen.png')
     assert ev('window.dota.inspectLayout().bodySkeleton') == initial['bodySkeleton']
     browser('press', 'Escape')
-    wait('!window.dota.inspect().camera.fullscreen')
+    wait('!window.dota.inspect().camera.fullscreen&&window.dota.inspectLayout().logical[0]===1600')
+    assert_geometry(geometry())
     click(point('[data-command=pointer-lock]'))
     wait('window.dota.inspect().camera.locked')
     before = state()['input']['virtual']
     browser('mouse', 'move', 700, 350)
     wait('JSON.stringify(window.dota.inspect().input.virtual)!==' + json.dumps(json.dumps(before, separators=(',', ':'))))
     virtual = state()['input']['virtual']
-    assert 0 <= virtual['x'] < 1600 and 0 <= virtual['y'] < 1200
+    assert 0 <= virtual['x'] < state()['layout']['logical'][0] and 0 <= virtual['y'] < 1200
     browser('press', 'Escape')
     wait('!window.dota.inspect().camera.locked')
     report['cases'].append('native-game-viewport-fullscreen-and-logical-virtual-cursor-without-avatar-reset')

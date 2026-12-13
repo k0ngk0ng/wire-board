@@ -184,10 +184,10 @@ export class TopPanel{
   this.score.replaceChildren();
   this.score.setAttribute("aria-label","对局统计");
   Object.assign(this.score.style,{position:"absolute",top:pixels(bar.height),right:"0",pointerEvents:"none",whiteSpace:"pre",fontFamily:family,fontSize:pixels(panel.board.fontSize)});
-  for(const icon of panel.icons)placeIcon(this.resources,this.assets,icon.path,icon.size,{position:"absolute",top:pixels(icon.top),left:pixels(icon.left)});
+  for(const [index,icon]of panel.icons.entries())placeIcon(this.resources,this.assets,icon.path,icon.size,{position:"absolute",top:pixels(icon.top),left:"calc("+pixels(icon.left)+" + var(--dota-extra, 0px) * "+(4+index)+" / 8)"});
   this.labels=bar.right.map((right,index)=>{
    const target=index===1||index===2?this.time:this.resources;
-   const node=label(target,"","#fff",{position:"absolute",top:pixels(bar.top),right:pixels(right-1600),textAlign:index===3?"center":"right",width:pixels(bar.versionWidth)});
+   const node=label(target,"","#fff",{position:"absolute",top:pixels(bar.top),right:"calc("+pixels(right-1600)+" - var(--dota-extra, 0px) * "+(index===3?15:10+index*2)+" / 16)",textAlign:index===3?"center":"right",width:pixels(bar.versionWidth)});
    node.dataset.resource=["gold","minutes","seconds","version"][index];
    return node;
   });

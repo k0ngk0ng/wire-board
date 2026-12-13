@@ -14,6 +14,8 @@
 
 清空物品键会解除该格键盘绑定，清空技能键会恢复英雄原键。「恢复默认键位」会重置整个方案。主技能改键也用于学习和同格后续技能，附加技能按当前面板位置排列。独立试玩不登录平台，使用默认按键。
 
+独立试玩点左上角全屏按钮，平台房间用全屏按钮或 F11。横向全屏时战场向两侧展开，地图、头像和图标保持原比例。小地图与头像靠左，背包和命令栏靠右，昼夜时钟和单位信息居中。地图边缘会把新增视野留给地图内侧。退出全屏时恢复原窗口比例，英雄选择、技能和当前对局不变。
+
 鼠标停在酒馆、商店、物品或命令图标上可以看说明。改键后，技能和物品会提示当前主键与替代键。在学习菜单里查看下一级的要求，回到命令栏查看当前等级的效果和耗魔。英文地图的技能与物品保留英文，移动、攻击等基础指令使用中文安装包的原文。
 
 左上头像下方的生命与魔法条一直对应自己的英雄。存活且有技能点时，头像边框发光，右下角显示尚未分配的点数。点数用完或英雄阵亡后，发光和数字消失。选中其他单位后，中下面板跟随选择变化。英雄经验条按当前等级计算。攻击、护甲和属性的加成用绿色标出，减益用红色标出。将鼠标移到状态图标上可查看说明。视野内的其他英雄会显示物品、剩余次数和说明。你无法使用或移动他们的物品，也看不到他们的物品冷却。失去视野后，物品栏和说明会一起关闭。
@@ -118,6 +120,10 @@ python3 -B games/dota/tests/level_up_source_e2e.py .local/dota/assets/combat.jso
 node games/dota/tests/level_up_match_e2e.mjs
 node games/dota/tests/model_sound_origin_e2e.mjs
 python3 -B games/dota/tests/level_up_browser.py
+node games/dota/tests/layout_hooks.mjs
+python3 -B games/dota/tests/layout_browser.py
+python3 -B games/dota/tests/widescreen_browser.py
+python3 -B games/dota/tests/camera_bounds_browser.py --label widescreen --devices wide cinema superwide --quick
 python3 -B games/dota/tests/nearby_rewards_browser.py
 python3 -B games/dota/tests/command_slots_browser.py
 python3 -B games/dota/tests/unit_panel_browser.py --label faction
