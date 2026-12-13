@@ -152,7 +152,8 @@ func (s *Server) stateModuleView(room *Room, viewer int, cursor *streamConnectio
 	}
 	previous := cursor.forViewer(room, viewer)
 	*cursor = streamConnectionCursor{}
-	if room.Status != "playing" || !module.StreamViewOnState {
+	finishing := room.Status == "finished" && room.Module.Result != nil && previous != ""
+	if !module.StreamViewOnState || (room.Status != "playing" && !finishing) {
 		return s.moduleView(room, viewer)
 	}
 	match := *room.Module

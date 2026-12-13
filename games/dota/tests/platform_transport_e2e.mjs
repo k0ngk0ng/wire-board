@@ -127,7 +127,7 @@ function replay() {
   };
   const module = catalog.default;
   const deliver = catalog.dotaViewsSince;
-  for (const path of ["game-game", "state-game", "game-state", "clock", "http"]) {
+  for (const path of ["game-game", "state-game", "game-state", "clock", "http", "settlement"]) {
     check("coalesced React commit " + path, () => {
       const client = connection();
       client.checkpoint(initial);
@@ -141,6 +141,11 @@ function replay() {
       let baseline = { serverInstance: "test", roomId: room.id, setupVersion: 1, data: first };
       function update(type, version, view) {
         const incoming = state(version, view);
+        if (type === "socket" && path === "settlement") {
+          incoming.room.status = "finished";
+          incoming.room.game.finished = true;
+          incoming.room.game.winners = [0];
+        }
         if (type === "game") {
           const packet = { ...incoming, type, roomId: room.id, setupVersion: 1, status: "playing", version, game: incoming.room.game };
           const decoded = host.decodeStreamGamePacket(action, packet, version, () => module.mergeStreamData, baseline);
@@ -156,7 +161,11 @@ function replay() {
       update(path === "state-game" ? "socket" : "game", 4, moves);
       if (path === "clock") update("game", 5, { ...moves, operations: undefined });
       if (path === "http") update("http", 6, { ...stop, operations: undefined });
-      update(path === "game-state" ? "socket" : "game", 6, stop);
+      update(path === "game-state" || path === "settlement" ? "socket" : "game", 6, stop);
+      if (path === "settlement") {
+        update("socket", 7, { ...stop, operations: undefined });
+        assert.deepEqual(action.room.game.winners, [0]);
+      }
       assert.equal(JSON.stringify(moves), original);
       const latest = action.room.game.data;
       for (const view of deliver(latest, initial.revision)) client.view(view);

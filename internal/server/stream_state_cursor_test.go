@@ -134,6 +134,49 @@ func TestStreamStateCursorUsesDeliveredRevision(t *testing.T) {
 	}
 }
 
+func TestStreamStateCursorIncludesFinishingInput(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		module := baselineFixture()
+		module.StreamViewOnState = enabled
+		apply := module.Apply
+		module.Apply = func(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gameapi.Match, error) {
+			next, err := apply(ctx, match, raw)
+			if err != nil {
+				return match, err
+			}
+			next.Actors, next.Attention, next.SystemDeadline = nil, nil, 0
+			next.Result = &gameapi.Result{Ranks: []int{1, 2, 3, 4}, Winners: []int{0}}
+			return next, nil
+		}
+		fixture := newRealtimeTable(t, module, false)
+		streams := make([]<-chan unchangedPacket, 2)
+		for index := range streams {
+			streams[index] = unchangedReader(t, streamDial(t, fixture.a, true))
+			unchangedKind(t, streams[index], &unchangedStats{}, "state")
+		}
+		fixture.a.command(current(fixture.a), "action", map[string]any{"drive": 1, "advance": true}, 200)
+		for _, packets := range streams {
+			room := unchangedKind(t, packets, &unchangedStats{}, "state")["state"].(map[string]any)["room"].(map[string]any)
+			if room["status"] != "finished" || room["game"].(map[string]any)["finished"] != true {
+				t.Fatal("missing match result")
+			}
+			previous := ""
+			if enabled {
+				previous = "0"
+			}
+			baselineData(t, room, 1, previous, !enabled)
+		}
+		ordinary := current(fixture.a)["game"].(map[string]any)["data"].(map[string]any)
+		frame, err := json.Marshal(ordinary["frame"])
+		if err != nil || string(frame) != "1" || ordinary["source"] != "view" || ordinary["previous"] != nil {
+			t.Fatal("HTTP settlement included socket history or lost the final frame", ordinary, err)
+		}
+		late := unchangedReader(t, streamDial(t, fixture.a, true))
+		joined := unchangedKind(t, late, &unchangedStats{}, "state")["state"].(map[string]any)["room"].(map[string]any)
+		baselineData(t, joined, 1, "", true)
+	}
+}
+
 func TestStreamStateCursorIncludesPendingInput(t *testing.T) {
 	var calls atomic.Int64
 	module := deferredInputFixture(&calls)

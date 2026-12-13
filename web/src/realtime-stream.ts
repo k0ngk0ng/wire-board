@@ -158,10 +158,14 @@ export function prepareStreamState(
     previous.user.id !== incoming.user.id || previous.serverInstance !== incoming.serverInstance ||
     before.id !== room.id || before.kind !== room.kind || before.matchId !== room.matchId ||
     !Number.isSafeInteger(before.setupVersion) || before.setupVersion !== room.setupVersion || before.you !== room.you ||
-    !!before.spectating !== !!room.spectating || before.status !== "playing" ||
-    room.status !== "playing" || before.game.finished || room.game.finished ||
+    !!before.spectating !== !!room.spectating ||
     room.version < before.version
   ) return incoming;
+  const wasPlaying = before.status === "playing" && !before.game.finished;
+  const live = wasPlaying && room.status === "playing" && !room.game.finished;
+  const finishing = source === "socket" && room.status === "finished" && room.game.finished &&
+    (wasPlaying || (before.status === "finished" && before.game.finished));
+  if (!live && !finishing) return incoming;
   const module = resolve(room.kind);
   if (!module?.mergeStreamDataOnState || !module.mergeStreamData) return incoming;
   const old = before.game.data as { epoch?: string } | undefined;
