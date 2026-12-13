@@ -15,5 +15,6 @@
 | CDN 内容、MIME、CORS 或音频 Range 不符 | 回读失败，不能标记资源验证成功 |
 | 服务器剥离后仍有 Wasm、支持脚本、媒体、字体或路线 JSON | 验收失败；只留下应用入口与地址清单 |
 | 标准全站构建包含其他游戏已验证的运行时收据 | 保留并绑定其摘要，不把元数据收据当作客户端载荷删除；剥离后仍须验证实际二进制 |
+| 全站构建同时声明 DotA 和魂斗罗资源 | 两份收据都必须绑定，页面链接只改写原构建前缀，固定内容地址保持原样。剥离后保留两份元数据，不允许遗漏或携带资源包。 |
 
-执行：`python3 -B games/pokepath/tests/native-delivery-e2e.py`。结果保存在 `.local/pokepath/verification/native-delivery/result.json`，包括来源摘要、两版复用计划、真实回环 HTTP 请求及剥离后的文件集合。临时目录在测试结束时删除。
+全站清单中声明 DotA 时，先按前端流水线生成完整产物，再执行 `WIRE_BOARD_POKEPATH_DELIVERY_WEB=web/dist python3 -B games/pokepath/tests/native-delivery-e2e.py`。只含巡径守卫素材的开发预览缺少其他游戏的发布收据，不能充当全站发布输入。结果保存在 `.local/pokepath/verification/native-delivery/result.json`，包括来源摘要、两版复用计划、真实回环 HTTP 请求及剥离后的文件集合。临时目录在测试结束时删除。

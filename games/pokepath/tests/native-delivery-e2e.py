@@ -43,16 +43,21 @@ def png_variant(data):
 def canonical_records(dist, base):
     manifest_path = dist / 'game-load-manifest.json'
     manifest = json.loads(manifest_path.read_bytes())
+    previous = manifest['assetBase']
+    def rebase(url):
+        if not url.startswith(previous):
+            raise ValueError('Game entry is outside the original asset base')
+        return base + url[len(previous):].lstrip('/')
     manifest['assetBase'] = base
-    manifest['entry'] = base + manifest['entry'].lstrip('/')
+    manifest['entry'] = rebase(manifest['entry'])
     for group in [*manifest['games'].values(), manifest.get('home', {}).get('files', [])]:
         for record in group:
-            record['url'] = base + record['url'].lstrip('/')
+            record['url'] = rebase(record['url'])
     for name in ('assetMap', 'assetObjects', 'assetPlan', 'entryPath', 'mediaBase'):
         manifest.pop(name, None)
     manifest_path.write_text(json.dumps(manifest, separators=(',', ':')) + '\n')
     index = dist / 'index.html'
-    source = index.read_text().replace('src="/assets/', 'src="' + base + 'assets/').replace('href="/assets/', 'href="' + base + 'assets/')
+    source = index.read_text().replace('src="' + previous + 'assets/', 'src="' + base + 'assets/').replace('href="' + previous + 'assets/', 'href="' + base + 'assets/')
     index.write_text(source)
 
 
@@ -358,13 +363,16 @@ class NativeDeliveryE2E(unittest.TestCase):
             list(pool.map(self.read, rows))
         report = {'passed': True, 'verificationLocation': 'loopback-fixture', 'simulated': True, 'files': rows, 'indexSHA256': cdn.sha((second / 'index.html').read_bytes()), 'manifestSHA256': cdn.sha((second / 'game-load-manifest.json').read_bytes()), 'cdnManifestSHA256': cdn.sha((second / 'cdn-assets-manifest.json').read_bytes())}
         self.assertEqual(cdn.inventory(second, NEW), rows)
-        if (second / 'contra-delivery.json').is_file():
-            report['contraDeliverySHA256'] = cdn.sha((second / 'contra-delivery.json').read_bytes())
+        metadata = set()
+        for name, digest in [('contra-delivery.json', 'contraDeliverySHA256'), ('dota-delivery.json', 'dotaDeliverySHA256')]:
+            if (second / name).is_file():
+                report[digest] = cdn.sha((second / name).read_bytes())
+                metadata.add(name)
         (WORK / 'current-report.json').write_text(json.dumps(report, indent=2) + '\n')
         probes = {name: (second / PREFIX / name).read_bytes() for name in ['native/engine.wasm', 'native/wasm_exec.js', 'src/assets/images/maps/1-1.png', 'src/assets/fonts/NGC.ttf', audio_path]}
         cdn.trim(second, report)
         remaining = sorted(path.relative_to(second).as_posix() for path in second.rglob('*') if path.is_file())
-        self.assertEqual(remaining, sorted({'cdn-assets-manifest.json', 'game-load-manifest.json', 'index.html'} | ({'contra-delivery.json'} if 'contraDeliverySHA256' in report else set())))
+        self.assertEqual(remaining, sorted({'cdn-assets-manifest.json', 'game-load-manifest.json', 'index.html'} | metadata))
         packaged = self.compile_package(second, report, probes)
         RESULTS.append({'name': 'actual-native-two-version-delivery', 'passed': True, 'source': str(SOURCE.relative_to(ROOT)), 'sourceIndexSHA256': cdn.sha((SOURCE / 'index.html').read_bytes()), 'runtimeSourceSHA256': self.runtime_identity['sourceSHA256'], 'runtimeBuildSHA256': self.runtime_identity['buildSHA256'], 'rulesRevision': self.revision['rulesRevision'], 'factsSHA256': self.revision['factsSHA256'], 'tutorials': 29, 'themes': 4, 'first': first_plan, 'changedMedia': second_plan, 'unchangedBuild': repeat_plan, 'renamedMedia': rename_plan, 'newURLs': uploads, 'renamedNewURLs': rename_uploads, 'firstBoot': first_boot, 'secondBoot': second_boot, 'publishedFiles': len(first_rows), 'nativeFiles': len(published), 'programPayloads': programs, 'httpVerifiedSamples': selected, 'httpVerifiedFiles': len(rows), 'audioRangeVerified': True, 'remainingServerFiles': remaining, 'compiledServerPackage': packaged})
         (WORK / 'delivery-first.json').write_text(json.dumps(baseline, indent=2) + '\n')
