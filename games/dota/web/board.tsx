@@ -112,5 +112,11 @@ export function Board(props:BoardProps<DotaView>){
   forwardViews();
   iframe.current?.contentWindow?.postMessage({dota:channel.current,type:"enabled",value:canAct()},location.origin);
  },[props.data,props.room.seats,props.busy,props.room.you,props.room.spectating,props.inputWindow]);
- return <div className="dota-platform" data-fullscreen-protected>{failure?<div role="alert">{failure}</div>:document?<iframe ref={iframe} data-game-focus key={document} srcDoc={document} title="DotA 战场" allow="fullscreen; autoplay" />:null}</div>;
+ return <div className="dota-platform">
+  {failure?<div role="alert">{failure}</div>:document?<iframe ref={iframe} data-game-focus key={document} srcDoc={document} title="DotA 战场" allow="fullscreen; autoplay" />:null}
+  <div className="dota-platform-hud" aria-hidden="true">
+   <div className="dota-platform-top" data-chat-protected data-fullscreen-protected />
+   <div className="dota-platform-bottom" data-chat-protected data-fullscreen-protected />
+  </div>
+ </div>;
 }

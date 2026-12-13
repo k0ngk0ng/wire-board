@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import time
 
+from platform_overlays import verify_overlays
+
 root = Path(__file__).resolve().parents[3]
 out = root / '.local/dota/validation/platform/browser'
 cache = root / '.local/dota/cache'
@@ -160,6 +162,13 @@ def side_points(layout):
     return results
 
 
+def drag_chat(start, end):
+    browser('mouse', 'move', *start)
+    browser('mouse', 'down', 'left')
+    browser('mouse', 'move', *end)
+    browser('mouse', 'up', 'left')
+
+
 def fullscreen_pan(force_page):
     surface = 'document.querySelector("[data-game-fullscreen-surface]")'
     if ev('!!document.querySelector("[data-room-fullscreen]")'):
@@ -181,6 +190,8 @@ def fullscreen_pan(force_page):
     assert expanded['layout']['viewport'] == [width, height] and width * 3 > height * 4, expanded
     for key in ['bodyInstance', 'bodySkeleton', 'portraitInstance', 'portraitSkeleton']:
         assert ordinary['layout'][key] == expanded['layout'][key], (key, ordinary, expanded)
+    overlays = verify_overlays(ev, wait, drag_chat, lambda selector: browser('click', '[data-room-fullscreen] ' + selector), frame_click)
+    expanded['overlays'] = overlays
     points = side_points(expanded['layout'])
     browser('mouse', 'move', width // 2, height // 2)
     initial = game('w.dota.inspect()')

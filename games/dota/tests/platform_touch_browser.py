@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import time
 
+from platform_overlays import overlay_sample, verify_overlays
+
 root = Path(__file__).resolve().parents[3]
 out = root / '.local/dota/validation/platform/touch'
 host_out = root / '.local/dota/validation/platform/browser'
@@ -64,6 +66,12 @@ def ui(selector):
     query = json.dumps(selector)
     game_wait('!!w.document.querySelector(' + query + ')&&!w.document.querySelector(' + query + ').disabled')
     tap(game('(()=>{const r=w.document.querySelector(' + query + ').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()'))
+
+
+def drag_chat(start, end):
+    touch([{'type': 'touchStart', 'points': [{'x': start[0], 'y': start[1], 'id': 1}]},
+           {'type': 'touchMove', 'points': [{'x': end[0], 'y': end[1], 'id': 1}]},
+           {'type': 'touchEnd', 'points': []}])
 
 
 def room_tap(selector):
@@ -228,6 +236,15 @@ try:
         assert mode in ['native', 'page']
         expanded = layout(True)
         same_hero(ordinary, expanded)
+        expanded['overlays'] = verify_overlays(ev, wait, drag_chat, lambda selector: room_tap('[data-room-fullscreen] ' + selector), ui)
+        if name == 'phone-portrait':
+            browser('set', 'viewport', 320, 568)
+            game_wait('w.dota.inspectLayout().viewport.join(",")==="320,568"')
+            expanded['narrow'] = overlay_sample(ev)
+            browser('screenshot', out / 'phone-narrow.png')
+            browser('set', 'viewport', width, height)
+            game_wait('w.dota.inspectLayout().viewport.join(",")==="390,844"')
+            expanded['rotated'] = overlay_sample(ev)
         assert ordinary['sequence'] == expanded['sequence']
         game('''(()=>{
           w.dotaTouchLog=[];
