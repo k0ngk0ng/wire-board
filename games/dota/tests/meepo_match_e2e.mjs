@@ -13,7 +13,7 @@ import {clearAbilityCooldown}from "../shared/cooldowns.mjs";
 import {slowModifiers}from "../shared/skill-modifiers.mjs";
 import {encodeOperation,decodeOperation}from "../shared/movement.mjs";
 
-const base=new URL("../../../.local/dota/",import.meta.url),out=new URL("validation/meepo/",base);
+const base=new URL("../../../.local/dota/",import.meta.url),out=new URL(process.env.DOTA_HERO_EXPECT==="1"?"validation/nearby-rewards/hero-expect/meepo/":"validation/meepo/",base);
 await mkdir(out,{recursive:true});
 const report={passed:false,scope:"Registered Meepo original ability ranks and Scepter on actual ten-seat Match with compact input and checkpoint replay",ruleVersion,nativeRuntimeObserved:false,maxOperationBytes:0,replayFrames:0,cases:[],ranks:[]};
 try{
@@ -250,23 +250,36 @@ try{
   assert.equal(first.inventory[0].id,"I02O");
   report.cases.push("LL4-shared-XP-without-duplication-MZ4-boot-priority-LD4-stat-capture-and-one-extra-X9O-clone");
  }
- for(const killed of ["clone","primary","aegis"]){
+ report.sharedDeaths=[];
+ for(const killed of ["clone","primary","aegis","primaryAegis"]){
   const {match,hero,target}=fixture([1,1,1,0]);
   const clone=addClone(match,hero);
   addClone(match,hero);
   const victims=[hero,...copies(match,hero)],ids=victims.map(unit=>unit.id);
-  if(killed==="aegis"){hero.inventory[0]=match.itemRules.newEntry(data.roshan.aegis.itemId,0);match.syncInventory(hero);}
-  const gold=target.gold,kills=target.kills;
-  const victim=killed==="primary"?hero:clone;
+  const aegis=killed==="aegis"||killed==="primaryAegis",primary=killed==="primary"||killed==="primaryAegis";
+  if(aegis){hero.inventory[0]=match.itemRules.newEntry(data.roshan.aegis.itemId,0);match.syncInventory(hero);}
+  const gold=target.gold,kills=target.kills,xp=target.xp,previous=match.eventId;
+  const victim=primary?hero:clone;
+  for(const [index,unit]of victims.entries())Object.assign(unit,worldPoint(unit===victim?-960:-2600-100*index,832));
+  match.unitBodies.invalidate();
+  assert.equal(victim.level,18);
+  assert.deepEqual(victims.filter(unit=>(unit.x-target.x)**2+(unit.y-target.y)**2<=(1325*fixed)**2).map(unit=>unit.id),[victim.id]);
   match.damage(target,victim,victim.hp,"pure");
   assert(victims.every(unit=>unit.hp===0));
-  assert.equal(target.kills-kills,killed==="aegis"?0:1);
-  assert.equal(target.gold-gold,killed==="aegis"?0:200+hero.level*9+150);
-  assert.equal(match.firstBloodClaimed,killed!=="aegis");
-  assert.equal(hero.deaths,killed==="aegis"?0:1);
+  const main=aegis?0:200+18*9,nearby=primary&&!aegis?40+7*18:0,first=primary&&aegis?0:150;
+  const awards=match.events.filter(event=>event.n>previous&&event.kind==="bountyGold").map(event=>[event.reason,event.gold,event.recipient]);
+  const result={killed,frame:match.frame,gold:target.gold-gold,xp:target.xp-xp,reliable:target.skillState.buyback?.reliableGold??0,awards};
+  report.sharedDeaths.push(result);
+  assert.equal(target.kills-kills,aegis?0:1);
+  assert.equal(result.gold,main+nearby+first);
+  assert.equal(result.reliable,main+nearby+first);
+  assert.deepEqual(awards,[["nearby",nearby,target.id],["heroKill",main,target.id],["firstBlood",first,target.id]].filter(([,amount])=>amount>0));
+  assert.equal(result.xp,primary?(aegis?0:1600+360):1600);
+  assert.equal(match.firstBloodClaimed,first>0);
+  assert.equal(hero.deaths,aegis?0:1);
   const at=match.frame;
   replay(match,3);
-  const seconds=killed==="aegis"?5:Math.floor(data.rules.heroRespawn.secondsAtLevel[hero.level-1]*8/10);
+  const seconds=aegis?5:Math.floor(data.rules.heroRespawn.secondsAtLevel[hero.level-1]*8/10);
   assert.equal(hero.respawn-at,seconds*20);
   match.advance(Math.max(0,hero.respawn-match.frame-2));
   const poll=ticks(data.rules.heroRespawn.pollMs);

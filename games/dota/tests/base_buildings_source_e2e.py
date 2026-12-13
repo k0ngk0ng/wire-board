@@ -103,7 +103,7 @@ try:
         assert record['bountyMin'] == bounty + 2 and record['bountyMax'] == bounty + 20
         assert record['teamGold'] == 0 and record['experienceRadius'] == 1325
         assert len(record['experienceExcludedTypes']) == 4
-        assert record['experience'] == 25
+        assert record['experience'] == (14 if ident in ['edob', 'ubon'] else 25)
         assert record['experienceLevelInferred'] == (ident in ['edob', 'ubon'])
         if ident == 'emow':
             assert record['mana'] == 0 and record['maxMana'] == 300

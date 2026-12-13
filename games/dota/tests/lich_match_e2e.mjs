@@ -12,12 +12,12 @@ const report={passed:false,scope:"Real DotaMatch command pipeline on original te
 await writeFile(new URL("match.json",output),JSON.stringify(report));
 try{
  const {lichKit:kit}=await import("../shared/hero-kits/lich.mjs");
- const data=JSON.parse(await readFile(process.argv[2]?pathToFileURL(process.argv[2]):new URL("validation/hero-kits/candidate/combat.json",base)));
+ const data=JSON.parse(await readFile(process.argv[2]?pathToFileURL(process.argv[2]):new URL("assets/combat.json",base)));
  const manifest=JSON.parse(await readFile(new URL("assets/manifest.json",base)));
  const grid=new Uint8Array(await readFile(new URL("assets/"+manifest.assets["dota-pathing.bin"].file,base)));
  assert(heroes.includes("lich")&&data.heroes.lich,"The complete Lich kit must be prepared in the candidate registry");
- function fixture(skills=[1,1,1,1]){
-  const match=new DotaMatch(grid,data,"duel");
+ function fixture(skills=[1,1,1,1],easy=false){
+  const match=new DotaMatch(grid,data,"duel",{easy});
   for(const [actor,key]of [[0,"lich"],[1,"sniper"]]){assert(match.apply({actor,type:"pick",arg:heroes.indexOf(key),sequence:1,frame:match.frame+1}));match.advance();}
   for(const value of match.units.values())if(value.kind!=="hero")value.hp=0;
   const hero=match.hero(0),target=match.hero(1);let origin;
@@ -50,11 +50,11 @@ try{
   assert.equal(match.stats(ally).armor100,before);report.ranks.push({armorRank:rank,castFrame:at,removeFrame:entry.until});
  }
  report.cases.push("four-rank-common-armor-stats-retaliation-windup-and-strict-poll-removal-replay");
- for(let rank=1;rank<=4;rank++){
-  const {match,hero,target,origin}=fixture([0,0,rank,0]),victim=creep(match,0,[origin[0]+100,origin[1]]);victim.hp=10000;hero.mana=10000;
+ for(const easy of [false,true])for(let rank=1;rank<=4;rank++){
+  const {match,hero,target,origin}=fixture([0,0,rank,0],easy),victim=creep(match,0,[origin[0]+100,origin[1]]);victim.hp=10000;hero.mana=10000;
   const xp=[hero.xp,target.xp],gold=hero.gold,denies=hero.denies,lastHits=hero.lastHits,mana=hero.mana;const at=cast(match,hero,2,victim);
   assert.equal(hero.mana,mana-2500+[2500,4000,5500,7000][rank-1]);assert.equal(victim.hp,0);assert.equal(hero.xp-xp[0],data.creeps.sentinel.melee.experience);assert.equal(target.xp-xp[1],data.creeps.sentinel.melee.experience);assert.equal(hero.gold,gold);assert.equal(hero.denies,denies);assert.equal(hero.lastHits,lastHits);
-  assert(match.events.some(value=>value.kind==="death"&&value.target===victim.id&&value.noRewards));report.ranks.push({ritualRank:rank,castFrame:at});
+  assert(match.events.some(value=>value.kind==="death"&&value.target===victim.id&&value.noRewards));report.ranks.push({ritualRank:rank,castFrame:at,easy,experience:hero.xp-xp[0]});
  }
  report.cases.push("four-rank-command-current-hp-sacrifice-common-kill-no-reward-and-two-sided-xp");
  for(let rank=1;rank<=3;rank++){

@@ -1,4 +1,5 @@
 import {fixed}from "../navigation.mjs";
+import {bonusCandidate,experienceValue}from "../experience.mjs";
 import {ticks}from "../simulation-units.mjs";
 import {applyStun}from "../status.mjs";
 import {isOrganicUnit,isMagicImmune}from "../spell-protection.mjs";
@@ -55,20 +56,13 @@ function shield(match,hero,target,rank){
  target.skillState.armorBonuses.push({source:hero.id,ability:"A08R",stackGroup:definition.armorAbility,armorHundredths:rank.armorHundredths,until:record.until,serial:record.serial});
 }
 
-function experienceValue(match,target){
- const definition=match.blueprint(target),rules=ability(match,2).experience;
- const level=Math.min(rules.maximumUnitLevel,Math.max(1,target.unitLevel??definition.level??1));
- const amount=rules.unitOverrides[unitType(match,target)]??definition.experience??rules.levelValues[level-1];
- return target.kind==="summoned"||target.summoned?Math.floor(amount/rules.summonedDenominator):amount;
-}
-
 function sacrifice(match,hero,target,rank){
  const definition=ability(match,2),rules=definition.experience,converted=Math.floor(target.hp*rank.manaConversionBasisPoints/10000),experience=experienceValue(match,target);
  hero.mana=Math.min(hero.maxMana,hero.mana+converted);
  for(const friendly of [false,true]){
-  const group=[...match.units.values()].filter(value=>value.kind==="hero"&&value.hp>0&&(value.team===target.team)===friendly&&!hasAbility(match,value,rules.excludedMarker)&&(!classified(match,value,"ancient")||rules.allowedAncientHeroTypes.includes(unitType(match,value)))&&within(target,value,rules.radius));
+  const group=[...match.units.values()].filter(value=>(value.team===target.team)===friendly&&bonusCandidate(match,value)&&within(target,value,rules.radius));
   const count=group.filter(value=>!rules.excludedCountHeroTypes.includes(unitType(match,value))).length;
-  if(count>0)for(const recipient of group)match.giveExperience(recipient,Math.floor(experience/count));
+  if(count>0)for(const recipient of group)match.giveExperience(recipient,Math.floor(experience/count),"script");
  }
  effect(match,hero,hero,2,definition.casterEffect,0,"ritualCaster");effect(match,hero,target,2,definition.targetEffect,0,"ritualTarget");
  match.emit("skillText",{source:hero.id,target:target.id,skill:2,text:`+${Math.floor(converted/100)} ${definition.manaText.label}`,amount:converted,...definition.manaText});

@@ -4,6 +4,7 @@ import re
 import struct
 
 from destructible_data import cells_for
+from experience_data import unit_experience_table
 from economy_data import integer, rawcode
 from pathing import texture_mask
 
@@ -26,7 +27,7 @@ def build_base_buildings(combat):
     find('ARO', r'set FH0=AMO/NPI\ncall ForGroup\(g2,function ANO\)')
     find('ALO', r'set AMO=SQI\(GetUnitLevel\(P7I\)\)')
     find('ANO', r'call AddHeroXP\(GetEnumUnit\(\),FH0,true\)')
-    experience = integer(find('SQI', r'if SUI==1 then\nreturn (\d+)')[1])
+    experience = unit_experience_table(bodies['SQI'], combat.misc)
     radius = sum(map(integer, find('ASO', r'GetUnitY\(P8I\)\)>(\d+)\+(\d+) then').groups()))
     excluded = [rawcode(value) for value in re.findall(r'id==(\d+)', bodies['B81'])]
     overrides = {rawcode(value) for value in re.findall(r'call AXO\((\d+),\d+\)', bodies['main'])}
@@ -77,7 +78,7 @@ def build_base_buildings(combat):
         ident = unit['type']
         balance = combat.tables['UnitBalance'][ident]
         native = combat.tables['UnitData'][ident]
-        if ident in overrides or balance.get('level', '1') != '1' or native.get('targType') != 'structure':
+        if ident in overrides or balance.get('level') not in (None, '1') or native.get('targType') != 'structure':
             raise ValueError('Original base building level or class differs ' + ident)
         record = combat.unit(ident)
         root = record['nativeRootAbility']
@@ -101,7 +102,7 @@ def build_base_buildings(combat):
             'role': 'baseBuilding', 'xy': [unit['x'], unit['y']], 'facing': unit['facing'],
             'range': 0, 'moveSpeed': 0, 'attackTargetTypes': [],
             'bountyDice': {'base': integer(balance['bountyplus']), 'count': integer(balance['bountydice']), 'sides': integer(balance['bountysides'])},
-            'teamGold': 0, 'experience': experience, 'experienceRadius': radius,
+            'teamGold': 0, 'experience': experience[int(balance.get('level', 0))], 'experienceRadius': radius,
             'experienceExcludedTypes': excluded, 'experienceLevelInferred': 'level' not in balance,
             'pathingCells': [[index, mask & ~source[index + 16]] for index, mask in cells if mask & ~source[index + 16]]
         })

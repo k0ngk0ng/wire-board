@@ -150,7 +150,7 @@ function restoreBloodstone(match,unit,owner,active){
  const entry=equipped(unit,stoneId);
  if(entry&&raw(match,unit)!==active.excludeRevive){
   entry.charges=Math.floor(entry.charges*active.retainBasisPoints/10000);
-  if(owner.ghost.xp)match.giveExperience(unit,owner.ghost.xp);
+  if(owner.ghost.xp)match.giveExperience(unit,owner.ghost.xp,"script");
  }
  match.units.delete(owner.ghost.id);match.unitBodies.invalidate();match.vision.updated=-1;match.vision.cached=null;
  owner.ghost=null;
@@ -174,11 +174,6 @@ function grantsOnDeath(match,killer,unit){
  let urnGiven=false;
  for(const hero of match.players){
   if(!hero||hero.team===unit.team)continue;
-  const ghost=current(hero)?.ghost;
-  if(ghost&&killer&&credited.team!==unit.team&&!alive(hero)){
-   const marker=match.units.get(ghost.id);
-   if(marker&&within(marker,unit,1300))ghost.xp+=heroKill?100+50*unit.level:match.blueprint(unit).experience??(unit.role==="ranged"?41:62);
-  }
   if(!heroKill||!alive(hero)||hero.illusion||hero.isIllusion)continue;
   const heldStone=equipped(hero,stoneId),heldUrn=equipped(hero,urnId);
   if(stone&&heldStone&&!hasUnitAbility(match,hero,stone.marker)&&(hero===credited||within(hero,unit,stone.gainRadius)))heldStone.charges++;

@@ -111,7 +111,7 @@ function bounty(match,unit,drop) {
   const minute=Math.floor(Math.min((match.frame-(match.draft?.opening?match.started:0))*50,profile.clockLimitMs)/profile.minuteMs);
   const amount=value=>initial?value.initial:value.base+value.perMinute*minute;
   const gold=amount(profile.gold),xp=unit.kind==="hero"?amount(profile.experience):0;
-  if(xp)match.giveExperience(unit,xp);
+  if(xp)match.giveExperience(unit,xp,"script");
   player.gold+=gold;
   const feedback={source:unit.id,target:unit.id,itemId:drop.itemId,dropId:drop.id,recipient:player.id,audienceActor:actor(unit),observers:false,gold,xp,initial,minute};
   match.emit("runeBounty",feedback);

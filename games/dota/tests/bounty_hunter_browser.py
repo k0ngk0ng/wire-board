@@ -53,14 +53,26 @@ try:
     report['gold'] = ev('window.heroEffectsTest.inspect()')
     report['trackGoldEvents'] = [event for event in report['goldEvents'] if event.get('skill') == 3]
     report['nativeGoldEvents'] = [event for event in report['goldEvents'] if event.get('effect', {}).get('model') == data['combatFeedback']['bounty']['effect']['model'] and event.get('gold', 0) > 0 and event.get('reason') == 'heroKill']
-    first, = [row for row in report['goldEvents'] if row.get('reason') == 'firstBlood']
-    assert first['gold'] == 150 and first['recipient'] == report['gold']['hero']['id']
-    assert len(report['goldEvents']) == 3 and len(report['trackGoldEvents']) == len(report['nativeGoldEvents']) == 1
+    hero, target = report['gold']['hero'], report['gold']['target']
+    assert target['level'] == 16
+    assert len(report['goldEvents']) == 4 and len(report['trackGoldEvents']) == len(report['nativeGoldEvents']) == 1
+    nearby, main, first = [row for row in report['goldEvents'] if row.get('skill') != 3]
+    assert [event['reason'] for event in (nearby, main, first)] == ['nearby', 'heroKill', 'firstBlood']
+    assert nearby['gold'] == 40 + 7 * 16 and nearby['text'] == '+152'
+    assert nearby['target'] == nearby['textTarget'] == nearby['recipient'] == hero['id']
+    assert nearby['origin'] == 'recipient-captured' and nearby['effect']['attachment'] == 'overhead'
+    assert nearby['effect']['model'] == data['combatFeedback']['bounty']['effect']['model']
+    assert nearby['audienceActor'] == hero['actor'] and nearby['observers'] is False
+    assert first['gold'] == 150 and first['recipient'] == hero['id']
     track_gold, native_gold = report['trackGoldEvents'][0], report['nativeGoldEvents'][0]
     assert track_gold['amount'] == 200 and track_gold['text'] == '+200'
-    assert native_gold['recipient'] == report['gold']['hero']['id'] and native_gold['target'] == report['gold']['target']['id']
+    assert native_gold == main and native_gold['gold'] == 200 + 9 * 16
+    assert native_gold['recipient'] == hero['id'] and native_gold['target'] == target['id']
     assert native_gold['text'] == '+' + str(native_gold['gold']) and native_gold['effect']['sequence'] == 'stand'
-    assert report['gold']['hero']['gold'] - gold_before == track_gold['amount'] + native_gold['gold'] + first['gold']
+    assert hero['gold'] - gold_before == track_gold['amount'] + nearby['gold'] + native_gold['gold'] + first['gold']
+    assert hero['skillState']['buyback']['reliableGold'] == 646
+    assert hero['xp'] - report['track']['hero']['xp'] == 1400 + 20 * 16
+    assert any(text['text'] == nearby['text'] and text['color'] == 'rgb(255, 220, 0)' for text in report['gold']['texts'])
     assert any(text['text'] == '+150' and text['color'] == 'rgb(255, 220, 0)' for text in report['gold']['texts'])
     assert any(text['text'] == '+200' and text['color'] == 'rgb(255, 220, 0)' for text in report['gold']['texts'])
     assert any(text['text'] == native_gold['text'] and text['color'] == 'rgb(255, 220, 0)' for text in report['gold']['texts'])

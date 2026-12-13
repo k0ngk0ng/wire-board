@@ -52,8 +52,8 @@ try {
     if(type!=="pick")report.orders.push({actor,type,bytes:bytes.byteLength,...fields});
     match.advance();
   };
-  function fixture(key="sven") {
-    const match=new DotaMatch(grid,data,"duel");
+  function fixture(key="sven",easy=false) {
+    const match=new DotaMatch(grid,data,"duel",{easy});
     assert.equal(match.drops.length,0);
     send(match,0,"pick",{arg:heroes.indexOf(key)});
     assert.equal(match.drops.length,0);
@@ -156,8 +156,8 @@ try {
     assert.equal(match.phase,"picking");
   }
   report.cases.push("Original first game frame, two-minute boundary, twelve nonrepeating draws, per-rect retirement and reset");
-  for(const first of [true,false]) {
-    const f=fixture(),{match,hero}=f;
+  for(const easy of [false,true])for(const first of [true,false]) {
+    const f=fixture("sven",easy),{match,hero}=f;
     match.frame=1200*3+3;
     for(let slot=0;slot<6;slot++)put(f,"I0B1",slot);
     const before=hero.gold;

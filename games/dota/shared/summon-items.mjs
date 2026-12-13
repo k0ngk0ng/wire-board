@@ -70,7 +70,7 @@ function awardMidas(match,hero,entry,target,scripted){
  const definition=active(match,entry.itemId),source=match.units.get(entry.source);
  if(!source)return;
  const experience=Math.floor(entry.experience*definition.experienceBasisPoints/10000);
- if(source.kind==="hero")match.giveExperience(source,experience);
+ if(source.kind==="hero")match.giveExperience(source,experience,"script");
  goldText(match,hero,source,target,"midasGold",definition,definition.gold);
  effect(match,hero,source,target,entry.itemId,"art",true);
  if(scripted){

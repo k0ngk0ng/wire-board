@@ -132,6 +132,8 @@ try:
     ui('[data-command="skills"]')
     ui('[data-command="learn-0"]')
     game_wait('w.dota.inspect().match.hero.skills[0]===1')
+    room = ev('fetch("/api/state").then(r=>r.json()).then(s=>s.room.id)')
+    wallet = 'fetch(' + json.dumps('/api/rooms/' + room + '/sync') + ').then(r=>r.json()).then(({data:d})=>{const h=d.state.units.find(u=>u.id===d.actor+1);return {frame:d.state.frame,actor:d.actor,id:h.id,hero:h.key,charges:h.charges,sequence:d.state.sequences[d.actor],cooldown:h.cooldowns[0],zones:d.state.zones.filter(z=>z.source===h.id).map(z=>z.first)}})'
     for name, width, height in [('tablet', 1024, 768), ('phone-landscape', 844, 390), ('phone-portrait', 390, 844)]:
         browser('set', 'viewport', width, height)
         if name != 'tablet':
@@ -150,12 +152,19 @@ try:
         ui('[data-command="stop"]')
         game_wait('w.dota.inspect().network.pending===0')
         frame = game('w.dota.inspect().match.frame')
-        casts = game('w.dota.inspect().match.events.filter(e=>e.kind==="cast"&&e.skill===0).length')
+        prior = ev(wallet)
+        assert prior['charges'] > 0 and prior['hero'] == 'sniper'
+        game('w.dotaTouchCast=null')
         ui('[data-command="cast-0"]')
         game_wait('w.dota.inspect().targeting.intent==="groundCast"')
         tap(game('[w.innerWidth*.63,w.innerHeight*.35]'))
-        game_wait('w.dota.inspect().match.events.filter(e=>e.kind==="cast"&&e.skill===0).length>' + str(casts))
+        game_wait('!!(w.dotaTouchCast=w.dota.inspect().match.events.find(e=>e.kind==="cast"&&e.skill===0&&e.frame>' + str(frame) + '))')
+        cast = game('w.dotaTouchCast')
+        assert cast['source'] == prior['id'] and cast['skill'] == 0 and cast['frame'] > frame
         game_wait('w.dota.inspect().network.pending===0')
+        api_wait(wallet + '.then(h=>h.sequence===' + str(prior['sequence'] + 1) + '&&h.charges===' + str(prior['charges'] - 1) + '&&h.zones.some(z=>z>' + str(prior['frame']) + '))')
+        confirmed = ev(wallet)
+        assert confirmed['actor'] == prior['actor'] and confirmed['cooldown'] > prior['cooldown']
         camera = game('w.dota.inspect().camera')
         x, y = game('[Math.round(w.innerWidth*.44),Math.round(w.innerHeight*.32)]')
         touch([{'type': 'touchStart', 'points': [{'x': x, 'y': y, 'id': 1}]}, {'type': 'touchMove', 'points': [{'x': x + 45, 'y': y + 25, 'id': 1}]}, {'type': 'touchEnd', 'points': []}])
@@ -172,7 +181,8 @@ try:
         assert snapshot['match']['hero']['skills'][0] == 1
         assert not snapshot['errors'], snapshot['errors']
         assert snapshot['network']['maxPayloadBytes'] <= 20 and snapshot['lateAssetRequests'] == 0
-        report['devices'].append({'device': name, 'viewport': [width, height], 'bounds': bounds, 'frame': snapshot['match']['frame'], 'position': snapshot['network']['position'], 'cast': next(e for e in reversed(snapshot['match']['events']) if e['kind'] == 'cast'), 'network': snapshot['network'], 'camera': {'dragged': dragged, 'zoomed': zoomed, 'canceled': canceled}})
+        assert ev(wallet)['sequence'] == confirmed['sequence']
+        report['devices'].append({'device': name, 'viewport': [width, height], 'bounds': bounds, 'frame': snapshot['match']['frame'], 'position': snapshot['network']['position'], 'cast': cast, 'beforeCast': prior, 'afterCast': confirmed, 'network': snapshot['network'], 'camera': {'dragged': dragged, 'zoomed': zoomed, 'canceled': canceled}})
         browser('screenshot', out / (name + '.png'))
     report['passed'] = True
 finally:

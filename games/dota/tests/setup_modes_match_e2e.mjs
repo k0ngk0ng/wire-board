@@ -169,7 +169,7 @@ try{
   resume(m,1);assert.equal(m.hero(0).key,"sven");assert.equal(m.hero(1),null);
   assert(!setupModes.choices(m,1).includes(index));finish(m);resume(m,5);
  });
- test("a real last hit and a dead seat use the current experience and passive gold rates",()=>{
+ test("the scripted ARO last hit bypasses handicap while a dead seat receives normal or doubled income",()=>{
   for(const easy of [false,true]){
    const m=create("ap",easy,[0,1]);
    send(m,0,"pick",heroes.indexOf("sven"));send(m,1,"pick",heroes.indexOf("sniper"));
@@ -180,7 +180,7 @@ try{
    m.unitBodies.invalidate();m.vision.update(m,true);
    send(m,0,"attack",creep.id);
    for(let tick=0;tick<30&&creep.hp>0;tick++)m.advance();
-   assert.equal(creep.hp,0);assert.equal(hero.lastHits,1);assert.equal(hero.xp,easy?93:62);
+   assert.equal(creep.hp,0);assert.equal(hero.lastHits,1);assert.equal(hero.xp,62);
    m.damage(hero,enemy,enemy.hp,"pure");assert.equal(enemy.hp,0);
    const before=enemy.gold;resume(m,12);assert.equal(enemy.gold,before+(easy?2:1));
   }

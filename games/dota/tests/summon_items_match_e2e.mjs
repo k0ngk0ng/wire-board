@@ -30,8 +30,8 @@ try{
   assert(submit(match,actor,type,fields));
   match.advance();
  }
- function fixture(reverse=false){
-  const match=new DotaMatch(grid,data,"duel",layout);
+ function fixture(reverse=false,easy=false){
+  const match=new DotaMatch(grid,data,"duel",{...layout,easy});
   for(const [actor,key]of ["sven","lich","warlock","crystalMaiden","sniper","lina","axe","tinker","lion","tiny"].entries())send(match,actor,"pick",{arg:heroes.indexOf(key)});
   for(const unit of match.units.values())if(unit.kind!=="hero")unit.hp=0;
   for(const player of match.players){
@@ -95,8 +95,8 @@ try{
   send(match,hero.actor,target?"unitAbilityTarget":"unitAbilityOrder",{unit:unit.id,arg:descriptor.command,target:target?.id??0});
   return descriptor;
  }
- {
-  const {match,hero,target,ally}=fixture();
+ for(const easy of [false,true]){
+  const {match,hero,target,ally}=fixture(false,easy);
   equip(match,hero,0,"I06D");
   const n=neutral(match,hero,"ncnk"),high=neutral(match,hero,"nbwm",350);
   for(const invalid of [hero,target,ally,high]){
@@ -112,7 +112,7 @@ try{
   assert(n.hp>0);
   replay(match,2);
   assert.equal(n.hp,0);
-  assert.equal(ally.gold-baseline,1);
+  assert.equal(ally.gold-baseline,easy?2:1);
   assert.equal(hero.gold-gold-(ally.gold-baseline),190);
   assert.equal(hero.xp-xp,297);
   assert.equal(hero.lastHits,lastHits);

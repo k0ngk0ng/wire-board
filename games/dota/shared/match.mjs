@@ -35,7 +35,8 @@ import {dispatchOrder,advanceOrderQueue,clearQueuedOrders,validQueueFlag}from ".
 import {captureUnitDeathAppearance,markUnitDeath,updateUnitDeathVisuals,removeDeadUnits}from "./unit-deaths.mjs";
 import {nativeDamageContext,weaponDamageOptions}from "./native-damage.mjs";
 import {alliedAttackAllowed}from "./allied-targeting.mjs";
-import {settleHeroBounty}from "./hero-bounty.mjs";
+import {grantNearby,settleHeroBounty,settleFirstBlood}from "./hero-bounty.mjs";
+import {distantExperience,nearbyAward,scriptExperience,shareDeathExperience}from "./experience.mjs";
 import {newBountyState}from "./bounty-dice.mjs";
 import {payPlayer,payTeam,payStructureAward,nativeBounty,settleBounty,settleUnitBounty}from "./faction-rewards.mjs";
 import {denyFeedback,denyExperience}from "./combat-feedback.mjs";
@@ -72,7 +73,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-54";
+export const ruleVersion = "6.83d-match-55";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -603,7 +604,7 @@ export class DotaMatch {
       if(e.type==="neutral-reward"){
         const source=this.units.get(e.killerId),victim=this.units.get(e.id);
         if(source&&victim)settleBounty(this,source,victim,source,e.gold);
-        if(source?.kind==="hero")this.giveExperience(source,e.experience);
+        if(source&&victim)shareDeathExperience(this,source,victim);
         payTeam(this,e.team,e.teamGoldEach);
       }
       if(e.type==="item-drop")this.drops.push({id:this.nextId++,itemId:e.id,charges:e.charges,x:e.x,y:e.y});
@@ -613,11 +614,8 @@ export class DotaMatch {
     }
   }
 
-  giveExperience(hero,amount) {
-    hero.xp+=setupModes.experience(this,amount);
-    while(hero.level<this.data.rules.maxHeroLevel&&hero.xp>=this.data.rules.heroExperienceThresholds[hero.level-1]){
-      hero.level++;hero.points++;this.updateVitals(hero);this.emit("level",{source:hero.id,level:hero.level});
-    }
+  giveExperience(hero,amount,source="native") {
+    scriptExperience(this,hero,source==="script"?amount:setupModes.experience(this,amount));
   }
 
   clearOrder(unit,reason="order") {
@@ -1012,7 +1010,7 @@ export class DotaMatch {
     if(target.kind==="roshan"&&amount>0)provokeRoshan(this,target,source);
     broadcastHeroKits(this,"onDamage",source,target,amount,type,settlementContext);
     itemEvent(this,"onDamage",source,target,amount,type,{...options,...settlementContext});
-    if (target.hp === 0&&!target.deathNotified) this.death(source, target,{creditHero:options.creditHero,appearance:deathAppearance});
+    if (target.hp === 0&&!target.deathNotified) this.death(source, target,{creditHero:options.creditHero,appearance:deathAppearance,splitCollapse:options.splitCollapse});
     return amount;
   }
 
@@ -1034,6 +1032,9 @@ export class DotaMatch {
     const owner=this.units.get(killer.ownerHeroId??killer.owner);
     const credited=override?.kind==="hero"?override:requestedCredit?.kind==="hero"&&requestedCredit.team===killer.team?requestedCredit:owner?.kind==="hero"&&owner.team===killer.team?owner:killer;
     const creditHero=credited.kind==="hero"?credited.id:0;
+    const actual=context.sharedVictim??unit;
+    const rawKiller=context.splitCollapse?null:killer;
+    const nearby=unit.kind==="hero"?nearbyAward(this,rawKiller,actual):null;
     this.clearOrder(unit,"death");
     this.emit("death", { source: killer.id, target: unit.id,creditHero });
     const event=this.events[this.events.length-1];
@@ -1071,11 +1072,14 @@ export class DotaMatch {
       const reincarnation=this.itemRules.death(unit,{nowMs:(this.frame-this.started)*50});
       const revive=reincarnation.events.find(e=>e.type==="aegis-reincarnate");
       if(revive){
+        if(context.sharedVictim)settleFirstBlood(this,rawKiller,unit);
         unit.aegisPosition=[unit.x,unit.y];unit.respawn=this.started+ticks(revive.reviveAtMs);
         this.syncInventory(unit);this.emit("reincarnate",{source:unit.id});return;
       }
       if(heroKit(unit.key)?.onDeath?.(this,killer,unit))return;
-      const final=settleHeroBounty(this,credited,unit,killer);
+      grantNearby(this,rawKiller,actual,nearby);
+      distantExperience(this,credited,actual);
+      const final=settleHeroBounty(this,credited,unit,rawKiller,actual);
       if(final?.kind==="hero")event.creditHero=final.id;
       unit.deaths++;
       const respawnMs=buybackDeathDelayMs(this,unit)+this.data.rules.heroRespawn.secondsAtLevel[unit.level-1]*1000+(terms?.respawnPreScaleAddMs??0);
@@ -1090,31 +1094,12 @@ export class DotaMatch {
       unit.attackSlowUntil=0;
       if(unit.skillState?.slows)unit.skillState.slows=[];
     }
-    const def = unit.kind === "hero" ? {} : this.blueprint(unit);
+    if(unit.skillState?.arcWardenDouble)settleFirstBlood(this,killer,unit);
     if(ally&&credited.kind==="hero"&&credited!==unit)credited.denies++;
-    if(unit.kind!=="hero")settleUnitBounty(this,killer,unit,credited,def);
+    if(unit.kind!=="hero")settleUnitBounty(this,killer,unit,credited,this.blueprint(unit));
     if(unit.kind==="structure")payStructureAward(this,unit,ally);
-    if(ally&&credited!==unit){const feedback=denyFeedback(this,killer,unit);if(feedback){const {kind,...fields}=feedback;this.emit(kind,fields);}for(const reward of denyExperience(this,killer,unit)){const recipient=this.units.get(reward.target);if(recipient)this.giveExperience(recipient,reward.experience);}}
-    if(unit.role==="baseBuilding"){
-      if(!ally){
-        const recipients=this.players.filter(hero=>hero&&hero.hp>0&&hero.team!==unit.team&&distance(hero,unit)<=def.experienceRadius&&!def.experienceExcludedTypes.includes(this.blueprint(hero).id));
-        for(const hero of recipients)this.giveExperience(hero,Math.floor(def.experience/recipients.length));
-      }
-      return;
-    }
-    for (const hero of this.players) {
-      if (!hero || hero.hp <= 0 || hero.team === unit.team) continue;
-      if(ally)continue;
-      if (distance(hero, unit) > 1300) continue;
-      const gain =
-        def.experience ??
-        (unit.kind === "hero"
-          ? 100 + 50 * unit.level
-          : unit.role === "ranged"
-            ? 41
-            : 62);
-      this.giveExperience(hero,gain);
-    }
+    if(ally&&credited!==unit){const feedback=denyFeedback(this,killer,unit);if(feedback){const {kind,...fields}=feedback;this.emit(kind,fields);}for(const reward of denyExperience(this,killer,unit)){const recipient=this.units.get(reward.target);if(recipient)this.giveExperience(recipient,reward.experience,"script");}}
+    if(!context.sharedVictim)shareDeathExperience(this,rawKiller,unit);
   }
 
   killNoReward(source,target,reason){

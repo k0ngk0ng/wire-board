@@ -1,4 +1,4 @@
-import {hasUnitAbility}from "./spell-protection.mjs";
+import {bonusCandidate}from "./experience.mjs";
 
 function capturedPosition(unit){return Number.isSafeInteger(unit?.x)&&Number.isSafeInteger(unit?.y)?{x:unit.x/256,y:unit.y/256}:null;}
 
@@ -26,9 +26,9 @@ export function denyExperience(match,killer,victim){
  if(!profile||!capturedPosition(victim)||!killer||killer.team!==victim.team||!nativeArmyOwner(profile,victim))return [];
  const rules=profile.experience,radius=rules.enumerationRadius*256,recipients=[];
  for(const unit of match.units.values()){
-  if(unit.kind!=="hero"||unit.hp<=0||unit.team===victim.team||!capturedPosition(unit))continue;
-  const definition=match.blueprint(unit),types=definition.unitTypes??[],ancient=unit.ancient||types.includes("ancient")||definition.targetTypes?.includes("ancient"),dx=unit.x-victim.x,dy=unit.y-victim.y;
-  if(types.includes("structure")||hasUnitAbility(match,unit,rules.excludedMarker)||ancient&&!rules.allowedAncientTypes.includes(definition.id)||dx*dx+dy*dy>radius*radius)continue;
+  if(unit.team===victim.team||!bonusCandidate(match,unit)||!capturedPosition(unit))continue;
+  const definition=match.blueprint(unit),dx=unit.x-victim.x,dy=unit.y-victim.y;
+  if(dx*dx+dy*dy>radius*radius)continue;
   recipients.push({unit,melee:definition.weaponType==="normal"});
  }
  return recipients.map(({unit,melee})=>({target:unit.id,experience:Math.floor((melee?rules.meleePool:rules.rangedPool)/recipients.length)}));

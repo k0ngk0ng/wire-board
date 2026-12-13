@@ -64,12 +64,21 @@ try:
     ev('performance.setResourceTimingBufferSize(100000);performance.clearResourceTimings()')
     loaded_requests = ev('performance.getEntriesByType("resource").length')
     ev('window.heroEffectsTest.reset()')
+    before = view()
     events = ev('window.heroEffectsTest.killEnemy()')
-    assert len(events) == 2, events
-    event, report['firstBlood'] = events
+    assert len(events) == 3, events
+    nearby, event, report['firstBlood'] = events
+    report['nearby'] = nearby
+    assert before['target']['level'] == 16
+    assert nearby['reason'] == 'nearby' and nearby['gold'] == 40 + 7 * 16 and nearby['text'] == '+152'
+    assert nearby['recipient'] == nearby['target'] == nearby['textTarget'] == event['recipient'] == before['hero']['id']
+    assert nearby['origin'] == 'recipient-captured' and nearby['effect']['attachment'] == 'overhead'
+    assert nearby['effect']['model'] == model and nearby['effect']['sequence'] == 'stand'
+    assert nearby['audienceActor'] == 0 and nearby['observers'] is False
     assert event['reason'] == 'heroKill' and report['firstBlood']['reason'] == 'firstBlood'
     assert report['firstBlood']['gold'] == 150 and report['firstBlood']['recipient'] == event['recipient']
-    assert event['gold'] > 0 and event['text'] == '+' + str(event['gold'])
+    assert event['gold'] == 200 + 9 * 16 and event['text'] == '+' + str(event['gold'])
+    assert event['target'] == before['target']['id'] and event['origin'] == 'victim-captured'
     assert event['effect']['model'] == model and event['effect']['sequence'] == 'stand'
     assert event['effect']['modelDurationMs'] == 1334 and event['audienceActor'] == 0
     report['goldEvent'] = event
@@ -77,22 +86,30 @@ try:
     browser('wait', '--fn', '(()=>{const effects=window.heroEffectsTest.inspect().effects;return Object.values(effects).some(list=>Array.isArray(list)&&list.some(e=>e.path===' + json.dumps(model) + '&&e.painted))})()', '--timeout', 20000)
     pixels = ev('window.heroEffectsTest.visualPixels(' + json.dumps(model) + ')')
     assert pixels['pixels'] > 0, pixels
-    visual = next(item for item in view()['effects']['bursts'] if item['path'] == model)
+    settled = view()
+    assert settled['hero']['gold'] - before['hero']['gold'] == 152 + 344 + 150
+    assert settled['hero']['skillState']['buyback']['reliableGold'] == 646
+    assert settled['hero']['xp'] - before['hero']['xp'] == 1400 + 20 * 16
+    visual = next(item for item in settled['effects']['bursts'] if item['path'] == model)
     assert visual['sequence'].lower() == 'stand', visual
+    assert visual['world'][:2] == [event['x'], event['y']], visual
+    overhead = [item for item in settled['effects']['skillEffects'] if item['path'] == model and item['target'] == nearby['recipient']]
+    assert len(overhead) == 2 and all(item['sequence'].lower() == 'stand' for item in overhead), overhead
+    amounts = [row['text'] for row in events]
     labels = visible_text()
-    assert any(item['text'] == event['text'] and item['color'] == 'rgb(255, 220, 0)' and item['inside'] for item in labels), labels
+    assert all(any(item['text'] == amount and item['color'] == 'rgb(255, 220, 0)' and item['inside'] for item in labels) for amount in amounts), labels
     browser('screenshot', str(out / 'gold-desktop.png'))
-    report['gold'] = {'event': event, 'pixels': pixels, 'visual': visual, 'visibleText': labels}
+    report['gold'] = {'event': event, 'pixels': pixels, 'visual': visual, 'overhead': overhead, 'visibleText': labels}
     report['cases'].append('actual-settled-gold-event-original-nonlooping-goldcredit-gpu-pixels-and-original-yellow-text')
     report['stage'] = 'gold-expiry-and-checkpoint'
-    ev('window.heroEffectsTest.advance(40)')
-    assert any(item['text'] == event['text'] and item['opacityThousandths'] == 1000 for item in visible_text())
-    ev('window.heroEffectsTest.advance(1)')
-    assert any(item['text'] == event['text'] and item['opacityThousandths'] == 950 for item in visible_text())
+    for frames, opacity in [(40, 1000), (1, 950)]:
+        ev('window.heroEffectsTest.advance(' + str(frames) + ')')
+        labels = visible_text()
+        assert all(any(item['text'] == amount and item['opacityThousandths'] == opacity for item in labels) for amount in amounts), labels
     ev('window.heroEffectsTest.advance(18)')
-    assert any(item['text'] == event['text'] for item in visible_text())
+    assert set(amounts).issubset({item['text'] for item in visible_text()})
     ev('window.heroEffectsTest.advance(1)')
-    assert not any(item['text'] == event['text'] for item in visible_text())
+    assert not any(item['text'] in amounts for item in visible_text())
     hidden = ev('window.heroEffectsTest.audienceText(' + json.dumps(event['floatingText']) + ',' + json.dumps({'audienceActor': event['audienceActor'], 'observers': event['observers']}) + ',{actor:1,team:0,observer:false})')
     assert not hidden
     browser('wait', '--fn', '!window.heroEffectsTest.inspect().effects.bursts.some(item=>item.path===' + json.dumps(model) + ')', '--timeout', 5000)

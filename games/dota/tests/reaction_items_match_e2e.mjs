@@ -197,7 +197,9 @@ try{
   const hp=enemy.hp;replay(match,26);assert(enemy.hp<hp);
   const rewards=[hero.gold,enemy.gold];
   match.damage(ally,enemy,enemy.hp,"pure");assert.equal(image.hp,0);
-  assert.equal(hero.gold,rewards[0]);assert(enemy.gold<=rewards[1]);
+  const nearby=match.events.filter(event=>event.kind==="bountyGold"&&event.recipient===hero.id&&event.reason==="nearby");
+  assert.equal(nearby.length,1);assert.equal(nearby[0].gold,30+6*enemy.level);
+  assert.equal(hero.gold,rewards[0]+nearby[0].gold);assert(enemy.gold<=rewards[1]);
   assert(!match.corpses.some(row=>row.source===image.id));
   assert(match.events.some(event=>event.target===image.id&&event.kind==="death"&&event.noRewards));
   assert(visual(match,active("I0OE").deathArt.model).length);

@@ -20,7 +20,14 @@ export class MissFeedback{
   element.className="dota-miss-text";element.textContent=event.text??data.label;
   element.style.color="rgb("+color.slice(1).join(",")+")";
   this.root.append(element);
-  this.tags.push({element,data,frame:event.frame,round:match.round,x:event.x??unit.x/256,y:event.y??unit.y/256});
+  const x=event.x??unit.x/256,y=event.y??unit.y/256;
+  const gold=event.kind==="bountyGold";
+  let raise=0;
+  if(gold)for(const existing of this.tags){
+   if(!existing.gold||existing.frame!==event.frame||existing.round!==match.round||existing.x!==x||existing.y!==y)continue;
+   raise=Math.max(raise,existing.raise+existing.data.heightThousandths+3);
+  }
+  this.tags.push({element,data,frame:event.frame,round:match.round,x,y,gold,raise});
   if(this.tags.length>64)this.tags.shift().element.remove();
  }
 
@@ -33,7 +40,7 @@ export class MissFeedback{
    if(tag.interfaceError){tag.element.style.opacity="1";return true;}
    const position=this.world.project(tag,data.heightOffset),seconds=age/1000;
    const x=position[0]+data.velocityThousandths[0]*this.world.canvas.clientWidth*seconds/1000;
-   const y=position[1]-data.velocityThousandths[1]*height*seconds/1000;
+   const y=position[1]-(data.velocityThousandths[1]*seconds+tag.raise)*height/1000;
    tag.element.hidden=x<0||y<0||x>this.world.canvas.clientWidth||y>height*.72;
    tag.element.style.left=x+"px";tag.element.style.top=y+"px";
    tag.element.style.fontSize=data.heightThousandths*height/1000+"px";

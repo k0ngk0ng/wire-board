@@ -73,7 +73,7 @@ function shareExperience(match,hero,units){
  let earned=0;
  for(const member of party)earned+=Math.max(0,member.xp-(current.lastXp[member.id]??member.xp));
  const total=(current.lastXp[hero.id]??hero.xp)+earned;
- if(total>hero.xp)match.giveExperience(hero,total-hero.xp);
+ if(total>hero.xp)match.giveExperience(hero,total-hero.xp,"script");
  for(const member of party){
   member.xp=hero.xp;
   member.level=hero.level;
@@ -150,7 +150,7 @@ function dieTogether(match,hero,killer,victim){
  if(victim!==hero&&alive(hero)){
   if(killer){
    hero.hp=0;
-   match.death(killer,hero);
+   match.death(killer,hero,{sharedVictim:victim});
   }else match.killNoReward(null,hero,"meepo-shared-life");
  }
 }
@@ -175,12 +175,6 @@ function updateRevival(match,hero,current,units){
  current.deadAt=null;
  current.scaled=false;
  match.emit("meepoRevive",{source:hero.id,skill:3,clones:units.map(unit=>unit.id)});
-}
-function copyExperience(match,hero,killer,victim,context){
- if(!alive(hero)||!killer||context?.noRewards||victim.team===hero.team||killer.team===victim.team||!["hero","creep"].includes(victim.kind)||within(hero,victim,1300))return;
- const recipient=clones(match,hero).find(unit=>alive(unit)&&within(unit,victim,1300));
- if(!recipient)return;
- recipient.xp+=victim.kind==="hero"?100+50*victim.level:match.blueprint(victim).experience??(victim.role==="ranged"?41:62);
 }
 function targetAllowed(match,hero,command,target){
  if(command===0)return !target;
@@ -408,12 +402,11 @@ export const meepoKit={
  onCastStart(match,hero,order){if(order.arg===1)beginPoof(match,hero,hero);},
  onCast(match,hero,order,rank){if(order.arg===0)net(match,hero,hero,order);if(order.arg===1)poof(match,hero,hero,order,rank);},
  onAllyAttackHit(match,hero,source,target,hit){geostrike(match,hero,source,target,hit);},
- onUnitDeath(match,killer,unit,context){
+ onUnitDeath(match,killer,unit){
   for(const hero of match.players){
    const current=hero?.skillState?.meepo;
    if(!current)continue;
    if((unit===hero||copyOf(hero,unit))&&active(unit))dieTogether(match,hero,killer,unit);
-   else if(current.clones.length)copyExperience(match,hero,killer,unit,context);
    for(const entry of current.roots)if(entry.target===unit.id)clearRoot(match,entry);
    for(const entry of current.strikes)if(entry.target===unit.id)entry.complete=true;
   }

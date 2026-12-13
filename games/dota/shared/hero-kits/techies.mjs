@@ -223,12 +223,6 @@ function onUnitDeath(match,killer,unit){
  const owner=match.units.get(killer.ownerHeroId);
  if(!owner?.skillState?.techies||owner.team===unit.team)return;
  if(state(owner).manualDepth>0)match.emit("skillSound",{source:owner.id,key:"techiesRemoteKill",global:true,x:unit.x/fixed,y:unit.y/fixed,z:0,volume:127});
- if(!within(owner,unit,1300)||!alive(owner)){
-  const xp=unit.level<5?[100,120,160,220][unit.level-1]:unit.level*100-200;
-  const dead=owner.hp===0;
-  match.giveExperience(owner,xp);
-  if(dead)owner.hp=0;
- }
 }
 function onTick(match,hero){
  const current=hero.skillState?.techies;

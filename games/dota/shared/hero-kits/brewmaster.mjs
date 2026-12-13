@@ -209,7 +209,7 @@ function finishSplit(match,hero,entry,killer=null,ownerDied=false){
  if(ownerDied)return;
  if(!survivor){
   const attacker=killer??match.units.get(entry.lastAttacker)??hero;
-  match.damage(attacker,hero,hero.hp,"pure");
+  match.damage(attacker,hero,hero.hp,"pure",{splitCollapse:true});
   return;
  }
  burst(match,hero,definition.id,"arrival",hero);

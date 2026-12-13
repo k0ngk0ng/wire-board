@@ -1,5 +1,6 @@
 import {bountyFeedback}from "./combat-feedback.mjs";
 import {fixed}from "./navigation.mjs";
+import {scriptExperience}from "./experience.mjs";
 import {ticks}from "./simulation-units.mjs";
 
 function heroOwner(match,unit){
@@ -14,14 +15,14 @@ function contributors(match,team,victim){
  for(let i=history.length-1;i>=0&&i>=history.length-rule.maxEntries;i--){
   const record=history[i],actor=record[1];
   if((match.frame-record[0])*50>=rule.durationMs)break;
-  if(record[2]!==victim.actor||actor<0||latest.has(actor)||match.teamOf(actor)!==team)continue;
+  if(record[2]!==(victim.actor??victim.ownerActor)||actor<0||latest.has(actor)||match.teamOf(actor)!==team)continue;
   latest.set(actor,record);
  }
  const players=match.players.filter(player=>player&&player.team===team&&latest.has(player.actor));
  return {players,latest};
 }
 
-function pay(match,source,victim,actor,amount,reason){
+export function payHeroAward(match,source,victim,actor,amount,reason){
  match.creditPlayerGold(actor,amount);
  const player=match.hero(actor);
  if(!player)return;
@@ -39,7 +40,7 @@ function pay(match,source,victim,actor,amount,reason){
 function share(match,source,victim,actors,amount,reason){
  if(!actors.length)return;
  const gold=Math.floor(amount/actors.length);
- for(const actor of actors)pay(match,source,victim,actor,gold,reason);
+ for(const actor of actors)payHeroAward(match,source,victim,actor,gold,reason);
 }
 
 function addKill(match,hero){
@@ -53,7 +54,7 @@ function addKill(match,hero){
  if(state.multiKill>=3)state.multiKills=(state.multiKills??0)+1;
 }
 
-export function settleHeroBounty(match,credited,victim,rawKiller=credited){
+export function settleHeroBounty(match,credited,victim,rawKiller=credited,actual=victim){
  const team=credited?.team;
  if(team!==0&&team!==1)return credited;
  let killer=heroOwner(match,credited);
@@ -66,11 +67,11 @@ export function settleHeroBounty(match,credited,victim,rawKiller=credited){
  const final=killer??credited;
  const source=rawKiller?.team===team?rawKiller:final;
  const streak=victim.skillState.streak??0;
- const amount=200+9*victim.level+60*Math.max(0,Math.min(8,streak-2));
+ const amount=200+9*actual.level+60*Math.max(0,Math.min(8,streak-2));
  match.factionKills[team]++;
  if(killer){
   addKill(match,killer);
-  pay(match,source,victim,killer.actor,amount,"heroKill");
+  payHeroAward(match,source,actual,killer.actor,amount,"heroKill");
  }else{
   match.factionGold[team]+=amount;
   const actors=players.length?players.map(player=>player.actor):match.playerTeams.flatMap((side,actor)=>side===team?[actor]:[]);
@@ -83,7 +84,14 @@ export function settleHeroBounty(match,credited,victim,rawKiller=credited){
   match.emit("assist",{source:player.id,target:victim.id,killer:final.id});
  }
  victim.skillState.streak=0;
- if(!match.firstBloodClaimed&&rawKiller?.team===team){
+ settleFirstBlood(match,rawKiller,victim);
+ return final;
+}
+
+export function settleFirstBlood(match,rawKiller,victim){
+ const team=rawKiller?.team;
+ if((team!==0&&team!==1)||team===victim.team||victim.illusion||victim.isIllusion)return;
+ if(!match.firstBloodClaimed){
   const owner=heroOwner(match,rawKiller);
   const actors=owner?[owner.actor]:contributors(match,team,victim).players.map(player=>player.actor);
   if(actors.length){
@@ -91,5 +99,12 @@ export function settleHeroBounty(match,credited,victim,rawKiller=credited){
    share(match,rawKiller,victim,actors,150,"firstBlood");
   }
  }
- return final;
+}
+
+export function grantNearby(match,killer,victim,award){
+ if(!award)return;
+ for(const unit of award.recipients){
+  scriptExperience(match,unit,award.experience);
+  payHeroAward(match,killer,victim,unit.ownerActor??unit.actor,award.gold,"nearby");
+ }
 }

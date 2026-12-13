@@ -9,7 +9,7 @@ await writeFile(new URL("hooks.json",base),JSON.stringify(report));
 try{
  const {lichKit:kit}=await import("../shared/hero-kits/lich.mjs");
  const prepared=JSON.parse(await readFile(new URL("data.json",base)));
- const data={...prepared,heroes:{lich:prepared.heroSpec}};
+ const data={...prepared,heroes:{lich:prepared.heroSpec},experience:JSON.parse(await readFile(new URL("../../assets/combat.json",base))).experience};
  function unit(id,team,kind="hero",x=100){return {id,key:id===1?"lich":"fixture",team,kind,...worldPoint(x,0),hp:20000000,maxHp:20000000,mana:100000,maxMana:100000,xp:0,gold:1000,kills:0,lastHits:0,denies:0,skills:id===1?[1,1,1,1]:[0,0,0,0],cooldowns:[0,0,0,0],skillState:{},inventory:[],stunUntil:0,definition:{id:id===1?"Ulic":"fixture",unitTypes:[],targetTypes:["ground"],weaponType:"missile",experience:62,level:3}};}
  function fixture(snapshot){
   const hero=unit(1,0,"hero",0),target=unit(2,1),match={data,frame:100,seed:1,players:[hero,target],units:new Map([[1,hero],[2,target]]),events:[],effects:[]};
@@ -67,8 +67,10 @@ try{
  report.cases.push("four-rank-current-hp-mana-conversion-two-sided-xp-and-no-normal-rewards");
  {
   const {match,hero,target}=fixture();hero.skills=[0,0,1,0];hero.mana=99900;
-  const victim=unit(3,0,"summoned",100);victim.definition.id="n004";victim.definition.unitTypes=[];match.units.set(victim.id,victim);
-  kit.onCast(match,hero,{arg:2,target:victim.id},match.rank(hero,2));assert.equal(hero.mana,hero.maxMana);assert.equal(hero.xp,150);assert.equal(target.xp,150);
+  const victim=unit(3,0,"summoned",100);victim.key="n004";victim.definition.id="n004";victim.definition.unitTypes=[];match.units.set(victim.id,victim);
+  kit.onCast(match,hero,{arg:2,target:victim.id},match.rank(hero,2));assert.equal(hero.mana,hero.maxMana);assert.equal(hero.xp,300);assert.equal(target.xp,300);
+  const timed=unit(4,0,"summoned",100);timed.key=timed.definition.id="n00H";timed.skillState.nativeTimedLife={buff:"BTLF",until:match.frame+10};match.units.set(timed.id,timed);
+  kit.onCast(match,hero,{arg:2,target:timed.id},match.rank(hero,2));assert.equal(hero.xp,400);assert.equal(target.xp,400);
   for(const changes of [{kind:"hero"},{team:1},{definition:{id:"fixture",unitTypes:["mechanical"]}},{definition:{id:"fixture",unitTypes:["ancient"]}},{definition:{id:data.abilities.A053.excludedUnitTypes[0],unitTypes:[]}}]){
    const value=Object.assign(unit(5,0,"creep",100),changes);assert.equal(kit.canCast(match,hero,2,value),false);
   }
