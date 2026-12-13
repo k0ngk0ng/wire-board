@@ -1580,7 +1580,12 @@ export class DotaMatch {
     const include = (value) => {
       hash = Math.imul(hash ^ value, 16777619);
     };
-    const includeState=(value)=>{
+    const includeNumbers=(values)=>{
+      const result=this.nativeStateHash?.(hash,values,true);
+      if(result!==undefined){hash=result;return;}
+      for(let i=0;i<values.length;i++)hash=Math.imul(hash^(values[i]??0),16777619);
+    };
+    const includeState=this.nativeStateHash?value=>{hash=this.nativeStateHash(hash,value);}:(value)=>{
       if (value === undefined) {
         hash = checksumUndefined(hash);
       } else if (value === null) {
@@ -1670,8 +1675,7 @@ export class DotaMatch {
         ...(unit.cooldowns ?? []),
         ...(unit.bag ?? []),
       ];
-      for (let i = 0; i < numbers.length; i++)
-        hash = Math.imul(hash ^ (numbers[i] ?? 0), 16777619);
+      includeNumbers(numbers);
       for(const letter of unit.stunBuff??"")include(letter.charCodeAt(0));
       includeState([unit.kind,unit.key,unit.team,unit.actor,unit.playerColor,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.hidden,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration,unit.diedAt,unit.removeAt,unit.deathSerial]);
       if(inventoryOperationTypes.has(unit.order?.type)||unit.order?.type==="useItem")includeState(unit.order);
@@ -1722,9 +1726,7 @@ export class DotaMatch {
     includeState(this.corpses);
     includeState(this.nativeAudio);
     include(vision.updated);
-    for (const records of [...vision.visible, ...vision.explored])
-      for (let i = 0; i < records.length; i++)
-        hash = Math.imul(hash ^ records[i], 16777619);
+    for(const records of [...vision.visible,...vision.explored])includeNumbers(records);
     return (hash >>> 0).toString(16).padStart(8, "0");
   }
 }

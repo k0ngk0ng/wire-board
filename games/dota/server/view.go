@@ -2,6 +2,7 @@ package dota
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -9,25 +10,25 @@ import (
 )
 
 func snapshot(match gameapi.Match, actor int) (any, error) {
-	s, e := decode(match)
+	s, e := readState(match)
 	if e != nil {
 		return nil, e
 	}
-	return map[string]any{"epoch": s.Epoch, "frame": s.Data.Frame, "state": s.Data.State, "revision": s.Revision, "actor": actor, "identity": rulesIdentity}, nil
+	return map[string]any{"epoch": s.Epoch, "frame": s.Data.Frame, "state": slices.Clone(s.Data.State), "revision": s.Revision, "actor": actor, "identity": rulesIdentity}, nil
 }
 
 func project(s state, actor int) map[string]any {
-	return map[string]any{"epoch": s.Epoch, "frame": s.Data.Frame, "phase": s.Data.Phase, "revision": s.Revision, "sequences": s.Data.Sequences, "checksum": s.Data.Checksum}
+	return map[string]any{"epoch": s.Epoch, "frame": s.Data.Frame, "phase": s.Data.Phase, "revision": s.Revision, "sequences": slices.Clone(s.Data.Sequences), "checksum": s.Data.Checksum}
 }
 func view(match gameapi.Match, actor int) (any, error) {
-	s, e := decode(match)
+	s, e := readState(match)
 	if e != nil {
 		return nil, e
 	}
 	return project(s, actor), nil
 }
 func streamView(match gameapi.Match, actor int, cursor string) (gameapi.StreamViewResult, error) {
-	s, e := decode(match)
+	s, e := readState(match)
 	if e != nil {
 		return gameapi.StreamViewResult{}, e
 	}

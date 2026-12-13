@@ -11,4 +11,6 @@
 - 同一个视图原地增删障碍、恢复原图、切换独立副本，清理旧通行缓存后应能立即命中正确输入。并发房间与重复运行不允许污染其他已返回路线。JS 空路径须返回实际数组。
 - 将长路线的查找耗时与 goja 跨界传参和完整遍历分开记录，保留原始路径摘要供复核。测试临时目录与结果限定于 `.local/dota/validation/native-route/`。
 
+平台单步移动通过 `go test ./games/dota/server -count=1 -run '^TestPlatformWalkable$'` 对照共享脚本与 Go 的 24 半径圆形通行检测。读取带头部的原始网格并使用正确的 16 字节偏移，检测 4096 个确定性位置，另查阻塞位、相切处相邻定点值、负坐标、地图边缘及同一网格内障碍即时开关。错误长度、非整数或非法坐标不能越界读取。保留 `.local/dota/validation/platform-perf/frames/walkable.json`。
+
 运行 `node games/dota/tests/native_route_e2e.mjs` 会先生成参考路径，再运行本次 Go 路径测试。使用 `--reference-only` 可单独校验 JS 路径。使用 `--race` 可追加 Go 竞态检测。使用 `--profile` 可在同一个 goja 实例内调用原始 JavaScript 和注入后的原生路径，分别核验三轮首波全部 24 条路径及耗时。计时不包含 JSON 序列化、建房和整帧其他逻辑。

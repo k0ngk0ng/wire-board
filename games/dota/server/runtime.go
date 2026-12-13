@@ -19,6 +19,8 @@ type ruleRuntime struct {
 }
 
 type ruleResult struct {
+	queueBase   json.RawMessage
+	queued      json.RawMessage
 	State       json.RawMessage   `json:"state"`
 	Frame       int               `json:"frame"`
 	Phase       string            `json:"phase"`
@@ -96,6 +98,9 @@ func newRuntime() (*ruleRuntime, error) {
 		return nil, runtimeError
 	}
 	vm := goja.New()
+	if err := installStateHash(vm); err != nil {
+		return nil, err
+	}
 	if err := installRoutes(vm); err != nil {
 		return nil, err
 	}

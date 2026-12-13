@@ -251,7 +251,7 @@ func validate(ctx gameapi.Context, s state, raw json.RawMessage) (input, error) 
 }
 
 func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gameapi.Match, error) {
-	s, e := decode(match)
+	s, e := readState(match)
 	if e != nil {
 		return match, e
 	}
@@ -279,11 +279,14 @@ func apply(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) (gamea
 	}
 	s.Data = data
 	s.Revision++
-	s.Operations = append(s.Operations, *data.Operation)
+	s.Operations = append(slices.Clip(s.Operations), *data.Operation)
 	if len(s.Operations) > 512 {
 		s.Operations = s.Operations[len(s.Operations)-512:]
 	}
 	result, e := envelope(s, match.HasComputerPlayers || slices.Contains(ctx.Automated, true))
+	if e == nil {
+		rememberQueue(result, s)
+	}
 	if result.SystemDeadline > 0 {
 		result.SystemDeadline = match.SystemDeadline
 	}
@@ -316,6 +319,10 @@ func acceptInput(before ruleResult, arguments map[string]any) (ruleResult, error
 	if err != nil {
 		return ruleResult{}, err
 	}
+	if before.queueBase == nil {
+		before.queueBase = before.State
+	}
+	before.queued = result.Pending
 	before.State, err = json.Marshal(state)
 	before.Operation = result.Operation
 	before.Sequences = result.Sequences
@@ -324,7 +331,7 @@ func acceptInput(before ruleResult, arguments map[string]any) (ruleResult, error
 }
 
 func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
-	s, e := decode(match)
+	s, e := readState(match)
 	if e != nil {
 		return match, e
 	}
@@ -334,7 +341,9 @@ func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 		return match, nil
 	}
 	count = min(count, 120)
-	data, err := executeInterruptible("advance", s.Data.State, map[string]any{"count": count}, ctx.YieldRequested)
+	arguments := map[string]any{"count": count}
+	snapshot := s.Data.withQueue(arguments)
+	data, err := executeInterruptible("advance", snapshot, arguments, ctx.YieldRequested)
 	if err != nil {
 		return match, err
 	}
@@ -347,11 +356,13 @@ func timer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 }
 
 func bot(ctx gameapi.Context, match gameapi.Match) (json.RawMessage, error) {
-	s, e := decode(match)
+	s, e := readState(match)
 	if e != nil {
 		return nil, e
 	}
-	data, e := executeRules("propose", s.Data.State, map[string]any{"actor": ctx.Actor, "automated": ctx.Automated})
+	arguments := map[string]any{"actor": ctx.Actor, "automated": ctx.Automated}
+	snapshot := s.Data.withQueue(arguments)
+	data, e := executeRules("propose", snapshot, arguments)
 	if e != nil {
 		return nil, e
 	}
@@ -364,7 +375,7 @@ func bot(ctx gameapi.Context, match gameapi.Match) (json.RawMessage, error) {
 
 func reclaim(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) { return match, nil }
 func restore(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
-	s, e := decode(match)
+	s, e := readState(match)
 	if e != nil {
 		return match, e
 	}
@@ -387,7 +398,7 @@ func restore(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {
 	return envelope(s, match.HasComputerPlayers)
 }
 func acceptStale(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {
-	s, e := decode(match)
+	s, e := readState(match)
 	if e != nil {
 		return false
 	}

@@ -97,6 +97,10 @@ func (w *routeWorkspace) prepare(cells []byte) {
 }
 
 func (w *routeWorkspace) walkable(px, py int) bool {
+	return routeWalkable(w.cells[:], px, py)
+}
+
+func routeWalkable(cells []byte, px, py int) bool {
 	if px < routeRadius || py < routeRadius || px >= routeExtent-routeRadius || py >= routeExtent-routeRadius {
 		return false
 	}
@@ -104,7 +108,7 @@ func (w *routeWorkspace) walkable(px, py int) bool {
 	firstRow, lastRow := (py-routeRadius)/routeTileFixed, (py+routeRadius)/routeTileFixed
 	for row := firstRow; row <= lastRow; row++ {
 		for column := firstColumn; column <= lastColumn; column++ {
-			if w.cells[row*routeWidth+column]&2 == 0 {
+			if cells[row*routeWidth+column]&2 == 0 {
 				continue
 			}
 			left, bottom := column*routeTileFixed, row*routeTileFixed
@@ -273,23 +277,35 @@ func findRouteNative(cells []byte, startX, startY, x, y int) [][2]int {
 	return result
 }
 
+func routeArguments(vm *goja.Runtime, call goja.FunctionCall, coords []int) []byte {
+	cells, ok := call.Argument(0).Export().([]byte)
+	if !ok || len(cells) != routeCells {
+		panic(vm.NewTypeError("Expected 512 x 512 byte pathing cells"))
+	}
+	for i := range coords {
+		value := call.Argument(i + 1)
+		if !goja.IsNumber(value) {
+			panic(vm.NewTypeError("Expected integer route coordinate"))
+		}
+		coords[i] = int(value.ToInteger())
+		if !value.StrictEquals(vm.ToValue(coords[i])) {
+			panic(vm.NewTypeError("Expected integer route coordinate"))
+		}
+	}
+	return cells
+}
+
 func installRoutes(vm *goja.Runtime) error {
+	if err := vm.Set("dotaWalkable", func(call goja.FunctionCall) goja.Value {
+		var coords [2]int
+		cells := routeArguments(vm, call, coords[:])
+		return vm.ToValue(routeWalkable(cells, coords[0]-routeOrigin*routeScale, coords[1]-routeOrigin*routeScale))
+	}); err != nil {
+		return err
+	}
 	return vm.Set("dotaFindRoute", func(call goja.FunctionCall) goja.Value {
-		cells, ok := call.Argument(0).Export().([]byte)
-		if !ok || len(cells) != routeCells {
-			panic(vm.NewTypeError("Expected 512 x 512 byte pathing cells"))
-		}
 		var coords [4]int
-		for i := range coords {
-			value := call.Argument(i + 1)
-			if !goja.IsNumber(value) {
-				panic(vm.NewTypeError("Expected integer route coordinate"))
-			}
-			coords[i] = int(value.ToInteger())
-			if !value.StrictEquals(vm.ToValue(coords[i])) {
-				panic(vm.NewTypeError("Expected integer route coordinate"))
-			}
-		}
+		cells := routeArguments(vm, call, coords[:])
 		path := findRouteNative(cells, coords[0], coords[1], coords[2], coords[3])
 		result := make([]any, len(path))
 		for index, pair := range path {

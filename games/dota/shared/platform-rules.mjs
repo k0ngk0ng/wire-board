@@ -5,23 +5,39 @@ import {heroes}from "./combat-rules.mjs";
 import {DotaMovement}from "./movement.mjs";
 import {DotaVision}from "./vision.mjs";
 
-let ruleData,grid,instance,proposalSnapshot;
+let ruleData,grid,authority,authoritySnapshot,proposal,proposalSnapshot,proposalQueue;
 export function initialize(data,pathing) {
-  proposalSnapshot=undefined;
+  proposalSnapshot=authoritySnapshot=proposal=proposalQueue=undefined;
+  DotaMatch.prototype.nativeStateHash=globalThis.dotaHashState;
   DotaMovement.nativeRoute=globalThis.dotaFindRoute;
+  DotaMovement.nativeWalkable=globalThis.dotaWalkable;
   DotaVision.nativeReveal=globalThis.dotaReveal;
   DotaVision.nativeRanges=globalThis.dotaVisionRanges;
   DotaVision.nativeInstall=globalThis.dotaVisionInstall;
   ruleData=JSON.parse(data);grid=new Uint8Array(pathing);
-  instance=new DotaMatch(grid,ruleData,"duel");
+  authority=new DotaMatch(grid,ruleData,"duel");
   return ruleVersion;
 }
 export function run(kind,snapshot,argument,yieldRequested) {
   const args=JSON.parse(argument||"{}");
-  const proposing=kind==="propose",reuse=proposing&&snapshot===proposalSnapshot;
-  proposalSnapshot=undefined;
-  if(kind==="start"){instance=DotaMatch.open(grid,ruleData,"duel",args);}
-  else if(!reuse&&kind!=="enqueue")instance.restoreOwned(JSON.parse(snapshot));
+  const proposing=kind==="propose";
+  if(proposing){
+    proposal??=new DotaMatch(grid,ruleData,"duel");
+    if(snapshot!==proposalSnapshot||!snapshot){
+      proposalSnapshot=undefined;
+      proposal.restoreOwned(JSON.parse(snapshot));
+      proposalQueue={pending:proposal.pending,sequences:proposal.sequences};
+    }
+    proposal.pending=args.pending??proposalQueue.pending;
+    proposal.sequences=args.sequences??proposalQueue.sequences;
+  }else if(kind!=="enqueue"){
+    const reuse=Boolean(snapshot)&&snapshot===authoritySnapshot&&(kind==="advance"||kind==="input");
+    authoritySnapshot=undefined;
+    if(kind==="start")authority=DotaMatch.open(grid,ruleData,"duel",args);
+    else if(reuse)authority.events=[];
+    else authority.restoreOwned(JSON.parse(snapshot));
+  }
+  const instance=proposing?proposal:authority;
   let op=null;
   if(kind==="input"||kind==="enqueue"){
     const state=kind==="enqueue"?Object.assign(JSON.parse(snapshot),{itemIds:instance.itemIds}):instance;
@@ -30,6 +46,7 @@ export function run(kind,snapshot,argument,yieldRequested) {
     if(kind==="enqueue")return JSON.stringify({operation:op,sequences:state.sequences,pending:state.pending});
   }
   if(kind==="advance"){
+    if(args.pending){instance.pending=args.pending;instance.sequences=args.sequences;}
     if(!yieldRequested)instance.advance(args.count);
     else for(let i=0;i<args.count;i++){
       instance.advance();
@@ -50,5 +67,8 @@ export function run(kind,snapshot,argument,yieldRequested) {
     }
   }
   if(kind==="propose")return JSON.stringify({operation:op??null});
-  return JSON.stringify({state:instance.snapshotData(),playerTeams:instance.playerTeams,frame:instance.frame,phase:instance.phase,winner:instance.winner,round:instance.round,sequences:instance.sequences,checksum:instance.checksum(),operation:op,players:instance.players.map((p)=>p&&({key:p.key,actor:p.actor,team:p.team,level:p.level,kills:p.kills,deaths:p.deaths,lastHits:p.lastHits})),events:instance.events});
+  const state=JSON.stringify(instance.snapshotData());
+  const metadata=JSON.stringify({playerTeams:instance.playerTeams,frame:instance.frame,phase:instance.phase,winner:instance.winner,round:instance.round,sequences:instance.sequences,checksum:instance.checksum(),operation:op,players:instance.players.map((p)=>p&&({key:p.key,actor:p.actor,team:p.team,level:p.level,kills:p.kills,deaths:p.deaths,lastHits:p.lastHits})),events:instance.events});
+  if(kind==="advance"||kind==="start"||kind==="input")authoritySnapshot=state;
+  return '{"state":'+state+','+metadata.slice(1);
 }

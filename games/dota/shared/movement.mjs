@@ -234,6 +234,7 @@ export class DotaMovement {
   walkable(x, y) {
     const px = Math.round(x * SCALE);
     const py = Math.round(y * SCALE);
+    if(DotaMovement.nativeWalkable)return DotaMovement.nativeWalkable(this.cells,px,py);
     const radius = 24 * SCALE;
     const firstColumn = Math.floor(
       (px - radius - ORIGIN * SCALE) / (CELL * SCALE),
