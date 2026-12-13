@@ -238,6 +238,7 @@ export type GameModule<Data = unknown, Options = unknown> = {
   realtime?: boolean;
   streamInputOnly?: boolean;
   mergeStreamData?: (previous: unknown, incoming: unknown) => unknown;
+  mergeStreamDataOnState?: boolean;
   // Allow only input cleanup during manual autoplay, never a gameplay action.
   // The server must independently declare and validate the same capability.
   isInputRelease?: (action: Record<string, unknown>) => boolean;

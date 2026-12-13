@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeStreamState, mergeStreamGame, StreamInputs } from '../src/realtime-stream.ts';
+import * as realtime from '../src/realtime-stream.ts';
 
 // Failure inventory: stale game overwrites rematch; old bootstrap re-enters a
 // left room; game updates drop chat/config; a closed transport leaves promises
@@ -11,6 +12,30 @@ const state = (version=8, serverNow=100) => ({
  room:{id:'one',setupVersion:3,version,status:'playing',you:0,seats:[{id:'u'}],chat:[{text:'keep'}],game:{data:{x:1}}}
 });
 const packet = (version=9) => ({type:'game',roomId:'one',setupVersion:3,version,status:'playing',turnDeadline:0,serverNow:120,game:{data:{x:2}}});
+test('live operation streams preserve continuity on metadata refresh within the same seat only',()=>{
+ const previous=state(),incoming=state(10,120);
+ for(const value of [previous,incoming])Object.assign(value.room,{kind:'custom',matchId:'match',game:{data:{epoch:'e',revision:value.room.version}}});
+ incoming.room.seats[0].autoPlay=true;
+ const module={mergeStreamDataOnState:true,mergeStreamData:(a,b)=>({...b,before:a.revision})};
+ const prepare=(input,source='http',entry=module)=>realtime.prepareStreamState(previous,input,source,()=>entry);
+ const http=prepare(incoming);
+ assert.equal(http.room.version,8);
+ assert.equal(http.room.game.data.revision,8);
+ assert.equal(http.room.seats[0].autoPlay,true);
+ assert.equal(incoming.room.version,10);
+ assert.equal(prepare(incoming,'socket').room.game.data.before,8);
+ assert.equal(prepare(incoming,'socket',{mergeStreamData:module.mergeStreamData}),incoming);
+ assert.equal(prepare(incoming,'http',{}),incoming);
+ for(const patch of [{id:'other'},{you:1},{spectating:true},{matchId:'next'},{kind:'another'},{setupVersion:7},{status:'finished'},{status:'waiting'},{game:{finished:true,data:incoming.room.game.data}},{game:{data:{epoch:'new'}}}]){
+  const next={...incoming,room:{...incoming.room,...patch}};
+  assert.equal(prepare(next),next);
+  assert.equal(prepare(next,'socket'),next);
+ }
+ for(const next of [{...incoming,serverInstance:'other'},{...incoming,user:{id:'other'}},{...incoming,room:undefined}]){
+  assert.equal(prepare(next),next);
+  assert.equal(prepare(next,'socket'),next);
+ }
+});
 test('game packets replace only current game fields and retain lobby/chat/seat identity',()=>{
  const initial=state(),next=mergeStreamGame(initial,packet(),20);
  assert.equal(next.room.game.data.x,2);assert.equal(next.room.version,9);

@@ -144,6 +144,40 @@ export function mergeStreamGame(
 }
 
 export type StreamDataDecoder = (previous: unknown, incoming: unknown) => unknown;
+type StreamModule = { mergeStreamData?: StreamDataDecoder; mergeStreamDataOnState?: boolean };
+
+export function prepareStreamState(
+  previous: State | undefined,
+  incoming: State,
+  source: "http" | "socket",
+  resolve: (kind: string) => StreamModule | undefined,
+): State {
+  const before = previous?.room, room = incoming.room;
+  if (
+    !previous || !before?.game || !room?.game ||
+    previous.user.id !== incoming.user.id || previous.serverInstance !== incoming.serverInstance ||
+    before.id !== room.id || before.kind !== room.kind || before.matchId !== room.matchId ||
+    !Number.isSafeInteger(before.setupVersion) || before.setupVersion !== room.setupVersion || before.you !== room.you ||
+    !!before.spectating !== !!room.spectating || before.status !== "playing" ||
+    room.status !== "playing" || before.game.finished || room.game.finished ||
+    room.version < before.version
+  ) return incoming;
+  const module = resolve(room.kind);
+  if (!module?.mergeStreamDataOnState || !module.mergeStreamData) return incoming;
+  const old = before.game.data as { epoch?: string } | undefined;
+  const current = room.game.data as { epoch?: string } | undefined;
+  if (!old?.epoch || old.epoch !== current?.epoch) return incoming;
+  if (source === "http") {
+    return {
+      ...incoming,
+      serverNow: Math.min(previous.serverNow, incoming.serverNow),
+      room: { ...room, version: before.version, game: before.game },
+    };
+  }
+  const data = module.mergeStreamData(old, current);
+  return { ...incoming, room: { ...room, game: { ...room.game, data } } };
+}
+
 export type StreamDataBaseline = { serverInstance?: string; roomId: string; setupVersion: number; data: unknown };
 export function decodeStreamGamePacket(previous: StreamState | undefined, packet: GamePacket, receivedAt: number, resolve: (kind: string) => StreamDataDecoder | undefined, baseline?: StreamDataBaseline): GamePacket | undefined {
   const accepted = mergeStreamGame(previous, packet, receivedAt);

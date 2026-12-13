@@ -16,9 +16,14 @@ async function loadAdapter() {
   const outfile = work + "/platform-stream.cjs";
   try {
     await build({
-      entryPoints: [
-        fileURLToPath(new URL("../web/platform-stream.mjs", import.meta.url)),
-      ],
+      stdin: {
+        contents: [
+          'export * from "../web/platform-stream.mjs";',
+          'export * as catalog from "../web/catalog.tsx";',
+          'export * as host from "../../../web/src/realtime-stream.ts";',
+        ].join("\n"),
+        resolveDir: fileURLToPath(new URL(".", import.meta.url)),
+      },
       nodePaths: [fileURLToPath(new URL("web/node_modules/", root))],
       platform: "node",
       format: "cjs",
@@ -30,7 +35,7 @@ async function loadAdapter() {
     await rm(work, { recursive: true, force: true });
   }
 }
-const { PlatformStream } = await loadAdapter();
+const { PlatformStream, catalog, host } = await loadAdapter();
 const input = JSON.parse(readFileSync(0, "utf8"));
 const inflate = (value) => inflateSync(Buffer.from(value, "base64"));
 const data = JSON.parse(inflate(input.compressedRules));
@@ -120,6 +125,72 @@ function replay() {
       });
     }
   };
+  const module = catalog.default;
+  const deliver = catalog.dotaViewsSince;
+  for (const path of ["game-game", "state-game", "game-state", "clock", "http"]) {
+    check("coalesced React commit " + path, () => {
+      const client = connection();
+      client.checkpoint(initial);
+      const room = { id: "one", kind: "dota", matchId: "first", setupVersion: 1, version: 3, status: "playing", you: 0 };
+      const state = (version, view) => ({
+        user: { id: "owner" }, serverInstance: "test", serverNow: version,
+        room: { ...room, version, game: { data: view } },
+      });
+      const first = { epoch: initial.epoch, revision: initial.revision, frame: initial.frame };
+      let action = state(3, first);
+      let baseline = { serverInstance: "test", roomId: room.id, setupVersion: 1, data: first };
+      function update(type, version, view) {
+        const incoming = state(version, view);
+        if (type === "game") {
+          const packet = { ...incoming, type, roomId: room.id, setupVersion: 1, status: "playing", version, game: incoming.room.game };
+          const decoded = host.decodeStreamGamePacket(action, packet, version, () => module.mergeStreamData, baseline);
+          if (!decoded) return;
+          action = host.mergeStreamGame(action, decoded, version);
+        } else {
+          const next = host.prepareStreamState(action, incoming, type, () => module);
+          action = host.mergeStreamState(action, next, version);
+        }
+        if (type !== "http") baseline = { ...baseline, data: action.room.game.data };
+      }
+      const original = JSON.stringify(moves);
+      update(path === "state-game" ? "socket" : "game", 4, moves);
+      if (path === "clock") update("game", 5, { ...moves, operations: undefined });
+      if (path === "http") update("http", 6, { ...stop, operations: undefined });
+      update(path === "game-state" ? "socket" : "game", 6, stop);
+      assert.equal(JSON.stringify(moves), original);
+      const latest = action.room.game.data;
+      for (const view of deliver(latest, initial.revision)) client.view(view);
+      assert.equal(client.sent("sync").length, 1);
+      verifyOrders(client, final);
+      assert.deepEqual(client.stream.operations.map(op => op.sequence), [2, 3, 4]);
+      const duplicate = deliver(latest, final.revision);
+      assert.equal(duplicate.length, 1);
+      assert(!duplicate[0].operations && !duplicate[0].history);
+      client.view({ ...duplicate[0], automated: [true, false] });
+      assert.equal(client.stream.send("stop"), false);
+      assert.equal(client.sent("sync").length, 1);
+      const resumed = connection();
+      resumed.checkpoint(queued);
+      for (const view of deliver(latest, queued.revision)) resumed.view(view);
+      verifyOrders(resumed, final);
+      assert.deepEqual(resumed.stream.operations.map(op => op.sequence), [4]);
+    });
+  }
+  check("bounded stream history and genuine gaps", () => {
+    const merge = module.mergeStreamData;
+    assert.equal(typeof merge, "function");
+    let value = moves;
+    for (let i = 1; i <= 540; i++) value = merge(value, { ...stop, frame: stop.frame + i, revision: moves.revision + i });
+    assert(deliver(value, 0).length <= 512);
+    assert.deepEqual(deliver(merge(moves, { ...stop, epoch: "new" }), 0), [{ ...stop, epoch: "new" }]);
+    for (const latest of [merge(undefined, stop), merge(moves, { ...stop, recover: true })]) {
+      const client = connection();
+      client.checkpoint(initial);
+      for (const view of deliver(latest, initial.revision)) client.view(view);
+      assert.equal(client.sent("sync").length, 2);
+      assert.equal(client.stream.operations.length, 0);
+    }
+  });
   check(
     "Shift survives platform JSON, Go authority and streamed replay",
     () => {

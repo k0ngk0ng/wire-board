@@ -8,8 +8,8 @@ import "./platform.css";
 import {deliveryManifest}from "./delivery";
 import {DotaSoundBank}from "./sound-bank";
 import {createControllerBridge}from "./controller-bridge";
+import {dotaViewsSince,type DotaView}from "./stream-delta";
 
-type View={epoch:string;frame:number;phase:string;checksum:string;revision:number;operations?:string;automated?:boolean[]};
 type SoundMessage={key?:unknown;source?:unknown;longClip?:unknown;sequence?:unknown;loop?:unknown;token?:unknown;volumeMilli?:unknown;pitchMilli?:unknown;group?:unknown;volumeBasisPoints?:unknown;spatial?:unknown;listener?:unknown};
 
 export function createDotaAudioBridge(audio:()=>GameAudioPort,epoch:string,onPrepared:(count:number)=>void=()=>{}){
@@ -38,7 +38,7 @@ export function createDotaAudioBridge(audio:()=>GameAudioPort,epoch:string,onPre
  };
 }
 
-export function Board(props:BoardProps<View>){
+export function Board(props:BoardProps<DotaView>){
  const latest=useRef(props);latest.current=props;
  const iframe=useRef<HTMLIFrameElement>(null);
  const controller=useRef<ReturnType<typeof createControllerBridge>|null>(null);
@@ -47,10 +47,21 @@ export function Board(props:BoardProps<View>){
  const [failure,setFailure]=useState("");
  const channel=useRef("");
  const active=useRef(false);
+ const forwarded=useRef(-1);
+ const forwardViews=()=>{
+  const destination=iframe.current?.contentWindow;
+  if(!destination)return;
+  const {data,room}=latest.current;
+  const automated=room.seats.map(s=>Boolean(s.bot||s.autoPlay));
+  for(const view of dotaViewsSince(data,forwarded.current)){
+   destination.postMessage({dota:channel.current,type:"view",value:{...view,automated}},location.origin);
+   forwarded.current=view.revision;
+  }
+ };
  const canAct=()=>active.current&&(latest.current.inputWindow??0)>0&&!latest.current.busy&&latest.current.room.you>=0&&!latest.current.room.spectating&&!latest.current.room.seats[latest.current.room.you]?.autoPlay&&!latest.current.room.seats[latest.current.room.you]?.left;
  useEffect(()=>{
   let mounted=true;
-  const id=crypto.randomUUID();channel.current=id;active.current=false;
+  const id=crypto.randomUUID();channel.current=id;active.current=false;forwarded.current=-1;
   const soundBridge=createDotaAudioBridge(()=>latest.current.audio,id,count=>{if(iframe.current)iframe.current.dataset.dotaPreparedSounds=String(count);});
   const base=new URL("/dota-delivery.json",location.href).href;
   const delivery=deliveryManifest(props.room.id+":"+props.room.matchId);
@@ -62,7 +73,7 @@ export function Board(props:BoardProps<View>){
    const {type,value}=event.data;
    if(type==="hello")send("config",{manifestURL:base,manifest:await delivery,bindings:controller.current?.bindings});
    if(type==="sync"){
-    try{const checkpoint=await api("/rooms/"+encodeURIComponent(latest.current.room.id)+"/sync");send("checkpoint",checkpoint.data);send("view",{...latest.current.data,automated:latest.current.room.seats.map(s=>Boolean(s.bot||s.autoPlay))});}
+    try{const checkpoint=await api("/rooms/"+encodeURIComponent(latest.current.room.id)+"/sync");if(!mounted)return;send("checkpoint",checkpoint.data);forwarded.current=checkpoint.data.revision;forwardViews();}
     catch(error){send("error",String(error));}
    }
    if(type==="operation"){
@@ -98,7 +109,7 @@ export function Board(props:BoardProps<View>){
   return()=>{bridge.dispose();controller.current=null;};
  },[userId,props.room.id]);
  useEffect(()=>{
-  iframe.current?.contentWindow?.postMessage({dota:channel.current,type:"view",value:{...props.data,automated:props.room.seats.map(s=>Boolean(s.bot||s.autoPlay))}},location.origin);
+  forwardViews();
   iframe.current?.contentWindow?.postMessage({dota:channel.current,type:"enabled",value:canAct()},location.origin);
  },[props.data,props.room.seats,props.busy,props.room.you,props.room.spectating,props.inputWindow]);
  return <div className="dota-platform" data-fullscreen-protected>{failure?<div role="alert">{failure}</div>:document?<iframe ref={iframe} data-game-focus key={document} srcDoc={document} title="DotA 战场" allow="fullscreen; autoplay" />:null}</div>;

@@ -38,6 +38,7 @@ import {
   mergeStreamState,
   mergeStreamGame,
   decodeStreamGamePacket,
+  prepareStreamState,
   mergeNetworkState,
   StreamInputs,
   type GamePacket,
@@ -201,7 +202,7 @@ function App() {
   const [streamInputs] = useState(() => new StreamInputs());
   const serverInstance = useRef<string | undefined>(undefined);
   const snapshotGeneration = useRef(0);
-  const acceptState = useRef<(data: State) => void>(() => {});
+  const acceptState = useRef<(data: State, source?: "socket" | "initial") => State>(data => data);
   const [presentationEpoch, setPresentationEpoch] = useState(0);
   const resyncRequired = useRef(true);
   const presented = useRoomPresentation(
@@ -352,7 +353,10 @@ function App() {
       if (surface) return revealGameOnEntry(surface);
     }
   }, [state?.room?.id, state?.room?.status]);
-  acceptState.current = (data: State) => {
+  acceptState.current = (incoming: State, source) => {
+    const data = source !== "initial" && streamInputs.connected
+      ? prepareStreamState(actionState.current, incoming, source ?? "http", gameModule)
+      : incoming;
     if (serverInstance.current !== data.serverInstance) {
       snapshotGeneration.current++;
       serverInstance.current = data.serverInstance;
@@ -384,6 +388,7 @@ function App() {
     }
     setState((previous) => mergeStreamState(previous, data, receivedAt));
     setLoaded(true);
+    return data;
   };
   refreshWork.current = async () => {
     try {
@@ -430,9 +435,9 @@ function App() {
           const packet = JSON.parse(event.data);
           if (packet.type === "state") {
             if (!streamInputs.connected) streamInputs.attach(socket);
-            acceptState.current(packet.state);
-            const room = packet.state?.room;
-            streamBaseline = room?.game
+            const incoming = acceptState.current(packet.state, streamBaseline ? "socket" : "initial");
+            const room = incoming.room;
+            streamBaseline = room?.game && typeof room.setupVersion === "number"
               ? {
                   serverInstance: packet.state.serverInstance,
                   roomId: room.id,

@@ -2,6 +2,14 @@
 
 Exercise the platform adapter in both directions. An encoder-only check misses fields discarded between the browser and the authenticated room.
 
+## Bursts, state packets and render coalescing
+
+- Deliver the Go module's queued Shift moves and its stop delta to the real platform game decoder before committing a single view to the board. Also exercise a WebSocket state carrying the move body, a state carrying the stop body, a same-revision clock without commands, and an HTTP metadata refresh ahead of the next game packet. All three operations must reach the real adapter exactly once, with the original bytes, no recovery and the final authority checksum.
+- Send an older revision, a different game epoch, an explicit recovery, and a missing or malformed move body. The resulting history must be bounded. Missing valid operations must cause recovery without fabricating a sequence, and a new checkpoint must discard covered history without losing later actions. Re-rendering must send only the latest control state when no new operation is available.
+- HTTP must never advance a live stream cursor by itself in the same room. Preserve account, server, setup, match, epoch, seat and observer boundaries. Leave ordinary snapshots and other games unchanged. Changing automation, leaving, finishing or restarting must not freeze the old room. Keep the existing WebSocket version and connection-scope guards.
+
+Run the public module round-trip below and `node --test web/tests/realtime-stream.test.mjs web/tests/realtime-game-decoder.test.mjs`. Browser verification separately exercises the real iframe, authentication and full-screen controls.
+
 - Send a normal move and a Shift move from the browser adapter to the Go module. Verify ordering in the authoritative snapshot and the browser that consumes the streamed delta. The wire must keep the same binary sizes and omit unused fields from the JSON action.
 - Send an immediate stop after a queued command. Check that a missing queue flag clears the queued actions and that the client never supplies the authoritative frame or actor.
 - Compare authority and replay checksums while the order is still queued. The compact format carries a unit ID only for owned-unit operations. An injected default `unit: 0` in the server's saved order would diverge from the decoded browser queue.
