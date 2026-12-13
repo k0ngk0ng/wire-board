@@ -1,3 +1,4 @@
+import ast
 import gzip
 import hashlib
 import io
@@ -51,7 +52,10 @@ def app_package(folder):
         target = path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
-    meta = ['cdn-assets-manifest.json', 'contra-delivery.json', 'game-load-manifest.json', 'index.html']
+    meta = ['cdn-assets-manifest.json', 'contra-delivery.json', 'dota-delivery.json', 'game-load-manifest.json', 'index.html']
+    source = ast.parse((ROOT / 'scripts/cdn_delivery.py').read_bytes())
+    declared = next(ast.literal_eval(row.value) for row in source.body if isinstance(row, ast.Assign) and any(isinstance(name, ast.Name) and name.id == 'SERVER_METADATA' for name in row.targets))
+    assert set(meta) == declared
     boundary = {'passed': True, 'metadataOnly': True, 'binarySHA256': sha(binary), 'binaryBytes': len(binary), 'embeddedFiles': ['web/dist/' + name for name in meta], 'cdnFileCount': 7587}
     audit = folder / 'boundary.json'
     audit.write_bytes(content(boundary))
@@ -140,6 +144,11 @@ with tempfile.TemporaryDirectory(prefix='release-image-e2e-', dir=scratch) as te
     boundary.write_bytes(content({**proof, 'embeddedFiles': [*proof['embeddedFiles'], 'web/dist/pal/music.flac']}))
     result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'reported-embedded-payload', 'server package boundary differs'))
     assert len(result) == 15
+    boundary.write_bytes(content({**proof, 'embeddedFiles': [name for name in proof['embeddedFiles'] if name != 'web/dist/dota-delivery.json']}))
+    result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'prior-server-without-dota'))
+    for label, member in [('duplicate', 'dota-delivery.json'), ('alias', 'dota/dota-delivery.json'), ('script', 'dota/client.js'), ('texture', 'dota/icon.blp'), ('pack', 'dota/' + 'a' * 64 + '.pack.gz')]:
+        boundary.write_bytes(content({**proof, 'embeddedFiles': [*proof['embeddedFiles'], 'web/dist/' + member]}))
+        result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'dota-' + label, 'server package boundary differs'))
     workflow = (ROOT / '.github/workflows/publish-verified.yml').read_text()
     embedded = workflow.split("          python3 - <<'PY'\n", 1)[1].split('          PY\n', 1)[0]
     renderer = '\n'.join(line[10:] for line in embedded.splitlines())
@@ -172,4 +181,5 @@ with tempfile.TemporaryDirectory(prefix='release-image-e2e-', dir=scratch) as te
         else:
             assert error in model.stderr
         result.append({'case': label, 'rejected': bool(error)})
-print(json.dumps({'passed': True, 'accepted': 4, 'rejected': 15, 'cases': result}))
+assert len(result) == 25 and sum(row['rejected'] for row in result) == 20
+print(json.dumps({'passed': True, 'accepted': 5, 'rejected': 20, 'cases': result}))

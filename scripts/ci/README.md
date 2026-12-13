@@ -36,6 +36,10 @@ gh workflow run build.yml --ref main -f validation=full
 
 资源发布、恢复与复用工具及其测试归 CI 工具验收，同时要求重新构建候选包；它们不改变游戏规则或游戏检查输入。OSS 发布使用 HEAD 验证当前构建对象，并复用已通过本地回读的外部对象身份记录，不 GET 对象正文。本地 CDN 回读继续执行正文、MIME、编码、CORS 和音频 Range 校验。真实 HTTPS 验收覆盖去重、签名、并发冲突和损坏导致整批失败。
 
+## 服务器镜像验收
+
+镜像验收用与服务器剥离相同的入口和清单集合。包含 DotA 和魂斗罗交付清单的实际编译收据、旧版不含 DotA 的收据都要验证。重复清单、伪造清单路径、游戏脚本、贴图、资源包或更换过的二进制都必须拒绝。运行 `python3 -B scripts/ci/release-image-e2e.py` 检查收据与镜像分层。
+
 ## 零付费下载与资源缓存
 
 普通 CI 的资源正文下载预算为 0。前端、共享、服务器和单游戏分别通过 `.github/actions/restore-resources` 恢复 GitHub 缓存；缺失或损坏时失败，并上传 `resource-traffic-*` 报告，不自动访问 OSS／CDN。主工作流、全量游戏入口和魂斗罗研究入口使用同一约束。
