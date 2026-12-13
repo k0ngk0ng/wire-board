@@ -655,6 +655,28 @@ try {
     assert.equal(fighterColors.chest, 255);
     assert.equal(fighterColors.shoulder, 255);
     assert.equal(fighterColors.outside, 0);
+    const { letters, shadows } = fighterColors;
+    assert.equal(letters.length, 5);
+    assert.deepEqual(letters[0], letters[4]);
+    for (const index of [0, 1]) {
+      const change = Math.abs(letters[0][index] - letters[3][index]);
+      assert.ok(change > 10000);
+      assert.ok(Math.abs(letters[0][index] - letters[1][index]) * 10 < change);
+      assert.ok(Math.abs(letters[0][index] - letters[2][index]) * 3 > change);
+      assert.equal(new Set(letters.map((row) => row[index + 2])).size, 1);
+    }
+    assert.deepEqual(
+      shadows.map((s) => s.count),
+      [2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4],
+    );
+    for (const { count, darkness } of shadows) {
+      assert.equal(darkness.length, count);
+      for (const [center, mid, edge, outside] of darkness) {
+        assert.ok(center >= 24 && center <= 58, JSON.stringify(darkness));
+        assert.ok(center > mid && mid > edge && edge <= 6);
+        assert.equal(outside, 0);
+      }
+    }
   }
   assert.deepEqual(await run("probe.state.errors"), []);
   assert.deepEqual(errors, []);
