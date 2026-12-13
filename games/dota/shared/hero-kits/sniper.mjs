@@ -1,33 +1,28 @@
 import {distance,fixed}from "../navigation.mjs";
 import {launchShrapnel,learnShrapnel,updateShrapnel}from "./sniper-shrapnel.mjs";
-import {ticks}from "../simulation-units.mjs";
-import {launchSpellProjectile}from "../spell-projectiles.mjs";
-import {applyStun}from "../status.mjs";
-import {captureSpellBlock}from "../spell-protection.mjs";
+import {clearHeadshot,learnHeadshot,triggerHeadshot,updateHeadshot,watchHeadshot}from "./sniper-headshot.mjs";
+import {assassinateDeath,assassinateVisuals,beginAssassinate,endAssassinate,impactAssassinate,launchAssassinate,updateAssassinate}from "./sniper-assassinate.mjs";
 
 export const sniperKit={
  target(slot){return slot===0?"point":slot===3?"unit":"passive";},
  canCast(match,hero,slot,target){return slot===0&&hero.charges>0||slot===3&&match.spellTarget(hero,target);},
+ onCastStart:beginAssassinate,
  onCast(match,source,order,rank){
   if(order.arg===0)launchShrapnel(match,source,order,rank);
-  else if(order.arg===3)launchSpellProjectile(match,source,order,rank);
+  else if(order.arg===3)launchAssassinate(match,source,order,rank);
  },
- onImpact(match,source,target,hit,rank){
-  if(hit.blocked||captureSpellBlock(match,source,target,hit.skill))return;
-  if(rank.stunMs)applyStun(match,target,rank.stunMs,match.data.abilities.A04P.stunBuff);
-  match.damage(source,target,hit.amount,"magic");
-  match.emit("impact",{source:source.id,target:target.id,skill:hit.skill,x:Math.round(target.x/fixed),y:Math.round(target.y/fixed)});
- },
- onLearn:learnShrapnel,
- onTick:updateShrapnel,
- onAttackHit(match,source,target){
-  if(!source.skills[1]||source.team===target.team||target.kind==="structure")return;
-  const rank=match.rank(source,1);
-  if(match.random(1,100)>Math.floor(rank.chanceBasisPoints/100))return;
-  match.damage(source,target,rank.damage*100,"physical");
-  target.slowUntil=match.frame+ticks(rank.durationMs);target.slowPercent=Math.round(rank.moveSlowBasisPoints/100);target.attackSlowUntil=match.frame+ticks(rank.durationMs);
- },
+ onImpact:impactAssassinate,
+ onSpellEndCast:endAssassinate,
+ visuals:assassinateVisuals,
+ onLearn(match,hero,slot){learnShrapnel(match,hero,slot);learnHeadshot(match,hero,slot);},
+ onTick(match,hero){updateHeadshot(match,hero);updateShrapnel(match,hero);updateAssassinate(match,hero);},
+ onAttackStart:watchHeadshot,
+ onBeforeLifeDamage:triggerHeadshot,
+ onUnitDeath(match,killer,target){clearHeadshot(match,killer,target);assassinateDeath(match,target);},
  modifyStats(match,hero,stats){
+  const aim=match.data.abilities.A03U.takeAim;
+  stats.acquireRange=aim?.acquireRange??950;
+  stats.rangeBuffer=aim?.rangeBuffer??250;
   if(hero.skills[2])stats.range+=match.rank(hero,2).rangeBonus??0;
  },
  aiOrder(match,hero,target){

@@ -14,7 +14,7 @@ class PortalBrowser(PickBrowser):
     session_prefix = 'dotaportal'
 
     def __init__(self):
-        HeroBrowser.__init__(self, 'shops-61/tp', 'sven', 'H001', '')
+        HeroBrowser.__init__(self, 'tp-62/inventory', 'sven', 'H001', '')
         self.out.mkdir(exist_ok=True, parents=True)
         self.runtime = Path(tempfile.mkdtemp(dir=self.out, prefix='session-'))
 
@@ -25,7 +25,7 @@ class PortalBrowser(PickBrowser):
 
     def exercise(self, device, size, count):
         self.mobile = device != 'pc'
-        self.row = {'device': device, 'viewport': size, 'screenshots': {}, 'frames': {}, 'checks': {}, 'pixels': {}}
+        self.row = {'device': device + '-' + str(count), 'viewport': size, 'count': count, 'screenshots': {}, 'frames': {}, 'checks': {}, 'pixels': {}}
         self.report['cases'].append(self.row)
         self.browser('set', 'viewport', *size)
         self.browser('wait', '--fn', 'window.dota.inspectLayout().viewport.join(",")==="' + ','.join(map(str, size)) + '"', '--timeout', 10000)
@@ -45,8 +45,17 @@ class PortalBrowser(PickBrowser):
             return
         active = self.observe('active', 18)
         self.shot('channel')
-        self.check(active['slot'] and active['slot']['icon'] and active['slot']['disabled'] == (count == 1), 'cooldown-icon')
-        self.check(active['clock']['durationMs'] == 65000 and active['clock']['maskPixels'] > 0 and active['clock']['painted'], 'native-mask')
+        def check_slot(frame, label):
+            self.check(frame['groupDeadline'] == (start['frame'] - start['started']) * 50 + 65000, label + '-real-deadline')
+            clock = frame['clock']
+            if count == 1:
+                self.check(frame['slot'] is None and frame['item'] is None and not frame['button'], label + '-empty')
+                self.check(clock['absent'] and not clock['maskPixels'] and not clock['completionPixels'] and not clock['remainingMs'], label + '-no-mask')
+            else:
+                self.check(frame['slot'] and frame['slot']['icon'] and not frame['slot']['disabled'] and frame['slot']['count'] == str(count - 1), label + '-icon')
+                self.check(clock['durationMs'] == 65000 and clock['maskPixels'] > 0 and clock['painted'], label + '-native-mask')
+        check_slot(start, 'cast')
+        check_slot(active, 'active')
         self.check(active['splat'] and active['splat'][0]['painted'], 'splat-painted')
         for name in ['teleportfromfaded.mdx', 'teleportto_delayedversion_blue.mdx']:
             path = next(p for p in scene['models'] if p.endswith(name))
@@ -55,10 +64,9 @@ class PortalBrowser(PickBrowser):
             self.check(sample['pixels'] >= 4, name)
         self.tap(scene['slot']['center'])
         self.check(self.observe('reuse')['ops'] == start['ops'], 'no-recast')
-        if count == 1:
-            restored = self.observe('restored', 'restore')
-            self.check(restored['clock']['maskPixels'] > 0 and restored['clock']['untilMs'] == start['clock']['untilMs'], 'restore-clock')
-            self.check(restored['at'] == start['at'], 'restore-channel')
+        restored = self.observe('restored', 'restore')
+        check_slot(restored, 'restored')
+        self.check(restored['at'] == start['at'], 'restore-channel')
         before = self.observe('before', 41)
         self.check(before['hero'] == scene['hero'] and before['frame'] == start['at'] - 1, 'pre-arrival')
         after = self.observe('arrival', 1)
@@ -69,15 +77,21 @@ class PortalBrowser(PickBrowser):
         arrival = self.probe('measureCurrent', path)
         self.row['pixels']['arrival'] = arrival
         self.check(arrival['pixels'] >= 4, 'arrival-pixels')
-        self.check(landing['clock']['remainingMs'] == 61750, 'landing-clock')
-        if device == 'pad':
+        check_slot(landing, 'landing')
+        self.check(landing['clock']['remainingMs'] == (61750 if count > 1 else 0), 'landing-clock')
+        if device == 'pad' and count == 1:
             replaced = self.observe('replaced', 'replace')
             self.check(replaced['item']['id'] == 'I04G' and not replaced['slot']['icon'] and replaced['clock']['maskPixels'] == 0, 'slot-free')
+        elif device == 'phone' and count == 1:
+            bought = self.observe('bought', 'buy')
+            self.check(bought['item']['id'] == 'I05I' and bought['slot']['icon'] and bought['clock']['maskPixels'] and
+                       bought['clock']['untilMs'] == start['groupDeadline'], 'repurchase-shares-clock')
         else:
             middle = self.observe('middle', 585)
             self.shot('half')
-            self.check(middle['clock']['remainingMs'] == 32500 and middle['clock']['maskPixels'] > 0, 'halfway')
-            self.check(self.observe('last', 649)['clock']['remainingMs'] == 50, 'last-frame')
+            check_slot(middle, 'middle')
+            self.check(middle['clock']['remainingMs'] == (32500 if count > 1 else 0), 'halfway')
+            self.check(self.observe('last', 649)['clock']['remainingMs'] == (50 if count > 1 else 0), 'last-frame')
             ready = self.observe('ready', 1)
             self.check(not ready['clock']['maskPixels'] and not ready['clock']['completionPixels'] and bool(ready['slot']) == (count > 1), 'ready')
             self.check(not self.observe('ready-next', 1)['clock']['completionPixels'], 'no-flash')
@@ -87,8 +101,9 @@ class PortalBrowser(PickBrowser):
 page = PortalBrowser()
 try:
     page.start()
-    for label, viewport, count in [('pc', [1280, 960], 1), ('phone', [844, 390], 2), ('pad', [768, 1024], 1)]:
-        page.exercise(label, viewport, count)
+    for label, viewport in [('pc', [1280, 960]), ('phone', [844, 390]), ('pad', [768, 1024])]:
+        for count in [1, 2]:
+            page.exercise(label, viewport, count)
     page.report['passed'] = not page.report['failures']
 except Exception:
     page.report['error'] = traceback.format_exc()

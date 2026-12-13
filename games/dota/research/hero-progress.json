@@ -2,12 +2,13 @@
   "status": "in-development",
   "requiredHeroes": 112,
   "basicDefinitions": 112,
-  "manualKits": 39,
+  "manualKits": 112,
   "releaseReady": false,
   "branch": "feat/dota",
   "live": {
-    "scope": "local-network-preview",
-    "ruleVersion": "6.83d-match-37",
+    "scope": "last-verified-platform-release",
+    "version": "v1.86.0",
+    "ruleVersion": "6.83d-match-61",
     "heroes": [
       "sven",
       "sniper",
@@ -47,15 +48,87 @@
       "silencer",
       "earthshaker",
       "tinker",
-      "riki"
+      "riki",
+      "deathProphet",
+      "nightStalker",
+      "bristleback",
+      "clinkz",
+      "bloodseeker",
+      "jakiro",
+      "pudge",
+      "abaddon",
+      "necrolyte",
+      "naturesProphet",
+      "slardar",
+      "facelessVoid",
+      "huskar",
+      "lifestealer",
+      "pugna",
+      "weaver",
+      "spiritBreaker",
+      "templarAssassin",
+      "skywrathMage",
+      "treantProtector",
+      "disruptor",
+      "legionCommander",
+      "ancientApparition",
+      "nyxAssassin",
+      "spectre",
+      "kunkka",
+      "mirana",
+      "puck",
+      "chaosKnight",
+      "enchantress",
+      "darkSeer",
+      "tiny",
+      "gyrocopter",
+      "stormSpirit",
+      "chen",
+      "undying",
+      "slark",
+      "batrider",
+      "pitLord",
+      "winterWyvern",
+      "phantomLancer",
+      "beastmaster",
+      "trollWarlord",
+      "keeperOfTheLight",
+      "magnus",
+      "shadowDemon",
+      "lycan",
+      "broodmother",
+      "tusk",
+      "medusa",
+      "oracle",
+      "elderTitan",
+      "loneDruid",
+      "clockwerk",
+      "terrorblade",
+      "phoenix",
+      "timbersaw",
+      "emberSpirit",
+      "earthSpirit",
+      "enigma",
+      "invoker",
+      "brewmaster",
+      "morphling",
+      "nagaSiren",
+      "techies",
+      "meepo",
+      "visage",
+      "alchemist",
+      "wisp",
+      "obsidianDestroyer",
+      "doom",
+      "arcWarden",
+      "rubick"
     ],
-    "manifestSha256": "fd4af10b3f95010e5e916a5d8da48bad286cd175ca785f38f56731d0f10cc65c",
-    "packs": 53,
-    "coldPackBytes": 74941211,
-    "connectionReceipt": ".local/dota/validation/rooted-visual-review/final/acceptance.json"
+    "packs": 72,
+    "coldPackBytes": 125581749,
+    "connectionReceipt": ".local/dota/validation/release-61/site-verified.json"
   },
   "candidate": {
-    "ruleVersion": "6.83d-match-37",
+    "ruleVersion": "6.83d-match-63",
     "heroes": [
       "sven",
       "sniper",
@@ -95,24 +168,90 @@
       "silencer",
       "earthshaker",
       "tinker",
-      "riki"
+      "riki",
+      "deathProphet",
+      "nightStalker",
+      "bristleback",
+      "clinkz",
+      "bloodseeker",
+      "jakiro",
+      "pudge",
+      "abaddon",
+      "necrolyte",
+      "naturesProphet",
+      "slardar",
+      "facelessVoid",
+      "huskar",
+      "lifestealer",
+      "pugna",
+      "weaver",
+      "spiritBreaker",
+      "templarAssassin",
+      "skywrathMage",
+      "treantProtector",
+      "disruptor",
+      "legionCommander",
+      "ancientApparition",
+      "nyxAssassin",
+      "spectre",
+      "kunkka",
+      "mirana",
+      "puck",
+      "chaosKnight",
+      "enchantress",
+      "darkSeer",
+      "tiny",
+      "gyrocopter",
+      "stormSpirit",
+      "chen",
+      "undying",
+      "slark",
+      "batrider",
+      "pitLord",
+      "winterWyvern",
+      "phantomLancer",
+      "beastmaster",
+      "trollWarlord",
+      "keeperOfTheLight",
+      "magnus",
+      "shadowDemon",
+      "lycan",
+      "broodmother",
+      "tusk",
+      "medusa",
+      "oracle",
+      "elderTitan",
+      "loneDruid",
+      "clockwerk",
+      "terrorblade",
+      "phoenix",
+      "timbersaw",
+      "emberSpirit",
+      "earthSpirit",
+      "enigma",
+      "invoker",
+      "brewmaster",
+      "morphling",
+      "nagaSiren",
+      "techies",
+      "meepo",
+      "visage",
+      "alchemist",
+      "wisp",
+      "obsidianDestroyer",
+      "doom",
+      "arcWarden",
+      "rubick"
     ],
-    "sourceCombatSha256": "a9ba9e6125f2b6898ba0653b0c173dd592481af3561045e72c0639a43cd7eac2",
-    "playerTeams": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      1,
-      1,
-      1,
-      1
-    ],
-    "status": "validated-local-preview",
-    "pendingPresentation": [],
-    "previewReceipt": ".local/dota/validation/rooted-visual-review/final/acceptance.json"
+    "sourceCombatSha256": "e46df2df5b6b44b77fb16e916e9aad786f090424882a449202d99ac05c0e193c",
+    "status": "local-platform-tested",
+    "testedSlots": 448,
+    "commandSamplesOnly": true,
+    "nativeParityVerified": false,
+    "verification": "games/dota/tests/hero_progress_e2e.mjs",
+    "rosterReceipt": ".local/dota/validation/full-roster/result.json",
+    "heroSlotsReceipt": ".local/dota/validation/unit-panel/buffs/roster.json",
+    "previewReceipt": ".local/dota/validation/sniper-63/acceptance.json"
   },
   "source": {
     "mapSha256": "326d7ea8fb2bf20bd540259ebc3e80d398cf1be79fe1827691927c9008107495",
@@ -1174,13 +1313,12 @@
     "initial": 0
   },
   "remaining": [
-    "All 112 complete skill kits and original visual/audio acceptance",
-    "Autocast, summons, illusions, full spell-shield/immunity/item interactions",
-    "Multi-selection, groups, patrol, summoned-unit native abilities and inventories",
-    "Roster-scoped resource preparation and bounded preload cost",
-    "Native runtime calibration of PRD, bouncing, collision, clocks and resurrection death events",
-    "Natural full-match acceptance across desktop, phone and tablet",
-    "Bundled BigInt rules and exact server replay across the expanded roster"
+    "Native verification of the full hero roster, special interactions, spell timing, original visuals and audio",
+    "Full item behavior, combinations and interactions with summons, illusions, spell immunity and shields",
+    "Native controls, mixed unit orders, autocast, camera and vision edge cases",
+    "Resource size and first load on constrained networks and devices",
+    "Full native timing and behavior of attack priority, bouncing, collision, randomness and resurrection",
+    "Natural complete matches on desktop, phone and tablet"
   ],
   "heroes": [
     {
@@ -1198,7 +1336,7 @@
     },
     {
       "id": "E004",
-      "key": "E004",
+      "key": "clinkz",
       "name": "Bone Fletcher",
       "abilities": [
         "A030",
@@ -1206,7 +1344,7 @@
         "A025",
         "A04Q"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1224,7 +1362,7 @@
     },
     {
       "id": "E00P",
-      "key": "E00P",
+      "key": "jakiro",
       "name": "Twin Head Dragon",
       "abilities": [
         "A0O7",
@@ -1232,7 +1370,7 @@
         "A2VO",
         "A0O5"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1250,7 +1388,7 @@
     },
     {
       "id": "E01B",
-      "key": "E01B",
+      "key": "spectre",
       "name": "Spectre",
       "abilities": [
         "A0HW",
@@ -1258,7 +1396,7 @@
         "A0NA",
         "A0H9"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1276,7 +1414,7 @@
     },
     {
       "id": "E01Y",
-      "key": "E01Y",
+      "key": "templarAssassin",
       "name": "Templar Assassin",
       "abilities": [
         "A1EA",
@@ -1284,12 +1422,12 @@
         "A0RO",
         "A0RP"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "E02F",
-      "key": "E02F",
+      "key": "phoenix",
       "name": "Phoenix",
       "abilities": [
         "A1RJ",
@@ -1297,12 +1435,12 @@
         "A1YY",
         "A1RK"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "E02H",
-      "key": "E02H",
+      "key": "shadowDemon",
       "name": "Shadow Demon",
       "abilities": [
         "A1S8",
@@ -1310,12 +1448,12 @@
         "A1S4",
         "A2XI"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "E02I",
-      "key": "E02I",
+      "key": "tusk",
       "name": "Tuskarr",
       "abilities": [
         "A1YO",
@@ -1323,12 +1461,12 @@
         "A1YR",
         "A1YQ"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "E02J",
-      "key": "E02J",
+      "key": "disruptor",
       "name": "Disruptor",
       "abilities": [
         "A1TV",
@@ -1336,12 +1474,12 @@
         "A1SU",
         "A1U6"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "E02K",
-      "key": "E02K",
+      "key": "legionCommander",
       "name": "Legion Commander",
       "abilities": [
         "A2JB",
@@ -1349,12 +1487,12 @@
         "A2EY",
         "A2CI"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "E02N",
-      "key": "E02N",
+      "key": "gyrocopter",
       "name": "Gyrocopter",
       "abilities": [
         "A1SO",
@@ -1362,12 +1500,12 @@
         "A229",
         "A1T5"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "E02X",
-      "key": "E02X",
+      "key": "rubick",
       "name": "Grand Magus",
       "abilities": [
         "A27F",
@@ -1375,12 +1513,12 @@
         "A27V",
         "A27H"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "E032",
-      "key": "E032",
+      "key": "timbersaw",
       "name": "Goblin Shredder",
       "abilities": [
         "A2FK",
@@ -1388,12 +1526,12 @@
         "A2E4",
         "A2E5"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "EC45",
-      "key": "EC45",
+      "key": "facelessVoid",
       "name": "Faceless Void",
       "abilities": [
         "A0LK",
@@ -1401,7 +1539,7 @@
         "A081",
         "A0J1"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1445,7 +1583,7 @@
     },
     {
       "id": "Eevi",
-      "key": "Eevi",
+      "key": "terrorblade",
       "name": "Soul Keeper",
       "abilities": [
         "A2KZ",
@@ -1453,7 +1591,7 @@
         "A1RI",
         "A07Q"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1471,7 +1609,7 @@
     },
     {
       "id": "Emns",
-      "key": "Emns",
+      "key": "naturesProphet",
       "name": "Prophet",
       "abilities": [
         "A21E",
@@ -1479,12 +1617,12 @@
         "AEfn",
         "A1W8"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "Emoo",
-      "key": "Emoo",
+      "key": "enchantress",
       "name": "Enchantress",
       "abilities": [
         "A0DW",
@@ -1492,7 +1630,7 @@
         "A01B",
         "A0DY"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1549,7 +1687,7 @@
     },
     {
       "id": "H008",
-      "key": "H008",
+      "key": "bristleback",
       "name": "Bristleback",
       "abilities": [
         "A0FW",
@@ -1557,12 +1695,12 @@
         "A0M3",
         "A0FV"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00A",
-      "key": "H00A",
+      "key": "chen",
       "name": "Holy Knight",
       "abilities": [
         "A0KM",
@@ -1570,12 +1708,12 @@
         "A28T",
         "A0LT"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00D",
-      "key": "H00D",
+      "key": "beastmaster",
       "name": "Beastmaster",
       "abilities": [
         "A0O1",
@@ -1583,12 +1721,12 @@
         "A0OO",
         "A0O2"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00H",
-      "key": "H00H",
+      "key": "pugna",
       "name": "Oblivion",
       "abilities": [
         "A0MT",
@@ -1596,12 +1734,12 @@
         "A09D",
         "A0CC"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00I",
-      "key": "H00I",
+      "key": "meepo",
       "name": "Geomancer",
       "abilities": [
         "A0NB",
@@ -1609,12 +1747,12 @@
         "A0N7",
         "A0MW"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00K",
-      "key": "H00K",
+      "key": "techies",
       "name": "Goblin Techies",
       "abilities": [
         "A05J",
@@ -1622,12 +1760,12 @@
         "A06B",
         "A0AK"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00N",
-      "key": "H00N",
+      "key": "darkSeer",
       "name": "Dark Seer",
       "abilities": [
         "A0QE",
@@ -1635,12 +1773,12 @@
         "A0R7",
         "A0QK"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00Q",
-      "key": "H00Q",
+      "key": "huskar",
       "name": "Sacred Warrior",
       "abilities": [
         "A0QP",
@@ -1648,12 +1786,12 @@
         "A0QQ",
         "A0QR"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00R",
-      "key": "H00R",
+      "key": "undying",
       "name": "Undying",
       "abilities": [
         "A15S",
@@ -1661,12 +1799,12 @@
         "A15V",
         "A15J"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00S",
-      "key": "H00S",
+      "key": "stormSpirit",
       "name": "Storm Spirit",
       "abilities": [
         "A14P",
@@ -1674,12 +1812,12 @@
         "A0QW",
         "A14O"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00T",
-      "key": "H00T",
+      "key": "clockwerk",
       "name": "Clockwerk Goblin",
       "abilities": [
         "A0Z4",
@@ -1687,12 +1825,12 @@
         "A0Z6",
         "A0Z8"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00U",
-      "key": "H00U",
+      "key": "invoker",
       "name": "Invoker",
       "abilities": [
         "A21W",
@@ -1700,12 +1838,12 @@
         "A21V",
         "A21Y"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H00V",
-      "key": "H00V",
+      "key": "medusa",
       "name": "Gorgon",
       "abilities": [
         "A1C0",
@@ -1713,12 +1851,12 @@
         "A0MP",
         "A1AT"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H06S",
-      "key": "H06S",
+      "key": "kunkka",
       "name": "Admiral",
       "abilities": [
         "A136",
@@ -1726,12 +1864,12 @@
         "A11N",
         "A11K"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H071",
-      "key": "H071",
+      "key": "slark",
       "name": "Murloc Nightcrawler",
       "abilities": [
         "A1IM",
@@ -1739,12 +1877,12 @@
         "A1HR",
         "A1IN"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "H0DO",
-      "key": "H0DO",
+      "key": "skywrathMage",
       "name": "Skywrath Mage",
       "abilities": [
         "A2BE",
@@ -1752,12 +1890,12 @@
         "A2HN",
         "A2BG"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "HC49",
-      "key": "HC49",
+      "key": "nagaSiren",
       "name": "Naga Siren",
       "abilities": [
         "A063",
@@ -1765,7 +1903,7 @@
         "A2KU",
         "A07U"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1783,7 +1921,7 @@
     },
     {
       "id": "Hamg",
-      "key": "Hamg",
+      "key": "treantProtector",
       "name": "Treant Protector",
       "abilities": [
         "A01Z",
@@ -1791,7 +1929,7 @@
         "A2ML",
         "A07Z"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1809,7 +1947,7 @@
     },
     {
       "id": "Hblm",
-      "key": "Hblm",
+      "key": "keeperOfTheLight",
       "name": "Keeper of the Light",
       "abilities": [
         "A085",
@@ -1817,7 +1955,7 @@
         "A112",
         "A2XQ"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1887,7 +2025,7 @@
     },
     {
       "id": "Hvsh",
-      "key": "Hvsh",
+      "key": "bloodseeker",
       "name": "Bloodseeker",
       "abilities": [
         "A311",
@@ -1895,7 +2033,7 @@
         "A0I8",
         "A0LH"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1913,7 +2051,7 @@
     },
     {
       "id": "N00B",
-      "key": "N00B",
+      "key": "puck",
       "name": "Faerie Dragon",
       "abilities": [
         "A0S9",
@@ -1921,25 +2059,25 @@
         "A0SB",
         "A0S8"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "N00R",
-      "key": "N00R",
+      "key": "pitLord",
       "name": "Pit Lord",
       "abilities": [
         "A01I",
-        "AIcd",
         "A0RA",
+        "AIcd",
         "A0R0"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "N016",
-      "key": "N016",
+      "key": "trollWarlord",
       "name": "Troll Warlord",
       "abilities": [
         "A0BE",
@@ -1947,7 +2085,7 @@
         "A0O0",
         "A1EJ"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -1965,7 +2103,7 @@
     },
     {
       "id": "N01I",
-      "key": "N01I",
+      "key": "alchemist",
       "name": "Alchemist",
       "abilities": [
         "A0IL",
@@ -1973,12 +2111,12 @@
         "A0O3",
         "ANcr"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "N01O",
-      "key": "N01O",
+      "key": "loneDruid",
       "name": "Lone Druid",
       "abilities": [
         "A0A5",
@@ -1986,12 +2124,12 @@
         "A0A8",
         "A0AG"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "N01V",
-      "key": "N01V",
+      "key": "mirana",
       "name": "Priestess of the Moon",
       "abilities": [
         "A0KV",
@@ -1999,7 +2137,7 @@
         "A0LN",
         "A0KU"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2030,7 +2168,7 @@
     },
     {
       "id": "N0HP",
-      "key": "N0HP",
+      "key": "ancientApparition",
       "name": "Ancient Apparition",
       "abilities": [
         "A1MG",
@@ -2038,12 +2176,12 @@
         "A1HQ",
         "A1MI"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "N0M0",
-      "key": "N0M0",
+      "key": "emberSpirit",
       "name": "Ember Spirit",
       "abilities": [
         "A2H3",
@@ -2051,12 +2189,12 @@
         "A2HS",
         "A2JK"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "N0M7",
-      "key": "N0M7",
+      "key": "winterWyvern",
       "name": "Winter Wyvern",
       "abilities": [
         "A2NE",
@@ -2064,12 +2202,12 @@
         "A2LB",
         "A0Z0"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "N0MD",
-      "key": "N0MD",
+      "key": "oracle",
       "name": "Oracle",
       "abilities": [
         "A2QT",
@@ -2077,12 +2215,12 @@
         "A2SG",
         "A2TF"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "N0MK",
-      "key": "N0MK",
+      "key": "arcWarden",
       "name": "Arc Warden",
       "abilities": [
         "A2M1",
@@ -2090,12 +2228,12 @@
         "A2LL",
         "A2M0"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "N0MU",
-      "key": "N0MU",
+      "key": "earthSpirit",
       "name": "Earth Spirit",
       "abilities": [
         "A2UU",
@@ -2103,7 +2241,7 @@
         "A2QI",
         "A2TI"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2173,7 +2311,7 @@
     },
     {
       "id": "Npbm",
-      "key": "Npbm",
+      "key": "brewmaster",
       "name": "Pandaren Brewmaster",
       "abilities": [
         "A06M",
@@ -2181,7 +2319,7 @@
         "A0MX",
         "A0MQ"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2199,7 +2337,7 @@
     },
     {
       "id": "O00J",
-      "key": "O00J",
+      "key": "spiritBreaker",
       "name": "Spiritbreaker",
       "abilities": [
         "A1P8",
@@ -2207,12 +2345,12 @@
         "A0G5",
         "A0G4"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "O00P",
-      "key": "O00P",
+      "key": "morphling",
       "name": "Morphling",
       "abilities": [
         "A0FN",
@@ -2220,12 +2358,12 @@
         "A0KX",
         "A0G8"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "O015",
-      "key": "O015",
+      "key": "elderTitan",
       "name": "Tauren Chieftain",
       "abilities": [
         "A1AA",
@@ -2233,12 +2371,12 @@
         "A1CD",
         "A1A1"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "O016",
-      "key": "O016",
+      "key": "batrider",
       "name": "Batrider",
       "abilities": [
         "A1EL",
@@ -2246,12 +2384,12 @@
         "A19Z",
         "A19O"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "O01F",
-      "key": "O01F",
+      "key": "wisp",
       "name": "Guardian Wisp",
       "abilities": [
         "A1TA",
@@ -2259,7 +2397,7 @@
         "A28Q",
         "A1TB"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2277,7 +2415,7 @@
     },
     {
       "id": "Ogrh",
-      "key": "Ogrh",
+      "key": "phantomLancer",
       "name": "Phantom Lancer",
       "abilities": [
         "A10D",
@@ -2285,7 +2423,7 @@
         "A0YK",
         "A0DB"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2342,7 +2480,7 @@
     },
     {
       "id": "U000",
-      "key": "U000",
+      "key": "nyxAssassin",
       "name": "Nerubian Assassin",
       "abilities": [
         "A0X7",
@@ -2350,12 +2488,12 @@
         "A2KO",
         "A09U"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "U006",
-      "key": "U006",
+      "key": "broodmother",
       "name": "Broodmother",
       "abilities": [
         "A0BH",
@@ -2363,12 +2501,12 @@
         "A0BK",
         "A0WQ"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "U008",
-      "key": "U008",
+      "key": "lycan",
       "name": "Lycanthrope",
       "abilities": [
         "A03D",
@@ -2376,12 +2514,12 @@
         "A03E",
         "A093"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "U00A",
-      "key": "U00A",
+      "key": "chaosKnight",
       "name": "Chaos Knight",
       "abilities": [
         "A055",
@@ -2389,12 +2527,12 @@
         "A03N",
         "A03O"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "U00C",
-      "key": "U00C",
+      "key": "lifestealer",
       "name": "Lifestealer",
       "abilities": [
         "A2TT",
@@ -2402,12 +2540,12 @@
         "A194",
         "A0SW"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "U00E",
-      "key": "U00E",
+      "key": "necrolyte",
       "name": "Necrolyte",
       "abilities": [
         "A05V",
@@ -2415,12 +2553,12 @@
         "A060",
         "A067"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "U00F",
-      "key": "U00F",
+      "key": "pudge",
       "name": "Butcher",
       "abilities": [
         "A06I",
@@ -2428,7 +2566,7 @@
         "A06D",
         "A0FL"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2446,7 +2584,7 @@
     },
     {
       "id": "U00P",
-      "key": "U00P",
+      "key": "obsidianDestroyer",
       "name": "Obsidian Destroyer",
       "abilities": [
         "A0OI",
@@ -2454,7 +2592,7 @@
         "A0IF",
         "A0OK"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2472,7 +2610,7 @@
     },
     {
       "id": "UC11",
-      "key": "UC11",
+      "key": "magnus",
       "name": "Magnataur",
       "abilities": [
         "A02S",
@@ -2480,7 +2618,7 @@
         "A1RD",
         "A29L"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2498,7 +2636,7 @@
     },
     {
       "id": "UC42",
-      "key": "UC42",
+      "key": "doom",
       "name": "Doom Bringer",
       "abilities": [
         "A10R",
@@ -2506,12 +2644,12 @@
         "A094",
         "A0MU"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "UC60",
-      "key": "UC60",
+      "key": "visage",
       "name": "Necro'lic",
       "abilities": [
         "A08X",
@@ -2519,12 +2657,12 @@
         "A0VX",
         "A1NE"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "UC76",
-      "key": "UC76",
+      "key": "deathProphet",
       "name": "Death Prophet",
       "abilities": [
         "A02M",
@@ -2532,12 +2670,12 @@
         "A02C",
         "A073"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "UC91",
-      "key": "UC91",
+      "key": "slardar",
       "name": "Slithereen Guard",
       "abilities": [
         "A05C",
@@ -2545,12 +2683,12 @@
         "A0JJ",
         "A034"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "Ubal",
-      "key": "Ubal",
+      "key": "weaver",
       "name": "Nerubian Weaver",
       "abilities": [
         "A1QW",
@@ -2558,12 +2696,12 @@
         "A0CG",
         "A0CT"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "Ucrl",
-      "key": "Ucrl",
+      "key": "tiny",
       "name": "Stone Giant",
       "abilities": [
         "A0LL",
@@ -2571,12 +2709,12 @@
         "A19Q",
         "A0CY"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "Udea",
-      "key": "Udea",
+      "key": "abaddon",
       "name": "Lord of Avernus",
       "abilities": [
         "A0I3",
@@ -2584,12 +2722,12 @@
         "A0MG",
         "A0NS"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "Udre",
-      "key": "Udre",
+      "key": "nightStalker",
       "name": "Night Stalker",
       "abilities": [
         "A02H",
@@ -2597,12 +2735,12 @@
         "A086",
         "A03K"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
       "id": "Uktl",
-      "key": "Uktl",
+      "key": "enigma",
       "name": "Enigma",
       "abilities": [
         "A0I7",
@@ -2610,7 +2748,7 @@
         "A0B1",
         "A1BX"
       ],
-      "status": "source-definition-only",
+      "status": "manual-scenarios-validated",
       "releaseReady": false
     },
     {
@@ -2677,5 +2815,6 @@
       "receipt": ".local/dota/validation/rooted-visual-review/final/acceptance.json",
       "scope": "Rooted Ancient pose, facing and ground splat correction"
     }
-  ]
+  ],
+  "evidenceScope": "Historical records from the 37 series and earlier. Current verification paths are in candidate."
 }

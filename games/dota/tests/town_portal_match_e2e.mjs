@@ -8,7 +8,7 @@ import {applyStun}from "../shared/status.mjs";
 import {itemCooldownWindow}from "../shared/cooldowns.mjs";
 import {heroVisuals}from "../shared/hero-kits/registry.mjs";
 
-const base=new URL("../../../.local/dota/",import.meta.url),out=new URL("validation/shops-61/tp/",base);
+const base=new URL("../../../.local/dota/",import.meta.url),out=new URL("validation/tp-62/inventory/",base);
 await mkdir(out,{recursive:true});
 const raw=await readFile(new URL("assets/combat.json",base)),data=JSON.parse(raw);
 const manifest=JSON.parse(await readFile(new URL("assets/manifest.json",base)));
@@ -48,6 +48,12 @@ function replay(m,count){
  assert.deepEqual(peer.events,m.events.filter(e=>e.n>cursor));assert.deepEqual(visuals(peer),visuals(m));
 }
 function point(u,dx=0,dy=0){return {x:u.x/256+dx,y:u.y/256+dy};}
+function arrival(m,h,expected){
+ const state=h.skillState.townPortal.ending;
+ assert.deepEqual(point(state.end),expected);
+ assert.deepEqual(state.landing,{x:h.x,y:h.y});
+ assert(m.unitBodies.standable(h,h.x,h.y));
+}
 function portal(m,h,t,delta=120){send(m,h,"usePoint",point(t,delta));}
 test("normal-damage-does-not-interrupt",(m,h,t,e)=>{
  portal(m,h,t);assert(h.teleport);const at=h.teleport.at;
@@ -59,6 +65,7 @@ test("channel-vision-and-both-effects",(m,h,t)=>{
  const mana=h.mana,from=point(h);portal(m,h,t);
  const begin=m.frame,at=begin+60;
  assert.equal(h.mana,mana-7500);assert.equal(h.inventory[0],null);assert.equal(h.teleport.at,at);
+ assert(!Object.hasOwn(h.skillState.townPortal,"spentSlot"));
  assert.equal(h.skillState.channel?.ability,"A1R5");assert.equal(h.skillState.nativeIntegers[4256],1);
  assert.deepEqual(itemCooldownWindow(h,"A0CX"),{beginMs:begin*50,untilMs:begin*50+65000});
  assert(m.reveals.some(r=>r.ability==="A1R5"&&r.team===0&&r.x===t.x+120*256&&r.radius===200&&r.until===at));
@@ -79,18 +86,18 @@ test("channel-vision-and-both-effects",(m,h,t)=>{
 for(const dx of [0,49,50,51,574,575,576]){
  test("ground-radius-"+dx,(m,h,t)=>{
   portal(m,h,t,dx);t.hp=0;
-  replay(m,60);assert.deepEqual(point(h),point(t,dx<50?120:Math.min(dx,575)));
+  replay(m,60);arrival(m,h,point(t,dx<50?120:Math.min(dx,575)));
  });
 }
 test("obstructed-landing-and-map-limits",(m,h,t)=>{
  Object.assign(t,worldPoint(-3200,3800));
  portal(m,h,t,350);
- replay(m,60);assert.deepEqual(point(h),point(t,200));
+ replay(m,60);arrival(m,h,point(t,200));
 });
 for(const [key,x,y,dx,dy,expected]of [["west",-7420,-500,-500,0,[-7502,-500]],["east",7420,-500,500,0,[7502,-500]],["north",500,7260,0,550,[500,7374]],["south",500,-7780,0,-300,[500,-7886]]]){
  test("map-margin-"+key,(m,h,t)=>{
   Object.assign(t,worldPoint(x,y));send(m,h,"usePoint",point(t,dx,dy));replay(m,60);
-  assert.deepEqual([h.x/256,h.y/256],expected);
+  arrival(m,h,{x:expected[0],y:expected[1]});
  });
 }
 test("direct-target-and-group",(m,h,t)=>{
@@ -108,7 +115,7 @@ for(const kind of ["stop","move","stun","death","cast"]){
   else if(kind==="death")m.damage(e,h,h.hp+1,"pure");
   else if(kind==="cast")send(m,h,"cast",{arg:2});
   else send(m,h,kind,kind==="move"?point(h,200):{});
-  assert(!h.skillState.channel&&!h.teleport);assert(h.mana<=cost);
+  assert(!h.skillState.channel&&!h.teleport);assert(h.mana<=cost);assert.equal(h.skillState.townPortal?.spentSlot,undefined);
   assert.equal(h.itemCooldowns.A0CX,until);assert.equal(h.inventory[0],null);
   assert.equal(h.skillState.nativeIntegers[4256],2);assert(!visuals(m).some(v=>v.ubersplat));
   replay(m,at-m.frame+1);assert.notDeepEqual(point(h),point(t,120));assert(!visuals(m).some(v=>v.model?.includes("teleporttarget_")));

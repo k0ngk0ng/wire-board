@@ -6,7 +6,7 @@ import { resourcePath } from "./assets.mjs";
 import {isLocustUnit}from "../shared/spell-protection.mjs";
 import {BuildingSplats}from "./building-splats.mjs";
 import {cameraBounds,boundedCamera}from "./camera-bounds.mjs";
-import {pickDepth,placedBodyDepth,unitCandidate,resolveUnit}from "./unit-picking.mjs";
+import {bodyDepth,pickDepth,placedBodyDepth,unitCandidate,resolveUnit}from "./unit-picking.mjs";
 
 const circleRadiiSquared=new WeakMap();
 
@@ -336,7 +336,16 @@ export class DotaWorld {
         hit = ray.intersectBox(instance.nativeBounds, new THREE.Vector3());
         if (hit) hit.applyMatrix4(instance.matrixWorld);
       } else if (item.hitBox) {
-        instance.updateMatrixWorld();
+        const drop=item.groundItem;
+        if(drop&&this.battle?.match?.data.powerups?.items?.[drop.itemId]){
+          if(drop.removed||drop.hidden||drop.hp<=0||drop.powerupCollector!==undefined||this.battle.ground.get(drop.id)!==item)continue;
+          instance.updateMatrixWorld(true);
+          const depth=bodyDepth(caster.ray,instance);
+          if(Number.isFinite(depth)){
+            units.push({item,depth});
+            continue;
+          }
+        }else instance.updateMatrixWorld();
         const ray = caster.ray
           .clone()
           .applyMatrix4(instance.matrixWorld.clone().invert());

@@ -62,3 +62,5 @@ Run source then hooks. The actual Match test must fail while root registration/c
 - Scepter must expose the original550/1100Laser range and2/4missile cap through actual registered ranks and ordinary inventory mechanisms. Do not add another skill slot or a testing-only ability alias to hide a missing upgrade bridge.
 - Browser inspection/fixture setup may extend an independently generated test entry that reuses the sealed registered-effect scene and real DotaMatch. Public host/scene, production registry/main assets and shared Go/Match remain root-owned. Preserve trusted input traces, compact message sizes, rendered screenshots, replay digests and zero unexpected console/asset errors.
 - Fixture purchases for the local actor must use OperationStream.send so the normal sequence allocator advances with those encoded operations. Calling Match.apply directly for that actor leaves the next real UI command stale; retain that protocol-fixture red and never bypass the sequence check or alter the player's skill slots.
+
+- HJO 对来自玩家的 2 点及以下伤害不写入 785。先核对边界再造成 2.01 点伤害，确认刷新移除确实存在的禁用状态并允许再次跳跃。

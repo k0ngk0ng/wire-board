@@ -16,7 +16,7 @@ class ShopBrowser(PickBrowser):
     session_prefix = 'dotashops'
 
     def __init__(self):
-        HeroBrowser.__init__(self, 'shops-61', 'sven', 'H001', '')
+        HeroBrowser.__init__(self, 'tp-62/selection', 'sven', 'H001', '')
         self.out.mkdir(exist_ok=True, parents=True)
         self.runtime = Path(tempfile.mkdtemp(dir=self.out, prefix='session-'))
 
@@ -75,6 +75,35 @@ class ShopBrowser(PickBrowser):
             picked = self.state('mixed')
             self.check(picked['selection'] and picked['selection']['units'] == [1], 'hero-before-shop')
             self.select('I00', 'sena-zoomed', 4000, 1300)
+            for zoom, offset, reverse in [(1650, 0, True), (1300, 50, False), (1900, -85, True)]:
+                name = 'overlap-' + str(zoom)
+                pose = self.probe('shopOverlap', zoom, offset)
+                self.row['poses'][name] = pose
+                x, y = pose['body']
+                dx, dy = pose['shop']
+                left, right = min(x, dx) - 8, max(x, dx) + 8
+                top, bottom = min(y, dy) - 7, min(pose['feet'][1] - 5, max(y, dy) + 7)
+                self.check(top < y < bottom < pose['feet'][1] and pose['spheres'] > 0, name + '-body-only')
+                a, b = [left, top], [right, bottom]
+                self.drag(b, a) if reverse else self.drag(a, b)
+                selected = self.state(name)
+                self.check(selected['selection'] and selected['selection']['units'] == [1] and selected['selection']['battleId'] == 1, name + '-primary')
+                self.check(selected['operations'] == pose['ops'] and selected['shop'] is None, name + '-hero-first')
+                if zoom == 1650:
+                    self.shot('body-over-shop')
+            pose = self.probe('shopOverlap', 1650, 0, True)
+            x, y = pose['body']
+            hx, hy = pose['other']
+            self.drag([hx - 10, hy - 8], [hx + 10, hy + 8])
+            self.check(self.state('companion')['selection']['units'] == [pose['summon']], 'summon-alone')
+            self.browser('keydown', 'Shift')
+            self.drag([x - 10, y - 8], [x + 10, y + 8])
+            self.browser('keyup', 'Shift')
+            group = self.state('group')
+            self.check(group['selection'] and group['selection']['units'] == [1, pose['summon']] and group['selection']['battleId'] == 1, 'shift-append')
+            self.drag([x - 8, y - 8], [hx + 8, hy + 8])
+            self.check(self.state('full-box')['selection']['units'] == [1, pose['summon']], 'same-box')
+            self.probe('shopOverlap', 1650, 1100)
         recipe = self.select('IO0', 'weapons', 1001)
         self.shot('weapons')
         cards = [slot for slot in recipe['slots'] if slot['action'] == 'recipe-h03C']

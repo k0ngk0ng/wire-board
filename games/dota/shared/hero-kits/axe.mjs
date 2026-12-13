@@ -122,6 +122,7 @@ export const axeKit={
   if(slot===1&&hero.skills[1]===1&&!hero.illusion&&current.speedNext===null)current.speedNext=match.frame+ticks(ability(match,1).speed.periodMs);
   if(slot===2)addBuff(hero,ability(match,2).buff);
  },
+ onRespawn(match,hero){if(hero.skills[2])addBuff(hero,ability(match,2).buff);},
  onCast(match,hero,order,rank){
   const target=match.units.get(order.target),blocked=(order.arg===1||order.arg===3)&&captureSpellBlock(match,hero,target,order.arg);
   if(blocked)return;

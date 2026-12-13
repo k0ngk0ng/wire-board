@@ -434,6 +434,11 @@ export class DotaInput {
     if(!point)return;
     event.preventDefault();
     this.touchTip=null;
+    if(event.button===2&&this.handlers.townPortalTargeting?.()){
+      this.pointer=this.world.framePoint(x,y);
+      this.world.updateCamera([point.x,point.y]);
+      return;
+    }
     if((this.handlers.hasCommandUnit?.()??Boolean(this.world.hero))&&(event.button===2||this.handlers.targetRequested())){
       this.handlers.move(point,event.timeStamp,null,event.button===2,this.modifiers(event));
       return;

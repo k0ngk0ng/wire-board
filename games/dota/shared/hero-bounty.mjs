@@ -43,13 +43,35 @@ function share(match,source,victim,actors,amount,reason){
  for(const actor of actors)payHeroAward(match,source,victim,actor,gold,reason);
 }
 
+export function updateKillAnnouncements(match){
+ const pending=match.killAnnouncements.pending;
+ while(pending.length&&pending[0].at<=match.frame){
+  const {source,key,audienceTeam}=pending.shift();
+  match.emit("skillSound",{source,key,global:true,...(audienceTeam===undefined?{}:{audienceTeam,observers:false})});
+ }
+}
+
+function announceKill(match,team,killer,source){
+ const rule=match.data.rules.killAnnouncements;
+ if(!rule)return;
+ const {teamKills,pending}=match.killAnnouncements;
+ teamKills[1-team]=0;
+ teamKills[team]++;
+ const at=match.frame+ticks(rule.delayMs);
+ if(teamKills[team]>=rule.teamThreshold)pending.push({at,source:source.id,key:"ownage",audienceTeam:team});
+ if(!killer)return;
+ const {streak,multiKill}=killer.skillState;
+ if(streak>=3)match.emit("skillSound",{source:killer.id,key:rule.streak[Math.min(streak-3,rule.streak.length-1)],global:true});
+ if(multiKill>=2)pending.push({at,source:killer.id,key:rule.multiple[Math.min(multiKill-2,rule.multiple.length-1)]});
+}
+
 function addKill(match,hero){
  const state=hero.skillState;
  hero.kills++;
  state.streak=(state.streak??0)+1;
  state.bestStreak=Math.max(state.bestStreak??0,state.streak);
  state.multiKill=state.multiKillUntil>match.frame?state.multiKill+1:1;
- state.multiKillUntil=match.frame+ticks(18000);
+ state.multiKillUntil=match.frame+ticks(match.data.rules.killAnnouncements?.multiKillWindowMs??18000);
  if(state.multiKill===2)state.doubleKills=(state.doubleKills??0)+1;
  if(state.multiKill>=3)state.multiKills=(state.multiKills??0)+1;
 }
@@ -59,7 +81,7 @@ export function settleHeroBounty(match,credited,victim,rawKiller=credited,actual
  if(team!==0&&team!==1)return credited;
  let killer=heroOwner(match,credited);
  if(team===victim.team){
-  if(killer?.skillState.multiKillUntil>match.frame)killer.skillState.multiKillUntil=match.frame+ticks(18000);
+  if(killer?.skillState.multiKillUntil>match.frame)killer.skillState.multiKillUntil=match.frame+ticks(match.data.rules.killAnnouncements?.multiKillWindowMs??18000);
   return credited;
  }
  const {players,latest}=contributors(match,team,victim);
@@ -83,6 +105,7 @@ export function settleHeroBounty(match,credited,victim,rawKiller=credited,actual
   latest.get(player.actor)[1]=-1;
   match.emit("assist",{source:player.id,target:victim.id,killer:final.id});
  }
+ announceKill(match,team,killer,source);
  victim.skillState.streak=0;
  settleFirstBlood(match,rawKiller,victim);
  return final;
@@ -96,7 +119,8 @@ export function settleFirstBlood(match,rawKiller,victim){
   const actors=owner?[owner.actor]:contributors(match,team,victim).players.map(player=>player.actor);
   if(actors.length){
    match.firstBloodClaimed=true;
-   share(match,rawKiller,victim,actors,150,"firstBlood");
+   share(match,rawKiller,victim,actors,match.data.rules.killAnnouncements?.firstBloodGold??150,"firstBlood");
+   match.emit("skillSound",{source:rawKiller.id,key:"firstBlood",global:true});
   }
  }
 }

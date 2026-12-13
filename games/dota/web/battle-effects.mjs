@@ -241,27 +241,17 @@ export class BattleEffects {
       }
       return;
     }
-    if (
-      !source ||
-      source.kind !== "hero" ||
-      !match.visibleTo(this.team, source)
-    )
-      return;
-    const target = match.units.get(event.target);
+    if(!source||source.kind!=="hero")return;
+    const target=match.units.get(event.target);
+    const visible=event.kind==="impact"&&event.projectile?.model?target:source;
+    if(!visible||!match.visibleTo(this.team,visible))return;
     const a = this.data.abilities[event.ability??abilityCommand(match,source,event.skill??1)?.abilityId],
       x = source.x / fixed,
       y = source.y / fixed;
-    if (event.kind === "impact" && a?.projectile) {
-      for (let i = 0; i < (a.stormBolt?.impactCount??1); i++)
-        this.burst(
-          projectileModel(event.projectile?.model??event.model??a.projectile),
-          event.x,
-          event.y,
-          a.stormBolt?.impactAttachment==="origin"?0:target?match.blueprint(target).weaponVisual.impactZ:60,
-          source.team,
-          death,
-          source.id,
-        );
+    if(event.kind==="impact"&&(event.projectile?.model||a?.projectile)){
+      const path=projectileModel(event.projectile?.model??event.model??a.projectile);
+      const height=a?.stormBolt?.impactAttachment==="origin"?0:target?match.blueprint(target).weaponVisual?.impactZ??60:60;
+      for(let i=0;i<(a?.stormBolt?.impactCount??1);i++)this.burst(path,event.x,event.y,height,source.team,death,source.id);
     } else if (
       event.kind === "cast" &&
       source.key === "sniper" &&
@@ -552,37 +542,6 @@ export class BattleEffects {
         radius: Math.hypot(tx - shot.sx, ty - shot.sy),
       });
     }
-    for (const u of match.players) {
-      if (
-        u?.key !== "sniper" ||
-        u.windup?.type !== "cast" ||
-        u.windup.arg !== 3
-      )
-        continue;
-      const target = match.units.get(u.windup.target),
-        path = this.data.abilities.A04P.aimEffect;
-      if (
-        !target ||
-        !match.visibleTo(team, target) ||
-        !this.nearby(target.x / fixed, target.y / fixed)
-      )
-        continue;
-      const id = "aim:" + u.id;
-      active.add(id);
-      let marker = this.flights.get(id);
-      if (!marker) {
-        const mesh = this.spawn(path, u.team, stand, false);
-        if (!mesh) continue;
-        marker = { mesh, path, kind: "aim", source: u.id };
-        this.flights.set(id, marker);
-      }
-      marker.mesh.position.set(
-        target.x / fixed,
-        target.y / fixed,
-        this.world.height(target.x / fixed, target.y / fixed) +
-          match.blueprint(target).weaponVisual.impactZ,
-      );
-    }
     for (const [key, shot] of this.flights)
       if (!active.has(key)) {
         this.release(shot.mesh);
@@ -613,53 +572,50 @@ export class BattleEffects {
       frame = this.frame + partial;
     for (const shot of this.flights.values()) {
       const mesh = shot.mesh;
-      if (shot.kind !== "aim") {
-        let t;
-        if (shot.homing) {
-          const dx = shot.tx - shot.x,
-            dy = shot.ty - shot.y,
-            gap = Math.hypot(dx, dy),
-            step = Math.min(gap, shot.speed*partial/20);
-          const x = shot.x + (dx * step) / Math.max(1, gap),
-            y = shot.y + (dy * step) / Math.max(1, gap);
-          mesh.position.set(x, y, this.world.height(x, y) + shot.launchZ);
-          mesh.rotation.z = Math.atan2(dy, dx);
-          t = Math.hypot(x - shot.sx, y - shot.sy) / Math.max(1, shot.radius);
-        } else {
-          t = Math.max(
-            0,
-            Math.min(
-              1,
-              (frame - shot.begin) / Math.max(1, shot.end - shot.begin),
-            ),
-          );
-          this.position(
-            mesh,
-            shot.sx,
-            shot.sy,
-            shot.tx,
-            shot.ty,
-            shot.launchZ,
-            shot.impactZ,
-            shot.arc,
-            t,
-            shot.radius,
-          );
-        }
-        shot.fraction = t;
-        if (t >= 0.4 && !shot.markedHalf) {
-          this.observe(
-            shot.kind,
-            shot.path,
-            mesh.position,
-            shot.source,
-            "flight",
-          );
-          shot.markedHalf = true;
-        }
+      let t;
+      if (shot.homing) {
+        const dx = shot.tx - shot.x,
+          dy = shot.ty - shot.y,
+          gap = Math.hypot(dx, dy),
+          step = Math.min(gap, shot.speed*partial/20);
+        const x = shot.x + (dx * step) / Math.max(1, gap),
+          y = shot.y + (dy * step) / Math.max(1, gap);
+        mesh.position.set(x, y, this.world.height(x, y) + shot.launchZ);
+        mesh.rotation.z = Math.atan2(dy, dx);
+        t = Math.hypot(x - shot.sx, y - shot.sy) / Math.max(1, shot.radius);
+      } else {
+        t = Math.max(
+          0,
+          Math.min(
+            1,
+            (frame - shot.begin) / Math.max(1, shot.end - shot.begin),
+          ),
+        );
+        this.position(
+          mesh,
+          shot.sx,
+          shot.sy,
+          shot.tx,
+          shot.ty,
+          shot.launchZ,
+          shot.impactZ,
+          shot.arc,
+          t,
+          shot.radius,
+        );
       }
-      if(shot.kind==="aim"){mesh.updateAnimation(dt,this.world.camera);this.sampleSounds(mesh,"aim:"+shot.source);}
-      else this.animateFlight(shot,dt);
+      shot.fraction = t;
+      if (t >= 0.4 && !shot.markedHalf) {
+        this.observe(
+          shot.kind,
+          shot.path,
+          mesh.position,
+          shot.source,
+          "flight",
+        );
+        shot.markedHalf = true;
+      }
+      this.animateFlight(shot,dt);
     }
     this.salvos = this.salvos.filter((shell) => {
       if (frame < shell.begin) return true;

@@ -415,19 +415,12 @@ class CombatData:
         abilities['A1WH']['transform'] = {'type': transformed_id, 'model': transformed_model, 'modelScale': transformed['modelScale'], 'portrait': self.resource(transformed_portrait) if self.store.contains(transformed_portrait) else transformed_model, 'deathMs': transformed_unit['deathMs'], 'deathVisual': transformed_unit['deathVisual'], 'animationProperties': transformed_unit['animationProperties']}
         from sniper_shrapnel import attach_shrapnel
         attach_shrapnel(self, abilities['A2ZO'])
-        for rank in abilities['A03S']['levels']:
-            rank.update({'damage': rank['rank'] * 25 - 10, 'chanceBasisPoints': 4000, 'moveSlowBasisPoints': 10000, 'attackSlowBasisPoints': 10000, 'durationMs': 500, 'damageType': 'physical'})
-        abilities['A03S']['scriptFunctions'] = ['S33', 'S53', 'S43']
-        for rank in abilities['A03U']['levels']:
-            rank['rangeBonus'] = rank['rank'] * 100
-        abilities['A03U']['scriptFunctions'] = ['NK3', 'NL3']
-        for rank in abilities['A04P']['levels']:
-            rank.update({'damage': int(self.tables['AbilityData']['A04P']['DataA' + str(rank['rank'])]), 'stunMs': 10, 'targetVisionMs': 4000, 'damageType': 'magic'})
-        abilities['A04P']['scriptFunctions'] = ['SO3', 'S13', 'SI3']
-        abilities['A04P']['projectile'] = self.resource(self.ability_func['A04P']['Missileart'])
-        abilities['A04P']['arcBasisPoints'] = integer(self.ability_func['A04P'].get('Missilearc', 0), 10000)
-        abilities['A04P']['aimEffect'] = self.resource(r'effects\Snipe Target.mdx')
-        abilities['A04P']['effects'].append(self.resource(r'effects\Snipe Target.mdx'))
+        from sniper_headshot import attach_headshot
+        from sniper_take_aim import attach_take_aim
+        from sniper_assassinate import attach_assassinate
+        attach_headshot(self, abilities['A03S'])
+        attach_take_aim(self, abilities['A03U'])
+        attach_assassinate(self, abilities['A04P'])
         for ability in abilities.values():
             for name in ability.get('scriptFunctions', []):
                 self.function(name)
@@ -756,6 +749,8 @@ class CombatData:
         rules['fortify'] = build_fortify(self)
         rules['setupModes'] = build_setup_modes(self)
         from opening_audio import build_opening_audio
+        from kill_announcement_data import build_kill_announcements
+        rules['killAnnouncements'] = build_kill_announcements(self, sounds, sound_sources)
         horn = build_opening_audio(self)
         sounds[horn['soundKey']] = [horn['soundPath']]
         sound_sources[horn['soundKey']] = horn['soundSource']
@@ -775,6 +770,8 @@ class CombatData:
         economy = build_economy(self)
         data = {'targetPointConfirm': confirm, 'source': {'mapSha256': self.store.archives[0].sha256, 'members': self.members, 'functions': self.functions, 'sounds': sound_sources}, 'heroes': heroes, 'abilities': abilities, 'attributeBonus': attribute_bonus, 'creeps': creeps, 'lanes': lanes, 'structures': structures, 'fountains': fountains, 'shops': [shop for shop in shops if shop['stock']], 'items': items, 'sounds': sounds, 'resources': sorted(self.resources), 'rules': rules, 'pendingMechanics': ['Native collision/turning and combat timing require matching runtime replay.', 'Spell target filters and native upgrade-level clamping require matching runtime replay.']}
         data.update(economy)
+        from neutral_guard import attach_neutral_guard
+        attach_neutral_guard(self, data)
         data['statuses'] = statuses
         from vision_data import build_vision
         data['vision'] = build_vision(self)

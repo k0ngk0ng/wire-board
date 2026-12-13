@@ -29,7 +29,29 @@ try{
   const {match,hero,target}=fixture();assert(match.command({actor:1,type:"attack",target:hero.id}));for(let n=0;n<30&&!match.effects.some(hit=>hit.kind==="attack");n++)match.advance();assert(match.effects.some(hit=>hit.kind==="attack"&&hit.target===hero.id));const hp=hero.hp;match.clearOrder(target);target.idleAggro=false;match.disjoint(hero);assert.equal(hero.disjointGeneration,1);assert(!match.effects.some(hit=>hit.target===hero.id));const restored=peer(match);for(let n=0;n<20;n++){match.advance();restored.advance();assert.equal(match.checksum(),restored.checksum());}assert.equal(hero.hp,hp);assert(!match.events.some(event=>event.kind==="attackImpact"));const changed=peer(match);changed.hero(0).disjointGeneration++;assert.notEqual(changed.checksum(),match.checksum());report.cases.push("real-ranged-attack-flight-disjoint-without-impact-or-damage","generation-checkpoint-and-checksum");
  }
  for(const enemy of ["sven","skeletonKing","vengefulSpirit"]){
-  const {match,hero,target}=fixture(enemy);cast(match,1,0,hero);assert(match.effects.some(hit=>hit.kind==="spell"&&hit.target===hero.id));const hp=hero.hp;match.disjoint(hero);assert(!match.effects.some(hit=>hit.target===hero.id));match.advance(30);assert.equal(hero.hp,hp);assert(hero.stunUntil<=match.frame);assert(match.events.some(event=>event.kind==="disjoint"&&event.target===hero.id));
+  const {match,hero}=fixture(enemy);
+  cast(match,1,0,hero);
+  const flight=game=>game.effects.find(hit=>hit.kind==="spell"&&hit.target===hero.id);
+  assert(flight(match));
+  const hp=hero.hp;
+  match.disjoint(hero);
+  if(enemy==="sven"){
+   assert.equal(flight(match).ability,"A190");
+   assert.notEqual(flight(match).targetGeneration,hero.disjointGeneration);
+   match.advance();
+   assert.equal(flight(match).blocked,true);
+  }else assert(!flight(match));
+  const restored=peer(match);
+  for(let n=0;n<30;n++){
+   match.advance();
+   restored.advance();
+   assert.equal(match.checksum(),restored.checksum());
+  }
+  assert(!flight(match));
+  assert.equal(hero.hp,hp);
+  assert(hero.stunUntil<=match.frame);
+  assert(!match.events.some(event=>event.kind==="impact"&&event.target===hero.id));
+  assert(match.events.some(event=>event.kind==="disjoint"&&event.target===hero.id));
  }
  report.cases.push("explicit-original-sven-and-native-ahtb-flight-profiles-disjoint-before-hit");
  {

@@ -30,3 +30,7 @@ export function detectedTo(match,team,target){
 export function directSightTo(match,team,target){
  return Boolean(target.hp>0&&target.skillState?.directSightReveals?.some(effect=>effect.team===team&&(effect.from??0)<=match.frame&&effect.until>match.frame)&&(target.team===team||!isInvisible(match,target,true)));
 }
+
+export function sharesVision(match,team,source){
+ return Boolean(source.skillState?.directSightReveals?.some(entry=>entry.shareVision&&entry.team===team&&(entry.from??0)<=match.frame&&entry.until>match.frame));
+}

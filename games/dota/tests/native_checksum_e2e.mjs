@@ -114,6 +114,18 @@ function replay(count){
  function advance(frames){
   for(let i=0;i<frames;i++){
    left.advance();right.advance();peer?.advance();
+   if(!report.origins){
+    const boss=[...right.units.values()].find(unit=>unit.kind==="roshan");
+    if(boss){
+     for(const key of ["originX","originY"]){
+      const digest=right.checksum();
+      boss[key]++;
+      assert.notEqual(right.checksum(),digest,key);
+      boss[key]--;
+     }
+     report.origins=true;
+    }
+   }
    const expected=left.checksum();
    assert.equal(right.checksum(),expected,"frame "+right.frame);
    assert.equal(right.checksum(),expected,"repeated frame "+right.frame);
@@ -146,6 +158,16 @@ function replay(count){
    capture(label,probe);
   }
   distinct("inventory-before");
+  probe.hero(0).lastPlayerDamageAtMs=0;
+  distinct("damage-clock-zero");
+  probe.hero(0).lastPlayerDamageAtMs++;
+  distinct("damage-clock-one");
+  probe.hero(0).order={type:"attack",target:2,lastKnownX:30,lastKnownY:51};
+  distinct("last-known");
+  probe.hero(0).order.lastKnownX++;
+  distinct("last-known-x");
+  probe.hero(0).order.lastKnownY++;
+  distinct("last-known-y");
   probe.drops.push({id:probe.nextId,itemId:"I05G",x:100,y:200,charges:2});
   distinct("ground-item");
   probe.drops.at(-1).charges=1;

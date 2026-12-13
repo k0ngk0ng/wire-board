@@ -103,6 +103,7 @@ export function buyback(match,hero){
  });
  clearDeathState(hero,definition);
  match.unitBodies.placeAtFountain(hero);
+ match.kit(hero.key)?.onRespawn?.(match,hero);
  const unitId=match.blueprint(hero).id;
  current.sightId=definition.vision.byUnit[unitId]??definition.vision.default;
  current.sightAt=match.frame;

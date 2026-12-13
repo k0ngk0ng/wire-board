@@ -243,7 +243,7 @@ function dispersion(match,source,hero,amount){
   const distance=Math.round(Math.sqrt(squared(hero,target)))-definition.distanceOffset*fixed;
   if(distance>=definition.endRange*fixed)continue;
   const raw=distance<definition.fullRange*fixed?portion:Math.floor(portion*(definition.endRange*fixed-distance)/(definition.falloff*fixed));
-  const dealt=match.damage(hero,target,raw,"pure",definition.damageProfile);
+  const dealt=match.damage(hero,target,raw,"pure",{...definition.damageProfile,skipDamageClock:true});
   effect(match,hero,2,target);
   match.emit("spectreDispersion",{source:hero.id,target:target.id,skill:2,original:amount,portion,raw,amount:dealt});
  }

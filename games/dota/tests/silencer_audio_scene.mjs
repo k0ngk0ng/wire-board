@@ -8,7 +8,7 @@ import {createNativeAudioState,nativeVolumeLevels,setNativeVolumeGroup,resetNati
 const probe=window.nativeAudioProbe={ready:false,done:false,cases:[],phases:{},nodes:[],connections:[],decodes:0,mediaPlays:0,requests:[],rms:{},errors:[]},data=await fetch("/data.json").then(value=>value.json()),audio=new GameAudio(),port=audio.channel("dota-native-audio-probe");audio.mount();
 const originalCreate=AudioContext.prototype.createBufferSource,originalDecode=AudioContext.prototype.decodeAudioData,originalConnect=AudioNode.prototype.connect,originalPlay=HTMLMediaElement.prototype.play,analysers=new WeakMap();
 AudioContext.prototype.createBufferSource=function(){const node=originalCreate.call(this);probe.nodes.push(node);return node;};AudioContext.prototype.decodeAudioData=function(...args){probe.decodes++;return originalDecode.apply(this,args);};HTMLMediaElement.prototype.play=function(...args){if(this.srcObject)probe.mediaPlays++;return originalPlay.apply(this,args);};
-AudioNode.prototype.connect=function(destination,...args){probe.connections.push({from:this,to:destination});if(!(destination instanceof MediaStreamAudioDestinationNode))return originalConnect.call(this,destination,...args);let analyser=analysers.get(destination);if(!analyser){analyser=this.context.createAnalyser();analyser.fftSize=2048;analysers.set(destination,analyser);originalConnect.call(analyser,destination);const samples=new Float32Array(analyser.fftSize);setInterval(()=>{if(!probe.phase||performance.now()-probe.phaseBegin<100)return;analyser.getFloatTimeDomainData(samples);let sum=0;for(const value of samples)sum+=value*value;const rmsMillionths=Math.round(Math.sqrt(sum/samples.length)*1000000);probe.rms[probe.phase]=Math.max(probe.rms[probe.phase]??0,rmsMillionths);},20);}return originalConnect.call(this,analyser,...args);};
+AudioNode.prototype.connect=function(destination,...args){probe.connections.push({from:this,to:destination});if(!(destination instanceof MediaStreamAudioDestinationNode))return originalConnect.call(this,destination,...args);let analyser=analysers.get(destination);if(!analyser){analyser=this.context.createAnalyser();analyser.fftSize=2048;analysers.set(destination,analyser);originalConnect.call(analyser,destination);const samples=new Float32Array(analyser.fftSize);setInterval(()=>{if(analyser.context.state!=="running"||!probe.phase||performance.now()-probe.phaseBegin<100)return;analyser.getFloatTimeDomainData(samples);let sum=0;for(const value of samples)sum+=value*value;const rmsMillionths=Math.round(Math.sqrt(sum/samples.length)*1000000);probe.rms[probe.phase]=Math.max(probe.rms[probe.phase]??0,rmsMillionths);},20);}return originalConnect.call(this,analyser,...args);};
 const check=(condition,message)=>{if(!condition)throw Error(message);},delay=ms=>new Promise(resolve=>setTimeout(resolve,ms)),phase=name=>{probe.phase=name;probe.phaseBegin=performance.now();probe.rms[name]=0;},native=()=>{const media=document.querySelector("audio[data-platform-spatial]");return {media,time:media?.currentTime??0,voices:JSON.parse(media?.dataset.spatialVoices??"[]")};};
 probe.capabilities={bridge:typeof BoardModule.createDotaAudioBridge==="function",volumeGroup:typeof port.volumeGroup==="function",modelEvent:typeof DotaSound.prototype.modelEvent==="function",listener:typeof DotaSound.prototype.updateListener==="function"};
 let bridge,sound,match,world;
@@ -17,6 +17,47 @@ const start=async()=>{
   check(Object.values(probe.capabilities).every(Boolean),"Native audio bridge/group/origin/listener contract is missing");void audio.unlock();bridge=BoardModule.createDotaAudioBridge(()=>port,"native-audio-probe");window.dotaPlatform={prepareSound:async(key,source)=>{const result=await bridge.handle("sound-register",{key,source});return result?.ready===true;},send(type,value){probe.requests.push({type,value:structuredClone(value)});return bridge.handle(type,value);}};
   const bytes=new Map(Object.entries(data.clips).map(([path,row])=>[path,Uint8Array.from(atob(row.base64),value=>value.charCodeAt(0)).buffer])),assets={bytes,manifest:{assets:Object.fromEntries(Object.entries(data.clips).map(([path,row])=>[path,{sha256:row.key}]))}};sound=new DotaSound(document.getElementById("game"));await sound.prepare(assets,data.combat.sounds);match={frame:0,nativeAudio:createNativeAudioState(),players:[],units:new Map([[7,{id:7,team:0,actor:0,key:"crystalMaiden",x:100*256,y:0,hp:100000}]]),data:data.combat,visibleTo(){return true;}};
   const camera=new PerspectiveCamera(50,1,16,16000);camera.up.set(0,0,1);camera.position.set(0,0,0);camera.lookAt(0,1,0);camera.updateMatrixWorld();world={camera,cameraTarget:[7000,7000],height(){return 0;},battle:{localActor:0,actor:0,observer:false}};sound.sync(match,0,world);sound.updateListener(world);
+  if(data.events.length){
+   camera.position.set(7600,7000,1500);
+   camera.updateMatrixWorld();
+   const requests=performance.getEntriesByType("resource").length;
+   const ownage=data.events.find(event=>event.key==="ownage");
+   for(const observer of [false,true]){
+    world.battle.observer=observer;
+    check(!await sound.event(ownage,match,0,world),"Ownage reached an unintended listener");
+   }
+   world.battle={actor:1,localActor:0,observer:false};
+   check(probe.nodes.length===0,"Blocked announcement opened a voice");
+   const playback=[];
+   for(const event of data.events){
+    phase(event.key);
+    const count=probe.nodes.length;
+    check(await sound.event(event,match,1,world),"Original announcement failed "+event.key);
+    for(let attempt=0;attempt<40&&probe.rms[event.key]<=10;attempt++)await delay(30);
+    const buffers=probe.nodes.slice(count).map(node=>Math.round((node.buffer?.duration??0)*1000));
+    check(probe.rms[event.key]>10&&buffers.filter(length=>length>1000).length===1,"No audible signal "+event.key+" "+JSON.stringify({buffers,rms:probe.rms[event.key]}));
+    const sent=probe.requests.filter(row=>row.type==="sound").at(-1).value;
+    check(!sent.spatial&&sent.key===data.clips[data.combat.sounds[event.key][0]].key,"Wrong global clip");
+    const {media,time}=native(),elapsedMs=Math.round(time*1000);
+    check(media&&!media.paused&&elapsedMs>0,"Native output did not advance "+event.key);
+    playback.push({key:event.key,elapsedMs,durationMs:buffers.at(-1),sha256:sent.key});
+    probe.cases.push(event.key);
+    port.stop();
+    await delay(60);
+   }
+   const nodes=probe.nodes.length;
+   audio.setEnabled(false);
+   await sound.event(data.events[0],match,1,world);
+   audio.setEnabled(true);
+   sound.sync(match,1,world);
+   await delay(200);
+   check(nodes===probe.nodes.length,"Mute recovery replayed an old announcement");
+   const downloads=performance.getEntriesByType("resource").slice(requests).filter(row=>row.name.startsWith("http"));
+   check(!downloads.length,"Unexpected announcement downloads after prepare");
+   probe.summary={nodes,decodes:probe.decodes,mediaPlays:probe.mediaPlays,downloads,playback};
+   probe.passed=true;
+   return;
+  }
   const manager=new ModelSoundEvents(data.combat.modelSounds,(key,event)=>sound.modelEvent(key,event)),instance={source:{model:data.model},sequenceIndex:data.sequenceIndex,elapsed:0,effectOneShot:true};phase("near-model");manager.sample(instance,"model:near:1",false,{x:100,y:0,z:0});await delay(230);let state=native();check(state.voices.length===1&&state.voices[0].source.x===100,"Original model SND world origin did not reach native spatial voice");check(probe.rms["near-model"]>10,"Original nearby model sound has no native PCM");const listenerMessage=probe.requests.find(value=>value.type==="sound-listener");check(listenerMessage?.value.listener.x===0&&listenerMessage?.value.listener.y===0,"Listener used hero/focus instead of actual camera");probe.cases.push("original-MDX-nearby-world-origin-native-PCM-and-actual-camera-listener");
   camera.position.set(6000,0,0);camera.lookAt(6000,1,0);camera.updateMatrixWorld();phase("far-model");const beforeNodes=probe.nodes.length,output=state.media,beforeTime=state.time;sound.updateListener(world);manager.sample(instance,"model:far:2",false,{x:100,y:0,z:0});await delay(230);state=native();check(probe.nodes.length===beforeNodes,"Outside-cutoff model created a new voice");check(probe.rms["far-model"]===0,"Far camera still hears battlefield sound");check(Math.round((output.currentTime-beforeTime)*1000)>=150,"Camera distance changed native media progress");check(probe.nodes.every(node=>{const gain=probe.connections.find(value=>value.from===node)?.to.gain;return !gain||Math.round(gain.value*1000000)===0;}),"Active distant voice gain is nonzero");probe.cases.push("actual-camera-move-outside-original-cutoff-mutes-active-battle-and-rejects-new-distant-model-voice");
   const cutoff=Number(data.combat.modelSounds.MFRB.definition.DistanceCutoff);camera.position.set(100+cutoff,0,0);camera.lookAt(100+cutoff,1,0);camera.updateMatrixWorld();sound.updateListener(world);phase("cutoff-exact");manager.sample(instance,"model:cutoff:3",false,{x:100,y:0,z:0});await delay(230);check(probe.nodes.length===beforeNodes+1&&probe.rms["cutoff-exact"]>10,"Exact original cutoff was rejected");camera.position.x+=1/256;camera.updateMatrixWorld();sound.updateListener(world);phase("cutoff-outside");manager.sample(instance,"model:cutoff:4",false,{x:100,y:0,z:0});await delay(230);check(probe.nodes.length===beforeNodes+1&&probe.rms["cutoff-outside"]===0,"One fixed256 step outside original cutoff remained audible");probe.cases.push("original-cutoff-inclusive-and-one-fixed256-step-outside-native-silence-boundary");

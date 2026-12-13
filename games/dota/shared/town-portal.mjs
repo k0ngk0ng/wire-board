@@ -40,6 +40,68 @@ function landing(match,building,point,def){
  return {x:Math.min(right,Math.max(left,destination.x)),y:Math.min(top,Math.max(bottom,destination.y))};
 }
 
+const exits=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]];
+
+function openGround(nav,x,y,goal,radius,known){
+ const cell=32*fixed;
+ const startX=Math.floor(x/cell)+256,startY=Math.floor(y/cell)+256;
+ const start=startY*512+startX;
+ if(known.has(start))return known.get(start);
+ if(!nav.freeCell(startX,startY))return false;
+ const visited=new Set([start]),queue=[start];
+ let open=false;
+ for(let index=0;index<queue.length;index++){
+  const current=queue[index],column=current%512,row=Math.floor(current/512);
+  const dx=(column-256)*cell+cell/2-goal.x,dy=(row-256)*cell+cell/2-goal.y;
+  if(dx*dx+dy*dy>=radius*radius){open=true;break;}
+  for(const step of [1,-1,512,-512]){
+   const next=current+step,c=next%512,r=Math.floor(next/512);
+   if(visited.has(next)||Math.abs(c-column)>1||!nav.freeCell(c,r))continue;
+   visited.add(next);queue.push(next);
+  }
+ }
+ for(const value of visited)known.set(value,open);
+ return open;
+}
+
+function arrivalPoint(match,hero,center,end,def){
+ const {nav,unitBodies}=match;
+ const [left,bottom,right,top]=match.data.itemCatalog.I0HI.active.bounds;
+ const radius=def.maximumOffset*fixed,step=8*fixed;
+ const known=new Map();
+ let best=null,bestGap=Infinity,nearest=null,nearGap=Infinity;
+ unitBodies.invalidate();
+ function consider(x,y,exact=false){
+  const gap=(x-end.x)**2+(y-end.y)**2;
+  if(gap>=bestGap||x<left||x>right||y<bottom||y>top)return;
+  if(!exact&&(x-center.x)**2+(y-center.y)**2>radius*radius)return;
+  if(!unitBodies.standable(hero,x,y))return;
+  for(const [dx,dy]of exits){
+   const tx=(Math.round(x/fixed)+dx*64)*fixed,ty=(Math.round(y/fixed)+dy*64)*fixed;
+   if(tx<left||tx>right||ty<bottom||ty>top||unitBodies.blocked(hero,x,y,tx,ty))continue;
+   let clear=true;
+   for(let n=1;n<=8;n++){
+    if(!nav.walkable((x+Math.round((tx-x)*n/8))/fixed,(y+Math.round((ty-y)*n/8))/fixed)){clear=false;break;}
+   }
+   if(!clear)continue;
+   if(gap<nearGap){nearest={x,y};nearGap=gap;}
+   if(!openGround(nav,tx,ty,end,radius,known))continue;
+   best={x,y};bestGap=gap;return;
+  }
+ }
+ consider(end.x,end.y,true);
+ if(best)return best;
+ const cx=Math.round(end.x/step)*step,cy=Math.round(end.y/step)*step;
+ for(let r=0;r<=radius*2+step;r+=step){
+  if(best&&(r-step/2)**2>bestGap)break;
+  for(let delta=-r;delta<=r;delta+=step){
+   consider(cx+r,cy+delta);consider(cx-r,cy+delta);
+   if(Math.abs(delta)!==r){consider(cx+delta,cy+r);consider(cx+delta,cy-r);}
+  }
+ }
+ return best??nearest;
+}
+
 function localDelay(match,hero,point,def,state){
  if(inside(def.noDelay,point))return def.channelMs;
  let nearby=0;
@@ -67,11 +129,10 @@ function use(match,hero,target,event){
  const spec={kind:"item",itemId,slot,ability:def.abilityId,target:target.id,durationMs,animation:"spell,channel"};
  if(!match.beginChannel(hero,spec))return;
  const begin=match.frame,until=begin+ticks(durationMs);
- state.active={begin,until,start:{x:hero.x,y:hero.y},end:point,visible:match.visibleTo(1-hero.team,hero)};
+ state.active={begin,until,start:{x:hero.x,y:hero.y},center:{x:target.x,y:target.y},end:point,visible:match.visibleTo(1-hero.team,hero)};
  hero.teleport={at:until};
  hero.skillState.nativeIntegers??={};
  hero.skillState.nativeIntegers[def.markerKey]=1;
- if(!hero.inventory.some(entry=>entry?.id===itemId))state.spentSlot=slot;
  match.reveal(hero,point,def.visionRadius,durationMs,{ability:def.abilityId,precise:true});
  for(const ally of match.players){
   if(!ally||ally===hero||ally.team!==hero.team)continue;
@@ -84,7 +145,7 @@ function use(match,hero,target,event){
 function onSpellEndCast(match,hero,event){
  const state=hero.skillState?.townPortal;
  if(!state?.active||event.itemId!=="I05I")return;
- const {start,end}=state.active,def=profile(match);
+ const {start,center,end}=state.active,def=profile(match);
  delete state.active;
  delete hero.teleport;
  hero.skillState.nativeIntegers[def.markerKey]=2;
@@ -92,30 +153,19 @@ function onSpellEndCast(match,hero,event){
  state.ending={start,end,begin:match.frame,until:match.frame+ticks(def.deathMs),completed};
  if(!completed)return;
  state.ending.departure={x:hero.x,y:hero.y};
- match.forcePosition(hero,end.x,end.y);
  match.killTreesInSquare(end.x,end.y,def.treeRadius);
-}
-
-export function spentTownPortal(match,hero){
- const slot=hero?.skillState?.townPortal?.spentSlot;
- if(slot===undefined||hero.inventory[slot])return null;
- const item=match.data.itemCatalog.I05I;
- const until=hero.itemCooldowns?.[item.cooldownGroup]??0;
- return until>(match.frame-match.started)*50?{id:item.id,slot}:null;
-}
-
-function onInventorySync(match,hero){
- const state=hero.skillState?.townPortal;
- if(state?.spentSlot!==undefined&&(hero.inventory[state.spentSlot]||hero.inventory.some(entry=>entry?.id==="I05I")))delete state.spentSlot;
+ const position=arrivalPoint(match,hero,center??end,end,def);
+ if(!position){state.ending.completed=false;return;}
+ state.ending.landing=position;
+ match.forcePosition(hero,position.x,position.y);
 }
 
 function onTick(match,hero){
  const state=hero.skillState?.townPortal;
  if(!state)return;
- if(state.spentSlot!==undefined&&!spentTownPortal(match,hero))delete state.spentSlot;
  if(state.ending?.until<=match.frame)delete state.ending;
  if(state.history?.[0]?.until<=match.frame)state.history=state.history.filter(row=>row.until>match.frame);
- if(!state.active&&!state.ending&&state.spentSlot===undefined&&!state.history?.length)delete hero.skillState.townPortal;
+ if(!state.active&&!state.ending&&!state.history?.length)delete hero.skillState.townPortal;
 }
 
 function visuals(match){
@@ -146,11 +196,11 @@ function visuals(match){
    effect("portal-end",end,color.portal,"death",begin,until);
    if(completed){
     effect("departure",departure,def.departure,"stand",begin,begin+ticks(def.departureMs));
-    effect("arrival",end,color.arrival,"birth",begin,begin+ticks(def.arrivalMs));
+    effect("arrival",state.ending.landing??end,color.arrival,"birth",begin,begin+ticks(def.arrivalMs));
    }
   }
  }
  return rows;
 }
 
-export const townPortal={canUse,use,onSpellEndCast,onInventorySync,onTick,visuals};
+export const townPortal={canUse,use,onSpellEndCast,onTick,visuals};

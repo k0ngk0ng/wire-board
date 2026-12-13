@@ -23,15 +23,15 @@ async function portalObserve(action=0){
  if(action==="restore"){
   const checkpoint=stream.state.checkpoint();
   field.visuals.reset();install(JSON.parse(JSON.stringify(checkpoint)));sync();
- }else if(action==="replace"){
-  const m=stream.state,h=m.hero(0),shop=m.shops.find(v=>v.id==="I00");
+ }else if(action==="replace"||action==="buy"){
+  const m=stream.state,h=m.hero(0),shop=m.shops.find(v=>v.id===(action==="buy"?"II0":"I00"));
   Object.assign(h,worldPoint(...shop.xy));h.gold=4000;sync();
-  stream.send("buy",{arg:m.itemIds.indexOf("I04G"),target:shop.orderId});
+  stream.send("buy",{arg:m.itemIds.indexOf(action==="buy"?"I05I":"I04G"),target:shop.orderId});
  }else if(action){
   stream.state.advance(action);sync();
  }
  await pickFrames();
  const m=stream.state,h=m.hero(0);
- return {slot:portalSlot(),clock:window.dota.inspectCooldown("item",0),frame:m.frame,hero:pointOf(h),mana:h.mana,item:h.inventory[0],at:h.teleport?.at,channel:h.skillState.channel?.ability,mode:window.dota.inspect().targeting.intent,ops:operations.length,op:operations.at(-1),pointer:pointers.at(-1),splat:field.visuals.abilitySplats.inspect().filter(row=>row.ubersplat==="SCTP"),models:field.visuals.inspect().attachments.map(item=>({path:item.path,sequence:item.sequence}))};
+ return {button:Boolean(document.querySelector('.dota-inventory [data-item="0"]')),started:m.started,groupDeadline:h.itemCooldowns?.A0CX??0,slot:portalSlot(),clock:window.dota.inspectCooldown("item",0),frame:m.frame,hero:pointOf(h),mana:h.mana,item:h.inventory[0],at:h.teleport?.at,channel:h.skillState.channel?.ability,mode:window.dota.inspect().targeting.intent,ops:operations.length,op:operations.at(-1),pointer:pointers.at(-1),splat:field.visuals.abilitySplats.inspect().filter(row=>row.ubersplat==="SCTP"),models:field.visuals.inspect().attachments.map(item=>({path:item.path,sequence:item.sequence}))};
 }
 Object.assign(window.registeredEffects,{portalArrange,portalObserve});

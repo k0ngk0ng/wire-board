@@ -12,8 +12,8 @@ export function forcePosition(match,unit,x,y){
  updateUnitEntry(match,unit);match.unitBodies?.invalidate();if(match.vision){match.vision.updated=-1;match.vision.cached=null;match.vision.update(match,true);}return true;
 }
 
-export function transport(match,unit,x,y,options={}){
- if(!unit||!Number.isSafeInteger(x)||!Number.isSafeInteger(y))return false;
+export function transportPoint(match,unit,x,y,options={}){
+ if(!unit||!Number.isSafeInteger(x)||!Number.isSafeInteger(y))return null;
  x=Math.max(minimum,Math.min(maximum,x));y=Math.max(minimum,Math.min(maximum,y));
  if(options.pathing!==false&&!unit.pathingDisabled&&!match.nav.walkableFor(unit,x/fixed,y/fixed,match.blueprint(unit))){
   const column=Math.floor((x/fixed+8192)/32),row=Math.floor((y/fixed+8192)/32),definition=match.blueprint(unit);
@@ -23,14 +23,22 @@ export function transport(match,unit,x,y,options={}){
    for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
     if(Math.max(Math.abs(dx),Math.abs(dy))!==radius)continue;
     const px=(column+dx)*32-8176,py=(row+dy)*32-8176;
+    if(options.maxDistanceFixed!==undefined&&(px*fixed-unit.x)**2+(py*fixed-unit.y)**2>options.maxDistanceFixed**2)continue;
     const distance=(px*fixed-x)**2+(py*fixed-y)**2;
     if(best&&distance>=best.distance)continue;
     if(match.nav.walkableFor(unit,px,py,definition))best={x:px*fixed,y:py*fixed,distance};
    }
   }
-  if(!best)return false;
+  if(!best)return null;
   x=best.x;y=best.y;
  }
+ return {x,y};
+}
+
+export function transport(match,unit,x,y,options={}){
+ const point=transportPoint(match,unit,x,y,options);
+ if(!point)return false;
+ x=point.x;y=point.y;
  match.clearOrder(unit);unit.x=x;unit.y=y;unit.nextPath=match.frame;
  match.emit("transport",{source:unit.id,x,y,profile:"nearest-original-grid-cell",pathing:options.pathing!==false&&!unit.pathingDisabled});return true;
 }

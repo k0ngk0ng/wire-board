@@ -31,3 +31,12 @@
 英雄`skillState.creepAggro`保存`{target,until,units}`；受控单位`skillState.creepAggroOwner`保存组所属英雄ID，0表示未占用。已有`nativeUserData`非0时不接管。平台阵营电脑映射为creep/structure或显式`nativeOwnerKind:"faction-computer"`，玩家召唤物保留原ownerActor区别。模块用现有`forceAttack`/`clearOrder`和`laneOrder`操作普通订单，不写伤害。
 
 Source核对原脚本/原生表和导出配置，hooks覆盖隔离失败矩阵，actual必须经现有encode/apply/advance调用。仅完整Match实际通过后再交浏览器试玩回归；原机证据另列。
+
+## 普通索敌、转火和失去目标
+
+运行 `node games/dota/tests/lane_aggro_match_e2e.mjs`。使用实际出兵、防御塔和英雄，复核普通索敌与 CH2 两个不同的范围。
+
+- 普通及强化近战、远程和攻城单位使用各自 UnitWeapons 的 acquire。覆盖两方和固定点边界的前后一个整数。攻城车排除于英雄呼救，仍可自主攻击。普通目标进入 500 至 700 之间时不能抢走塔的现有有效目标。
+- 敌方英雄在 500 以内点人后塔立即转火，英雄跑出有效攻击距离、死亡、完全隐藏或失去视野时不能一直盯着旧目标。塔不得寻路追人或离开原地。正在攻击的其他目标不会在旧组计时结束时被清掉。
+- 隐藏目标不能继续被自动索敌或在攻击前摇结束时作为新弹道的目标。已离手弹道走原命中流程。普通兵失去自动目标要继续索敌或回到原路线，不能追踪迷雾内坐标。双方视野、队伍、碰撞半径、有效攻击距离、两秒再触发、攻城车例外和逐帧重演须保留。
+- 原图 DO2 的 600 范围注册位于 C2 观战席特殊处理路径，不能覆盖常规对局的 CV2、CX2 和 CH2。遗漏原生引擎的未观测排序时须说明，不凭空添加目标优先级。

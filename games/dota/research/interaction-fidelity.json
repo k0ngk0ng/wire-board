@@ -1,6 +1,6 @@
 {
   "status": "partial",
-  "scope": "Current four-hero two-seat development preview; native assets, interaction, shadows, terrain-aware fog and timed stun, with five-kit candidate work continuing",
+  "scope": "Historical four-hero two-seat development preview at rule 7, see hero-progress.json for current coverage. native assets, interaction, shadows, terrain-aware fog and timed stun, with five-kit candidate work continuing",
   "branch": "feat/dota",
   "ruleVersion": "6.83d-match-7",
   "release": {

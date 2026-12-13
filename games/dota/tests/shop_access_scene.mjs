@@ -26,3 +26,24 @@ function shopRead(){
  return {shop:shop?.id??null,selected:object?.type,tip:document.querySelector(".dota-command-tip:not([hidden])")?.innerText,gold:hero.gold,inventory:hero.inventory.map(v=>v?.id??null),slots,operations:operations.length,last:operations.at(-1),pointer:pointers.at(-1),selection:window.dota.inspect().selection};
 }
 Object.assign(window.registeredEffects,{shopFocus,shopRead,shopPoint});
+
+async function shopOverlap(zoom,offset,withSummon=false){
+ const m=stream.state,hero=m.hero(0),shop=world.objects.find(o=>o.shop?.id==="I00");
+ world.distance=zoom;
+ Object.assign(hero,worldPoint(shop.x+offset,shop.y),{idleAggro:false,nextAttack:9999,order:{type:"hold"}});
+ let companion;
+ if(withSummon)companion=m.spawnSummoned(hero,{...m.data.creeps.sentinel.melee,hp:3400},[shop.x+180,shop.y],{controllable:true});
+ m.unitBodies.invalidate();m.vision.update(m,true);center(shop.x,shop.y);
+ const object=field.dynamic.get(hero.id);
+ object.x=hero.x/fixed;object.y=hero.y/fixed;object.instance.position.set(object.x,object.y,world.height(object.x,object.y));
+ await pickFrames();
+ const spheres=pickShapes(object);
+ const positions=spheres.map(s=>{
+  const point=s.center.clone().project(world.camera);
+  const loc=world.clientPoint((1+point.x)*world.frameWidth/2,(1-point.y)*world.frameHeight/2);
+  return [Math.round(loc.x),Math.round(loc.y)];
+ });
+ const body=positions.sort((a,b)=>a[1]-b[1])[0]??clientPoint(object.x,object.y,80);
+ return {hero:hero.id,feet:clientPoint(object.x,object.y,0),body,spheres:spheres.length,shop:shopPoint("I00"),summon:companion?.id,other:companion&&clientPoint(companion.x/fixed,companion.y/fixed),ops:operations.length};
+}
+Object.assign(window.registeredEffects,{shopOverlap});

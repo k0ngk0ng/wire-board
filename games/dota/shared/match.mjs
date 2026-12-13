@@ -5,6 +5,7 @@ import {activeBattle,afterPick,openingTick,originalSeat,waveFrame}from "./openin
 import {ItemRules}from "./items.mjs";
 import {itemEvent,itemVisuals,itemStats,itemDamage,itemDeathTerms,updateItemStates,attackLifesteal}from "./item-events.mjs";
 import {NeutralCamps}from "./neutral-camps.mjs";
+import {allowNeutralStep,neutralAcquisition,placeCampUnit,provokeNeutral,updateNeutralGuard}from "./neutral-guard.mjs";
 import {allowRoshanStep,attackRoshan,provokeRoshan,roshanAcquisition,roshanReturn,updateRoshanGuard}from "./roshan-leash.mjs";
 import {roshanCombat}from "./roshan-combat.mjs";
 import {aegisExpiry}from "./aegis-expiry.mjs";
@@ -16,7 +17,7 @@ import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
 import {updateWarcry}from "./hero-kits/sven-combat.mjs";
 import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackRange,speedModifiers}from "./skill-modifiers.mjs";
 import {canLearnAttributes}from "./attribute-bonus.mjs";
-import {isInvisible,detectedTo,directSightTo}from "./detection.mjs";
+import {isInvisible,detectedTo,directSightTo,sharesVision}from "./detection.mjs";
 import {isMagicImmune,nativeTargetClassAllowed,spellDamageTakenBasisPoints,isLocustUnit}from "./spell-protection.mjs";
 import {tauntTarget,forceAttack,isSleeping,wakeUp,executeUnit}from "./control-effects.mjs";
 import {transport,reveal,disjoint,forcePosition}from "./unit-position.mjs";
@@ -31,12 +32,12 @@ import {createNativeAudioState}from "./native-audio.mjs";
 import {solarTimeAt,isSolarNight,restoreSolarClock,solarSightChanged}from "./solar-clock.mjs";
 import {etherealAttackBlocked,etherealDamage,fixedHitDamage}from "./ethereal.mjs";
 import {castNativeChain}from "./native-chain.mjs";
-import {notifyCreepAggroOrder,notifyCreepAggroAttack,updateCreepAggro}from "./creep-aggro.mjs";
+import {laneAcquireRange,notifyCreepAggroOrder,notifyCreepAggroAttack,updateCreepAggro}from "./creep-aggro.mjs";
 import {dispatchOrder,advanceOrderQueue,clearQueuedOrders,validQueueFlag}from "./order-queue.mjs";
 import {captureUnitDeathAppearance,markUnitDeath,updateUnitDeathVisuals,removeDeadUnits}from "./unit-deaths.mjs";
 import {nativeDamageContext,weaponDamageOptions}from "./native-damage.mjs";
 import {alliedAttackAllowed}from "./allied-targeting.mjs";
-import {grantNearby,settleHeroBounty,settleFirstBlood}from "./hero-bounty.mjs";
+import {grantNearby,settleHeroBounty,settleFirstBlood,updateKillAnnouncements}from "./hero-bounty.mjs";
 import {distantExperience,nearbyAward,scriptExperience,shareDeathExperience}from "./experience.mjs";
 import {newBountyState}from "./bounty-dice.mjs";
 import {payPlayer,payTeam,payStructureAward,nativeBounty,settleBounty,settleUnitBounty}from "./faction-rewards.mjs";
@@ -49,7 +50,7 @@ import {UnitBodies}from "./unit-bodies.mjs";
 import {weaponTargetAllowed,bounceWeaponAttack}from "./weapon-attacks.mjs";
 import {abilityCommand,abilityRank,abilityAvailable,autocastState,spellSource,spellCommands,spellTarget}from "./ability-commands.mjs";
 import {canIssueAbilityOrder,issueAbilityOrder}from "./ability-orders.mjs";
-import {inventoryOrder,updateItemEffects,stepInventoryOrder}from "./item-effects.mjs";
+import {inventoryOrder,updateItemEffects,stepInventoryOrder,recordPlayerDamage}from "./item-effects.mjs";
 import {runeItems}from "./rune-items.mjs";
 import {powerupDefinition,castNativeRoar,removeNativeRoar,updatePowerups}from "./powerups.mjs";
 import { advanceRoute, distance, fixed, navigationFor } from "./navigation.mjs";
@@ -74,7 +75,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-61";
+export const ruleVersion = "6.83d-match-63";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -127,6 +128,10 @@ function checksumAsciiLiteral(text) {
 
 const checksumUndefined = checksumAsciiLiteral("undefined");
 const checksumNull = checksumAsciiLiteral("null");
+
+function withinReach(unit,target,radius,precise){
+  return precise?(target.x-unit.x)**2+(target.y-unit.y)**2<=(radius*fixed)**2:distance(unit,target)<=radius;
+}
 
 export class DotaMatch {
   static open(grid,data,mode="solo",options={}) {
@@ -182,6 +187,7 @@ export class DotaMatch {
     this.factionGold=[0,0];
     this.factionKills=[0,0];
     this.firstBloodClaimed=false;
+    this.killAnnouncements={teamKills:[0,0],pending:[]};
     this.recentHeroDamage=[];
     this.units = new Map();
     this.structures = [];
@@ -603,6 +609,7 @@ export class DotaMatch {
         const unit=baseUnit(this.nextId++,kind,-1,record.key,[record.x/fixed,record.y/fixed],record.hp/100,def);
         Object.assign(unit,record,{id:unit.id,kind,originX:record.x,originY:record.y,radius:def.collision});
         this.neutrals.attach(record.token,unit.id);this.units.set(unit.id,unit);
+        if(kind==="neutral")placeCampUnit(this,unit);
       }
       if(e.type==="neutral-reward"){
         const source=this.units.get(e.killerId),victim=this.units.get(e.id);
@@ -705,8 +712,8 @@ export class DotaMatch {
 
   killTreesInSquare(x,y,radius){return this.destructibles.killSquare(x,y,radius);}
 
-  chase(unit, target, reach) {
-    if (distance(unit, target) <= reach) return true;
+  chase(unit, target, reach, precise=false) {
+    if (withinReach(unit,target,reach,precise)) return true;
     if (
       unit.nextPath <= this.frame ||
       (unit.cursor >= unit.route.length && unit.nextPath < this.frame + 6)
@@ -865,15 +872,6 @@ export class DotaMatch {
     if(target.hidden)return false;
     if (target.team === team) return true;
     if(isInvisible(this,target,true))return false;
-    const sniper = this.players.find(hero=>hero?.team===team&&hero.key==="sniper");
-    if (
-      sniper?.key === "sniper" &&
-      sniper.action === "spell" &&
-      sniper.order?.type === "cast" &&
-      sniper.order.arg === 3 &&
-      sniper.order.target === target.id
-    )
-      return true;
     if(this.isInvisible(target)&&!this.detectedTo(team,target))return false;
     if(directSightTo(this,team,target))return true;
     const visibleCell=team<0||this.vision.stateAt(team,target.x,target.y)===2;
@@ -886,7 +884,7 @@ export class DotaMatch {
     }
     if(!visibleCell)return false;
     for (const u of this.units.values()) {
-      if (u.team !== team || u.hp <= 0 || u.hidden) continue;
+      if (u.hp<=0||u.hidden||u.team!==team&&!sharesVision(this,team,u)) continue;
       const sight = this.sight(u);
       if (
         Math.abs(u.x - target.x) <= sight * fixed &&
@@ -918,11 +916,13 @@ export class DotaMatch {
     return result;
   }
 
-  nearest(unit, radius) {
+  nearest(unit, radius, precise=false) {
     let best = null,
       score = Infinity;
     for (const u of this.enemies(unit, radius)) {
+      if((precise||unit.kind==="creep"||unit.role==="tower")&&!withinReach(unit,u,radius,true))continue;
       if((unit.kind==="roshan"||u.kind==="roshan")&&!roshanAcquisition(this,unit,u))continue;
+      if(unit.kind==="neutral"&&!neutralAcquisition(this,unit,u))continue;
       if (!this.canAttack(unit, u)) continue;
       if(!this.visibleTo(unit.team,u))continue;
       const rank = distance(unit, u) + (u.kind === "structure" ? 1100 : 0);
@@ -938,16 +938,18 @@ export class DotaMatch {
     if(isAttackDisabled(this,unit)||unit.skillState?.channel)return false;
     if (!this.canAttack(unit, target, unit.kind === "hero"||unit.order?.type==="attack")) return false;
     const range = stats.range + target.radius;
-    if (distance(unit, target) > range) {
+    const precise=stats.rangeBuffer!==undefined;
+    if (!withinReach(unit,target,range,precise)) {
       if (unit.kind === "structure" || unit.order?.type === "hold" || stats.speed<=0)
         return false;
-      this.chase(unit, target, range);
+      this.chase(unit, target, range, precise);
       return false;
     }
     unit.route = [];
     unit.cursor = 0;
     if (unit.nextAttack <= this.frame) {
       if(target.kind==="roshan"&&!attackRoshan(this,unit,target))return false;
+      if(target.kind==="neutral")provokeNeutral(this,target,unit);
       unit.windup = {
         type: "attack",
         target: target.id,
@@ -1004,7 +1006,10 @@ export class DotaMatch {
     }
     amount=itemDamage(this,source,target,amount,type,options);
     if(!Number.isSafeInteger(amount)||amount<0)throw Error("Incoming damage must use nonnegative integer hundredths");
-    if(source.team>=0&&source.team!==target.team&&target.kind==="hero"){target.lastPlayerDamageAtMs=(this.frame-this.started)*50;if(target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;}
+    if(target.kind==="hero"){
+      recordPlayerDamage(this,source,target,amount,options);
+      if(source.team>=0&&source.team!==target.team&&target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;
+    }
     const lifeContext=Object.freeze({
       ...(source.kind==="hero"?heroKit(source.key)?.lifeDamageContext?.(this,source,target,raw,amount,type,options):null),
       hpBefore:target.hp,maxHp:target.maxHp,frame:this.frame,
@@ -1018,6 +1023,7 @@ export class DotaMatch {
     this.trackHeroDamage(source,target);
     target.hp = Math.max(0, target.hp - Math.max(0, amount));
     if(target.kind==="roshan"&&amount>0)provokeRoshan(this,target,source);
+    if(target.kind==="neutral"&&amount>0)provokeNeutral(this,target,source);
     broadcastHeroKits(this,"onDamage",source,target,amount,type,settlementContext);
     itemEvent(this,"onDamage",source,target,amount,type,{...options,...settlementContext});
     if (target.hp === 0&&!target.deathNotified) this.death(source, target,{creditHero:options.creditHero,appearance:deathAppearance,splitCollapse:options.splitCollapse});
@@ -1134,7 +1140,8 @@ export class DotaMatch {
   launchAttack(unit, target,attackAbility) {
     if (!this.canAttack(unit, target, unit.kind === "hero"||unit.order?.type==="attack")) {if(attackAbility)this.clearOrder(unit,"invalidated");return;}
     const stats = this.stats(unit);
-    if (distance(unit, target) > (attackAbility?.range??stats.range) + target.radius + 80) {if(attackAbility)this.clearOrder(unit,"invalidated");return;}
+    const limit=(attackAbility?.range??stats.range)+target.radius+(stats.rangeBuffer??80);
+    if (!withinReach(unit,target,limit,stats.rangeBuffer!==undefined)) {if(attackAbility)this.clearOrder(unit,"invalidated");return;}
     const accepted=attackAbility?releaseAttackAbility(this,unit,target,attackAbility):null;
     if(attackAbility&&!accepted)return;
     const definition=this.blueprint(unit);
@@ -1226,12 +1233,29 @@ export class DotaMatch {
     if (unit.hp <= 0) return;
     if(isPaused(this,unit))return;
     if(unit.stunUntil>this.frame||this.isSleeping(unit)){unit.action="stand";return;}
-    if(unit.skillState?.channel)return;
+    if(unit.skillState?.channel||unit.skillState?.spellCast?.backswingUntil>this.frame)return;
+    if(unit.kind==="neutral")updateNeutralGuard(this,unit);
     if(unit.kind==="roshan"){
       updateRoshanGuard(this,unit);
       if(roshanCombat.stepUnit(this,unit))return;
     }
     if(unit.windup?.type==="attack"&&isAttackDisabled(this,unit)){unit.windup=null;unit.action="stand";}
+    const lane=unit.kind==="creep"||unit.role==="tower";
+    const scan=(this.frame+unit.id)%5===0;
+    if(lane&&(unit.windup?.type==="attack"||unit.order?.type==="attack"||unit.target)){
+      const forced=unit.order?.type==="attack";
+      const target=this.units.get(unit.windup?.target??(forced?unit.order.target:unit.target));
+      const outOfRange=target&&unit.role==="tower"&&(unit.x-target.x)**2+(unit.y-target.y)**2>((this.blueprint(unit).range+target.radius)*fixed)**2;
+      const checkSight=scan||unit.windup?.at===this.frame||unit.nextAttack<=this.frame&&!unit.windup;
+      if(!target||!target.hp||outOfRange||target.hidden||checkSight&&!this.visibleTo(unit.team,target)){
+        const last=forced&&unit.kind==="creep"?unit.order:null;
+        this.clearOrder(unit);
+        if(last?.lastKnownX!==undefined){
+          unit.order={type:"attackMove",x:last.lastKnownX,y:last.lastKnownY};
+          this.go(unit,last.lastKnownX,last.lastKnownY);
+        }
+      }
+    }
     if (unit.windup) {
       if (this.frame < unit.windup.at) return;
       const windup = unit.windup;
@@ -1245,7 +1269,7 @@ export class DotaMatch {
     if(order?.type==="attack"){
       const target=this.units.get(order.target);
       if(target&&this.visibleTo(unit.team,target)){order.lastKnownX=Math.round(target.x/fixed);order.lastKnownY=Math.round(target.y/fixed);}
-      else if(order.lastKnownX!==undefined){
+      else if(order.lastKnownX!==undefined&&unit.kind!=="structure"){
         this.clearOrder(unit);unit.order={type:"attackMove",x:order.lastKnownX,y:order.lastKnownY};this.go(unit,order.lastKnownX,order.lastKnownY);return;
       }
     }
@@ -1289,7 +1313,7 @@ export class DotaMatch {
       );
       if (
         !this.canAttack(unit, target, order?.type === "attack") ||
-        (order?.type !== "attack" && target && distance(unit, target) > 1000)
+        (order?.type !== "attack" && target && unit.kind!=="neutral" && unit.kind!=="roshan" && distance(unit, target) > 1000)
       ) {
         unit.target = 0;
         target = null;
@@ -1298,18 +1322,21 @@ export class DotaMatch {
       if (
         !target &&
         (unit.kind === "hero" ? unit.idleAggro : unit.idleAggro!==false) &&
-        (this.frame + unit.id) % 5 === 0 &&
+        scan &&
         (order?.type==="attackMove"||order?.type==="patrol"||!unit.skillState?.invisibility?.some(entry=>
           (entry.until===undefined||entry.until>this.frame)&&this.data.abilities[entry.ability]?.nativeFields?.code==="AOwk"
         ))
       ) {
+        const heroStats=unit.kind==="hero"?this.stats(unit):null;
         const radius =
           unit.kind === "structure"
             ? this.stats(unit).range
             : unit.kind === "hero"
-              ? Math.max(500,this.stats(unit).range + 125)
-              : unit.kind==="roshan"?this.data.roshan.acquireRange:650;
-        if (radius > 0) target = this.nearest(unit, radius);
+              ? heroStats.acquireRange??Math.max(500,heroStats.range + 125)
+              : unit.kind==="roshan"?this.data.roshan.acquireRange
+              : unit.kind==="neutral"?(this.blueprint(unit).acquireRange??300)
+              : unit.kind==="creep"?laneAcquireRange(this,unit):650;
+        if (radius > 0) target = this.nearest(unit,radius,heroStats?.acquireRange!==undefined);
         if (target) unit.target = target.id;
       }
       if (target) this.attack(unit, target, this.stats(unit));
@@ -1343,6 +1370,7 @@ export class DotaMatch {
       const x = unit.x,
         y = unit.y;
       const cursor=unit.cursor;advanceRoute(unit, this.stats(unit).speed);const nextX=unit.x,nextY=unit.y,nextCursor=unit.cursor;unit.x=x;unit.y=y;
+      if(unit.kind==="neutral"&&!allowNeutralStep(this,unit,nextX,nextY))return;
       if(unit.kind==="roshan"&&!allowRoshanStep(this,unit,nextX,nextY))return;
       this.unitBodies.move(unit,nextX,nextY);unit.cursor=unit.x===nextX&&unit.y===nextY?nextCursor:cursor;
       if(unit.kind==="hero")heroKit(unit.key)?.onMoveResolved?.(this,unit,x,y);
@@ -1415,6 +1443,7 @@ export class DotaMatch {
       if(activeBattle(this)){
         this.vision.update(this,solarSightChanged(this)||this.reveals.some(record=>record.precise&&record.until===this.frame));
         updateCreepAggro(this);
+        updateKillAnnouncements(this);
       }
       const acceptedActors=new Set();
       while (this.pending.length && this.pending[0].frame <= this.frame) {
@@ -1489,6 +1518,7 @@ export class DotaMatch {
           const reincarnation=Boolean(hero.aegisPosition);
           delete hero.aegisPosition;
           delete hero.skillState.buybackBlockedForDeath;
+          heroKit(hero.key)?.onRespawn?.(this,hero);
           this.emit("respawn", { source: hero.id,...(reincarnation?{reincarnation:true}:{}) });
         }
       }
@@ -1540,6 +1570,7 @@ export class DotaMatch {
       factionGold:this.factionGold,
       factionKills:this.factionKills,
       firstBloodClaimed:this.firstBloodClaimed,
+      killAnnouncements:this.killAnnouncements,
       wave: this.wave,
       nextId: this.nextId,
       eventId: this.eventId,
@@ -1576,6 +1607,7 @@ export class DotaMatch {
     this.factionGold=state.factionGold??[0,0];
     this.factionKills=state.factionKills??[0,0];
     this.firstBloodClaimed=state.firstBloodClaimed??false;
+    this.killAnnouncements=state.killAnnouncements??{teamKills:[0,0],pending:[]};
     this.draft=state.draft??{round:state.round,slots:layout.map(()=>[])};
     this.buildings=setupModes.buildings(this,this.baseBuildings);
     this.globalEntryRegistered=state.globalEntryRegistered??true;
@@ -1629,7 +1661,7 @@ export class DotaMatch {
     const orderType = value => orderTypes.indexOf(value);
     includeState(this.playerTeams);
     includeState(this.options);includeState(this.draft);include(this.roomSeed);includeState(this.recentHeroDamage);
-    includeState(this.factionGold);includeState(this.factionKills);includeState(this.firstBloodClaimed);includeState(this.bountyState);
+    includeState(this.factionGold);includeState(this.factionKills);includeState(this.firstBloodClaimed);includeState(this.killAnnouncements);includeState(this.bountyState);
     includeState(this.destructibles.checkpoint());
     includeState(this.globalEntryRegistered);
     if(this.solarClock)includeState(this.solarClock);
@@ -1696,6 +1728,9 @@ export class DotaMatch {
       for(const letter of unit.stunBuff??"")include(letter.charCodeAt(0));
       includeState([unit.kind,unit.key,unit.team,unit.actor,unit.playerColor,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.hidden,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration,unit.diedAt,unit.removeAt,unit.deathSerial]);
       if(inventoryOperationTypes.has(unit.order?.type)||unit.order?.type==="useItem")includeState(unit.order);
+      if(unit.kind==="neutral"||unit.kind==="roshan")includeState([unit.originX,unit.originY]);
+      if(unit.lastPlayerDamageAtMs!==undefined)includeState(unit.lastPlayerDamageAtMs);
+      if(unit.order?.type==="attack")includeState([unit.order.lastKnownX,unit.order.lastKnownY]);
       if(unit.kind==="summoned")includeState([unit.definition,unit.ownerActor,unit.ownerHeroId,unit.owner,unit.ability,unit.controllable,unit.expires,unit.bornAt,unit.diedAt,unit.removeAt]);
       include(unit.route.length - unit.cursor);
       for (let i = unit.cursor; i < unit.route.length; i++) {

@@ -5,12 +5,13 @@ import { Battlefield } from "./battlefield.mjs";
 import { DotaWorld,fitOriginalFrame } from "./world.mjs";
 import { OriginalTargeting } from "./targeting.mjs";
 import { DotaInput } from "./input.mjs";
-import {shopInSelection}from "./unit-picking.mjs";
+import {selectionVolume,shopInSelection}from "./unit-picking.mjs";
 import {bindInventoryGestures}from "./inventory-gestures.mjs";
 import {inventoryActor,inventoryArgument,validInventoryOrder}from "../shared/inventory-orders.mjs";
 import { DotaHUD } from "./hud.mjs";
 import { ruleVersion } from "../shared/match.mjs";
-import { itemTarget } from "../shared/item-effects.mjs";
+import { itemDamageLocked,itemTarget } from "../shared/item-effects.mjs";
+import {visibleTarget}from "./visible-target.mjs";
 import { PlatformStream } from "./platform-stream.mjs";
 import { OperationStream } from "./synchronization.mjs";
 import {MissFeedback}from "./miss-feedback.mjs";
@@ -192,8 +193,11 @@ async function start() {
       );
   };
   const selectRect=(bounds,modifiers={})=>{
-    const left=Math.round(bounds.left*256),top=Math.round(bounds.top*256),right=Math.round(bounds.right*256),bottom=Math.round(bounds.bottom*256),ids=[];
-    for(const object of world.objects){if(!object.instance.visible||!selectableUnit(object.unit))continue;const [x,y]=world.project(object,0).map(value=>value*256);if(x>=left&&x<=right&&y>=top&&y<=bottom)ids.push(object.battleId);}
+    const inside=selectionVolume(world,bounds),ids=[];
+    for(const object of world.objects){
+      if(!selectableUnit(object.unit)||!inside(object))continue;
+      ids.push(object.battleId);
+    }
     if(!ids.length&&!modifiers.shiftKey){
       const shop=shopInSelection(world,bounds);
       if(shop){select(shop);return;}
@@ -354,6 +358,7 @@ async function start() {
       const active=match.data.itemCatalog[entry.id].active;
       if(!active||active.automatic||active.unavailable)return;
       if(hero.mana<(active.manaCostHundredths??0)){notify("魔法不足");return;}
+      if(itemDamageLocked(match,hero,active)){notify("受伤后暂时无法使用跳刀");return;}
       if((hero.itemCooldowns[match.data.itemCatalog[entry.id].cooldownGroup]??0)>(match.frame-match.started)*50){notify("物品冷却中");return;}
       if(active.target==="self"){send("use",{arg:slot});return;}
       intent={type:"item",arg:slot,itemId:entry.id};
@@ -471,6 +476,7 @@ async function start() {
     },
     hasCommandUnit:()=>Boolean(commanded()),
     targetRequested: () => Boolean(intent),
+    townPortalTargeting:()=>intent?.type==="item"&&match.data.itemCatalog[intent.itemId]?.active?.family==="townPortal",
     cancelTarget: controls.back,
     endQueue:()=>{if(intent?.queued)controls.back();},
     move: (point, time, obj, right,modifiers={}) => {
@@ -478,6 +484,7 @@ async function start() {
       if (!hero || hero.hp <= 0) return;
       if(right && intent){controls.back();return;}
       if(carrying()){placeOnMap(obj,point,modifiers);return;}
+      if(intent)obj=visibleTarget(match,hero,obj);
       if(right&&obj?.unit&&hero.kind==="hero"){
         const order=heroKit(hero.key)?.smartTargetOrder?.(match,hero,obj.unit);
         if(order){send(order.type,{arg:order.arg,target:order.target},modifiers);return;}

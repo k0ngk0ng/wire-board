@@ -29,5 +29,6 @@ export function updateChannels(match){
   if(unit.hp<=0)match.clearOrder(unit,"death");
   else if(unit.stunUntil>match.frame||match.isSleeping(unit))match.clearOrder(unit,"stun");
   else if(unit.skillState.channel?.until<=match.frame)endChannel(match,unit,"completed");
+  else if(active.backswingUntil<=match.frame)endSpellCast(match,unit,"completed");
  }
 }

@@ -1,5 +1,5 @@
 import {fixed}from "./navigation.mjs";
-import {directSightTo}from "./detection.mjs";
+import {directSightTo,sharesVision}from "./detection.mjs";
 
 const octants=[[1,0,0,1],[0,1,1,0],[0,-1,1,0],[-1,0,0,1],[-1,0,0,-1],[0,-1,-1,0],[0,1,-1,0],[1,0,0,-1]];
 const compare=(a,b,c,d)=>a*d-c*b;
@@ -165,9 +165,11 @@ export class DotaVision {
    }else this.visible[team].fill(0);
   }
   for(const source of match.units.values()){
-   if(source.team<0||source.team>1||source.hp<=0||source.hidden)continue;
-   if(!structures||source.kind!=="structure")this.reveal(this.visible[source.team],source,match.sight(source),match.blueprint(source).movementType==="fly",this.explored[source.team]);
+   if(source.hp<=0||source.hidden)continue;
+   if(source.team>=0&&source.team<=1&&(!structures||source.kind!=="structure"))this.reveal(this.visible[source.team],source,match.sight(source),match.blueprint(source).movementType==="fly",this.explored[source.team]);
+   if(!source.skillState?.directSightReveals?.length)continue;
    for(const team of [0,1])if(directSightTo(match,team,source)){
+    if(sharesVision(match,team,source))this.reveal(this.visible[team],source,match.sight(source),match.blueprint(source).movementType==="fly",this.explored[team]);
     const index=this.index(source.x,source.y);if(index>=0){this.visible[team][index]=1;this.explored[team][index]=1;}
    }
   }

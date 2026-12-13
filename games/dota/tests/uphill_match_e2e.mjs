@@ -7,7 +7,7 @@ import {encodeOperation,decodeOperation}from "../shared/movement.mjs";
 const base=new URL("../../../.local/dota/",import.meta.url);
 const data=JSON.parse(await readFile(new URL("assets/combat.json",base))),manifest=JSON.parse(await readFile(new URL("assets/manifest.json",base)));
 const grid=new Uint8Array(await readFile(new URL("assets/"+manifest.assets["dota-pathing.bin"].file,base)));
-const output=new URL("validation/uphill/",base);await mkdir(output,{recursive:true});
+const output=new URL(process.argv.includes("--headshot")?"validation/sniper-63/headshot/uphill/":"validation/uphill/",base);await mkdir(output,{recursive:true});
 const report={passed:false,cases:[],samples:0,misses:0};
 await writeFile(new URL("rules.json",output),JSON.stringify(report));
 
@@ -24,7 +24,7 @@ function fixture(){
  }
  assert(points,"Original map must provide a walkable low/high attack fixture");
  const source=match.hero(0),target=match.hero(1);
- Object.assign(source,points.low,{idleAggro:false,order:{type:"hold"},skills:[0,1,0,0]});
+ Object.assign(source,points.low,{idleAggro:false,order:{type:"hold"},skills:[0,0,0,0]});
  Object.assign(target,points.high,{idleAggro:false,order:{type:"hold"},hp:1000000,maxHp:1000000});
  const ward=baseUnit(match.nextId++,"summoned",0,"o004",[target.x/256,target.y/256],100);
  match.units.set(ward.id,ward);match.vision.update(match,true);
@@ -32,26 +32,46 @@ function fixture(){
  return {match,source,target,points};
 }
 
-function seedFor(roll){
+function seedFor(roll,headshot=false){
  for(let seed=0;seed<1000000;seed++){
   const first=(Math.imul(seed,1664525)+1013904223)>>>0,second=(Math.imul(first,1664525)+1013904223)>>>0;
-  if(1+second%10000===roll)return seed;
+  const value=headshot?(Math.imul(second,1664525)+1013904223)>>>0:second;
+  if((!headshot||(first&8388607)<3355444)&&1+value%10000===roll)return seed;
  }
  throw Error("Boundary seed not found");
 }
 
+function windup(f,seed){
+ const {match,source,target}=f;
+ assert(match.apply({type:"learn",arg:1,actor:0,sequence:2,frame:match.frame+1}));match.advance();
+ assert.equal(source.skills[1],1);
+ match.seed=seed;
+ const bytes=encodeOperation({type:"attack",actor:0,sequence:3,frame:match.frame+1,target:target.id});
+ assert(match.apply(decodeOperation(bytes)));
+ for(let i=0;i<30&&!match.effects.some(e=>e.kind==="attack");i++)match.advance();
+ assert.equal(source.skillState.headshot.watches.length,1);
+ return match.effects.find(e=>e.kind==="attack");
+}
+
 try{
  const first=fixture(),missSeed=seedFor(2500),hitSeed=seedFor(2501);
- first.match.seed=missSeed;
- const bytes=encodeOperation({type:"attack",actor:0,sequence:2,frame:first.match.frame+1,target:first.target.id});
- assert(first.match.apply(decodeOperation(bytes)));
- while(!first.match.effects.some(e=>e.kind==="attack"))first.match.advance();
- const shot=first.match.effects.find(e=>e.kind==="attack"),hp=first.target.hp;
+ const headshotMissSeed=seedFor(2500,true),headshotHitSeed=seedFor(2501,true);
+ const shot=windup(first,headshotMissSeed),hp=first.target.hp;
  assert.equal(shot.miss,true);assert.equal(first.target.hp,hp);
  const restored=new DotaMatch(grid,data,"duel");restored.restore(first.match.checkpoint());
  while(first.match.frame<shot.at){first.match.advance();restored.advance();assert.equal(first.match.checksum(),restored.checksum());}
  assert.equal(first.target.hp,hp);assert.equal(first.target.slowUntil,0);
  assert(first.match.events.some(e=>e.kind==="miss"&&e.source===first.source.id&&e.target===first.target.id));
+ assert(!first.target.skillState.slows?.some(entry=>entry.buff==="B0HD"));
+ assert.equal(first.source.skillState.headshot.watches.length,1);
+ const until=first.source.skillState.headshot.watches[0].until;
+ first.source.nextAttack=until+1;first.match.advance(until-first.match.frame);
+ assert.equal(first.source.skillState.headshot.watches.length,0);
+ const legal=fixture(),hit=windup(legal,headshotHitSeed);assert.equal(hit.miss,false);
+ legal.match.advance(hit.at-legal.match.frame);
+ assert(legal.target.skillState.slows.some(entry=>entry.buff==="B0HD"));
+ assert.equal(legal.source.skillState.headshot.watches.length,0);
+ report.cases.push("headshot-watch-is-independent-of-uphill-miss","headshot-on-valid-projectile");
  report.cases.push("actual-command-windup-projectile-miss-without-damage-or-headshot","midflight-checkpoint-replay");
  const second=fixture();second.match.seed=hitSeed;second.match.launchAttack(second.source,second.target);
  assert.equal(second.match.effects[0].miss,false);
@@ -90,7 +110,7 @@ try{
  }
  assert(report.misses>=450&&report.misses<=550);
  report.cases.push("deterministic-two-thousand-shot-probability-sample");
- report.boundaries={missSeed,hitSeed};report.points=first.points;report.passed=true;
+ report.boundaries={missSeed,hitSeed,headshotMissSeed,headshotHitSeed};report.points=first.points;report.passed=true;
 }finally{
  await writeFile(new URL("rules.json",output),JSON.stringify(report,null,2)+"\n");
 }

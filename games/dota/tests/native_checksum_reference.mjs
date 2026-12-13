@@ -19,7 +19,7 @@ export class NativeChecksumReference {
       );
     includeState(this.playerTeams);
     includeState(this.options);includeState(this.draft);include(this.roomSeed);includeState(this.recentHeroDamage);
-    includeState(this.factionGold);includeState(this.factionKills);includeState(this.firstBloodClaimed);includeState(this.bountyState);
+    includeState(this.factionGold);includeState(this.factionKills);includeState(this.firstBloodClaimed);includeState(this.killAnnouncements);includeState(this.bountyState);
     includeState(this.destructibles.checkpoint());
     includeState(this.globalEntryRegistered);
     if(this.solarClock)includeState(this.solarClock);
@@ -86,6 +86,9 @@ export class NativeChecksumReference {
       for(const letter of unit.stunBuff??"")include(letter.charCodeAt(0));
       includeState([unit.kind,unit.key,unit.team,unit.actor,unit.playerColor,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.hidden,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration,unit.diedAt,unit.removeAt,unit.deathSerial]);
       if(["unitSwapItem","unitGiveItem","unitDropItem","unitSellItem","useItem"].includes(unit.order?.type))includeState(unit.order);
+      if(unit.kind==="neutral"||unit.kind==="roshan")includeState([unit.originX,unit.originY]);
+      if(unit.lastPlayerDamageAtMs!==undefined)includeState(unit.lastPlayerDamageAtMs);
+      if(unit.order?.type==="attack")includeState([unit.order.lastKnownX,unit.order.lastKnownY]);
       if(unit.kind==="summoned")includeState([unit.definition,unit.ownerActor,unit.ownerHeroId,unit.owner,unit.ability,unit.controllable,unit.expires,unit.bornAt,unit.diedAt,unit.removeAt]);
       include(unit.route.length - unit.cursor);
       for (let i = unit.cursor; i < unit.route.length; i++) {

@@ -52,7 +52,7 @@ python3 -B games/dota/tests/jass_world_e2e.py
 
 ## 交付边界
 
-当前试玩可选 Sven、Sniper、Skeleton King 和 Lich；Luna 已进入第五英雄候选。新增英雄的手动技能、原模型画面和完整对局进度见 [全英雄复刻进度](hero-progress.md)。原目录已覆盖 112 名英雄和 448 个专属技能条目，原 JASS 与 BJ 共 5,599 个函数已通过类型编译和 Node／Goja 隔离 VM 验证。558 个所需 native 接口中，隔离 VM 当前注册 69 个，缺少 489 个；这不表示 Warcraft 内置技能已实现，`runtimeReady` 仍为 `false`。
+第 7 版试玩可选 Sven、Sniper、Skeleton King 和 Lich，Luna 当时是第五名候选英雄。新增英雄的手动技能、原模型画面和完整对局进度见 [全英雄复刻进度](hero-progress.md)。原目录已覆盖 112 名英雄和 448 个专属技能条目，原 JASS 与 BJ 共 5,599 个函数已通过类型编译和 Node／Goja 隔离 VM 验证。558 个所需 native 接口中，隔离 VM 当前注册 69 个，缺少 489 个；这不表示 Warcraft 内置技能已实现，`runtimeReady` 仍为 `false`。
 
 独立 world 桥接另执行了原 `T03 → SU3 → SQ3 → SP3` 及真实辅助函数，以 35 ms 周期追踪弹道并施加原两秒眩晕，覆盖 280 范围的相邻 1/256 坐标、四级伤害、阻挡及飞行中快照重演。该桥接注册 111／558 个接口，缺少 447 个；只经过 Node 验证，尚未经过 Goja 验证或接入房间。它不表示全部已注册接口的所有机制已经实现。
 

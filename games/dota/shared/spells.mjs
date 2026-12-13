@@ -16,7 +16,7 @@ export function castSpell(match,source,order){
  match.emit("cast",{source:source.id,...aimTarget,skill:slot,x:order.x,y:order.y,...(native?{ability:ability.id,...identity}:{})});
  broadcastHeroKits(match,"onSpellEffect",source,{ability:ability.id,slot,...aimTarget,kind:"hero",...identity});
  heroKit(source.key)?.onCast?.(match,source,order,rank);
- if(!source.skillState?.channel)match.endSpellCast(source,"completed");
+ if(!source.skillState?.channel&&!(source.skillState?.spellCast?.backswingUntil>match.frame))match.endSpellCast(source,"completed");
 }
 
 export function spellImpact(match,source,target,hit){
@@ -27,7 +27,7 @@ export function updateSpells(match){
  for(const effect of match.effects){
   if(!effect.homing||effect.begin===match.frame)continue;
   const target=match.units.get(effect.target);
-  if(!target){effect.at=match.frame;continue;}
+  if(!target||effect.disjointable&&target.hp<=0){effect.at=match.frame;continue;}
   effect.travelMs+=50;effect.at=match.frame+1;
   const period=effect.stepMs??35,step=Math.max(1,Math.round((effect.speed??1000)*period*fixed/1000));
   while(effect.travelMs>=period){
@@ -36,6 +36,7 @@ export function updateSpells(match){
    const dx=target.x-effect.x,dy=target.y-effect.y,d=Math.round(Math.hypot(dx,dy));
    if(d<=step*(effect.impactSteps??2)){effect.x=target.x;effect.y=target.y;effect.at=match.frame;break;}
    effect.x+=Math.round(dx*step/d);effect.y+=Math.round(dy*step/d);
+   if(period===50&&effect.impactSteps===1)effect.at=match.frame+Math.ceil((d-step)/step);
   }
  }
 }

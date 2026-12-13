@@ -6,7 +6,6 @@ import {TopPanel}from "./top-panel.mjs";
 import {CommandTip}from "./command-tip.mjs";
 import { heroes } from "../shared/combat-rules.mjs";
 import {canTradeAtShop}from "../shared/items.mjs";
-import {spentTownPortal}from "../shared/town-portal.mjs";
 import {heroKit}from "../shared/hero-kits/registry.mjs";
 import {spellCommands,spellTarget,abilityRank,abilityAvailable,autocastState}from "../shared/ability-commands.mjs";
 import {abilityButtonVisible,bindAbilityButtons}from "./ability-buttons.mjs";
@@ -275,7 +274,6 @@ export class DotaHUD {
     const commands=own&&info?spellCommands(match,hero):[],presentations=commands.map(({command})=>heroKit(hero.key)?.abilityPresentation?.(match,hero,command)??null),availability=commands.map(({command})=>abilityAvailable(match,hero,command)),autocasts=commands.map(({command})=>autocastState(match,hero,command));
     const derivedStats=unit?match.stats(unit):null;
     const showInventory=Boolean(inventoryOwner?.inventory&&(object?.shop||own||owned||inspectInventory));
-    const spent=showInventory&&!readOnly&&controls.intent()?.type!=="inventory"?spentTownPortal(match,inventoryOwner):null;
     const changed=this.panel?.update(match,actor,object,unit,derivedStats,showInventory);
     this.heroPoints?.sync(hero);
     const signature = JSON.stringify([
@@ -301,7 +299,6 @@ export class DotaHUD {
       hero?.attributeRank,
       hero?.bag,
       inventoryOwner?.inventory,
-      spent?.slot,
       Object.values(inventoryOwner?.itemCooldowns??{}).map(until=>until>(match.frame-match.started)*50),
       hero?.charges,
       cooldowns,
@@ -466,23 +463,22 @@ export class DotaHUD {
     }
     if(showInventory){
       let position=0;
-      for(const [slot,held]of inventoryOwner.inventory.entries()){
-        const pending=spent?.slot===slot,entry=pending?spent:held;
+      for(const [slot,entry]of inventoryOwner.inventory.entries()){
         const previous=this.slots[slot];
         if(!entry&&(!carrying||readOnly)){
           previous?.button.remove();
           this.slots[slot]=null;
           continue;
         }
-        const same=previous&&previous.id===entry?.id&&previous.originalId===entry?.originalId&&previous.pending===pending;
+        const same=previous&&previous.id===entry?.id&&previous.originalId===entry?.originalId;
         const button=same?previous.button:document.createElement("button");
         if(!same){
           previous?.button.remove();
           button.type="button";
           button.dataset.item=String(slot);
           button.style.gridArea=Math.floor(slot/2)+1+" / "+(slot%2+1);
-          button.disabled=readOnly||pending;
-          this.slots[slot]={id:entry?.id,originalId:entry?.originalId,button,pending};
+          button.disabled=readOnly;
+          this.slots[slot]={id:entry?.id,originalId:entry?.originalId,button};
           const next=this.bag.children[position];
           if(next)this.bag.insertBefore(button,next);
           else this.bag.append(button);
@@ -494,7 +490,7 @@ export class DotaHUD {
           continue;
         }
         const item=match.data.itemCatalog[entry.id];
-        const title=pending?item.name+" · 已消耗，冷却中":readOnly?item.name:object?.shop?"出售 "+item.name:item.name+keySuffix(bindings,"item"+(slot+1));
+        const title=readOnly?item.name:object?.shop?"出售 "+item.name:item.name+keySuffix(bindings,"item"+(slot+1));
         if(button.dataset.tooltipTitle!==title){
           button.dataset.tooltipTitle=title;
           button.setAttribute("aria-label",title);
@@ -519,7 +515,7 @@ export class DotaHUD {
           record.count.remove();
           record.count=null;
         }
-        if(!readOnly&&!pending)button.onclick=()=>{
+        if(!readOnly)button.onclick=()=>{
           if(controls.intent()?.type==="inventory")controls.placeInSlot(slot);
           else if(object?.shop)controls.send("sell",{arg:slot});
           else if(item.usable||ownedAbilities.some(value=>value.itemSlot===slot))controls.use(slot);

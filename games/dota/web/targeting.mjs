@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {ownedOperation}from "./owned-targeting.mjs";
+import {visibleTarget}from "./visible-target.mjs";
 import {itemTarget}from "../shared/item-effects.mjs";
 
 class TargetDisc {
@@ -74,7 +75,7 @@ export class OriginalTargeting {
     const {intent,hero,match,units}=this.state();
     const client=this.world.clientPoint(pointer.x,pointer.y),bounds=this.root.getBoundingClientRect();
     const field=this.world.containsFramePoint(pointer)&&pointer.y<this.world.canvas.clientHeight*848/1200&&document.elementFromPoint(client.x,client.y)===this.world.canvas;
-    const hit=intent&&field?this.world.pick(pointer.x,pointer.y):null;
+    const hit=intent&&field?visibleTarget(match,hero,this.world.pick(pointer.x,pointer.y)):null;
     let mode="normal";
     this.area.visible=this.range.visible=false;
     if(intent && hero){
@@ -90,7 +91,8 @@ export class OriginalTargeting {
         if(level?.castRange)this.range.show(hero.x/256,hero.y/256,level.castRange);
       }else if(intent.type==="item"){
         const active=match.data.itemCatalog[intent.itemId].active;
-        const point=this.world.groundAt(pointer.x,pointer.y);
+        const centered=active.type==="bottleStore"&&(hit?.groundItem||hit?.unit?.role==="fountain");
+        const point=centered?hit:this.world.groundAt(pointer.x,pointer.y);
         const unitTarget=active.target!=="point"&&(hit?.unit||active.allowGroundItem&&hit?.groundItem);
         const valid=itemTarget(match,hero,active,{type:unitTarget?"useTarget":"usePoint",arg:intent.arg,target:unitTarget?hit.groundItem?.id??hit.battleId:0,x:Math.round(point?.x??0),y:Math.round(point?.y??0)}).valid;
         mode=valid?"target":"invalid";

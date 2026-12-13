@@ -148,6 +148,7 @@ for(const team of [0,1])for(const count of [0,1,2,3])test("army team="+team+" he
   assert.equal(game.factionGold[team],count===1?0:209);
   assert.equal(game.factionKills[team],1);
   assert.equal(game.firstBloodClaimed,count>0);
+  assert.equal(game.events.filter(e=>e.kind==="skillSound"&&e.key==="firstBlood").length,Number(count>0));
   for(const [i,actor]of seats.entries()){
    const hero=game.hero(actor);
    const gold=!count?69:i<count?Math.floor(209/count)+Math.floor(150/count):0;
@@ -218,6 +219,7 @@ for(const repeat of [false,true])test("army first blood reads remaining history,
   earned(game,4,104);
   assert.equal(game.factionGold[0],209);
   assert.equal(game.firstBloodClaimed,repeat);
+  assert.equal(game.events.filter(e=>e.kind==="skillSound"&&e.key==="firstBlood").length,Number(repeat));
   const events=game.events.filter(event=>event.kind==="bountyGold");
   assert.deepEqual(events.map(e=>e.reason),repeat?["armyShare","armyShare","firstBlood"]:["armyShare","armyShare"]);
   assert(events.filter(e=>e.recipient===dead.id).every(e=>e.effect&&!e.effect.model));
@@ -297,6 +299,7 @@ for(const kind of ["aegis","skeletonKing"])test("intercepted death "+kind,()=>{
  hit(match,2,1,100);hit(match,0,1,undefined,[0]);
  assert.equal(hero.deaths,0);
  assert.equal(match.firstBloodClaimed,false);
+ assert(!match.events.some(e=>e.kind==="skillSound"&&e.key==="firstBlood"));
  assert.deepEqual(match.factionKills,[0,0]);
  assert.equal(match.hero(0).kills,0);
  assert.equal(match.hero(2).assists,0);
@@ -314,6 +317,7 @@ test("unpicked recipients can reconnect and then buy a hero",()=>{
  hit(match,army(match,0,true),1);
  assert.equal(openingGold(match,2)-before,69);
  assert.equal(match.firstBloodClaimed,false);
+ assert(!match.events.some(e=>e.kind==="skillSound"&&e.key==="firstBlood"));
  const copy=restore(match);
  for(const game of [match,copy]){
   send(game,2,"pick",heroes.indexOf(roster[2]));game.advance();
@@ -323,6 +327,7 @@ test("unpicked recipients can reconnect and then buy a hero",()=>{
  assert.equal(match.checksum(),copy.checksum());
  match.reset();
  assert.equal(match.firstBloodClaimed,false);
+ assert(!match.events.some(e=>e.kind==="skillSound"&&e.key==="firstBlood"));
  assert.deepEqual(match.factionGold,[0,0]);
  assert.deepEqual(match.factionKills,[0,0]);
  assert.deepEqual(match.recentHeroDamage,[]);

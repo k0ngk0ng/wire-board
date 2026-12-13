@@ -3,7 +3,6 @@ import {NativeModels}from "./model.mjs";
 import {resourcePath}from "./assets.mjs";
 import {spellCommands}from "../shared/ability-commands.mjs";
 import {abilityCooldownWindow,itemCooldownWindow}from "../shared/cooldowns.mjs";
-import {spentTownPortal}from "../shared/town-portal.mjs";
 
 function pixels(record){
  let count=0,hash=2166136261;if(!record?.rect)return {pixels:0,pixelChecksum:hash.toString(16).padStart(8,"0")};const body=record.context.getImageData(0,0,record.surface.width,record.surface.height).data;for(let index=0;index<body.length;index+=4){if(body[index+3]>0)count++;for(let channel=0;channel<4;channel++)hash=Math.imul(hash^body[index+channel],16777619)>>>0;}return {pixels:count,pixelChecksum:hash.toString(16).padStart(8,"0")};
@@ -42,9 +41,7 @@ export class CooldownOverlay {
    this.windows.set(key,{kind:"owned",slot,abilityId:descriptor.abilityId,beginFrame,untilFrame:deadline,beginMs:beginFrame===null?null:beginFrame*50,untilMs:deadline*50,nowMs:match.frame*50,durationMs:beginFrame===null?0:(deadline-beginFrame)*50,remainingFrames:Math.max(0,deadline-match.frame),known:beginFrame!==null,identity:identity+":"+key+":"+descriptor.abilityId+":"+beginFrame+":"+deadline});
   }
   else for(const descriptor of spellCommands(match,hero)){const window=abilityCooldownWindow(hero,descriptor.cooldownSlot),deadline=hero.cooldowns[descriptor.cooldownSlot]??0,key="ability:"+descriptor.command;this.windows.set(key,{kind:"ability",slot:descriptor.command,cooldownSlot:descriptor.cooldownSlot,beginFrame:window?.beginFrame??null,untilFrame:deadline,beginMs:window?window.beginFrame*50:null,untilMs:deadline*50,nowMs:match.frame*50,durationMs:window?(window.untilFrame-window.beginFrame)*50:0,remainingFrames:Math.max(0,deadline-match.frame),known:Boolean(window),identity:identity+":"+key+":"+(window?.beginFrame??"unknown")+":"+deadline});}
-  const spent=spentTownPortal(match,hero);
-  for(const [slot,held]of (hero.inventory??[]).entries()){
-   const entry=held??(spent?.slot===slot?spent:null);
+  for(const [slot,entry]of (hero.inventory??[]).entries()){
    if(!entry)continue;
    const item=match.data.itemCatalog[entry.id],group=item.cooldownGroup,window=itemCooldownWindow(hero,group),deadline=hero.itemCooldowns?.[group]??0,key="item:"+slot;
    this.windows.set(key,{kind:"item",slot,group,item:entry.id,beginMs:window?.beginMs??null,untilMs:deadline,nowMs:(match.frame-match.started)*50,durationMs:window?window.untilMs-window.beginMs:0,known:Boolean(window),identity:identity+":"+key+":"+group+":"+(window?.beginMs??"unknown")+":"+deadline});

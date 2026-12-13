@@ -8,10 +8,33 @@ import {distance,fixed}from "./navigation.mjs";
 import {ticks,worldPoint,baseUnit}from "./combat-rules.mjs";
 import {applyStun,isPaused,isHexed}from "./status.mjs";
 import {broadcastHeroKits}from "./hero-kits/registry.mjs";
-import {isLocustUnit}from "./spell-protection.mjs";
+import {hasUnitAbility,isLocustUnit}from "./spell-protection.mjs";
+import {transportPoint}from "./unit-position.mjs";
 import {powerupDefinition}from "./powerups.mjs";
 import {runeItems}from "./rune-items.mjs";
 import {bearAllowsItem,bearPickupAllowed,isSpiritBear}from "./bear-inventory.mjs";
+
+export function recordPlayerDamage(match,source,hero,amount,options){
+ if(options.skipDamageClock)return;
+ const clock=match.data.abilities[match.data.heroes.broodmother.abilities[1]];
+ if(amount<=clock.minimumDamage*100||hasUnitAbility(match,hero,clock.damageException))return;
+ const owner=source.ownerActor??source.actor;
+ if(Number.isSafeInteger(owner)&&match.hero(owner)||match.blueprint(source).id===clock.neutralException)
+  hero.lastPlayerDamageAtMs=(match.frame-match.started)*50;
+}
+
+export function itemDamageLocked(match,hero,active){
+ return Boolean(active.playerDamageLockMs&&hero.lastPlayerDamageAtMs!==undefined&&(match.frame-match.started)*50<hero.lastPlayerDamageAtMs+active.playerDamageLockMs);
+}
+
+function blinkPoint(match,hero,active,point){
+ const limit=active.maximumDistance*fixed;
+ const dx=point.x*fixed-hero.x,dy=point.y*fixed-hero.y;
+ const length=Math.ceil(Math.hypot(dx,dy));
+ const x=length>limit?hero.x+Math.trunc(dx*limit/length):point.x*fixed;
+ const y=length>limit?hero.y+Math.trunc(dy*limit/length):point.y*fixed;
+ return transportPoint(match,hero,x,y,{maxDistanceFixed:limit});
+}
 
 export function itemTarget(match,hero,active,order){
  const groundItem=active.allowGroundItem&&order.type==="useTarget"&&match.drops.find(value=>value.id===order.target);
@@ -25,7 +48,7 @@ export function itemTarget(match,hero,active,order){
  if(active.target==="anyUnit")valid=Boolean(alive&&!target.hidden&&(target.team===hero.team||match.visibleTo(hero.team,target)));
  if(active.target==="unit")valid=Boolean(enemy);
  if(active.target==="ally")valid=Boolean(ally||order.type==="use"&&active.type==="regenerate");
- if(active.target==="point")valid=Boolean(point);
+ if(active.target==="point")valid=Boolean(point)&&!itemDamageLocked(match,hero,active);
  if(active.target==="pointOrAlly")valid=Boolean(point||(ally&&target!==hero&&target.inventory?.some(e=>!e)));
  if(active.target==="treeOrAlly")valid=Boolean(point&&active.family||ally&&target!==hero&&target.inventory?.some(e=>!e));
  if(active.target==="alliedBuildingOrPoint"){
@@ -82,6 +105,8 @@ export function inventoryOrder(match,hero,order,immediate=false){
  if(!targeting.valid)return false;
  if(hero.mana<(active.manaCostHundredths??0)||(hero.itemCooldowns[item.cooldownGroup]??0)>now)return false;
  const {target,point,aim,range}=targeting;
+ const landing=active.type==="blink"?blinkPoint(match,hero,active,point):null;
+ if(active.type==="blink"&&!landing)return false;
  if(aim&&range>0&&active.type!=="blink"&&distance(hero,aim)>range){
   if(immediate)return false;
   match.clearOrder(hero);hero.order={type:"useItem",itemId:entry.id,input:{...order}};
@@ -97,7 +122,7 @@ export function inventoryOrder(match,hero,order,immediate=false){
   hero.mana-=event.effect?.manaCostHundredths??0;
   if(event.type==="item-use")broadcastHeroKits(match,"onSpellEffect",hero,{ability,slot,itemId:event.itemId,target:target.id,kind:"item"});
   if(active.family)itemFamily(active).use(match,hero,target,event);
-  else applyItemEffect(match,hero,target,event.effect,event.point,event.itemId);
+  else applyItemEffect(match,hero,target,event.effect,landing??event.point,event.itemId);
   const {effect,...record}=event;
   match.emit("item",{source:hero.id,target:target.id,paths:active.managesVisuals?[]:active.effects??[],...record,effect:active.family?{type:effect.type,abilityId:ability}:effect});
  }
@@ -147,14 +172,7 @@ function applyItemEffect(match,hero,target,e,point,itemId){
  case "hex":
   match.clearOrder(target);target.stunUntil=Math.max(target.stunUntil,match.frame+ticks(e.durationMs));
   target.hexUntil=target.stunUntil;break;
- case "blink":{
-  if(!point)break;let {x,y}=point;
-  const dx=x-Math.round(hero.x/fixed),dy=y-Math.round(hero.y/fixed),gap=Math.round(Math.hypot(dx,dy));
-  const maximum=e.maximumDistance??e.castRange;
-  if(gap>maximum){x=Math.round(hero.x/fixed+dx*maximum/gap);y=Math.round(hero.y/fixed+dy*maximum/gap);}
-  if(match.nav.walkable(x,y)){hero.x=x*fixed;hero.y=y*fixed;}
-  break;
- }
+ case "blink":match.forcePosition(hero,point.x,point.y);break;
  case "smoke":
   for(const ally of match.players)if(ally&&ally.hp>0&&ally.team===hero.team&&distance(hero,ally)<=e.radius)ally.smokeUntil=match.frame+ticks(e.durationMs);break;
  case "ward":case "courier":{

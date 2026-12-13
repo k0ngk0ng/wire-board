@@ -44,7 +44,7 @@ function shapes(model){
  return result;
 }
 
-function bodyDepth(ray,instance,parts,placement){
+export function bodyDepth(ray,instance,parts=shapes(instance.source.model),placement){
  let depth=Infinity;
  for(const part of parts){
   const node=instance.bones[part.id]??instance;
@@ -68,6 +68,39 @@ export function placedBodyDepth(ray,placement){
  if(!pose)return null;
  const parts=shapes(pose.source.model);
  return parts.length?bodyDepth(ray,pose,parts,placement):null;
+}
+
+export function selectionVolume(world,bounds){
+ const left=pickDepth(bounds.left),top=pickDepth(bounds.top),right=pickDepth(bounds.right),bottom=pickDepth(bounds.bottom);
+ const width=world.frameWidth*depthScale,height=world.frameHeight*depthScale;
+ const dx=Math.max(1,right-left),dy=Math.max(1,bottom-top);
+ const view=new THREE.Matrix4().makeScale(width/dx,height/dy,1);
+ view.setPosition((width-left-right)/dx,(top+bottom-height)/dy,0);
+ view.multiply(world.camera.projectionMatrix).multiply(world.camera.matrixWorldInverse);
+ const local=new THREE.Matrix4(),volume=new THREE.Frustum(),body=new THREE.Sphere();
+ return item=>{
+  const instance=item.instance;
+  if(!instance.visible||item.unit.hidden||item.unit.hp<=0)return false;
+  const [x,y]=world.project(item,0);
+  if(pickDepth(x)>=left&&pickDepth(x)<=right&&pickDepth(y)>=top&&pickDepth(y)<=bottom)return true;
+  instance.updateWorldMatrix(true,true);
+  const parts=shapes(instance.source.model);
+  for(const part of parts){
+   const bone=instance.bones[part.id]??instance;
+   volume.setFromProjectionMatrix(local.multiplyMatrices(view,bone.matrixWorld));
+   if(part.box?volume.intersectsBox(part.box):volume.intersectsSphere(body.set(part.origin,part.radius)))return true;
+  }
+  if(parts.length)return false;
+  for(const binding of instance.bindings){
+   const mesh=binding.mesh;
+   if(!mesh.visible||mesh.material.opacity<=0||instance.source.model.geosets[binding.geosetIndex].selectionFlags&4)continue;
+   volume.setFromProjectionMatrix(local.multiplyMatrices(view,mesh.matrixWorld));
+   if(mesh.isSkinnedMesh)mesh.computeBoundingBox();
+   else if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+   if(volume.intersectsBox(mesh.isSkinnedMesh?mesh.boundingBox:mesh.geometry.boundingBox))return true;
+  }
+  return false;
+ };
 }
 
 export function shopInSelection(world,bounds){

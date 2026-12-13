@@ -80,9 +80,14 @@ try:
     assert 'set I2=1093678663' in functions['main']
     report['cases'].append('per-defender-two-second-target-lock-old-group-release-and-original-a06g-lane-return-not-three-second-cooldown')
     weapons = slk(store.read(r'Units\UnitWeapons.slk'))
-    ids = ['esen', 'ugho', 'edry', 'unec', *excluded_units]
+    assert 'PLAYER_STATE_OBSERVER' in functions['Z91'] and 'set C2=true' in functions['Z91']
+    assert 'if C2 then' in functions['DO2'] and 'TriggerRegisterUnitInRange(t,u,600' in functions['DO2']
+    assert text.count('set C2=true') == 1
+    towers = {row['type'] for row in json.loads((root / '.local/dota/assets/combat.json').read_bytes())['structures'] if row['role'] == 'tower'}
+    assert len(towers) == 8 and {int(weapons[key]['acquire']) for key in towers} == {700}
+    ids = ['esen', 'ugho', 'edry', 'unec', 'e00V', 'u001', 'e00W', 'u002', *excluded_units]
     acquire = {ident: int(Decimal(weapons[ident]['acquire'])) for ident in ids}
-    assert acquire == {'esen': 500, 'ugho': 500, 'edry': 800, 'unec': 600, 'ebal': 800, 'e026': 800, 'umtw': 800, 'u00R': 800}
+    assert acquire == {'esen': 500, 'ugho': 500, 'edry': 800, 'unec': 600, 'e00V': 500, 'u001': 500, 'e00W': 800, 'u002': 600, 'ebal': 800, 'e026': 800, 'umtw': 800, 'u00R': 800}
     native_misc = string_sections(store.read(r'Units\MiscGame.txt'))['Misc']
     map_misc = string_sections(store.read('war3mapMisc.txt'))['Misc']
     assert native_misc['CallForHelp'] == '600' and native_misc['CreepCallForHelp'] == '600'
