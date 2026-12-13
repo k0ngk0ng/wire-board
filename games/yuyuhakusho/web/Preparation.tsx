@@ -2,9 +2,12 @@ import type { PreparationProps } from "../../../web/src/game-api/module";
 import type { GameOptions } from "./types";
 import { CharacterPicker } from "./CharacterPicker";
 import { ArenaPicker } from "./ArenaPicker";
+import { EditionFields } from "./EditionFields";
 import { teamGroups } from "./labels";
 import "./network.css";
 export function Preparation({
+  assets,
+  renderSeat,
   room,
   options,
   host,
@@ -13,17 +16,24 @@ export function Preparation({
 }: PreparationProps<GameOptions>) {
   const participating = room.you >= 0 && !room.spectating;
   const groups = teamGroups(options);
+  const artwork =
+    options.edition === "remastered"
+      ? assets.replace(/\/$/, "") + "/yuyuhakusho/remaster/"
+      : undefined;
   const renderPlayer = (seat: number) => {
     const player = room.seats[seat];
     const editable =
       participating && (seat === room.you || (host && !!player?.bot));
-    return (
+    const choice = (
       <div className="yuyu-role" key={seat}>
-        <span>
-          {player?.name ?? "等待玩家"}
-          {seat === room.you ? "（你）" : ""}
-        </span>
+        {!renderSeat && (
+          <span>
+            {player?.name ?? "等待玩家"}
+            {seat === room.you ? "（你）" : ""}
+          </span>
+        )}
         <CharacterPicker
+          sheet={artwork && artwork + "portraits.webp"}
           seat={seat}
           label={`${player?.name ?? "空席"}的角色`}
           value={options.characters[seat]}
@@ -34,11 +44,19 @@ export function Preparation({
         />
       </div>
     );
+    return renderSeat ? renderSeat(seat, choice) : choice;
   };
   return (
     <section className="yuyu-preparation" aria-label="比赛准备">
       <div className="yuyu-room-rules">
+        <EditionFields
+          value={options}
+          disabled={busy || !host || !participating}
+          edition={(edition) => prepare({ type: "edition", edition })}
+          pace={(pace) => prepare({ type: "pace", pace })}
+        />
         <ArenaPicker
+          sheet={artwork && artwork + "previews.webp"}
           value={options.arena}
           disabled={busy || !host || !participating}
           onChange={(arena) => prepare({ type: "arena", arena })}

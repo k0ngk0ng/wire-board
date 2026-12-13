@@ -41,6 +41,9 @@ func (s *State) syncAutomation(flags []bool) {
 	for seat, enabled := range flags {
 		input := &s.Inputs[seat]
 		if input.Automated != enabled {
+			if s.Options.modern() {
+				s.Brains[seat] = modernBrain{}
+			}
 			input.Buttons = 0
 			input.Changes = nil
 			if s.Loading != nil && !enabled {
@@ -107,6 +110,26 @@ func decode(m gameapi.Match) (State, error) {
 	}
 	if _, err := hex.DecodeString(s.Epoch); err != nil {
 		return State{}, errors.New("无效对局标识")
+	}
+	if s.Options.modern() {
+		if len(s.Brains) != n {
+			return State{}, errors.New("电脑席位数量无效")
+		}
+		for seat, brain := range s.Brains {
+			if len(brain.Plan) > 48 || brain.Target > 3 || brain.Delay > 16 || s.World.Match.Colors[seatSlots(n)[seat]] != uint8(seat) {
+				return State{}, errors.New("电脑或席位状态无效")
+			}
+			for _, key := range brain.Plan {
+				if key & ^(engine.ButtonLeft|engine.ButtonRight|engine.ButtonUp|engine.ButtonDown|engine.ButtonA|engine.ButtonB|engine.ButtonC|engine.ButtonY) != 0 {
+					return State{}, errors.New("电脑按键状态无效")
+				}
+			}
+		}
+	} else if len(s.Brains) != 0 {
+		if s.Options.Edition == "remastered" {
+			return State{}, errors.New("重制版不能包含增强AI版电脑")
+		}
+		return State{}, errors.New("经典版不能包含增强AI版电脑")
 	}
 	if s.Loading != nil {
 		if len(s.Loading.Ready) != n || s.Frame != 0 || s.World.ResourceBusy == 0 {

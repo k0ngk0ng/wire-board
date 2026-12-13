@@ -115,6 +115,44 @@ class AssetReuseE2E(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reuse.published_baseline()
 
+    def test_replacing_a_fighter_keeps_the_verified_ancestor_bound_to_its_own_atlas(self):
+        sha = 'd' * 40
+        path = 'yuyuhakusho/remaster/fighter-10.bin'
+        prior = b'prior atlas'
+        updated = b'newer atlas'
+        base = cdn.configuration()['CDN_ORIGIN'] + '/bga/'
+        url = base + 'yuyuhakusho/' + cdn.sha(prior) + '.bin'
+        delivery = {'version': 1, 'sourceSHA': sha, 'assetBase': base, 'files': {'/' + path: self.record(url, prior, 'application/octet-stream')}}
+        manifest = self.root / 'remaster.json'
+        manifest.write_text(json.dumps({'fighter-10': {'bytes': len(updated), 'sha256': cdn.sha(updated)}}))
+
+        @contextlib.contextmanager
+        def origin(url, timeout=30):
+            yield BytesIO(json.dumps(self.baseline).encode())
+
+        def download(command, check=True):
+            folder = Path(command[-1])
+            (folder / path).parent.mkdir(parents=True)
+            (folder / path).write_bytes(prior)
+            (folder / 'game-load-manifest.json').write_text(json.dumps({'sourceSHA': sha, 'assetBase': base}))
+            (folder / 'cdn-assets-manifest.json').write_text(json.dumps(delivery))
+
+        runs = json.dumps({'workflow_runs': [{'id': 8123, 'head_sha': sha, 'head_branch': 'main', 'event': 'push'}]})
+        with patch.object(reuse, 'ROOT', self.root), patch.object(reuse, 'urlopen', origin), patch.object(reuse, 'successful_readback', return_value=8123), patch.object(reuse.subprocess, 'check_output', return_value=runs), patch.object(reuse.subprocess, 'run', side_effect=download), patch.object(cdn, 'REMASTER_MANIFEST', manifest), patch.dict(os.environ, {'VERIFIED_ANCESTOR': sha}):
+            history = reuse.published_baseline()
+            self.assertIn(url, reuse.objects(history))
+            folder = self.root / '.local/asset-reuse' / ('baseline-' + sha)
+            with self.assertRaises(ValueError):
+                cdn.inventory(folder, base)
+            (folder / path).write_bytes(updated)
+            with self.assertRaises(ValueError):
+                reuse.published_baseline()
+            (folder / path).write_bytes(prior)
+            delivery['sourceSHA'] = 'e' * 40
+            (folder / 'cdn-assets-manifest.json').write_text(json.dumps(delivery))
+            with self.assertRaises(ValueError):
+                reuse.published_baseline()
+
     def test_unverified_deployment_uses_only_the_verified_ancestor_artifact(self):
         sha = 'd' * 40
         base = 'https://cdn.ichenj.com/bga/web/' + sha + '/'

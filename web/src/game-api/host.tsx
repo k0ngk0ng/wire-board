@@ -5,7 +5,7 @@ import { X, ArrowRight, Check, Clock, Crown, Plus } from "lucide-react";
 import { AssetsContext } from "../ui/board-host";
 import type { Act, Room } from "../types";
 import "./host.css";
-import type { GameAudioPort, GameClock, GameControllerBindings, PlayerGroup } from "./module";
+import type { GameAudioPort, GameClock, GameControllerBindings, PlayerGroup, SeatRenderer } from "./module";
 import { PlayerName } from "../profiles";
 import { gameModule, gameName } from "./registry";
 import { GameViewportFit } from "./viewport-fit";
@@ -206,8 +206,9 @@ export function ModuleWaiting({
   const assets = useContext(AssetsContext);
   const Preparation = module.Preparation;
   const WaitingSeatBadge = module.WaitingSeatBadge;
-  const Options = module.preparationOwnsOptions && Preparation ? undefined : module.Options;
-  const WaitingSeats = module.WaitingSeats;
+  const inOptions = module.WaitingSeats === "options" && !!module.Options;
+  const WaitingSeats = module.WaitingSeats === "options" ? undefined : module.WaitingSeats;
+  const Options = module.preparationOwnsOptions && (Preparation || WaitingSeats) ? undefined : module.Options;
   const options = room.options ?? module.defaultOptions ?? {};
   const startBlockReason = module.startBlockReason?.(room, options);
   const preparation = {
@@ -218,13 +219,13 @@ export function ModuleWaiting({
     assets,
     prepare: (action: Record<string, unknown>) => command("prepare", { action }),
   };
-  const renderSeat = (i: number) => {
+  const renderSeat: SeatRenderer = (i, choices) => {
     const seat = room.seats[i];
     const avatarBg = seat
       ? (module.seatColor?.(i) ?? seatColors[i % seatColors.length])
       : undefined;
     return (
-      <div key={i} data-waiting-seat={i} className={`waiting-seat ${seat ? "filled" : ""}`}>
+      <div key={i} data-waiting-seat={i} className={`waiting-seat ${seat ? "filled" : ""}${choices ? " waiting-seat-combined" : ""}`}>
         <span
           className="avatar"
           style={{
@@ -239,6 +240,7 @@ export function ModuleWaiting({
         </span>
         <h3>
           {seat ? <PlayerName user={seat} /> : "虚位以待"}
+          {seat && choices && room.you === i && !room.spectating && <small className="waiting-self">你</small>}
           {seat?.id === room.host && <Crown size={14} />}{" "}
           {seat?.bot && <small className="bot-badge">AI</small>}
         </h3>
@@ -249,7 +251,8 @@ export function ModuleWaiting({
               : "等待准备"
             : "邀请一位朋友"}
         </span>
-        {seat && WaitingSeatBadge && (
+        {choices && <div className="waiting-seat-choices">{choices}</div>}
+        {seat && WaitingSeatBadge && !choices && (
           <div className="waiting-seat-badge">
             <WaitingSeatBadge
               room={room}
@@ -261,6 +264,7 @@ export function ModuleWaiting({
         )}
         {host && seat?.bot && (
           <button
+            type="button"
             className="bot-remove"
             disabled={busy}
             aria-label={`移除${seat.name}`}
@@ -306,15 +310,17 @@ export function ModuleWaiting({
         >
           {Options && (
             <Options
+              renderSeat={inOptions ? renderSeat : undefined}
+              seatNames={inOptions ? room.seats.map(seat => seat.name) : undefined}
               value={options}
               onChange={(options) => command("room_settings", { capacity: room.capacity, options })}
               capacity={room.capacity}
-              disabled={!host || busy}
+              disabled={!host || room.spectating || busy}
             />
           )}
         </RoomSettings>
         {Preparation && <Preparation {...preparation} />}
-        {WaitingSeats ? (
+        {inOptions ? null : WaitingSeats ? (
           <WaitingSeats {...preparation} renderSeat={renderSeat} />
         ) : (
           <div className="seats-grid">

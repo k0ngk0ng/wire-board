@@ -1,3 +1,4 @@
+import { PairedSeats } from "../../../web/src/ui/paired-seats";
 import { useEffect } from "react";
 import {
   defineGame,
@@ -11,6 +12,8 @@ function RulesOptions({
   onChange,
   capacity,
   disabled,
+  renderSeat,
+  seatNames,
 }: OptionsProps<Options>) {
   useEffect(() => {
     if (value.teams.length !== capacity)
@@ -68,7 +71,7 @@ function RulesOptions({
           <option value="hard">进阶</option>
         </select>
       </label>
-      {capacity === 4 && (
+      {renderSeat ? <PairedSeats seats={renderSeat} names={seatNames} teams={value.teams} capacity={capacity} disabled={disabled} change={teams=>onChange({...value,teams})} /> : capacity === 4 && (
         <label>
           双打分队
           <select
@@ -92,7 +95,7 @@ function RulesOptions({
   );
 }
 export default defineGame<View, Options>({
-  ...catalog,
+  ...catalog, WaitingSeats: "options",
   asyncBoard: true,
   Board,
   Options: RulesOptions,

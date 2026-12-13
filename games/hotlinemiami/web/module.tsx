@@ -22,7 +22,7 @@ export default defineGame<View, GameOptions>({
   },
   Board,
   Options,
-  Preparation,
+  WaitingSeats: Preparation,
   isInputRelease: action => action.type === "input" && action.moveX === 0 && action.moveY === 0 && action.fire === false && action.throw === false && action.pickup === false && action.finish === false && action.interact === false,
   Rules,
   PlayerSummary: ({ room, data, seat }) => {

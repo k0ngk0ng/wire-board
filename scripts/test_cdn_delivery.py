@@ -74,6 +74,33 @@ class Delivery(unittest.TestCase):
   cdn.trim(self.dist,{'passed':True,'files':rows});self.assertFalse((self.dist/'assets').exists());self.assertTrue((self.dist/'index.html').exists())
 
 class GeneralMediaDelivery(unittest.TestCase):
+ def test_remaster_atlases_require_exact_manifest_and_are_trimmed(self):
+  manifest=self.dist.parent/(self.dist.name+'-atlas.json')
+  self.addCleanup(manifest.unlink,missing_ok=True)
+  directory=self.dist/'yuyuhakusho/remaster'
+  directory.mkdir(parents=True)
+  body=b'checked image atlas'
+  manifest.write_text(json.dumps({key:{'sha256':cdn.sha(body),'bytes':len(body)} for key in ['arena-0','fighter-3']}))
+  with patch.object(cdn,'REMASTER_MANIFEST',manifest,create=True):
+   (directory/'arena-0.bin').write_bytes(body)
+   with self.assertRaises(ValueError):cdn.inventory(self.dist,self.base)
+   fighter=directory/'fighter-3.bin'
+   for data in (body[:-1],body[::-1]):
+    fighter.write_bytes(data)
+    with self.assertRaises(ValueError):cdn.inventory(self.dist,self.base)
+   fighter.write_bytes(body)
+   for extra in [directory/'surprise.bin',self.dist/'assets/fighter-3.bin']:
+    extra.write_bytes(body)
+    with self.assertRaises(ValueError):cdn.inventory(self.dist,self.base)
+    extra.unlink()
+   rows=cdn.inventory(self.dist,self.base)
+   packages=[r for r in rows if r['path'].endswith('.bin')]
+   self.assertEqual(len(packages),2)
+   for row in packages:
+    self.assertEqual((row['mime'],row['encoding'],row['wireBytes'],row['sha256']),('application/octet-stream','',len(body),cdn.sha(body)))
+   cdn.trim(self.dist,{'passed':True,'files':rows})
+   self.assertFalse(fighter.exists())
+
  def test_canonical_json_gzip_is_uploaded_as_exact_binary_bytes(self):
   raw=gzip.compress(b'{"actual":"independent game rules"}',mtime=0)
   path=self.dist/'yuyuhakusho/data/rules.json.gz';path.parent.mkdir(parents=True);path.write_bytes(raw)

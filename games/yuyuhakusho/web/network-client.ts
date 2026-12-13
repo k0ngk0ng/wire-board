@@ -9,6 +9,10 @@ import { loadAssets, assetURL } from "./assets";
 import { combineLoadingProgress, loadingStage } from "./loading-progress";
 import { MDInput, mdBits, type MDButton } from "./input";
 import { InputTransport } from "./network-input";
+import { createPainter } from "./modern-painter";
+import { loadRemaster, planeLength } from "./remaster-assets";
+import { remasterPainter } from "./remaster-painter";
+import type { BattlePlayback, ReplayState } from "./battle-playback";
 import { NetworkScene } from "./network-scene";
 import { loadNetworkWasm } from "./wasm";
 import {
@@ -22,6 +26,9 @@ import {
 type ClientOptions = {
   root: HTMLElement;
   canvas: HTMLCanvasElement;
+  enhanced?: HTMLCanvasElement;
+  edition?: NetworkView["options"]["edition"];
+  onReplay?: (state: ReplayState) => void;
   profile: ControllerProfile;
   roomID: string;
   userID: string;
@@ -61,11 +68,51 @@ function logicalMask(buttons: Set<string>) {
   if ((mask & 12) === 12) mask &= ~12;
   return mask;
 }
-/** Browser lifecycle/transport only; movement, combat and rendering stay in Go. */
 export class NetworkClient {
   private input: MDInput;
   private transport: InputTransport;
   private scene?: NetworkScene;
+  private painter?: Awaited<ReturnType<typeof createPainter>>;
+  private playback?: BattlePlayback;
+  private readonly fallback = () => {
+    const painter = this.painter;
+    this.painter = undefined;
+    this.scene?.setLayers(false);
+    painter?.dispose();
+    if (this.options.enhanced) this.options.enhanced.hidden = true;
+    this.options.canvas.hidden = false;
+    this.options.root.dataset.renderer = "pixel";
+    if (!this.closed && this.scene) this.paint();
+  };
+  private stopReplay() {
+    this.playback?.dispose();
+    this.playback = undefined;
+    delete this.options.root.dataset.replayFrame;
+  }
+  controlReplay(action: "play" | "pause" | "exit") {
+    if (!this.scene || this.closed || this.view?.phase !== "result") return;
+    try {
+      if (action === "exit") {
+        this.stopReplay();
+        this.paint();
+        this.options.onReplay?.(this.scene.replayStatus);
+      } else if (action === "pause" && this.playback) {
+        this.playback.toggle();
+        this.options.onReplay?.(this.playback.paused ? "paused" : "playing");
+      } else {
+        this.stopReplay();
+        this.playback = this.scene.replayBattle();
+        this.options.onReplay?.("playing");
+      }
+    } catch {
+      this.replayFailed();
+    }
+  }
+  private replayFailed() {
+    this.stopReplay();
+    this.paint();
+    this.options.onReplay?.("failed");
+  }
   private options: ClientOptions;
   private abort = new AbortController();
   private context: CanvasRenderingContext2D;
@@ -123,12 +170,18 @@ export class NetworkClient {
     options.canvas.height = 224;
   }
   async initialize() {
+    const restored = this.options.edition === "remastered";
     let runtimeProgress: Progress = { percent: 0, label: "加载游戏程序" },
       assetsProgress: Progress = { percent: 0, label: "读取资源清单" };
-    const report = (label: string) =>
-      this.options.onProgress(
-        combineLoadingProgress(runtimeProgress, assetsProgress, label),
+    const report = (label: string) => {
+      const progress = combineLoadingProgress(
+        runtimeProgress,
+        assetsProgress,
+        label,
       );
+      if (restored) progress.percent = Math.floor((progress.percent * 75) / 90);
+      this.options.onProgress(progress);
+    };
     const [wasm, raw] = await Promise.all([
       loadNetworkWasm(
         assetURL(this.options.assetsBase, "/yuyuhakusho/v1/runtime"),
@@ -154,7 +207,8 @@ export class NetworkClient {
       assetsProgress,
       "恢复比赛画面",
     );
-    this.options.onProgress(loadingStage(downloaded, 92, "恢复比赛画面"));
+    let progress = loadingStage(downloaded, restored ? 75 : 92, "恢复比赛画面");
+    this.options.onProgress(progress);
     const asset = wasm.load(this.options.arena, raw);
     const scene = new NetworkScene(
       wasm,
@@ -167,14 +221,54 @@ export class NetworkClient {
       const result = await this.options.loadCheckpoint();
       this.abort.signal.throwIfAborted();
       this.validate(result.data.view);
+      if (
+        result.data.view.options.edition === "modern" &&
+        this.options.enhanced
+      ) {
+        this.painter = await createPainter(
+          this.options.enhanced,
+          this.fallback,
+        ).catch(() => undefined);
+        if (this.closed) this.painter?.dispose();
+        this.abort.signal.throwIfAborted();
+      }
+      if (restored) {
+        if (!this.options.enhanced) throw Error("缺少重制版画布");
+        const sheets = await loadRemaster(
+          result.data.view.options,
+          this.options.assetsBase,
+          this.abort.signal,
+          (p) => {
+            progress = {
+              label: p.label,
+              percent: 75 + Math.floor(p.percent / 5),
+              loaded: (downloaded.loaded ?? 0) + (p.loaded ?? 0),
+              total: (downloaded.total ?? 0) + (p.total ?? 0),
+            };
+            this.options.onProgress(progress);
+          },
+        );
+        try {
+          this.abort.signal.throwIfAborted();
+          this.painter = remasterPainter(
+            this.options.enhanced,
+            result.data.view.options,
+            sheets,
+          );
+        } catch (error) {
+          sheets.forEach((s) => s.bitmap.close());
+          throw error;
+        }
+      }
+      scene.setLayers(!!this.painter, restored ? planeLength : undefined);
       scene.restore(result.data.checkpoint, result.data.view);
       this.audio?.restore(result.data.view);
       this.view = result.data.view;
       this.version = result.version;
-      this.transportBinding();
       this.paint();
+      this.transportBinding();
       this.initialized = true;
-      this.options.onProgress(loadingStage(downloaded, 100, "比赛画面已就绪"));
+      this.options.onProgress(loadingStage(progress, 100, "比赛画面已就绪"));
       this.raf = requestAnimationFrame(this.tick);
     } catch (error) {
       scene.dispose();
@@ -187,6 +281,8 @@ export class NetworkClient {
       !view ||
       view.protocol !== 1 ||
       view.epoch !== this.options.epoch ||
+      (view.options.edition === "remastered") !==
+        (this.options.edition === "remastered") ||
       view.options.arena !== this.options.arena ||
       view.resourceDescriptorSHA256 !== this.options.descriptorSHA ||
       view.localSeat !== this.options.seat ||
@@ -244,7 +340,19 @@ export class NetworkClient {
       this.version = version;
       this.view = view;
       this.transportBinding();
-      if (!this.recovering) this.scene!.accept(view, this.transport.unapplied);
+      if (!this.recovering) {
+        const advanced = this.scene!.accept(view, this.transport.unapplied);
+        if (
+          advanced &&
+          view.phase === "result" &&
+          (view.options.edition === "modern" ||
+            view.options.edition === "remastered") &&
+          !this.playback
+        ) {
+          this.paint();
+          this.options.onReplay?.(this.scene!.replayStatus);
+        }
+      }
       this.refreshAudio();
     } catch (error) {
       void this.recover(error);
@@ -267,6 +375,7 @@ export class NetworkClient {
       this.version = result.version;
       this.failures = 0;
       this.paint();
+      this.options.onReplay?.(this.scene!.replayStatus);
     })()
       .catch((error) => {
         if (this.closed) return;
@@ -288,8 +397,38 @@ export class NetworkClient {
   }
   private paint() {
     if (!this.scene) return;
-    this.image.data.set(this.scene.pixels);
-    this.context.putImageData(this.image, 0, 0);
+    const displayed = this.playback ?? this.scene;
+    if (
+      this.painter &&
+      this.options.enhanced &&
+      displayed.plane &&
+      displayed.view &&
+      this.view
+    ) {
+      try {
+        this.painter.paint(
+          displayed.pixels,
+          displayed.plane,
+          displayed.view,
+          this.view,
+        );
+        this.options.enhanced.hidden = false;
+        this.options.canvas.hidden = true;
+        this.options.root.dataset.renderer =
+          this.options.edition === "remastered" ? "remastered" : "webgl2";
+      } catch (error) {
+        if (this.options.edition === "remastered" && !this.initialized)
+          throw error;
+        this.fallback();
+        return;
+      }
+    } else {
+      this.image.data.set(displayed.pixels);
+      this.context.putImageData(this.image, 0, 0);
+      this.options.canvas.hidden = false;
+      if (this.options.enhanced) this.options.enhanced.hidden = true;
+      this.options.root.dataset.renderer = "pixel";
+    }
     this.painted = true;
     const slot = this.view?.seatSlots[this.options.seat],
       local = this.scene.view?.players.find((player) => player.slot === slot);
@@ -305,9 +444,20 @@ export class NetworkClient {
   private tick = (now: number) => {
     if (this.closed) return;
     try {
+      if (this.playback) {
+        try {
+          if (this.playback.sample(now)) {
+            this.options.root.dataset.replayFrame = String(this.playback.index);
+            this.paint();
+            if (this.playback.ended) this.options.onReplay?.("ended");
+          }
+        } catch {
+          this.replayFailed();
+        }
+        this.raf = requestAnimationFrame(this.tick);
+        return;
+      }
       this.transport.pump();
-      // Loading intentionally has no ticking authority until every human is
-      // ready; terminal authority also stays still. Neither is a network stall.
       const waiting =
         this.view?.phase === "loading" || this.view?.phase === "result";
       const connected =
@@ -367,7 +517,7 @@ export class NetworkClient {
   }
   private visibility = () => {
     if (document.hidden) this.audio?.suspend();
-    else if (this.initialized && !this.closed)
+    else if (this.initialized && !this.closed && this.view?.phase !== "result")
       void this.recover(Error("恢复当前比赛声音"));
   };
   pressPointer = (pointer: number, buttons: readonly string[]) =>
@@ -384,6 +534,9 @@ export class NetworkClient {
     this.transport.dispose();
     this.input.dispose();
     this.options.clearPhysical?.();
+    this.stopReplay();
+    this.painter?.dispose();
+    this.painter = undefined;
     this.scene?.dispose();
     this.scene = undefined;
   }

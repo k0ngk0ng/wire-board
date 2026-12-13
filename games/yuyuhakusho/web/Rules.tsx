@@ -1,3 +1,4 @@
+import license from "./renderer-license.txt?raw";
 const fighters = [
   {
     name: "浦饭幽助",
@@ -139,6 +140,10 @@ export function Rules() {
         混战中存活到最后的玩家获胜；组队中击败对方全队获胜，同时全灭为和局。
         可以使用房间里的添加电脑和托管功能。
       </p>
+      <h3>对战版本</h3>
+      <p>
+        点击封面直接建房，默认使用重制版。开局前，房主可在房间准备区的「游戏版本」中切换版本。经典版沿用原有画面和电脑。重制版使用高清重绘的角色、场地和特效，沿用经典版的规则和电脑。同一角色在不同席位和队伍中均使用原版配色。增强AI版提供高清画面，电脑和托管共用休闲、进阶、高手、大师四档水平。增强AI版结算后选择「查看最终画面」，可在房间内回放本局，返回准备区后清除。
+      </p>
       <h3>按键与通用操作</h3>
       <p>
         方向默认使用 W／S／A／D。下文的 A、B、C 指手柄按键：A 为重攻击，默认键盘
@@ -188,6 +193,12 @@ export function Rules() {
           {fighter.note && <p>{fighter.note}</p>}
         </details>
       ))}
+      <details>
+        <summary>增强AI版画面滤镜许可</summary>
+        <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {license}
+        </pre>
+      </details>
     </div>
   );
 }

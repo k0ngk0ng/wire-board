@@ -195,13 +195,17 @@ export type BoardProps<Data = unknown> = {
   clock: GameClock;
   controllerBindings?: GameControllerBindings;
 };
+export type SeatRenderer = (seat: number, choices?: ReactNode) => ReactNode;
 export type OptionsProps<Options = unknown> = {
+  renderSeat?: SeatRenderer;
+  seatNames?: readonly string[];
   value: Options;
   onChange: (value: Options) => void;
   capacity: number;
   disabled: boolean;
 };
 export type PreparationProps<Options = unknown> = {
+  renderSeat?: SeatRenderer;
   room: GameRoom;
   options: Options;
   host: boolean;
@@ -210,7 +214,7 @@ export type PreparationProps<Options = unknown> = {
   prepare: (action: Record<string, unknown>) => void;
 };
 export type WaitingSeatsProps<Options = unknown> = PreparationProps<Options> & {
-  renderSeat: (actor: number) => ReactNode;
+  renderSeat: SeatRenderer;
 };
 export type PlayerGroup = {
   id: string;
@@ -255,7 +259,7 @@ export type GameModule<Data = unknown, Options = unknown> = {
   Options?: ComponentType<OptionsProps<Options>>;
   // Waiting-room extension inside the shared shell; never part of creation.
   Preparation?: ComponentType<PreparationProps<Options>>;
-  WaitingSeats?: ComponentType<WaitingSeatsProps<Options>>;
+  WaitingSeats?: ComponentType<WaitingSeatsProps<Options>> | "options";
   startBlockReason?: (room: GameRoom, options: Options) => string | undefined;
   WaitingSeatBadge?: ComponentType<{
     room: GameRoom;

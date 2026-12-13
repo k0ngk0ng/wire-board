@@ -3,7 +3,7 @@ import playback from "../assets/audio-playback.json";
 import audioRelease from "../assets/audio-release.json";
 import { localAudioFixture } from "./release-assets";
 import { assetURL } from "./assets";
-import { FPS, frameNumber, type NetworkView } from "./types";
+import { FPS, MAX_PREDICTION, frameNumber, type NetworkView } from "./types";
 import type { RuntimeView } from "./wasm";
 
 type Clip = { file: string; frames: number; loop: boolean };
@@ -13,6 +13,8 @@ const arenaMusic = [0x82, 0x86, 0x83, 0x95, 0x85, 0x8a, 0x88, 0x8d];
 
 export class MatchAudio {
   private watermark = -1n;
+  private confirmedThrough = -1n;
+  private predicted = new Map<bigint, number[]>();
   private track: number;
   private position = 0;
   private at = performance.now();
@@ -75,6 +77,8 @@ export class MatchAudio {
   discardThrough(frame: string) {
     const value = frameNumber(frame);
     if (value > this.watermark) this.watermark = value;
+    this.confirmedThrough = this.watermark;
+    this.predicted.clear();
   }
   sync(view: NetworkView, runtime: RuntimeView | undefined, sound: boolean, connected: boolean, paused: boolean) {
     if (this.disposed) return;
@@ -96,17 +100,31 @@ export class MatchAudio {
       this.playMusic();
     }
   }
-  consume(view: RuntimeView, codes: readonly number[]) {
+  consume(view: Pick<RuntimeView, "frame" | "paused"> & { confirmed?: boolean }, codes: readonly number[]) {
     if (this.disposed) return;
     const frame = frameNumber(view.frame);
-    if (frame <= this.watermark) return;
-    this.watermark = frame;
-    if (view.paused) {
-      this.suspend();
+    if (frame <= this.confirmedThrough || (!view.confirmed && frame <= this.watermark)) return;
+    if (frame > this.watermark) this.watermark = frame;
+    if (view.paused || !this.active || document.hidden) {
+      this.discardThrough(view.frame);
+      if (view.paused) this.suspend();
       return;
     }
-    if (!this.active || document.hidden) return;
+    if (!codes.length) return;
+    const heard = this.predicted.get(frame);
+    if (view.confirmed) {
+      this.confirmedThrough = frame;
+      for (const key of this.predicted.keys()) if (key <= frame) this.predicted.delete(key);
+    } else {
+      if (this.predicted.size >= MAX_PREDICTION) this.predicted.delete(this.predicted.keys().next().value!);
+      this.predicted.set(frame, [...codes]);
+    }
     codes.forEach((code, index) => {
+      const prior = heard?.indexOf(code) ?? -1;
+      if (prior >= 0) {
+        heard!.splice(prior, 1);
+        return;
+      }
       if (music[code] || code === 0x8f) {
         if (this.track !== code) {
           this.settle();
@@ -126,6 +144,8 @@ export class MatchAudio {
   }
   suspend() {
     if (!this.active) return;
+    this.confirmedThrough = this.watermark;
+    this.predicted.clear();
     this.settle();
     this.active = false;
     this.generation++;

@@ -10,7 +10,10 @@ function decimal(value: string) {
   if (frame > maxFrame) throw Error("规则流帧号越界");
   return frame;
 }
-function decode(window: InputWindow, target: bigint): WindowFrames {
+export function decodeWindow(
+  window: InputWindow,
+  target: bigint,
+): WindowFrames {
   if (
     !window ||
     window.version !== 1 ||
@@ -74,7 +77,7 @@ export function mergeNetworkStream(
   const next = incoming as NetworkView & { resync?: boolean };
   if (!next || next.protocol !== 1) throw Error("规则流协议无效");
   const target = decimal(next.frame),
-    added = decode(next.replay, target);
+    added = decodeWindow(next.replay, target);
   const old = previous as NetworkView | undefined;
   if (
     !old ||
@@ -83,10 +86,11 @@ export function mergeNetworkStream(
     old.resourceDescriptorSHA256 !== next.resourceDescriptorSHA256 ||
     old.localSeat !== next.localSeat ||
     old.options.arena !== next.options.arena ||
+    old.options.edition !== next.options.edition ||
     decimal(old.frame) > target
   )
     return incoming;
-  const retained = decode(old.replay, decimal(old.frame));
+  const retained = decodeWindow(old.replay, decimal(old.frame));
   if (!added.values.length)
     return old.frame === next.frame && retained.values.length
       ? { ...next, replay: old.replay }

@@ -292,6 +292,7 @@ export function Board(props: BoardProps<NetworkView>) {
         const selection = client.current?.selectedUnits ?? [];
         client.current = new LocalClient(world, latest.current.room.you, sync.view.e, value => { if (!active) return; current.current = value; commitUI(value, client.current?.authoritativeView); }, input => latest.current.act(input as unknown as Record<string, unknown>));
         client.current.accept(sync.view);
+        client.current.resetClock();
         client.current.accept(latest.current.data);
         const owned = client.current.getView().objects;
         client.current.select(selection.filter(([type, id]) => owned.some(object => object.type === type && object.id === id && object.owner === latest.current.room.you + 12 && object.sub === 0)));
@@ -548,7 +549,7 @@ export function Board(props: BoardProps<NetworkView>) {
           if (warning) setError(warning);
           if (state && (audioFrame !== data.frame || inputAt.current !== undefined || document.hidden || latest.current.room.loading)) {
             const after = state.rollbackCount !== audioRollbacks ? 0 : audioCursor;
-            const feed = state.world.audio(latest.current.room.you, after);
+            const feed = state.displayWorld.audio(latest.current.room.you, after);
             audioCursor = feed.cursor;
             audioRollbacks = state.rollbackCount;
             sounds.current?.update(feed, data.frame, !document.hidden && !latest.current.room.loading && !latest.current.room.game?.finished, event => event.x < 0 || event.y < 0 || event.x >= camera.current.x && event.y >= camera.current.y && event.x <= camera.current.x + Math.ceil(width * 1000 / camera.current.zoom) && event.y <= camera.current.y + Math.ceil(height * 1000 / camera.current.zoom));
@@ -656,7 +657,8 @@ export function Board(props: BoardProps<NetworkView>) {
       if (target && !object) return;
       if (!ctrl && !alt && modeRef.current) { if (object && object.owner === perspective() + 12 && object.type === 4) submit({ kind: modeRef.current, objectType: 4, id: object.id }); return; }
       if (!ctrl && !alt && object && object.owner === perspective() + 12 && (object.name === 'MCV' || object.deployable) && client.current.selectedUnits.some(([type, id]) => type === object.type && id === object.id)) { if (submit({ kind: 'command', units: [[object.type, object.id]], objectType: object.type + 1, id: object.id }) && object.name === 'MCV') deployment.current = { type: object.type, id: object.id, frame: (current.current?.frame ?? 0) + 90 }; return; }
-      const selectedObjects = current.current.objects.filter(entry => entry.owner === perspective() + 12 && entry.sub === 0 && client.current!.selectedUnits.some(([type, id]) => type === entry.type && id === entry.id));
+      const picked = new Set(client.current.selectedUnits.map(([type, id]) => type * 65536 + id));
+      const selectedObjects = current.current.objects.filter(entry => entry.owner === perspective() + 12 && entry.sub === 0 && picked.has(entry.type * 65536 + entry.id));
       const friendlyCommand = !ctrl && !alt && !shift && !!object && object.owner === perspective() + 12 && shouldCommandFriendly(selectedObjects, object);
       if (!ctrl && !alt && !friendlyCommand && object && object.owner === perspective() + 12) { inputAt.current = performance.now(); const selected = shift ? client.current.selectedUnits : []; const exists = selected.some(([type, id]) => type === object.type && id === object.id); client.current.select(exists ? selected.filter(([type, id]) => type !== object.type || id !== object.id) : [...selected, [object.type, object.id]]); }
       else if (client.current.selectedUnits.length) { marker.current = { ...world, until: Math.floor(performance.now()) + 600 }; const commandTarget = object && object.type <= 4 && !alt ? { objectType: object.type + 1, id: object.id } : { x: world.x, y: world.y }; submit({ kind: ctrl ? 'forceAttack' : alt ? 'forceMove' : 'command', ...commandTarget }); if (touchActionRef.current) setTouchAction(''); }

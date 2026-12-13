@@ -150,8 +150,10 @@ export class NativeWorld {
   wasi: MemoryWasi;
   frame: number;
   private memoryOwner = {};
+  private module: WebAssembly.Module;
 
-  private constructor(api: NativeExports, wasi: MemoryWasi, frame: number) {
+  private constructor(api: NativeExports, wasi: MemoryWasi, frame: number, module: WebAssembly.Module) {
+    this.module = module;
     this.api = api;
     this.wasi = wasi;
     this.frame = frame;
@@ -201,7 +203,25 @@ export class NativeWorld {
     if (length > api.memory.buffer.byteLength) api.memory.grow((length - api.memory.buffer.byteLength) / 65536);
     new Uint8Array(api.memory.buffer).set(restored);
     wasi.memory = api.memory;
-    return new NativeWorld(api, wasi, frame);
+    return new NativeWorld(api, wasi, frame, module);
+  }
+
+  fork() {
+    const wasi = new MemoryWasi(this.wasi.files);
+    const instance = new WebAssembly.Instance(this.module, { wasi_snapshot_preview1: wasi.imports });
+    const api = instance.exports as NativeExports;
+    wasi.memory = api.memory;
+    const replica = new NativeWorld(api, wasi, this.frame, this.module);
+    replica.copyFrom(this);
+    return replica;
+  }
+
+  copyFrom(source: NativeWorld) {
+    if (this.module !== source.module || this.wasi.files !== source.wasi.files || this === source) throw new Error('红警预测实例不匹配');
+    this.restoreMemory({
+      owner: this.memoryOwner, frame: source.frame, memory: source.wasi.bytes(),
+      descriptors: [...source.wasi.descriptors], nextDescriptor: source.wasi.nextDescriptor,
+    });
   }
 
   saveMemory(reuse?: MemorySnapshot): MemorySnapshot {

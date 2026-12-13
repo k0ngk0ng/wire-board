@@ -878,9 +878,22 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
             );
           }
           if (kind === "yuyuhakusho") {
+            check(
+              "one-click rooms start with remastered artwork " + width,
+              opened.options.edition === "remastered" &&
+                (await evaluate(
+                  "document.querySelector('[aria-label=游戏版本]').selectedOptions[0].text",
+                )) === "重制版",
+            );
             await command("room_settings", { capacity: 4 });
             await wait(
               "document.querySelectorAll('.waiting-seat').length===4&&document.querySelectorAll('.yuyu-role').length===4",
+            );
+            check(
+              "every role belongs to exactly one player card " + width,
+              await evaluate(
+                "[...document.querySelectorAll('.waiting-seat')].every(s=>s.querySelectorAll('.yuyu-role').length===1&&s.querySelector('.waiting-seat-status')&&s.querySelector('[data-character-seat]')?.dataset.characterSeat===s.dataset.waitingSeat)",
+              ),
             );
             check(
               "four player preparation has one authoritative rule editor " +
@@ -895,7 +908,8 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
             );
             check(
               "one versus three applies without saving " + width,
-              (await current()).options.oneVsThree === true,
+              (await current()).options.oneVsThree === true &&
+                (await current()).options.edition === "remastered",
             );
             await browser(
               "screenshot",

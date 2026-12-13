@@ -17,6 +17,7 @@ const files = [
   "web/src/ui/map-controls.ts",
   "web/src/ui/create-room.tsx",
   "web/src/ui/room-settings.tsx",
+  "web/src/ui/paired-seats.tsx",
   "web/src/ui/room-command-queue.ts",
   "web/tests/room-command-queue.test.mjs",
   "web/src/ui/game-choices.tsx",

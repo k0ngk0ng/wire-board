@@ -126,6 +126,7 @@ type View struct {
 	Frame          string       `json:"frame,omitempty"`
 }
 type Frame struct {
+	plane                                           visiblePlane
 	View                                            View
 	Pixels                                          []byte
 	DrawRequests, SpritePixels, ArenaSpriteRequests int
@@ -314,6 +315,10 @@ func (s *Session) StepControlledWithSounds(held [4]engine.Buttons, automated uin
 	return s.stepControlled(held, automated, true, true)
 }
 
+func (s *Session) AdvanceControlledWithSounds(held [4]engine.Buttons, automated uint8) (Frame, error) {
+	return s.stepControlled(held, automated, true, false)
+}
+
 // AdvancePredictionControlled replays previously presented intermediate ticks
 // without constructing disposable pixels. A newly discovered terminal tick
 // still renders its actual callback-time events before committing that state.
@@ -438,7 +443,13 @@ func renderPixels(next snapshot, slots presentation.TileSlots, hud presentation.
 	if e != nil {
 		return world, Frame{}, slots, e
 	}
-	result := Frame{Pixels: screen.RGBA().Pix, DrawRequests: draws, ArenaSpriteRequests: arenaSprites}
+	result := Frame{
+		plane: visiblePlane{
+			colors: background.Colors, owners: screen.Owners, sources: background.Sources,
+			sprites: sprites.Opaque, rows: arenaFrame.Rows, events: events, parts: frame.Parts,
+		},
+		Pixels: screen.RGBA().Pix, DrawRequests: draws, ArenaSpriteRequests: arenaSprites,
+	}
 	for i, opaque := range sprites.Opaque {
 		if opaque && background.Visible[i/320] {
 			result.SpritePixels++

@@ -36,6 +36,7 @@ type LoadingState struct {
 	Ready []bool `json:"ready"`
 }
 type State struct {
+	Brains                   []modernBrain         `json:"brains,omitempty"`
 	ResourceDescriptorSHA256 string                `json:"resourceDescriptorSHA256"`
 	Options                  Options               `json:"options"`
 	Epoch                    string                `json:"epoch"`
@@ -86,8 +87,6 @@ type View struct {
 	ResourceDescriptorSHA256 string               `json:"resourceDescriptorSHA256"`
 }
 
-// Checkpoint is typed only inside Go. Its network representation is an opaque
-// exact JSON string so JavaScript cannot round the uint64 sprite bitmaps.
 type Checkpoint struct {
 	Version                  int                      `json:"version"`
 	Epoch                    string                   `json:"epoch"`

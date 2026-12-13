@@ -27,6 +27,12 @@ type command struct {
 	Automated   uint8                    `json:"automated"`
 	Replay      syncwire.InputWindow     `json:"replay"`
 	TargetFrame string                   `json:"targetFrame"`
+	LiveSounds  bool                     `json:"liveSounds,omitempty"`
+}
+type soundFrame struct {
+	Frame  string   `json:"frame"`
+	Paused bool     `json:"paused"`
+	Codes  []uint16 `json:"codes"`
 }
 type reply struct {
 	OK                 bool                `json:"ok"`
@@ -42,6 +48,7 @@ type reply struct {
 	DrawRequests       int                 `json:"drawRequests,omitempty"`
 	SpritePixels       int                 `json:"spritePixels,omitempty"`
 	SoundRequests      []uint16            `json:"soundRequests,omitempty"`
+	SoundFrames        []soundFrame        `json:"soundFrames,omitempty"`
 }
 type entry struct {
 	asset   uint32
@@ -83,6 +90,9 @@ func main() {
 			if len(args) < 2 || args[1].Type() != js.TypeObject || !args[1].InstanceOf(js.Global().Get("Uint8Array")) || args[1].Length() != 320*224*4 {
 				return errors.New("complete320x224 RGBA target required")
 			}
+			if len(args) > 2 && (len(args) != 3 || args[2].Type() != js.TypeObject || !args[2].InstanceOf(js.Global().Get("Uint8Array")) || args[2].Length() != 320*224*4 && args[2].Length() != runtimebridge.RemasterBytes || args[1].Equal(args[2])) {
+				return errors.New("invalid background plane target")
+			}
 			return nil
 		}
 		copyPixels := func(frame runtimebridge.Frame) error {
@@ -90,6 +100,11 @@ func main() {
 				return e
 			}
 			js.CopyBytesToJS(args[1], frame.Pixels)
+			if len(args) == 3 && args[2].Length() == runtimebridge.RemasterBytes {
+				js.CopyBytesToJS(args[2], frame.RemasterPlane())
+			} else if len(args) == 3 {
+				js.CopyBytesToJS(args[2], frame.BackgroundPlane())
+			}
 			out.RenderedFrame = frame.View.Frame
 			out.DrawRequests = frame.DrawRequests
 			out.SpritePixels = frame.SpritePixels
@@ -237,6 +252,7 @@ func main() {
 						break
 					}
 					var last runtimebridge.Frame
+					var sounds []soundFrame
 					advanced := false
 					for _, input := range frames {
 						if input.Frame <= current {
@@ -252,7 +268,17 @@ func main() {
 						// Authority consumes the same canonical tick without
 						// constructing pixels nobody requested. A requested final
 						// image still uses its exact callback-time draw events.
-						if len(args) > 1 && input.Frame == target {
+						draw := len(args) > 1 && input.Frame == target
+						if req.LiveSounds {
+							if draw {
+								last, err = working.StepControlledWithSounds(input.Held, input.Automated)
+							} else {
+								last, err = working.AdvanceControlledWithSounds(input.Held, input.Automated)
+							}
+							if err == nil && len(last.SoundRequests) != 0 {
+								sounds = append(sounds, soundFrame{Frame: last.View.Frame, Paused: last.View.Paused, Codes: last.SoundRequests})
+							}
+						} else if draw {
 							last, err = working.StepControlled(input.Held, input.Automated)
 						} else {
 							_, err = working.AdvanceControlled(input.Held, input.Automated)
@@ -272,6 +298,7 @@ func main() {
 					if err == nil {
 						sessions[req.Session] = entry{value.asset, working}
 						session = working
+						out.SoundFrames = sounds
 					}
 				}
 				// Prediction consumes pixels and the small view. Confirmed

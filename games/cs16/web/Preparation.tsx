@@ -46,7 +46,7 @@ function Settings({ value, disabled, change }: { value: GameOptions; disabled: b
   </div>;
 }
 
-export function Preparation({ room, options, host, busy, assets, prepare }: PreparationProps<GameOptions>) {
+export function Preparation({ room, options, host, busy, assets, prepare, renderSeat }: PreparationProps<GameOptions>) {
   const { manifest, error } = useManifest(assets);
   const value = normalizeOptions(options, room.capacity);
   const participating = room.you >= 0 && !room.spectating;
@@ -58,14 +58,16 @@ export function Preparation({ room, options, host, busy, assets, prepare }: Prep
       <h3>{team === 'ct' ? 'CT · 反恐精英' : 'T · 恐怖分子'}<span>{members(team).length} / 5</span></h3>
       <div className="cs16-team-roster">{members(team).map(({ player, seat }) => {
         const editable = participating && !!player && !busy && (seat === room.you || host && !!player.bot);
-        return <div className="cs16-seat" key={seat}>
-          <strong>{player.name}{seat === room.you ? ' · 你' : ''}{player.bot ? ' · 电脑' : ''}<span>{player.ready ? '已准备' : '未准备'}</span></strong>
+        const choices = <div className="cs16-seat" key={seat}>
+          {!renderSeat && <strong>{player.name}{seat === room.you ? ' · 你' : ''}{player.bot ? ' · 电脑' : ''}<span>{player.ready ? '已准备' : '未准备'}</span></strong>}
           <select aria-label={`${player?.name ?? '空席'}的造型`} value={value.characters[seat]} disabled={!editable} onChange={event => prepare({ type: 'character', seat, character: event.target.value })}>{characters.filter(character => character.team === team).map(character => <option key={character.id} value={character.id}>{character.name}</option>)}</select>
           <button type="button" disabled={!editable || members(team === 'ct' ? 't' : 'ct').length >= 5} aria-label={`${player.name}加入${team === 'ct' ? 'T' : 'CT'}`} onClick={() => prepare({ type: 'team', seat, team: team === 'ct' ? 't' : 'ct' })}>加入 {team === 'ct' ? 'T' : 'CT'}</button>
         </div>;
+        return renderSeat ? renderSeat(seat,choices) : choices;
       })}</div>
-      {participating && value.teams[room.you] !== team && <button type="button" className="cs16-join-team" disabled={busy || members(team).length >= 5} onClick={() => prepare({ type: 'team', team })}>加入 {team === 'ct' ? 'CT' : 'T'}</button>}
+      {!renderSeat && participating && value.teams[room.you] !== team && <button type="button" className="cs16-join-team" disabled={busy || members(team).length >= 5} onClick={() => prepare({ type: 'team', team })}>加入 {team === 'ct' ? 'CT' : 'T'}</button>}
     </section>)}</div>
+    {renderSeat && room.seats.length<room.capacity && <div className="seats-grid">{Array.from({length:room.capacity-room.seats.length},(_,i)=>renderSeat(room.seats.length+i))}</div>}
     {error && <p className="cs16-error" role="alert">{error}</p>}
   </section>;
 }

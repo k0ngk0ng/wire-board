@@ -20,7 +20,7 @@ for (const name of targets) {
   const source = readFileSync(args[0] === "--stdin" ? 0 : path.join(root, name), "utf8");
   const report = message => { issues++; process.stderr.write(`${name}: ${message}\n`); };
   if (name.endsWith(".go")) {
-    goSources.push({ File: name, Source: source });
+    goSources.push({ File: name, Source: source, Retained:rules.retainedGoComments[name] });
   } else if (name.endsWith(".css")) {
     postcss.parse(source).walkComments(() => report("prohibited code comment"));
   } else {

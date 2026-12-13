@@ -25,7 +25,7 @@ for (const name of ['sockets', 'profile', 'downloads', 'cache', 'tmp']) mkdirSyn
 mkdirSync(resolve(root, '.local/redalert/s'), { recursive: true });
 const config = resolve(state, 'config.json');
 writeFileSync(config, JSON.stringify({ profile: resolve(state, 'profile'), restoreSave: 'never', args: `--disable-breakpad,--disable-crash-reporter,--password-store=basic,--use-mock-keychain,--disk-cache-dir=${resolve(state, 'cache')}` }));
-const environment = { ...process.env, AGENT_BROWSER_SOCKET_DIR: resolve(root, '.local/redalert/s'), AGENT_BROWSER_DOWNLOAD_PATH: resolve(state, 'downloads'), AGENT_BROWSER_NO_VERSION_CHECK: '1', TMPDIR: resolve(state, 'tmp') };
+const environment = { ...process.env, AGENT_BROWSER_SOCKET_DIR: process.env.AGENT_BROWSER_SOCKET_DIR || resolve(root, '.local/redalert/s'), AGENT_BROWSER_DOWNLOAD_PATH: resolve(state, 'downloads'), AGENT_BROWSER_NO_VERSION_CHECK: '1', TMPDIR: resolve(state, 'tmp') };
 const named = spawnSync('agent-browser', ['session', 'id', '--scope', 'worktree', '--prefix', 'rt'], { cwd: root, env: environment, encoding: 'utf8' });
 assert.equal(named.status, 0, named.stderr);
 const session = named.stdout.trim();

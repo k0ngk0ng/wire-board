@@ -1,4 +1,4 @@
-import type { NativeWorld, MemorySnapshot, WorldAction, WorldView } from './runtime.ts';
+import type { NativeWorld, WorldAction, WorldView } from './runtime.ts';
 
 export type NetworkView = { t?: number; m?: string; e: string; a: number; f: number; r: number; s: number; x?: number; l: number; c?: number[][]; h?: string; hf?: number; resync?: boolean; v?: string; p?: number; b?: number };
 export type ClientInput = { epoch: string; sequence: number; action: WorldAction };
@@ -68,7 +68,18 @@ export class LocalClient {
   authoritativeCRC: number;
   authoritativeView: WorldView;
   error?: Error;
-  private baseline?: MemorySnapshot;
+  private baseline?: NativeWorld;
+  private playback?: NativeWorld;
+  private baseView?: WorldView;
+  private preview?: WorldView;
+  private previewUnits = new Set<number>();
+  private predictionStart = 0;
+  private predictionReceipt = 0;
+  private previewStart = 0;
+  private previewEnd = 0;
+  private predictionAt = 0;
+  private get buffered() { return this.remoteBuffered && this.tickRate === 60; }
+  get displayWorld() { return this.playback ?? this.world; }
   private baselineSaved = false;
   private cleanPredicted = true;
   private remoteBuffered = false;
@@ -80,6 +91,7 @@ export class LocalClient {
   private sequence = 0;
   private anchorFrame: number;
   private anchorAt: number;
+  private clockPrimed = false;
   private current: WorldView;
   private changed: (view: WorldView) => void;
   private send: (input: ClientInput) => Promise<void>;
@@ -91,7 +103,7 @@ export class LocalClient {
     this.epoch = epoch;
     this.confirmedFrame = world.frame;
     this.anchorFrame = world.frame;
-    this.anchorAt = Math.floor(now);
+    this.anchorAt = Math.round(now * 1000);
     this.authoritativeCRC = world.crc();
     this.authoritativeView = world.view(seat);
     this.current = this.authoritativeView;
@@ -100,7 +112,12 @@ export class LocalClient {
     this.checksums.set(world.frame, this.authoritativeCRC);
   }
 
-  resetClock(now = performance.now()) { this.anchorAt = Math.floor(now); this.anchorFrame = Math.min(this.world.frame, this.confirmedFrame); }
+  resetClock(now = performance.now()) {
+    if (this.tickRate === 60 && !this.pending.length && this.world.frame === this.confirmedFrame) this.remoteBuffered = true;
+    this.clockPrimed = false;
+    this.anchorAt = Math.round(now * 1000);
+    this.anchorFrame = this.buffered ? this.confirmedFrame - this.predictionFrames : Math.min(this.world.frame, this.confirmedFrame);
+  }
 
   get pendingCount() { return this.pending.length; }
   get rollbackCount() { return this.rollbacks; }
@@ -116,14 +133,15 @@ export class LocalClient {
     if (units.some(([type, id]) => !owned.has(type * 65536 + id))) throw new Error('无法选择该单位');
     this.selected = units.map(unit => [...unit] as [number, number]);
     const picked = new Set(units.map(([type, id]) => type * 65536 + id));
-    for (let index = 0; index < units.length; index++) this.world.action(this.seat, { kind: index === 0 ? 'select' : 'selectAdd', objectType: units[index][0], id: units[index][1] });
+    for (let index = 0; index < units.length; index++) this.displayWorld.action(this.seat, { kind: index === 0 ? 'select' : 'selectAdd', objectType: units[index][0], id: units[index][1] });
     this.current = { ...this.current, objects: this.current.objects.map(object => ({ ...object, selected: object.owner === this.seat + 12 && picked.has(object.type * 65536 + object.id) })) };
     this.changed(this.current);
   }
 
   private ensureBaseline() {
     if (!this.baselineSaved || !this.baseline || this.baseline.frame !== this.world.frame) {
-      this.baseline = this.world.saveMemory(this.baseline);
+      if (this.baseline) this.baseline.copyFrom(this.world);
+      else this.baseline = this.world.fork();
       this.baselineSaved = true;
     }
   }
@@ -133,28 +151,176 @@ export class LocalClient {
     for (const frame of this.checksums.keys()) if (frame < this.confirmedFrame - 180) this.checksums.delete(frame);
   }
 
-  private advanceConfirmedTo(target: number, digestFrame = -1) {
-    if (this.world.frame >= target) return;
+  private advanceConfirmedTo(target: number, digestFrame = -1, world = this.world) {
+    if (world.frame >= target) return;
     const queued: Operation[] = [];
     for (const operation of this.operations.values()) {
-      if (operation.frame > this.world.frame && operation.frame <= target) queued.push(operation);
+      if (operation.frame > world.frame && operation.frame <= target) queued.push(operation);
     }
     if (queued.length > 1) queued.sort((left, right) => left.frame - right.frame || left.actor - right.actor || left.sequence - right.sequence);
     let next = 0;
-    for (let frame = this.world.frame + 1; frame <= target; frame++) {
+    for (let frame = world.frame + 1; frame <= target; frame++) {
       while (next < queued.length && queued[next].frame < frame) next++;
       while (next < queued.length && queued[next].frame === frame) {
         const command = queued[next++];
-        this.world.action(command.actor, command.action);
+        world.action(command.actor, command.action);
       }
-      if (!this.world.advance()) break;
+      if (!world.advance()) break;
       if (frame % this.tickRate === 0 || frame === digestFrame) {
-        const crc = this.world.crc();
+        const crc = world.crc();
         this.checksums.set(frame, crc);
         if (frame === digestFrame) this.authoritativeCRC = crc;
       }
     }
-    this.pruneOperationsAndChecksums(this.world.frame);
+    this.pruneOperationsAndChecksums(Math.min(this.displayWorld.frame, this.world.frame));
+  }
+
+  private startPlayback() {
+    if (this.playback) return;
+    this.ensureBaseline();
+    this.playback = this.baseline;
+    this.baseView = this.current;
+  }
+
+  private submitBuffered(input: ClientInput, now: number) {
+    this.startPlayback();
+    if (this.pending.some(pending => pending.frame <= this.confirmedFrame)) this.replayPending(-1);
+    this.advanceConfirmedTo(this.confirmedFrame);
+    this.previewStart = this.displayWorld.frame;
+    this.previewEnd = 0;
+    this.world.action(this.seat, input.action);
+    this.pending.push({ ...input, frame: this.world.frame + 1, applied: true });
+    for (const [type, id] of input.action.units ?? []) this.previewUnits.add(type * 65536 + id);
+    if (this.world.frame < this.confirmedFrame + this.predictionFrames) this.world.advance();
+    this.predictionAt = Math.round(now * 1000);
+    this.predictionStart = this.world.frame;
+    this.preview = this.world.view(this.seat, true);
+    this.publishBuffered();
+  }
+
+  private replayPending(digestFrame: number) {
+    this.world.copyFrom(this.displayWorld);
+    this.rollbacks++;
+    this.advanceConfirmedTo(this.confirmedFrame, digestFrame);
+    this.authoritativeView = this.world.view(this.seat, true);
+    if (!this.pending.length) return;
+    for (const input of this.pending) {
+      input.applied = false;
+      input.frame = Math.max(input.frame, this.confirmedFrame + 1);
+    }
+    const target = this.pending.reduce((max, input) => Math.max(max, input.frame), this.confirmedFrame + 1);
+    this.predictTo(Math.min(this.confirmedFrame + this.predictionFrames, target));
+  }
+
+  private acceptBuffered(view: NetworkView, now: number, previous: number, prior: Pending[], digestFrame: number) {
+    const changed = prior.length !== this.pending.length;
+    this.confirmedFrame = view.f;
+    const receipt = !changed && view.r > this.predictionReceipt && prior.some(input => input.sequence === view.r);
+    this.predictionReceipt = Math.max(view.r, this.predictionReceipt);
+    if (prior.length && (changed || view.f > previous && !receipt)) {
+      if (this.matchesPrediction(prior, view, previous, digestFrame)) {
+        this.advanceConfirmedTo(view.f, digestFrame);
+        this.authoritativeView = this.world.view(this.seat, true);
+      } else {
+        this.replayPending(digestFrame);
+      }
+      this.preview = this.pending.length ? this.world.view(this.seat, true) : this.authoritativeView;
+      if (!this.pending.length) this.previewEnd = view.f;
+      if (view.x && prior.some(input => input.sequence === view.x)) this.previewUnits.clear();
+    }
+    if (digestFrame >= 0 && !this.checksums.has(digestFrame) && digestFrame > this.displayWorld.frame) {
+      this.advanceConfirmedTo(digestFrame, digestFrame, this.displayWorld);
+    }
+    if (digestFrame >= 0) this.authoritativeCRC = this.checksums.get(digestFrame) ?? this.authoritativeCRC;
+    if (view.f > previous) {
+      const phase = this.playbackFrame(now);
+      const floor = view.f - this.predictionFrames;
+      if (!this.clockPrimed || phase < floor - this.predictionFrames || phase > view.f + this.predictionFrames) {
+        this.anchorAt = Math.round(now * 1000);
+        this.anchorFrame = floor;
+        this.clockPrimed = true;
+      } else if (phase > previous && view.f - previous >= this.predictionFrames) {
+        this.anchorFrame--;
+      } else if (phase < floor - 2) {
+        this.anchorFrame++;
+      }
+    }
+    this.stepBuffered(now, changed);
+  }
+
+  private matchesPrediction(prior: Pending[], view: NetworkView, previous: number, digestFrame: number) {
+    if (this.pending.length || this.world.frame > view.f || prior.some(input => !input.applied || input.frame <= previous || input.frame > this.world.frame)) return false;
+    if (digestFrame > previous && digestFrame <= this.world.frame || Math.floor(previous / this.tickRate) !== Math.floor(this.world.frame / this.tickRate)) return false;
+    const actions = [...this.operations.values()].filter(op => op.frame > previous && op.frame <= this.world.frame);
+    return actions.length === prior.length && actions.every((op, index) => {
+      const input = prior[index], action = input.action, record = op.action;
+      return op.actor === this.seat && op.sequence === input.sequence && op.frame === input.frame && input.sequence <= view.s &&
+        action.kind === record.kind && (action.objectType ?? 0) === record.objectType && (action.id ?? 0) === record.id &&
+        (action.x ?? 0) === record.x && (action.y ?? 0) === record.y && (action.x2 ?? 0) === record.x2 && (action.y2 ?? 0) === record.y2 &&
+        (action.units?.length ?? 0) === (record.units?.length ?? 0) &&
+        (!action.units || action.units.every(([type, id], i) => record.units?.[i][0] === type && record.units[i][1] === id));
+    });
+  }
+
+  private playbackFrame(now: number) {
+    const elapsed = Math.max(0, Math.round(now * 1000) - this.anchorAt);
+    return this.anchorFrame + Math.floor((elapsed + 1000) * this.tickRate / 1000000);
+  }
+
+  private stepBuffered(now: number, refresh = false) {
+    const display = this.displayWorld;
+    const target = Math.min(this.confirmedFrame, Math.max(this.current.frame, this.playbackFrame(now)));
+    this.advanceConfirmedTo(target, -1, display);
+    if (this.pending.length) {
+      const elapsed = Math.max(0, Math.round(now * 1000) - this.predictionAt);
+      const ahead = this.predictionStart + Math.floor(elapsed * this.tickRate / 1000000);
+      const end = Math.min(this.confirmedFrame + this.predictionFrames, ahead);
+      if (end > this.world.frame) {
+        this.predictTo(end);
+        this.preview = this.world.view(this.seat, true);
+        refresh = true;
+      }
+    }
+    if (this.playback && !this.pending.length && display.frame >= this.world.frame) {
+      this.advanceConfirmedTo(display.frame);
+      this.playback = undefined;
+      this.baselineSaved = false;
+      this.preview = undefined;
+      this.previewUnits.clear();
+      this.baseView = undefined;
+      refresh = true;
+    }
+    if (this.current.frame === this.displayWorld.frame && !refresh) return;
+    this.publishBuffered();
+  }
+
+  private publishBuffered() {
+    const display = this.displayWorld;
+    if (this.baseView?.frame !== display.frame) this.baseView = display.view(this.seat);
+    const base = this.baseView;
+    if (!this.preview || !this.playback) {
+      this.publish(base);
+      return;
+    }
+    const controls = this.preview;
+    const own = this.seat + 12;
+    const offsets = new Map<number, [number, number]>();
+    for (const object of controls.objects) {
+      const key = object.type * 65536 + object.id;
+      if (object.owner === own && object.sub === 0 && this.previewUnits.has(key)) offsets.set(key, [object.centerX, object.centerY]);
+    }
+    const elapsed = Math.max(1, base.frame - this.previewStart + 1);
+    const remaining = this.previewEnd ? Math.max(0, this.previewEnd - base.frame) : this.predictionFrames;
+    const weight = Math.min(this.predictionFrames, elapsed, remaining);
+    const objects = base.objects.map(object => {
+      const center = object.owner === own && offsets.get(object.type * 65536 + object.id);
+      if (!center) return object;
+      const dx = Math.round((center[0] - object.centerX) * weight / this.predictionFrames);
+      const dy = Math.round((center[1] - object.centerY) * weight / this.predictionFrames);
+      if (!dx && !dy) return object;
+      return { ...object, x: object.x + dx, y: object.y + dy, centerX: object.centerX + dx, centerY: object.centerY + dy };
+    });
+    this.publish({ ...base, objects, placement: controls.placement, buildables: controls.buildables, chronoTarget: controls.chronoTarget });
   }
 
   submit(action: WorldAction, now = performance.now()) {
@@ -164,18 +330,23 @@ export class LocalClient {
     const operation = { ...action };
     if (['command', 'stop', 'guard', 'scatter', 'forceAttack', 'forceMove'].includes(operation.kind) && !operation.units?.length) operation.units = this.selectedUnits;
     if (['command', 'stop', 'guard', 'scatter', 'forceAttack', 'forceMove'].includes(operation.kind) && !operation.units?.length) throw new Error('请先选择单位');
-    if (this.world.frame < this.confirmedFrame) this.advanceConfirmedTo(this.confirmedFrame);
-    if (this.world.frame === this.confirmedFrame) this.ensureBaseline();
-    this.cleanPredicted = false;
-    this.world.action(this.seat, operation);
-    const input = { epoch: this.epoch, sequence: ++this.sequence, action: operation };
-    this.pending.push({ ...input, frame: this.world.frame + 1, applied: true });
-    if (this.world.frame < this.confirmedFrame + this.predictionFrames) this.world.advance();
-    this.anchorAt = Math.floor(now);
-    this.anchorFrame = this.world.frame;
-    this.publish();
+    const input = { epoch: this.epoch, sequence: this.sequence + 1, action: operation };
+    if (this.buffered) {
+      this.submitBuffered(input, now);
+    } else {
+      if (this.world.frame < this.confirmedFrame) this.advanceConfirmedTo(this.confirmedFrame);
+      if (this.world.frame === this.confirmedFrame) this.ensureBaseline();
+      this.cleanPredicted = false;
+      this.world.action(this.seat, operation);
+      this.pending.push({ ...input, frame: this.world.frame + 1, applied: true });
+      if (this.world.frame < this.confirmedFrame + this.predictionFrames) this.world.advance();
+      this.anchorAt = Math.round(now * 1000);
+      this.anchorFrame = this.world.frame;
+      this.publish();
+    }
+    this.sequence = input.sequence;
     void this.send(input).catch(error => { this.error = new ResyncRequired(error instanceof Error ? error.message : '操作发送失败'); });
-    this.step(now);
+    if (!this.buffered) this.step(now);
     return input.sequence;
   }
 
@@ -186,11 +357,12 @@ export class LocalClient {
     this.sequence = Math.max(this.sequence, view.r);
     const tickRate = view.t ?? this.tickRate;
     if (tickRate !== 15 && tickRate !== 60) throw new ResyncRequired('红警规则时钟无效');
-    if (tickRate !== this.tickRate) { this.tickRate = tickRate; this.anchorAt = Math.floor(now); this.anchorFrame = Math.min(this.world.frame, this.confirmedFrame); }
+    if (tickRate !== this.tickRate) { this.tickRate = tickRate; this.anchorAt = Math.round(now * 1000); this.anchorFrame = Math.min(this.displayWorld.frame, this.confirmedFrame); }
     if (view.f < this.confirmedFrame) return;
     if (view.f - this.confirmedFrame > 180) throw new ResyncRequired('红警操作记录需要恢复');
-    if (view.h && (view.hf === undefined || !/^[a-f0-9]{8}$/.test(view.h) || !Number.isSafeInteger(view.hf))) throw new ResyncRequired('红警校验摘要无效');
+    if (view.h && (view.hf === undefined || view.hf < 0 || view.hf > view.f || !/^[a-f0-9]{8}$/.test(view.h) || !Number.isSafeInteger(view.hf))) throw new ResyncRequired('红警校验摘要无效');
     const previousConfirmed = this.confirmedFrame;
+    const wasBuffered = this.buffered;
     let firstNewOp = Number.MAX_SAFE_INTEGER;
     for (const row of view.c ?? []) {
       const command = decodeOperation(row);
@@ -203,11 +375,25 @@ export class LocalClient {
     }
     if (this.operations.size > 2048) throw new ResyncRequired('红警操作队列超出范围');
     const accepted = Math.max(view.s, view.x ?? 0);
+    const prior = this.pending;
     const pending = this.pending.filter(input => input.sequence > accepted);
     const changed = pending.length !== this.pending.length;
     this.pending = pending;
     const digestTarget = view.h && view.hf !== undefined ? view.hf : -1;
-    if (view.f > previousConfirmed || changed) {
+    if (this.buffered) {
+      if (!wasBuffered) {
+        this.clockPrimed = false;
+        if (this.baselineSaved && this.baseline) {
+          if (prior.length) this.playback = this.baseline;
+          else {
+            this.world.copyFrom(this.baseline);
+            this.rollbacks++;
+            this.baselineSaved = false;
+          }
+        }
+      }
+      this.acceptBuffered(view, now, previousConfirmed, prior, digestTarget);
+    } else if (view.f > previousConfirmed || changed) {
       const hasOperations = firstNewOp <= view.f;
       const speculated = this.world.frame > previousConfirmed;
       if (!speculated && !changed && this.pending.length === 0) {
@@ -223,11 +409,11 @@ export class LocalClient {
           this.advanceConfirmedTo(this.confirmedFrame - this.predictionFrames);
           this.publish();
         }
-        const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
-        const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
+        const elapsed = Math.max(0, Math.round(now * 1000) - this.anchorAt);
+        const phase = this.anchorFrame + Math.floor((elapsed * this.tickRate + 500000) / 1000000);
         const floor = Math.max(0, this.confirmedFrame - this.predictionFrames);
         if (phase < floor - 6 || phase > this.confirmedFrame) {
-          this.anchorAt = Math.floor(now);
+          this.anchorAt = Math.round(now * 1000);
           this.anchorFrame = floor;
         }
       } else {
@@ -237,13 +423,13 @@ export class LocalClient {
           if (this.checksums.has(view.f)) this.authoritativeCRC = this.checksums.get(view.f)!;
           this.authoritativeView = this.current;
           this.pruneOperationsAndChecksums(view.f);
-          const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
-          const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
-          if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
+          const elapsed = Math.max(0, Math.round(now * 1000) - this.anchorAt);
+          const phase = this.anchorFrame + Math.floor((elapsed * this.tickRate + 500000) / 1000000);
+          if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.round(now * 1000); this.anchorFrame = this.confirmedFrame; }
         } else {
           const displayed = this.world.frame;
           if (speculated && this.baselineSaved && this.baseline && this.world.frame !== this.baseline.frame) {
-            this.world.restoreMemory(this.baseline);
+            this.world.copyFrom(this.baseline);
             this.rollbacks++;
           }
           this.confirmedFrame = view.f;
@@ -254,14 +440,14 @@ export class LocalClient {
           this.cleanPredicted = this.pending.length === 0;
           this.baselineSaved = false;
           for (const input of this.pending) { input.applied = false; input.frame = Math.max(input.frame, this.confirmedFrame + 1); }
-          const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
-          const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
+          const elapsed = Math.max(0, Math.round(now * 1000) - this.anchorAt);
+          const phase = this.anchorFrame + Math.floor((elapsed * this.tickRate + 500000) / 1000000);
           if (this.pending.length === 0 && this.remoteBuffered) {
-            this.anchorAt = Math.floor(now);
+            this.anchorAt = Math.round(now * 1000);
             this.anchorFrame = Math.max(0, this.confirmedFrame - this.predictionFrames);
             this.publish(this.authoritativeView);
           } else {
-            if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.floor(now); this.anchorFrame = this.confirmedFrame; }
+            if (phase < this.confirmedFrame - 6) { this.anchorAt = Math.round(now * 1000); this.anchorFrame = this.confirmedFrame; }
             const minSpeculative = this.pending.length > 0 ? this.confirmedFrame + 1 : this.confirmedFrame;
             const target = Math.min(this.confirmedFrame + this.predictionFrames, Math.max(minSpeculative, displayed));
             if (target > this.confirmedFrame) this.predictTo(target);
@@ -274,13 +460,14 @@ export class LocalClient {
       const crc = this.checksums.get(view.hf);
       if (crc !== undefined && crc !== Number.parseInt(view.h, 16)) throw new ResyncRequired('红警规则失步，需要恢复');
     }
-    this.step(now);
+    if (!this.buffered) this.step(now);
   }
 
   step(now = performance.now()) {
     if (this.error) throw this.error;
-    const elapsed = Math.max(0, Math.floor(now) - this.anchorAt);
-    const phase = this.anchorFrame + Math.floor(elapsed * this.tickRate / 1000);
+    if (this.buffered) return this.stepBuffered(now);
+    const elapsed = Math.max(0, Math.round(now * 1000) - this.anchorAt);
+    const phase = this.anchorFrame + Math.floor((elapsed * this.tickRate + 500000) / 1000000);
     const maxTarget = this.pending.length === 0 && this.remoteBuffered ? this.confirmedFrame : this.confirmedFrame + this.predictionFrames;
     const minTarget = this.pending.length > 0 ? this.confirmedFrame + 1 : this.remoteBuffered ? Math.max(this.world.frame, this.confirmedFrame - this.predictionFrames) : this.confirmedFrame;
     const target = Math.min(maxTarget, Math.max(minTarget, phase));
@@ -296,25 +483,27 @@ export class LocalClient {
   }
 
   private predictTo(target: number) {
-    if (target > this.confirmedFrame && this.world.frame === this.confirmedFrame) this.ensureBaseline();
+    if (!this.playback && target > this.confirmedFrame && this.world.frame === this.confirmedFrame) this.ensureBaseline();
     while (this.world.frame < target) {
       const frame = this.world.frame + 1;
       for (const input of this.pending) {
         if (!input.applied && input.frame <= frame) { this.cleanPredicted = false; this.world.action(this.seat, input.action); input.applied = true; }
       }
       if (!this.world.advance()) break;
-      if (this.cleanPredicted && this.world.frame % this.tickRate === 0) this.checksums.set(this.world.frame, this.world.crc());
+      if (!this.playback && this.cleanPredicted && this.world.frame % this.tickRate === 0) this.checksums.set(this.world.frame, this.world.crc());
     }
   }
 
   private publish(view?: WorldView) {
     this.current = view ?? this.world.view(this.seat);
-    if (this.world.frame <= this.confirmedFrame) this.authoritativeView = this.current;
-    const own = new Set<number>();
-    for (const object of this.current.objects) {
-      if (object.owner === this.seat + 12) own.add(object.type * 65536 + object.id);
+    if (!this.playback && this.world.frame <= this.confirmedFrame) this.authoritativeView = this.current;
+    if (this.selected.length) {
+      const own = new Set<number>();
+      for (const object of this.current.objects) {
+        if (object.owner === this.seat + 12 && object.sub === 0) own.add(object.type * 65536 + object.id);
+      }
+      this.selected = this.selected.filter(([type, id]) => own.has(type * 65536 + id));
     }
-    if (this.selected.length > 0) this.selected = this.selected.filter(([type, id]) => own.has(type * 65536 + id));
     const picked = this.selected.length > 0 ? new Set(this.selected.map(([type, id]) => type * 65536 + id)) : undefined;
     for (const object of this.current.objects) {
       object.selected = picked !== undefined && object.owner === this.seat + 12 && picked.has(object.type * 65536 + object.id);

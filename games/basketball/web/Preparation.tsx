@@ -24,12 +24,14 @@ export function Preparation({
   host,
   busy,
   assets,
+  renderSeat,
   prepare,
 }: PreparationProps<BasketballOptions>) {
   if (options.campaign)
     return (
       <CampaignWaitingPreparation
         room={room}
+        renderSeat={renderSeat}
         options={options}
         host={host}
         busy={busy}
@@ -132,17 +134,18 @@ export function Preparation({
               const teammateSeat = room.seats[seatActors.indexOf(teammate)];
               const teammateHuman =
                 !!teammateSeat?.id && !teammateSeat.bot && !teammateSeat.left;
-              return (
+              const combined = seatIndex>=0 && seatIndex<room.capacity && renderSeat
+              const card = (
                 <div
                   className="basketball-roster-player"
                   data-actor={actor}
                   key={actor}
                 >
                   <div className="basketball-player-owner">
-                    <strong>
+                    {!combined && <strong>
                       {owner}
                       {own ? "（你）" : ""}
-                    </strong>
+                    </strong>}
                     <span>{position === 0 ? "一号位" : "二号位"}</span>
                   </div>
                   <div className="basketball-player-selection">
@@ -200,6 +203,7 @@ export function Preparation({
                   </div>
                 </div>
               );
+              return combined ? combined(seatIndex,card) : card;
             })}
           </section>
         ))}
