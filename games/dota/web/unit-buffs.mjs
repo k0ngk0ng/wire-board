@@ -2,7 +2,7 @@ const controls=["roots","silences","hexes","disarms","blinds","sleeps","invisibi
 const modifiers=["slows","speedBonuses","armorBonuses","attackBonuses","attackPercentBonuses","spellResistances","spellDamageModifiers"];
 
 export function buffTitleColor(id){
- if(id==="B009")return "#00ff00";
+ if(id==="B009"||id==="B0HO"||id==="B0HE")return "#00ff00";
  if(id==="B0BV"||id==="B0HD"||id==="BPSE"||id==="BSTN")return "#ff0000";
  return null;
 }
@@ -76,7 +76,7 @@ function directStatuses(match,unit,profile){
  if(unit.stunUntil>frame&&unit.stunBuffUntil>frame)ids.add(unit.stunBuff);
  if(unit.sleepUntil>frame)ids.add(unit.sleepBuff);
  if(unit.warcryUntil>frame)ids.add(timers.warcry);
- if(unit.strengthUntil>frame)ids.add(timers.strength);
+ if(unit.strengthUntil>frame)ids.add(unit.skillState?.godsStrength?.selfBuff??timers.strength);
  if(unit.attackSlowUntil>frame&&unit.slowUntil>frame)ids.add(timers.headshot);
  if(unit.shrapnelAt!==undefined&&unit.slowUntil>frame&&unit.shrapnelAt+20>frame)ids.add(timers.shrapnel);
  const regen=unit.itemRegeneration;

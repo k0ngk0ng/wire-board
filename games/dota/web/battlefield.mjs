@@ -111,7 +111,7 @@ export class Battlefield {
     return this.match.blueprint(unit);
   }
 
-  appearance(unit){const original=this.blueprint(unit);return hexForm(this.match,unit)??(unit.key==="sven"&&unit.strengthUntil>this.match.frame?{...original,...this.data.abilities.A1WH.transform}:original);}
+  appearance(unit){return hexForm(this.match,unit)??this.blueprint(unit);}
 
   applyAppearance(object,definition,stats){
     let changed=false;

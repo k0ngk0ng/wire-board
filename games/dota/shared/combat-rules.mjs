@@ -1,6 +1,6 @@
 import {distance}from "./navigation.mjs";
 import {heroKeys,heroKit}from "./hero-kits/registry.mjs";
-import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
+import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackRange,speedModifiers}from "./skill-modifiers.mjs";
 import {attributeAbility}from "./attribute-bonus.mjs";
 import {nativeAttributeAdjustments}from "./native-attributes.mjs";
 import {nativeRoarDamageBonus}from "./powerups.mjs";
@@ -46,8 +46,7 @@ export function heroStats(match, unit) {
   const skillDamage=skillAttackBonus(unit,match.frame);
   const damage = (bonuses.damage ?? 0)+Math.floor(skillDamage/100)+nativeRoarDamageBonus(match,unit);
   const warcry = unit.warcryUntil > match.frame ? unit.warcryArmor : 0;
-  const strength = unit.strengthUntil > match.frame ? unit.strengthBonus : 0;
-  const attackPercent=Math.max(0,10000+strength*100+skillAttackPercentBonus(unit,match.frame));
+  const attack=skillAttackRange(unit,match.frame,base+dice.count,base+dice.count*dice.sides);
   const armor =
     data.armorBaseHundredths + attributes.AGI * data.armorPerAgilityHundredths;
   const modifiers=slowModifiers(unit,match.frame),positive=speedModifiers(unit,match.frame);
@@ -65,10 +64,8 @@ export function heroStats(match, unit) {
       100,
     mana:Math.max(0,manaUnclamped),
     manaUnclamped,
-    min: Math.floor(((base + dice.count) * attackPercent) / 10000) + damage,
-    max:
-      Math.floor(((base + dice.count * dice.sides) * attackPercent) / 10000) +
-      damage,
+    min: attack.min+damage,
+    max: attack.max+damage,
     damageRemainderHundredths:skillDamage-Math.floor(skillDamage/100)*100,
     armor100: armor + ((bonuses.armor ?? 0) + warcry) * 100+skillArmor(unit,match.frame),
     range: data.range,

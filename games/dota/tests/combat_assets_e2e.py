@@ -1,3 +1,4 @@
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -45,7 +46,10 @@ assert any(row['role'] == 'ancient' and row['team'] == 'sentinel' for row in dat
 assert any(row['role'] == 'ancient' and row['team'] == 'scourge' for row in data['structures'])
 for side in ['sentinel', 'scourge']:
     buildings = [row for row in data['structures'] if row['team'] == side]
-    assert len(buildings) == 18
+    assert len(buildings) == 33
+    extras = Counter(row['type'] for row in buildings if row['role'] == 'baseBuilding')
+    assert extras == ({'emow': 11, 'eaow': 2, 'edob': 2} if side == 'sentinel' else {'uzig': 11, 'usap': 2, 'ubon': 2})
+    assert len([row for row in buildings if row['role'] != 'baseBuilding']) == 18
     assert len([row for row in buildings if row['role'] == 'tower']) == 11
     assert len([row for row in buildings if row['role'] == 'ancient']) == 1
     assert len([row for row in buildings if row['role'] == 'tower' and row['tier'] == 4 and row['lane'] == 'base']) == 2
@@ -57,7 +61,9 @@ for side in ['sentinel', 'scourge']:
     for unit in data['creeps'][side].values():
         assert unit['hp'] > 0 and unit['moveSpeed'] > 0
         assert unit['attackMin'] <= unit['attackMax']
-assert len(data['structures']) == 36
+assert len([row for row in data['structures'] if row['role'] != 'baseBuilding']) == 36
+assert len(data['structures']) == len({row['id'] for row in data['structures']}) == 66
+assert len(data['fountains']) == 2 and len({row['id'] for row in data['structures'] + data['fountains']}) == 68
 assert all(level['mana'] == 50 and level['cooldownMs'] == 0 and level['castRange'] == 1800 for level in data['abilities']['A2ZO']['levels'])
 assert data['abilities']['A2ZO']['maxCharges'] == 3
 assert data['abilities']['A2ZO']['chargeRestoreMs'] == 40000

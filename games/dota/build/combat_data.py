@@ -414,8 +414,6 @@ class CombatData:
             rank.update({'aoe': 925, 'armorBonus': rank['rank'] * 4, 'moveSpeedBasisPoints': 1200, 'durationMs': 8000})
         abilities['A2IS']['scriptFunctions'] = ['SL3', 'SK3']
         abilities['A2IS']['effects'].append(self.resource(r'Abilities\Spells\NightElf\BattleRoar\RoarCaster.mdl'))
-        for rank in abilities['A1WH']['levels']:
-            rank.update({'damageBonusBasisPoints': (rank['rank'] + 1) * 5000, 'durationMs': 25000, 'scepterAuraRadius': 900, 'scepterAllyDamageBonusBasisPoints': (rank['rank'] + 1) * 2500})
         abilities['A1WH']['scriptFunctions'] = ['ST3', 'SS3']
         abilities['A1WH']['effects'].append(self.resource(r'war3mapImported\BattleCryCaster.mdx'))
         transformed_id = self.tables['AbilityData']['A1WH']['UnitID1']
@@ -854,6 +852,8 @@ class CombatData:
         data['unitPanel'] = build_unit_panel(self, data)
         data['commandTips'] = build_command_tips(self, data)
         data['tooltipFrame'] = build_tooltip_frame(self, data)
+        from sven_strength import build_sven_strength
+        data['abilities']['A1WH']['godStrength'] = build_sven_strength(self, data)
         data['unitBuffs'] = build_unit_buffs(self, data)
         from bounty_table import build_bounty_table
         from faction_rewards import build_faction_rewards

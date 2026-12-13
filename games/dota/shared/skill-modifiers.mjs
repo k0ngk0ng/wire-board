@@ -43,6 +43,29 @@ export function skillAttackPercentBonus(unit,frame){
  return skillBonus(unit,frame,"attackPercentBonuses","damageBasisPoints");
 }
 
+function commandDamage(min,max,basisPoints){
+ return Math.max(1,Math.floor(((min+max)*basisPoints+10000)/20000));
+}
+
+export function skillAttackRange(unit,frame,min,max){
+ let flat=unit.strengthUntil>frame?commandDamage(min,max,unit.strengthBonus*100):0;
+ const bonuses=unit.skillState?.attackPercentBonuses;
+ if(!bonuses?.length)return {min:min+flat,max:max+flat};
+ const groups=new Map();
+ for(const bonus of bonuses){
+  if(bonus.until<=frame)continue;
+  const key=bonus.stackGroup??bonus.buff??bonus.ability,prior=groups.get(key);
+  if(!prior||Math.abs(bonus.damageBasisPoints)>Math.abs(prior.damageBasisPoints))groups.set(key,bonus);
+ }
+ let scale=10000;
+ for(const bonus of groups.values()){
+  if(bonus.commandAura)flat+=commandDamage(min,max,bonus.damageBasisPoints);
+  else scale+=bonus.damageBasisPoints;
+ }
+ scale=Math.max(0,scale);
+ return {min:Math.floor(min*scale/10000)+flat,max:Math.floor(max*scale/10000)+flat};
+}
+
 function skillBonus(unit,frame,collection,field){
  const groups=new Map();
  for(const bonus of unit.skillState?.[collection]??[]){

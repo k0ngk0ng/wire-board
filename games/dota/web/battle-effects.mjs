@@ -270,20 +270,6 @@ export class BattleEffects {
       );
     } else if (
       event.kind === "cast" &&
-      source.key === "sven" &&
-      event.skill === 3
-    ) {
-      this.burst(
-        a.effects.find((p) => p.endsWith("battlecrycaster.mdx")),
-        x,
-        y,
-        0,
-        source.team,
-        birth,
-        source.id,
-      );
-    } else if (
-      event.kind === "cast" &&
       source.key === "sniper" &&
       event.skill === 0
     ) {
@@ -743,7 +729,7 @@ export class BattleEffects {
         item.mesh.sequence(stand);item.mesh.effectOneShot=false;
       }
       if(item.corpse)item.mesh.elapsed=item.ruleAgeMs+Math.min(49,Math.max(0,Math.round(now-this.time)));
-      this.sampleSounds(item.mesh,item.soundToken,item.recovered);
+      else this.sampleSounds(item.mesh,item.soundToken,item.recovered);
       item.mesh.updateAnimation(item.corpse?0:dt*(item.timeScaleMilli??1000)/1000,this.world.camera);
       this.sampleSounds(item.mesh,item.soundToken,item.recovered);item.recovered=false;
     }

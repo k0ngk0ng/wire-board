@@ -3,7 +3,7 @@ import {ticks}from "./simulation-units.mjs";
 import {applyStun}from "./status.mjs";
 import {hasUnitAbility,isLocustUnit,isMagicImmune,isOrganicUnit,isWardUnit}from "./spell-protection.mjs";
 import {rollNativeCritical}from "./native-critical.mjs";
-import {skillAttackPercentBonus}from "./skill-modifiers.mjs";
+import {skillAttackRange}from "./skill-modifiers.mjs";
 
 const definition=(match,id)=>match.data.itemCatalog[id]?.active;
 const alive=unit=>Boolean(unit&&unit.hp>0&&!unit.removed);
@@ -125,10 +125,14 @@ function modifyStats(match,unit,stats){
  const bonus=unit.skillState?.attackItems?.armlet?.strength;
  if(!bonus||unit.kind!=="hero")return stats;
  const native=match.blueprint(unit);
- const multiplier=Math.max(0,10000+(unit.strengthUntil>match.frame?unit.strengthBonus*100:0)+skillAttackPercentBonus(unit,match.frame));
- const damage=base=>native.primary!=="STR"?0:Math.floor((base+bonus)*multiplier/10000)-Math.floor(base*multiplier/10000);
- const dice=native.attackDice,low=dice.base+stats.STR+dice.count,high=dice.base+stats.STR+dice.count*dice.sides;
- return {...stats,STR:stats.STR+bonus,hp:stats.hp+bonus*native.hpPerStrength*100,hpRegen:stats.hpRegen+bonus*3,min:stats.min+damage(low),max:stats.max+damage(high)};
+ const result={...stats,STR:stats.STR+bonus,hp:stats.hp+bonus*native.hpPerStrength*100,hpRegen:stats.hpRegen+bonus*3};
+ if(native.primary==="STR"){
+  const dice=native.attackDice,low=dice.base+stats.STR+dice.count,high=dice.base+stats.STR+dice.count*dice.sides;
+  const before=skillAttackRange(unit,match.frame,low,high),after=skillAttackRange(unit,match.frame,low+bonus,high+bonus);
+  result.min+=after.min-before.min;
+  result.max+=after.max-before.max;
+ }
+ return result;
 }
 
 function setStrength(match,unit,entry,strength,def){

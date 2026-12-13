@@ -97,7 +97,7 @@ try:
     assert pointer(0x8feeb4 + 0x350) == 0x1c99f0 and call(0x1c99ff) == 0x042b20
     assert call(0x1c9a04) == 0x1c7760 and rawcode(immediate(call(0x1c7798))) == 'BOac'
     classes = [('Basl', 'CBuffAuraSlow', 0x900d4c, ['B0BV', 'B0HD'], False),
-               ('BOac', 'CBuffAuraCommand', 0x8feb3c, ['B009'], True),
+               ('BOac', 'CBuffAuraCommand', 0x8feb3c, ['B009', 'B0HO', 'B0HE'], True),
                ('BPSE', 'CBuffPause', 0x8b3bec, ['BPSE'], False),
                ('BSTN', 'CBuffStun', 0x8b3884, ['BSTN'], False)]
     report['native'] = {'sha256': digest, 'selection': '0x6f372af9', 'aliasComparison': '0x6f372b13', 'limit': 8,
@@ -140,6 +140,7 @@ try:
     assert all(id in rows for id in ['B009', 'B0BV', 'B07U', 'B07V', 'B0BB', 'B0HD', 'B0BI', 'B014', 'B041', 'B0BT', 'B0BU', 'B01P', 'B01Q', 'B01R', 'B01S', 'B0FP', 'BNsi', 'B031', 'B01W', 'B0A9', 'BCtc', 'B04A', 'B02Z', 'BIrm', 'BPSE', 'BSTN'])
     assert all(id not in rows for id in ['B05S', 'B0DP', 'B0BZ', 'BTLF', 'B054', 'B0DW', 'BNss', 'A1WH', 'A0WO', 'A2IS', 'A0X6', 'A1F4'])
     assert rows['BPSE'][1:] == ['Stunned', 'This unit will not move.']
+    assert rows['B0HO'] == rows['B0HE'] == rows['B009']
     assert rows['B009'][1:] == ["God's Strength", "This unit's damage is increased."]
     assert rows['B01R'][1:] == ['Haste'] and rows['B01Q'][1:] == ['Invisibility']
     assert rows['B0BI'][1:] == ['Linken Sphere', 'The next spell cast on you will be blocked.']

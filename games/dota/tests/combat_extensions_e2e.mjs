@@ -20,12 +20,13 @@ try{
   const {match,hero}=fixture(),original=match.stats(hero),dice=data.heroes.sven.attackDice,baseDamage=dice.base+original.STR;
   hero.skillState.attackBonuses=[{ability:"flat",stackGroup:"flat",damageHundredths:2250,until:20}];
   hero.strengthUntil=20;hero.strengthBonus=200;
+  const commandDamage=original.min+original.max;
   for(const amount of [-3601,-3600,-3599,1199,1200,1201]){
    hero.skillState.attackPercentBonuses=[{ability:"percentage",stackGroup:"native-aura",damageBasisPoints:amount,until:20}];
-   const stats=match.stats(hero);assert.equal(stats.min,Math.floor((baseDamage+dice.count)*(30000+amount)/10000)+22);assert.equal(stats.max,Math.floor((baseDamage+dice.count*dice.sides)*(30000+amount)/10000)+22);assert.equal(stats.damageRemainderHundredths,50);
+   const stats=match.stats(hero);assert.equal(stats.min,Math.floor((baseDamage+dice.count)*(10000+amount)/10000)+commandDamage+22);assert.equal(stats.max,Math.floor((baseDamage+dice.count*dice.sides)*(10000+amount)/10000)+commandDamage+22);assert.equal(stats.damageRemainderHundredths,50);
   }
   hero.skillState.attackPercentBonuses=[{ability:"positive",stackGroup:"same",damageBasisPoints:1200,until:20},{ability:"positive",stackGroup:"same",damageBasisPoints:2000,until:20},{ability:"negative",stackGroup:"different",damageBasisPoints:-3600,until:20}];
-  assert.equal(match.stats(hero).min,Math.floor((baseDamage+dice.count)*28400/10000)+22);
+  assert.equal(match.stats(hero).min,Math.floor((baseDamage+dice.count)*8400/10000)+commandDamage+22);
   const definition=data.creeps.sentinel.melee,creep=baseUnit(match.nextId++,"creep",0,definition.id,[-960,832],definition.hp);Object.assign(creep,{role:"melee",growthDamage:4,skillState:structuredClone(hero.skillState),order:{type:"hold"},nextAttack:100000,nextPath:100000,idleAggro:false});match.units.set(creep.id,creep);assert.equal(match.stats(creep).min,Math.floor((definition.attackMin+4)*8400/10000)+22);
   const clone=peer(match);for(let frame=1;frame<=20;frame++){match.advance();clone.advance();assert.equal(match.checksum(),clone.checksum());}assert.equal(match.stats(hero).min,original.min);
   report.cases.push("signed-native-percentage-boundaries-same-group-independent-negative-sven-and-flat-separation","creep-native-base-upgrade-percentage-and-exact-expiry-replay");

@@ -31,7 +31,7 @@ function rootedFacingMilliRadians(unit,definition){
 }
 
 export function captureUnitDeathAppearance(match,unit){
- const base=match.blueprint(unit),form=hexForm(match,unit)??(unit.key==="sven"&&unit.strengthUntil>match.frame?match.data.abilities.A1WH?.transform:null),definition=form?{...base,...form}:base,source=form?.model&&form.model!==base.model?form:definition,facingMilliRadians=rootedFacingMilliRadians(unit,definition);
+ const base=match.blueprint(unit),form=hexForm(match,unit),definition=form?{...base,...form}:base,source=form?.model&&form.model!==base.model?form:definition,facingMilliRadians=rootedFacingMilliRadians(unit,definition);
  return structuredClone({kind:unit.kind,model:definition.model??null,modelScale:definition.modelScale??1,modelScaleBasisPoints:match.stats(unit).modelScaleBasisPoints??10000,vertexColor:definition.vertexColor??null,animationProperties:definition.animationProperties??[],defaultFlyHeightFixed:definition.defaultFlyHeightFixed??Math.round((definition.defaultFlyHeight??0)*fixed),deathMs:definition.deathMs,deathVisual:source.deathVisual,nativeSequences:source.nativeSequences,...(facingMilliRadians===undefined?{}:{facingMilliRadians})});
 }
 

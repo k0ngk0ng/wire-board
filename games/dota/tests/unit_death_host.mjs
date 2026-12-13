@@ -4,7 +4,7 @@ import {createRequire}from "node:module";
 import {fileURLToPath}from "node:url";
 import path from "node:path";
 
-const root=fileURLToPath(new URL("../../../",import.meta.url)),require=createRequire(path.join(root,"web/package.json")),base=path.join(root,".local/dota/assets"),candidate=process.env.DOTA_DEATH_COMBAT??path.join(root,".local/dota/validation/unit-death/candidate/combat.json"),manifest=JSON.parse(await readFile(path.join(base,"manifest.json"))),objects=new Set(Object.values(manifest.assets).map(entry=>entry.file));
+const root=fileURLToPath(new URL("../../../",import.meta.url)),require=createRequire(path.join(root,"web/package.json")),base=path.join(root,".local/dota/assets"),candidate=process.env.DOTA_DEATH_COMBAT??path.join(base,"combat.json"),manifest=JSON.parse(await readFile(path.join(base,"manifest.json"))),objects=new Set(Object.values(manifest.assets).map(entry=>entry.file));
 const bundle=await require("esbuild").build({entryPoints:[path.join(root,"games/dota/tests/unit_render_scene.mjs")],bundle:true,minify:true,write:false,format:"esm",target:"chrome110",nodePaths:[path.join(root,"web/node_modules")]});
 const combat=await readFile(candidate);
 const pages=new Map([["/",[await readFile(path.join(root,"games/dota/web/index.html")),"text/html"]],["/style.css",[await readFile(path.join(root,"games/dota/web/style.css")),"text/css"]],["/client.js",[bundle.outputFiles[0].contents,"text/javascript"]],["/manifest.json",[Buffer.from(JSON.stringify(manifest)),"application/json"]],["/combat.json",[combat,"application/json"]],["/units.json",[Buffer.from("{}"),"application/json"]]]);

@@ -13,7 +13,7 @@ import {highGroundMissChance}from "./attack-rules.mjs";
 import {captureAttackProjectile}from "./attack-projectiles.mjs";
 import {stepAttackAbility,beginAttackAbility,releaseAttackAbility}from "./attack-abilities.mjs";
 import {heroKit,broadcastHeroKits}from "./hero-kits/registry.mjs";
-import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackPercentBonus,speedModifiers}from "./skill-modifiers.mjs";
+import {slowModifiers,slowedSpeed,skillArmor,skillAttackBonus,skillAttackRange,speedModifiers}from "./skill-modifiers.mjs";
 import {canLearnAttributes}from "./attribute-bonus.mjs";
 import {isInvisible,detectedTo,directSightTo}from "./detection.mjs";
 import {isMagicImmune,nativeTargetClassAllowed,spellDamageTakenBasisPoints,isLocustUnit}from "./spell-protection.mjs";
@@ -73,7 +73,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-56";
+export const ruleVersion = "6.83d-match-57";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -323,15 +323,16 @@ export class DotaMatch {
   stats(unit) {
     if (unit.kind === "hero") return this.unitStats(unit,heroStats(this,unit));
     const d = unit.kind==="roshan"?roshanCombat.statsDefinition(this,unit):this.blueprint(unit);
-    const skillDamage=skillAttackBonus(unit,this.frame),growth=unit.growthDamage??0,bonus=Math.floor(skillDamage/100),attackPercent=Math.max(0,10000+skillAttackPercentBonus(unit,this.frame));
+    const skillDamage=skillAttackBonus(unit,this.frame),growth=unit.growthDamage??0,bonus=Math.floor(skillDamage/100);
+    const attack=skillAttackRange(unit,this.frame,(d.attackMin??0)+growth,(d.attackMax??0)+growth);
     const laneSpeed=unit.skillState?.laneSpeed;
     const initialSpeed=laneSpeed?.until>this.frame?laneSpeed.moveBasisPoints:0;
     const modifiers=slowModifiers(unit,this.frame),positive=speedModifiers(unit,this.frame),attackSpeed=Math.max(2000,10000+positive.attack-modifiers.attack);
     return this.unitStats(unit,{
       speed: d.moveSpeed?slowedSpeed(Math.round(d.moveSpeed*(10000+initialSpeed+positive.move+(unit.warcryUntil>this.frame?1200:0))/10000),modifiers):0,
       range: d.range ?? 0,
-      min: Math.floor(((d.attackMin??0)+growth)*attackPercent/10000)+bonus,
-      max: Math.floor(((d.attackMax??0)+growth)*attackPercent/10000)+bonus,
+      min: attack.min+bonus,
+      max: attack.max+bonus,
       damageRemainderHundredths:skillDamage-Math.floor(skillDamage/100)*100,
       interval: ticks(Math.round((d.attackTimeMs??1000)*10000/attackSpeed)),
       windup: Math.max(1,ticks(Math.round((d.attackPointMs??300)*10000/attackSpeed))),
@@ -1448,6 +1449,8 @@ export class DotaMatch {
       if (elapsed && elapsed % 20 === 0) this.second();
       for(const unit of this.units.values()){
         if(unit.skillState?.laneSpeed?.until<=this.frame)delete unit.skillState.laneSpeed;
+        const bonuses=unit.skillState?.attackPercentBonuses;
+        if(bonuses?.some(entry=>entry.commandAura&&entry.until<=this.frame))unit.skillState.attackPercentBonuses=bonuses.filter(entry=>!entry.commandAura||entry.until>this.frame);
         updateNativeEvasion(this,unit);
         if(unit.skillState?.roshanCombat)roshanCombat.onTick(this,unit);
         updateItemStates(this,unit);

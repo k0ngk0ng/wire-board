@@ -1,4 +1,5 @@
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -44,8 +45,12 @@ try:
         assert all(item['path'] == initial['death']['model'] for item in first['rendered']), first
         death_sounds = [event for event in first['sounds'] if any(descriptor['key'] in event['token'] for descriptor in first['descriptors'])]
         assert death_sounds, first
-        expected_origin = dict(zip(['x', 'y', 'z'], first['rendered'][0]['world']))
-        assert all(event.get('origin') == expected_origin for event in death_sounds), death_sounds
+        for event in death_sounds:
+            samples = [row for row in first['soundNodes'] if all(row[key] == event[key] for key in ('token', 'atMs', 'sequence', 'event'))]
+            assert len(samples) == 1 and samples[0]['node'] >= 0, samples
+            actual = [math.floor(event['origin'][axis] * 256 + 0.5) for axis in ('x', 'y', 'z')]
+            assert actual == samples[0]['fixedPosition'], (actual, samples[0])
+        assert len(death_sounds) == len({(row['token'], row['event'], row['sequence'], row['atMs']) for row in death_sounds})
         proof = ev('window.unitRenderTest.corpsePixels(' + str(initial['id']) + ')')
         report[label]['firstPixels'] = proof
         assert proof['pixels'] > 10, proof
