@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, extname } from "node:path";
@@ -19,7 +20,18 @@ test("the delivered game uses independent native rules and UI", () => {
     const source = readFileSync(path, "utf8");
     for (const pattern of [/pokepath-original/i, /github\.com\/dop251\/goja/, /new\s+Main\s*\(/, /<iframe\b/i, /createElement\s*\(\s*["']iframe["']/i]) assert.equal(pattern.test(source), false, `${path}: embedded original runtime`);
   }
-  assert.equal(readFileSync(join(root, "go.mod"), "utf8").includes("github.com/dop251/goja"), false);
+  for (const [entry, target] of [
+    ["server", {}],
+    ["cmd/browser", { GOOS: "js", GOARCH: "wasm", CGO_ENABLED: "0" }],
+  ]) {
+    const dependencies = execFileSync("go", [
+      "list", "-mod=readonly", "-deps", "-f",
+      "{{if not .Standard}}{{.ImportPath}}{{if .Module}} {{.Module.Path}}{{if .Module.Replace}} {{.Module.Replace.Path}}{{end}}{{end}}{{end}}",
+      "./games/pokepath/" + entry,
+    ], { cwd: root, env: { ...process.env, ...target, GOWORK: "off" }, encoding: "utf8" });
+    assert.ok(dependencies.includes("/games/pokepath/engine "), entry);
+    assert.doesNotMatch(dependencies, /github\.com\/dop251\/goja/, entry);
+  }
 });
 
 test("original browser programs are excluded from public game assets", () => {
