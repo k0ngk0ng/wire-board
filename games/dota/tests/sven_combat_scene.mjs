@@ -4,15 +4,25 @@ let combatSecondary,combatBegin;
 const combatModels={
  cast:"abilities\\spells\\nightelf\\battleroar\\roarcaster.mdx",
  aura:"abilities\\spells\\orc\\voodoo\\voodooauratarget.mdx",
+ cuirass:"war3mapimported\\swiftnessaura.mdx",
+ vampiric:"abilities\\spells\\undead\\vampiricaura\\vampiricauratarget.mdx",
+ orb:"abilities\\spells\\items\\orbcorruption\\orbcorruption.mdx",
+ corrosion:"abilities\\spells\\items\\orbcorruption\\orbcorruptionspecialart.mdx",
  slash:"abilities\\spells\\other\\cleave\\cleavedamagetarget.mdx",
  bolt:"abilities\\weapons\\bolt\\boltimpact.mdx",
  hammer:"abilities\\spells\\human\\stormbolt\\stormboltmissile.mdx",
 };
 
-async function combatSetup(name){
+async function combatSetup(name,equipment=null){
  await strengthArena("plain");
  const m=stream.state,h=m.hero(0),enemy=m.hero(1),ally=m.hero(2);
  for(const u of m.units.values())if(u.kind!=="hero")u.hp=0;
+ if(equipment){
+  h.inventory[5]=m.itemRules.newEntry(equipment,0);
+  m.syncInventory(h);
+  m.updateVitals(h);
+  if(equipment==="I0BG")h.hp-=20000;
+ }
  const cleave=name==="slash"||name==="miss";
  panelPosition(h,-640,960);
  panelPosition(enemy,cleave?-520:-290,960);
@@ -26,7 +36,7 @@ async function combatSetup(name){
  if(name==="blocked")enemy.skillState.nativeIntegers={4422:1};
  panelRefresh();center(-605,960);
  await panelPaint();
- return {point:clickable(field.dynamic.get(enemy.id)),friend:clickable(field.dynamic.get(ally.id)),hp:enemy.hp,mana:h.mana,secondary:combatSecondary?.id};
+ return {point:clickable(field.dynamic.get(enemy.id)),friend:clickable(field.dynamic.get(ally.id)),hp:enemy.hp,mana:h.mana,secondary:combatSecondary?.id,skills:h.skills,item:h.inventory[5]?.id};
 }
 
 function combatVisual(row){
@@ -70,7 +80,8 @@ async function combatPerform(name){
  }
  if(name==="slash"||name==="miss"){
   for(let i=0;i<24&&!m.events.some(e=>e.kind==="strike"&&e.source===h.id);i++)advance();
-  const first=combatState(),sample=name==="slash"?await combatSample(["slash"]):{};
+  const modelsByItem={I097:["orb","corrosion"],I0BJ:["cuirass"],I0BG:["vampiric"]};
+  const first=combatState(),sample=name==="slash"?await combatSample(modelsByItem[h.inventory[5]?.id]??["slash"]):{};
   return {before,first,sample,shown:combatState()};
  }
  for(let i=0;i<16&&!m.effects.some(e=>e.ability==="A190");i++)advance();

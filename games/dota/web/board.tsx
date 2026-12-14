@@ -73,7 +73,7 @@ export function Board(props:BoardProps<DotaView>){
   const handler=async(event:MessageEvent)=>{
    if(event.source!==iframe.current?.contentWindow||event.origin!==location.origin||event.data?.dota!==id)return;
    const {type,value}=event.data;
-   if(type==="hello")send("config",{manifestURL:base,manifest:await delivery,bindings:controller.current?.bindings});
+   if(type==="hello")send("config",{manifestURL:base,manifest:await delivery,bindings:controller.current?.bindings,playerNames:latest.current.room.seats.map(seat=>seat.name)});
    if(type==="sync"){
     try{const checkpoint=await api("/rooms/"+encodeURIComponent(latest.current.room.id)+"/sync");if(!mounted)return;send("checkpoint",checkpoint.data);forwarded.current=checkpoint.data.revision;forwardViews();}
     catch(error){send("error",String(error));}

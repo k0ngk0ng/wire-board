@@ -24,8 +24,8 @@ shops = source.shops()
 manifest = json.loads((base / 'assets/manifest.json').read_bytes())['assets']
 raw = (base / 'assets/combat.json').read_bytes()
 data = json.loads(raw)
-sides = ['QQ UQ I00 II0 I10 IO0 I20 I30 I40 I50'.split(), 'BY0 BJ0 BK0 BL0 BM0 BN0 BS0 BT0 BR0 BP0'.split(), 'WY VY u KZ XY'.split()]
-assert len(shops) == 25
+sides = ['QQ UQ I00 II0 I10 IO0 I20 I30 I40 I50'.split(), 'BY0 BJ0 BK0 BL0 BM0 BN0 BS0 BT0 BR0 BP0'.split(), 'WY VY u KZ XY u-1'.split()]
+assert len(shops) == 26
 report = {'passed': False, 'combat': hashlib.sha256(raw).hexdigest(), 'map': store.archives[0].sha256,
           'addedIcons': 0, 'buy': 0, 'recipe': 0, 'scroll': 0, 'positions': {}, 'fallbacks': [], 'rejected': []}
 for index, group in enumerate(sides):
@@ -66,7 +66,7 @@ for shop in shops:
             assert not offer['cost']
             assert 'Requires:' in combat.strings[ident]['Ubertip']
     report['positions'][shop['id']] = occupied
-assert report['buy'] == 240 and report['recipe'] == 54 and report['scroll'] == 88
+assert report['buy'] == 252 and report['recipe'] == 54 and report['scroll'] == 88
 assert report['positions']['I00'][0] == 'h01F'
 assert report['positions']['IO0'][0] == 'h03C'
 assert report['positions']['I30'][6] == 'h02U'

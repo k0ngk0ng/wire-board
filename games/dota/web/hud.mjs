@@ -276,6 +276,7 @@ export class DotaHUD {
     const showInventory=Boolean(inventoryOwner?.inventory&&(object?.shop||own||owned||inspectInventory));
     const changed=this.panel?.update(match,actor,object,unit,derivedStats,showInventory);
     this.heroPoints?.sync(hero);
+    const intent=controls.intent();
     const signature = JSON.stringify([
       derivedStats,
       unit?.nativeAbilityLevels,
@@ -283,7 +284,7 @@ export class DotaHUD {
       presentations,
       availability,
       autocasts,
-      controls.intent()?.type,
+      intent?.type,intent?.arg,intent?.unit,intent?.slot,intent?.itemId,
       object?.id,
       object?.displayName,
       actor,draft,stocking,offers.map(offer=>[offer.available,offer.visible,offer.cooldownUntil,offer.cost,offer.reason]),
@@ -454,7 +455,23 @@ export class DotaHUD {
         }
       }
     }
-    const carrying=controls.intent()?.type==="inventory";
+    const carrying=intent?.type==="inventory";
+    const cancel=intent&&!carrying?{name:"取消 (Esc)",icon:this.selectionCommands.CmdCancel.icon,action:"cancel",execute:controls.back}:null;
+    let cancelSlot;
+    if(cancel){
+      if(intent.type==="item"&&own)cancelSlot=intent.arg;
+      else if(intent.type==="owned"&&intent.itemId&&intent.unit===unit?.id)
+        cancelSlot=ownedAbilities.find(value=>value.command===intent.arg&&value.itemId===intent.itemId)?.itemSlot;
+      else{
+        const action=["cast","groundCast","mixedCast"].includes(intent.type)?"cast-"+intent.arg
+          :intent.type==="owned"&&intent.unit===unit?.id?"unit-cast-"+intent.arg:intent.type;
+        const index=entries.findIndex(entry=>entry.action===action);
+        if(index>=0){
+          const {column,row}=entries[index];
+          entries[index]={...cancel,column,row};
+        }
+      }
+    }
     const inventoryMode=showInventory?JSON.stringify([match.round,inventoryOwner.id,!!object?.shop,readOnly,actor<0,carrying]):null;
     if(inventoryMode!==this.inventoryMode){
       this.inventoryMode=inventoryMode;
@@ -470,7 +487,8 @@ export class DotaHUD {
           this.slots[slot]=null;
           continue;
         }
-        const same=previous&&previous.id===entry?.id&&previous.originalId===entry?.originalId;
+        const cancelling=slot===cancelSlot&&entry?.id===intent.itemId;
+        const same=previous&&previous.id===entry?.id&&previous.originalId===entry?.originalId&&previous.cancelling===cancelling;
         const button=same?previous.button:document.createElement("button");
         if(!same){
           previous?.button.remove();
@@ -478,12 +496,22 @@ export class DotaHUD {
           button.dataset.item=String(slot);
           button.style.gridArea=Math.floor(slot/2)+1+" / "+(slot%2+1);
           button.disabled=readOnly;
-          this.slots[slot]={id:entry?.id,originalId:entry?.originalId,button};
+          this.slots[slot]={id:entry?.id,originalId:entry?.originalId,button,cancelling};
           const next=this.bag.children[position];
           if(next)this.bag.insertBefore(button,next);
           else this.bag.append(button);
         }
         position++;
+        if(cancelling){
+          if(!same){
+            button.dataset.command=cancel.action;
+            button.dataset.tooltipTitle=cancel.name;
+            button.setAttribute("aria-label",cancel.name);
+            this.icon(button,cancel.icon);
+          }
+          button.onclick=cancel.execute;
+          continue;
+        }
         if(!entry){
           button.setAttribute("aria-label","移到物品栏第 "+(slot+1)+" 格");
           button.onclick=()=>controls.placeInSlot(slot);
@@ -523,12 +551,8 @@ export class DotaHUD {
         };
       }
     }
-    if(controls.intent()){
-      const cancel=this.selectionCommands.CmdCancel;
-      add("取消 (Esc)",cancel.icon,"cancel",...cancel.button,controls.back);
-    }
     this.setCommands(entries);
-    this.commandTip?.update(match,{actor,unit:object?.shop?inventoryOwner:unit,object,bindings,readOnly,intent:controls.intent()},entries);
+    this.commandTip?.update(match,{actor,unit:object?.shop?inventoryOwner:unit,object,bindings,readOnly,intent},cancelSlot===undefined?entries:[...entries,cancel]);
   }
 
   destroy(){this.panel?.destroy();this.commandTip?.destroy();this.topPanel?.destroy();this.abilityInputs.destroy();this.timeIndicator.destroy();this.heroPoints?.destroy();this.cooldownOverlay.destroy();this.autocastOverlay.destroy();this.portraitFocus.remove();}

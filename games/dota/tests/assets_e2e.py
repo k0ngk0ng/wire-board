@@ -24,9 +24,9 @@ manifest = json.loads(manifest_path.read_bytes())
 assert manifest["version"] == 1
 assert r"ui\cursor\nightelfcursor.mdx" in manifest['assets']
 assert r"ui\cursor\nightelfcursor.blp" in manifest['assets']
-assert r"replaceabletextures\cliff\c_cliff0.blp" in manifest['assets']
-assert r"replaceabletextures\cliff\c_cliff1.blp" in manifest['assets']
-assert not {r"replaceabletextures\cliff\cliff0.blp", r"replaceabletextures\cliff\cliff1.blp"} & manifest['assets'].keys()
+terrain_group = set(manifest['groups']['terrain'])
+assert {r"replaceabletextures\cliff\c_cliff0.blp", r"replaceabletextures\cliff\c_cliff1.blp"} <= terrain_group & manifest['assets'].keys()
+assert not {r"replaceabletextures\cliff\cliff0.blp", r"replaceabletextures\cliff\cliff1.blp"} & terrain_group
 assert r"units\demon\felgaurdblue\felgaurdblue.mdx" in manifest["assets"]
 assert r"ui\console\nightelf\nightelfuitile01.blp" in manifest["assets"]
 assert r"war3map.wpm" in manifest["assets"]
@@ -40,7 +40,8 @@ assert manifest['assets']['dota-pathing.bin']['bytes'] == 262160
 assert len(scene['taverns']) == 12
 assert scene['taverns']['n01B']['displayName'] == 'Strength (Sentinel - 1)'
 assert scene['taverns']['n0LH']['displayName'] == 'Intelligence (Scourge - 2)'
-assert len(scene['units']) == 120
+assert len(scene['units']) == 121
+assert [(u['x'], u['y']) for u in scene['units'] if u['type'] == 'uC74'] == [(-4544, 1152), (3200, -64)]
 assert set(scene['heroes']) == {'H001'}
 assert {'D000', 'D001', 'D009', 'D00B'} <= scene['doodadTypes'].keys()
 for unit in scene['units']:

@@ -1,7 +1,7 @@
 import {fixed} from "./navigation.mjs";
 import {ticks} from "./simulation-units.mjs";
 import {isInvisible} from "./detection.mjs";
-import {hasUnitAbility,isLocustUnit,isMagicImmune} from "./spell-protection.mjs";
+import {hasUnitAbility,isLocustUnit,isMagicImmune,isOrganicUnit,isWardUnit} from "./spell-protection.mjs";
 import {stoneSkinDamage} from "./native-damage.mjs";
 
 const types=new Set(["buckler","mekansm","pipe","crimsonGuard","drum","shivasGuard","armorAuraToggle","dust"]);
@@ -58,7 +58,7 @@ function locked(match,unit,def) {
 function forgetModifier(unit,key) {
   const skills=unit.skillState;
   if(!skills)return;
-  for(const name of ["slows","speedBonuses","armorBonuses","trueSightReveals"]) {
+  for(const name of ["slows","speedBonuses","armorBonuses","attackPercentBonuses","trueSightReveals"]) {
     if(skills[name]?.some(value=>value.supportItem===key)) skills[name]=skills[name].filter(value=>value.supportItem!==key);
   }
 }
@@ -277,6 +277,11 @@ function carriers(match) {
     for(const item of unit.inventory) {
       if(!item)continue;
       const id=item.id===drumDef?.emptyId?"I0NE":item.id;
+      const profile=match.data.itemCatalog[id]?.attack;
+      if(profile?.auras&&!item.originalId) {
+        for(const aura of Object.values(profile.auras))result.push({source:unit,id,def:profile,aura});
+        continue;
+      }
       const def=active(match,id);
       if(!types.has(def?.type)||!def.aura)continue;
       result.push({source:unit,id,def,aura:def.aura});
@@ -285,19 +290,41 @@ function carriers(match) {
   return result;
 }
 
+function auraFor(match,id,buff) {
+  const entry=match.data.itemCatalog[id];
+  return entry.attack?.auras?.[buff]??entry.active.aura;
+}
+
+function auraTarget(match,unit,lease) {
+  const {source,aura,def}=lease;
+  const enemy=aura.enemy??def.type==="shivasGuard";
+  if((source.team===unit.team)===enemy||!within(source,unit,aura.radius))return false;
+  if(!def.auras)return valid(match,unit,def)&&(!aura.hpRegen||!ancient(match,unit));
+  if(!unit.hp||unit.hidden||unit.removed||unit.kind==="proxy"||unit.kind==="structure"&&!aura.structures)return false;
+  if(isLocustUnit(match,unit)||isWardUnit(match,unit)||aura.nonancient&&ancient(match,unit))return false;
+  if(aura.lifestealBasisPoints&&match.blueprint(unit).weaponType!=="normal")return false;
+  return !aura.organic||isOrganicUnit(match,unit);
+}
+
+function preferAura(desired,buff,lease) {
+  const existing=desired[buff];
+  if(!existing){desired[buff]=lease;return;}
+  const field=buff===lease.aura.manaBuff||buff===existing.aura.manaBuff?"manaRegen":"armorHundredths";
+  if(Math.abs(lease.aura[field]??0)>Math.abs(existing.aura[field]??0))desired[buff]=lease;
+}
+
 function syncAuras(match,unit,sources) {
   const previous=unit.skillState?.supportItems?.auras;
   if(!sources.length&&!previous)return;
   const desired={};
   for(const lease of sources) {
-    const {source,aura,def}=lease;
-    if((source.team===unit.team)===(def.type==="shivasGuard")||!within(source,unit,aura.radius)||!valid(match,unit,def))continue;
-    if(aura.hpRegen&&ancient(match,unit))continue;
+    const {aura}=lease;
+    if(!auraTarget(match,unit,lease))continue;
     if(aura.manaAbility) {
-      desired[aura.manaBuff]??=lease;
+      preferAura(desired,aura.manaBuff,lease);
       if(aura.heroesOnlyArmor&&unit.kind!=="hero")continue;
     }
-    desired[aura.buff]??=lease;
+    preferAura(desired,aura.buff,lease);
   }
   if(previous) for(const [buff,entry] of Object.entries(previous)) {
     if(desired[buff]?.source.id===entry.source&&desired[buff]?.id===entry.id)continue;
@@ -311,6 +338,11 @@ function syncAuras(match,unit,sources) {
     const entry={source:lease.source.id,id:lease.id,begin:match.frame};
     current.auras[buff]=entry;
     grant(unit,buff);
+    if(lease.aura.damageBasisPoints) {
+      const bonuses=unit.skillState.attackPercentBonuses??=[];
+      bonuses.push({source:entry.source,ability:lease.aura.ability,buff,stackGroup:buff,supportItem:"aura:"+buff,
+        commandAura:true,damageBasisPoints:lease.aura.damageBasisPoints,until:Number.MAX_SAFE_INTEGER});
+    }
     if(lease.aura.attackBasisPoints||lease.aura.attackPenalty) {
       speedModifier(unit,{...entry,until:Number.MAX_SAFE_INTEGER},lease.aura,"aura:"+buff,Boolean(lease.aura.attackPenalty));
     }
@@ -326,6 +358,7 @@ function refresh(match) {
 }
 
 function updateTarget(match,unit,current) {
+  if(current.lifesteal?.until<=match.frame||!unit.hp&&current.lifesteal)delete current.lifesteal;
   for(const [code,until] of Object.entries(current.locks)) {
     if(until>match.frame)continue;
     setMarker(unit,code,2);
@@ -383,8 +416,8 @@ function modifyStats(match,unit,stats) {
   let armor=current.guard?active(match,"I0QY").passiveArmorHundredths:0;
   let hp=0,mana=0;
   for(const [buff,entry] of Object.entries(current.auras)) {
-    const aura=active(match,entry.id).aura;
-    if(aura.manaBuff===buff)mana+=aura.manaRegen;
+    const aura=auraFor(match,entry.id,buff);
+    if(aura.manaBuff===buff||aura.manaRegen&&!aura.manaBuff)mana+=aura.manaRegen;
     else {
       hp+=aura.hpRegen??0;
       armor+=aura.armorHundredths??0;
@@ -419,6 +452,15 @@ function modifyDamage(match,source,target,amount,type,options={}) {
   return stoneSkinDamage(amount,block.reduction,block.minimum);
 }
 
+function onAttackHit(match,source,target,hit,damage) {
+  const current=source.skillState?.supportItems,entry=current?.auras.B075;
+  if(!entry||damage<=0||!source.hp||source.illusion||source.isIllusion||hit.secondary||hit.miss||hit.weapon?.weaponType!=="normal")return;
+  if(source.team===target.team||target.kind==="structure"||!isOrganicUnit(match,target))return;
+  const profile=match.data.itemCatalog[entry.id].attack;
+  source.hp=Math.min(source.maxHp,source.hp+Math.floor(damage*profile.auras.B075.lifestealBasisPoints/10000));
+  current.lifesteal={id:entry.id,source:entry.source,begin:match.frame,until:match.frame+ticks(profile.lifesteal.modelDurationMs)};
+}
+
 function visuals(match) {
   const result=[];
   function add(unit,entry,art,name,extra={}) {
@@ -445,11 +487,22 @@ function visuals(match) {
       const def=active(match,entry.id),art=def.shieldArt??def.armorArt??def.slowArt;
       if(art&&entry.until>match.frame)add(unit,entry,art,def.type);
     }
-    for(const entry of Object.values(current.auras)) {
-      const art=active(match,entry.id).aura.art;
-      if(art) {
+    if(current.lifesteal?.until>match.frame) {
+      const entry=current.lifesteal;
+      add(unit,entry,match.data.itemCatalog[entry.id].attack.lifesteal,"lifesteal",{loop:false});
+    }
+    let receiver=false;
+    const owners=new Set();
+    for(const [buff,entry]of Object.entries(current.auras)) {
+      const profile=match.data.itemCatalog[entry.id].attack;
+      if(entry.source===unit.id&&profile?.ownerArt&&!owners.has(entry.id)) {
+        owners.add(entry.id);
+        for(const art of profile.ownerArt)add(unit,entry,art,"owner:"+art.model);
+      }
+      const art=profile?.art??auraFor(match,entry.id,buff).art;
+      if(art&&!receiver) {
         add(unit,entry,art,"aura");
-        break;
+        receiver=true;
       }
     }
   }
@@ -477,6 +530,7 @@ export const supportItems={
     refresh(match);
   },
   onTick,
+  onAttackHit,
   onDeath,
   modifyStats,
   modifyDamage,

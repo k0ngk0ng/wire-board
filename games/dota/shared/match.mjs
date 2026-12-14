@@ -32,7 +32,7 @@ import {createNativeAudioState}from "./native-audio.mjs";
 import {solarTimeAt,isSolarNight,restoreSolarClock,solarSightChanged}from "./solar-clock.mjs";
 import {etherealAttackBlocked,etherealDamage,fixedHitDamage}from "./ethereal.mjs";
 import {castNativeChain}from "./native-chain.mjs";
-import {laneAcquireRange,notifyCreepAggroOrder,notifyCreepAggroAttack,updateCreepAggro}from "./creep-aggro.mjs";
+import {attackPriority,laneAcquireRange,notifyCreepAggroOrder,notifyCreepAggroAttack,reconsiderChase,updateCreepAggro}from "./creep-aggro.mjs";
 import {dispatchOrder,advanceOrderQueue,clearQueuedOrders,validQueueFlag}from "./order-queue.mjs";
 import {captureUnitDeathAppearance,markUnitDeath,updateUnitDeathVisuals,removeDeadUnits}from "./unit-deaths.mjs";
 import {nativeDamageContext,weaponDamageOptions}from "./native-damage.mjs";
@@ -75,7 +75,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-63";
+export const ruleVersion = "6.83d-match-64";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -629,7 +629,10 @@ export class DotaMatch {
   }
 
   clearOrder(unit,reason="order") {
-    if(reason==="death")clearQueuedOrders(unit);
+    if(reason==="death"){
+      clearQueuedOrders(unit);
+      delete unit.itemRegeneration;
+    }
     this.endChannel(unit,reason);this.endSpellCast(unit,reason);this.clearMotion(unit);
   }
 
@@ -917,6 +920,7 @@ export class DotaMatch {
   }
 
   nearest(unit, radius, precise=false) {
+    const automatic=unit.kind==="creep"||unit.role==="tower"||unit.kind==="neutral";
     let best = null,
       score = Infinity;
     for (const u of this.enemies(unit, radius)) {
@@ -925,8 +929,8 @@ export class DotaMatch {
       if(unit.kind==="neutral"&&!neutralAcquisition(this,unit,u))continue;
       if (!this.canAttack(unit, u)) continue;
       if(!this.visibleTo(unit.team,u))continue;
-      const rank = distance(unit, u) + (u.kind === "structure" ? 1100 : 0);
-      if (rank < score) {
+      const rank = distance(unit,u)+(automatic?attackPriority(this,unit,u)*(radius+1):u.kind==="structure"?1100:0);
+      if (rank < score || rank===score&&u.id<best.id) {
         best = u;
         score = rank;
       }
@@ -1008,8 +1012,8 @@ export class DotaMatch {
     if(!Number.isSafeInteger(amount)||amount<0)throw Error("Incoming damage must use nonnegative integer hundredths");
     if(target.kind==="hero"){
       recordPlayerDamage(this,source,target,amount,options);
-      if(source.team>=0&&source.team!==target.team&&target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;
     }
+    if(amount>0&&source.team>=0&&source.team!==target.team&&target.itemRegeneration?.breakOnDamage)delete target.itemRegeneration;
     const lifeContext=Object.freeze({
       ...(source.kind==="hero"?heroKit(source.key)?.lifeDamageContext?.(this,source,target,raw,amount,type,options):null),
       hpBefore:target.hp,maxHp:target.maxHp,frame:this.frame,
@@ -1217,7 +1221,7 @@ export class DotaMatch {
     if(source.kind==="roshan")roshanCombat.onBeforeAttackDamage(this,source,target,hit);
     if(!hit.secondary)itemEvent(this,"onBeforeAttackDamage",source,target,hit);
     const weapon=Object.hasOwn(hit,"weapon")?hit.weapon:this.blueprint(source);
-    const damage=this.damage(source,target,hit.amount,"physical",weaponDamageOptions(weapon,hit.attackType,this.data.attackRules.rangedWeaponTypes));
+    const damage=this.damage(source,target,Math.max(0,hit.amount-(hit.itemBlock??0)),"physical",weaponDamageOptions(weapon,hit.attackType,this.data.attackRules.rangedWeaponTypes));
     weaponSplash(this,source,target,hit);
     bounceWeaponAttack(this,source,target,hit);
     if(source.kind==="hero")heroKit(source.key)?.onAttackImpact?.(this,source,target,hit,damage);
@@ -1319,6 +1323,8 @@ export class DotaMatch {
         target = null;
         if (order?.type === "attack") unit.order = null;
       }
+      if(target&&scan&&order?.type!=="attack"&&(unit.kind==="creep"||unit.kind==="neutral"&&unit.neutralKind==="camp"))
+        target=reconsiderChase(this,unit,target);
       if (
         !target &&
         (unit.kind === "hero" ? unit.idleAggro : unit.idleAggro!==false) &&
@@ -1495,7 +1501,7 @@ export class DotaMatch {
         updateNativeEvasion(this,unit);
         if(unit.skillState?.roshanCombat)roshanCombat.onTick(this,unit);
         updateItemStates(this,unit);
-        if(unit.kind==="summoned"&&unit.hp>0&&unit.inventory)updateItemEffects(this,unit);
+        if(unit.kind!=="hero"&&unit.itemRegeneration)updateItemEffects(this,unit);
       }
       for (const hero of this.players) {
         if(!hero)continue;
@@ -1727,6 +1733,7 @@ export class DotaMatch {
       includeNumbers(numbers);
       for(const letter of unit.stunBuff??"")include(letter.charCodeAt(0));
       includeState([unit.kind,unit.key,unit.team,unit.actor,unit.playerColor,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.hidden,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration,unit.diedAt,unit.removeAt,unit.deathSerial]);
+      if(unit.itemRegeneration)includeState(unit.itemRegeneration);
       if(inventoryOperationTypes.has(unit.order?.type)||unit.order?.type==="useItem")includeState(unit.order);
       if(unit.kind==="neutral"||unit.kind==="roshan")includeState([unit.originX,unit.originY]);
       if(unit.lastPlayerDamageAtMs!==undefined)includeState(unit.lastPlayerDamageAtMs);

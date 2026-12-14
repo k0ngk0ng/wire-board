@@ -93,6 +93,8 @@ def scene_units(jass, unit_ui):
     rectangles = {}
     units = {}
     removed = set()
+    retained = []
+    generations = {}
     work = jass[jass.index('function main takes'):]
     work = work[:work.index('endfunction')]
 
@@ -128,6 +130,10 @@ def scene_units(jass, unit_ui):
             ident = int(rawcode).to_bytes(4, 'big').decode('ascii')
             row = unit_ui.get(ident, {})
             model = model_path(row['file']) if row.get('file') and row['file'] != '_' else None
+            if variable in units and variable not in removed:
+                generations[variable] = generations.get(variable, 0) + 1
+                retained.append({**units[variable], 'id': variable + '-' + str(generations[variable])})
+            removed.discard(variable)
             units[variable] = {'id': variable, 'type': ident, 'x': number(x), 'y': number(y), 'facing': number(facing), 'team': team, 'model': model, 'scale': float(row.get('modelScale', 1)), 'fields': row}
         match = re.fullmatch(r'call RemoveUnit\((\w+)\)', line)
         if match:
@@ -138,7 +144,7 @@ def scene_units(jass, unit_ui):
         match = re.fullmatch(r'call SetUnitVertexColor\((\w+),(\d+),(\d+),(\d+),(\d+)\)', line)
         if match and match[1] in units:
             units[match[1]]['vertexColor'] = list(map(int, match.groups()[1:]))
-    return [value for key, value in units.items() if key not in removed]
+    return [value for key, value in units.items() if key not in removed] + retained
 
 
 def object_overrides(data, rows, metadata, extended):

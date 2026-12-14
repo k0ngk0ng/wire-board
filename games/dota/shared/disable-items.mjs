@@ -8,7 +8,7 @@ import {captureSpellBlock,hasUnitAbility,isMagicImmune,isLocustUnit,isOrganicUni
 
 const diffusalIds=["I08R","I0J9","I0EV","I0JA"];
 const owned=(unit,id)=>unit.inventory?.some(item=>item?.id===id);
-const item=(match,id)=>match.data.itemCatalog[id]?.active;
+const item=(match,id)=>match.data.itemCatalog[id]?.active??match.data.itemCatalog[id]?.attack;
 const melee=(match,unit)=>match.blueprint(unit).weaponType==="normal";
 const unitId=(match,unit)=>match.blueprint(unit).id??unit.key;
 const modifiers=["armorBonuses","slows","disarms","silences","spellDamageModifiers"];
@@ -261,13 +261,14 @@ function use(match,source,target,event){
 function onAttackStart(match,source,target){
  if(!source.inventory||target.kind==="structure"||target.team===source.team)return;
  const illusion=source.illusion||source.isIllusion;
- if(!illusion&&owned(source,"I0OV")){
-  const maim=item(match,"I0OV")?.maim;
-  if(maim&&!owned(source,maim.strongerItem)){
+ if(!illusion){
+  const itemId=owned(source,"I095")?"I095":owned(source,"I08H")?"I08H":owned(source,"I0OV")?"I0OV":null;
+  const maim=itemId&&item(match,itemId)?.maim;
+  if(maim){
    const current=state(source);
    if(current.maimReady<=match.frame){
     current.maimReady=match.frame+ticks(maim.lockMs);
-    if(match.random(0,9999)<maim.chanceBasisPoints)current.attacks.push({kind:"maim",target:target.id,until:match.frame+ticks(maim.windowMs)});
+    if(match.random(0,9999)<maim.chanceBasisPoints)current.attacks.push({kind:"maim",itemId,target:target.id,until:match.frame+ticks(maim.windowMs)});
    }
   }
  }
@@ -282,12 +283,12 @@ function onAttackStart(match,source,target){
  }
 }
 
-function attackEffect(match,source,target,kind){
+function attackEffect(match,source,target,kind,itemId){
  if(kind==="maim"){
-  const maim=item(match,"I0OV").maim;
+  const maim=item(match,itemId).maim;
   if(maim.excludedTypes.includes(unitId(match,target)))return;
   for(const old of state(source).entries)if(old.kind==="maim"&&old.target===target.id)detach(match,old);
-  const entry=activate(match,source,target,"I0OV","maim",maim.durationMs,maim.buff);
+  const entry=activate(match,source,target,itemId,"maim",maim.durationMs,maim.buff);
   attach(target,"slows",entry,maim.ability,{moveBasisPoints:maim.movement,attackBasisPoints:maim.attack,dispellable:false});
   match.emit("itemMaim",{source:source.id,target:target.id,until:entry.until});
  }else{
@@ -318,7 +319,7 @@ function onDamage(match,source,target,amount){
  if(amount<=0||!current?.attacks.length)return;
  const pending=current.attacks.filter(row=>row.target===target.id&&row.until>match.frame);
  current.attacks=current.attacks.filter(row=>row.target!==target.id&&row.until>match.frame);
- for(const watch of pending)if(target.hp>0)attackEffect(match,source,target,watch.kind);
+ for(const watch of pending)if(target.hp>0)attackEffect(match,source,target,watch.kind,watch.itemId);
 }
 
 function onTick(match,source){

@@ -139,7 +139,7 @@ try{
   }
   report.heroes++;
  }
- assert.equal(report.heroes,112);assert.equal(report.items,313);assert.equal(report.shop,240);
+ assert.equal(report.heroes,112);assert.equal(report.items,313);assert.equal(report.shop,252);
  {
   const {tip}=show("juggernaut");
   const action="cast-3";

@@ -53,8 +53,10 @@ export class BattleEffects {
     for (const a of Object.values(this.data.abilities))
       for (const path of a.effects??[]) models.add(path);
     for(const item of Object.values(this.data.itemCatalog??{}))for(const path of item.active?.effects??[])if(path.endsWith(".mdx"))models.add(path);
+    for(const item of Object.values(this.data.itemCatalog??{}))for(const path of item.attack?.effects??[])if(path.endsWith(".mdx"))models.add(path);
     for(const kit of Object.values(this.data.heroKits??{}))for(const path of kit.resources??[])if(path.endsWith(".mdx"))models.add(path);
     for(const status of Object.values(this.data.statuses??{}))models.add(status.model);
+    for(const effect of Object.values(this.data.unitBuffs?.regenerationEffects??{}))models.add(effect.model);
     for (const u of [
       ...Object.values(this.data.heroes),
       ...Object.values(this.data.creeps.sentinel),
@@ -393,6 +395,11 @@ export class BattleEffects {
       if(definition.vertexColor)item.mesh.nativeTint=new THREE.Color(...definition.vertexColor.map(value=>value/255));
       if(definition.elapsedMs!==undefined)item.mesh.elapsed=definition.elapsedMs;
       if(!corpse)item.mesh.nativeEmitterHistory=definition.nativeEmitterHistory;
+      if(definition.recoverAtAttachment&&item.recovered&&item.mesh.elapsed>0){
+        const {x,y,z}=item.mesh.position;
+        const point={x:Math.round(x*fixed),y:Math.round(y*fixed),height:z-this.world.height(x,y),facingMilliRadians:0};
+        item.mesh.nativeEmitterHistory=[{elapsedMs:0,...point},{elapsedMs:Math.max(1,Math.round(item.mesh.elapsed)),...point}];
+      }
       active.add(definition.key);
     }
     for(const [key,item]of this.attachments)if(!active.has(key)){

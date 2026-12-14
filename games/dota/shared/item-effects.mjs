@@ -163,7 +163,11 @@ function applyItemEffect(match,hero,target,e,point,itemId){
   }
   const duration=e.durationMs??e.tickMs*e.ticks;
   const total=e.hpHundredths??Math.round(100*e.hpNumerator/(e.hpDenominator??1)*(e.ticks??1));
-  target.itemRegeneration={until:match.frame+ticks(duration),next:match.frame+20,hpPerSecond:Math.round(total*1000/duration),manaPerSecond:Math.round((e.manaHundredths??0)*1000/duration),breakOnDamage:e.type==="regenerate"};break;
+  const hpPerSecond=Math.round(total*1000/duration),manaPerSecond=Math.round((e.manaHundredths??0)*1000/duration);
+  const nativeBuff=e.type==="regenerate"?match.data.unitBuffs?.regeneration[hpPerSecond+"/"+manaPerSecond]:null;
+  target.itemRegeneration={source:hero.id,begin:match.frame,until:match.frame+ticks(duration),next:match.frame+20,
+   hpPerSecond,manaPerSecond,breakOnDamage:e.type==="regenerate",...(nativeBuff?{nativeBuff}:{})};
+  break;
  }
  case "restoreArea":
   for(const ally of match.units.values())if(ally.team===hero.team&&ally.hp>0&&distance(hero,ally)<=e.radius)ally.mana=Math.min(ally.maxMana,ally.mana+(e.manaHundredths??0));break;
@@ -194,8 +198,9 @@ function applyItemEffect(match,hero,target,e,point,itemId){
 
 export function updateItemEffects(match,hero){
  const effect=hero.itemRegeneration;
- if(effect&&effect.until>=match.frame&&effect.next<=match.frame){
+ if(!effect)return;
+ if(hero.hp>0&&effect.until>=match.frame&&effect.next<=match.frame){
   hero.hp=Math.min(hero.maxHp,hero.hp+effect.hpPerSecond);hero.mana=Math.min(hero.maxMana,hero.mana+effect.manaPerSecond);effect.next+=20;
  }
-
+ if(hero.hp<=0||effect.until<=match.frame)delete hero.itemRegeneration;
 }

@@ -30,7 +30,19 @@ export function itemEvent(match,name,...args){
 }
 
 export function itemVisuals(match){
- return (handlers.get("visuals")??[]).flatMap(fn=>fn(match)??[]);
+ const items=(handlers.get("visuals")??[]).flatMap(fn=>fn(match)??[]);
+ for(const unit of match.units.values()){
+  const state=unit.itemRegeneration;
+  if(!state?.nativeBuff||state.until<=match.frame||unit.hp<=0)continue;
+  const effect=match.data.unitBuffs?.regenerationEffects?.[state.nativeBuff];
+  if(!effect)continue;
+  const birthFrames=Math.ceil((effect.nativeSequences.birth?.durationMs??0)/50);
+  const standing=match.frame-state.begin>=birthFrames;
+  items.push({key:"regen:"+unit.id+":"+state.begin,source:state.source,target:unit.id,model:effect.model,
+   attachment:effect.attachment,sequence:standing?"stand":effect.sequence,begin:state.begin+(standing?birthFrames:0),
+   recoverAtAttachment:true,deathOnRemove:true});
+ }
+ return items;
 }
 
 export function itemStats(match,unit,stats){

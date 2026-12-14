@@ -3,6 +3,7 @@ import re
 from combat_data import clean
 from economy_data import rawcode
 from extract import string_sections
+from rune_items import ensure_abilities, model_fields
 
 
 def referenced_buffs(value, field=''):
@@ -67,6 +68,7 @@ def build_unit_buffs(combat, data):
         ids.update(referenced_buffs(source))
     for entry in data['itemCatalog'].values():
         ids.update(referenced_buffs(entry.get('active')))
+        ids.update(referenced_buffs(entry.get('attack')))
     art = dict(combat.ability_func)
     tips = dict(combat.ability_strings)
     for kind in ('Common', 'Item'):
@@ -89,4 +91,6 @@ def build_unit_buffs(combat, data):
             continue
         description = plain(fields.get('Buffubertip', ''))
         rows[code] = [icon, name, description] if description else [icon, name]
-    return {'rows': rows, 'timers': timers, 'regeneration': regen}
+    ensure_abilities(combat)
+    effects = {buff: model_fields(combat, buff) for buff in sorted(set(regen.values()))}
+    return {'rows': rows, 'timers': timers, 'regeneration': regen, 'regenerationEffects': effects}

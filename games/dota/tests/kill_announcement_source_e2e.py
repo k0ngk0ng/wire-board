@@ -18,7 +18,9 @@ assert combat.store.archives[0].sha256 == '326d7ea8fb2bf20bd540259ebc3e80d398cf1
 assert hashlib.sha256(combat.read(r'scripts\war3map.j')).hexdigest() == '0cae7bde83b19b40f810b936a923112188cb1ff9b69632bde1cb6cbded127347'
 sounds, sources = {}, {}
 rules = build_kill_announcements(combat, sounds, sources)
-assert rules == {'firstBloodGold': 150, 'multiKillWindowMs': 18000, 'delayMs': 1500,
+assert rules == {'firstBloodText': {'verb': 'just drew', 'phrase': 'first blood!', 'gold': 'gold!', 'shared': 'gold is split',
+                                    'color': '#ff0303', 'durationMs': 10000},
+                 'firstBloodGold': 150, 'multiKillWindowMs': 18000, 'delayMs': 1500,
                  'streak': ['killingSpree', 'dominating', 'megaKill', 'unstoppable', 'wickedSick', 'monsterKill', 'godLike', 'holyShit'],
                  'multiple': ['doubleKill', 'tripleKill', 'ultraKill', 'rampage'], 'teamThreshold': 5}
 expected = dict(zip(['firstBlood', *rules['multiple'], *rules['streak'], 'ownage'],
@@ -46,7 +48,7 @@ if '--registered' in sys.argv:
 rejected = []
 for fn, before, after in [
     ('main', 'firstblood.mp3', 'other.mp3'), ('main', 'triple_kill.mp3",false,false', 'triple_kill.mp3",false,true'),
-    ('BIO', 'call S0I(t)', ''), ('BIO', 'AB1,150,', 'AB1,151,'), ('B1O', 'GetKillingUnit())>0', 'GetKillingUnit())>1'),
+    ('BIO', 'call S0I(t)', ''), ('BIO', 'P2,10,N7I', 'P2,5,N7I'), ('QTI', 'DisplayTimedTextToPlayer', 'BJDebugMsg'), ('BIO', 'AB1,150,', 'AB1,151,'), ('B1O', 'GetKillingUnit())>0', 'GetKillingUnit())>1'),
     ('OPO', 'false,18)', 'false,19)'), ('OPO', 'OP1(RC)', 'OP1(HC)'), ('OPO', 'I0[1]>4', 'I0[1]>3'),
     ('IPO', 'OP1(HC)', 'OP1(AE)'), ('IUO', '1.5,false', '1.4,false'), ('ISO', 'OQ1(JD,p)', 'OP1(JD)'),
     ('IRO', '1.5,false', '1.6,false'), ('OP1', 'StartSound(I11)', 'StopSound(I11)'), ('OQ1', 'GetLocalPlayer()==PVI', 'true')

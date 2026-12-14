@@ -110,8 +110,8 @@ try{
   }
  }
  assert.equal(report.failures.length,0);
- assert.equal(report.cases.length,20);assert.equal(match.shops.length,25);
- assert.equal(report.offers.length,240);assert.equal(new Set(report.offers.map(value=>value.id)).size,102);
+ assert.equal(report.cases.length,20);assert.equal(match.shops.length,26);
+ assert.equal(report.offers.length,252);assert.equal(new Set(report.offers.map(value=>value.id)).size,102);
  assert.equal(report.offers.filter(value=>value.id==="I0AV").length,2);
  report.passed=true;
 }catch(error){report.error=error.stack;}

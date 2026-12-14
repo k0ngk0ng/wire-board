@@ -119,7 +119,9 @@ export function settleFirstBlood(match,rawKiller,victim){
   const actors=owner?[owner.actor]:contributors(match,team,victim).players.map(player=>player.actor);
   if(actors.length){
    match.firstBloodClaimed=true;
-   share(match,rawKiller,victim,actors,match.data.rules.killAnnouncements?.firstBloodGold??150,"firstBlood");
+   const rule=match.data.rules.killAnnouncements,gold=rule?.firstBloodGold??150;
+   share(match,rawKiller,victim,actors,gold,"firstBlood");
+   match.emit("firstBlood",{actors,gold,until:match.frame+ticks(rule?.firstBloodText?.durationMs??10000)});
    match.emit("skillSound",{source:rawKiller.id,key:"firstBlood",global:true});
   }
  }

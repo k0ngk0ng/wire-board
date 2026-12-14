@@ -107,6 +107,32 @@ async function start() {
   world.modelSounds=new ModelSoundEvents(combat.modelSounds,(key,event)=>sound.modelEvent(key,event));
   await field.prepare();
   const feedback = root.querySelector(".dota-feedback");
+  let firstBlood=null;
+  function showFirstBlood(event,state){
+    const text=combat.rules.killAnnouncements?.firstBloodText;
+    if(!text||event.until<=state.frame)return;
+    firstBlood?.line.remove();
+    const line=document.createElement("div");
+    line.className="dota-first-blood";
+    line.setAttribute("role","status");
+    function append(value,color){
+      const part=document.createElement("span");
+      part.style.color=color;
+      part.textContent=value;
+      line.append(part);
+    }
+    for(const actor of event.actors){
+      const unit=state.hero(actor);
+      if(!unit)continue;
+      if(line.childNodes.length)line.append("/");
+      append(window.dotaPlatform?.playerNames?.[actor]??unit.playerName??unit.properName??combat.heroes[unit.key].name,combat.topPanel.board.playerColors[unit.playerColor]);
+    }
+    line.append(" "+text.verb+" ");
+    append(text.phrase,text.color);
+    line.append(" (+"+event.gold+" "+(event.actors.length>1?text.shared:text.gold)+")");
+    root.append(line);
+    firstBlood={line,until:event.until};
+  }
   let feedbackTimeout,
     match,
     input,
@@ -374,6 +400,10 @@ async function start() {
         waitingForOpponent = stream.waiting === true;
         notify("");
       }
+      if(firstBlood&&(observedRound!==state.round||authority.frame>=firstBlood.until)){
+        firstBlood.line.remove();
+        firstBlood=null;
+      }
       const previous = world.hero;
       if (observedRound !== state.round) {
         observedRound = state.round;
@@ -399,6 +429,7 @@ async function start() {
       }
       for (const event of authority.events)
         if (event.n > seenEvents) {
+          if(event.kind==="firstBlood")showFirstBlood(event,authority);
           if(event.kind==="selectUnit")selectByEvent(event,authority);
           if(event.kind==="respawn"&&event.source===own()?.id)focus();
           if (event.kind === "rejected" && event.actor === stream.actor)

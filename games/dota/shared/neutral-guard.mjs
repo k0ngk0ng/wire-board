@@ -67,8 +67,13 @@ function retaliate(match,unit,attacker,direct){
  const current=guard(unit);
  if(direct&&current.guardAt!==null)current.guardAt=match.frame;
  const target=match.units.get(unit.target);
- if(!target||!attackable(match,unit,target)||!visible(match,unit,target)){
+ const reach=(match.blueprint(unit).range??0);
+ const threatened=direct&&unit.kind==="neutral"&&!unit.windup&&unit.order?.type!=="attack"&&
+  target&&target!==attacker&&distanceSquared(unit,target.x,target.y)>((reach+target.radius)*fixed)**2&&
+  distanceSquared(unit,attacker.x,attacker.y)<=((reach+attacker.radius)*fixed)**2;
+ if(threatened||!target||!attackable(match,unit,target)||!visible(match,unit,target)){
   if(current.searching){match.clearOrder(unit);delete current.searching;}
+  unit.nextPath=0;
   unit.target=attacker.id;
   remember(unit,attacker);
  }

@@ -4,7 +4,7 @@ import {heroKit}from "./hero-kits/registry.mjs";
 import {isPaused,isHexed}from "./status.mjs";
 import {canLearnAttributes}from "./attribute-bonus.mjs";
 import {canIssueAbilityOrder}from "./ability-orders.mjs";
-import {isLocustUnit}from "./spell-protection.mjs";
+import {battlePlan,withdrawal}from "./opponent-safety.mjs";
 import { spawn, teams, worldPoint, shopInReach } from "./combat-rules.mjs";
 
 function openingRally(match,hero,op){
@@ -74,35 +74,33 @@ export function computerOrder(match, actor) {
     const order=heroKit(hero.key)?.channelAiOrder?.(match,hero);
     return order?{...order,actor}:null;
   }
-  if (
-    hero.windup ||
-    hero.order?.type === "cast" ||
-    hero.order?.type === "groundCast"
-  )
-    return null;
-  const home = spawn[hero.team];
-  if (hero.hp * 5 < hero.maxHp) {
-    const order = heroKit(hero.key)?.retreatAiOrder?.(match, hero);
-    if (order) return { ...order, actor };
-    if (hero.order?.type === "move" && hero.order.x === home[0]) return null;
-    return op("move", { x: home[0], y: home[1] });
+  const home=spawn[hero.team];
+  const movingTo=([x,y])=>hero.order?.type==="move"&&hero.order.x===x&&hero.order.y===y;
+  if(hero.hp*5<hero.maxHp&&!hero.windup){
+    const emergency=heroKit(hero.key)?.retreatAiOrder?.(match,hero);
+    if(emergency)return {...emergency,actor};
   }
-  if (
-    hero.order?.type === "move" &&
-    hero.order.x === home[0] &&
-    hero.hp * 5 < hero.maxHp * 4
-  )
-    return null;
+  if(movingTo(home)&&hero.hp*5<hero.maxHp*4)return null;
   const waiting=Boolean(match.draft?.opening&&!match.wave);
-  const guarding=waiting?match.structures.filter(u=>u.team!==hero.team&&u.role==="tower"&&u.hp>0):[];
-  const enemies = match
-    .enemies(hero, 1250)
-    .filter(u=>!waiting||u.kind!=="structure"&&u.team>=0&&!guarding.some(tower=>distance(tower,u)<=match.blueprint(tower).range+hero.radius+180))
-    .filter((u) => !isLocustUnit(match,u)&&!match.protected(u) && match.visibleTo(hero.team, u));
-  const priority = (unit) => unit.kind === "hero" ? 0 : unit.kind === "creep" ? 1 : 2;
-  enemies.sort((a, b) => priority(a) - priority(b) || distance(hero, a) - distance(hero, b) || a.id - b.id);
+  const plan=battlePlan(match,hero,waiting);
+  if(plan.fallingBack)return null;
+  if(plan.withdraw){
+    const destination=withdrawal(match,hero,plan.recover);
+    if(movingTo(destination))return null;
+    return op("move",{x:destination[0],y:destination[1]});
+  }
+  if(hero.windup)return null;
+  if(hero.order?.type==="cast"||hero.order?.type==="groundCast"){
+    const aim=hero.order.type==="cast"?match.units.get(hero.order.target):worldPoint(hero.order.x,hero.order.y);
+    if(!aim||aim===hero||plan.canEngage(aim))return null;
+    return op("hold");
+  }
+  const enemies=plan.targets;
   const spell=heroKit(hero.key)?.aiOrder?.(match,hero,enemies[0]);
-  if(spell)return {...spell,actor};
+  if(spell){
+    const aim=spell.type==="groundCast"?worldPoint(spell.x,spell.y):match.units.get(spell.target);
+    if(!aim||aim===hero||plan.canEngage(aim))return {...spell,actor};
+  }
   const target = enemies.find((unit) => match.canAttack(hero, unit, true));
   if (target) {
     if (hero.order?.type === "attack" && hero.order.target === target.id)
@@ -126,6 +124,7 @@ export function computerOrder(match, actor) {
   const objective = goal
     ? [Math.round(goal.x / fixed), Math.round(goal.y / fixed)]
     : lane.waypoints.at(-1);
+  if(plan.blocked(worldPoint(...objective)))return hero.order?.type==="hold"?null:op("hold");
   if (
     hero.order?.type === "attackMove" &&
     hero.order.x === objective[0] &&

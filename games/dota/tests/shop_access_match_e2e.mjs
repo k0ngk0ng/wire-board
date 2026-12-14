@@ -68,7 +68,7 @@ for(const [team,group]of bases.entries())for(const id of group){
   assert.equal(balance(m,h),before);assert.notEqual(h.order?.type,"unitSellItem");
  });
 }
-for(const id of ["WY","VY","u","KZ","XY"])for(const actor of [2,3]){
+for(const id of ["WY","VY","u","KZ","XY","u-1"])for(const actor of [2,3]){
  test("neutral-"+id+"-"+actor,m=>{
   const shop=m.shops.find(v=>v.id===id),h=m.hero(actor),offer=shop.offers[0],arg=m.itemIds.indexOf(offer.itemId);
   Object.assign(h,worldPoint(...shop.xy),{gold:10000});

@@ -5,18 +5,15 @@ import {hasUnitAbility,isLocustUnit,isMagicImmune,isOrganicUnit,isWardUnit}from 
 import {rollNativeCritical}from "./native-critical.mjs";
 import {skillAttackRange}from "./skill-modifiers.mjs";
 
-const definition=(match,id)=>match.data.itemCatalog[id]?.active;
+import {attackItemState as state,syncPassives,passiveStats,startPassiveAttack,rollPassives,applyPassives,itemCleave,tickPassives,clearPassives}from "./attack-passives.mjs";
+
+const definition=(match,id)=>match.data.itemCatalog[id]?.active??match.data.itemCatalog[id]?.attack;
 const alive=unit=>Boolean(unit&&unit.hp>0&&!unit.removed);
 const flagged=(unit,key)=>(unit.skillState?.nativeIntegers?.[key]??unit.nativeIntegers?.[key])===1;
 const squared=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 const within=(a,b,radius)=>squared(a,b)<=(radius*fixed)**2;
 const lightningDamage={origin:"script",attackType:0,damageType:"DAMAGE_TYPE_LIGHTNING",attack:false,ranged:true};
 const chainDelay=ticks(250);
-
-function state(unit){
- unit.skillState??={};
- return unit.skillState.attackItems??={serial:0,effects:[],chains:[]};
-}
 
 function enemy(match,owner,target){
  return alive(target)&&owner.team!==target.team&&target.kind!=="structure"&&!target.invulnerable&&!isLocustUnit(match,target);
@@ -42,9 +39,9 @@ function effect(match,source,target,id,field,durationMs){
  current.effects.push({serial:++current.serial,id,field,target:target.id,x:target.x,y:target.y,begin:match.frame,until:match.frame+ticks(durationMs)});
 }
 
-function lightning(match,source,from,target,type){
+function lightning(match,source,from,target,type,id="I0BE"){
  const current=state(source),settings=definition(match,"I0BE").lightning[type];
- current.effects.push({serial:++current.serial,id:"I0BE",type,from:from.id,target:target.id,x:from.x,y:from.y,tx:target.x,ty:target.y,
+ current.effects.push({serial:++current.serial,id,type,from:from.id,target:target.id,x:from.x,y:from.y,tx:target.x,ty:target.y,
   sourceHeight:match.blueprint(from).weaponVisual?.launchZ??60,targetHeight:match.blueprint(target).weaponVisual?.impactZ??60,
   begin:match.frame,until:match.frame+ticks(settings.durationMs)});
 }
@@ -123,7 +120,7 @@ function use(match,source,target,event){
 
 function modifyStats(match,unit,stats){
  const bonus=unit.skillState?.attackItems?.armlet?.strength;
- if(!bonus||unit.kind!=="hero")return stats;
+ if(!bonus||unit.kind!=="hero")return passiveStats(match,unit,stats);
  const native=match.blueprint(unit);
  const result={...stats,STR:stats.STR+bonus,hp:stats.hp+bonus*native.hpPerStrength*100,hpRegen:stats.hpRegen+bonus*3};
  if(native.primary==="STR"){
@@ -132,7 +129,7 @@ function modifyStats(match,unit,stats){
   result.min+=after.min-before.min;
   result.max+=after.max-before.max;
  }
- return result;
+ return passiveStats(match,unit,result);
 }
 
 function setStrength(match,unit,entry,strength,def){
@@ -181,6 +178,7 @@ function syncArmlet(match,unit){
 function onInventorySync(match,unit){
  const items=unit.inventory;
  if(!items)return;
+ syncPassives(match,unit);
  const old=unit.skillState?.attackItems;
  const armlet=definition(match,"I00M")&&syncArmlet(match,unit),burn=definition(match,"I0A8")&&items.find(item=>item?.id==="I0A8");
  if(old?.armlet&&!armlet){
@@ -196,6 +194,9 @@ function onInventorySync(match,unit){
  if(burn&&!old?.burn)state(unit).burn={id:burn.id,next:match.frame+ticks(definition(match,burn.id).periodMs)};
  const counters=unit.skillState?.nativeCriticalPrd;
  if(counters?.A061&&!items.some(item=>item?.id==="I0A5"||item?.id==="I0K7"))delete counters.A061;
+ for(const [ability,id]of [["A207","I09C"],["A09O","I0A3"],["A0FJ","I08P"]]){
+  if(counters?.[ability]&&!items.some(item=>item?.id===id))delete counters[ability];
+ }
  if(counters?.A0JH&&!items.some(item=>item?.id==="I0BE"))delete counters.A0JH;
 }
 
@@ -214,7 +215,9 @@ function pulse(match,owner,entry){
 }
 
 function onAttackRoll(match,source,target,hit){
- if(hit.secondary||!source.inventory||!alive(source)||!enemy(match,source,target)||isWardUnit(match,target))return;
+ if(hit.secondary||!source.inventory||!alive(source))return;
+ rollPassives(match,source,target,hit);
+ if(!enemy(match,source,target)||isWardUnit(match,target))return;
  let bash=false,chain=false;
  for(const item of source.inventory){
   if(!item)continue;
@@ -225,14 +228,15 @@ function onAttackRoll(match,source,target,hit){
    bash=true;
    if(rollNativeCritical(match,source,{ability:def.bash.abilityId,chanceBasisPoints:def.bash.chanceBasisPoints}))hit.monkeyKingBar=item.id;
   }
-  if(def?.type==="staticCharge"&&!chain&&!source.illusion&&!source.isIllusion&&!hit.attackAbility&&eligibleLightning(match,source,target)){
+  if(def?.chain&&!chain&&!source.illusion&&!source.isIllusion&&!hit.attackAbility&&eligibleLightning(match,source,target)){
    chain=true;
+   if(def.chain.cooldownMs&&source.skillState?.attackItems?.chainReady>match.frame)continue;
    if(rollNativeCritical(match,source,{ability:def.chain.orb,chanceBasisPoints:def.chain.chanceBasisPoints}))hit.chainLightning=item.id;
   }
  }
 }
 
-function onBeforeAttackDamage(match,source,target,hit){
+function applyMonkeyKingBar(match,source,target,hit){
  if(!hit.monkeyKingBar||hit.miss||hit.secondary||!alive(target)||target.invulnerable)return;
  const def=definition(match,hit.monkeyKingBar).bash;
  const duration=target.kind==="hero"||target.hero||target.illusion||target.isIllusion?def.heroDurationMs:def.durationMs;
@@ -242,12 +246,20 @@ function onBeforeAttackDamage(match,source,target,hit){
  }else hit.amount+=def.damageHundredths;
 }
 
+function onBeforeAttackDamage(match,source,target,hit){
+ applyMonkeyKingBar(match,source,target,hit);
+ applyPassives(match,source,target,hit,effect);
+}
+
 function onAttackHit(match,source,target,hit){
- if(!hit.chainLightning||hit.miss||hit.secondary)return;
+ if(hit.miss||hit.secondary)return;
+ itemCleave(match,source,target,hit,effect);
+ if(!hit.chainLightning)return;
  const def=definition(match,hit.chainLightning).chain;
  const current=state(source);
+ if(def.cooldownMs)current.chainReady=match.frame+ticks(def.cooldownMs);
  current.chains.push({id:hit.chainLightning,visited:[target.id],target:target.id,next:match.frame+chainDelay});
- lightning(match,source,source,target,def.primary);
+ lightning(match,source,source,target,def.primary,hit.chainLightning);
 }
 
 function advanceChain(match,source,entry){
@@ -265,7 +277,7 @@ function advanceChain(match,source,entry){
   }
  }
  if(next){
-  lightning(match,source,target,next,def.secondary);
+  lightning(match,source,target,next,def.secondary,entry.id);
   entry.target=next.id;
   entry.visited.push(next.id);
   entry.next+=chainDelay;
@@ -311,6 +323,8 @@ function onDamage(match,attacker,target,amount){
 function onTick(match,unit){
  const current=unit.skillState?.attackItems;
  if(!current)return;
+ tickPassives(match,unit,current);
+ if(current.chainReady<=match.frame)delete current.chainReady;
  if(current.armlet)updateArmlet(match,unit,current.armlet);
  if(current.burn&&current.burn.next<=match.frame)pulse(match,unit,current.burn);
  if(current.flutter&&current.flutter.until<=match.frame)restoreButterfly(match,unit,current);
@@ -319,12 +333,14 @@ function onTick(match,unit){
  if(current.charge&&current.charge.until<=match.frame)delete current.charge;
  if(current.chains.length)current.chains=current.chains.filter(entry=>advanceChain(match,unit,entry));
  if(current.effects.length)current.effects=current.effects.filter(entry=>entry.until>match.frame);
+ if(current.statuses||current.bash||current.heart||current.corruption||current.melee!==undefined||current.chainReady)return;
  if(!current.armlet&&!current.burn&&!current.flutter&&!current.berserk&&!current.rage&&!current.charge&&!current.chains.length&&!current.effects.length)delete unit.skillState.attackItems;
 }
 
 function onDeath(match,killer,unit){
  const current=unit.skillState?.attackItems;
  if(!current)return;
+ clearPassives(unit,current);
  restoreButterfly(match,unit,current);
  endBerserk(match,unit,current);
  endRage(match,unit,current);
@@ -343,6 +359,11 @@ function visuals(match){
     model:art.model,attachment:art.attachment,sequence,begin:stand?entry.begin+ticks(art.modelDurationMs):entry.begin,until:entry.until??Number.MAX_SAFE_INTEGER,
     loop:loop&&sequence==="stand",deathOnRemove:Boolean(loop&&art.nativeSequences.death),allowDead:!loop,x:target.x,y:target.y,height:0});
   }
+  if(current.corruption)attached(current.corruption,definition(match,current.corruption.id).effect,"corruption");
+  if(current.statuses)for(const entry of Object.values(current.statuses)){
+   const def=definition(match,entry.id);
+   if(def.type==="poison")attached(entry,def.effect,entry.buff);
+  }
   if(current.armlet)attached(current.armlet,definition(match,current.armlet.id).effect,"armlet");
   if(current.rage)attached(current.rage,definition(match,current.rage.id).effect,"rage");
   if(current.charge)attached(current.charge,definition(match,current.charge.id).effect,"charge");
@@ -355,7 +376,7 @@ function visuals(match){
    if(entry.until<=match.frame)continue;
    const def=definition(match,entry.id),target=match.units.get(entry.target);
    if(entry.type){
-    const settings=def.lightning[entry.type],from=match.units.get(entry.from);
+    const settings=definition(match,"I0BE").lightning[entry.type],from=match.units.get(entry.from);
     rows.push({kind:"lightning",key:"attackItem:"+unit.id+":bolt:"+entry.serial,itemId:entry.id,source:unit.id,target:entry.target,type:entry.type,texture:settings.texture,
      settings,x:from?.x??entry.x,y:from?.y??entry.y,tx:target?.x??entry.tx,ty:target?.y??entry.ty,sourceHeight:entry.sourceHeight,targetHeight:entry.targetHeight,
      begin:entry.begin,until:entry.until,allowDead:true});
@@ -365,4 +386,4 @@ function visuals(match){
  return rows;
 }
 
-export const attackItems={canUse,use,onInventorySync,modifyStats,modifyDamage,onAttackRoll,onBeforeAttackDamage,onAttackHit,onDamage,onTick,onDeath,visuals};
+export const attackItems={canUse,use,onAttackStart:startPassiveAttack,onInventorySync,modifyStats,modifyDamage,onAttackRoll,onBeforeAttackDamage,onAttackHit,onDamage,onTick,onDeath,visuals};

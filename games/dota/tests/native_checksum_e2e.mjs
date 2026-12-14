@@ -158,6 +158,10 @@ function replay(count){
    capture(label,probe);
   }
   distinct("inventory-before");
+  probe.hero(0).itemRegeneration={begin:1,until:201,next:21,hpPerSecond:4000,manaPerSecond:0,nativeBuff:"B02Z"};
+  distinct("regeneration");
+  probe.hero(0).itemRegeneration.next++;
+  distinct("regeneration-timing");
   probe.hero(0).lastPlayerDamageAtMs=0;
   distinct("damage-clock-zero");
   probe.hero(0).lastPlayerDamageAtMs++;

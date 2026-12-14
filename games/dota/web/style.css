@@ -61,6 +61,18 @@ body {
     display: none;
   }
 }
+.dota-first-blood {
+  position: absolute;
+  bottom: 30%;
+  left: 2%;
+  max-width: 90%;
+  font-size: 25px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  color: white;
+  text-shadow: 1px 1px 2px black, 0 0 4px black;
+  pointer-events: none;
+}
 .dota-feedback {
   position: absolute;
   bottom: 32%;

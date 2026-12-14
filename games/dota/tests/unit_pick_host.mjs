@@ -13,8 +13,10 @@ const scenes=["registered_hero_effects_scene.mjs",process.argv.includes("--fog-c
 if(process.argv.includes("--assassinate"))scenes.push("sniper_assassinate_scene.mjs");
 if(process.argv.includes("--rune-pick"))scenes.push("rune_pick_scene.mjs");
 if(process.argv.includes("--portal"))scenes.push("town_portal_scene.mjs");
+if(process.argv.includes("--interface"))scenes.push("interface_targeting_scene.mjs");
 if(process.argv.includes("--shops"))scenes.push("shop_access_scene.mjs");
 if(process.argv.includes("--surface"))scenes.push("target_surface_scene.mjs");
+if(process.argv.includes("--feedback"))scenes.push("feedback_scene.mjs");
 const parts=await Promise.all(scenes.map(name=>readFile(path.join(directory,name),"utf8")));
 const bundle=await require("esbuild").build({
  stdin:{contents:parts.join("\n"),resolveDir:directory,sourcefile:"unit-pick.mjs"},

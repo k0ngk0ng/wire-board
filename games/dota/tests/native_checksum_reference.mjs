@@ -85,6 +85,7 @@ export class NativeChecksumReference {
         include(value ?? 0);
       for(const letter of unit.stunBuff??"")include(letter.charCodeAt(0));
       includeState([unit.kind,unit.key,unit.team,unit.actor,unit.playerColor,unit.properName,unit.skillState,unit.inventory,unit.itemCooldowns,unit.invisible,unit.invisibleUntil,unit.hidden,unit.trueSightRadius,unit.magicImmune,unit.illusion,unit.mechanical,unit.abilities,unit.nativeAbilities,unit.buffs,unit.nativeBuffs,unit.nativeIntegers,unit.removedNativeAbilities,unit.pathingDisabled,unit.animationOverride,unit.deathNotified,unit.disjointGeneration,unit.diedAt,unit.removeAt,unit.deathSerial]);
+      if(unit.itemRegeneration)includeState(unit.itemRegeneration);
       if(["unitSwapItem","unitGiveItem","unitDropItem","unitSellItem","useItem"].includes(unit.order?.type))includeState(unit.order);
       if(unit.kind==="neutral"||unit.kind==="roshan")includeState([unit.originX,unit.originY]);
       if(unit.lastPlayerDamageAtMs!==undefined)includeState(unit.lastPlayerDamageAtMs);

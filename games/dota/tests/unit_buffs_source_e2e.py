@@ -167,7 +167,19 @@ try:
             width, height = struct.unpack_from('<II', obj, 12)
             assert width > 0 and height > 0
             icons[path] = {'bytes': len(obj), 'width': width, 'height': height, 'sha256': hashlib.sha256(obj).hexdigest(), 'archive': combat.members[path]['archive']}
-    assert combat.resources - before == set(icons) - before
+    effects = body['regenerationEffects']
+    expected = {'B02Z': (r'effects\sapphiricboost.mdx', 'chest', 67, 533),
+                'BIrm': (r'abilities\spells\other\anrl\anrltarget.mdx', 'origin', 0, 1200),
+                'B04A': (r'abilities\spells\items\scrollofrejuvenation\scrollmanahealth.mdx', 'chest', 2133, 100)}
+    assert set(effects) == set(expected)
+    for buff, (model, attachment, birth, stand) in expected.items():
+        entry = effects[buff]
+        assert entry['model'] == model and entry['attachment'] == attachment
+        sequences = entry['nativeSequences']
+        assert sequences.get('birth', {}).get('durationMs', 0) == birth
+        assert sequences['stand']['durationMs'] == stand and sequences['death']['durationMs'] == 100
+        assert combat.read(model).startswith(b'MDLX')
+    assert combat.resources - before == (set(icons) | {profile[0] for profile in expected.values()}) - before
     encoded = json.dumps(body, separators=(',', ':')).encode()
     assert len(rows) < len(source_rows) // 2 and len(encoded) < 80000
     existing = set(data['resources'])
@@ -175,7 +187,7 @@ try:
     assert len(added) < 15
     report['resources'] = {'registered': len(rows), 'sourceObjects': len(source_rows), 'uniqueIcons': len(icons), 'newIcons': added,
                            'newBytes': sum(icons[path]['bytes'] for path in added), 'jsonBytes': len(encoded), 'compressedBytes': len(zlib.compress(encoded, 9))}
-    report['cases'].append('All declared BLP members and tooltip fields verified, compact subset and no effects or audio')
+    report['cases'].append('All declared BLP members and tooltip fields verified, compact subset and three native regeneration models')
     report['icons'] = icons
     report['sourceMembers'] = {key: info for key, info in combat.members.items() if key.endswith('AbilityBuffData.slk') or re.search(r'Ability(?:Strings|Func).txt$', key)}
     report['skills'] = {'heroes': len(data['heroes']), 'abilities': len(data['abilities']), 'items': len(data['itemCatalog'])}

@@ -87,7 +87,8 @@ class Player:
         self.button('创建账号')
         self.browser('wait', 'input[name=invite]')
         password = secrets.token_urlsafe(16)
-        for name, value in [('name', '双端' + self.key + secrets.token_hex(3)), ('password', password), ('passwordConfirm', password), ('invite', code)]:
+        self.player_name = '双端' + self.key + secrets.token_hex(3)
+        for name, value in [('name', self.player_name), ('password', password), ('passwordConfirm', password), ('invite', code)]:
             self.browser('fill', 'input[name=' + name + ']', value)
         self.button('创建账号，入座')
         self.browser('wait', '.lobby')
@@ -312,6 +313,9 @@ def run(url):
     start()
     opening = snapshot('opening')
     assert opening['a']['waveAt'] == opening['b']['waveAt'] == 1800
+    for client in players:
+        assert client.game('w.dotaPlatform.playerNames ?? []') == [a.player_name, b.player_name]
+    report['announcementNames'] = True
     a.tavern('sven', 'n01B')
     b.tavern('sniper', 'n01N')
     stage('both-taverns')

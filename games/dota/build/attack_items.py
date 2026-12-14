@@ -4,6 +4,7 @@ from extract import string_sections
 
 
 def build_attack_items(combat, catalog):
+    from attack_passives import build_attack_passives
     from economy_data import integer, rawcode
     from jakiro_data import label_sound, original_effect
     from razor_data import lightning_data
@@ -184,4 +185,5 @@ def build_attack_items(combat, catalog):
         'effect': visual(fields[armlet_effect]['TargetArt'], fields[armlet_effect]['Targetattach'])
     })
     attach(armlet, armlet['effect'])
+    build_attack_passives(combat, catalog, fields, lookup, visual, charge)
     return result
