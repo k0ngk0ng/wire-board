@@ -145,6 +145,9 @@ export class NativeModels {
     }
     const model = new Model();
     model.load(modelSource(key,bytes));
+    if(key==="war3mapimported\\unstableconcoctionrangedisplay3.mdx"&&bytesToHex(sha256(new Uint8Array(bytes)))==="d5f01c0bffab14e0f5453dcc05837dc43951464da4353632f4abe85dcb073502"){
+      model.geosetAnimations[0].alpha=1;
+    }
     const objects = [
       ...model.bones,
       ...model.helpers,

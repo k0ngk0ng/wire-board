@@ -41,7 +41,7 @@ import {grantNearby,settleHeroBounty,settleFirstBlood,updateKillAnnouncements}fr
 import {distantExperience,nearbyAward,scriptExperience,shareDeathExperience}from "./experience.mjs";
 import {newBountyState}from "./bounty-dice.mjs";
 import {payPlayer,payTeam,payStructureAward,nativeBounty,settleBounty,settleUnitBounty}from "./faction-rewards.mjs";
-import {denyFeedback,denyExperience}from "./combat-feedback.mjs";
+import {denyFeedback,denyExperience,showCriticalStrike}from "./combat-feedback.mjs";
 import {rollBlind,updateBlinds}from "./blind.mjs";
 import {beginSpellCast,endSpellCast,beginChannel,endChannel,updateChannels}from "./channeling.mjs";
 import {spawnSummoned,commandOwnedUnit,controlledUnit,ownedUnitCommands,weaponSplash}from "./summoned-units.mjs";
@@ -75,7 +75,7 @@ import {beginInventoryOrder,stepInventoryTransfer,validInventoryOrder,inventoryC
 import {summonItems}from "./summon-items.mjs";
 import * as bearInventory from "./bear-inventory.mjs";
 
-export const ruleVersion = "6.83d-match-64";
+export const ruleVersion = "6.83d-match-65";
 const commands = new Set([
   ...ownedUnitCommands,
   ...inventoryOperationTypes,
@@ -1217,6 +1217,7 @@ export class DotaMatch {
       if(source.kind==="hero")heroKit(source.key)?.onAttackImpact?.(this,source,target,hit,0);
       return;
     }
+    if(hit.critical>10000)showCriticalStrike(this,source,target,hit);
     if(source.kind==="hero")heroKit(source.key)?.onBeforeAttackDamage?.(this,source,target,hit);
     if(source.kind==="roshan")roshanCombat.onBeforeAttackDamage(this,source,target,hit);
     if(!hit.secondary)itemEvent(this,"onBeforeAttackDamage",source,target,hit);

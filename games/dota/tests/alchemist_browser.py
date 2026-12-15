@@ -93,6 +93,7 @@ def run_case(value):
     for slot in range(4):
         button('learn-' + str(slot))
     button('back')
+    browser('wait', '[data-command="cast-0"] canvas', '--timeout', 8000)
     value['icons'] = call('inspectIcons')
     assert all(icon['pixels'] > 0 and icon['channels'] == 0 and icon['passive'] == icon['disabled'] for icon in value['icons'])
     cast(0)
@@ -102,7 +103,8 @@ def run_case(value):
     sample(spells[0]['buff'])
     capture('acid')
     cast(1)
-    sample(spells[1]['marker'])
+    marker = sample(spells[1]['marker'])
+    assert marker['roles'] == [{'attachedTo': selection['source'], 'attachment': 'origin', 'kind': 'attachment'}]
     value['countdown'] = evaluate('window.dota.inspectMisses()')
     assert any(tag['text'] == '5.0' for tag in value['countdown'])
     browser('wait', '[data-command="cast-5"]', '--timeout', 8000)

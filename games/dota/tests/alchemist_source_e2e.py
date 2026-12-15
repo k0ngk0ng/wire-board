@@ -2,6 +2,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import struct
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'games/dota/build'))
@@ -43,6 +44,12 @@ try:
     assert (brew['throw'], brew['periodMs'], brew['maximumMs'], brew['graceMs'], brew['immediate']) == ('A1NH', 500, 5000, 500, True)
     assert (brew['projectile']['id'], brew['projectile']['defaultFlyHeight'], brew['motionUs'], brew['step'], brew['arrival'], brew['radius']) == ('h0BD', 120, 20000, 18, 18, 200)
     assert brew['marker']['model'].endswith('unstableconcoctionrangedisplay3.mdx')
+    marker = combat.read(brew['marker']['model'])
+    assert hashlib.sha256(marker).hexdigest() == 'd5f01c0bffab14e0f5453dcc05837dc43951464da4353632f4abe85dcb073502'
+    assert struct.unpack_from('<III', marker, marker.index(b'GEOA') + 8) == (92, 0, 2)
+    assert b'KGAC' in marker and b'KGAO' not in marker and br'UI\MiniMap\ping4.blp' in marker
+    assert 'if GetLocalPlayer()!=GetOwningPlayer(P7I)then\nset s=""' in combat.function('Q62')
+    assert 'AddSpecialEffectTarget(s,P7I,"origin")' in combat.function('Q62')
     assert (brew['proxy']['id'], brew['stun']['ability'], len(brew['stun']['tiers'])) == ('e00E', 'A0X6', 24)
     assert [row['minimumMs'] for row in brew['stun']['tiers'][:4]] == [4000, 3750, 3500, 3250]
     assert brew['stun']['tiers'][4]['durationMs'] == 3000 and not brew['stun']['tiers'][4]['heroDurationPresent']

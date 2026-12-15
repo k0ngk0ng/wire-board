@@ -140,6 +140,7 @@ async function start() {
     menu = "",
     learningPoints = 0,
     seenEvents = 0,
+    feedbackCheckpoint = 0,
     observedRound = 0,
     waitingForOpponent = false;
   const selectedIds=new Set(),controlGroups=new Map(),selectionRings=new Map();
@@ -405,9 +406,13 @@ async function start() {
         firstBlood=null;
       }
       const previous = world.hero;
+      if(observedRound!==state.round||feedbackCheckpoint!==stream.checkpoints){
+        misses.clear();
+        feedbackCheckpoint=stream.checkpoints;
+        seenEvents=0;
+      }
       if (observedRound !== state.round) {
         observedRound = state.round;
-        seenEvents = 0;
         world.setSelected(null);
         selectedIds.clear();controlGroups.clear();syncSelectionRings();
         intent = null;
@@ -473,10 +478,7 @@ async function start() {
               world.updateCamera();
             }
           }
-          if(event.kind==="miss"&&authority.units.get(event.source)&&authority.visibleTo(authority.teamOf(Math.max(0,stream.actor))??0,authority.units.get(event.source)))misses.event(event,authority);
-          if(event.kind==="skillText"&&authority.units.get(event.target)&&authority.visibleTo(authority.teamOf(Math.max(0,stream.actor))??0,authority.units.get(event.target)))misses.event(event,authority);
-          if(event.kind==="interfaceError")misses.event(event,authority);
-          if(event.floatingText)misses.event(event,authority);
+          if(event.floatingText||event.kind==="floatingText"||event.kind==="miss"||event.kind==="skillText"||event.kind==="interfaceError")misses.event(event,authority);
           seenEvents = event.n;
         }
       if(carrying()&&!carriedItem())controls.back();

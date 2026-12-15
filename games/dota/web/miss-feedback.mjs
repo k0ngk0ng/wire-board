@@ -11,23 +11,29 @@ export class MissFeedback{
    const element=document.createElement("span");element.className="dota-feedback";element.textContent=event.text;element.style.color="rgb("+event.color.slice(1).join(",")+")";this.root.append(element);
    this.tags.push({element,data:event,frame:event.frame,round:match.round,interfaceError:true});return;
   }
-  const unit=match.units?.get(event.textTarget??event.target??event.source),native=event.floatingText;
+  const native=event.floatingText??(event.kind==="floatingText"?event:null);
+  const anchor=event.kind==="miss"?event.source:event.textTarget??event.target??event.source;
+  const unit=match.units?.get(anchor);
   if(native?.visibility==="deny-enabled-or-observer"&&!(this.world.battle.showDeny??match.data.combatFeedback?.deny.defaultEnabled??true)&&!(this.world.battle.observer&&match.data.combatFeedback?.deny.observerOverride))return;
-  if(native?.visibility==="source-visible-to-local-or-observer"&&!this.world.battle.observer&&(!unit||!match.visibleTo(this.world.battle.actor,unit)))return;
+  const requiresVision=event.kind==="miss"||event.kind==="skillText"||native?.visibility==="source-visible-to-local-or-observer"||
+   native?.visibility==="target-visible-to-local-or-observer"||native?.visibility==="target-visible-to-local-player";
+  if(requiresVision&&!this.world.battle.observer&&(!unit||!match.visibleTo(this.world.battle.actor,unit)))return;
   if((event.x===undefined||event.y===undefined)&&!unit)return;
   const data=native?{lifetimeMs:native.lifetimeMs,fadeStartMs:native.fadeMs,color:[native.colorRgba[3],...native.colorRgba.slice(0,3)],heightOffset:native.height,heightThousandths:native.fontSizeMillionths/1000,velocityThousandths:native.velocityMillionths.map(value=>value/1000)}:event.kind==="skillText"?{...event,color:[Math.floor(255*(100-Math.min(100,event.colorPercent[3]))/100),...event.colorPercent.slice(0,3).map(value=>Math.floor(255*Math.max(0,Math.min(100,value))/100))],heightOffset:0}:this.definition;
   const element=document.createElement("span"),color=data.color;
-  element.className="dota-miss-text";element.textContent=event.text??data.label;
+  const critical=event.kind==="criticalStrike"||event.kind==="daggerCritical";
+  element.className=critical?"dota-miss-text dota-critical-text":"dota-miss-text";element.textContent=event.text??data.label;
   element.style.color="rgb("+color.slice(1).join(",")+")";
   this.root.append(element);
   const x=event.x??unit.x/256,y=event.y??unit.y/256;
   const gold=event.kind==="bountyGold";
   let raise=0;
-  if(gold)for(const existing of this.tags){
-   if(!existing.gold||existing.frame!==event.frame||existing.round!==match.round||existing.x!==x||existing.y!==y)continue;
+  for(const existing of this.tags){
+   if(existing.interfaceError||existing.frame!==event.frame||existing.round!==match.round||existing.x!==x||existing.y!==y)continue;
+   if(!(gold&&existing.gold||critical||existing.critical))continue;
    raise=Math.max(raise,existing.raise+existing.data.heightThousandths+3);
   }
-  this.tags.push({element,data,frame:event.frame,round:match.round,x,y,gold,raise});
+  this.tags.push({element,data,frame:event.frame,round:match.round,x,y,gold,critical,raise});
   if(this.tags.length>64)this.tags.shift().element.remove();
  }
 

@@ -373,6 +373,8 @@ try{
         const punch=nextEvent(match,"tuskPunch");
         const critical=match.events.find(value=>value.kind==="critical");
         assert.equal(critical.amount,critical.baseAmount*3.5);
+        const tags=match.events.filter(e=>e.kind==="criticalStrike"&&e.source===hero.id);
+        assert.deepEqual(tags.map(e=>e.text),[Math.trunc(critical.amount/100)+"!"]);
         assert.equal(punch.text,"WALRUS PUNCH !!");
         assert.equal(punch.floatingText.lifetimeMs,3500);
         assert(match.events.some(value=>value.kind==="skillSound"&&value.key==="tuskPunch"&&value.x===-860));

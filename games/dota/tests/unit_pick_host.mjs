@@ -17,6 +17,7 @@ if(process.argv.includes("--interface"))scenes.push("interface_targeting_scene.m
 if(process.argv.includes("--shops"))scenes.push("shop_access_scene.mjs");
 if(process.argv.includes("--surface"))scenes.push("target_surface_scene.mjs");
 if(process.argv.includes("--feedback"))scenes.push("feedback_scene.mjs");
+if(process.argv.includes("--critical"))scenes.push("critical_text_scene.mjs");
 const parts=await Promise.all(scenes.map(name=>readFile(path.join(directory,name),"utf8")));
 const bundle=await require("esbuild").build({
  stdin:{contents:parts.join("\n"),resolveDir:directory,sourcefile:"unit-pick.mjs"},

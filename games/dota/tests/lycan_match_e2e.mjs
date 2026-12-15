@@ -333,6 +333,9 @@ try{
      assert.equal(hit.critical,17000);
      const event=critical(match,unit).at(-1);
      assert.equal(event.amount,Math.floor(event.baseAmount*17000/10000));
+     const tag=match.events.findLast(e=>e.kind==="criticalStrike"&&e.source===unit.id);
+     assert.equal(tag?.textTarget,unit.id);
+     assert.equal(tag?.text,Math.trunc(event.amount/100)+"!");
      assert.equal(hit.amount,event.amount);
     }
     observed.push(Boolean(hit.critical));

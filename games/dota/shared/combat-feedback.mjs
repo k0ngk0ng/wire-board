@@ -2,6 +2,14 @@ import {bonusCandidate}from "./experience.mjs";
 
 function capturedPosition(unit){return Number.isSafeInteger(unit?.x)&&Number.isSafeInteger(unit?.y)?{x:unit.x/256,y:unit.y/256}:null;}
 
+export function showCriticalStrike(match,source,target,hit){
+ const profile=match.data.attackRules.criticalText;
+ if(!profile||hit.secondary||hit.miss||hit.amount<=0||target.hp<=0||target.invulnerable||source.hidden)return;
+ const text=profile.textFormat.replace("%d",String(Math.trunc(hit.amount/100)));
+ match.emit("criticalStrike",{source:source.id,target:target.id,textTarget:source.id,...capturedPosition(source),
+  amount:hit.amount,text,floatingText:profile});
+}
+
 function nativeArmyOwner(profile,unit){
  if(unit.nativeOwnerKind!==undefined)return unit.nativeOwnerKind===profile.victimOwnerKind;
  if(Number.isSafeInteger(unit.nativePlayerId))return [...profile.nativeArmyPlayerIds,...profile.observerArmyPlayerIds].includes(unit.nativePlayerId);

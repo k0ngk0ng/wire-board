@@ -321,6 +321,7 @@ try{
     target.hp=target.maxHp;hit(match,hero,target);
    }
    assert.equal(ownEvents(match,hero,"critical").at(-1)?.multiplierBasisPoints,20000);
+   assert.equal(ownEvents(match,hero,"criticalStrike").at(-1)?.textTarget,hero.id);
   }
   {
    const {match,hero,target}=obtain("ngns");hit(match,hero,target);assert(hasUnitAbility(match,target,"Bpoi"));
