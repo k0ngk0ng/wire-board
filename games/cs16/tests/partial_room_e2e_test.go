@@ -68,9 +68,12 @@ func TestPartialRoomRematchKeepsSelectionsAndAcceptsNewPlayers(t *testing.T) {
 	host.command("rematch", nil, 200)
 	host.command("prepare", map[string]any{"action": map[string]any{"type": "map", "map": "cs_bloodstrike"}}, 200)
 	harness.people[2].request("POST", "/api/rooms/"+id, map[string]any{"type": "join", "version": host.room()["version"], "nonce": "partial-rematch-third"}, 200)
-	for _, person := range harness.people {
-		person.command("ready", nil, 200)
+	seats := host.room()["seats"].([]any)
+	if len(seats) != 3 || seats[0].(map[string]any)["ready"] != true || seats[1].(map[string]any)["ready"] != true || seats[2].(map[string]any)["ready"] != false {
+		t.Fatal("rematch must preserve both returning players' readiness and wait for the new player")
 	}
+	host.command("start", nil, 400)
+	harness.people[2].command("ready", nil, 200)
 	host.command("start", nil, 200)
 	current := host.room()
 	data := current["game"].(map[string]any)["data"].(map[string]any)

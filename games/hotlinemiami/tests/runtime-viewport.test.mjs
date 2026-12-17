@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
+import { prepareHotlineDelivery, verifyHotlineDelivery } from "../build/runtime-delivery.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const output = path.join(root, ".local/hotlinemiami/verification/large-map-quality");
@@ -28,7 +29,9 @@ function currentSourcePaths() {
 test("the published viewport comes from the current source-bound WASM metadata", async () => {
   const report = { passed: false };
   try {
-    const publicRoot = path.join(root, "games/hotlinemiami/assets/public/hotlinemiami");
+    const delivery = process.env.GITHUB_ACTIONS === "true" ? path.join(root, "web/dist") : prepareHotlineDelivery(root);
+    assert.equal(verifyHotlineDelivery(root, delivery).passed, true);
+    const publicRoot = path.join(delivery, "hotlinemiami");
     const manifest = JSON.parse(readFileSync(path.join(publicRoot, "manifest.json"), "utf8"));
     const runtime = manifest.runtime;
     assert.deepEqual(runtime.sourceFiles.map(row => row.path), currentSourcePaths());
