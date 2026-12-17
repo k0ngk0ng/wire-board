@@ -158,6 +158,9 @@ func (s *Server) prepareRealtimeInput(room *Room, user User, input streamInput, 
 		}
 	}()
 	module := s.modules[room.Kind]
+	if room.idleExpired(now) {
+		return nil, nil, 409, fmt.Errorf("房间已过期，请重新同步")
+	}
 	if room.Loading != nil || room.OfflineAtMS > 0 || !module.Realtime || room.Module == nil || room.Status != "playing" || room.Module.Result != nil {
 		return nil, nil, 400, fmt.Errorf("无法执行游戏行动")
 	}
@@ -193,6 +196,9 @@ func (s *Server) prepareRealtimeInput(room *Room, user User, input streamInput, 
 	}
 	next.Version++
 	next.BotAt = now.Add(900 * time.Millisecond).UnixMilli()
-	next.Updated, next.LastActive = now.Unix(), now.Unix()
+	next.Updated = now.Unix()
+	if !room.Seats[actor].computerControlled() && (module.IsPlayerInput == nil || module.IsPlayerInput(ctx, cloneModuleMatch(*room.Module), slices.Clone(input.Action))) {
+		next.recordPlayerActivity(now)
+	}
 	return next, record, 200, nil
 }

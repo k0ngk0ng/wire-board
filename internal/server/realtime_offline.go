@@ -110,9 +110,14 @@ func (s *Server) resumeOfflinePlayer(request *http.Request) error {
 	for attempt := 0; attempt < 4; attempt++ {
 		s.mu.Lock()
 		room := s.current(user.ID)
-		if room == nil || room.OfflineAtMS == 0 || !s.modules[room.Kind].PauseWhenOffline {
+		if room == nil || room.Status != "playing" || room.OfflineAtMS == 0 || !s.modules[room.Kind].PauseWhenOffline {
 			s.mu.Unlock()
 			return nil
+		}
+		if now := time.Now(); room.idleExpired(now) {
+			err := s.expireIdleRoom(room, now)
+			s.mu.Unlock()
+			return err
 		}
 		candidate, err := cloneBotRoom(room)
 		module := s.modules[room.Kind]
@@ -139,6 +144,11 @@ func (s *Server) resumeOfflinePlayer(request *http.Request) error {
 			continue
 		}
 		now := time.Now()
+		if room.idleExpired(now) {
+			err := s.expireIdleRoom(room, now)
+			s.mu.Unlock()
+			return err
+		}
 		candidate.ClockOffsetMS += max(0, now.UnixMilli()-candidate.OfflineAtMS)
 		candidate.OfflineAtMS = 0
 		candidate.Version++

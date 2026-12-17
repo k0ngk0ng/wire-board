@@ -1,8 +1,6 @@
 package server
 
 // Failure inventory written before implementation:
-// - Explicitly paused matches expire at the ordinary 24-hour limit or restart
-//   resets the 30-day retention deadline; ordinary rooms accidentally inherit it.
 // - Paused matches retain player/system deadlines or a final result; they keep
 //   executing bot decisions (including asynchronous work) or change the journal.
 // - A spectator/forged flag can pause/resume; a rejected/failed transaction or a
@@ -10,8 +8,6 @@ package server
 // - Canceling autoplay resumes play or replenishes the remaining action budget.
 // - Resume loses the saved budget, changes the board, grants resources, or does
 //   not restore ordinary idle expiration and normal computer decisions.
-// Real authenticated HTTP commands drive the fixture. The host clock and the
-// stored activity timestamp are controlled only to exercise day/month boundaries.
 
 import (
 	"context"
@@ -197,12 +193,12 @@ func TestModulePausedSaveHTTP(t *testing.T) {
 				t.Fatal("reclaim changed paused budget")
 			}
 			// Persist an inactive paused table and restart the actual server.
-			old := time.Now().Add(-48 * time.Hour).Truncate(time.Second)
+			old := time.Now().Add(-9 * time.Minute).Truncate(time.Second)
 			s.rooms[id].LastActive = old.Unix()
 			if err = s.save(s.rooms[id]); err != nil {
 				t.Fatal(err)
 			}
-			expires := old.Add(30 * 24 * time.Hour).UnixMilli()
+			expires := old.Add(10 * time.Minute).UnixMilli()
 			ts.Close()
 			s.Close()
 			s, err = New(cfg, files)
@@ -245,9 +241,7 @@ func TestModulePausedSaveHTTP(t *testing.T) {
 					t.Fatal("resume did not restore bot decisions")
 				}
 			}
-			// A resumed room immediately returns to the normal 24-hour policy.
-			last := s.rooms[id].LastActive
-			idleTick(s, time.Unix(last, 0).Add(24*time.Hour))
+			idleTick(s, time.Now().Add(10*time.Minute))
 			if s.rooms[id].Status != "closed" || s.rooms[id].CloseReason != "inactive" || s.rooms[id].Rated && s.rooms[id].Game.Finished {
 				t.Fatal("resumed room did not restore ordinary idle closure")
 			}
@@ -278,14 +272,17 @@ func TestModulePausedRetentionBoundaryHTTP(t *testing.T) {
 	b.command(current(b), "ready", nil, 200)
 	a.command(current(a), "start", nil, 200)
 	a.command(current(a), "action", map[string]any{"type": "pause"}, 200)
-	last := s.rooms[id].LastActive
-	idleTick(s, time.Unix(last, 0).Add(30*24*time.Hour-time.Second))
-	if s.rooms[id].Status != "playing" {
-		t.Fatal("paused room closed before 30 days")
+	expires := time.UnixMilli(int64(current(a)["game"].(map[string]any)["pauseExpiresAt"].(float64)))
+	if expires.Before(time.Now().Add(9*time.Minute)) || expires.After(time.Now().Add(10*time.Minute)) {
+		t.Fatal("wrong paused room deadline", expires)
 	}
-	idleTick(s, time.Unix(last, 0).Add(30*24*time.Hour))
+	idleTick(s, expires.Add(-time.Millisecond))
+	if s.rooms[id].Status != "playing" {
+		t.Fatal("paused room closed before 10 minutes")
+	}
+	idleTick(s, expires)
 	if s.rooms[id].Status != "closed" || s.rooms[id].CloseReason != "inactive" || s.rooms[id].Game.Finished {
-		t.Fatal("paused room did not close without result at 30 days")
+		t.Fatal("paused room did not close without result at 10 minutes")
 	}
 	var raw []byte
 	if err = s.db.QueryRow("SELECT snapshot FROM match_history WHERE id=?", s.rooms[id].MatchID).Scan(&raw); err != nil {

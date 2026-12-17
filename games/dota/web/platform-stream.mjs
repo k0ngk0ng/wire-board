@@ -70,7 +70,7 @@ export class PlatformStream extends OperationStream {
        this.transport=value;
        if(this.hosted){
         this.hosted.latency=value.latency;
-        this.hosted.connected=value.connected;
+        this.hosted.transport(value.connected);
        }
       }
       if (type === "checkpoint") this.restoreView(value);
@@ -83,7 +83,7 @@ export class PlatformStream extends OperationStream {
         }
       }
       if (type === "rejected") {
-        if(this.hosted){this.hosted.resync();return;}
+        if(this.hosted){this.hosted.resync("rejected-input",true);return;}
         this.unconfirmed = [];
         this.prediction = null;
         this.recover("rejected-input");
@@ -95,6 +95,7 @@ export class PlatformStream extends OperationStream {
 
   restoreView(data) {
     if(data.hosted){
+      if(this.hosted?.resume(data))return;
       this.hosted=new HostedSession(this);
       this.hosted.connected=this.transport?.connected===true;
       this.hosted.latency=this.transport?.latency;

@@ -1,6 +1,3 @@
-// Failure cases before the fix: a paused match expired after 30 days displays
-// the ordinary 24-hour reason; old rooms without pause metadata change copy;
-// paused metadata overrides administrator, unpublished or voluntary closure.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -33,19 +30,21 @@ const compiled = path.join(out, "closed-ui-fixture.cjs");
 writeFileSync(compiled, result.outputFiles[0].contents);
 const { render } = createRequire(import.meta.url)(compiled);
 const evidence = [];
-test("expired paused room shows its actual 30-day retention policy", () => {
-  const room = {
-    status: "closed",
-    closeReason: "inactive",
-    game: { paused: true, pauseExpiresAt: 1793000000000 },
-  };
-  const html = render(room);
-  assert.equal(
-    html,
-    "<p>暂停对局连续 30 天无人操作，系统已自动关闭牌桌；本局不计胜负与积分。</p>",
-  );
-  assert.ok(!html.includes("24 小时"));
-  evidence.push({ case: "paused retention expired", room, html });
+test("all playing rooms expire after ten minutes without human input, even when paused", () => {
+  for (const game of [
+    undefined,
+    {},
+    { paused: false },
+    { paused: true, pauseExpiresAt: 1793000000000 },
+  ]) {
+    const room = { status: "closed", closeReason: "inactive", game };
+    const html = render(room);
+    assert.equal(
+      html,
+      "<p>连续 10 分钟没有真人玩家操作，牌桌已自动关闭，未生成续玩存档。本局不计胜负与积分。</p>",
+    );
+    evidence.push({ case: "inactive game", room, html });
+  }
 });
 test("expired waiting room shows its 10-minute unstarted closure policy", () => {
   const room = {
@@ -57,19 +56,51 @@ test("expired waiting room shows its 10-minute unstarted closure policy", () => 
     html,
     "<p>未开始的房间连续 10 分钟无人操作，系统已自动关闭牌桌。</p>",
   );
-  assert.ok(!html.includes("24 小时"));
   evidence.push({ case: "waiting timeout expired", room, html });
 });
-test("normal and historical inactive rooms retain the 24-hour explanation", () => {
-  for (const game of [undefined, {}, { paused: false }]) {
-    const room = { status: "closed", closeReason: "inactive", game };
+test("cooperative timeouts retain the distinction between rated losses and exclusions", () => {
+  for (const [result, expected] of [
+    [{ rated: true, outcome: "expired" }, "全队按失败结算。"],
+    [
+      { rated: false, outcome: "expired", unratedReason: "computer" },
+      "本局有电脑玩家参与，不计积分。",
+    ],
+    [
+      { rated: false, outcome: "expired", unratedReason: "practice" },
+      "练习对局不计积分。",
+    ],
+    [
+      { rated: false, outcome: "cancelled", unratedReason: "not_started" },
+      "挑战尚未开始，本次取消不计积分。",
+    ],
+  ]) {
+    const room = {
+      status: "closed",
+      closeReason: "inactive",
+      game: { paused: true },
+      result: { ratingPolicy: "coop_campaign_v1", ...result },
+    };
     const html = render(room);
     assert.equal(
       html,
-      "<p>连续 24 小时无人操作，系统已自动关闭牌桌；本局不计胜负与积分。</p>",
+      `<p>连续 10 分钟没有真人玩家操作，牌桌已自动关闭，未生成续玩存档。${expected}</p>`,
     );
-    evidence.push({ case: "ordinary or old room", room, html });
+    evidence.push({ case: "inactive cooperative challenge", room, html });
   }
+});
+test("voluntarily ending a rated challenge does not imply a timeout", () => {
+  const room = {
+    status: "closed",
+    closeReason: "abandoned",
+    result: {
+      ratingPolicy: "coop_campaign_v1",
+      rated: true,
+      outcome: "abandoned",
+    },
+  };
+  const html = render(room);
+  assert.equal(html, "<p>已放弃本次挑战，全队按失败结算。</p>");
+  evidence.push({ case: "abandoned cooperative challenge", room, html });
 });
 test("other closure reasons take precedence over saved pause metadata", () => {
   for (const [closeReason, text] of [

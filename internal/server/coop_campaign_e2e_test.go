@@ -396,10 +396,7 @@ func TestCoopCampaignAbandonHTTP(t *testing.T) {
 				a.command(current(a), "close", nil, 200)
 			} else {
 				outcome = "expired"
-				age := 25 * time.Hour
-				if paused {
-					age = 31 * 24 * time.Hour
-				}
+				age := 10 * time.Minute
 				h.s.mu.Lock()
 				h.s.rooms[h.id].LastActive = time.Now().Add(-age).Unix()
 				err := h.s.save(h.s.rooms[h.id])
@@ -439,7 +436,7 @@ func TestCoopCampaignCancellationAndAtomicityHTTP(t *testing.T) {
 	t.Run("loading-expiry", func(t *testing.T) {
 		h := newCoopCampaignHTTP(t, coopCampaignTestPolicy, coopCampaignOptions{}, 2, false, true)
 		h.s.mu.Lock()
-		h.s.expireIdleRooms(time.Now().Add(25 * time.Hour))
+		h.s.expireIdleRooms(time.Now().Add(10 * time.Minute))
 		h.s.mu.Unlock()
 		h.record(0, "cancelled", "not_started")
 	})
@@ -464,7 +461,7 @@ func TestCoopCampaignCancellationAndAtomicityHTTP(t *testing.T) {
 				h.people[0].command(before, "close", nil, 500)
 			} else {
 				h.s.mu.Lock()
-				h.s.expireIdleRooms(time.Now().Add(25 * time.Hour))
+				h.s.expireIdleRooms(time.Now().Add(10 * time.Minute))
 				h.s.mu.Unlock()
 			}
 			if !reflect.DeepEqual(before, current(h.people[0])) {
@@ -487,7 +484,7 @@ func TestCoopCampaignCancellationAndAtomicityHTTP(t *testing.T) {
 				h.record(-10, "abandoned", "")
 			case "idle":
 				h.s.mu.Lock()
-				h.s.expireIdleRooms(time.Now().Add(25 * time.Hour))
+				h.s.expireIdleRooms(time.Now().Add(10 * time.Minute))
 				h.s.mu.Unlock()
 				h.record(-10, "expired", "")
 			}

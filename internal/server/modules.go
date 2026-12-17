@@ -38,8 +38,9 @@ func (s *Server) createModule(w http.ResponseWriter, user User, module gameapi.M
 		}
 		hash = string(value)
 	}
-	now := time.Now().Unix()
-	r := &Room{ID: randomID(4), Name: name, Kind: module.ID, Options: options, Host: user.ID, Capacity: capacity, Seats: []Seat{{User: user, Ready: module.MaxPlayers == 1}}, Version: 1, Status: "waiting", Password: hash, Updated: now, LastActive: now, SupportsSave: module.SupportsSave}
+	now := time.Now()
+	r := &Room{ID: randomID(4), Name: name, Kind: module.ID, Options: options, Host: user.ID, Capacity: capacity, Seats: []Seat{{User: user, Ready: module.MaxPlayers == 1}}, Version: 1, Status: "waiting", Password: hash, Updated: now.Unix(), SupportsSave: module.SupportsSave}
+	r.recordPlayerActivity(now)
 	if err = s.reconcileSeats(nil, r); err != nil {
 		fail(w, 400, err.Error())
 		return
@@ -298,7 +299,7 @@ func moduleViewData(r *Room, match gameapi.Match, data any) map[string]any {
 	}
 	if match.Paused {
 		view["paused"] = true
-		view["pauseExpiresAt"] = time.Unix(r.LastActive, 0).Add(pausedRoomIdleLimit).UnixMilli()
+		view["pauseExpiresAt"] = r.idleDeadline().UnixMilli()
 	}
 	if r.OfflineAtMS > 0 {
 		view["paused"] = true
@@ -318,7 +319,7 @@ func (s *Server) expireModuleTimersAtCadence(now time.Time, precise bool) {
 		if s.modules[room.Kind].Realtime || s.modules[room.Kind].PreciseTimers != precise {
 			continue // Realtime frames use the fast clock and include bot controls.
 		}
-		if room.Status != "playing" || room.Loading != nil || room.Module == nil || room.Module.Paused || room.Module.Result != nil || room.Module.SystemDeadline == 0 || room.Module.SystemDeadline > room.gameNow(now).UnixMilli() {
+		if room.Status != "playing" || room.Loading != nil || room.Module == nil || room.Module.Paused || room.Module.Result != nil || room.Module.SystemDeadline == 0 || room.Module.SystemDeadline > room.gameNow(now).UnixMilli() || precise && room.idleExpired(now) {
 			continue
 		}
 		if err := s.runModuleTimer(room, now); err != nil {
@@ -451,12 +452,12 @@ func (s *Server) runModuleBot(room *Room, now time.Time, expired bool) {
 	if actor < 0 {
 		return
 	}
-	if err := s.commitModuleBotDecision(&next, actor, action, now, expired); err != nil {
+	if err := s.commitModuleBotDecision(&next, actor, action, now); err != nil {
 		log.Printf("module bot room %s: %v", room.ID, err)
 	}
 }
 
-func (s *Server) commitModuleBotDecision(next *Room, actor int, action json.RawMessage, now time.Time, expired bool) error {
+func (s *Server) commitModuleBotDecision(next *Room, actor int, action json.RawMessage, now time.Time) error {
 	if next.Module == nil || next.Module.Paused {
 		return errors.New("paused game cannot accept automatic decisions")
 	}
@@ -465,9 +466,6 @@ func (s *Server) commitModuleBotDecision(next *Room, actor int, action json.RawM
 	}
 	next.Version++
 	next.Updated, next.BotAt = now.Unix(), now.Add(900*time.Millisecond).UnixMilli()
-	if !expired && !next.Seats[actor].TimeoutAutoPlay {
-		next.LastActive = next.Updated
-	}
 	record := map[string]any{"type": "action", "action": action, "bot": next.Seats[actor].Bot, "autoPlay": next.Seats[actor].AutoPlay}
 	return s.persistModuleBotEvent(next, actor, record, now)
 }

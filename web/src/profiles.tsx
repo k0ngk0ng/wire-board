@@ -13,6 +13,7 @@ import { splendorCityCatalogue } from "../../games/splendor/web/splendor-city-st
 import { splendorRulesLabel } from "../../games/splendor/web/splendor-expansions";
 import {
   cooperativeOutcomeLabel,
+  cooperativeRatingNotice,
   unratedDescription,
 } from "./ui/cooperative-rating";
 
@@ -464,9 +465,9 @@ export function Leaderboard() {
       </div>
       <p className="rating-rules">
         初始 1000 分 · 第一名 +20 · 第二名 −5，之后每低一名多扣 5
-        分。三国杀获胜阵营各 +20，失败阵营各 −10。合作计分挑战通关时全员
-        +20，失败、放弃或超过保留期限时全员
-        −10；含电脑、练习、技术中止和未启用计分的旧局不计分。
+        分。三国杀获胜阵营各 +20，失败阵营各 −10。合作
+        {cooperativeRatingNotice(false)}
+        含电脑、练习、技术中止和未启用计分的旧局不计分。
       </p>
       {error && <p role="alert">{error}</p>}
       <RefreshButton

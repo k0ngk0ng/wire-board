@@ -304,8 +304,7 @@ func TestModuleBotAndTimeoutE2E(t *testing.T) {
 	s.mu.Lock()
 	retained := s.rooms[id].LastActive
 	s.mu.Unlock()
-	// A real bot can renew activity; the timeout-controlled human must not.
-	if retained < lastActive {
-		t.Fatal("activity moved backwards")
+	if retained != lastActive {
+		t.Fatal("bot or automatic takeover renewed player activity")
 	}
 }

@@ -1,71 +1,86 @@
 package server
 
 import (
-	"encoding/json"
 	"log"
+	"slices"
 	"time"
 )
 
-const waitingRoomIdleLimit = 10 * time.Minute
-const roomIdleLimit = 24 * time.Hour
-const pausedRoomIdleLimit = 30 * 24 * time.Hour
+const roomIdleLimit = 10 * time.Minute
 
-func (r *Room) inactiveLimit() time.Duration {
-	if r.Status == "waiting" {
-		return waitingRoomIdleLimit
-	}
-	if r.Status == "playing" && r.Module != nil && r.Module.Paused {
-		return pausedRoomIdleLimit
-	}
-	return roomIdleLimit
+func (r *Room) recordPlayerActivity(now time.Time) {
+	r.LastActive, r.LastActiveMS = now.Unix(), now.UnixMilli()
 }
 
-// Called under s.mu, or during startup before the server is exposed. Only player
-// commands and bot actions renew LastActive; reads, chat, spectators and forced
-// timeout actions cannot keep an abandoned room alive forever.
-func (s *Server) expireIdleRooms(now time.Time) {
-	for id, room := range s.rooms {
-		if room.Status != "waiting" && room.Status != "playing" {
-			continue
-		}
-		limit := room.inactiveLimit()
-		if room.LastActive <= 0 || room.LastActive > now.Add(-limit).Unix() {
-			continue
-		}
-		raw, _ := json.Marshal(room)
-		var next Room
-		_ = json.Unmarshal(raw, &next)
-		reason := "inactive"
-		if room.Status == "waiting" {
-			reason = "waiting_timeout"
-		}
-		next.Status, next.CloseReason = "closed", reason
-		next.Loading = nil
-		next.TurnDeadline, next.BotAt = 0, 0
-		next.Updated = now.Unix()
-		next.Version++
-		for i := range next.Seats {
-			next.Seats[i].AutoPlay = false
-			next.Seats[i].TimeoutAutoPlay = false
-		}
-		if next.Game != nil {
-			message := "牌桌连续 24 小时无人操作，已自动关闭，本局不计胜负与积分。"
-			if limit == pausedRoomIdleLimit {
-				message = "暂停对局连续 30 天无人操作，已自动关闭，本局不计胜负与积分。"
-			}
-			if next.RatingPolicy != "" && next.RatingStarted && next.Rated {
-				message = "合作挑战超过无人操作保留期限，已按全队失败结算，每位参与者扣除 10 积分。"
-			}
-			next.Game.Log = append(next.Game.Log, message)
-			if len(next.Game.Log) > 80 {
-				next.Game.Log = next.Game.Log[len(next.Game.Log)-80:]
-			}
-		}
-		if err := s.save(&next); err != nil {
-			log.Printf("close inactive room %s: %v", id, err)
-			continue
-		}
-		s.rooms[id] = &next
-		s.broadcast()
+func (r *Room) idleDeadline() time.Time {
+	if r.LastActiveMS > 0 && r.LastActiveMS/1000 == r.LastActive {
+		return time.UnixMilli(r.LastActiveMS).Add(roomIdleLimit)
 	}
+	return time.Unix(r.LastActive, 0).Add(roomIdleLimit)
+}
+
+func (r *Room) idleExpired(now time.Time) bool {
+	return (r.Status == "waiting" || r.Status == "playing") && r.LastActive > 0 && !now.Before(r.idleDeadline())
+}
+
+func (r *Room) playerCommand(next *Room, command string, actor int) bool {
+	switch command {
+	case "load_begin", "load_ready":
+		return false
+	case "join":
+		return actor < 0
+	case "autoplay":
+		return r.Seats[actor].AutoPlay != next.Seats[actor].AutoPlay
+	case "save":
+		return !slices.Contains(r.SaveVotes, r.Seats[actor].ID)
+	case "save_cancel":
+		return len(next.SaveVotes) < len(r.SaveVotes)
+	}
+	return true
+}
+
+func (s *Server) expireIdleRooms(now time.Time) {
+	for _, room := range s.rooms {
+		if err := s.expireIdleRoom(room, now); err != nil {
+			log.Printf("close inactive room %s: %v", room.ID, err)
+		}
+	}
+}
+
+func (s *Server) expireIdleRoom(room *Room, now time.Time) error {
+	if !room.idleExpired(now) {
+		return nil
+	}
+	next, err := cloneBotRoom(room)
+	if err != nil {
+		return err
+	}
+	next.Status, next.CloseReason = "closed", "inactive"
+	if room.Status == "waiting" {
+		next.CloseReason = "waiting_timeout"
+	}
+	next.Loading, next.SaveVotes = nil, nil
+	next.TurnDeadline, next.BotAt, next.OfflineAtMS = 0, 0, 0
+	next.Updated = now.Unix()
+	next.Version++
+	for i := range next.Seats {
+		next.Seats[i].AutoPlay = false
+		next.Seats[i].TimeoutAutoPlay = false
+	}
+	if next.Game != nil {
+		message := "所有玩家连续 10 分钟未操作，房间已自动关闭，本局不计胜负与积分。"
+		if next.RatingPolicy != "" && next.RatingStarted && next.Rated {
+			message = "所有玩家连续 10 分钟未操作，合作挑战按全队失败结算，每位参与者扣除 10 积分。"
+		}
+		next.Game.Log = append(next.Game.Log, message)
+		if len(next.Game.Log) > 80 {
+			next.Game.Log = next.Game.Log[len(next.Game.Log)-80:]
+		}
+	}
+	if err := s.save(next); err != nil {
+		return err
+	}
+	s.rooms[room.ID] = next
+	s.broadcast()
+	return nil
 }

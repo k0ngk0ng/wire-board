@@ -39,7 +39,7 @@ type buyAction struct {
 }
 
 func Module() gameapi.Module {
-	return gameapi.Module{ID: "cs16", Name: "反恐精英", MinPlayers: 2, MaxPlayers: 10, Configure: configure, Prepare: prepare, Start: start, Apply: apply, View: project, Realtime: true, RealtimeDeadlineFrames: true, RealtimeDeferredInput: deferredInput, StreamView: streamView, SyncSnapshot: syncSnapshot, OnTimer: onTimer, BotAction: botAction, Reclaim: reclaim, Restore: restore, AcceptStale: acceptStale, IsInputRelease: isInputRelease}
+	return gameapi.Module{ID: "cs16", Name: "反恐精英", MinPlayers: 2, MaxPlayers: 10, Configure: configure, Prepare: prepare, Start: start, Apply: apply, View: project, Realtime: true, RealtimeDeadlineFrames: true, RealtimeDeferredInput: deferredInput, StreamView: streamView, SyncSnapshot: syncSnapshot, OnTimer: onTimer, BotAction: botAction, Reclaim: reclaim, Restore: restore, AcceptStale: acceptStale, IsPlayerInput: isPlayerInput, IsInputRelease: isInputRelease}
 }
 
 func computerParticipants(ctx gameapi.Context, previous bool) bool {
@@ -229,6 +229,34 @@ func acceptStale(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) 
 		return err == nil
 	}
 	return false
+}
+
+func isPlayerInput(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {
+	var action inputAction
+	if json.Unmarshal(raw, &action) != nil || action.Cancel {
+		return false
+	}
+	if action.Type != "input" {
+		return action.Type == "buy"
+	}
+	if !released(action.Input) {
+		return true
+	}
+	archive, ok := readInputArchive(match, ctx.Actor)
+	state := archive.state
+	if !ok {
+		var err error
+		state, err = decode(match)
+		if err != nil || ctx.Actor < 0 || ctx.Actor >= len(state.World.Players) {
+			return false
+		}
+	}
+	player := &state.World.Players[ctx.Actor]
+	previous := player.Input
+	if n := len(player.Pending); n > 0 {
+		previous = player.Pending[n-1]
+	}
+	return player.Alive && (action.Yaw != previous.Yaw || action.Pitch != previous.Pitch)
 }
 
 func isInputRelease(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {

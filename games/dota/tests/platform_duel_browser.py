@@ -12,7 +12,9 @@ import time
 import traceback
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--full', action='store_true')
+scenario = parser.add_mutually_exclusive_group()
+scenario.add_argument('--full', action='store_true')
+scenario.add_argument('--pressure', action='store_true')
 args = parser.parse_args()
 if args.full and os.environ.get('CI'):
     parser.error('Full real-time observation runs outside CI')
@@ -236,6 +238,14 @@ def start():
     b.ready()
 
 
+def manual_control():
+    b.button('取消托管')
+    b.expect(lambda r: not r['bots'][r['actor']])
+    b.wait('!!document.querySelector(".autoplay-control[aria-pressed=false]:not([disabled])")')
+    b.button('开启托管')
+    b.expect(lambda r: r['bots'][r['actor']])
+
+
 def complete_match():
     for client in players:
         client.button('开启托管')
@@ -244,6 +254,7 @@ def complete_match():
     start_time = time.monotonic_ns()
     history = []
     last_shot = -1
+    next_control = 480000
     while True:
         elapsed = (time.monotonic_ns() - start_time) // 1000000
         state = authoritative()
@@ -260,6 +271,10 @@ def complete_match():
             break
         if elapsed > 5400000 or len(history) > 6 and history[-6]['server']['frame'] == state['frame']:
             raise TimeoutError('No settlement or timer stopped')
+        if elapsed >= next_control:
+            manual_control()
+            report.setdefault('manualControlsMs', []).append(elapsed)
+            next_control = elapsed + 480000
         time.sleep(10)
     assert any(role == 'ancient' and team != state['winner'] for _, team, role in state['fallen'])
     assert state['wave'] >= 7 and len(state['fallen']) >= 6
@@ -267,7 +282,7 @@ def complete_match():
     report['final'] = state
     report['wallMs'] = elapsed
     report['samples'] = len(history)
-    report['failures'] = [[row['server']['frame'], key, row[key]['recoveries'], row[key]['errors']] for row in history for key in ['a', 'b'] if row[key]['errors'] or row[key]['recoveries'] or row[key]['late'] or row[key]['maxBytes'] > 20]
+    report['failures'] = [[row['server']['frame'], key, row[key]['recoveries'], row[key]['errors']] for row in history for key in ['a', 'b'] if row[key]['errors'] or row[key]['recoveries'] != report['states']['migrated'][key]['recoveries'] or row[key]['late'] or row[key]['maxBytes'] > 20]
     stage('settlement')
     for client in players:
         client.browser('wait', '.match-result-modal')
@@ -297,6 +312,10 @@ def run(url):
     home = a.room()
     room_id = home['id']
     assert home['actor'] == 0 and home['seconds'] == 60
+    if args.pressure:
+        from host_pressure_browser import pressure
+        pressure(a, root, env, out, report, stage, authoritative)
+        return
     a.browser('select', '.room-settings select[aria-label="准备时间"]', '90')
     a.expect(lambda r: r['seconds'] == 90)
     b.browser('open', url + '/?room=' + room_id)
@@ -407,10 +426,32 @@ def run(url):
     migrated = snapshot('migrated')
     assert migrated['server']['sequences'] == current['sequences'] and migrated['server']['frame'] > current['frame']
     assert a.room()['bots'] == [False, False]
+    assert not migrated['a']['recoveries'] and [event['reason'] for event in migrated['b']['recoveries']] == ['host-change']
     stage('host-transferred')
     if args.full:
         complete_match()
     else:
+        b.ev('''(()=>{
+          const request=window.fetch;
+          window.fetch=async(...args)=>{
+            const response=await request(...args);
+            if(args[1]?.method==="POST"&&String(args[1]?.body).includes('"autoplay"')){
+              window.fetch=request;
+              await new Promise(resolve=>setTimeout(resolve,750));
+              window.delayedAutoplay=true;
+            }
+            return response;
+          };
+          return true;
+        })()''')
+        b.button('开启托管')
+        b.expect(lambda r: r['bots'][r['actor']])
+        b.wait('window.delayedAutoplay===true')
+        b.wait('!!document.querySelector(".autoplay-control[aria-pressed=true]:not([disabled])")')
+        manual_control()
+        b.until('w.dota.inspect().network.confirmedFrame>' + str(migrated['server']['frame'] + 40))
+        assert b.status()['recoveries'] == migrated['b']['recoveries']
+        stage('manual-control')
         a.button('结束牌桌')
         a.button('确认结束')
         a.browser('wait', '.closed-panel')
@@ -436,7 +477,7 @@ def run(url):
 print(out, flush=True)
 a = Player('a', 1280, 900)
 b = Player('b', 1024, 768)
-players = (a, b)
+players = (a,) if args.pressure else (a, b)
 host = None
 reference = subprocess.Popen(['node', 'games/dota/tests/browser_host_replay.mjs'], cwd=root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 try:

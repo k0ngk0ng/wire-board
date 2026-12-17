@@ -590,3 +590,34 @@ func TestContraModuleStageLoadingDiscardsLateControls(t *testing.T) {
 		})
 	}
 }
+
+func TestPlayerInputActiveControlsAndHeartbeat(t *testing.T) {
+	m, ctx, match := initial(t, 1)
+	if m.IsPlayerInput == nil {
+		t.Fatal("idle pad heartbeat would keep the room alive")
+	}
+	epoch := saved(t, match).Epoch
+	step := func(seq int64, held int, want bool) {
+		t.Helper()
+		raw, _ := json.Marshal(map[string]any{"type": "input", "epoch": epoch, "sequence": seq, "held": held})
+		next, err := m.Apply(ctx, match, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.IsPlayerInput(ctx, match, raw) != want {
+			t.Fatal("wrong activity for accepted input", string(raw), want)
+		}
+		match = next
+	}
+	step(1, 0, false)
+	step(2, 1, true)
+	step(2, 1, false)
+	step(3, 1, true)
+	step(4, 0, false)
+	for kind, want := range map[string]bool{"release": false, "stage-ready": false, "resume": true} {
+		raw, _ := json.Marshal(map[string]any{"type": kind, "epoch": epoch, "sequence": 5})
+		if m.IsPlayerInput(ctx, match, raw) != want {
+			t.Fatal("wrong activity for control", kind)
+		}
+	}
+}

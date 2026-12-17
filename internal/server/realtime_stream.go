@@ -467,7 +467,7 @@ func streamModuleViewData(r *Room, match gameapi.Match) map[string]any {
 	}
 	if match.Paused {
 		view["paused"] = true
-		view["pauseExpiresAt"] = time.Unix(r.LastActive, 0).Add(pausedRoomIdleLimit).UnixMilli()
+		view["pauseExpiresAt"] = r.idleDeadline().UnixMilli()
 	}
 	if r.OfflineAtMS > 0 {
 		view["paused"] = true

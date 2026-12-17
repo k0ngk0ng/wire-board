@@ -124,9 +124,6 @@ func computeRealtimeModuleFrame(next *Room, module gameapi.Module, now time.Time
 		}
 		seat := next.Seats[actor]
 		event.Inputs = append(event.Inputs, realtimeInput{Actor: actor, Action: action, Bot: seat.Bot, AutoPlay: seat.AutoPlay})
-		if !seat.TimeoutAutoPlay {
-			next.LastActive = now.Unix()
-		}
 	}
 	if next.Module.Result == nil && next.Module.SystemDeadline != 0 && next.Module.SystemDeadline <= next.gameNow(now).UnixMilli() {
 		ctx := moduleContext(next, -1, next.Version, now)

@@ -32,7 +32,7 @@ func computerParticipants(ctx gameapi.Context, previous bool) bool {
 }
 
 func Module() gameapi.Module {
-	return gameapi.Module{ID: "hotlinemiami", Name: "迈阿密热线", MinPlayers: 2, MaxPlayers: 4, Configure: configure, Prepare: prepare, Start: start, Apply: apply, View: project, Realtime: true, RealtimeDeadlineFrames: true, StreamView: streamView, SyncSnapshot: syncSnapshot, OnTimer: onTimer, BotAction: botAction, Reclaim: reclaim, Restore: restore, AcceptStale: acceptStale, IsInputRelease: isInputRelease}
+	return gameapi.Module{ID: "hotlinemiami", Name: "迈阿密热线", MinPlayers: 2, MaxPlayers: 4, Configure: configure, Prepare: prepare, Start: start, Apply: apply, View: project, Realtime: true, RealtimeDeadlineFrames: true, StreamView: streamView, SyncSnapshot: syncSnapshot, OnTimer: onTimer, BotAction: botAction, Reclaim: reclaim, Restore: restore, AcceptStale: acceptStale, IsPlayerInput: isPlayerInput, IsInputRelease: isInputRelease}
 }
 
 func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
@@ -127,13 +127,44 @@ func acceptStale(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) 
 	return err == nil
 }
 
+func neutralInput(input engine.Input) bool {
+	return input.MoveX == 0 && input.MoveY == 0 && !input.Fire && !input.Throw && !input.Pickup && !input.Finish && !input.Interact
+}
+
+func isPlayerInput(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {
+	var action inputAction
+	if json.Unmarshal(raw, &action) != nil || action.Type != "input" {
+		return false
+	}
+	if !neutralInput(action.Input) {
+		return true
+	}
+	var before struct {
+		World struct {
+			Players []struct {
+				Input   engine.Input   `json:"input"`
+				Pending []engine.Input `json:"pending"`
+			} `json:"players"`
+		} `json:"world"`
+	}
+	if json.Unmarshal(match.Data, &before) != nil || ctx.Actor < 0 || ctx.Actor >= len(before.World.Players) {
+		return false
+	}
+	player := &before.World.Players[ctx.Actor]
+	previous := player.Input
+	if n := len(player.Pending); n > 0 {
+		previous = player.Pending[n-1]
+	}
+	return action.Aim != previous.Aim
+}
+
 func isInputRelease(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {
 	state, err := decode(match)
 	if err != nil {
 		return false
 	}
 	action, err := validatedInput(ctx, state, raw)
-	return err == nil && action.MoveX == 0 && action.MoveY == 0 && !action.Fire && !action.Throw && !action.Pickup && !action.Finish && !action.Interact
+	return err == nil && neutralInput(action.Input)
 }
 
 func onTimer(ctx gameapi.Context, match gameapi.Match) (gameapi.Match, error) {

@@ -118,6 +118,7 @@ type Room struct {
 	Game                   *game.State                    `json:"game,omitempty"`
 	Updated                int64                          `json:"updated"`
 	LastActive             int64                          `json:"lastActive"`
+	LastActiveMS           int64                          `json:"lastActiveMs,omitempty"`
 }
 
 const turnLimit = 120 * time.Second
@@ -336,16 +337,16 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 			r.SetupVersion = r.Version
 		}
 		changed = moduleMigrated || changed
-		changed = r.resumeSanguoshaResponses(time.Now()) || changed
-		if r.Status == "playing" && r.Loading == nil && r.Module == nil && r.TurnDeadline == 0 {
-			r.startTurnClock(time.Now())
-			changed = true
-		}
 		if r.LastActive == 0 {
 			r.LastActive = r.Updated
 			if r.LastActive == 0 {
-				r.LastActive = time.Now().Unix()
+				r.recordPlayerActivity(time.Now())
 			}
+			changed = true
+		}
+		changed = r.resumeSanguoshaResponses(time.Now()) || changed
+		if r.Status == "playing" && r.Loading == nil && r.Module == nil && r.TurnDeadline == 0 {
+			r.startTurnClock(time.Now())
 			changed = true
 		}
 		if changed || (r.Game != nil && (r.Status == "finished" || r.Status == "closed")) {
@@ -457,7 +458,7 @@ func (s *Server) expireSetups(now time.Time) {
 		if s.modules[room.Kind].Realtime {
 			continue // Takeover and all controlled inputs commit with the next frame.
 		}
-		if room.Status != "playing" || room.Loading != nil || room.Game == nil || room.Game.Finished || room.TurnDeadline == 0 || room.TurnDeadline > now.UnixMilli() || room.Game.CatanExplorerSetupBlocked() {
+		if room.Status != "playing" || room.Loading != nil || room.Game == nil || room.Game.Finished || room.TurnDeadline == 0 || room.TurnDeadline > now.UnixMilli() || room.Game.CatanExplorerSetupBlocked() || room.idleExpired(now) {
 			continue
 		}
 		s.expireToAutoplay(room, now)
@@ -1179,7 +1180,7 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err.Error())
 		return
 	}
-	room.LastActive = room.Updated
+	room.recordPlayerActivity(time.Now())
 	if e := s.save(room); e != nil {
 		fail(w, 500, "无法保存房间")
 		return
@@ -1196,8 +1197,17 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 			s.mu.Unlock()
 		}
 	}()
-	s.expireIdleRooms(time.Now())
-	s.expireSetups(time.Now())
+	at := time.Now()
+	if room := s.rooms[r.PathValue("id")]; room != nil {
+		if err := s.expireIdleRoom(room, at); err != nil {
+			log.Printf("close inactive room %s: %v", room.ID, err)
+			fail(w, 500, "保存失败，操作未生效，请重试")
+			return
+		}
+		if !s.modules[room.Kind].Realtime {
+			s.expireSetups(at)
+		}
+	}
 	u, ok := s.needUser(w, r)
 	if !ok {
 		return
@@ -2166,8 +2176,11 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 	}
 	next.Version++
 	next.BotAt = now.Add(900 * time.Millisecond).UnixMilli()
-	next.Updated = time.Now().Unix()
-	next.LastActive = next.Updated
+	updated := time.Now()
+	next.Updated = updated.Unix()
+	if room.playerCommand(&next, req.Type, idx) {
+		next.recordPlayerActivity(updated)
+	}
 	snapshot, _ := json.Marshal(next)
 	req.Password = ""
 	req.RoomPassword = nil

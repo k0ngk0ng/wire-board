@@ -192,7 +192,8 @@ func (s *Server) resumeSavedGame(w http.ResponseWriter, req *http.Request) {
 		next.RatingStarted = started
 	}
 	next.Version++
-	next.Updated, next.LastActive = now.Unix(), now.Unix()
+	next.Updated = now.Unix()
+	next.recordPlayerActivity(now)
 	if err = s.save(&next); err != nil {
 		fail(w, 500, "保存失败，续档未生效，请重试")
 		return

@@ -61,9 +61,6 @@ type Match struct {
 	// Unrated declares a practice/casual match before its first action. For a
 	// versioned challenge, the host latches this exclusion for the whole match.
 	Unrated bool `json:"unrated,omitempty"`
-	// Paused explicitly suspends automatic decisions and opts this saved match
-	// into the host's 30-day inactive retention policy. The game owns pause /
-	// resume authorization and saves its remaining action budget in Data.
 	// A paused match has no player deadline, timeout actors, attention or result.
 	// Actors may still accept manual resume votes through Apply. Only a realtime
 	// module with OnPausedTimer may retain a presentation SystemDeadline; use that
@@ -166,6 +163,7 @@ type Module struct {
 	StreamView        func(Match, int, string) (StreamViewResult, error) `json:"-"`
 	StreamViewOnState bool                                               `json:"-"`
 	IsHostControl     func(Context, Match, json.RawMessage) bool         `json:"-"`
+	IsPlayerInput     func(Context, Match, json.RawMessage) bool         `json:"-"`
 	// IsInputRelease is an explicit realtime-only exception to the manual-action
 	// guard while the authenticated human seat is in autoplay. Return true only
 	// for a valid release of that seat's existing transport controls, after
@@ -261,6 +259,9 @@ func (m Module) Validate() error {
 	}
 	if m.IsHostControl != nil && !m.Realtime {
 		return fmt.Errorf("host control requires realtime registration: %s", m.ID)
+	}
+	if m.IsPlayerInput != nil && !m.Realtime {
+		return fmt.Errorf("player input classification requires realtime registration: %s", m.ID)
 	}
 	if m.IsInputRelease != nil && !m.Realtime {
 		return fmt.Errorf("input release requires realtime registration: %s", m.ID)

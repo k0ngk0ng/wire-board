@@ -19,7 +19,6 @@ type moduleBotResult struct {
 type moduleBotSearch struct {
 	room, match, kind, seat string
 	version, actor          int
-	expired                 bool
 	ctx                     context.Context
 	cancel                  context.CancelFunc
 	done                    chan moduleBotResult
@@ -132,7 +131,7 @@ func (s *Server) startModuleBotSearch(room *Room, now time.Time, expired bool) b
 		}
 		ctx, cancel := context.WithTimeout(s.botContext, budget)
 		job := &moduleBotSearch{room: room.ID, match: room.MatchID, kind: room.Kind, seat: room.Seats[actor].ID,
-			version: room.Version, actor: actor, expired: expired, ctx: ctx, cancel: cancel, done: make(chan moduleBotResult, 1)}
+			version: room.Version, actor: actor, ctx: ctx, cancel: cancel, done: make(chan moduleBotResult, 1)}
 		s.botSearches[room.ID] = job
 		s.botCursor[room.ID] = (index + 1) % len(actors)
 		s.botSlots <- struct{}{}
@@ -176,12 +175,15 @@ func (s *Server) collectModuleBotSearches(now time.Time) {
 			continue
 		}
 		room := s.rooms[id]
+		if room.idleExpired(now) {
+			continue
+		}
 		next, err := cloneBotRoom(room)
 		if err != nil {
 			continue
 		}
 		if result.err == nil {
-			err = s.commitModuleBotDecision(next, job.actor, result.action, now, job.expired)
+			err = s.commitModuleBotDecision(next, job.actor, result.action, now)
 			if err == nil {
 				continue
 			}
@@ -195,7 +197,7 @@ func (s *Server) collectModuleBotSearches(now time.Time) {
 		}
 		fallback, err := s.modules[room.Kind].BotAction(moduleContext(next, job.actor, next.Version, now), *next.Module)
 		if err == nil && fallback != nil {
-			err = s.commitModuleBotDecision(next, job.actor, fallback, now, job.expired)
+			err = s.commitModuleBotDecision(next, job.actor, fallback, now)
 		}
 		if err != nil {
 			log.Printf("bot search fallback failed room %s: %v", id, err)

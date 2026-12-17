@@ -57,13 +57,17 @@ games/<id>/
 
 各席位使用独立截止时间的模块可设置 `ReclaimOnCancel: true`。平台在玩家从托管切回手动时调用 `Reclaim`，即使该席位不是全局最早到期的 `TimeoutActors`；模块自行判断该席位是否确实需要恢复操作窗口。回调不能延长尚未过期的时间、重新打开已提交操作、解除暂停或改变其他席位的截止时间。重复取消已经关闭的托管不再次调用回调；保存失败时控制状态与时间一起回滚。默认不启用，现有模块仍按原有最早到期窗口规则调用，实时模块仍在取消托管时清理旧控制。公共 HTTP 验收命令为 `go test -race ./internal/gameapi ./internal/server -run 'Test(ReclaimOnCancelRegistration|ModuleIndependentDeadlineReclaimHTTP|ModuleReclaimCancelPreservesOtherStatesHTTP)' -count=1`，证据保存在 `.local/module-reclaim-cancel/`。
 
-需要跨天保存的游戏可显式设置 `Match.Paused: true`。暂停权限、投票和恢复操作由游戏通过正常 `Apply` 处理；模块须在 `Data` 保存剩余操作时间，并清空 `Deadline`、`SystemDeadline`、`TimeoutActors`，将 `Attention` 设为显式空数组。暂停期间不能有 `Result`，但 `Actors` 可保留供真人提交恢复投票。平台停止普通电脑、后台选步和系统推进；已在计算的后台任务会被取消，迟到结果不能写入。电脑不会自动提交恢复投票，游戏须根据席位控制状态处理电脑同意。
+游戏通过 `Match.Paused: true` 暂停当前对局。模块在 `Apply` 处理投票、权限和恢复操作，在 `Data` 保存剩余操作时间，清空 `Deadline`、`SystemDeadline` 和 `TimeoutActors`，将 `Attention` 设为显式空数组。暂停期间不能有 `Result`，但 `Actors` 可保留供真人提交恢复投票。平台停止电脑行动、后台选步和规则推进，取消未完成的后台任务并丢弃迟到结果。游戏根据席位控制状态处理电脑同意。专门的[暂停呈现时钟](../internal/gameapi/PAUSED_TIMERS.md)只允许推进画面和声音。
 
-显式暂停的进行中房间连续 30 天无人操作后关闭，普通房间仍为 24 小时。期限以持久化的 `LastActive` 计算；刷新、观战和重启不延长保留期。关闭不计胜负或积分，沿用 `inactive` 原因和历史记录。恢复后立即使用普通闲置策略，并由游戏按已保存的剩余时间重建操作期限，不重新发放资源或推进回合。旧游戏未设置 `Paused` 时行为不变。前端公开 `room.game.paused` 和暂停时的 `pauseExpiresAt`（Unix 毫秒）；公共回合提示保留倒计时占位并显示「对局已暂停」，`BoardProps.clock.paused` 同步为真。
+进行中对局从任一真人玩家最近一次有效操作起计时。连续 10 分钟无人操作，平台以 `inactive` 原因关闭房间，清除未完成的保存确认，不自动生成续玩存档。普通暂停、等待保存确认、加载和离线冻结均计入这段时间。等待开局的房间仍以 `waiting_timeout` 关闭。已保存的 `saved` 及等待续玩的 `restoring` 不受影响。普通对局按中止归档，不产生胜负或积分。已开始的[计分合作挑战](ratings.md)沿用到期结算规则。
 
-实时模块的暂停和恢复也属于必须先持久化的关键状态转换。帧内一个电脑操作进入暂停后，后续电脑和系统计时器不再执行；WebSocket 输入及系统帧必须在保存成功后才发布暂停或恢复状态，保存失败保留原局面。关闭页面根据持久化的暂停标记说明 30 天保留期，普通历史房间仍显示原有 24 小时说明。
+计时使用服务器记录的 `lastActiveMs`（Unix 毫秒），兼容旧快照中的 `lastActive`（Unix 秒）。开局、确认续玩、实际改变托管状态和有效的手动游戏指令更新计时。刷新、重复加入、加载回执、聊天、观战、重试同一操作、电脑和托管行动、系统时钟及同步包都不延长时限。重启按最近持久化的操作时间检查到期。
 
-公共暂停契约通过 `go test -race ./internal/gameapi ./internal/server -run 'Test(PausedEnvelopeValidation|ModulePaused)' -count=1` 和 `node --test web/tests/module-pause.test.mjs web/tests/closed-room.test.mjs` 验证，结果保存在 `.local/module-pause/`。HTTP／WebSocket 场景覆盖暂停与恢复、权限、幂等、事务回滚、电脑静默、运行中后台选步取消、实时帧与输入的暂停落库、跨天重启和到期关闭；组件渲染验证不代替游戏自己的桌面与窄屏交互验收。
+实时模块默认将真人手动席位的成功操作计入活动。会发送空输入、心跳或主机同步的模块须注册 `IsPlayerInput(Context, Match, json.RawMessage) bool`。平台在 `Apply` 和快照校验通过后，在同一事务中传入该真人的上下文、操作前的独立快照和操作内容。只有这次请求携带该真人新提交的实际输入才返回 `true`。持续按住的有效控制和主动瞄准属于操作，重复的空状态、无人操作的帧确认、代算的电脑指令及转发他人的已计时操作不再计时。模块回调保持纯函数，平台在提交成功后才发布新的活动时间。
+
+前端公开 `room.game.paused` 和暂停时的 `pauseExpiresAt`（Unix 毫秒）。公共回合提示保留倒计时占位并显示「对局已暂停」，`BoardProps.clock.paused` 同步为真。恢复时游戏按已保存的剩余时间重建操作期限，不重新发放资源或推进回合。实时模块暂停和恢复必须先持久化，保存失败时保留原局面。
+
+公共暂停及闲置契约通过 `go test -race ./internal/gameapi ./internal/server -run 'Test(Inactive|WaitingRoom10Minute|PlayerInput|PausedEnvelopeValidation|ModulePaused|SavedGameRealtimeConsent|CoopCampaignAbandon)' -count=1` 和 `node --test web/tests/module-pause.test.mjs web/tests/closed-room.test.mjs` 验证。HTTP 和 WebSocket 场景覆盖权限、幂等、事务回滚、电脑和主机同步、暂停与恢复、保存确认、重启和到期边界。
 
 `Attention` 单独指定需要提示「等待行动」的玩家，必须属于 `Actors`。未设置（`nil`）时沿用 `Actors`；显式空数组表示无人欠操作，持久化后仍保留区别。可选操作不应因此让全桌显示为必须回应。
 

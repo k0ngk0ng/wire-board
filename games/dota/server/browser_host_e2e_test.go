@@ -2,6 +2,7 @@ package dota
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -230,4 +231,71 @@ func TestBrowserHostParallelRooms(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+func TestBrowserHostPlayerInput(t *testing.T) {
+	module := HostedModule()
+	if module.IsPlayerInput == nil {
+		t.Fatal("missing player input classifier")
+	}
+	ctx := gameapi.Context{Now: time.UnixMilli(1800000000000), Players: 3, Actor: 0, Automated: []bool{false, false, true}}
+	m, err := module.Start(ctx, json.RawMessage(`{"selection":"ap","playerTeams":[0,1,1]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := readRelay(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	epoch := state.Epoch
+	check := func(actor int, input relayMessage, active bool) {
+		t.Helper()
+		ctx.Actor = actor
+		input.Epoch = epoch
+		if input.Term == 0 {
+			input.Term = 1
+		}
+		raw, err := json.Marshal(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, err := module.Apply(ctx, m, raw)
+		if err != nil || module.IsPlayerInput(ctx, m, raw) != active {
+			t.Fatalf("actor %d %s at %d: expected active=%v, error %v", actor, input.Type, input.Frame, active, err)
+		}
+		m = next
+	}
+	frame := func(index int, active bool, ops ...Operation) {
+		t.Helper()
+		ctx.Now = ctx.Now.Add(50 * time.Millisecond)
+		packed, err := packOperations(ops)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := base64.StdEncoding.DecodeString(packed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(0, relayMessage{input: input{Type: "hostFrame"}, Checksum: "12345678", Operations: body, Base: index - 1, Frame: index}, active)
+	}
+	frame(1, false)
+	frame(2, false, Operation{Type: "move", Actor: 2, Frame: 2, Sequence: 1})
+	check(1, relayMessage{input: input{Type: "operation", Command: "move", Sequence: 1}}, true)
+	frame(3, false, Operation{Type: "move", Actor: 1, Frame: 3, Sequence: 1})
+	frame(4, true, Operation{Type: "hold", Actor: 2, Frame: 4, Sequence: 2}, Operation{Type: "move", Actor: 0, Frame: 4, Sequence: 1})
+	ctx.Automated[0] = true
+	m, err = module.OnAutomationChange(ctx, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame(5, false, Operation{Type: "move", Actor: 0, Frame: 5, Sequence: 2})
+	ctx.Now = ctx.Now.Add(3 * time.Second)
+	check(1, relayMessage{input: input{Type: "hostClaim"}, Frame: 5, Checksum: "12345678"}, false)
+	winner := 0
+	check(1, relayMessage{input: input{Type: "hostFrame"}, Term: 2, Base: 5, Frame: 6, Checksum: "12345678", Winner: &winner}, false)
+	check(0, relayMessage{input: input{Type: "hostResult"}, Term: 2, Frame: 6, Checksum: "12345678", Winner: &winner}, false)
+	ctx.Actor = 1
+	if !module.IsPlayerInput(ctx, gameapi.Match{Schema: 1}, json.RawMessage(`{"type":"operation","command":"move"}`)) {
+		t.Fatal("legacy operation lost")
+	}
 }

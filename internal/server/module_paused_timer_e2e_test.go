@@ -6,7 +6,6 @@ package server
 // - A paused callback changes actors, pause/result/rating/schema/attention or
 //   other control metadata, including by mutating aliased input slices.
 // - Loading, future/cleared deadlines or closed rooms still invoke callbacks;
-//   automatic presentation refreshes LastActive and evades 30-day expiration.
 // - Rejected/error/panicking callbacks or failed critical commits leak a half
 //   frame, journal, checkpoint, notification or outcome.
 // - Pause/resume retries duplicate transitions; persisted presentation/deadline
@@ -330,7 +329,7 @@ func TestModulePausedTimerLoadingExpiryAndOptOutHTTP(t *testing.T) {
 	t.Run("expiry", func(t *testing.T) {
 		h := newPausedTimerHTTP(t, "normal", false, false)
 		h.action("pause")
-		old := time.Now().Add(-29 * 24 * time.Hour).Truncate(time.Second)
+		old := time.Now().Add(-9 * time.Minute).Truncate(time.Second)
 		h.s.mu.Lock()
 		h.s.rooms[h.id].LastActive = old.Unix()
 		h.s.mu.Unlock()
@@ -342,11 +341,11 @@ func TestModulePausedTimerLoadingExpiryAndOptOutHTTP(t *testing.T) {
 		if h.s.rooms[h.id].LastActive != old.Unix() {
 			t.Fatal("timer renewed idle retention")
 		}
-		idleTick(h.s, old.Add(30*24*time.Hour-time.Second))
+		idleTick(h.s, old.Add(10*time.Minute-time.Millisecond))
 		if current(h.a)["status"] != "playing" {
 			t.Fatal("expired early")
 		}
-		idleTick(h.s, old.Add(30*24*time.Hour))
+		idleTick(h.s, old.Add(10*time.Minute))
 		if current(h.a)["status"] != "closed" {
 			t.Fatal("paused presentation evaded expiry")
 		}
@@ -463,7 +462,7 @@ func TestModulePausedTimerStreamAndStartupExpiryHTTP(t *testing.T) {
 		h := newPausedTimerHTTP(t, "normal", false, false)
 		h.action("pause")
 		h.s.mu.Lock()
-		h.s.rooms[h.id].LastActive = time.Now().Add(-31 * 24 * time.Hour).Unix()
+		h.s.rooms[h.id].LastActive = time.Now().Add(-10 * time.Minute).Unix()
 		err := h.s.save(h.s.rooms[h.id])
 		h.s.mu.Unlock()
 		if err != nil {

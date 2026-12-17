@@ -3,6 +3,11 @@ import {encodeOperation,decodeOperation}from "../shared/movement.mjs";
 import {BrowserHost,claimDelay,replayFrames,restoreHosted,unpackOrders}from "./browser-host.mjs";
 
 const cacheKey="dota-confirmed-replay";
+const maxPackets=24;
+function sameSeats(a,b){
+ return Array.isArray(a)&&a.length===b.length&&a.every((value,i)=>value===b[i]);
+}
+
 function cached(identity){
  try{
   const saved=JSON.parse(sessionStorage.getItem(cacheKey));
@@ -38,49 +43,101 @@ export class HostedSession{
   this.checked=data.frame;
   this.nextSave=data.frame+200;
   this.accept(data);
+  this.drain();
+ }
+ drain(){
+  const s=this.stream;
   const queued=s.queue;s.queue=[];s.retrySync=false;
   for(const view of queued)if(view.epoch===s.epoch)s.receiveView(view);
  }
- resync(){
+ transport(connected){
+  if(this.connected===connected)return;
+  this.connected=connected;
+  this.next=0;
+  if(!connected){
+   this.interrupted=!!this.owner;
+   return;
+  }
+  this.last=performance.now();
+  if(this.interrupted){
+   this.interrupted=false;
+   this.resync("reconnect",true);
+  }
+ }
+ resync(reason,resumable=false){
   const s=this.stream;
   if(s.recovering)return;
-  s.recovering=true;
-  s.platform.send("sync");
+  if(resumable&&this.owner&&!this.connected){
+   this.interrupted=true;
+   return;
+  }
+  this.resumable=resumable&&!!this.owner;
+  s.recover(reason);
+ }
+ matches(view){
+  const issued=view.frame===this.checked?this.view:this.sent.get(view.frame);
+  return !!issued&&issued.checksum===view.checksum&&issued.revision===view.revision&&sameSeats(view.sequences,issued.sequences);
+ }
+ resume(data){
+  const s=this.stream;
+  if(!this.resumable)return false;
+  if(!this.connected){
+   this.interrupted=true;
+   s.recovering=false;
+   return true;
+  }
+  if(data.identity!==s.identity||data.epoch!==s.epoch||data.host!==this.host||data.term!==this.term||data.actor!==s.actor||data.serial<this.serial||!sameSeats(data.automated,s.automated)||!this.matches(data))return false;
+  for(const [frame,issued]of this.sent)if(frame>data.frame&&issued.retried)return false;
+  this.resumable=false;
+  s.recovering=false;
+  this.last=performance.now();
+  this.next=0;
+  this.accept(data);
+  this.drain();
+  if(!s.recovering){
+   for(const issued of this.sent.values()){
+    issued.retried=true;
+    s.platform.send("operation",issued.packet);
+   }
+  }
+  return true;
  }
  accept(view){
   const s=this.stream;
-  if(view.epoch!==s.epoch){this.resync();return;}
-  if(view.term<this.term||view.serial<=this.serial)return;
-  if(view.term!==this.term||view.host!==this.host){this.resync();return;}
-  if(view.frame<s.anchor.frame||view.revision<s.revision)return;
+  if(view.epoch!==s.epoch){this.resync("epoch-change");return;}
+  if(view.term<this.term)return;
+  if(view.term!==this.term||view.host!==this.host){this.resync("host-change");return;}
+  if(view.serial<=this.serial||view.frame<s.anchor.frame)return;
   const now=performance.now();
   if(view.frame>s.anchor.frame)this.last=now;
   const n=view.revision-s.revision;
-  const ops=n?unpackOrders(view.operations).slice(-n):[];
-  if(ops.length!==n||view.recover&&n){this.resync();return;}
-  for(const op of ops){
-   s.messages.push({type:op.type,bytes:encodeOperation(op).byteLength});
-   if(s.messages.length>100)s.messages.shift();
-  }
   if(this.owner){
+   if(!this.matches(view)){this.resync("host-confirmation-mismatch");return;}
    if(view.frame>this.checked){
-    const issued=this.sent.get(view.frame);
-    if(!issued||issued.checksum!==view.checksum){this.resync();return;}
-    if(issued.cache){
-     try{sessionStorage.setItem(cacheKey,issued.cache);}catch{}
+    for(const [frame,issued]of this.sent){
+     if(frame>view.frame)break;
+     this.record(unpackOrders(issued.packet.operations));
+     if(issued.cache){
+      try{sessionStorage.setItem(cacheKey,issued.cache);}catch{}
+     }
+     this.sent.delete(frame);
     }
-    for(const f of this.sent.keys())if(f<=view.frame)this.sent.delete(f);
    }
    this.owner.automated=view.automated;
    for(const op of unpackOrders(view.queue))this.owner.order(op);
   }else if(view.frame>s.state.frame){
-   if(view.frame>s.state.frame+120){this.resync();return;}
+   if(view.frame>s.state.frame+120){this.resync("frame-gap");return;}
+   const ops=n?unpackOrders(view.operations).slice(-n):[];
+   if(ops.length!==n||view.recover&&n){this.resync("revision-gap");return;}
    replayFrames(s.state,ops,view.frame);
-   if(s.state.checksum()!==view.checksum){s.recover("hash-mismatch",view.frame);return;}
+   if(!sameSeats(view.sequences,s.state.sequences)||s.state.checksum()!==view.checksum){s.recover("hash-mismatch",view.frame);return;}
+   this.record(ops);
    this.projection=null;
    if(s.state.frame>=this.nextSave){
     save(s.state,{...view,identity:s.identity});this.nextSave=s.state.frame+200;
    }
+  }else if(n!==0){
+   this.resync("revision-gap");return;
   }
   s.automated=view.automated;
   if(view.frame!==s.anchor.frame)s.anchor={frame:view.frame,time:now};
@@ -96,9 +153,14 @@ export class HostedSession{
    }
   }
  }
+ record(ops){
+  const {messages}=this.stream;
+  for(const op of ops)messages.push({type:op.type,bytes:encodeOperation(op).byteLength});
+  if(messages.length>100)messages.splice(0,messages.length-100);
+ }
  order(type,fields,makeAction){
   const s=this.stream;
-  if(s.actor<0||s.recovering||s.state.phase==="ended"||s.unconfirmed.length>=8||type==="restart")return false;
+  if(s.actor<0||!this.connected||s.recovering||s.state.phase==="ended"||s.unconfirmed.length>=(this.owner?96:8)||type==="restart")return false;
   const op=decodeOperation(encodeOperation({...fields,type,actor:s.actor,sequence:s.sequence+1,frame:s.state.frame+1}));
   if(this.owner){
    if(!this.owner.order(op))return false;
@@ -111,13 +173,15 @@ export class HostedSession{
  }
  transmit(packet){
   const s=this.stream;
-  const entry={checksum:packet.checksum};
+  const sequences=s.state.sequences.slice(),revision=sequences.reduce((a,b)=>a+b,0);
+  const entry={packet,checksum:packet.checksum,revision,sequences};
   if(packet.frame>=this.nextSave){
    try{
-    entry.cache=JSON.stringify({epoch:s.epoch,identity:s.identity,frame:packet.frame,revision:s.state.sequences.reduce((a,b)=>a+b,0),checksum:packet.checksum,state:s.state.snapshotData()});
+    entry.cache=JSON.stringify({epoch:s.epoch,identity:s.identity,frame:packet.frame,revision,checksum:packet.checksum,state:s.state.snapshotData()});
    }catch{}
    this.nextSave=packet.frame+200;
   }
+  if(!this.sent.size)this.last=performance.now();
   this.sent.set(packet.frame,entry);
   s.platform.send("operation",packet);
  }
@@ -130,11 +194,12 @@ export class HostedSession{
   }
   if(this.owner){
    if(!this.next)this.next=time+50;
-   if(time-this.last>3200&&this.sent.size){this.resync();return;}
+   if(time-this.last>3200&&this.sent.size){this.resync("confirmation-timeout",true);return;}
    if(time-this.next>1500)this.next=time+50;
    for(let i=0;i<8&&time>=this.next&&s.state.phase!=="ended";i++){
-    if(this.sent.size>=7||s.state.frame>=this.checked+120)break;
-    const packet=this.owner.step();
+    if(this.sent.size>=maxPackets||s.state.frame>=this.checked+120)break;
+    const batch=this.sent.size>=6||s.automated.every((bot,i)=>bot||i===s.actor);
+    const packet=this.owner.step(batch?4:1);
     if(packet)this.transmit(packet);
     this.next+=50;
    }

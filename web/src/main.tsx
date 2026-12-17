@@ -632,7 +632,7 @@ function App() {
     const module = gameModule(state.room.kind);
     if (module?.realtime) {
       if (
-        busy ||
+        (busy && !module.isHostControl?.(action)) ||
         state.room.status !== "playing" ||
         state.room.spectating ||
         state.room.you < 0 ||

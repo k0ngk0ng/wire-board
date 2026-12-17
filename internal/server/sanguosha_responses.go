@@ -8,12 +8,8 @@ func (r *Room) resumeSanguoshaResponses(now time.Time) bool {
 	if r.Loading != nil || r.Status != "playing" || r.Game == nil || r.Game.Sanguosha == nil {
 		return false
 	}
-	lastActive := r.LastActive
-	if lastActive == 0 {
-		lastActive = r.Updated
-	}
-	if lastActive > 0 && lastActive <= now.Add(-roomIdleLimit).Unix() {
-		return false // Startup's inactivity sweep closes this room without play.
+	if r.idleExpired(now) {
+		return false
 	}
 	turn, round, sequence := r.Game.Turn, r.Game.Round, r.Game.Sanguosha.TurnSequence
 	if !r.Game.ResumeSanguoshaResponses() {

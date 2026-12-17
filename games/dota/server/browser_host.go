@@ -58,8 +58,36 @@ func HostedModule() gameapi.Module {
 	m := Module()
 	m.Start = startHosted
 	m.IsHostControl = hostControl
+	m.IsPlayerInput = relayPlayerInput
 	m.OnAutomationChange = relayAutomation
 	return m
+}
+
+func relayPlayerInput(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {
+	if ctx.Actor < 0 || ctx.Actor >= ctx.Players || ctx.Actor < len(ctx.Automated) && ctx.Automated[ctx.Actor] {
+		return false
+	}
+	if match.Schema != hostSchema {
+		return match.Schema == 1
+	}
+	var msg relayMessage
+	if json.Unmarshal(raw, &msg) != nil {
+		return false
+	}
+	if msg.Type != "hostFrame" {
+		return msg.Type == "operation"
+	}
+	for rest := msg.Operations; len(rest) > 0; {
+		op, size, err := relayOrder(rest)
+		if err != nil {
+			return false
+		}
+		if op.Actor == ctx.Actor {
+			return true
+		}
+		rest = rest[size:]
+	}
+	return false
 }
 
 func readRelay(match gameapi.Match) (relayState, error) {

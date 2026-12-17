@@ -34,27 +34,28 @@ export function cooperativeOutcomeLabel(result: RatingSummary): string {
 }
 
 export function unratedDescription(result: RatingSummary): string {
+  const ending = result.outcome === "expired" ? "。" : "，成绩已保存。";
   switch (result.unratedReason) {
     case "computer":
-      return "本局有电脑玩家参与，不计积分，成绩已保存。";
+      return "本局有电脑玩家参与，不计积分" + ending;
     case "practice":
-      return "练习对局不计积分，成绩已保存。";
+      return "练习对局不计积分" + ending;
     case "not_started":
       return "挑战尚未开始，本次取消不计积分。";
     case "administrative":
       return "管理员中止了本局，不计积分。";
     case "cooperative_unrated":
-      return "本局合作规则未启用计分，成绩已保存。";
+      return "本局合作规则未启用计分" + ending;
     default:
       return result.cooperative
-        ? "本局合作规则未启用计分，成绩已保存。"
+        ? "本局合作规则未启用计分" + ending
         : "本局不计积分（含电脑或积分上线前开始的对局）。";
   }
 }
 
 export function cooperativeRatingNotice(supportsBots = true): string {
   const notice =
-    "计分挑战通关时全员 +20，失败或主动结束时全员 −10；连续 24 小时无操作（暂停时 30 天）按放弃结算。";
+    "计分挑战通关时全员 +20，失败或主动结束时全员 −10。连续 10 分钟没有真人玩家操作（含暂停时间），房间自动关闭，按放弃结算。";
   return supportsBots
     ? notice + "含电脑或练习规则不计分，真人主动托管仍计分。"
     : notice;

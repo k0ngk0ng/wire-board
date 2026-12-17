@@ -146,7 +146,7 @@ func ModuleWithConfig(c Config) (gameapi.Module, error) {
 		return gameapi.Module{}, e
 	}
 	h := &host{build: c.RulesBuildID, runtimeBuild: c.RuntimeBuildID, bundle: bundle, visuals: *c.Visuals, observeBot: c.ObserveBot}
-	m := gameapi.Module{ID: "contra", Name: "魂斗罗", MinPlayers: 1, MaxPlayers: 2, RatingPolicy: gameapi.RatingCoopCampaignV1, Realtime: true, Configure: configure, Start: h.start, Apply: h.apply, View: h.view, IsInputRelease: h.isInputRelease, SyncSnapshot: h.sync, BotAction: func(gameapi.Context, gameapi.Match) (json.RawMessage, error) { return nil, nil }, Reclaim: h.reclaim, Restore: h.restore, AcceptStale: h.acceptStale, OnTimer: h.timer, OnPausedTimer: h.pausedTimer}
+	m := gameapi.Module{ID: "contra", Name: "魂斗罗", MinPlayers: 1, MaxPlayers: 2, RatingPolicy: gameapi.RatingCoopCampaignV1, Realtime: true, Configure: configure, Start: h.start, Apply: h.apply, View: h.view, IsPlayerInput: isPlayerInput, IsInputRelease: h.isInputRelease, SyncSnapshot: h.sync, BotAction: func(gameapi.Context, gameapi.Match) (json.RawMessage, error) { return nil, nil }, Reclaim: h.reclaim, Restore: h.restore, AcceptStale: h.acceptStale, OnTimer: h.timer, OnPausedTimer: h.pausedTimer}
 	m.StreamView = h.stream
 	return m, m.Validate()
 }

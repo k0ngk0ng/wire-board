@@ -125,11 +125,24 @@ func TestSavedGameRealtimeConsentHTTP(t *testing.T) {
 		t.Fatal("consented save did not release seats")
 	}
 	a.post("/api/saves/"+id+"/resume", map[string]any{}, 200)
+	idleTick(s, time.Now().Add(10*time.Minute))
+	if current(a)["status"] != "restoring" {
+		t.Fatal("waiting for the original roster expired the saved game")
+	}
 	b.post("/api/saves/"+id+"/resume", map[string]any{}, 200)
 	if current(a)["game"].(map[string]any)["paused"] == true {
 		t.Fatal("resume retained save-only pause")
 	}
 	a.command(paused, "save", nil, 409)
+	a.command(current(a), "save", nil, 200)
+	idleTick(s, time.Now().Add(10*time.Minute))
+	if current(a)["closeReason"] != "inactive" || len(a.state()["saves"].([]any)) != 0 {
+		t.Fatal("unattended save consent was retained as a save")
+	}
+	a.command(current(a), "rematch", nil, 200)
+	if current(b)["status"] != "waiting" {
+		t.Fatal("inactive save votes prevented a new game")
+	}
 	out := filepath.Join("..", "..", ".local", "saved-games")
 	if err = os.MkdirAll(out, 0755); err != nil {
 		t.Fatal(err)

@@ -34,10 +34,14 @@ func TestSanguoshaHegemonyHTTPFreezePrivacyRestartAndRatings(t *testing.T) {
 	change(clients[1], game.SGOptions{Mode: "hegemony"}, 400)
 	change(host, game.SGOptions{Mode: "hegemony", Deck: "military"}, 400)
 	change(host, game.SGOptions{Mode: "hegemony"}, 200)
-	host.command(current(host), "start", nil, 400) // A mode change clears readiness.
-	for i := range 4 {
-		clients[i].command(current(host), "ready", nil, 200)
+	for i, seat := range current(host)["seats"].([]any) {
+		if seat.(map[string]any)["ready"] != true {
+			t.Fatalf("mode change cleared readiness for seat %d", i)
+		}
 	}
+	clients[1].command(current(clients[1]), "ready", nil, 200)
+	host.command(current(host), "start", nil, 400)
+	clients[1].command(current(clients[1]), "ready", nil, 200)
 	host.command(current(host), "start", nil, 200)
 	change(host, game.SGOptions{Mode: "identity"}, 400)
 	clients[4].post("/api/rooms/"+id+"/watch", map[string]any{}, 200)

@@ -20,7 +20,6 @@ func TestSanguoshaOptionsPermissionsFreezeAndRestore(t *testing.T) {
 		host.command(current(host), "add_bot", nil, 200)
 	}
 	host.command(current(host), "ready", nil, 200)
-	guest.command(current(guest), "ready", nil, 200)
 	change := func(c *testClient, deck string, want int) {
 		r := current(c)
 		c.post("/api/rooms/"+r["id"].(string), map[string]any{"type": "sanguosha_options", "sanguoshaOptions": game.SGOptions{Deck: deck, StandardVersion: "breakthrough", Packs: []string{"wind", "fire", "thicket", "mountain", "god"}}, "version": r["version"], "nonce": randomID(12)}, want)
@@ -29,16 +28,14 @@ func TestSanguoshaOptionsPermissionsFreezeAndRestore(t *testing.T) {
 	change(host, "missing", 400)
 	change(host, "standard", 200)
 	room = current(host)
-	for _, seat := range room["seats"].([]any) {
-		p := seat.(map[string]any)
-		if p["bot"] != true && p["ready"] == true {
-			t.Fatal("did not reset human readiness")
+	for i, seat := range room["seats"].([]any) {
+		if seat.(map[string]any)["ready"] != (i != 1) {
+			t.Fatalf("deck change altered readiness for seat %d", i)
 		}
 	}
 	host.command(room, "start", nil, 400)
-	change(host, "military", 200)
-	host.command(current(host), "ready", nil, 200)
 	guest.command(current(guest), "ready", nil, 200)
+	change(host, "military", 200)
 	host.command(current(host), "start", nil, 200)
 	change(host, "standard", 400)
 	room = current(host)

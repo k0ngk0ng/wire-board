@@ -82,7 +82,7 @@ export class BrowserHost{
   this.received[op.actor]=op.sequence;
   this.queue.push(op);return true;
  }
- step(){
+ step(minFrames=1){
   const game=this.game;
   if(game.phase==="ended")return null;
   const submitOne=(op,actor)=>{
@@ -106,6 +106,7 @@ export class BrowserHost{
   }
   const cursor=game.eventId;
   game.advance();
+  if(game.phase!=="ended"&&game.frame-this.base<minFrames&&game.frame%10!==0&&this.pending.length<300)return null;
   if(game.phase!=="ended"&&!this.pending.length&&game.frame%10!==0&&!game.events.some(e=>e.n>cursor&&(e.kind==="cast"||e.kind==="impact"||e.kind==="respawn")))return null;
   const packet={type:"hostFrame",epoch:this.epoch,term:this.term,base:this.base,frame:game.frame,phase:game.phase,checksum:game.checksum()};
   if(this.pending.length)packet.operations=packOrders(this.pending);

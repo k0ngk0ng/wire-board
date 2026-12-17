@@ -69,6 +69,22 @@ func (h *host) admission(c gameapi.Context, g gameapi.Match, raw []byte) (State,
 	return s, a, key, nil
 }
 
+func isPlayerInput(ctx gameapi.Context, match gameapi.Match, raw json.RawMessage) bool {
+	var a request
+	if json.Unmarshal(raw, &a) != nil || (a.Type != "resume" && (a.Type != "input" || a.Held == nil || *a.Held == 0)) {
+		return false
+	}
+	var before struct {
+		Inputs       []InputView   `json:"inputs"`
+		StageLoading *StageLoading `json:"stageLoading"`
+	}
+	if json.Unmarshal(match.Data, &before) != nil || ctx.Actor < 0 || ctx.Actor >= len(before.Inputs) || a.Sequence <= before.Inputs[ctx.Actor].Sequence {
+		return false
+	}
+	gate := before.StageLoading
+	return a.Type == "resume" || gate == nil || ctx.Actor < len(gate.Ready) && gate.Ready[ctx.Actor]
+}
+
 // isInputRelease is host admission metadata only. Apply repeats all checks.
 func (h *host) isInputRelease(c gameapi.Context, g gameapi.Match, raw json.RawMessage) bool {
 	_, a, _, err := h.admission(c, g, raw)

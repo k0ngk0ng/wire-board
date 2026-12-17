@@ -32,7 +32,7 @@ func (s *Server) scheduleRealtimeFrames(ctx context.Context, now time.Time, cade
 	var ready []*Room
 	for _, room := range s.rooms {
 		module := s.modules[room.Kind]
-		if module.RealtimeDeadlineFrames == (cadence == realtimeDeadlineFrames) && !s.deadlineFrames[room.ID] && realtimeFrameDue(room, module, now) {
+		if module.RealtimeDeadlineFrames == (cadence == realtimeDeadlineFrames) && !s.deadlineFrames[room.ID] && realtimeFrameDue(room, module, now) && !room.idleExpired(now) {
 			ready = append(ready, room)
 		}
 	}
