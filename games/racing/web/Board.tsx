@@ -15,6 +15,7 @@ import {
   type RacingTouchAction,
 } from "./racing-touch-contacts";
 import { TrackCanvas } from "./TrackCanvas";
+import { watchRacingFullscreen } from "./racing-fullscreen";
 import { RaceMap } from "./RaceMap";
 import { RearViewHold } from "./chase-camera";
 import { api, Modal } from "../../../web/src/ui/board-host";
@@ -142,12 +143,17 @@ function RaceBoard(
     [hudVisible, setHudVisible] = useState(true),
     [mirrorVisible, setMirrorVisible] = useState(false),
     [viewSize, setViewSize] = useState(2),
+    [fullscreen, setFullscreen] = useState(false),
     [focused, setFocused] = useState(() => document.hasFocus()),
     [viewerID, setViewerID] = useState(""),
     [reduced, setReduced] = useState(
       () => matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
   const boardElement = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (d.physics === 3 && boardElement.current)
+      return watchRacingFullscreen(boardElement.current, setFullscreen);
+  }, [d.physics]);
   useEffect(() => {
     const coarse = matchMedia("(pointer: coarse)");
     const update = () => setMobile(isTouch());
@@ -652,8 +658,8 @@ function RaceBoard(
         setDrawDistance((value) => (value + 1) % CLASSIC_DRAW_DISTANCES.length);
       if (fresh("hud")) setHudVisible((value) => !value);
       if (fresh("mirror")) setMirrorVisible((value) => !value);
-      if (fresh("viewSmaller")) setViewSize((value) => Math.max(0, value - 1));
-      if (fresh("viewLarger")) setViewSize((value) => Math.min(2, value + 1));
+      if (!fullscreen && fresh("viewSmaller")) setViewSize((value) => Math.max(0, value - 1));
+      if (!fullscreen && fresh("viewLarger")) setViewSize((value) => Math.min(2, value + 1));
     }
     if (fresh("map")) {
       release();
@@ -1310,7 +1316,7 @@ function RaceBoard(
           drawDistance={drawDistance}
           mirrorVisible={mirrorVisible}
           hudVisible={hudVisible}
-          viewScale={d.physics === 3 ? [0.65, 0.82, 1][viewSize] : 1}
+          viewScale={d.physics === 3 && !fullscreen ? [0.65, 0.82, 1][viewSize] : 1}
           onOpenMap={() => {
             release();
             setMapOpen(true);

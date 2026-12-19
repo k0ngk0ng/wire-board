@@ -152,6 +152,7 @@ export function TrackCanvas(props: TrackCanvasProps) {
     host.prepend(canvas);
     const observer = new ResizeObserver(() => engine?.resize());
     observer.observe(host);
+    if (latest.current.classicAssets) observer.observe(canvas);
     const init = async () => {
       try {
         if (forceFallback) throw Error("compatibility renderer");
