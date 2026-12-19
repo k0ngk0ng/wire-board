@@ -135,3 +135,51 @@ func TestClassicNewVehiclesCompleteOriginalTracks(t *testing.T) {
 		}
 	}
 }
+
+func TestModernSelectionRestoreAndFinish(t *testing.T) {
+	for _, track := range []string{"france", "coastal", "uk", "park", "germany"} {
+		for _, id := range []string{"tesla", "mustang", "veyron"} {
+			t.Run(track+"-"+id, func(t *testing.T) {
+				t.Parallel()
+				mod := game.Module()
+				ctx := gameapi.Context{Players: 2, Now: time.Unix(100000, 0)}
+				options, err := mod.Configure(2, raw(map[string]any{"track": track, "laps": 1, "vehicles": []string{"p911", "fm50"}}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				options, err = mod.Prepare(gameapi.PreparationContext{Actor: 0, Capacity: 2}, options, raw(map[string]any{"type": "vehicle", "vehicle": id}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				m, err := mod.Start(ctx, options)
+				if err != nil {
+					t.Fatal(err)
+				}
+				start := view(t, mod, m, 0)
+				if start.Cars[0].Vehicle != id || start.Cars[1].Vehicle != "fm50" || id == "tesla" && start.Cars[0].RPM != 0 {
+					t.Fatal("wrong grid or spinning stationary motor", start.Cars)
+				}
+				for step := 0; m.Result == nil && step < 12040; step++ {
+					m = tick(t, mod, &ctx, m, []int{0, 1})
+					if step == 150 {
+						before := append([]byte{}, m.Data...)
+						m, err = mod.Restore(ctx, m)
+						if err != nil || string(before) != string(m.Data) {
+							t.Fatal("vehicle restore changed the race", err)
+						}
+						car := view(t, mod, m, -1).Cars[0]
+						if car.Vehicle != id || (id == "tesla" && car.Gear != 1) || car.RPM <= 0 || car.Progress <= 0 {
+							t.Fatal("selected car failed to launch", car)
+						}
+					}
+				}
+				v := view(t, mod, m, -1)
+				car := v.Cars[0]
+				if m.Result == nil || car.Vehicle != id || car.FinishAt == 0 || car.Lap != 1 || car.LastReset != 0 || v.ServerAt >= v.MaxRaceAt {
+					t.Fatal("selected car could not finish a mixed race without resets", car)
+				}
+				classicTrace(t, map[string]any{"passed": true, "scope": "modern car selection, mixed fleet, restore and natural finish", "final": v, "result": m.Result})
+			})
+		}
+	}
+}

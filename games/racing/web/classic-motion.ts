@@ -248,14 +248,13 @@ function torque(p: ClassicVehicleParams, rpm: number) {
   return p.torqueCurve[i] + (p.torqueCurve[i + 1] - p.torqueCurve[i]) * (x - i);
 }
 function validVehicle(p: ClassicVehicleParams) {
-  if (!Number.isInteger(p.gearCount) || p.gearCount < 1 || p.gearCount > 6)
+  if (!Number.isInteger(p.gearCount) || p.gearCount < 1 || p.gearCount > 7)
     return false;
   const positive = [
     p.mass,
     p.wheelbase,
     p.tireRadius,
     p.maxSpeed,
-    p.idleRPM,
     p.redlineRPM,
     p.finalDrive,
     p.maxBraking,
@@ -267,6 +266,9 @@ function validVehicle(p: ClassicVehicleParams) {
     p.reverseVelocityToRPM,
     p.reverseEfficiency,
   ];
+  if (p.gearCount === 1) {
+    if (!Number.isFinite(p.idleRPM) || Math.round(p.idleRPM) !== 0) return false;
+  } else positive.push(p.idleRPM);
   if (positive.some((n) => !Number.isFinite(n) || n <= 0)) return false;
   if (
     [p.frontGripBias, p.frontBrakeBias, p.frontDriveRatio, p.gasOffFactor].some(
@@ -433,7 +435,7 @@ function motionStep(
     wheelRPM = Math.abs(u) * velocityRatio;
   }
   let rpmTarget = Math.max(p.idleRPM, wheelRPM);
-  if (Math.abs(u) < 5 && s.throttle > 0)
+  if (p.gearCount > 1 && Math.abs(u) < 5 && s.throttle > 0)
     rpmTarget = Math.max(rpmTarget, p.idleRPM + s.throttle * 1200);
   rpmTarget = clamp(rpmTarget, p.idleRPM, p.redlineRPM * 1.025);
   s.rpm += (rpmTarget - s.rpm) * (1 - Math.exp(-12 * dt));

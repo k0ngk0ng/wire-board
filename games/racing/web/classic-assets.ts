@@ -1,3 +1,5 @@
+import { classicVehicles, isModernCar } from "./classic-catalog.ts";
+
 export type ClassicAsset = {
   path: string;
   bytes: number;
@@ -16,7 +18,7 @@ export type ClassicManifest = {
 export type ClassicProgress = { loaded: number; total: number; cached: number };
 
 const TRACKS = new Set(["france", "coastal", "uk", "park", "germany"]);
-const VEHICLES = new Set(["p911", "fm50", "ldia", "mcf1", "ccor", "bmw5", "jxkr", "mclk"]);
+const VEHICLES = new Set(classicVehicles.map(vehicle => vehicle.id));
 
 export function classicResourceBase(value: string): string {
   if (value === "/") return "";
@@ -55,7 +57,7 @@ export function selectClassicAssets(
     `props/${track}.json`,
     `tracks/${track}.route.json`,
     `tracks/${name}-sky.png`,
-    ...vehicles.map((id) => `cars/${id}.glb`),
+    ...vehicles.filter(id => !isModernCar(id)).map((id) => `cars/${id}.glb`),
   ]);
   const result: ClassicAsset[] = [];
   for (const path of paths) {

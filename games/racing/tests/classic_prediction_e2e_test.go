@@ -1,7 +1,5 @@
 package racing_test
 
-// Before prediction integration: the browser must preserve the production
-// vehicle's filtered inputs, gear, reverse timer and native road contact.
 import (
 	"encoding/json"
 	"os"
@@ -16,7 +14,7 @@ import (
 func TestClassicPredictionProductionTrace(t *testing.T) {
 	mod := game.Module()
 	rows := []any{}
-	for _, id := range classicVehicles {
+	for _, id := range append(append([]string{}, classicVehicles...), "tesla", "mustang", "veyron") {
 		ctx := gameapi.Context{Players: 2, Now: time.Unix(100000, 0)}
 		m, err := mod.Start(ctx, raw(map[string]any{"track": "france", "laps": 1, "vehicles": []string{id, "p911"}}))
 		if err != nil {
@@ -57,7 +55,7 @@ func TestClassicPredictionProductionTrace(t *testing.T) {
 	}
 	dir := os.Getenv("WIRE_BOARD_RACING_PREDICTION_EVIDENCE")
 	if dir == "" {
-		dir = filepath.Join("..", "..", "..", ".local", "racing-nfs-v3", "prediction")
+		dir = filepath.Join("..", "..", "..", ".local", "racing", "prediction")
 	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)

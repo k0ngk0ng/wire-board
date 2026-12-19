@@ -111,7 +111,7 @@ def main():
     parser.add_argument('--track-previews', type=Path)
     parser.add_argument('--export-only', action='store_true')
     parser.add_argument('--game-root', type=Path)
-    parser.add_argument('--miniatures', type=Path, default=ROOT / '.local/racing-content/miniature')
+    parser.add_argument('--miniatures', type=Path, default=ROOT / '.local/racing/content/miniature')
     args = parser.parse_args()
     for output in [args.converted, args.audio, args.miniatures]:
         if output.resolve() == ROOT or not output.resolve().is_relative_to(ROOT):
@@ -164,9 +164,9 @@ def main():
     engine_manifest['assets'] = [engine_assets[key] for key in sorted(engine_assets)]
     engine_manifest['totalBytes'] = sum(item['bytes'] for item in engine_manifest['assets'])
     write(PUBLIC / 'audio-manifest.json', encoded(engine_manifest))
-    extra = {'version': 1, 'vehicles': {}, 'bodies': {}}
+    extra = read_json(DATA / 'extra-vehicles.json')
     definitions = read_json(WEB / 'classic-vehicles.json')
-    definitions = [item for item in definitions if item['id'] not in {key.lower() for key in NAMES}]
+    catalog = {item['id']: item for item in definitions}
     bodies = read_json(DATA / 'car-bodies.json')
     for ident, car in new_cars.items():
         key = ident.lower()
@@ -176,12 +176,12 @@ def main():
         extra['bodies'][key] = body
         bodies[key] = body
         colors = car['colors']
-        definitions.append({'id': key, 'name': NAMES[ident], 'sourceName': car['name'], 'dimensions': car['dimensions'], 'colors': colors,
-                            'maxSpeedKmh': round(params['maxSpeed'] * 3.6), 'mass': params['mass'], 'groundOffset': car['groundOffset']})
+        catalog[key] = {'id': key, 'name': NAMES[ident], 'sourceName': car['name'], 'dimensions': car['dimensions'], 'colors': colors,
+                            'maxSpeedKmh': round(params['maxSpeed'] * 3.6), 'mass': params['mass'], 'groundOffset': car['groundOffset']}
     write(DATA / 'extra-vehicles.json', encoded(extra))
     write(WEB / 'classic-extra-vehicles.json', encoded(extra))
     write(DATA / 'car-bodies.json', encoded(bodies))
-    write(WEB / 'classic-vehicles.json', encoded(definitions))
+    write(WEB / 'classic-vehicles.json', encoded(list(catalog.values())))
     write(DATA / 'rules' / (road['geometry'] + '.json'), rule_bytes, immutable=True)
     index = [item for item in read_json(DATA / 'index.json') if item['id'] != 'germany']
     index.append({'id': 'germany', 'geometry': road['geometry'], 'ruleSha256': sha(rule_bytes), 'bytes': len(rule_bytes),

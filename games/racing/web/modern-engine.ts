@@ -1,0 +1,78 @@
+import type { ClassicLoadedEngine } from "./classic-audio";
+import { classicVehicle } from "./classic-motion.ts";
+
+import type { ModernCar } from "./classic-catalog";
+
+function motorWave(id: ModernCar) {
+  const frequency = 24000;
+  const samples = frequency / 2;
+  const bytes = new Uint8Array(44 + samples * 2);
+  const view = new DataView(bytes.buffer);
+  const text = (offset: number, value: string) => bytes.set(new TextEncoder().encode(value), offset);
+  text(0, "RIFF");
+  view.setUint32(4, bytes.length - 8, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, frequency, true);
+  view.setUint32(28, frequency * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, samples * 2, true);
+  for (let i = 0; i < samples; i++) {
+    const phase = (2 * Math.PI * i) / frequency;
+    const rotor = Math.sin(phase * 200) + 0.32 * Math.sin(phase * 400);
+    const whine = Math.sin(phase * 800 + 0.15 * Math.sin(phase * 6));
+    const firing = id === "mustang" ? 120 : 240;
+    const stroke = firing * phase;
+    const pulse =
+      Math.sin(stroke) +
+      0.59 * Math.sin(2 * stroke + 0.6) +
+      0.35 * Math.sin(3 * stroke + 0.8) +
+      0.21 * Math.sin(5 * stroke);
+    const exhaust = Math.sin(stroke / 2) + 0.4 * Math.sin(stroke / 4) + 0.28 * Math.sin(stroke * 1.5);
+    const engine =
+      id === "mustang"
+        ? 0.42 * pulse + 0.42 * exhaust
+        : 0.46 * pulse + 0.23 * exhaust + 0.09 * Math.sin(phase * 962);
+    const value = id === "tesla" ? 11700 * rotor + 2400 * whine : 14500 * Math.tanh(engine);
+    view.setInt16(44 + i * 2, Math.round(value), true);
+  }
+  return "data:audio/wav;base64," + btoa(String.fromCharCode(...bytes));
+}
+
+const engines = new Map<ModernCar, ClassicLoadedEngine>();
+
+export function modernEngine(id: ModernCar): ClassicLoadedEngine {
+  const loaded = engines.get(id);
+  if (loaded) return loaded;
+  const { idleRPM, redlineRPM } = classicVehicle(id);
+  const path = id + "-motor";
+  const speed = Array.from({ length: 512 }, (_, i) => i / 511);
+  const rate = speed.map((x) => (id === "tesla" ? 0.36 + 2.42 * x : Math.max(idleRPM, redlineRPM * x) / 1900));
+  const tables = ["load", "coast"].map((kind) => ({
+    kind,
+    rate,
+    volume: speed.map((x) =>
+      id === "tesla"
+        ? (kind === "load" ? 85 : 29) * Math.min(x * 30, 1) * (1 - 0.3 * x)
+        : kind === "load"
+          ? 85 + 29 * x
+          : 39 + 12 * x,
+    ),
+  }));
+  const engine = {
+    metadata: {
+      id,
+      idleRPM,
+      redlineRPM,
+      mapping: { index0RPM: 0, rpmPerIndex: redlineRPM / 511 },
+      samples: [{ patch: 0, path, timbreVolume: 127, tables }],
+    },
+    sources: new Map([[path, motorWave(id)]]),
+  };
+  engines.set(id, engine);
+  return engine;
+}

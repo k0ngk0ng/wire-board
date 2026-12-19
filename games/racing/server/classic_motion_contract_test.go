@@ -215,7 +215,7 @@ func TestClassicMotionContract(t *testing.T) {
 			t.Errorf("invalid vehicle data propagated: %+v", s)
 		}
 	}
-	artifactDir := filepath.Join(root, ".local/racing-nfs-motion")
+	artifactDir := filepath.Join(root, ".local/racing/motion")
 	if err := os.MkdirAll(artifactDir, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -245,4 +245,28 @@ func classicStateFinite(s ClassicMotionState) bool {
 		}
 	}
 	return true
+}
+
+func TestModernGears(t *testing.T) {
+	for _, id := range []string{"mustang", "veyron"} {
+		p := ClassicVehicle(id)
+		wanted := 6
+		if id == "veyron" {
+			wanted = 7
+		}
+		if p.ID != id || p.GearCount != wanted || !validClassicVehicle(p) {
+			t.Fatalf("invalid gearbox for %s", id)
+		}
+		s := ClassicMotionState{Gear: 1}
+		for step := 0; step < 600; step++ {
+			s = StepClassicMotion(s, ClassicMotionInput{Throttle: 1}, p, ClassicRoadSurface{}, .1)
+		}
+		if s.Gear != wanted || int(math.Round(s.VX*36))*10 < int(math.Round(p.MaxSpeed*36))*9 {
+			t.Fatalf("top gear or speed for %s: %+v", id, s)
+		}
+		p.GearCount = 8
+		if validClassicVehicle(p) {
+			t.Fatal("unsupported gear count")
+		}
+	}
 }

@@ -28,3 +28,9 @@ export const classicTrackNames = {
   park: "金迪亚克公园",
   germany: "德国乡间公路",
 } as const;
+
+export const modernCars = ["tesla", "mustang", "veyron"] as const;
+export type ModernCar = (typeof modernCars)[number];
+export function isModernCar(id: string): id is ModernCar {
+  return modernCars.some(model => model === id);
+}

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Bind immutable original ground polygons to numeric rules; no visual rewrite."""
 import argparse
 import hashlib
@@ -40,6 +39,15 @@ def main():
         vehicles[ident.lower()]={'groundOffset':dm(car['groundOffset']),'wheels':[
             {'name':name,'front':name.startswith('front'),'position':[dm(x)for x in wheel['position']],'radius':dm(wheel['radius'])}
             for name,wheel in car['wheels'].items()]}
+    previous_wheels = out / 'terrain-wheels.json'
+    extra_catalog = out / 'extra-vehicles.json'
+    if previous_wheels.is_file() and extra_catalog.is_file():
+        extra = json.loads(extra_catalog.read_text())['vehicles']
+        stored = json.loads(previous_wheels.read_text())['vehicles']
+        for ident in extra.keys() - vehicles.keys():
+            if ident not in stored:
+                raise ValueError('Missing custom vehicle wheels: ' + ident)
+        vehicles.update({ident: stored[ident] for ident in extra if ident not in vehicles})
     wheel_bytes=encoded({'version':1,'unit':'decimetres','sourceSha256':sha(cars_bytes),'vehicles':vehicles})
     write(out/'terrain-materials.json',material_bytes);write(out/'terrain-wheels.json',wheel_bytes)
     specs=json.loads((ROOT/'games/racing/server/data/index.json').read_text())
@@ -67,6 +75,8 @@ def main():
         merged[entry['geometry']] = entry
     ordered_geoms = [entry['geometry'] for entry in index]
     ordered = [merged[g] for g in ordered_geoms] + [v for k, v in merged.items() if k not in set(ordered_geoms)]
+    for entry in ordered:
+        entry['wheelsSha256'] = sha(wheel_bytes)
     write(existing_path,encoded(ordered))
     if args.client_out:
         client=args.client_out.resolve()

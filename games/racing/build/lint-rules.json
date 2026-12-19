@@ -1,5 +1,5 @@
 {
-  "scope": "赛车物理、电脑策略、八车五赛道目录、选择预览、离线资源适配及回归与 lint 工具；不代表全仓库 lint",
+  "scope": "赛车物理、电脑策略、十一车五赛道目录、现代车型建模、预览及动力音效、离线资源适配及回归与 lint 工具；不代表全仓库 lint",
   "rules": [
     "目录必须为 server/web/tests/build",
     "Go 文件为 snake_case，脚本为 kebab-case",
@@ -8,7 +8,8 @@
     "JavaScript/TypeScript 禁止 eval 和 Function 构造器",
     "Go 包名必须匹配目录",
     "Python 绑定使用 snake_case 或常量 UPPER_SNAKE_CASE，类使用 PascalCase，禁用注释及 eval/exec",
-    "CSS 类和自定义属性使用 kebab-case，禁用注释"
+    "CSS 类和自定义属性使用 kebab-case，禁用注释",
+    "新增的赛车构建和测试入口在 .local/racing/ 下保存临时文件和报告，允许使用共享 Go 缓存"
   ],
   "files": [
     "games/racing/server/classic_bot.go",
@@ -66,6 +67,27 @@
     "games/racing/tests/tree_clearance_e2e_test.go",
     "games/racing/tests/nfs4-refinements.test.mjs",
     "games/racing/tests/nfs4-polish.test.mjs",
-    "games/racing/tests/nfs4_polish_e2e_test.go"
+    "games/racing/tests/nfs4_polish_e2e_test.go",
+    "games/racing/web/modern-model.ts",
+    "games/racing/web/modern-preview.ts",
+    "games/racing/web/modern-engine.ts",
+    "games/racing/web/classic-renderer.ts",
+    "games/racing/web/classic-gauges.ts",
+    "games/racing/tests/modern-cars.test.mjs",
+    "games/racing/tests/classic_prediction_e2e_test.go",
+    "games/racing/tests/classic-prediction.test.mjs",
+    "games/racing/build/check_modern_cars.py",
+    "games/racing/server/classic_motion_contract_test.go",
+    "scripts/racing/nfs-terrain.py"
+  ],
+  "outputChecks": [
+    "games/racing/build/prepare_content.py",
+    "games/racing/tests/content_catalog_e2e_test.go",
+    "games/racing/tests/modern-cars.test.mjs",
+    "games/racing/tests/classic_prediction_e2e_test.go",
+    "games/racing/tests/classic-prediction.test.mjs",
+    "games/racing/build/check_modern_cars.py",
+    "games/racing/server/classic_motion_contract_test.go",
+    "scripts/racing/nfs-terrain.py"
   ]
 }

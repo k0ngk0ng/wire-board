@@ -5,6 +5,8 @@ import { classicEngineAssets, type ClassicScenePack } from "./classic-loading";
 import { fetchClassicFiles } from "./classic-assets";
 import { classicFLACDataURL } from "./classic-media";
 import type { Car } from "./types";
+import { modernEngine } from "./modern-engine";
+import { isModernCar } from "./classic-catalog";
 
 export function useClassicEngine(pack: ClassicScenePack | undefined, car: Car | undefined, base: string, audio: GameAudioPort, running: boolean) {
   const playback = useMemo(() => new ClassicEnginePlayback(audio), [audio]);
@@ -15,6 +17,10 @@ export function useClassicEngine(pack: ClassicScenePack | undefined, car: Car | 
     setLoaded(undefined);
     playback.stop();
     if (!pack || !id) return;
+    if (isModernCar(id)) {
+      setLoaded({ pack, id, playback, engine: modernEngine(id) });
+      return playback.stop;
+    }
     const controller = new AbortController();
     const specs = classicEngineAssets(pack.manifest, id);
     void (async () => {

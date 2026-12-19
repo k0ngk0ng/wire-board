@@ -95,6 +95,10 @@ func classicBotAction(ctx gameapi.Context, s State) (json.RawMessage, error) {
 	cruise := vehicle.MaxSpeed * .96
 	lateralBudget := vehicle.LateralGrip * .5 * 9.81 * .9
 	brakingBudget := vehicle.MaxBraking
+	if vehicle.ID == "veyron" {
+		lateralBudget *= .84
+		brakingBudget *= .85
+	}
 	tires := ClassicTerrainSurface(t, &c, ClassicSurfaceFor(road, c.Angle))
 	lateralBudget *= math.Min(tires.FrontGrip, tires.RearGrip)
 	look := clamp(6+speed*.6, 8, 42)

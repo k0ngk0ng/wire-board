@@ -1,8 +1,9 @@
 import * as T from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { classicVehicleByID } from "./classic-catalog";
+import { classicVehicleByID, isModernCar } from "./classic-catalog";
 import { classicVehicle } from "./classic-motion";
+import { createModernModel, bindModernModel } from "./modern-model";
 import { recolorCarPixels } from "./classic-paint";
 import { classicInlineImagePlugin } from "./classic-images";
 import { applyClassicRoadAttitude } from "./classic-attitude";
@@ -45,6 +46,7 @@ type VehicleVisual = {
   cockpit?: T.Object3D;
   cockpitEye?: readonly number[];
   cockpitDynamics?: ClassicCockpitDynamics;
+  updateInstruments?: ReturnType<typeof bindModernModel>;
   wheels: Wheel[];
   materials: T.Material[];
   spin: number;
@@ -65,7 +67,6 @@ const colour = (rgb: readonly number[] | undefined, fallback = "#7892a2") => rgb
   ? new T.Color().setRGB(rgb[0]/255, rgb[1]/255, rgb[2]/255, T.SRGBColorSpace)
   : new T.Color(fallback);
 
-/** Original meshes and pixels, with batching rather than geometry simplification. */
 export class ClassicRenderer {
   readonly mode = "webgl";
   readonly renderer: T.WebGLRenderer;
@@ -141,7 +142,6 @@ export class ClassicRenderer {
     if (declared && declared !== this.road.geometry) throw Error("赛车画面与道路版本不一致");
     if (this.road.terrain && this.road.terrain.geometry !== this.road.geometry) throw Error("赛车画面与地表版本不一致");
     this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
-    // Main world, optional live mirror world, and its composite all count.
     this.renderer.info.autoReset = false;
     this.renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
     this.renderer.outputColorSpace = T.SRGBColorSpace;
@@ -197,9 +197,14 @@ export class ClassicRenderer {
         decoded: () => { engine.decodedImages++; },
       }));
       const name = track.id + (config.timeOfDay === "night" ? "-night" : "");
+      const ids = [...new Set(config.vehicles)];
       const [environment, ...cars] = await Promise.all([
         loader.parseAsync(get(`tracks/${name}.glb`), ""),
-        ...[...new Set(config.vehicles)].map((id) => loader.parseAsync(get(`cars/${id}.glb`), "")),
+        ...ids.map(async id => {
+          if (isModernCar(id)) return createModernModel(id);
+          const gltf = await loader.parseAsync(get(`cars/${id}.glb`), "");
+          return { scene:gltf.scene, cockpitCamera:gltf.parser.json.extras?.cockpitCamera };
+        }),
       ]);
       engine.registerTree(environment.scene);
       engine.environment = environment.parser.json.extras?.environment ?? {};
@@ -208,11 +213,9 @@ export class ClassicRenderer {
         track.id, engine.road.geometry, environment.parser.json.extras?.propsCatalogHash,
       );
       await engine.prepareTrack(environment, propCatalog);
-      const ids = [...new Set(config.vehicles)];
-      cars.forEach((gltf, index) => {
-        engine.registerTree(gltf.scene);
-        engine.templates.set(ids[index], gltf.scene);
-        const eye = gltf.parser.json.extras?.cockpitCamera;
+      cars.forEach(({ scene, cockpitCamera: eye }, index) => {
+        engine.registerTree(scene);
+        engine.templates.set(ids[index], scene);
         if (Array.isArray(eye) && eye.length === 3 && eye.every(Number.isFinite)) engine.cockpitEyes.set(ids[index], eye);
       });
       await engine.prepareSky(get(`tracks/${name}-sky.png`));
@@ -247,8 +250,6 @@ export class ClassicRenderer {
       engine.renderer.render(staging,engine.camera);
       await engine.renderer.compileAsync(engine.scene, engine.camera);
       engine.renderer.render(engine.scene, engine.camera);
-      // The temporary instances only upload the real model buffers/programs.
-      // Seat ownership is established by the first authoritative SceneFrame.
       for (const object of [...staging.children]) {
         staging.remove(object);
         if (object instanceof T.Group) engine.releaseVehicleMaterials(object);
@@ -308,8 +309,6 @@ export class ClassicRenderer {
             !clip.tracks.length || clip.tracks.some(track => !track.name.startsWith(`${prop.motionNode}.`)))
           throw Error("原物件碰撞动作绑定不一致");
       }
-      // Detach before static collection: original pivots and mesh bytes survive,
-      // while neither the batches nor their hidden ray copies retain this prop.
       const wrapper = new T.Group(); wrapper.matrixAutoUpdate = false;
       wrapper.matrix.multiplyMatrices(inverse, object.parent.matrixWorld);
       object.removeFromParent(); wrapper.add(object); this.world.add(wrapper);
@@ -564,6 +563,7 @@ export class ClassicRenderer {
       const replace = (source: T.Material) => {
         const known = materialCopies.get(source.uuid); if (known) return known;
         const copy = source.clone() as T.MeshStandardMaterial;
+        if (copy.userData.seatPaint) copy.color.set(classicSeatColor(seat));
         if (copy.map && copy.userData.carPaintMaskInAlpha) copy.map = this.paintTexture(id,seat,copy.map);
         copy.needsUpdate = true; materialCopies.set(source.uuid,copy);
         materials.push(copy); this.materials.add(copy); return copy;
@@ -584,17 +584,14 @@ export class ClassicRenderer {
     shadow.name = "contact_shadow"; shadow.rotation.x = -Math.PI/2; shadow.position.y = .08;
     shadow.scale.set(definition.dimensions[0]*11,definition.dimensions[2]*10.3,1); shadow.renderOrder = 1;
     road.add(shadow); materials.push(shadow.material); this.materials.add(shadow.material);
-    // Native dial artwork supplies these approximate full-scale graduations;
-    // Tag-to-TAU excursion follows the pinned community CarMeter reconstruction;
-    // steering ratio/full-scale calibration remain independent choices, not an
-    // observation of the original Windows executable.
     const scales: Record<string,{rpm:number;speed:number}> = {
       p911:{rpm:8000,speed:320},fm50:{rpm:10000,speed:340},ldia:{rpm:10000,speed:400},
       mcf1:{rpm:10000,speed:320},ccor:{rpm:7000,speed:320},
     };
     const scale=scales[id]??scales.p911;
     const cockpitDynamics=cockpit?new ClassicCockpitDynamics(cockpit,{steeringRatio:14,maxRPM:scale.rpm,maxSpeedKmh:scale.speed}):undefined;
-    return { id,root,road,suspension,body,exterior,cockpit,cockpitDynamics,cockpitEye:this.cockpitEyes.get(id),wheels,materials,spin:0,pitch:0,roll:0,pitchVelocity:0,rollVelocity:0,displayedSteering:0 };
+    const updateInstruments = isModernCar(id) ? bindModernModel(body) : undefined;
+    return { id,root,road,suspension,body,exterior,cockpit,cockpitDynamics,updateInstruments,cockpitEye:this.cockpitEyes.get(id),wheels,materials,spin:0,pitch:0,roll:0,pitchVelocity:0,rollVelocity:0,displayedSteering:0 };
   }
 
   private releaseVehicleMaterials(root: T.Object3D) {
@@ -765,8 +762,6 @@ export class ClassicRenderer {
     if(!this.mirrorTarget){
       this.mirrorTarget=new T.WebGLRenderTarget(width,height,{depthBuffer:true,stencilBuffer:false,generateMipmaps:false});
       this.mirrorTarget.texture.colorSpace=T.SRGBColorSpace;
-      // A real mirror reverses the live rear camera horizontally. Composite its
-      // small render target rather than reversing 3D face winding/culling.
       this.mirrorTarget.texture.repeat.x=-1;this.mirrorTarget.texture.offset.x=1;
       const geometry=new T.PlaneGeometry(2,2),material=new T.MeshBasicMaterial({map:this.mirrorTarget.texture,depthTest:false,depthWrite:false,toneMapped:false});
       this.geometries.add(geometry);this.materials.add(material);
@@ -834,6 +829,7 @@ export class ClassicRenderer {
       const steering=clamp(finite(car.motion?.steering,car.steer),-1,1)/(1+.000055*u*u);
       const delta=steering*Math.atan(params.wheelbase/Math.max(1,params.turningRadius));
       visual.displayedSteering=steering;
+      visual.updateInstruments?.(car.speed*.36, car.brake || car.drift);
       visual.cockpitDynamics?.update({steeringAngle:delta,speedKmh:car.speed*.36,rpm:finite(car.rpm)});
       if(!frame.reduced)visual.spin+=u*dt;
       for(const wheel of visual.wheels){
@@ -918,7 +914,7 @@ export class ClassicRenderer {
     this.materials.forEach(material=>material.dispose());
     const images=new Set<unknown>();
     this.textures.forEach(texture=>{images.add(texture.source.data);texture.dispose();});
-    for(const image of images)if(image&&typeof (image as {close?:unknown}).close==="function")try{(image as ImageBitmap).close();}catch{/* An already closed shared bitmap needs no second release. */}
+    for(const image of images)if(image&&typeof (image as {close?:unknown}).close==="function")try{(image as ImageBitmap).close();}catch{}
     this.environmentTarget?.dispose();this.mirrorTarget?.dispose();this.renderer.dispose();this.renderer.forceContextLoss();
     this.vehicles.clear();this.templates.clear();this.cockpitEyes.clear();this.painted.clear();this.originals.clear();
     this.props.clear();

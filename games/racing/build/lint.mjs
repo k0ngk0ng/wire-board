@@ -17,6 +17,14 @@ const temp = path.join(root, ".local/racing/dynamics/tmp");
 mkdirSync(out, { recursive: true });
 mkdirSync(temp, { recursive: true });
 
+function validRacingOutput(source) {
+  const paths = source.replace(/["']\.local["']\s*,\s*["']/g, '".local/');
+  for (const [value] of paths.matchAll(/\.local\/[^"'\s`]+/g)) {
+    if (!/^\.local\/(racing|go-build|go-mod)(\/|$)/.test(value) || value.split("/").includes("..")) return false;
+  }
+  return true;
+}
+
 function inspectScript(source) {
   const errors = [];
   const file = ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest, true);
@@ -67,6 +75,7 @@ for (const file of config.files) {
   const pythonFilename = new RegExp(config.pythonFilename ?? (file.startsWith("scripts/racing/") ? "^[a-z][a-z0-9-]*\\.py$" : "^[a-z][a-z0-9_]*\\.py$"));
   assert(config.reactPascalCase && /^[A-Z][A-Za-z0-9]*\.tsx$/.test(name) || (file.endsWith(".py") ? pythonFilename.test(name) : file.endsWith(".go") ? /^[a-z][a-z0-9_]*\.go$/.test(name) : /^[a-z][a-z0-9.-]*\.(ts|tsx|mjs|cjs|css)$/.test(name)), `filename: ${file}`);
   const source = readFileSync(path.join(root, file), "utf8");
+  if (config.outputChecks?.includes(file)) assert(validRacingOutput(source), `racing output: ${file}`);
   if (file.endsWith(".go")) goInputs.push({ path: file, source });
   else if (file.endsWith(".py")) pythonInputs.push({ path: file, source });
   else if (file.endsWith(".css")) results.push({ file, errors: inspectCSS(source) });
@@ -81,6 +90,16 @@ if (process.argv.includes("--self-test")) {
   const pythonFilename = new RegExp(config.pythonFilename ?? "^[a-z][a-z0-9_]*\\.py$");
   for (const name of ["resource_store.py", "publish-audio.py", "BadName.py"]) {
     assert.equal(pythonFilename.test(name), name === "resource_store.py" || name === "publish-audio.py" && !!config.pythonFilename);
+    examples++;
+  }
+  for (const [source, valid] of [
+    ['const dir = ".local/racing/tesla"', true],
+    ['out = ROOT / ".local/racing-test"', false],
+    ['filepath.Join(root, ".local", "racing", "evidence")', true],
+    ['filepath.Join(root, ".local", "other")', false],
+    ['const dir = ".local/racing/../temp"', false],
+  ]) {
+    assert.equal(validRacingOutput(source),valid);
     examples++;
   }
   const samples = [

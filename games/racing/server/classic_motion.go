@@ -47,7 +47,7 @@ type ClassicVehicleParams struct {
 	FrontGripBias, FrontBrakeBias, FrontDriveRatio float64
 	TurnInRate, TurnOutRate, TurningRadius         float64
 	LateralGrip, GasOffFactor, ShiftDelay          float64
-	GearRatios, GearEfficiency, VelocityToRPM      [6]float64
+	GearRatios, GearEfficiency, VelocityToRPM      [7]float64
 	TorqueCurve                                    [21]float64
 }
 
@@ -79,9 +79,9 @@ func ClassicVehicle(id string) ClassicVehicleParams {
 			GearCount:            6,
 			ReverseVelocityToRPM: 360.994202,
 			ReverseEfficiency:    0.8,
-			GearRatios:           [6]float64{3.153846, 2.17647, 1.565217, 1.185185, 0.935483, 0.757575},
-			GearEfficiency:       [6]float64{0.67, 0.67, 0.67, 0.7, 0.91, 1.28},
-			VelocityToRPM:        [6]float64{350.313904, 241.75177, 173.856735, 131.644608, 103.908997, 84.147835},
+			GearRatios:           [7]float64{3.153846, 2.17647, 1.565217, 1.185185, 0.935483, 0.757575},
+			GearEfficiency:       [7]float64{0.67, 0.67, 0.67, 0.7, 0.91, 1.28},
+			VelocityToRPM:        [7]float64{350.313904, 241.75177, 173.856735, 131.644608, 103.908997, 84.147835},
 			TorqueCurve:          [21]float64{0.0, 350.0, 390.0, 425.0, 430.0, 430.0, 450.0, 475.0, 530.0, 550.0, 568.5, 550.0, 525.0, 510.0, 490.0, 450.0, 400.0, 350.0, 0.0, 0.0, 0.0},
 		}
 	case "ldia":
@@ -107,9 +107,9 @@ func ClassicVehicle(id string) ClassicVehicleParams {
 			GearCount:            5,
 			ReverseVelocityToRPM: 224.831268,
 			ReverseEfficiency:    0.8,
-			GearRatios:           [6]float64{2.31, 1.52, 1.12, 0.83, 0.68, 0.0},
-			GearEfficiency:       [6]float64{0.86, 0.87, 0.87, 0.89, 1.055, 0.0},
-			VelocityToRPM:        [6]float64{244.4048, 160.82048, 118.499298, 87.816444, 71.946007, 0.0},
+			GearRatios:           [7]float64{2.31, 1.52, 1.12, 0.83, 0.68, 0.0},
+			GearEfficiency:       [7]float64{0.86, 0.87, 0.87, 0.89, 1.055, 0.0},
+			VelocityToRPM:        [7]float64{244.4048, 160.82048, 118.499298, 87.816444, 71.946007, 0.0},
 			TorqueCurve:          [21]float64{0.0, 300.0, 350.0, 401.0, 425.0, 450.0, 450.0, 460.0, 515.0, 550.0, 575.0, 600.0, 585.0, 550.0, 500.0, 450.0, 0.0, 0.0, 0.0, 0.0, 0.0},
 		}
 	case "mcf1":
@@ -135,9 +135,9 @@ func ClassicVehicle(id string) ClassicVehicleParams {
 			GearCount:            6,
 			ReverseVelocityToRPM: 197.10582,
 			ReverseEfficiency:    0.799988,
-			GearRatios:           [6]float64{2.857143, 2.176471, 1.789474, 1.473684, 1.272727, 1.15},
-			GearEfficiency:       [6]float64{0.75, 0.95, 0.95, 0.899994, 0.95, 1.06},
-			VelocityToRPM:        [6]float64{193.707443, 147.489532, 121.661873, 99.912262, 86.318756, 74.764282},
+			GearRatios:           [7]float64{2.857143, 2.176471, 1.789474, 1.473684, 1.272727, 1.15},
+			GearEfficiency:       [7]float64{0.75, 0.95, 0.95, 0.899994, 0.95, 1.06},
+			VelocityToRPM:        [7]float64{193.707443, 147.489532, 121.661873, 99.912262, 86.318756, 74.764282},
 			TorqueCurve:          [21]float64{0.0, 474.529999, 528.762024, 576.215027, 582.994019, 582.994019, 610.109985, 644.005005, 677.900024, 714.506592, 711.794983, 691.458008, 664.34198, 610.109985, 542.320007, 474.25473, 0.0, 0.0, 0.0, 0.0, 0.0},
 		}
 	case "ccor":
@@ -163,9 +163,9 @@ func ClassicVehicle(id string) ClassicVehicleParams {
 			GearCount:            4,
 			ReverseVelocityToRPM: 179.70903,
 			ReverseEfficiency:    0.799988,
-			GearRatios:           [6]float64{3.73, 2.12, 1.43, 1.04, 0.0, 0.0},
-			GearEfficiency:       [6]float64{0.83, 0.82, 0.85, 1.18, 0.0, 0.0},
-			VelocityToRPM:        [6]float64{292.713837, 166.368179, 112.220047, 75.232437, 0.0, 0.0},
+			GearRatios:           [7]float64{3.73, 2.12, 1.43, 1.04, 0.0, 0.0},
+			GearEfficiency:       [7]float64{0.83, 0.82, 0.85, 1.18, 0.0, 0.0},
+			VelocityToRPM:        [7]float64{292.713837, 166.368179, 112.220047, 75.232437, 0.0, 0.0},
 			TorqueCurve:          [21]float64{0.0, 302.367798, 380.979797, 393.182007, 412.163208, 420.298004, 440.63501, 454.192993, 474.529999, 474.529999, 440.63501, 406.73999, 372.845001, 338.950012, 305.054993, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
 		}
 	default:
@@ -191,9 +191,9 @@ func ClassicVehicle(id string) ClassicVehicleParams {
 			GearCount:            6,
 			ReverseVelocityToRPM: 299.19516,
 			ReverseEfficiency:    0.8,
-			GearRatios:           [6]float64{3.818182, 2.15, 1.45, 1.11, 0.92, 0.7},
-			GearEfficiency:       [6]float64{0.68, 0.7, 0.82, 0.91, 0.95, 1.28},
-			VelocityToRPM:        [6]float64{399.833557, 225.144363, 151.841553, 116.237328, 96.340843, 73.302818},
+			GearRatios:           [7]float64{3.818182, 2.15, 1.45, 1.11, 0.92, 0.7},
+			GearEfficiency:       [7]float64{0.68, 0.7, 0.82, 0.91, 0.95, 1.28},
+			VelocityToRPM:        [7]float64{399.833557, 225.144363, 151.841553, 116.237328, 96.340843, 73.302818},
 			TorqueCurve:          [21]float64{0.0, 205.0, 240.0, 275.0, 345.0, 455.0, 500.0, 525.0, 535.0, 540.0, 515.0, 500.0, 455.0, 410.0, 360.0, 310.0, 0.0, 0.0, 0.0, 0.0, 0.0},
 		}
 	}
@@ -228,10 +228,17 @@ func classicTorque(p ClassicVehicleParams, rpm float64) float64 {
 }
 
 func validClassicVehicle(p ClassicVehicleParams) bool {
-	if p.GearCount < 1 || p.GearCount > 6 {
+	if p.GearCount < 1 || p.GearCount > len(p.GearRatios) {
 		return false
 	}
-	positive := []float64{p.Mass, p.Wheelbase, p.TireRadius, p.MaxSpeed, p.IdleRPM, p.RedlineRPM, p.FinalDrive, p.MaxBraking, p.TurnInRate, p.TurnOutRate, p.TurningRadius, p.LateralGrip, p.ShiftDelay, p.ReverseVelocityToRPM, p.ReverseEfficiency}
+	positive := []float64{p.Mass, p.Wheelbase, p.TireRadius, p.MaxSpeed, p.RedlineRPM, p.FinalDrive, p.MaxBraking, p.TurnInRate, p.TurnOutRate, p.TurningRadius, p.LateralGrip, p.ShiftDelay, p.ReverseVelocityToRPM, p.ReverseEfficiency}
+	if p.GearCount == 1 {
+		if !finite(p.IdleRPM) || math.Round(p.IdleRPM) != 0 {
+			return false
+		}
+	} else {
+		positive = append(positive, p.IdleRPM)
+	}
 	for _, n := range positive {
 		if n <= 0 || math.IsNaN(n) || math.IsInf(n, 0) {
 			return false
@@ -393,7 +400,7 @@ func classicMotionStep(s ClassicMotionState, in ClassicMotionInput, p ClassicVeh
 		wheelRPM = math.Abs(u) * velocityRatio
 	}
 	rpmTarget := math.Max(p.IdleRPM, wheelRPM)
-	if math.Abs(u) < 5 && s.Throttle > 0 {
+	if p.GearCount > 1 && math.Abs(u) < 5 && s.Throttle > 0 {
 		rpmTarget = math.Max(rpmTarget, p.IdleRPM+s.Throttle*1200)
 	}
 	rpmTarget = classicClamp(rpmTarget, p.IdleRPM, p.RedlineRPM*1.025)

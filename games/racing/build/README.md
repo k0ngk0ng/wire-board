@@ -6,21 +6,21 @@
 
 ## 复现
 
-以下路径均位于仓库内。原始输入保存在 `.local/racing-content/source`，合并原有输入的目录为 `.local/racing-content/game-root`。取得记录校验每个文件的长度及 SHA-256；未下载完整 ISO，不宣称核验整盘摘要。
+以下路径均位于仓库内。原始输入保存在 `.local/racing/content/source`，合并原有输入的目录为 `.local/racing/content/game-root`。取得记录校验每个文件的长度及 SHA-256；未下载完整 ISO，不宣称核验整盘摘要。
 
 使用安装 speedtools 0.38.0 和 Pillow 13.0.0 的 Python 环境，先导出模型、音频及菜单迷你赛道：
 
 ```sh
-TMPDIR=$PWD/.local/racing-content/tmp PYTHONDONTWRITEBYTECODE=1 \
+TMPDIR=$PWD/.local/racing/content/tmp PYTHONDONTWRITEBYTECODE=1 \
 .local/racing-nfs-reference/asset-venv/bin/python -B games/racing/build/prepare_content.py \
-  --source .local/racing-content/source \
-  --acquisition .local/racing-content/acquisition.json \
-  --game-root .local/racing-content/game-root \
-  --converted .local/racing-content/rebuilt \
-  --audio .local/racing-content/rebuilt-audio \
-  --miniatures .local/racing-content/rebuilt-miniatures --export-only
+  --source .local/racing/content/source \
+  --acquisition .local/racing/content/acquisition.json \
+  --game-root .local/racing/content/game-root \
+  --converted .local/racing/content/rebuilt \
+  --audio .local/racing/content/rebuilt-audio \
+  --miniatures .local/racing/content/rebuilt-miniatures --export-only
 node games/racing/build/render-previews.mjs \
-  .local/racing-content/rebuilt-miniatures .local/racing-content/rebuilt-previews
+  .local/racing/content/rebuilt-miniatures .local/racing/content/rebuilt-previews
 ```
 
 渲染器使用 Three.js 0.180、正交相机和 Chromium SwiftShader，输出 384×216 PNG 与来源报告。车辆缩略图直接解码原 QFS 的 `shp1`，保留 381×178 原像素。两类缩略图无损编码 WebP，逐像素回读检查。
@@ -28,13 +28,13 @@ node games/racing/build/render-previews.mjs \
 再合并公开产物与服务端／前端数值表：
 
 ```sh
-TMPDIR=$PWD/.local/racing-content/tmp PYTHONDONTWRITEBYTECODE=1 \
+TMPDIR=$PWD/.local/racing/content/tmp PYTHONDONTWRITEBYTECODE=1 \
 .local/racing-nfs-reference/asset-venv/bin/python -B games/racing/build/prepare_content.py \
-  --source .local/racing-content/source \
-  --acquisition .local/racing-content/acquisition.json \
-  --converted .local/racing-content/rebuilt \
-  --audio .local/racing-content/rebuilt-audio \
-  --track-previews .local/racing-content/rebuilt-previews
+  --source .local/racing/content/source \
+  --acquisition .local/racing/content/acquisition.json \
+  --converted .local/racing/content/rebuilt \
+  --audio .local/racing/content/rebuilt-audio \
+  --track-previews .local/racing/content/rebuilt-previews
 node games/racing/build/lint.mjs --self-test
 node --experimental-strip-types --test games/racing/tests/content-assets.test.mjs
 ```
@@ -48,7 +48,7 @@ node --experimental-strip-types --test games/racing/tests/content-assets.test.mj
 ```sh
 python3 -B games/racing/build/check_content.py \
   --base http://127.0.0.1:PORT --dist .local/racing-release/web/dist \
-  --out .local/racing-content/evidence/browser
+  --out .local/racing/content/evidence/browser
 ```
 
 `--base` 必须指向自行启动的 `TestRacingBrowserFixture` 本地夹具。检查器保存可重复运行的 JSON 结果、原生输入记录及桌面／320px 截图；浏览器仿真不代表实体手机验收。

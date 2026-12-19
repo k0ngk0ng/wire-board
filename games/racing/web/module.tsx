@@ -11,6 +11,7 @@ import { seatColors, type Options, type View } from "./types";
 import {
   classicTrackNames,
   classicVehicles,
+  isModernCar,
   classicVehicleByID,
   classicDefaultVehicleForSeat,
 } from "./classic-catalog";
@@ -164,20 +165,34 @@ function Preparation({room,options,busy,prepare,renderSeat}: PreparationProps<Op
     </div>
   )
 }
+function VehiclePreview({ id, name, badge = false }: { id: string; name: string; badge?: boolean }) {
+  const [preview, setPreview] = useState<{id:string; src:string}>();
+  useEffect(() => {
+    if (!isModernCar(id)) return;
+    let active = true;
+    void import("./modern-preview").then(({ modernPreview }) => {
+      if (active) setPreview({id,src:modernPreview(id)});
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [id]);
+  return (
+    <img
+      className={badge ? undefined : "racing-vehicle-preview"}
+      data-racing-preview={badge ? undefined : "vehicle"}
+      src={isModernCar(id) ? (preview?.id === id ? preview.src : undefined) : `/racing/v3/previews/cars/${id}.webp`}
+      alt={badge ? name : `${name}外观缩略图`}
+      width={badge ? 56 : 381}
+      height={badge ? 26 : 178}
+    />
+  );
+}
 function VehicleChoice({room,options,busy,prepare}: Pick<PreparationProps<Options>,"room"|"options"|"busy"|"prepare">) {
   const id =
     options.vehicles?.[room.you] ?? classicDefaultVehicleForSeat(room.you);
   const vehicle = classicVehicleByID(id);
   return (
     <div className="racing-preparation">
-      <img
-        className="racing-vehicle-preview"
-        data-racing-preview="vehicle"
-        src={`/racing/v3/previews/cars/${vehicle.id}.webp`}
-        alt={`${vehicle.name}外观缩略图`}
-        width={381}
-        height={178}
-      />
+      <VehiclePreview id={vehicle.id} name={vehicle.name} />
       <label>
         车型
         <select
@@ -224,12 +239,7 @@ function WaitingSeatBadge({
         boxShadow: `inset 3px 0 0 ${color}`,
       }}
     >
-      <img
-        src={`/racing/v3/previews/cars/${vehicle.id}.webp`}
-        alt={vehicle.name}
-        width={56}
-        height={26}
-      />
+      <VehiclePreview id={vehicle.id} name={vehicle.name} badge />
       <span className="racing-seat-vehicle-tip" role="tooltip">
         {vehicle.name}
       </span>
@@ -292,10 +302,10 @@ export default defineGame<View, Options>({
     <div className="racing-rules">
       <p>
         2～8 人的追车视角竞速，全自动挡。3 秒发车灯后同时起步，支持 1～10
-        圈自定义比赛，按最终过线先后排名。{classicVehicles.length} 款经典车型具有各自的动力、传动、制动和抓地特性，可在等待房间选择；每位玩家与电脑在房间即分配专属颜色，同步应用于车身涂装、赛道图圆点与差距名单。
+        圈自定义比赛，按最终过线先后排名。等待房间可选 {classicVehicles.length} 款车。特斯拉 Model S Plaid 使用单速四驱，前进显示 D，松开油门时减速更明显。福特 Mustang Dark Horse 为六挡后驱，布加迪威龙 Veyron Super Sport 为七挡四驱。车身涂装、赛道图圆点和差距名单使用相同的席位颜色。
       </p>
       <p>
-        沿赛道正向绕行一周后增加圈数；离开路面再返回仍能继续计圈。比赛实时显示与其他车辆的差距时间（领先、时间差或落后圈数），还原原版引擎声、路面刹车胎响，并按距离播放近处撞击声，远处他车撞击不播报。附着由轮胎下的实际地面材质决定，坡度影响行驶。车身可以相撞，没有攻击或防御道具。
+        沿赛道正向绕行一周后增加圈数；离开路面再返回仍能继续计圈。比赛实时显示与其他车辆的差距时间（领先、时间差或落后圈数），按车型播放电机声或引擎声，刹车时可听到轮胎声，并按距离播放近处撞击声，远处他车撞击不播报。附着由轮胎下的实际地面材质决定，坡度影响行驶。车身可以相撞，没有攻击或防御道具。
       </p>
       <p>
         首车冲线后，其他车辆有 30 秒完赛；比赛总时限为 20
@@ -320,7 +330,7 @@ export default defineGame<View, Options>({
       <details>
         <summary>素材与许可</summary>
         <p>
-          新版场景、车辆与发动机音频参考《极品飞车 4》PC
+          特斯拉、福特野马和布加迪威龙使用 Three.js 自制模型与合成动力音效。赛道、八款经典车型与发动机音频参考《极品飞车 4》PC
           原始资源，格式转换保留来源及摘要；道路与驾驶由项目独立实现。旧版地图总览使用{" "}
           <a
             href="https://kenney.nl/assets/racing-pack"

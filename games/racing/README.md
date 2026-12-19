@@ -10,7 +10,15 @@
 
 本轮回归场景与复现入口见 [驾驶物理回归](tests/dynamics-failures.md)。命名、目录和禁用写法由 `node games/racing/build/lint.mjs --self-test` 检查；登记范围见 `build/lint-rules.json`，不代表全仓库 lint。
 
-在统一等待房间选择保时捷 911 Turbo、法拉利 550 Maranello、兰博基尼 Diablo SV、迈凯伦 F1 GTR、雪佛兰 Corvette、宝马 M5、捷豹 XKR 或奔驰 CLK GTR。八车使用原始车型几何、贴图与性能参数，质量、轴距、抓地、驱动分配、制动、传动和碰撞尺寸各自不同。房间选车显示对应的原版菜单车辆图，创建房间选赛道显示原版迷你赛道模型的俯视缩略图；切换选择时同步更新，选择阶段不加载三维比赛场景。车型在开赛时固定，比赛中不能切换动力性能。
+在等待房间可选十一款车。原有的保时捷 911 Turbo、法拉利 550 Maranello、兰博基尼 Diablo SV、迈凯伦 F1 GTR、雪佛兰 Corvette、宝马 M5、捷豹 XKR 和奔驰 CLK GTR 保留原始几何、贴图、菜单图和动力参数。新增的三辆车使用项目自制的 Three.js 曲面、轮圈、灯组和驾驶舱，车辆尺寸与性能按游戏手感调校。房间只渲染所选车型的缩略图，不加载赛道。开赛后车型固定，车漆随席位颜色变化。
+
+| 车型 | 传动 | 游戏内质量 | 标称极速 |
+| --- | --- | --- | --- |
+| 特斯拉 Model S Plaid | 单速四驱 | 2162 kg | 322 km/h |
+| 福特 Mustang Dark Horse | 六挡后驱 | 1810 kg | 267 km/h |
+| 布加迪威龙 Veyron Super Sport | 七挡四驱 | 1838 kg | 415 km/h |
+
+特斯拉静止时电机转速为零，起步不升挡，松开油门减速更明显。野马与威龙按车速自动换挡。威龙电脑驾驶会为入弯制动和横向抓地保留余量，车辆物理与手动驾驶相同。三车使用平台连续音频通道播放按转速和负载变化的合成电机、V8 和 W16 声音。原版车仍按清单读取模型和录音。
 
 驾驶核心独立实现双轴轮胎力、转向建立与回正、制动、侧滑、坡度和自动挡，采用固定 20ms 规则步；输入与滤波后的驾驶状态分别保存。当前模型是基于原版参数的街机驾驶重建，未声称完整复现原版物理。电脑通过普通驾驶输入完成路线，提前制动并对真实障碍选择可通行侧，卡住时按正常操作倒车恢复。
 
@@ -22,7 +30,7 @@
 - F3 切换最大绘距，F5 显示或隐藏仪表，F7 开关真实后视镜，F11／F12 缩小／放大游戏视区，M 打开赛道地图。
 - R：行驶中复位到当前位置附近的同层道路，等待 2 秒重新起步；不增加圈数，没有额外冷却。倒计时和复位保护期间显示原因。
 - 转向逐渐建立并自动回正，高速弯道需要提前减速。四轮下方的实际地面材质决定附着，坡度影响受力；不按偏离道路的距离人为降速。键盘、鼠标、手柄与本地预测使用同一驾驶含义。
-- 全部自动挡，不提供手动换挡。速度表显示实际挡位与发动机转速；Corvette 为 4 个前进挡，Diablo 与 XKR 为 5 挡，其余车型为 6 挡。
+- 全部自动挡，不提供手动换挡。速度表显示实际挡位与发动机转速；Corvette 为 4 个前进挡，Diablo 与 XKR 为 5 挡，其余原版车型为 6 挡。单速电动车前进显示 D，倒车显示 R。
 - 手机使用左右转向箭头、油门、刹车、手刹及后视按钮，可同时多指操作；左侧两箭头转向，右侧为刹车和油门，手刹作为小按钮放在右下边缘。油门按住加速、松开滑行，制动优先于油门，不提供自动加速。
 
 赛道图通过统一弹窗打开，支持鼠标拖动、滚轮锚点缩放、触屏拖动／双指缩放及小地图连续定位。关闭地图回到驾驶键盘焦点。新对局由平台滚动到实时游戏区域一次，快照不会抢回用户的滚动位置。
@@ -47,7 +55,23 @@
 
 ## 验收
 
-失败清单、完成依据与性能预算先于本轮实现写入 [新版计划](../../docs/research/racing-nfs/IMPLEMENTATION-PLAN.md)。新版验收覆盖五条原路线、八款车型、2～6 席与 1／3／5 圈，另有原始资源转换、跨语言运动与生产输入轨迹、HTTP／恢复／托管、真实浏览器加载及输入响应。各项是否通过以对应产物为准，不以离线转换或单车型完整比赛代替全范围验收。旧版计划见 [重制计划](../../docs/research/racing-remake/PLAN.md)。
+[三车回归清单](tests/modern-cars-failures.md)覆盖房间、驾驶、三维显示与音频。以下命令从已恢复依赖和素材的仓库根目录执行，每次浏览器检查生成独立的报告、输入记录和真实房间截图，保存在 `.local/racing/tesla/`。触屏由 Chromium 仿真。
+
+```sh
+. scripts/env.sh
+mkdir -p .local/racing/tesla/dist .local/racing/tesla/evidence
+export WIRE_BOARD_RACING_EVIDENCE="$PWD/.local/racing/tesla/evidence"
+npm --prefix web run build -- --outDir "$PWD/.local/racing/tesla/dist" --emptyOutDir
+npm --prefix web test -- racing
+go test ./games/racing/... -count=1 -timeout=28m
+go test -race ./games/racing/server ./games/racing/tests -run 'TestModern|TestClassicPredictionProductionTrace' -count=1
+for car in tesla mustang veyron; do
+  python3 -B games/racing/build/check_modern_cars.py --vehicle "$car"
+  python3 -B games/racing/build/check_modern_cars.py --vehicle "$car" --night
+done
+```
+
+失败清单、完成依据与性能预算先于本轮实现写入 [新版计划](../../docs/research/racing-nfs/IMPLEMENTATION-PLAN.md)。原版内容验收覆盖五条原路线、八款车型、2～6 席与 1／3／5 圈，另有原始资源转换、跨语言运动与生产输入轨迹、HTTP／恢复／托管、真实浏览器加载及输入响应。各项是否通过以对应产物为准，不以离线转换或单车型完整比赛代替全范围验收。旧版计划见 [重制计划](../../docs/research/racing-remake/PLAN.md)。
 
 ```sh
 . scripts/env.sh
