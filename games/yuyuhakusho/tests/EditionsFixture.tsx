@@ -1,3 +1,9 @@
+import game from "../web/module";
+import {
+  beginResidentResources,
+  sealResidentResources,
+  releaseResidentResources,
+} from "../../../web/src/game-api/resident-assets";
 import { GameAudio } from "../../../web/src/audio";
 import { NetworkScene } from "../web/network-scene";
 import { MatchAudio } from "../web/audio";
@@ -77,13 +83,13 @@ const create = () =>
       onSubmit={(body) => state.submissions.push(body)}
     />,
   );
-const prepare = (restored: boolean, host: boolean) =>
+const prepare = (restored: boolean, host: boolean, returned = false) =>
   mount(
     <Preparation
-      assets={location.origin}
+      assets={returned ? location.origin + "/return" : location.origin}
       room={room}
       options={{
-        characters: [3, 1],
+        characters: returned ? [11, 5] : [3, 1],
         arena: 0,
         teamBattle: false,
         ...(restored ? { edition: "remastered" as const } : {}),
@@ -460,7 +466,18 @@ const checkFighterColors = async () => {
     runtime.request({ op: "disposeAssets", asset });
   }
 };
-const technique = async () => {
+const controls = {
+  ring: [2, 0, 2, 66],
+  quick: [2, 0, 2, 18],
+  seal: [2, 10, 8, 24],
+  eclipse: [2, 0, 2, 8, 72],
+  listen: [80],
+  fall: [1, 0, 2, 10, 8, 24],
+  sweep: [82],
+  winner: [2, 10, 8, 72],
+};
+const technique = async (move: keyof typeof controls) => {
+  document.querySelector("[data-probe-screen]")?.remove();
   const trace = await (await fetch("/yomi.json")).json();
   const auth: NetworkView = trace.initial.view;
   const runtime = await loadNetworkWasm(
@@ -480,6 +497,7 @@ const technique = async () => {
   const canvas = document.createElement("canvas");
   canvas.style.cssText =
     "position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#111";
+  canvas.dataset.probeScreen = "true";
   document.body.append(canvas);
   const painter = remasterPainter(canvas, roster, sheets);
   const { session } = runtime.request({
@@ -500,14 +518,31 @@ const technique = async () => {
     plane = new Uint8Array(planeLength);
   try {
     runtime.request({ op: "ready", session });
-    let launched = false;
-    for (let i = 0; i < 460; i++) {
-      const buttons = [2, 10, 8, 24][Math.floor((i - 390) / 3)] ?? 0;
-      const { view } = runtime.request(
+    let active = session;
+    const cues: number[] = [];
+    for (let i = 0; i < 2400; i++) {
+      if (i === 390 && move === "eclipse") {
+        const cp = runtime.request({
+          op: "checkpoint",
+          session,
+          epoch: "0123456789abcdef01234567",
+        }).checkpoint!;
+        active = runtime.request({
+          op: "restoreCheckpoint",
+          asset,
+          checkpoint: cp.replace('"health":223', '"health":111'),
+        }).session;
+        runtime.request({ op: "dispose", session });
+      }
+      const buttons =
+        controls[move][
+          Math.floor((move === "winner" ? (i - 390) % 64 : i - 390) / 3)
+        ] ?? 0;
+      const { view, soundRequests } = runtime.request(
         {
           op: "step",
-          session,
-          held: [buttons, i >= 390 ? 32 : 0, 0, 0],
+          session: active,
+          held: [buttons, move === "seal" && i >= 390 ? 32 : 0, 0, 0],
           automated: 0,
         },
         rgba,
@@ -515,27 +550,106 @@ const technique = async () => {
       );
       if (!view || view.players.some((p) => p.character_id !== 11))
         throw Error("角色身份不一致");
-      if (view.players[0].Action === 47) launched = true;
-      if (!launched) continue;
+      cues.push(...(soundRequests ?? []));
       const meta = new Uint16Array(plane.buffer, 320 * 224 * 5);
+      const winner = Array.from(
+        { length: meta[960] },
+        (_, k) => 962 + 10 * k,
+      ).some(
+        (start) =>
+          meta[start + 7] === 0x8340 &&
+          meta[start + 9] === 1 &&
+          meta[start + 6] === 256,
+      );
       if (
-        !Array.from({ length: meta[960] }, (_, k) => 962 + 10 * k).some(
-          (start) => meta[start + 7] === 0x8500 && meta[start + 4] > 128,
-        )
+        move === "winner"
+          ? !winner
+          : i !==
+            {
+              ring: 415,
+              quick: 408,
+              seal: 411,
+              eclipse: 441,
+              listen: 395,
+              fall: 415,
+              sweep: 400,
+            }[move]
       )
         continue;
       painter.paint(rgba, plane, view, { ...auth, options: roster });
+      if (active !== session)
+        runtime.request({ op: "dispose", session: active });
       return {
         frame: view.frame,
         ids: view.players.map((p) => p.character_id),
+        move,
+        cues,
+        action: view.players[0].Action,
       };
     }
-    throw Error("未发射妖气弹");
+    throw Error("未显示黄泉招式或胜利字图 " + move);
   } finally {
     painter.dispose();
-    runtime.request({ op: "dispose", session });
+    if (move !== "eclipse") runtime.request({ op: "dispose", session });
     runtime.request({ op: "disposeAssets", asset });
   }
+};
+const residentRound = async (lease: string) => {
+  const media = await (await fetch("/api/test-media")).json();
+  const options = {
+    edition: "remastered",
+    characters: [11, 5],
+    arena: 0,
+    teamBattle: false,
+  };
+  const battle = { ...room, options, game: { data: { options } } } as GameRoom;
+  const paths = game.resources!(battle, media);
+  const urlRoot = location.origin + "/return";
+  const resources = paths.map((path) => ({
+    url: urlRoot + path,
+    bytes: media[path],
+  }));
+  const signal = new AbortController().signal;
+  await beginResidentResources(
+    "/resident-worker.js",
+    lease,
+    "yomi-v2",
+    resources,
+    [location.origin],
+    signal,
+  );
+  await Promise.all(
+    resources.map(async (file) => {
+      const reply = await fetch(file.url);
+      if (!reply.ok || (await reply.arrayBuffer()).byteLength !== file.bytes)
+        throw Error(file.url);
+    }),
+  );
+  await sealResidentResources(lease, signal);
+  return paths;
+};
+const backToRoom = async (lease: string) => {
+  if (lease !== "duel-1100") await releaseResidentResources(lease);
+  room.status = "waiting";
+  prepare(true, true, true);
+  await new Promise((done) => requestAnimationFrame(done));
+  const decoded = async () => {
+    const images = [
+      ...document.querySelectorAll<HTMLImageElement>(
+        ".yuyu-preparation img,.yuyu-choice-grid img",
+      ),
+    ];
+    await Promise.all(images.map((image) => image.decode()));
+    return images.map((image) => image.naturalWidth);
+  };
+  const initial = await decoded();
+  document
+    .querySelector<HTMLElement>("[data-character-seat='0'] summary")!
+    .click();
+  await new Promise((done) => requestAnimationFrame(done));
+  const roster = await decoded();
+  if (lease === "duel-1100") await releaseResidentResources(lease);
+  return { initial, roster };
 };
 Object.assign(window, {
   probe: {
@@ -550,6 +664,8 @@ Object.assign(window, {
     advance,
     api,
     technique,
+    residentRound,
+    backToRoom,
     last: () => frames.at(-1)?.frame,
     clear: () => mount(null),
   },

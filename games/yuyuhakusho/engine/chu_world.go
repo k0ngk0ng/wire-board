@@ -95,7 +95,8 @@ type FighterGround struct {
 // and saved stride; draw/HUD/start events are semantic renderer operations.
 // Physical sprite caches, VDP commands and F518 DMA cursors are not rules.
 type ChuWorldEvent struct {
-	YomiDraw       uint16 `json:"-"`
+	YomiDraw       uint16   `json:"-"`
+	YomiCast       YomiCast `json:"-"`
 	Kind           string
 	ObjectID       uint16
 	Header         MatchObjectHeader
@@ -173,6 +174,12 @@ func StepChuWorldObjectsWithHooks(state ChuWorldState, view ChuWorldView, librar
 				more[i].Draw = &request
 				if state.Yomi.Slots != 0 {
 					more[i].YomiDraw = state.yomiDraw(more[i].ObjectID)
+					if more[i].YomiDraw&0x1000 != 0 {
+						cast := state.Yomi.Casts[(id-0x8400)/0x400]
+						cast.X -= state.Camera.X
+						cast.Y += int16(state.Clock.ScreenShake) - state.Camera.Y - 104
+						more[i].YomiCast = cast
+					}
 				}
 			}
 		}
@@ -239,7 +246,7 @@ func stepChuWorldObjectWithSound(state *ChuWorldState, object WorldObject, view 
 	case 0x13fc8:
 		return stepFighter4WorldBoost(state, object, library.Animations, soundPort)
 	case 0x1414e, 0x143e4, 0x146ba:
-		return stepFighter5WorldProjectile(state, state.guideYomiShot(object), library.Animations, soundPort)
+		return stepFighter5WorldProjectile(state, object, library.Animations, soundPort)
 	case 0x136e6:
 		return stepFighter7WorldFirstChild(state, object, library.Animations, soundPort)
 	case 0x1391e:
@@ -386,8 +393,9 @@ func stepChuWorldCollision(state *ChuWorldState, soundPort *worldSoundPort) erro
 		if actor.Absorbed {
 			state.Yomi.Charged |= yomiBit(id)
 		}
-		if actor.DemonShot {
-			actor.AttackValue = o.AttackValue
+		if actor.Countered && actor.ActionKind == YomiListen {
+			cast := &state.Yomi.Casts[(id-0x8400)/0x400]
+			cast.Tick, cast.Countered = 12, true
 		}
 		state.Objects[id] = o.MergeCollisionActor(actor)
 	}
@@ -579,18 +587,21 @@ func stepChuWorldFighter(state *ChuWorldState, object WorldObject, view ChuWorld
 		}
 	}
 	if state.Yomi.Slots&yomiBit(object.ObjectID) != 0 {
-		v.Parameters.Yomi = true
-		v.Parameters.YomiFacing = object.Body.Facing
-		if target, ok := state.yomiTarget(object); ok && target.Body.X != object.Body.X {
-			v.Parameters.YomiFacing = 0
-			if target.Body.X < object.Body.X {
-				v.Parameters.YomiFacing = 1
-			}
-		}
+		v.Parameters.yomi = state.yomiContext(object)
 	}
 	next, out, err := stepFighterActorWithSound(ChuActorState{Fighter: fighter, World: w}, object.Tag, v, library.Commands, library.Animations, soundPort)
 	if err != nil {
 		return nil, err
+	}
+	if ctx := v.Parameters.yomi; ctx != nil {
+		bit := yomiBit(object.ObjectID)
+		if !ctx.charged {
+			state.Yomi.Charged &^= bit
+		}
+		if !IsYomiTechnique(next.Fighter.Body.ActionKind) {
+			ctx.cast = YomiCast{}
+		}
+		state.Yomi.Casts[(object.ObjectID-0x8400)/0x400] = ctx.cast
 	}
 	state.Objects, err = MergeWorldChuActor(state.Objects, next.Fighter)
 	if err != nil {

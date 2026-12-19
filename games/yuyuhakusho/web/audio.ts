@@ -1,6 +1,7 @@
 import type { GameAudioPort } from "../../../web/src/game-api/module";
 import playback from "../assets/audio-playback.json";
 import audioRelease from "../assets/audio-release.json";
+import { yomiClip } from "./yomi-audio";
 import { localAudioFixture } from "./release-assets";
 import { assetURL } from "./assets";
 import { FPS, MAX_PREDICTION, frameNumber, type NetworkView } from "./types";
@@ -134,10 +135,12 @@ export class MatchAudio {
         }
         return;
       }
+      const custom = yomiClip(code);
       const clip = effects[code];
-      if (!clip) return;
+      if (!clip && !custom) return;
+      const sources = custom ? [assetURL(this.base, custom)] : this.sources(clip);
       const lane = "yuyu-" + this.lane++ % 8;
-      void Promise.resolve(this.port.transient(lane, this.sources(clip), {
+      void Promise.resolve(this.port.transient(lane, sources, {
         playbackID: `${this.epoch}:${view.frame}:${index}:${code}`,
       })).catch(() => {});
     });

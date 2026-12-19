@@ -6,28 +6,28 @@ import "errors"
 // resolution. Auxiliary names retain their offsets until wider behavior is
 // established. CharacterID is the source character, independent of a seat.
 type AttackContactActor struct {
-	Yomi, DemonShot, Absorbed        bool
-	X, Y, Ground                     int32
-	VelocityX, VelocityY, Gravity    int32
-	Attributes, Depth                uint16
-	Layer, CharacterID               uint8
-	FrameIndex, FrameDuration        uint8
-	FrameTicks, FrameFlags           uint8
-	ActionKind, Pose, Completed      uint8
-	Facing, GuardMask                uint8
-	AttackFlags, AttackValue         uint8
-	StunDamage, EffectKind, Reaction uint8
-	HitStopTicks, Shake              uint8
-	ActionFlags, CancelTicks, Team   uint8
-	TargetBit, RetainedHeld          uint8
-	InputRetention, Auxiliary77      uint8
-	Health, StunValue                int16
-	StunTicks                        uint16
-	StatusDelay, AttackDelay         uint8
-	ContactFlags                     uint8
-	TargetMask                       uint32
-	Residual, AuxiliaryB8            int32
-	ComboCount                       uint8
+	Yomi, DemonShot, Absorbed, Listening, Countered bool
+	X, Y, Ground                                    int32
+	VelocityX, VelocityY, Gravity                   int32
+	Attributes, Depth                               uint16
+	Layer, CharacterID                              uint8
+	FrameIndex, FrameDuration                       uint8
+	FrameTicks, FrameFlags                          uint8
+	ActionKind, Pose, Completed                     uint8
+	Facing, GuardMask                               uint8
+	AttackFlags, AttackValue                        uint8
+	StunDamage, EffectKind, Reaction                uint8
+	HitStopTicks, Shake                             uint8
+	ActionFlags, CancelTicks, Team                  uint8
+	TargetBit, RetainedHeld                         uint8
+	InputRetention, Auxiliary77                     uint8
+	Health, StunValue                               int16
+	StunTicks                                       uint16
+	StatusDelay, AttackDelay                        uint8
+	ContactFlags                                    uint8
+	TargetMask                                      uint32
+	Residual, AuxiliaryB8                           int32
+	ComboCount                                      uint8
 }
 
 type AttackContactState struct {
@@ -99,7 +99,22 @@ func ResolveAttackContacts(state AttackContactState) (AttackContactState, error)
 			}
 			b.ActionFlags = 0
 			b.Facing = a.Facing ^ 1
-			if absorbYomiShot(&a, &b) {
+			if a.Yomi && IsYomiTechnique(a.ActionKind) && b.X != a.X {
+				b.Facing = 0
+				if b.X > a.X {
+					b.Facing = 1
+				}
+			}
+			if b.Yomi && b.Listening && !a.DemonShot && attack.Owner&0x3ff == 0 && b.Health >= 0 {
+				b.Countered, b.Listening = true, false
+				b.HitStopTicks, b.Shake = 0, 0
+				if a.X < b.X {
+					b.Facing = 1
+				} else {
+					b.Facing = 0
+				}
+				a.HitStopTicks = 16
+			} else if absorbYomiShot(&a, &b) {
 				state.PendingSound = 0x77
 			} else if a.AttackFlags&0x0c&b.GuardMask != 0 {
 				if err := resolveGuardContact(&state, &a, &b, attack, hurt); err != nil {

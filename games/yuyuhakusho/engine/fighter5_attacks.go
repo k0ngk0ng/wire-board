@@ -15,19 +15,8 @@ func SelectFighter5Attack(state Fighter5AttackState, mode ChuAttackMode) (Fighte
 	original := state
 	var err error
 	switch mode {
-	case ChuGroundAttack:
-		state, err = selectFighter5Ground(state)
-	case ChuAirAttack:
-		if state.Controls.Pressed&ButtonB != 0 {
-			enterChuAttack(&state.ChuAttackState, 2, 0x90, 0x10, false)
-		} else if state.Controls.Pressed&ButtonA != 0 {
-			pose := uint8(0x94)
-			switch state.Controls.Held & 15 {
-			case 0, 2, 4, 6, 8, 10:
-				pose = 0x95
-			}
-			enterChuAttack(&state.ChuAttackState, 2, pose, 0x10, false)
-		}
+	case ChuGroundAttack, ChuAirAttack:
+		state.ChuAttackState, err = selectMartialStrike(state.ChuAttackState, mode)
 	case ChuGroundSpecial:
 		selectFighter5GroundSpecial(&state)
 	case ChuAirSpecial:
@@ -41,7 +30,27 @@ func SelectFighter5Attack(state Fighter5AttackState, mode ChuAttackMode) (Fighte
 	return state, nil
 }
 
-func selectFighter5Ground(state Fighter5AttackState) (Fighter5AttackState, error) {
+func selectMartialStrike(state ChuAttackState, mode ChuAttackMode) (ChuAttackState, error) {
+	var err error
+	switch mode {
+	case ChuGroundAttack:
+		state, err = selectMartialGround(state)
+	case ChuAirAttack:
+		if state.Controls.Pressed&ButtonB != 0 {
+			enterChuAttack(&state, 2, 0x90, 0x10, false)
+		} else if state.Controls.Pressed&ButtonA != 0 {
+			pose := uint8(0x94)
+			switch state.Controls.Held & 15 {
+			case 0, 2, 4, 6, 8, 10:
+				pose = 0x95
+			}
+			enterChuAttack(&state, 2, pose, 0x10, false)
+		}
+	}
+	return state, err
+}
+
+func selectMartialGround(state ChuAttackState) (ChuAttackState, error) {
 	if state.Body.Request == 8 || state.Body.Request == 7 && state.Body.Pose != 11 {
 		back := state.Body.Request == 8
 		state.Body.ActionKind, state.Body.Pose, state.Body.VelocityX = 0x0f, 11, 0x40000
@@ -82,10 +91,10 @@ func selectFighter5Ground(state Fighter5AttackState) (Fighter5AttackState, error
 		}
 	case 4, 5, 8, 9:
 		if pressed&ButtonB == 0 {
-			if err := submitFighter5Throw(&state.ChuAttackState); err != nil {
+			if err := submitMartialThrow(&state); err != nil {
 				return state, err
 			}
-			enterChuAttack(&state.ChuAttackState, 3, 0x83, 0, true)
+			enterChuAttack(&state, 3, 0x83, 0, true)
 			return state, nil
 		}
 		pose = 0x81
@@ -94,14 +103,14 @@ func selectFighter5Ground(state Fighter5AttackState) (Fighter5AttackState, error
 			pose = 0x82
 		}
 	}
-	enterChuAttack(&state.ChuAttackState, 3, pose, 0, true)
+	enterChuAttack(&state, 3, pose, 0, true)
 	return state, nil
 }
 
-func submitFighter5Throw(state *ChuAttackState) error {
+func submitMartialThrow(state *ChuAttackState) error {
 	index := int(state.Throws.Offset / 32)
 	if state.Throws.Offset&31 != 0 || index >= len(state.Throws.Records) {
-		return errors.New("source5 throw submission storage is unavailable")
+		return errors.New("martial throw submission storage is unavailable")
 	}
 	state.Throws.Records = append([]ThrowContactRecord(nil), state.Throws.Records...)
 	state.Throws.Records[index] = ThrowContactRecord{

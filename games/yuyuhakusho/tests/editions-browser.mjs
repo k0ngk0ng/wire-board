@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const out = path.join(root, ".local/yuyuhakusho/editions");
+const out = path.join(root, ".local/yuyuhakusho/identity/browser");
 const temporary = path.join(out, "headless-" + process.pid);
 await mkdir(temporary, { recursive: true });
 const require = createRequire(
@@ -56,16 +56,57 @@ const bundle = await build({
     },
   ],
 });
+const worker = await build({
+  entryPoints: [path.join(root, "web/src/game-api/resident-worker.ts")],
+  write: false,
+  bundle: true,
+  format: "iife",
+});
+const retained = [];
+const media = Object.fromEntries(
+  Object.entries(
+    JSON.parse(await readFile(path.join(root, "assets/resources.json"), "utf8"))
+      .files,
+  )
+    .filter(([name]) => name.startsWith("games/yuyuhakusho/assets/public/"))
+    .map(([name, file]) => [
+      name.slice("games/yuyuhakusho/assets/public".length),
+      file.bytes,
+    ]),
+);
 const requests = [];
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost").pathname;
+    if (url === "/resident-worker.js") {
+      res.setHeader("Content-Type", "text/javascript");
+      return res.end(worker.outputFiles[0].contents);
+    }
+    if (url === "/api/test-media") return res.end(JSON.stringify(media));
+    if (
+      /^\/return\/yuyuhakusho\/(?:remaster|yomi)\/[a-z-]+\.(webp|flac)$/.test(
+        url,
+      )
+    ) {
+      retained.push(url);
+      res.setHeader(
+        "Content-Type",
+        url.endsWith("webp") ? "image/webp" : "audio/flac",
+      );
+      return res.end(
+        await readFile(path.join(base, "assets/public", url.slice(7))),
+      );
+    }
     if (url === "/")
       return res.end(
         '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/EditionsFixture.css"><div id="root"></div><script type="module" src="/EditionsFixture.js"></script>',
       );
     if (/^\/(?:arena-\d+|classic|yomi|team|duel)\.json$/.test(url))
-      return res.end(await readFile(path.join(out, "probes", url)));
+      return res.end(
+        await readFile(
+          path.join(root, ".local/yuyuhakusho/editions/probes", url),
+        ),
+      );
     if (/^\/yuyuhakusho\/remaster\/[a-z0-9-]+\.(bin|webp)$/.test(url)) {
       requests.push(url);
       res.setHeader(
@@ -235,6 +276,31 @@ try {
   await call("Page.enable");
   await call("Page.navigate", { url });
   await wait("!!window.probe");
+  const verifyReturn = async () => {
+    const returned = [];
+    for (const [width, height] of [
+      [1100, 740],
+      [320, 640],
+      [768, 1024],
+    ]) {
+      await changeSize(width, height, width < 1000);
+      const lease = "duel-" + width;
+      const paths = await run("probe.residentRound('" + lease + "')");
+      const count = retained.length;
+      const result = await run("probe.backToRoom('" + lease + "')");
+      assert.equal(result.initial.length, 3);
+      assert.equal(result.roster.length, 15);
+      assert.ok(result.roster.every((w) => w > 0));
+      assert.equal(retained.length, count);
+      assert.equal(paths.filter((p) => p.endsWith(".flac")).length, 16);
+      await screenshot("returned-" + width);
+      returned.push({ width, ...result, downloads: retained.length - count });
+      await run("probe.clear()");
+    }
+    assert.equal(retained.length, 19);
+
+    return returned;
+  };
   const sizes = [];
   for (const [width, height, touch] of [
     [1050, 720, false],
@@ -634,9 +700,27 @@ try {
     requests.filter((name) => name.endsWith("fighter-11.bin")).length,
     1,
   );
-  const shot = await run("probe.technique()");
-  assert.deepEqual(shot.ids, [11, 11]);
-  await screenshot("yomi-barrier");
+  const skills = [];
+  for (const [move, action, code] of [
+    ["listen", 80, 261],
+    ["ring", 81, 263],
+    ["quick", 81, 271],
+    ["seal", 82, 264],
+    ["eclipse", 83, 266],
+    ["fall", 84, 267],
+    ["sweep", 85, 270],
+    ["winner", null, 256],
+  ]) {
+    const skill = await run("probe.technique('" + move + "')");
+    assert.deepEqual(skill.ids, [11, 11]);
+    if (action !== null) assert.equal(skill.action, action, move);
+    assert.ok(skill.cues.includes(code), move + JSON.stringify(skill));
+    assert.ok(!skill.cues.includes(0x71));
+    await screenshot("yomi-" + move);
+    skills.push(skill);
+  }
+  await run("document.querySelector('[data-probe-screen]').remove()");
+  const returned = await verifyReturn();
   const state = await run("probe.state");
   assert.deepEqual(await run("probe.state.errors"), []);
   assert.deepEqual(errors, []);
@@ -644,7 +728,8 @@ try {
     remastered,
     matchSounds,
     fighterColors,
-    shot,
+    skills,
+    returned,
     screens: sizes,
     masks,
     windows: count,

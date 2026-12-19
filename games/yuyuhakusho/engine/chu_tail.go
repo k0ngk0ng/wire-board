@@ -10,8 +10,7 @@ const (
 )
 
 type ChuTailParameters struct {
-	Yomi       bool  `json:",omitempty"`
-	YomiFacing uint8 `json:",omitempty"`
+	yomi *yomiContext
 	JumpParameters
 	BurstSpeed  int32 `json:"burst_speed"`
 	EnergyDrain int16 `json:"energy_drain"`
@@ -126,12 +125,8 @@ func stepFighterActionTail(state ChuTailState, characterID uint8, aux48 int32, p
 				selection, aux48 = selected.ChuAttackState, selected.AlternateVelocity
 			} else if characterID == 4 {
 				selection, err = SelectFighter4Attack(selection, stage.mode)
-			} else if parameters.Yomi {
-				selected, selectError := selectYomiAttack(Fighter5AttackState{ChuAttackState: selection, AlternateVelocity: aux48}, stage.mode)
-				if stage.mode == ChuGroundSpecial && selected.Energy < selection.Energy && (selection.Body.Request == 1 || selection.Body.Request == 3) {
-					selected.Body.Facing = parameters.YomiFacing
-				}
-				selection, aux48, err = selected.ChuAttackState, selected.AlternateVelocity, selectError
+			} else if parameters.yomi != nil {
+				selection, err = selectYomiAttack(selection, stage.mode, parameters.yomi)
 			} else if characterID == 5 {
 				var selected Fighter5AttackState
 				selected, err = SelectFighter5Attack(Fighter5AttackState{ChuAttackState: selection, AlternateVelocity: aux48}, stage.mode)
@@ -190,6 +185,9 @@ func stepFighterActionTail(state ChuTailState, characterID uint8, aux48 int32, p
 	state.Buffers, state.PendingSound, state.SoundQueue = animation.Buffers, animation.PendingSound, worldSoundQueueView(animation.SoundQueue, soundPort)
 	randomized := RandomizeAttackValue(AttackValueState{Seed: state.RandomSeed, Scale: state.AttackScale, Value: state.AttackValue})
 	state.RandomSeed, state.AttackValue = randomized.Seed, randomized.Value
+	if parameters.yomi != nil && IsYomiTechnique(state.Body.ActionKind) {
+		submitYomiAttack(&state, parameters.yomi.cast)
+	}
 	return state, aux48, power, nil
 }
 

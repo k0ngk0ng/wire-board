@@ -33,13 +33,13 @@
 out="$PWD/.local/yuyuhakusho/editions"
 mkdir -p "$out"/{tmp,cache,telemetry,checks}
 export TMPDIR="$out/tmp" GOTMPDIR="$out/tmp" GOCACHE="$out/cache" TEST_TELEMETRY_DIR="$out/telemetry"
-YUYU_REMASTER_TRACE=1 go test -count=1 -run 'Test(Remaster|RoomEditions|OneVsThreeRealCheckpointClientReplay)' ./games/yuyuhakusho/server ./games/yuyuhakusho/runtimebridge ./games/yuyuhakusho/platformtest
+YUYU_REMASTER_TRACE=1 go test -count=1 -run 'Test(Remaster|Yomi|RoomEditions|OneVsThreeRealCheckpointClientReplay)' ./games/yuyuhakusho/engine ./games/yuyuhakusho/server ./games/yuyuhakusho/runtimebridge ./games/yuyuhakusho/platformtest
 node --test games/yuyuhakusho/build/runtime-delivery.test.mjs
 node --experimental-strip-types --test games/yuyuhakusho/tests/*.test.mjs
 node games/yuyuhakusho/tests/editions-browser.mjs
 ```
 
-服务端为八个场地、经典版和重制版终局写出实际对战窗口。浏览器验证版本选择、分包、键盘、多点触控及两版对战。截图和结果保存在 `.local/yuyuhakusho/editions/`。重制版由已确认的角色与场地确定图集，实测只统计就绪后的额外请求。
+服务端为八个场地、经典版和重制版终局写出实际对战窗口。浏览器验证版本选择、分包、键盘、多点触控及两版对战。截图和结果保存在 `.local/yuyuhakusho/identity/browser/`。重制版由已确认的角色与场地确定图集，实测只统计就绪后的额外请求。
 
 `browser.json` 中的 `matchSounds` 对比同一份真实对战在每帧渲染和仅接收连续输入窗口时触发的短音效。每个输入窗口重复提交一次，再提交摘要错误的窗口。核对音效数量、所属帧、同帧顺序和拒绝结果。
 
@@ -48,5 +48,12 @@ node games/yuyuhakusho/tests/editions-browser.mjs
 - 重制版选人、电脑选人和随机抽取应包含 11 号黄泉。经典版不能选到，切回经典版只把黄泉改为随机。检查越界 12、重复选择、来宾改他人角色、旁观者、空位、人数切换和三种队伍分组。
 - 检查黄泉与共用基础动作的仙水同场、黄泉镜像局、两人非连续槽位、四人组队与一对三。选人、战斗、头像、终局、真人接管和恢复不能串人。错误的角色标识、队伍和检查点必须被拒绝。旧角色和经典版的摘要保持不变。
 - 防御时只吸收敌方同战线实际命中的妖气弹，不能吸收灵丸、拳脚、投技、友方攻击、异线或擦身未命中的弹。核对能量封顶、反击消耗、重复命中、重叠碰撞、静止和暂停。听声索敌排除同队、异线、离场和倒地出局者，等距时顺序固定。
-- 检查普通、下段、空中、方向相反、轻重攻击、指令消费、追踪弹、同时有弹、屏障蓄能和超必杀。体力 110／111／112，能量 199／200／201，以及普通招式消耗的相邻整数均需覆盖。相同输入在逐帧、批量、恢复和电脑整局中结果一致。
-- 图集及头像均由指定模型生成。检查每一格的透明、锚点、镜像、裁剪、变化、命名、尺寸、清单与摘要。未选黄泉不加载战斗图集，同角只取一次。检查两人至四人场景下的受击、跳跃、投技、听风、屏障和发射物，无其他角色或旧滤镜残影。
+- 检查普通、下段、空中、方向相反、轻重攻击、指令消费、锁定位置、延迟合围、屏障蓄能和超必杀。体力 110／111／112，能量 199／200／201，以及普通招式消耗的相邻整数均需覆盖。相同输入在逐帧、批量、恢复和电脑整局中结果一致。
+- 图集及头像均由指定模型生成。检查每一格的透明、锚点、镜像、裁剪、变化、命名、尺寸、清单与摘要。未选黄泉不加载战斗图集，同角只取一次。检查两人至四人场景下的受击、跳跃、投技、听风、屏障和震环、封阵和引爆，无其他角色或旧滤镜残影。
+
+## 黄泉独立技能、结算和回房
+
+- 黄泉与仙水同场时，必须按实际槽位区分人物和结果。检查 0、3 槽分别获胜、同角镜像、四人混战、队名、和局、结算中途恢复、胜利字图放大和最终清场。不能只看终局黑屏或玩家栏。黄泉获胜不能出现仙水字图、报幕或台词，仙水获胜时仍须保留原字图和声音。
+- 看守角色与独立出招者的发声，包括近身、出招、受伤、倒地、胜利、报幕、反击、格挡和吸收。两人同帧且同一基础动作时不得串音，连续预测、批量追帧、重连、静音恢复不能漏播或重复。新增声音随角色预载，空选、经典版不预载。检查文件非空、互异、FLAC 无损解码和时长。
+- 分别检验听声反击的敌方接触与落空、低扫、轻重震环双向命中、同队和异线、空中落击、印记锁定位置后能闪避、超必杀多段命中和打断。确认双下没有仙水的气硬枪或其连打动作，其他招式不创建仙水子弹。检查按住、连按、反向、技能资源门槛、蓄能消耗、连续命中、暂停、慢动作、受击打断和同一操作在恢复前后结果一致。
+- 房间初次打开、选人、开局、结算、离开战场后立即重挂准备区、重开和切版本都须有完整可解码的头像及场地。普通、随机、黄泉、同角、电脑和多端均检查，包含开局时未打开选人面板、对局后网络禁用、驻留缓存封存、释放和复用。未预载资源与错误摘要不能绕过就绪门槛。

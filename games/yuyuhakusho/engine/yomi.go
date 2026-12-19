@@ -3,10 +3,39 @@ package engine
 const YomiID = 11
 const yomiStance = 5
 
+const (
+	YomiListen uint8 = 0x50 + iota
+	YomiRing
+	YomiSeal
+	YomiEclipse
+	YomiFall
+	YomiSweep
+)
+
 type YomiState struct {
-	Slots     uint8
-	Charged   uint8
-	Empowered uint8
+	Slots   uint8
+	Charged uint8
+	Casts   [4]YomiCast `json:",omitzero"`
+}
+
+type YomiCast struct {
+	Tick, Variant    uint8
+	X, Y             int16
+	Boost, Countered bool
+}
+
+type yomiContext struct {
+	cast             YomiCast
+	facing           uint8
+	targetX, targetY int16
+	charged          bool
+}
+
+func IsYomiTechnique(action uint8) bool { return action >= YomiListen && action <= YomiSweep }
+
+func (w *ChuWorldState) YomiWon() bool {
+	winner := w.Match.WinnerCode
+	return w.Match.TeamResult == 0 && winner >= 1 && winner <= 4 && w.Yomi.Slots&(1<<(winner-1)) != 0
 }
 
 func (w *ChuWorldState) MatchesFighter(slot, id uint8) bool {
@@ -20,7 +49,15 @@ func (w *ChuWorldState) MatchesFighter(slot, id uint8) bool {
 }
 
 func (y YomiState) Valid(slots uint8) bool {
-	return y.Slots == slots && (y.Charged|y.Empowered)&^slots == 0
+	if y.Slots != slots || y.Charged&^slots != 0 {
+		return false
+	}
+	for i, cast := range y.Casts {
+		if cast.Tick > 72 || cast.Variant > 2 || slots&(1<<i) == 0 && cast != (YomiCast{}) {
+			return false
+		}
+	}
+	return true
 }
 
 func yomiBit(id uint16) uint8 {
@@ -28,48 +65,6 @@ func yomiBit(id uint16) uint8 {
 		return 0
 	}
 	return 1 << ((id - 0x8400) / 0x400)
-}
-
-func selectYomiAttack(state Fighter5AttackState, mode ChuAttackMode) (Fighter5AttackState, error) {
-	if mode != ChuGroundSpecial && mode != ChuAirSpecial {
-		return SelectFighter5Attack(state, mode)
-	}
-	body := &state.Body
-	request := body.Request
-	if mode == ChuGroundSpecial {
-		switch request {
-		case 1, 3:
-			return SelectFighter5Attack(state, mode)
-		case 6:
-			if body.Health > 111 || state.ChildSize != 0 {
-				return state, nil
-			}
-			variant, ok := fighter5ProjectileVariant(state.Controls.Changed)
-			if !ok || !spendChuEnergy(&state.ChuAttackState, 200) {
-				return state, nil
-			}
-			body.Gravity = int32(uint32(variant) << 24)
-			state.AlternateVelocity &= 0xffff
-			body.Request = 0
-			enterChuAttack(&state.ChuAttackState, 0x31, 0xa3, 0, false)
-			return state, nil
-		}
-	}
-	if request != 4 || state.ChildSize != 0 || mode == ChuAirSpecial && (body.Ground>>16)-(body.Y>>16) > 128 {
-		return state, nil
-	}
-	variant, ok := fighter5ProjectileVariant(state.Controls.Changed)
-	if !ok || !spendChuEnergy(&state.ChuAttackState, 12) {
-		return state, nil
-	}
-	if mode == ChuAirSpecial {
-		body.Request = 0
-		body.Gravity = 3 << 24
-		enterChuAttack(&state.ChuAttackState, 0x30, 0xac, 0, false)
-	} else {
-		setFighter5Projectile(&state, variant, 0x2f)
-	}
-	return state, nil
 }
 
 func (w *ChuWorldState) yomiTarget(source WorldObject) (WorldObject, bool) {
@@ -91,62 +86,39 @@ func (w *ChuWorldState) yomiTarget(source WorldObject) (WorldObject, bool) {
 	return nearest, nearest.ObjectID != 0
 }
 
-func (w *ChuWorldState) guideYomiShot(shot WorldObject) WorldObject {
-	bit := yomiBit(shot.ObjectID)
-	if w.Yomi.Slots&bit == 0 || shot.Header.Behavior == 0x146ba || w.Clock.PauseFlags&128 != 0 || w.Clock.SlowFlag != 0 {
-		return shot
+func (w *ChuWorldState) yomiContext(o WorldObject) *yomiContext {
+	index := (o.ObjectID - 0x8400) / 0x400
+	ctx := &yomiContext{cast: w.Yomi.Casts[index], facing: o.Body.Facing, charged: w.Yomi.Charged&(1<<index) != 0}
+	x := int16(o.Body.X >> 16)
+	offset := int16(86)
+	if o.Body.Facing != 0 {
+		offset = -offset
 	}
-	body := &shot.Body
-	variant := uint8(uint32(body.Gravity) >> 24)
-	ultimate := shot.Header.Behavior == 0x143e4
-	if shot.Header.Stage == 0 {
-		w.Yomi.Empowered = w.Yomi.Empowered&^bit | w.Yomi.Charged&bit
-		w.Yomi.Charged &^= bit
-		body.Team -= 16
-		body.ActionKind, body.Pose = 1, 0x14
-		body.VelocityX, body.VerticalVelocity = 7<<16, 0
-		body.Y += 18 << 16
-		switch {
-		case ultimate:
-			body.Pose, body.VelocityX = 0x19, 5<<16
-		case variant == 1:
-			body.Pose, body.VelocityX = 0x15, 5<<16
-		case variant == 2:
-			body.Pose, body.VerticalVelocity = 0x15, -4<<16
-		case variant == 3:
-			body.Pose, body.VerticalVelocity = 0x16, 4<<16
-		}
-		if body.Facing&1 != 0 {
-			body.VelocityX = -body.VelocityX
+	ctx.targetX = min(w.Camera.Right-8, max(w.Camera.Left+8, x+offset))
+	ctx.targetY = int16(o.Body.Ground>>16) - 40
+	if target, ok := w.yomiTarget(o); ok {
+		ctx.targetX, ctx.targetY = int16(target.Body.X>>16), int16(target.Body.Y>>16)-40
+		if ctx.targetX < x {
+			ctx.facing = 1
+		} else if ctx.targetX > x {
+			ctx.facing = 0
 		}
 	}
-	if variant == 1 || ultimate {
-		if target, ok := w.yomiTarget(shot); ok {
-			dy := (target.Body.Y >> 16) - 40 - (body.Y >> 16)
-			body.VerticalVelocity = clampYomiVelocity(body.VerticalVelocity+min(1, max(-1, dy))*0x4000, dy)
-		}
-	}
-	return shot
-}
-
-func clampYomiVelocity(speed, dy int32) int32 {
-	if dy >= -2 && dy <= 2 {
-		return 0
-	}
-	return min(2<<16, max(-2<<16, speed))
+	return ctx
 }
 
 func (w *ChuWorldState) yomiContact(o WorldObject, c *CollisionActor) {
 	bit := yomiBit(o.ObjectID)
 	c.Yomi = o.Header.Behavior == 0x12668 && w.Yomi.Slots&bit != 0
+	if c.Yomi {
+		cast := w.Yomi.Casts[(o.ObjectID-0x8400)/0x400]
+		c.Listening = c.ActionKind == YomiListen && cast.Tick < 13 && !cast.Countered
+		c.DemonShot = c.ActionKind == YomiSeal || c.ActionKind == YomiEclipse
+		return
+	}
 	switch o.Header.Behavior {
 	case 0x1313e, 0x12ee8, 0x1300c, 0x147ae:
 		c.DemonShot = true
-	case 0x1414e, 0x143e4:
-		c.DemonShot = w.Yomi.Slots&bit != 0
-		if c.DemonShot && w.Yomi.Empowered&bit != 0 {
-			c.AttackValue = uint8(min(255, int(c.AttackValue)+12))
-		}
 	}
 }
 
@@ -161,27 +133,27 @@ func absorbYomiShot(a, b *AttackContactActor) bool {
 }
 
 func (w *ChuWorldState) yomiDraw(id uint16) uint16 {
+	o := w.Objects[id]
+	if o.Header.Behavior == 0x10522 && w.YomiWon() {
+		return 1
+	}
 	bit := yomiBit(id)
-	if w.Yomi.Slots&bit == 0 {
+	if w.Yomi.Slots&bit == 0 || o.Header.Behavior != 0x12668 {
 		return 0
 	}
-	o := w.Objects[id]
-	var code uint16
-	switch o.Header.Behavior {
-	case 0x12668:
-		code = 0x8000 | uint16(o.Body.Pose)
-		if w.Yomi.Charged&bit != 0 {
-			code |= 0x4000
-		}
-	case 0x1414e:
-		code = 0x1000
-		if w.Yomi.Empowered&bit != 0 {
-			code = 0x2000
-		}
-	case 0x143e4:
-		code = 0x2000
-	case 0x146ba:
-		code = 0x3000
+	code := uint16(0x8000)
+	if w.Yomi.Charged&bit != 0 {
+		code |= 0x4000
 	}
-	return code
+	if !IsYomiTechnique(o.Body.ActionKind) {
+		return code | uint16(o.Body.Pose)
+	}
+	cast := w.Yomi.Casts[(id-0x8400)/0x400]
+	if cast.Boost {
+		code |= 0x4000
+	}
+	if cast.Countered {
+		code |= 0x2000
+	}
+	return code | 0x1000 | uint16(cast.Variant)<<8 | uint16(o.Body.ActionKind)
 }

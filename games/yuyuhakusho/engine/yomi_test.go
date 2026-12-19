@@ -7,23 +7,23 @@ func TestYomiTechniqueBoundaries(t *testing.T) {
 		request, action uint8
 		cost            int16
 	}{
-		{1, 0x2e, 16}, {3, 0x2d, 8}, {4, 0x2f, 12}, {6, 0x31, 200},
+		{1, 0x50, 16}, {3, 0x51, 14}, {4, 0x52, 12}, {6, 0x53, 200},
 	} {
 		for _, health := range []int16{110, 111, 112} {
 			for _, energy := range []int16{move.cost - 1, move.cost, move.cost + 1} {
-				start := Fighter5AttackState{}
+				start := ChuAttackState{}
 				start.Body.Request = move.request
 				start.Body.Health = health
 				start.Energy = energy
-				start.Controls.Changed = ButtonA
-				next, err := selectYomiAttack(start, ChuGroundSpecial)
+				start.Controls.Changed, start.Controls.Pressed = ButtonA, ButtonA
+				next, err := selectYomiAttack(start, ChuGroundSpecial, &yomiContext{})
 				ok := energy >= move.cost && (move.request != 6 || health <= 111)
 				if err != nil || ok && (next.Energy != energy-move.cost || next.Body.ActionKind != move.action || next.Body.Request != 0) || !ok && (next.Body.ActionKind != 0 || next.Energy != energy) {
 					t.Fatal(move, health, energy, next.Energy, next.Body.ActionKind, err)
 				}
 				if move.request == 4 || move.request == 6 {
 					start.ChildSize = 256
-					if next, err := selectYomiAttack(start, ChuGroundSpecial); err != nil || next.Body.ActionKind != 0 || next.Energy != energy {
+					if next, err := selectYomiAttack(start, ChuGroundSpecial, &yomiContext{}); err != nil || next.Body.ActionKind != 0 || next.Energy != energy {
 						t.Fatal("stacked projectiles", move, err)
 					}
 				}
@@ -69,5 +69,60 @@ func TestYomiBarrierContacts(t *testing.T) {
 				t.Fatal(got, err)
 			}
 		})
+	}
+}
+
+func TestYomiTechniqueTiming(t *testing.T) {
+	for _, sample := range []struct {
+		kind, variant uint8
+		active        []uint8
+		damage        int
+	}{{0x50, 0, nil, 0}, {0x51, 0, []uint8{15, 16, 17}, 22}, {0x51, 1, []uint8{8, 9, 10}, 14}, {0x52, 0, []uint8{28}, 24}, {0x52, 1, []uint8{18}, 15}, {0x52, 2, []uint8{20}, 19}, {0x53, 0, []uint8{16, 27, 38, 51}, 66}, {0x55, 0, []uint8{9}, 17}} {
+		n, total := 0, 0
+		for tick := uint8(0); tick < 70; tick++ {
+			cast := YomiCast{Tick: tick, Variant: sample.variant, X: 180, Y: 270}
+			state := ChuTailState{ObjectID: 0x8400}
+			state.Body.ActionKind = sample.kind
+			state.Body.X, state.Body.Y = 120<<16, 320<<16
+			submitYomiAttack(&state, cast)
+			if state.Buffers[0].Offset == 0 {
+				continue
+			}
+			if n >= len(sample.active) || sample.active[n] != tick || state.Buffers[0].Offset != 16 {
+				t.Fatalf("move %x unexpected active frame %d", sample.kind, tick)
+			}
+			n++
+			if sample.kind != 0x51 || n == 1 {
+				total += int(state.AttackValue)
+			}
+			if sample.kind == 0x52 && state.Buffers[0].Records[0].X != 180 {
+				t.Fatal("trap followed a moving target")
+			}
+		}
+		if n != len(sample.active) || total != sample.damage {
+			t.Fatal(sample.kind, n, total)
+		}
+	}
+}
+
+func TestYomiReversalRequiresContact(t *testing.T) {
+	for _, distance := range []int16{19, 20, 21} {
+		for _, melee := range []bool{true, false} {
+			start := AttackContactState{Actors: map[uint16]AttackContactActor{}, ArenaRight: 320}
+			id := uint16(0x8400)
+			if !melee {
+				id += 0x100
+			}
+			start.Actors[id] = AttackContactActor{AttackFlags: 0x14, AttackValue: 20, Team: 1, TargetMask: 255}
+			start.Actors[0x9000] = AttackContactActor{Health: 120, Team: 2, Yomi: true, Listening: true, StunValue: 100}
+			start.Attack.Offset, start.Hurt.Offset = 16, 16
+			start.Attack.Records[0] = AnimationShapeRecord{Owner: id, Width: 10, X: distance}
+			start.Hurt.Records[0] = AnimationShapeRecord{Owner: 0x9000, Width: 10}
+			end, err := ResolveAttackContacts(start)
+			b := end.Actors[0x9000]
+			if err != nil || b.Countered != (distance <= 20 && melee) || b.Health != 120 && melee || !melee && distance <= 20 && b.Health != 100 {
+				t.Fatal(distance, melee, b, err)
+			}
+		}
 	}
 }

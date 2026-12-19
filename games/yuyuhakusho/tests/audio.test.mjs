@@ -82,3 +82,15 @@ test("live confirmation delivers missing cries once and keeps simultaneous hits"
   assert.equal(calls.length, 5);
   assert.equal(calls.at(-1).options.playbackID, "epoch:20:0:55");
 });
+
+test("Yomi calls and effects keep their own resident clips even next to Sensui", t => {
+  const {audio,calls}=setup(t);
+  const skills=["name","victory","strike","hurt","defeat","listen","counter","ring","seal","detonate","eclipse","fall","wall","absorb","sweep","light"];
+  const requests=[...skills.map((_,index)=>256+index),0x71];
+  audio.consume({frame:"31",paused:false},requests);
+  audio.consume({frame:"31",paused:false,confirmed:true},requests);
+  assert.equal(calls.length,requests.length);
+  for (const [i,name] of skills.entries())
+    assert.deepEqual(calls[i].sources,["/fixture/yuyuhakusho/yomi/"+name+".flac"]);
+  assert.match(calls.at(-1).sources[0],/71\.flac$/);
+});

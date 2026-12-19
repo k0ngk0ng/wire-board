@@ -348,7 +348,7 @@ func (s *Session) stepControlled(held [4]engine.Buttons, automated uint8, sounds
 			// reference's unconsumed queue would reject it. Media playback owns
 			// its bounded lanes independently; rule queue bytes stay unchanged.
 			if op.Request.Sequence == 0 {
-				requests = append(requests, uint16(op.Request.Code))
+				requests = appendMatchSound(requests, &next.World, op)
 			}
 			return nil
 		}
@@ -359,6 +359,9 @@ func (s *Session) stepControlled(held [4]engine.Buttons, automated uint8, sounds
 	}
 	if !next.World.MatchComplete {
 		next.Tick++
+	}
+	if sounds {
+		requests = appendYomiSounds(requests, &next.World, &world)
 	}
 	next.World = world
 	frame := Frame{}

@@ -1,7 +1,7 @@
 import { planeLength, type Sheet } from "./remaster-assets";
 import type { RuntimeView } from "./wasm";
 import type { GameOptions, NetworkView } from "./types";
-import { yomiSprite } from "./yomi";
+import { yomiSeal, yomiSprite } from "./yomi";
 import { characters } from "./labels";
 
 const count = 320 * 224;
@@ -232,10 +232,25 @@ export function remasterPainter(
         p = meta[start + 2],
         attr = meta[start + 3];
       const code = meta[start + 9];
-      const sprite = code ? yomiSprite(code, p, view.logic_frame) : undefined;
-      const key = sprite?.key ?? keyFor(set, p, attr, heroes.get(set));
       const anchor = ((meta[start + 7] - 0x8400) >> 10) * 4;
       const anchored = (code & 0x8000) !== 0;
+      const cast = 1800 + anchor;
+      const tick = anchored ? meta[cast + 2] : 0;
+      const sprite = anchored
+        ? yomiSprite(code, p, view.logic_frame, tick)
+        : undefined;
+      const marks = anchored
+        ? yomiSeal(
+            code,
+            tick,
+            (meta[cast] << 16) >> 16,
+            (meta[cast + 1] << 16) >> 16,
+          )
+        : [];
+      const key =
+        code === 1
+          ? "winner11"
+          : (sprite?.key ?? keyFor(set, p, attr, heroes.get(set)));
       const x = anchored ? ground[anchor] : (meta[start + 4] << 16) >> 16;
       const y = anchored
         ? ground[anchor + 1] - ground[anchor + 2]
@@ -247,7 +262,7 @@ export function remasterPainter(
       cmds.push({
         cut,
         sprite,
-        anchored,
+        marks,
         hits,
         p,
         x,
@@ -337,24 +352,24 @@ export function remasterPainter(
         const scale = (4 * c.depth) / 256;
         const [sx, sy, sw, sh, ox, oy, w, h] = c.cut.sheet.frames[c.cut.key];
         ctx.setTransform(facing * scale, 0, 0, scale, c.x * 4, c.y * 4);
-        if (!c.anchored) ctx.globalCompositeOperation = "lighter";
         ctx.drawImage(c.cut.sheet.bitmap, sx, sy, sw, sh, ox, oy, w, h);
-        const { effect, dx = 0, dy = 0, size = 0 } = c.sprite;
-        if (effect) {
-          const [ax, ay, aw, ah] = c.cut.sheet.frames[effect];
-          ctx.globalCompositeOperation = "lighter";
+        ctx.globalCompositeOperation = "screen";
+        for (const effect of c.sprite.effects) {
+          const [ax, ay, aw, ah] = c.cut.sheet.frames[effect.frame];
+          ctx.globalAlpha = effect.alpha;
           ctx.drawImage(
             c.cut.sheet.bitmap,
             ax,
             ay,
             aw,
             ah,
-            dx - size / 2,
-            dy - size / 2,
-            size,
-            size,
+            effect.x - effect.width / 2,
+            effect.y - effect.height / 2,
+            effect.width,
+            effect.height,
           );
         }
+        ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = "source-over";
       } else if (c.cut) draw(c.cut, c.x, c.y, c.depth, c.attr);
       else if (c.hits) {
@@ -367,6 +382,26 @@ export function remasterPainter(
         const label = (c.p === 290 ? "16+" : String(c.p / 2 - 129)) + " HIT";
         ctx.strokeText(label, c.x * 4 - 46, c.y * 4);
         ctx.fillText(label, c.x * 4 - 46, c.y * 4);
+      }
+    }
+    ctx.setTransform(4, 0, 0, 4, 0, 0);
+    ctx.globalCompositeOperation = "screen";
+    for (const c of cmds) {
+      if (!c.cut) continue;
+      for (const mark of c.marks) {
+        const [ax, ay, aw, ah] = c.cut.sheet.frames[mark.frame];
+        ctx.globalAlpha = mark.alpha;
+        ctx.drawImage(
+          c.cut.sheet.bitmap,
+          ax,
+          ay,
+          aw,
+          ah,
+          mark.x - mark.width / 2,
+          mark.y - mark.height / 2,
+          mark.width,
+          mark.height,
+        );
       }
     }
     ctx.restore();

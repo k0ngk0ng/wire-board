@@ -1,4 +1,5 @@
 import { yuyuAudioResources } from "./audio-resources";
+import { preparationAndVoiceFiles } from "./yomi-audio";
 import { localAudioFixture } from "./release-assets";
 import { defineGame } from "../../../web/src/game-api/module";
 import catalog from "./catalog";
@@ -22,7 +23,7 @@ export default defineGame<NetworkView, GameOptions>({
       teamGroups(data?.options ?? (room.options as GameOptions | undefined)),
   },
   defaultOptions: { edition: "remastered", arena: randomArena, teamBattle: false, characters: defaults(2) },
-  resources: () => [],
+  resources: preparationAndVoiceFiles,
   residentResources: (room, _media, assets) => yuyuAudioResources(room, localAudioFixture() ? assets : undefined),
   Board,
   Cover,

@@ -81,7 +81,8 @@ test("Yomi is independent of Sensui and reusable by multiple seats", () => {
     ),
   );
   assert.ok(data.frames.P11);
-  for (const kind of ["move", "strike", "react", "power", "energy"]) {
+  assert.ok(data.frames.winner11);
+  for (const kind of ["move", "strike", "react", "power", "energy", "stance", "ritual"]) {
     for (let i = 0; i < 12; i++) assert.ok(data.frames[kind + i], kind + i);
   }
   const portrait = readFileSync(

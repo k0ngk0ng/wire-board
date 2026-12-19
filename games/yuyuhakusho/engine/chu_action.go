@@ -59,7 +59,11 @@ func stepFighterActionWithSound(state ChuActionState, characterID uint8, paramet
 	command := CommandState{RawHeld: state.Controls.RawHeld, Facing: state.Body.Facing, Request: state.Body.Request}
 	copy(command.Timeouts[:], state.Body.Commands[:8])
 	copy(command.Indices[:], state.Body.Commands[8:])
-	command, err = PrepareCharacterCommands(characterID, command, commands)
+	if parameters.yomi != nil {
+		command, err = prepareYomiCommands(command)
+	} else {
+		command, err = PrepareCharacterCommands(characterID, command, commands)
+	}
 	if err != nil {
 		return original, err
 	}
@@ -78,6 +82,11 @@ func stepFighterActionWithSound(state ChuActionState, characterID uint8, paramet
 	if dispatch {
 		mode = ChuTailNormal
 		switch state.Body.ActionKind {
+		case YomiListen, YomiRing, YomiSeal, YomiEclipse, YomiFall, YomiSweep:
+			if parameters.yomi == nil {
+				return original, errors.New("invalid Yomi technique")
+			}
+			advanceYomiTechnique(&state.Body, &parameters.yomi.cast)
 		case 0:
 			body, pool, _, actionErr := StepGroundIdle(state.Body, state.Pool, parameters.JumpParameters, state.Controls.Held)
 			if actionErr != nil {
