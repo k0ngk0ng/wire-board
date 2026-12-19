@@ -1,6 +1,7 @@
 import { planeLength, type Sheet } from "./remaster-assets";
 import type { RuntimeView } from "./wasm";
 import type { GameOptions, NetworkView } from "./types";
+import { yomiSprite } from "./yomi";
 import { characters } from "./labels";
 
 const count = 320 * 224;
@@ -216,6 +217,11 @@ export function remasterPainter(
     const meta = new Uint16Array(plane.buffer, plane.byteOffset + count * 5);
     const pal = meta.subarray(896, 960);
     const owners = plane.subarray(count * 4, count * 5);
+    const ground = new Int16Array(
+      plane.buffer,
+      plane.byteOffset + plane.byteLength - 32,
+      16,
+    );
     const cmds = [];
     const mapped = new Uint8Array(256);
     const visible = new Uint8Array(256);
@@ -225,15 +231,23 @@ export function remasterPainter(
       const set = meta[start] + 65536 * meta[start + 1],
         p = meta[start + 2],
         attr = meta[start + 3];
-      const key = keyFor(set, p, attr, heroes.get(set));
-      const x = (meta[start + 4] << 16) >> 16,
-        y = (meta[start + 5] << 16) >> 16;
+      const code = meta[start + 9];
+      const sprite = code ? yomiSprite(code, p, view.logic_frame) : undefined;
+      const key = sprite?.key ?? keyFor(set, p, attr, heroes.get(set));
+      const anchor = ((meta[start + 7] - 0x8400) >> 10) * 4;
+      const anchored = (code & 0x8000) !== 0;
+      const x = anchored ? ground[anchor] : (meta[start + 4] << 16) >> 16;
+      const y = anchored
+        ? ground[anchor + 1] - ground[anchor + 2]
+        : (meta[start + 5] << 16) >> 16;
       const cut = stamp.get(key);
       const shadow = set === 0x27f618 && p === 38;
       const hits = set === 0x27f618 && p >= 260 && p <= 290;
       if (cut || shadow || hits) mapped[j + 1] = 1;
       cmds.push({
         cut,
+        sprite,
+        anchored,
         hits,
         p,
         x,
@@ -318,7 +332,31 @@ export function remasterPainter(
     for (let j = cmds.length - 1; j >= 0; j--) {
       if (!visible[j + 1]) continue;
       const c = cmds[j];
-      if (c.cut) draw(c.cut, c.x, c.y, c.depth, c.attr);
+      if (c.cut && c.sprite) {
+        const facing = c.attr & 2048 ? -1 : 1;
+        const scale = (4 * c.depth) / 256;
+        const [sx, sy, sw, sh, ox, oy, w, h] = c.cut.sheet.frames[c.cut.key];
+        ctx.setTransform(facing * scale, 0, 0, scale, c.x * 4, c.y * 4);
+        if (!c.anchored) ctx.globalCompositeOperation = "lighter";
+        ctx.drawImage(c.cut.sheet.bitmap, sx, sy, sw, sh, ox, oy, w, h);
+        const { effect, dx = 0, dy = 0, size = 0 } = c.sprite;
+        if (effect) {
+          const [ax, ay, aw, ah] = c.cut.sheet.frames[effect];
+          ctx.globalCompositeOperation = "lighter";
+          ctx.drawImage(
+            c.cut.sheet.bitmap,
+            ax,
+            ay,
+            aw,
+            ah,
+            dx - size / 2,
+            dy - size / 2,
+            size,
+            size,
+          );
+        }
+        ctx.globalCompositeOperation = "source-over";
+      } else if (c.cut) draw(c.cut, c.x, c.y, c.depth, c.attr);
       else if (c.hits) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.font = "italic bold 29px system-ui";

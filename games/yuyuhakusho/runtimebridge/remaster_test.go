@@ -3,6 +3,7 @@ package runtimebridge
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"testing"
 
 	"github.com/k0ngk0ng/wire-board/games/yuyuhakusho/engine"
@@ -28,9 +29,9 @@ func TestRemasterLayers(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		before := z.BackgroundPlane()
+		before := append([]uint16(nil), z.plane.owners...)
 		buf := z.RemasterPlane()
-		if len(buf) != 320*224*5+4096 || !bytes.Equal(before, z.BackgroundPlane()) || !bytes.Equal(a.Pixels, z.Pixels) {
+		if len(buf) != 320*224*5+4096 || !slices.Equal(before, z.plane.owners) || !bytes.Equal(a.Pixels, z.Pixels) {
 			t.Fatal("changed original layers")
 		}
 		m := buf[320*224*5:]
@@ -46,7 +47,7 @@ func TestRemasterLayers(t *testing.T) {
 			if int(id) > count && id != 255 {
 				t.Fatal("unknown owner")
 			}
-			if (before[4*i+3] == 0) != (id == 0) {
+			if (before[i] == 0) != (id == 0) {
 				t.Fatal("occlusion mismatch")
 			}
 			if src := buf[4*i+3]; src&127 > 4 || src&128 != 0 && (id != 0 || src&127 == 0 || src&127 == 4) {

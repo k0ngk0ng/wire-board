@@ -1,5 +1,6 @@
 import type { GameOptions } from "./types";
 
+export const yomiID = 11;
 export const randomCharacter = 255;
 export const randomArena = 65535;
 
@@ -15,6 +16,7 @@ export const characters = [
   "户愚吕兄",
   "酎",
   "户愚吕弟",
+  "黄泉",
 ] as const;
 export const arenas = [
   { id: 0, name: "默认场地" },

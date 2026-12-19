@@ -27,10 +27,14 @@ func (f Frame) RemasterPlane() []byte {
 		put(meta[1792+2*i:], c)
 	}
 	actors := make(map[uint16]presentation.Actor)
+	yomi := [16]uint16{}
 	grounds := meta[len(meta)-4*8:]
 	for _, e := range f.plane.events {
 		if e.Kind == "draw" && e.Draw != nil {
 			actors[e.ObjectID] = presentation.Actor(*e.Draw)
+			if e.YomiDraw != 0 && e.ObjectID >= 0x8400 && e.ObjectID < 0x9400 {
+				yomi[(e.ObjectID-0x8400)/256] = e.YomiDraw
+			}
 			if e.Ground.Depth != 0 && e.ObjectID >= 0x8400 && e.ObjectID <= 0x9000 && e.ObjectID&1023 == 0 {
 				entry := grounds[(e.ObjectID-0x8400)/1024*8:]
 				put(entry, uint16(e.Ground.X))
@@ -65,6 +69,9 @@ func (f Frame) RemasterPlane() []byte {
 		put(base[12:], a.Depth)
 		put(base[14:], part.Owner)
 		put(base[16:], uint16(part.Palette))
+		if part.Owner >= 0x8400 && part.Owner < 0x9400 {
+			put(base[18:], yomi[(part.Owner-0x8400)/256])
+		}
 		count++
 		if part.ArenaAux {
 			left, top := int(a.ScreenX)-128, int(a.ScreenY)-128

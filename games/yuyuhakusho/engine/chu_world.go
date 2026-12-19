@@ -28,6 +28,7 @@ type ChuWorldMatch struct {
 // LossesByCharacter[60:64] is also the recording end-marker storage.
 // Stream owns both recording/playback bytes and the two PanRows views.
 type ChuWorldState struct {
+	Yomi                                              YomiState `json:",omitzero"`
 	Objects                                           WorldObjects
 	Clock                                             WorldClockState
 	Controllers                                       [8]ControllerFrame
@@ -94,6 +95,7 @@ type FighterGround struct {
 // and saved stride; draw/HUD/start events are semantic renderer operations.
 // Physical sprite caches, VDP commands and F518 DMA cursors are not rules.
 type ChuWorldEvent struct {
+	YomiDraw       uint16 `json:"-"`
 	Kind           string
 	ObjectID       uint16
 	Header         MatchObjectHeader
@@ -169,6 +171,9 @@ func StepChuWorldObjectsWithHooks(state ChuWorldState, view ChuWorldView, librar
 			if more[i].Kind == "draw" {
 				request := state.Objects[more[i].ObjectID].DrawRequest()
 				more[i].Draw = &request
+				if state.Yomi.Slots != 0 {
+					more[i].YomiDraw = state.yomiDraw(more[i].ObjectID)
+				}
 			}
 		}
 		events = append(events, more...)
@@ -234,7 +239,7 @@ func stepChuWorldObjectWithSound(state *ChuWorldState, object WorldObject, view 
 	case 0x13fc8:
 		return stepFighter4WorldBoost(state, object, library.Animations, soundPort)
 	case 0x1414e, 0x143e4, 0x146ba:
-		return stepFighter5WorldProjectile(state, object, library.Animations, soundPort)
+		return stepFighter5WorldProjectile(state, state.guideYomiShot(object), library.Animations, soundPort)
 	case 0x136e6:
 		return stepFighter7WorldFirstChild(state, object, library.Animations, soundPort)
 	case 0x1391e:
@@ -362,7 +367,11 @@ func stepChuWorldCollision(state *ChuWorldState, soundPort *worldSoundPort) erro
 		if err != nil {
 			return err
 		}
-		s.Actors[id] = o.AsCollisionActor()
+		actor := o.AsCollisionActor()
+		if state.Yomi.Slots != 0 {
+			state.yomiContact(o, &actor)
+		}
+		s.Actors[id] = actor
 	}
 	for i := range s.EffectParameters {
 		o, _ := LookupWorldObject(state.Objects, uint16(0x9400+i*128))
@@ -374,6 +383,12 @@ func stepChuWorldCollision(state *ChuWorldState, soundPort *worldSoundPort) erro
 	}
 	for id, actor := range next.Actors {
 		o, _ := LookupWorldObject(state.Objects, id)
+		if actor.Absorbed {
+			state.Yomi.Charged |= yomiBit(id)
+		}
+		if actor.DemonShot {
+			actor.AttackValue = o.AttackValue
+		}
 		state.Objects[id] = o.MergeCollisionActor(actor)
 	}
 	state.Objects, err = MergeWorldEffectPool(state.Objects, next.Effects)
@@ -561,6 +576,16 @@ func stepChuWorldFighter(state *ChuWorldState, object WorldObject, view ChuWorld
 		if id != object.ObjectID {
 			w.OtherEnergy[id] = int16(o.Energy >> 16)
 			w.OtherHitStopTicks[id] = o.HitStopTicks
+		}
+	}
+	if state.Yomi.Slots&yomiBit(object.ObjectID) != 0 {
+		v.Parameters.Yomi = true
+		v.Parameters.YomiFacing = object.Body.Facing
+		if target, ok := state.yomiTarget(object); ok && target.Body.X != object.Body.X {
+			v.Parameters.YomiFacing = 0
+			if target.Body.X < object.Body.X {
+				v.Parameters.YomiFacing = 1
+			}
 		}
 	}
 	next, out, err := stepFighterActorWithSound(ChuActorState{Fighter: fighter, World: w}, object.Tag, v, library.Commands, library.Animations, soundPort)

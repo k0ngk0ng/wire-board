@@ -54,8 +54,10 @@ func validateCommon(saved snapshot, assets Assets) error {
 	if saved.AssetDigests != assets.digests || saved.ArenaAuxDigest != assets.auxSHA || saved.Options.Arena != assets.arenaID || saved.World.Match.Arena != saved.Options.Arena || len(saved.World.Objects) > 128 || len(saved.World.Stream) != 1024 {
 		return errors.New("session save does not match loaded assets or world format")
 	}
-	if _, _, e := engine.NewChuSession(saved.Options, assets.rules); e != nil {
+	if initial, _, e := engine.NewChuSession(saved.Options, assets.rules); e != nil {
 		return e
+	} else if !saved.World.Yomi.Valid(initial.Yomi.Slots) || initial.Match.Characters != saved.World.Match.Characters {
+		return errors.New("invalid fighter identity")
 	}
 	for id := range saved.World.Objects {
 		if _, e := engine.LookupWorldObject(saved.World.Objects, id); e != nil {

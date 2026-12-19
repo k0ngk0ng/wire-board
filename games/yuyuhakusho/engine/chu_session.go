@@ -121,6 +121,10 @@ func NewChuSession(options ChuSessionOptions, library ChuWorldLibrary) (ChuWorld
 	state.Match.Arena = options.Arena
 	var slots, humanChannels uint8
 	for _, player := range options.Players {
+		if player.CharacterID == YomiID {
+			state.Yomi.Slots |= 1 << player.Slot
+			player.CharacterID = yomiStance
+		}
 		if player.Slot >= 4 || player.CharacterID > 10 || player.Color >= 12 || slots&(1<<player.Slot) != 0 || !player.Computer && (player.HumanChannel >= 4 || humanChannels&(1<<player.HumanChannel) != 0) {
 			return ChuWorldState{}, nil, errors.New("unsupported or repeated Chu player slot, character, palette or input channel")
 		}

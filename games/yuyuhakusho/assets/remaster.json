@@ -47,6 +47,10 @@
     "bytes": 1924711,
     "sha256": "43e7bf20ea4396bdeafba2256cfacf941267ead45aa28cc332fc8f130f975e64"
   },
+  "fighter-11": {
+    "bytes": 1638182,
+    "sha256": "4ea8293c03cd366596556cc13c2492f20b9f2d471c4a74a72cac49ed60a6386e"
+  },
   "fighter-2": {
     "bytes": 3201127,
     "sha256": "dab4841bd2d870319ae58c34a06ea846fa2a5af3aee116bc6325aa2a0401231a"

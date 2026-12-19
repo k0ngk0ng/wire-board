@@ -34,7 +34,7 @@ func AdvanceObserved(world engine.ChuWorldState, presentation renderstate.State,
 		}
 	}
 	for seat, p := range options.Players {
-		if p.Slot != slots[seat] || p.HumanChannel != uint8(seat) || p.CharacterID > 10 || world.Match.Characters[p.Slot] != p.CharacterID+1 || world.Match.BaseTeams[p.Slot] != options.Team(p.Slot) {
+		if p.Slot != slots[seat] || p.HumanChannel != uint8(seat) || !world.MatchesFighter(p.Slot, p.CharacterID) || world.Match.BaseTeams[p.Slot] != options.Team(p.Slot) {
 			return fail(errors.New("shared tick seat/slot/character differs"))
 		}
 	}

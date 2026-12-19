@@ -219,7 +219,9 @@ func sessionView(saved snapshot, windowComplete bool) View {
 		computer, character := player.Computer, player.CharacterID
 		if o.Header.Behavior == 0x12668 {
 			computer = o.InputChannel == 255
-			character = o.Tag
+			if player.CharacterID != engine.YomiID {
+				character = o.Tag
+			}
 		}
 		v.Players = append(v.Players, PlayerView{Slot: player.Slot, CharacterID: character, Computer: computer, InputChannel: o.InputChannel, Active: o.Header.Behavior == 0x12668, Health: o.Body.Health, Energy: int16(o.Energy >> 16), X: int16(o.Body.X >> 16), Y: int16(o.Body.Y >> 16), Pose: o.Body.Pose, Action: o.Body.ActionKind})
 	}

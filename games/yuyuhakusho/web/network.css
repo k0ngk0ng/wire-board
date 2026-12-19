@@ -192,6 +192,13 @@
   background: #e7ecdf; color: #263d33; cursor: pointer; font: inherit;
 }
 .yuyu-character-option .yuyu-portrait { width: min(48px, 100%); height: auto; aspect-ratio: 1; }
+.yuyu-character-grid:has([data-character-option="11"]) [data-character-option="255"] {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: center;
+  min-height: 44px;
+}
+.yuyu-character-grid:has([data-character-option="11"]) .yuyu-random { width: 24px; font-size: 16px; }
 .yuyu-character-option span:not(.yuyu-portrait) { font-size: 12px; line-height: 1.3; }
 .yuyu-character-option[aria-pressed="true"] { border-color: #366d52; background: #d2dfc9; }
 .yuyu-character-option:hover, .yuyu-character-option:focus-visible { border-color: #366d52; outline: none; background: #dbe6d3; }
@@ -349,39 +356,18 @@
 
 .yuyu-screen canvas[hidden] { display: none; }
 .yuyu-screen canvas.yuyu-hd { image-rendering: auto; }
-.yuyu-replay {
-  position: absolute;
-  z-index: 8;
-  inset: auto 0 max(12px,env(safe-area-inset-bottom));
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  pointer-events: none;
-}
-.yuyu-replay button, .yuyu-replay span {
-  border: 1px solid #7e9f9d;
-  border-radius: 9px;
-  min-height: 44px;
-  padding: 0 18px;
-  background: #102932;
-  color: #ffefbd;
-  font-weight: 700;
-  pointer-events: auto;
-}
-.yuyu-replay button:hover { background: #235064; }
-
 @media (pointer: coarse) and (orientation: portrait) {
-  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]):has(.yuyu-controller) {
+  .yuyu-board[data-edition="remastered"]:has(.yuyu-controller) {
     grid-template-rows: minmax(0,1fr) clamp(212px,28vw,268px);
     background: #0b1820;
     border-radius: 10px;
   }
-  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]) .yuyu-controller { grid-area: 2 / 1; }
-  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]) .yuyu-screen { border: 0; border-radius: 10px 10px 0 0; }
+  .yuyu-board[data-edition="remastered"] .yuyu-controller { grid-area: 2 / 1; }
+  .yuyu-board[data-edition="remastered"] .yuyu-screen { border: 0; border-radius: 10px 10px 0 0; }
 }
 @media (pointer: coarse) and (orientation: landscape) {
-  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]) .yuyu-screen,
-  .yuyu-board:is([data-edition="modern"],[data-edition="remastered"]) .yuyu-screen canvas {
+  .yuyu-board[data-edition="remastered"] .yuyu-screen,
+  .yuyu-board[data-edition="remastered"] .yuyu-screen canvas {
     max-height: 100dvh;
   }
 }

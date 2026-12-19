@@ -13,8 +13,7 @@ const remaster = {
 };
 test("only the selected art loads and duplicates share one atlas", () => {
   assert.equal(resizeOptions(remaster, 2).edition, "remastered");
-  for (const edition of [undefined, "modern"])
-    assert.deepEqual(remasterFiles({ ...remaster, edition }), []);
+  assert.deepEqual(remasterFiles({ ...remaster, edition: undefined }), []);
   const names = remasterFiles(remaster).sort();
   assert.deepEqual(names, [
     "arena-10",
@@ -49,7 +48,7 @@ test("all remaster packages have checked images and nonduplicated frames", () =>
       found.add(key);
     }
   }
-  assert.equal(Object.keys(manifest).length, 22);
+  assert.equal(Object.keys(manifest).length, 23);
   assert.ok(found.size >= 1432);
   for (const name of [
     "C03-088",
@@ -66,4 +65,27 @@ test("all remaster packages have checked images and nonduplicated frames", () =>
 test("bad art is rejected before play", () => {
   for (const bad of [[], [255, 255, 255, 255], [2, 0, 0, 0, 123, 125]])
     assert.throws(() => decodeArt(Uint8Array.from(bad)));
+});
+test("Yomi is independent of Sensui and reusable by multiple seats", () => {
+  assert.deepEqual(
+    remasterFiles({ ...remaster, characters: [11, 11] }).sort(),
+    ["arena-10", "effects", "fighter-11", "portraits", "titles"],
+  );
+  assert.throws(() => remasterFiles({ ...remaster, characters: [11, 12] }));
+  const data = decodeArt(
+    readFileSync(
+      new URL(
+        "../assets/public/yuyuhakusho/remaster/fighter-11.bin",
+        import.meta.url,
+      ),
+    ),
+  );
+  assert.ok(data.frames.P11);
+  for (const kind of ["move", "strike", "react", "power", "energy"]) {
+    for (let i = 0; i < 12; i++) assert.ok(data.frames[kind + i], kind + i);
+  }
+  const portrait = readFileSync(
+    new URL("../assets/public/yuyuhakusho/remaster/yomi.webp", import.meta.url),
+  );
+  assert.equal(portrait.subarray(8, 12).toString(), "WEBP");
 });

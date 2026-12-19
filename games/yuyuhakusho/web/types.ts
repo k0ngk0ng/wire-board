@@ -1,7 +1,6 @@
 import type { GameClock } from "../../../web/src/game-api/module";
 export type GameOptions = {
-  edition?: "modern" | "remastered";
-  pace?: number;
+  edition?: "remastered";
   arena: number;
   teamBattle: boolean;
   oneVsThree?: boolean;

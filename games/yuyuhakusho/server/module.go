@@ -46,7 +46,7 @@ func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
 	}
 	for seat, character := range o.Characters {
 		if character == 255 {
-			o.Characters[seat] = uint8(random.IntN(11))
+			o.Characters[seat] = uint8(random.IntN(o.rosterSize()))
 		}
 	}
 	config, err := sessionOptions(o, flags, binary.BigEndian.Uint32(sum[:4]))
@@ -66,9 +66,6 @@ func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
 		return gameapi.Match{}, err
 	}
 	s := State{ResourceDescriptorSHA256: resources.descriptorSHA, Options: o, Epoch: hex.EncodeToString(sum[4:16]), ServerAt: ctx.Now.UnixMilli(), World: world, Presentation: visual, Inputs: make([]InputState, ctx.Players), Loading: &LoadingState{Ready: make([]bool, ctx.Players)}, History: []syncwire.InputFrame{}}
-	if o.modern() {
-		s.Brains = make([]modernBrain, len(s.Inputs))
-	}
 	for seat := range s.Inputs {
 		s.Inputs[seat].LastPacketAt = s.ServerAt
 	}

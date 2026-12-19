@@ -3,6 +3,7 @@ package yuyuhakusho
 import (
 	"encoding/json"
 	"errors"
+	"github.com/k0ngk0ng/wire-board/games/yuyuhakusho/engine"
 	"github.com/k0ngk0ng/wire-board/games/yuyuhakusho/renderstate"
 	"github.com/k0ngk0ng/wire-board/games/yuyuhakusho/syncwire"
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
@@ -39,11 +40,10 @@ func projectState(s State, seat int, history []syncwire.InputFrame) (any, error)
 		computer := s.World.Match.Controllers[slot] == 0
 		character := s.Options.Characters[platformSeat]
 		if active {
-			character = object.Tag
+			if character != engine.YomiID {
+				character = object.Tag
+			}
 			computer = object.InputChannel == 255
-		}
-		if s.Options.modern() {
-			computer = s.Inputs[platformSeat].Automated
 		}
 		view.Players = append(view.Players, PlayerView{Seat: platformSeat, Slot: slot, CharacterID: character, Computer: computer, Active: active, Health: object.Body.Health, Energy: int16(object.Energy >> 16), X: int16(object.Body.X >> 16), Y: int16(object.Body.Y >> 16)})
 		input := s.Inputs[platformSeat]

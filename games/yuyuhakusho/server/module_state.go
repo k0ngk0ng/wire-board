@@ -41,9 +41,6 @@ func (s *State) syncAutomation(flags []bool) {
 	for seat, enabled := range flags {
 		input := &s.Inputs[seat]
 		if input.Automated != enabled {
-			if s.Options.modern() {
-				s.Brains[seat] = modernBrain{}
-			}
 			input.Buttons = 0
 			input.Changes = nil
 			if s.Loading != nil && !enabled {
@@ -111,26 +108,6 @@ func decode(m gameapi.Match) (State, error) {
 	if _, err := hex.DecodeString(s.Epoch); err != nil {
 		return State{}, errors.New("无效对局标识")
 	}
-	if s.Options.modern() {
-		if len(s.Brains) != n {
-			return State{}, errors.New("电脑席位数量无效")
-		}
-		for seat, brain := range s.Brains {
-			if len(brain.Plan) > 48 || brain.Target > 3 || brain.Delay > 16 || s.World.Match.Colors[seatSlots(n)[seat]] != uint8(seat) {
-				return State{}, errors.New("电脑或席位状态无效")
-			}
-			for _, key := range brain.Plan {
-				if key & ^(engine.ButtonLeft|engine.ButtonRight|engine.ButtonUp|engine.ButtonDown|engine.ButtonA|engine.ButtonB|engine.ButtonC|engine.ButtonY) != 0 {
-					return State{}, errors.New("电脑按键状态无效")
-				}
-			}
-		}
-	} else if len(s.Brains) != 0 {
-		if s.Options.Edition == "remastered" {
-			return State{}, errors.New("重制版不能包含增强AI版电脑")
-		}
-		return State{}, errors.New("经典版不能包含增强AI版电脑")
-	}
 	if s.Loading != nil {
 		if len(s.Loading.Ready) != n || s.Frame != 0 || s.World.ResourceBusy == 0 {
 			return State{}, errors.New("无效加载状态")
@@ -138,13 +115,20 @@ func decode(m gameapi.Match) (State, error) {
 	} else if s.World.ResourceBusy != 0 {
 		return State{}, errors.New("资源就绪状态不一致")
 	}
+	var yomiSlots uint8
 	for seat, slot := range seatSlots(n) {
-		if s.Options.Characters[seat] > 10 || s.World.Match.Characters[slot] != s.Options.Characters[seat]+1 {
+		if s.Options.Characters[seat] == engine.YomiID {
+			yomiSlots |= 1 << slot
+		}
+		if !s.World.MatchesFighter(slot, s.Options.Characters[seat]) {
 			return State{}, errors.New("角色与存档配置不一致")
 		}
 		if s.World.Match.BaseTeams[slot] != options.Team(slot) {
 			return State{}, errors.New("队伍与存档配置不一致")
 		}
+	}
+	if !s.World.Yomi.Valid(yomiSlots) {
+		return State{}, errors.New("角色状态与席位不一致")
 	}
 	for _, input := range s.Inputs {
 		if input.Sequence < 0 || input.Sequence > maxSequence || input.AppliedSequence < 0 || input.AppliedSequence > input.Sequence || input.LastPacketAt < 0 || len(input.Changes) > maxInputQueue {

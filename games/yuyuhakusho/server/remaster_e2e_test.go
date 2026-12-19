@@ -16,7 +16,7 @@ func TestRemasterDefaultRoom(t *testing.T) {
 		for _, raw := range []json.RawMessage{nil, json.RawMessage(`{}`), json.RawMessage(`{ }`)} {
 			initial, err := mod.Configure(n, raw)
 			var opts Options
-			if err != nil || json.Unmarshal(initial, &opts) != nil || opts.Edition != "remastered" || opts.Pace != 0 || opts.Arena != 65535 || !bytes.Equal(opts.Characters, bytes.Repeat([]byte{255}, n)) {
+			if err != nil || json.Unmarshal(initial, &opts) != nil || opts.Edition != "remastered" || opts.Arena != 65535 || !bytes.Equal(opts.Characters, bytes.Repeat([]byte{255}, n)) {
 				t.Fatal(n, string(initial), err)
 			}
 			host := gameapi.PreparationContext{Capacity: n, Host: true, Actor: 0, Bots: []bool{false, true}}
@@ -38,7 +38,7 @@ func TestRemasterRoom(t *testing.T) {
 	guest := host
 	guest.Host = false
 	edit := json.RawMessage(`{"type":"edition","edition":"remastered"}`)
-	raw := json.RawMessage(`{"characters":[3,5],"arena":2,"edition":"modern","pace":12}`)
+	raw := json.RawMessage(`{"characters":[3,5],"arena":2,"edition":"classic"}`)
 	if _, err := mod.Prepare(guest, raw, edit); err == nil {
 		t.Fatal("guest changed edition")
 	}
@@ -47,11 +47,11 @@ func TestRemasterRoom(t *testing.T) {
 		t.Fatal(err)
 	}
 	var choice Options
-	if json.Unmarshal(result, &choice) != nil || choice.Edition != "remastered" || choice.Pace != 0 || choice.Arena != 2 || !bytes.Equal(choice.Characters, []byte{3, 5}) {
+	if json.Unmarshal(result, &choice) != nil || choice.Edition != "remastered" || choice.Arena != 2 || !bytes.Equal(choice.Characters, []byte{3, 5}) {
 		t.Fatal(string(result))
 	}
 	if _, err = mod.Prepare(host, result, json.RawMessage(`{"type":"pace","pace":4}`)); err == nil {
-		t.Fatal("pace applied outside modern")
+		t.Fatal("retired setting accepted")
 	}
 	if _, err = mod.Configure(2, json.RawMessage(`{"edition":"remastered","pace":8}`)); err == nil {
 		t.Fatal("pace was accepted")
@@ -62,10 +62,6 @@ func TestRemasterRoom(t *testing.T) {
 	legacy, err := mod.Prepare(host, result, json.RawMessage(`{"type":"edition","edition":"classic"}`))
 	if err != nil || string(legacy) != `{"arena":2,"teamBattle":false,"characters":[3,5]}` {
 		t.Fatal(string(legacy), err)
-	}
-	back, err := mod.Prepare(host, result, json.RawMessage(`{"type":"edition","edition":"modern"}`))
-	if err != nil || !bytes.Contains(back, []byte(`"pace":8`)) {
-		t.Fatal(string(back), err)
 	}
 	for _, ids := range [][]uint8{{3, 5}, {0, 1, 2}, {1, 1, 10, 4}} {
 		for _, teams := range []bool{false, true} {
@@ -98,7 +94,7 @@ func TestRemasterRoom(t *testing.T) {
 		t.Fatal(err)
 	}
 	state, err := decode(restored)
-	if err != nil || state.Options.Edition != "remastered" || len(state.Brains) != 0 {
+	if err != nil || state.Options.Edition != "remastered" {
 		t.Fatal(err)
 	}
 	v, err := mod.View(restored, 0)
@@ -110,10 +106,22 @@ func TestRemasterRoom(t *testing.T) {
 func TestRemasterSessions(t *testing.T) {
 	mod := Module()
 	traces := os.Getenv("YUYU_REMASTER_TRACE") == "1"
-	for index, characters := range [][]uint8{{3, 5}, {0, 1}, {2, 4, 8}, {1, 1, 6, 9}, {10, 7}, {6, 3}, {8, 10}, {4, 5, 0, 2}} {
+	for index, characters := range [][]uint8{{3, 5}, {0, 1}, {2, 4, 8}, {1, 1, 6, 9}, {10, 7}, {6, 3}, {8, 10}, {4, 5, 0, 2}, {11, 5}, {11, 11, 5, 3}, {3, 5}, {11, 11}} {
+		edition, arena := "remastered", uint16(index%8*2)
+		name := "arena-" + strconv.Itoa(int(arena))
+		switch index {
+		case 8:
+			name = "yomi"
+		case 9:
+			name = "team"
+		case 10:
+			name, edition = "classic", ""
+		case 11:
+			name = "duel"
+		}
 		n := len(characters)
 		ctx := moduleContextTest(n, 1000, []bool{false, true, true, true}[:n])
-		raw, err := json.Marshal(Options{Characters: characters, Edition: "remastered", Arena: uint16(index * 2), TeamBattle: n == 4, OneVsThree: index == 7})
+		raw, err := json.Marshal(Options{Characters: characters, Edition: edition, Arena: arena, TeamBattle: n == 4, OneVsThree: index == 7})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,23 +136,37 @@ func TestRemasterSessions(t *testing.T) {
 			t.Fatal(err)
 		}
 		views := []View{}
-		for k := 1; k <= 47 || traces && k <= 90; k++ {
+		if name == "duel" {
+			ctx.Automated[0] = true
+		}
+		for k := 1; k <= 47 || traces && k <= 90 || name == "duel" && k <= 2400; k++ {
 			m = moduleTickTest(t, mod, ctx, m, 1000+int64(k*200))
 			record, e := mod.View(m, 0)
 			if e != nil {
 				t.Fatal(e)
 			}
 			view := record.(View)
-			if view.Options.Edition != "remastered" || view.Options.Pace != 0 || !view.Players[1].Computer || view.Players[0].Computer {
+			if view.Options.Edition != edition || !view.Players[1].Computer || view.Players[0].Computer != ctx.Automated[0] {
 				t.Fatal("wrong controllers", index)
+			}
+			for seat, player := range view.Players {
+				if player.CharacterID != characters[seat] {
+					t.Fatal("lost fighter", seat, player)
+				}
 			}
 			views = append(views, view)
 			if m.Result != nil {
 				break
 			}
 		}
+		if name == "duel" {
+			if m.Result == nil || !m.Result.Unrated || len(m.Result.Winners) == 0 && !m.Result.Draw {
+				t.Fatal("incomplete Yomi match")
+			}
+			t.Log("Yomi vs Yomi finished", views[len(views)-1].Frame, m.Result.Winners)
+		}
 		if traces {
-			folder := "../../../.local/yuyuhakusho/remaster/probes"
+			folder := "../../../.local/yuyuhakusho/editions/probes"
 			if err = os.MkdirAll(folder, 0755); err != nil {
 				t.Fatal(err)
 			}
@@ -152,7 +174,7 @@ func TestRemasterSessions(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			if err = os.WriteFile(folder+"/arena-"+strconv.Itoa(index*2)+".json", b, 0600); err != nil {
+			if err = os.WriteFile(folder+"/"+name+".json", b, 0600); err != nil {
 				t.Fatal(err)
 			}
 		}

@@ -2,6 +2,7 @@ import type {
   GameClock,
   GameAudioPort,
 } from "../../../web/src/game-api/module";
+import { yomiID } from "./labels";
 import { MatchAudio } from "./audio";
 import { releaseAssetBase } from "./release-assets";
 import type { ControllerProfile } from "../../../web/src/controllers/input";
@@ -9,10 +10,8 @@ import { loadAssets, assetURL } from "./assets";
 import { combineLoadingProgress, loadingStage } from "./loading-progress";
 import { MDInput, mdBits, type MDButton } from "./input";
 import { InputTransport } from "./network-input";
-import { createPainter } from "./modern-painter";
 import { loadRemaster, planeLength } from "./remaster-assets";
 import { remasterPainter } from "./remaster-painter";
-import type { BattlePlayback, ReplayState } from "./battle-playback";
 import { NetworkScene } from "./network-scene";
 import { loadNetworkWasm } from "./wasm";
 import {
@@ -26,9 +25,8 @@ import {
 type ClientOptions = {
   root: HTMLElement;
   canvas: HTMLCanvasElement;
-  enhanced?: HTMLCanvasElement;
+  remasterCanvas?: HTMLCanvasElement;
   edition?: NetworkView["options"]["edition"];
-  onReplay?: (state: ReplayState) => void;
   profile: ControllerProfile;
   roomID: string;
   userID: string;
@@ -72,47 +70,17 @@ export class NetworkClient {
   private input: MDInput;
   private transport: InputTransport;
   private scene?: NetworkScene;
-  private painter?: Awaited<ReturnType<typeof createPainter>>;
-  private playback?: BattlePlayback;
+  private painter?: ReturnType<typeof remasterPainter>;
   private readonly fallback = () => {
     const painter = this.painter;
     this.painter = undefined;
-    this.scene?.setLayers(false);
+    this.scene?.setLayers();
     painter?.dispose();
-    if (this.options.enhanced) this.options.enhanced.hidden = true;
+    if (this.options.remasterCanvas) this.options.remasterCanvas.hidden = true;
     this.options.canvas.hidden = false;
     this.options.root.dataset.renderer = "pixel";
     if (!this.closed && this.scene) this.paint();
   };
-  private stopReplay() {
-    this.playback?.dispose();
-    this.playback = undefined;
-    delete this.options.root.dataset.replayFrame;
-  }
-  controlReplay(action: "play" | "pause" | "exit") {
-    if (!this.scene || this.closed || this.view?.phase !== "result") return;
-    try {
-      if (action === "exit") {
-        this.stopReplay();
-        this.paint();
-        this.options.onReplay?.(this.scene.replayStatus);
-      } else if (action === "pause" && this.playback) {
-        this.playback.toggle();
-        this.options.onReplay?.(this.playback.paused ? "paused" : "playing");
-      } else {
-        this.stopReplay();
-        this.playback = this.scene.replayBattle();
-        this.options.onReplay?.("playing");
-      }
-    } catch {
-      this.replayFailed();
-    }
-  }
-  private replayFailed() {
-    this.stopReplay();
-    this.paint();
-    this.options.onReplay?.("failed");
-  }
   private options: ClientOptions;
   private abort = new AbortController();
   private context: CanvasRenderingContext2D;
@@ -221,19 +189,8 @@ export class NetworkClient {
       const result = await this.options.loadCheckpoint();
       this.abort.signal.throwIfAborted();
       this.validate(result.data.view);
-      if (
-        result.data.view.options.edition === "modern" &&
-        this.options.enhanced
-      ) {
-        this.painter = await createPainter(
-          this.options.enhanced,
-          this.fallback,
-        ).catch(() => undefined);
-        if (this.closed) this.painter?.dispose();
-        this.abort.signal.throwIfAborted();
-      }
       if (restored) {
-        if (!this.options.enhanced) throw Error("缺少重制版画布");
+        if (!this.options.remasterCanvas) throw Error("缺少重制版画布");
         const sheets = await loadRemaster(
           result.data.view.options,
           this.options.assetsBase,
@@ -251,7 +208,7 @@ export class NetworkClient {
         try {
           this.abort.signal.throwIfAborted();
           this.painter = remasterPainter(
-            this.options.enhanced,
+            this.options.remasterCanvas,
             result.data.view.options,
             sheets,
           );
@@ -260,7 +217,7 @@ export class NetworkClient {
           throw error;
         }
       }
-      scene.setLayers(!!this.painter, restored ? planeLength : undefined);
+      if (restored) scene.setLayers(planeLength);
       scene.restore(result.data.checkpoint, result.data.view);
       this.audio?.restore(result.data.view);
       this.view = result.data.view;
@@ -281,8 +238,7 @@ export class NetworkClient {
       !view ||
       view.protocol !== 1 ||
       view.epoch !== this.options.epoch ||
-      (view.options.edition === "remastered") !==
-        (this.options.edition === "remastered") ||
+      view.options.edition !== this.options.edition ||
       view.options.arena !== this.options.arena ||
       view.resourceDescriptorSHA256 !== this.options.descriptorSHA ||
       view.localSeat !== this.options.seat ||
@@ -345,13 +301,9 @@ export class NetworkClient {
         if (
           advanced &&
           view.phase === "result" &&
-          (view.options.edition === "modern" ||
-            view.options.edition === "remastered") &&
-          !this.playback
-        ) {
+          view.options.edition === "remastered"
+        )
           this.paint();
-          this.options.onReplay?.(this.scene!.replayStatus);
-        }
       }
       this.refreshAudio();
     } catch (error) {
@@ -375,7 +327,6 @@ export class NetworkClient {
       this.version = result.version;
       this.failures = 0;
       this.paint();
-      this.options.onReplay?.(this.scene!.replayStatus);
     })()
       .catch((error) => {
         if (this.closed) return;
@@ -397,36 +348,35 @@ export class NetworkClient {
   }
   private paint() {
     if (!this.scene) return;
-    const displayed = this.playback ?? this.scene;
     if (
       this.painter &&
-      this.options.enhanced &&
-      displayed.plane &&
-      displayed.view &&
+      this.options.remasterCanvas &&
+      this.scene.plane &&
+      this.scene.view &&
       this.view
     ) {
       try {
         this.painter.paint(
-          displayed.pixels,
-          displayed.plane,
-          displayed.view,
+          this.scene.pixels,
+          this.scene.plane,
+          this.scene.view,
           this.view,
         );
-        this.options.enhanced.hidden = false;
+        this.options.remasterCanvas.hidden = false;
         this.options.canvas.hidden = true;
-        this.options.root.dataset.renderer =
-          this.options.edition === "remastered" ? "remastered" : "webgl2";
+        this.options.root.dataset.renderer = "remastered";
       } catch (error) {
-        if (this.options.edition === "remastered" && !this.initialized)
+        if (!this.initialized || this.view.options.characters.includes(yomiID))
           throw error;
         this.fallback();
         return;
       }
     } else {
-      this.image.data.set(displayed.pixels);
+      this.image.data.set(this.scene.pixels);
       this.context.putImageData(this.image, 0, 0);
       this.options.canvas.hidden = false;
-      if (this.options.enhanced) this.options.enhanced.hidden = true;
+      if (this.options.remasterCanvas)
+        this.options.remasterCanvas.hidden = true;
       this.options.root.dataset.renderer = "pixel";
     }
     this.painted = true;
@@ -444,19 +394,6 @@ export class NetworkClient {
   private tick = (now: number) => {
     if (this.closed) return;
     try {
-      if (this.playback) {
-        try {
-          if (this.playback.sample(now)) {
-            this.options.root.dataset.replayFrame = String(this.playback.index);
-            this.paint();
-            if (this.playback.ended) this.options.onReplay?.("ended");
-          }
-        } catch {
-          this.replayFailed();
-        }
-        this.raf = requestAnimationFrame(this.tick);
-        return;
-      }
       this.transport.pump();
       const waiting =
         this.view?.phase === "loading" || this.view?.phase === "result";
@@ -534,7 +471,6 @@ export class NetworkClient {
     this.transport.dispose();
     this.input.dispose();
     this.options.clearPhysical?.();
-    this.stopReplay();
     this.painter?.dispose();
     this.painter = undefined;
     this.scene?.dispose();

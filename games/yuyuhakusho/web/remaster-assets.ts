@@ -1,3 +1,4 @@
+import { yomiID } from "./labels.ts";
 import manifest from "../assets/remaster.json" with { type: "json" };
 import { assetURL, fetchVerified } from "./assets.ts";
 import type { GameOptions, Progress } from "./types";
@@ -25,7 +26,7 @@ export function remasterFiles(options: GameOptions): Name[] {
     arena % 2 ||
     characters.length < 2 ||
     characters.length > 4 ||
-    characters.some((n) => !Number.isInteger(n) || n < 0 || n > 10)
+    characters.some((n) => !Number.isInteger(n) || n < 0 || n > yomiID)
   )
     throw Error("重制版对局素材未确定");
   return [

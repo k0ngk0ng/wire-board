@@ -69,7 +69,3 @@ Carcassonne / 卡卡颂的名称、商标和商业美术归各自权利人。可
 ## DotA 的网页模型解析
 
 DotA 使用 Three.js 0.180.0 绘制 3D 场景，使用 MIT 许可的 mdx-m3-viewer 5.12.0 中的 MDX、W3E、DOO、MPQ 场景容器和 BLP 格式解析模块，以及 tga-js 1.1.1 的 TGA 解码。局域网 HTTP 的资源摘要通过 MIT 许可的 @noble/hashes 2.0.1 校验。原始安装包与地图的文件提取通过 REA 执行。MPQ 压缩解码的移植来源见 DotA 的 [codec 说明](../games/dota/build/codec-license.md)。依赖版本固定在前端锁文件，原版美术和游戏数据的权利归各自权利人。[Three.js](https://github.com/mrdoob/three.js) · [mdx-m3-viewer](https://github.com/flowtsohg/mdx-m3-viewer) · [tga-js](https://github.com/vthibault/tga.js)
-
-## 幽游白书：魔强统一战
-
-现代版画面滤镜改编自 [YYH-AI v2.0.0 的着色器](https://github.com/hellojiaru/yyh-ai/blob/23ae6da3ea8cbd95b396ed802e57fe7e82ac8b9e/hd_client/src/shaders.h)，按该版本的 [MIT 许可](https://github.com/hellojiaru/yyh-ai/blob/23ae6da3ea8cbd95b396ed802e57fe7e82ac8b9e/LICENSE)使用。完整版权及许可声明见 [renderer-license.txt](../games/yuyuhakusho/web/renderer-license.txt)，也可在游戏的「玩法速查」内查看。此项许可仅涉及所用滤镜源码。

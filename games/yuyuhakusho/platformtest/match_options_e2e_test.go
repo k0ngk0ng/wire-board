@@ -47,22 +47,22 @@ func TestRandomOneVsThreeRealRoomPersistence(t *testing.T) {
 func TestOneVsThreeRealCheckpointClientReplay(t *testing.T) {
 	verifyTeamReplay(t, false)
 }
-func TestModernRoomInputReplay(t *testing.T) {
+func TestRemasterYomiRoomInputReplay(t *testing.T) {
 	verifyTeamReplay(t, true)
 }
-func verifyTeamReplay(t *testing.T, modern bool) {
+func verifyTeamReplay(t *testing.T, remastered bool) {
 	assets := cursorAssets(t)
 	h := gametest.NewHTTP(t, 4, registered(t), "yuyuhakusho")
 	options := map[string]any{"arena": 0, "characters": []int{255, 255, 255, 255}, "teamBattle": true, "oneVsThree": true}
-	if modern {
-		options["edition"] = "modern"
-		options["pace"] = 4
+	if remastered {
+		options["edition"] = "remastered"
+		options["characters"] = []int{5, 11, 11, 3}
 	}
 	h.Start(options)
-	if modern {
+	if remastered {
 		for _, p := range h.People {
 			current := wire(t, p)
-			if current.Options.Edition != "modern" || current.Options.Pace != 4 {
+			if current.Options.Edition != "remastered" || current.Options.Characters[1] != 11 || current.Options.Characters[2] != 11 {
 				t.Fatal("lost room edition")
 			}
 		}
@@ -77,7 +77,7 @@ func verifyTeamReplay(t *testing.T, modern bool) {
 	for round := 0; round < 5; round++ {
 		h.People[1].Command("autoplay", map[string]any{"enabled": round%2 == 0}, 200)
 		view := wait(t, h.People[0], func(view game.View) bool { return view.Frame >= confirmed+10 })
-		if modern && (view.Inputs[1].Automated != (round%2 == 0) || view.Players[1].Computer != view.Inputs[1].Automated) {
+		if view.Inputs[1].Automated != (round%2 == 0) || view.Players[1].Computer != view.Inputs[1].Automated {
 			t.Fatal("automation projection")
 		}
 		frames, err := syncwire.Decode(view.Replay)
@@ -88,8 +88,8 @@ func verifyTeamReplay(t *testing.T, modern bool) {
 			if input.Frame <= confirmed {
 				continue
 			}
-			if modern && input.Automated != 0 {
-				t.Fatal("modern bot replay used original AI")
+			if input.Frame == view.Frame && (input.Automated&2 != 0) != view.Inputs[1].Automated {
+				t.Fatal("computer channel missing from replay")
 			}
 			if input.Frame != confirmed+1 {
 				t.Fatal("replay missed a frame", input.Frame, confirmed)

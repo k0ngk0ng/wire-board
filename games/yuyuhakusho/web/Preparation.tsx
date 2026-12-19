@@ -33,7 +33,7 @@ export function Preparation({
           </span>
         )}
         <CharacterPicker
-          sheet={artwork && artwork + "portraits.webp"}
+          artwork={artwork}
           seat={seat}
           label={`${player?.name ?? "空席"}的角色`}
           value={options.characters[seat]}
@@ -53,7 +53,6 @@ export function Preparation({
           value={options}
           disabled={busy || !host || !participating}
           edition={(edition) => prepare({ type: "edition", edition })}
-          pace={(pace) => prepare({ type: "pace", pace })}
         />
         <ArenaPicker
           sheet={artwork && artwork + "previews.webp"}

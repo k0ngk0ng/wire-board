@@ -5,11 +5,8 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { CreateRoom } from "../../../web/src/ui/create-room";
 import { loadNetworkWasm } from "../web/wasm";
-import { BattleRecord } from "../web/battle-record";
-import { BattlePlayback } from "../web/battle-playback";
 import { loadAssets } from "../web/assets";
 import { Cover } from "../web/Cover";
-import { createPainter } from "../web/modern-painter";
 import { loadRemaster, planeLength } from "../web/remaster-assets";
 import { remasterPainter } from "../web/remaster-painter";
 import { Board } from "../web/Board";
@@ -80,7 +77,7 @@ const create = () =>
       onSubmit={(body) => state.submissions.push(body)}
     />,
   );
-const prepare = (modern: boolean, host: boolean, restored = false) =>
+const prepare = (restored: boolean, host: boolean) =>
   mount(
     <Preparation
       assets={location.origin}
@@ -89,7 +86,6 @@ const prepare = (modern: boolean, host: boolean, restored = false) =>
         characters: [3, 1],
         arena: 0,
         teamBattle: false,
-        ...(modern ? { edition: "modern" as const, pace: 8 } : {}),
         ...(restored ? { edition: "remastered" as const } : {}),
       }}
       busy={false}
@@ -123,29 +119,12 @@ const show = (view: NetworkView) => {
   };
   mount(<Board {...props} />);
 };
-const open = async (classic = false, mixed = false) => {
-  state.loaded = false;
-  const stream = await (
-    await fetch(mixed ? "/mixed.json" : "/trace.json")
-  ).json();
-  if (mixed) {
-    room.capacity = 4;
-    room.seats.push(
-      { id: "3", name: "丙", ready: true, bot: true },
-      { id: "4", name: "丁", ready: true, bot: true },
-    );
-  }
-  initial = classic ? stream.classic : stream.initial;
-  frames = classic ? stream.original : stream.views;
-  state.frames = frames.length;
-  show(initial.view);
-};
 const advance = (from: number, to: number) => {
   for (let i = from; i < to; i++) show(frames[i]);
 };
-const remastered = async (arena: number) => {
+const open = async (traceName: string) => {
   state.loaded = false;
-  const trace = await (await fetch("/arena-" + arena + ".json")).json();
+  const trace = await (await fetch("/" + traceName + ".json")).json();
   initial = trace.initial;
   frames = trace.views;
   state.frames = frames.length;
@@ -179,78 +158,6 @@ const api = async (path: string) => {
     return { profiles: { "md-6": profile }, models: [] };
   state.syncs++;
   return { data: initial, version: 1 };
-};
-let still: Parameters<
-  NonNullable<Awaited<ReturnType<typeof createPainter>>>["paint"]
->;
-let screen: HTMLCanvasElement;
-let painter: Awaited<ReturnType<typeof createPainter>>;
-const measure = async () => {
-  if (!painter) {
-    const stage = document.createElement("div");
-    stage.style.cssText =
-      "position:fixed;inset:0;overflow:hidden;background:black";
-    screen = document.createElement("canvas");
-    screen.style.cssText =
-      "width:100%;height:100%;object-fit:contain;display:block";
-    stage.appendChild(screen);
-    document.body.appendChild(stage);
-    painter = await createPainter(screen, () => {});
-    if (!painter) throw Error("WebGL 2 unavailable");
-  }
-  painter.paint(...still);
-  const gl = screen.getContext("webgl2")!;
-  return {
-    frame: still[2].frame,
-    dpr: devicePixelRatio,
-    width: gl.drawingBufferWidth,
-    height: gl.drawingBufferHeight,
-    screenWidth: screen.clientWidth,
-    screenHeight: screen.clientHeight,
-  };
-};
-const clearMeasure = () => {
-  painter?.dispose();
-  painter = undefined;
-  screen.parentElement?.remove();
-};
-const verify = async () => {
-  const record = new BattleRecord();
-  record.restore(
-    initial.checkpoint,
-    BigInt(initial.view.frame),
-    initial.view.phase === "loading",
-  );
-  for (const view of frames) record.append(view.replay, BigInt(view.frame));
-  const end = frames.at(-1)!;
-  const runtime = await loadNetworkWasm(
-    location.origin + "/yuyuhakusho/v1/runtime",
-  );
-  const raw = await loadAssets(
-    location.origin,
-    0,
-    end.resourceDescriptorSHA256,
-    new AbortController().signal,
-    () => {},
-  );
-  const asset = runtime.load(0, raw);
-  const player = new BattlePlayback(runtime, asset, record, end);
-  try {
-    for (let i = 0; !player.ended && i < record.length; i++) {
-      player.sample(160 * i);
-      if (i === 62 && player.view)
-        still = [player.pixels.slice(), player.plane.slice(), player.view, end];
-    }
-    if (!player.ended || !player.view?.completed) throw Error("未回放至终局");
-    return {
-      frames: player.index,
-      rules: end.digest,
-      presentation: end.presentationDigest,
-    };
-  } finally {
-    player.dispose();
-    runtime.request({ op: "disposeAssets", asset });
-  }
 };
 const checkMatchSounds = async () => {
   const trace = await (await fetch("/arena-0.json")).json();
@@ -553,6 +460,83 @@ const checkFighterColors = async () => {
     runtime.request({ op: "disposeAssets", asset });
   }
 };
+const technique = async () => {
+  const trace = await (await fetch("/yomi.json")).json();
+  const auth: NetworkView = trace.initial.view;
+  const runtime = await loadNetworkWasm(
+    location.origin + "/yuyuhakusho/v1/runtime",
+  );
+  const signal = new AbortController().signal;
+  const raw = await loadAssets(
+    location.origin,
+    0,
+    auth.resourceDescriptorSHA256,
+    signal,
+    () => {},
+  );
+  const asset = runtime.load(0, raw);
+  const roster = { ...auth.options, characters: [11, 11] };
+  const sheets = await loadRemaster(roster, location.origin, signal, () => {});
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText =
+    "position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#111";
+  document.body.append(canvas);
+  const painter = remasterPainter(canvas, roster, sheets);
+  const { session } = runtime.request({
+    op: "prepare",
+    asset,
+    options: {
+      Seed: 42,
+      Difficulty: 6,
+      Players: [0, 3].map((Slot, i) => ({
+        Slot,
+        CharacterID: 11,
+        Color: i,
+        HumanChannel: i,
+      })),
+    },
+  });
+  const rgba = new Uint8Array(320 * 224 * 4),
+    plane = new Uint8Array(planeLength);
+  try {
+    runtime.request({ op: "ready", session });
+    let launched = false;
+    for (let i = 0; i < 460; i++) {
+      const buttons = [2, 10, 8, 24][Math.floor((i - 390) / 3)] ?? 0;
+      const { view } = runtime.request(
+        {
+          op: "step",
+          session,
+          held: [buttons, i >= 390 ? 32 : 0, 0, 0],
+          automated: 0,
+        },
+        rgba,
+        plane,
+      );
+      if (!view || view.players.some((p) => p.character_id !== 11))
+        throw Error("角色身份不一致");
+      if (view.players[0].Action === 47) launched = true;
+      if (!launched) continue;
+      const meta = new Uint16Array(plane.buffer, 320 * 224 * 5);
+      if (
+        !Array.from({ length: meta[960] }, (_, k) => 962 + 10 * k).some(
+          (start) => meta[start + 7] === 0x8500 && meta[start + 4] > 128,
+        )
+      )
+        continue;
+      painter.paint(rgba, plane, view, { ...auth, options: roster });
+      return {
+        frame: view.frame,
+        ids: view.players.map((p) => p.character_id),
+      };
+    }
+    throw Error("未发射妖气弹");
+  } finally {
+    painter.dispose();
+    runtime.request({ op: "dispose", session });
+    runtime.request({ op: "disposeAssets", asset });
+  }
+};
 Object.assign(window, {
   probe: {
     state,
@@ -565,10 +549,8 @@ Object.assign(window, {
     finish,
     advance,
     api,
-    verify,
-    measure,
-    remastered,
-    clearMeasure,
+    technique,
+    last: () => frames.at(-1)?.frame,
     clear: () => mount(null),
   },
 });

@@ -6,6 +6,7 @@ import "errors"
 // resolution. Auxiliary names retain their offsets until wider behavior is
 // established. CharacterID is the source character, independent of a seat.
 type AttackContactActor struct {
+	Yomi, DemonShot, Absorbed        bool
 	X, Y, Ground                     int32
 	VelocityX, VelocityY, Gravity    int32
 	Attributes, Depth                uint16
@@ -98,7 +99,9 @@ func ResolveAttackContacts(state AttackContactState) (AttackContactState, error)
 			}
 			b.ActionFlags = 0
 			b.Facing = a.Facing ^ 1
-			if a.AttackFlags&0x0c&b.GuardMask != 0 {
+			if absorbYomiShot(&a, &b) {
+				state.PendingSound = 0x77
+			} else if a.AttackFlags&0x0c&b.GuardMask != 0 {
 				if err := resolveGuardContact(&state, &a, &b, attack, hurt); err != nil {
 					return before, err
 				}

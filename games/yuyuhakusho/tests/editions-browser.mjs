@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const out = path.join(root, ".local/yuyuhakusho/modern");
+const out = path.join(root, ".local/yuyuhakusho/editions");
 const temporary = path.join(out, "headless-" + process.pid);
 await mkdir(temporary, { recursive: true });
 const require = createRequire(
@@ -20,10 +20,9 @@ const publicRoot =
   path.join(root, ".local/yuyuhakusho/runtime-delivery/public");
 const shell = process.env.CHROME_BIN;
 assert.ok(shell, "set CHROME_BIN to Chromium headless shell");
-const trace = await readFile(path.join(out, "trace.json"));
 const bundle = await build({
   absWorkingDir: root,
-  entryPoints: [path.join(base, "tests/ModernFixture.tsx")],
+  entryPoints: [path.join(base, "tests/EditionsFixture.tsx")],
   outdir: temporary,
   bundle: true,
   write: false,
@@ -63,15 +62,10 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost").pathname;
     if (url === "/")
       return res.end(
-        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ModernFixture.css"><div id="root"></div><script type="module" src="/ModernFixture.js"></script>',
+        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/EditionsFixture.css"><div id="root"></div><script type="module" src="/EditionsFixture.js"></script>',
       );
-    if (url === "/trace.json") return res.end(trace);
-    if (/^\/arena-\d+\.json$/.test(url))
-      return res.end(
-        await readFile(
-          path.join(root, ".local/yuyuhakusho/remaster/probes", url),
-        ),
-      );
+    if (/^\/(?:arena-\d+|classic|yomi|team|duel)\.json$/.test(url))
+      return res.end(await readFile(path.join(out, "probes", url)));
     if (/^\/yuyuhakusho\/remaster\/[a-z0-9-]+\.(bin|webp)$/.test(url)) {
       requests.push(url);
       res.setHeader(
@@ -80,8 +74,6 @@ const server = createServer(async (req, res) => {
       );
       return res.end(await readFile(path.join(base, "assets/public", url)));
     }
-    if (url === "/mixed.json")
-      return res.end(await readFile(path.join(out, "mixed.json")));
     const file = bundle.outputFiles.find(
       (f) => "/" + path.basename(f.path) === url,
     );
@@ -320,7 +312,6 @@ try {
       [
         ["classic", "经典版"],
         ["remastered", "重制版"],
-        ["modern", "增强AI版"],
       ],
     );
     assert.equal(
@@ -342,8 +333,19 @@ try {
         edition,
       });
     };
+    await click("[data-character-seat='0'] summary");
+    await wait("!!document.querySelector('[data-character-option]')");
+    assert.equal(
+      await run("document.querySelectorAll('[data-character-option]').length"),
+      12,
+    );
+    assert.equal(
+      await run(`!!document.querySelector('[data-character-option="11"]')`),
+      false,
+    );
+    await click("[data-character-seat='0'] summary");
     await switchVersion("remastered");
-    await run("probe.prepare(false,true,true)");
+    await run("probe.prepare(true,true)");
     assert.equal(
       await run("document.querySelector('[aria-label=游戏版本]').value"),
       "remastered",
@@ -356,26 +358,31 @@ try {
       "Array.from(document.querySelectorAll('.yuyu-preparation img')).every(i=>i.complete&&i.naturalWidth>0)",
     );
     await screenshot("remaster-prepare-" + width);
-    await switchVersion("modern");
-    await run("probe.prepare(true,true)");
+    await click("[data-character-seat='0'] summary");
+    await wait(
+      `document.querySelector('[data-character-option="11"] img')?.naturalWidth>0`,
+    );
     assert.equal(
-      await run("document.querySelector('[aria-label=游戏版本]').value"),
-      "modern",
+      await run("document.querySelectorAll('[data-character-option]').length"),
+      13,
     );
     assert.equal(
       await run(
-        "document.querySelector('[aria-label=电脑水平]').options.length",
+        `document.querySelector('[data-character-option="11"]').textContent`,
       ),
-      4,
+      "黄泉",
     );
-    await screenshot("prepare-" + width);
-    await click("[data-character-seat='0'] summary");
-    await wait("!!document.querySelector('[data-character-option]')");
-    assert.equal(
-      await run("document.querySelectorAll('[data-character-option]').length"),
-      12,
+    await run(
+      `document.querySelector('[data-character-option="11"]').scrollIntoView({block:'nearest'})`,
     );
     await screenshot("roster-" + width);
+    await click("[data-character-option='11']");
+    await wait("probe.state.submissions.at(-1).character===11");
+    assert.deepEqual(await run("probe.state.submissions.at(-1)"), {
+      type: "character",
+      seat: 0,
+      character: 11,
+    });
     await switchVersion("classic");
     await run("probe.clear();probe.prepare(false,false)");
     assert.equal(
@@ -393,102 +400,13 @@ try {
     sizes.push(width);
   }
   await changeSize(1024, 720, false);
-  await run("probe.clear();probe.open()");
+  await run("probe.clear();probe.open('classic')");
   await wait("probe.state.loaded");
   assert.equal(
     requests.some((p) => p.includes("/remaster/") && p.endsWith(".bin")),
     false,
   );
   const network = requests.length;
-  const count = await run("probe.state.frames");
-  const step = async (from, to) => {
-    for (let end = from; end < to; end += 20)
-      await run("probe.advance(" + end + "," + Math.min(end + 20, to) + ")");
-  };
-  await run("probe.start()");
-  await wait(
-    "Number(document.querySelector('[data-yuyu-board]').dataset.frame)>405",
-  );
-  await wait(
-    "document.querySelector('[data-yuyu-board]').dataset.renderer==='webgl2'",
-  );
-  await screenshot("play");
-  for (const [width, height] of [
-    [320, 640],
-    [844, 390],
-    [768, 1024],
-    [1024, 768],
-  ]) {
-    await changeSize(width, height, true);
-    assert.equal(
-      await run("document.documentElement.scrollWidth<=innerWidth"),
-      true,
-    );
-    assert.equal(
-      await run(
-        "document.querySelector('.yuyu-screen').getBoundingClientRect().bottom<=innerHeight+1",
-      ),
-      true,
-    );
-    await screenshot("play-" + width);
-  }
-  await changeSize(1024, 720, false);
-  await step(await run("probe.finish()"), count);
-  await wait("!!document.querySelector('[aria-label=回放本局]')");
-  await run("document.querySelector('[aria-label=回放本局]').click()");
-  await wait(
-    "Number(document.querySelector('[data-yuyu-board]').dataset.replayFrame)>2",
-  );
-  await screenshot("replay");
-  await run("document.querySelector('[aria-label=暂停回放]').click()");
-  await run("document.querySelector('[aria-label=退出回放]').click()");
-  await wait("!!document.querySelector('[aria-label=回放本局]')");
-  const state = await run("probe.state");
-  assert.deepEqual(state.errors, []);
-  assert.deepEqual(errors, []);
-  assert.equal(requests.length, network);
-  assert.equal(state.syncs, 1);
-  const gameplayRequests = requests.slice(0, network);
-  await run(
-    "document.querySelector('.yuyu-hd').dispatchEvent(new Event('webglcontextlost'))",
-  );
-  assert.equal(
-    await run("document.querySelector('[data-yuyu-board]').dataset.renderer"),
-    "pixel",
-  );
-  const replay = await run("probe.verify()");
-  await run("probe.clear()");
-  const detail = [];
-  for (const [width, height, dpr] of [
-    [720, 504, 1],
-    [960, 672, 2],
-    [1920, 1080, 1],
-    [720, 504, 1],
-  ]) {
-    await changeSize(width, height, false, dpr);
-    const info = await run("probe.measure()");
-    detail.push(info);
-    await screenshot("quality-" + width + "-" + dpr);
-  }
-  await run("probe.clearMeasure()");
-  await writeFile(
-    path.join(out, "quality.json"),
-    JSON.stringify(detail, null, 2),
-  );
-  assert.equal(new Set(detail.map((x) => x.frame)).size, 1);
-  for (const info of detail) {
-    const pixels =
-      Math.min(info.screenWidth, (info.screenHeight * 10) / 7) * info.dpr;
-    assert.ok(
-      info.width >= Math.max(1280, Math.min(2560, Math.round(pixels))),
-      JSON.stringify(info),
-    );
-    assert.equal(info.width * 7, info.height * 10);
-  }
-  await changeSize(1024, 720, false);
-
-  await run("probe.clear();probe.open(true)");
-  await wait("probe.state.loaded");
   await run("probe.start()");
   await wait(
     "Number(document.querySelector('[data-yuyu-board]').dataset.frame)>405",
@@ -502,7 +420,8 @@ try {
     320,
   );
   await screenshot("classic");
-  await run("probe.finish();probe.clear();probe.open(false,true)");
+  assert.equal(requests.length, network);
+  await run("probe.finish();probe.clear();probe.open('team')");
   await wait("probe.state.loaded");
   await run("probe.start()");
   await wait(
@@ -550,7 +469,7 @@ try {
   const remastered = [];
   let matchSounds;
   let fighterColors;
-  if (process.env.YUYU_REMASTER_TRACE === "1") {
+  {
     const sounds = await run("probe.checkMatchSounds()");
     assert.ok(sounds.expected.length > 0);
     assert.equal(sounds.rejected, true);
@@ -564,7 +483,7 @@ try {
     for (const arena of [0, 2, 4, 6, 8, 10, 12, 14]) {
       await changeSize(1200, 860, false);
       const start = requests.length;
-      await run("void probe.remastered(" + arena + ")");
+      await run("void probe.open('arena-" + arena + "')");
       await wait("probe.state.loaded");
       await wait(
         "document.querySelector('[data-yuyu-board]').dataset.renderer==='remastered'",
@@ -573,10 +492,13 @@ try {
       const selected = requests
         .slice(start)
         .filter((p) => p.includes("/remaster/"));
-      assert.ok(
-        selected.includes("/yuyuhakusho/remaster/arena-" + arena + ".bin"),
+      const file = "/yuyuhakusho/remaster/arena-" + arena + ".bin";
+      const reused = requests.slice(0, start).includes(file);
+      assert.deepEqual(
+        selected.filter((p) => p.includes("arena-")),
+        reused ? [] : [file],
       );
-      assert.equal(selected.filter((p) => p.includes("arena-")).length, 1);
+      assert.equal(requests.filter((p) => p === file).length, 1);
       assert.deepEqual(
         await run(
           "(()=>{const c=document.querySelector('.yuyu-screen canvas:not([hidden])');return [c.width,c.height]})()",
@@ -643,7 +565,12 @@ try {
         ),
         "remastered",
       );
-      remastered.push({ arena, selected, extra: requests.length - ready });
+      remastered.push({
+        arena,
+        selected,
+        reused,
+        extra: requests.length - ready,
+      });
       await run("probe.finish()");
       await run("probe.clear()");
     }
@@ -678,23 +605,54 @@ try {
       }
     }
   }
+  await run("probe.open('yomi')");
+  await wait("probe.state.loaded");
+  const ready = requests.length;
+  await run("probe.start()");
+  await wait(
+    "Number(document.querySelector('[data-yuyu-board]').dataset.frame)>385",
+  );
+  await screenshot("yomi-vs-sensui");
+  assert.equal(requests.length, ready);
+  await run("probe.finish();probe.clear();probe.open('duel')");
+  await wait("probe.state.loaded");
+  const count = await run("probe.state.frames");
+  for (let end = 0; end < count; end += 5) {
+    await run("probe.advance(" + end + "," + Math.min(end + 5, count) + ")");
+    await run("new Promise(done=>requestAnimationFrame(()=>done(true)))");
+  }
+  await wait(
+    "document.querySelector('[data-yuyu-board]').dataset.authorityFrame===probe.last()",
+  );
+  assert.equal(
+    await run("!!document.querySelector('[aria-label=回放本局]')"),
+    false,
+  );
+  await screenshot("yomi-result");
+  await run("probe.clear()");
+  assert.equal(
+    requests.filter((name) => name.endsWith("fighter-11.bin")).length,
+    1,
+  );
+  const shot = await run("probe.technique()");
+  assert.deepEqual(shot.ids, [11, 11]);
+  await screenshot("yomi-barrier");
+  const state = await run("probe.state");
   assert.deepEqual(await run("probe.state.errors"), []);
   assert.deepEqual(errors, []);
   const result = {
     remastered,
     matchSounds,
     fighterColors,
-    detail,
+    shot,
     screens: sizes,
     masks,
     windows: count,
-    gameplayRequests,
-    extraRequestsOnReplay: 0,
+    yomiLoads: requests.filter((name) => name.endsWith("fighter-11.bin"))
+      .length,
     errors,
     submitted: state.submissions.length,
-    replay,
     classic: true,
-    contextFallback: true,
     syncs: state.syncs,
   };
   await writeFile(

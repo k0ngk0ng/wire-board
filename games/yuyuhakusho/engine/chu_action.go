@@ -334,7 +334,7 @@ func actionMovementParameters(parameters ChuActionParameters, source uint32) (Ch
 		return parameters, errors.New("current fighter movement source is unavailable")
 	}
 	parameters.WalkSpeed = movement.WalkSpeed
-	parameters.ChuTailParameters = ChuTailParameters{JumpParameters: movement.JumpParameters, BurstSpeed: movement.BurstSpeed, EnergyDrain: movement.EnergyDrain}
+	parameters.JumpParameters, parameters.BurstSpeed, parameters.EnergyDrain = movement.JumpParameters, movement.BurstSpeed, movement.EnergyDrain
 	return parameters, nil
 }
 

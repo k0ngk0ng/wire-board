@@ -84,28 +84,30 @@
     "games/yuyuhakusho/server/module_clock.go",
     "games/yuyuhakusho/server/module_view.go",
     "games/yuyuhakusho/server/module_types.go",
-    "games/yuyuhakusho/server/modern_ai.go",
-    "games/yuyuhakusho/server/modern_e2e_test.go",
-    "games/yuyuhakusho/runtimebridge/modern_layers_test.go",
     "games/yuyuhakusho/runtimebridge/layers.go",
     "games/yuyuhakusho/runtimebridge/session.go",
     "games/yuyuhakusho/cmd/platform-client-wasm/main_js.go",
     "games/yuyuhakusho/web/network-client.ts",
     "games/yuyuhakusho/web/EditionFields.tsx",
-    "games/yuyuhakusho/web/battle-record.ts",
-    "games/yuyuhakusho/web/battle-playback.ts",
-    "games/yuyuhakusho/web/modern-hud.ts",
-    "games/yuyuhakusho/web/modern-painter.ts",
-    "games/yuyuhakusho/web/modern-shaders.ts",
-    "games/yuyuhakusho/tests/modern.test.mjs",
-    "games/yuyuhakusho/tests/ModernFixture.tsx",
-    "games/yuyuhakusho/tests/modern-browser.mjs",
     "games/yuyuhakusho/web/remaster-assets.ts",
     "games/yuyuhakusho/web/remaster-painter.ts",
     "games/yuyuhakusho/tests/remaster.test.mjs",
     "games/yuyuhakusho/runtimebridge/remaster.go",
     "games/yuyuhakusho/runtimebridge/remaster_test.go",
-    "games/yuyuhakusho/server/remaster_e2e_test.go"
+    "games/yuyuhakusho/server/remaster_e2e_test.go",
+    "games/yuyuhakusho/engine/yomi.go",
+    "games/yuyuhakusho/engine/yomi_test.go",
+    "games/yuyuhakusho/engine/attack_contacts.go",
+    "games/yuyuhakusho/engine/chu_action.go",
+    "games/yuyuhakusho/engine/chu_tail.go",
+    "games/yuyuhakusho/engine/raster_input_storage.go",
+    "games/yuyuhakusho/runtimebridge/serialization.go",
+    "games/yuyuhakusho/runtimebridge/yomi_e2e_test.go",
+    "games/yuyuhakusho/server/editions_e2e_test.go",
+    "games/yuyuhakusho/web/yomi.ts",
+    "games/yuyuhakusho/tests/editions.test.mjs",
+    "games/yuyuhakusho/tests/EditionsFixture.tsx",
+    "games/yuyuhakusho/tests/editions-browser.mjs"
   ],
   "languages": {
     ".ts": {
@@ -148,7 +150,7 @@
     "games/yuyuhakusho/tests/resident-gameplay-browser.mjs",
     "games/basketball/tests/resident-gameplay-browser.mjs",
     "games/pal/tests/resident-assets.test.mjs",
-    "games/yuyuhakusho/tests/modern-browser.mjs"
+    "games/yuyuhakusho/tests/editions-browser.mjs"
   ],
   "localOutputRoots": [
     ".local/yuyuhakusho/",
@@ -163,6 +165,11 @@
   "retainedGoComments": {
     "games/yuyuhakusho/engine/chu_world.go": "67bb3811e2fded2a5935e17cdb4ce8c2cfa8b9a6c4590d8feb8413bfd2a8b31c",
     "games/yuyuhakusho/cmd/platform-client-wasm/main_js.go": "488caebc913d743f2dc89534e2501b80a577655516fcebc5e70fd6f35bb920e1",
-    "games/yuyuhakusho/runtimebridge/session.go": "9d0ca346c2e3ec95933c7cda9cb64475e95bd94ac45cd17772ebd634c4b539ab"
+    "games/yuyuhakusho/runtimebridge/session.go": "9d0ca346c2e3ec95933c7cda9cb64475e95bd94ac45cd17772ebd634c4b539ab",
+    "games/yuyuhakusho/engine/attack_contacts.go": "d54a021da374e8a9f77f7036ed5202336e8c0fef6f24f67f366828f5bf1bca70",
+    "games/yuyuhakusho/engine/chu_action.go": "0e3eda11dc88eecaf512510571525ed4f35b45d8a6fac24bc27b7824bf473555",
+    "games/yuyuhakusho/engine/chu_tail.go": "4153a93243f5e61d3e40e978efbbe5217c4426237bedd3c7307e780207ab4920",
+    "games/yuyuhakusho/engine/raster_input_storage.go": "a1f7e2b879290310ccd0b6ee940b84511cd9106dfb586f5deea2045565f47a36",
+    "games/yuyuhakusho/runtimebridge/serialization.go": "674a528965fdeed672f516b01996e0965b5f73997d2e8864ab1be9fdf25948b6"
   }
 }

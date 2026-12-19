@@ -36,7 +36,6 @@ type LoadingState struct {
 	Ready []bool `json:"ready"`
 }
 type State struct {
-	Brains                   []modernBrain         `json:"brains,omitempty"`
 	ResourceDescriptorSHA256 string                `json:"resourceDescriptorSHA256"`
 	Options                  Options               `json:"options"`
 	Epoch                    string                `json:"epoch"`

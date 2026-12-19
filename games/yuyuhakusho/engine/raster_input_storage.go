@@ -34,6 +34,7 @@ func (state *ChuWorldState) storePanRows(a, b [224]int16) error {
 // the historical JSON field order, including the derived PanA/PanB fields.
 // It is never stored in a world, decoded, or passed to rule callbacks.
 type chuWorldJSONProjection struct {
+	Yomi                                              YomiState `json:",omitzero"`
 	Objects                                           WorldObjects
 	Clock                                             WorldClockState
 	Controllers                                       [8]ControllerFrame
@@ -74,6 +75,7 @@ type chuWorldJSONProjection struct {
 
 func (state ChuWorldState) MarshalJSON() ([]byte, error) {
 	return json.Marshal(chuWorldJSONProjection{
+		Yomi:    state.Yomi,
 		Objects: state.Objects, Clock: state.Clock, Controllers: state.Controllers, RandomSeed: state.RandomSeed,
 		Palette: state.Palette, Camera: state.Camera, Cells: state.Cells, Buffers: state.Buffers,
 		Throws: state.Throws, Registration: state.Registration, PendingSound: state.PendingSound, SoundQueue: state.SoundQueue,

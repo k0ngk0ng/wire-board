@@ -7,9 +7,15 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import portraits from "../assets/character-portraits.png";
-import { characters, randomCharacter } from "./labels";
+import { characters, randomCharacter, yomiID } from "./labels";
 
-function Portrait({ character, sheet }: { character: number; sheet?: string }) {
+function Portrait({
+  character,
+  artwork,
+}: {
+  character: number;
+  artwork?: string;
+}) {
   if (character === randomCharacter)
     return (
       <span className="yuyu-portrait yuyu-random" aria-hidden="true">
@@ -19,12 +25,17 @@ function Portrait({ character, sheet }: { character: number; sheet?: string }) {
   return (
     <span className="yuyu-portrait" aria-hidden="true">
       <img
-        src={sheet ?? portraits}
+        src={
+          artwork
+            ? artwork + (character === yomiID ? "yomi.webp" : "portraits.webp")
+            : portraits
+        }
         alt=""
         draggable={false}
         style={{
-          left: `${-character * 100}%`,
-          imageRendering: sheet ? "auto" : undefined,
+          left: character === yomiID ? 0 : `${-character * 100}%`,
+          width: character === yomiID ? "100%" : undefined,
+          imageRendering: artwork ? "auto" : undefined,
         }}
       />
     </span>
@@ -204,17 +215,19 @@ export function ImagePicker({
 }
 
 export function CharacterPicker({
-  sheet,
+  artwork,
   ...props
-}: PickerProps & { seat: number; sheet?: string }) {
+}: PickerProps & { seat: number; artwork?: string }) {
   return (
     <ImagePicker
       {...props}
       choices={[
         { value: randomCharacter, name: "随机" },
-        ...characters.map((name, value) => ({ value, name })),
+        ...characters
+          .slice(0, artwork ? characters.length : yomiID)
+          .map((name, value) => ({ value, name })),
       ]}
-      renderImage={(value) => <Portrait character={value} sheet={sheet} />}
+      renderImage={(value) => <Portrait character={value} artwork={artwork} />}
     />
   );
 }

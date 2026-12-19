@@ -12,7 +12,6 @@ import (
 
 type Options struct {
 	Edition    string  `json:"edition,omitempty"`
-	Pace       uint8   `json:"pace,omitempty"`
 	Arena      uint16  `json:"arena"`
 	TeamBattle bool    `json:"teamBattle"`
 	OneVsThree bool    `json:"oneVsThree,omitempty"`
@@ -63,23 +62,24 @@ func defaultOptions(capacity int) Options {
 	}
 	return Options{Edition: "remastered", Arena: 65535, Characters: roster}
 }
-func (o Options) modern() bool { return o.Edition == "modern" }
+func (o Options) rosterSize() int {
+	if o.Edition == "remastered" {
+		return engine.YomiID + 1
+	}
+	return engine.YomiID
+}
 func validateOptions(capacity int, o Options) error {
 	if capacity < 2 || capacity > 4 || len(o.Characters) != capacity || o.TeamBattle && capacity != 4 || o.OneVsThree && !o.TeamBattle {
 		return errors.New("人数与比赛设置不一致")
 	}
-	if o.modern() {
-		if o.Pace < 4 || o.Pace > 16 || o.Pace%4 != 0 {
-			return errors.New("电脑水平无效")
-		}
-	} else if (o.Edition != "" && o.Edition != "remastered") || o.Pace != 0 {
+	if o.Edition != "" && o.Edition != "remastered" {
 		return errors.New("版本设置无效")
 	}
 	if o.Arena != 65535 && (o.Arena > 14 || o.Arena&1 != 0) {
 		return errors.New("请选择已恢复的场地")
 	}
 	for _, character := range o.Characters {
-		if character > 10 && character != 255 {
+		if int(character) >= o.rosterSize() && character != 255 {
 			return errors.New("请选择有效角色")
 		}
 	}
@@ -91,7 +91,7 @@ func configure(capacity int, raw json.RawMessage) (json.RawMessage, error) {
 	}
 	o := defaultOptions(capacity)
 	if len(bytes.TrimSpace(raw)) != 0 {
-		fields, err := strictOptionsObject(raw, "arena", "teamBattle", "oneVsThree", "characters", "edition", "pace")
+		fields, err := strictOptionsObject(raw, "arena", "teamBattle", "oneVsThree", "characters", "edition")
 		if err != nil {
 			return nil, err
 		}
@@ -100,17 +100,8 @@ func configure(capacity int, raw json.RawMessage) (json.RawMessage, error) {
 		}
 		if o.Edition == "classic" || len(fields) > 0 && fields["edition"] == nil {
 			o.Edition = ""
-		} else if fields["edition"] != nil && !o.modern() && o.Edition != "remastered" {
+		} else if fields["edition"] != nil && o.Edition != "remastered" {
 			return nil, errors.New("未知游戏版本")
-		}
-		if o.modern() && fields["pace"] == nil {
-			o.Pace = 8
-		}
-		if !o.modern() && fields["pace"] != nil {
-			if o.Edition == "remastered" {
-				return nil, errors.New("重制版无需设置电脑水平")
-			}
-			return nil, errors.New("经典版无需设置电脑水平")
 		}
 	}
 	if err := validateOptions(capacity, o); err != nil {
@@ -130,7 +121,7 @@ func prepare(ctx gameapi.PreparationContext, raw, action json.RawMessage) (json.
 	if err = json.Unmarshal(normalized, &o); err != nil {
 		return nil, err
 	}
-	fields, err := strictOptionsObject(action, "type", "seat", "character", "arena", "teamBattle", "oneVsThree", "edition", "pace")
+	fields, err := strictOptionsObject(action, "type", "seat", "character", "arena", "teamBattle", "oneVsThree", "edition")
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +129,7 @@ func prepare(ctx gameapi.PreparationContext, raw, action json.RawMessage) (json.
 	if len(fields["type"]) == 0 || json.Unmarshal(fields["type"], &kind) != nil {
 		return nil, errors.New("准备操作格式无效")
 	}
-	if kind != "edition" && kind != "pace" && (fields["edition"] != nil || fields["pace"] != nil) {
+	if kind != "edition" && fields["edition"] != nil {
 		return nil, errors.New("版本操作字段无效")
 	}
 	switch kind {
@@ -149,19 +140,16 @@ func prepare(ctx gameapi.PreparationContext, raw, action json.RawMessage) (json.
 		}
 		switch edition {
 		case "classic":
-			o.Edition, o.Pace = "", 0
-		case "remastered":
-			o.Edition, o.Pace = edition, 0
-		case "modern":
-			if !o.modern() {
-				o.Edition, o.Pace = edition, 8
+			o.Edition = ""
+			for seat, character := range o.Characters {
+				if character == engine.YomiID {
+					o.Characters[seat] = 255
+				}
 			}
+		case "remastered":
+			o.Edition = edition
 		default:
 			return nil, errors.New("未知游戏版本")
-		}
-	case "pace":
-		if !ctx.Host || !o.modern() || len(fields) != 2 || json.Unmarshal(fields["pace"], &o.Pace) != nil {
-			return nil, errors.New("仅房主可设置增强AI版电脑水平")
 		}
 	case "character":
 		if len(fields["character"]) == 0 || len(fields["arena"]) != 0 || len(fields["teamBattle"]) != 0 || len(fields["oneVsThree"]) != 0 {
@@ -177,7 +165,7 @@ func prepare(ctx gameapi.PreparationContext, raw, action json.RawMessage) (json.
 			return nil, errors.New("只能选择自己或电脑席位的角色")
 		}
 		var character uint8
-		if json.Unmarshal(fields["character"], &character) != nil || character > 10 && character != 255 {
+		if json.Unmarshal(fields["character"], &character) != nil || int(character) >= o.rosterSize() && character != 255 {
 			return nil, errors.New("请选择有效角色")
 		}
 		o.Characters[target] = character
@@ -223,7 +211,7 @@ func sessionOptions(o Options, automated []bool, seed uint32) (engine.ChuSession
 	}
 	out := engine.ChuSessionOptions{Arena: o.Arena, Seed: seed, Difficulty: 6, TeamBattle: o.TeamBattle, OneVsThree: o.OneVsThree}
 	for seat, slot := range slots {
-		out.Players = append(out.Players, engine.ChuSessionPlayer{Slot: slot, CharacterID: o.Characters[seat], Color: uint8(seat), Computer: automated[seat] && !o.modern(), HumanChannel: uint8(seat)})
+		out.Players = append(out.Players, engine.ChuSessionPlayer{Slot: slot, CharacterID: o.Characters[seat], Color: uint8(seat), Computer: automated[seat], HumanChannel: uint8(seat)})
 	}
 	return out, nil
 }

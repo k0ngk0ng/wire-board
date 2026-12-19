@@ -13,35 +13,14 @@ import {
   type RuntimeView,
 } from "./wasm";
 
-import { BattleRecord } from "./battle-record";
-import { BattlePlayback } from "./battle-playback";
-
 type Scheduled = LocalEvent & { frame: bigint };
 export class NetworkScene {
   readonly pixels = new Uint8Array(320 * 224 * 4);
-  private recording?: BattleRecord;
   plane?: Uint8Array;
-  setLayers(enabled: boolean, length = this.pixels.length) {
-    this.plane = enabled ? new Uint8Array(length) : undefined;
+  setLayers(length?: number) {
+    this.plane = length ? new Uint8Array(length) : undefined;
   }
   private confirmed = 0;
-  get replayStatus() {
-    return this.authority?.phase === "result" && this.recording?.length
-      ? this.recording.partial
-        ? "partial"
-        : "ready"
-      : "none";
-  }
-  replayBattle() {
-    if (!this.recording?.length || this.authority?.phase !== "result")
-      throw Error("暂无本局回放");
-    return new BattlePlayback(
-      this.wasm,
-      this.asset,
-      this.recording,
-      this.authority,
-    );
-  }
   private get buffers() {
     return this.plane ? [this.pixels, this.plane] : [this.pixels];
   }
@@ -121,15 +100,6 @@ export class NetworkScene {
     this.confirmed = session;
     this.authority = view;
     this.confirmedFrame = frameNumber(view.frame);
-    if (view.options.edition === "modern") {
-      this.recording ??= new BattleRecord();
-      this.recording.restore(
-        checkpoint,
-        this.confirmedFrame,
-        view.phase === "loading",
-        view.replay,
-      );
-    }
     this.rebuild(pending);
     this.replayTarget = this.confirmedFrame;
     this.tickAt = undefined;
@@ -151,11 +121,7 @@ export class NetworkScene {
       throw Error("对局身份已变化");
     const target = frameNumber(view.frame);
     if (target < this.confirmedFrame) return false;
-    if (
-      this.recording &&
-      this.authority.phase === "loading" &&
-      view.phase !== "loading"
-    ) {
+    if (this.authority.phase === "loading" && view.phase !== "loading") {
       this.wasm.request({ op: "ready", session: this.confirmed });
       this.authority = view;
       this.rebuild(pending);
@@ -171,8 +137,7 @@ export class NetworkScene {
     if (target - this.confirmedFrame > 120n) throw Error("权威帧超出重放窗口");
     const previousTarget = this.predictedFrame;
     const terminal =
-      (!!this.recording || view.options.edition === "remastered") &&
-      view.phase === "result";
+      view.options.edition === "remastered" && view.phase === "result";
     const liveSounds = view.options.edition === "remastered" && !!this.onSound;
     const result =
       terminal || liveSounds
@@ -188,7 +153,6 @@ export class NetworkScene {
           )
         : replay(this.wasm, this.confirmed, view.replay, view.frame);
     this.check(result, view);
-    this.recording?.append(view.replay, target);
     if (terminal) this.rendered = view.frame;
     this.confirmedFrame = target;
     this.authority = view;
@@ -217,7 +181,7 @@ export class NetworkScene {
     this.automated = 0;
     this.authority!.inputs.forEach((input, seat) => {
       this.held[seat] = input.appliedButtons;
-      if (input.automated && !this.recording) this.automated |= 1 << seat;
+      if (input.automated) this.automated |= 1 << seat;
     });
     let next = this.confirmedFrame + 1n;
     this.queue = pending
