@@ -75,3 +75,66 @@ done
 `import_sources.py` 校验 [io_scene_max](https://github.com/nrgsille76/io_scene_max) 读取器摘要后使用其场景解析功能，依赖按 GPL-2.0-or-later 授权。适配脚本按 GPL-3.0-or-later 提供。适配器读取 MAX 的几何、变换及材质编号和 OBJ 的部件、顶点与面。两个 OBJ 缺少材质库，按部件指定车漆、玻璃、灯组和金属。转换器先合并重复顶点，再按材质设定减面预算，车轮几何在左右两侧复用，位置与法线使用 KHR_mesh_quantization 量化。生成目录中的 `conversion.json` 记录原始三角面数、保存的几何面数、字节数和摘要。四轮在游戏中独立滚动，前轮可转向。
 
 选车缩略图用 Three.js 0.180.0 从精简 GLB 离线渲染为 600×280 WebP。预览图按 `assets/resources.json` 中的内容地址登记到 `classic-vehicles.json` 的 `previewKey`。原始 MAX、OBJ、中间网格和转换依赖仅留在本地。更新模型时重新执行[车型验收](../README.md#验收)，核对选车、赛道和驾驶舱视角。
+
+## 上海国际赛车场三维预览
+
+本阶段只生成独立的离线 Three.js 页面，保存在 `.local/racing/shanghai/index.html`。页面有 7 个机位、轨道旋转、沿线巡游和里程定位，按 H 隐藏或恢复控制栏。该页面与正式游戏资源、选项和比赛逻辑相互独立。
+
+### 尺寸与近似
+
+- [Tilke 设计资料](https://tilke.de/projects/shanghai-international-circuit/)给出全长 5,451 米、主路宽 13～15 米、左 7 右 9 共 16 弯，纵坡设计极限为上 3% 和下 8%。[FIA 2025 中国站场地图和维修区图](https://www.fia.com/system/files/decision-document/2025_chinese_grand_prix_-_event_notes_-_circuit_map_pit_lane_and_quarantine_zone.pdf)用来核对转向、维修楼分区和两条线的位置。根据 [F1 赛事页](https://www.formula1.com/en/racing/2025/china)的 56 圈与正赛 305.066 公里，推算发车线在计时线前 190 米。
+- 平面来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，ODbL 1.0。使用[主线第 14 版](https://www.openstreetmap.org/way/156328670/history/14)的 256 个不同节点，在起终点直道建立以米为单位的平面，平滑弯道并校准三维弧长。[公开参数汇总](https://zh.wikipedia.org/wiki/上海国际赛车场)中的 T6、T14 半径 18.70 米、10.07 米及后直道约 1,175 米用来约束拟合。平滑后的局部半径存在偏差。
+- [主看台](https://www.openstreetmap.org/way/107371135)、[翼形桥](https://www.openstreetmap.org/way/1371942059)、[维修楼](https://www.openstreetmap.org/way/156328694)、[H 看台](https://www.openstreetmap.org/way/1372223261)和 [K 看台](https://www.openstreetmap.org/way/1372223262)按地图轮廓、建筑高度和 Tilke 照片建模。跑道以外的场内道路、停车场和水面使用地图平面数据。标牌、护栏、植被、远景和材料为本次绘制。
+- 在 [OpenF1](https://openf1.org/docs/#location) 2025 中国站正赛 9998 号场次中，取 81 号车非出站、用时 90～100 秒的完整样本。逐圈按平面里程分成 218 段，取高度中位数，平滑并缩放到公开的 6.74 米高差。实际预览纵坡约为上 3.0%、下 6.5%。局部道路宽度、横坡、起伏、缓冲区、建筑细部和巡游速度是近似值，精度限于公开数据。预览不具备赛道测绘精度。
+
+### 构建与验收
+
+保留本机 `.local/racing/shanghai/sources` 下的三个 JSON 输入。使用已恢复的 web 依赖从仓库根目录运行，浏览器验收使用 Playwright Core 和本地 Chromium。可用 `PLAYWRIGHT_CORE` 和 `CHROMIUM` 分别指定模块目录及浏览器可执行文件。
+
+```sh
+mkdir -p .local/racing/shanghai/{sources,tmp,evidence}
+export TMPDIR="$PWD/.local/racing/shanghai/tmp"
+node games/racing/build/shanghai-preview.mjs
+node games/racing/build/lint.mjs --config games/racing/build/shanghai-lint.json --self-test
+node games/racing/tests/shanghai-preview.e2e.mjs
+```
+
+预览页的屏幕截图、脚本断言、文件摘要、离线请求计数和 lint 结果保存在 `.local/racing/shanghai/evidence`。触屏视区使用浏览器仿真。静态页面在本地加载期间不访问外网，只有主动点击资料链接才打开外部网页。
+
+仅在首次取得公开资料或主动更新底图时执行下列步骤。先在新临时目录下载，核对来源版本后再替换本地输入。地图节点变化后须重新核对两个急弯的切点，构建器会拒绝不匹配的主线版本。无需在 CI 或游戏运行时下载这些文件。
+
+```sh
+base="$PWD/.local/racing/shanghai"
+mkdir -p "$base/sources" "$base/tmp"
+curl -q -fsSL 'https://api.openstreetmap.org/api/0.6/way/156328670/full.json' -o "$base/tmp/way"
+curl -q -fsSL 'https://api.openstreetmap.org/api/0.6/map?bbox=121.213,31.334,121.23,31.348' -o "$base/tmp/osm"
+curl -q -fsSL 'https://api.openf1.org/v1/laps?session_key=9998&driver_number=81' -o "$base/tmp/gps"
+curl -q -fsSL 'https://api.openf1.org/v1/location?session_key=9998&driver_number=81' -o "$base/tmp/pos"
+cp "$base/tmp/way" "$base/sources/circuit.json"
+python3 -B games/racing/build/shanghai_survey.py
+rm "$base/tmp/way" "$base/tmp/osm" "$base/tmp/gps" "$base/tmp/pos"
+```
+
+## 上海国际赛车场游戏资源
+
+`shanghai-export.mjs` 使用与预览相同的中心线、道路和建筑，输出比赛用的日夜 GLB、天空、缩略图、路线、接地面和标志牌目录。同时写入服务端的规则、地形和物件数据及索引，登记 `assets/resources.json`。实体、材质和发车线从同一坐标系生成。比赛版在维修区和发卡弯内侧补齐护栏。18 块刹车距离牌有独立的碰撞边、低速和高速倾倒动画。柏油、草地、砂石、路肩分别映射到地面类型 1、2、3、7。
+
+模型保留实例化网格，按区域裁剪植被和建筑，颜色与灯光离线写入顶点，WebP 内嵌到 GLB。日夜共享同一几何版本。构建在本地离线执行，不会上传资源。首次生成需按上文准备输入，并已恢复原有赛车资源和 web 依赖。使用 Node.js 24、Playwright Core 和 Chromium，环境变量设置同上文。
+
+```sh
+. scripts/env.sh
+game="$PWD/.local/racing/shanghai/game"
+mkdir -p "$game"/{dist,tmp,evidence}
+export TMPDIR="$game/tmp" GOTMPDIR="$game/tmp" npm_config_cache="$game/tmp/npm"
+export WIRE_BOARD_RACING_EVIDENCE="$game/evidence"
+node --experimental-strip-types games/racing/build/shanghai-export.mjs
+node games/racing/build/lint.mjs --self-test
+node --experimental-strip-types --test games/racing/tests/{shanghai-assets,content-assets,nfs4-polish}.test.mjs
+python3 -B scripts/racing/nfs-terrain.e2e.py
+go test -race -count=1 -timeout=24m ./games/racing/server ./games/racing/tests -run 'TestShanghai|TestClassicCanonicalTrackNames|TestClassicTerrainClientParity'
+npm --prefix web run build -- --outDir "$game/dist" --emptyOutDir
+node games/racing/tests/shanghai-game.e2e.mjs day
+node games/racing/tests/shanghai-game.e2e.mjs night
+```
+
+[失败清单](../tests/shanghai-failures.md)对应规则比赛、资源一致性和真实房间测试。浏览器脚本只启动本地测试服务器，先通过房间界面选择上海，检查键盘、地图、复位、触摸和托管。白天场景继续开到冲线，夜间场景开到一号弯。完整夜赛由规则模块测试。手机和平板使用 Chromium 触屏仿真。报告和截图保存在 `.local/racing/shanghai/game/evidence`。

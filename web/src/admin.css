@@ -984,13 +984,33 @@
   color: #213e35;
   font: inherit;
 }
-.admin-history-identity {
-  display: grid;
-  gap: 5px;
+.admin-history-card {
+  align-items: stretch;
   overflow-wrap: anywhere;
 }
+.admin-history-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-history-card p,
+.admin-history-card small {
+  color: #58685d;
+}
 .admin-history-card .admin-room-seats {
-  overflow-wrap: anywhere;
+  flex: none;
+}
+.admin-history-card .admin-room-seats .winner {
+  background: #e0edde;
+  color: #21583f;
+  font-weight: 650;
+}
+.admin-history-identity {
+  display: grid;
+  margin-top: auto;
+  gap: 5px;
 }
 .admin-history-modal {
   width: min(1000px, calc(100vw - 24px));

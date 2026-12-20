@@ -27,7 +27,7 @@ func configure(n int, raw json.RawMessage) (json.RawMessage, error) {
 	if n < 2 || n > 8 {
 		return nil, errors.New("极品飞车支持 2～8 人")
 	}
-	o := Options{Track: "france", Laps: 3, TimeOfDay: "day"}
+	o := Options{Track: "shanghai", Laps: 3, TimeOfDay: "day"}
 	if len(raw) > 0 {
 		if e := strict(raw, &o); e != nil {
 			return nil, errors.New("无效赛车设置")
@@ -127,12 +127,19 @@ func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
 		c := Car{Seat: i, X: p.X - v.X*behind - v.Y*side, Y: p.Y - v.Y*behind + v.X*side, Angle: math.Atan2(v.Y, v.X), Checkpoint: 0, Gate: -1, Progress: -behind, Rank: i/2 + 1, LastInputAt: now, IdleAt: now + idleMS, Skin: i % 6, Applied: Input{At: now, Brake: true}}
 		if s.Physics == 3 {
 			c.Vehicle = o.Vehicles[i]
-			c.Height = t.Road[0].Height
+			if t.ID == "shanghai" {
+				c.Progress = -float64(100 + 80*i)
+				box, index := classicAhead(t, 0, 0, classicStartOffset(t)+c.Progress)
+				offset := float64(i%2*2-1) * 36.5
+				c.X, c.Y = box.X-v.Y*offset, box.Y+v.X*offset
+				c.RouteIndex, c.Gate, c.Checkpoint = index, index, index+1
+			}
+			c.Height = t.Road[c.RouteIndex].Height
 			classicPose(&c, t)
 			motion := classicMotionFromCar(c)
 			motion.Brake = 1
 			classicMotionToCar(&c, motion)
-			initClassicLapTracker(&c, t, true)
+			initClassicLapTracker(&c, t, t.ID != "shanghai")
 			c.Applied.Protect = true
 		}
 		s.Cars[i] = c

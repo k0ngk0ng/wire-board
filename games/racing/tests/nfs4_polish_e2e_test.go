@@ -9,13 +9,14 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
 
-func TestClassicCanonicalTrackNamesConsistentAcrossAllFiveTracks(t *testing.T) {
+func TestClassicCanonicalTrackNamesConsistentAcrossAllTracks(t *testing.T) {
 	expected := map[string]string{
-		"france":  "法国乡间公路",
-		"coastal": "海豚湾",
-		"uk":      "凯尔特遗迹",
-		"park":    "金迪亚克公园",
-		"germany": "德国乡间公路",
+		"france":   "法国乡间公路",
+		"coastal":  "海豚湾",
+		"uk":       "凯尔特遗迹",
+		"park":     "金迪亚克公园",
+		"germany":  "德国乡间公路",
+		"shanghai": "上海国际赛车场",
 	}
 	tracks := game.Tracks()
 	seen := map[string]bool{}

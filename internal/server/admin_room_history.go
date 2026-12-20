@@ -75,16 +75,69 @@ type historyCursor struct {
 	ID    string `json:"id"`
 }
 type adminHistoryEntry struct {
-	ID       string        `json:"id"`
-	RoomID   string        `json:"roomId,omitempty"`
-	Room     string        `json:"room"`
-	Kind     string        `json:"kind"`
-	GameName string        `json:"gameName"`
-	Status   string        `json:"status"`
-	Ended    int64         `json:"ended"`
-	Players  []MatchPlayer `json:"players"`
-	Rated    bool          `json:"rated"`
-	Draw     bool          `json:"draw,omitempty"`
+	ID          string        `json:"id"`
+	RoomID      string        `json:"roomId,omitempty"`
+	Room        string        `json:"room"`
+	Kind        string        `json:"kind"`
+	GameName    string        `json:"gameName"`
+	Status      string        `json:"status"`
+	Ended       int64         `json:"ended"`
+	Players     []MatchPlayer `json:"players"`
+	Rated       bool          `json:"rated"`
+	Unrated     bool          `json:"unrated,omitempty"`
+	Draw        bool          `json:"draw,omitempty"`
+	Cooperative bool          `json:"cooperative,omitempty"`
+	Outcome     string        `json:"outcome,omitempty"`
+}
+
+func (s *Server) retainedWinners(entry adminHistoryEntry) []int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	room := s.rooms[entry.RoomID]
+	if room == nil || room.MatchID != entry.ID || room.Kind != entry.Kind || room.Status != "finished" ||
+		room.Game == nil || !room.Game.Finished || len(room.Seats) != len(entry.Players) {
+		return nil
+	}
+	for i, seat := range room.Seats {
+		if seat.ID != entry.Players[i].ID {
+			return nil
+		}
+	}
+	return append([]int(nil), room.Game.Winners...)
+}
+
+func (s *Server) resolveHistoryOutcome(entry *adminHistoryEntry, unratedWinners []int) {
+	if entry.Status != "finished" || entry.Draw || entry.Outcome != "" || len(entry.Players) == 0 {
+		return
+	}
+	wins := 0
+	for _, p := range entry.Players {
+		if p.Won {
+			wins++
+		}
+	}
+	if entry.Cooperative {
+		if wins == len(entry.Players) {
+			entry.Outcome = "cleared"
+		} else if wins == 0 && !entry.Unrated {
+			entry.Outcome = "failed"
+		}
+		return
+	}
+	if !entry.Unrated || wins != 0 || len(entry.Players) == 1 {
+		return
+	}
+	if len(unratedWinners) == 0 {
+		unratedWinners = s.retainedWinners(*entry)
+	}
+	for _, seat := range unratedWinners {
+		if seat < 0 || seat >= len(entry.Players) {
+			return
+		}
+	}
+	for _, seat := range unratedWinners {
+		entry.Players[seat].Won = true
+	}
 }
 
 func (s *Server) adminRoomHistory(w http.ResponseWriter, r *http.Request) {
@@ -184,7 +237,7 @@ func (s *Server) adminRoomHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	entries := []adminHistoryEntry{}
 	for _, a := range records {
-		var record MatchRecord
+		var record matchArchive
 		if json.Unmarshal(a.raw, &record) != nil {
 			continue
 		}
@@ -192,7 +245,13 @@ func (s *Server) adminRoomHistory(w http.ResponseWriter, r *http.Request) {
 		if name == "" {
 			name = record.Kind
 		}
-		entries = append(entries, adminHistoryEntry{ID: a.id, RoomID: record.RoomID, Room: record.Room, Kind: record.Kind, GameName: name, Status: record.Status, Ended: a.ended, Players: record.Players, Rated: record.Rated, Draw: record.Draw})
+		entry := adminHistoryEntry{
+			ID: a.id, RoomID: record.RoomID, Room: record.Room, Kind: record.Kind, GameName: name,
+			Status: record.Status, Ended: a.ended, Players: record.Players, Rated: record.Rated,
+			Unrated: record.Unrated, Draw: record.Draw, Cooperative: record.Cooperative, Outcome: record.Outcome,
+		}
+		s.resolveHistoryOutcome(&entry, record.UnratedWinners)
+		entries = append(entries, entry)
 	}
 	next := ""
 	if more && len(records) > 0 {

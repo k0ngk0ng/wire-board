@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   MutableRefObject,
   PointerEvent as ReactPointerEvent,
@@ -28,7 +28,7 @@ import {
 } from "./types";
 import {
   classicSeatColor,
-  minimapBounds,
+  mapOrientation,
   minimapTransform,
   orderedMinimapCars,
 } from "./classic-minimap";
@@ -103,7 +103,17 @@ function backdrop(track: Track, art: Art) {
   ctx.scale(resolution, resolution);
   ctx.fillStyle = theme.ground;
   ctx.fillRect(0, 0, track.width, track.height);
-  if (track.props) {
+  if (track.id === "shanghai") {
+    ctx.strokeStyle = "#b2baaf";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    for (const edge of track.barriers ?? []) {
+      if (edge.kind !== "wall") continue;
+      ctx.moveTo(edge.a.x, edge.a.y);
+      ctx.lineTo(edge.b.x, edge.b.y);
+    }
+    ctx.stroke();
+  } else if (track.props) {
     for (const p of track.props) {
       ctx.fillStyle =
         p.kind === "building"
@@ -123,7 +133,6 @@ function backdrop(track: Track, art: Art) {
       else dot(ctx, p.x, p.y, p.radius, ctx.fillStyle);
     }
   } else {
-    // Local deterministic decoration. It never changes the physical road shape.
     for (let y = 55; y < track.height; y += 126)
       for (let x = 48; x < track.width; x += 132) {
         const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453,
@@ -308,9 +317,10 @@ export function RaceMap(props: Props) {
   const frames = useRef<{ old: Frame; next: Frame } | null>(null),
     art = useRef<Art>({}),
     background = useRef<HTMLCanvasElement | null>(null);
+  const orientation = useMemo(() => mapOrientation(props.data.track), [props.data.epoch, props.data.track.geometry, props.data.track.id]);
   const camera = useRef<Camera>({
-    x: props.data.cars[props.seat]?.x ?? props.data.track.width / 2,
-    y: props.data.cars[props.seat]?.y ?? props.data.track.height / 2,
+    ...orientation.project(props.data.cars[props.seat]?.x ?? props.data.track.width / 2,
+      props.data.cars[props.seat]?.y ?? props.data.track.height / 2),
     scale: 1.1,
   });
   const follow = useRef(true),
@@ -376,6 +386,7 @@ export function RaceMap(props: Props) {
     }
   }, [props.data, props.clock, sceneKey, props.seat]);
   useEffect(() => {
+    if (props.data.track.id === "shanghai") return;
     let disposed = false;
     const imgs: HTMLImageElement[] = [];
     for (const [key, file] of [
@@ -403,7 +414,7 @@ export function RaceMap(props: Props) {
         i.onerror = null;
       });
     };
-  }, [props.assets]);
+  }, [props.assets, props.data.track.id]);
   useEffect(() => {
     background.current = null;
   }, [props.data.track.id]);
@@ -496,10 +507,9 @@ export function RaceMap(props: Props) {
       if (target && follow.current) {
         const ahead = moving ? 0.35 : 0,
           factor = reduced ? 1 : 1 - Math.exp(-dt * 8);
-        camera.current.x +=
-          (target.x + target.vx * ahead - camera.current.x) * factor;
-        camera.current.y +=
-          (target.y + target.vy * ahead - camera.current.y) * factor;
+        const focus = orientation.project(target.x + target.vx * ahead, target.y + target.vy * ahead);
+        camera.current.x += (focus.x - camera.current.x) * factor;
+        camera.current.y += (focus.y - camera.current.y) * factor;
       }
       const cam = camera.current,
         v = viewport.current,
@@ -511,6 +521,7 @@ export function RaceMap(props: Props) {
       ctx.translate(v.width / 2, v.height / 2);
       ctx.scale(cam.scale, cam.scale);
       ctx.translate(-cam.x, -cam.y);
+      ctx.rotate(orientation.angle);
       if (!background.current)
         background.current = backdrop(d.track, art.current);
       ctx.drawImage(background.current, 0, 0, d.track.width, d.track.height);
@@ -601,7 +612,7 @@ export function RaceMap(props: Props) {
       const m = mini.current,
         mc = m?.getContext("2d");
       if (m && mc) {
-        const mb = minimapBounds(d.track.points);
+        const mb = orientation.bounds;
         const tf = minimapTransform(mb, m.width, m.height, 14);
         mc.setTransform(1, 0, 0, 1, 0, 0);
         mc.fillStyle = "#102130";
@@ -609,11 +620,13 @@ export function RaceMap(props: Props) {
         mc.save();
         mc.translate(tf.offsetX, tf.offsetY);
         mc.scale(tf.scale, tf.scale);
+        mc.rotate(orientation.angle);
         path(mc, d.track.points);
         mc.lineJoin = "round";
         mc.lineWidth = Math.max(d.track.roadWidth, 5 / tf.scale);
         mc.strokeStyle = "#87a3b4";
         mc.stroke();
+        mc.rotate(-orientation.angle);
         mc.strokeStyle = "#81d9e0";
         mc.lineWidth = 2 / tf.scale;
         mc.strokeRect(
@@ -622,6 +635,7 @@ export function RaceMap(props: Props) {
           v.width / cam.scale,
           v.height / cam.scale,
         );
+        mc.rotate(orientation.angle);
         const activeSeat = seat >= 0 ? seat : watch;
         for (const c of orderedMinimapCars(cars, activeSeat)) {
           const isSelf = c.seat === activeSeat;
@@ -642,7 +656,7 @@ export function RaceMap(props: Props) {
     };
     request = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(request);
-  }, []);
+  }, [orientation]);
   const point = (e: ReactPointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -696,10 +710,11 @@ export function RaceMap(props: Props) {
   };
   const miniPoint = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const mb = minimapBounds(props.data.track.points);
-    const tf = minimapTransform(mb, r.width, r.height, 7);
-    const worldX = (e.clientX - r.left - tf.offsetX) / tf.scale;
-    const worldY = (e.clientY - r.top - tf.offsetY) / tf.scale;
+    const mb = orientation.bounds;
+    const { width, height } = e.currentTarget;
+    const tf = minimapTransform(mb, width, height, 14);
+    const worldX = ((e.clientX - r.left) * width / r.width - tf.offsetX) / tf.scale;
+    const worldY = ((e.clientY - r.top) * height / r.height - tf.offsetY) / tf.scale;
     camera.current = {
       ...camera.current,
       x: clamp(worldX, mb.minX, mb.maxX),

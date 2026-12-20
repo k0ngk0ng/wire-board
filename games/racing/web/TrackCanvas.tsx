@@ -24,7 +24,7 @@ import { classicGaugeReading } from "./classic-gauges";
 import { classicVehicle } from "./classic-motion";
 import {
   classicSeatColor,
-  minimapBounds,
+  mapOrientation,
   minimapTransform,
   orderedMinimapCars,
 } from "./classic-minimap";
@@ -138,7 +138,7 @@ export function TrackCanvas(props: TrackCanvasProps) {
       statsAt = last;
     let ready = false;
     const miniRoute = new Path2D();
-    const miniBounds = minimapBounds(props.data.track.points);
+    const { bounds: miniBounds, angle: miniAngle } = mapOrientation(props.data.track);
     props.data.track.points.forEach((point, index) =>
       index
         ? miniRoute.lineTo(point.x, point.y)
@@ -337,6 +337,7 @@ export function TrackCanvas(props: TrackCanvasProps) {
           ctx.save();
           ctx.translate(tf.offsetX, tf.offsetY);
           ctx.scale(tf.scale, tf.scale);
+          ctx.rotate(miniAngle);
           ctx.lineJoin = "round";
           ctx.lineCap = "round";
           ctx.strokeStyle = "rgba(4, 12, 22, 0.88)";

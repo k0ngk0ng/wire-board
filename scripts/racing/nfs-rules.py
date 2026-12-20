@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Freeze numeric driving/collision rules from verified original-scene exports.
 
 No GLB, texture, audio, executable, or other client payload enters server data.
@@ -98,8 +97,16 @@ def main():
         index.append({"id": id, "geometry": rules["geometry"], "ruleSha256": sha, "bytes": count, "sourceSha256": hashlib.sha256(source.read_bytes()).hexdigest(), "points": len(rules["points"]), "barriers": len(rules["barriers"])})
     cars = json.loads((args.source/"cars.json").read_text())["cars"]
     bodies = {id.lower(): dict(zip(("width", "height", "length"), map(number, car["dimensions"]))) for id, car in cars.items()}
-    write(args.out/"car-bodies.json", bodies)
-    write(args.out/"index.json", index)
+    body_path = args.out / "car-bodies.json"
+    index_path = args.out / "index.json"
+    if body_path.is_file():
+        bodies = {**json.loads(body_path.read_bytes()), **bodies}
+    if index_path.is_file():
+        refreshed = {entry["id"]: entry for entry in index}
+        index = [refreshed.pop(row["id"], row) for row in json.loads(index_path.read_bytes())]
+        index.extend(refreshed.values())
+    write(body_path, bodies)
+    write(index_path, index)
     print(json.dumps(index, ensure_ascii=False, indent=2))
 
 

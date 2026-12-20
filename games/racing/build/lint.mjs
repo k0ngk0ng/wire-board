@@ -46,6 +46,8 @@ function inspectGo(inputs) {
   }));
 }
 
+const racingPythonScript = /^[a-z][a-z0-9-]*(?:\.e2e)?\.py$/;
+
 function inspectPython(inputs) {
   return JSON.parse(execFileSync("python3", ["-B", "games/racing/build/lint_python.py"], { cwd: root, input: JSON.stringify(inputs), encoding: "utf8" }));
 }
@@ -72,7 +74,7 @@ for (const file of config.files) {
   const relative = file.replace("games/racing/", "");
   assert(config.directories ? config.directories.some(directory => file.startsWith(directory)) : /^(server|web|tests|build)\//.test(relative) || /^scripts\/racing\//.test(file), `directory: ${file}`);
   const name = path.basename(file);
-  const pythonFilename = new RegExp(config.pythonFilename ?? (file.startsWith("scripts/racing/") ? "^[a-z][a-z0-9-]*\\.py$" : "^[a-z][a-z0-9_]*\\.py$"));
+  const pythonFilename = new RegExp(config.pythonFilename ?? (file.startsWith("scripts/racing/") ? racingPythonScript : "^[a-z][a-z0-9_]*\\.py$"));
   assert(config.reactPascalCase && /^[A-Z][A-Za-z0-9]*\.tsx$/.test(name) || (file.endsWith(".py") ? pythonFilename.test(name) : file.endsWith(".go") ? /^[a-z][a-z0-9_]*\.go$/.test(name) : /^[a-z][a-z0-9.-]*\.(ts|tsx|mjs|cjs|css)$/.test(name)), `filename: ${file}`);
   const source = readFileSync(path.join(root, file), "utf8");
   if (config.outputChecks?.includes(file)) assert(validRacingOutput(source), `racing output: ${file}`);
@@ -100,6 +102,10 @@ if (process.argv.includes("--self-test")) {
     ['const dir = ".local/racing/../temp"', false],
   ]) {
     assert.equal(validRacingOutput(source),valid);
+    examples++;
+  }
+  for (const [name, valid] of [["nfs-terrain.e2e.py",true],["nfs-rules.py",true],["nfs_terrain.e2e.py",false],["nfs.bad.py",false]]) {
+    assert.equal(racingPythonScript.test(name),valid);
     examples++;
   }
   const samples = [

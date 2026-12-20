@@ -49,6 +49,11 @@ type MatchRecord struct {
 	Players             []MatchPlayer        `json:"players"`
 }
 
+type matchArchive struct {
+	MatchRecord
+	UnratedWinners []int `json:"unratedWinners,omitempty"`
+}
+
 func archiveGame(tx *sql.Tx, r *Room) error {
 	if r.Game == nil || (r.Status != "finished" && r.Status != "closed") || len(r.Seats) == 0 {
 		return nil
@@ -477,7 +482,11 @@ func archiveGame(tx *sql.Tx, r *Room) error {
 		record.Players = append(record.Players, p)
 	}
 	rateMatch(r, &record)
-	raw, err := json.Marshal(record)
+	archive := matchArchive{MatchRecord: record}
+	if record.Status == "finished" && record.Unrated && !record.Cooperative && !record.Draw && len(record.Players) > 1 {
+		archive.UnratedWinners = r.Game.Winners
+	}
+	raw, err := json.Marshal(archive)
 	if err != nil {
 		return err
 	}

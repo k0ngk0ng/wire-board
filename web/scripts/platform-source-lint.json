@@ -60,7 +60,8 @@
     "internal/server/room_execution.go",
     "internal/server/room_input_execution.go",
     "internal/server/room_execution_e2e_test.go",
-    "internal/server/admin_spectate_e2e_test.go"
+    "internal/server/admin_spectate_e2e_test.go",
+    "scripts/platform-admin/check-history-results.mjs"
   ],
   "patterns": [
     {
@@ -77,6 +78,9 @@
     "scripts/platform-admin/check-browser.py",
     "internal/server/game_order.go",
     "internal/server/admin.go",
+    "internal/server/admin_room_history.go",
+    "internal/server/admin_room_history_e2e_test.go",
+    "internal/server/profiles.go",
     "internal/server/server.go",
     "web/src/admin.tsx",
     "web/src/admin.css",
@@ -118,10 +122,7 @@
     "internal/server/spectators.go",
     "scripts/platform-admin/check-room-history.py"
   ],
-  "platformAudioSources": [
-    "web/src/audio-spatial.ts",
-    "web/src/audio.ts"
-  ],
+  "platformAudioSources": ["web/src/audio-spatial.ts", "web/src/audio.ts"],
   "businessSources": [
     "web/src/game-api/default-players.ts",
     "web/src/game-api/action-scope.ts",
@@ -136,6 +137,7 @@
     ".local/go-build",
     ".local/go-mod",
     ".local/admin-game-config",
+    ".local/admin-room-history",
     ".local/platform-lint",
     ".local/_common",
     ".local/room-flow",

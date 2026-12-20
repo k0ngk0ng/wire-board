@@ -1,0 +1,48 @@
+{
+  "scope": "上海赛道三维预览、数据处理、GLB、规则与浏览器验收，仅覆盖下列文件",
+  "directories": [
+    "games/racing/build/",
+    "games/racing/tests/"
+  ],
+  "evidenceDirectory": ".local/racing/shanghai/evidence",
+  "files": [
+    "games/racing/build/shanghai-architecture.mjs",
+    "games/racing/build/shanghai-course.mjs",
+    "games/racing/build/shanghai-export.mjs",
+    "games/racing/build/shanghai-glb.mjs",
+    "games/racing/build/shanghai-grounds.mjs",
+    "games/racing/build/shanghai-mesh.mjs",
+    "games/racing/build/shanghai-park.mjs",
+    "games/racing/build/shanghai-preview.css",
+    "games/racing/build/shanghai-preview.mjs",
+    "games/racing/build/shanghai-road.mjs",
+    "games/racing/build/shanghai-route.mjs",
+    "games/racing/build/shanghai-stage.mjs",
+    "games/racing/build/shanghai-view.mjs",
+    "games/racing/build/shanghai_survey.py",
+    "games/racing/tests/shanghai-assets.test.mjs",
+    "games/racing/tests/shanghai-game.e2e.mjs",
+    "games/racing/tests/shanghai-preview.e2e.mjs",
+    "games/racing/tests/shanghai_e2e_test.go"
+  ],
+  "outputChecks": [
+    "games/racing/build/shanghai-architecture.mjs",
+    "games/racing/build/shanghai-course.mjs",
+    "games/racing/build/shanghai-export.mjs",
+    "games/racing/build/shanghai-glb.mjs",
+    "games/racing/build/shanghai-grounds.mjs",
+    "games/racing/build/shanghai-mesh.mjs",
+    "games/racing/build/shanghai-park.mjs",
+    "games/racing/build/shanghai-preview.css",
+    "games/racing/build/shanghai-preview.mjs",
+    "games/racing/build/shanghai-road.mjs",
+    "games/racing/build/shanghai-route.mjs",
+    "games/racing/build/shanghai-stage.mjs",
+    "games/racing/build/shanghai-view.mjs",
+    "games/racing/build/shanghai_survey.py",
+    "games/racing/tests/shanghai-assets.test.mjs",
+    "games/racing/tests/shanghai-game.e2e.mjs",
+    "games/racing/tests/shanghai-preview.e2e.mjs",
+    "games/racing/tests/shanghai_e2e_test.go"
+  ]
+}

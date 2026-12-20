@@ -45,6 +45,14 @@ export function minimapBounds(points: readonly Point[]): MinimapBounds {
   return { minX, maxX, minY, maxY };
 }
 
+export function mapOrientation(track: { id: string; points: readonly Point[] }) {
+  const angle = track.id === "shanghai" ? Math.PI - 0.23010380992 : 0;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const project = (x: number, y: number) => ({ x: x*cos-y*sin, y: x*sin+y*cos });
+  const bounds = minimapBounds(angle ? track.points.map(p => project(p.x,p.y)) : track.points);
+  return { angle, bounds, project };
+}
+
 export function minimapTransform(
   bounds: MinimapBounds,
   width: number,

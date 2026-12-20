@@ -1,4 +1,4 @@
-import { classicVehicles, isModernCar } from "./classic-catalog.ts";
+import { classicTrackNames, classicVehicles, isModernCar } from "./classic-catalog.ts";
 
 export type ClassicAsset = {
   path: string;
@@ -17,7 +17,7 @@ export type ClassicManifest = {
 };
 export type ClassicProgress = { loaded: number; total: number; cached: number };
 
-const TRACKS = new Set(["france", "coastal", "uk", "park", "germany"]);
+const TRACKS = new Set(Object.keys(classicTrackNames));
 const VEHICLES = new Set(classicVehicles.map(vehicle => vehicle.id));
 
 export function classicResourceBase(value: string): string {

@@ -14,6 +14,13 @@ type classicLapTracker struct {
 	Y       float64 `json:"y"`
 }
 
+func classicStartOffset(t Track) float64 {
+	if t.ID == "shanghai" {
+		return 1900
+	}
+	return 0
+}
+
 func classicAlong(t Track, c *Car) (float64, float64, int) {
 	info := classicTrackInfoFor(t)
 	i := c.RouteIndex
@@ -105,7 +112,7 @@ func updateClassicProgress(s *State, c *Car, before Point, at int64) {
 					cross := info.length - oldArc + arc
 					f := clamp((info.length-oldArc)/math.Max(cross, 1e-8), 0, 1)
 					c.FinishAt = at - stepMS + int64(math.Round(f*float64(stepMS)))
-					c.Progress = float64(c.Lap) * info.length
+					c.Progress = float64(c.Lap)*info.length - classicStartOffset(t)
 					c.VX, c.VY, c.Speed, c.Throttle = 0, 0, 0, 0
 					c.Brake, c.BrakeAmount, c.Horn = true, nil, false
 					if c.Motion != nil {
@@ -123,9 +130,9 @@ func updateClassicProgress(s *State, c *Car, before Point, at int64) {
 			}
 		}
 	}
-	c.Progress = float64(p.Turns)*info.length + arc
+	c.Progress = float64(p.Turns)*info.length + arc - classicStartOffset(t)
 	if c.Lap > 0 {
-		c.Progress = math.Max(float64(c.Lap)*info.length, c.Progress)
+		c.Progress = math.Max(float64(c.Lap)*info.length-classicStartOffset(t), c.Progress)
 	}
 }
 

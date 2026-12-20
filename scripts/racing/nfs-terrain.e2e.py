@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Real original collision-material catalog conversion, no synthetic terrain."""
 import hashlib
 import json
@@ -8,7 +7,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-WORK = ROOT / '.local/racing-followup/terrain-e2e'
+WORK = ROOT / '.local/racing/shanghai/game/tmp/terrain-e2e'
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -29,7 +28,8 @@ class TerrainConversion(unittest.TestCase):
 
     def test_all_source_material_polygons_and_coordinates_are_preserved(self):
         index=json.loads((self.outputs[0]/'terrain-index.json').read_text())
-        self.assertEqual(len(index),4)
+        self.assertEqual([s['id'] for s in index], [s['id'] for s in self.index])
+        self.assertEqual({s['id'] for s in index}, {'france', 'coastal', 'uk', 'park', 'germany', 'shanghai'})
         for spec in self.index:
             with self.subTest(track=spec['id']):
                 path=ROOT/f"games/racing/assets/public/racing/v3/tracks/{spec['id']}.collision.json"
@@ -44,6 +44,16 @@ class TerrainConversion(unittest.TestCase):
                     self.assertEqual(len(actual['vertices']),len(source['vertices']))
                     for a,b in zip(actual['vertices'],source['vertices'],strict=True):
                         for x,y in zip(a,b,strict=True):self.assertAlmostEqual(x,y*10,places=5)
+
+    def test_original_rules_refresh_retains_added_circuits(self):
+        target = WORK / 'reimport'
+        target.mkdir(parents=True, exist_ok=True)
+        source = ROOT / 'games/racing/server/data'
+        for name in ('index.json', 'car-bodies.json'):
+            (target / name).write_bytes((source / name).read_bytes())
+        subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/racing/nfs-rules.py'), '--out', str(target)], cwd=ROOT, capture_output=True, check=True)
+        self.assertEqual(json.loads((target / 'index.json').read_text()), self.index)
+        self.assertEqual(json.loads((target / 'car-bodies.json').read_text()), json.loads((source / 'car-bodies.json').read_text()))
 
     def test_repeated_conversion_is_identical(self):
         inventory=lambda p:{str(f.relative_to(p)):digest(f)for f in p.rglob('*')if f.is_file()}

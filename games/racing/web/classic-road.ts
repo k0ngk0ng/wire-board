@@ -3,6 +3,7 @@ import type {
   ClassicRoadSurface,
 } from "./classic-motion.ts";
 import type { ClassicTerrainWorld } from "./classic-terrain.ts";
+import { classicTrackNames } from "./classic-catalog.ts";
 import extra from "./classic-extra-vehicles.json" with { type: "json" };
 
 export type ClassicRulePoint = { x: number; y: number };
@@ -189,13 +190,7 @@ function hull(vertices: number[][]): [number, number][] {
 }
 
 
-const classicTrackDisplayNames: Record<string, string> = {
-  france: "法国乡间公路",
-  coastal: "海豚湾",
-  uk: "凯尔特遗迹",
-  park: "金迪亚克公园",
-  germany: "德国乡间公路",
-};
+const classicTrackDisplayNames: Record<string, string> = classicTrackNames;
 
 export function classicTrackFromRoute(
   route: NativeClassicRoute,

@@ -29,7 +29,7 @@ test("three new original vehicles have distinct models, physics, audio and previ
 
 test("Germany has its own route and day/night scenes without eager loading other courses", () => {
   assert.equal(typeof classicTrackNames.germany, "string");
-  assert.equal(Object.keys(classicTrackNames).length, 5);
+  assert.equal(Object.keys(classicTrackNames).length, 6);
   const manifest = JSON.parse(read("manifest.json"));
   const route = JSON.parse(read("tracks/germany.route.json"));
   assert.equal(route.id, "germany");
@@ -38,7 +38,7 @@ test("Germany has its own route and day/night scenes without eager loading other
   for (const time of ["day", "night"]) {
     const selected = selectClassicAssets(manifest, "germany", time, ["bmw5", "mclk"]);
     assert(selected.some(item => item.path === `tracks/germany${time === "night" ? "-night" : ""}.glb`));
-    assert(!selected.some(item => /tracks\/(france|coastal|park|uk)/.test(item.path)));
+    assert(!selected.some(item => /tracks\/(france|coastal|park|uk|shanghai)/.test(item.path)));
     assert(!selected.some(item => item.path === "cars/jxkr.glb"));
   }
   for (const id of Object.keys(classicTrackNames)) {

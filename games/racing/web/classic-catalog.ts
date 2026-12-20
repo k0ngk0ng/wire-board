@@ -22,7 +22,9 @@ export const classicDefaultVehicleForSeat = (seat: number) =>
   ];
 export const classicVehicleByID = (id: string) =>
   classicVehicles.find((vehicle) => vehicle.id === id) ?? classicVehicles[0];
+export const classicDefaultTrack = "shanghai";
 export const classicTrackNames = {
+  shanghai: "上海国际赛车场",
   france: "法国乡间公路",
   coastal: "海豚湾",
   uk: "凯尔特遗迹",

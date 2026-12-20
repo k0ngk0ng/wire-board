@@ -219,7 +219,12 @@ export class ClassicRenderer {
           return { scene:gltf.scene, cockpitCamera:gltf.parser.json.extras?.cockpitCamera };
         }),
       ]);
-      engine.registerTree(environment.scene);
+      if (track.id === "shanghai") {
+        const meta = environment.parser.json.extras;
+        if (meta?.circuit !== track.id || meta.geometryHash !== engine.road.geometry || meta.period !== config.timeOfDay)
+          throw Error("上海赛道模型与本场比赛不匹配");
+      }
+      engine.registerTree(environment.scene, track.id === "shanghai");
       engine.environment = environment.parser.json.extras?.environment ?? {};
       const propCatalog = validateClassicPropCatalog(
         JSON.parse(new TextDecoder().decode(get(`props/${track.id}.json`))),
@@ -286,14 +291,14 @@ export class ClassicRenderer {
     this.textures.add(texture);
   }
 
-  private registerTree(root: T.Object3D) {
+  private registerTree(root: T.Object3D, repeat = false) {
     root.traverse((object) => {
       if (!(object instanceof T.Mesh)) return;
       this.geometries.add(object.geometry);
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         this.materials.add(material);
         for (const value of Object.values(material))
-          if (value instanceof T.Texture) this.configureTexture(value);
+          if (value instanceof T.Texture) this.configureTexture(value, repeat);
       }
     });
   }
@@ -360,6 +365,30 @@ export class ClassicRenderer {
       const ambient = classicAmbientClipNames(catalog, gltf.parser.json.animations ?? []);
       for (const clip of gltf.animations) if (ambient.has(clip.name)) this.mixer.clipAction(clip).play();
     }
+    if (this.track.id === "shanghai") {
+      raw.scale.setScalar(1);
+      raw.traverse(node => {
+        if (!(node instanceof T.Mesh)) return;
+        const material = node.material;
+        if (material.name === "Line") {
+          material.polygonOffset = true;
+          material.polygonOffsetFactor = -1;
+          material.polygonOffsetUnits = -2;
+        }
+        if (material.transparent) material.depthWrite = false;
+      });
+      this.world.add(raw);
+    } else {
+      await this.batchClassicTrack(raw, inverse, gltf);
+    }
+    this.world.updateMatrixWorld(true);
+    for (const prop of this.props.values()) this.box.setFromObject(prop.root).getBoundingSphere(prop.sphere);
+    this.canvas.dataset.propsCatalog = catalog.catalogHash;
+    this.canvas.dataset.propsCount = String(catalog.props.length);
+    this.makeLightGlows();
+  }
+
+  private async batchClassicTrack(raw: T.Group, inverse: T.Matrix4, gltf: GLTF) {
     type Pending = { material: T.Material; geometries: T.BufferGeometry[]; pieces: T.Sphere[]; billboard: boolean };
     const pending = new Map<string, Pending>();
     const sourceMaterials = new Map<string, T.Material>();
@@ -420,11 +449,6 @@ export class ClassicRenderer {
       this.world.add(mesh); this.batches.push({ mesh, pieces: group.pieces });
       await this.prepareTextureAnimation(group.material as T.MeshBasicMaterial, gltf);
     }
-    this.world.updateMatrixWorld(true);
-    for (const prop of this.props.values()) this.box.setFromObject(prop.root).getBoundingSphere(prop.sphere);
-    this.canvas.dataset.propsCatalog = catalog.catalogHash;
-    this.canvas.dataset.propsCount = String(catalog.props.length);
-    this.makeLightGlows();
   }
 
   private billboardMaterial(material: T.Material) {
@@ -922,6 +946,7 @@ export class ClassicRenderer {
     this.mixer?.stopAllAction();this.mixer?.uncacheRoot(this.world);
     this.propClips?.stop();this.propMixer?.uncacheRoot(this.world);
     this.skids.dispose();
+    this.world.traverse(node => { if (node instanceof T.InstancedMesh) node.dispose(); });
     for(const visual of this.vehicles.values())visual.cockpitDynamics?.dispose();
     this.geometries.forEach(geometry=>geometry.dispose());
     this.materials.forEach(material=>material.dispose());

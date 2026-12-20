@@ -29,13 +29,14 @@ function contrastRatio(hexA, hexB) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-test("all five tracks share identical canonical names across catalog and parsed routes", () => {
+test("all six tracks share identical canonical names across catalog and parsed routes", () => {
   const expected = {
     france: "法国乡间公路",
     coastal: "海豚湾",
     uk: "凯尔特遗迹",
     park: "金迪亚克公园",
     germany: "德国乡间公路",
+    shanghai: "上海国际赛车场",
   };
   assert.deepEqual(classicTrackNames, expected);
   for (const [id, name] of Object.entries(expected)) {

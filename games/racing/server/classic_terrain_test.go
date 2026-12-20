@@ -1,9 +1,5 @@
 package racing
 
-// Before implementation: lateral distance cannot change tire grip or rolling
-// resistance; only actual terrain triangles at original wheel positions may.
-// Unknown/no-hit surfaces stay neutral, bridge layers follow height, four-wheel
-// samples preserve original local +X-left/+Z-front axes, and Go/TS must agree.
 import (
 	"encoding/json"
 	"math"
@@ -27,12 +23,15 @@ func TestClassicSurfaceHasNoDistancePenalty(t *testing.T) {
 func TestClassicTerrainClientParity(t *testing.T) {
 	_, source, _, _ := runtime.Caller(0)
 	root := filepath.Clean(filepath.Join(filepath.Dir(source), "../../.."))
-	out := filepath.Join(root, ".local/racing-laps/continuous/terrain-parity")
+	out := filepath.Join(root, ".local/racing/terrain-parity")
+	if base := os.Getenv("WIRE_BOARD_RACING_EVIDENCE"); base != "" {
+		out = filepath.Join(base, "terrain-parity")
+	}
 	if err := os.MkdirAll(out, 0755); err != nil {
 		t.Fatal(err)
 	}
 	rows := []any{}
-	for _, id := range []string{"france", "coastal", "uk", "park"} {
+	for _, id := range classicRules.current {
 		track, _ := classicTrackByID(id)
 		world := classicTerrain.byGeometry[track.Geometry]
 		seen := map[int]bool{}
