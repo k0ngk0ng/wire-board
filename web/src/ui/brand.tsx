@@ -23,6 +23,6 @@ export function setBrandIcon() {
   icon.rel = "icon";
   icon.type = "image/svg+xml";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 580"><path fill="#00a0d0" d="${symbolPath}"/></svg>`;
-  icon.href = URL.createObjectURL(new Blob([svg], { type: icon.type }));
+  icon.href = `data:${icon.type},${encodeURIComponent(svg)}`;
   document.head.append(icon);
 }

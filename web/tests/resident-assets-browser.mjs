@@ -27,6 +27,8 @@ const wav = Buffer.alloc(44 + frames * 2);
 wav.write("RIFF", 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(48000, 24); wav.writeUInt32LE(96000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(frames * 2, 40);
 for (let index = 0; index < frames; index++) wav.writeInt16LE(Math.round(Math.sin(index * Math.PI * 880 / 48000) * 12000), 44 + index * 2);
 const hits = [];
+const licenseText = "Runtime license";
+let licenseReads = 0;
 const media = createServer((request, response) => {
   const name = new URL(request.url, "http://127.0.0.1").pathname;
   if (name !== "/resident-worker.js") hits.push({ name, range: request.headers.range ?? "" });
@@ -49,6 +51,12 @@ const app = createServer((request, response) => {
     response.writeHead(200, { "Content-Type": "text/javascript", "Service-Worker-Allowed": "/", "Cache-Control": "no-store" }); response.end(worker); return;
   }
   if (pathname === "/local-picture.svg") { response.writeHead(200,{"Content-Type":"image/svg+xml","Content-Length":svg.length});response.end(svg);return; }
+  if (pathname === "/game/go-runtime-LICENSE.txt") {
+    licenseReads++;
+    response.writeHead(200, {"Content-Type":"text/plain","Cache-Control":"no-store"});
+    response.end(licenseText);
+    return;
+  }
   if (pathname === "/client.js") { response.writeHead(200,{"Content-Type":"text/javascript"});response.end(client);return; }
   if (pathname === "/api/state") { dataRequests++; response.writeHead(200, { "Content-Type": "application/json" }); response.end(JSON.stringify({ frame: dataRequests })); return; }
   if (pathname === "/bga/picture.svg") { response.writeHead(302, { Location: cdn + "/picture.svg" }); response.end(); return; }
@@ -83,15 +91,23 @@ try {
       return result;
     };
   });
-  const resources = [{ url: base + "/bga/picture.svg", bytes: svg.length }, { url: cdn + "/tone.wav", bytes: wav.length }];
+  const resources = [
+    { url: base + "/bga/picture.svg", bytes: svg.length },
+    { url: cdn + "/tone.wav", bytes: wav.length },
+    { url: base + "/game/go-runtime-LICENSE.txt", bytes: Buffer.byteLength(licenseText) },
+  ];
   await page.evaluate(async ({ resources, cdn }) => {
     await declareProbe('first',resources);
     await Promise.all([...(resources.map(async file => { const response = await fetch(file.url); if (!response.ok || (await response.arrayBuffer()).byteLength !== file.bytes) throw Error("preload failed"); })),new Promise(resolve=>setTimeout(resolve,20)).then(()=>fetch(resources[0].url)).then(response=>response.arrayBuffer())]);
     await sealProbe('first');
   }, { resources, cdn });
   const residency = await page.evaluate(()=>resident({type:'seal',lease:'first'}));
-  assert.equal(residency.loaded,svg.length+wav.length);
-  assert.equal(residency.total,svg.length+wav.length);
+  const totalBytes = svg.length + wav.length + Buffer.byteLength(licenseText);
+  assert.equal(residency.loaded,totalBytes);
+  assert.equal(residency.total,totalBytes);
+  assert.equal(await page.evaluate(async url => (await fetch(url)).text(), resources[2].url), licenseText);
+  assert.equal(licenseReads, 1);
+  report.checks.push({name:"plain text assets are stored before game readiness",passed:true});
   const workerResult = await page.evaluate(async cdn => {
     const source = 'onmessage=async({data})=>{try{const response=await fetch(data);postMessage({status:response.status,bytes:(await response.arrayBuffer()).byteLength})}catch(error){postMessage({error:String(error)})}}';
     const url = URL.createObjectURL(new Blob([source],{type:'text/javascript'}));

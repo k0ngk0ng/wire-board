@@ -84,7 +84,8 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
   await cp(fromPublic, dist, { recursive: true });
   for (const game of await readdir(path.join(root, "games"))) {
     const dir = path.join(root, "games", game, "assets/public");
-    if (game === "redalert") await cp(dir, dist, { recursive: true });
+    if (["redalert", "racing", "yuyuhakusho"].includes(game))
+      await cp(dir, dist, { recursive: true });
     else if ((await readdir(dir).catch(() => [])).includes("game-covers"))
       await cp(path.join(dir, "game-covers"), path.join(dist, "game-covers"), {
         recursive: true,
@@ -246,6 +247,19 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
       try {
         await page.goto(origin);
         await page.waitForSelector("[data-open-login]");
+        check(
+          "site icon loads under the application content policy " + width,
+          await page.evaluate(async () => {
+            const link = document.querySelector('link[rel="icon"]');
+            if (!link) return false;
+            const icon = new Image();
+            icon.src = link.href;
+            return icon.decode().then(
+              () => icon.naturalWidth > 0,
+              () => false,
+            );
+          }),
+        );
         const anonymousCards = await page
           .locator("[data-game-card]")
           .evaluateAll((nodes) => nodes.map((node) => node.dataset.gameCard));
