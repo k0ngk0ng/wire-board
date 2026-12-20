@@ -480,7 +480,7 @@ jobs:
             sleep 1
           done
           curl --fail http://127.0.0.1:18080/healthz
-          curl --fail http://127.0.0.1:18080/ | grep 'Wire Board'
+          curl --fail http://127.0.0.1:18080/ | grep -F '<title>Joyverse · 乐境</title>'
       - uses: actions/upload-artifact@v4
         with:
           name: wire-board-linux-amd64
