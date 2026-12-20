@@ -106,7 +106,7 @@ func main(){registry,err:=production.OpenAll(context.Background(),os.DirFS(os.Ar
         [
           path.join(temporary, "data"),
           path.join(root, ".local/_common/room-capacity/runtime/pal"),
-          path.join(root, ".local/redalert/verification/delivery/server"),
+          path.join(root, ".local/_common/room-capacity/runtime/redalert"),
         ],
         { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] },
       );

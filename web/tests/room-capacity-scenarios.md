@@ -9,4 +9,4 @@
 入口：`ALL_ROOM_CAPACITIES=1 node --test web/tests/room-capacity-browser.test.mjs`。仅创建本地测试账号与房间，不修改生产数据。
 
 
-运行前准备同源码构建的 `web/dist/contra-delivery.json` 及 `.local/_common/room-capacity/runtime/pal` 的正式 PAL 规则包。后端使用 `production.Open` 加载与正式服务相同的全部模块，不用精简游戏集合冒充全量检查。当前实际覆盖 32 款 × 2 个宽度；数量由封面目录与服务端可用列表比对后动态确定。另为四款已复现游戏配置非默认规则，验证人数切换保留不相关的赛制、场馆、难度、时限与角色选择。
+运行前准备同源码构建的 `web/dist/contra-delivery.json`，将仙剑和红警的服务端规则包分别放入 `.local/_common/room-capacity/runtime/pal` 和 `.local/_common/room-capacity/runtime/redalert`。后端使用 `production.OpenAll` 加载与正式服务相同的全部模块。覆盖数量由封面目录与服务端可用列表比对后动态确定。另为四款已复现游戏配置非默认规则，验证人数切换保留不相关的赛制、场馆、难度、时限与角色选择。

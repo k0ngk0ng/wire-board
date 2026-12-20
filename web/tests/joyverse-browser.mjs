@@ -139,6 +139,19 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
       once(backend, "exit"),
     ]);
   } else {
+    const bundled = JSON.parse(
+      await readFile(path.join(dist, "game-load-manifest.json"), "utf8"),
+    );
+    check(
+      "store is within the initial bundle budget",
+      bundled.home.bytes < 900000,
+    );
+    check(
+      "store excludes optional panels",
+      !bundled.home.modules.some((name) =>
+        /\/src\/(?:admin|wishes|ui\/profile-details)\.tsx$/.test(name),
+      ),
+    );
     process.env.TMPDIR = temporary;
     const { chromium } = await import(
       process.env.JOYVERSE_PLAYWRIGHT
@@ -490,6 +503,13 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           async () => !(await (await fetch("/api/state")).json()).room.loading,
         );
         await capture("board");
+        await button("我的玩家页面");
+        await page.waitForSelector(".player-profile-modal .profile-history");
+        await capture("match-profile");
+        await page.keyboard.press("Escape");
+        await page.waitForSelector(".player-profile-modal", {
+          state: "hidden",
+        });
         await button("对局日志");
         await page.waitForSelector(".journal-dialog li");
         await capture("journal");

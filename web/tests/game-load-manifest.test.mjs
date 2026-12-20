@@ -52,11 +52,28 @@ test("preload static programs only; lazy maps load on selection and legacy shell
           "assets/home.js",
           ["/index.html"],
           ["assets/shared.js"],
-          ["assets/modern.js", "assets/legacy.js", "assets/settings.js"],
+          [
+            "assets/modern.js",
+            "assets/legacy.js",
+            "assets/settings.js",
+            "assets/profile.js",
+            "assets/admin.js",
+            "assets/wishes.js",
+          ],
         ),
         isEntry: true,
       },
       "assets/shared.js": chunk("assets/shared.js", ["/shared.ts"]),
+      "assets/profile.js": chunk(
+        "assets/profile.js",
+        ["/web/src/ui/profile-details.tsx"],
+        ["assets/shared.js"],
+        [],
+        ["assets/profile.css"],
+      ),
+      "assets/profile.css": { type: "asset", fileName: "assets/profile.css" },
+      "assets/admin.js": chunk("assets/admin.js", ["/web/src/admin.tsx"]),
+      "assets/wishes.js": chunk("assets/wishes.js", ["/web/src/wishes.tsx"]),
       "assets/settings.js": chunk(
         "assets/settings.js",
         ["/web/src/controllers/Settings.tsx"],
@@ -164,33 +181,45 @@ test("preload static programs only; lazy maps load on selection and legacy shell
     assert.equal(manifest.owners["game-covers/contra.png"], "contra");
     assert.equal(manifest.owners["assets/modern-cover.png"], "modern");
     assert.equal(manifest.owners["assets/controller.woff2"], "_common");
-    assert.ok(!manifest.home.files.some((f) => f.url.includes("settings")));
+    assert.ok(
+      !manifest.home.files.some((f) =>
+        /settings|profile|admin|wishes/.test(f.url),
+      ),
+    );
     const modernURLs = manifest.games.modern.map((f) => path.basename(f.url));
     assert.deepEqual(modernURLs.sort(), [
+      "admin.js",
       "controller.woff2",
       "modern-cover.png",
       "modern.css",
       "modern.js",
       "overlay.css",
       "pad.js",
+      "profile.css",
+      "profile.js",
       "resident-worker-qwertyui.js",
       "settings.css",
       "settings.js",
       "shared.js",
+      "wishes.js",
     ]);
     assert.deepEqual(
       manifest.games.legacy.map((f) => path.basename(f.url)).sort(),
       [
+        "admin.js",
         "controller.woff2",
         "legacy-static.js",
         "legacy.js",
         "overlay.css",
         "pad.js",
+        "profile.css",
+        "profile.js",
         "resident-worker-qwertyui.js",
         "room-ui.js",
         "settings.css",
         "settings.js",
         "shared.js",
+        "wishes.js",
       ],
     );
     assert.ok(manifest.entry.startsWith("https://cdn.ichenj.com/bga/"));

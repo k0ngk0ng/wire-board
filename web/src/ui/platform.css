@@ -9,10 +9,41 @@
 ) {
   background: var(--joy-bg);
 }
-.loading,
-.admin-entry-denied {
+.loading {
   background: var(--joy-bg);
   color: var(--joy-text);
+}
+.admin-nav-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--joy-text);
+}
+.admin-nav-button.active {
+  background: var(--joy-bg);
+}
+.admin-entry-denied {
+  color: var(--joy-text);
+  margin: 30px auto;
+  max-width: 500px;
+  text-align: center;
+  padding: 30px;
+  background: var(--joy-panel);
+  border: 1px solid var(--joy-line);
+  border-radius: 14px;
+}
+.admin-entry-denied button {
+  margin-top: 15px;
+}
+@media (max-width: 600px) {
+  .header-right .admin-nav-button {
+    display: inline-flex;
+    padding: 6px;
+    font-size: 11px;
+  }
+  .admin-nav-button svg {
+    width: 15px;
+  }
 }
 .loading .logo,
 .release-header .release-home {

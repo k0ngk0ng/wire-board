@@ -75,7 +75,6 @@ import { catanSeatColor } from "../../games/catan/web/catan-player-colors";
 import { twoResponder } from "../../games/catan/web/catan-two-state";
 import { RailMapsContext } from "../../games/rail/web/context";
 import { Lobby } from "./ui/game-lobby";
-import { AdminDashboard } from "./admin";
 import { GameAudio } from "./audio";
 import "./autoplay.css";
 import { Chat } from "./chat";
@@ -99,11 +98,7 @@ import {
   LegacyWaiting,
 } from "./legacy/lazy-room-ui";
 import { LogLine } from "./log-line";
-import {
-  Leaderboard,
-  ProfileContext,
-  ProfilePage,
-} from "./profiles";
+import { ProfileContext } from "./profiles";
 import "./room-option-cards.css";
 import "./style.css";
 import "./ui/lobby-theme.css";
@@ -119,11 +114,22 @@ import { roomDefaults } from "./ui/create-room";
 import { useTurnTitle } from "./turn-title";
 import type { Act, Room, State } from "./types";
 import { AssetsContext, Modal, api } from "./ui/board-host";
-import { WishDialog } from "./wishes";
 import { Launcher, type LoginAction } from "./ui/launcher";
 import "./ui/platform.css";
 
 const ReleaseHistory = React.lazy(() => import("./releases"));
+const AdminDashboard = React.lazy(() =>
+  import("./admin").then(({ AdminDashboard }) => ({ default: AdminDashboard })),
+);
+const WishDialog = React.lazy(() =>
+  import("./wishes").then(({ WishDialog }) => ({ default: WishDialog })),
+);
+const ProfilePage = React.lazy(() =>
+  import("./ui/profile-details").then(({ ProfilePage }) => ({ default: ProfilePage })),
+);
+const Leaderboard = React.lazy(() =>
+  import("./ui/profile-details").then(({ Leaderboard }) => ({ default: Leaderboard })),
+);
 const ControllerSettings = React.lazy(() =>
   import("./controllers/Settings").then(({ ControllerSettings }) => ({
     default: ControllerSettings,
@@ -1061,11 +1067,13 @@ function App() {
             )}
             {adminOpen ? (
               canAdmin ? (
-                <AdminDashboard
-                  user={state.user}
-                  onBack={() => openAdmin(false)}
-                  onChange={refresh}
-                />
+                <React.Suspense fallback={<main className="loading" role="status">正在加载管理后台…</main>}>
+                  <AdminDashboard
+                    user={state.user}
+                    onBack={() => openAdmin(false)}
+                    onChange={refresh}
+                  />
+                </React.Suspense>
               ) : (
                 <main className="admin-entry-denied">
                   <ShieldCheck size={32} />
@@ -1586,14 +1594,22 @@ function App() {
                 title="乐境 · 积分排行榜"
                 onClose={() => setShowLeaderboard(false)}
               >
-                <Leaderboard />
+                <React.Suspense fallback={<p role="status">正在加载积分榜…</p>}>
+                  <Leaderboard />
+                </React.Suspense>
               </Modal>
             )}
             {wishOpen && (
-              <WishDialog
-                onClose={() => setWishOpen(false)}
-                onChanged={refresh}
-              />
+              <React.Suspense fallback={
+                <Modal title="游戏许愿池" onClose={() => setWishOpen(false)}>
+                  <p role="status">正在加载许愿池…</p>
+                </Modal>
+              }>
+                <WishDialog
+                  onClose={() => setWishOpen(false)}
+                  onChanged={refresh}
+                />
+              </React.Suspense>
             )}
             {friendsTab && (
               <GameFeedback>
@@ -1671,12 +1687,14 @@ function App() {
                           </button>
                         </div>
                       )}
-                      <ProfilePage
-                        key={profileID}
-                        id={profileID}
-                        self={state.user.id}
-                        onFriendAdded={friendData.refresh}
-                      />
+                      <React.Suspense fallback={<p role="status">正在加载玩家资料…</p>}>
+                        <ProfilePage
+                          key={profileID}
+                          id={profileID}
+                          self={state.user.id}
+                          onFriendAdded={friendData.refresh}
+                        />
+                      </React.Suspense>
                     </>
                   )}
                 </Modal>

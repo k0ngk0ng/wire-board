@@ -54,9 +54,9 @@ export function gameLoadManifest() {
           ),
         ),
       };
-      const controllerSettings = chunks.find((chunk) =>
+      const roomTools = chunks.filter((chunk) =>
         Object.keys(chunk.modules).some((module) =>
-          module.endsWith("/web/src/controllers/Settings.tsx"),
+          /\/web\/src\/(?:controllers\/Settings|ui\/profile-details|admin|wishes)\.tsx$/.test(module),
         ),
       );
       const games = {};
@@ -66,7 +66,7 @@ export function gameLoadManifest() {
           .find(Boolean);
         if (id) {
           const files = graph(c.fileName);
-          if (controllerSettings) graph(controllerSettings.fileName, files);
+          for (const tool of roomTools) graph(tool.fileName, files);
           if (workerPath) files.add(workerPath);
           const modulePath = Object.keys(c.modules).find((p) =>
             p.endsWith(`/games/${id}/web/module.tsx`),
