@@ -95,7 +95,7 @@ func classicBotAction(ctx gameapi.Context, s State) (json.RawMessage, error) {
 	cruise := vehicle.MaxSpeed * .96
 	lateralBudget := vehicle.LateralGrip * .5 * 9.81 * .9
 	brakingBudget := vehicle.MaxBraking
-	if vehicle.ID == "veyron" {
+	if vehicle.ID == "veyron" || vehicle.ID == "spyderrs" || vehicle.ID == "evo10" {
 		lateralBudget *= .84
 		brakingBudget *= .85
 	}

@@ -3,7 +3,7 @@ export default {
   id: "racing",
   name: "极品飞车",
   description:
-    "驾驶特斯拉 Model S Plaid、福特野马、布加迪威龙等十一款车，在乡间公路、海岸、古堡和山林间展开昼夜竞速。",
+    "驾驶三菱 Evo X、保时捷 718 Spyder RS、斯柯达明锐旅行版等十四款车，在乡间公路、海岸、古堡和山林间展开昼夜竞速。",
   category: "sports",
   minPlayers: 2,
   maxPlayers: 8,

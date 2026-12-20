@@ -6,7 +6,7 @@ import { fetchClassicFiles } from "./classic-assets";
 import { classicFLACDataURL } from "./classic-media";
 import type { Car } from "./types";
 import { modernEngine } from "./modern-engine";
-import { isModernCar } from "./classic-catalog";
+import { isImportedCar, isModernCar } from "./classic-catalog";
 
 export function useClassicEngine(pack: ClassicScenePack | undefined, car: Car | undefined, base: string, audio: GameAudioPort, running: boolean) {
   const playback = useMemo(() => new ClassicEnginePlayback(audio), [audio]);
@@ -17,7 +17,7 @@ export function useClassicEngine(pack: ClassicScenePack | undefined, car: Car | 
     setLoaded(undefined);
     playback.stop();
     if (!pack || !id) return;
-    if (isModernCar(id)) {
+    if (isModernCar(id) || isImportedCar(id)) {
       setLoaded({ pack, id, playback, engine: modernEngine(id) });
       return playback.stop;
     }

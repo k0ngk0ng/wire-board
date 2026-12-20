@@ -1,9 +1,9 @@
 import * as T from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { classicVehicleByID, isModernCar } from "./classic-catalog";
+import { classicVehicleByID, isImportedCar, isModernCar } from "./classic-catalog";
 import { classicVehicle } from "./classic-motion";
-import { createModernModel, bindModernModel } from "./modern-model";
+import { attachImportedCockpit, createModernModel, bindModernModel } from "./modern-model";
 import { recolorCarPixels } from "./classic-paint";
 import { classicInlineImagePlugin } from "./classic-images";
 import { applyClassicRoadAttitude } from "./classic-attitude";
@@ -185,6 +185,14 @@ export class ClassicRenderer {
         return url;
       });
       const loader = new GLTFLoader(manager);
+      const compactLoader = new GLTFLoader(manager);
+      compactLoader.register(({ json }) => ({
+        name: "compact-car",
+        async beforeRoot() {
+          if (json.images?.length || json.textures?.length || json.buffers?.length !== 1 || json.buffers[0].uri !== undefined)
+            throw Error("精简车型只能使用内嵌几何和材质颜色");
+        },
+      }));
       loader.register((parser) => classicInlineImagePlugin(parser, (image) => new T.Texture(image), {
         own: (texture) => {
           if (engine.disposed) {
@@ -202,7 +210,12 @@ export class ClassicRenderer {
         loader.parseAsync(get(`tracks/${name}.glb`), ""),
         ...ids.map(async id => {
           if (isModernCar(id)) return createModernModel(id);
-          const gltf = await loader.parseAsync(get(`cars/${id}.glb`), "");
+          const data = get(`cars/${id}.glb`);
+          if (isImportedCar(id)) {
+            const { scene } = await compactLoader.parseAsync(data, "");
+            return { scene, cockpitCamera: attachImportedCockpit(scene, id) };
+          }
+          const gltf = await loader.parseAsync(data, "");
           return { scene:gltf.scene, cockpitCamera:gltf.parser.json.extras?.cockpitCamera };
         }),
       ]);
@@ -590,7 +603,7 @@ export class ClassicRenderer {
     };
     const scale=scales[id]??scales.p911;
     const cockpitDynamics=cockpit?new ClassicCockpitDynamics(cockpit,{steeringRatio:14,maxRPM:scale.rpm,maxSpeedKmh:scale.speed}):undefined;
-    const updateInstruments = isModernCar(id) ? bindModernModel(body) : undefined;
+    const updateInstruments = isModernCar(id) || isImportedCar(id) ? bindModernModel(body) : undefined;
     return { id,root,road,suspension,body,exterior,cockpit,cockpitDynamics,updateInstruments,cockpitEye:this.cockpitEyes.get(id),wheels,materials,spin:0,pitch:0,roll:0,pitchVelocity:0,rollVelocity:0,displayedSteering:0 };
   }
 

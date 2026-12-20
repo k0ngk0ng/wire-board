@@ -1,5 +1,5 @@
 {
-  "scope": "赛车物理、电脑策略、十一车五赛道目录、现代车型建模、预览及动力音效、全屏视区、离线资源适配及回归与 lint 工具；不代表全仓库 lint",
+  "scope": "赛车物理、电脑策略、十四车五赛道目录、导入模型精简、现代车型建模、预览及动力音效、全屏视区、离线资源适配及回归与 lint 工具；不代表全仓库 lint",
   "rules": [
     "目录必须为 server/web/tests/build",
     "Go 文件为 snake_case，脚本为 kebab-case",
@@ -82,7 +82,11 @@
     "games/racing/web/Board.tsx",
     "games/racing/web/racing-fullscreen.ts",
     "games/racing/build/check_fullscreen.py",
-    "games/racing/web/TrackCanvas.tsx"
+    "games/racing/web/TrackCanvas.tsx",
+    "games/racing/build/import_sources.py",
+    "games/racing/build/compact_cars.py",
+    "games/racing/build/compact-mesh.mjs",
+    "games/racing/tests/imported-cars.test.mjs"
   ],
   "outputChecks": [
     "games/racing/build/prepare_content.py",
@@ -93,7 +97,11 @@
     "games/racing/build/check_modern_cars.py",
     "games/racing/server/classic_motion_contract_test.go",
     "scripts/racing/nfs-terrain.py",
-    "games/racing/build/check_fullscreen.py"
+    "games/racing/build/check_fullscreen.py",
+    "games/racing/build/import_sources.py",
+    "games/racing/build/compact_cars.py",
+    "games/racing/build/compact-mesh.mjs",
+    "games/racing/tests/imported-cars.test.mjs"
   ],
   "reactPascalCase": true
 }

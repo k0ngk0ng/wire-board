@@ -1,9 +1,11 @@
 import type { ClassicLoadedEngine } from "./classic-audio";
 import { classicVehicle } from "./classic-motion.ts";
 
-import type { ModernCar } from "./classic-catalog";
+import type { ImportedCar, ModernCar } from "./classic-catalog";
 
-function motorWave(id: ModernCar) {
+type EngineID = ModernCar | ImportedCar;
+
+function motorWave(id: EngineID) {
   const frequency = 24000;
   const samples = frequency / 2;
   const bytes = new Uint8Array(44 + samples * 2);
@@ -21,11 +23,11 @@ function motorWave(id: ModernCar) {
   view.setUint16(34, 16, true);
   text(36, "data");
   view.setUint32(40, samples * 2, true);
+  const firing = { tesla: 120, mustang: 120, veyron: 240, evo10: 64, spyderrs: 96, octavia: 64 }[id];
   for (let i = 0; i < samples; i++) {
     const phase = (2 * Math.PI * i) / frequency;
     const rotor = Math.sin(phase * 200) + 0.32 * Math.sin(phase * 400);
     const whine = Math.sin(phase * 800 + 0.15 * Math.sin(phase * 6));
-    const firing = id === "mustang" ? 120 : 240;
     const stroke = firing * phase;
     const pulse =
       Math.sin(stroke) +
@@ -33,19 +35,20 @@ function motorWave(id: ModernCar) {
       0.35 * Math.sin(3 * stroke + 0.8) +
       0.21 * Math.sin(5 * stroke);
     const exhaust = Math.sin(stroke / 2) + 0.4 * Math.sin(stroke / 4) + 0.28 * Math.sin(stroke * 1.5);
-    const engine =
-      id === "mustang"
-        ? 0.42 * pulse + 0.42 * exhaust
-        : 0.46 * pulse + 0.23 * exhaust + 0.09 * Math.sin(phase * 962);
+    let engine = 0.46 * pulse + 0.23 * exhaust + 0.09 * Math.sin(phase * 962);
+    if (id === "mustang") engine = 0.42 * pulse + 0.42 * exhaust;
+    if (id === "evo10") engine = 0.56 * pulse + 0.25 * exhaust + 0.085 * Math.sin(phase * 730);
+    if (id === "spyderrs") engine = 0.41 * pulse + 0.25 * Math.sin(stroke * 4) + 0.18 * Math.sin(stroke * 6);
+    if (id === "octavia") engine = 0.34 * pulse + 0.14 * exhaust + 0.04 * Math.sin(phase * 514);
     const value = id === "tesla" ? 11700 * rotor + 2400 * whine : 14500 * Math.tanh(engine);
     view.setInt16(44 + i * 2, Math.round(value), true);
   }
   return "data:audio/wav;base64," + btoa(String.fromCharCode(...bytes));
 }
 
-const engines = new Map<ModernCar, ClassicLoadedEngine>();
+const engines = new Map<EngineID, ClassicLoadedEngine>();
 
-export function modernEngine(id: ModernCar): ClassicLoadedEngine {
+export function modernEngine(id: EngineID): ClassicLoadedEngine {
   const loaded = engines.get(id);
   if (loaded) return loaded;
   const { idleRPM, redlineRPM } = classicVehicle(id);

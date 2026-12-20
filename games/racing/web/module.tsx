@@ -165,6 +165,12 @@ function Preparation({room,options,busy,prepare,renderSeat}: PreparationProps<Op
     </div>
   )
 }
+function vehiclePreviewURL(id: string) {
+  const key = classicVehicleByID(id).previewKey;
+  const origin = import.meta.env?.VITE_CDN_ORIGIN;
+  if (key && origin) return new URL(key, origin).href;
+  return `/racing/v3/previews/cars/${id}.webp`;
+}
 function VehiclePreview({ id, name, badge = false }: { id: string; name: string; badge?: boolean }) {
   const [preview, setPreview] = useState<{id:string; src:string}>();
   useEffect(() => {
@@ -179,7 +185,7 @@ function VehiclePreview({ id, name, badge = false }: { id: string; name: string;
     <img
       className={badge ? undefined : "racing-vehicle-preview"}
       data-racing-preview={badge ? undefined : "vehicle"}
-      src={isModernCar(id) ? (preview?.id === id ? preview.src : undefined) : `/racing/v3/previews/cars/${id}.webp`}
+      src={isModernCar(id) ? (preview?.id === id ? preview.src : undefined) : vehiclePreviewURL(id)}
       alt={badge ? name : `${name}外观缩略图`}
       width={badge ? 56 : 381}
       height={badge ? 26 : 178}
@@ -302,7 +308,7 @@ export default defineGame<View, Options>({
     <div className="racing-rules">
       <p>
         2～8 人的追车视角竞速，全自动挡。3 秒发车灯后同时起步，支持 1～10
-        圈自定义比赛，按最终过线先后排名。等待房间可选 {classicVehicles.length} 款车。特斯拉 Model S Plaid 使用单速四驱，前进显示 D，松开油门时减速更明显。福特 Mustang Dark Horse 为六挡后驱，布加迪威龙 Veyron Super Sport 为七挡四驱。车身涂装、赛道图圆点和差距名单使用相同的席位颜色。
+        圈自定义比赛，按最终过线先后排名。等待房间可选 {classicVehicles.length} 款车。特斯拉 Model S Plaid 使用单速四驱，前进显示 D，松开油门时减速更明显。福特 Mustang Dark Horse 为六挡后驱，布加迪威龙 Veyron Super Sport 为七挡四驱。三菱 Lancer Evolution X 为五挡四驱，保时捷 718 Spyder RS 为七挡后驱，斯柯达明锐旅行版为七挡前驱。车身涂装、赛道图圆点和差距名单使用相同的席位颜色。
       </p>
       <p>
         沿赛道正向绕行一周后增加圈数；离开路面再返回仍能继续计圈。比赛实时显示与其他车辆的差距时间（领先、时间差或落后圈数），按车型播放电机声或引擎声，刹车时可听到轮胎声，并按距离播放近处撞击声，远处他车撞击不播报。附着由轮胎下的实际地面材质决定，坡度影响行驶。车身可以相撞，没有攻击或防御道具。
@@ -330,7 +336,7 @@ export default defineGame<View, Options>({
       <details>
         <summary>素材与许可</summary>
         <p>
-          特斯拉、福特野马和布加迪威龙使用 Three.js 自制模型与合成动力音效。赛道、八款经典车型与发动机音频参考《极品飞车 4》PC
+          三菱 Evo X、保时捷 718 Spyder RS 和斯柯达明锐旅行版使用玩家提供的模型，经精简、重新配色后接入。特斯拉、福特野马和布加迪威龙使用 Three.js 自制模型。这六款车使用合成动力音效。赛道、八款经典车型与发动机音频参考《极品飞车 4》PC
           原始资源，格式转换保留来源及摘要；道路与驾驶由项目独立实现。旧版地图总览使用{" "}
           <a
             href="https://kenney.nl/assets/racing-pack"

@@ -5,6 +5,7 @@ export type ClassicVehicleDefinition = {
   id: string;
   name: string;
   sourceName: string;
+  previewKey?: string;
   dimensions: number[];
   colors: ClassicPalette[];
   maxSpeedKmh: number;
@@ -33,4 +34,10 @@ export const modernCars = ["tesla", "mustang", "veyron"] as const;
 export type ModernCar = (typeof modernCars)[number];
 export function isModernCar(id: string): id is ModernCar {
   return modernCars.some(model => model === id);
+}
+
+export const importedCars = ["evo10", "spyderrs", "octavia"] as const;
+export type ImportedCar = (typeof importedCars)[number];
+export function isImportedCar(id: string): id is ImportedCar {
+  return importedCars.some(model => model === id);
 }

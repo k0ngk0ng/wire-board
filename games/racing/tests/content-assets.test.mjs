@@ -11,7 +11,7 @@ const read = name => readFileSync(new URL(name, base));
 
 test("three new original vehicles have distinct models, physics, audio and previews", () => {
   const manifest = JSON.parse(read("manifest.json"));
-  assert.deepEqual(classicVehicles.map(car => car.id), ["p911", "fm50", "ldia", "mcf1", "ccor", "bmw5", "jxkr", "mclk", "tesla", "mustang", "veyron"]);
+  assert.deepEqual(classicVehicles.map(car => car.id), ["p911", "fm50", "ldia", "mcf1", "ccor", "bmw5", "jxkr", "mclk", "tesla", "mustang", "veyron", "evo10", "spyderrs", "octavia"]);
   const source = JSON.parse(read("cars.json")).cars;
   for (const id of ["bmw5", "jxkr", "mclk"]) {
     const car = classicVehicles.find(car => car.id === id);

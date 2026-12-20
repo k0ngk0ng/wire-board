@@ -14,7 +14,7 @@ import (
 func TestClassicPredictionProductionTrace(t *testing.T) {
 	mod := game.Module()
 	rows := []any{}
-	for _, id := range append(append([]string{}, classicVehicles...), "tesla", "mustang", "veyron") {
+	for _, id := range append(append([]string{}, classicVehicles...), "tesla", "mustang", "veyron", "evo10", "spyderrs", "octavia") {
 		ctx := gameapi.Context{Players: 2, Now: time.Unix(100000, 0)}
 		m, err := mod.Start(ctx, raw(map[string]any{"track": "france", "laps": 1, "vehicles": []string{id, "p911"}}))
 		if err != nil {

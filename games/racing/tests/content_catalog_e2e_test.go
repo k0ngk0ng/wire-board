@@ -138,7 +138,7 @@ func TestClassicNewVehiclesCompleteOriginalTracks(t *testing.T) {
 
 func TestModernSelectionRestoreAndFinish(t *testing.T) {
 	for _, track := range []string{"france", "coastal", "uk", "park", "germany"} {
-		for _, id := range []string{"tesla", "mustang", "veyron"} {
+		for _, id := range []string{"tesla", "mustang", "veyron", "evo10", "spyderrs", "octavia"} {
 			t.Run(track+"-"+id, func(t *testing.T) {
 				t.Parallel()
 				mod := game.Module()

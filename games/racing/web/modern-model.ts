@@ -2,7 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import footprints from "./classic-terrain-wheels.json" with { type: "json" };
 
-import type { ModernCar } from "./classic-catalog";
+import type { ImportedCar, ModernCar } from "./classic-catalog";
 
 type Point = [number, number, number];
 type Profile = [number, number][];
@@ -339,10 +339,10 @@ function luminous(name: string, color: string) {
   return new T.MeshBasicMaterial({ name, color, side: T.DoubleSide });
 }
 
-function finishes(id: ModernCar) {
+function finishes(id: ModernCar | ImportedCar) {
   const paint = new T.MeshPhysicalMaterial({
     name: "metallic-coat",
-    color: { tesla: "#b40922", mustang: "#2947ae", veyron: "#ff6726" }[id],
+    color: { tesla: "#b40922", mustang: "#2947ae", veyron: "#ff6726", evo10: "#d51621", spyderrs: "#f8b91e", octavia: "#1761bc" }[id],
     metalness: 0.43,
     roughness: 0.2,
     clearcoat: 0.76,
@@ -900,7 +900,7 @@ function wheels(out: T.Group, m: Finishes, id: ModernCar) {
   }
 }
 
-function interior(parent: T.Group, m: Finishes, id: ModernCar) {
+function interior(parent: T.Group, m: Finishes, id: ModernCar | ImportedCar) {
   const cockpit = group(parent, "cockpit");
   box(cockpit, m.trim, [0, 0.556, 0.791], [2, 0.625, 0.39]);
   box(cockpit, m.graphite, [0, 0.859, 0.804], [1.98, 0.079, 0.38]).rotation.x = 0.07;
@@ -985,6 +985,15 @@ function interior(parent: T.Group, m: Finishes, id: ModernCar) {
       for (const y of [0.013, -0.013]) box(digit, m.light, [x, y, 0], [0.005, 0.021, 0.002]);
   }
   cockpit.visible = false;
+}
+
+export function attachImportedCockpit(scene: T.Group, id: ImportedCar) {
+  const materials = finishes(id);
+  materials.accent.color.set({ evo10: "#ff5737", spyderrs: "#f8be2c", octavia: "#52efb0" }[id]);
+  interior(scene, materials, id);
+  const height = { evo10: 1.16, spyderrs: 1.04, octavia: 1.18 }[id];
+  scene.getObjectByName("cockpit")!.position.y = height - 1.14;
+  return [0.365, height, -0.198];
 }
 
 export function bindModernModel(body: T.Group) {

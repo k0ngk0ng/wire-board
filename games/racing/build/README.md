@@ -52,3 +52,26 @@ python3 -B games/racing/build/check_content.py \
 ```
 
 `--base` 必须指向自行启动的 `TestRacingBrowserFixture` 本地夹具。检查器保存可重复运行的 JSON 结果、原生输入记录及桌面／320px 截图；浏览器仿真不代表实体手机验收。
+
+## 玩家提供的三辆车
+
+原件按 SHA-256 锁定，部件编号仅对这三份输入有效。游戏与 CI 直接使用资源清单恢复精简版，无需安装转换工具。离线复现先将三份原件所在目录设为 `CARS`。使用 Python 3.14、Node.js 24 和仓库的前端依赖。在仓库根目录运行下列命令，所有中间产物均在 `.local/racing/imports/`。
+
+```sh
+work="$PWD/.local/racing/imports"
+mkdir -p "$work/tools" "$work/tmp"
+export TMPDIR="$work/tmp" PIP_CACHE_DIR="$work/tmp/pip" npm_config_cache="$work/tmp/npm"
+export PYTHONPATH="$work/tools/python"
+python3 -B -m pip install --target "$PYTHONPATH" --no-compile numpy==2.5.5 scipy==1.18.1
+npm install --prefix "$work/tools" --ignore-scripts --no-audit --no-fund meshoptimizer@1.3.0
+curl -fsSL https://raw.githubusercontent.com/nrgsille76/io_scene_max/6030f28430de432cf34354fc62c189d64e271e99/source/import_max.py -o "$work/tools/import_max.py"
+python3 -B games/racing/build/import_sources.py "$CARS"
+python3 -B games/racing/build/compact_cars.py
+for car in evo10 spyderrs octavia; do
+  cmp "$work/generated/$car.glb" "games/racing/assets/public/racing/v3/cars/$car.glb"
+done
+```
+
+`import_sources.py` 校验 [io_scene_max](https://github.com/nrgsille76/io_scene_max) 读取器摘要后使用其场景解析功能，依赖按 GPL-2.0-or-later 授权。适配脚本按 GPL-3.0-or-later 提供。适配器读取 MAX 的几何、变换及材质编号和 OBJ 的部件、顶点与面。两个 OBJ 缺少材质库，按部件指定车漆、玻璃、灯组和金属。转换器先合并重复顶点，再按材质设定减面预算，车轮几何在左右两侧复用，位置与法线使用 KHR_mesh_quantization 量化。生成目录中的 `conversion.json` 记录原始三角面数、保存的几何面数、字节数和摘要。四轮在游戏中独立滚动，前轮可转向。
+
+选车缩略图用 Three.js 0.180.0 从精简 GLB 离线渲染为 600×280 WebP。预览图按 `assets/resources.json` 中的内容地址登记到 `classic-vehicles.json` 的 `previewKey`。原始 MAX、OBJ、中间网格和转换依赖仅留在本地。更新模型时重新执行[车型验收](../README.md#验收)，核对选车、赛道和驾驶舱视角。

@@ -1,12 +1,14 @@
 import argparse
 import importlib.util
+import json
+import os
 import time
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[3]
-OUTPUT = ROOT / '.local/racing/tesla'
+OUTPUT = ROOT / '.local/racing/imports'
 spec = importlib.util.spec_from_file_location('racing_browser', ROOT / 'scripts/racing/check-nfs.py')
 browser = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(browser)
@@ -33,11 +35,19 @@ def verify(job, night, vehicle):
     job.browser('reload', name='peer')
     job.browser('wait', '.waiting-layout', name='peer')
     names = {'tesla':'Model S Plaid', 'mustang':'Mustang Dark Horse', 'veyron':'Veyron Super Sport'}
+    imported = {'evo10':'Lancer Evolution X', 'spyderrs':'718 Spyder RS', 'octavia':'Octavia Combi'}
+    resources = json.loads((ROOT / 'assets/resources.json').read_bytes())['files']
+    origin = os.getenv('CDN_ORIGIN', '').rstrip('/')
+    names.update(imported)
     for ident in [k for k in names if k != vehicle] + [vehicle]:
         job.browser('select', 'select[aria-label="车型"]', ident)
         job.wait(lambda: job.room()['options']['vehicles'][0] == ident)
         for session, selector in [('main', '[data-racing-preview=vehicle]'), ('peer', f'[data-racing-seat-vehicle={ident}] img')]:
             job.wait(lambda: job.js(f"""(()=>{{const i=document.querySelector('{selector}');return i?.complete&&i.naturalWidth>=300&&i.alt.includes('{names[ident]}')}})()""",session),description=ident+' preview '+session)
+            if ident in imported and origin:
+                key = resources[f'games/racing/assets/public/racing/v3/previews/cars/{ident}.webp']['key']
+                url = job.js(f"document.querySelector('{selector}').currentSrc", session)
+                browser.require(url == origin + '/' + key, 'unexpected preview URL for ' + ident)
         job.check('preview and peer badge', vehicle=ident)
     job.screenshot('peer','peer')
     job.command('leave', name='peer')
@@ -48,10 +58,16 @@ def verify(job, night, vehicle):
         job.screenshot('selection-' + str(width))
     browser.require(not job.js("performance.getEntriesByType('resource').some(r=>r.name.includes('.glb')||['tesla','mustang','veyron'].some(id=>r.name.includes(id+'.webp')))"), 'unexpected car downloads')
     job.check('room previews', vehicle=vehicle, widths=[320, 1280])
+    job.js('performance.clearResourceTimings();true')
     job.command('ready')
     job.command('start')
     job.wait(lambda: job.js(f"!!document.querySelector('canvas[data-vehicle={vehicle}][data-classic]') && !document.querySelector('[data-game-loading]')"), 90, 'first car frame')
     job.wait(lambda: job.room()['game']['data']['phase'] == 'racing')
+    if vehicle in imported:
+        requested = job.js("performance.getEntriesByType('resource').map(r=>r.name).filter(u=>u.includes('/cars/')&&u.endsWith('.glb'))")
+        browser.require(any('/cars/'+vehicle+'.glb' in url for url in requested), 'missing selected model', requested)
+        browser.require(not any('/cars/'+other+'.glb' in url for other in imported if other!=vehicle for url in requested), 'unselected car loaded', requested)
+        job.check('selected imported car', vehicle=vehicle, requests=requested)
     job.js('performance.clearResourceTimings();true')
     job.browser('scrollintoview', '.racing-chase')
     launch = job.native('keyboard', [
@@ -68,6 +84,11 @@ def verify(job, night, vehicle):
             browser.require(job.js('JSON.parse(document.querySelector(".racing-chase").dataset.cockpitDynamics).some(p=>p.kind==="steering")'), 'steering missing')
         if mode:
             job.screenshot('camera-' + str(mode))
+    if vehicle in imported:
+        driving = next(row['data'] for row in launch['samples'] if row['name']=='driving')
+        voices = [v['key'] for channel in driving['continuous'] for v in channel['voices']]
+        browser.require('racing-engine-'+vehicle+'-0' in voices, 'missing synthesized engine', voices)
+        job.check('engine channel', vehicle=vehicle, voices=voices)
     job.check('driving and four cameras', car=job.room()['game']['data']['cars'][0])
     for width, height in [(320, 844), (1024, 768)]:
         result = job.native('touch-' + str(width), [
@@ -88,9 +109,9 @@ def verify(job, night, vehicle):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--vehicle', choices=['tesla','mustang','veyron'],default='tesla')
+    parser.add_argument('--vehicle', choices=['tesla','mustang','veyron','evo10','spyderrs','octavia'],default='tesla')
     parser.add_argument('--night', action='store_true')
-    parser.add_argument('--dist', default='.local/racing/tesla/dist')
+    parser.add_argument('--dist', default='.local/racing/imports/dist')
     args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     out = OUTPUT / args.vehicle / ('night' if args.night else 'day') / str(time.time_ns())
