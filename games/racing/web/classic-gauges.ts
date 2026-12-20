@@ -22,7 +22,7 @@ export function classicGaugeReading(
     speed,
     rpm,
     gear:
-      car.gear === -1 ? "R" : car.vehicle === "tesla" ? "D" : String(clamp(Math.round(finite(car.gear, 1)), 1, 8)),
+      car.gear === -1 ? "R" : car.vehicle === "tesla" || car.vehicle === "model3" ? "D" : String(clamp(Math.round(finite(car.gear, 1)), 1, 8)),
     speedAngle: classicGaugeAngle(speed, 400),
     rpmAngle: classicGaugeAngle(rpm, 10000),
     redlineAngle: classicGaugeAngle(redline, 10000),

@@ -23,7 +23,7 @@ function motorWave(id: EngineID) {
   view.setUint16(34, 16, true);
   text(36, "data");
   view.setUint32(40, samples * 2, true);
-  const firing = { tesla: 120, mustang: 120, veyron: 240, evo10: 64, spyderrs: 96, octavia: 64 }[id];
+  const firing = { tesla: 120, mustang: 120, veyron: 240, evo10: 64, spyderrs: 96, octavia: 64, model3: 160, ae86: 64 }[id];
   for (let i = 0; i < samples; i++) {
     const phase = (2 * Math.PI * i) / frequency;
     const rotor = Math.sin(phase * 200) + 0.32 * Math.sin(phase * 400);
@@ -40,7 +40,10 @@ function motorWave(id: EngineID) {
     if (id === "evo10") engine = 0.56 * pulse + 0.25 * exhaust + 0.085 * Math.sin(phase * 730);
     if (id === "spyderrs") engine = 0.41 * pulse + 0.25 * Math.sin(stroke * 4) + 0.18 * Math.sin(stroke * 6);
     if (id === "octavia") engine = 0.34 * pulse + 0.14 * exhaust + 0.04 * Math.sin(phase * 514);
-    const value = id === "tesla" ? 11700 * rotor + 2400 * whine : 14500 * Math.tanh(engine);
+    if (id === "ae86") engine = 0.44 * pulse + 0.15 * exhaust + 0.25 * Math.sin(4 * stroke + 0.25 * Math.sin(phase * 8));
+    const value = id === "tesla" ? 11700 * rotor + 2400 * whine
+      : id === "model3" ? 9100 * Math.sin(stroke) + 2800 * Math.sin(3 * stroke) + 1600 * Math.sin(stroke * 6)
+      : 14500 * Math.tanh(engine);
     view.setInt16(44 + i * 2, Math.round(value), true);
   }
   return "data:audio/wav;base64," + btoa(String.fromCharCode(...bytes));
@@ -54,12 +57,13 @@ export function modernEngine(id: EngineID): ClassicLoadedEngine {
   const { idleRPM, redlineRPM } = classicVehicle(id);
   const path = id + "-motor";
   const speed = Array.from({ length: 512 }, (_, i) => i / 511);
-  const rate = speed.map((x) => (id === "tesla" ? 0.36 + 2.42 * x : Math.max(idleRPM, redlineRPM * x) / 1900));
+  const electric = id === "tesla" || id === "model3";
+  const rate = speed.map((x) => (electric ? 0.36 + 2.42 * x : Math.max(idleRPM, redlineRPM * x) / 1900));
   const tables = ["load", "coast"].map((kind) => ({
     kind,
     rate,
     volume: speed.map((x) =>
-      id === "tesla"
+      electric
         ? (kind === "load" ? 85 : 29) * Math.min(x * 30, 1) * (1 - 0.3 * x)
         : kind === "load"
           ? 85 + 29 * x

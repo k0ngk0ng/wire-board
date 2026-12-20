@@ -298,7 +298,7 @@ export class ClassicRenderer {
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         this.materials.add(material);
         for (const value of Object.values(material))
-          if (value instanceof T.Texture) this.configureTexture(value, repeat);
+          if (value instanceof T.Texture) this.configureTexture(value, repeat || value.userData.cabinGrain === true);
       }
     });
   }
@@ -627,7 +627,7 @@ export class ClassicRenderer {
     };
     const scale=scales[id]??scales.p911;
     const cockpitDynamics=cockpit?new ClassicCockpitDynamics(cockpit,{steeringRatio:14,maxRPM:scale.rpm,maxSpeedKmh:scale.speed}):undefined;
-    const updateInstruments = isModernCar(id) || isImportedCar(id) ? bindModernModel(body) : undefined;
+    const updateInstruments = isModernCar(id) || isImportedCar(id) ? bindModernModel(body,this.road,this.config.timeOfDay==="night") : undefined;
     return { id,root,road,suspension,body,exterior,cockpit,cockpitDynamics,updateInstruments,cockpitEye:this.cockpitEyes.get(id),wheels,materials,spin:0,pitch:0,roll:0,pitchVelocity:0,rollVelocity:0,displayedSteering:0 };
   }
 
@@ -708,14 +708,17 @@ export class ClassicRenderer {
     if(plan.kind!=="chase"){
       if(plan.kind==="cockpit"&&!visual.cockpit)throw Error("原车驾驶舱网格尚未就绪");
       visual.root.updateWorldMatrix(true,true);
-      this.eye.fromArray(plan.eye).applyMatrix4(visual.body.matrixWorld);
-      const forward=new T.Vector3(0,0,plan.direction).transformDirection(visual.body.matrixWorld);
+      this.eye.fromArray(plan.eye);
+      if(plan.kind==="cockpit" && visual.id==="model3" && this.width<this.height && !frame.rear) this.eye.x-=.103;
+      this.eye.applyMatrix4(visual.body.matrixWorld);
+      const driving=plan.kind==="cockpit" && !!visual.updateInstruments && !frame.rear;
+      const forward=new T.Vector3(0,driving?-.155:0,plan.direction).transformDirection(visual.body.matrixWorld);
       this.target.copy(this.eye).addScaledVector(forward,300);
       this.camera.up.set(0,1,0).transformDirection(visual.body.matrixWorld);
       this.neighborLift=0;
       this.canvas.dataset.cameraClearance=JSON.stringify({unit:"metres",requestedLift:0,appliedLift:0,neighbors:[]});
       this.camera.position.copy(this.eye);this.camera.lookAt(this.target);
-      this.camera.near=plan.near*10;this.camera.fov=plan.fov+(frame.reduced?0:ratio*3);this.camera.updateProjectionMatrix();
+      this.camera.near=plan.near*10;this.camera.fov=(driving?(this.width<this.height?80:61):plan.fov)+(frame.reduced?0:ratio*3);this.camera.updateProjectionMatrix();
       this.cameraReady=true;this.previousRear=frame.rear;this.previousMode=plan.mode;this.followed=car.seat;
       return {eye:{x:this.eye.x,y:this.eye.y,z:this.eye.z},target:{x:this.target.x,y:this.target.y,z:this.target.z},fov:this.camera.fov,near:this.camera.near};
     }
@@ -842,6 +845,7 @@ export class ClassicRenderer {
     if(!frame.reduced)this.mixer?.update(dt);
     this.updateProps(frame);
     this.skids.begin(frame.now,frame.reduced);
+    const followed=(frame.cars.find(car=>car.seat===frame.follow)??frame.cars[0])as VisualCar|undefined;
     const present=new Set<number>();
     for(const base of frame.cars){
       const car=base as VisualCar,id=car.vehicle??this.config.vehicles[car.seat%this.config.vehicles.length];present.add(car.seat);
@@ -866,7 +870,7 @@ export class ClassicRenderer {
       const steering=clamp(finite(car.motion?.steering,car.steer),-1,1)/(1+.000055*u*u);
       const delta=steering*Math.atan(params.wheelbase/Math.max(1,params.turningRadius));
       visual.displayedSteering=steering;
-      visual.updateInstruments?.(car.speed*.36, car.brake || car.drift);
+      visual.updateInstruments?.(car.speed*.36, car.brake || car.drift, frame.cameraMode===3 && followed===car && !frame.rear ? car : undefined,this.elapsed/1000);
       visual.cockpitDynamics?.update({steeringAngle:delta,speedKmh:car.speed*.36,rpm:finite(car.rpm)});
       if(!frame.reduced)visual.spin+=u*dt;
       for(const wheel of visual.wheels){
@@ -892,7 +896,6 @@ export class ClassicRenderer {
       this.skids.remove(seat);
     }
     this.skids.finish(this.canvas,frame.now);
-    const followed=(frame.cars.find(car=>car.seat===frame.follow)??frame.cars[0])as VisualCar|undefined;
     if(!followed)return null;
     const distanceMode=Number.isInteger(frame.drawDistance)&&frame.drawDistance!>=0&&frame.drawDistance!<CLASSIC_DRAW_DISTANCES.length?frame.drawDistance!:2;
     const far=Math.min(this.sceneFar,CLASSIC_DRAW_DISTANCES[distanceMode]*10);

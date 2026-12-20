@@ -103,9 +103,20 @@ func classicBotAction(ctx gameapi.Context, s State) (json.RawMessage, error) {
 	lateralBudget *= math.Min(tires.FrontGrip, tires.RearGrip)
 	look := clamp(6+speed*.6, 8, 42)
 	target, targetIndex := classicAhead(t, road.Index, road.Fraction, look*10)
-	lane, blockedLane := classicDrivingLane(t, road, ClassicVehicleBody(c.Vehicle), s.Props)
-	lane = classicTrafficLane(c, t, road, lane, s.Props, s.Cars)
 	body := ClassicVehicleBody(c.Vehicle)
+	lane, blockedLane := classicDrivingLane(t, road, body, s.Props)
+	laneMM := int64(math.Round(lane * 100))
+	widthMM := int64(math.Round(body.Width * 1000))
+	if (laneMM > widthMM || laneMM < -widthMM) && targetIndex != road.Index {
+		ahead := road
+		ahead.Index = targetIndex
+		next, blocked := classicDrivingLane(t, ahead, body, s.Props)
+		nextMM := int64(math.Round(next * 100))
+		if !blocked && nextMM*laneMM < 0 {
+			lane = 0
+		}
+	}
+	lane = classicTrafficLane(c, t, road, lane, s.Props, s.Cars)
 	lane = clamp(lane, -math.Max(0, t.Road[targetIndex].Left-body.Width*5-5), math.Max(0, t.Road[targetIndex].Right-body.Width*5-5))
 	r := t.Road[targetIndex]
 	rl := math.Hypot(r.RX, r.RZ)

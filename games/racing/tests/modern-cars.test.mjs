@@ -35,6 +35,7 @@ test("Tesla parameters, single-speed AWD, motor stop, launch, braking and revers
   assert.equal(params.gearCount, 1);
   assert.equal(params.idleRPM, 0);
   assert(Math.round(params.frontDriveRatio * 100) > 0 && Math.round(params.frontDriveRatio * 100) < 100);
+  assert.equal(classicGaugeReading({ vehicle: "model3", speed: 50, gear: 1 }, params.redlineRPM).gear, "D");
   assert.equal(classicGaugeReading({ vehicle: "tesla", speed: 50, gear: 1 }, params.redlineRPM).gear, "D");
   assert.equal(classicGaugeReading({ vehicle: "tesla", speed: 50, gear: -1 }, params.redlineRPM).gear, "R");
   let state = { gear: 1 };
@@ -73,6 +74,10 @@ test("the procedural car matches the physics footprint and has steering, seat pa
       const exterior = scene.getObjectByName("exterior");
       const cockpit = scene.getObjectByName("cockpit");
       assert(exterior && cockpit && cockpitCamera.length === 3 && cockpitCamera.every(Number.isFinite));
+      assert.equal(cockpit.userData.vehicle, id);
+      assert(cockpit.getObjectByName("instrument-face"));
+      assert(cockpit.getObjectByName({tesla: "plaid-yoke", mustang:"dark-horse-display", veyron:"veyron-spine"}[id]));
+      assert(!cockpit.getObjectByName("digit-0"));
       const body = json("../server/data/car-bodies.json")[id];
       assert.deepEqual(json("../web/classic-extra-vehicles.json").bodies[id], body);
       assert.deepEqual(classicVehicleByID(id).dimensions, [body.width, body.height, body.length]);

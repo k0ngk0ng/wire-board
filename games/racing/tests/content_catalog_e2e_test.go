@@ -137,8 +137,8 @@ func TestClassicNewVehiclesCompleteOriginalTracks(t *testing.T) {
 }
 
 func TestModernSelectionRestoreAndFinish(t *testing.T) {
-	for _, track := range []string{"france", "coastal", "uk", "park", "germany"} {
-		for _, id := range []string{"tesla", "mustang", "veyron", "evo10", "spyderrs", "octavia"} {
+	for _, track := range []string{"france", "coastal", "uk", "park", "germany", "shanghai"} {
+		for _, id := range []string{"tesla", "mustang", "veyron", "evo10", "spyderrs", "octavia", "model3", "ae86"} {
 			t.Run(track+"-"+id, func(t *testing.T) {
 				t.Parallel()
 				mod := game.Module()
@@ -156,7 +156,7 @@ func TestModernSelectionRestoreAndFinish(t *testing.T) {
 					t.Fatal(err)
 				}
 				start := view(t, mod, m, 0)
-				if start.Cars[0].Vehicle != id || start.Cars[1].Vehicle != "fm50" || id == "tesla" && start.Cars[0].RPM != 0 {
+				if start.Cars[0].Vehicle != id || start.Cars[1].Vehicle != "fm50" || (id == "tesla" || id == "model3") && start.Cars[0].RPM != 0 {
 					t.Fatal("wrong grid or spinning stationary motor", start.Cars)
 				}
 				for step := 0; m.Result == nil && step < 12040; step++ {
@@ -168,7 +168,7 @@ func TestModernSelectionRestoreAndFinish(t *testing.T) {
 							t.Fatal("vehicle restore changed the race", err)
 						}
 						car := view(t, mod, m, -1).Cars[0]
-						if car.Vehicle != id || (id == "tesla" && car.Gear != 1) || car.RPM <= 0 || car.Progress <= 0 {
+						if car.Vehicle != id || ((id == "tesla" || id == "model3") && car.Gear != 1) || car.RPM <= 0 || car.Progress <= 0 {
 							t.Fatal("selected car failed to launch", car)
 						}
 					}

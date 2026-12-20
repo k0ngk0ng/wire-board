@@ -35,7 +35,7 @@ def verify(job, night, vehicle):
     job.browser('reload', name='peer')
     job.browser('wait', '.waiting-layout', name='peer')
     names = {'tesla':'Model S Plaid', 'mustang':'Mustang Dark Horse', 'veyron':'Veyron Super Sport'}
-    imported = {'evo10':'Lancer Evolution X', 'spyderrs':'718 Spyder RS', 'octavia':'Octavia Combi'}
+    imported = {'evo10':'Lancer Evolution X', 'spyderrs':'718 Spyder RS', 'octavia':'Octavia Combi', 'model3':'Model 3', 'ae86':'AE86'}
     resources = json.loads((ROOT / 'assets/resources.json').read_bytes())['files']
     origin = os.getenv('CDN_ORIGIN', '').rstrip('/')
     names.update(imported)
@@ -109,7 +109,7 @@ def verify(job, night, vehicle):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--vehicle', choices=['tesla','mustang','veyron','evo10','spyderrs','octavia'],default='tesla')
+    parser.add_argument('--vehicle', choices=['tesla','mustang','veyron','evo10','spyderrs','octavia','model3','ae86'],default='tesla')
     parser.add_argument('--night', action='store_true')
     parser.add_argument('--dist', default='.local/racing/imports/dist')
     args = parser.parse_args()

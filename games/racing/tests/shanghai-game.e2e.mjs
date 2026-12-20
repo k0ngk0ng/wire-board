@@ -9,11 +9,13 @@ import { setTimeout as wait } from "node:timers/promises";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const base = path.join(root, ".local/racing/shanghai/game");
-const dist = path.join(base, "dist");
+const vehicle = process.argv[3];
+if (vehicle) assert(["model3","ae86","evo10","spyderrs","octavia","tesla","mustang","veyron"].includes(vehicle));
+const base = path.join(root, vehicle ? ".local/racing/cockpits" : ".local/racing/shanghai/game");
+const dist = path.join(base, vehicle ? "tmp/dist" : "dist");
 const mode = process.argv[2] || "day";
 assert(["day", "night"].includes(mode));
-const out = path.join(base, "evidence", mode);
+const out = path.join(base, "evidence", vehicle || "", mode);
 const tmp = path.join(base, "tmp", "browser-" + process.pid);
 const caches = { GOCACHE: path.join(root, ".local/go-build"), GOMODCACHE: path.join(root, ".local/go-mod") };
 await Promise.all([tmp, out, ...Object.values(caches)].map((p) => mkdir(p, { recursive: true })));
@@ -71,6 +73,13 @@ try {
     ],
   });
   page = ctx.pages()[0];
+  if (vehicle) {
+    const resources = JSON.parse(await readFile(path.join(root, "assets/resources.json"), "utf8")).files;
+    for (const id of ["model3", "ae86"]) {
+      const asset = "games/racing/assets/public/racing/v3/previews/cars/" + id + ".webp";
+      await page.route("**/" + resources[asset].key, (request) => request.fulfill({ path: path.join(root, asset), contentType: "image/webp" }));
+    }
+  }
   page.on("pageerror", (error) => status.errors.push(error.message));
   page.on("console", (msg) => {
     if (/GL_INVALID|INVALID_OPERATION|WebGLProgram: Shader Error/.test(msg.text())) status.errors.push(msg.text());
@@ -117,6 +126,16 @@ try {
       .locator("[data-racing-preview=track]")
       .evaluate((e) => e.naturalWidth === 384 && e.alt.includes("上海国际赛车场")),
   );
+  if (vehicle) {
+    await page.locator('select[aria-label="车型"]').selectOption(vehicle);
+    await until(async () => (await room()).options.vehicles[0] === vehicle);
+    const cars = JSON.parse(await readFile(path.join(root, "games/racing/web/classic-vehicles.json"), "utf8"));
+    const expected = cars.find((car) => car.id === vehicle).name;
+    await until(() => page.locator("[data-racing-preview=vehicle]").evaluate(
+      (img, name) => img.complete && img.naturalWidth >= 300 && img.alt === name + "外观缩略图",
+      expected,
+    ));
+  }
   await snap("selection");
   assert(!status.requests.some((url) => url.endsWith(".glb")));
   await command("add_bot");
@@ -165,6 +184,19 @@ try {
   await page.keyboard.down("w");
   await until(async () => Math.round((await game()).cars[0].speed) > 60);
   await snap("keyboard");
+  if (vehicle) {
+    assert.equal(await canvas.getAttribute("data-vehicle"),vehicle);
+    assert.equal(initial.cars[0].vehicle,vehicle);
+    const models=status.requests.filter(url=>url.includes("/cars/") && url.endsWith(".glb"));
+    if (["ae86","model3"].includes(vehicle)) assert(models.some(url=>url.endsWith("/"+vehicle+".glb")));
+    assert(!models.some(url=>!initial.cars.some(car=>url.endsWith("/"+car.vehicle+".glb"))));
+    for(const mode of [1,2,3]){
+      await page.keyboard.press("c");
+      await until(async()=>await canvas.getAttribute("data-camera-mode")===String(mode));
+    }
+    await until(async()=>JSON.parse(await canvas.getAttribute("data-cockpit-dynamics")||"[]").some(item=>item.kind==="steering"));
+    await snap("cockpit");
+  }
   await page.keyboard.up("w");
   await page.keyboard.press("r");
   await until(async () => (await game()).cars[0].lastReset > 0);
@@ -207,7 +239,7 @@ try {
     return c.routeIndex > 185 && c.speed > 0;
   }, 65000);
   await snap("first-turn");
-  if (mode === "day") {
+  if (!vehicle && mode === "day") {
     await until(async () => {
       const c = (await game()).cars[0];
       return c.progress >= 44900;

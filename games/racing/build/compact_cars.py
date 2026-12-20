@@ -1,4 +1,3 @@
-import gzip
 import hashlib
 import json
 import struct
@@ -8,9 +7,9 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-WORK = ROOT / ".local/racing/imports"
-CARS = {"evo10": "EVO10", "spyderrs": "GT4RS", "octavia": "SKD"}
-PAINT = {"evo10": "d51621", "spyderrs": "f8b91e", "octavia": "1761bc"}
+WORK = ROOT / ".local/racing/cockpits/tmp"
+CARS = {"evo10": "EVO10", "spyderrs": "GT4RS", "octavia": "SKD", "model3": "model3", "ae86": "ae86"}
+PAINT = {"evo10": "d51621", "spyderrs": "f8b91e", "octavia": "1761bc", "model3": "dce6f1", "ae86": "de2028"}
 BODIES = json.loads((ROOT / "games/racing/server/data/car-bodies.json").read_text())
 WHEELS = json.loads((ROOT / "games/racing/server/data/terrain-wheels.json").read_text())["vehicles"]
 MATERIALS = {
@@ -21,6 +20,7 @@ MATERIALS = {
     "alloy": ("b9c1cd", 0.76, 0.29),
     "silver": ("e9edf2", 0.57, 0.26),
     "lamp": ("c7e3ff", 0.38, 0.17),
+    "indicator": ("ff841e", 0.23, 0.25),
     "tail": ("620819", 0.25, 0.2),
     "rear-led": ("ef2030", 0, 0.3),
     "seat": ("343944", 0.09, 0.69),
@@ -32,6 +32,7 @@ BUDGET = {
     "alloy": 1140,
     "silver": 835,
     "lamp": 910,
+    "indicator": 320,
     "tail": 530,
     "rear-led": 940,
     "mesh": 870,
@@ -111,7 +112,10 @@ class Model:
         if not 0 < len(points) < 65536:
             raise ValueError("Invalid vertex count")
         self.faces += len(faces)
-        packed = np.rint(points * (32767 / scale)).astype("<i2")
+        step = 4 if scale == 2.5 else 2
+        if self.ident == "spyderrs":
+            step *= 2
+        packed = (np.rint(points * (32767 / scale / step)) * step).astype("<i2")
         xyz = self.append(
             "accessors",
             {
@@ -124,7 +128,8 @@ class Model:
                 "max": packed.max(0).tolist(),
             },
         )
-        normalized = np.rint(normals * 127).astype("i1")
+        precision = 4 if self.ident == "spyderrs" else 2
+        normalized = (np.rint(normals * (126 // precision)) * precision).astype("i1")
         normal = self.append(
             "accessors",
             {
@@ -216,8 +221,11 @@ def compact(v, f, target):
         if result.returncode:
             raise ValueError(result.stderr.decode()[:800])
         faces = np.frombuffer(result.stdout, dtype="<u4").reshape(-1, 3)
-    used, ids = np.unique(faces, return_inverse=True)
-    return points[used], ids.reshape(-1, 3), vertex_normals(points[used], ids.reshape(-1, 3))
+    used, first, ids = np.unique(faces, return_index=True, return_inverse=True)
+    order = np.argsort(first)
+    vertices = points[used[order]]
+    indices = np.argsort(order)[ids.reshape(-1, 3)]
+    return vertices, indices, vertex_normals(vertices, indices)
 
 
 def labels(ident, data, centers):
@@ -251,6 +259,29 @@ def labels(ident, data, centers):
         mark("silver", [23, 33, 37, 38])
         mark("mesh", [22, 53, 55, 56, 117])
         mark("skip", [49, 86, 87, 88, 89, 90, 112, 113, 114, 115, *range(118, 130)])
+    elif ident == "model3":
+        kinds[:] = "skip"
+        mark("trim", [1, 6, 19, 33, 38, 39, 58, 61, 65, 66, 70, 71, 83, 93, 115, 116, 117, 118])
+        mark("paint", [9, 11, 18, 35, 37, 42, 56, 58, 71, 72, 82, 92, 100, 103])
+        mark("glass", [3, 7, 40, 57, 73, 81, 91, 98])
+        mark("lamp", [14, 121])
+        mark("glass", [10])
+        kinds[(ids == 10) & (height > 724)] = "lamp"
+        mark("trim", [13, 60, 120])
+        mark("mesh", [12, 34, 52, 74])
+        mark("tail", [16, 17, 20, 106, 107, 108, 109, 123, 124])
+        mark("rear-led", [16, 109])
+        mark("alloy", [59, 66, 99, 110])
+    elif ident == "ae86":
+        mark("paint", [0, 2, 7, 12, 13, 27, 38, 52, 53, 54])
+        mark("glass", [24, 40, 42])
+        mark("indicator", [17, 65, 69, 76])
+        mark("tail", [28, 60, 61, 62, 63, 64, 71])
+        kinds[(ids == 28) & (np.rint(np.abs(centers[:, 0]) * 1000).astype(int) < 590)] = "rear-led"
+        mark("rear-led", [59])
+        mark("silver", [6, 18, 22, 32, 36, 37, 41, 44, 49, 50, 57, 66, 68])
+        mark("mesh", [8, 14, 15, 16, 19, 20, 21, 23, 45])
+        kinds[ids >= 77] = "skip"
     else:
         mark("paint", [118, 161, 620, 635, 932, 941, 944, 945, 946])
         mark("glass", [15, 923])
@@ -262,6 +293,12 @@ def labels(ident, data, centers):
         kinds[np.isin(ids, [885, 886]) & (height > 690)] = "rear-led"
         mark("silver", [6, 7, 8, 9, 10, 11, 12, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223])
         kinds[ids >= 1087] = "skip"
+    if ident in ("evo10", "octavia"):
+        kinds[kinds == "seat"] = "skip"
+    if ident == "evo10":
+        mark("skip", [0, 58, 60, 61, 115, 116, 117, 118, 121, 122, 123, 124])
+    if ident == "octavia":
+        mark("skip", [82, 83])
     return kinds
 
 
@@ -273,6 +310,8 @@ def wheels(model, vertices, triangles, refs):
             (1091, 1087, [1089, 1090, 1093, 1094, 1095, 1112]),
             (1171, 1167, [1169, 1170, 1146, 1147, 1148, 1149]),
         ],
+        "model3": [(132, 133, [126, 127, 128, 129, 130, 131])],
+        "ae86": [(80, 77, [81, 82, 83])],
         "octavia": [(128, 123, [121, 122, 124, 125, 126, 127])],
     }
     for i, (tire, rim, discs) in enumerate(rimsets[ident]):
@@ -295,6 +334,8 @@ def wheels(model, vertices, triangles, refs):
         ]:
             subset = triangles[selection]
             subset = subset[np.rint(local[subset].mean(1)[:, 0] * 1000).astype(int) > -215]
+            if ident == "spyderrs":
+                target = round(target * 0.84)
             p, f, n = compact(local, subset, target)
             if material == "rubber":
                 p[:, 1] = np.interp(p[:, 1], [p[:, 1].min(), p[:, 1].max()], [-radius, radius])
@@ -302,13 +343,83 @@ def wheels(model, vertices, triangles, refs):
         model.wheels(spec, groups)
 
 
+def wheel_spokes(vertices, triangles):
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    used, ids = np.unique(triangles, return_inverse=True)
+    edges = ids.reshape(-1, 3)
+    a, b = edges[:, [0, 1]].ravel(), edges[:, [1, 2]].ravel()
+    _, labels = connected_components(coo_matrix((np.ones(len(a)), (a, b)), shape=(len(used), len(used))), directed=False)
+    return labels[edges[:, 0]] == labels[np.argmin(vertices[used, 1])]
+
+
+def cockpit(model, vertices, data):
+    ident = model.ident
+    faces, refs = data["triangles"], data["refs"]
+    mount = {
+        "evo10": [366, 894, 394],
+        "spyderrs": [335, 723, 181],
+        "octavia": [361, 891, 531],
+        "model3": [398, 855, 498],
+        "ae86": [330, 802, 92],
+    }[ident]
+    x, y, z = np.rint(vertices[faces].mean(1) * 1000).astype(int).T
+    local = vertices - np.array(mount) / 1000
+
+    def source(name, selection, target):
+        scale = 0.25 if name in ("steering", "wheel-trim", "wheel-emblem") else 1.6
+        points, indices, normals = compact(local, faces[selection], target)
+        if np.max(np.rint(np.abs(points) * 1000)) > round(scale * 1000):
+            raise ValueError("Invalid cabin bounds " + ident + " " + name)
+        primitive = model.geometry("seat", points, indices, normals, scale)
+        index = model.append("meshes", {"primitives": [primitive]})
+        metadata = {"references": np.unique(refs[selection]).tolist()}
+        node = model.append("nodes", {"name": "source-" + name, "mesh": index, "scale": [scale] * 3, "extras": metadata})
+        model.doc["scenes"][0]["nodes"].append(node)
+
+    if ident == "evo10":
+        mats = data["mats"]
+        wheel = (refs == 60) & (z < 496)
+        source("steering", wheel & (mats == 1), 1820)
+        source("wheel-trim", wheel & (mats == 4), 690)
+        source("wheel-emblem", (refs == 58) & (mats == 0), 260)
+        source("dashboard", (refs == 0) & (y > 556) & (z > 274) & (y < 1070), 2300)
+        source("vents", (refs == 121) & (y > 780), 1140)
+        source("instrument-rings", (refs == 115) | (refs == 116), 500)
+        source("shifter", ((refs == 118) & (y > 478)) | ((refs == 58) & (mats == 1)) | ((refs == 121) & (y <= 780)), 780)
+        source("door", (refs == 65) & (x > 585) & (y > 660) & (z > -66), 580)
+    elif ident == "spyderrs":
+        source("steering", refs == 649, 2230)
+        source("wheel-trim", np.isin(refs, [650, 651, *range(779, 785), *range(808, 813)]), 360)
+        source("wheel-emblem", refs == 1, 50)
+        source("dashboard", (refs == 393) & (y > 460) & ((z > 70) | ((y > 810) & (z > -175))) & (x > -657), 3030)
+        source("vents", np.isin(refs, [*range(384, 393), *range(501, 510), *range(512, 521)]), 780)
+        source("instrument-rings", np.isin(refs, [397, 398, 537, 538, 539]), 640)
+        source("shifter", np.isin(refs, [383, 394, 395, 474, 475, 511, 531, 558]), 730)
+        source("fascia", np.isin(refs, [402, *range(462, 469), 473, 540, 786, 787, 788, 957, 958, 959]), 680)
+    elif ident == "octavia":
+        rim = refs == 82
+        rim[rim] = wheel_spokes(vertices, faces[rim])
+        source("steering", rim, 640)
+        source("wheel-trim", (refs == 82) & ~rim, 640)
+        source("dashboard", refs == 83, 3200)
+    elif ident == "model3":
+        source("steering", np.isin(refs, [44, 45, 46, 47, 48]), 2300)
+        source("dashboard", np.isin(refs, [26, 27, 28, 29, 30, 31, 32]), 1860)
+    elif ident == "ae86":
+        source("steering", (refs == 105) & (x > 155) & (x < 500) & (z < 159) & (z > 11) & (y > 635) & (y < 972), 960)
+        source("dashboard", refs == 106, 2150)
+
+
 def convert(ident, data):
     model = Model(ident)
     v = data["vertices"].astype(float)
-    if ident == "octavia":
+    if ident in ("octavia", "ae86"):
         v = v[:, [2, 1, 0]] * [1, 1, -1]
-    low = v.min(0)
-    high = v.max(0)
+    bounds = v[np.unique(data["triangles"][data["refs"] != 114])] if ident == "model3" else v
+    low = bounds.min(0)
+    high = bounds.max(0)
     v -= (low + high) / 2
     v[:, 1] += (high[1] - low[1]) / 2
     body = BODIES[ident]
@@ -316,15 +427,20 @@ def convert(ident, data):
     v *= size / (high[2] - low[2])
     f = data["triangles"]
     labels_by_face = labels(ident, data, v[f].mean(1))
-    paint = {"octavia": 13800, "spyderrs": 12000, "evo10": 12800}
+    paint = {"octavia": 13800, "spyderrs": 11300, "evo10": 12800, "model3": 15100, "ae86": 13200}
     for kind, budget in {"paint": paint[ident], **BUDGET}.items():
         subset = f[labels_by_face == kind]
         if not len(subset):
             continue
+        if kind == "trim" and ident == "spyderrs":
+            budget = 3080
         if kind == "glass" and ident == "evo10":
-            budget = 3800
+            budget = 3270
+        if ident in ("model3", "ae86") and kind == "glass":
+            budget = 3190
         model.part(kind, *compact(v, subset, budget))
     wheels(model, v, f, data["refs"])
+    cockpit(model, v, data)
     payload = model.encode()
     if "rear-led" not in model.parts:
         raise ValueError("Missing stop lamps")
@@ -333,12 +449,14 @@ def convert(ident, data):
         "originalTriangles": len(f),
         "triangles": model.faces,
         "bytes": len(payload),
-        "gzipBytes": len(gzip.compress(payload, mtime=0)),
+        "gzipBytes": int(subprocess.check_output([
+            "node", "-e", "console.log(require('node:zlib').gzipSync(require('node:fs').readFileSync(0)).length)"
+        ], input=payload)),
         "sha256": hashlib.sha256(payload).hexdigest(),
     }
+    print(info, flush=True)
     if len(payload) > 500000 or info["gzipBytes"] > 320000:
         raise ValueError("Compact model exceeds budget: " + ident)
-    print(info, flush=True)
     return payload, info
 
 

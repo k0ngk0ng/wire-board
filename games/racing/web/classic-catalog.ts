@@ -38,7 +38,7 @@ export function isModernCar(id: string): id is ModernCar {
   return modernCars.some(model => model === id);
 }
 
-export const importedCars = ["evo10", "spyderrs", "octavia"] as const;
+export const importedCars = ["evo10", "spyderrs", "octavia", "model3", "ae86"] as const;
 export type ImportedCar = (typeof importedCars)[number];
 export function isImportedCar(id: string): id is ImportedCar {
   return importedCars.some(model => model === id);

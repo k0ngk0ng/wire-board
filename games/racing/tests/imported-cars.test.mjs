@@ -16,6 +16,8 @@ const vehicles = [
   ["evo10", "Lancer Evolution X", 5, 240, 2650],
   ["spyderrs", "718 Spyder RS", 7, 308, 2482],
   ["octavia", "Octavia Combi", 7, 229, 2680],
+  ["model3", "Model 3", 1, 201, 2875],
+  ["ae86", "AE86", 5, 180, 2400],
 ];
 
 test("the race loader fetches only selected compact models with shared audio", () => {
@@ -133,7 +135,40 @@ test("compact models decode with the production loader and share footprints, act
         triangles += node.geometry.index.count / 3;
       });
       assert(paint >= 1 && triangles > 6000 && triangles <= 50000);
+      const original = scene.getObjectByName("source-dashboard");
+      assert(original?.isMesh && original.geometry.attributes.position.count > 120, id);
+      const originalWheel = scene.getObjectByName("source-steering");
+      assert(originalWheel?.isMesh && originalWheel.geometry.attributes.position.count > 80, id);
+      const preserved = {
+        evo10: ["source-wheel-trim", "source-wheel-emblem", "source-vents", "source-instrument-rings", "source-shifter"],
+        spyderrs: ["source-wheel-trim", "source-wheel-emblem", "source-vents", "source-instrument-rings", "source-shifter"],
+        octavia: ["source-wheel-trim"],
+      }[id]?.map((name) => {
+        const part = scene.getObjectByName(name);
+        assert(part?.isMesh, id + " " + name);
+        assert(part.userData.references.length > 0);
+        return part;
+      }) ?? [];
+      if (id === "octavia") assert(original.geometry.index.count / 3 >= 2500);
       const eye = attachImportedCockpit(scene, id);
+      const cabin = scene.getObjectByName("cockpit");
+      assert.equal(cabin.getObjectByName("source-dashboard"), original);
+      assert.equal(cabin.getObjectByName("steering").getObjectByName("source-steering"), originalWheel);
+      for (const part of preserved) {
+        const owner = part.name.startsWith("source-wheel") ? cabin.getObjectByName("steering") : cabin;
+        assert.equal(owner.getObjectByName(part.name), part);
+        assert(part.visible);
+      }
+      if (["evo10", "spyderrs"].includes(id)) {
+        const clocks = [];
+        cabin.traverse((part) => {
+          if (part.userData.panel === "tachometer" || part.userData.panel === "speedometer" || part.userData.panel === "load") clocks.push(part);
+        });
+        assert.equal(clocks.length, id === "evo10" ? 2 : 3);
+      }
+      assert.equal(cabin.userData.vehicle, id);
+      assert(cabin.getObjectByName("instrument-face"));
+      assert.equal(cabin.visible, false);
       assert.equal(eye.length, 3);
       const dashboard = new ClassicCockpitDynamics(
         scene.getObjectByName("cockpit"),
@@ -147,6 +182,10 @@ test("compact models decode with the production loader and share footprints, act
             (n) => n.kind === "steering" && Math.round(n.angle * 10) === 14,
           ),
       );
+      const joint = dashboard.inspect().find(n => n.kind === "steering");
+      const pivot = new T.Vector3().fromArray(joint.pivot);
+      assert.equal(mm(pivot.distanceTo(cabin.getWorldPosition(new T.Vector3()))), 0, id);
+      assert(Math.round(Math.abs(joint.axis[0])*1000) === 0 && Math.round(joint.axis[1]*1000) < -100 && Math.round(joint.axis[2]*1000) > 800, id);
       const update = bindModernModel(scene);
       const light = ext.getObjectByName("rear-led");
       update(10, false);
@@ -177,9 +216,13 @@ test("new cars have independent drive layouts, matching server data and distinct
     assert.equal(p.gearCount, gears);
     assert.equal(
       Math.round(100 * p.frontDriveRatio),
-      { evo10: 40, spyderrs: 0, octavia: 100 }[id],
+      { evo10: 40, spyderrs: 0, octavia: 100, model3: 0, ae86: 0 }[id],
     );
     const engine = modernEngine(id);
+    if (id === "model3") {
+      assert.equal(p.idleRPM, 0);
+      assert.notDeepEqual([...engine.sources.values()], [...modernEngine("tesla").sources.values()]);
+    }
     assert.equal(engine.metadata.id, id);
     audio.add([...engine.sources.values()][0]);
     let car = { gear: 1 };
@@ -197,5 +240,5 @@ test("new cars have independent drive layouts, matching server data and distinct
     assert.equal(car.gear, -1);
     assert(Math.round(car.vx * 3.6) < 0);
   }
-  assert.equal(audio.size, 3);
+  assert.equal(audio.size, vehicles.length);
 });

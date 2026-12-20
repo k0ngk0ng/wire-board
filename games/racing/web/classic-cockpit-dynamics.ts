@@ -9,7 +9,6 @@ type Binding = {
 const finite = (value: number, fallback = 0) => Number.isFinite(value) ? value : fallback;
 const clamp = (value: number, low: number, high: number) => Math.max(low,Math.min(high,value));
 
-/** The thin steering plane is observed in native vertices, not assumed +Z. */
 function thinAxis(points: readonly T.Vector3[], centre: T.Vector3): T.Vector3 {
   const matrix = [[0,0,0],[0,0,0],[0,0,0]], vectors = [[1,0,0],[0,1,0],[0,0,1]];
   for (const point of points) {
@@ -31,7 +30,6 @@ function thinAxis(points: readonly T.Vector3[], centre: T.Vector3): T.Vector3 {
   return axis.z<0?axis.negate():axis;
 }
 
-/** Reparents original meshes around measured local hubs; no source buffer edit. */
 export class ClassicCockpitDynamics {
   private readonly config: Config;
   private readonly bindings: Binding[] = [];
@@ -51,7 +49,9 @@ export class ClassicCockpitDynamics {
       });
       if(!points.length)throw Error("原驾驶舱动作缺少几何");
       let pivot:T.Vector3,axis:T.Vector3;
-      if(kind==="steering"){
+      if(kind==="steering" && node.userData.centeredWheel){
+        pivot=new T.Vector3();axis=new T.Vector3(0,0,1);
+      }else if(kind==="steering"){
         pivot=new T.Box3().setFromPoints(points).getCenter(new T.Vector3());axis=thinAxis(points,pivot);
       }else{
         if(points.length!==3)throw Error("原仪表针不是已核对的三角部件");

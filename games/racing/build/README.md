@@ -53,28 +53,38 @@ python3 -B games/racing/build/check_content.py \
 
 `--base` 必须指向自行启动的 `TestRacingBrowserFixture` 本地夹具。检查器保存可重复运行的 JSON 结果、原生输入记录及桌面／320px 截图；浏览器仿真不代表实体手机验收。
 
-## 玩家提供的三辆车
+## 玩家提供的五辆车
 
-原件按 SHA-256 锁定，部件编号仅对这三份输入有效。游戏与 CI 直接使用资源清单恢复精简版，无需安装转换工具。离线复现先将三份原件所在目录设为 `CARS`。使用 Python 3.14、Node.js 24 和仓库的前端依赖。在仓库根目录运行下列命令，所有中间产物均在 `.local/racing/imports/`。
+原件按 SHA-256 锁定，部件编号仅对这五份输入有效。游戏与 CI 直接使用资源清单恢复精简版，无需安装转换工具。离线复现将包含 `EVO10.max`、`GT4RS.obj`、`SKD.obj`、`Model3/3d66.com_20202186.max` 和 `AE86红色.max` 的目录设为 `CARS`。使用 Python 3.14、Node.js 24 和仓库的前端依赖。在仓库根目录运行下列命令，所有中间产物均在 `.local/racing/cockpits/tmp/`。
 
 ```sh
-work="$PWD/.local/racing/imports"
+work="$PWD/.local/racing/cockpits/tmp"
 mkdir -p "$work/tools" "$work/tmp"
 export TMPDIR="$work/tmp" PIP_CACHE_DIR="$work/tmp/pip" npm_config_cache="$work/tmp/npm"
 export PYTHONPATH="$work/tools/python"
 python3 -B -m pip install --target "$PYTHONPATH" --no-compile numpy==2.5.5 scipy==1.18.1
 npm install --prefix "$work/tools" --ignore-scripts --no-audit --no-fund meshoptimizer@1.3.0
 curl -fsSL https://raw.githubusercontent.com/nrgsille76/io_scene_max/6030f28430de432cf34354fc62c189d64e271e99/source/import_max.py -o "$work/tools/import_max.py"
-python3 -B games/racing/build/import_sources.py "$CARS"
+python3 -B games/racing/build/import_cabins.py "$CARS"
 python3 -B games/racing/build/compact_cars.py
-for car in evo10 spyderrs octavia; do
+for car in evo10 spyderrs octavia model3 ae86; do
   cmp "$work/generated/$car.glb" "games/racing/assets/public/racing/v3/cars/$car.glb"
 done
 ```
 
 `import_sources.py` 校验 [io_scene_max](https://github.com/nrgsille76/io_scene_max) 读取器摘要后使用其场景解析功能，依赖按 GPL-2.0-or-later 授权。适配脚本按 GPL-3.0-or-later 提供。适配器读取 MAX 的几何、变换及材质编号和 OBJ 的部件、顶点与面。两个 OBJ 缺少材质库，按部件指定车漆、玻璃、灯组和金属。转换器先合并重复顶点，再按材质设定减面预算，车轮几何在左右两侧复用，位置与法线使用 KHR_mesh_quantization 量化。生成目录中的 `conversion.json` 记录原始三角面数、保存的几何面数、字节数和摘要。四轮在游戏中独立滚动，前轮可转向。
 
-选车缩略图用 Three.js 0.180.0 从精简 GLB 离线渲染为 600×280 WebP。预览图按 `assets/resources.json` 中的内容地址登记到 `classic-vehicles.json` 的 `previewKey`。原始 MAX、OBJ、中间网格和转换依赖仅留在本地。更新模型时重新执行[车型验收](../README.md#验收)，核对选车、赛道和驾驶舱视角。
+转入驾驶舱时，`source-dashboard` 与 `source-steering` 分别装配在车身和方向盘转轴下。转换器保留各节点在原件中的部件编号 `references`。下表位置按整车归一化后的毫米坐标记录，依次为左、上、前。
+
+| 原件 | 方向盘中心 | 轮辐和盘圈 | 仪表台及相关部件 |
+| --- | --- | --- | --- |
+| EVO10.max | 366, 894, 394 | 60，标志取 58 | 0、115、116、121、118、58，门板取 65 |
+| GT4RS.obj | 335, 723, 181 | 649 至 651 等，盾徽取 1 | 393、397、398、537 至 539，单独提取风口叶片、挡把和饰板 |
+| SKD.obj | 361, 891, 531 | 82 的两个连通部分 | 83 的完整台面 |
+| Model 3 | 398, 855, 498 | 44 至 48 | 26 至 32 |
+| AE86红色.max | 330, 802, 92 | 105 的方向盘区域 | 106 |
+
+原件、模型读取器和转换临时文件均不上线。两辆新车的缩略图用 `COCKPIT_THUMBNAILS=1 node games/racing/tests/vehicle-cockpit.e2e.mjs model3 ae86` 从精简 GLB 离线渲染为 600×280 WebP。预览图按 `assets/resources.json` 中的内容地址登记到 `classic-vehicles.json` 的 `previewKey`。原始 MAX、OBJ、中间网格和转换依赖仅留在本地。更新模型时重新执行[车型验收](../README.md#验收)，核对选车、赛道和驾驶舱视角。
 
 ## 上海国际赛车场三维预览
 

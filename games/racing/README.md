@@ -12,7 +12,7 @@
 
 本轮回归场景与复现入口见 [驾驶物理回归](tests/dynamics-failures.md)。命名、目录和禁用写法由 `node games/racing/build/lint.mjs --self-test` 检查；登记范围见 `build/lint-rules.json`，不代表全仓库 lint。
 
-在等待房间可选十四款车。原有的保时捷 911 Turbo、法拉利 550 Maranello、兰博基尼 Diablo SV、迈凯伦 F1 GTR、雪佛兰 Corvette、宝马 M5、捷豹 XKR 和奔驰 CLK GTR 保留原始几何、贴图、菜单图和动力参数。特斯拉、野马和威龙使用项目自制的 Three.js 曲面、轮圈、灯组和驾驶舱。三菱、保时捷敞篷和明锐旅行版使用玩家提供的模型，按部件重新配色并精简。房间只渲染所选车型的缩略图，不加载赛道。开赛后车型固定，车漆随席位颜色变化。
+在等待房间可选十六款车。原有的保时捷 911 Turbo、法拉利 550 Maranello、兰博基尼 Diablo SV、迈凯伦 F1 GTR、雪佛兰 Corvette、宝马 M5、捷豹 XKR 和奔驰 CLK GTR 保留原始几何、贴图、菜单图和动力参数。Model S Plaid、野马和威龙使用项目自制的 Three.js 曲面、轮圈、灯组和驾驶舱。三菱、保时捷敞篷、明锐旅行版、Model 3 和 AE86 使用玩家提供的模型，按部件重新配色并精简。房间只渲染所选车型的缩略图，不加载赛道。开赛后车型固定，车漆随席位颜色变化。
 
 | 车型 | 传动 | 游戏内质量 | 标称极速 |
 | --- | --- | --- | --- |
@@ -22,14 +22,20 @@
 | 三菱 Lancer Evolution X | 五挡四驱 | 1560 kg | 240 km/h |
 | 保时捷 718 Spyder RS | 七挡后驱 | 1410 kg | 308 km/h |
 | 斯柯达明锐 Octavia Combi | 七挡前驱 | 1282 kg | 229 km/h |
+| 特斯拉 Model 3 | 单速后驱 | 1760 kg | 201 km/h |
+| 丰田 Sprinter Trueno AE86 | 五挡后驱 | 970 kg | 180 km/h |
 
-特斯拉静止时电机转速为零，起步不升挡，松开油门减速更明显。野马与威龙按车速自动换挡。威龙、Evo X 和 Spyder RS 的电脑驾驶会为入弯制动和横向抓地保留余量，车辆物理与手动驾驶相同。六款扩展车都使用平台连续音频通道，按转速和负载合成各自的动力声音。原版车仍按清单读取模型和录音。
+两款特斯拉静止时电机转速为零，起步不升挡，松开油门减速更明显。野马与威龙按车速自动换挡。威龙、Evo X 和 Spyder RS 的电脑驾驶会为入弯制动和横向抓地保留余量，车辆物理与手动驾驶相同。八款扩展车都使用平台连续音频通道，按转速和负载合成各自的动力声音。原版车仍按清单读取模型和录音。
 
-三辆导入车共用动态驾驶舱结构，按车型调整视点和配色。传动、尺寸和质量参考下列资料，动力曲线、抓地力和换挡响应按游戏手感调整。模型与音效均非厂商出品。
+五辆导入车各自保留原模型的方向盘和仪表台，按轮毂中心与盘面倾角设置转轴。Evo X 保留双表筒、原车标、按键、出风口和空调旋钮。Spyder RS 保留镂空轮辐、三联表、圆形风口与挡把。明锐原件只有盘圈、轮辐和台面轮廓，另补表盘、风口和中控。Model 3 的车速与挡位位于中控屏。AE86 沿用所给文件的左舵布局和方形仪表罩，补绘指针表及收音机。Model S Plaid 使用轭式方向盘和独立仪表屏，野马使用双联屏，威龙使用中央时速表和金属中控台。盘面、车标细节和屏幕由游戏绘制，速度、挡位、转速和赛道位置随本车状态刷新。
+
+传动、尺寸和质量参考下列资料，动力曲线、抓地力和换挡响应按游戏手感调整。模型与音效均非厂商出品。
 
 - `EVO10.max` 按尾标和车身识别为第十代 Lancer Evolution。五挡齿比参考[三菱技术资料](https://media.mitsubishicars.com/en-US/releases/2015-lancer-evolution-technical-and-mechanical-features)，质量与车身取[欧洲版 2.0 MIVEC 参数](https://www.auto-data.net/en/mitsubishi-lancer-evolution-x-2.0-mivec-295hp-s-awc-44881)。
 - `GT4RS.obj` 有敞篷座舱和双驼峰后盖，按[保时捷 718 Spyder RS](https://newsroom.porsche.com/en/2023/products/porsche-718-spyder-rs-world-premiere-32257.html)识别，采用[七挡 PDK 参数](https://www.auto-data.net/en/porsche-718-spyder-982-rs-4.0-500hp-pdk-48554)。
 - `SKD.obj` 车尾有 Škoda 和 Octavia 字样，车身为[明锐旅行版](https://www.skoda-storyboard.com/en/press-releases/the-perfect-everyday-companion-25-years-of-the-skoda-octavia-combi/)。外观不能确认发动机配置，游戏采用[第三代 1.8 TSI DSG 参数](https://www.auto-data.net/en/skoda-octavia-iii-combi-1.8-tsi-180hp-dsg-19281)。
+- `Model3/3d66.com_20202186.max` 的文件名没有标注动力版本，选用[特斯拉中国 Model 3 后轮驱动版](https://www.tesla.cn/model3)的尺寸和质量。
+- `AE86红色.max` 的红黑配色用于选车预览，按 Sprinter Trueno AE86 五挡后驱设定，质量、动力和限速采用游戏参数。
 
 驾驶核心独立实现双轴轮胎力、转向建立与回正、制动、侧滑、坡度和自动挡，采用固定 20ms 规则步；输入与滤波后的驾驶状态分别保存。当前模型是基于原版参数的街机驾驶重建，未声称完整复现原版物理。电脑通过普通驾驶输入完成路线，提前制动并对真实障碍选择可通行侧，卡住时按正常操作倒车恢复。
 
@@ -78,11 +84,13 @@ npm --prefix web run build -- --outDir "$PWD/.local/racing/imports/dist" --empty
 npm --prefix web test -- racing
 go test ./games/racing/... -count=1 -timeout=28m
 go test -race ./games/racing/server ./games/racing/tests -run 'TestModern|TestClassicPredictionProductionTrace' -count=1
-for car in tesla mustang veyron evo10 spyderrs octavia; do
+for car in tesla mustang veyron evo10 spyderrs octavia model3 ae86; do
   python3 -B games/racing/build/check_modern_cars.py --vehicle "$car"
   python3 -B games/racing/build/check_modern_cars.py --vehicle "$car" --night
 done
 ```
+
+[驾驶舱验收](tests/vehicle-cockpit-failures.md)使用生产渲染器、上海赛道和固定的车速、挡位与转向输入。设置 `PLAYWRIGHT_CORE` 和 `CHROMIUM` 指向本地 Playwright 模块及浏览器，执行 `node games/racing/tests/vehicle-cockpit.e2e.mjs`。结果保存在 `.local/racing/cockpits/evidence/scenes/`，包含昼夜直行、转向、车外、后视与竖屏画面，以及带 SHA-256 的 `views.json`。使用本地正式构建目录 `.local/racing/cockpits/tmp/dist/` 运行 `node games/racing/tests/shanghai-game.e2e.mjs day evo10` 等命令，另行验证房间选车、按需下载、键盘、驾驶舱、触屏和托管。两辆新车的内容地址缩略图由本地夹具提供。
 
 失败清单、完成依据与性能预算先于本轮实现写入 [新版计划](../../docs/research/racing-nfs/IMPLEMENTATION-PLAN.md)。原版内容验收覆盖五条原路线、八款车型、2～6 席与 1／3／5 圈，另有原始资源转换、跨语言运动与生产输入轨迹、HTTP／恢复／托管、真实浏览器加载及输入响应。各项是否通过以对应产物为准，不以离线转换或单车型完整比赛代替全范围验收。旧版计划见 [重制计划](../../docs/research/racing-remake/PLAN.md)。
 

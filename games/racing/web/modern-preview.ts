@@ -39,7 +39,7 @@ export function modernPreview(id: ModernCar) {
   if (cached) return cached;
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   const world = new T.Scene();
-  const model = createModernModel(id);
+  const model = createModernModel(id, true);
   const sky = studio();
   try {
     renderer.setSize(762, 356);

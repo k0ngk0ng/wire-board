@@ -10,7 +10,7 @@ import {classicTerrainFromCatalog} from '../web/classic-terrain.ts';
 import {createHash} from 'node:crypto';
 import {interpolateCar} from '../web/presentation.ts';
 
-test('browser motion follows production Module snapshots for five original cars and six additional cars',()=>{
+test('browser motion follows production Module snapshots for five original cars and the expanded fleet',()=>{
  const root=fileURLToPath(new URL('../../../',import.meta.url)),out=path.join(root,'.local/racing/prediction');
  const temp=path.join(root,'.local/racing/prediction/tmp');mkdirSync(temp,{recursive:true});mkdirSync(out,{recursive:true});
  const env={...process.env,GOCACHE:path.join(root,'.local/go-build'),GOMODCACHE:path.join(root,'.local/go-mod'),GOTMPDIR:temp,TMPDIR:temp,GOTOOLCHAIN:'local',WIRE_BOARD_RACING_PREDICTION_EVIDENCE:out};
@@ -19,7 +19,7 @@ test('browser motion follows production Module snapshots for five original cars 
  const collision=readFileSync(path.join(root,'games/racing/assets/public/racing/v3/tracks/france.collision.json'));
  track.terrain=classicTerrainFromCatalog({...JSON.parse(collision),unit:'metres',geometry:track.geometry,sourceSha256:createHash('sha256').update(collision).digest('hex')},track);
  const data=JSON.parse(readFileSync(path.join(out,'production-trajectories.json')));
- for (const id of ["tesla","mustang","veyron","evo10","spyderrs","octavia"]) assert.equal(data.rows.filter(row=>row.vehicle===id).length,35);
+ for (const id of ["tesla","mustang","veyron","evo10","spyderrs","octavia","model3","ae86"]) assert.equal(data.rows.filter(row=>row.vehicle===id).length,35);
  let largestPosition=0,largestRPM=0;
  for(const row of data.rows){
    const predicted=predictCar(row.before,row.input,track,row.ms,row.at),actual=row.after;

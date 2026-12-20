@@ -2,7 +2,10 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import footprints from "./classic-terrain-wheels.json" with { type: "json" };
 
-import type { ImportedCar, ModernCar } from "./classic-catalog";
+import type { ModernCar } from "./classic-catalog";
+import { createCockpit } from "./vehicle-cockpit.ts";
+export { createCockpit as attachImportedCockpit } from "./vehicle-cockpit.ts";
+export { bindInstruments as bindModernModel } from "./cockpit-instruments.ts";
 
 type Point = [number, number, number];
 type Profile = [number, number][];
@@ -339,10 +342,10 @@ function luminous(name: string, color: string) {
   return new T.MeshBasicMaterial({ name, color, side: T.DoubleSide });
 }
 
-function finishes(id: ModernCar | ImportedCar) {
+function finishes(id: ModernCar) {
   const paint = new T.MeshPhysicalMaterial({
     name: "metallic-coat",
-    color: { tesla: "#b40922", mustang: "#2947ae", veyron: "#ff6726", evo10: "#d51621", spyderrs: "#f8b91e", octavia: "#1761bc" }[id],
+    color: { tesla: "#b40922", mustang: "#2947ae", veyron: "#ff6726" }[id],
     metalness: 0.43,
     roughness: 0.2,
     clearcoat: 0.76,
@@ -362,7 +365,6 @@ function finishes(id: ModernCar | ImportedCar) {
     silver: material("brightwork", "#eef3f6", 0.26, 0.38),
     lens: material("smoked-lens", "#520012", 0.16, 0.44),
     light: luminous("daylights", "#e1f7ff"),
-    accent: luminous("ambient-strip", "#65d9ee"),
   };
 }
 type Finishes = ReturnType<typeof finishes>;
@@ -900,134 +902,7 @@ function wheels(out: T.Group, m: Finishes, id: ModernCar) {
   }
 }
 
-function interior(parent: T.Group, m: Finishes, id: ModernCar | ImportedCar) {
-  const cockpit = group(parent, "cockpit");
-  box(cockpit, m.trim, [0, 0.556, 0.791], [2, 0.625, 0.39]);
-  box(cockpit, m.graphite, [0, 0.859, 0.804], [1.98, 0.079, 0.38]).rotation.x = 0.07;
-  box(cockpit, m.alloy, [0, 0.811, 0.587], [2, 0.021, 0.02]);
-  box(cockpit, m.accent, [0, 0.789, 0.59], [2, 0.003, 0.02]);
-  for (const s of sides) {
-    line(
-      cockpit,
-      m.trim,
-      0.054,
-      [
-        [s * 0.873, 0.731, 0.893],
-        [s * 0.816, 1.033, 0.717],
-        [s * 0.703, 1.38, 0.206],
-      ],
-      12,
-    );
-    box(cockpit, m.trim, [s * 0.888, 0.638, 0.167], [0.108, 0.432, 1.06]);
-  }
-  box(cockpit, m.trim, [0.365, 0.919, 0.643], [0.393, 0.145, 0.075]);
-  box(cockpit, m.glass, [0.365, 0.918, 0.602], [0.378, 0.122, 0.012]);
-  box(cockpit, m.accent, [0.365, 0.882, 0.594], [0.306, 0.002, 0.003]);
-  if (id === "tesla") {
-    box(cockpit, m.trim, [-0.062, 0.767, 0.5], [0.445, 0.267, 0.031]);
-    box(cockpit, m.glass, [-0.062, 0.767, 0.481], [0.423, 0.247, 0.014]);
-    wordmark(cockpit, m.silver, [-0.062, 0.819, 0.468], 0.023);
-    for (const s of sides) {
-      line(cockpit, m.graphite, 0.004, [
-        [-0.062 + s * 0.024, 0.77, 0.465],
-        [-0.074 + s * 0.044, 0.72, 0.465],
-        [-0.076 + s * 0.094, 0.666, 0.465],
-      ]);
-    }
-    line(cockpit, m.accent, 0.003, [
-      [-0.062, 0.771, 0.462],
-      [-0.077, 0.73, 0.462],
-      [-0.078, 0.666, 0.462],
-    ]);
-    box(cockpit, m.light, [-0.074, 0.704, 0.46], [0.02, 0.034, 0.004]);
-  } else {
-    for (const x of [-0.19, -0.044, 0.102]) {
-      mesh(cockpit, m.alloy, new T.TorusGeometry(0.055, 0.006, 6, 24), [x, 0.763, 0.563]);
-      for (const y of [-0.024, 0, 0.024]) box(cockpit, m.graphite, [x, 0.763 + y, 0.56], [0.087, 0.012, 0.008]);
-    }
-    box(cockpit, m.paint, [0, 0.843, 0.59], [1.91, 0.034, 0.013]);
-  }
-  const yoke = group(cockpit, "steering", [0.365, 0.784, 0.432]);
-  yoke.userData.originalPart = "steering";
-  yoke.rotation.x = 0.2;
-  for (const s of sides) {
-    if (id === "tesla")
-      line(yoke, m.trim, 0.021, [
-        [s * 0.152, 0.081, 0],
-        [s * 0.187, 0.059, 0],
-        [s * 0.194, -0.022, 0],
-        [s * 0.153, -0.11, 0],
-        [s * 0.082, -0.135, 0],
-        [0, -0.135, 0],
-      ]);
-    box(yoke, m.graphite, [s * 0.123, 0.002, 0], [0.139, 0.061, 0.042]);
-    box(yoke, m.alloy, [s * 0.125, -0.023, -0.023], [0.101, 0.004, 0.005]);
-    box(yoke, m.rubber, [s * 0.126, 0.007, -0.025], [0.028, 0.024, 0.012]);
-    line(yoke, m.graphite, 0.014, [
-      [s * 0.042, -0.023, 0],
-      [s * 0.055, -0.085, 0],
-      [s * 0.084, -0.133, 0],
-    ]);
-  }
-  box(yoke, m.trim, [0, 0, -0.01], [0.17, 0.103, 0.062]);
-  if (id === "tesla") wordmark(yoke, m.silver, [0, 0.005, -0.043], 0.013);
-  else {
-    mesh(yoke, m.trim, new T.TorusGeometry(0.174, 0.023, 10, 44));
-    const badge = mesh(yoke, m.paint, new T.SphereGeometry(0.035, 12, 8), [0, 0, -0.042]);
-    badge.scale.set(1.4, 0.76, 0.23);
-  }
-  finish(yoke);
-  finish(cockpit);
-  for (let i = 0; i < 3; i++) {
-    const digit = group(cockpit, "digit-" + i, [0.404 - i * 0.039, 0.928, 0.593]);
-    for (const y of [0.026, 0, -0.026]) box(digit, m.light, [0, y, 0], [0.024, 0.005, 0.002]);
-    for (const x of [0.013, -0.013])
-      for (const y of [0.013, -0.013]) box(digit, m.light, [x, y, 0], [0.005, 0.021, 0.002]);
-  }
-  cockpit.visible = false;
-}
-
-export function attachImportedCockpit(scene: T.Group, id: ImportedCar) {
-  const materials = finishes(id);
-  materials.accent.color.set({ evo10: "#ff5737", spyderrs: "#f8be2c", octavia: "#52efb0" }[id]);
-  interior(scene, materials, id);
-  const height = { evo10: 1.16, spyderrs: 1.04, octavia: 1.18 }[id];
-  scene.getObjectByName("cockpit")!.position.y = height - 1.14;
-  return [0.365, height, -0.198];
-}
-
-export function bindModernModel(body: T.Group) {
-  const digits = [0, 1, 2].map((i) => body.getObjectByName("digit-" + i)!);
-  const segments = [
-    "1011111",
-    "0000011",
-    "1110110",
-    "1110011",
-    "0101011",
-    "1111001",
-    "1111101",
-    "1000011",
-    "1111111",
-    "1111011",
-  ];
-  const tail = body.getObjectByName("rear-led") as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
-  let previous = "";
-  return (speedKmh: number, braking: boolean) => {
-    tail.material.color.set(braking ? "#ff5d50" : "#ee142c");
-    const reading = String(Math.min(999, Math.round(Math.abs(speedKmh)))).padStart(3);
-    if (previous === reading) return;
-    previous = reading;
-    digits.forEach((digit, i) => {
-      digit.visible = reading[i] !== " ";
-      if (digit.visible)
-        digit.children.forEach((bar, j) => {
-          bar.visible = segments[Number(reading[i])][j] === "1";
-        });
-    });
-  };
-}
-
-export function createModernModel(id: ModernCar) {
+export function createModernModel(id: ModernCar, preview = false) {
   const scene = new T.Group();
   const exterior = group(scene, "exterior");
   const m = finishes(id);
@@ -1044,8 +919,7 @@ export function createModernModel(id: ModernCar) {
   mirrors(exterior, m, id);
   wheels(exterior, m, id);
   finish(exterior);
-  interior(scene, m, id);
-  return { scene, cockpitCamera: [0.365, 1.14, -0.198] };
+  return { scene, cockpitCamera: preview ? [] : createCockpit(scene, id) };
 }
 
 function coupeGlazing(out: T.Group, m: Finishes, { canopy }: Surfaces, id: ModernCar) {
