@@ -478,6 +478,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/account/password", s.changePassword)
 	mux.HandleFunc("GET /api/state", s.state)
+	mux.HandleFunc("GET /api/store", s.storeCatalog)
 	mux.HandleFunc("GET /api/saves", s.savedGames)
 	mux.HandleFunc("POST /api/saves/{id}/resume", s.withActivity("resume_saved_game", s.resumeSavedGame))
 	mux.HandleFunc("GET /api/rooms/{id}/sync", s.moduleSyncSnapshot)

@@ -1,27 +1,28 @@
+@import "./theme.css";
 .topbar {
   min-height: 64px;
   padding: 0 32px;
   gap: 28px;
-  background: #fff;
-  color: #22302b;
-  border-bottom-color: #dcd6c8;
+  background: var(--joy-black);
+  color: var(--joy-text);
+  border-bottom-color: var(--joy-line);
 }
 .topbar .logo {
-  color: #22302b;
+  color: var(--joy-text);
   font-size: 20px;
 }
 .topbar .logo small {
-  color: #5d6a62;
+  color: var(--joy-secondary);
   letter-spacing: 3px;
 }
 .topbar .nav-active {
-  color: #1c463b;
+  color: var(--joy-text);
   font-size: 15px;
   font-weight: 700;
 }
 .topbar .nav-caption,
 .topbar .app-version {
-  color: #5d6a62;
+  color: var(--joy-secondary);
 }
 .topbar .header-right {
   gap: 12px;
@@ -31,24 +32,24 @@
 .topbar .profile-nav {
   min-width: 44px;
   min-height: 44px;
-  color: #1c463b;
+  color: var(--joy-text);
 }
 .topbar .profile-nav .avatar {
-  background: #1c463b;
-  color: #f5f2ea;
+  background: var(--joy-track);
+  color: var(--joy-text);
 }
 .topbar .profile-nav small {
-  color: #5d6a62;
+  color: var(--joy-secondary);
 }
 .lobby,
 .room-page:not(.playing) {
   max-width: 1240px;
   padding: 34px 40px 28px;
-  color: #22302b;
+  color: var(--joy-text);
 }
 body:has(.lobby),
 body:has(.room-page:not(.playing)) {
-  background: #f5f2ea;
+  background: var(--joy-bg);
 }
 .lobby .section-heading {
   align-items: flex-end;
@@ -63,15 +64,15 @@ body:has(.room-page:not(.playing)) {
 }
 .lobby .section-heading p {
   margin-top: 8px;
-  color: #5d6a62;
+  color: var(--joy-text);
   font-size: 15px;
 }
 .lobby .lobby-create {
   min-height: 50px;
   padding: 0 24px;
   border-radius: 14px;
-  background: #1c463b;
-  color: #f5f2ea;
+  background: var(--joy-panel);
+  color: var(--joy-text);
   font-size: 16px;
   font-weight: 700;
 }
@@ -90,10 +91,10 @@ body:has(.room-page:not(.playing)) {
   align-items: stretch;
   gap: 6px;
   padding: 8px;
-  border: 1px solid #dcd6c8;
+  border: 1px solid var(--joy-line);
   border-radius: 16px;
-  background: #fffdf7;
-  color: #33463c;
+  background: var(--joy-panel);
+  color: var(--joy-text);
   position: static;
   flex: none;
 }
@@ -101,7 +102,7 @@ body:has(.room-page:not(.playing)) {
   min-height: 46px;
   padding: 10px 16px;
   text-align: left;
-  color: #33463c;
+  color: var(--joy-text);
   background: transparent;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -109,15 +110,15 @@ body:has(.room-page:not(.playing)) {
   font-weight: 600;
 }
 .lobby-categories button:hover {
-  background: #eeeee3;
-  color: #1c463b;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .lobby-categories button[aria-selected="true"] {
-  background: #1c463b;
-  color: #fffdf7;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .lobby-categories button:focus-visible {
-  outline: 3px solid #637f58;
+  outline: 3px solid var(--joy-blue);
   outline-offset: 2px;
 }
 .lobby-room-browser .room-list {
@@ -126,9 +127,9 @@ body:has(.room-page:not(.playing)) {
   display: flex;
   flex-direction: column;
   padding: 8px 20px;
-  border: 1px solid #dcd6c8;
+  border: 1px solid var(--joy-line);
   border-radius: 16px;
-  background: #fffdf7;
+  background: var(--joy-panel);
   box-shadow: none;
 }
 .lobby .lobby-room-browser .empty-room {
@@ -154,17 +155,17 @@ body:has(.room-page:not(.playing)) {
 }
 .lobby .room-filters label {
   gap: 10px;
-  color: #3a463f;
+  color: var(--joy-text);
   font-size: 13px;
 }
 .lobby .room-filters select,
 .lobby .room-filters input {
   height: 50px;
   padding: 0 16px;
-  border-color: #dcd6c8;
+  border-color: var(--joy-line);
   border-radius: 13px;
-  background: #fff;
-  color: #22302b;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font-size: 15px;
 }
 .lobby-search-input {
@@ -176,30 +177,30 @@ body:has(.room-page:not(.playing)) {
   position: absolute;
   top: 16px;
   left: 16px;
-  color: #657168;
+  color: var(--joy-text);
   pointer-events: none;
 }
 .lobby .lobby-search-input > input {
   padding-left: 44px;
 }
 .lobby input::placeholder {
-  color: #657168;
+  color: var(--joy-secondary);
   opacity: 1;
 }
 .lobby .room-results {
   min-height: 44px;
   margin-top: 16px;
-  color: #22302b;
+  color: var(--joy-secondary);
   font-size: 15px;
 }
 .lobby .room-results .live-dot {
   margin-left: auto;
-  color: #5d6a62;
+  color: var(--joy-blue);
   font-size: 13px;
 }
 .lobby .room-reset {
   min-height: 44px;
-  color: #1c463b;
+  color: var(--joy-secondary);
 }
 .lobby .empty-room {
   display: flex;
@@ -210,10 +211,10 @@ body:has(.room-page:not(.playing)) {
   min-height: 340px;
   margin-top: 8px;
   padding: 32px 20px;
-  border: 1px dashed #c9cfbe;
+  border: 1px dashed var(--joy-line);
   border-radius: 22px;
-  background: #ffffff8c;
-  color: #22302b;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .lobby .empty-chairs {
   gap: 10px;
@@ -222,15 +223,15 @@ body:has(.room-page:not(.playing)) {
 .lobby .empty-chairs span {
   width: 46px;
   height: 56px;
-  border: 1px solid #dcd6c8;
+  border: 1px solid var(--joy-line);
   border-radius: 10px;
-  background: #efece2;
+  background: var(--joy-panel);
   transform: none;
 }
 .lobby .empty-chairs span:nth-child(2) {
   transform: translateY(-8px);
-  border-color: #215144;
-  background: #215144;
+  border-color: var(--joy-line);
+  background: var(--joy-panel);
 }
 .lobby .empty-room h3 {
   margin: 0;
@@ -238,21 +239,21 @@ body:has(.room-page:not(.playing)) {
 }
 .lobby .empty-room p {
   margin: 0;
-  color: #5d6a62;
+  color: var(--joy-text);
   font-size: 14px;
 }
 .lobby .room-table {
   overflow: hidden;
-  border: 1px solid #dcd6c8;
+  border: 1px solid var(--joy-line);
   border-radius: 22px;
-  background: #fff;
+  background: var(--joy-panel);
 }
 .lobby .room-row {
   min-height: 100px;
-  border-bottom-color: #dcd6c8;
+  border-bottom-color: var(--joy-line);
 }
 .lobby .room-title h3 {
-  color: #22302b;
+  color: var(--joy-text);
   font-size: 16px;
 }
 .lobby .room-cover {
@@ -264,24 +265,24 @@ body:has(.room-page:not(.playing)) {
   min-width: 88px;
   min-height: 44px;
   border-radius: 12px;
-  color: #1c463b;
+  color: var(--joy-text);
 }
 .lobby .lobby-note {
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 20px 36px;
   margin-top: 26px;
-  color: #5d6a62;
+  color: var(--joy-secondary);
   font-size: 14px;
 }
 .lobby .lobby-version {
   margin-left: auto;
-  color: #5d6a62;
+  color: var(--joy-secondary);
 }
 .lobby + footer,
 .room-page:not(.playing) + footer {
-  border-color: #dcd6c8;
-  color: #5d6a62;
+  border-color: var(--joy-line);
+  color: var(--joy-text);
 }
 .create-room-modal.create-room-choosing {
   display: flex;
@@ -296,16 +297,16 @@ body:has(.room-page:not(.playing)) {
   padding: 28px 32px 32px;
   overflow: hidden;
   border-radius: 26px;
-  background: #f5f2ea;
-  color: #22302b;
-  box-shadow: 0 32px 80px #14332c59;
+  background: var(--joy-panel);
+  color: var(--joy-text);
+  box-shadow: 0 32px 80px #00000059;
 }
 .create-room-choosing .modal-head {
   flex: none;
   margin-bottom: 0;
 }
 .create-room-choosing .modal-head h2 {
-  color: #22302b;
+  color: var(--joy-text);
   font-size: 26px;
   font-weight: 900;
 }
@@ -313,8 +314,8 @@ body:has(.room-page:not(.playing)) {
   min-width: 44px;
   min-height: 44px;
   border-radius: 12px;
-  background: #efece2;
-  color: #22302b;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .create-room-choosing [data-create-step="choose"] {
   flex: 1;
@@ -330,7 +331,7 @@ body:has(.room-page:not(.playing)) {
   order: -1;
   flex: none;
   margin: 6px 0 20px;
-  color: #5d6a62;
+  color: var(--joy-text);
   font-size: 14px;
 }
 .create-room-choosing .game-choice-filters {
@@ -342,16 +343,16 @@ body:has(.room-page:not(.playing)) {
 }
 .create-room-choosing .game-choice-filters label {
   margin: 0;
-  color: #3a463f;
+  color: var(--joy-text);
   font-size: 13px;
 }
 .create-room-choosing .game-choice-filters input,
 .create-room-choosing .game-choice-filters select {
   min-height: 50px;
-  border-color: #dcd6c8;
+  border-color: var(--joy-line);
   border-radius: 13px;
-  background: #fff;
-  color: #22302b;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font-size: 15px;
 }
 .create-room-choosing .choose-games {
@@ -374,12 +375,12 @@ body:has(.room-page:not(.playing)) {
   height: 176px;
   border: 1px solid transparent;
   border-radius: 16px;
-  background: #fff;
-  color: #22302b;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .create-room-choosing .choose-games > button:hover,
 .create-room-choosing .choose-games > button:focus-visible {
-  border-color: #a4762c;
+  border-color: var(--joy-blue);
   outline-offset: 2px;
 }
 .create-room-choosing .choose-games .cover {
@@ -393,7 +394,7 @@ body:has(.room-page:not(.playing)) {
   align-items: center;
   justify-content: center;
   padding: 10px 12px;
-  color: #22302b;
+  color: var(--joy-text);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -402,7 +403,7 @@ body:has(.room-page:not(.playing)) {
   font-weight: 900;
 }
 .room-page:not(.playing) .room-heading .eyebrow {
-  color: #5d6a62;
+  color: var(--joy-secondary);
   font-size: 13px;
 }
 .room-page:not(.playing) .waiting-layout {
@@ -419,9 +420,9 @@ body:has(.room-page:not(.playing)) {
   min-width: 0;
   overflow: hidden;
   border-radius: 22px;
-  background: #fff;
-  color: #22302b;
-  box-shadow: 0 8px 24px #14332c14;
+  background: var(--joy-control);
+  color: var(--joy-text);
+  box-shadow: 0 8px 24px #00000014;
 }
 .room-page:not(.playing) .waiting-cover {
   display: block;
@@ -438,7 +439,7 @@ body:has(.room-page:not(.playing)) {
 }
 .room-page:not(.playing) .waiting-cover h2 {
   margin: 22px 24px 12px;
-  color: #22302b;
+  color: var(--joy-text);
   font:
     900 24px/1.4 "PingFang SC",
     "Microsoft YaHei",
@@ -447,7 +448,7 @@ body:has(.room-page:not(.playing)) {
 }
 .room-page:not(.playing) .waiting-cover p {
   margin: 0 24px 16px;
-  color: #5d6a62;
+  color: var(--joy-text);
   font-size: 14px;
   line-height: 1.75;
 }
@@ -456,8 +457,8 @@ body:has(.room-page:not(.playing)) {
   margin: 0 24px;
   padding: 8px 14px;
   border-radius: 999px;
-  background: #efece2;
-  color: #1c463b;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font-size: 13px;
 }
 .room-page:not(.playing) .waiting-seats {
@@ -465,16 +466,16 @@ body:has(.room-page:not(.playing)) {
 }
 .room-page:not(.playing) .waiting-seats > h2 {
   margin: 0 0 18px;
-  color: #22302b;
+  color: var(--joy-text);
   font-size: 20px;
 }
 .room-page:not(.playing) .room-settings input,
 .room-page:not(.playing) .room-settings select {
   min-height: 50px;
-  border-color: #dcd6c8;
+  border-color: var(--joy-line);
   border-radius: 13px;
-  background: #fff;
-  color: #22302b;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font-size: 15px;
 }
 .room-page:not(.playing) .waiting-actions button {
@@ -482,13 +483,13 @@ body:has(.room-page:not(.playing)) {
   border-radius: 14px;
 }
 .room-page:not(.playing) .waiting-seat {
-  border-color: #c9cfbe;
+  border-color: var(--joy-line);
   border-radius: 14px;
-  background: #f5f2ea;
-  color: #22302b;
+  background: var(--joy-control);
+  color: var(--joy-text);
 }
 .room-page:not(.playing) .waiting-seat-status {
-  color: #5d6a62;
+  color: var(--joy-secondary);
 }
 @media (max-width: 1000px) {
   .topbar {
@@ -653,14 +654,14 @@ body:has(.room-page:not(.playing)) {
   gap: 0;
   padding: 0;
   overflow: hidden;
-  border-color: #dcd6c8;
+  border-color: var(--joy-line);
   border-radius: 16px;
-  background: #fff;
-  color: #22302b;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .room-page:not(.playing) .cs16-map-grid > button[aria-pressed="true"] {
-  border-color: #a4762c;
-  box-shadow: 0 0 0 3px #e6b56640;
+  border-color: var(--joy-blue);
+  box-shadow: 0 0 0 3px #00000040;
 }
 .room-page:not(.playing) .cs16-map-grid img,
 .room-page:not(.playing) .cs16-map-placeholder {
@@ -672,7 +673,7 @@ body:has(.room-page:not(.playing)) {
 }
 .room-page:not(.playing) .cs16-map-grid button > span:last-child {
   margin: 0 14px 12px;
-  color: #5d6a62;
+  color: var(--joy-text);
   font-size: 12px;
 }
 .room-page:not(.playing) .cs16-settings {
@@ -683,7 +684,7 @@ body:has(.room-page:not(.playing)) {
 .room-page:not(.playing) .cs16-settings label {
   white-space: nowrap;
   margin: 0;
-  color: #22302b;
+  color: var(--joy-text);
   font-size: 14px;
 }
 .room-page:not(.playing) .cs16-settings select {
@@ -691,27 +692,27 @@ body:has(.room-page:not(.playing)) {
   min-height: 44px;
   margin: 0;
   padding: 0 12px;
-  border-color: #dcd6c8;
+  border-color: var(--joy-line);
   border-radius: 12px;
-  background: #fff;
-  color: #22302b;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font-size: 14px;
 }
 .room-page:not(.playing) .cs16-team {
-  border-color: #dcd6c8;
+  border-color: var(--joy-line);
   border-radius: 18px;
-  background: #f5f2ea;
-  color: #22302b;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .room-page:not(.playing) .cs16-team h3,
 .room-page:not(.playing) .cs16-team h3 > span {
   font-size: 14px;
 }
 .room-page:not(.playing) .cs16-team h3 > span {
-  color: #5d6a62;
+  color: var(--joy-text);
 }
 .room-page:not(.playing) .cs16-player-summary {
-  color: #5d6a62;
+  color: var(--joy-text);
 }
 @media (max-width: 700px) {
   .room-page:not(.playing) .cs16-map-grid {
@@ -747,15 +748,15 @@ body:has(.room-page:not(.playing)) {
   width: 38px;
   height: 38px;
   border-radius: 11px;
-  background: #1c463b;
+  background: var(--joy-panel);
 }
 .platform-logo-mark > span {
   border-radius: 2px;
-  background: #f5f2ea;
+  background: var(--joy-panel);
 }
 .platform-logo-mark > span:first-child,
 .platform-logo-mark > span:last-child {
-  background: #e6b566;
+  background: var(--joy-panel);
 }
 
 @media (max-width: 1200px) {
@@ -787,7 +788,7 @@ body:has(.room-page:not(.playing)) {
   padding: 6px;
   border: 0;
   background: transparent;
-  color: #5d6a62;
+  color: var(--joy-text);
   cursor: nwse-resize;
   touch-action: none;
 }
@@ -817,7 +818,7 @@ body:has(.room-page:not(.playing)) {
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
-  color: #1c463b;
+  color: var(--joy-text);
   box-shadow: none;
 }
 .topbar .header-tools > button > svg,
@@ -828,7 +829,7 @@ body:has(.room-page:not(.playing)) {
 .topbar .header-tools > button:hover,
 .topbar .header-tools .sound-control-trigger:hover,
 .topbar .header-tools .sound-control-trigger[aria-expanded="true"] {
-  background: #edf3ed;
+  background: var(--joy-raised);
 }
 .topbar .profile-nav {
   border-color: transparent;

@@ -64,7 +64,11 @@ function connect(source: string, build: string): Promise<ServiceWorker> {
   if (!workerReady || workerSource !== script.href) {
     workerSource = script.href;
     const pending = (async () => {
-      const registration = await navigator.serviceWorker.register(script.href, { scope: "/", updateViaCache: "all" });
+      const registration = await navigator.serviceWorker.register(script.href, {
+        scope: "/",
+        type: script.searchParams.get("type") === "module" ? "module" : "classic",
+        updateViaCache: "all",
+      });
       const worker = registration.installing ?? registration.waiting ?? registration.active;
       if (!worker) throw Error("本地资源服务不可用");
       await activated(worker);
@@ -94,10 +98,10 @@ async function send(worker: ServiceWorker, payload: Record<string, unknown>, sig
   });
 }
 
-export async function beginResidentResources(source: string, lease: string, build: string, resources: readonly ResidentResource[], origins: readonly string[], signal: AbortSignal) {
+export async function beginResidentResources(source: string, lease: string, build: string, resources: readonly ResidentResource[], origins: readonly string[], signal: AbortSignal, repairProgram = false) {
   const worker = await connect(source, build);
   signal.throwIfAborted();
-  await send(worker, { type: "begin", lease, build, resources, origins }, signal);
+  await send(worker, { type: "begin", lease, build, resources, origins, repairProgram }, signal);
 }
 
 export async function declareResidentResources(lease: string, resources: readonly ResidentResource[], signal: AbortSignal) {

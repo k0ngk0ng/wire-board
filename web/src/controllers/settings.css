@@ -1,21 +1,22 @@
+@import "../ui/theme.css";
 .controller-settings {
   width: min(640px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
-  background: #fffdf7;
-  color: #2f352d;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .controller-settings .modal-head {
   position: sticky;
   top: -25px;
   z-index: 2;
   padding: 14px 0;
-  background: #fffdf7;
-  color: #2f352d;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .controller-settings .controller-intro,
 .controller-settings .controller-help {
-  color: #505a4a;
+  color: var(--joy-secondary);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -34,9 +35,9 @@
   min-width: 0;
   width: 100%;
   min-height: 42px;
-  background: #fff;
-  color: #2f352d;
-  border: 1px solid #6c8063;
+  background: var(--joy-panel);
+  color: var(--joy-text);
+  border: 1px solid var(--joy-blue);
   border-radius: 8px;
   padding: 8px;
 }
@@ -51,32 +52,32 @@
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  border-bottom: 1px solid #e3e6dc;
+  border-bottom: 1px solid var(--joy-line);
   padding: 6px 0;
 }
 .controller-key-row > span {
   font-size: 14px;
-  color: #303d2d;
+  color: var(--joy-text);
 }
 .controller-key {
   min-width: 84px;
   min-height: 42px;
   padding: 6px 10px;
-  border: 1px solid #6c8063;
+  border: 1px solid var(--joy-blue);
   border-radius: 8px;
-  background: #edf2e7;
-  color: #273e25;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font: 600 14px system-ui;
   cursor: pointer;
   flex-shrink: 0;
 }
 .controller-key.recording {
-  background: #24482d;
-  color: #fff;
-  border-color: #24482d;
+  background: var(--joy-blue);
+  color: var(--joy-bg);
+  border-color: var(--joy-line);
 }
 .controller-key:focus-visible {
-  outline: 3px solid #97682b;
+  outline: 3px solid var(--joy-line);
   outline-offset: 2px;
 }
 .controller-turbo {
@@ -89,24 +90,24 @@
   margin-top: 22px;
 }
 .controller-error {
-  background: #fff0ed;
-  color: #8f2b20;
+  background: var(--joy-bg);
+  color: var(--joy-text);
   padding: 10px 12px;
   border-radius: 8px;
   font-size: 14px;
 }
 .controller-notice {
-  background: #e9f2e5;
-  color: #24532a;
+  background: var(--joy-bg);
+  color: var(--joy-blue);
   padding: 10px 12px;
   border-radius: 8px;
   font-size: 14px;
 }
 .controller-settings button:disabled {
   opacity: 1;
-  background: #e7e9e3;
-  color: #535a4e;
-  border-color: #c4c9bf;
+  background: var(--joy-raised);
+  color: var(--joy-secondary);
+  border-color: var(--joy-line);
   cursor: default;
 }
 @media (max-width: 520px) {
@@ -129,16 +130,16 @@
 }
 .controller-map-details {
   margin-top: 16px;
-  border: 1px solid #d4cebb;
+  border: 1px solid var(--joy-line);
   border-radius: 9px;
-  background: #faf7ec;
-  color: #363c30;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .controller-map-details summary {
   padding: 11px 13px;
   cursor: pointer;
   font-weight: 600;
-  color: #35472f;
+  color: var(--joy-text);
 }
 .controller-map-readonly {
   display: grid;
@@ -152,24 +153,24 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-top: 1px solid #e1decd;
+  border-top: 1px solid var(--joy-line);
   padding: 8px 0;
   min-width: 0;
 }
 .controller-map-readonly dt {
   font-size: 13px;
-  color: #505449;
+  color: var(--joy-secondary);
 }
 .controller-map-readonly dd {
   margin: 0;
   overflow-wrap: anywhere;
   text-align: right;
   font-weight: 600;
-  color: #2c3c27;
+  color: var(--joy-text);
 }
 .controller-settings .fc-controller .fc-control:disabled {
   background: transparent;
-  color: #f0e6ce;
+  color: var(--joy-text);
   border: 0;
 }
 @media (max-width: 420px) {
@@ -193,8 +194,8 @@
   overflow-wrap: anywhere;
   font-size: 13px;
   line-height: 1.6;
-  color: #3f5542;
-  background: #f3f6ee;
+  color: var(--joy-text);
+  background: var(--joy-raised);
   padding: 8px 10px;
   border-radius: 7px;
 }
@@ -212,11 +213,11 @@
   align-items: center;
   gap: 6px;
   padding: 8px 0;
-  border-bottom: 1px solid #d4ddcd;
+  border-bottom: 1px solid var(--joy-line);
 }
 .gamepad-binding > span {
   font-size: 12px;
-  color: #303d2d;
+  color: var(--joy-text);
   overflow-wrap: anywhere;
 }
 .gamepad-binding .controller-key {
@@ -226,9 +227,9 @@
 .gamepad-binding-action {
   min-height: 42px;
   padding: 4px;
-  color: #25462f;
-  background: #edf2e7;
-  border: 1px solid #6c8063;
+  color: var(--joy-text);
+  background: var(--joy-raised);
+  border: 1px solid var(--joy-blue);
   border-radius: 6px;
   font-size: 12px;
 }
@@ -245,7 +246,7 @@
 
 .controller-settings .md-controller .md-control:disabled {
   background: transparent;
-  color: #e2d8cb;
+  color: var(--joy-text);
   border: 0;
 }
 @media (max-width: 420px) {
@@ -261,8 +262,8 @@
   margin: 4px 0 20px;
   padding: 12px;
   border-radius: 12px;
-  background: #253d35;
-  color: #f9f6e8;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .controller-diagram section {
   display: grid;
@@ -271,7 +272,7 @@
 }
 .controller-diagram h3 {
   margin: 0 0 8px;
-  color: #e1e9df;
+  color: var(--joy-text);
   font-size: 13px;
   font-weight: 600;
 }
@@ -281,9 +282,9 @@
   gap: 5px;
 }
 .controller-diagram i {
-  border: 1px solid #446054;
+  border: 1px solid var(--joy-line);
   border-radius: 6px;
-  background: #1e332c;
+  background: var(--joy-raised);
 }
 .controller-diagram button {
   display: grid;
@@ -291,24 +292,24 @@
   min-width: 0;
   min-height: 54px;
   gap: 3px;
-  border: 1px solid #b7c6af;
+  border: 1px solid var(--joy-line);
   border-radius: 6px;
   padding: 5px 2px;
-  background: #fbfaf2;
-  color: #445349;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font: 12px system-ui;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 .controller-diagram kbd {
-  color: #214838;
+  color: var(--joy-text);
   font: 700 13px system-ui;
 }
 .controller-diagram button:hover,
 .controller-diagram button:focus-visible,
 .controller-diagram button.recording {
-  background: #ffedbb;
-  outline: 2px solid #dcaa56;
+  background: var(--joy-bg);
+  outline: 2px solid var(--joy-line);
   outline-offset: -2px;
 }
 @media (max-width: 520px) {

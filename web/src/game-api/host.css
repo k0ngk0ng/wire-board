@@ -1,3 +1,4 @@
+@import "../ui/theme.css";
 /* Independent modules use the same room/player/turn surfaces as existing games. */
 .turn-clock-placeholder {
   /* Playback can temporarily remove the deadline. Keep its layout slot so
@@ -26,7 +27,7 @@
   margin-left: 5px;
 }
 .module-players .player-info > small {
-  color: #52664f;
+  color: var(--joy-secondary);
 }
 .module-players .player-extras {
   grid-column: 1/-1;
@@ -65,14 +66,14 @@
   margin: 0;
   font-size: 9px;
   white-space: nowrap;
-  color: #30472f;
-  background: #eef3e9;
+  color: var(--joy-secondary);
+  background: var(--joy-panel);
 }
 .room-page[data-game-viewport-fit-shell] .room-tools .autoplay-control {
   border: 1px solid transparent;
 }
 .room-page[data-game-viewport-fit-shell] .room-tools .autoplay-control.active {
-  border-color: #d6b965;
+  border-color: var(--joy-blue);
 }
 .module-players[data-player-density="compact"] .network-signal {
   width: 18px;
@@ -93,9 +94,9 @@
 .module-player-group {
   min-width: 0;
   padding: 3px;
-  border: 1px solid #6e8365;
+  border: 1px solid var(--joy-line);
   border-radius: 9px;
-  background: #f1f5ed;
+  background: var(--joy-panel);
 }
 .module-player-group-members {
   display: grid;
@@ -189,15 +190,15 @@
 .game-category {
   display: grid;
   gap: 6px;
-  color: #344832;
+  color: var(--joy-text);
   min-width: 0;
   max-width: 100%;
 }
 .game-category select {
   width: 100%;
   min-width: 125px;
-  color: #344832;
-  background: #fffdf5;
+  color: var(--joy-text);
+  background: var(--joy-raised);
 }
 .game-choices .game-category {
   margin-bottom: 10px;

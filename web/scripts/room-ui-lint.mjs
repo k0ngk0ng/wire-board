@@ -8,6 +8,30 @@ const ts = require("typescript");
 const postcss = require("postcss");
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const files = [
+  "web/src/game-api/load-assets.ts",
+  "web/src/game-api/resident-keys.ts",
+  "web/src/game-api/resident-assets.ts",
+  "web/src/game-api/resident-worker.ts",
+  "web/src/ui/launcher.tsx",
+  "web/src/ui/launcher-catalog.tsx",
+  "web/src/ui/launcher.css",
+  "web/src/ui/brand.tsx",
+  "web/src/ui/downloads.ts",
+  "web/src/ui/platform.css",
+  "web/src/ui/theme.css",
+  "web/src/ui/auth.tsx",
+  "web/src/ui/friends.tsx",
+  "web/src/ui/friends.css",
+  "web/src/ui/guest-store.tsx",
+  "web/src/ui/game-lobby.tsx",
+  "web/tests/joyverse-static.mjs",
+  "web/scripts/export-joyverse.mjs",
+  "web/prototype/joyverse.tsx",
+  "web/prototype/joyverse.css",
+  "web/tests/auth-page-browser.test.mjs",
+  "web/src/ui/auth.css",
+  "web/tests/joyverse-browser.mjs",
+  "web/tests/joyverse-colors.mjs",
   "web/src/ui/board-host.tsx",
   "web/src/ui/room-fullscreen.tsx",
   "web/src/ui/game-mobile-play-notice.tsx",
@@ -69,12 +93,72 @@ const files = [
   "web/tests/tabletop-room-browser.mjs",
 ];
 const languages = {
-  ".ts": /^web\/src\/ui\//,
-  ".tsx": /^(?:web\/(?:src\/ui|tests)\/|games\/(?:gomoku|splendor|snooker)\/web\/)/,
-  ".css": /^(?:web\/src\/(?:ui\/|game-api\/loading\.css$)|games\/(?:gomoku|weiqi|chess|xiangqi|junqi|splendor|racing|fortressblue|yuyuhakusho)\/web\/)/,
+  ".ts": /^web\/src\/(?:ui\/|game-api\/(?:load-assets|resident-(?:assets|keys|worker))\.ts$)/,
+  ".tsx": /^(?:web\/(?:src\/ui|tests|prototype)\/|games\/(?:gomoku|splendor|snooker)\/web\/)/,
+  ".css": /^(?:web\/prototype\/joyverse\.css$|web\/src\/(?:ui\/|game-api\/loading\.css$)|games\/(?:gomoku|weiqi|chess|xiangqi|junqi|splendor|racing|fortressblue|yuyuhakusho)\/web\/)/,
   ".mjs": /^(?:web\/(?:scripts|tests)\/|games\/(?:contra\/web|basketball\/build)\/)/,
   ".json": /^web\/tests\/fixtures\//,
 };
+
+const paletteStyles = new Set([
+  ...files.filter((file) => file.startsWith("web/") && file.endsWith(".css")),
+  "web/src/ui/lobby-theme.css",
+  "web/src/ui/network-signal.css",
+  "web/src/ui/saved-games.css",
+  "web/src/ui/sound-controls.css",
+  "web/src/ui/game-mobile-play-notice.css",
+  "web/src/game-api/host.css",
+  "web/src/account/password.css",
+  "web/src/admin.css",
+  "web/src/autoplay.css",
+  "web/src/room-option-cards.css",
+  "web/src/controllers/settings.css",
+  "web/src/controllers/navigation.css",
+  "web/src/releases/style.css",
+  "web/src/releases/link.css",
+]);
+
+function paletteIssues(sheet) {
+  const issues = new Set();
+  function check(red, green, blue) {
+    if (
+      !(red === green && green === blue) &&
+      !(red === 0 && green === 160 && blue === 208)
+    )
+      issues.add("platform-palette");
+  }
+  sheet.walkDecls(({ prop, value }) => {
+    for (const [, hex] of value.matchAll(/#([a-f0-9]{3,8})\b/gi)) {
+      const full = hex.length < 5 ? hex.replace(/./g, "$&$&") : hex;
+      check(
+        ...full
+          .slice(0, 6)
+          .match(/../g)
+          .map((pair) => parseInt(pair, 16)),
+      );
+    }
+    for (const [, channels] of value.matchAll(/\brgba?\(([^)]*)\)/gi)) {
+      check(
+        ...channels
+          .trim()
+          .split(/[,\s/]+/)
+          .slice(0, 3)
+          .map(Number),
+      );
+    }
+    if (/\b(?:hsla?|hwb|(?:ok)?l(?:ab|ch)|color|color-mix)\(/i.test(value))
+      issues.add("platform-palette");
+    if (
+      /^(?:--joy-|--jv-|.*color$|background$|fill$|stroke$)/.test(prop) &&
+      /^[a-z]+$/i.test(value) &&
+      !/^(?:white|black|transparent|currentcolor|inherit|initial|none|unset|auto|revert)$/i.test(
+        value,
+      )
+    )
+      issues.add("platform-palette");
+  });
+  return [...issues];
+}
 
 export function inspectRoomUiFile(file, source) {
   const issues = [];
@@ -94,6 +178,7 @@ export function inspectRoomUiFile(file, source) {
   if (extension === ".css") {
     try {
       const parsed = postcss.parse(source);
+      if (paletteStyles.has(file)) issues.push(...paletteIssues(parsed));
       parsed.walkComments(() => issues.push("no-comments"));
       parsed.walkRules((node) => {
         for (const match of node.selector.matchAll(/\.([A-Za-z_][\w-]*)/g))
@@ -118,6 +203,20 @@ export function inspectRoomUiFile(file, source) {
   );
   if (parsed.parseDiagnostics.length) issues.push("syntax");
   const visit = (node) => {
+    if (
+      [
+        "web/tests/joyverse-browser.mjs",
+        "web/tests/joyverse-static.mjs",
+        "web/scripts/export-joyverse.mjs",
+      ].includes(file) &&
+      ts.isStringLiteral(node) &&
+      (/^(?:\/tmp\/|\/private\/tmp\/|~\/)/.test(node.text) ||
+        (node.text.startsWith(".local/") &&
+          !/^\.local\/(?:_common\/joyverse(?:\/|$)|go-(?:build|mod)$|web-public$|_common\/room-capacity\/runtime\/pal$|redalert\/verification\/delivery\/server$)/.test(
+            node.text,
+          )))
+    )
+      issues.push("workspace-output-directory");
     if (file === "web/tests/mobile-fullscreen-browser.test.mjs" || file === "web/tests/tabletop-room-browser.mjs" || file === "web/tests/board-fullscreen-browser.test.mjs") {
       if (ts.isStringLiteral(node) && ((node.text.includes(".local/") && !node.text.startsWith(file === "web/tests/tabletop-room-browser.mjs" ? ".local/splendor/" : file === "web/tests/board-fullscreen-browser.test.mjs" ? ".local/xiangqi/" : ".local/yuyuhakusho/")) || /^(?:\/tmp\/|\/private\/tmp\/|~\/)/.test(node.text))) issues.push("workspace-output-directory");
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ["tmpdir", "homedir"].includes(node.expression.text)) issues.push("workspace-output-directory");
@@ -250,6 +349,15 @@ export function lintRoomUi() {
       readFileSync(path.join(root, file), "utf8"),
     ),
   }));
+  for (const file of paletteStyles) {
+    if (files.includes(file)) continue;
+    const style = postcss.parse(readFileSync(path.join(root, file), "utf8"));
+    results.push({
+      file,
+      issues: paletteIssues(style),
+      scope: "platform-palette",
+    });
+  }
   const contractFiles = [
     "web/src/main.tsx",
     "games/contra/web/runtime-board.tsx",
@@ -268,8 +376,9 @@ export function lintRoomUi() {
   ];
   const result = {
     passed: results.every((file) => !file.issues.length) && !contract.length,
+    paletteStyles: [...paletteStyles],
     scope:
-      "Registered shared settlement, save controls, focus recovery, icon tools, compact waiting CSS, touch chat avoidance and controller UI fixtures; main room-actions and FC/MD focus markers checked as contracts",
+      "Joyverse palette and registered shared settlement, save controls, focus recovery, icon tools, compact waiting CSS, touch chat avoidance and controller UI fixtures; main room-actions and FC/MD focus markers checked as contracts",
     languages: Object.keys(languages),
     files: results,
     contractFiles,

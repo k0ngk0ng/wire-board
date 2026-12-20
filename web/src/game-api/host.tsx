@@ -221,21 +221,9 @@ export function ModuleWaiting({
   };
   const renderSeat: SeatRenderer = (i, choices) => {
     const seat = room.seats[i];
-    const avatarBg = seat
-      ? (module.seatColor?.(i) ?? seatColors[i % seatColors.length])
-      : undefined;
     return (
       <div key={i} data-waiting-seat={i} className={`waiting-seat ${seat ? "filled" : ""}${choices ? " waiting-seat-combined" : ""}`}>
-        <span
-          className="avatar"
-          style={{
-            background: avatarBg,
-            color:
-              avatarBg && module.seatColor
-                ? compactAvatarInk(avatarBg)
-                : undefined,
-          }}
-        >
+        <span className="avatar" {...avatarProps(seat ? module.seatColor?.(i) : undefined)}>
           {seat ? seat.name[0] : <Plus size={22} />}
         </span>
         <h3>
@@ -386,20 +374,13 @@ export function ModuleWaiting({
     </div>
   );
 }
-const seatColors = [
-  "#b74134",
-  "#2c75a7",
-  "#c8981c",
-  "#368161",
-  "#8656a5",
-  "#cb752c",
-  "#4f8f7d",
-  "#8a6f4d",
-  "#6f7f9d",
-  "#9a6a7d",
-  "#4f8b83",
-  "#8a783c",
-];
+function avatarProps(background?: string) {
+  if (!background) return {};
+  return {
+    "data-game-color": background,
+    style: { background, color: compactAvatarInk(background) },
+  };
+}
 function compactAvatarInk(background: string) {
   const rgb = [1, 3, 5]
     .map((index) => parseInt(background.slice(index, index + 2), 16) / 255)
@@ -456,18 +437,7 @@ export function ModulePlayers({ room }: { room: Room }) {
         data-player-seat={i}
         key={seat.id}
       >
-        <span
-          className="avatar"
-          style={{
-            background: module?.seatColor?.(i) ?? seatColors[i % seatColors.length],
-            color:
-              compact || module?.seatColor
-                ? compactAvatarInk(
-                    module?.seatColor?.(i) ?? seatColors[i % seatColors.length],
-                  )
-                : undefined,
-          }}
-        >
+        <span className="avatar" {...avatarProps(module?.seatColor?.(i))}>
           {seat.name[0]}
         </span>
         <div className="player-info">
@@ -549,16 +519,7 @@ export function ModulePlayers({ room }: { room: Room }) {
                 data-player-seat={i}
                 key={seat.id}
               >
-                <span
-                  className="avatar"
-                  style={{
-                    background:
-                      module?.seatColor?.(i) ?? seatColors[i % seatColors.length],
-                    color: module?.seatColor
-                      ? compactAvatarInk(module.seatColor(i))
-                      : undefined,
-                  }}
-                >
+                <span className="avatar" {...avatarProps(module?.seatColor?.(i))}>
                   {seat.name[0]}
                 </span>
                 <div className="player-info">

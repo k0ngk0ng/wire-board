@@ -83,7 +83,6 @@ type Profile = {
   hasMore: boolean;
   relationship: string;
 };
-type Friend = User & { relationship: string };
 async function request(path: string, body?: unknown) {
   const response = await fetch("/api" + path, {
     method: body ? "POST" : "GET",
@@ -95,19 +94,23 @@ async function request(path: string, body?: unknown) {
   return data;
 }
 const name = gameName;
-export function ProfilePage({ id, self }: { id: string; self: string }) {
+export function ProfilePage({
+  id,
+  self,
+  onFriendAdded,
+}: {
+  id: string;
+  self: string;
+  onFriendAdded?: () => void;
+}) {
   const open = useContext(ProfileContext);
   const [profile, setProfile] = useState<Profile>();
-  const [friends, setFriends] = useState<Friend[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState("");
-  const [players, setPlayers] = useState<User[]>([]);
   const [statsLimit, setStatsLimit] = useState(6);
   const refresh = async () => {
     const data = await request(`/players/${id}`);
     setProfile(data);
-    if (id === self) setFriends((await request("/friends")).friends);
   };
   useEffect(() => {
     setStatsLimit(6);
@@ -119,14 +122,6 @@ export function ProfilePage({ id, self }: { id: string; self: string }) {
       .catch((e) => {
         if (alive) setError(e.message);
       });
-    if (id === self)
-      request("/friends")
-        .then((data) => {
-          if (alive) setFriends(data.friends);
-        })
-        .catch((e) => {
-          if (alive) setError(e.message);
-        });
     return () => {
       alive = false;
     };
@@ -143,9 +138,10 @@ export function ProfilePage({ id, self }: { id: string; self: string }) {
       setBusy(false);
     }
   };
-  const friendAction = (target: string, action: string) =>
+  const addFriend = () =>
     void run(async () => {
-      await request(`/players/${target}/friend`, { action });
+      await request("/players/" + id + "/friend", { action: "request" });
+      onFriendAdded?.();
       await refresh();
     });
   if (!profile) return <p role="status">{error || "正在读取玩家资料…"}</p>;
@@ -153,7 +149,7 @@ export function ProfilePage({ id, self }: { id: string; self: string }) {
     <div className="profile-page">
       {id !== self && (
         <button className="subtle" onClick={() => open(self)}>
-          ← 我的战绩与好友
+          ← 我的战绩
         </button>
       )}
       {error && (
@@ -165,118 +161,22 @@ export function ProfilePage({ id, self }: { id: string; self: string }) {
         <span className="avatar">{profile.user.name[0]}</span>
         <div>
           <h3>{profile.user.name}</h3>
-          <small>{id === self ? "我的战绩与好友" : "玩家战绩"}</small>
+          <small>{id === self ? "我的战绩" : "玩家战绩"}</small>
         </div>
         <RefreshButton
           className="subtle"
           disabled={busy}
           onRefresh={() => run(refresh)}
         />
-        {profile.relationship === "none" && (
-          <button
-            disabled={busy}
-            className="primary"
-            onClick={() => friendAction(id, "request")}
-          >
+        {id !== self && profile.relationship === "none" && (
+          <button disabled={busy} className="primary" onClick={addFriend}>
             加好友
           </button>
         )}
-        {profile.relationship === "incoming" && (
-          <button
-            disabled={busy}
-            className="primary"
-            onClick={() => friendAction(id, "accept")}
-          >
-            接受好友申请
-          </button>
-        )}
-        {["friends", "outgoing", "incoming"].includes(profile.relationship) && (
-          <button
-            disabled={busy}
-            className="subtle"
-            onClick={() => friendAction(id, "remove")}
-          >
-            {profile.relationship === "friends"
-              ? "移除好友"
-              : profile.relationship === "outgoing"
-                ? "撤回申请"
-                : "拒绝"}
-          </button>
+        {id !== self && profile.relationship === "outgoing" && (
+          <small>已发送申请</small>
         )}
       </header>
-      {id === self && (
-        <section className="profile-friends">
-          <h3>好友与申请</h3>
-          {friends.length ? (
-            friends.map((friend) => (
-              <div className="friend-row" key={friend.id}>
-                <PlayerName user={friend} />
-                <small>
-                  {
-                    (
-                      {
-                        friends: "好友",
-                        incoming: "请求加你为好友",
-                        outgoing: "等待对方接受",
-                      } as Record<string, string>
-                    )[friend.relationship]
-                  }
-                </small>
-                {friend.relationship === "incoming" && (
-                  <button
-                    disabled={busy}
-                    className="outline"
-                    onClick={() => friendAction(friend.id, "accept")}
-                  >
-                    接受
-                  </button>
-                )}
-                <button
-                  disabled={busy}
-                  className="subtle"
-                  onClick={() => friendAction(friend.id, "remove")}
-                >
-                  {friend.relationship === "friends"
-                    ? "移除"
-                    : friend.relationship === "incoming"
-                      ? "拒绝"
-                      : "撤回"}
-                </button>
-              </div>
-            ))
-          ) : (
-            <p>还没有好友或申请，搜索昵称，或者点击牌桌上的玩家姓名。</p>
-          )}
-          <form
-            className="player-search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(async () =>
-                setPlayers(
-                  (await request(`/players?q=${encodeURIComponent(query)}`))
-                    .players,
-                ),
-              );
-            }}
-          >
-            <input
-              aria-label="搜索玩家昵称"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索玩家昵称"
-              maxLength={30}
-            />
-            <button className="outline" disabled={busy}>
-              搜索玩家
-            </button>
-          </form>
-          <div className="player-search-results">
-            {players.map((user) => (
-              <PlayerName key={user.id} user={user} />
-            ))}
-          </div>
-        </section>
-      )}
       <div className="rating-summary">
         <span>平台积分</span>
         <strong>{profile.rating.points}</strong>

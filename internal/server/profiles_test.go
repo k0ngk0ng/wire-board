@@ -148,6 +148,10 @@ func TestFriendRequestsConsentAndIsolation(t *testing.T) {
 	a.post(path, map[string]string{"action": "request"}, 200)
 	a.post(path, map[string]string{"action": "request"}, 409)
 	a.post(path, map[string]string{"action": "accept"}, 403)
+	_, pending := a.request("GET", "/api/friends", nil)
+	if _, exposed := pending["friends"].([]any)[0].(map[string]any)["online"]; exposed {
+		t.Fatal("presence exposed before consent")
+	}
 	c.post(path, map[string]string{"action": "accept"}, 403)
 	_, profile := b.request("GET", "/api/players/"+aid, nil)
 	if profile["relationship"] != "incoming" {
@@ -160,6 +164,9 @@ func TestFriendRequestsConsentAndIsolation(t *testing.T) {
 	b.post("/api/players/"+aid+"/friend", map[string]string{"action": "accept"}, 200)
 	for _, client := range []*testClient{a, b} {
 		_, friends = client.request("GET", "/api/friends", nil)
+		if friends["friends"].([]any)[0].(map[string]any)["online"] != false {
+			t.Fatal("expected disconnected friend")
+		}
 		if len(friends["friends"].([]any)) != 1 || friends["friends"].([]any)[0].(map[string]any)["relationship"] != "friends" {
 			t.Fatal(friends)
 		}

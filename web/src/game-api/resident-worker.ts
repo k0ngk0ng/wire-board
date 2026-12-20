@@ -1,3 +1,4 @@
+import { assetCacheName, mappingCacheName, normalized, mappingURL } from "./resident-keys";
 type Resource = { url: string; bytes: number };
 type Contract = {
   client: string;
@@ -8,6 +9,7 @@ type Contract = {
   resources: Resource[];
   aliases: Record<string, string>;
   failed: boolean;
+  repairProgram?: boolean;
   failures?: Record<string, boolean>;
   summary?: { loaded: number; total: number };
 };
@@ -23,9 +25,7 @@ type ResidentScope = {
   addEventListener(type: "message", listener: (event: CommandEvent) => void): void;
 };
 const scope = self as unknown as ResidentScope;
-const assetCacheName = "wire-board-resident-assets-v1";
 const contractCacheName = "wire-board-resident-contracts-v1";
-const mappingCacheName = "wire-board-resident-mappings-v1";
 const contracts = new Map<string, Promise<Contract | undefined>>();
 const requirements = new WeakMap<Contract, Map<string, number>>();
 const writes = new Map<string, Promise<void>>();
@@ -80,7 +80,6 @@ function noteResource(contract: Contract, lease: string, source: string, loaded:
 }
 
 const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const normalized = (value: string) => { const url = new URL(value, scope.location.href); url.hash = ""; url.search = ""; return url.href; };
 const contractURL = (client: string) => scope.location.origin + "/__wire-board-resident/" + encodeURIComponent(client);
 const fresh = (client: string): Contract => ({ client, lease: "", build: "", phase: "boot", origins: [], resources: [], aliases: {}, failed: false, failures: {} });
 const failure = (cause: "resident" | "download" = "resident") => new Response("本地资源不可用，请重新打开游戏", { status: 504, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Wire-Board-Resident": cause } });
@@ -201,13 +200,6 @@ async function storeResponse(source: string, response: Response, expected: numbe
   return { target, bytes: size };
 }
 
-function mappingURL(build: string, source: string) {
-  const url = new URL("/__wire-board-resident-map", scope.location.origin);
-  url.searchParams.set("build", build);
-  url.searchParams.set("source", source);
-  return url.href;
-}
-
 async function mappedTarget(contract: Contract, source: string): Promise<string | undefined> {
   if (contract.aliases[source]) return contract.aliases[source];
   const cache = await caches.open(mappingCacheName);
@@ -248,7 +240,8 @@ async function residentResponse(event: ResourceEvent): Promise<Response> {
     if (contract) { const size = Number(retained.headers.get("X-Wire-Board-Bytes")); noteResource(contract, contract.lease, source, size, size, target); await observeResource(contract, contract.lease, {target,bytes:size}); }
     return rangeResponse(retained, event.request);
   }
-  if (!contract || contract.phase === "playing" || mapped) return failure();
+  if (!contract || contract.phase === "playing") return failure();
+  if (mapped && !(contract.phase === "loading" && contract.repairProgram && requirements.get(contract)?.has(source))) return failure();
   if (contract.origins.length && !contract.origins.includes(new URL(source).origin)) return failure();
   const lease = contract.lease;
   const build = contract.build;
@@ -330,6 +323,7 @@ async function command(event: CommandEvent) {
   if (!contract) { contract = fresh(client); contracts.set(client, Promise.resolve(contract)); }
   if (value.type === "begin") {
     if (typeof value.build !== "string" || !Array.isArray(value.origins) || !Array.isArray(value.resources)) throw Error("资源目录无效");
+    if (value.repairProgram === true && contract.phase === "playing") throw Error("对局进行中，无法修复程序");
     const resources = parseResources(value.resources);
     const origins = value.origins.map(origin => { if (typeof origin !== "string") throw Error("资源来源无效"); return new URL(origin).origin; });
     if (contract.lease && contract.lease !== value.lease) cancelLease(client, contract.lease);
@@ -337,6 +331,7 @@ async function command(event: CommandEvent) {
     contract.build = value.build;
     contract.lease = value.lease;
     contract.phase = "loading";
+    contract.repairProgram = value.repairProgram === true;
     contract.origins = origins;
     contract.resources = resources;
     requirements.set(contract, new Map(resources.map(file => [file.url, file.bytes])));
@@ -400,6 +395,7 @@ async function command(event: CommandEvent) {
     await caches.delete(observedCacheName(client, value.lease));
     if (contract.lease === value.lease) {
       contract.phase = "boot";
+      contract.repairProgram = false;
       contract.lease = "";
       contract.resources = [];
       contract.origins = [];

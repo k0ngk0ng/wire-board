@@ -3,7 +3,7 @@ import { defineGame } from "../../../web/src/game-api/module";
 import { Cover } from "./Cover";
 import { Board } from "./Board";
 import type { Options, View } from "./types";
-import { Art } from "./ui";
+import { Art, colors } from "./ui";
 import "./style.css";
 
 export default defineGame<View, Options>({
@@ -11,6 +11,7 @@ export default defineGame<View, Options>({
   defaultOptions: { auctionSeconds: 20, turnSeconds: 120, tradeSeconds: 90 },
   Board,
   Cover,
+  seatColor: (seat) => colors[seat % colors.length],
   PlayerSummary: ({ room, data, seat, assets }) => (
     <div className="mono-seat-summary">
       <small className="mono-cash-label">

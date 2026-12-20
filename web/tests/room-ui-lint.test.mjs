@@ -138,3 +138,58 @@ test("Splendor fullscreen files and evidence follow registered conventions", () 
   assert.ok(inspectRoomUiFile("games/splendor/web/splendor-fullscreen.css", "/* no */ .splendor-table{}").includes("no-comments"));
   assert.ok(inspectRoomUiFile("web/tests/tabletop-room-browser.mjs", 'const output=".local/unrelated";').includes("workspace-output-directory"));
 });
+
+test("Joyverse follows the shared UI checks and uses a dedicated workspace", () => {
+  const checked = lintRoomUi().files.map((item) => item.file);
+  for (const name of [
+    "launcher.tsx",
+    "friends.tsx",
+    "friends.css",
+    "guest-store.tsx",
+    "launcher.css",
+    "brand.tsx",
+    "downloads.ts",
+    "platform.css",
+  ])
+    assert.ok(checked.includes("web/src/ui/" + name));
+  assert.ok(
+    inspectRoomUiFile(
+      "web/tests/joyverse-browser.mjs",
+      'const output = ".local/bad/verification"',
+    ).includes("workspace-output-directory"),
+  );
+  assert.deepEqual(
+    inspectRoomUiFile(
+      "web/tests/joyverse-browser.mjs",
+      'const output = ".local/_common/joyverse"',
+    ),
+    [],
+  );
+});
+
+test("Joyverse styles allow neutral grays and the brand blue only", () => {
+  const inspect = (css) =>
+    inspectRoomUiFile("web/src/ui/launcher.css", ".jv-example {" + css + "}");
+  assert.deepEqual(
+    inspect(
+      "background:#121212;color:var(--joy-text);border:1px solid #00A0D0;box-shadow:0 0 8px #0009",
+    ),
+    [],
+  );
+  assert.deepEqual(inspect("color:#aaa;background:rgba(255,255,255,.12);"), []);
+  for (const value of [
+    "#1d2026",
+    "#fffaf0",
+    "#fa8072aa",
+    "#2fbf71",
+    "rgb(150, 181, 211)",
+    "linear-gradient(black, #ffda8e)",
+    "red",
+    "hsl(230 50% 40%)",
+  ]) {
+    assert.ok(
+      inspect("background:" + value).includes("platform-palette"),
+      value,
+    );
+  }
+});

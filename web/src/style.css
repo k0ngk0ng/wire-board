@@ -1,7 +1,10 @@
+@import "./ui/theme.css";
 :root {
+  --game-surface: #f6f5ef;
+  --game-ink: #293b35;
   font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  color: #293b35;
-  background: #f6f5ef;
+  color: var(--game-ink);
+  background: var(--game-surface);
   font-synthesis: none;
   font-weight: 400;
   font-size: 14px;
@@ -233,7 +236,7 @@ button svg {
   align-items: center;
   gap: 56px;
   padding: 0 max(28px, calc((100vw - 1320px) / 2));
-  background: #fcfcf8;
+  background: var(--joy-black);
   border-bottom: 1px solid var(--line);
 }
 nav {
@@ -252,7 +255,7 @@ nav {
 }
 .nav-caption {
   align-self: center;
-  color: #a0a89d;
+  color: var(--joy-secondary);
   font-size: 12px;
 }
 .header-right {
@@ -265,11 +268,11 @@ nav {
   gap: 5px;
   align-items: center;
   font-size: 11px;
-  color: #628a73;
+  color: var(--joy-text);
   margin-right: 5px;
 }
 .offline {
-  color: #b4813b;
+  color: var(--joy-secondary);
 }
 .avatar {
   display: inline-flex;
@@ -278,8 +281,8 @@ nav {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #d8e6ce;
-  color: #346747;
+  background: var(--joy-track);
+  color: var(--joy-text);
   font-weight: 600;
   font-size: 13px;
   flex-shrink: 0;
@@ -315,7 +318,7 @@ nav {
     serif;
 }
 .room-list .section-heading p {
-  color: #52624f;
+  color: var(--joy-text);
 }
 .lobby-create {
   flex-shrink: 0;
@@ -326,16 +329,16 @@ nav {
   align-items: center;
   gap: 12px;
   min-height: 42px;
-  color: #52624f;
+  color: var(--joy-secondary);
   font-size: 12px;
 }
 .room-reset {
-  color: #174e43;
+  color: var(--joy-secondary);
   text-decoration: underline;
   min-height: 36px;
 }
 .room-results .live-dot {
-  color: #52624f;
+  color: var(--joy-blue);
 }
 .room-cover {
   flex: none;
@@ -343,7 +346,7 @@ nav {
   height: 44px;
   border-radius: 6px;
   overflow: hidden;
-  background: #e4ece0;
+  background: var(--joy-panel);
 }
 .room-cover .cover {
   width: 100%;
@@ -360,19 +363,19 @@ nav {
 .room-list .table-label,
 .room-list .room-title small,
 .room-list .seat-preview small {
-  color: #52624f;
+  color: var(--joy-secondary);
 }
 .room-list .status.waiting {
-  color: #486a3d;
+  color: var(--joy-text);
 }
 .room-list .status.playing {
-  color: #80602b;
+  color: var(--joy-text);
 }
 .room-list .empty-room p {
-  color: #52624f;
+  color: var(--joy-text);
 }
 .room-list .join-button:disabled {
-  color: #52624f;
+  color: var(--joy-secondary);
   opacity: 1;
 }
 .section-heading {
@@ -390,14 +393,14 @@ nav {
   font-size: 11px;
   font-weight: 500;
   border-radius: 20px;
-  background: #e7ecdf;
+  background: var(--joy-raised);
   padding: 3px 7px;
   margin-left: 5px;
   vertical-align: middle;
 }
 .section-heading p {
   font-size: 12px;
-  color: #8b9689;
+  color: var(--joy-secondary);
   margin-top: 6px;
 }
 .section-heading .outline {
@@ -417,7 +420,7 @@ nav {
   min-width: 0;
   width: 100%;
   margin: 0;
-  color: #355448;
+  color: var(--joy-text);
   font-size: 12px;
 }
 .room-filters select,
@@ -428,10 +431,10 @@ nav {
   height: 40px;
   margin: 0;
   padding: 9px 10px;
-  border: 1px solid #bfcbbb;
+  border: 1px solid var(--joy-line);
   border-radius: 7px;
-  background: #fffefa;
-  color: #244f40;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font: inherit;
 }
 @media (max-width: 700px) {
@@ -472,7 +475,7 @@ nav {
 .live-dot {
   margin-left: auto;
   font-size: 10px;
-  color: #8e9d87;
+  color: var(--joy-blue);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -482,10 +485,10 @@ nav {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #87ac79;
+  background: var(--joy-blue);
 }
 .room-table {
-  background: #fffefa;
+  background: var(--joy-panel);
   border: 1px solid var(--line);
   border-top: 0;
   border-radius: 0 0 9px 9px;
@@ -500,17 +503,17 @@ nav {
   padding: 18px 22px;
 }
 .table-label {
-  background: #f0f2e9;
+  background: var(--joy-raised);
   font-size: 10px;
-  color: #8b9686;
+  color: var(--joy-text);
   padding-top: 11px;
   padding-bottom: 11px;
 }
 .room-row {
-  border-top: 1px solid #edf0e8;
+  border-top: 1px solid var(--joy-line);
 }
 .room-row.invited {
-  background: #f5f2dc;
+  background: var(--joy-panel);
 }
 .room-title {
   display: flex;
@@ -524,12 +527,8 @@ nav {
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: #e4ece0;
-  color: #416650;
-}
-.game-icon.rail {
-  background: #f5e9d4;
-  color: #a37c4c;
+  background: var(--joy-track);
+  color: var(--joy-text);
 }
 .room-title h3 {
   font-size: 13px;
@@ -540,7 +539,7 @@ nav {
 .room-title small {
   display: block;
   font-size: 10px;
-  color: #98a08f;
+  color: var(--joy-secondary);
   margin-top: 5px;
 }
 .seat-preview {
@@ -548,8 +547,8 @@ nav {
   align-items: center;
 }
 .seat-preview .avatar {
-  color: white;
-  border: 2px solid #fffefa;
+  color: var(--joy-text);
+  border: 2px solid var(--joy-line);
   margin-left: -6px;
   width: 28px;
   height: 28px;
@@ -560,12 +559,12 @@ nav {
 }
 .seat-preview small {
   margin-left: 9px;
-  color: #909b88;
+  color: var(--joy-secondary);
   font-size: 10px;
 }
 .status {
   font-size: 10px;
-  color: #8b927f;
+  color: var(--joy-text);
   white-space: nowrap;
 }
 .status:before {
@@ -578,19 +577,19 @@ nav {
   background: currentColor;
 }
 .status.waiting {
-  color: #719566;
+  color: var(--joy-text);
 }
 .status.playing {
-  color: #bd9857;
+  color: var(--joy-text);
 }
 .join-button {
   font-size: 12px;
-  border: 1px solid #d6dfd0;
+  border: 1px solid var(--joy-line);
   border-radius: 5px;
   padding: 8px 10px;
   justify-self: end;
-  color: #56714c;
-  background: #f7faf2;
+  color: var(--joy-text);
+  background: var(--joy-raised);
 }
 .join-button:disabled {
   background: transparent;
@@ -599,8 +598,8 @@ nav {
 .empty-room {
   padding: 33px;
   text-align: center;
-  background: #fbfcf6;
-  border: 1px dashed #d8dece;
+  background: var(--joy-panel);
+  border: 1px dashed var(--joy-line);
   border-top: 0;
   border-radius: 0 0 10px 10px;
 }
@@ -610,7 +609,7 @@ nav {
 }
 .empty-room p {
   font-size: 12px;
-  color: #99a28f;
+  color: var(--joy-text);
 }
 .empty-room .subtle {
   margin-top: 10px;
@@ -624,13 +623,13 @@ nav {
 .empty-chairs span {
   width: 21px;
   height: 25px;
-  border: 2px solid #c1cbb3;
+  border: 2px solid var(--joy-secondary);
   border-radius: 6px 6px 3px 3px;
   transform: rotate(-12deg);
 }
 .empty-chairs span:nth-child(2) {
   transform: translateY(-5px);
-  background: #e5eccc;
+  background: var(--joy-track);
 }
 .empty-chairs span:nth-child(3) {
   transform: rotate(12deg);
@@ -640,7 +639,7 @@ nav {
   justify-content: center;
   gap: 42px;
   margin-top: 28px;
-  color: #98a08f;
+  color: var(--joy-secondary);
   font-size: 10px;
 }
 .lobby-note > span {
@@ -690,7 +689,7 @@ label small {
   font-weight: 400;
 }
 .inline-error {
-  color: #b54c3c !important;
+  color: var(--joy-text);
   margin: 10px 0;
 }
 .toast {
@@ -702,16 +701,16 @@ label small {
   display: flex;
   gap: 18px;
   align-items: center;
-  background: #fffdf5;
-  border: 1px solid #c5d2b9;
+  background: var(--joy-panel);
+  border: 1px solid var(--joy-line);
   border-radius: 8px;
-  box-shadow: 0 6px 25px #26382226;
+  box-shadow: 0 6px 25px #00000026;
   padding: 15px 18px;
   font-size: 13px;
 }
 .toast.error {
-  border-color: #e5b1a4;
-  color: #a74634;
+  border-color: var(--joy-line);
+  color: var(--joy-text);
 }
 .toast button {
   margin-left: auto;
@@ -719,7 +718,7 @@ label small {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: #16332acc;
+  background: #000b;
   backdrop-filter: blur(4px);
   z-index: 50;
   display: flex;
@@ -741,7 +740,7 @@ label small {
   overflow: auto;
   border-radius: 14px;
   padding: 25px 28px;
-  box-shadow: 0 25px 80px #07191055;
+  box-shadow: 0 25px 80px #0005;
   animation: appear 0.15s ease;
 }
 .modal-head {
@@ -759,7 +758,7 @@ label small {
   font-size: 13px;
   line-height: 1.8;
   margin-bottom: 20px;
-  color: #58674f;
+  color: var(--joy-secondary);
 }
 .modal .primary:disabled,
 .modal .outline:disabled,
@@ -779,11 +778,11 @@ label small {
   flex: 1;
 }
 .primary.confirm-danger {
-  background: #ad5548;
-  color: #fff;
+  background: var(--joy-text);
+  color: var(--joy-bg);
 }
 .primary.confirm-danger:hover:not(:disabled) {
-  background: #944437;
+  box-shadow: inset 0 0 0 2px var(--joy-secondary);
 }
 .close-table-summary {
   display: flex;
@@ -791,9 +790,9 @@ label small {
   gap: 14px;
   padding: 16px;
   margin-bottom: 18px;
-  border: 1px solid #e3d6c2;
+  border: 1px solid var(--joy-line);
   border-radius: 10px;
-  background: #f3ecdf;
+  background: var(--joy-panel);
 }
 .close-table-icon {
   display: grid;
@@ -802,8 +801,8 @@ label small {
   width: 46px;
   height: 46px;
   border-radius: 12px;
-  background: #ead6c7;
-  color: #a45242;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .close-table-summary strong {
   display: block;
@@ -813,7 +812,7 @@ label small {
   display: block;
   margin-top: 5px;
   font-size: 12px;
-  color: #7e796b;
+  color: var(--joy-text);
 }
 .form-grid {
   display: grid;
@@ -839,10 +838,10 @@ label small {
   border: 2px solid transparent;
   border-radius: 8px;
   padding: 0;
-  background: #eef0e6;
+  background: var(--joy-control);
 }
 .choose-games > button.selected {
-  border-color: #43785a;
+  border-color: var(--joy-blue);
 }
 .choose-games .cover {
   height: 92px;
@@ -887,7 +886,7 @@ label small {
   font-size: 11px;
 }
 .waiting-layout {
-  background: #fffef9;
+  background: var(--joy-panel);
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
@@ -899,7 +898,7 @@ label small {
   display: none;
 }
 .waiting-cover {
-  background: #eef1e6;
+  background: var(--joy-panel);
   text-align: center;
   padding-bottom: 40px;
 }
@@ -913,7 +912,7 @@ label small {
   margin: 30px 0 10px;
 }
 .waiting-cover p {
-  color: #7d8c79;
+  color: var(--joy-text);
   font-size: 12px;
   margin-bottom: 24px;
 }
@@ -935,26 +934,26 @@ label small {
 .waiting-seat {
   width: calc(50% - 7px);
   min-width: 0;
-  border: 1px dashed #d3dccb;
+  border: 1px dashed var(--joy-line);
   display: flex;
   flex-direction: column;
   align-items: center;
   border-radius: 8px;
   padding: 16px;
-  background: #f9faf4;
+  background: var(--joy-control);
 }
 .waiting-seat.filled {
   border-style: solid;
-  background: #fffefa;
+  background: var(--joy-control);
 }
 .waiting-seat .avatar {
   width: 40px;
   height: 40px;
-  color: #fff;
+  color: var(--joy-text);
 }
 .waiting-seat:not(.filled) .avatar {
-  color: #9cac91;
-  background: #edf0e4;
+  color: var(--joy-text);
+  background: var(--joy-control);
 }
 .waiting-seat h3 {
   font-size: 12px;
@@ -969,7 +968,7 @@ label small {
 .waiting-seat > .waiting-seat-status {
   font-size: 11px;
   line-height: 1.4;
-  color: #52664f;
+  color: var(--joy-secondary);
 }
 .waiting-seat h3 > svg,
 .waiting-seat h3 > .bot-badge {
@@ -1009,16 +1008,16 @@ label small {
   padding: 13px 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fffef9;
+  background: var(--joy-panel);
 }
 .player-panel.current {
-  border-color: #6a9274;
-  box-shadow: 0 0 0 2px #6a927414;
+  border-color: var(--joy-blue);
+  box-shadow: 0 0 0 2px #00000014;
 }
 .player-panel .avatar {
   width: 30px;
   height: 30px;
-  color: white;
+  color: var(--joy-text);
 }
 .player-info {
   flex: 1;
@@ -1034,17 +1033,17 @@ label small {
 }
 .player-info strong small {
   flex-shrink: 0;
-  background: #e8eee1;
+  background: var(--joy-panel);
   font-size: 8px;
   padding: 1px 3px;
   border-radius: 2px;
-  color: #799065;
+  color: var(--joy-secondary);
   font-weight: 400;
 }
 .player-info > small {
   display: block;
   font-size: 9px;
-  color: #8f9a83;
+  color: var(--joy-secondary);
   margin-top: 6px;
 }
 .player-score {
@@ -1062,7 +1061,7 @@ label small {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #8cab74;
+  background: var(--joy-blue);
   position: absolute;
   top: 8px;
   right: 8px;
@@ -1111,21 +1110,21 @@ label small {
 }
 .turn-card {
   padding: 22px 18px;
-  border: 1px solid #d9e0cf;
+  border: 1px solid var(--joy-line);
   border-radius: 9px;
-  background: #edf1e4;
+  background: var(--joy-panel);
 }
 .turn-card.mine {
-  background: #174e43;
-  color: #f7f4dd;
-  border-color: #174e43;
+  background: var(--joy-bg);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
 }
 .turn-card .eyebrow {
   font-size: 9px;
-  color: #93a28b;
+  color: var(--joy-secondary);
 }
 .turn-card.mine .eyebrow {
-  color: #a2bd9c;
+  color: var(--joy-secondary);
 }
 .turn-card h3 {
   min-width: 0;
@@ -1143,7 +1142,7 @@ label small {
   opacity: 0.7;
 }
 .save-state {
-  border-top: 1px solid #85937733;
+  border-top: 1px solid var(--joy-line);
   margin-top: 22px;
   padding-top: 12px;
   display: flex;
@@ -1153,8 +1152,8 @@ label small {
   opacity: 0.6;
 }
 .final-round {
-  background: #eecb6433;
-  color: #d39c30;
+  background: var(--joy-bg);
+  color: var(--joy-blue);
   border-radius: 4px;
   padding: 8px;
   font-size: 11px;
@@ -1164,11 +1163,11 @@ label small {
   align-items: center;
 }
 .journal {
-  border: 1px solid var(--line);
+  border: 1px solid var(--joy-line);
   border-radius: 8px;
   padding: 18px;
   margin-top: 16px;
-  background: #fbfcf6;
+  background: var(--joy-panel);
 }
 .journal h3 {
   font-size: 12px;
@@ -1179,19 +1178,19 @@ label small {
 .journal h3 span {
   font-size: 7px;
   letter-spacing: 1px;
-  color: #8ca27a;
+  color: var(--joy-secondary);
 }
 .journal ol {
   padding: 0 0 0 12px;
   list-style: none;
   margin: 15px 0 0;
-  border-left: 1px solid #dce4d0;
+  border-left: 1px solid var(--joy-line);
 }
 .journal li {
   position: relative;
   font-size: 10px;
   line-height: 1.8;
-  color: #939d85;
+  color: var(--joy-subtle);
   margin-bottom: 13px;
 }
 .journal li:before {
@@ -1202,26 +1201,30 @@ label small {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #ccd7bb;
+  background: var(--joy-offline);
 }
 .journal li:first-child {
-  color: #5a7756;
+  color: var(--joy-text);
+}
+.journal li:first-child:before {
+  background: var(--joy-blue);
 }
 .closed-panel {
-  border: 1px solid var(--line);
-  background: #fffef7;
+  border: 1px solid var(--joy-line);
+  background: var(--joy-panel);
+  color: var(--joy-text);
   padding: 80px 20px;
   text-align: center;
   border-radius: 12px;
 }
 .closed-panel > svg {
-  color: #97aa84;
+  color: var(--joy-blue);
 }
 .closed-panel h2 {
   margin: 20px;
 }
 .closed-panel p {
-  color: #839274;
+  color: var(--joy-secondary);
   margin-bottom: 24px;
 }
 .splendor-board {
@@ -1674,8 +1677,8 @@ label small {
   font-size: 12px;
 }
 .results {
-  background: #f2e9cb;
-  border: 1px solid #decb98;
+  background: var(--joy-panel);
+  border: 1px solid var(--joy-line);
   border-radius: 10px;
   margin-bottom: 20px;
   padding: 22px;
@@ -1694,29 +1697,29 @@ label small {
 }
 .results p {
   font-size: 11px;
-  color: #8e855f;
+  color: var(--joy-text);
 }
 .match-result-modal {
   width: 680px;
 }
 .results[data-outcome="failed"] h2 {
-  color: #913c31;
+  color: var(--joy-text);
 }
 .match-result-modal .results {
   margin-bottom: 0;
   padding: 16px;
 }
 .match-result-modal .results p {
-  color: #62573b;
+  color: var(--joy-text);
 }
 .match-result-modal .eyebrow {
-  color: #58674a;
+  color: var(--joy-secondary);
 }
 .match-result-modal .rating-gain {
-  color: #286447;
+  color: var(--joy-blue);
 }
 .match-result-modal .rating-loss {
-  color: #943c30;
+  color: var(--joy-text);
 }
 .match-result-modal .score-table > div {
   flex-wrap: wrap;
@@ -1731,16 +1734,16 @@ label small {
   gap: 7px;
   min-height: 44px;
   padding: 10px 14px;
-  border: 1px solid #80662f;
+  border: 1px solid var(--joy-line);
   border-radius: 24px;
-  color: #493c1c;
-  background: #f5e8b9;
-  box-shadow: 0 4px 18px #123a3c30;
+  color: var(--joy-blue);
+  background: var(--joy-panel);
+  box-shadow: 0 4px 18px #00000030;
 }
 .score-table {
   width: 100%;
   order: 2;
-  background: #faf6e5;
+  background: var(--joy-panel);
   border-radius: 5px;
   padding: 6px 12px;
 }
@@ -1748,7 +1751,7 @@ label small {
   display: flex;
   gap: 18px;
   padding: 9px 0;
-  border-bottom: 1px solid #e8dfc2;
+  border-bottom: 1px solid var(--joy-line);
   font-size: 11px;
 }
 .score-table > div:last-child {
@@ -1758,7 +1761,7 @@ label small {
   min-width: 90px;
 }
 .score-table span {
-  color: #8c8768;
+  color: var(--joy-text);
 }
 .score-table b {
   margin-left: auto;
@@ -2133,7 +2136,7 @@ label small {
 .rules {
   font-size: 13px;
   line-height: 1.9;
-  color: #58674f;
+  color: var(--joy-subtle);
 }
 .rules p {
   margin-bottom: 15px;
@@ -2145,7 +2148,7 @@ label small {
   margin-bottom: 12px;
 }
 .rules b {
-  color: #435c40;
+  color: var(--joy-text);
 }
 .loading {
   min-height: 200px;
@@ -2154,7 +2157,7 @@ label small {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  color: #8b9980;
+  color: var(--joy-text);
 }
 .loading p {
   font-size: 12px;
@@ -2381,7 +2384,7 @@ label small {
   }
   .waiting-two-summary {
     display: block;
-    color: #31584a;
+    color: var(--joy-text);
     font-size: 13px;
     line-height: 1.7;
     margin: 0 0 16px;
@@ -3035,9 +3038,7 @@ label small {
   border: 0;
 }
 /* Text remains readable without changing the original resource colors. */
-.nav-caption,
 .eyebrow,
-.connection,
 .muted,
 .section-line > small,
 .personal-gems small,
@@ -3046,11 +3047,7 @@ label small {
 .token-button > small,
 .bank-actions > span,
 .pass-button,
-.player-info > small,
-.player-score small,
 .tokens-mini,
-.journal li,
-.journal h3 span,
 .board-section-label small,
 .tag {
   color: #64745e;
@@ -3069,15 +3066,15 @@ label small {
   color: #352e16;
 }
 .turn-card.mine .eyebrow {
-  color: #c6d4b3;
+  color: var(--joy-secondary);
 }
 .turn-card.mine p {
   opacity: 1;
-  color: #c6d4b3;
+  color: var(--joy-text);
 }
 .turn-card.mine .save-state {
   opacity: 1;
-  color: #c6d4b3;
+  color: var(--joy-text);
 }
 
 .player-panel.eliminated {
@@ -3113,10 +3110,10 @@ label small {
   white-space: nowrap;
 }
 .turn-clock.urgent {
-  color: #ad342a;
+  color: var(--joy-blue);
 }
 .turn-card.mine .turn-clock.urgent {
-  color: #ffcf9b;
+  color: var(--joy-blue);
 }
 .turn-clock p {
   font-size: 12px;
@@ -3125,9 +3122,9 @@ label small {
 }
 .timeout-kick {
   width: 100%;
-  border: 1px solid #ad342a;
-  background: #fff2e6;
-  color: #902c24;
+  border: 1px solid var(--joy-secondary);
+  background: var(--joy-raised);
+  color: var(--joy-text);
   padding: 10px 8px;
   margin-top: 8px;
   border-radius: 6px;
@@ -3962,8 +3959,8 @@ label small {
 
 .bot-badge {
   font: 600 10px/1.5 sans-serif;
-  color: #34635a;
-  background: #e2eee7;
+  color: var(--joy-blue);
+  background: var(--joy-bg);
   border-radius: 4px;
   padding: 1px 5px;
   margin-left: 5px;
@@ -3971,10 +3968,10 @@ label small {
 .bot-remove {
   font-size: 12px;
   padding: 5px 10px;
-  border: 1px solid #d7ddcc;
+  border: 1px solid var(--joy-line);
   border-radius: 5px;
-  background: #fffdf4;
-  color: #755546;
+  background: var(--joy-panel);
+  color: var(--joy-text);
   margin-top: 5px;
 }
 .waiting-actions {
@@ -4049,10 +4046,10 @@ label small {
 }
 .journal-dialog li {
   font-size: 13px;
-  color: #53634d;
 }
 
 .table-chat {
+  color: var(--joy-text);
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(16px + env(safe-area-inset-bottom));
@@ -4063,9 +4060,9 @@ label small {
   min-height: 48px;
   padding: 12px 16px;
   border-radius: 25px;
-  background: #174e43;
-  color: #fff8de;
-  box-shadow: 0 4px 18px #123a3c40;
+  background: var(--joy-blue);
+  color: var(--joy-bg);
+  box-shadow: 0 4px 18px #00000040;
   font-weight: 600;
 }
 .chat-toggle b {
@@ -4075,8 +4072,8 @@ label small {
   min-width: 21px;
   border-radius: 12px;
   padding: 2px 5px;
-  background: #c74c40;
-  color: white;
+  background: var(--joy-text);
+  color: var(--joy-bg);
   font-size: 11px;
 }
 .chat-panel {
@@ -4087,11 +4084,11 @@ label small {
   height: min(500px, calc(100dvh - 112px));
   display: flex;
   flex-direction: column;
-  border: 1px solid #cbd8bc;
+  border: 1px solid var(--joy-line);
   border-radius: 14px;
   overflow: hidden;
-  background: #faf9f1;
-  box-shadow: 0 10px 40px #123a3c40;
+  background: var(--joy-panel);
+  box-shadow: 0 10px 40px #00000040;
 }
 .chat-heading {
   display: flex;
@@ -4099,14 +4096,14 @@ label small {
   justify-content: space-between;
   padding: 12px 14px;
   gap: 8px;
-  background: #e5eddc;
+  background: var(--joy-panel);
 }
 .chat-heading h2 {
   font-size: 16px;
 }
 .chat-heading small {
   font-size: 10px;
-  color: #5c7152;
+  color: var(--joy-secondary);
 }
 .chat-messages {
   flex: 1;
@@ -4117,7 +4114,7 @@ label small {
 }
 .chat-empty {
   font-size: 12px;
-  color: #64745e;
+  color: var(--joy-secondary);
   text-align: center;
   padding: 20px 0;
 }
@@ -4136,7 +4133,7 @@ label small {
 }
 .chat-message time {
   font-size: 10px;
-  color: #64745e;
+  color: var(--joy-text);
   flex-shrink: 0;
 }
 .chat-message p {
@@ -4144,7 +4141,7 @@ label small {
   max-width: 95%;
   padding: 8px 11px;
   border-radius: 3px 12px 12px;
-  background: #e8ecdf;
+  background: var(--joy-raised);
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -4155,11 +4152,11 @@ label small {
 }
 .chat-message.mine p {
   margin-left: auto;
-  background: #d5e8d6;
+  background: var(--joy-bg);
   border-radius: 12px 3px 12px 12px;
 }
 .chat-compose {
-  border-top: 1px solid #d5deca;
+  border-top: 1px solid var(--joy-line);
   padding: 10px 12px;
 }
 .chat-compose textarea {
@@ -4167,10 +4164,10 @@ label small {
   width: 100%;
   resize: none;
   padding: 8px;
-  border: 1px solid #c6d3bd;
+  border: 1px solid var(--joy-line);
   border-radius: 7px;
-  background: #fffef9;
-  color: #293b35;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font: inherit;
   font-size: 16px;
 }
@@ -4183,13 +4180,13 @@ label small {
 }
 .chat-compose small {
   font-size: 10px;
-  color: #64745e;
+  color: var(--joy-secondary);
 }
 .chat-compose .primary {
   padding: 7px 12px;
 }
 .chat-error {
-  color: #ad342a;
+  color: var(--joy-text);
   font-size: 12px;
   margin-bottom: 7px;
 }
@@ -4568,15 +4565,15 @@ label small {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #416d63;
+  color: var(--joy-text);
   margin: 0 0 10px;
 }
 .spectator-badge {
   margin-left: 5px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #dce9eb;
-  color: #416773;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font-size: 9px;
   font-weight: 400;
 }
@@ -4858,7 +4855,7 @@ label small {
 }
 .player-link:hover {
   text-decoration-color: currentColor;
-  color: #276c56;
+  color: var(--joy-blue);
 }
 .avatar .player-link {
   color: inherit;
@@ -4872,7 +4869,7 @@ label small {
   justify-content: flex-end;
   padding-bottom: 12px;
   margin-bottom: 12px;
-  border-bottom: 1px solid #d9e0d4;
+  border-bottom: 1px solid var(--joy-line);
 }
 .profile-heading {
   display: flex;
@@ -4895,22 +4892,21 @@ label small {
 }
 .profile-stats article {
   padding: 14px;
-  border: 1px solid #d9ddc9;
+  border: 1px solid var(--joy-line);
   border-radius: 9px;
-  background: #f5f2e6;
+  background: var(--joy-panel);
   display: grid;
   gap: 5px;
 }
 .profile-stats b {
   font-size: 18px;
-  color: #235b49;
+  color: var(--joy-text);
 }
 .profile-stats small,
 .profile-page time {
-  color: #71816b;
+  color: var(--joy-secondary);
   font-size: 11px;
 }
-.profile-friends,
 .profile-history {
   margin-top: 24px;
 }
@@ -4918,43 +4914,11 @@ label small {
   margin-bottom: 10px;
 }
 .profile-error {
-  color: #aa3028;
-}
-.friend-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 8px 0;
-  border-bottom: 1px solid #e0e3d6;
-}
-.friend-row > .player-link {
-  font-weight: 700;
-}
-.friend-row small {
-  flex: 1;
-}
-.player-search {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-}
-.player-search input {
-  min-width: 0;
-  flex: 1;
-  padding: 8px;
-  border: 1px solid #c5cdb8;
-  border-radius: 6px;
-}
-.player-search-results {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-top: 10px;
+  color: var(--joy-text);
 }
 .profile-history article {
   padding: 12px 0;
-  border-bottom: 1px solid #dde1d3;
+  border-bottom: 1px solid var(--joy-line);
 }
 .profile-history article header {
   display: flex;
@@ -4963,7 +4927,7 @@ label small {
 }
 .profile-history article header span {
   white-space: nowrap;
-  color: #63795f;
+  color: var(--joy-text);
 }
 .profile-history article > div {
   display: flex;
@@ -4973,12 +4937,12 @@ label small {
 }
 .history-player {
   padding: 4px 7px;
-  background: #eeeee5;
+  background: var(--joy-panel);
   border-radius: 5px;
 }
 .history-player.winner {
-  background: #f8e4a3;
-  color: #634614;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .profile-history > button {
   margin-top: 12px;
@@ -5042,7 +5006,7 @@ label small {
 }
 .rating-summary small,
 .rating-rules {
-  color: #72786c;
+  color: var(--joy-secondary);
 }
 .rating-rules {
   font-size: 13px;
@@ -5063,13 +5027,13 @@ label small {
   white-space: nowrap;
 }
 .ranking-table .podium {
-  background: #f4efdc;
+  background: var(--joy-panel);
 }
 .rating-gain {
-  color: #36775b;
+  color: var(--joy-blue);
 }
 .rating-loss {
-  color: #aa5648;
+  color: var(--joy-text);
 }
 .result-ratings {
   display: flex;
@@ -5196,27 +5160,27 @@ label small {
   min-width: 0;
   margin: 0;
   font-size: 13px;
-  color: #355448;
+  color: var(--joy-text);
 }
 .game-search input {
   min-width: 0;
   width: 100%;
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid #bfcbbb;
+  border: 1px solid var(--joy-line);
   border-radius: 7px;
-  background: #fffefa;
-  color: #244f40;
+  background: var(--joy-control);
+  color: var(--joy-text);
   font: inherit;
 }
 .game-search input::placeholder {
-  color: #687563;
+  color: var(--joy-secondary);
   opacity: 1;
 }
 .game-choice-summary,
 .game-choice-description,
 .game-search-empty {
-  color: #405a48;
+  color: var(--joy-subtle);
   font-size: 13px;
   margin: 12px 0;
 }
@@ -5237,7 +5201,7 @@ label small {
 }
 .choose-games > button {
   min-width: 0;
-  color: #244f40;
+  color: var(--joy-text);
 }
 .choose-games > button > span {
   overflow-wrap: anywhere;
@@ -5251,7 +5215,7 @@ label small {
   overflow-wrap: anywhere;
 }
 .rating-neutral {
-  color: #405a48;
+  color: var(--joy-text);
 }
 
 /* The catalogue and the chosen game's form are separate steps of one dialog. */
@@ -5320,9 +5284,9 @@ label small {
   align-items: center;
   margin-bottom: 20px;
   padding: 12px;
-  background: #edf1e4;
-  color: #293b35;
-  border: 1px solid #cbd6c1;
+  background: var(--joy-control);
+  color: var(--joy-text);
+  border: 1px solid var(--joy-line);
   border-radius: 10px;
 }
 .create-selected-cover {
@@ -5345,12 +5309,12 @@ label small {
 }
 .create-selected-game span {
   display: block;
-  color: #4c604f;
+  color: var(--joy-secondary);
   font-size: 12px;
   margin-top: 3px;
 }
 .create-selected-game p {
-  color: #4c604f;
+  color: var(--joy-secondary);
   font-size: 12px;
   line-height: 1.6;
   margin: 6px 0 0;
@@ -5374,7 +5338,7 @@ label small {
 
 /* Game wish pool */
 .wish-nav-button svg {
-  color: #7d6429;
+  color: var(--joy-text);
 }
 .wish-modal {
   width: min(680px, 100%);
@@ -5387,11 +5351,11 @@ label small {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #174e43;
+  color: var(--joy-text);
 }
 .wish-modal .modal-head p {
   margin: 6px 0 0;
-  color: #526654;
+  color: var(--joy-text);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -5407,23 +5371,23 @@ label small {
   gap: 7px;
   font-size: 13px;
   font-weight: 600;
-  color: #355448;
+  color: var(--joy-text);
 }
 .wish-text-label textarea {
   width: 100%;
   min-height: 126px;
   resize: vertical;
   padding: 12px 14px;
-  border: 1px solid #b9c8b6;
+  border: 1px solid var(--joy-line);
   border-radius: 9px;
-  background: #fffefa;
-  color: #263f34;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font: inherit;
   font-weight: 400;
   line-height: 1.7;
 }
 .wish-text-label textarea:focus {
-  outline: 2px solid #3c7a60;
+  outline: 2px solid var(--joy-blue);
   outline-offset: 1px;
 }
 .wish-form-foot {
@@ -5445,7 +5409,7 @@ label small {
 .wish-upload small,
 .wish-counter,
 .wish-history-head small {
-  color: #5d6e5e;
+  color: var(--joy-secondary);
   font-size: 11px;
 }
 .wish-counter {
@@ -5457,16 +5421,16 @@ label small {
   gap: 12px;
   margin: 0;
   padding: 10px;
-  border: 1px dashed #bccbb8;
+  border: 1px dashed var(--joy-line);
   border-radius: 10px;
-  background: #fffefa;
+  background: var(--joy-panel);
 }
 .wish-preview img {
   max-width: min(280px, 65%);
   max-height: 170px;
   border-radius: 7px;
   object-fit: contain;
-  background: #eef1e9;
+  background: var(--joy-panel);
 }
 .wish-submit {
   display: flex;
@@ -5475,7 +5439,7 @@ label small {
 .wish-history {
   margin-top: 22px;
   padding-top: 18px;
-  border-top: 1px solid #dde2d6;
+  border-top: 1px solid var(--joy-line);
 }
 .wish-history-head {
   display: grid;
@@ -5485,7 +5449,7 @@ label small {
 .wish-history-head h3 {
   margin: 0;
   font-size: 16px;
-  color: #294c3e;
+  color: var(--joy-text);
 }
 .wish-list {
   display: grid;
@@ -5496,9 +5460,9 @@ label small {
 }
 .wish-item {
   padding: 13px 14px;
-  border: 1px solid #e0e3d8;
+  border: 1px solid var(--joy-line);
   border-radius: 10px;
-  background: #fffefa;
+  background: var(--joy-panel);
 }
 .wish-item header {
   display: flex;
@@ -5508,12 +5472,12 @@ label small {
   margin-bottom: 7px;
 }
 .wish-item header small {
-  color: #5d6e5e;
+  color: var(--joy-secondary);
   font-size: 11px;
 }
 .wish-item p {
   margin: 0;
-  color: #2d4036;
+  color: var(--joy-text);
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -5530,24 +5494,24 @@ label small {
   white-space: nowrap;
 }
 .wish-status.pending {
-  background: #f6e8c6;
-  color: #6b4a0d;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .wish-status.approved {
-  background: #dcecdd;
-  color: #245c37;
+  background: var(--joy-raised);
+  color: var(--joy-blue);
 }
 .wish-status.in-progress {
-  background: #dce8f2;
-  color: #1f4f73;
+  background: var(--joy-raised);
+  color: var(--joy-blue);
 }
 .wish-status.implemented {
-  background: #e7e2f4;
-  color: #493a78;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .wish-status.rejected {
-  background: #f4ddd7;
-  color: #8a3324;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .wish-image-link {
   display: inline-block;
@@ -5558,16 +5522,16 @@ label small {
   max-width: 100%;
   max-height: 170px;
   border-radius: 7px;
-  border: 1px solid #dfe4d8;
+  border: 1px solid var(--joy-line);
   object-fit: contain;
-  background: #eef1e9;
+  background: var(--joy-panel);
 }
 .wish-note {
   margin-top: 9px;
   padding: 8px 10px;
-  border-left: 3px solid #cfb36a;
-  background: #f7f1df;
-  color: #5d4a1c;
+  border-left: 3px solid var(--joy-line);
+  background: var(--joy-panel);
+  color: var(--joy-text);
   font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -5603,20 +5567,20 @@ label small {
 
 /* Wish clarification questions */
 .wish-status.clarify {
-  background: #f1e2cc;
-  color: #6d4316;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .wish-qa {
   display: grid;
   gap: 8px;
   margin-top: 10px;
   padding: 10px 11px;
-  border: 1px solid #ddd6c3;
+  border: 1px solid var(--joy-line);
   border-radius: 9px;
-  background: #fbf7ec;
+  background: var(--joy-panel);
 }
 .wish-qa > small {
-  color: #5f5a45;
+  color: var(--joy-secondary);
   font-size: 11px;
 }
 .wish-question {
@@ -5625,7 +5589,7 @@ label small {
 }
 .wish-question p {
   margin: 0;
-  color: #3b4133;
+  color: var(--joy-text);
   font-size: 12px;
   line-height: 1.65;
   overflow-wrap: anywhere;
@@ -5633,11 +5597,11 @@ label small {
 .wish-question p b,
 .wish-answer-text b {
   margin-right: 6px;
-  color: #6d4316;
+  color: var(--joy-text);
   font-weight: 650;
 }
 .wish-answer-text {
-  color: #294c3e !important;
+  color: var(--joy-text) !important;
 }
 .wish-answer {
   display: grid;
@@ -5649,16 +5613,16 @@ label small {
   gap: 5px;
   margin: 0;
   font-size: 12px;
-  color: #3b4133;
+  color: var(--joy-text);
 }
 .wish-answer textarea {
   width: 100%;
   resize: vertical;
   padding: 8px 10px;
-  border: 1px solid #c6c2b0;
+  border: 1px solid var(--joy-line);
   border-radius: 7px;
-  background: #fffefa;
-  color: #263f34;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font: inherit;
   line-height: 1.6;
 }
@@ -5672,12 +5636,12 @@ label small {
 .app-version {
   font-style: normal;
   margin-left: 8px;
-  color: #5f6f61;
+  color: var(--joy-secondary);
   font-variant-numeric: tabular-nums;
 }
 .lobby-version {
   margin-left: auto;
-  color: #5d6e5e;
+  color: var(--joy-secondary);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -5701,11 +5665,11 @@ label small {
   top: 88px;
   right: 12px;
   max-width: calc(100vw - 24px);
-  border: 1px solid #8d9e90;
+  border: 1px solid var(--joy-line);
   border-radius: 10px;
-  background: #fffdf5;
-  color: #293b35;
-  box-shadow: 0 6px 25px #26382226;
+  background: var(--joy-control);
+  color: var(--joy-text);
+  box-shadow: 0 6px 25px #00000026;
   padding: 14px;
 }
 .version-update-notice {
@@ -5793,10 +5757,10 @@ label small {
     z-index: 45;
     height: 36px;
     padding: 4px 7px;
-    border: 1px solid #9aaa99;
+    border: 1px solid var(--joy-line);
     border-radius: 7px;
-    background: #f8f4e8;
-    color: #244836;
+    background: var(--joy-control);
+    color: var(--joy-text);
     font-size: 11px;
   }
   .compact-room-platform {
@@ -5852,9 +5816,9 @@ label small {
   }
   .room-page[data-table-layout="poker"] .poker-table-toolbar button {
     height: 36px;
-    color: #244836;
-    background: #f8f4e8;
-    border-color: #9aaa99;
+    color: var(--joy-text);
+    background: var(--joy-control);
+    border-color: var(--joy-line);
   }
   .room-page[data-table-layout="poker"] .game-sidebar {
     position: absolute;
@@ -5865,9 +5829,9 @@ label small {
     margin: 0;
   }
   .room-page[data-table-layout="poker"] .turn-card {
-    background: #244836;
-    color: #fff6dc;
-    border: 1px solid #9bb78d;
+    background: var(--joy-panel);
+    color: var(--joy-text);
+    border: 1px solid var(--joy-line);
     border-radius: 6px;
     padding: 2px 4px;
     height: 28px;
@@ -5976,7 +5940,7 @@ label small {
 }
 @media (max-width: 600px) {
   .room-page[data-table-layout="poker"] .turn-clock.urgent {
-    color: #ffe09a;
+    color: var(--joy-blue);
   }
 }
 
@@ -5988,7 +5952,7 @@ label small {
   min-width: 0;
   max-width: 180px;
   padding: 0;
-  color: #293b35;
+  color: var(--joy-text);
 }
 .header-right .profile-nav .username {
   overflow: hidden;
@@ -6016,13 +5980,7 @@ label small {
   width: min(1100px, calc(100vw - 32px));
   max-width: 1100px;
 }
-.profile-friends {
-  border: 1px solid #d6dfcf;
-  padding: 18px;
-  border-radius: 12px;
-  background: #f5f8ef;
-  color: #354b39;
-}
+
 .refresh-spinning {
   animation: refresh-spin 0.8s linear infinite;
 }
@@ -6033,8 +5991,8 @@ label small {
 }
 button[aria-busy="true"] {
   cursor: progress;
-  background: #e5ecdf;
-  color: #34523d;
+  background: var(--joy-raised);
+  color: var(--joy-subtle);
 }
 button:active:not(:disabled) {
   filter: brightness(0.94);
@@ -6048,9 +6006,7 @@ button:active:not(:disabled) {
   .modal.player-profile-modal {
     width: calc(100vw - 24px);
   }
-  .profile-friends {
-    padding: 12px;
-  }
+
 }
 .profile-nav-text {
   display: grid;
@@ -6061,7 +6017,7 @@ button:active:not(:disabled) {
 .profile-nav-text small {
   font-size: 10px;
   white-space: nowrap;
-  color: #52664f;
+  color: var(--joy-secondary);
 }
 /* Reserve the name/status row so badges and connection updates stay stable. */
 .waiting-seat h3 {

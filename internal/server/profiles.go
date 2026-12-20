@@ -677,6 +677,10 @@ func (s *Server) friends(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "无法读取好友")
 		return
 	}
+	connected := make(map[string]bool, len(s.connections))
+	for _, id := range s.connections {
+		connected[id] = true
+	}
 	list := []map[string]any{}
 	for rows.Next() {
 		var id, name, status, requester string
@@ -690,7 +694,11 @@ func (s *Server) friends(w http.ResponseWriter, r *http.Request) {
 				relation = "outgoing"
 			}
 		}
-		list = append(list, map[string]any{"id": id, "name": name, "relationship": relation})
+		entry := map[string]any{"id": id, "name": name, "relationship": relation}
+		if relation == "friends" {
+			entry["online"] = connected[id]
+		}
+		list = append(list, entry)
 	}
 	if err == nil {
 		err = rows.Err()

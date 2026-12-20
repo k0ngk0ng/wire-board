@@ -1,3 +1,4 @@
+import { Brand } from "../ui/brand";
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -20,14 +21,13 @@ export default function ReleaseHistory() {
       .includes(search),
   );
   useEffect(() => {
-    document.title = `${version || "更新日志"} · 围桌`;
+    document.title = `${version || "更新日志"} · 乐境`;
   }, [version]);
   return (
     <main className="release-page">
       <header className="release-header">
         <a className="release-home" href="/">
-          <img src="/favicon.svg" width="32" height="32" alt="" />
-          围桌
+          <Brand />
         </a>
         {version && <a href="/releases">全部版本</a>}
       </header>

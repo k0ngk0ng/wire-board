@@ -1,5 +1,6 @@
+@import "../ui/theme.css";
 [data-game-fullscreen-surface] [data-controller-focus]:focus {
-  outline: 3px solid #075b50;
+  outline: 3px solid var(--joy-blue);
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px #fff;
+  box-shadow: 0 0 0 5px var(--joy-text);
 }

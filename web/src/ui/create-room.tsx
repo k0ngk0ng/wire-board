@@ -84,23 +84,7 @@ export function CreateRoom({
             )
               return;
             pending.current = true;
-            const capacity = gameDefaultPlayers(game);
-            onSubmit({
-              kind,
-              capacity,
-              ...(game.legacy
-                ? {
-                    railMap: kind === "rail" ? "usa" : undefined,
-                    catanOptions:
-                      kind === "catan"
-                        ? {
-                            fiveSix:
-                              Number.isSafeInteger(capacity) && capacity > 4,
-                          }
-                        : undefined,
-                  }
-                : { options: {} }),
-            });
+            onSubmit(roomDefaults(kind));
           }}
         />
       </div>
@@ -173,4 +157,25 @@ export function CreateRoom({
       </button>
     </Modal>
   );
+}
+
+export function roomDefaults(kind: string) {
+  const game = gameModule(kind);
+  if (!game) throw Error("游戏暂不可用");
+  const capacity = gameDefaultPlayers(game);
+  return {
+    kind,
+    capacity,
+    ...(game.legacy
+      ? {
+          railMap: kind === "rail" ? "usa" : undefined,
+          catanOptions:
+            kind === "catan"
+              ? {
+                  fiveSix: Number.isSafeInteger(capacity) && capacity > 4,
+                }
+              : undefined,
+        }
+      : { options: {} }),
+  };
 }

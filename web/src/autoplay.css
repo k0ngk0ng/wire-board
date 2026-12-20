@@ -1,8 +1,9 @@
+@import "./ui/theme.css";
 .room-tools .autoplay-control.active,
 .autoplay-badge {
-  color: #72500e;
-  background: #fff0bd;
-  border: 1px solid #d6b965;
+  color: var(--joy-blue);
+  background: var(--joy-bg);
+  border: 1px solid var(--joy-blue);
   border-radius: 6px;
 }
 .autoplay-badge {
@@ -35,10 +36,10 @@
   gap: 12px;
   padding: 10px 14px;
   margin-bottom: 12px;
-  border: 1px solid #d7bd78;
+  border: 1px solid var(--joy-line);
   border-radius: 10px;
-  background: #fff8e1;
-  color: #725019;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .autoplay-notice > svg {
   flex-shrink: 0;
@@ -60,8 +61,8 @@
 }
 .autoplay-notice button {
   flex-shrink: 0;
-  color: #725019;
-  border-color: #cdb478;
+  color: var(--joy-text);
+  border-color: var(--joy-line);
   min-height: 36px;
 }
 @media (max-width: 600px) {

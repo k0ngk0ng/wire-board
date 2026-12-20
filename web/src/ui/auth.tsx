@@ -1,198 +1,163 @@
 import { useState } from "react";
-import { ArrowRight, Lock, Ticket, UserRound } from "lucide-react";
-import { publishedImageURL } from "./published-image";
+import { ArrowRight, Eye, EyeOff, Lock, Ticket, UserRound } from "lucide-react";
+import { Modal } from "./board-host";
+import { Brand } from "./brand";
 import "./auth.css";
+
+type AuthProps = {
+  busy: boolean;
+  error: string;
+  invited: boolean;
+  onClose: () => void;
+  submit: (body: unknown, register: boolean) => void;
+  demo?: boolean;
+};
 
 export function Auth({
   busy,
   error,
   invited,
+  onClose,
   submit,
-}: {
-  busy: boolean;
-  error: string;
-  invited: boolean;
-  submit: (body: unknown, register: boolean) => void;
-}) {
+  demo = false,
+}: AuthProps) {
   const [register, setRegister] = useState(false);
-  const [validationError, setValidationError] = useState("");
-  const message = validationError || error;
-  const changeMode = (value: boolean) => {
-    setRegister(value);
-    setValidationError("");
-  };
+  const [visible, setVisible] = useState(false);
+  const [validation, setValidation] = useState("");
+  const [dismissedError, setDismissedError] = useState("");
+  const message = validation || (error !== dismissedError && error);
   return (
-    <main className="login-page">
-      <section className="login-brand">
-        <div className="login-hero" aria-hidden="true">
-          <img
-            src={publishedImageURL("/_common/login/hero.webp")}
-            width="1373"
-            height="1717"
-            alt=""
-            fetchPriority="high"
-          />
-        </div>
-        <a className="login-logo" href="/" aria-label="围桌首页">
-          <span className="login-logo-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
+    <Modal
+      title={register ? "创建乐境账号" : "登录乐境"}
+      className="jv-auth"
+      onClose={onClose}
+      initialFocus='input[name="name"]'
+      headerActions={<Brand icon />}
+      dismissible={!busy}
+    >
+      {invited && <p className="auth-invite">登录后将自动进入邀请的房间。</p>}
+      {demo && <p className="auth-invite">离线演示，直接点击即可体验。</p>}
+      <form
+        className="login-form"
+        autoComplete={demo ? "off" : "on"}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (busy) return;
+          const fields = new FormData(event.currentTarget);
+          if (
+            register &&
+            fields.get("password") !== fields.get("passwordConfirm")
+          ) {
+            setValidation("两次输入的密码不一致，请重新输入。");
+            return;
+          }
+          setValidation("");
+          setDismissedError("");
+          fields.delete("passwordConfirm");
+          submit(Object.fromEntries(fields.entries()), register);
+        }}
+      >
+        <label className="login-field">
+          玩家昵称
+          <span className="login-input">
+            <UserRound />
+            <input
+              name="name"
+              required
+              autoComplete="username"
+              minLength={2}
+              maxLength={20}
+              placeholder="输入昵称"
+              readOnly={demo}
+              defaultValue={demo ? "乐境玩家" : undefined}
+            />
           </span>
-          <span>
-            围桌<small>WIRE BOARD</small>
+        </label>
+        <div className="login-field">
+          <label htmlFor="auth-password">密码</label>
+          <span className="login-input">
+            <Lock />
+            <input
+              id="auth-password"
+              name="password"
+              type={visible ? "text" : "password"}
+              required
+              minLength={8}
+              maxLength={72}
+              autoComplete={register ? "new-password" : "current-password"}
+              placeholder={register ? "至少 8 位" : "输入密码"}
+              readOnly={demo}
+              defaultValue={demo ? "joyverse-demo" : undefined}
+            />
+            <button
+              className="auth-eye"
+              type="button"
+              aria-label={visible ? "隐藏密码" : "显示密码"}
+              onClick={() => setVisible((value) => !value)}
+            >
+              {visible ? <EyeOff /> : <Eye />}
+            </button>
           </span>
-        </a>
-        <div className="login-copy">
-          <p className="login-eyebrow">A Table For Every Game</p>
-          <h1>
-            一桌装下，
-            <br />
-            <span>所有好游戏</span>。
-          </h1>
-          <p className="login-description">
-            卡牌策略、棋盘桌游、街机动作、休闲聚会，各类游戏点开就玩，随时随地开局。
-          </p>
         </div>
-        <div className="login-tags">
-          {["卡牌策略", "棋盘桌游", "街机动作", "休闲聚会"].map((label) => (
-            <span key={label}>{label}</span>
-          ))}
-        </div>
-        <p className="login-brand-footer">
-          Your Friends · Your Table · Your Next Move
-        </p>
-      </section>
-      <section className="login-form">
-        <div className="login-form-inner">
-          <p className="login-form-eyebrow">Welcome To Wire Board</p>
-          <h2>{register ? "创建新账号，开局吧。" : "欢迎回来，入座吧。"}</h2>
-          <p className="login-subtitle">
-            {register
-              ? "使用朋友分享的邀请码，加入这个私人游戏大厅。"
-              : invited
-                ? "朋友在牌桌等你，登录后将自动进入邀请的房间。"
-                : "桌布铺好了，就等你和朋友们。"}
-          </p>
-          <div className="login-tabs">
-            <button
-              type="button"
-              aria-pressed={!register}
-              className={!register ? "active" : ""}
-              disabled={busy}
-              onClick={() => changeMode(false)}
-            >
-              登录
-            </button>
-            <button
-              type="button"
-              aria-pressed={register}
-              className={register ? "active" : ""}
-              disabled={busy}
-              onClick={() => changeMode(true)}
-            >
-              创建账号
-            </button>
-          </div>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (busy) return;
-              const fields = new FormData(event.currentTarget);
-              if (
-                register &&
-                fields.get("password") !== fields.get("passwordConfirm")
-              ) {
-                setValidationError("两次输入的密码不一致，请重新输入。");
-                return;
-              }
-              setValidationError("");
-              fields.delete("passwordConfirm");
-              submit(Object.fromEntries(fields.entries()), register);
-            }}
-          >
+        {register && (
+          <>
             <label className="login-field">
-              玩家昵称
+              确认密码
               <span className="login-input">
-                <UserRound size={18} aria-hidden="true" />
+                <Lock />
                 <input
-                  name="name"
-                  placeholder="输入你的玩家昵称"
-                  required
-                  minLength={2}
-                  maxLength={20}
-                  autoComplete="username"
-                />
-              </span>
-            </label>
-            <label className="login-field">
-              密码
-              <span className="login-input">
-                <Lock size={18} aria-hidden="true" />
-                <input
-                  name="password"
-                  type="password"
-                  placeholder="至少 8 位"
+                  name="passwordConfirm"
                   required
                   minLength={8}
                   maxLength={72}
-                  autoComplete={register ? "new-password" : "current-password"}
+                  autoComplete="new-password"
+                  type={visible ? "text" : "password"}
+                  placeholder="再次输入密码"
+                  readOnly={demo}
+                  defaultValue={demo ? "joyverse-demo" : undefined}
                 />
               </span>
             </label>
-            {register && (
-              <>
-                <label className="login-field">
-                  确认密码
-                  <span className="login-input">
-                    <Lock size={18} aria-hidden="true" />
-                    <input
-                      name="passwordConfirm"
-                      type="password"
-                      placeholder="再输入一次密码"
-                      required
-                      minLength={8}
-                      maxLength={72}
-                      autoComplete="new-password"
-                    />
-                  </span>
-                </label>
-                <label className="login-field">
-                  邀请码
-                  <span className="login-input">
-                    <Ticket size={18} aria-hidden="true" />
-                    <input
-                      name="invite"
-                      placeholder="向朋友获取邀请码"
-                      required
-                      autoComplete="off"
-                    />
-                  </span>
-                </label>
-              </>
-            )}
-            {message && (
-              <p className="login-error" role="alert">
-                {message}
-              </p>
-            )}
-            <button type="submit" className="login-submit" disabled={busy}>
-              {busy ? "请稍候…" : register ? "创建账号，入座" : "进入游戏大厅"}
-              <ArrowRight size={18} aria-hidden="true" />
-            </button>
-          </form>
-          <div className="login-footer">
-            <a href="/releases" data-release-entry>
-              更新日志
-            </a>
-            <span>
-              <Lock size={14} aria-hidden="true" />
-              只属于你和朋友的游戏空间
-            </span>
-          </div>
-        </div>
-      </section>
-    </main>
+            <label className="login-field">
+              邀请码
+              <span className="login-input">
+                <Ticket />
+                <input
+                  name="invite"
+                  required
+                  autoComplete="off"
+                  placeholder="输入邀请码"
+                  readOnly={demo}
+                  defaultValue={demo ? "DEMO" : undefined}
+                />
+              </span>
+            </label>
+          </>
+        )}
+        {message && <p role="alert">{message}</p>}
+        <button type="submit" className="login-submit" disabled={busy}>
+          {busy ? "请稍候…" : register ? "创建账号" : "登录"}
+          <ArrowRight />
+        </button>
+      </form>
+      <div className="auth-footer">
+        <button
+          type="button"
+          data-register
+          disabled={busy}
+          onClick={() => {
+            setVisible(false);
+            setValidation("");
+            setDismissedError(error);
+            setRegister((value) => !value);
+          }}
+        >
+          {register ? "返回登录" : "创建账号"}
+        </button>
+        <a href="/releases" data-release-entry>
+          更新日志
+        </a>
+      </div>
+    </Modal>
   );
 }

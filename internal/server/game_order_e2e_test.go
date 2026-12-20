@@ -37,6 +37,10 @@ func TestAdminGameOrderPersistenceAndValidationE2E(t *testing.T) {
 	}
 	root.post("/api/admin/games/"+order[0], map[string]bool{"enabled": false}, 200)
 	available := player.state()["availableGames"].([]any)
+	status, catalog := newClient(t, ts.URL).request("GET", "/api/store", nil)
+	if status != 200 || len(catalog) != 2 || catalog["version"] == nil || !slices.Equal(catalog["availableGames"].([]any), available) {
+		t.Fatalf("unexpected public catalog %d %+v", status, catalog)
+	}
 	if len(available) != len(order)-1 {
 		t.Fatal("order changed publication")
 	}

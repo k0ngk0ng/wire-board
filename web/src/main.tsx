@@ -1,4 +1,6 @@
-import { Auth } from "./ui/auth";
+import { GuestStore } from "./ui/guest-store";
+import { useCatalog } from "./ui/launcher-catalog";
+import { FriendsPanel, useFriends, type FriendTab } from "./ui/friends";
 import { RoomCommandQueue } from "./ui/room-command-queue";
 import { CompactRoomPanel } from "./ui/compact-room-panel";
 import { PasswordForm } from "./account/PasswordForm";
@@ -26,13 +28,11 @@ import { VersionUpdateNotice } from "./VersionUpdateNotice";
 import { ReleaseVersionLink } from "./releases/link";
 import { installControlContextMenuGuard } from "./control-context-menu";
 import { revealGameOnEntry } from "./game-entry-scroll";
-import { matchesCategory } from "./ui/game-category";
-import { LobbyCategories } from "./ui/lobby-categories";
+import { Brand, setBrandIcon } from "./ui/brand";
 import { refreshQueue } from "./refresh-queue";
 import {
   RestoringSavedGame,
   SaveGameControl,
-  SavedGames,
 } from "./ui/saved-games";
 import {
   mergeStreamState,
@@ -49,7 +49,6 @@ import {
   ArrowRight,
   BookOpen,
   Bot,
-  Check,
   Copy,
   Eye,
   Flag,
@@ -58,14 +57,11 @@ import {
   Lock,
   Maximize,
   LogOut,
-  Plus,
   ScrollText,
-  Search,
   Trophy,
   ShieldCheck,
   Sparkles,
   Users,
-  Wifi,
   X,
 } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -77,15 +73,14 @@ import {
 import { fishResponder } from "../../games/catan/web/catan-fishing-state";
 import { catanSeatColor } from "../../games/catan/web/catan-player-colors";
 import { twoResponder } from "../../games/catan/web/catan-two-state";
-import { RailMapsContext, playerColors } from "../../games/rail/web/context";
-import { railMapNames } from "../../games/rail/web/rail-expansions";
+import { RailMapsContext } from "../../games/rail/web/context";
+import { Lobby } from "./ui/game-lobby";
 import { AdminDashboard } from "./admin";
 import { GameAudio } from "./audio";
 import "./autoplay.css";
 import { Chat } from "./chat";
 import {
   GameBoard,
-  ModuleCover,
   ModulePlayers,
   ModuleRules,
   ModuleTurn,
@@ -98,7 +93,6 @@ import {
   useGameRegistry,
 } from "./game-api/registry";
 import {
-  LegacyCover,
   LegacyPlayers,
   LegacyRules,
   LegacyTurn,
@@ -107,7 +101,6 @@ import {
 import { LogLine } from "./log-line";
 import {
   Leaderboard,
-  PlayerName,
   ProfileContext,
   ProfilePage,
 } from "./profiles";
@@ -122,11 +115,13 @@ import { LeaveRoomConfirmation } from "./ui/leave-room-control";
 import { RoomToolButton } from "./ui/room-tool-button";
 import { RoomHeading } from "./ui/room-heading";
 import { ClosedRoomDescription } from "./ui/closed-room";
-import { CreateRoom } from "./ui/create-room";
+import { roomDefaults } from "./ui/create-room";
 import { useTurnTitle } from "./turn-title";
 import type { Act, Room, State } from "./types";
 import { AssetsContext, Modal, api } from "./ui/board-host";
 import { WishDialog } from "./wishes";
+import { Launcher, type LoginAction } from "./ui/launcher";
+import "./ui/platform.css";
 
 const ReleaseHistory = React.lazy(() => import("./releases"));
 const ControllerSettings = React.lazy(() =>
@@ -135,25 +130,10 @@ const ControllerSettings = React.lazy(() =>
   })),
 );
 
-const statusName: Record<string, string> = {
-  waiting: "等待入座",
-  playing: "游戏中",
-  finished: "已结算",
-  closed: "已结束",
-};
-
 function Logo() {
   return (
-    <a className="logo" href="/" aria-label="围桌首页">
-      <span className="platform-logo-mark" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-        <span />
-      </span>
-      <span>
-        围桌<small>WIRE BOARD</small>
-      </span>
+    <a className="logo" href="/" aria-label="乐境首页">
+      <Brand />
     </a>
   );
 }
@@ -202,7 +182,9 @@ function App() {
   const [streamInputs] = useState(() => new StreamInputs());
   const serverInstance = useRef<string | undefined>(undefined);
   const snapshotGeneration = useRef(0);
-  const acceptState = useRef<(data: State, source?: "socket" | "initial") => State>(data => data);
+  const acceptState = useRef<
+    (data: State, source?: "socket" | "initial") => State
+  >((data) => data);
   const [presentationEpoch, setPresentationEpoch] = useState(0);
   const resyncRequired = useRef(true);
   const presented = useRoomPresentation(
@@ -260,11 +242,6 @@ function App() {
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [online, setOnline] = useState(false);
   const [connectionNetwork, setConnectionNetwork] = useState<NetworkInfo>();
-  const [create, setCreate] = useState(false);
-  const [createCategory, setCreateCategory] = useState("all");
-  useEffect(() => {
-    if (create && state && !state.availableGames.length) setCreate(false);
-  }, [state?.availableGames, create]);
   const [join, setJoin] = useState<Room>();
   const [joinMode, setJoinMode] = useState<"join" | "watch">("join");
   const [invitedRoom, setInvitedRoom] = useState(
@@ -279,6 +256,11 @@ function App() {
   const [leaveRoom, setLeaveRoom] = useState("");
   useEffect(() => setLeaveRoom(""), [state?.room?.id]);
   const [profileID, setProfileID] = useState("");
+  const [friendsTab, setFriendsTab] = useState<FriendTab>();
+  const friendData = useFriends(state?.user.id, !!friendsTab, !!state?.room);
+  const catalogControls = useCatalog();
+  const loginAction = useRef<LoginAction | undefined>(undefined);
+  const openFriends = (tab: FriendTab = "list") => setFriendsTab(tab);
   const [passwordEditing, setPasswordEditing] = useState(false);
   useEffect(() => setPasswordEditing(false), [profileID, state?.user.id]);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
@@ -288,7 +270,16 @@ function App() {
   const [gameFullscreenReady, setGameFullscreenReady] = useState(false);
   const [chatFullscreenTarget, setChatFullscreenTarget] =
     useState<HTMLElement | null>(null);
-  useEffect(() => setControllerSettingsOpen(false), [state?.user.id]);
+  useEffect(() => {
+    if (!state) {
+      setFriendsTab(undefined);
+      setProfileID("");
+      setWishOpen(false);
+      setShowLeaderboard(false);
+      setControllerSettingsOpen(false);
+    }
+    if (state?.room) loginAction.current = undefined;
+  }, [state?.user.id, state?.room?.id]);
   const [sound, setSound] = useState(() => readAudioPreferences().enabled);
   const [volume, setVolume] = useState(() => readAudioPreferences().volume);
   const lastVolume = useRef(volume || 0.5);
@@ -354,9 +345,15 @@ function App() {
     }
   }, [state?.room?.id, state?.room?.status]);
   acceptState.current = (incoming: State, source) => {
-    const data = source !== "initial" && streamInputs.connected
-      ? prepareStreamState(actionState.current, incoming, source ?? "http", gameModule)
-      : incoming;
+    const data =
+      source !== "initial" && streamInputs.connected
+        ? prepareStreamState(
+            actionState.current,
+            incoming,
+            source ?? "http",
+            gameModule,
+          )
+        : incoming;
     if (serverInstance.current !== data.serverInstance) {
       snapshotGeneration.current++;
       serverInstance.current = data.serverInstance;
@@ -377,7 +374,7 @@ function App() {
       setNotice(
         data.saves?.some((save) => save.id === previousRoom.current?.id)
           ? ""
-          : "你已离开这张牌桌，可以创建或加入其他房间。",
+          : "你已离开这个房间，可以创建或加入其他房间。",
       );
     }
     if (data.room && data.room.id !== previousRoom.current?.id) setNotice("");
@@ -435,16 +432,20 @@ function App() {
           const packet = JSON.parse(event.data);
           if (packet.type === "state") {
             if (!streamInputs.connected) streamInputs.attach(socket);
-            const incoming = acceptState.current(packet.state, streamBaseline ? "socket" : "initial");
+            const incoming = acceptState.current(
+              packet.state,
+              streamBaseline ? "socket" : "initial",
+            );
             const room = incoming.room;
-            streamBaseline = room?.game && typeof room.setupVersion === "number"
-              ? {
-                  serverInstance: packet.state.serverInstance,
-                  roomId: room.id,
-                  setupVersion: room.setupVersion,
-                  data: room.game.data,
-                }
-              : undefined;
+            streamBaseline =
+              room?.game && typeof room.setupVersion === "number"
+                ? {
+                    serverInstance: packet.state.serverInstance,
+                    roomId: room.id,
+                    setupVersion: room.setupVersion,
+                    data: room.game.data,
+                  }
+                : undefined;
           } else if (packet.type === "network") {
             if (
               packet.serverInstance === serverInstance.current &&
@@ -710,7 +711,7 @@ function App() {
       const blocked = `occupied:${state.room.id}`;
       if (invitationAttempt.current !== blocked) {
         invitationAttempt.current = blocked;
-        setNotice("你正在另一张牌桌，请先离开当前牌桌，再进入邀请的房间。");
+        setNotice("你正在另一个房间，请先离开当前房间，再进入邀请的房间。");
       }
       return;
     }
@@ -718,7 +719,7 @@ function App() {
     invitationAttempt.current = invitedRoom;
     const target = state.rooms.find((r) => r.id === invitedRoom);
     if (!target || !["waiting", "playing"].includes(target.status)) {
-      setNotice("邀请的房间已结束或不存在，可以在大厅加入其他牌桌。");
+      setNotice("邀请的房间已结束或不存在，可以在大厅加入其他房间。");
       clearInvitation();
       return;
     }
@@ -842,18 +843,31 @@ function App() {
     return (
       <div className="loading">
         <Logo />
-        <p>正在铺好桌布…</p>
+        <p>正在进入乐境…</p>
       </div>
     );
+  const soundControls = (
+    <SoundControls
+      enabled={sound && volume > 0}
+      volume={volume}
+      onVolume={changeVolume}
+      onMute={toggleSound}
+      onPreview={previewAudio}
+    />
+  );
   if (!state)
     return (
-      <Auth
-        busy={busy}
-        error={error}
+      <GuestStore
         invited={!!invitedRoom}
-        submit={(body, register) => {
-          if (sound) enableAudio();
-          void run(() => api(register ? "/register" : "/login", body));
+        catalogControls={catalogControls}
+        audio={soundControls}
+        authenticated={async (action) => {
+          loginAction.current = action;
+          await refresh();
+          if (!actionState.current?.user) {
+            loginAction.current = undefined;
+            throw Error("无法读取账号，请重试");
+          }
         }}
       />
     );
@@ -903,98 +917,102 @@ function App() {
               if (sound) enableAudio();
             }}
           >
-            <CompactRoomPanel
-              enabled={compactPoker}
-              label="平台"
-              name="platform"
-            >
-              <header className="topbar">
-                <Logo />
-                <nav>
-                  <span className="nav-active">
-                    {adminOpen ? "管理后台" : room ? "游戏牌桌" : "游戏大厅"}
-                  </span>
-                  <span className="nav-caption">
-                    让相聚，多一局。
-                    <ReleaseVersionLink
-                      className="app-version"
-                      version={state.version}
-                    />
-                  </span>
-                </nav>
-                <div className="header-right">
-                  <div className="header-tools">
-                    {canAdmin && (
+            {(room || adminOpen) && (
+              <CompactRoomPanel
+                enabled={compactPoker}
+                label="平台"
+                name="platform"
+              >
+                <header className="topbar">
+                  <Logo />
+                  <nav>
+                    <span className="nav-active">
+                      {adminOpen ? "管理后台" : "游戏房间"}
+                    </span>
+                    <span className="nav-caption">
+                      <ReleaseVersionLink
+                        className="app-version"
+                        version={state.version}
+                      />
+                    </span>
+                  </nav>
+                  <div className="header-right">
+                    <div className="header-tools">
+                      {canAdmin && (
+                        <button
+                          className={`subtle admin-nav-button ${adminOpen ? "active" : ""}`}
+                          aria-label={adminOpen ? "返回游戏" : "管理后台"}
+                          title={adminOpen ? "返回游戏" : "管理后台"}
+                          onClick={() => openAdmin(!adminOpen)}
+                        >
+                          <ShieldCheck size={16} />
+                          <span className="header-action-label">
+                            {adminOpen ? "返回游戏" : "管理后台"}
+                          </span>
+                        </button>
+                      )}
                       <button
-                        className={`subtle admin-nav-button ${adminOpen ? "active" : ""}`}
-                        aria-label={adminOpen ? "返回游戏" : "管理后台"}
-                        title={adminOpen ? "返回游戏" : "管理后台"}
-                        onClick={() => openAdmin(!adminOpen)}
+                        className="subtle wish-nav-button"
+                        aria-label="打开游戏许愿池"
+                        onClick={() => setWishOpen(true)}
                       >
-                        <ShieldCheck size={16} />
-                        <span className="header-action-label">
-                          {adminOpen ? "返回游戏" : "管理后台"}
-                        </span>
+                        <Sparkles size={16} />
+                        <span className="header-action-label">许愿池</span>
                       </button>
-                    )}
-                    <button
-                      className="subtle wish-nav-button"
-                      aria-label="打开游戏许愿池"
-                      onClick={() => setWishOpen(true)}
-                    >
-                      <Sparkles size={16} />
-                      <span className="header-action-label">许愿池</span>
-                    </button>
-                    <button
-                      className="subtle"
-                      aria-label="积分榜"
-                      title="积分榜"
-                      onClick={() => setShowLeaderboard(true)}
-                    >
-                      <Trophy size={16} />
-                      <span className="header-action-label">积分榜</span>
-                    </button>
-                    <SoundControls
-                      enabled={sound && volume > 0}
-                      volume={volume}
-                      onVolume={changeVolume}
-                      onMute={toggleSound}
-                      onPreview={previewAudio}
+                      <button
+                        className="subtle"
+                        aria-label="积分榜"
+                        title="积分榜"
+                        onClick={() => setShowLeaderboard(true)}
+                      >
+                        <Trophy size={16} />
+                        <span className="header-action-label">积分榜</span>
+                      </button>
+                      <SoundControls
+                        enabled={sound && volume > 0}
+                        volume={volume}
+                        onVolume={changeVolume}
+                        onMute={toggleSound}
+                        onPreview={previewAudio}
+                      />
+                      <button
+                        className="icon-button"
+                        aria-label="控制器设置"
+                        title="控制器设置"
+                        onClick={() => setControllerSettingsOpen(true)}
+                      >
+                        <Gamepad2 size={19} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label="好友"
+                        title="好友列表"
+                        onClick={() => openFriends()}
+                      >
+                        <Users size={19} />
+                      </button>
+                    </div>
+                    <NetworkSignal
+                      info={connectionNetwork}
+                      connected={online}
                     />
                     <button
-                      className="icon-button"
-                      aria-label="控制器设置"
-                      title="控制器设置"
-                      onClick={() => setControllerSettingsOpen(true)}
-                    >
-                      <Gamepad2 size={19} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label="战绩与好友"
-                      title="战绩与好友"
+                      className="profile-nav"
+                      aria-label="我的玩家页面"
+                      title="个人资料与战绩"
                       onClick={() => setProfileID(state.user.id)}
                     >
-                      <Users size={19} />
+                      <span className="avatar" aria-hidden="true">
+                        {state.user.name[0]}
+                      </span>
+                      <span className="profile-nav-text">
+                        <span className="username">{state.user.name}</span>
+                      </span>
                     </button>
                   </div>
-                  <NetworkSignal info={connectionNetwork} connected={online} />
-                  <button
-                    className="profile-nav"
-                    aria-label="我的玩家页面"
-                    title="我的玩家页面"
-                    onClick={() => setProfileID(state.user.id)}
-                  >
-                    <span className="avatar" aria-hidden="true">
-                      {state.user.name[0]}
-                    </span>
-                    <span className="profile-nav-text">
-                      <span className="username">{state.user.name}</span>
-                    </span>
-                  </button>
-                </div>
-              </header>
-            </CompactRoomPanel>
+                </header>
+              </CompactRoomPanel>
+            )}
             {controllerSettingsOpen && (
               <React.Suspense
                 fallback={
@@ -1058,26 +1076,51 @@ function App() {
                 </main>
               )
             ) : !room ? (
-              <Lobby
+              <Launcher
+                key={state.user.id}
                 state={state}
-                onCreate={(category) => {
-                  setCreateCategory(category);
-                  setCreate(true);
+                friends={friendData.records}
+                openFriends={openFriends}
+                catalogControls={catalogControls}
+                resume={() => {
+                  const action = loginAction.current;
+                  loginAction.current = undefined;
+                  return action;
                 }}
-                onJoin={(r) => {
-                  setJoinMode("join");
-                  if (r.locked) setJoin(r);
-                  else void run(() => command(r, "join"));
-                }}
-                onWatch={(r) => {
-                  setJoinMode("watch");
-                  if (r.locked) setJoin(r);
-                  else void run(() => api(`/rooms/${r.id}/watch`, {}));
-                }}
-                busy={busy}
-                onResumeSave={(id) =>
-                  void run(() => api(`/saves/${id}/resume`, {}))
+                profile={setProfileID}
+                admin={canAdmin ? () => openAdmin(true) : undefined}
+                controls={() => setControllerSettingsOpen(true)}
+                leaderboard={() => setShowLeaderboard(true)}
+                wishes={() => setWishOpen(true)}
+                network={
+                  <NetworkSignal info={connectionNetwork} connected={online} />
                 }
+                audio={soundControls}
+                lobby={(kind) => (
+                  <Lobby
+                    key={kind}
+                    kind={kind}
+                    state={state}
+                    onCreate={() => {
+                      if (state.availableGames.includes(kind))
+                        void run(() => api("/rooms", roomDefaults(kind)));
+                    }}
+                    onJoin={(r) => {
+                      setJoinMode("join");
+                      if (r.locked) setJoin(r);
+                      else void run(() => command(r, "join"));
+                    }}
+                    onWatch={(r) => {
+                      setJoinMode("watch");
+                      if (r.locked) setJoin(r);
+                      else void run(() => api(`/rooms/${r.id}/watch`, {}));
+                    }}
+                    busy={busy}
+                    onResumeSave={(id) =>
+                      void run(() => api(`/saves/${id}/resume`, {}))
+                    }
+                  />
+                )}
               />
             ) : (
               <main
@@ -1090,7 +1133,7 @@ function App() {
                 >
                   <div>
                     <span className="eyebrow">
-                      {gameName(room.kind)} <span> / </span> 牌桌{" "}
+                      {gameName(room.kind)} <span> / </span> 房间{" "}
                       {room.id.toUpperCase()}
                     </span>
                     <h1>{room.name}</h1>
@@ -1262,7 +1305,7 @@ function App() {
                               ? "房间未开始已自动关闭"
                               : room.closeReason === "inactive"
                                 ? "牌桌已因闲置关闭"
-                                : "这张牌桌已结束"}
+                                : "这个房间已结束"}
                     </h2>
                     <ClosedRoomDescription room={room} />
                     {room.result?.rated && (
@@ -1447,25 +1490,6 @@ function App() {
                 )}
               </main>
             )}
-            {!room && !adminOpen && (
-              <footer>
-                围桌 WIRE BOARD <span>好游戏，和好朋友一起。</span>
-              </footer>
-            )}
-            {create && (
-              <Create
-                initialCategory={createCategory}
-                availableGames={state.availableGames}
-                busy={busy}
-                onClose={() => setCreate(false)}
-                onSubmit={(body) =>
-                  void run(async () => {
-                    await api("/rooms", body);
-                    setCreate(false);
-                  })
-                }
-              />
-            )}
             {join && (
               <Modal
                 title={`${joinMode === "watch" ? "观战" : "加入"}「${join.name}」`}
@@ -1559,7 +1583,7 @@ function App() {
               )}
             {showLeaderboard && (
               <Modal
-                title="围桌 · 积分排行榜"
+                title="乐境 · 积分排行榜"
                 onClose={() => setShowLeaderboard(false)}
               >
                 <Leaderboard />
@@ -1571,10 +1595,30 @@ function App() {
                 onChanged={refresh}
               />
             )}
+            {friendsTab && (
+              <GameFeedback>
+                <FriendsPanel
+                  key={state.user.id}
+                  initial={friendsTab}
+                  data={friendData}
+                  self={state.user}
+                  rooms={state.rooms}
+                  hide={!!profileID}
+                  onClose={() => setFriendsTab(undefined)}
+                  onProfile={setProfileID}
+                />
+              </GameFeedback>
+            )}
             {profileID && (
               <GameFeedback>
                 <Modal
-                  title={passwordEditing ? "修改密码" : "玩家页面"}
+                  title={
+                    passwordEditing
+                      ? "修改密码"
+                      : profileID === state.user.id
+                        ? "个人资料与战绩"
+                        : "玩家资料"
+                  }
                   className="player-profile-modal"
                   onClose={() => setProfileID("")}
                 >
@@ -1612,6 +1656,12 @@ function App() {
                                 await transitionActionScope(() =>
                                   api("/logout", {}),
                                 );
+                                history.replaceState(
+                                  null,
+                                  "",
+                                  location.pathname,
+                                );
+                                catalogControls.reset();
                                 setProfileID("");
                               })
                             }
@@ -1625,6 +1675,7 @@ function App() {
                         key={profileID}
                         id={profileID}
                         self={state.user.id}
+                        onFriendAdded={friendData.refresh}
                       />
                     </>
                   )}
@@ -1698,175 +1749,7 @@ function App() {
     </ProfileContext.Provider>
   );
 }
-function Lobby({
-  state,
-  onCreate,
-  onJoin,
-  onWatch,
-  busy,
-  onResumeSave,
-}: {
-  state: State;
-  onCreate: (v: string) => void;
-  onJoin: (r: Room) => void;
-  onWatch: (r: Room) => void;
-  busy: boolean;
-  onResumeSave: (id: string) => void;
-}) {
-  const [category, setCategory] = useState("all");
-  const filtered = category !== "all";
-  const rooms = state.rooms
-    .filter(
-      (room) =>
-        (room.status === "waiting" || room.status === "playing") &&
-        matchesCategory(room.kind, category),
-    )
-    .sort((a, b) => b.updated - a.updated);
-  const invited = new URLSearchParams(location.search).get("room");
-  return (
-    <main className="lobby">
-      <div className="section-heading lobby-heading">
-        <div>
-          <h1>游戏大厅</h1>
-          <p>找个房间，一起开局。</p>
-        </div>
-        <button
-          className="primary lobby-create"
-          disabled={busy || !state.availableGames.length}
-          onClick={() => onCreate(category)}
-        >
-          <Plus size={17} />
-          创建房间
-        </button>
-      </div>
-      <div className="lobby-room-browser">
-        <LobbyCategories value={category} onChange={setCategory} />
-        <section
-          className="room-list"
-          id="lobby-room-panel"
-          role="tabpanel"
-          aria-labelledby={`lobby-category-${category}`}
-        >
-          <div className="room-results">
-            <span role="status">{rooms.length} 个房间</span>
-            <span className="live-dot">实时更新</span>
-          </div>
-          {rooms.length ? (
-            <div className="room-table">
-              <div className="table-label">
-                <span>房间 / 游戏</span>
-                <span>房间玩家</span>
-                <span>状态</span>
-                <span />
-              </div>
-              {rooms.map((r) => (
-                <div
-                  className={`room-row ${invited === r.id ? "invited" : ""}`}
-                  key={r.id}
-                >
-                  <div className="room-title">
-                    <span className="room-cover" aria-hidden="true">
-                      <Cover kind={r.kind} mini />
-                    </span>
-                    <div>
-                      <h3>
-                        {r.name}
-                        {r.locked && <Lock size={13} />}
-                      </h3>
-                      <small>
-                        {gameName(r.kind)}
-                        {r.kind === "rail" &&
-                          ` · ${railMapNames[r.railMap || "usa"]}`}{" "}
-                        {r.kind === "sanguosha" &&
-                          ` · ${r.sanguoshaOptions?.mode === "3v3" ? "3v3竞技" : r.sanguoshaOptions?.mode === "hegemony" ? "国战双将" : r.sanguoshaOptions?.deck === "military" ? "标准＋军争" : "身份局"}`}{" "}
-                        · {r.id.toUpperCase()}
-                        {invited === r.id ? " · 朋友邀请的房间" : ""}
-                      </small>
-                    </div>
-                  </div>
-                  <div className="seat-preview">
-                    {r.seats.map((p, i) => (
-                      <span
-                        className="avatar"
-                        key={p.id}
-                        style={{ background: playerColors[i] }}
-                        title={p.name}
-                      >
-                        <PlayerName user={p}>{p.name[0]}</PlayerName>
-                      </span>
-                    ))}
-                    <small>
-                      {r.seats.length} / {r.capacity}
-                    </small>
-                  </div>
-                  <span className={`status ${r.status}`}>
-                    {statusName[r.status]}
-                  </span>
-                  {r.status === "playing" ? (
-                    <button
-                      className="join-button"
-                      disabled={busy}
-                      onClick={() => onWatch(r)}
-                    >
-                      <Eye size={16} />
-                      观战{r.spectatorCount ? ` · ${r.spectatorCount}` : ""}
-                    </button>
-                  ) : (
-                    <button
-                      className="join-button"
-                      disabled={
-                        busy ||
-                        r.status !== "waiting" ||
-                        r.seats.length >= r.capacity
-                      }
-                      onClick={() => onJoin(r)}
-                    >
-                      {r.status === "waiting"
-                        ? r.seats.length >= r.capacity
-                          ? "已满员"
-                          : "加入房间"
-                        : statusName[r.status]}
-                      <ArrowRight size={16} />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="empty-room">
-              <div className="empty-chairs">
-                <span />
-                <span />
-                <span />
-              </div>
-              <h3>
-                {filtered ? "没有符合条件的房间" : "还没有房间，来开第一局吧"}
-              </h3>
-              <p>
-                {!state.availableGames.length
-                  ? "游戏正在准备中，请稍后再来看看。"
-                  : filtered
-                    ? "切换其他分类，或创建一个新房间。"
-                    : "点击「创建房间」选择游戏，邀请朋友一起玩。"}
-              </p>
-            </div>
-          )}
-        </section>
-      </div>
-      <SavedGames
-        saves={state.saves ?? []}
-        busy={busy}
-        onResume={onResumeSave}
-      />
-      <div className="lobby-note">
-        <small className="lobby-version">
-          <ReleaseVersionLink version={state.version} />
-        </small>
-      </div>
-    </main>
-  );
-}
-
+setBrandIcon();
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {/^\/releases(?:\/|$)/.test(location.pathname) ? (
@@ -1883,33 +1766,6 @@ createRoot(document.getElementById("root")!).render(
     )}
   </React.StrictMode>,
 );
-
-function Cover(props: Parameters<typeof LegacyCover>[0]) {
-  return isIndependentGame(props.kind) ? (
-    <ModuleCover {...props} />
-  ) : (
-    <LegacyCover {...props} />
-  );
-}
-
-function Create(props: {
-  initialCategory?: string;
-  availableGames: string[];
-  busy: boolean;
-  onClose: () => void;
-  onSubmit: (body: unknown) => void;
-}) {
-  return (
-    <CreateRoom
-      initialCategory={props.initialCategory}
-      availableGames={props.availableGames}
-      busy={props.busy}
-      onClose={props.onClose}
-      onSubmit={props.onSubmit}
-      renderCover={(kind) => <Cover kind={kind} mini />}
-    />
-  );
-}
 
 function Waiting(props: Parameters<typeof LegacyWaiting>[0]) {
   return isIndependentGame(props.room.kind) ? (

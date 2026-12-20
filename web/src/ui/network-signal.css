@@ -1,3 +1,4 @@
+@import "./theme.css";
 .network-signal {
   display: inline-flex;
   align-items: center;
@@ -8,8 +9,8 @@
   min-height: 18px;
   font-size: 11px;
   line-height: 1.3;
-  color: #465c50;
-  background: #f1f5ef;
+  color: var(--joy-text);
+  background: var(--joy-bg);
   border-radius: 4px;
   padding: 1px 2px;
   font-variant-numeric: tabular-nums;
@@ -22,22 +23,11 @@
   fill: currentColor;
 }
 .network-signal .unlit {
-  fill: #7b897e;
-}
-.network-good {
-  color: #246540;
-}
-.network-fair {
-  color: #825508;
-  background: #fff4dc;
-}
-.network-poor {
-  color: #a33327;
-  background: #fff0e9;
+  fill: var(--joy-offline);
 }
 .network-offline,
 .network-unknown {
-  color: #526357;
+  color: var(--joy-secondary);
 }
 .player-info strong:has(.network-signal),
 .waiting-seat h3:has(.network-signal) {

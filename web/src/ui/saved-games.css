@@ -1,9 +1,10 @@
+@import "./theme.css";
 .saved-games {
   padding: 22px;
-  border: 1px solid #d9e1d7;
+  border: 1px solid var(--joy-line);
   border-radius: 18px;
-  background: #ffffff;
-  color: #293b35;
+  background: var(--joy-panel);
+  color: var(--joy-text);
   min-width: 0;
 }
 .saved-games h2 {
@@ -21,7 +22,7 @@
   gap: 16px;
 }
 .saved-game-row + .saved-game-row {
-  border-top: 1px solid #e0e4da;
+  border-top: 1px solid var(--joy-line);
   padding-top: 12px;
 }
 .saved-game-details {
@@ -35,7 +36,7 @@
 }
 .saved-game-details span,
 .saved-game-details time {
-  color: #52655a;
+  color: var(--joy-text);
   font-size: 13px;
 }
 .saved-game-row button {
@@ -49,7 +50,7 @@
   gap: 4px 10px;
 }
 .saved-game-control > span {
-  color: #375c4b;
+  color: var(--joy-text);
   font-size: 13px;
 }
 .saved-game-restoring {
@@ -74,7 +75,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #375c4b;
+  color: var(--joy-text);
 }
 @media (max-width: 480px) {
   .saved-games {

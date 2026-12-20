@@ -1571,10 +1571,7 @@ export function LegacyWaiting({
             const p = room.seats[i];
             return (
               <div key={i} className={`waiting-seat ${p ? "filled" : ""}`}>
-                <span
-                  className="avatar"
-                  style={{ background: p ? playerColors[i] : undefined }}
-                >
+                <span className="avatar">
                   {p ? p.name[0] : <Plus size={22} />}
                 </span>
                 <h3>
@@ -1666,6 +1663,7 @@ export function LegacyPlayers({ room }: { room: Room }) {
           >
             <span
               className="avatar"
+              data-game-color
               style={{
                 background: g.catan
                   ? catanSeatColor(g.catan, i)

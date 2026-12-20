@@ -1,3 +1,4 @@
+@import "./theme.css";
 .game-mobile-play-notice {
   display: none;
 }
@@ -11,8 +12,8 @@
     margin: 4px auto 0;
     padding: 2px 8px;
     border-radius: 4px;
-    color: #4c3c1c;
-    background: #fff4d6;
+    color: var(--joy-text);
+    background: var(--joy-raised);
     font-size: 12px;
     line-height: 1.5;
     text-align: left;

@@ -1,3 +1,4 @@
+@import "./theme.css";
 .result-actions {
   display: flex;
   justify-content: flex-end;
@@ -11,7 +12,7 @@
 }
 .match-result-modal .result-waiting {
   margin: 16px 0 0;
-  color: #58674f;
+  color: var(--joy-text);
   font-size: 13px;
 }
 .room-tools .room-tool-button,
@@ -33,8 +34,8 @@
   z-index: 55;
   padding: 6px 9px;
   border-radius: 6px;
-  background: #243e35;
-  color: #fffef9;
+  background: var(--joy-panel);
+  color: var(--joy-text);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;

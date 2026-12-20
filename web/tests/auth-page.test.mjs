@@ -8,20 +8,12 @@ import path from "node:path";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const require = createRequire(new URL("../package.json", import.meta.url));
 
-test("login artwork has one public resource identity and the platform uses the new page", async () => {
-  const resources = JSON.parse(
-    await readFile(path.join(root, "assets/resources.json"), "utf8"),
-  );
-  const external = JSON.parse(
-    await readFile(path.join(root, "assets/external-resources.json"), "utf8"),
-  );
-  const record = resources.files["web/public/_common/login/hero.webp"];
-  assert.equal(record.mime, "image/webp");
-  assert.equal(record.key, `bga/_common/${record.sha256}.webp`);
-  assert.deepEqual(external.files["/_common/login/hero.webp"], record);
+test("the initial view uses the launcher and offers an optional sign in", async () => {
   const main = await readFile(path.join(root, "web/src/main.tsx"), "utf8");
-  assert.match(main, /import\s*\{\s*Auth\s*\}\s*from\s*["']\.\/ui\/auth["']/);
-  assert.doesNotMatch(main, /function Auth\(/);
+  const auth = await readFile(path.join(root, "web/src/ui/auth.tsx"), "utf8");
+  assert.match(main, /<Launcher/);
+  assert.match(auth, /<Modal/);
+  assert.doesNotMatch(auth, /login-hero|login-page|hero.webp/);
 });
 
 test("login preserves invitation, credentials, errors, pending state and release entry", async () => {
@@ -59,14 +51,8 @@ test("login preserves invitation, credentials, errors, pending state and release
         }),
       );
     const markup = render({});
-    const external = JSON.parse(
-      await readFile(path.join(root, "assets/external-resources.json"), "utf8"),
-    ).files;
-    assert.ok(
-      markup.includes(
-        `src="https://assets.example.test/${external["/_common/login/hero.webp"].key}"`,
-      ),
-    );
+    assert.match(markup, /role="dialog"/);
+    assert.doesNotMatch(markup, /<main|<img/);
     assert.match(markup, /name="name"/);
     assert.match(markup, /name="password"/);
     assert.match(markup, /autoComplete="current-password"/i);

@@ -82,7 +82,7 @@ test(
         serverFile,
         `package main
 import("context";"fmt";"net";"net/http";"os";"testing/fstest";"github.com/k0ngk0ng/wire-board/internal/production";"github.com/k0ngk0ng/wire-board/internal/server")
-func main(){registry,err:=production.Open(context.Background(),os.DirFS(os.Args[2]));if err!=nil{panic(err)};defer registry.Close(context.Background());app,err:=server.New(server.Config{DataDir:os.Args[1],InviteCode:"capacity-local",AdminUsername:"CapacityRoot",AdminPassword:"capacity-local-password",Modules:registry.Modules,ClientLoading:true},fstest.MapFS{"index.html":{Data:[]byte("local capacity acceptance")}});if err!=nil{panic(err)};defer app.Close();listener,err:=net.Listen("tcp","127.0.0.1:0");if err!=nil{panic(err)};fmt.Println("CAPACITY_URL=http://"+listener.Addr().String());if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}}`,
+func main(){registry,err:=production.OpenAll(context.Background(),os.DirFS(os.Args[2]),os.DirFS(os.Args[3]));if err!=nil{panic(err)};defer registry.Close(context.Background());app,err:=server.New(server.Config{DataDir:os.Args[1],InviteCode:"capacity-local",AdminUsername:"CapacityRoot",AdminPassword:"capacity-local-password",Modules:registry.Modules,ClientLoading:true},fstest.MapFS{"index.html":{Data:[]byte("local capacity acceptance")}});if err!=nil{panic(err)};defer app.Close();listener,err:=net.Listen("tcp","127.0.0.1:0");if err!=nil{panic(err)};fmt.Println("CAPACITY_URL=http://"+listener.Addr().String());if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}}`,
       );
       const receipt = JSON.parse(
         await readFile(
@@ -106,6 +106,7 @@ func main(){registry,err:=production.Open(context.Background(),os.DirFS(os.Args[
         [
           path.join(temporary, "data"),
           path.join(root, ".local/_common/room-capacity/runtime/pal"),
+          path.join(root, ".local/redalert/verification/delivery/server"),
         ],
         { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] },
       );
@@ -154,13 +155,13 @@ func main(){registry,err:=production.Open(context.Background(),os.DirFS(os.Args[
         )
       ).stdout.trim();
       await browser("open", origin);
-      await browser("wait", 'input[name="name"]');
+      await browser("wait", "[data-open-login]");
       await api("/login", {
         name: "CapacityRoot",
         password: "capacity-local-password",
       });
       await browser("reload");
-      await browser("wait", ".room-list");
+      await browser("wait", "[data-nav]");
       const available = (await api("/state")).availableGames;
       const covers = JSON.parse(
         await readFile(path.join(root, "assets/game-covers.json"), "utf8"),
@@ -183,10 +184,12 @@ func main(){registry,err:=production.Open(context.Background(),os.DirFS(os.Args[
           };
           report.games.push(entry);
           try {
+            await browser("click", '[data-nav="store"]');
+            await browser("fill", '[aria-label="搜索游戏"]', kind);
+            await browser("click", '[data-game-card="' + kind + '"]');
+            await browser("click", "[data-download-game]");
+            await browser("wait", '[data-game-lobby="' + kind + '"]');
             await browser("click", ".lobby-create");
-            await browser("wait", '[aria-label="搜索可选游戏"]');
-            await browser("fill", '[aria-label="搜索可选游戏"]', kind);
-            await browser("click", ".choose-games button");
             await browser("wait", ".waiting-layout");
             await wait(async () => (await room())?.kind === kind);
             entry.created = (await room()).capacity;
@@ -334,7 +337,7 @@ func main(){registry,err:=production.Open(context.Background(),os.DirFS(os.Args[
               nonce: crypto.randomUUID(),
             });
           await browser("reload");
-          await browser("wait", ".room-list");
+          await browser("wait", "[data-nav]");
           await writeFile(
             path.join(output, "result.json"),
             JSON.stringify(report, null, 2) + "\n",

@@ -1,3 +1,4 @@
+@import "./ui/theme.css";
 /* Creation and waiting-room option controls share the same card treatment. */
 .gem-expansion-options > div > button {
   display: grid;
@@ -24,10 +25,10 @@
   min-height: 48px;
   margin: 8px 0;
   padding: 12px 34px 12px 14px;
-  border: 2px solid #cdbb96;
+  border: 2px solid var(--joy-line);
   border-radius: 10px;
-  background: #fffaf0;
-  color: #392d1e;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   cursor: pointer;
   font-size: 13px;
   line-height: 1.5;
@@ -49,27 +50,28 @@
 }
 .catan-helper-options label:has(> input:checked),
 .sg-options .sg-pack-option:has(> input:checked) {
-  border-color: #b68b2b;
-  background: #f9e8b5;
-  color: #493515;
+  border-color: var(--joy-blue);
+  background: var(--joy-bg);
+  color: var(--joy-blue);
 }
 .catan-helper-options label:has(> input:checked)::after,
 .sg-options .sg-pack-option:has(> input:checked)::after {
   content: "✓";
   position: absolute;
   right: 12px;
-  color: #805a15;
+  color: var(--joy-blue);
   font-size: 17px;
   font-weight: 800;
 }
 .catan-helper-options label:has(> input:focus-visible),
 .sg-options .sg-pack-option:has(> input:focus-visible) {
-  outline: 3px solid #327764;
+  outline: 3px solid var(--joy-blue);
   outline-offset: 2px;
 }
 .catan-helper-options label:has(> input:disabled),
 .sg-options .sg-pack-option:has(> input:disabled) {
-  opacity: 0.5;
+  opacity: 1;
+  color: var(--joy-secondary);
   cursor: not-allowed;
 }
 .sg-options .sg-pack-options {
@@ -89,7 +91,7 @@
 .sg-options .sg-pack-option small {
   margin-top: 3px;
   font-size: 11px;
-  color: #6c5737;
+  color: var(--joy-secondary);
 }
 .sg-options .sg-deck-options + .sg-deck-options {
   margin-top: 12px;
@@ -131,25 +133,26 @@
   min-width: 0;
   min-height: 48px;
   padding: 10px 12px;
-  border: 2px solid #cdbb96;
+  border: 2px solid var(--joy-line);
   border-radius: 10px;
-  background: #fffaf0;
-  color: #493d29;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   font-size: 13px;
   text-align: left;
   line-height: 1.45;
 }
 .scenario-card-grid > button[aria-pressed="true"] {
-  border-color: #b68b2b;
-  background: #f9e8b5;
-  color: #493515;
+  border-color: var(--joy-blue);
+  background: var(--joy-bg);
+  color: var(--joy-text);
 }
 .scenario-card-grid > button:disabled {
-  opacity: 0.45;
+  opacity: 1;
+  color: var(--joy-secondary);
   cursor: not-allowed;
 }
 .scenario-card-grid > button:focus-visible {
-  outline: 3px solid #327764;
+  outline: 3px solid var(--joy-blue);
   outline-offset: 1px;
 }
 .scenario-card-picker > .scenario-more {
@@ -158,7 +161,7 @@
   margin-top: 6px;
   border: 0;
   background: transparent;
-  color: #53674c;
+  color: var(--joy-blue);
   font-size: 12px;
 }
 @media (max-width: 380px) {
@@ -177,6 +180,6 @@
   right: 6px;
   padding: 2px;
   border-radius: 50%;
-  color: #fff;
-  background: #43785a;
+  color: var(--joy-bg);
+  background: var(--joy-text);
 }

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 test(
-  "all cover and login image requests start at the CDN without an application redirect",
+  "all cover image requests start at the CDN without an application redirect",
   {
     skip:
       process.env.DIRECT_IMAGES_BROWSER !== "1" ||
@@ -59,9 +59,9 @@ test(
     const fixture = path.join(temporary, "fixture.tsx");
     await writeFile(
       fixture,
-      'import {createRoot} from "react-dom/client";import {Auth} from "/src/ui/auth";import {gameModule} from "/src/game-api/registry";import covers from "/@fs/' +
+      'import {createRoot} from "react-dom/client";import {gameModule} from "/src/game-api/registry";import covers from "/@fs/' +
         path.join(root, "assets/game-covers.json") +
-        '";function Page(){return <><section style={{display:"grid",gridTemplateColumns:"repeat(6,160px)",gap:12}}>{Object.keys(covers.games).map(game=>{const Cover=gameModule(game)!.Cover!;return <div className="cover" style={{width:160,height:95}} key={game}><Cover/></div>})}</section><Auth busy={false} error="" invited={false} submit={()=>{}}/></>};createRoot(document.getElementById("root")!).render(<Page/>);',
+        '";function Page(){return <><section style={{display:"grid",gridTemplateColumns:"repeat(6,160px)",gap:12}}>{Object.keys(covers.games).map(game=>{const Cover=gameModule(game)!.Cover!;return <div className="cover" style={{width:160,height:95}} key={game}><Cover/></div>})}</section></>};createRoot(document.getElementById("root")!).render(<Page/>);',
     );
     let applicationImageRequests = 0;
     const server = await require("vite").createServer({
@@ -121,14 +121,15 @@ test(
         "open",
         "http://127.0.0.1:" + server.httpServer.address().port,
       );
-      await browser("wait", "--fn", "document.images.length===33");
+      const expectedCount=Object.keys(JSON.parse(await readFile(path.join(root,"assets/game-covers.json"),"utf8")).games).length;
+      await browser("wait", "--fn", "document.images.length==="+expectedCount);
       const images = (
         await browser(
           "eval",
           '[...document.images].map(image=>image.getAttribute("src"))',
         )
       ).result;
-      assert.equal(images.length, 33);
+      assert.equal(images.length, expectedCount);
       assert.ok(
         images.every((src) => src.startsWith(config.CDN_ORIGIN + "/bga/")),
         JSON.stringify(images),
@@ -144,7 +145,7 @@ test(
           'performance.getEntriesByType("resource").filter(entry=>entry.initiatorType==="img").map(entry=>entry.name)',
         )
       ).result;
-      assert.ok(requests.length >= 33);
+      assert.ok(requests.length >= expectedCount);
       assert.ok(
         requests.every((url) => url.startsWith(config.CDN_ORIGIN + "/bga/")),
       );

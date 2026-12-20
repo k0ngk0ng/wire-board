@@ -1,0 +1,15 @@
+:root {
+  --joy-black: #000000;
+  --joy-bg: #121212;
+  --joy-panel: #181818;
+  --joy-control: #1c1c1c;
+  --joy-hairline: #232323;
+  --joy-raised: #262626;
+  --joy-track: #2a2a2a;
+  --joy-line: #333333;
+  --joy-offline: #666666;
+  --joy-secondary: #a3a3a3;
+  --joy-subtle: #d4d4d4;
+  --joy-text: #ffffff;
+  --joy-blue: #00a0d0;
+}

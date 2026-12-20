@@ -1,3 +1,4 @@
+@import "./theme.css";
 .game-fullscreen-surface {
   position: relative;
   display: flex;
@@ -16,10 +17,10 @@
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  border: 1px solid #a6b5a4;
+  border: 1px solid var(--joy-line);
   border-radius: 7px;
-  background: #f8f4e8;
-  color: #244836;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .game-fullscreen-board {
   min-width: 0;
@@ -39,15 +40,15 @@
   padding: 8px max(8px, env(safe-area-inset-right))
     max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   overflow: auto;
-  background: #f6f5ef;
-  color: #293b35;
+  background: var(--game-surface);
+  color: var(--game-ink);
 }
 [data-room-fullscreen] > .game-fullscreen-toolbar {
   position: sticky;
   top: 0;
   z-index: 45;
-  background: #f6f5ef;
-  color: #293b35;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .game-fullscreen-surface[data-room-fullscreen][data-fullscreen-toolbar-overlay] {
   padding: 0;
@@ -66,7 +67,7 @@
   min-height: 32px;
   border-radius: 7px;
   background: rgba(0, 0, 0, 0.58);
-  color: #fff;
+  color: var(--joy-text);
 }
 [data-room-fullscreen][data-fullscreen-toolbar-overlay]
   > .game-fullscreen-board {
@@ -80,10 +81,10 @@
   z-index: 44;
   max-width: calc(100% - var(--game-fullscreen-toolbar-width, 32px) - 24px);
   padding: 4px 8px;
-  border: 1px solid #a6b5a4;
+  border: 1px solid var(--joy-line);
   border-radius: 7px;
-  background: #f8f4e8f2;
-  color: #244836;
+  background: #000e;
+  color: var(--joy-text);
 }
 @media (pointer: coarse) {
   [data-room-fullscreen][data-fullscreen-toolbar-overlay]:not([data-fullscreen-toolbar-owned]) .game-fullscreen-toolbar button { width: 44px; min-width: 44px; min-height: 44px; height: 44px; }
@@ -91,12 +92,12 @@
 [data-room-fullscreen][data-fullscreen-toolbar-overlay]
   .game-fullscreen-toolbar button {
   background: rgba(0, 0, 0, 0.58);
-  color: #fff;
+  color: var(--joy-text);
   border-color: rgba(255, 255, 255, 0.55);
 }
 [data-room-fullscreen][data-fullscreen-toolbar-overlay]
   .saved-game-control > span {
-  color: #fff;
+  color: var(--joy-text);
 }
 @media (max-width: 600px) {
   .room-page[data-table-layout="poker"] .game-fullscreen-surface {
@@ -132,9 +133,9 @@
   min-height: 32px;
   height: 32px;
   padding: 4px 8px;
-  color: #244836;
-  background: #f8f4e8;
-  border: 1px solid #a6b5a4;
+  color: var(--joy-text);
+  background: var(--joy-raised);
+  border: 1px solid var(--joy-line);
 }
 
 .game-fullscreen-surface[data-room-fullscreen] .table-chat {
@@ -151,8 +152,8 @@
   min-height: 44px;
   padding: 0;
   border-radius: 50%;
-  background: #174e43;
-  color: #fff8de;
+  background: var(--joy-blue);
+  color: var(--joy-bg);
   touch-action: none;
   user-select: none;
   cursor: grab;
@@ -177,8 +178,8 @@
   width: min(360px, calc(100vw - 24px));
   height: min(500px, calc(100dvh - 88px));
   max-height: calc(100dvh - 88px);
-  color: #293b35;
-  background: #faf9f1;
+  color: var(--joy-text);
+  background: var(--joy-panel);
 }
 .game-fullscreen-surface[data-room-fullscreen]
   .game-fullscreen-status
@@ -191,7 +192,7 @@
   margin: 0;
   padding: 0;
   min-height: 0;
-  color: #244836;
+  color: var(--joy-text);
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -204,7 +205,7 @@
   .game-fullscreen-status
   .turn-clock {
   margin: 0;
-  color: #244836;
+  color: var(--joy-blue);
   font-size: 12px;
 }
 .game-fullscreen-surface[data-room-fullscreen]
@@ -212,7 +213,7 @@
   .clock-reading
   time {
   font-size: 14px;
-  color: #244836;
+  color: var(--joy-text);
 }
 .game-fullscreen-status :is(.eyebrow, .save-state, .timeout-kick, .final-round),
 .game-fullscreen-status .turn-card > p,

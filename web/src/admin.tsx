@@ -417,12 +417,11 @@ export function AdminDashboard({
     <main className="admin-page">
       <div className="admin-heading">
         <div>
-          <span className="eyebrow">KEEP THE TABLE WELCOMING</span>
           <h1>
             <ShieldCheck size={30} />
-            围桌管理室
+            乐境管理后台
           </h1>
-          <p>管理游戏与玩家，照看每一张房间。</p>
+          <p>管理游戏、玩家与房间。</p>
         </div>
         <button className="outline" onClick={onBack}>
           <ArrowLeft size={16} />

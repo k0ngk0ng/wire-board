@@ -378,7 +378,7 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
         )
       ).stdout.trim();
       await browser("open", origin);
-      await browser("wait", "input[name=name]");
+      await browser("wait", "[data-open-login]");
       const endpoint = await browser("get", "cdp-url");
       socket = new WebSocket(
         typeof endpoint === "string"
@@ -430,107 +430,36 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
           password: "flow-local-password",
         });
         await browser("reload");
-        await wait(shown(".lobby"));
-        const lobbyGeometry = await evaluate(
-          '({title:Math.round(parseFloat(getComputedStyle(document.querySelector(".lobby h1")).fontSize)),radius:Math.round(parseFloat(getComputedStyle(document.querySelector(".empty-room")).borderRadius)),controls:[...document.querySelectorAll(".lobby-categories button,.lobby-create")].map(e=>Math.round(e.getBoundingClientRect().height))})',
-        );
-        const alignedPanels = await evaluate(
-          '(()=>{const left=document.querySelector(".lobby-categories").getBoundingClientRect(),right=document.querySelector(".room-list").getBoundingClientRect(),heading=document.querySelector(".lobby-heading")?.getBoundingClientRect();return {topDelta:Math.round(Math.abs(left.top-right.top)*100),bottomDelta:Math.round(Math.abs(left.bottom-right.bottom)*100),headingAbove:!!heading&&Math.round(heading.bottom*100)<=Math.round(left.top*100)}})()',
-        );
-        check(
-          "category and room panel edges align " + width,
-          alignedPanels.topDelta <= 100 &&
-            alignedPanels.bottomDelta <= 100 &&
-            alignedPanels.headingAbove,
-          alignedPanels,
-        );
-        await call("Input.dispatchMouseEvent", {
-          type: "mouseMoved",
-          x: width - 2,
-          y: 250,
-        });
-        const iconGeometry = await evaluate(
-          '(()=>{const buttons=[...document.querySelectorAll(".header-tools > button,.header-tools .sound-control-trigger")];return buttons.map(button=>{const box=button.getBoundingClientRect(),style=getComputedStyle(button),icon=button.querySelector("svg").getBoundingClientRect();return {width:Math.round(box.width*100),height:Math.round(box.height*100),centerY:Math.round((box.top+box.height/2)*100),iconWidth:Math.round(icon.width*100),background:style.backgroundColor,border:style.borderTopColor}})})()',
+        await wait(shown("[data-nav]"));
+        await activate('[data-nav="store"]', touch);
+        await wait(shown("[data-game-card]"));
+        const visibleGames = await evaluate(
+          'Array.from(document.querySelectorAll("[data-game-card]"),card=>card.dataset.gameCard)',
         );
         check(
-          "toolbar icon sizes and centers align " + width,
-          iconGeometry.every(
-            (item) => item.height === 4400 && item.iconWidth === 2000,
-          ) &&
-            Math.max(...iconGeometry.map((item) => item.centerY)) -
-              Math.min(...iconGeometry.map((item) => item.centerY)) <=
-              100,
-          iconGeometry,
+          "store shows available games in order " + width,
+          JSON.stringify(visibleGames) ===
+            JSON.stringify((await api("/state")).availableGames),
         );
         check(
-          "toolbar has consistent quiet surfaces " + width,
-          iconGeometry.every(
-            (item) =>
-              item.background === "rgba(0, 0, 0, 0)" &&
-              item.border === "rgba(0, 0, 0, 0)",
-          ),
-          iconGeometry,
+          "store has no shared rooms " + width,
+          !(await evaluate(shown(".room-list"))),
         );
+        await capture("store-" + width);
+        const enterLobby = async (kind) => {
+          await activate('[data-nav="store"]', touch);
+          await activate('[data-game-card="' + kind + '"]', touch);
+          await activate("[data-download-game]", touch);
+          await wait(shown('[data-game-lobby="' + kind + '"]'));
+        };
+        await activate('[data-category-tab="board"]', touch);
         check(
-          "reference lobby dimensions " + width,
-          lobbyGeometry.title >= (touch ? 26 : 32) &&
-            lobbyGeometry.radius === 22 &&
-            lobbyGeometry.controls.every((height) => height >= 44),
-          lobbyGeometry,
+          "categories filter games " + width,
+          !(await evaluate(shown('[data-game-card="gomoku"]'))),
         );
-        const header = await evaluate(
-          `(()=>{const profile=document.querySelector('.profile-nav');return {text:profile.innerText,buttons:[...document.querySelectorAll('.header-right button')].map(e=>({name:e.getAttribute('aria-label')||e.innerText,width:Math.round(e.getBoundingClientRect().width)})),overflow:document.documentElement.scrollWidth>innerWidth}})()`,
-        );
-        check(
-          "header keeps name without duplicate labels " + width,
-          header.text.includes("FlowRoot") &&
-            !header.text.includes("战绩") &&
-            !header.text.includes("好友") &&
-            header.buttons
-              .filter((button) =>
-                ["管理后台", "打开游戏许愿池", "积分榜"].includes(button.name),
-              )
-              .every((button) => button.width >= 44) &&
-            !header.overflow,
-          header,
-        );
-        await browser(
-          "find",
-          "role",
-          "button",
-          "click",
-          "--name",
-          "战绩与好友",
-          "--exact",
-        );
-        await wait(shown(".player-profile-modal"));
-        await browser("press", "Escape");
-        await capture("lobby-empty-" + width);
-        check(
-          "lobby uses left category tabs without old filters " + width,
-          await evaluate(
-            '!!document.querySelector(\'.lobby-categories[role="tablist"]\')&&!document.querySelector(\'[aria-label="搜索房间"]\')&&!document.querySelector(".room-filters")&&document.querySelector(".lobby-categories button").textContent.trim()==="全部"',
-          ),
-        );
-        check(
-          "lobby removes promotional footer " + width,
-          await evaluate(
-            '!["每一步自动保存","掉线重连，随时回桌","好友相聚，不必排队"].some(text=>document.querySelector(".lobby").textContent.includes(text))',
-          ),
-        );
-        await activate('[data-category-tab="action"]', touch);
-        await activate(".lobby-create", touch);
-        await wait(shown('[aria-label="可选游戏分类"]'));
-        check(
-          "create dialog inherits lobby category " + width,
-          await evaluate(
-            'document.querySelector(\'[aria-label="可选游戏分类"]\').value==="action"&&!document.querySelector(".create-room-modal .lobby-categories")',
-          ),
-        );
-        await browser("press", "Escape");
         await activate('[data-category-tab="all"]', touch);
-        await capture("lobby-categories-" + width);
-
+        await enterLobby("gomoku");
+        await capture("lobby-empty-" + width);
         const seed = async (kind, name, capacity = 2, password = "") => {
           const registered = await fetch(backendOrigin + "/api/register", {
             method: "POST",
@@ -566,20 +495,18 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
         };
         const boardSeed = await seed("splendor", "分类桌游" + width);
         const actionSeed = await seed("hotlinemiami", "分类动作" + width);
-        await wait('document.querySelectorAll(".room-row").length===2');
-        await activate('[data-category-tab="board"]', touch);
+        await enterLobby("splendor");
         await wait(
           'document.querySelectorAll(".room-row").length===1&&document.querySelector(".room-row").textContent.includes("分类桌游")',
         );
-        await activate('[data-category-tab="realtime"]', touch);
+        await enterLobby("hotlinemiami");
         await wait(
           'document.querySelectorAll(".room-row").length===1&&document.querySelector(".room-row").textContent.includes("分类动作")',
         );
-        check("categories filter actual rooms " + width, true);
+        check("lobbies isolate actual rooms " + width, true);
         await capture("lobby-filtered-" + width);
         await api(`/admin/rooms/${boardSeed.room.id}/close`, {});
         await api(`/admin/rooms/${actionSeed.room.id}/close`, {});
-        await activate('[data-category-tab="all"]', touch);
 
         const watched = await seed(
           "gomoku",
@@ -590,6 +517,7 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
         await watched.command("add_bot");
         await watched.command("ready");
         await watched.command("start");
+        await activate('[data-nav="settings"]', touch);
         await activate('[aria-label="管理后台"]', touch);
         await wait(shown(".admin-tabs"));
         await browser(
@@ -621,7 +549,7 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
         await capture("admin-spectate-" + width);
         await api(`/rooms/${watched.room.id}/watch`, { leave: true });
         await api(`/admin/rooms/${watched.room.id}/close`, {});
-        await wait(shown(".lobby"));
+        await wait(shown("[data-nav]"));
 
         for (const [kind, title, minimum, maximum] of [
           ["splendor", "璀璨宝石", 2, 4],
@@ -635,80 +563,16 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
           ["hotlinemiami", "迈阿密热线", 2, 4],
           ["yuyuhakusho", "魔强统一战", 2, 4],
         ]) {
-          await browser(
-            "find",
-            "role",
-            "button",
-            "click",
-            "--name",
-            "创建房间",
-            "--exact",
-          );
-          if (kind === "splendor") {
-            const columns = await evaluate(
-              'getComputedStyle(document.querySelector(".create-room-choosing .choose-games")).gridTemplateColumns.split(" ").length',
-            );
-            check(
-              "reference game grid " + width,
-              columns === (touch ? 2 : 6),
-              columns,
-            );
-            await browser(
-              "wait",
-              "--fn",
-              'Array.from(document.querySelectorAll(".create-room-choosing img")).every(image=>image.complete&&image.naturalWidth===480)',
-            );
-            if (!touch) {
-              const before = await evaluate(
-                "(()=>{const r=document.querySelector('.create-room-modal').getBoundingClientRect(),h=document.querySelector('.create-room-resize').getBoundingClientRect();return {x:h.x+h.width/2,y:h.y+h.height/2,width:Math.round(r.width),height:Math.round(r.height)}})()",
-              );
-              await call("Input.dispatchMouseEvent", {
-                type: "mouseMoved",
-                x: before.x,
-                y: before.y,
-              });
-              await call("Input.dispatchMouseEvent", {
-                type: "mousePressed",
-                x: before.x,
-                y: before.y,
-                button: "left",
-                buttons: 1,
-                clickCount: 1,
-              });
-              await call("Input.dispatchMouseEvent", {
-                type: "mouseMoved",
-                x: before.x + 70,
-                y: before.y + 40,
-                buttons: 1,
-                button: "left",
-              });
-              await call("Input.dispatchMouseEvent", {
-                type: "mouseReleased",
-                x: before.x + 70,
-                y: before.y + 40,
-                button: "left",
-                buttons: 0,
-                clickCount: 1,
-              });
-              const after = await evaluate(
-                "(()=>{const r=document.querySelector('.create-room-modal').getBoundingClientRect();return {width:Math.round(r.width),height:Math.round(r.height)}})()",
-              );
-              check(
-                "creation dialog resizes by dragging",
-                after.width > before.width && after.height > before.height,
-                { before, after },
-              );
-            }
-            await capture("create-picker-" + width);
-          }
-          await browser("fill", '[aria-label="搜索可选游戏"]', title);
+          await activate('[data-nav="store"]', touch);
+          await browser("fill", '[aria-label="搜索游戏"]', title);
+          await activate('[data-game-card="' + kind + '"]', touch);
+          await activate("[data-download-game]", touch);
+          await wait(shown('[data-game-lobby="' + kind + '"]'));
           check(
             "creation has no name field " + kind + width,
-            await evaluate(
-              '!document.querySelector(".create-room-modal input[name=name]")',
-            ),
+            !(await evaluate(shown(".lobby input[name=name]"))),
           );
-          await activate(".choose-games button", touch);
+          await activate(".lobby-create", touch);
           await wait(shown(".waiting-layout"));
           const opened = await current();
           if (kind === "cs16") {

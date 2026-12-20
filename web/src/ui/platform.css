@@ -1,0 +1,937 @@
+@import "./theme.css";
+:is(html, body):has(
+  .joyverse,
+  .room-page,
+  .release-page,
+  .admin-page,
+  .admin-entry-denied,
+  .loading
+) {
+  background: var(--joy-bg);
+}
+.loading,
+.admin-entry-denied {
+  background: var(--joy-bg);
+  color: var(--joy-text);
+}
+.loading .logo,
+.release-header .release-home {
+  display: block;
+  width: 150px;
+  color: white;
+}
+body .topbar {
+  height: auto;
+  min-height: 66px;
+  background: var(--joy-black);
+  border-color: var(--joy-hairline);
+  color: var(--joy-text);
+}
+body .topbar .logo {
+  width: 136px;
+  max-width: 100%;
+  color: var(--joy-text);
+}
+body .topbar .nav-active {
+  color: white;
+  border-bottom-color: var(--joy-blue);
+}
+body .topbar :is(.nav-caption, .app-version, .username) {
+  color: var(--joy-secondary);
+}
+body .topbar .header-tools :is(button, .sound-control-trigger),
+body .topbar .profile-nav {
+  color: var(--joy-subtle);
+  border-color: transparent;
+  background: transparent;
+}
+body .topbar .header-tools button:hover,
+body .topbar .header-tools button[aria-expanded="true"],
+body .topbar .profile-nav:hover {
+  background: var(--joy-raised);
+  color: white;
+}
+body .topbar .profile-nav .avatar {
+  background: var(--joy-track);
+  color: white;
+}
+body
+  :is(
+    .topbar,
+    .room-heading,
+    .room-tools,
+    .waiting-layout,
+    .saved-games,
+    .saved-game-restoring,
+    .players-strip,
+    .turn-card,
+    .table-chat,
+    .modal,
+    .admin-page,
+    .admin-entry-denied,
+    .closed-panel,
+    .release-page,
+    .sound-control-panel,
+    .version-update-notice,
+    .game-loading,
+    .game-fullscreen-toolbar
+  ) {
+  --ink: var(--joy-text);
+  --green: var(--joy-blue);
+  --muted: var(--joy-secondary);
+  --line: var(--joy-line);
+  accent-color: var(--joy-blue);
+  color-scheme: dark;
+}
+body .room-heading,
+body .admin-page,
+body .saved-game-restoring {
+  color: var(--joy-text);
+}
+body .room-page .room-heading h1,
+body .modal h2,
+body .admin-heading h1 {
+  color: var(--joy-text);
+  font-family: inherit;
+  font-weight: 700;
+}
+body .room-page .room-heading .eyebrow,
+body .admin-page .eyebrow {
+  color: var(--joy-secondary);
+}
+body .room-heading .eyebrow > span {
+  color: var(--joy-secondary);
+}
+body .room-heading .room-tool-button,
+body .room-tools .room-tool-button {
+  background: var(--joy-panel);
+  color: var(--joy-text);
+  border: 1px solid var(--joy-line);
+  border-radius: 9px;
+}
+body .room-heading .room-tool-button:not(:disabled):hover {
+  color: white;
+  background: var(--joy-line);
+}
+body .room-heading .room-tool-button:disabled {
+  background: var(--joy-track);
+  color: var(--joy-secondary);
+  opacity: 1;
+}
+body .room-tool-button .room-tool-tooltip {
+  background: var(--joy-line);
+  color: var(--joy-text);
+  box-shadow: 0 6px 16px #0004;
+}
+body .room-page:not(.playing) :is(.waiting-cover, .waiting-seats) {
+  background: var(--joy-panel);
+  color: var(--joy-text);
+  border-radius: 14px;
+  box-shadow: none;
+}
+body
+  .room-page:not(.playing)
+  :is(
+    .waiting-cover h2,
+    .waiting-seats > h2,
+    .waiting-seat h3,
+    .waiting-seat .player-name
+  ) {
+  color: var(--joy-text);
+  font-weight: 650;
+}
+body
+  .room-page:not(.playing)
+  :is(
+    .waiting-cover p,
+    .waiting-seat-status,
+    .waiting-seats > .muted,
+    .waiting-seats > .small,
+    .room-settings .muted
+  ) {
+  color: var(--joy-secondary);
+}
+body .room-page:not(.playing) .waiting-cover .tag {
+  color: var(--joy-subtle);
+  background: var(--joy-track);
+  border: 0;
+  border-radius: 6px;
+}
+body .room-page:not(.playing) .waiting-seat {
+  background: var(--joy-control);
+  border: 1px dashed var(--joy-line);
+  border-radius: 10px;
+  color: var(--joy-secondary);
+}
+body .room-page:not(.playing) .waiting-seat.filled {
+  background: var(--joy-raised);
+  border: 1px solid var(--joy-line);
+  color: var(--joy-text);
+}
+body .waiting-layout .waiting-seat:not(.filled) .avatar {
+  background: var(--joy-track);
+  color: var(--joy-subtle);
+}
+body .waiting-layout .waiting-seat .bot-remove {
+  background: var(--joy-line);
+  color: var(--joy-text);
+}
+body .waiting-layout .waiting-seat :is(.bot-badge, .waiting-self) {
+  color: var(--joy-blue);
+  background: var(--joy-bg);
+}
+body .room-page:not(.playing) .room-settings label {
+  color: var(--joy-text);
+  font-size: 14px;
+}
+body
+  :is(.admin-page, .release-page, .modal, .table-chat)
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    textarea,
+    select
+  ),
+body .room-page:not(.playing) .room-settings :is(input, select),
+body .room-page:not(.playing) .waiting-seat select {
+  background: var(--joy-bg);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+  border-radius: 9px;
+  box-shadow: none;
+}
+body
+  :is(.admin-page, .release-page, .modal, .table-chat, .waiting-layout)
+  :is(input, textarea)::placeholder {
+  color: var(--joy-secondary);
+}
+body
+  :is(
+    .modal,
+    .table-chat,
+    .room-settings,
+    .waiting-actions,
+    .room-tools,
+    .admin-page,
+    .admin-entry-denied,
+    .closed-panel,
+    .loading,
+    .waiting-seat,
+    .topbar,
+    .sound-control-panel,
+    .game-fullscreen-toolbar,
+    .saved-games,
+    .game-loading,
+    .version-update-notice,
+    .release-page
+  )
+  :is(:focus-visible, input:focus, select:focus) {
+  outline: 2px solid var(--joy-blue);
+  outline-offset: 2px;
+}
+body
+  :is(
+    .waiting-actions,
+    .room-settings,
+    .table-chat,
+    .modal,
+    .admin-page,
+    .admin-entry-denied,
+    .release-page,
+    .saved-games,
+    .saved-game-restoring,
+    .game-loading,
+    .version-update-notice,
+    .room-heading
+  )
+  :is(.subtle, .outline, .icon-button) {
+  background: var(--joy-track);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+  box-shadow: none;
+}
+body
+  :is(
+    .waiting-actions,
+    .room-settings,
+    .table-chat,
+    .modal,
+    .admin-page,
+    .admin-entry-denied,
+    .release-page,
+    .saved-games,
+    .saved-game-restoring,
+    .game-loading,
+    .version-update-notice
+  )
+  :is(.subtle, .outline, .icon-button):hover:not(:disabled) {
+  background: var(--joy-line);
+  color: white;
+}
+body
+  :is(
+    .waiting-actions,
+    .table-chat,
+    .modal,
+    .admin-page,
+    .closed-panel,
+    .saved-game-restoring,
+    .game-loading,
+    .version-update-notice
+  )
+  .primary {
+  background: var(--joy-blue);
+  color: var(--joy-bg);
+  border-color: transparent;
+  box-shadow: none;
+}
+body
+  :is(
+    .waiting-actions,
+    .table-chat,
+    .modal,
+    .admin-page,
+    .closed-panel,
+    .saved-game-restoring,
+    .game-loading,
+    .version-update-notice
+  )
+  .primary:hover:not(:disabled) {
+  background: var(--joy-blue);
+  color: var(--joy-bg);
+  box-shadow: inset 0 0 0 2px var(--joy-text);
+}
+body
+  :is(
+    .waiting-actions,
+    .table-chat,
+    .modal,
+    .admin-page,
+    .closed-panel,
+    .game-loading,
+    .room-settings
+  )
+  button:disabled {
+  background: var(--joy-track);
+  color: var(--joy-secondary);
+  border-color: transparent;
+  opacity: 1;
+}
+body .room-page.playing .game-fullscreen-board:not(:has(.game-viewport-fit)) {
+  background: var(--game-surface);
+}
+body :is(.waiting-seat.filled, .player-panel) > .avatar:not([data-game-color]) {
+  background: var(--joy-track);
+  color: var(--joy-text);
+}
+body .room-page .players-strip .player-panel {
+  background: var(--joy-panel);
+  border-color: var(--joy-line);
+  color: var(--joy-text);
+  box-shadow: none;
+}
+body .room-page .players-strip .player-panel.current {
+  background: var(--joy-bg);
+  border-color: var(--joy-blue);
+}
+body .players-strip .player-info :is(.player-name, .player-link),
+body .players-strip .player-info > strong {
+  color: var(--joy-text);
+}
+body .players-strip .player-info > small,
+body .players-strip .player-info .player-state,
+body .players-strip .player-info strong small {
+  color: var(--joy-subtle);
+}
+body .players-strip .player-info .player-extras {
+  color: var(--joy-text);
+}
+body .players-strip .player-info .player-extras small {
+  color: var(--joy-secondary);
+}
+body .room-page .turn-card,
+body [data-room-fullscreen] .turn-card {
+  background: var(--joy-control);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+}
+body .room-page .turn-card.mine,
+body [data-room-fullscreen] .turn-card.mine {
+  background: var(--joy-bg);
+  color: white;
+  border-color: var(--joy-blue);
+}
+body .room-page .turn-card :is(.eyebrow, p, .save-state),
+body [data-room-fullscreen] .turn-card :is(.eyebrow, p, .save-state) {
+  color: var(--joy-subtle);
+  opacity: 1;
+}
+body .room-page .turn-card h3 {
+  color: white;
+  font-family: inherit;
+}
+body .room-page .turn-card .clock-reading,
+body .room-page .turn-card .clock-reading time {
+  color: var(--joy-blue);
+}
+body .room-page .turn-clock.urgent .clock-reading,
+body .room-page .turn-clock.urgent .clock-reading time {
+  color: var(--joy-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+body [data-room-fullscreen] > .game-fullscreen-toolbar {
+  background: var(--joy-bg);
+  color: var(--joy-text);
+}
+body
+  [data-room-fullscreen][data-fullscreen-toolbar-overlay]
+  > .game-fullscreen-toolbar {
+  background: transparent;
+}
+body
+  [data-room-fullscreen]
+  .game-fullscreen-toolbar
+  :is(.room-tool-button, .room-fullscreen-toggle) {
+  background: #000e;
+  border: 1px solid var(--joy-offline);
+  color: white;
+  box-shadow: none;
+}
+body .game-loading {
+  background: var(--joy-bg);
+  color: white;
+  border-color: var(--joy-line);
+}
+body .game-loading .game-loading-content :is(h2, strong) {
+  color: white;
+  font-family: inherit;
+}
+body .game-loading .game-loading-content small {
+  color: var(--joy-subtle);
+}
+body .game-loading .game-loading-content progress {
+  accent-color: var(--joy-blue);
+  height: 10px;
+}
+body .game-loading-content li {
+  background: var(--joy-panel);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+}
+body .modal-backdrop {
+  background: #000000bf;
+  backdrop-filter: blur(4px);
+}
+body .modal-backdrop .modal {
+  background: var(--joy-panel);
+  border: 1px solid var(--joy-line);
+  box-shadow: 0 20px 90px #0006;
+  border-radius: 16px;
+  color: var(--joy-text);
+}
+body .modal-backdrop .modal .modal-head {
+  background: var(--joy-panel);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+}
+body .modal-backdrop .modal :is(h2, h3, h4, strong, label) {
+  color: var(--joy-text);
+}
+body
+  .modal-backdrop
+  .modal
+  :is(
+    p,
+    .muted,
+    small,
+    time,
+    .eyebrow,
+    .rating-rules,
+    .result-waiting,
+    .profile-history article header span
+  ) {
+  color: var(--joy-secondary);
+}
+body .modal-backdrop .modal :is(.player-link, .player-name, a) {
+  color: var(--joy-blue);
+}
+body .modal-backdrop .modal .primary.confirm-danger:not(:disabled) {
+  background: var(--joy-text);
+  color: var(--joy-bg);
+}
+body
+  .modal
+  :is(
+    .results,
+    .profile-stats article,
+    .rating-summary,
+    .rating-summary > div,
+    .ranking-table,
+    .score-table > div,
+    .profile-history article,
+    .history-player,
+    .result-ratings > span
+  ) {
+  background: var(--joy-raised);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+  box-shadow: none;
+}
+body
+  .modal
+  :is(
+    .profile-heading,
+    .profile-history,
+    .ranking-table td,
+    .ranking-table th,
+    .profile-stats article,
+    .rating-summary
+  ) {
+  border-color: var(--joy-line);
+}
+body .modal .ranking-table .podium,
+body .modal .history-player.winner {
+  background: var(--joy-control);
+  box-shadow: inset 3px 0 var(--joy-blue);
+  color: var(--joy-text);
+}
+body .modal .profile-heading .avatar {
+  background: var(--joy-track);
+  color: white;
+}
+body .modal :is(.rating-summary b, .profile-stats b, .score-table b) {
+  color: white;
+}
+body .modal .results[data-outcome="failed"] h2,
+body .modal .rating-loss,
+body .modal .profile-error {
+  color: var(--joy-text);
+}
+body .modal .rating-gain {
+  color: var(--joy-blue);
+}
+body .table-chat .chat-toggle {
+  background: var(--joy-blue);
+  color: var(--joy-bg);
+  box-shadow: 0 4px 16px #0004;
+}
+body
+  .table-chat
+  :is(.chat-panel, .chat-heading, .chat-messages, .chat-compose) {
+  background: var(--joy-panel);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+}
+body .table-chat :is(.chat-heading h2, .chat-message strong) {
+  color: var(--joy-text);
+}
+body
+  .table-chat
+  :is(
+    .chat-heading small,
+    .chat-empty,
+    .chat-message time,
+    .chat-compose small
+  ) {
+  color: var(--joy-secondary);
+}
+body .table-chat .chat-message p {
+  color: var(--joy-text);
+  background: var(--joy-track);
+}
+body .table-chat .chat-message.mine p {
+  color: var(--joy-text);
+  background: var(--joy-bg);
+  border-inline-end: 3px solid var(--joy-blue);
+}
+body .saved-games,
+body .version-update-notice,
+body .version-update-chip,
+body .toast {
+  border-color: var(--joy-line);
+  color: var(--joy-text);
+  background: var(--joy-panel);
+  box-shadow: 0 6px 24px #0003;
+}
+body .saved-games {
+  margin-top: 24px;
+}
+body .saved-games .saved-game-details :is(span, time),
+body .saved-game-restoring li span,
+body .version-update-notice p {
+  color: var(--joy-secondary);
+}
+body .saved-games .saved-game-row {
+  border-color: var(--joy-line);
+}
+body .toast.error {
+  color: var(--joy-text);
+  background: var(--joy-panel);
+  border: 1px solid var(--joy-text);
+}
+body .toast button {
+  color: inherit;
+}
+body .admin-page h1,
+body .admin-page h2,
+body .admin-page h3 {
+  font-family: inherit;
+  color: var(--joy-text);
+}
+body .release-header .release-home {
+  color: white;
+}
+@media (max-width: 700px) {
+  body .topbar .logo {
+    width: 114px;
+  }
+  body .topbar {
+    padding: 8px 12px;
+  }
+  body .room-page:not(.playing) .waiting-seats {
+    padding: 16px;
+  }
+  body .room-page:not(.playing) .waiting-layout {
+    gap: 14px;
+  }
+  body .room-page:not(.playing) .room-settings :is(input, select) {
+    font-size: 16px;
+  }
+}
+
+body .modal .profile-account-actions {
+  border-color: var(--joy-line);
+}
+body .modal .profile-history article {
+  background: transparent;
+}
+body .modal .rating-summary {
+  padding: 12px 16px;
+  border-radius: 10px;
+}
+body .modal .rating-summary > div {
+  border-color: var(--joy-line);
+}
+body .modal .rating-neutral {
+  color: var(--joy-secondary);
+}
+body .room-page:not(.playing) .room-heading .eyebrow,
+body .room-page.playing .room-heading .eyebrow {
+  color: var(--joy-secondary);
+  letter-spacing: 0.04em;
+}
+body .room-page .players-strip .player-info strong > small {
+  background: var(--joy-track);
+  color: var(--joy-blue);
+}
+body .room-page .players-strip .player-extras > div,
+body .room-page .players-strip .player-extras > div > strong {
+  color: var(--joy-text);
+}
+body .room-page .players-strip .player-extras > div > small,
+body .room-page .player-score small,
+body .room-page .player-panel .tokens-mini {
+  color: var(--joy-subtle);
+}
+body .room-page .players-strip .player-extras > div > strong > i {
+  border-color: var(--joy-text);
+}
+body .room-page .room-heading .autoplay-control.active,
+body .room-page .autoplay-notice,
+body .room-page .players-strip .autoplay-badge {
+  color: var(--joy-text);
+  background: var(--joy-bg);
+  border-color: var(--joy-offline);
+}
+body .room-page .spectator-notice {
+  color: var(--joy-text);
+  background: var(--joy-bg);
+  border-color: var(--joy-line);
+}
+body .room-page .autoplay-notice .outline {
+  color: var(--joy-text);
+  background: var(--joy-bg);
+  border-color: var(--joy-offline);
+}
+body .waiting-layout .waiting-actions > .primary.gold:disabled {
+  color: var(--joy-secondary);
+  background: var(--joy-track);
+}
+body
+  .room-page:not(.playing)
+  .waiting-layout
+  .room-settings
+  .form-grid
+  > label:only-child {
+  grid-column: 1/-1;
+}
+body .room-page:not(.playing) .waiting-layout .room-settings label {
+  margin-bottom: 6px;
+}
+body .waiting-layout .waiting-seats .waiting-seat .bot-remove {
+  border-radius: 8px;
+  background: transparent;
+}
+body .waiting-layout .waiting-seats .waiting-seat .bot-remove:hover {
+  background: var(--joy-line);
+}
+body .room-page .room-heading .room-tools .danger {
+  color: var(--joy-text);
+  border-color: var(--joy-secondary);
+}
+@media (max-width: 600px) {
+  body
+    .room-page:not([data-table-layout="poker"]):not(
+      [data-game-viewport-fit-shell]
+    )
+    .room-heading:has(.room-tools) {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+  body
+    .room-page:not([data-table-layout="poker"]):not(
+      [data-game-viewport-fit-shell]
+    )
+    .room-heading
+    .room-tools {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  body .room-page .room-heading h1 {
+    overflow-wrap: anywhere;
+  }
+  body
+    .room-page:not(.playing)
+    .waiting-layout
+    .waiting-seats
+    .seats-grid:not(.racing-preparation-seats) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body .room-page:not(.playing) .waiting-seat:not(.waiting-seat-combined) h3 {
+    flex-wrap: nowrap;
+    min-height: 24px;
+  }
+  body .room-page:not(.playing) .waiting-seat:not(.waiting-seat-combined) {
+    grid-template-rows: auto auto;
+    min-height: 64px;
+    height: auto;
+    align-items: center;
+    padding-right: 10px;
+  }
+  body .room-page:not(.playing) .waiting-seat:has(> .bot-remove) {
+    padding-right: 46px;
+  }
+  body
+    .room-page:not(.playing)
+    .waiting-seat:not(.waiting-seat-combined)
+    .waiting-seat-status {
+    grid-row: 2;
+    grid-column: 2;
+    font-size: 12px;
+  }
+  body
+    .waiting-seats
+    .waiting-seat:not(.waiting-seat-combined)
+    .network-signal {
+    width: auto;
+  }
+  body .waiting-seats .waiting-actions > button {
+    font-size: 13px;
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+  body
+    .room-page:not(.playing)
+    .waiting-seat:not(.waiting-seat-combined)
+    .avatar {
+    display: inline-flex;
+    grid-column: 1;
+    grid-row: 1/3;
+  }
+  body .room-page:not(.playing) .waiting-seat:not(.waiting-seat-combined) {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+  body
+    .room-page:not(.playing)
+    .waiting-seat:not(.waiting-seat-combined)
+    .waiting-seat-badge {
+    grid-column: 3;
+  }
+}
+body .waiting-layout .waiting-seats .room-settings > div > p,
+body .waiting-layout .waiting-seats .room-settings > p,
+body .waiting-layout .waiting-seats .room-settings .muted,
+body .waiting-layout .waiting-seats .catan-two-picker > p,
+body .waiting-layout .waiting-seats .scenario-more {
+  color: var(--joy-secondary);
+}
+body .waiting-layout .waiting-seat h3 > .player-link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+}
+body .waiting-layout .room-settings .racing-laps-stepper,
+body .waiting-layout .room-settings .racing-laps-step,
+body .waiting-layout .waiting-seats .racing-preparation,
+body .waiting-layout .waiting-seats .cs16-settings {
+  background: var(--joy-raised);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+}
+body .waiting-layout .waiting-seats .racing-preparation > span {
+  color: var(--joy-secondary);
+}
+body .waiting-layout .waiting-seats .racing-preparation select {
+  background: var(--joy-bg);
+  color: white;
+  border-color: var(--joy-line);
+}
+body .waiting-layout .waiting-seats .cs16-settings {
+  padding: 12px;
+  border-radius: 10px;
+}
+body .waiting-layout .scenario-card-grid button {
+  background: var(--joy-raised);
+  border-color: var(--joy-line);
+  color: var(--joy-text);
+}
+body .waiting-layout .scenario-card-grid button[aria-pressed="true"] {
+  border-color: var(--joy-blue);
+  background: var(--joy-bg);
+  color: var(--joy-blue);
+}
+body .room-page .waiting-layout .scenario-card-picker .scenario-more {
+  color: var(--joy-blue);
+}
+body .waiting-layout .scenario-card-picker legend {
+  color: var(--joy-text);
+}
+body
+  .waiting-layout
+  .waiting-seats
+  :is(.sg-options, .gem-expansion-options, .catan-helper-options) {
+  color: var(--joy-text);
+  background: var(--joy-bg);
+  border-color: var(--joy-line);
+}
+body
+  .waiting-layout
+  .waiting-seats
+  :is(.sg-options, .gem-expansion-options, .catan-helper-options)
+  :is(legend, label, summary, strong) {
+  color: var(--joy-text);
+}
+body
+  .waiting-layout
+  .waiting-seats
+  :is(.sg-options, .gem-expansion-options, .catan-helper-options)
+  :is(p, small, .muted) {
+  color: var(--joy-secondary);
+}
+body
+  .waiting-layout
+  .waiting-seats
+  :is(
+    .catan-helper-options label:has(> input[type="checkbox"]),
+    .sg-options .sg-pack-option,
+    .gem-expansion-options > div > button,
+    .catan-helper-options select
+  ) {
+  background: var(--joy-raised);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+}
+body
+  .waiting-layout
+  .waiting-seats
+  :is(
+    .catan-helper-options label:has(> input:checked),
+    .sg-options .sg-pack-option:has(> input:checked),
+    .gem-expansion-options > div > button[aria-pressed="true"]
+  ) {
+  background: var(--joy-bg);
+  border-color: var(--joy-blue);
+  color: var(--joy-text);
+}
+body
+  .waiting-layout
+  .waiting-seats
+  :is(.catan-helper-options label, .sg-options .sg-pack-option):has(
+    > input:checked
+  ):after {
+  color: var(--joy-blue);
+}
+body .waiting-layout .waiting-seats :is(.cs16-map-grid > button, .cs16-team) {
+  color: var(--joy-text);
+  background: var(--joy-raised);
+  border-color: var(--joy-line);
+}
+body
+  .room-page:not(.playing)
+  .waiting-seats
+  .cs16-map-grid
+  > button[aria-pressed="true"] {
+  border-color: var(--joy-blue);
+  box-shadow: 0 0 0 2px #00a0d033;
+}
+body
+  .room-page:not(.playing)
+  .waiting-seats
+  :is(
+    .cs16-team h3 > span,
+    .cs16-map-grid button > span:last-child,
+    .cs16-player-summary
+  ) {
+  color: var(--joy-secondary);
+}
+body .modal .close-table-summary {
+  background: var(--joy-raised);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+}
+body .modal .close-table-summary strong + span {
+  color: var(--joy-secondary);
+}
+body .room-page:not(.playing) .waiting-layout .cs16-settings label {
+  color: var(--joy-text);
+}
+body .room-page:not(.playing) .waiting-layout .cs16-settings select {
+  background: var(--joy-bg);
+  border-color: var(--joy-line);
+  color: var(--joy-text);
+}
+body .modal.wish-modal .wish-counter {
+  color: var(--joy-secondary);
+}
+body .modal.wish-modal .wish-history {
+  border-color: var(--joy-line);
+}
+body
+  .modal.wish-modal
+  :is(.wish-item, .wish-note, .wish-qa, .wish-preview, .wish-question) {
+  background: var(--joy-raised);
+  color: var(--joy-text);
+  border-color: var(--joy-line);
+}
+body .modal.wish-modal .wish-submit button:disabled {
+  background: var(--joy-track);
+  color: var(--joy-secondary);
+  border-color: transparent;
+}
+body .modal.wish-modal .wish-status {
+  border-color: transparent;
+}
+body .topbar .wish-nav-button svg {
+  color: inherit;
+}
+body .rules-modal p {
+  line-height: 1.78;
+  margin: 0 0 12px;
+}
+body .rules-modal p:last-child {
+  margin-bottom: 0;
+}

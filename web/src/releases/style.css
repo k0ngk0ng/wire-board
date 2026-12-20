@@ -1,17 +1,18 @@
+@import "../ui/theme.css";
 .release-page {
   max-width: 880px;
   margin: 0 auto;
   padding: 28px 24px 64px;
-  color: #263e31;
-  background: #f5f5ed;
+  color: var(--joy-text);
+  background: var(--joy-bg);
   min-height: 100dvh;
 }
 .release-page a {
-  color: #285c40;
+  color: var(--joy-blue);
   text-underline-offset: 3px;
 }
 .release-page a:focus-visible {
-  outline: 2px solid #285c40;
+  outline: 2px solid var(--joy-blue);
   outline-offset: 4px;
 }
 .release-header {
@@ -42,11 +43,11 @@
 .release-search input {
   min-width: 0;
   flex: 1;
-  color: #263e31;
-  background: #fffefa;
+  color: var(--joy-text);
+  background: var(--joy-panel);
 }
 .release-search input::placeholder {
-  color: #596950;
+  color: var(--joy-secondary);
   opacity: 1;
 }
 .release-search button {
@@ -56,13 +57,13 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  border: 1px solid #cbd5c9;
+  border: 1px solid var(--joy-line);
   border-radius: 12px;
-  background: #fffefa;
+  background: var(--joy-panel);
   overflow: hidden;
 }
 .release-list li + li {
-  border-top: 1px solid #dce2d8;
+  border-top: 1px solid var(--joy-line);
 }
 .release-list a {
   display: grid;
@@ -73,8 +74,8 @@
   text-decoration: none;
 }
 .release-list a:hover {
-  background: #edf1e7;
-  color: #263e31;
+  background: var(--joy-raised);
+  color: var(--joy-text);
 }
 .release-list a:focus-visible {
   outline-offset: -4px;
@@ -88,7 +89,7 @@
   font-variant-numeric: tabular-nums;
 }
 .release-page time {
-  color: #596950;
+  color: var(--joy-secondary);
   font-size: 13px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -106,10 +107,10 @@
 }
 .release-detail {
   padding: 32px;
-  border: 1px solid #cbd5c9;
+  border: 1px solid var(--joy-line);
   border-radius: 16px;
-  background: #fffefa;
-  color: #263e31;
+  background: var(--joy-panel);
+  color: var(--joy-text);
 }
 .release-detail-heading {
   display: flex;
@@ -155,20 +156,20 @@
 }
 .release-body pre {
   padding: 16px;
-  background: #edf1e7;
-  color: #263e31;
+  background: var(--joy-raised);
+  color: var(--joy-text);
   border-radius: 8px;
 }
 .release-body th,
 .release-body td {
-  border: 1px solid #cbd5c9;
+  border: 1px solid var(--joy-line);
   padding: 8px 12px;
   text-align: left;
 }
 .release-body blockquote {
   margin-left: 0;
   padding-left: 16px;
-  border-left: 3px solid #91a68b;
+  border-left: 3px solid var(--joy-line);
 }
 .release-body img {
   max-width: 100%;
