@@ -21,6 +21,7 @@ COPY scripts/ /src/scripts/
 COPY internal/ /src/internal/
 COPY go.mod go.sum /src/
 COPY assets/ /src/assets/
+COPY LICENSE /src/LICENSE
 RUN python3 -B /src/scripts/resource_store.py hydrate
 RUN npm run build
 RUN cd /src && python3 -B -c 'import sys; from pathlib import Path; sys.path.insert(0,"scripts"); from asset_reuse import prepare; prepare(Path("web/dist"),{"version":1,"files":{}})'
@@ -57,6 +58,7 @@ LABEL io.github.k0ngk0ng.wire-board.storage-generation="16"
 COPY --from=backend /wire-board /usr/local/bin/wire-board
 COPY --from=backend /src/.local/pal/container-runtime/pal /usr/local/bin/pal
 COPY --from=backend /src/.local/redalert/container-runtime/redalert /usr/local/bin/redalert
+COPY LICENSE /usr/local/share/licenses/wire-board/LICENSE
 COPY --from=backend /src/games/pal/native/upstream/LICENSE /usr/local/share/licenses/wire-board/LICENSE.SDLPAL
 COPY --from=backend /src/games/redalert/native/LICENSE.upstream /usr/local/share/licenses/wire-board/LICENSE.REDALERT
 COPY --from=backend /src/docs/THIRD_PARTY.md /usr/local/share/licenses/wire-board/THIRD_PARTY.md

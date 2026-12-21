@@ -44,7 +44,7 @@ def package_files(package, proof):
     entries = list(pal_root.rglob('*'))
     require(pal_root.is_dir() and not pal_root.is_symlink() and not any(path.is_symlink() for path in entries), 'unexpected file type in PAL server package')
     require({p.relative_to(pal_root).as_posix() for p in entries if not p.is_dir()} == relative_rules, 'PAL server package differs from its rule manifest')
-    sources = {'usr/local/bin/wire-board': binary}
+    sources = {'usr/local/bin/wire-board': binary, 'usr/local/share/licenses/wire-board/LICENSE': package / 'LICENSE'}
     sources.update({'usr/local/bin/pal/' + name: pal_root / name for name in relative_rules})
     redalert_root = package / 'redalert'
     redalert_files = list(redalert_root.iterdir())

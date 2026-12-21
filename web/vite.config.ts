@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 export default defineConfig({
   base: assetBase(process.env.WIRE_BOARD_ASSET_BASE),
   define: { "import.meta.env.VITE_CDN_ORIGIN": JSON.stringify(process.env.CDN_ORIGIN || "") },
-  publicDir: preparePublicAssets(root, [prepareDotaDelivery(root),prepareBasketballDelivery(root), prepareContraDelivery(root), preparePvZRuntime(root), prepareYuYuDelivery(root), preparePokepathNative(), prepareHotlineDelivery(root), prepareCS16Delivery(root)], ["hotlinemiami", "cs16", "dota"]),
+  publicDir: preparePublicAssets(root, [prepareDotaDelivery(root),prepareBasketballDelivery(root), prepareContraDelivery(root), preparePvZRuntime(root), prepareYuYuDelivery(root), preparePokepathNative(), prepareHotlineDelivery(root), prepareCS16Delivery(root)], ["hotlinemiami", "cs16", "dota"], { includeLicense: true }),
   plugins: [react(), gameLoadManifest()],
   resolve: { dedupe: ["react", "react-dom", "lucide-react", "three", "fflate"] },
   worker: { format: "es" },

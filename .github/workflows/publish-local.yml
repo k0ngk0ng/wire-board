@@ -53,7 +53,8 @@ jobs:
           mkdir artifact image
           gh release download "$VERSION" --pattern wire-board-linux-amd64.tar.gz --pattern SHA256SUMS --dir artifact
           printf '%s  %s\n' "$ARCHIVE_SHA256" artifact/wire-board-linux-amd64.tar.gz | sha256sum --check
-          tar -xzf artifact/wire-board-linux-amd64.tar.gz -C image ./wire-board
+          tar -xzf artifact/wire-board-linux-amd64.tar.gz -C image ./wire-board ./LICENSE
+          cmp LICENSE image/LICENSE
           python3 - <<'PY'
           from pathlib import Path
           source=Path('Dockerfile').read_text()

@@ -68,7 +68,8 @@ jobs:
           cd verified-build
           sha256sum --check SHA256SUMS
           mkdir image
-          tar -xzf wire-board-linux-amd64.tar.gz -C image ./wire-board ./pal ./redalert ./docs/LICENSE.SDLPAL ./docs/LICENSE.REDALERT ./docs/THIRD_PARTY.md
+          tar -xzf wire-board-linux-amd64.tar.gz -C image ./wire-board ./pal ./redalert ./LICENSE ./docs/LICENSE.SDLPAL ./docs/LICENSE.REDALERT ./docs/THIRD_PARTY.md
+          cmp ../LICENSE image/LICENSE
           test -x image/wire-board
           python3 - <<'PY'
           from hashlib import sha256

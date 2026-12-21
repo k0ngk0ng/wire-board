@@ -66,6 +66,10 @@ INVITE_CODE=local-friends ADDR=127.0.0.1:18080 DATA_DIR="$PWD/.local/data" .loca
 - [管理后台](docs/admin.md)、[积分规则](docs/ratings.md)、[许愿池](docs/wishes.md)。
 - [版本更新日志](docs/release-history.md)和[验证记录](docs/verification.md)。
 
-## 第三方资源
+## 许可证
 
-项目不连接 BGA 游戏服务。第三方素材、数据与授权范围见[第三方声明](docs/THIRD_PARTY.md)，由部署者按相应授权配置和使用。
+除另有声明外，本项目的原创内容采用 [MIT + NO CLAUDE 许可证（MITNC-1.0）](LICENSE)。除第 2 条列明的 Anthropic, PBC 等主体外，任何人均可按许可条款使用、修改、分发和商用。分发时须保留版权声明和许可条款，衍生作品也须遵守第 2 条。
+
+由于对特定主体设有限制，MITNC-1.0 属于源码可用（source-available）许可证，不符合 OSI 的开源定义。
+
+第三方代码、数据、素材及其衍生内容仍受各自的许可和权利限制，详见[第三方声明](docs/THIRD_PARTY.md)。项目不连接 BGA 游戏服务。

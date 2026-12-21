@@ -12,6 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts/ci/check-release-image.py'
+PROJECT_LICENSE = 'usr/local/share/licenses/wire-board/LICENSE'
 
 
 def sha(data):
@@ -61,6 +62,8 @@ def app_package(folder):
     audit.write_bytes(content(boundary))
     mapped = {'usr/local/share/licenses/wire-board/' + name.removeprefix('docs/'): raw for name, raw in files.items() if name.startswith('docs/')}
     mapped.update({'usr/local/bin/' + name: raw for name, raw in files.items() if not name.startswith('docs/')})
+    mapped[PROJECT_LICENSE] = (ROOT / 'LICENSE').read_bytes()
+    (path / 'LICENSE').write_bytes(mapped[PROJECT_LICENSE])
     return path, mapped, audit, manifest
 
 
@@ -132,6 +135,8 @@ with tempfile.TemporaryDirectory(prefix='release-image-e2e-', dir=scratch) as te
         case(folder, package, boundary, [*baseline, tar_bytes({**runtime, 'data/map.json': b'client payload'}), tar_bytes({'data/.wh.map.json': b''})], baseline, 'deleted-from-rootfs', 'unexpected runtime layer member'),
         case(folder, package, boundary, [*baseline, tar_bytes({k: v for k, v in runtime.items() if k != old})], baseline, 'missing-retained-core', 'missing runtime image files'),
         case(folder, package, boundary, [*baseline, tar_bytes({**runtime, old: b'worse retained core'})], baseline, 'changed-retained-core', 'runtime image bytes differ'),
+        case(folder, package, boundary, [*baseline, tar_bytes({k: v for k, v in runtime.items() if k != PROJECT_LICENSE})], baseline, 'missing-project-license', 'missing runtime image files: ' + PROJECT_LICENSE),
+        case(folder, package, boundary, [*baseline, tar_bytes({**runtime, PROJECT_LICENSE: b'different terms'})], baseline, 'changed-project-license', 'runtime image bytes differ: ' + PROJECT_LICENSE),
         case(folder, package, boundary, [*baseline, tar_bytes({**runtime, binary: (tarfile.SYMTYPE, '/opt/binary')})], baseline, 'symlink-executable', 'not a regular image file'),
         case(folder, package, boundary, [*baseline, clean, tar_bytes({binary: runtime[binary]})], baseline, 'duplicate-application-file', 'duplicate runtime image file'),
         case(folder, package, boundary, [*reversed(baseline), clean], baseline, 'different-base-chain', 'runtime base layer chain differs'),
@@ -143,13 +148,16 @@ with tempfile.TemporaryDirectory(prefix='release-image-e2e-', dir=scratch) as te
     result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'different-compiler-output', 'server package boundary differs'))
     boundary.write_bytes(content({**proof, 'embeddedFiles': [*proof['embeddedFiles'], 'web/dist/pal/music.flac']}))
     result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'reported-embedded-payload', 'server package boundary differs'))
-    assert len(result) == 15
+    assert len(result) == 17
     boundary.write_bytes(content({**proof, 'embeddedFiles': [name for name in proof['embeddedFiles'] if name != 'web/dist/dota-delivery.json']}))
     result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'prior-server-without-dota'))
     for label, member in [('duplicate', 'dota-delivery.json'), ('alias', 'dota/dota-delivery.json'), ('script', 'dota/client.js'), ('texture', 'dota/icon.blp'), ('pack', 'dota/' + 'a' * 64 + '.pack.gz')]:
         boundary.write_bytes(content({**proof, 'embeddedFiles': [*proof['embeddedFiles'], 'web/dist/' + member]}))
         result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'dota-' + label, 'server package boundary differs'))
+    build = (ROOT / '.github/workflows/build.yml').read_text()
+    assert any('LICENSE' in line.split() for line in build.splitlines() if line.strip().startswith('cp ') and line.endswith(' dist/package/'))
     workflow = (ROOT / '.github/workflows/publish-verified.yml').read_text()
+    assert './LICENSE' in next(line.split() for line in workflow.splitlines() if 'tar -xzf wire-board-linux-amd64.tar.gz -C image ' in line)
     embedded = workflow.split("          python3 - <<'PY'\n", 1)[1].split('          PY\n', 1)[0]
     renderer = '\n'.join(line[10:] for line in embedded.splitlines())
     original = (ROOT / 'Dockerfile').read_text()
@@ -178,8 +186,9 @@ with tempfile.TemporaryDirectory(prefix='release-image-e2e-', dir=scratch) as te
         if not error:
             rendered = (folder / 'image/image/Dockerfile').read_text()
             assert marker in rendered and 'COPY pal /usr/local/bin/pal' in rendered and '--from=backend' not in rendered
+            assert 'COPY LICENSE /' + PROJECT_LICENSE in rendered.splitlines()
         else:
             assert error in model.stderr
         result.append({'case': label, 'rejected': bool(error)})
-assert len(result) == 25 and sum(row['rejected'] for row in result) == 20
-print(json.dumps({'passed': True, 'accepted': 5, 'rejected': 20, 'cases': result}))
+assert len(result) == 27 and sum(row['rejected'] for row in result) == 22
+print(json.dumps({'passed': True, 'accepted': 5, 'rejected': 22, 'cases': result}))

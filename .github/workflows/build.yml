@@ -447,7 +447,7 @@ jobs:
           test -s dist/package/wire-board.build.json
           python3 -B scripts/cdn_delivery.py check-package --binary dist/package/wire-board --report .local/cdn-delivery/uploaded.json
           cp .local/ci/plan.json dist/package/verification-plan.json
-          cp README.md .env.example compose.yaml dist/package/
+          cp LICENSE README.md .env.example compose.yaml dist/package/
           cp scripts/update.sh dist/package/update.sh
           mkdir -p dist/package/docs
           cp docs/deployment.md docs/admin.md docs/THIRD_PARTY.md dist/package/docs/

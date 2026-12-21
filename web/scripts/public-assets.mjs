@@ -1,9 +1,9 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
 // Materialize only explicitly public assets. Source code and private game data
 // never enter Vite's public directory. All generated files stay in the repo.
-export function preparePublicAssets(root, generatedSources = [], generatedGames = []) {
+export function preparePublicAssets(root, generatedSources = [], generatedGames = [], { includeLicense = false } = {}) {
   const destination = path.join(root, ".local/web-public");
   const sources = [path.join(root, "web/public"), ...generatedSources];
   for (const game of generatedGames) {
@@ -19,6 +19,12 @@ export function preparePublicAssets(root, generatedSources = [], generatedGames 
       sources.push(path.join(root, "games", entry.name, "assets/public"));
   }
   const owners = new Map();
+  if (includeLicense) {
+    const license = path.join(root, "LICENSE");
+    if (!lstatSync(license).isFile())
+      throw new Error(`Public assets must be regular files: ${license}`);
+    owners.set(path.join("_common", "LICENSE.txt"), license);
+  }
   function collect(directory, prefix = "") {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const relative = path.join(prefix, entry.name);
