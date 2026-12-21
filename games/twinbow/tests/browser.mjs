@@ -131,7 +131,18 @@ async function check([width, height], index) {
     }
     if (index === 0 || index === 2 || index === 4) {
       await press(button("全屏"));
-      await page.waitForSelector("[data-room-fullscreen]");
+      await page.waitForSelector(
+        "[data-room-fullscreen] [data-fit-fullscreen]",
+      );
+      await page.waitForFunction(() => {
+        const table = document
+          .querySelector(".twinbow")
+          .getBoundingClientRect();
+        return (
+          Math.round(table.top) === 0 &&
+          Math.round(table.height) === innerHeight
+        );
+      });
       report.fullscreen = await select("[data-room-fullscreen]").getAttribute(
         "data-room-fullscreen",
       );
