@@ -26,6 +26,7 @@ import (
 	starfort "github.com/k0ngk0ng/wire-board/games/starfort/server"
 	tabletennis "github.com/k0ngk0ng/wire-board/games/tabletennis/server"
 	tetris "github.com/k0ngk0ng/wire-board/games/tetris/server"
+	twinbow "github.com/k0ngk0ng/wire-board/games/twinbow/server"
 	weiqi "github.com/k0ngk0ng/wire-board/games/weiqi/server"
 	xiangqi "github.com/k0ngk0ng/wire-board/games/xiangqi/server"
 	yuyuhakusho "github.com/k0ngk0ng/wire-board/games/yuyuhakusho/server"
@@ -40,6 +41,7 @@ func Modules() []gameapi.Module {
 	modules = append(modules, hotlinemiami.Module())
 	modules = append(modules, cs16.Module())
 	modules = append(modules, football.Module())
+	modules = append(modules, twinbow.Module())
 	for i := range modules {
 		modules[i].Controls = ControllerDefinitionFor(modules[i].ID)
 	}

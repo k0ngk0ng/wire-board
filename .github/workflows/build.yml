@@ -299,7 +299,7 @@ jobs:
           scope: game
           game: ${{ matrix.game }}
       - name: Install dependencies for game rendering checks
-        if: (matrix.game == 'battlecity' || matrix.game == 'bubbleparty' || matrix.game == 'conquest' || matrix.game == 'tabletennis' || matrix.game == 'contra' || matrix.game == 'racing' || matrix.game == 'pal' || matrix.game == 'pokepath' || matrix.game == 'yuyuhakusho' || matrix.game == 'hotlinemiami' || matrix.game == 'cs16' || matrix.game == 'redalert' || matrix.game == 'dota')
+        if: (matrix.game == 'battlecity' || matrix.game == 'bubbleparty' || matrix.game == 'conquest' || matrix.game == 'tabletennis' || matrix.game == 'contra' || matrix.game == 'racing' || matrix.game == 'pal' || matrix.game == 'pokepath' || matrix.game == 'yuyuhakusho' || matrix.game == 'hotlinemiami' || matrix.game == 'cs16' || matrix.game == 'redalert' || matrix.game == 'dota' || matrix.game == 'twinbow')
         run: npm --prefix web ci
       - name: Verify cached DotA packages and extract test inputs
         if: matrix.game == 'dota'

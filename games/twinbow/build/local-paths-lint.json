@@ -1,0 +1,10 @@
+{
+  "game": "twinbow",
+  "aliases": [],
+  "languages": {
+    "javascript": [".mjs"],
+    "typescript": [".ts", ".tsx"],
+    "go": [".go"],
+    "css": [".css"]
+  }
+}
