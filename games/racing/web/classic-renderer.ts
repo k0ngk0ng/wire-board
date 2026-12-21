@@ -15,12 +15,13 @@ import { ClassicSkidRenderer } from "./classic-skid-renderer";
 import { classicSkidStrength, classicSkidOnSurface, type ClassicSkidContact } from "./classic-skids";
 import { classicTerrainAt } from "./classic-terrain";
 import { ClassicCockpitDynamics } from "./classic-cockpit-dynamics";
-import { classicSeatColor, minimapMarkerColors } from "./classic-minimap";
+import { minimapMarkerColors } from "./classic-minimap";
+import { vehiclePaint } from "./vehicle-paint";
 import type { Car, Track } from "./types";
 import type { SceneFrame } from "./chase-renderer";
 import type { ChasePose } from "./chase-camera";
 
-type Config = { timeOfDay: "day" | "night"; vehicles: readonly string[] };
+type Config = { timeOfDay: "day" | "night"; vehicles: readonly string[]; paints?: readonly string[] };
 type ClassicSceneFrame = SceneFrame & { cameraMode?: number; mirrorVisible?: boolean; drawDistance?: number };
 type VisualCar = Car & {
   vehicle?: string;
@@ -565,7 +566,7 @@ export class ClassicRenderer {
     const definition = classicVehicleByID(id);
     const palette = definition.colors[0];
     if (!palette) throw Error(`车型缺少原始颜色：${id}`);
-    const hex = new T.Color(classicSeatColor(seat)).getHex(T.SRGBColorSpace);
+    const hex = new T.Color(vehiclePaint(this.config.paints?.[seat], seat)).getHex(T.SRGBColorSpace);
     const primary = [(hex>>16)&255,(hex>>8)&255,hex&255];
     const canvas = document.createElement("canvas"); canvas.width = pixels.width; canvas.height = pixels.height;
     const ctx = canvas.getContext("2d"); if (!ctx) throw Error("原车颜色初始化失败");
@@ -600,7 +601,7 @@ export class ClassicRenderer {
       const replace = (source: T.Material) => {
         const known = materialCopies.get(source.uuid); if (known) return known;
         const copy = source.clone() as T.MeshStandardMaterial;
-        if (copy.userData.seatPaint) copy.color.set(classicSeatColor(seat));
+        if (copy.userData.seatPaint) copy.color.set(vehiclePaint(this.config.paints?.[seat], seat));
         if (copy.map && copy.userData.carPaintMaskInAlpha) copy.map = this.paintTexture(id,seat,copy.map);
         copy.needsUpdate = true; materialCopies.set(source.uuid,copy);
         materials.push(copy); this.materials.add(copy); return copy;

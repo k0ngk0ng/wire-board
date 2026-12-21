@@ -17,11 +17,8 @@ spec.loader.exec_module(browser)
 def verify(job, night, vehicle):
     job.start_fixture()
     job.api('/admin/games/racing', {'enabled': True})
+    job.api('/rooms', {'kind': 'racing', 'capacity': 8})
     job.browser('reload')
-    job.browser('wait', '.lobby-create:not([disabled])')
-    job.browser('click', '.lobby-create')
-    job.browser('fill', 'input[aria-label="搜索可选游戏"]', '极品飞车')
-    job.browser('click', '.choose-games button')
     job.browser('wait', 'select[aria-label="车型"]')
     if night:
         job.browser('select', 'select[aria-label="时段"]', 'night')
@@ -45,9 +42,9 @@ def verify(job, night, vehicle):
         for session, selector in [('main', '[data-racing-preview=vehicle]'), ('peer', f'[data-racing-seat-vehicle={ident}] img')]:
             job.wait(lambda: job.js(f"""(()=>{{const i=document.querySelector('{selector}');return i?.complete&&i.naturalWidth>=300&&i.alt.includes('{names[ident]}')}})()""",session),description=ident+' preview '+session)
             if ident in imported and origin:
-                key = resources[f'games/racing/assets/public/racing/v3/previews/cars/{ident}.webp']['key']
-                url = job.js(f"document.querySelector('{selector}').currentSrc", session)
-                browser.require(url == origin + '/' + key, 'unexpected preview URL for ' + ident)
+                key = resources[f'games/racing/assets/public/racing/v3/previews/paint/{ident}.webp']['key']
+                seen = job.js(f"performance.getEntriesByType('resource').some(r => r.name === '{origin}/{key}')", session)
+                browser.require(seen, 'unexpected preview URL for ' + ident)
         job.check('preview and peer badge', vehicle=ident)
     job.screenshot('peer','peer')
     job.command('leave', name='peer')

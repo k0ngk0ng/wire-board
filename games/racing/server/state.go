@@ -21,6 +21,7 @@ type Options struct {
 	Track     string   `json:"track"`
 	Laps      int      `json:"laps"`
 	Vehicles  []string `json:"vehicles,omitempty"`
+	Paints    []string `json:"paints,omitempty"`
 	TimeOfDay string   `json:"timeOfDay,omitempty"`
 }
 type Point struct {

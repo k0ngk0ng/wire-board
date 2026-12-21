@@ -2,10 +2,24 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import footprints from "./classic-terrain-wheels.json" with { type: "json" };
 
-import type { ModernCar } from "./classic-catalog";
+import type { ImportedCar, ModernCar } from "./classic-catalog";
 import { createCockpit } from "./vehicle-cockpit.ts";
-export { createCockpit as attachImportedCockpit } from "./vehicle-cockpit.ts";
+
 export { bindInstruments as bindModernModel } from "./cockpit-instruments.ts";
+
+export function attachImportedCockpit(scene: T.Group, id: ImportedCar) {
+  const near = scene.getObjectByName("exterior");
+  const far = scene.getObjectByName("distant");
+  if (!near || !far) throw Error("车型缺少远近车身 " + id);
+  const exterior = new T.LOD();
+  exterior.name = "exterior";
+  near.name = "detailed";
+  far.visible = false;
+  exterior.addLevel(near, 0);
+  exterior.addLevel(far, 160, 0.1);
+  scene.add(exterior);
+  return createCockpit(scene, id);
+}
 
 type Point = [number, number, number];
 type Profile = [number, number][];

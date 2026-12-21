@@ -6,6 +6,7 @@ export type ClassicVehicleDefinition = {
   name: string;
   sourceName: string;
   previewKey?: string;
+  paintKey?: string;
   dimensions: number[];
   colors: ClassicPalette[];
   maxSpeedKmh: number;

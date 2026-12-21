@@ -10,7 +10,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const vehicle = process.argv[3];
-if (vehicle) assert(["model3","ae86","evo10","spyderrs","octavia","tesla","mustang","veyron"].includes(vehicle));
+if (vehicle)
+  assert(["model3", "ae86", "evo10", "spyderrs", "octavia", "tesla", "mustang", "veyron"].includes(vehicle));
 const base = path.join(root, vehicle ? ".local/racing/cockpits" : ".local/racing/shanghai/game");
 const dist = path.join(base, vehicle ? "tmp/dist" : "dist");
 const mode = process.argv[2] || "day";
@@ -75,9 +76,15 @@ try {
   page = ctx.pages()[0];
   if (vehicle) {
     const resources = JSON.parse(await readFile(path.join(root, "assets/resources.json"), "utf8")).files;
-    for (const id of ["model3", "ae86"]) {
-      const asset = "games/racing/assets/public/racing/v3/previews/cars/" + id + ".webp";
-      await page.route("**/" + resources[asset].key, (request) => request.fulfill({ path: path.join(root, asset), contentType: "image/webp" }));
+    for (const [asset, item] of Object.entries(resources)) {
+      if (!asset.startsWith("games/racing/assets/public/racing/v3/previews/")) continue;
+      await page.route("**/" + item.key, (request) =>
+        request.fulfill({
+          path: path.join(root, asset),
+          contentType: "image/webp",
+          headers: { "Access-Control-Allow-Origin": "*" },
+        }),
+      );
     }
   }
   page.on("pageerror", (error) => status.errors.push(error.message));
@@ -110,10 +117,8 @@ try {
   }
   await api("/login", { name: "赛车验收管理员", password: "racing-browser-test-only" });
   await api("/admin/games/racing", { enabled: true });
+  await api("/rooms", { kind: "racing", capacity: 8 });
   await page.reload();
-  await page.locator(".lobby-create:not([disabled])").click();
-  await page.getByLabel("搜索可选游戏").fill("极品飞车");
-  await page.locator(".choose-games button").click();
   const trackChoice = page.locator('select[aria-label="赛道"]');
   await trackChoice.waitFor();
   assert.equal(await trackChoice.locator("option").first().getAttribute("value"), "shanghai");
@@ -131,19 +136,54 @@ try {
     await until(async () => (await room()).options.vehicles[0] === vehicle);
     const cars = JSON.parse(await readFile(path.join(root, "games/racing/web/classic-vehicles.json"), "utf8"));
     const expected = cars.find((car) => car.id === vehicle).name;
-    await until(() => page.locator("[data-racing-preview=vehicle]").evaluate(
-      (img, name) => img.complete && img.naturalWidth >= 300 && img.alt === name + "外观缩略图",
-      expected,
-    ));
+    await until(() =>
+      page
+        .locator("[data-racing-preview=vehicle]")
+        .evaluate(
+          (img, name) => img.complete && img.naturalWidth >= 300 && img.alt === name + "外观缩略图",
+          expected,
+        ),
+    );
+  }
+  if (vehicle) {
+    const own = page.getByLabel("车漆", { exact: true });
+    const preview = page.locator("[data-racing-preview=vehicle]");
+    const change = async (paint) => {
+      const previous = await preview.getAttribute("src");
+      await own.selectOption(paint);
+      await until(async () => (await room()).options.paints?.[0] === paint);
+      await until(() =>
+        preview.evaluate((img, src) => img.complete && img.naturalWidth >= 300 && img.src !== src, previous),
+      );
+    };
+    assert.equal(await own.locator("option").count(), 10);
+    await change("blue");
+    await change("white");
+    await page.setViewportSize({ width: 320, height: 780 });
+    await own.scrollIntoViewIfNeeded();
+    await until(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await snap("paint-mobile");
+    await page.setViewportSize({ width: 1440, height: 940 });
   }
   await snap("selection");
   assert(!status.requests.some((url) => url.endsWith(".glb")));
   await command("add_bot");
+  if (vehicle) {
+    const bot = page.locator('[data-waiting-seat="1"] select[data-racing-paint]');
+    await bot.selectOption("green");
+    await until(async () => (await room()).options.paints?.[1] === "green");
+    await snap("paint-bot");
+    assert(!status.requests.some((url) => url.endsWith(".glb")));
+  }
   await command("ready");
   await command("start");
   await page.waitForSelector("canvas[data-classic]", { timeout: 90000 });
   await until(async () => (await game())?.phase === "racing");
   const initial = await game();
+  if (vehicle) {
+    assert.deepEqual(initial.options.paints.slice(0, 2), ["white", "green"]);
+    status.paints = initial.options.paints;
+  }
   const canvas = page.locator("canvas[data-classic]");
   await canvas.scrollIntoViewIfNeeded();
   status.geometry = await canvas.getAttribute("data-geometry");
@@ -185,16 +225,20 @@ try {
   await until(async () => Math.round((await game()).cars[0].speed) > 60);
   await snap("keyboard");
   if (vehicle) {
-    assert.equal(await canvas.getAttribute("data-vehicle"),vehicle);
-    assert.equal(initial.cars[0].vehicle,vehicle);
-    const models=status.requests.filter(url=>url.includes("/cars/") && url.endsWith(".glb"));
-    if (["ae86","model3"].includes(vehicle)) assert(models.some(url=>url.endsWith("/"+vehicle+".glb")));
-    assert(!models.some(url=>!initial.cars.some(car=>url.endsWith("/"+car.vehicle+".glb"))));
-    for(const mode of [1,2,3]){
+    assert.equal(await canvas.getAttribute("data-vehicle"), vehicle);
+    assert.equal(initial.cars[0].vehicle, vehicle);
+    const models = status.requests.filter((url) => url.includes("/cars/") && url.endsWith(".glb"));
+    if (["ae86", "model3"].includes(vehicle)) assert(models.some((url) => url.endsWith("/" + vehicle + ".glb")));
+    assert(!models.some((url) => !initial.cars.some((car) => url.endsWith("/" + car.vehicle + ".glb"))));
+    for (const mode of [1, 2, 3]) {
       await page.keyboard.press("c");
-      await until(async()=>await canvas.getAttribute("data-camera-mode")===String(mode));
+      await until(async () => (await canvas.getAttribute("data-camera-mode")) === String(mode));
     }
-    await until(async()=>JSON.parse(await canvas.getAttribute("data-cockpit-dynamics")||"[]").some(item=>item.kind==="steering"));
+    await until(async () =>
+      JSON.parse((await canvas.getAttribute("data-cockpit-dynamics")) || "[]").some(
+        (item) => item.kind === "steering",
+      ),
+    );
     await snap("cockpit");
   }
   await page.keyboard.up("w");

@@ -45,6 +45,40 @@
   padding-bottom: 11px;
   color: #33574b;
 }
+.racing-preparation .racing-paint {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.racing-paint-choice {
+  display: grid;
+  position: relative;
+  min-width: 0;
+}
+.racing-paint-choice > i {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  box-shadow: 0 0 0 1px #ffffff80, inset 0 0 0 1px #0003;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.waiting-seat-choices .racing-paint-choice select {
+  padding-left: 42px;
+}
+.racing-bot-vehicle {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .racing-vehicle-preview {
   flex: 0 0 180px;
   width: 180px;
@@ -52,7 +86,7 @@
   object-fit: contain;
   align-self: center;
   border-radius: 7px;
-  background: #203d37;
+  background: #181818;
   color: #fff;
 }
 .racing-current-vehicle {

@@ -22,12 +22,15 @@ const script = await require("esbuild").build({
 import {ClassicRenderer} from "./classic-renderer.ts";
 import {classicTrackFromRoute} from "./classic-road.ts";
 import {classicVehicle} from "./classic-motion.ts";
+import {vehiclePaint} from "./vehicle-paint.ts";
 import {classicTerrainForRoute} from "./classic-terrain-loading.ts";
 import {selectClassicAssets} from "./classic-assets.ts";
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as T from "three";
 import {createModernModel} from "./modern-model.ts";
-import {isModernCar} from "./classic-catalog.ts";
+import {isModernCar,isImportedCar,classicVehicleByID} from "./classic-catalog.ts";
+import {classicInlineImagePlugin} from "./classic-images.ts";
+import {recolorCarPixels} from "./classic-paint.ts";
 let engine,canvas,course;
 const get=async path=>(await fetch("/"+path)).arrayBuffer();
 window.init=async (vehicles,period)=>{
@@ -44,7 +47,7 @@ window.init=async (vehicles,period)=>{
  const route=decode("tracks/shanghai.route.json");
  course=classicTrackFromRoute(route);
  course.terrain=classicTerrainForRoute(decode("tracks/shanghai.collision.json"),route,entries.find(x=>x.path.endsWith("collision.json")).sha256,course);
- engine=await ClassicRenderer.create(canvas,course,files,{timeOfDay:period,vehicles});
+ engine=await ClassicRenderer.create(canvas,course,files,{timeOfDay:period,vehicles,paints:["seat","green","white","black","blue","yellow","orange","purple"]});
 };
 window.picture=({id,speed,turn,mode=3,gear=3,rear=false,seat=0})=>{
  const rpm=Math.round(classicVehicle(id).redlineRPM*speed/215);
@@ -55,8 +58,30 @@ window.picture=({id,speed,turn,mode=3,gear=3,rear=false,seat=0})=>{
  const frame=canvas.toDataURL("image/jpeg",.94).split(",")[1];
  return {stats,frame};
 };
+window.traffic=(list,follow)=>{
+ const pt=course.points[37];
+ const cars=Array.from({length:8},(_,seat)=>{
+  const distance=Math.floor(seat/2)*102;
+  return {seat,vehicle:list[seat%list.length],angle:0,x:pt.x+distance,y:pt.y+(seat%2?18:-18),height:course.road[37].height,routeIndex:37,vx:0,vy:0,speed:0,steer:0,throttle:0,rpm:0,gear:1,brake:seat%2===1,drift:false,pitch:0,roll:0};
+ });
+ engine.render({cars,follow,now:performance.now(),cameraMode:0,rear:false,reduced:false});
+ const levels=cars.map(({seat})=>{
+  const view=engine.vehicles.get(seat);
+  const level=view.exterior.getCurrentLevel();
+  const target=view.exterior.levels[level].object;
+  let wheels=0,painted=0;
+  target.traverseVisible(n=>{
+   if(n.name.endsWith("_whl"))wheels++;
+   if(n.material?.userData.seatPaint && "#"+n.material.color.getHexString()===vehiclePaint(engine.config.paints[seat],seat))painted++;
+  });
+  return {level,wheels,painted,visible:target.visible};
+ });
+ return {levels,triangles:Number(canvas.dataset.triangles),frame:canvas.toDataURL("image/jpeg",.94).split(",")[1]};
+};
 window.thumbnail=async(id)=>{
- const {scene}=isModernCar(id)?createModernModel(id):await new GLTFLoader().parseAsync(await get("cars/"+id+".glb"),"");
+ const loader=new GLTFLoader();
+ if(!isImportedCar(id)&&!isModernCar(id))loader.register(parser=>classicInlineImagePlugin(parser,image=>new T.Texture(image)));
+ const {scene}=isModernCar(id)?createModernModel(id,true):await loader.parseAsync(await get("cars/"+id+".glb"),"");
  const view=new T.WebGLRenderer({alpha:true,antialias:true});
  view.setSize(600,280);
  const world=new T.Scene();
@@ -71,7 +96,7 @@ window.thumbnail=async(id)=>{
  const light=new T.DirectionalLight(0xfff4df,2.2);light.position.set(1,4,6);
  const rim=new T.DirectionalLight(0xe1f2ff,2.8);rim.position.set(2,5,-3);
  world.add(new T.HemisphereLight(0xe4efff,0x99918b,1.5),light,rim);
- model.traverse(n=>{if(n.isMesh && n.material.userData.seatPaint)n.material.color.set(id==="model3"?"#c3cedd":"#de2028")});
+ model.traverse(n=>{if(n.isMesh && n.material.userData.seatPaint)n.material.color.set(({model3:"#c3cedd",ae86:"#de2028",spyderrs:"#f8b91e",evo10:"#d51621",octavia:"#1761bc"})[id]??"#de2028")});
  const eye=new T.PerspectiveCamera(14,600/280,.1,80);
  const box=new T.Box3().setFromObject(model,true);const center=box.getCenter(new T.Vector3());
  const size=box.getSize(new T.Vector3());
@@ -79,7 +104,36 @@ window.thumbnail=async(id)=>{
  const draw=(dir)=>{eye.position.copy(center).addScaledVector(dir,radius*3.39);eye.lookAt(center);view.render(world,eye);return view.domElement.toDataURL("image/webp",.94).split(",")[1]};
  const image=draw(new T.Vector3(.75,.225,.63).normalize());
  const rear=draw(new T.Vector3(-.72,.28,-.69).normalize());
- view.dispose();view.forceContextLoss();return {image,rear};
+ const atlas=document.createElement("canvas");
+ atlas.width=480;atlas.height=448;
+ const ctx=atlas.getContext("2d");
+ const textures=new Map();
+ model.traverse(node=>{
+  const mat=node.material;
+  if(mat?.map&&mat.userData.carPaintMaskInAlpha)textures.set(mat,mat.map);
+ });
+ view.setSize(480,224);
+ for(let pass=0;pass<2;pass++){
+  const tint=pass===0?0:255;
+  model.traverse(n=>{if(n.material?.userData.seatPaint)n.material.color.set(pass===0?"#000000":"#ffffff")});
+  for(const [mat,source] of textures){
+   const canvas=document.createElement("canvas");
+   canvas.width=source.image.width;
+   canvas.height=source.image.height;
+   const brush=canvas.getContext("2d");
+   brush.drawImage(source.image,0,0);
+   const pixels=brush.getImageData(0,0,canvas.width,canvas.height);
+   pixels.data.set(recolorCarPixels(pixels.data,[tint,tint,tint],classicVehicleByID(id).colors[0]));
+   brush.putImageData(pixels,0,0);
+   const texture=new T.CanvasTexture(canvas);
+   texture.flipY=source.flipY;texture.colorSpace=T.SRGBColorSpace;
+   mat.map=texture;mat.needsUpdate=true;
+  }
+  draw(new T.Vector3(.75,.225,.63).normalize());
+  ctx.drawImage(view.domElement,0,pass*224);
+ }
+ const atlas64=atlas.toDataURL("image/webp",.9).split(",")[1];
+ view.dispose();view.forceContextLoss();return {image,rear,atlas64};
 };
 `,
     resolveDir: path.join(root, "games/racing/web"),
@@ -127,6 +181,7 @@ try {
     for (const id of fleet) {
       assert.match(id, /^[a-z0-9]+$/);
       const result = await page.evaluate((id) => window.thumbnail(id), id);
+      await writeFile(path.join(out, id + "-paint.webp"), Buffer.from(result.atlas64, "base64"));
       await writeFile(path.join(out, id + ".webp"), Buffer.from(result.image, "base64"));
       await writeFile(path.join(out, id + "-rear.webp"), Buffer.from(result.rear, "base64"));
     }
@@ -152,6 +207,21 @@ try {
         };
         report.views.push(row);
         return row;
+      }
+      const imports = fleet.filter((id) => ["evo10", "spyderrs", "octavia", "model3", "ae86"].includes(id));
+      if (imports.length) {
+        for (const follow of [0, 4]) {
+          const { levels, triangles, frame } = await page.evaluate(
+            ([list, seat]) => window.traffic(list, seat),
+            [imports, follow],
+          );
+          assert(levels.every((x) => x.visible && x.wheels === 4 && x.painted > 0));
+          assert.equal(levels[follow].level, 0);
+          assert.equal(levels[follow + 2].level, 1);
+          const file = "traffic-" + period + "-" + follow + ".jpg";
+          await writeFile(path.join(out, file), Buffer.from(frame, "base64"));
+          (report.traffic ??= []).push({ file, levels, triangles, follow });
+        }
       }
       for (const id of fleet) {
         const input = { id, speed: 97, turn: 0, gear: id === "model3" || id === "tesla" ? 1 : 3 };

@@ -60,7 +60,60 @@ func configure(n int, raw json.RawMessage) (json.RawMessage, error) {
 			return nil, errors.New("请选择有效车型")
 		}
 	}
+	if len(o.Paints) > 8 {
+		return nil, errors.New("车漆席位超出范围")
+	}
+	for _, paint := range o.Paints {
+		if !validPaint(paint) {
+			return nil, errors.New("请选择有效车漆")
+		}
+	}
+	if len(o.Paints) > n {
+		o.Paints = o.Paints[:n]
+	}
+	for len(o.Paints) < n {
+		o.Paints = append(o.Paints, "seat")
+	}
 	return json.Marshal(o)
+}
+
+func validPaint(paint string) bool {
+	switch paint {
+	case "seat", "white", "black", "silver", "red", "blue", "yellow", "orange", "green", "purple":
+		return true
+	}
+	return false
+}
+
+func reconcileSeats(change gameapi.SeatChange, prior, current json.RawMessage) (json.RawMessage, error) {
+	if len(prior) == 0 {
+		return configure(change.Capacity, current)
+	}
+	var old Options
+	next := Options{Track: "shanghai", Laps: 3, TimeOfDay: "day"}
+	if len(change.Previous) > change.Capacity || strict(prior, &old) != nil || strict(current, &next) != nil {
+		return nil, errors.New("无效赛车席位")
+	}
+	next.Vehicles, next.Paints = nil, nil
+	defaults, err := configure(change.Capacity, mustClassicJSON(next))
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(defaults, &next); err != nil {
+		return nil, err
+	}
+	for seat, previous := range change.Previous {
+		if previous < 0 {
+			continue
+		}
+		if previous < len(old.Vehicles) {
+			next.Vehicles[seat] = old.Vehicles[previous]
+		}
+		if previous < len(old.Paints) {
+			next.Paints[seat] = old.Paints[previous]
+		}
+	}
+	return configure(change.Capacity, mustClassicJSON(next))
 }
 
 func prepare(ctx gameapi.PreparationContext, rawOptions, rawAction json.RawMessage) (json.RawMessage, error) {
@@ -70,8 +123,10 @@ func prepare(ctx gameapi.PreparationContext, rawOptions, rawAction json.RawMessa
 	var action struct {
 		Type    string `json:"type"`
 		Vehicle string `json:"vehicle"`
+		Paint   string `json:"paint"`
+		BotSeat *int   `json:"botSeat"`
 	}
-	if err := strict(rawAction, &action); err != nil || action.Type != "vehicle" || !validClassicVehicleID(action.Vehicle) {
+	if err := strict(rawAction, &action); err != nil {
 		return nil, errors.New("无效的车型选择")
 	}
 	configured, err := configure(ctx.Capacity, rawOptions)
@@ -80,7 +135,27 @@ func prepare(ctx gameapi.PreparationContext, rawOptions, rawAction json.RawMessa
 	}
 	var options Options
 	_ = json.Unmarshal(configured, &options)
-	options.Vehicles[ctx.Actor] = action.Vehicle
+	switch action.Type {
+	case "vehicle":
+		if !validClassicVehicleID(action.Vehicle) || action.BotSeat != nil || action.Paint != "" {
+			return nil, errors.New("无效的车型选择")
+		}
+		options.Vehicles[ctx.Actor] = action.Vehicle
+	case "paint":
+		if !validPaint(action.Paint) || action.Vehicle != "" {
+			return nil, errors.New("无效的车漆选择")
+		}
+		seat := ctx.Actor
+		if action.BotSeat != nil {
+			seat = *action.BotSeat
+			if !ctx.Host || seat < 0 || seat >= ctx.Capacity || seat >= len(ctx.Bots) || !ctx.Bots[seat] {
+				return nil, errors.New("仅房主可为电脑选择车漆")
+			}
+		}
+		options.Paints[seat] = action.Paint
+	default:
+		return nil, errors.New("无效的车辆设置")
+	}
 	return configure(ctx.Capacity, mustClassicJSON(options))
 }
 
@@ -100,7 +175,7 @@ type Action struct {
 }
 
 func Module() gameapi.Module {
-	return gameapi.Module{ID: "racing", Name: "极品飞车", MinPlayers: 2, MaxPlayers: 8, Realtime: true, Configure: configure, Prepare: prepare, Start: start, Apply: apply, View: project, BotAction: botAction, Reclaim: reclaim, Restore: restore, AcceptStale: acceptStale, OnTimer: onTimer}
+	return gameapi.Module{ID: "racing", Name: "极品飞车", MinPlayers: 2, MaxPlayers: 8, Realtime: true, Configure: configure, Prepare: prepare, ReconcileSeats: reconcileSeats, Start: start, Apply: apply, View: project, BotAction: botAction, Reclaim: reclaim, Restore: restore, AcceptStale: acceptStale, OnTimer: onTimer}
 }
 func start(ctx gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
 	oRaw, e := configure(ctx.Players, raw)

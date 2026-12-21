@@ -33,9 +33,10 @@ function studio() {
   return env;
 }
 
-const previews = new Map<ModernCar, string>();
-export function modernPreview(id: ModernCar) {
-  const cached = previews.get(id);
+const previews = new Map<string, string>();
+export function modernPreview(id: ModernCar, paint: string) {
+  const cacheKey = id + paint;
+  const cached = previews.get(cacheKey);
   if (cached) return cached;
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   const world = new T.Scene();
@@ -49,13 +50,16 @@ export function modernPreview(id: ModernCar) {
     key.position.set(4, 6, 5);
     const rim = new T.DirectionalLight("#c7e8ff", 2.7);
     rim.position.set(-3, 4, -5);
+    model.scene.traverse((node) => {
+      if (node instanceof T.Mesh && node.material.userData.seatPaint) node.material.color.set(paint);
+    });
     world.add(model.scene, key, rim, new T.HemisphereLight("#edf5ff", "#b1abb3", 0.95));
     const camera = new T.PerspectiveCamera(14, 762 / 356, 0.1, 80);
     camera.position.set(8.6, 2.93, 6.4);
     camera.lookAt(0.118, 0.62, 0);
     renderer.render(world, camera);
     const thumbnail = renderer.domElement.toDataURL("image/png");
-    previews.set(id, thumbnail);
+    previews.set(cacheKey, thumbnail);
     return thumbnail;
   } finally {
     model.scene.traverse((node) => {

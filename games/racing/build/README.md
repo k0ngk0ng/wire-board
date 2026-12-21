@@ -72,7 +72,9 @@ for car in evo10 spyderrs octavia model3 ae86; do
 done
 ```
 
-`import_sources.py` 校验 [io_scene_max](https://github.com/nrgsille76/io_scene_max) 读取器摘要后使用其场景解析功能，依赖按 GPL-2.0-or-later 授权。适配脚本按 GPL-3.0-or-later 提供。适配器读取 MAX 的几何、变换及材质编号和 OBJ 的部件、顶点与面。两个 OBJ 缺少材质库，按部件指定车漆、玻璃、灯组和金属。转换器先合并重复顶点，再按材质设定减面预算，车轮几何在左右两侧复用，位置与法线使用 KHR_mesh_quantization 量化。生成目录中的 `conversion.json` 记录原始三角面数、保存的几何面数、字节数和摘要。四轮在游戏中独立滚动，前轮可转向。
+`import_sources.py` 校验 [io_scene_max](https://github.com/nrgsille76/io_scene_max) 读取器摘要后使用其场景解析功能，依赖按 GPL-2.0-or-later 授权。适配脚本按 GPL-3.0-or-later 提供。适配器读取 MAX 的几何、变换及材质编号和 OBJ 的部件、顶点、面与逐角法线。两个 OBJ 缺少材质库，按部件指定车漆、玻璃、灯组和金属。车漆和玻璃在精简时保留原始法线的分界。缺少逐角法线时，按相邻三角面夹角拆分平滑区，36° 及以上保留折角，区内按顶角加权。灯组先沿颜色分界切割跨界三角形。再按各车部件分配面数，保护车尾和翼子板等曲面。位置与法线使用 KHR_mesh_quantization 量化，超出 16 位索引范围时分批写入。左右轮复用几何。生成目录中的 `conversion.json` 记录原始三角面数、保存的几何面数、字节数和摘要。四轮在游戏中独立滚动，前轮可转向。
+
+远景网格复用近景的位置、法线和材质，仅另存索引。距离相机达 16 米时使用远景，接近到 14.4 米以内时恢复近景。近景外观含四轮不超过 35 万个三角面，远景不超过 5 万个。模型文件上限为 4 MB，Node gzip 校验上限为 2.5 MB，正式传输量以发布清单的 wireBytes 为准。
 
 转入驾驶舱时，`source-dashboard` 与 `source-steering` 分别装配在车身和方向盘转轴下。转换器保留各节点在原件中的部件编号 `references`。下表位置按整车归一化后的毫米坐标记录，依次为左、上、前。
 
@@ -84,7 +86,9 @@ done
 | Model 3 | 398, 855, 498 | 44 至 48 | 26 至 32 |
 | AE86红色.max | 330, 802, 92 | 105 的方向盘区域 | 106 |
 
-原件、模型读取器和转换临时文件均不上线。两辆新车的缩略图用 `COCKPIT_THUMBNAILS=1 node games/racing/tests/vehicle-cockpit.e2e.mjs model3 ae86` 从精简 GLB 离线渲染为 600×280 WebP。预览图按 `assets/resources.json` 中的内容地址登记到 `classic-vehicles.json` 的 `previewKey`。原始 MAX、OBJ、中间网格和转换依赖仅留在本地。更新模型时重新执行[车型验收](../README.md#验收)，核对选车、赛道和驾驶舱视角。
+原件、模型读取器和转换临时文件均不上线。五辆车的缩略图用 `COCKPIT_THUMBNAILS=1 node games/racing/tests/vehicle-cockpit.e2e.mjs evo10 spyderrs octavia model3 ae86` 从精简 GLB 离线渲染为 600×280 WebP。预览图按 `assets/resources.json` 中的内容地址登记到 `classic-vehicles.json` 的 `previewKey`。原始 MAX、OBJ、中间网格和转换依赖仅留在本地。更新模型时重新执行[车型验收](../README.md#验收)，核对选车、赛道和驾驶舱视角。
+
+选色预览使用同机位的黑白两层 WebP，同图内上半为黑色车漆，下半为白色车漆。两层相同的像素保持原色，按车漆各通道混合发生变化的像素。执行 `COCKPIT_THUMBNAILS=1 node games/racing/tests/vehicle-cockpit.e2e.mjs p911 fm50 ldia mcf1 ccor bmw5 jxkr mclk evo10 spyderrs octavia model3 ae86` 导出 `*-paint.webp`。资源放在 `previews/paint/`，内容地址由 `paintKey` 引用。三辆程序建模车在本地按颜色绘制预览。
 
 ## 上海国际赛车场三维预览
 

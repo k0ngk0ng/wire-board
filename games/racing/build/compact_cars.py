@@ -6,6 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
+from car_surfaces import batches, compact, exterior, reduce_faces
+
 ROOT = Path(__file__).resolve().parents[3]
 WORK = ROOT / ".local/racing/cockpits/tmp"
 CARS = {"evo10": "EVO10", "spyderrs": "GT4RS", "octavia": "SKD", "model3": "model3", "ae86": "ae86"}
@@ -27,16 +29,31 @@ MATERIALS = {
     "mesh": ("292d34", 0.43, 0.46),
 }
 BUDGET = {
-    "glass": 1420,
-    "trim": 4100,
-    "alloy": 1140,
-    "silver": 835,
-    "lamp": 910,
-    "indicator": 320,
-    "tail": 530,
-    "rear-led": 940,
-    "mesh": 870,
-    "seat": 1380,
+    "evo10": {
+        "paint": 50000, "glass": 10000, "trim": 27000, "silver": 7800, "lamp": 6350, "tail": 8000,
+        "rear-led": 3250, "mesh": 12200, "wheel-alloy": 7210, "wheel-mesh": 3130, "wheel-rubber": 4900,
+    },
+    "spyderrs": {
+        "paint": 30000, "glass": 1000, "trim": 52000, "alloy": 2000, "silver": 150, "lamp": 7430, "tail": 5000,
+        "rear-led": 4000, "mesh": 16100, "seat": 4200, "wheel-alloy": 6400, "wheel-mesh": 1770, "wheel-rubber": 2700,
+    },
+    "ae86": {
+        "paint": 60000, "glass": 5000, "trim": 48200, "silver": 9050, "indicator": 3190, "mesh": 4500,
+        "tail": 12960, "rear-led": 3030, "wheel-alloy": 6820, "wheel-rubber": 3110, "wheel-mesh": 1840,
+    },
+    "model3": {
+        "paint": 99000, "glass": 32100, "trim": 34300, "lamp": 2000, "tail": 14700, "alloy": 7000, "mesh": 4940,
+        "rear-led": 5900, "wheel-alloy": 9200, "wheel-rubber": 3650, "wheel-mesh": 2250,
+    },
+    "octavia": {
+        "paint": 145000, "glass": 24000, "trim": 35000, "lamp": 9400, "tail": 15900, "alloy": 5600,
+        "silver": 7100, "mesh": 13300, "rear-led": 2500, "wheel-alloy": 7940, "wheel-rubber": 5200, "wheel-mesh": 1940,
+    },
+}
+DISTANT = {
+    "paint": 10700, "glass": 1650, "trim": 3150, "alloy": 620, "silver": 450,
+    "indicator": 260, "lamp": 520, "tail": 655, "rear-led": 700, "mesh": 665, "seat": 740,
+    "wheel-alloy": 870, "wheel-mesh": 330, "wheel-rubber": 650,
 }
 
 
@@ -50,6 +67,8 @@ class Model:
         self.blob = bytearray()
         self.parts = {}
         self.faces = 0
+        self.buffers = {}
+        self.counts = {}
         self.doc = {
             "asset": {"version": "2.0", "generator": "wire-board compact cars"},
             "extensionsUsed": ["KHR_mesh_quantization", "KHR_materials_unlit"],
@@ -108,6 +127,38 @@ class Model:
         self.parts[name] = self.append("materials", material)
         return self.parts[name]
 
+    def indices(self, faces):
+        return self.append(
+            "accessors",
+            {"bufferView": self.view(faces.astype("<u2")), "componentType": 5123, "count": faces.size, "type": "SCALAR"},
+        )
+
+    def distant(self):
+        children = []
+        shared = {}
+        for source in self.doc["nodes"][0]["children"]:
+            node = self.doc["nodes"][source]
+            index = node["mesh"]
+            name = node["name"]
+            wheel = name.endswith("_whl")
+            if index not in shared:
+                primitives = []
+                for prim in self.doc["meshes"][index]["primitives"]:
+                    kind = self.doc["materials"][prim["material"]]["name"]
+                    part = "wheel-" + kind if wheel else kind
+                    points, faces, normals = self.buffers[prim["indices"]]
+                    target = max(64, DISTANT[part] * len(faces) // self.counts[part])
+                    if target < len(faces):
+                        far = reduce_faces(self.ident, part, "distant", target, points, faces, normals)
+                        prim = {**prim, "indices": self.indices(far)}
+                        self.faces += len(far)
+                    primitives.append(prim)
+                shared[index] = self.append("meshes", {"primitives": primitives})
+            label = name.replace("_whl", "_distant_whl") if wheel else "distant-" + name
+            children.append(self.append("nodes", {**node, "name": label, "mesh": shared[index]}))
+        group = self.append("nodes", {"name": "distant", "children": children})
+        self.doc["scenes"][0]["nodes"].append(group)
+
     def geometry(self, name, points, faces, normals, scale):
         if not 0 < len(points) < 65536:
             raise ValueError("Invalid vertex count")
@@ -140,15 +191,11 @@ class Model:
                 "normalized": True,
             },
         )
-        indices = self.append(
-            "accessors",
-            {
-                "bufferView": self.view(faces.astype("<u2")),
-                "componentType": 5123,
-                "count": faces.size,
-                "type": "SCALAR",
-            },
-        )
+        indices = self.indices(faces)
+        if scale in (2.5, 0.5):
+            self.buffers[indices] = (points, faces, normals)
+            part = "wheel-" + name if scale == 0.5 else name
+            self.counts[part] = self.counts.get(part, 0) + len(faces)
         return {
             "attributes": {"POSITION": xyz, "NORMAL": normal},
             "indices": indices,
@@ -156,8 +203,8 @@ class Model:
         }
 
     def part(self, name, points, faces, normals):
-        primitive = self.geometry(name, points, faces, normals, 2.5)
-        index = self.append("meshes", {"primitives": [primitive]})
+        primitives = [self.geometry(name, *batch, 2.5) for batch in batches(points, faces, normals)]
+        index = self.append("meshes", {"primitives": primitives})
         child = self.append("nodes", {"name": name, "mesh": index, "scale": [2.5] * 3})
         self.doc["nodes"][0]["children"].append(child)
 
@@ -186,46 +233,6 @@ class Model:
             + struct.pack("<I4s", len(self.blob), b"BIN\x00")
             + self.blob
         )
-
-
-def vertex_normals(points, faces):
-    triangles = points[faces]
-    cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-    cross /= np.maximum(np.linalg.norm(cross, axis=1, keepdims=True), 1.0e-16) ** 0.16
-    normals = np.zeros_like(points)
-    for k in range(3):
-        np.add.at(normals, faces[:, k], cross)
-    magnitude = np.linalg.norm(normals, axis=1)
-    missing = np.rint(magnitude * 100000).astype(int) == 0
-    normals[missing] = [0, 1, 0]
-    return normals / np.linalg.norm(normals, axis=1, keepdims=True)
-
-
-def compact(v, f, target):
-    used, index = np.unique(f, return_inverse=True)
-    selected = v[used]
-    rounded = np.rint(selected * 100000).astype(np.int32)
-    _, first, inverse = np.unique(rounded, axis=0, return_index=True, return_inverse=True)
-    points = selected[first]
-    faces = inverse[index.reshape(-1, 3)].astype(np.int32)
-    valid = (faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 2] != faces[:, 0])
-    faces = faces[valid]
-    if len(faces) > target:
-        data = (
-            struct.pack("<II", len(points), target)
-            + points.astype("<f4").tobytes()
-            + faces.astype("<u4").tobytes()
-        )
-        command = ["node", str(Path(__file__).with_name("compact-mesh.mjs"))]
-        result = subprocess.run(command, check=False, input=data, capture_output=True)
-        if result.returncode:
-            raise ValueError(result.stderr.decode()[:800])
-        faces = np.frombuffer(result.stdout, dtype="<u4").reshape(-1, 3)
-    used, first, ids = np.unique(faces, return_index=True, return_inverse=True)
-    order = np.argsort(first)
-    vertices = points[used[order]]
-    indices = np.argsort(order)[ids.reshape(-1, 3)]
-    return vertices, indices, vertex_normals(vertices, indices)
 
 
 def labels(ident, data, centers):
@@ -327,16 +334,15 @@ def wheels(model, vertices, triangles, refs):
         local = vertices - center
         local[:, 1:] *= 2 * radius / (high[1:] - low[1:])
         groups = {}
-        for material, selection, target in [
-            ("rubber", mask, 1210),
-            ("alloy", refs == rim, 1680),
-            ("mesh", np.isin(refs, discs), 690),
+        for material, selection in [
+            ("rubber", mask),
+            ("alloy", refs == rim),
+            ("mesh", np.isin(refs, discs)),
         ]:
             subset = triangles[selection]
             subset = subset[np.rint(local[subset].mean(1)[:, 0] * 1000).astype(int) > -215]
-            if ident == "spyderrs":
-                target = round(target * 0.84)
-            p, f, n = compact(local, subset, target)
+            part = "wheel-" + material
+            p, f, n = compact(ident, part, BUDGET[ident][part], local, subset)
             if material == "rubber":
                 p[:, 1] = np.interp(p[:, 1], [p[:, 1].min(), p[:, 1].max()], [-radius, radius])
             groups[material] = (p, f, n)
@@ -369,7 +375,7 @@ def cockpit(model, vertices, data):
 
     def source(name, selection, target):
         scale = 0.25 if name in ("steering", "wheel-trim", "wheel-emblem") else 1.6
-        points, indices, normals = compact(local, faces[selection], target)
+        points, indices, normals = compact(ident, name, target, local, faces[selection])
         if np.max(np.rint(np.abs(points) * 1000)) > round(scale * 1000):
             raise ValueError("Invalid cabin bounds " + ident + " " + name)
         primitive = model.geometry("seat", points, indices, normals, scale)
@@ -381,35 +387,35 @@ def cockpit(model, vertices, data):
     if ident == "evo10":
         mats = data["mats"]
         wheel = (refs == 60) & (z < 496)
-        source("steering", wheel & (mats == 1), 1820)
-        source("wheel-trim", wheel & (mats == 4), 690)
-        source("wheel-emblem", (refs == 58) & (mats == 0), 260)
-        source("dashboard", (refs == 0) & (y > 556) & (z > 274) & (y < 1070), 2300)
-        source("vents", (refs == 121) & (y > 780), 1140)
-        source("instrument-rings", (refs == 115) | (refs == 116), 500)
-        source("shifter", ((refs == 118) & (y > 478)) | ((refs == 58) & (mats == 1)) | ((refs == 121) & (y <= 780)), 780)
-        source("door", (refs == 65) & (x > 585) & (y > 660) & (z > -66), 580)
+        source("steering", wheel & (mats == 1), 6800)
+        source("wheel-trim", wheel & (mats == 4), 2700)
+        source("wheel-emblem", (refs == 58) & (mats == 0), 2700)
+        source("dashboard", (refs == 0) & (y > 556) & (z > 274) & (y < 1070), 7200)
+        source("vents", (refs == 121) & (y > 780), 2700)
+        source("instrument-rings", (refs == 115) | (refs == 116), 2700)
+        source("shifter", ((refs == 118) & (y > 478)) | ((refs == 58) & (mats == 1)) | ((refs == 121) & (y <= 780)), 2700)
+        source("door", (refs == 65) & (x > 585) & (y > 660) & (z > -66), 2700)
     elif ident == "spyderrs":
-        source("steering", refs == 649, 2230)
-        source("wheel-trim", np.isin(refs, [650, 651, *range(779, 785), *range(808, 813)]), 360)
-        source("wheel-emblem", refs == 1, 50)
-        source("dashboard", (refs == 393) & (y > 460) & ((z > 70) | ((y > 810) & (z > -175))) & (x > -657), 3030)
-        source("vents", np.isin(refs, [*range(384, 393), *range(501, 510), *range(512, 521)]), 780)
-        source("instrument-rings", np.isin(refs, [397, 398, 537, 538, 539]), 640)
-        source("shifter", np.isin(refs, [383, 394, 395, 474, 475, 511, 531, 558]), 730)
-        source("fascia", np.isin(refs, [402, *range(462, 469), 473, 540, 786, 787, 788, 957, 958, 959]), 680)
+        source("steering", refs == 649, 8000)
+        source("wheel-trim", np.isin(refs, [650, 651, *range(779, 785), *range(808, 813)]), 2320)
+        source("wheel-emblem", refs == 1, 2320)
+        source("dashboard", (refs == 393) & (y > 460) & ((z > 70) | ((y > 810) & (z > -175))) & (x > -657), 10000)
+        source("vents", np.isin(refs, [*range(384, 393), *range(501, 510), *range(512, 521)]), 2320)
+        source("instrument-rings", np.isin(refs, [397, 398, 537, 538, 539]), 2320)
+        source("shifter", np.isin(refs, [383, 394, 395, 474, 475, 511, 531, 558]), 2320)
+        source("fascia", np.isin(refs, [402, *range(462, 469), 473, 540, 786, 787, 788, 957, 958, 959]), 2320)
     elif ident == "octavia":
         rim = refs == 82
         rim[rim] = wheel_spokes(vertices, faces[rim])
-        source("steering", rim, 640)
-        source("wheel-trim", (refs == 82) & ~rim, 640)
-        source("dashboard", refs == 83, 3200)
+        source("steering", rim, 4000)
+        source("wheel-trim", (refs == 82) & ~rim, 4000)
+        source("dashboard", refs == 83, 4000)
     elif ident == "model3":
-        source("steering", np.isin(refs, [44, 45, 46, 47, 48]), 2300)
-        source("dashboard", np.isin(refs, [26, 27, 28, 29, 30, 31, 32]), 1860)
+        source("steering", np.isin(refs, [44, 45, 46, 47, 48]), 9500)
+        source("dashboard", np.isin(refs, [26, 27, 28, 29, 30, 31, 32]), 12000)
     elif ident == "ae86":
-        source("steering", (refs == 105) & (x > 155) & (x < 500) & (z < 159) & (z > 11) & (y > 635) & (y < 972), 960)
-        source("dashboard", refs == 106, 2150)
+        source("steering", (refs == 105) & (x > 155) & (x < 500) & (z < 159) & (z > 11) & (y > 635) & (y < 972), 4000)
+        source("dashboard", refs == 106, 4000)
 
 
 def convert(ident, data):
@@ -427,19 +433,15 @@ def convert(ident, data):
     v *= size / (high[2] - low[2])
     f = data["triangles"]
     labels_by_face = labels(ident, data, v[f].mean(1))
-    paint = {"octavia": 13800, "spyderrs": 11300, "evo10": 12800, "model3": 15100, "ae86": 13200}
-    for kind, budget in {"paint": paint[ident], **BUDGET}.items():
-        subset = f[labels_by_face == kind]
-        if not len(subset):
+    points, faces, materials, normals = exterior(ident, v, data, labels_by_face)
+    for kind in np.unique(materials):
+        if kind == "skip":
             continue
-        if kind == "trim" and ident == "spyderrs":
-            budget = 3080
-        if kind == "glass" and ident == "evo10":
-            budget = 3270
-        if ident in ("model3", "ae86") and kind == "glass":
-            budget = 3190
-        model.part(kind, *compact(v, subset, budget))
+        selection = materials == kind
+        directions = normals[selection] if normals is not None else None
+        model.part(str(kind), *compact(ident, kind, BUDGET[ident][kind], points, faces[selection], directions))
     wheels(model, v, f, data["refs"])
+    model.distant()
     cockpit(model, v, data)
     payload = model.encode()
     if "rear-led" not in model.parts:
@@ -455,7 +457,7 @@ def convert(ident, data):
         "sha256": hashlib.sha256(payload).hexdigest(),
     }
     print(info, flush=True)
-    if len(payload) > 500000 or info["gzipBytes"] > 320000:
+    if len(payload) > 4000000 or info["gzipBytes"] > 2500000:
         raise ValueError("Compact model exceeds budget: " + ident)
     return payload, info
 

@@ -19,6 +19,7 @@ import {
 import { classicLegacySounds } from "./classic-loading";
 import { formatLeaderGap } from "./classic-time-gap";
 import { classicSeatColor } from "./classic-minimap";
+import { paintChoices, paintedPreview, vehiclePaint } from "./vehicle-paint";
 function LapsStepper({
   value,
   onChange,
@@ -155,71 +156,137 @@ function OptionsForm({ value, onChange, disabled }: OptionsProps<Options>) {
     </div>
   );
 }
-function Preparation({room,options,busy,prepare,renderSeat}: PreparationProps<Options>) {
-  const mine=room.you
-  const controls=mine<0 || room.spectating || !room.seats[mine] ? undefined :
-    <VehicleChoice room={room} options={options} busy={busy} prepare={prepare} />
-  if(!renderSeat)return controls ?? null
+function Preparation({ room, options, busy, prepare, renderSeat, host }: PreparationProps<Options>) {
+  const mine = room.you;
+  function controls(seat: number) {
+    const player = room.seats[seat];
+    if (!player || mine < 0 || room.spectating || !room.seats[mine] || (seat !== mine && !(host && player.bot)))
+      return;
+    return (
+      <VehicleChoice
+        seat={seat}
+        options={options}
+        busy={busy}
+        prepare={prepare}
+        bot={player.bot ? player.name : undefined}
+      />
+    );
+  }
+  if (!renderSeat) return controls(mine) ?? null;
   return (
     <div className="seats-grid racing-preparation-seats">
-      {Array.from({length:room.capacity},(entry,seat)=>renderSeat(seat,seat===mine?controls:undefined))}
+      {Array.from({ length: room.capacity }, (_, seat) => renderSeat(seat, controls(seat)))}
     </div>
-  )
+  );
 }
+
 function vehiclePreviewURL(id: string) {
-  const key = classicVehicleByID(id).previewKey;
+  const key = classicVehicleByID(id).paintKey;
   const origin = import.meta.env?.VITE_CDN_ORIGIN;
-  if (key && origin) return new URL(key, origin).href;
-  return `/racing/v3/previews/cars/${id}.webp`;
+  return key && origin ? new URL(key, origin).href : `/racing/v3/previews/paint/${id}.webp`;
 }
-function VehiclePreview({ id, name, badge = false }: { id: string; name: string; badge?: boolean }) {
-  const [preview, setPreview] = useState<{id:string; src:string}>();
+
+function VehiclePreview({
+  id,
+  name,
+  paint,
+  badge = false,
+}: {
+  id: string;
+  name: string;
+  paint: string;
+  badge?: boolean;
+}) {
+  const [preview, setPreview] = useState<{ key: string; src: string }>();
+  const key = id + paint;
   useEffect(() => {
-    if (!isModernCar(id)) return;
     let active = true;
-    void import("./modern-preview").then(({ modernPreview }) => {
-      if (active) setPreview({id,src:modernPreview(id)});
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [id]);
+    const render = isModernCar(id)
+      ? import("./modern-preview").then(({ modernPreview }) => modernPreview(id, paint))
+      : paintedPreview(vehiclePreviewURL(id), paint);
+    void render
+      .then((src) => {
+        if (active) setPreview({ key, src });
+      })
+      .catch(() => {
+        if (active) setPreview(undefined);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, paint, key]);
   return (
     <img
       className={badge ? undefined : "racing-vehicle-preview"}
       data-racing-preview={badge ? undefined : "vehicle"}
-      src={isModernCar(id) ? (preview?.id === id ? preview.src : undefined) : vehiclePreviewURL(id)}
+      data-racing-paint-color={paint}
+      src={preview?.key === key ? preview.src : undefined}
       alt={badge ? name : `${name}外观缩略图`}
       width={badge ? 56 : 381}
       height={badge ? 26 : 178}
     />
   );
 }
-function VehicleChoice({room,options,busy,prepare}: Pick<PreparationProps<Options>,"room"|"options"|"busy"|"prepare">) {
-  const id =
-    options.vehicles?.[room.you] ?? classicDefaultVehicleForSeat(room.you);
+
+function VehicleChoice({
+  seat,
+  bot,
+  options,
+  busy,
+  prepare,
+}: Pick<PreparationProps<Options>, "options" | "busy" | "prepare"> & { seat: number; bot?: string }) {
+  const id = options.vehicles?.[seat] ?? classicDefaultVehicleForSeat(seat);
   const vehicle = classicVehicleByID(id);
+  const selected = options.paints?.[seat] ?? "seat";
+  const paint = vehiclePaint(selected, seat);
   return (
     <div className="racing-preparation">
-      <VehiclePreview id={vehicle.id} name={vehicle.name} />
-      <label>
-        车型
-        <select
-          aria-label="车型"
-          value={id}
-          disabled={busy}
-          onChange={(e) =>
-            prepare({ type: "vehicle", vehicle: e.target.value })
-          }
-        >
-          {classicVehicles.map((v) => (
-            <option value={v.id} key={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
+      <VehiclePreview id={vehicle.id} name={vehicle.name} paint={paint} />
+      {bot ? (
+        <strong className="racing-bot-vehicle">{vehicle.name}</strong>
+      ) : (
+        <label>
+          车型
+          <select
+            aria-label="车型"
+            value={id}
+            disabled={busy}
+            onChange={(e) => prepare({ type: "vehicle", vehicle: e.target.value })}
+          >
+            {classicVehicles.map((v) => (
+              <option value={v.id} key={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!bot && (
+        <span aria-label="车型参数">
+          {vehicle.mass} kg · {vehicle.maxSpeedKmh} km/h
+        </span>
+      )}
+      <label className="racing-paint">
+        <span>车漆</span>
+        <span className="racing-paint-choice">
+          <i style={{ background: paint }} aria-hidden="true" />
+          <select
+            aria-label={bot ? bot + "车漆" : "车漆"}
+            data-racing-paint={seat}
+            value={selected}
+            disabled={busy}
+            onChange={(e) =>
+              prepare({ type: "paint", paint: e.target.value, ...(bot ? { botSeat: seat } : {}) })
+            }
+          >
+            {paintChoices.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </span>
       </label>
-      <span aria-label="车型参数">
-        {vehicle.mass} kg · {vehicle.maxSpeedKmh} km/h
-      </span>
     </div>
   );
 }
@@ -246,7 +313,7 @@ function WaitingSeatBadge({
         boxShadow: `inset 3px 0 0 ${color}`,
       }}
     >
-      <VehiclePreview id={vehicle.id} name={vehicle.name} badge />
+      <VehiclePreview id={vehicle.id} name={vehicle.name} paint={vehiclePaint(options.paints?.[seat],seat)} badge />
       <span className="racing-seat-vehicle-tip" role="tooltip">
         {vehicle.name}
       </span>
@@ -309,7 +376,7 @@ export default defineGame<View, Options>({
     <div className="racing-rules">
       <p>
         2～8 人的追车视角竞速，全自动挡。3 秒发车灯后同时起步，支持 1～10
-        圈自定义比赛，按最终过线先后排名。创建房间默认选择上海国际赛车场，可改选其他赛道或切换昼夜。上海国际赛车场单圈 5.451 公里，采用错列发车，第一圈绕场后通过主直道的黑白格线计圈。等待房间可选 {classicVehicles.length} 款车。特斯拉 Model S Plaid 为单速四驱，Model 3 为单速后驱，两款车前进时都显示 D，松开油门时减速更明显。福特 Mustang Dark Horse 为六挡后驱，布加迪威龙 Veyron Super Sport 为七挡四驱。三菱 Lancer Evolution X 为五挡四驱，保时捷 718 Spyder RS 为七挡后驱，斯柯达明锐旅行版为七挡前驱，丰田 Sprinter Trueno AE86 为五挡后驱。车身涂装、赛道图圆点和差距名单使用相同的席位颜色。
+        圈自定义比赛，按最终过线先后排名。创建房间默认选择上海国际赛车场，可改选其他赛道或切换昼夜。上海国际赛车场单圈 5.451 公里，采用错列发车，第一圈绕场后通过主直道的黑白格线计圈。等待房间可选 {classicVehicles.length} 款车。特斯拉 Model S Plaid 为单速四驱，Model 3 为单速后驱，两款车前进时都显示 D，松开油门时减速更明显。福特 Mustang Dark Horse 为六挡后驱，布加迪威龙 Veyron Super Sport 为七挡四驱。三菱 Lancer Evolution X 为五挡四驱，保时捷 718 Spyder RS 为七挡后驱，斯柯达明锐旅行版为七挡前驱，丰田 Sprinter Trueno AE86 为五挡后驱。等待房间可为自己的车选择车漆，房主也可以为电脑选色。车漆默认跟随席位，可选同色。赛道图和排名始终用席位颜色区分玩家。
       </p>
       <p>
         沿赛道正向绕行一周后增加圈数；离开路面再返回仍能继续计圈。比赛实时显示与其他车辆的差距时间（领先、时间差或落后圈数），按车型播放电机声或引擎声，刹车时可听到轮胎声，并按距离播放近处撞击声，远处他车撞击不播报。附着由轮胎下的实际地面材质决定，坡度影响行驶。车身可以相撞，没有攻击或防御道具。

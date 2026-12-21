@@ -162,7 +162,7 @@ export function TrackCanvas(props: TrackCanvasProps) {
             canvas,
             latest.current.data.track,
             pack.files,
-            { timeOfDay: pack.timeOfDay, vehicles: pack.vehicles },
+            { timeOfDay: pack.timeOfDay, vehicles: pack.vehicles, paints: latest.current.data.options.paints },
           );
           if (disposed) {
             engine.dispose();

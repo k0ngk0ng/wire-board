@@ -12,7 +12,7 @@
 
 本轮回归场景与复现入口见 [驾驶物理回归](tests/dynamics-failures.md)。命名、目录和禁用写法由 `node games/racing/build/lint.mjs --self-test` 检查；登记范围见 `build/lint-rules.json`，不代表全仓库 lint。
 
-在等待房间可选十六款车。原有的保时捷 911 Turbo、法拉利 550 Maranello、兰博基尼 Diablo SV、迈凯伦 F1 GTR、雪佛兰 Corvette、宝马 M5、捷豹 XKR 和奔驰 CLK GTR 保留原始几何、贴图、菜单图和动力参数。Model S Plaid、野马和威龙使用项目自制的 Three.js 曲面、轮圈、灯组和驾驶舱。三菱、保时捷敞篷、明锐旅行版、Model 3 和 AE86 使用玩家提供的模型，按部件重新配色并精简。房间只渲染所选车型的缩略图，不加载赛道。开赛后车型固定，车漆随席位颜色变化。
+在等待房间可选十六款车。原有的保时捷 911 Turbo、法拉利 550 Maranello、兰博基尼 Diablo SV、迈凯伦 F1 GTR、雪佛兰 Corvette、宝马 M5、捷豹 XKR 和奔驰 CLK GTR 保留原始几何、贴图、菜单图和动力参数。Model S Plaid、野马和威龙使用项目自制的 Three.js 曲面、轮圈、灯组和驾驶舱。三菱、保时捷敞篷、明锐旅行版、Model 3 和 AE86 使用玩家提供的模型，按部件重新配色并精简。房间只渲染所选车型的缩略图，不加载赛道。五款导入车型按车身部件保留曲面细节，远处车辆使用同一模型中的简化网格。玩家可为自己选择黑、白、银、红、蓝、黄、橙、绿、紫九种常用车漆，房主也能为电脑选色。默认跟随席位色。换车型保留已选车漆，开赛后车型与车漆固定。排名和地图保持席位色。
 
 | 车型 | 传动 | 游戏内质量 | 标称极速 |
 | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ for car in tesla mustang veyron evo10 spyderrs octavia model3 ae86; do
 done
 ```
 
-[驾驶舱验收](tests/vehicle-cockpit-failures.md)使用生产渲染器、上海赛道和固定的车速、挡位与转向输入。设置 `PLAYWRIGHT_CORE` 和 `CHROMIUM` 指向本地 Playwright 模块及浏览器，执行 `node games/racing/tests/vehicle-cockpit.e2e.mjs`。结果保存在 `.local/racing/cockpits/evidence/scenes/`，包含昼夜直行、转向、车外、后视与竖屏画面，以及带 SHA-256 的 `views.json`。使用本地正式构建目录 `.local/racing/cockpits/tmp/dist/` 运行 `node games/racing/tests/shanghai-game.e2e.mjs day evo10` 等命令，另行验证房间选车、按需下载、键盘、驾驶舱、触屏和托管。两辆新车的内容地址缩略图由本地夹具提供。
+[驾驶舱验收](tests/vehicle-cockpit-failures.md)使用生产渲染器、上海赛道和固定的车速、挡位与转向输入。设置 `PLAYWRIGHT_CORE` 和 `CHROMIUM` 指向本地 Playwright 模块及浏览器，执行 `node games/racing/tests/vehicle-cockpit.e2e.mjs`。结果保存在 `.local/racing/cockpits/evidence/scenes/`，包含昼夜八车同场、切换跟车目标、直行、转向、车外、后视与竖屏画面，以及带 SHA-256 的 `views.json`。使用本地正式构建目录 `.local/racing/cockpits/tmp/dist/` 运行 `node games/racing/tests/shanghai-game.e2e.mjs day evo10` 等命令，另行验证房间选车、按需下载、键盘、驾驶舱、触屏和托管。两辆新车的内容地址缩略图由本地夹具提供。
 
 失败清单、完成依据与性能预算先于本轮实现写入 [新版计划](../../docs/research/racing-nfs/IMPLEMENTATION-PLAN.md)。原版内容验收覆盖五条原路线、八款车型、2～6 席与 1／3／5 圈，另有原始资源转换、跨语言运动与生产输入轨迹、HTTP／恢复／托管、真实浏览器加载及输入响应。各项是否通过以对应产物为准，不以离线转换或单车型完整比赛代替全范围验收。旧版计划见 [重制计划](../../docs/research/racing-remake/PLAN.md)。
 

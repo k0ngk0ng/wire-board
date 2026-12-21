@@ -9,6 +9,7 @@ export type Options = {
   laps: number;
   timeOfDay?: "day" | "night";
   vehicles?: string[];
+  paints?: string[];
 };
 export type Scenery = {
   x: number;

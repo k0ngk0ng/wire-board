@@ -29,6 +29,8 @@ class Geometry:
         self.triangles = []
         self.refs = []
         self.materials = []
+        self.normals = []
+        self.normal_indices = []
 
     def polygon(self, indices, part, offset=0, material=None):
         for i in range(1, len(indices) - 1):
@@ -42,8 +44,12 @@ class Geometry:
         triangles = np.array(self.triangles, np.int32)
         if not np.isfinite(vertices).all() or triangles.min() < 0 or triangles.max() >= len(vertices):
             raise ValueError("Invalid model geometry")
+        if self.normal_indices and len(self.normal_indices) != len(triangles):
+            raise ValueError("Incomplete corner normals")
         np.savez(
             path,
+            normals=np.array(self.normals, np.float32),
+            normal_indices=np.array(self.normal_indices, np.int32),
             vertices=vertices,
             triangles=triangles,
             refs=np.array(self.refs, np.int32),
@@ -59,10 +65,16 @@ def read_obj(path):
         for line in stream:
             if line.startswith(b"v "):
                 geometry.vertices.append(list(map(float, line.split()[1:4])))
+            elif line.startswith(b"vn "):
+                geometry.normals.append(list(map(float, line.split()[1:4])))
             elif line.startswith(b"o "):
                 part += 1
             elif line.startswith(b"f "):
-                geometry.polygon([int(x.split(b"/", 1)[0]) - 1 for x in line.split()[1:]], part)
+                corners = [x.split(b"/") for x in line.split()[1:]]
+                geometry.polygon([int(x[0]) - 1 for x in corners], part)
+                indices = [int(x[2]) - 1 for x in corners]
+                for i in range(1, len(indices) - 1):
+                    geometry.normal_indices.append((indices[0], indices[i], indices[i + 1]))
     return geometry
 
 
