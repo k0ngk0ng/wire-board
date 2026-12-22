@@ -15,10 +15,12 @@ await mkdir(output, { recursive: true });
 async function source(name) {
   const file = path.join(root, "games/runemaster/web", `${name}.ts`);
   const code = await readFile(file, "utf8");
+  const runtimeImports = [...code.matchAll(/import\s+(?!type\b)[^;]+?from\s+["\']\.\/([a-z][a-z0-9-]*)["\']/g)].map(match => match[1]);
+  for (const dependency of runtimeImports) await source(dependency);
   const compiled = ts.transpileModule(code, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     fileName: file,
-  }).outputText;
+  }).outputText.replace(/from (["\'])\.\/([a-z][a-z0-9-]*)\1/g, (value, quote, dependency) => `from ${quote}./${dependency}.mjs${quote}`);
   const destination = path.join(output, `${name}.mjs`);
   await writeFile(destination, compiled);
   return import(destination);
@@ -38,7 +40,7 @@ function scenario(name, action) {
 
 after(async () => {
   await writeFile(path.join(output, "result.json"), JSON.stringify({ passed: results.every(result => result.passed), scenarios: results }, null, 2) + "\n");
-  for (const name of ["input", "presentation", "media-model", "bitmap", "resource-url"]) await rm(path.join(output, `${name}.mjs`), { force: true });
+  for (const name of ["input", "presentation", "media-model", "bitmap", "resource-url", "motion", "prediction"]) await rm(path.join(output, `${name}.mjs`), { force: true });
 });
 
 const snapshot = { session: "initial", revision: 3, columns: 5, rows: 7, playable: true };
@@ -390,7 +392,7 @@ scenario("low spirit warns once per changed value and reconnect begins silently"
   assert.deepEqual(new SpiritWarnings(2).observe(2), { sound: false, warning: true });
 });
 
-scenario("new spirit waits for fall then uses the sourced 350 plus 300 millisecond generation", async () => {
+scenario("new spirit waits for fall and completes its sourced 700 millisecond body feedback", async () => {
   const { createSequence, presentationDuration, newSpiritIds } = await source("presentation");
   const before = makeBoard(0);
   const board = before.map(stone => ({ ...stone, spiritLife: 0 }));
@@ -402,5 +404,26 @@ scenario("new spirit waits for fall then uses the sourced 350 plus 300 milliseco
   const sequence = createSequence(event, board, false);
   assert.equal(sequence.find(stage => stage.kind === "fall").board[0].spirit, false);
   assert.equal(sequence.at(-1).board[0].spirit, true);
-  assert.equal(presentationDuration(event, board, false, false), 1160);
+  assert.equal(presentationDuration(event, board, false, false), 1210);
+});
+
+scenario("local preview shares only its remaining native swap time with the platform blocker", async () => {
+  const { createRoomPresentation } = await source("presentation");
+  const { previewSwap, setSwapPreview } = await source("prediction");
+  const board = makeBoard(0).map(stone => ({ ...stone, frozen: false, spiritLife: 0 }));
+  const data = { session: "preview-room", revision: 4, columns: 5, rows: 7, phase: "playing", board, event: { id: 4, kind: "swap", frames: [] } };
+  const action = { type: "swap", session: data.session, revision: 4, a: 0, b: 1 };
+  const preview = previewSwap(data, action, 1000, false);
+  const initial = { room: { id: "room", status: "playing", game: { finished: false, data } }, clock: { serverNow: 1000, receivedAt: 1000 } };
+  const next = { ...initial, room: { ...initial.room, game: { finished: false, data: { ...data, revision: 5, board: preview.board, event: { id: 5, kind: "swap", a: 0, b: 1, frames: [] } } } } };
+  const controller = createRoomPresentation(false);
+  controller.update(initial, 1000, true);
+  setSwapPreview(preview);
+  const frame = controller.update(next, 1040, false);
+  assert.equal(frame.wakeAt, 1160);
+  assert.equal(controller.sample(1160).blocked, false);
+  const delayed = createRoomPresentation(false);
+  delayed.update(initial, 1000, true);
+  assert.equal(delayed.update(next, 2000, false).blocked, false);
+  setSwapPreview(null);
 });

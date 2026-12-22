@@ -5,6 +5,7 @@ import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { verifyMenuActions, verifyResponsiveSwap, verifySpiritPalette } from "./refinement-browser.mjs";
 
 const execute = promisify(execFile);
 const root = fileURLToPath(new URL("../../..", import.meta.url));
@@ -110,12 +111,13 @@ function neutralMove(board, columns, diagonal) {
 
 async function run() {
   assert.ok(path.relative(root, site) && !path.relative(root, site).startsWith(".."), "browser site must remain inside workspace");
+  const imageManifest = JSON.parse(await readFile(path.join(root, "games/runemaster/assets/media-manifest.json"), "utf8"));
   const audioManifest = JSON.parse(await readFile(path.join(root, "games/runemaster/assets/audio-manifest.json"), "utf8"));
   const originalMusic = audioManifest.entries.find(entry => entry.id === "Music_02");
   assert.ok(originalMusic?.durationMs, "original Music_02 duration metadata absent");
   report.originalMusic = { id: originalMusic.id, durationMs: originalMusic.durationMs, sha256: originalMusic.sha256 };
   await rm(temporary, { recursive: true, force: true });
-  for (const directory of [out, temporary, path.join(root, ".local/runemaster/tmp"), path.join(root, ".local/runemaster/go-build"), path.join(cache, "telemetry"), path.join(temporary, "profile"), path.join(temporary, "downloads"), socketDirectory]) await mkdir(directory, { recursive: true });
+  for (const directory of [out, temporary, path.join(root, ".local/runemaster/tmp"), path.join(root, ".local/runemaster/go-build"), path.join(root, ".local/runemaster/go-mod"), path.join(cache, "telemetry"), path.join(temporary, "profile"), path.join(temporary, "downloads"), socketDirectory]) await mkdir(directory, { recursive: true });
   const environment = {
     ...process.env,
     GOTOOLCHAIN: "local",
@@ -313,7 +315,7 @@ func main() {
     await cdp("Page.enable");
     await cdp("Runtime.enable");
     await cdp("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: "service_worker" }, { type: "worker" }, { exclude: true }] }, null);
-    const mediaObservation = "window.runeMediaEvents=[];for(const kind of ['playing','timeupdate','error'])document.addEventListener(kind,e=>{if(e.target instanceof HTMLMediaElement){const media=e.target;const source=media.currentSrc||media.src;window.runeMediaEvents.push({type:e.type,currentTime:Math.round(media.currentTime*1000),durationMs:Number.isFinite(media.duration)?Math.round(media.duration*1000):0,music:media.hasAttribute('data-platform-music'),spatial:media.hasAttribute('data-platform-spatial'),source:source.startsWith('blob:')?'blob':source?new URL(source,location.href).pathname.split('/').at(-1):'stream',volumeMilli:Math.round(media.volume*1000),paused:media.paused,muted:media.muted,error:media.error?.code??0})}},true)";
+    const mediaObservation = "window.runeAudioSources=[];window.runeAudioContexts=[];if(window.AudioBufferSourceNode){const start=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){window.runeAudioSources.push({at:Math.round(performance.now()),time:Math.round(this.context.currentTime*1000),state:this.context.state,frames:this.buffer?.length??0});return start.apply(this,args)}}if(window.AudioContext){const create=AudioContext.prototype.createMediaStreamDestination;AudioContext.prototype.createMediaStreamDestination=function(...args){const node=create.apply(this,args);window.runeAudioContexts.push({context:this,stream:node.stream});return node}}window.runeMediaEvents=[];for(const kind of ['playing','timeupdate','error'])document.addEventListener(kind,e=>{if(e.target instanceof HTMLMediaElement){const media=e.target;const source=media.currentSrc||media.src;window.runeMediaEvents.push({type:e.type,currentTime:Math.round(media.currentTime*1000),durationMs:Number.isFinite(media.duration)?Math.round(media.duration*1000):0,music:media.hasAttribute('data-platform-music'),spatial:media.hasAttribute('data-platform-spatial'),source:source.startsWith('blob:')?'blob':source?new URL(source,location.href).pathname.split('/').at(-1):'stream',volumeMilli:Math.round(media.volume*1000),paused:media.paused,muted:media.muted,error:media.error?.code??0})}},true)";
     await cdp("Page.addScriptToEvaluateOnNewDocument", { source: mediaObservation });
     await evaluate(mediaObservation);
     const resourceObservation = "window.runeResourceErrors=[];document.addEventListener('error',e=>{const node=e.target;const image=node instanceof HTMLImageElement;const svg=node instanceof SVGImageElement;const audio=node instanceof HTMLMediaElement;if(!image&&!svg&&!audio)return;const source=image?node.currentSrc||node.src:svg?node.href.baseVal:node.currentSrc||node.src;window.runeResourceErrors.push({kind:audio?'audio':svg?'svg-image':'image',source,code:audio?node.error?.code??0:0,game:!!node.closest('[data-runemaster-phase]')||source.includes('/runemaster/')||source.includes('/bga/runemaster/')})},true)";
@@ -332,12 +334,18 @@ func main() {
     await browser("click", "[data-download-game=runemaster]");
     await waitFor("!!document.querySelector('[data-game-lobby=runemaster] .lobby-create')", 60000);
     await browser("click", "[data-game-lobby=runemaster] .lobby-create");
+    await waitFor("!!document.querySelector('[role=dialog] [aria-label=难度]')&&!!document.querySelector('[role=dialog] [aria-label=目标分数]')");
+    await browser("select", "[role=dialog] [aria-label=难度]", "normal");
+    await browser("fill", "[role=dialog] [aria-label=目标分数]", "1300");
+    await browser("press", "Tab");
+    await browser("click", "[role=dialog] button[type=submit]");
     await waitFor("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('开始游戏'))");
+    check("creation-options-persisted", (await current()).options.difficulty === "normal" && (await current()).options.target === 1300, {});
     check("waiting-room-no-fullscreen", !(await evaluate("[...document.querySelectorAll('button')].some(b=>(b.getAttribute('aria-label')||'')==='全屏')")), {});
     await screen("waiting-room");
     await observeWorkers();
     check("resident-service-worker-network-observed", workerSessions.size > 0, { workers: workerSessions.size });
-    const allDevices = [{ name: "desktop", width: 1280, height: 900, touch: false }, { name: "phone-portrait", width: 320, height: 780, touch: true }, { name: "phone-landscape", width: 844, height: 390, touch: true }, { name: "pad-portrait", width: 768, height: 1024, touch: true }, { name: "pad-landscape", width: 1024, height: 768, touch: true }];
+    const allDevices = [{ name: "desktop", width: 1280, height: 900, touch: false, difficulty: "normal", target: 10000 }, { name: "phone-portrait", width: 320, height: 780, touch: true, difficulty: "hard", target: 5000 }, { name: "phone-landscape", width: 844, height: 390, touch: true, difficulty: "easy", target: 500 }, { name: "pad-portrait", width: 768, height: 1024, touch: true, difficulty: "normal", target: 1200 }, { name: "pad-landscape", width: 1024, height: 768, touch: true, difficulty: "hard", target: 1000 }];
     const requested = process.env.RUNEMASTER_BROWSER_DEVICES?.split(",").filter(Boolean);
     if (requested) assert.ok(requested.every(name => allDevices.some(device => device.name === name)), "unknown browser device filter");
     const devices = requested ? allDevices.filter(device => requested.includes(device.name)) : allDevices;
@@ -346,12 +354,21 @@ func main() {
       if (deviceIndex > 0) await command("rematch");
       await cdp("Emulation.setDeviceMetricsOverride", { width: device.width, height: device.height, deviceScaleFactor: 1, mobile: device.touch });
       await cdp("Emulation.setTouchEmulationEnabled", { enabled: device.touch, maxTouchPoints: 5 });
+      await browser("select", "[aria-label=难度]", device.difficulty);
+      await waitFor(`fetch('/api/state').then(r=>r.json()).then(s=>s.room.options.difficulty===${JSON.stringify(device.difficulty)})`);
+      await waitFor("!document.querySelector('[aria-label=目标分数]').disabled");
+      await browser("fill", "[aria-label=目标分数]", String(device.target));
+      await browser("press", "Tab");
+      await waitFor(`fetch('/api/state').then(r=>r.json()).then(s=>s.room.options.target===${device.target})`);
       await clickNamed("开始游戏");
       await idle();
+      const configured = (await current()).game.data;
+      check(`${device.name}-custom-goal-and-native-difficulty`, configured.target === device.target && configured.difficulty === device.difficulty && configured.lives === (device.difficulty === "hard" ? 1 : 3), { target: configured.target, difficulty: configured.difficulty, lives: configured.lives });
+      check(`${device.name}-mode-hud-uses-selected-original-image`, await evaluate(`document.querySelector('.rm-mode-label').alt===${JSON.stringify(device.difficulty.toUpperCase())}`), {});
       check(`${device.name}-settled-original-images-decoded`, (await settledImages()).decoded, {});
       if (deviceIndex === 0) {
         await observeWorkers();
-        if (variant === "cdn") {
+        if (variant === "cdn" || variant.endsWith("-cdn")) {
           const cold = transfers.filter(entry => entry.worker && /^https:/.test(entry.url) && entry.url.includes("/bga/runemaster/"));
           check("cold-original-cdn-media-network-observed", cold.length > 0, { downloads: cold.length, bytes: cold.reduce((sum, entry) => sum + entry.bytes, 0) });
         }
@@ -368,9 +385,21 @@ func main() {
       check(`${device.name}-diagonal-native-exchange`, (await current()).game.data.moves === before + 1, { from: diagonalMove.a, to: diagonalMove.b });
       const firstAnimation = await evaluate("window.runeAnimationStates");
       check(`${device.name}-first-swap-presented`, firstAnimation.includes("true"), firstAnimation);
+      const refinementHarness = { cdp, socket, evaluate, waitFor, current, centerPair, check, idle, screen, clickNamed, browser };
+      if (["desktop", "phone-portrait"].includes(device.name)) {
+        const candidate = neutralMove((await current()).game.data.board, 5, false);
+        report.motion ??= [];
+        report.motion.push(await verifyResponsiveSwap(refinementHarness, device, candidate, device.touch ? 1000 : 300, false));
+        const refusal = neutralMove((await current()).game.data.board, 5, false);
+        report.motion.push(await verifyResponsiveSwap(refinementHarness, device, refusal, 300, true));
+      }
+
       if (!device.touch) {
-        const captureStarted = await evaluate("(() => {const output=document.querySelector('audio[data-platform-spatial]');if(!output?.srcObject||!MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))return false;const recorder=new MediaRecorder(output.srcObject,{mimeType:'audio/webm;codecs=opus'});window.runeCapture={recorder,chunks:[],keys:JSON.parse(output.dataset.spatialVoices||'[]').map(v=>v.key)};const observer=new MutationObserver(()=>window.runeCapture.keys.push(...JSON.parse(output.dataset.spatialVoices||'[]').map(v=>v.key)));observer.observe(output,{attributes:true,attributeFilter:['data-spatial-voices']});window.runeCapture.observer=observer;recorder.ondataavailable=e=>{if(e.data.size)window.runeCapture.chunks.push(e.data)};recorder.start();return {volumeMilli:Math.round(output.volume*1000),muted:output.muted,paused:output.paused,state:output.dataset.spatialState}})()");
+        const captureStarted = await evaluate("(() => {const output=document.querySelector('audio[data-platform-spatial]');if(!output?.srcObject||!MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))return false;const recorder=new MediaRecorder(output.srcObject,{mimeType:'audio/webm;codecs=opus'});window.runeCapture={recorder,chunks:[],keys:JSON.parse(output.dataset.spatialVoices||'[]').map(v=>v.key)};const observer=new MutationObserver(()=>window.runeCapture.keys.push(...JSON.parse(output.dataset.spatialVoices||'[]').map(v=>v.key)));observer.observe(output,{attributes:true,attributeFilter:['data-spatial-voices']});window.runeCapture.observer=observer;recorder.ondataavailable=e=>{if(e.data.size)window.runeCapture.chunks.push(e.data)};recorder.start(50);return {volumeMilli:Math.round(output.volume*1000),muted:output.muted,paused:output.paused,state:output.dataset.spatialState}})()");
         check("original-transient-output-capture-started", captureStarted && captureStarted.volumeMilli > 0 && !captureStarted.muted && !captureStarted.paused && captureStarted.state === "playing", captureStarted);
+        await browser("click", "[data-runemaster-cell='0']");
+        await browser("press", "Escape");
+        await waitFor("window.runeCapture.chunks.reduce((bytes,chunk)=>bytes+chunk.size,0)>256");
         const keyboardRoom = await current();
         const count = keyboardRoom.game.data.moves;
         const keyboardMove = neutralMove(keyboardRoom.game.data.board, keyboardRoom.game.data.columns, false);
@@ -385,7 +414,8 @@ func main() {
         await waitFor(`fetch('/api/state').then(r=>r.json()).then(s=>s.room.game.data.moves>${count})`);
         await idle();
         check("desktop-keyboard-exchange", (await current()).game.data.moves === count + 1, {});
-        const recording = await evaluate("new Promise(resolve => {const capture=window.runeCapture;capture.recorder.onstop=async()=>{capture.observer.disconnect();const bytes=new Uint8Array(await new Blob(capture.chunks,{type:'audio/webm'}).arrayBuffer());let value='';for(const byte of bytes)value+=String.fromCharCode(byte);const output=document.querySelector('audio[data-platform-spatial]');resolve({base64:btoa(value),keys:[...new Set([...capture.keys,...JSON.parse(output?.dataset.spatialVoices||'[]').map(v=>v.key)])],mime:capture.recorder.mimeType})};capture.recorder.stop()})");
+        await waitFor("window.runeCapture.chunks.length>1");
+        const recording = await evaluate("new Promise(resolve => {const capture=window.runeCapture;capture.recorder.onstop=async()=>{capture.observer.disconnect();const bytes=new Uint8Array(await new Blob(capture.chunks,{type:'audio/webm'}).arrayBuffer());let value='';for(const byte of bytes)value+=String.fromCharCode(byte);const output=document.querySelector('audio[data-platform-spatial]');resolve({base64:btoa(value),keys:[...new Set([...capture.keys,...JSON.parse(output?.dataset.spatialVoices||'[]').map(v=>v.key)])],mime:capture.recorder.mimeType,chunkBytes:capture.chunks.map(chunk=>chunk.size)})};capture.recorder.stop()})");
         const encoded = path.join(out, "original-transient-output.webm");
         const decoded = path.join(out, "original-transient-output.pcm");
         await writeFile(encoded, Buffer.from(recording.base64, "base64"));
@@ -398,7 +428,7 @@ func main() {
           peak = Math.max(peak, sample);
           if (sample > 0) nonZeroSamples++;
         }
-        report.transientCapture = { mime: recording.mime, keys: recording.keys, peak, nonZeroSamples, frames: Math.floor(pcm.length / 2), encoded: path.relative(root, encoded), decoded: path.relative(root, decoded) };
+        report.transientCapture = { mime: recording.mime, chunkBytes: recording.chunkBytes, keys: recording.keys, peak, nonZeroSamples, frames: Math.floor(pcm.length / 2), encoded: path.relative(root, encoded), decoded: path.relative(root, decoded) };
         check("original-transient-native-output-nonzero", peak > 0 && nonZeroSamples > 0 && recording.keys.some(key => key.startsWith("runemaster-wavRune")), report.transientCapture);
         await collectResourceErrors("desktop-before-refresh");
         const stable = (await current()).game.data;
@@ -434,6 +464,10 @@ func main() {
         await new Promise(resolve => setTimeout(resolve, 700));
         await touch("touchEnd", []);
         check("phone-long-press-no-selection", await evaluate("!String(getSelection())"), {});
+      }
+      if (["desktop", "phone-portrait"].includes(device.name)) {
+        await verifyMenuActions(refinementHarness, device);
+        await evaluate("window.runeTrustedInputs=[];for(const kind of ['pointerdown','pointerup','pointercancel','keydown','contextmenu','selectstart'])document.addEventListener(kind,e=>window.runeTrustedInputs.push({type:e.type,trusted:e.isTrusted,pointerType:e.pointerType||'',key:e.key||''}),true)");
       }
       const beforeMenu = (await current()).game.data;
       await clickNamed("^游戏菜单$");
@@ -499,6 +533,8 @@ func main() {
       room = await current();
       const inputs = await evaluate("window.runeTrustedInputs");
       check(`${device.name}-full-game`, room.game.finished && ["won", "lost"].includes(room.game.data.phase) && decisions > 0, { decisions, phase: room.game.data.phase, score: room.game.data.score, spirit: room.game.data.spirit });
+      report.spiritColors ??= [];
+      report.spiritColors.push(...await verifySpiritPalette(refinementHarness, imageManifest, device));
       check(`${device.name}-trusted-inputs`, inputs.some(input => input.trusted && input.pointerType === (device.touch ? "touch" : "mouse")), inputs);
       check(`${device.name}-no-in-play-media-downloads`, transfers.length === baseline, { newDownloads: transfers.slice(baseline) });
       await settledImages();
@@ -514,6 +550,7 @@ func main() {
   } catch (error) {
     report.error = String(error.stack ?? error);
     try {
+      report.failureAudio = await evaluate("({players:[...document.querySelectorAll('audio')].map(a=>({music:a.hasAttribute('data-platform-music'),paused:a.paused,muted:a.muted,volumeMilli:Math.round(a.volume*1000),time:Math.round(a.currentTime*1000)})),preferences:localStorage.getItem('runemaster-audio-v1'),nativeSources:window.runeAudioSources,contexts:window.runeAudioContexts?.map(item=>({state:item.context.state,time:Math.round(item.context.currentTime*1000),tracks:item.stream.getAudioTracks().map(track=>({muted:track.muted,enabled:track.enabled,state:track.readyState}))})),recording:window.runeCapture?{state:window.runeCapture.recorder.state,chunks:window.runeCapture.chunks.map(chunk=>chunk.size)}:null})");
       await screen("failure");
       await writeFile(path.join(out, "failure-dom.txt"), await evaluate("document.body.innerText"));
     } catch {}

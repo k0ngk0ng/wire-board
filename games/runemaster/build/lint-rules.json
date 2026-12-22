@@ -4,7 +4,7 @@
   "output": ".local/runemaster/verification/lint",
   "externalResourceDirectory": "games/runemaster/assets/public",
   "metadataFiles": ["games/runemaster/build/requirements.txt"],
-  "businessTypeScript": ["input.ts", "presentation.ts"],
+  "businessTypeScript": ["input.ts", "presentation.ts", "prediction.ts", "motion.ts"],
   "languages": {
     "go": { "extensions": [".go"], "filename": "^[a-z][a-z0-9_]*\\.go$", "comments": false },
     "typescript": { "extensions": [".ts", ".tsx"], "filename": "^(?:[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*\\.tsx?|[A-Z][A-Za-z0-9]*\\.tsx)$", "comments": false },

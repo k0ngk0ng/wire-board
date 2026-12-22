@@ -113,6 +113,7 @@
     "internal/server/profiles_test.go",
     "internal/server/module_realtime_controls_e2e_test.go",
     "web/src/ui/create-room.tsx",
+    "web/src/ui/game-lobby.tsx",
     "web/src/ui/game-choices.tsx",
     "web/src/admin/room-history.tsx",
     "internal/server/realtime_batch.go",

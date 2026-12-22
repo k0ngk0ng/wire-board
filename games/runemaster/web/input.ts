@@ -66,6 +66,28 @@ export class RuneInput {
     return true;
   }
 
+  move(id: number, x: number, y: number, bounds: BoardBounds): SwapAction | null {
+    const gesture = this.gesture;
+    const current = this.snapshot;
+    if (!gesture || gesture.id !== id || !current?.playable) return null;
+    const width = Math.round(bounds.width * 1000);
+    const height = Math.round(bounds.height * 1000);
+    const pointerX = Math.round(x * 1000);
+    const pointerY = Math.round(y * 1000);
+    const originX = Math.round(bounds.x * 1000);
+    const originY = Math.round(bounds.y * 1000);
+    if (![width, height, pointerX, pointerY, originX, originY].every(Number.isSafeInteger) || width <= 0 || height <= 0) return null;
+    const logicalX = Math.round((pointerX - originX) * current.columns * 52000 / width);
+    const logicalY = Math.round((pointerY - originY) * current.rows * 53000 / height);
+    if (!Number.isSafeInteger(logicalX) || !Number.isSafeInteger(logicalY) || logicalX < 0 || logicalY < 0 || logicalX >= current.columns * 52000 || logicalY >= current.rows * 53000) return null;
+    const column = Math.floor(logicalX / 52000);
+    const row = Math.floor(logicalY / 53000);
+    const dx = logicalX - (column * 52000 + 26000);
+    const dy = logicalY - (row * 53000 + 26500);
+    if (dx * dx + dy * dy >= 24000 * 24000) return null;
+    return this.action(gesture.index, row * current.columns + column);
+  }
+
   end(id: number, x: number, y: number, bounds: BoardBounds): SwapAction | null {
     const gesture = this.gesture;
     const current = this.snapshot;

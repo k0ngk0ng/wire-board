@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowRight, Eye, Lock, Plus, Search, Users } from "lucide-react";
 import { ModuleCover } from "../game-api/host";
-import { gameName } from "../game-api/registry";
+import { gameModule, gameName } from "../game-api/registry";
+import { gameDefaultPlayers } from "../game-api/default-players";
 import { PlayerName } from "../profiles";
 import type { Room, State } from "../types";
 import { SavedGames } from "./saved-games";
 import { railMapNames } from "../../../games/rail/web/rail-expansions";
+import { Modal } from "./board-host";
 
 const statusName: Record<string, string> = {
   waiting: "等待入座",
@@ -25,7 +27,7 @@ export function Lobby({
 }: {
   state: Pick<State, "rooms" | "saves" | "availableGames">;
   kind: string;
-  onCreate: () => void;
+  onCreate: (options?: unknown) => void | Promise<boolean | void>;
   onJoin: (r: Room) => void;
   onWatch: (r: Room) => void;
   busy: boolean;
@@ -33,6 +35,13 @@ export function Lobby({
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [configuring, setConfiguring] = useState(false);
+  const [creationOptions, setCreationOptions] = useState<unknown>({});
+  const [creating, setCreating] = useState(false);
+  const [creationError, setCreationError] = useState("");
+  const creationPending = useRef(false);
+  const game = gameModule(kind);
+  const Options = game?.Options;
   const term = query.trim().toLowerCase();
   const filtered = !!term || status !== "all";
   const rooms = state.rooms
@@ -58,7 +67,13 @@ export function Lobby({
         <button
           className="jv-primary lobby-create"
           disabled={busy || !state.availableGames.includes(kind)}
-          onClick={onCreate}
+          onClick={() => {
+            if (game?.configureOnCreate && Options) {
+              setCreationOptions(game.defaultOptions ?? {});
+              setCreationError("");
+              setConfiguring(true);
+            } else void onCreate();
+          }}
         >
           <Plus size={17} />
           创建房间
@@ -193,6 +208,29 @@ export function Lobby({
         busy={busy}
         onResume={onResumeSave}
       />
+      {configuring && game && Options && <Modal title={`创建${game.name}房间`} className="game-create-options" initialFocus="select" dismissible={!busy && !creating} onClose={() => setConfiguring(false)}>
+        <form aria-busy={busy || creating} onSubmit={event => {
+          event.preventDefault();
+          if (busy || creationPending.current) return;
+          creationPending.current = true;
+          setCreating(true);
+          setCreationError("");
+          void Promise.resolve().then(() => onCreate(creationOptions)).then(success => {
+            if (success !== false) setConfiguring(false);
+            else setCreationError("未能创建房间，请重试");
+          }).catch(error => setCreationError(error instanceof Error ? error.message : "创建房间失败，请重试")).finally(() => {
+            creationPending.current = false;
+            setCreating(false);
+          });
+        }}>
+          <Options value={creationOptions} capacity={gameDefaultPlayers(game)} onChange={setCreationOptions} disabled={busy || creating} />
+          {creationError && <p role="alert">{creationError}</p>}
+          <div className="modal-actions">
+            <button type="button" className="outline" disabled={busy || creating} onClick={() => setConfiguring(false)}>取消</button>
+            <button type="submit" className="primary" disabled={busy || creating}>{creating ? "正在创建…" : "创建房间"}</button>
+          </div>
+        </form>
+      </Modal>}
     </section>
   );
 }

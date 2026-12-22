@@ -2,7 +2,7 @@ import imageManifest from "../assets/media-manifest.json";
 import audioManifest from "../assets/audio-manifest.json";
 import type { GameAudioPort } from "../../../web/src/game-api/module";
 import type { ResidentResource } from "../../../web/src/game-api/resident-assets";
-import { ORIGINAL_AUDIO_LEVELS, REQUIRED_IMAGES, REQUIRED_SOUNDS, RUNE_TEXTURES, SHARD_TEXTURES, SPIRIT_TEXTURES, prepareSounds, shardId, validateMediaManifest, type MediaEntry, type MediaManifest } from "./media-model";
+import { REQUIRED_IMAGES, REQUIRED_SOUNDS, RUNE_TEXTURES, SHARD_TEXTURES, SPIRIT_TEXTURES, prepareSounds, shardId, validateMediaManifest, type MediaEntry, type MediaManifest } from "./media-model";
 import { resourceURL } from "./resource-url";
 
 export const RUNE_COLORS = ["黄", "蓝", "绿", "红", "紫"] as const;
@@ -10,9 +10,10 @@ export const manifest = { ...imageManifest, entries: [...imageManifest.entries, 
 const entries = new Map<string, MediaEntry>(manifest.entries.map(entry => [entry.id, entry]));
 const imageIds = new Set<string>([
   ...REQUIRED_IMAGES,
-  "in_game_ui_exp_bar", "life", "hint_point", "cursor", "complete", "common_popup_bg", "common_popup_close_Eng", "img_main_logo", "no_spirit", "easy_font", "number_spirit-hd", "runeMatch_str-hd", "number_y-hd",
+  "in_game_ui_exp_bar", "life", "hint_point", "cursor", "complete", "common_popup_bg", "common_popup_close_Eng", "img_main_logo", "no_spirit", "easy_font", "normal_font", "hard_font", "ui_button", "number_spirit-hd", "runeMatch_str-hd", "number_y-hd",
   ...RUNE_TEXTURES.flatMap(name => Array.from({ length: 11 }, (_, index) => `${name}_e_${String(index + 1).padStart(3, "0")}`)),
   ...SPIRIT_TEXTURES.flatMap(name => Array.from({ length: 5 }, (_, index) => `${name}_${String(index + 1).padStart(2, "0")}`)),
+  ...SHARD_TEXTURES.map(name => `effect_${name}`),
   ...SHARD_TEXTURES.flatMap(name => Array.from({ length: 5 }, (_, index) => `${name}_${index + 1}`)),
   ...Array.from({ length: 10 }, (_, index) => `citem${index + 1}_on`),
   ...Array.from({ length: 10 }, (_, index) => `citem${index + 1}_off`),
@@ -85,7 +86,7 @@ export async function prepareMedia(
 
 export function playSound(audio: GameAudioPort, id: string, identity: string) {
   if (!entries.has(id)) return;
-  void audio.transient(`runemaster-${id}`, [mediaURL(id)], { playbackID: identity, volume: ORIGINAL_AUDIO_LEVELS.effect / 10000 });
+  void audio.transient(`runemaster-${id}`, [mediaURL(id)], { playbackID: identity, volume: 1, group: "runemaster-effects" });
 }
 
 export function shardImage(color: number, index: number) {

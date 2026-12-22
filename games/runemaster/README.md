@@ -2,9 +2,9 @@
 
 初代 ATTOMEDIA《RuneMaster Puzzle》的独立实现，游戏 ID 为 `runemaster`。按用户指定采用单人给定目标，暂不接入对战。原版辨识、数值和函数证据见[研究记录](../../docs/research/runemaster/original-rules.md)，开发约束见[游戏规范](../../rules/runemaster.md)。
 
-默认使用经典 Easy I-1，5 列 7 行、五色符石、15 点精神力、500 分目标和 3 次继续机会。允许八方向相邻交换，也允许不消除的布局。横、竖和双斜向至少四颗同色成线，按同色线数计算多重消除，下落连锁逐轮加成。发光符石保留五次交换寿命，连锁结算后生成。提示免费，允许先布局再消除。达到目标后结束本次挑战，原版章节、解锁和商店未接入。
+创建房间时可选择 Easy、Normal、Hard 和 100～1,000,000 的整数目标分数，默认经典 Easy I-1 的 500 分。三档共用 5 列 7 行、五色符石与 15 点精神力，Easy／Normal 有 3 次继续机会，Hard 有 1 次。原版远端逐关数据与本平台自定目标的边界见[精修取证](../../docs/research/runemaster/visual-refinement.md)。允许八方向相邻交换，也允许不消除的布局。横、竖和双斜向至少四颗同色成线，按同色线数计算多重消除，下落连锁逐轮加成。发光符石保留五次交换寿命，连锁结算后生成。提示免费，允许先布局再消除。达到目标后结束本次挑战，原版章节、解锁和商店未接入。
 
-画面采用原版棋盘、符石、发光与碎片帧。音乐为原版 `Music_02`，选中、交换、消除、下落、Spirit、多重消除和 Combo 均使用对应原音。全部声音通过平台音频通道，统一静音。PC 支持鼠标拖动或依次点击，键盘方向键与 Home／Page Up／End／Page Down 可选择八方向，Enter 确认，Escape 取消。手机和 Pad 支持触摸交换及平台全屏。
+画面采用原版棋盘、符石、发光与碎片帧。音乐为原版 `Music_02`，选中、交换、消除、下落、Spirit、多重消除和 Combo 均使用对应原音。全部声音通过平台音频通道，统一静音。PC 支持鼠标拖动或依次点击，键盘方向键与 Home／Page Up／End／Page Down 可选择八方向，Enter 确认，Escape 取消。手机和 Pad 支持触摸交换及平台全屏。拖进相邻符石的原版命中范围立即开始本地交换，服务器确认不重复播放，拒绝时平滑恢复。MENU 提供确认重开、保存退出、玩法与独立音乐／音效设置，音量偏好保存在当前浏览器并遵守平台静音。
 
 ## 资源
 
@@ -31,10 +31,12 @@ export GOMODCACHE="$PWD/.local/runemaster/go-mod"
 export GOTMPDIR="$PWD/.local/runemaster/tmp"
 export TMPDIR="$PWD/.local/runemaster/tmp"
 go test -mod=readonly ./games/runemaster/tests
-node --test games/runemaster/tests/frontend.test.mjs games/runemaster/tests/lint.test.mjs games/runemaster/tests/registration-lint.test.mjs
+node --test games/runemaster/tests/*.test.mjs
 node web/node_modules/typescript/bin/tsc -p web/tsconfig.json --noEmit
 node games/runemaster/build/site.mjs
 node games/runemaster/tests/browser-e2e.mjs
+node games/runemaster/tests/menu-browser-e2e.mjs
+node games/runemaster/tests/options-browser.mjs
 ```
 
 `build/site.mjs` 仅生成本地浏览器验收站点 `.local/runemaster/site`，显式启用本地资源路径，不能作为生产发布包。它复用真实平台页面、资源驻留、音频及全屏逻辑，避免运行其他游戏的资源准备器或覆盖公共 `web/dist`。正式构建仍走平台现有入口，并由配置的 CDN 提供资源。

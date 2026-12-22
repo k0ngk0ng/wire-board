@@ -1,0 +1,126 @@
+.rm-menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 3%;
+  background: #000b;
+  z-index: 30;
+}
+
+.rm-menu-dialog {
+  width: 88%;
+  max-width: 520px;
+  max-height: 94%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6%;
+  border: 2px solid #d2ac69;
+  border-radius: 12px;
+  color: #fff0c3;
+  background-color: #442a16;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-shadow: 0 8px 24px #000b;
+  text-align: center;
+}
+
+.rm-menu-dialog h2 {
+  margin: 0 0 16px;
+  font: bold clamp(20px, 5cqw, 30px) Georgia, "Times New Roman", serif;
+  color: #fff0c3;
+  text-shadow: 0 2px 2px #241108;
+}
+
+.rm-menu-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.rm-menu-action {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #bc9858;
+  border-radius: 4px;
+  background-color: #273811;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: #fff3d4;
+  font: bold clamp(14px, 3.6cqw, 20px) system-ui, sans-serif;
+  text-shadow: 0 1px 2px #211408;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.rm-menu-action:hover,
+.rm-menu-action:active {
+  background-color: #314717;
+  color: #fff3d4;
+  filter: brightness(1.1);
+  transform: none;
+}
+
+.rm-menu-action:focus-visible,
+.rm-menu-volume input:focus-visible {
+  outline: 2px solid #fff0b0;
+  outline-offset: 2px;
+}
+
+.rm-menu-action:disabled {
+  background-color: #343322;
+  color: #d5d1bb;
+  filter: grayscale(1);
+  cursor: default;
+  opacity: 1;
+}
+
+.rm-menu-confirmation,
+.rm-menu-rule-content,
+.rm-menu-notice {
+  margin: 0 0 16px;
+  color: #fff0c3;
+  font: clamp(14px, 3.6cqw, 20px)/1.6 system-ui, sans-serif;
+  text-align: left;
+}
+
+.rm-menu-rule-content p {
+  margin: 0 0 12px;
+}
+
+.rm-menu-volume-controls {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.rm-menu-volume {
+  display: grid;
+  gap: 4px;
+  color: #fff0c3;
+  font: clamp(14px, 3.6cqw, 20px) system-ui, sans-serif;
+}
+
+.rm-menu-volume > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rm-menu-volume output {
+  font-variant-numeric: tabular-nums;
+}
+
+.rm-menu-volume input {
+  display: block;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  accent-color: #e4bd63;
+  cursor: pointer;
+  touch-action: pan-y;
+}

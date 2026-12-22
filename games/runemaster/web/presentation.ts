@@ -1,6 +1,10 @@
 import type { PresentationStage, RuneEvent, Stone } from "./types";
 import type { PresentationFrame, PresentationSnapshot, RoomPresentation } from "../../../web/src/game-api/module";
 import type { View } from "./types";
+import { dropDuration, fallMoves } from "./motion";
+import { clearPresentationClock, getSwapPreview, presentationScopeKey, readPresentationClock, reconcileSwap } from "./prediction";
+
+export { dropDuration };
 
 export function createSequence(event: RuneEvent, finalBoard: Stone[], reduced: boolean): PresentationStage[] {
   const stages: PresentationStage[] = [];
@@ -16,10 +20,6 @@ export function createSequence(event: RuneEvent, finalBoard: Stone[], reduced: b
   }
   stages.push({ ...empty, kind: "settled", board: finalBoard, durationMs: 0 });
   return stages;
-}
-
-export function dropDuration(distance: number) {
-  return [0, 150, 180, 210, 240, 270, 300, 330, 360, 390][distance] ?? 180;
 }
 
 export function feedbackDuration(frame: { groups: number; combo: number; scoreDelta: number; spiritDelta: number }) {
@@ -38,15 +38,14 @@ export function presentationDuration(event: RuneEvent, board: Stone[], reduced: 
     if (stage.kind === "clear") textEnd = Math.max(textEnd, elapsed + feedbackDuration(stage));
     elapsed += stage.durationMs;
   }
-  if (newSpiritIds(event, board).length) elapsed += reduced ? 1 : 650;
+  if (newSpiritIds(event, board).length) elapsed += reduced ? 1 : 700;
   return terminal ? Math.max(elapsed, textEnd) : elapsed;
 }
 
 function fallDuration(before: Stone[], after: Stone[], columns: number) {
-  const positions = new Map(before.map((stone, index) => [stone.id, Math.floor(index / columns)]));
   let maximum = 0;
-  for (let index = 0; index < after.length; index += 1) maximum = Math.max(maximum, Math.floor(index / columns) - (positions.get(after[index].id) ?? -1));
-  return dropDuration(maximum);
+  for (const movement of fallMoves(before, after, columns).values()) maximum = Math.max(maximum, movement.durationMs);
+  return maximum;
 }
 
 export class EventCursor {
@@ -75,16 +74,19 @@ export function createRoomPresentation(reduced: boolean): RoomPresentation {
   let snapshot: PresentationSnapshot | null = null;
   let cursor: EventCursor | null = null;
   let until = 0;
+  let scope = "";
+  let eventId = 0;
   const sample = (now: number): PresentationFrame => {
     if (!snapshot) throw new Error("呈现尚未初始化");
-    const blocked = Math.round(now) < until;
+    const effectiveUntil = Math.max(until, readPresentationClock(scope));
+    const blocked = Math.round(now) < effectiveUntil;
     if (!blocked) return { ...snapshot, blocked: false };
     const game = snapshot.room.game;
     return {
       clock: snapshot.clock,
       room: game?.finished ? { ...snapshot.room, status: "playing", game: { ...game, finished: false } } : snapshot.room,
       blocked: true,
-      wakeAt: until,
+      wakeAt: effectiveUntil,
     };
   };
   return {
@@ -92,12 +94,24 @@ export function createRoomPresentation(reduced: boolean): RoomPresentation {
       snapshot = next;
       const currentAt = Math.round(now);
       const data = next.room.game?.data as View | undefined;
-      if (reset || !cursor || !data?.event) {
+      const nextScope = data ? presentationScopeKey(next.room, data, next.clock) : "";
+      if (reset || scope !== nextScope || !cursor || !data?.event) {
+        clearPresentationClock(scope);
+        clearPresentationClock(nextScope);
+        scope = nextScope;
         cursor = data?.event ? new EventCursor(data.session, data.event.id) : null;
+        eventId = data?.event?.id ?? 0;
         until = 0;
-      } else if (cursor.observe(data.session, data.event.id)) {
-        const duration = presentationDuration(data.event, data.board, reduced, !!next.room.game?.finished || data.phase === "retry");
-        until = Math.max(currentAt, until) + duration;
+      } else if (eventId !== data.event.id) {
+        eventId = data.event.id;
+        if (cursor.observe(data.session, data.event.id)) {
+          const predicted = reconcileSwap(getSwapPreview(), data, currentAt);
+          const duration = Math.max(0, presentationDuration(data.event, data.board, reduced, !!next.room.game?.finished || data.phase === "retry") - (predicted.accepted ? (reduced ? 1 : 160) - predicted.waitMs : 0));
+          until = Math.max(currentAt, until) + duration;
+        } else {
+          clearPresentationClock(scope);
+          until = 0;
+        }
       }
       return sample(currentAt);
     },

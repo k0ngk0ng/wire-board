@@ -1109,9 +1109,14 @@ function App() {
                     key={kind}
                     kind={kind}
                     state={state}
-                    onCreate={() => {
-                      if (state.availableGames.includes(kind))
-                        void run(() => api("/rooms", roomDefaults(kind)));
+                    onCreate={async (options) => {
+                      if (!state.availableGames.includes(kind)) return false;
+                      let created = false;
+                      await run(async () => {
+                        await api("/rooms", { ...roomDefaults(kind), ...(options === undefined ? {} : { options }) });
+                        created = true;
+                      });
+                      return created;
                     }}
                     onJoin={(r) => {
                       setJoinMode("join");

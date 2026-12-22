@@ -30,7 +30,7 @@ export const REQUIRED_SOUNDS = [
 ] as const;
 
 export const ORIGINAL_AUDIO_LEVELS = { music: 7000, effect: 9000 } as const;
-export const RUNE_TEXTURES = ["daguz", "laguz", "nautiz", "kenaz", "eiwaz"] as const;
+export const RUNE_TEXTURES = ["daguz", "laguz", "eiwaz", "kenaz", "nautiz"] as const;
 export const SPIRIT_TEXTURES = ["yellow", "blue", "green", "red", "magenta"] as const;
 export const SHARD_TEXTURES = ["y", "b", "g", "r", "m"] as const;
 
@@ -46,21 +46,83 @@ export function shardId(color: number, index: number) {
   return `${SHARD_TEXTURES[color] ?? SHARD_TEXTURES[0]}_${index % 5 + 1}`;
 }
 
+export type AudioPreferences = {
+  musicVolumeBasisPoints: number;
+  effectVolumeBasisPoints: number;
+};
+
+const audioPreferencesKey = "runemaster-audio-v1";
+
+function volumeBasisPointsValid(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 10000;
+}
+
+function audioPreferences(value: unknown): AudioPreferences | null {
+  if (!value || typeof value !== "object") return null;
+  const { musicVolumeBasisPoints, effectVolumeBasisPoints } = value as Partial<AudioPreferences>;
+  return volumeBasisPointsValid(musicVolumeBasisPoints) && volumeBasisPointsValid(effectVolumeBasisPoints) ? { musicVolumeBasisPoints, effectVolumeBasisPoints } : null;
+}
+
+export function readAudioPreferences(storage: Pick<Storage, "getItem">): AudioPreferences {
+  try {
+    const preferences = audioPreferences(JSON.parse(storage.getItem(audioPreferencesKey) ?? "null"));
+    if (preferences) return preferences;
+  } catch {}
+  return { musicVolumeBasisPoints: ORIGINAL_AUDIO_LEVELS.music, effectVolumeBasisPoints: ORIGINAL_AUDIO_LEVELS.effect };
+}
+
+export function saveAudioPreferences(storage: Pick<Storage, "setItem">, preferences: AudioPreferences): void {
+  try {
+    const value = audioPreferences(preferences);
+    if (value) storage.setItem(audioPreferencesKey, JSON.stringify(value));
+  } catch {}
+}
+
 export class OriginalMusic {
   private identity = "";
   private stopped = true;
+  private volumeBasisPoints: number = ORIGINAL_AUDIO_LEVELS.music;
+  private requestedVolumeBasisPoints: number = ORIGINAL_AUDIO_LEVELS.music;
+  private pending = false;
+  private failed = false;
+  private generation = 0;
 
-  update(state: { session: string; lives: number; phase: string }, audio: Pick<GameAudioPort, "music" | "stopMusic">, url: string) {
+  update(state: { session: string; lives: number; phase: string }, audio: Pick<GameAudioPort, "music" | "stopMusic">, url: string, volumeBasisPoints: number = ORIGINAL_AUDIO_LEVELS.music) {
     if (state.phase !== "playing") {
       if (!this.stopped) audio.stopMusic();
       this.stopped = true;
+      this.pending = false;
+      this.failed = false;
+      this.generation += 1;
       return;
     }
     const identity = `${state.session}:${state.lives}`;
-    if (identity === this.identity && !this.stopped) return;
-    this.identity = identity;
+    const volume = volumeBasisPointsValid(volumeBasisPoints) ? volumeBasisPoints : ORIGINAL_AUDIO_LEVELS.music;
+    if (identity !== this.identity) {
+      this.identity = identity;
+      this.stopped = true;
+      this.pending = false;
+      this.failed = false;
+      this.generation += 1;
+    }
+    this.requestedVolumeBasisPoints = volume;
+    if (this.pending || !this.stopped && !this.failed && volume === this.volumeBasisPoints) return;
     this.stopped = false;
-    void audio.music([url], { loop: true, playbackID: `runemaster-music-${identity}`, volume: ORIGINAL_AUDIO_LEVELS.music / 10000 });
+    this.volumeBasisPoints = volume;
+    this.pending = true;
+    this.failed = false;
+    const generation = ++this.generation;
+    const complete = (played: boolean) => {
+      if (generation !== this.generation || this.stopped || this.identity !== identity) return;
+      this.pending = false;
+      this.failed = !played;
+      if (played && this.requestedVolumeBasisPoints !== this.volumeBasisPoints) this.update(state, audio, url, this.requestedVolumeBasisPoints);
+    };
+    try {
+      void Promise.resolve(audio.music([url], { loop: true, playbackID: `runemaster-music-${identity}`, volume: volume / 10000 })).then(complete, () => complete(false));
+    } catch {
+      complete(false);
+    }
   }
 }
 

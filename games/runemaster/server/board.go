@@ -214,10 +214,10 @@ func (state *State) advanceSpirits(count int) {
 }
 
 func (state *State) iceStorm() {
-	if state.Moves == 50 {
+	if state.Moves == stormStart {
 		state.Event.Storm = true
 	}
-	if state.Moves <= 50+state.StormOffset {
+	if state.Moves <= stormStart+state.StormOffset {
 		return
 	}
 	state.StormOffset += 5

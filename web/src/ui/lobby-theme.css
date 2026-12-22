@@ -1,4 +1,8 @@
 @import "./theme.css";
+.game-create-options .modal-head .icon-button {
+  min-width: 44px;
+  min-height: 44px;
+}
 .topbar {
   min-height: 64px;
   padding: 0 32px;

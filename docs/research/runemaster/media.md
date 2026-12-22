@@ -5,6 +5,7 @@
 ## 实现前失败场景
 
 - 图集旋转帧没有恢复方向，导致石块或道具侧置。
+- 依据文件名猜测颜色，把紫色十字 `nautiz` 与绿色 S 形 `eiwaz` 对调，导致石块、常驻光纹、冰冻和碎片颜色不一致。
 - 忽略透明边距和原始画布尺寸，导致符石、选中框和发光动画中心错位。
 - 裁切范围越界、负坐标、旋转尺寸不匹配，产生静默截断或透明补边。
 - 同名素材来自不同图集而被无提示覆盖。
@@ -26,7 +27,11 @@
 
 另从 <https://www.itmop.com/downinfo/298912.html> 取得页面标为 `3.3.3` 的初代包，SHA-256 为 `ead0fa3bf15536ae1a0b0806d6258e4dc7fd7c0e066d3351ddb36f3d2002b22a`。将两个图集的 PNG／PLIST 和全部 45 份 OGG 与 `3.5.5` 比对，49 份文件全部字节相同，证据保存在 `.local/runemaster/research/version-media-comparison.json`。这些资源跨两个初代发行版本原样保留。2014 年的 `1.5.2` 镜像入口仍可访问，但普通下载返回 403，未获取该包，因此不能据此声称获得了 2011 年首发资源。
 
-石块整图为 `kenaz`（红）、`laguz`（蓝）、`nautiz`（绿）、`eiwaz`（紫）、`daguz`（黄）。`red_01` 到 `red_05` 等命名实际是碎石动画，不能作为棋盘石块。每个整石另有 11 帧 `_e_001` 到 `_e_011` 发光动画。
+石块整图为 `kenaz`（红）、`laguz`（蓝）、`eiwaz`（绿）、`nautiz`（紫）、`daguz`（黄）。`eiwaz` 是绿色 S 形，`nautiz` 是紫色十字；此前记录把这两个名称对调，导致普通符石与常驻光纹、冰冻及碎片颜色不一致。原生 `PuzzleLayer::updateCellImageDefault` 在 `0x26eed4` 读取 `0x5bb7b8` 的五项分支表，颜色编号 0～4 的贴图依次是 `daguz.png`、`laguz.png`、`eiwaz.png`、`kenaz.png`、`nautiz.png`，与原图像素和形状一致。
+
+常驻光纹按黄、蓝、绿、红、紫分别使用 `yellow`、`blue`、`green`、`red`、`magenta` 的 `_01` 到 `_05` 静态透明图，编号对应剩余交换寿命。`updateBoard_WithSpirit` 在 `0x2730d0` 到 `0x2730f4` 将寿命上限限制为 5，再计算 `颜色编号 × 5 + 寿命 − 1`。这些图不是碎片；每个整石的 11 帧 `_e_001` 到 `_e_011` 才是爆碎序列。碎片依次为 `y_1..5`、`b_1..5`、`g_1..5`、`r_1..5`、`m_1..5`，冰冻整石依次为 `ice_05`、`ice_02`、`ice_01`、`ice_03`、`ice_04`，后者由 `updateCellImageIce` 的 `0x26efdc` 和 `0x5bb7cc` 分支表交叉确认。
+
+本次纠正对全部五色的原图、五档光纹、冰冻、爆碎首帧和五块碎片恢复完整透明画布，并逐像素核对 65 张已发布 WebP，全部等于原图。证据为 `.local/runemaster/refinement/reference-colors/palette.json`、`source-families.png` 和 `palette-comparison.png`。`tests/spirit-sprites.test.mjs` 固定原生颜色索引和源图已核验的不可变摘要，先记录绿／紫两项失败，再修正映射；每色覆盖全部光纹寿命、11 帧爆碎及五块碎片，避免只按当前实现的数组互相比较。
 
 纹理以 TexturePacker 格式 3 的 `textureRect` 裁切。`textureRotated` 帧按存储方向反转，按 `spriteColorRect` 位置恢复到 `spriteSourceSize` 完整透明画布。WebP 使用 lossless 和 exact，重新解码后比较完整 RGBA 字节。字体和源图集坐标仅作为研究记录保留。
 

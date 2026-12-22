@@ -27,6 +27,10 @@ export type RuneEvent = {
 };
 
 export type View = {
+  difficulty: "easy" | "normal" | "hard";
+  initialSpirit: number;
+  continueLimit: number;
+  stormStart: number;
   session: string;
   revision: number;
   columns: number;

@@ -1,5 +1,10 @@
 package runemaster
 
+type Options struct {
+	Difficulty string `json:"difficulty"`
+	Target     int    `json:"target"`
+}
+
 type Stone struct {
 	ID         int  `json:"id"`
 	Color      int  `json:"color"`
@@ -33,6 +38,7 @@ type Event struct {
 }
 
 type State struct {
+	Difficulty  string  `json:"difficulty,omitempty"`
 	Session     string  `json:"session"`
 	Revision    int     `json:"revision"`
 	Columns     int     `json:"columns"`
@@ -55,22 +61,26 @@ type State struct {
 }
 
 type View struct {
-	Session  string  `json:"session"`
-	Revision int     `json:"revision"`
-	Columns  int     `json:"columns"`
-	Rows     int     `json:"rows"`
-	Board    []Stone `json:"board"`
-	Spirit   int     `json:"spirit"`
-	Lives    int     `json:"lives"`
-	Score    int     `json:"score"`
-	Target   int     `json:"target"`
-	Moves    int     `json:"moves"`
-	Phase    string  `json:"phase"`
-	Tools    Tools   `json:"tools"`
-	Hint     []int   `json:"hint"`
-	Event    Event   `json:"event"`
-	MaxCombo int     `json:"maxCombo"`
-	CanAct   bool    `json:"canAct"`
+	Difficulty    string  `json:"difficulty"`
+	InitialSpirit int     `json:"initialSpirit"`
+	ContinueLimit int     `json:"continueLimit"`
+	StormStart    int     `json:"stormStart"`
+	Session       string  `json:"session"`
+	Revision      int     `json:"revision"`
+	Columns       int     `json:"columns"`
+	Rows          int     `json:"rows"`
+	Board         []Stone `json:"board"`
+	Spirit        int     `json:"spirit"`
+	Lives         int     `json:"lives"`
+	Score         int     `json:"score"`
+	Target        int     `json:"target"`
+	Moves         int     `json:"moves"`
+	Phase         string  `json:"phase"`
+	Tools         Tools   `json:"tools"`
+	Hint          []int   `json:"hint"`
+	Event         Event   `json:"event"`
+	MaxCombo      int     `json:"maxCombo"`
+	CanAct        bool    `json:"canAct"`
 }
 
 type Action struct {
