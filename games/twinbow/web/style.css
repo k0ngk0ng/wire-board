@@ -692,3 +692,22 @@
     display: inline;
   }
 }
+
+@media (max-width: 600px) {
+  .uno-players > span > small {
+    display: inline;
+    font-size: 9px;
+  }
+  .uno-players > span > span {
+    max-width: 38px;
+  }
+}
+@container (height < 430px) {
+  .uno-players > span > small {
+    display: inline;
+    font-size: 9px;
+  }
+  .uno-players > span > span {
+    max-width: 44px;
+  }
+}

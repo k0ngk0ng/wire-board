@@ -133,6 +133,25 @@ async function check([width, height, players], index) {
     await page.waitForSelector(".game-loading-staging", { state: "detached" });
     await page.waitForTimeout(500);
     await shot("entry");
+    const scoreVisibility = await page
+      .locator(".uno-players small")
+      .evaluateAll((nodes) =>
+        nodes.map((el) => {
+          const box = el.getBoundingClientRect();
+          return (
+            getComputedStyle(el).display !== "none" &&
+            box.width > 0 &&
+            box.height > 0 &&
+            Math.round(box.bottom) <= innerHeight
+          );
+        }),
+      );
+    assert.equal(scoreVisibility.length, players);
+    assert.ok(
+      scoreVisibility.every(Boolean),
+      "every seat score must be visible",
+    );
+    report.visibleScores = true;
     assert.equal(await page.locator("[data-discard-pile]").count(), 1);
     if (touch) {
       const client = await ctx.newCDPSession(page);
