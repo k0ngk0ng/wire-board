@@ -21,6 +21,7 @@ import (
 	pokepath "github.com/k0ngk0ng/wire-board/games/pokepath/server"
 	pvz "github.com/k0ngk0ng/wire-board/games/pvz/server"
 	racing "github.com/k0ngk0ng/wire-board/games/racing/server"
+	runemaster "github.com/k0ngk0ng/wire-board/games/runemaster/server"
 	shengji "github.com/k0ngk0ng/wire-board/games/shengji/server"
 	snooker "github.com/k0ngk0ng/wire-board/games/snooker/server"
 	starfort "github.com/k0ngk0ng/wire-board/games/starfort/server"
@@ -41,6 +42,7 @@ func Modules() []gameapi.Module {
 	modules = append(modules, hotlinemiami.Module())
 	modules = append(modules, cs16.Module())
 	modules = append(modules, football.Module())
+	modules = append(modules, runemaster.Module())
 	modules = append(modules, twinbow.Module())
 	for i := range modules {
 		modules[i].Controls = ControllerDefinitionFor(modules[i].ID)

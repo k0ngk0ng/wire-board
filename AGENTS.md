@@ -33,6 +33,7 @@
 
 | 游戏 | 规范文件 |
 | --- | --- |
+| RuneMaster Puzzle（初代） | [runemaster.md](rules/runemaster.md) |
 | DotA | [dota.md](rules/dota.md) |
 | 宝可梦：巡径守卫 | [pokepath.md](rules/pokepath.md) |
 | 热血篮球 | [basketball.md](rules/basketball.md) |

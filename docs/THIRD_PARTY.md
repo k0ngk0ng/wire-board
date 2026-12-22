@@ -1,5 +1,11 @@
 # 数据与素材来源
 
+## RuneMaster Puzzle
+
+「符文大师」复刻 ATTOMEDIA 的初代《RuneMaster Puzzle》，iOS App Store ID 为 `470156573`。原版图像和声音从初代应用的 Android 3.5.5 发行包 `com.PolarBearTeam.RMSingle` 中提取；原包 SHA-256 为 `cddbfad0bd5d52b46faf932c795cb584d2f458a51dbddc19002562bbdfa4ad8f`。3.3.3 与 3.5.5 包中的核心图集和 45 份原音频逐字节一致。372 张派生 WebP 逐张校验完整 RGBA 与原图相同，音频保留原始 Vorbis 编码及字节。具体来源、摘要和版本边界见[资源记录](research/runemaster/media.md)、[原版规则证据](research/runemaster/original-rules.md)及游戏目录下的资源清单。
+
+游戏规则由独立 Go 模块实现，界面使用原版符石、棋盘、动画帧和音乐／音效，通过平台公共资源与音频接口呈现，不执行原版程序。单局采用教程中 Easy I-1 的目标模式，不引入原版章节解锁或购买系统。未取得 2011 年首发安装包，不能将后期同一代发行包宣称为首发文件的逐字节副本。RuneMaster Puzzle 的名称、美术、音乐和音效归 ATTOMEDIA 及各自权利人，未发现开放许可，本项目许可证不涵盖这些第三方素材。
+
 ## 宝可梦：巡径守卫
 
 「宝可梦：巡径守卫」的规则事实与图形、音频素材参考 PokéPath TD v1.7.3，网页为 <https://pokepathtd.org/>，实际游戏来源为 <https://pokepath-game.pages.dev/>。平台使用自行编写的 Go 规则与原生 React／Canvas 界面，不嵌入原网页、不执行上游游戏程序。上游素材署名包括 KHYDRA、Nox、Raguto、Noelle、Innerthunder，以及 PMD Collab、PokéSprite、BDRAGON1727、Kiranshastry、Freepik、Media Factory、Sokudo 等贡献者；逐文件来源、摘要与派生处理见 `games/pokepath/assets/manifest.json`。宝可梦角色及相关素材归各自权利人所有；不将源站可访问推断为额外授权或开源许可。

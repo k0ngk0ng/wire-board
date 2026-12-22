@@ -1,0 +1,3734 @@
+{
+  "version": 1,
+  "complete": true,
+  "source": {
+    "appId": "470156573",
+    "title": "RuneMaster Puzzle",
+    "publisher": "ATTOMEDIA",
+    "url": "https://www.ddooo.com/softdown/56716.htm",
+    "artifactSha256": "cddbfad0bd5d52b46faf932c795cb584d2f458a51dbddc19002562bbdfa4ad8f",
+    "mirrorVersion": "3.5.5"
+  },
+  "entries": [
+    {
+      "id": "Match_ItemLayer_buttonOn",
+      "path": "/runemaster/images/Match_ItemLayer_buttonOn.webp",
+      "key": "bga/runemaster/af528728bc1a3ea1aad6e744a241bb83336858264fe096d8b574ded080c55e30.webp",
+      "bytes": 5172,
+      "sha256": "af528728bc1a3ea1aad6e744a241bb83336858264fe096d8b574ded080c55e30",
+      "mime": "image/webp",
+      "width": 152,
+      "height": 55
+    },
+    {
+      "id": "b_1",
+      "path": "/runemaster/images/b_1.webp",
+      "key": "bga/runemaster/2011cc43b6b9c32eada1a4dabd0393e8f5b0404e3de052228e4c0d9f7e08f7fc.webp",
+      "bytes": 2652,
+      "sha256": "2011cc43b6b9c32eada1a4dabd0393e8f5b0404e3de052228e4c0d9f7e08f7fc",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "b_2",
+      "path": "/runemaster/images/b_2.webp",
+      "key": "bga/runemaster/12fd85c27ce2e080f0d82cc97d12fa11be14d43e757099c297ad2fc06cbab520.webp",
+      "bytes": 3096,
+      "sha256": "12fd85c27ce2e080f0d82cc97d12fa11be14d43e757099c297ad2fc06cbab520",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "b_3",
+      "path": "/runemaster/images/b_3.webp",
+      "key": "bga/runemaster/c164ef2e773a3dde5bd413838bb710047ae43699aa3d77af64c254b84fd7e6f9.webp",
+      "bytes": 2886,
+      "sha256": "c164ef2e773a3dde5bd413838bb710047ae43699aa3d77af64c254b84fd7e6f9",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "b_4",
+      "path": "/runemaster/images/b_4.webp",
+      "key": "bga/runemaster/2690971aeb1ab0b8955d1f02a26739921937bca3b5a6185e2d6747c937169122.webp",
+      "bytes": 3188,
+      "sha256": "2690971aeb1ab0b8955d1f02a26739921937bca3b5a6185e2d6747c937169122",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "b_5",
+      "path": "/runemaster/images/b_5.webp",
+      "key": "bga/runemaster/918ddabee070373e35eee00481f97030e891be7e13080afdcf2333aa0dfc10d5.webp",
+      "bytes": 2536,
+      "sha256": "918ddabee070373e35eee00481f97030e891be7e13080afdcf2333aa0dfc10d5",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "back_button",
+      "path": "/runemaster/images/back_button.webp",
+      "key": "bga/runemaster/cc27d003f24a7352dcbed9282f236fd534a71d6f0b168852db226cf9525d2e44.webp",
+      "bytes": 4314,
+      "sha256": "cc27d003f24a7352dcbed9282f236fd534a71d6f0b168852db226cf9525d2e44",
+      "mime": "image/webp",
+      "width": 72,
+      "height": 72
+    },
+    {
+      "id": "black_blue",
+      "path": "/runemaster/images/black_blue.webp",
+      "key": "bga/runemaster/677ecaf5b15a3e7be804bd9024babe85e3400b887f61cea3db3ec9844595c393.webp",
+      "bytes": 6516,
+      "sha256": "677ecaf5b15a3e7be804bd9024babe85e3400b887f61cea3db3ec9844595c393",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "black_green",
+      "path": "/runemaster/images/black_green.webp",
+      "key": "bga/runemaster/c2299d1b0283570143ec71c21fa19659864bab7c3f39112b65a24f6793359207.webp",
+      "bytes": 6038,
+      "sha256": "c2299d1b0283570143ec71c21fa19659864bab7c3f39112b65a24f6793359207",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "black_magenta",
+      "path": "/runemaster/images/black_magenta.webp",
+      "key": "bga/runemaster/d79cc004a8ed72b4758b17fd1d9a52f63be05d8debdff06062a7b99380f2c2c8.webp",
+      "bytes": 5066,
+      "sha256": "d79cc004a8ed72b4758b17fd1d9a52f63be05d8debdff06062a7b99380f2c2c8",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "black_red",
+      "path": "/runemaster/images/black_red.webp",
+      "key": "bga/runemaster/0841bcb0ef11ff8864672d4e6978d1ae147bf7589df358efb0b7e2a54aa9013b.webp",
+      "bytes": 5784,
+      "sha256": "0841bcb0ef11ff8864672d4e6978d1ae147bf7589df358efb0b7e2a54aa9013b",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "black_yellow",
+      "path": "/runemaster/images/black_yellow.webp",
+      "key": "bga/runemaster/5946492601f1a9705f5ccd08efa7e74f5f28662ea8f2fb530403affecbdd8197.webp",
+      "bytes": 6524,
+      "sha256": "5946492601f1a9705f5ccd08efa7e74f5f28662ea8f2fb530403affecbdd8197",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "blue_01",
+      "path": "/runemaster/images/blue_01.webp",
+      "key": "bga/runemaster/82f6502bc5ad3eb5fe5f0c659e6a3831608d0e706756c8273a62d9278cc36d9d.webp",
+      "bytes": 2776,
+      "sha256": "82f6502bc5ad3eb5fe5f0c659e6a3831608d0e706756c8273a62d9278cc36d9d",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "blue_02",
+      "path": "/runemaster/images/blue_02.webp",
+      "key": "bga/runemaster/40af80175d1dd0faa3f678a233f7ae83432ffc0469601db028045de03f08162b.webp",
+      "bytes": 3486,
+      "sha256": "40af80175d1dd0faa3f678a233f7ae83432ffc0469601db028045de03f08162b",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "blue_03",
+      "path": "/runemaster/images/blue_03.webp",
+      "key": "bga/runemaster/eeffd1e34fecc07d762bc6de877a8b8c49d2d1c5a08f1bd2fdd3df8b1da3beb2.webp",
+      "bytes": 4204,
+      "sha256": "eeffd1e34fecc07d762bc6de877a8b8c49d2d1c5a08f1bd2fdd3df8b1da3beb2",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "blue_04",
+      "path": "/runemaster/images/blue_04.webp",
+      "key": "bga/runemaster/f7a4bb822049a3a9294633787452f83045524ebc863d8961b5fb60ba1664a6a8.webp",
+      "bytes": 4726,
+      "sha256": "f7a4bb822049a3a9294633787452f83045524ebc863d8961b5fb60ba1664a6a8",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "blue_05",
+      "path": "/runemaster/images/blue_05.webp",
+      "key": "bga/runemaster/2f68cb15aadf6e449f181790382ea1d28a0cb5fae344f06370ec38441d14f0f0.webp",
+      "bytes": 4528,
+      "sha256": "2f68cb15aadf6e449f181790382ea1d28a0cb5fae344f06370ec38441d14f0f0",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "bonus_01",
+      "path": "/runemaster/images/bonus_01.webp",
+      "key": "bga/runemaster/bafb36c6d738947cd5e9a152be04faf714784c35df773342d68840c8fb8a13be.webp",
+      "bytes": 4040,
+      "sha256": "bafb36c6d738947cd5e9a152be04faf714784c35df773342d68840c8fb8a13be",
+      "mime": "image/webp",
+      "width": 242,
+      "height": 34
+    },
+    {
+      "id": "box_ui_bg_01",
+      "path": "/runemaster/images/box_ui_bg_01.webp",
+      "key": "bga/runemaster/b724cf0fc6a34d6d44742c25a1307b2bd290b05cefeefd71effd3c457525341b.webp",
+      "bytes": 442,
+      "sha256": "b724cf0fc6a34d6d44742c25a1307b2bd290b05cefeefd71effd3c457525341b",
+      "mime": "image/webp",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "id": "box_ui_bg_03",
+      "path": "/runemaster/images/box_ui_bg_03.webp",
+      "key": "bga/runemaster/2afe169136c4e3608da3e63b8ff9657db885b3bb5c181c6d44ddfbbec7d03190.webp",
+      "bytes": 450,
+      "sha256": "2afe169136c4e3608da3e63b8ff9657db885b3bb5c181c6d44ddfbbec7d03190",
+      "mime": "image/webp",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "id": "box_ui_bg_07",
+      "path": "/runemaster/images/box_ui_bg_07.webp",
+      "key": "bga/runemaster/2349773e002e62a4f96a5fbd87314609e15210595eafeb23afd95f78f3369887.webp",
+      "bytes": 424,
+      "sha256": "2349773e002e62a4f96a5fbd87314609e15210595eafeb23afd95f78f3369887",
+      "mime": "image/webp",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "id": "box_ui_bg_09",
+      "path": "/runemaster/images/box_ui_bg_09.webp",
+      "key": "bga/runemaster/b5513ac758955b4ae878d920c92986e725d61d5edfc89e9b422c18faf92b0f33.webp",
+      "bytes": 430,
+      "sha256": "b5513ac758955b4ae878d920c92986e725d61d5edfc89e9b422c18faf92b0f33",
+      "mime": "image/webp",
+      "width": 16,
+      "height": 16
+    },
+    {
+      "id": "btn_shop",
+      "path": "/runemaster/images/btn_shop.webp",
+      "key": "bga/runemaster/9a9c17776a9d22fed9be6fd4000f29d4a791ef60c7eef812798da9c90779b8ae.webp",
+      "bytes": 11186,
+      "sha256": "9a9c17776a9d22fed9be6fd4000f29d4a791ef60c7eef812798da9c90779b8ae",
+      "mime": "image/webp",
+      "width": 156,
+      "height": 83
+    },
+    {
+      "id": "btn_shop_free",
+      "path": "/runemaster/images/btn_shop_free.webp",
+      "key": "bga/runemaster/8d44a2d2d99f502ca4edba25ac0ee36fea23f329d4e9f798968239a26781c50b.webp",
+      "bytes": 12098,
+      "sha256": "8d44a2d2d99f502ca4edba25ac0ee36fea23f329d4e9f798968239a26781c50b",
+      "mime": "image/webp",
+      "width": 156,
+      "height": 83
+    },
+    {
+      "id": "btn_shop_free_main",
+      "path": "/runemaster/images/btn_shop_free_main.webp",
+      "key": "bga/runemaster/68e9fc39f47ab3c440b5c28bfbd19bda52cacaa504b593b1a6c903e108f4556a.webp",
+      "bytes": 24280,
+      "sha256": "68e9fc39f47ab3c440b5c28bfbd19bda52cacaa504b593b1a6c903e108f4556a",
+      "mime": "image/webp",
+      "width": 255,
+      "height": 98
+    },
+    {
+      "id": "btn_wikia",
+      "path": "/runemaster/images/btn_wikia.webp",
+      "key": "bga/runemaster/b65f4e7c55a2f9b91ceed9ed0aaa7bd1e9edea8d28d569759d3d3178547db494.webp",
+      "bytes": 5540,
+      "sha256": "b65f4e7c55a2f9b91ceed9ed0aaa7bd1e9edea8d28d569759d3d3178547db494",
+      "mime": "image/webp",
+      "width": 99,
+      "height": 98
+    },
+    {
+      "id": "circle",
+      "path": "/runemaster/images/circle.webp",
+      "key": "bga/runemaster/832809f77b5ba43060db352f113537962e3015e799ad3351a2218dd67d00859c.webp",
+      "bytes": 272,
+      "sha256": "832809f77b5ba43060db352f113537962e3015e799ad3351a2218dd67d00859c",
+      "mime": "image/webp",
+      "width": 44,
+      "height": 44
+    },
+    {
+      "id": "citem10_L",
+      "path": "/runemaster/images/citem10_L.webp",
+      "key": "bga/runemaster/a875829a749d57b87aee49d85f04b36ab0921502ecb53bf2f62ea562041917f2.webp",
+      "bytes": 10478,
+      "sha256": "a875829a749d57b87aee49d85f04b36ab0921502ecb53bf2f62ea562041917f2",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem10_off",
+      "path": "/runemaster/images/citem10_off.webp",
+      "key": "bga/runemaster/87f9f2bea2f03236aa6c2d590bbee1df6930c13374b088bcf1fdf9455f61f040.webp",
+      "bytes": 3514,
+      "sha256": "87f9f2bea2f03236aa6c2d590bbee1df6930c13374b088bcf1fdf9455f61f040",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem10_on",
+      "path": "/runemaster/images/citem10_on.webp",
+      "key": "bga/runemaster/7619d91b561e5fb4996f1b59d20f55f3e18b6627432d8c376447b60b967f653f.webp",
+      "bytes": 8828,
+      "sha256": "7619d91b561e5fb4996f1b59d20f55f3e18b6627432d8c376447b60b967f653f",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem1_L",
+      "path": "/runemaster/images/citem1_L.webp",
+      "key": "bga/runemaster/1f695de54cb9bbcee64fe06162cfd7402389d0f5c647566a57afea8fd3986b46.webp",
+      "bytes": 8212,
+      "sha256": "1f695de54cb9bbcee64fe06162cfd7402389d0f5c647566a57afea8fd3986b46",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem1_off",
+      "path": "/runemaster/images/citem1_off.webp",
+      "key": "bga/runemaster/9340ff279b3e6f886c8da9cb2844ccd1c96b66c75cc5ed28a26524ee2f88a704.webp",
+      "bytes": 2732,
+      "sha256": "9340ff279b3e6f886c8da9cb2844ccd1c96b66c75cc5ed28a26524ee2f88a704",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem1_on",
+      "path": "/runemaster/images/citem1_on.webp",
+      "key": "bga/runemaster/25afc88c2731b2f37de834522fabe22e1c72a08477f2e88b1138c5f817478191.webp",
+      "bytes": 6652,
+      "sha256": "25afc88c2731b2f37de834522fabe22e1c72a08477f2e88b1138c5f817478191",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem2_L",
+      "path": "/runemaster/images/citem2_L.webp",
+      "key": "bga/runemaster/49011b3b689e90cb1a7dbac0cf1b034dc9bc7d3d57369f2fea512534e37c4aaf.webp",
+      "bytes": 9824,
+      "sha256": "49011b3b689e90cb1a7dbac0cf1b034dc9bc7d3d57369f2fea512534e37c4aaf",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem2_off",
+      "path": "/runemaster/images/citem2_off.webp",
+      "key": "bga/runemaster/fac7d38925eb6b4fa9589d4392cf7be096971dc047021a51a1017b654123d4b3.webp",
+      "bytes": 3342,
+      "sha256": "fac7d38925eb6b4fa9589d4392cf7be096971dc047021a51a1017b654123d4b3",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem2_on",
+      "path": "/runemaster/images/citem2_on.webp",
+      "key": "bga/runemaster/6cc301b7208943f6e99d713f6e9ab7ea9df39e023055ed1b407784bc25570fa2.webp",
+      "bytes": 8456,
+      "sha256": "6cc301b7208943f6e99d713f6e9ab7ea9df39e023055ed1b407784bc25570fa2",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem3_L",
+      "path": "/runemaster/images/citem3_L.webp",
+      "key": "bga/runemaster/0ce8785a5f35e5ff638b4c0a13701203df93772ad3f6924145b423a265618f78.webp",
+      "bytes": 10292,
+      "sha256": "0ce8785a5f35e5ff638b4c0a13701203df93772ad3f6924145b423a265618f78",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem3_off",
+      "path": "/runemaster/images/citem3_off.webp",
+      "key": "bga/runemaster/760492cff809ecbd7662b2125fc82ed8f7320d600729e5f71ebe57333d75d58c.webp",
+      "bytes": 3400,
+      "sha256": "760492cff809ecbd7662b2125fc82ed8f7320d600729e5f71ebe57333d75d58c",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem3_on",
+      "path": "/runemaster/images/citem3_on.webp",
+      "key": "bga/runemaster/3cafb3a3d6fdcdff79665202b3039225bc3c702075bdda80b622c59fea0eb6f3.webp",
+      "bytes": 8568,
+      "sha256": "3cafb3a3d6fdcdff79665202b3039225bc3c702075bdda80b622c59fea0eb6f3",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem4_L",
+      "path": "/runemaster/images/citem4_L.webp",
+      "key": "bga/runemaster/9db0d0fc131f5fec220cf2e4bb44cf14195cc4feebc25b6040ef37592c30746e.webp",
+      "bytes": 11952,
+      "sha256": "9db0d0fc131f5fec220cf2e4bb44cf14195cc4feebc25b6040ef37592c30746e",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem4_off",
+      "path": "/runemaster/images/citem4_off.webp",
+      "key": "bga/runemaster/b1a759fcd350f1785a8d5440f71000b5b887098002d9eec4bc65042926e35485.webp",
+      "bytes": 3776,
+      "sha256": "b1a759fcd350f1785a8d5440f71000b5b887098002d9eec4bc65042926e35485",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem4_on",
+      "path": "/runemaster/images/citem4_on.webp",
+      "key": "bga/runemaster/cf38ac9b03b7ac95079162e5915173d0aeed9b8616794e061f7693521d887c15.webp",
+      "bytes": 10340,
+      "sha256": "cf38ac9b03b7ac95079162e5915173d0aeed9b8616794e061f7693521d887c15",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem5_L",
+      "path": "/runemaster/images/citem5_L.webp",
+      "key": "bga/runemaster/e6a41584fe3701f3ebcc3195b54484b4dfaccff19a2ee6b1653f486ef2f3942a.webp",
+      "bytes": 8164,
+      "sha256": "e6a41584fe3701f3ebcc3195b54484b4dfaccff19a2ee6b1653f486ef2f3942a",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem5_off",
+      "path": "/runemaster/images/citem5_off.webp",
+      "key": "bga/runemaster/33f865909a0b79816cc7ef902cf2ff7d92744c7bfb373555af5dccc2817ba75a.webp",
+      "bytes": 2772,
+      "sha256": "33f865909a0b79816cc7ef902cf2ff7d92744c7bfb373555af5dccc2817ba75a",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem5_on",
+      "path": "/runemaster/images/citem5_on.webp",
+      "key": "bga/runemaster/245e68e2ce34f66e77e78c9c7afc9614eadd2144158a591a0d17067168184cc6.webp",
+      "bytes": 7104,
+      "sha256": "245e68e2ce34f66e77e78c9c7afc9614eadd2144158a591a0d17067168184cc6",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem6_L",
+      "path": "/runemaster/images/citem6_L.webp",
+      "key": "bga/runemaster/a74d3250082281abc67384c4a35a24cf3887046cd1a94889303220771e737cca.webp",
+      "bytes": 8644,
+      "sha256": "a74d3250082281abc67384c4a35a24cf3887046cd1a94889303220771e737cca",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem6_off",
+      "path": "/runemaster/images/citem6_off.webp",
+      "key": "bga/runemaster/49e84c9f675ec9edd36270ba0ca757051a6c0a1a027f51029bb5eb8faca26866.webp",
+      "bytes": 2858,
+      "sha256": "49e84c9f675ec9edd36270ba0ca757051a6c0a1a027f51029bb5eb8faca26866",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem6_on",
+      "path": "/runemaster/images/citem6_on.webp",
+      "key": "bga/runemaster/cb5f3b4bbffdeba65f14be47ed53e1bbb0817c8bb9752412e27bdb18f9c560b9.webp",
+      "bytes": 7816,
+      "sha256": "cb5f3b4bbffdeba65f14be47ed53e1bbb0817c8bb9752412e27bdb18f9c560b9",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem7_L",
+      "path": "/runemaster/images/citem7_L.webp",
+      "key": "bga/runemaster/f668c6542652c9c843b5fe5216a55533908434219c53da7c558080bb5d7edd3f.webp",
+      "bytes": 6708,
+      "sha256": "f668c6542652c9c843b5fe5216a55533908434219c53da7c558080bb5d7edd3f",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem7_off",
+      "path": "/runemaster/images/citem7_off.webp",
+      "key": "bga/runemaster/b274318b0d3788dab265b33faafc7ad4e38fd4bac287247bb6bc948f27e61357.webp",
+      "bytes": 2716,
+      "sha256": "b274318b0d3788dab265b33faafc7ad4e38fd4bac287247bb6bc948f27e61357",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem7_on",
+      "path": "/runemaster/images/citem7_on.webp",
+      "key": "bga/runemaster/d8eb288e727176d98a84571dd526bc2a2bf5f9cac3cef2f43dd06d63d9a6bc06.webp",
+      "bytes": 6080,
+      "sha256": "d8eb288e727176d98a84571dd526bc2a2bf5f9cac3cef2f43dd06d63d9a6bc06",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem8_L",
+      "path": "/runemaster/images/citem8_L.webp",
+      "key": "bga/runemaster/ebe3e10722afab39ddc0e115e3dd8ae5500567a9e3a7b1a4b8e19220ecbbb22d.webp",
+      "bytes": 7008,
+      "sha256": "ebe3e10722afab39ddc0e115e3dd8ae5500567a9e3a7b1a4b8e19220ecbbb22d",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem8_off",
+      "path": "/runemaster/images/citem8_off.webp",
+      "key": "bga/runemaster/b5d4e8ec4377f35f55c37af8bd2e3eaf08546288ccd320f8c0662346b1f719d2.webp",
+      "bytes": 3060,
+      "sha256": "b5d4e8ec4377f35f55c37af8bd2e3eaf08546288ccd320f8c0662346b1f719d2",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem8_on",
+      "path": "/runemaster/images/citem8_on.webp",
+      "key": "bga/runemaster/e37adeb0c4630bad9f2172295dbdeba996d5ae8b8f4896e5bce98bc114aa2410.webp",
+      "bytes": 6598,
+      "sha256": "e37adeb0c4630bad9f2172295dbdeba996d5ae8b8f4896e5bce98bc114aa2410",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem9_L",
+      "path": "/runemaster/images/citem9_L.webp",
+      "key": "bga/runemaster/be815fa3220dd103d196a9c9ba1052eba3ea4ed9dba81d23c264b83101c1c3b9.webp",
+      "bytes": 7194,
+      "sha256": "be815fa3220dd103d196a9c9ba1052eba3ea4ed9dba81d23c264b83101c1c3b9",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem9_off",
+      "path": "/runemaster/images/citem9_off.webp",
+      "key": "bga/runemaster/489a9ca6a5335bee1fa63d4872c94954dffb70b0fd4cf642525dd240a0b22699.webp",
+      "bytes": 3086,
+      "sha256": "489a9ca6a5335bee1fa63d4872c94954dffb70b0fd4cf642525dd240a0b22699",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "citem9_on",
+      "path": "/runemaster/images/citem9_on.webp",
+      "key": "bga/runemaster/b8208b6b2d5ffe0f6d51479ae2cdf3db56deca2bd31808cdb8b151ad093df34e.webp",
+      "bytes": 6520,
+      "sha256": "b8208b6b2d5ffe0f6d51479ae2cdf3db56deca2bd31808cdb8b151ad093df34e",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 84
+    },
+    {
+      "id": "common_popup_bg",
+      "path": "/runemaster/images/common_popup_bg.webp",
+      "key": "bga/runemaster/55ff24ca6489de695e7d5abfd92abb027ef98513dcff1771ed79ebc2586d360a.webp",
+      "bytes": 272494,
+      "sha256": "55ff24ca6489de695e7d5abfd92abb027ef98513dcff1771ed79ebc2586d360a",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 574
+    },
+    {
+      "id": "complete",
+      "path": "/runemaster/images/complete.webp",
+      "key": "bga/runemaster/802e1a8c746adbdbebc4c5dcaef73fb77710b7dd2aac78cc8928d37fdfbdedcf.webp",
+      "bytes": 22464,
+      "sha256": "802e1a8c746adbdbebc4c5dcaef73fb77710b7dd2aac78cc8928d37fdfbdedcf",
+      "mime": "image/webp",
+      "width": 444,
+      "height": 86
+    },
+    {
+      "id": "cursor",
+      "path": "/runemaster/images/cursor.webp",
+      "key": "bga/runemaster/c039c672beff3f3d9700ef3e374df69c3b065d3217945a080f81989a278cd25a.webp",
+      "bytes": 374,
+      "sha256": "c039c672beff3f3d9700ef3e374df69c3b065d3217945a080f81989a278cd25a",
+      "mime": "image/webp",
+      "width": 112,
+      "height": 114
+    },
+    {
+      "id": "daguz",
+      "path": "/runemaster/images/daguz.webp",
+      "key": "bga/runemaster/828661078ffa494538498e33f10c92efdce131125b7354ff6825bac6175bf747.webp",
+      "bytes": 7944,
+      "sha256": "828661078ffa494538498e33f10c92efdce131125b7354ff6825bac6175bf747",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "daguz_e_001",
+      "path": "/runemaster/images/daguz_e_001.webp",
+      "key": "bga/runemaster/8af54849a1d3876b41d5ea0124541991e35931f1aab092551ffa3ae8636049fa.webp",
+      "bytes": 12960,
+      "sha256": "8af54849a1d3876b41d5ea0124541991e35931f1aab092551ffa3ae8636049fa",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_002",
+      "path": "/runemaster/images/daguz_e_002.webp",
+      "key": "bga/runemaster/005c1485ad2aca25870b14e02290d021283e5da5ff9c0562b1a8de52af581099.webp",
+      "bytes": 15962,
+      "sha256": "005c1485ad2aca25870b14e02290d021283e5da5ff9c0562b1a8de52af581099",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_003",
+      "path": "/runemaster/images/daguz_e_003.webp",
+      "key": "bga/runemaster/d31b819519025c0f24ff5fa4c87ac472270997f3315c0785e17244ad0328d44d.webp",
+      "bytes": 18970,
+      "sha256": "d31b819519025c0f24ff5fa4c87ac472270997f3315c0785e17244ad0328d44d",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_004",
+      "path": "/runemaster/images/daguz_e_004.webp",
+      "key": "bga/runemaster/b61d6d9bf43fb8d607e5a180ad706bdcfaa9ea819dd0153a1a3fe1eaa84102f7.webp",
+      "bytes": 19902,
+      "sha256": "b61d6d9bf43fb8d607e5a180ad706bdcfaa9ea819dd0153a1a3fe1eaa84102f7",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_005",
+      "path": "/runemaster/images/daguz_e_005.webp",
+      "key": "bga/runemaster/8c5ebea08b209ac0a5086414a7c58b0a82e4a1bc8c38d880124a6ef2f949360d.webp",
+      "bytes": 13010,
+      "sha256": "8c5ebea08b209ac0a5086414a7c58b0a82e4a1bc8c38d880124a6ef2f949360d",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_006",
+      "path": "/runemaster/images/daguz_e_006.webp",
+      "key": "bga/runemaster/6404f66729f443e644d19c0e80cc91f2a3c807802112b587fd4dd4b9b2815079.webp",
+      "bytes": 11992,
+      "sha256": "6404f66729f443e644d19c0e80cc91f2a3c807802112b587fd4dd4b9b2815079",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_007",
+      "path": "/runemaster/images/daguz_e_007.webp",
+      "key": "bga/runemaster/20e85971dbd13d3464c0c817e41a8962aa18c2b140fa45f4e3295a5651248925.webp",
+      "bytes": 13836,
+      "sha256": "20e85971dbd13d3464c0c817e41a8962aa18c2b140fa45f4e3295a5651248925",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_008",
+      "path": "/runemaster/images/daguz_e_008.webp",
+      "key": "bga/runemaster/0728aed21a5c55aaf1c6f34db092fe36f10894997e1e6d8e2f7818e8d22ec27a.webp",
+      "bytes": 15120,
+      "sha256": "0728aed21a5c55aaf1c6f34db092fe36f10894997e1e6d8e2f7818e8d22ec27a",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_009",
+      "path": "/runemaster/images/daguz_e_009.webp",
+      "key": "bga/runemaster/1278e2b9df459bd8c167c32b42fc31fe536fbec94b03980158be3379aae91a26.webp",
+      "bytes": 14776,
+      "sha256": "1278e2b9df459bd8c167c32b42fc31fe536fbec94b03980158be3379aae91a26",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_010",
+      "path": "/runemaster/images/daguz_e_010.webp",
+      "key": "bga/runemaster/fa93b9e71698660b7618c8948ed27962c4a1323203e0ba802e99cc335a836b76.webp",
+      "bytes": 10032,
+      "sha256": "fa93b9e71698660b7618c8948ed27962c4a1323203e0ba802e99cc335a836b76",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "daguz_e_011",
+      "path": "/runemaster/images/daguz_e_011.webp",
+      "key": "bga/runemaster/848ff70ad4596c924db182b5ce155c165167a8c3f8e52c3023df9219a7d1f7a4.webp",
+      "bytes": 3948,
+      "sha256": "848ff70ad4596c924db182b5ce155c165167a8c3f8e52c3023df9219a7d1f7a4",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "dailybonus_popup",
+      "path": "/runemaster/images/dailybonus_popup.webp",
+      "key": "bga/runemaster/f8664218f15a2f073717fbdd8125061ec1d007183ff9e54d9995cc4111485315.webp",
+      "bytes": 31762,
+      "sha256": "f8664218f15a2f073717fbdd8125061ec1d007183ff9e54d9995cc4111485315",
+      "mime": "image/webp",
+      "width": 503,
+      "height": 293
+    },
+    {
+      "id": "duel_logo",
+      "path": "/runemaster/images/duel_logo.webp",
+      "key": "bga/runemaster/cacef2da1b62f0432dd774b5d2166a42636dfb3dc197edfd721aa4c99f254fbd.webp",
+      "bytes": 12982,
+      "sha256": "cacef2da1b62f0432dd774b5d2166a42636dfb3dc197edfd721aa4c99f254fbd",
+      "mime": "image/webp",
+      "width": 92,
+      "height": 92
+    },
+    {
+      "id": "easy_flag",
+      "path": "/runemaster/images/easy_flag.webp",
+      "key": "bga/runemaster/7469f853ab2bf4baf052caa7d38361f5f24a8915dfd752afa64f5aa582ca8e35.webp",
+      "bytes": 18620,
+      "sha256": "7469f853ab2bf4baf052caa7d38361f5f24a8915dfd752afa64f5aa582ca8e35",
+      "mime": "image/webp",
+      "width": 240,
+      "height": 90
+    },
+    {
+      "id": "easy_font",
+      "path": "/runemaster/images/easy_font.webp",
+      "key": "bga/runemaster/d6f989c9c834a306e6067635ffbe423824b1e2a4d5f798e154025f003a2bc9fc.webp",
+      "bytes": 426,
+      "sha256": "d6f989c9c834a306e6067635ffbe423824b1e2a4d5f798e154025f003a2bc9fc",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 20
+    },
+    {
+      "id": "easy_ui_down",
+      "path": "/runemaster/images/easy_ui_down.webp",
+      "key": "bga/runemaster/ad2ccd48b7c63b4e5b734d12135990e37a501a737efe068d290ec0ba2610eb3f.webp",
+      "bytes": 37960,
+      "sha256": "ad2ccd48b7c63b4e5b734d12135990e37a501a737efe068d290ec0ba2610eb3f",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 102
+    },
+    {
+      "id": "easy_ui_up",
+      "path": "/runemaster/images/easy_ui_up.webp",
+      "key": "bga/runemaster/95c5548329a5a4d95937b8ab731626ef6cd148bcbf1f3de3f5e4cd8fa1de9616.webp",
+      "bytes": 30500,
+      "sha256": "95c5548329a5a4d95937b8ab731626ef6cd148bcbf1f3de3f5e4cd8fa1de9616",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 52
+    },
+    {
+      "id": "effect_b",
+      "path": "/runemaster/images/effect_b.webp",
+      "key": "bga/runemaster/0f62d58e9e4aca8e041678ae1212d105c70cac740d7474edd3a840e7e5ff4276.webp",
+      "bytes": 9026,
+      "sha256": "0f62d58e9e4aca8e041678ae1212d105c70cac740d7474edd3a840e7e5ff4276",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "effect_g",
+      "path": "/runemaster/images/effect_g.webp",
+      "key": "bga/runemaster/7e8d0a9ee88ef7afe2d4991d4cac95c3631f9f99c0ff749d7e7e23f5ddfac515.webp",
+      "bytes": 8996,
+      "sha256": "7e8d0a9ee88ef7afe2d4991d4cac95c3631f9f99c0ff749d7e7e23f5ddfac515",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "effect_m",
+      "path": "/runemaster/images/effect_m.webp",
+      "key": "bga/runemaster/f327ab7e91055a6312dec566170aede6fdb52f3d1bd8f7262cc2dec238651ed1.webp",
+      "bytes": 10284,
+      "sha256": "f327ab7e91055a6312dec566170aede6fdb52f3d1bd8f7262cc2dec238651ed1",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "effect_r",
+      "path": "/runemaster/images/effect_r.webp",
+      "key": "bga/runemaster/6125d0956d6057d4f9269358befecdbe7599fba1507e8087c4b6b6efa75cacce.webp",
+      "bytes": 8598,
+      "sha256": "6125d0956d6057d4f9269358befecdbe7599fba1507e8087c4b6b6efa75cacce",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "effect_y",
+      "path": "/runemaster/images/effect_y.webp",
+      "key": "bga/runemaster/239a573987cc0738355427e43dc5be4240450ad1d2587bc7a0d095bc2a312c46.webp",
+      "bytes": 8694,
+      "sha256": "239a573987cc0738355427e43dc5be4240450ad1d2587bc7a0d095bc2a312c46",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "eiwaz",
+      "path": "/runemaster/images/eiwaz.webp",
+      "key": "bga/runemaster/79546bf30be822441281ac6196db153d4904a012bc3bef64db6cbb30ea39dac0.webp",
+      "bytes": 8396,
+      "sha256": "79546bf30be822441281ac6196db153d4904a012bc3bef64db6cbb30ea39dac0",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "eiwaz_e_001",
+      "path": "/runemaster/images/eiwaz_e_001.webp",
+      "key": "bga/runemaster/9363e609a518b2a6f08e30fe1cfd080266c08f20acacc1300e13da446241f77a.webp",
+      "bytes": 12722,
+      "sha256": "9363e609a518b2a6f08e30fe1cfd080266c08f20acacc1300e13da446241f77a",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_002",
+      "path": "/runemaster/images/eiwaz_e_002.webp",
+      "key": "bga/runemaster/6bcc06f7fc9532b0595c4e66147cb974c8fbc2e8d35ebc90fe38ec0f83dfe018.webp",
+      "bytes": 16140,
+      "sha256": "6bcc06f7fc9532b0595c4e66147cb974c8fbc2e8d35ebc90fe38ec0f83dfe018",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_003",
+      "path": "/runemaster/images/eiwaz_e_003.webp",
+      "key": "bga/runemaster/b362805c65279c899dc626654c003c306d6b4e34d138d29af204dd7764709a16.webp",
+      "bytes": 17158,
+      "sha256": "b362805c65279c899dc626654c003c306d6b4e34d138d29af204dd7764709a16",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_004",
+      "path": "/runemaster/images/eiwaz_e_004.webp",
+      "key": "bga/runemaster/8a5978ef003d6c8d05de8e711c5032aab0f0a4e405ff1b1a80a711a0d599f824.webp",
+      "bytes": 20050,
+      "sha256": "8a5978ef003d6c8d05de8e711c5032aab0f0a4e405ff1b1a80a711a0d599f824",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_005",
+      "path": "/runemaster/images/eiwaz_e_005.webp",
+      "key": "bga/runemaster/55215d4e806c51f52f6ea0f623dff1f43a4b84288857e40e8a611085c0321004.webp",
+      "bytes": 11188,
+      "sha256": "55215d4e806c51f52f6ea0f623dff1f43a4b84288857e40e8a611085c0321004",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_006",
+      "path": "/runemaster/images/eiwaz_e_006.webp",
+      "key": "bga/runemaster/0f91a34ac3cb0cfcd470720ca94cfefb86d0d4b4955e5568c0ff182e9c332bfd.webp",
+      "bytes": 11128,
+      "sha256": "0f91a34ac3cb0cfcd470720ca94cfefb86d0d4b4955e5568c0ff182e9c332bfd",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_007",
+      "path": "/runemaster/images/eiwaz_e_007.webp",
+      "key": "bga/runemaster/67596f0483b79b9399d598956a51df09c44a56a013d2a88bbc3fd422030b28f9.webp",
+      "bytes": 13820,
+      "sha256": "67596f0483b79b9399d598956a51df09c44a56a013d2a88bbc3fd422030b28f9",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_008",
+      "path": "/runemaster/images/eiwaz_e_008.webp",
+      "key": "bga/runemaster/2757fe0d97f0215c2d1a521e8cf581ace293172a51f955d34ca9d3340673cb25.webp",
+      "bytes": 15112,
+      "sha256": "2757fe0d97f0215c2d1a521e8cf581ace293172a51f955d34ca9d3340673cb25",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_009",
+      "path": "/runemaster/images/eiwaz_e_009.webp",
+      "key": "bga/runemaster/c110b5b2381fddb69fdc4db0ff76b08e8d8e3eb27f04cbf12ba682fdbc7aa9ce.webp",
+      "bytes": 14020,
+      "sha256": "c110b5b2381fddb69fdc4db0ff76b08e8d8e3eb27f04cbf12ba682fdbc7aa9ce",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_010",
+      "path": "/runemaster/images/eiwaz_e_010.webp",
+      "key": "bga/runemaster/5aa17b0d6586d00fd11898dffb6c6be74fd0e26d9fe0789631470818c0a90a42.webp",
+      "bytes": 9772,
+      "sha256": "5aa17b0d6586d00fd11898dffb6c6be74fd0e26d9fe0789631470818c0a90a42",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "eiwaz_e_011",
+      "path": "/runemaster/images/eiwaz_e_011.webp",
+      "key": "bga/runemaster/6a2e768f6b31039f1ff3f680aa397b49f4ae81e310382f4d61af883d66b3c137.webp",
+      "bytes": 4014,
+      "sha256": "6a2e768f6b31039f1ff3f680aa397b49f4ae81e310382f4d61af883d66b3c137",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "event_warningBox",
+      "path": "/runemaster/images/event_warningBox.webp",
+      "key": "bga/runemaster/e576830786fb601776c21eccb3249920ce7ad2eddfc2dc486f22a1114dd5e1fd.webp",
+      "bytes": 2746,
+      "sha256": "e576830786fb601776c21eccb3249920ce7ad2eddfc2dc486f22a1114dd5e1fd",
+      "mime": "image/webp",
+      "width": 160,
+      "height": 240
+    },
+    {
+      "id": "facebook_logo",
+      "path": "/runemaster/images/facebook_logo.webp",
+      "key": "bga/runemaster/7b0c2a6490af6294ae19cca591b96202a3ac9c0ab9299638c3200cbb92d2f2ad.webp",
+      "bytes": 5202,
+      "sha256": "7b0c2a6490af6294ae19cca591b96202a3ac9c0ab9299638c3200cbb92d2f2ad",
+      "mime": "image/webp",
+      "width": 92,
+      "height": 92
+    },
+    {
+      "id": "g_1",
+      "path": "/runemaster/images/g_1.webp",
+      "key": "bga/runemaster/c3555eabe7d3b32fef94433f261fe0cf2b49455603a410588b1d1833d206545a.webp",
+      "bytes": 3036,
+      "sha256": "c3555eabe7d3b32fef94433f261fe0cf2b49455603a410588b1d1833d206545a",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "g_2",
+      "path": "/runemaster/images/g_2.webp",
+      "key": "bga/runemaster/a1b647ef488cffa8816fb44244c755d2e8adacb1273c78e460b0b7a5006f63a4.webp",
+      "bytes": 2288,
+      "sha256": "a1b647ef488cffa8816fb44244c755d2e8adacb1273c78e460b0b7a5006f63a4",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "g_3",
+      "path": "/runemaster/images/g_3.webp",
+      "key": "bga/runemaster/241d31361d827dfc30994373a9cea2ccb50c8e0c85b65ddee846307780bea43d.webp",
+      "bytes": 2422,
+      "sha256": "241d31361d827dfc30994373a9cea2ccb50c8e0c85b65ddee846307780bea43d",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "g_4",
+      "path": "/runemaster/images/g_4.webp",
+      "key": "bga/runemaster/2ce58913710a8e2a5b80547409904a40afecd23d2befe6095bebd5a386d4cfbc.webp",
+      "bytes": 2956,
+      "sha256": "2ce58913710a8e2a5b80547409904a40afecd23d2befe6095bebd5a386d4cfbc",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "g_5",
+      "path": "/runemaster/images/g_5.webp",
+      "key": "bga/runemaster/1ecd857fff04c48e1380cc3dbca41f927e3dc2d37701872310030efa0ab9332e.webp",
+      "bytes": 2998,
+      "sha256": "1ecd857fff04c48e1380cc3dbca41f927e3dc2d37701872310030efa0ab9332e",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "gem_icon",
+      "path": "/runemaster/images/gem_icon.webp",
+      "key": "bga/runemaster/876da9a49bb8ce246badde1189bbd64b0a0ff9fbfe3698f731ac96dc35b4ca2f.webp",
+      "bytes": 6170,
+      "sha256": "876da9a49bb8ce246badde1189bbd64b0a0ff9fbfe3698f731ac96dc35b4ca2f",
+      "mime": "image/webp",
+      "width": 80,
+      "height": 79
+    },
+    {
+      "id": "gem_result_item",
+      "path": "/runemaster/images/gem_result_item.webp",
+      "key": "bga/runemaster/d3afbb56b979ec4da1b376164858dd979068c7e8e86a563f6984c2e6f9ee633a.webp",
+      "bytes": 1390,
+      "sha256": "d3afbb56b979ec4da1b376164858dd979068c7e8e86a563f6984c2e6f9ee633a",
+      "mime": "image/webp",
+      "width": 31,
+      "height": 27
+    },
+    {
+      "id": "gem_shop_01",
+      "path": "/runemaster/images/gem_shop_01.webp",
+      "key": "bga/runemaster/d0d658388e139fe7d2a334f80d7cb4952855be2cf59bfd490679c577dc1b8234.webp",
+      "bytes": 9026,
+      "sha256": "d0d658388e139fe7d2a334f80d7cb4952855be2cf59bfd490679c577dc1b8234",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "gem_shop_02",
+      "path": "/runemaster/images/gem_shop_02.webp",
+      "key": "bga/runemaster/450db494cebc0d10031eb756a857a4f91b0c9e31f05ad229ce7205272b14ad49.webp",
+      "bytes": 9264,
+      "sha256": "450db494cebc0d10031eb756a857a4f91b0c9e31f05ad229ce7205272b14ad49",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "gem_shop_03",
+      "path": "/runemaster/images/gem_shop_03.webp",
+      "key": "bga/runemaster/5df200d6fb19f0f33d280c35eed4fd3425950d53f1ca24d3e4fe27de728e488c.webp",
+      "bytes": 9506,
+      "sha256": "5df200d6fb19f0f33d280c35eed4fd3425950d53f1ca24d3e4fe27de728e488c",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "green_01",
+      "path": "/runemaster/images/green_01.webp",
+      "key": "bga/runemaster/bd7374847eff775e370b4b769326f1607c4735f6ca94819bccd27b562b4451f8.webp",
+      "bytes": 1838,
+      "sha256": "bd7374847eff775e370b4b769326f1607c4735f6ca94819bccd27b562b4451f8",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "green_02",
+      "path": "/runemaster/images/green_02.webp",
+      "key": "bga/runemaster/2e6b92648a26c930fc0a5fb38e43b69d8e830b3e69ff379a22c36180ccc0931b.webp",
+      "bytes": 2464,
+      "sha256": "2e6b92648a26c930fc0a5fb38e43b69d8e830b3e69ff379a22c36180ccc0931b",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "green_03",
+      "path": "/runemaster/images/green_03.webp",
+      "key": "bga/runemaster/3af430b5789a097917f0004d66df7d4fb3bdbdc69ebdbbed3d7281907897ba1c.webp",
+      "bytes": 2774,
+      "sha256": "3af430b5789a097917f0004d66df7d4fb3bdbdc69ebdbbed3d7281907897ba1c",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "green_04",
+      "path": "/runemaster/images/green_04.webp",
+      "key": "bga/runemaster/9e8c1af8d2e16a7aa1a362b8675954912efdce146c7cb29e5812afa8844fc185.webp",
+      "bytes": 3326,
+      "sha256": "9e8c1af8d2e16a7aa1a362b8675954912efdce146c7cb29e5812afa8844fc185",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "green_05",
+      "path": "/runemaster/images/green_05.webp",
+      "key": "bga/runemaster/08afa2b86ec5421f231b037c2542d175cc3a43b14c2c43e7161a1e4d6f4a175c.webp",
+      "bytes": 3840,
+      "sha256": "08afa2b86ec5421f231b037c2542d175cc3a43b14c2c43e7161a1e4d6f4a175c",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "hard_flag",
+      "path": "/runemaster/images/hard_flag.webp",
+      "key": "bga/runemaster/58367e856fd33407ba3ee7592ce815dfa39678a2db92f7be2df8082de8613358.webp",
+      "bytes": 15644,
+      "sha256": "58367e856fd33407ba3ee7592ce815dfa39678a2db92f7be2df8082de8613358",
+      "mime": "image/webp",
+      "width": 240,
+      "height": 90
+    },
+    {
+      "id": "hard_font",
+      "path": "/runemaster/images/hard_font.webp",
+      "key": "bga/runemaster/18a7e65582176ee715d3441427b4e2fa73a3b5df021d102b3e6f36418ddae5cf.webp",
+      "bytes": 362,
+      "sha256": "18a7e65582176ee715d3441427b4e2fa73a3b5df021d102b3e6f36418ddae5cf",
+      "mime": "image/webp",
+      "width": 72,
+      "height": 20
+    },
+    {
+      "id": "hard_ui_down",
+      "path": "/runemaster/images/hard_ui_down.webp",
+      "key": "bga/runemaster/ffca2900a1af2323f57b6c5e46b8e682fcbbf02dda3eb3a475b45bd09374c495.webp",
+      "bytes": 30546,
+      "sha256": "ffca2900a1af2323f57b6c5e46b8e682fcbbf02dda3eb3a475b45bd09374c495",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 102
+    },
+    {
+      "id": "hard_ui_up",
+      "path": "/runemaster/images/hard_ui_up.webp",
+      "key": "bga/runemaster/d8a7717f8434417d59bd8743e09e18b2f96bf7e81991072393c847af69ca03dd.webp",
+      "bytes": 24138,
+      "sha256": "d8a7717f8434417d59bd8743e09e18b2f96bf7e81991072393c847af69ca03dd",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 52
+    },
+    {
+      "id": "hint_point",
+      "path": "/runemaster/images/hint_point.webp",
+      "key": "bga/runemaster/cde6b0c64697ece696db255b3870dbf4928a83f89ca9f50ea6cfe4f084877fcd.webp",
+      "bytes": 1452,
+      "sha256": "cde6b0c64697ece696db255b3870dbf4928a83f89ca9f50ea6cfe4f084877fcd",
+      "mime": "image/webp",
+      "width": 48,
+      "height": 52
+    },
+    {
+      "id": "hint_point_01",
+      "path": "/runemaster/images/hint_point_01.webp",
+      "key": "bga/runemaster/5c0bac1ab140ea882e65245835dff7ecad078ccbfdd0cf08906d70597a5b22a6.webp",
+      "bytes": 7108,
+      "sha256": "5c0bac1ab140ea882e65245835dff7ecad078ccbfdd0cf08906d70597a5b22a6",
+      "mime": "image/webp",
+      "width": 66,
+      "height": 106
+    },
+    {
+      "id": "hint_point_02",
+      "path": "/runemaster/images/hint_point_02.webp",
+      "key": "bga/runemaster/d8c52bee7a2a832c64b7d900caad4c7d9f79da98a2f00a949771285da1497703.webp",
+      "bytes": 7344,
+      "sha256": "d8c52bee7a2a832c64b7d900caad4c7d9f79da98a2f00a949771285da1497703",
+      "mime": "image/webp",
+      "width": 66,
+      "height": 106
+    },
+    {
+      "id": "hint_point_03",
+      "path": "/runemaster/images/hint_point_03.webp",
+      "key": "bga/runemaster/f9a415e3bde2637eba54edab72df8920c6b60ef31cc198e489d4ee0ae2343b2f.webp",
+      "bytes": 7258,
+      "sha256": "f9a415e3bde2637eba54edab72df8920c6b60ef31cc198e489d4ee0ae2343b2f",
+      "mime": "image/webp",
+      "width": 66,
+      "height": 106
+    },
+    {
+      "id": "hint_point_04",
+      "path": "/runemaster/images/hint_point_04.webp",
+      "key": "bga/runemaster/b0cd89b00f2c50a1edbbe91de857be17f5050182b729c8ef976301fcc88300c8.webp",
+      "bytes": 7154,
+      "sha256": "b0cd89b00f2c50a1edbbe91de857be17f5050182b729c8ef976301fcc88300c8",
+      "mime": "image/webp",
+      "width": 66,
+      "height": 106
+    },
+    {
+      "id": "ice_01",
+      "path": "/runemaster/images/ice_01.webp",
+      "key": "bga/runemaster/b70e0fbc4bc89de1ac331a17eca2e7983fab081941ea94fecce7599fa8c4a4c1.webp",
+      "bytes": 14280,
+      "sha256": "b70e0fbc4bc89de1ac331a17eca2e7983fab081941ea94fecce7599fa8c4a4c1",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "ice_02",
+      "path": "/runemaster/images/ice_02.webp",
+      "key": "bga/runemaster/d58ebdf9ba8aa3a534e7755221a7d3566ef071dac9b8cac7339014e0e4fc8fb9.webp",
+      "bytes": 13166,
+      "sha256": "d58ebdf9ba8aa3a534e7755221a7d3566ef071dac9b8cac7339014e0e4fc8fb9",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "ice_03",
+      "path": "/runemaster/images/ice_03.webp",
+      "key": "bga/runemaster/8839cf3bcd077b5c746fe242929b2ab8dfda0e0d57d535e3e71c04ba700cd087.webp",
+      "bytes": 12112,
+      "sha256": "8839cf3bcd077b5c746fe242929b2ab8dfda0e0d57d535e3e71c04ba700cd087",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "ice_04",
+      "path": "/runemaster/images/ice_04.webp",
+      "key": "bga/runemaster/c4e7f761432f717c09d11ac4851011c02ffc7c743e8c79ba56d686ed58ee05dd.webp",
+      "bytes": 13532,
+      "sha256": "c4e7f761432f717c09d11ac4851011c02ffc7c743e8c79ba56d686ed58ee05dd",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "ice_05",
+      "path": "/runemaster/images/ice_05.webp",
+      "key": "bga/runemaster/9321740dc34168fa5610a6fd8a39459d9dd2cb514264c556d6c0c8f4c6a791c1.webp",
+      "bytes": 13514,
+      "sha256": "9321740dc34168fa5610a6fd8a39459d9dd2cb514264c556d6c0c8f4c6a791c1",
+      "mime": "image/webp",
+      "width": 164,
+      "height": 166
+    },
+    {
+      "id": "ig_page_01",
+      "path": "/runemaster/images/ig_page_01.webp",
+      "key": "bga/runemaster/99cd4e8567269f4b8124fead405198307c40e4b08b8f340b7fcf98280d25d1ba.webp",
+      "bytes": 668220,
+      "sha256": "99cd4e8567269f4b8124fead405198307c40e4b08b8f340b7fcf98280d25d1ba",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 960
+    },
+    {
+      "id": "ig_page_02",
+      "path": "/runemaster/images/ig_page_02.webp",
+      "key": "bga/runemaster/56dd7b62a6c5bbf07d91ca1c6e98f77679ae8d3e106d06b28d086e9b7c8c7149.webp",
+      "bytes": 527814,
+      "sha256": "56dd7b62a6c5bbf07d91ca1c6e98f77679ae8d3e106d06b28d086e9b7c8c7149",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 960
+    },
+    {
+      "id": "ig_page_03",
+      "path": "/runemaster/images/ig_page_03.webp",
+      "key": "bga/runemaster/9046eaac990cd70adc365bfa7b90edc6fea8e012de31168a1c2b1c46ab049a21.webp",
+      "bytes": 589160,
+      "sha256": "9046eaac990cd70adc365bfa7b90edc6fea8e012de31168a1c2b1c46ab049a21",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 960
+    },
+    {
+      "id": "img_main_logo",
+      "path": "/runemaster/images/img_main_logo.webp",
+      "key": "bga/runemaster/5e6de2eeecbe53732d8f0125a1db8a3210e1853ba7f063c72f334b530520730e.webp",
+      "bytes": 104502,
+      "sha256": "5e6de2eeecbe53732d8f0125a1db8a3210e1853ba7f063c72f334b530520730e",
+      "mime": "image/webp",
+      "width": 455,
+      "height": 236
+    },
+    {
+      "id": "in_game_ui_bg",
+      "path": "/runemaster/images/in_game_ui_bg.webp",
+      "key": "bga/runemaster/2e8c7e1484082f102e307c4a98322fe0dd3c7b664eef64f65a265dd05853159e.webp",
+      "bytes": 779518,
+      "sha256": "2e8c7e1484082f102e307c4a98322fe0dd3c7b664eef64f65a265dd05853159e",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 960
+    },
+    {
+      "id": "in_game_ui_exp_bar",
+      "path": "/runemaster/images/in_game_ui_exp_bar.webp",
+      "key": "bga/runemaster/f14fabf5862f150fc77bab5ac87c837d18437000a106581cdbdb547320343329.webp",
+      "bytes": 1218,
+      "sha256": "f14fabf5862f150fc77bab5ac87c837d18437000a106581cdbdb547320343329",
+      "mime": "image/webp",
+      "width": 452,
+      "height": 24
+    },
+    {
+      "id": "in_game_ui_hint",
+      "path": "/runemaster/images/in_game_ui_hint.webp",
+      "key": "bga/runemaster/9a3cd3f6fef5a8ad82432c1fd3b0e3712ff1775577e4cc22d13173b6930f96e4.webp",
+      "bytes": 5924,
+      "sha256": "9a3cd3f6fef5a8ad82432c1fd3b0e3712ff1775577e4cc22d13173b6930f96e4",
+      "mime": "image/webp",
+      "width": 148,
+      "height": 76
+    },
+    {
+      "id": "in_game_ui_hint_old",
+      "path": "/runemaster/images/in_game_ui_hint_old.webp",
+      "key": "bga/runemaster/f633e557d0e59b65be3551d9821b55bd7acc168193d346c725786be31c20f8da.webp",
+      "bytes": 4812,
+      "sha256": "f633e557d0e59b65be3551d9821b55bd7acc168193d346c725786be31c20f8da",
+      "mime": "image/webp",
+      "width": 148,
+      "height": 76
+    },
+    {
+      "id": "in_game_ui_ice_bar",
+      "path": "/runemaster/images/in_game_ui_ice_bar.webp",
+      "key": "bga/runemaster/8579b0891d2dff920ebc26d7570ad0428a677f010ca43445377f9df52be84891.webp",
+      "bytes": 190,
+      "sha256": "8579b0891d2dff920ebc26d7570ad0428a677f010ca43445377f9df52be84891",
+      "mime": "image/webp",
+      "width": 432,
+      "height": 4
+    },
+    {
+      "id": "in_game_ui_menu",
+      "path": "/runemaster/images/in_game_ui_menu.webp",
+      "key": "bga/runemaster/4bd54cfad8a42687c53ec657c4273b5273138aa8234114d246ea9a104cf7944f.webp",
+      "bytes": 5020,
+      "sha256": "4bd54cfad8a42687c53ec657c4273b5273138aa8234114d246ea9a104cf7944f",
+      "mime": "image/webp",
+      "width": 148,
+      "height": 76
+    },
+    {
+      "id": "in_game_ui_score",
+      "path": "/runemaster/images/in_game_ui_score.webp",
+      "key": "bga/runemaster/56ce3d823a99107909f2c51872f9e65a4760888692ee79cdff3a8f8f882c5654.webp",
+      "bytes": 45314,
+      "sha256": "56ce3d823a99107909f2c51872f9e65a4760888692ee79cdff3a8f8f882c5654",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 144
+    },
+    {
+      "id": "info_logo",
+      "path": "/runemaster/images/info_logo.webp",
+      "key": "bga/runemaster/194fe12f0dbec61b87507ab3def479f13c2f6daaddec5dca00f1aad4be38b6e8.webp",
+      "bytes": 2778,
+      "sha256": "194fe12f0dbec61b87507ab3def479f13c2f6daaddec5dca00f1aad4be38b6e8",
+      "mime": "image/webp",
+      "width": 92,
+      "height": 92
+    },
+    {
+      "id": "info_page_button_l",
+      "path": "/runemaster/images/info_page_button_l.webp",
+      "key": "bga/runemaster/5ae414a3443de6b34a799628100cecfb05caa4bd2e341c8382080bf574d58928.webp",
+      "bytes": 2518,
+      "sha256": "5ae414a3443de6b34a799628100cecfb05caa4bd2e341c8382080bf574d58928",
+      "mime": "image/webp",
+      "width": 48,
+      "height": 128
+    },
+    {
+      "id": "info_page_button_r",
+      "path": "/runemaster/images/info_page_button_r.webp",
+      "key": "bga/runemaster/056f456d72811460d0a2a7f81527cfe25df469a37c8bb12a3bd514ed6d53945e.webp",
+      "bytes": 2380,
+      "sha256": "056f456d72811460d0a2a7f81527cfe25df469a37c8bb12a3bd514ed6d53945e",
+      "mime": "image/webp",
+      "width": 48,
+      "height": 128
+    },
+    {
+      "id": "info_page_dot_off",
+      "path": "/runemaster/images/info_page_dot_off.webp",
+      "key": "bga/runemaster/5cb5175c96d226fdd73854a6aa75a9e9ba1475dbeabfa92d1df6759157043f74.webp",
+      "bytes": 694,
+      "sha256": "5cb5175c96d226fdd73854a6aa75a9e9ba1475dbeabfa92d1df6759157043f74",
+      "mime": "image/webp",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "info_page_dot_on",
+      "path": "/runemaster/images/info_page_dot_on.webp",
+      "key": "bga/runemaster/2453649a0d25f8b1c6d2a33e501f186d5a29fa3bba7626e2876123aa636ca2f8.webp",
+      "bytes": 1034,
+      "sha256": "2453649a0d25f8b1c6d2a33e501f186d5a29fa3bba7626e2876123aa636ca2f8",
+      "mime": "image/webp",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "info_txt",
+      "path": "/runemaster/images/info_txt.webp",
+      "key": "bga/runemaster/9775bdd4b09be62598de385c190e0f2cad96430bece1c0735c78671a32463723.webp",
+      "bytes": 1536,
+      "sha256": "9775bdd4b09be62598de385c190e0f2cad96430bece1c0735c78671a32463723",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 24
+    },
+    {
+      "id": "item_icon_bg",
+      "path": "/runemaster/images/item_icon_bg.webp",
+      "key": "bga/runemaster/94f3d31efba24a519ddc5b34b7f595e6294649fc3c1c6b8829b45fba040aa59c.webp",
+      "bytes": 1442,
+      "sha256": "94f3d31efba24a519ddc5b34b7f595e6294649fc3c1c6b8829b45fba040aa59c",
+      "mime": "image/webp",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "id": "item_lock",
+      "path": "/runemaster/images/item_lock.webp",
+      "key": "bga/runemaster/c68c8ed9072ac7556817b7dbaff3916df330d4c6a0cd7c40f45ff3199ef83681.webp",
+      "bytes": 1058,
+      "sha256": "c68c8ed9072ac7556817b7dbaff3916df330d4c6a0cd7c40f45ff3199ef83681",
+      "mime": "image/webp",
+      "width": 32,
+      "height": 44
+    },
+    {
+      "id": "item_select",
+      "path": "/runemaster/images/item_select.webp",
+      "key": "bga/runemaster/d6a13736d3bf747af11a62e6e95d71381c697153ef6c546cfa5c28635352cf47.webp",
+      "bytes": 416,
+      "sha256": "d6a13736d3bf747af11a62e6e95d71381c697153ef6c546cfa5c28635352cf47",
+      "mime": "image/webp",
+      "width": 92,
+      "height": 92
+    },
+    {
+      "id": "item_slot",
+      "path": "/runemaster/images/item_slot.webp",
+      "key": "bga/runemaster/46fe9cdddd19066b6209eddd0e051982003e4e5fa447dd31e7d8e20f14dc7fb9.webp",
+      "bytes": 2564,
+      "sha256": "46fe9cdddd19066b6209eddd0e051982003e4e5fa447dd31e7d8e20f14dc7fb9",
+      "mime": "image/webp",
+      "width": 496,
+      "height": 128
+    },
+    {
+      "id": "item_txt",
+      "path": "/runemaster/images/item_txt.webp",
+      "key": "bga/runemaster/f3a7c210062c074d0d8b097f452d49d9a34e26234b5f13d7d8f69acef1ca23d1.webp",
+      "bytes": 1172,
+      "sha256": "f3a7c210062c074d0d8b097f452d49d9a34e26234b5f13d7d8f69acef1ca23d1",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 24
+    },
+    {
+      "id": "kenaz",
+      "path": "/runemaster/images/kenaz.webp",
+      "key": "bga/runemaster/a6ced9af9fc2f530a9a850fd27bcc9c0092ec9e6850931bcaf855bbc14391990.webp",
+      "bytes": 7102,
+      "sha256": "a6ced9af9fc2f530a9a850fd27bcc9c0092ec9e6850931bcaf855bbc14391990",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "kenaz_e_001",
+      "path": "/runemaster/images/kenaz_e_001.webp",
+      "key": "bga/runemaster/f63208e551b4925b28bbc3a1242107c63600e65e873a99f3ed5d6942b75032f6.webp",
+      "bytes": 11628,
+      "sha256": "f63208e551b4925b28bbc3a1242107c63600e65e873a99f3ed5d6942b75032f6",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_002",
+      "path": "/runemaster/images/kenaz_e_002.webp",
+      "key": "bga/runemaster/b238d9b83f5ec79e24daf66948484365dee20469e158550f9c30fa8f02d1ca47.webp",
+      "bytes": 13444,
+      "sha256": "b238d9b83f5ec79e24daf66948484365dee20469e158550f9c30fa8f02d1ca47",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_003",
+      "path": "/runemaster/images/kenaz_e_003.webp",
+      "key": "bga/runemaster/693792cb5d94bf6559208eab9083939c647ac78291509beb667df59f6d350532.webp",
+      "bytes": 14296,
+      "sha256": "693792cb5d94bf6559208eab9083939c647ac78291509beb667df59f6d350532",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_004",
+      "path": "/runemaster/images/kenaz_e_004.webp",
+      "key": "bga/runemaster/f38ab86c0f43835a12c61356e87ce215ba0c5da63370ceb8d58974f16ff18042.webp",
+      "bytes": 15540,
+      "sha256": "f38ab86c0f43835a12c61356e87ce215ba0c5da63370ceb8d58974f16ff18042",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_005",
+      "path": "/runemaster/images/kenaz_e_005.webp",
+      "key": "bga/runemaster/ce4461dae7c860ac4f98e3132e0a8536fd9fff8e2c803fe6947121a9cb4cbeed.webp",
+      "bytes": 12020,
+      "sha256": "ce4461dae7c860ac4f98e3132e0a8536fd9fff8e2c803fe6947121a9cb4cbeed",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_006",
+      "path": "/runemaster/images/kenaz_e_006.webp",
+      "key": "bga/runemaster/1417359cf6c26720e29fde174ef105b90f9ade25d6e0a56b36ff718c95476ae8.webp",
+      "bytes": 11448,
+      "sha256": "1417359cf6c26720e29fde174ef105b90f9ade25d6e0a56b36ff718c95476ae8",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_007",
+      "path": "/runemaster/images/kenaz_e_007.webp",
+      "key": "bga/runemaster/a2b4baf28ce6640483e20d1463f1be9d2e03ebf66975382c74c9f06fcb6fde0e.webp",
+      "bytes": 13426,
+      "sha256": "a2b4baf28ce6640483e20d1463f1be9d2e03ebf66975382c74c9f06fcb6fde0e",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_008",
+      "path": "/runemaster/images/kenaz_e_008.webp",
+      "key": "bga/runemaster/f1145a7e6797db3e46b02f9a9f8e4345c9801354afdbe39ee2a9227fbf7c5bb1.webp",
+      "bytes": 14958,
+      "sha256": "f1145a7e6797db3e46b02f9a9f8e4345c9801354afdbe39ee2a9227fbf7c5bb1",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_009",
+      "path": "/runemaster/images/kenaz_e_009.webp",
+      "key": "bga/runemaster/7496d35ee634fc2d403b2207dd51bfd730cc70b115360df21bf4937c3b18ce61.webp",
+      "bytes": 14306,
+      "sha256": "7496d35ee634fc2d403b2207dd51bfd730cc70b115360df21bf4937c3b18ce61",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_010",
+      "path": "/runemaster/images/kenaz_e_010.webp",
+      "key": "bga/runemaster/30db394488e73cd8b0bcaf16483212aaf8cfdc35c7977592813e31e0e9e5de92.webp",
+      "bytes": 9580,
+      "sha256": "30db394488e73cd8b0bcaf16483212aaf8cfdc35c7977592813e31e0e9e5de92",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "kenaz_e_011",
+      "path": "/runemaster/images/kenaz_e_011.webp",
+      "key": "bga/runemaster/9b3656ef3d6e1739a153cae835454e92cf64f605f59084c54f5c57ed3d9e8302.webp",
+      "bytes": 3980,
+      "sha256": "9b3656ef3d6e1739a153cae835454e92cf64f605f59084c54f5c57ed3d9e8302",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz",
+      "path": "/runemaster/images/laguz.webp",
+      "key": "bga/runemaster/f2bbf362419ac94c7cf37f0bae74f4f0c8fd851fae89ecec5711baf38c79e7bf.webp",
+      "bytes": 8120,
+      "sha256": "f2bbf362419ac94c7cf37f0bae74f4f0c8fd851fae89ecec5711baf38c79e7bf",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "laguz_e_001",
+      "path": "/runemaster/images/laguz_e_001.webp",
+      "key": "bga/runemaster/b5394555effaa3ab3d27198e5ef20e948fdb6df21330258d24dd9d573b9de13b.webp",
+      "bytes": 14204,
+      "sha256": "b5394555effaa3ab3d27198e5ef20e948fdb6df21330258d24dd9d573b9de13b",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_002",
+      "path": "/runemaster/images/laguz_e_002.webp",
+      "key": "bga/runemaster/31e4e568426ce2eab392ac90f7a2891be50d4f49bb5754464dc596478b1fb011.webp",
+      "bytes": 16090,
+      "sha256": "31e4e568426ce2eab392ac90f7a2891be50d4f49bb5754464dc596478b1fb011",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_003",
+      "path": "/runemaster/images/laguz_e_003.webp",
+      "key": "bga/runemaster/72fa1148f9f22016edf9222b65e98a4c11e4fe5ec24c457d5cedf6ee5e8fc0dd.webp",
+      "bytes": 16846,
+      "sha256": "72fa1148f9f22016edf9222b65e98a4c11e4fe5ec24c457d5cedf6ee5e8fc0dd",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_004",
+      "path": "/runemaster/images/laguz_e_004.webp",
+      "key": "bga/runemaster/58ce958b25e41c93dc9b44e7d3d886e1bbd9a13cdc6745fedf0520cf2a1e28cb.webp",
+      "bytes": 19084,
+      "sha256": "58ce958b25e41c93dc9b44e7d3d886e1bbd9a13cdc6745fedf0520cf2a1e28cb",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_005",
+      "path": "/runemaster/images/laguz_e_005.webp",
+      "key": "bga/runemaster/db7a9d4cb56cd383a847cfdb986b9c06bc8946e53798dde34a3ff92f3e49c0a5.webp",
+      "bytes": 12850,
+      "sha256": "db7a9d4cb56cd383a847cfdb986b9c06bc8946e53798dde34a3ff92f3e49c0a5",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_006",
+      "path": "/runemaster/images/laguz_e_006.webp",
+      "key": "bga/runemaster/541d4276a3b62f8e2d981e4fda342bd79c4186eb62927b8245a5f7ab7b354bc2.webp",
+      "bytes": 11978,
+      "sha256": "541d4276a3b62f8e2d981e4fda342bd79c4186eb62927b8245a5f7ab7b354bc2",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_007",
+      "path": "/runemaster/images/laguz_e_007.webp",
+      "key": "bga/runemaster/32f99069af28e489b5bd9d1b53e5178deba0b6fd8253672b6e6bedec528d23f3.webp",
+      "bytes": 14200,
+      "sha256": "32f99069af28e489b5bd9d1b53e5178deba0b6fd8253672b6e6bedec528d23f3",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_008",
+      "path": "/runemaster/images/laguz_e_008.webp",
+      "key": "bga/runemaster/5e960c9d398aed107790e2608061d906fb4ee30c8caba6b74a5f394c97c3ab2f.webp",
+      "bytes": 15214,
+      "sha256": "5e960c9d398aed107790e2608061d906fb4ee30c8caba6b74a5f394c97c3ab2f",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_009",
+      "path": "/runemaster/images/laguz_e_009.webp",
+      "key": "bga/runemaster/3815c2d4c4e568ec76ca9d7e2b244b1d11ad0d3d70af68331314c0918f22152b.webp",
+      "bytes": 14702,
+      "sha256": "3815c2d4c4e568ec76ca9d7e2b244b1d11ad0d3d70af68331314c0918f22152b",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_010",
+      "path": "/runemaster/images/laguz_e_010.webp",
+      "key": "bga/runemaster/8f2d9d880116d7c89fbdcc1f58a65ff12ef01ad39b6da8e1eec282c8b446e74a.webp",
+      "bytes": 9908,
+      "sha256": "8f2d9d880116d7c89fbdcc1f58a65ff12ef01ad39b6da8e1eec282c8b446e74a",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "laguz_e_011",
+      "path": "/runemaster/images/laguz_e_011.webp",
+      "key": "bga/runemaster/b4087ed69edb267c24c8ee85520a181a93101bf49f8bb4106924ca1d9c28965c.webp",
+      "bytes": 3948,
+      "sha256": "b4087ed69edb267c24c8ee85520a181a93101bf49f8bb4106924ca1d9c28965c",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "life",
+      "path": "/runemaster/images/life.webp",
+      "key": "bga/runemaster/0476244b09489f6407c133a896ababa7382617ba2178d03c955d371e05f2fbd2.webp",
+      "bytes": 5688,
+      "sha256": "0476244b09489f6407c133a896ababa7382617ba2178d03c955d371e05f2fbd2",
+      "mime": "image/webp",
+      "width": 44,
+      "height": 88
+    },
+    {
+      "id": "life_effect_01",
+      "path": "/runemaster/images/life_effect_01.webp",
+      "key": "bga/runemaster/fb3e5ee5d8f500f0ce7baa2ae219cec72183655bfe306c250a7af98363123c1e.webp",
+      "bytes": 6210,
+      "sha256": "fb3e5ee5d8f500f0ce7baa2ae219cec72183655bfe306c250a7af98363123c1e",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_02",
+      "path": "/runemaster/images/life_effect_02.webp",
+      "key": "bga/runemaster/23c0950022858ca15804246b27b5840e30157a7717c3eae5be096d7af10cfdfa.webp",
+      "bytes": 6078,
+      "sha256": "23c0950022858ca15804246b27b5840e30157a7717c3eae5be096d7af10cfdfa",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_03",
+      "path": "/runemaster/images/life_effect_03.webp",
+      "key": "bga/runemaster/3ddfa8af19fd16fa6e37fd9147bbaed06ad5e091937681a88b55f24cb07912da.webp",
+      "bytes": 8302,
+      "sha256": "3ddfa8af19fd16fa6e37fd9147bbaed06ad5e091937681a88b55f24cb07912da",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_04",
+      "path": "/runemaster/images/life_effect_04.webp",
+      "key": "bga/runemaster/120016587c02a3c8c3ecc907ea45eb98ad11e1d1b7bb9ecc9c1792ca18da6de7.webp",
+      "bytes": 8372,
+      "sha256": "120016587c02a3c8c3ecc907ea45eb98ad11e1d1b7bb9ecc9c1792ca18da6de7",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_05",
+      "path": "/runemaster/images/life_effect_05.webp",
+      "key": "bga/runemaster/50cd6e7bdc0c70fa0351febdb7160c4355486f0b4cd21d9ea6501af160fa3fee.webp",
+      "bytes": 8050,
+      "sha256": "50cd6e7bdc0c70fa0351febdb7160c4355486f0b4cd21d9ea6501af160fa3fee",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_06",
+      "path": "/runemaster/images/life_effect_06.webp",
+      "key": "bga/runemaster/48d2f3dce6ef6c931f027b2d689221a293159d413814f2b8a62d404cfa7dc627.webp",
+      "bytes": 7932,
+      "sha256": "48d2f3dce6ef6c931f027b2d689221a293159d413814f2b8a62d404cfa7dc627",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_07",
+      "path": "/runemaster/images/life_effect_07.webp",
+      "key": "bga/runemaster/184b3fe21cc3f99493122b0593d4a4804d09720e468a17de1fefd18562cd07fc.webp",
+      "bytes": 6814,
+      "sha256": "184b3fe21cc3f99493122b0593d4a4804d09720e468a17de1fefd18562cd07fc",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_08",
+      "path": "/runemaster/images/life_effect_08.webp",
+      "key": "bga/runemaster/81ccc48840bef6704091cf56e570044e86e2d57d4a417c796be23975e80ca500.webp",
+      "bytes": 7172,
+      "sha256": "81ccc48840bef6704091cf56e570044e86e2d57d4a417c796be23975e80ca500",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_09",
+      "path": "/runemaster/images/life_effect_09.webp",
+      "key": "bga/runemaster/1cb7b4cf2c17aec79aec9ae19a351b4b41f5625248d2e39ab18c4e071412ec1d.webp",
+      "bytes": 7386,
+      "sha256": "1cb7b4cf2c17aec79aec9ae19a351b4b41f5625248d2e39ab18c4e071412ec1d",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_10",
+      "path": "/runemaster/images/life_effect_10.webp",
+      "key": "bga/runemaster/a62998d4266d49efd859bb9cd582401969b842d464a664a4fdfb32c86fe850be.webp",
+      "bytes": 7408,
+      "sha256": "a62998d4266d49efd859bb9cd582401969b842d464a664a4fdfb32c86fe850be",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_11",
+      "path": "/runemaster/images/life_effect_11.webp",
+      "key": "bga/runemaster/559c8e2430a8cc5b00278acaec25e6550c50687bf287cc60179a301a8fde8545.webp",
+      "bytes": 4138,
+      "sha256": "559c8e2430a8cc5b00278acaec25e6550c50687bf287cc60179a301a8fde8545",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "life_effect_12",
+      "path": "/runemaster/images/life_effect_12.webp",
+      "key": "bga/runemaster/9341a8bf6f35b84b8e48953b2c752b0dca6933f77b25f1cdc16b11e1834456b8.webp",
+      "bytes": 1566,
+      "sha256": "9341a8bf6f35b84b8e48953b2c752b0dca6933f77b25f1cdc16b11e1834456b8",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 152
+    },
+    {
+      "id": "line",
+      "path": "/runemaster/images/line.webp",
+      "key": "bga/runemaster/e4fedd7d3b95baf4175535028d683bde7b0a5873d3f89abdeac10a873e3492ff.webp",
+      "bytes": 58,
+      "sha256": "e4fedd7d3b95baf4175535028d683bde7b0a5873d3f89abdeac10a873e3492ff",
+      "mime": "image/webp",
+      "width": 476,
+      "height": 2
+    },
+    {
+      "id": "loading",
+      "path": "/runemaster/images/loading.webp",
+      "key": "bga/runemaster/cbc60cb0b765310bbe497e66e7837d886f4a5fe2b572fe51d9412eca247731e8.webp",
+      "bytes": 2666,
+      "sha256": "cbc60cb0b765310bbe497e66e7837d886f4a5fe2b572fe51d9412eca247731e8",
+      "mime": "image/webp",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "id": "m_1",
+      "path": "/runemaster/images/m_1.webp",
+      "key": "bga/runemaster/8a8cd7dfb6bf4c08628057fcf77ade3af673b8ef4aee9930cac1d1e0095b2e48.webp",
+      "bytes": 2580,
+      "sha256": "8a8cd7dfb6bf4c08628057fcf77ade3af673b8ef4aee9930cac1d1e0095b2e48",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "m_2",
+      "path": "/runemaster/images/m_2.webp",
+      "key": "bga/runemaster/5266116597cd48e8a5450d2265abb4997bf2e343e78cffd505c3927c9e039c27.webp",
+      "bytes": 2136,
+      "sha256": "5266116597cd48e8a5450d2265abb4997bf2e343e78cffd505c3927c9e039c27",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "m_3",
+      "path": "/runemaster/images/m_3.webp",
+      "key": "bga/runemaster/e2094b0bb88e62d8a619d96fb3c7945d9edd1c519346bd55f3b33b17110c129d.webp",
+      "bytes": 2898,
+      "sha256": "e2094b0bb88e62d8a619d96fb3c7945d9edd1c519346bd55f3b33b17110c129d",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "m_4",
+      "path": "/runemaster/images/m_4.webp",
+      "key": "bga/runemaster/a3b09987da12d62c35ae5f325cedd326b812977e6e986f506fb301c12632eff9.webp",
+      "bytes": 2498,
+      "sha256": "a3b09987da12d62c35ae5f325cedd326b812977e6e986f506fb301c12632eff9",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "m_5",
+      "path": "/runemaster/images/m_5.webp",
+      "key": "bga/runemaster/55f9df80bb0b2d8d1f8e627daaa4f83c38e5d32013e0893c7ee012f602552d04.webp",
+      "bytes": 2790,
+      "sha256": "55f9df80bb0b2d8d1f8e627daaa4f83c38e5d32013e0893c7ee012f602552d04",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "magenta_01",
+      "path": "/runemaster/images/magenta_01.webp",
+      "key": "bga/runemaster/281aa4812d878eddd090451e7c8696f5b5fa9281fdb33611ca17c9e9448faf35.webp",
+      "bytes": 2248,
+      "sha256": "281aa4812d878eddd090451e7c8696f5b5fa9281fdb33611ca17c9e9448faf35",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "magenta_02",
+      "path": "/runemaster/images/magenta_02.webp",
+      "key": "bga/runemaster/9ec7be6e0450197a6c66e12061201e7eadb25ea8256318b61565deb971e3c658.webp",
+      "bytes": 2866,
+      "sha256": "9ec7be6e0450197a6c66e12061201e7eadb25ea8256318b61565deb971e3c658",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "magenta_03",
+      "path": "/runemaster/images/magenta_03.webp",
+      "key": "bga/runemaster/c5f43ad25aa25bc1a16719cf13e59e51a2e388fc249e198a12e3df5e034fc0e8.webp",
+      "bytes": 3846,
+      "sha256": "c5f43ad25aa25bc1a16719cf13e59e51a2e388fc249e198a12e3df5e034fc0e8",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "magenta_04",
+      "path": "/runemaster/images/magenta_04.webp",
+      "key": "bga/runemaster/763b4718ac005296e21fce31bdaacc26fe82e545dd286e939a0d39650e1c5fdd.webp",
+      "bytes": 3952,
+      "sha256": "763b4718ac005296e21fce31bdaacc26fe82e545dd286e939a0d39650e1c5fdd",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "magenta_05",
+      "path": "/runemaster/images/magenta_05.webp",
+      "key": "bga/runemaster/c7b98f88d5869710c0eed5b526f3a0c98a78976e55b6a81c798daf27f85c890f.webp",
+      "bytes": 4340,
+      "sha256": "c7b98f88d5869710c0eed5b526f3a0c98a78976e55b6a81c798daf27f85c890f",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "main_bg",
+      "path": "/runemaster/images/main_bg.webp",
+      "key": "bga/runemaster/1aae61ceabfff0c1bef3ad793f0f7e87cbfd70092721f407bc69e477bdeb8533.webp",
+      "bytes": 648360,
+      "sha256": "1aae61ceabfff0c1bef3ad793f0f7e87cbfd70092721f407bc69e477bdeb8533",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 960
+    },
+    {
+      "id": "main_button",
+      "path": "/runemaster/images/main_button.webp",
+      "key": "bga/runemaster/f3778c9ef61388ee564cde76aa4b804c2dcf1f7dc65401fae2bb6576cfadb9cd.webp",
+      "bytes": 9826,
+      "sha256": "f3778c9ef61388ee564cde76aa4b804c2dcf1f7dc65401fae2bb6576cfadb9cd",
+      "mime": "image/webp",
+      "width": 280,
+      "height": 72
+    },
+    {
+      "id": "main_classicmode_bg",
+      "path": "/runemaster/images/main_classicmode_bg.webp",
+      "key": "bga/runemaster/87fd101e42e33156a608731a478acfcf8fdbf8ffc31e2e5c94efb9e8b1c550d9.webp",
+      "bytes": 155710,
+      "sha256": "87fd101e42e33156a608731a478acfcf8fdbf8ffc31e2e5c94efb9e8b1c550d9",
+      "mime": "image/webp",
+      "width": 639,
+      "height": 410
+    },
+    {
+      "id": "main_force",
+      "path": "/runemaster/images/main_force.webp",
+      "key": "bga/runemaster/943bd291717cd3575f55d7b47076b178312a2f3fe85bfba98bada23fb48cd01d.webp",
+      "bytes": 38264,
+      "sha256": "943bd291717cd3575f55d7b47076b178312a2f3fe85bfba98bada23fb48cd01d",
+      "mime": "image/webp",
+      "width": 428,
+      "height": 268
+    },
+    {
+      "id": "main_shop_01",
+      "path": "/runemaster/images/main_shop_01.webp",
+      "key": "bga/runemaster/ca3111dfeea12a96e6e2496bf83049775442a8aa552cf742351186065d31c6c2.webp",
+      "bytes": 19554,
+      "sha256": "ca3111dfeea12a96e6e2496bf83049775442a8aa552cf742351186065d31c6c2",
+      "mime": "image/webp",
+      "width": 255,
+      "height": 85
+    },
+    {
+      "id": "menu_txt",
+      "path": "/runemaster/images/menu_txt.webp",
+      "key": "bga/runemaster/b2abd329722dddc51b68d7187b166dd9aed5807e208c6bbb49414f8e0219ab2b.webp",
+      "bytes": 1710,
+      "sha256": "b2abd329722dddc51b68d7187b166dd9aed5807e208c6bbb49414f8e0219ab2b",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 24
+    },
+    {
+      "id": "menu_ui_down",
+      "path": "/runemaster/images/menu_ui_down.webp",
+      "key": "bga/runemaster/b1273d8dda1a5ceec75366024fd246e6755cb817930d8fcadbae0dc21e0cbdeb.webp",
+      "bytes": 58688,
+      "sha256": "b1273d8dda1a5ceec75366024fd246e6755cb817930d8fcadbae0dc21e0cbdeb",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 328
+    },
+    {
+      "id": "nautiz",
+      "path": "/runemaster/images/nautiz.webp",
+      "key": "bga/runemaster/c315de8146fcb89cb8c354acc7760a000e614016edacd5ef90223148d0f45974.webp",
+      "bytes": 7734,
+      "sha256": "c315de8146fcb89cb8c354acc7760a000e614016edacd5ef90223148d0f45974",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "nautiz_e_001",
+      "path": "/runemaster/images/nautiz_e_001.webp",
+      "key": "bga/runemaster/795e2914cea470472d39d64915ae54a415735b3b924313cf37a0b05af1666e74.webp",
+      "bytes": 13140,
+      "sha256": "795e2914cea470472d39d64915ae54a415735b3b924313cf37a0b05af1666e74",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_002",
+      "path": "/runemaster/images/nautiz_e_002.webp",
+      "key": "bga/runemaster/5c461926c470c34b2802377bf8b6974c969159b1fbbec45f2a153cf07c35e29d.webp",
+      "bytes": 17256,
+      "sha256": "5c461926c470c34b2802377bf8b6974c969159b1fbbec45f2a153cf07c35e29d",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_003",
+      "path": "/runemaster/images/nautiz_e_003.webp",
+      "key": "bga/runemaster/9c1ed987a9ab833e3285d52e943eabd0a17de30d7afcfca4c508eb4d205f64c8.webp",
+      "bytes": 16356,
+      "sha256": "9c1ed987a9ab833e3285d52e943eabd0a17de30d7afcfca4c508eb4d205f64c8",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_004",
+      "path": "/runemaster/images/nautiz_e_004.webp",
+      "key": "bga/runemaster/1ccd0c78f890204a0c0dde9dd0e58a2dcc042a1c2dc1d309151924d882ab4995.webp",
+      "bytes": 18020,
+      "sha256": "1ccd0c78f890204a0c0dde9dd0e58a2dcc042a1c2dc1d309151924d882ab4995",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_005",
+      "path": "/runemaster/images/nautiz_e_005.webp",
+      "key": "bga/runemaster/dac633ad7e3452caf9ecffceb27f77af7c9f768bfc722d1730f289f2c856157c.webp",
+      "bytes": 11398,
+      "sha256": "dac633ad7e3452caf9ecffceb27f77af7c9f768bfc722d1730f289f2c856157c",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_006",
+      "path": "/runemaster/images/nautiz_e_006.webp",
+      "key": "bga/runemaster/0d36e40d8e9d3e840cb768f20e142d7e0d030ac17522c660163faced1ea2f8e2.webp",
+      "bytes": 11256,
+      "sha256": "0d36e40d8e9d3e840cb768f20e142d7e0d030ac17522c660163faced1ea2f8e2",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_007",
+      "path": "/runemaster/images/nautiz_e_007.webp",
+      "key": "bga/runemaster/fb594b0a3df53a9be2715cd9e56efe1f3a32ea4e9f9eac9bf09abddb9c57de2c.webp",
+      "bytes": 13998,
+      "sha256": "fb594b0a3df53a9be2715cd9e56efe1f3a32ea4e9f9eac9bf09abddb9c57de2c",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_008",
+      "path": "/runemaster/images/nautiz_e_008.webp",
+      "key": "bga/runemaster/bd116fc8cbf5a2e7e1759b72c1b111901d90ac53188f86f20c2fe35aec296114.webp",
+      "bytes": 16066,
+      "sha256": "bd116fc8cbf5a2e7e1759b72c1b111901d90ac53188f86f20c2fe35aec296114",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_009",
+      "path": "/runemaster/images/nautiz_e_009.webp",
+      "key": "bga/runemaster/21b24ce4d7beed86ab4a5e7a55ffaa1d97dc57c8b31f7581314cb378480bbd1a.webp",
+      "bytes": 15194,
+      "sha256": "21b24ce4d7beed86ab4a5e7a55ffaa1d97dc57c8b31f7581314cb378480bbd1a",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_010",
+      "path": "/runemaster/images/nautiz_e_010.webp",
+      "key": "bga/runemaster/8bd7038655aa77f2e98af73d872931a35f0370dbfcc630337c472fe0c2a4208b.webp",
+      "bytes": 9144,
+      "sha256": "8bd7038655aa77f2e98af73d872931a35f0370dbfcc630337c472fe0c2a4208b",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "nautiz_e_011",
+      "path": "/runemaster/images/nautiz_e_011.webp",
+      "key": "bga/runemaster/59df1e7295987961d5f4cae57181918c0cc922f244bcf0c630e89d8723cec400.webp",
+      "bytes": 3764,
+      "sha256": "59df1e7295987961d5f4cae57181918c0cc922f244bcf0c630e89d8723cec400",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 156
+    },
+    {
+      "id": "no_spirit",
+      "path": "/runemaster/images/no_spirit.webp",
+      "key": "bga/runemaster/735508ea773b3cd10129a0e695df7f2b2743f12ca18bc9f8de428a4ae1a668da.webp",
+      "bytes": 22546,
+      "sha256": "735508ea773b3cd10129a0e695df7f2b2743f12ca18bc9f8de428a4ae1a668da",
+      "mime": "image/webp",
+      "width": 280,
+      "height": 180
+    },
+    {
+      "id": "normal_flag",
+      "path": "/runemaster/images/normal_flag.webp",
+      "key": "bga/runemaster/563f24d34720cff5021b8e576e43a44ddcc21aac81f758bef9505051a6862f08.webp",
+      "bytes": 18186,
+      "sha256": "563f24d34720cff5021b8e576e43a44ddcc21aac81f758bef9505051a6862f08",
+      "mime": "image/webp",
+      "width": 240,
+      "height": 90
+    },
+    {
+      "id": "normal_font",
+      "path": "/runemaster/images/normal_font.webp",
+      "key": "bga/runemaster/9b69e43d6181efdd88f91d413ae8de6e42a2da7698cfa5ce2fda2a3a48e3f616.webp",
+      "bytes": 518,
+      "sha256": "9b69e43d6181efdd88f91d413ae8de6e42a2da7698cfa5ce2fda2a3a48e3f616",
+      "mime": "image/webp",
+      "width": 76,
+      "height": 20
+    },
+    {
+      "id": "normal_ui_down",
+      "path": "/runemaster/images/normal_ui_down.webp",
+      "key": "bga/runemaster/74f9f8f65546fa3e8fbdd00bae8ce76316511f82de5cee2ccd14aebe237b3dda.webp",
+      "bytes": 32226,
+      "sha256": "74f9f8f65546fa3e8fbdd00bae8ce76316511f82de5cee2ccd14aebe237b3dda",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 102
+    },
+    {
+      "id": "normal_ui_up",
+      "path": "/runemaster/images/normal_ui_up.webp",
+      "key": "bga/runemaster/acc1c0b1dbfd818c7a69d40b810f1b34769a4dcac0a68f231068845892b03368.webp",
+      "bytes": 22320,
+      "sha256": "acc1c0b1dbfd818c7a69d40b810f1b34769a4dcac0a68f231068845892b03368",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 52
+    },
+    {
+      "id": "nospirit",
+      "path": "/runemaster/images/nospirit.webp",
+      "key": "bga/runemaster/0bfd46d1cda6e42a6619c6e827892c6d42efcb9cd2122be3130306240a8ebfd7.webp",
+      "bytes": 16882,
+      "sha256": "0bfd46d1cda6e42a6619c6e827892c6d42efcb9cd2122be3130306240a8ebfd7",
+      "mime": "image/webp",
+      "width": 277,
+      "height": 76
+    },
+    {
+      "id": "number_b-hd",
+      "path": "/runemaster/images/number_b-hd.webp",
+      "key": "bga/runemaster/cc65a0f68bf66470b6adc5105042643a04221c315246d692032ef6688744ba7c.webp",
+      "bytes": 20820,
+      "sha256": "cc65a0f68bf66470b6adc5105042643a04221c315246d692032ef6688744ba7c",
+      "mime": "image/webp",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "number_g-hd",
+      "path": "/runemaster/images/number_g-hd.webp",
+      "key": "bga/runemaster/c469a9d0791b107d35cf77a95ef35230261e4d9229d2d7855bd3b579790bfaef.webp",
+      "bytes": 21074,
+      "sha256": "c469a9d0791b107d35cf77a95ef35230261e4d9229d2d7855bd3b579790bfaef",
+      "mime": "image/webp",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "number_r-hd",
+      "path": "/runemaster/images/number_r-hd.webp",
+      "key": "bga/runemaster/8499a24b4faf46fac2cc894b0512fccc2b8d0101591d0bb26772de7ff426d9be.webp",
+      "bytes": 20388,
+      "sha256": "8499a24b4faf46fac2cc894b0512fccc2b8d0101591d0bb26772de7ff426d9be",
+      "mime": "image/webp",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "number_spirit-hd",
+      "path": "/runemaster/images/number_spirit-hd.webp",
+      "key": "bga/runemaster/15c24e98e99cae237e315390e5b954ffc3e9385035349bc2aa4a962ed37b9220.webp",
+      "bytes": 29352,
+      "sha256": "15c24e98e99cae237e315390e5b954ffc3e9385035349bc2aa4a962ed37b9220",
+      "mime": "image/webp",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "number_spirit_plus",
+      "path": "/runemaster/images/number_spirit_plus.webp",
+      "key": "bga/runemaster/41e8023e1a822f8a15c7ca5be329e7a58d78f52bb42a9dd3c755dcb82e06910b.webp",
+      "bytes": 1848,
+      "sha256": "41e8023e1a822f8a15c7ca5be329e7a58d78f52bb42a9dd3c755dcb82e06910b",
+      "mime": "image/webp",
+      "width": 50,
+      "height": 50
+    },
+    {
+      "id": "number_v-hd",
+      "path": "/runemaster/images/number_v-hd.webp",
+      "key": "bga/runemaster/d051070bfc4e1980a0ad71777bbd6af85de6d0980c67bc4eafbcc4f51e93fca8.webp",
+      "bytes": 20986,
+      "sha256": "d051070bfc4e1980a0ad71777bbd6af85de6d0980c67bc4eafbcc4f51e93fca8",
+      "mime": "image/webp",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "number_y-hd",
+      "path": "/runemaster/images/number_y-hd.webp",
+      "key": "bga/runemaster/0200e75bd22888d16e670ba19ca5de2d7df7d26c177cf80f794e6a8ab2e00596.webp",
+      "bytes": 20824,
+      "sha256": "0200e75bd22888d16e670ba19ca5de2d7df7d26c177cf80f794e6a8ab2e00596",
+      "mime": "image/webp",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "option_logo",
+      "path": "/runemaster/images/option_logo.webp",
+      "key": "bga/runemaster/ff6cbc9107bfdd9f34611ea138466cfd2a34ca254847eb94cc51acbd42e46587.webp",
+      "bytes": 6270,
+      "sha256": "ff6cbc9107bfdd9f34611ea138466cfd2a34ca254847eb94cc51acbd42e46587",
+      "mime": "image/webp",
+      "width": 92,
+      "height": 92
+    },
+    {
+      "id": "options_bar",
+      "path": "/runemaster/images/options_bar.webp",
+      "key": "bga/runemaster/ca1d6e03190ebbb023b5b8f36193952d5423d6eb0a51677221a24ff7dfcc922c.webp",
+      "bytes": 614,
+      "sha256": "ca1d6e03190ebbb023b5b8f36193952d5423d6eb0a51677221a24ff7dfcc922c",
+      "mime": "image/webp",
+      "width": 460,
+      "height": 24
+    },
+    {
+      "id": "options_button",
+      "path": "/runemaster/images/options_button.webp",
+      "key": "bga/runemaster/591618ce50fb02be6ad05adce8fc57fcc45d60fd6aee28bab2bcd8239253dd51.webp",
+      "bytes": 5584,
+      "sha256": "591618ce50fb02be6ad05adce8fc57fcc45d60fd6aee28bab2bcd8239253dd51",
+      "mime": "image/webp",
+      "width": 72,
+      "height": 72
+    },
+    {
+      "id": "options_check",
+      "path": "/runemaster/images/options_check.webp",
+      "key": "bga/runemaster/68b4da041584bc4af2f378cfbfae3bc6ea1e384de9ca38dd32735a8f09a9b8c8.webp",
+      "bytes": 340,
+      "sha256": "68b4da041584bc4af2f378cfbfae3bc6ea1e384de9ca38dd32735a8f09a9b8c8",
+      "mime": "image/webp",
+      "width": 42,
+      "height": 33
+    },
+    {
+      "id": "options_check_box",
+      "path": "/runemaster/images/options_check_box.webp",
+      "key": "bga/runemaster/a1b4b89eb05298e06626bd3c872582842b01001714a17fa12105aa9894914155.webp",
+      "bytes": 164,
+      "sha256": "a1b4b89eb05298e06626bd3c872582842b01001714a17fa12105aa9894914155",
+      "mime": "image/webp",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "id": "options_chk_PnM_icon",
+      "path": "/runemaster/images/options_chk_PnM_icon.webp",
+      "key": "bga/runemaster/786d280f80cc0af8c4dd08a0412c6e558b1ea93dc64367e8f8da6d0d87222393.webp",
+      "bytes": 112,
+      "sha256": "786d280f80cc0af8c4dd08a0412c6e558b1ea93dc64367e8f8da6d0d87222393",
+      "mime": "image/webp",
+      "width": 14,
+      "height": 17
+    },
+    {
+      "id": "options_gauge",
+      "path": "/runemaster/images/options_gauge.webp",
+      "key": "bga/runemaster/0fa3370512c3d71ec16148b9430dbeb80266493a69ed4c486c81079a4c312af2.webp",
+      "bytes": 844,
+      "sha256": "0fa3370512c3d71ec16148b9430dbeb80266493a69ed4c486c81079a4c312af2",
+      "mime": "image/webp",
+      "width": 500,
+      "height": 40
+    },
+    {
+      "id": "options_gauge_button",
+      "path": "/runemaster/images/options_gauge_button.webp",
+      "key": "bga/runemaster/c438edc6074dd73e52b3b653050b59db0a03fc613bc777cefe5941e6f19ab228.webp",
+      "bytes": 1226,
+      "sha256": "c438edc6074dd73e52b3b653050b59db0a03fc613bc777cefe5941e6f19ab228",
+      "mime": "image/webp",
+      "width": 70,
+      "height": 70
+    },
+    {
+      "id": "options_music_icon",
+      "path": "/runemaster/images/options_music_icon.webp",
+      "key": "bga/runemaster/24e6a02500aa4ff0feb53ba961412071b6bf06691b9b977cadd270385eb4f8f3.webp",
+      "bytes": 436,
+      "sha256": "24e6a02500aa4ff0feb53ba961412071b6bf06691b9b977cadd270385eb4f8f3",
+      "mime": "image/webp",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "id": "options_off_icon",
+      "path": "/runemaster/images/options_off_icon.webp",
+      "key": "bga/runemaster/b7208051d78cd0d93149f0395daae883b7a5673dfba6db759980f9e895de383b.webp",
+      "bytes": 1042,
+      "sha256": "b7208051d78cd0d93149f0395daae883b7a5673dfba6db759980f9e895de383b",
+      "mime": "image/webp",
+      "width": 76,
+      "height": 76
+    },
+    {
+      "id": "options_txt",
+      "path": "/runemaster/images/options_txt.webp",
+      "key": "bga/runemaster/7e7e02c4848bce7f3d36a5781bf87381ad9ed88a14a418720640f26bfb009902.webp",
+      "bytes": 2910,
+      "sha256": "7e7e02c4848bce7f3d36a5781bf87381ad9ed88a14a418720640f26bfb009902",
+      "mime": "image/webp",
+      "width": 128,
+      "height": 24
+    },
+    {
+      "id": "page_dot_on",
+      "path": "/runemaster/images/page_dot_on.webp",
+      "key": "bga/runemaster/2453649a0d25f8b1c6d2a33e501f186d5a29fa3bba7626e2876123aa636ca2f8.webp",
+      "bytes": 1034,
+      "sha256": "2453649a0d25f8b1c6d2a33e501f186d5a29fa3bba7626e2876123aa636ca2f8",
+      "mime": "image/webp",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "id": "popup_box",
+      "path": "/runemaster/images/popup_box.webp",
+      "key": "bga/runemaster/c32f58236b52483ba2fd52ce660a35805df789335546170ef95ce3d3a254d66c.webp",
+      "bytes": 35948,
+      "sha256": "c32f58236b52483ba2fd52ce660a35805df789335546170ef95ce3d3a254d66c",
+      "mime": "image/webp",
+      "width": 575,
+      "height": 356
+    },
+    {
+      "id": "popup_btn",
+      "path": "/runemaster/images/popup_btn.webp",
+      "key": "bga/runemaster/ec592dbe690c4ba71f5a4fb6464030247f5fefde4fa5968463f983952a7f2c87.webp",
+      "bytes": 1336,
+      "sha256": "ec592dbe690c4ba71f5a4fb6464030247f5fefde4fa5968463f983952a7f2c87",
+      "mime": "image/webp",
+      "width": 137,
+      "height": 58
+    },
+    {
+      "id": "puzzle_btn_chance_Eng",
+      "path": "/runemaster/images/puzzle_btn_chance_Eng.webp",
+      "key": "bga/runemaster/e064ca139a0630241785389375bd91a4d7db0a032ea04a9f05802f3cfda9b347.webp",
+      "bytes": 13130,
+      "sha256": "e064ca139a0630241785389375bd91a4d7db0a032ea04a9f05802f3cfda9b347",
+      "mime": "image/webp",
+      "width": 101,
+      "height": 91
+    },
+    {
+      "id": "puzzle_btn_exit_Eng",
+      "path": "/runemaster/images/puzzle_btn_exit_Eng.webp",
+      "key": "bga/runemaster/292971ed285969ca60935199f027135d2c4832e1497ded5a4946177b2b7f030a.webp",
+      "bytes": 12378,
+      "sha256": "292971ed285969ca60935199f027135d2c4832e1497ded5a4946177b2b7f030a",
+      "mime": "image/webp",
+      "width": 101,
+      "height": 91
+    },
+    {
+      "id": "puzzle_btn_hint_Eng",
+      "path": "/runemaster/images/puzzle_btn_hint_Eng.webp",
+      "key": "bga/runemaster/ce469a24a33d023deb230ea11167f80ae3644fa0582f89582f4b912ed9ce3ddf.webp",
+      "bytes": 12752,
+      "sha256": "ce469a24a33d023deb230ea11167f80ae3644fa0582f89582f4b912ed9ce3ddf",
+      "mime": "image/webp",
+      "width": 101,
+      "height": 91
+    },
+    {
+      "id": "puzzle_quest_poison_stone",
+      "path": "/runemaster/images/puzzle_quest_poison_stone.webp",
+      "key": "bga/runemaster/de0004609f4bfe24b408d40ce614b5dea44a900e6207b320584e05502116596e.webp",
+      "bytes": 5528,
+      "sha256": "de0004609f4bfe24b408d40ce614b5dea44a900e6207b320584e05502116596e",
+      "mime": "image/webp",
+      "width": 82,
+      "height": 94
+    },
+    {
+      "id": "puzzle_quest_question_stone",
+      "path": "/runemaster/images/puzzle_quest_question_stone.webp",
+      "key": "bga/runemaster/6631a36474aa1ba7d37e326224787a8717430f2b7bad811f2da782552146c8fb.webp",
+      "bytes": 3802,
+      "sha256": "6631a36474aa1ba7d37e326224787a8717430f2b7bad811f2da782552146c8fb",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "puzzle_result_gameover",
+      "path": "/runemaster/images/puzzle_result_gameover.webp",
+      "key": "bga/runemaster/2e469d8a313673da4fd21776c79e2f20f7e9a5cdcc89f54d86209967d210e39f.webp",
+      "bytes": 84964,
+      "sha256": "2e469d8a313673da4fd21776c79e2f20f7e9a5cdcc89f54d86209967d210e39f",
+      "mime": "image/webp",
+      "width": 539,
+      "height": 334
+    },
+    {
+      "id": "puzzle_result_levelclear",
+      "path": "/runemaster/images/puzzle_result_levelclear.webp",
+      "key": "bga/runemaster/430c63f9ab0cf403f5183d30c7d88d40eca326a8664b8df25ccab3fcbb111350.webp",
+      "bytes": 124614,
+      "sha256": "430c63f9ab0cf403f5183d30c7d88d40eca326a8664b8df25ccab3fcbb111350",
+      "mime": "image/webp",
+      "width": 603,
+      "height": 385
+    },
+    {
+      "id": "puzzle_result_popup_bg",
+      "path": "/runemaster/images/puzzle_result_popup_bg.webp",
+      "key": "bga/runemaster/8d485a53057663a81cd6f8797c18737f6f817ce9a7d15514e7bc8392e547474e.webp",
+      "bytes": 344210,
+      "sha256": "8d485a53057663a81cd6f8797c18737f6f817ce9a7d15514e7bc8392e547474e",
+      "mime": "image/webp",
+      "width": 639,
+      "height": 650
+    },
+    {
+      "id": "puzzle_result_stageclear",
+      "path": "/runemaster/images/puzzle_result_stageclear.webp",
+      "key": "bga/runemaster/af77fba267ac791f9bbfcd51bc593a0d3ee18c154f774c7379e625aed74c7693.webp",
+      "bytes": 117766,
+      "sha256": "af77fba267ac791f9bbfcd51bc593a0d3ee18c154f774c7379e625aed74c7693",
+      "mime": "image/webp",
+      "width": 603,
+      "height": 385
+    },
+    {
+      "id": "puzzle_ui_bg",
+      "path": "/runemaster/images/puzzle_ui_bg.webp",
+      "key": "bga/runemaster/0c08f288a13fd516b6aca5d6280bd43203e2c7e96d9a42a060a773c63ea146c5.webp",
+      "bytes": 899916,
+      "sha256": "0c08f288a13fd516b6aca5d6280bd43203e2c7e96d9a42a060a773c63ea146c5",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 1136
+    },
+    {
+      "id": "puzzle_ui_exp",
+      "path": "/runemaster/images/puzzle_ui_exp.webp",
+      "key": "bga/runemaster/17a88b2372ba1ca43e6bfba66c4d21065f7443f4620fedee82db3d9f2a9cfd69.webp",
+      "bytes": 1230,
+      "sha256": "17a88b2372ba1ca43e6bfba66c4d21065f7443f4620fedee82db3d9f2a9cfd69",
+      "mime": "image/webp",
+      "width": 354,
+      "height": 22
+    },
+    {
+      "id": "puzzle_ui_menu_bg",
+      "path": "/runemaster/images/puzzle_ui_menu_bg.webp",
+      "key": "bga/runemaster/df45d6ff1180975f62b2152b0e0ab30336807d579d90693a29580442b70b2dac.webp",
+      "bytes": 37728,
+      "sha256": "df45d6ff1180975f62b2152b0e0ab30336807d579d90693a29580442b70b2dac",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 140
+    },
+    {
+      "id": "puzzle_ui_score",
+      "path": "/runemaster/images/puzzle_ui_score.webp",
+      "key": "bga/runemaster/ac947f6244d703f144e5cfacf58145b958c9def184a20e00616ef7c2fa329e7f.webp",
+      "bytes": 53286,
+      "sha256": "ac947f6244d703f144e5cfacf58145b958c9def184a20e00616ef7c2fa329e7f",
+      "mime": "image/webp",
+      "width": 639,
+      "height": 195
+    },
+    {
+      "id": "r_1",
+      "path": "/runemaster/images/r_1.webp",
+      "key": "bga/runemaster/269875f2ffd96b2a72550ba177b1b57db42eab5da4d84090e92904463751dd25.webp",
+      "bytes": 2164,
+      "sha256": "269875f2ffd96b2a72550ba177b1b57db42eab5da4d84090e92904463751dd25",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "r_2",
+      "path": "/runemaster/images/r_2.webp",
+      "key": "bga/runemaster/56b8648d1fcf08a6963bf7c7168a3a536dbaee489f5616dd5d137a10ad014c00.webp",
+      "bytes": 1142,
+      "sha256": "56b8648d1fcf08a6963bf7c7168a3a536dbaee489f5616dd5d137a10ad014c00",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "r_3",
+      "path": "/runemaster/images/r_3.webp",
+      "key": "bga/runemaster/3119d8b9a21077b925c818d325f500f6fbba67e8cc0d3f0eb742d986a157d041.webp",
+      "bytes": 1496,
+      "sha256": "3119d8b9a21077b925c818d325f500f6fbba67e8cc0d3f0eb742d986a157d041",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "r_4",
+      "path": "/runemaster/images/r_4.webp",
+      "key": "bga/runemaster/9027996562a560c7bddf35c284a67632ef91c9d4f0d35f8342a19a4064f14be5.webp",
+      "bytes": 2550,
+      "sha256": "9027996562a560c7bddf35c284a67632ef91c9d4f0d35f8342a19a4064f14be5",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "r_5",
+      "path": "/runemaster/images/r_5.webp",
+      "key": "bga/runemaster/b0afe84d9fbdf303e2f901cc681d1920335151bda8bc0cc492116ceeea962a41.webp",
+      "bytes": 2262,
+      "sha256": "b0afe84d9fbdf303e2f901cc681d1920335151bda8bc0cc492116ceeea962a41",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "red_01",
+      "path": "/runemaster/images/red_01.webp",
+      "key": "bga/runemaster/662c9fb726f08ea65e11b42460c0c2ce15adcffde2cea2f88e7c21b70125cc3c.webp",
+      "bytes": 2638,
+      "sha256": "662c9fb726f08ea65e11b42460c0c2ce15adcffde2cea2f88e7c21b70125cc3c",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "red_02",
+      "path": "/runemaster/images/red_02.webp",
+      "key": "bga/runemaster/8ce90f4fac28a0c153f6cf54103c1d5345db3e16802554efa519129844b9f8f2.webp",
+      "bytes": 3080,
+      "sha256": "8ce90f4fac28a0c153f6cf54103c1d5345db3e16802554efa519129844b9f8f2",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "red_03",
+      "path": "/runemaster/images/red_03.webp",
+      "key": "bga/runemaster/cb69577b86fa1f2028591f4d7fb94ca950a58aa80ca9c3f7a5b15014edb41322.webp",
+      "bytes": 3516,
+      "sha256": "cb69577b86fa1f2028591f4d7fb94ca950a58aa80ca9c3f7a5b15014edb41322",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "red_04",
+      "path": "/runemaster/images/red_04.webp",
+      "key": "bga/runemaster/e353f22b1eb0ffdfd82e11de56dfea00cc0f79872bd2141c854e7ad8b257dfe2.webp",
+      "bytes": 3800,
+      "sha256": "e353f22b1eb0ffdfd82e11de56dfea00cc0f79872bd2141c854e7ad8b257dfe2",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "red_05",
+      "path": "/runemaster/images/red_05.webp",
+      "key": "bga/runemaster/459220aa62453906c682be8507b974c8537c8550883d84d9637e6bface9bea53.webp",
+      "bytes": 4298,
+      "sha256": "459220aa62453906c682be8507b974c8537c8550883d84d9637e6bface9bea53",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "result_game_over",
+      "path": "/runemaster/images/result_game_over.webp",
+      "key": "bga/runemaster/ded7ac772c5b876d1ca81e7f5bafec3521d31693f0af75bcbbb6d12638d584db.webp",
+      "bytes": 16562,
+      "sha256": "ded7ac772c5b876d1ca81e7f5bafec3521d31693f0af75bcbbb6d12638d584db",
+      "mime": "image/webp",
+      "width": 388,
+      "height": 64
+    },
+    {
+      "id": "result_icon_bg",
+      "path": "/runemaster/images/result_icon_bg.webp",
+      "key": "bga/runemaster/f35a045f5d03a4566a9d3e4cce98cc784fac0a17d24215870d72465724e9c53a.webp",
+      "bytes": 2232,
+      "sha256": "f35a045f5d03a4566a9d3e4cce98cc784fac0a17d24215870d72465724e9c53a",
+      "mime": "image/webp",
+      "width": 112,
+      "height": 112
+    },
+    {
+      "id": "result_lock_1",
+      "path": "/runemaster/images/result_lock_1.webp",
+      "key": "bga/runemaster/a5caca546cbbe48196b1978d5cbc43f0f191300c973ca0b959e0c3e1ed58e0f5.webp",
+      "bytes": 1946,
+      "sha256": "a5caca546cbbe48196b1978d5cbc43f0f191300c973ca0b959e0c3e1ed58e0f5",
+      "mime": "image/webp",
+      "width": 44,
+      "height": 88
+    },
+    {
+      "id": "result_lock_2",
+      "path": "/runemaster/images/result_lock_2.webp",
+      "key": "bga/runemaster/bf75c89cb53d92031838e7ce2776d8b5060820c6bf1d1d6bd96f1c573ef99cf6.webp",
+      "bytes": 2088,
+      "sha256": "bf75c89cb53d92031838e7ce2776d8b5060820c6bf1d1d6bd96f1c573ef99cf6",
+      "mime": "image/webp",
+      "width": 44,
+      "height": 88
+    },
+    {
+      "id": "result_stage_clear",
+      "path": "/runemaster/images/result_stage_clear.webp",
+      "key": "bga/runemaster/43dbb09bdbd929a7edc7a930bf33ba22fe64de6a8d8ae456ba5df63de26808bf.webp",
+      "bytes": 18848,
+      "sha256": "43dbb09bdbd929a7edc7a930bf33ba22fe64de6a8d8ae456ba5df63de26808bf",
+      "mime": "image/webp",
+      "width": 456,
+      "height": 64
+    },
+    {
+      "id": "result_txt",
+      "path": "/runemaster/images/result_txt.webp",
+      "key": "bga/runemaster/021b9017d0883574ad9fb3f8d7454502c62f0ded0e7d46cd2169d38842d4884c.webp",
+      "bytes": 2004,
+      "sha256": "021b9017d0883574ad9fb3f8d7454502c62f0ded0e7d46cd2169d38842d4884c",
+      "mime": "image/webp",
+      "width": 116,
+      "height": 24
+    },
+    {
+      "id": "result_unlock",
+      "path": "/runemaster/images/result_unlock.webp",
+      "key": "bga/runemaster/5767c4e53745590720733bca4b61337304af1118d4ca55282b9a10ab8ecd3d55.webp",
+      "bytes": 2078,
+      "sha256": "5767c4e53745590720733bca4b61337304af1118d4ca55282b9a10ab8ecd3d55",
+      "mime": "image/webp",
+      "width": 248,
+      "height": 112
+    },
+    {
+      "id": "runeMatch_str-hd",
+      "path": "/runemaster/images/runeMatch_str-hd.webp",
+      "key": "bga/runemaster/92daa8778cc00864575ba2b218e4075672a8a912ba72c97253d38c2303a8d053.webp",
+      "bytes": 146542,
+      "sha256": "92daa8778cc00864575ba2b218e4075672a8a912ba72c97253d38c2303a8d053",
+      "mime": "image/webp",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "score_txt",
+      "path": "/runemaster/images/score_txt.webp",
+      "key": "bga/runemaster/36bc5ec87300575be712ad3e27a7ccad7808e900f9b85e5fefe74265543d8f7f.webp",
+      "bytes": 2620,
+      "sha256": "36bc5ec87300575be712ad3e27a7ccad7808e900f9b85e5fefe74265543d8f7f",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 24
+    },
+    {
+      "id": "select",
+      "path": "/runemaster/images/select.webp",
+      "key": "bga/runemaster/4b8d0c91755a409c6e73e1ec8cc4b25150d745d877ee5a0c6d61028def2597b9.webp",
+      "bytes": 816,
+      "sha256": "4b8d0c91755a409c6e73e1ec8cc4b25150d745d877ee5a0c6d61028def2597b9",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 136
+    },
+    {
+      "id": "shining_b",
+      "path": "/runemaster/images/shining_b.webp",
+      "key": "bga/runemaster/1b4b8aaa4b858d3c4fb83f8e9820e3528c900a540b791f9955146a3bfb35a64f.webp",
+      "bytes": 4648,
+      "sha256": "1b4b8aaa4b858d3c4fb83f8e9820e3528c900a540b791f9955146a3bfb35a64f",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 68
+    },
+    {
+      "id": "shining_g",
+      "path": "/runemaster/images/shining_g.webp",
+      "key": "bga/runemaster/a977b55e1a8e105da724a4e4b411f6dd2c1ff2cd47d1ab8c02bdda580a87a089.webp",
+      "bytes": 4312,
+      "sha256": "a977b55e1a8e105da724a4e4b411f6dd2c1ff2cd47d1ab8c02bdda580a87a089",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 68
+    },
+    {
+      "id": "shining_r",
+      "path": "/runemaster/images/shining_r.webp",
+      "key": "bga/runemaster/bfd1e5e978caa3ff7650289ff19433779ecda32423cde043ccac6c4b2aacb7d3.webp",
+      "bytes": 3798,
+      "sha256": "bfd1e5e978caa3ff7650289ff19433779ecda32423cde043ccac6c4b2aacb7d3",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 68
+    },
+    {
+      "id": "shining_v",
+      "path": "/runemaster/images/shining_v.webp",
+      "key": "bga/runemaster/e3b2658a67d62eb846a1eb114af9fdebde511629ca5c59322fb63fd63da41719.webp",
+      "bytes": 4794,
+      "sha256": "e3b2658a67d62eb846a1eb114af9fdebde511629ca5c59322fb63fd63da41719",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 68
+    },
+    {
+      "id": "shining_y",
+      "path": "/runemaster/images/shining_y.webp",
+      "key": "bga/runemaster/5fde67b6c82a4b10e009e8650066b9d78e843a7a06b09750a8e8f439089b8575.webp",
+      "bytes": 4662,
+      "sha256": "5fde67b6c82a4b10e009e8650066b9d78e843a7a06b09750a8e8f439089b8575",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 68
+    },
+    {
+      "id": "shopItemButtonBack",
+      "path": "/runemaster/images/shopItemButtonBack.webp",
+      "key": "bga/runemaster/67495e44f41bcde5269615e46b31316ace01dfcf156e13a1ea2614f1843212a6.webp",
+      "bytes": 1576,
+      "sha256": "67495e44f41bcde5269615e46b31316ace01dfcf156e13a1ea2614f1843212a6",
+      "mime": "image/webp",
+      "width": 506,
+      "height": 116
+    },
+    {
+      "id": "shopItemSelect",
+      "path": "/runemaster/images/shopItemSelect.webp",
+      "key": "bga/runemaster/32c8a169cdc88edbbb8d246f5da1552ce4eb8d263059bd06d61191a220f54aba.webp",
+      "bytes": 474,
+      "sha256": "32c8a169cdc88edbbb8d246f5da1552ce4eb8d263059bd06d61191a220f54aba",
+      "mime": "image/webp",
+      "width": 506,
+      "height": 116
+    },
+    {
+      "id": "shop_button",
+      "path": "/runemaster/images/shop_button.webp",
+      "key": "bga/runemaster/71e78fa90ea79afac37951371da4d975e9814483b45f6cfa962b06644ef9d69b.webp",
+      "bytes": 4808,
+      "sha256": "71e78fa90ea79afac37951371da4d975e9814483b45f6cfa962b06644ef9d69b",
+      "mime": "image/webp",
+      "width": 72,
+      "height": 72
+    },
+    {
+      "id": "shop_item_01",
+      "path": "/runemaster/images/shop_item_01.webp",
+      "key": "bga/runemaster/30c10096545ac7856d23f29a5dede30071307c99b809458f58a71056884da2d5.webp",
+      "bytes": 8898,
+      "sha256": "30c10096545ac7856d23f29a5dede30071307c99b809458f58a71056884da2d5",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_02",
+      "path": "/runemaster/images/shop_item_02.webp",
+      "key": "bga/runemaster/d78be94434ed60a1310ffe497b8d629b56449ae55adbb5b8e1bd203dc53961b9.webp",
+      "bytes": 8090,
+      "sha256": "d78be94434ed60a1310ffe497b8d629b56449ae55adbb5b8e1bd203dc53961b9",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_03",
+      "path": "/runemaster/images/shop_item_03.webp",
+      "key": "bga/runemaster/4542a9e69d8f515ed81f4a9374fb6767e7447708f1ced9e0e6bd4e885e775231.webp",
+      "bytes": 7574,
+      "sha256": "4542a9e69d8f515ed81f4a9374fb6767e7447708f1ced9e0e6bd4e885e775231",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_03_off",
+      "path": "/runemaster/images/shop_item_03_off.webp",
+      "key": "bga/runemaster/c03e5e8de6dd087cc3f121797156755e9c3c1e76fda9b3c260325fb886c7381e.webp",
+      "bytes": 4138,
+      "sha256": "c03e5e8de6dd087cc3f121797156755e9c3c1e76fda9b3c260325fb886c7381e",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_04",
+      "path": "/runemaster/images/shop_item_04.webp",
+      "key": "bga/runemaster/6e810726a64ed1e40c417bce0bdb1c6865d858030c293578fd350bb465af53d7.webp",
+      "bytes": 8428,
+      "sha256": "6e810726a64ed1e40c417bce0bdb1c6865d858030c293578fd350bb465af53d7",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_05",
+      "path": "/runemaster/images/shop_item_05.webp",
+      "key": "bga/runemaster/50f3a013cd04264161285a55f3aef8e27a76843abd544ab63cc63279dd2ef252.webp",
+      "bytes": 9382,
+      "sha256": "50f3a013cd04264161285a55f3aef8e27a76843abd544ab63cc63279dd2ef252",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_06",
+      "path": "/runemaster/images/shop_item_06.webp",
+      "key": "bga/runemaster/829228e3578726000f74f8e16255725f25a7698761ea54db81ad75490425a993.webp",
+      "bytes": 9310,
+      "sha256": "829228e3578726000f74f8e16255725f25a7698761ea54db81ad75490425a993",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_07",
+      "path": "/runemaster/images/shop_item_07.webp",
+      "key": "bga/runemaster/27f6b93cc374f17d98e39af29725a24883279d52f7d1bd160f2b84da7363c50f.webp",
+      "bytes": 11198,
+      "sha256": "27f6b93cc374f17d98e39af29725a24883279d52f7d1bd160f2b84da7363c50f",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_08",
+      "path": "/runemaster/images/shop_item_08.webp",
+      "key": "bga/runemaster/94e9f91ed9cffc2c8240f267f6d682571b28490e3c94c91508a795a10775570f.webp",
+      "bytes": 7706,
+      "sha256": "94e9f91ed9cffc2c8240f267f6d682571b28490e3c94c91508a795a10775570f",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_08_off",
+      "path": "/runemaster/images/shop_item_08_off.webp",
+      "key": "bga/runemaster/a6b567ad9b9fee953fef62b566bbb4cfedc2a81fe9acfb64ebf297e2b3927bae.webp",
+      "bytes": 4240,
+      "sha256": "a6b567ad9b9fee953fef62b566bbb4cfedc2a81fe9acfb64ebf297e2b3927bae",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_09",
+      "path": "/runemaster/images/shop_item_09.webp",
+      "key": "bga/runemaster/ada50345568c3a6fc03a9247618a11a6475201d38493273467ca0fa7087de90b.webp",
+      "bytes": 7388,
+      "sha256": "ada50345568c3a6fc03a9247618a11a6475201d38493273467ca0fa7087de90b",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_item_09_off",
+      "path": "/runemaster/images/shop_item_09_off.webp",
+      "key": "bga/runemaster/d5260a5bcb8c4bf2775622d916637a09c2790e4cdf61c79cef6a916214fbf17d.webp",
+      "bytes": 4162,
+      "sha256": "d5260a5bcb8c4bf2775622d916637a09c2790e4cdf61c79cef6a916214fbf17d",
+      "mime": "image/webp",
+      "width": 88,
+      "height": 88
+    },
+    {
+      "id": "shop_txt",
+      "path": "/runemaster/images/shop_txt.webp",
+      "key": "bga/runemaster/5ce85abd7fec7164c0958d344689ad9487d1af7ca9be768b03cc1a4bdde912fe.webp",
+      "bytes": 1978,
+      "sha256": "5ce85abd7fec7164c0958d344689ad9487d1af7ca9be768b03cc1a4bdde912fe",
+      "mime": "image/webp",
+      "width": 80,
+      "height": 24
+    },
+    {
+      "id": "snow_01",
+      "path": "/runemaster/images/snow_01.webp",
+      "key": "bga/runemaster/7f2c75108fd0997bc8d7f518636c4f499cbe00d18ad2126f9496b16f2fe04908.webp",
+      "bytes": 15720,
+      "sha256": "7f2c75108fd0997bc8d7f518636c4f499cbe00d18ad2126f9496b16f2fe04908",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 146
+    },
+    {
+      "id": "snow_02",
+      "path": "/runemaster/images/snow_02.webp",
+      "key": "bga/runemaster/6621138f736fd1042fcb9b79958fe6bf4a28910276d311524a492cdd2f6c9586.webp",
+      "bytes": 27000,
+      "sha256": "6621138f736fd1042fcb9b79958fe6bf4a28910276d311524a492cdd2f6c9586",
+      "mime": "image/webp",
+      "width": 128,
+      "height": 960
+    },
+    {
+      "id": "snow_03",
+      "path": "/runemaster/images/snow_03.webp",
+      "key": "bga/runemaster/1bae9e6993bc6f6674823a9d9239aa2b5d3339f9ffb39904b42863adee74ed89.webp",
+      "bytes": 14426,
+      "sha256": "1bae9e6993bc6f6674823a9d9239aa2b5d3339f9ffb39904b42863adee74ed89",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 130
+    },
+    {
+      "id": "snow_04",
+      "path": "/runemaster/images/snow_04.webp",
+      "key": "bga/runemaster/ce70445f4d0d487a90534aa599e64d3dc6d8bece0d3d1105c40ede396a1e5810.webp",
+      "bytes": 8422,
+      "sha256": "ce70445f4d0d487a90534aa599e64d3dc6d8bece0d3d1105c40ede396a1e5810",
+      "mime": "image/webp",
+      "width": 140,
+      "height": 960
+    },
+    {
+      "id": "sound_button",
+      "path": "/runemaster/images/sound_button.webp",
+      "key": "bga/runemaster/8d994a6346561f7f251943787e6a3045d8e3b65e0f9f497b357f333a3b269916.webp",
+      "bytes": 5448,
+      "sha256": "8d994a6346561f7f251943787e6a3045d8e3b65e0f9f497b357f333a3b269916",
+      "mime": "image/webp",
+      "width": 72,
+      "height": 72
+    },
+    {
+      "id": "sound_fx_icon",
+      "path": "/runemaster/images/sound_fx_icon.webp",
+      "key": "bga/runemaster/f9137c5e25614b380531cd2104d3a967bd76c87d149dd0958a818935dffa8702.webp",
+      "bytes": 782,
+      "sha256": "f9137c5e25614b380531cd2104d3a967bd76c87d149dd0958a818935dffa8702",
+      "mime": "image/webp",
+      "width": 56,
+      "height": 56
+    },
+    {
+      "id": "sound_logo",
+      "path": "/runemaster/images/sound_logo.webp",
+      "key": "bga/runemaster/03b2774aac1643d58a0214c8754ca4d1e396e32435446711ddecdad3ba3d7bd7.webp",
+      "bytes": 3360,
+      "sha256": "03b2774aac1643d58a0214c8754ca4d1e396e32435446711ddecdad3ba3d7bd7",
+      "mime": "image/webp",
+      "width": 92,
+      "height": 92
+    },
+    {
+      "id": "spiritDown",
+      "path": "/runemaster/images/spiritDown.webp",
+      "key": "bga/runemaster/7e1458fc155e8c2ff18e5498ba54a021ee69084f274fd42b8bb8f132c3a9a5ac.webp",
+      "bytes": 11960,
+      "sha256": "7e1458fc155e8c2ff18e5498ba54a021ee69084f274fd42b8bb8f132c3a9a5ac",
+      "mime": "image/webp",
+      "width": 100,
+      "height": 100
+    },
+    {
+      "id": "spirit_09",
+      "path": "/runemaster/images/spirit_09.webp",
+      "key": "bga/runemaster/67da755ba7d0db97ad00b2b92a8bb2c9b2f64957469f816ae7b041d4bb8e77c0.webp",
+      "bytes": 7950,
+      "sha256": "67da755ba7d0db97ad00b2b92a8bb2c9b2f64957469f816ae7b041d4bb8e77c0",
+      "mime": "image/webp",
+      "width": 112,
+      "height": 112
+    },
+    {
+      "id": "stage_1",
+      "path": "/runemaster/images/stage_1.webp",
+      "key": "bga/runemaster/1998d7547830d679bf8beb29b98a5767c04dd50a40055c84b71f485748e50034.webp",
+      "bytes": 144,
+      "sha256": "1998d7547830d679bf8beb29b98a5767c04dd50a40055c84b71f485748e50034",
+      "mime": "image/webp",
+      "width": 12,
+      "height": 40
+    },
+    {
+      "id": "stage_10",
+      "path": "/runemaster/images/stage_10.webp",
+      "key": "bga/runemaster/110deac4caac0de8d77b29df551ad45e1194af2c74c70349331438135bebbd7b.webp",
+      "bytes": 274,
+      "sha256": "110deac4caac0de8d77b29df551ad45e1194af2c74c70349331438135bebbd7b",
+      "mime": "image/webp",
+      "width": 28,
+      "height": 40
+    },
+    {
+      "id": "stage_11",
+      "path": "/runemaster/images/stage_11.webp",
+      "key": "bga/runemaster/e699254142ad015f99594158c55b3eace0dbde18b13825314c632601f7c321d0.webp",
+      "bytes": 342,
+      "sha256": "e699254142ad015f99594158c55b3eace0dbde18b13825314c632601f7c321d0",
+      "mime": "image/webp",
+      "width": 44,
+      "height": 40
+    },
+    {
+      "id": "stage_12",
+      "path": "/runemaster/images/stage_12.webp",
+      "key": "bga/runemaster/b7f9ab0e2738e53fd309cfb0c15287d1d4d1d405d2004ef670fc4cdbc9ba9499.webp",
+      "bytes": 402,
+      "sha256": "b7f9ab0e2738e53fd309cfb0c15287d1d4d1d405d2004ef670fc4cdbc9ba9499",
+      "mime": "image/webp",
+      "width": 60,
+      "height": 40
+    },
+    {
+      "id": "stage_13",
+      "path": "/runemaster/images/stage_13.webp",
+      "key": "bga/runemaster/18876916731aea1f38f7ef95a025451e63253daf4b2c40b496913abbcabd0122.webp",
+      "bytes": 450,
+      "sha256": "18876916731aea1f38f7ef95a025451e63253daf4b2c40b496913abbcabd0122",
+      "mime": "image/webp",
+      "width": 76,
+      "height": 40
+    },
+    {
+      "id": "stage_14",
+      "path": "/runemaster/images/stage_14.webp",
+      "key": "bga/runemaster/bee49c0ad0a3c009befe1ecf8a1fa85b97fe2cadedd7374e7dde4092bbaa2f5d.webp",
+      "bytes": 532,
+      "sha256": "bee49c0ad0a3c009befe1ecf8a1fa85b97fe2cadedd7374e7dde4092bbaa2f5d",
+      "mime": "image/webp",
+      "width": 76,
+      "height": 42
+    },
+    {
+      "id": "stage_15",
+      "path": "/runemaster/images/stage_15.webp",
+      "key": "bga/runemaster/9ef97db3da8036845cd93ce8639cccd847817ec38acf9fd374a8f5e89103f2ca.webp",
+      "bytes": 460,
+      "sha256": "9ef97db3da8036845cd93ce8639cccd847817ec38acf9fd374a8f5e89103f2ca",
+      "mime": "image/webp",
+      "width": 60,
+      "height": 42
+    },
+    {
+      "id": "stage_16",
+      "path": "/runemaster/images/stage_16.webp",
+      "key": "bga/runemaster/c5f228738ee0376b619556666f889c15335124617b1386b0a98080277d77b0b1.webp",
+      "bytes": 576,
+      "sha256": "c5f228738ee0376b619556666f889c15335124617b1386b0a98080277d77b0b1",
+      "mime": "image/webp",
+      "width": 76,
+      "height": 42
+    },
+    {
+      "id": "stage_17",
+      "path": "/runemaster/images/stage_17.webp",
+      "key": "bga/runemaster/78eecc9e0d71af7dc91249d8ecb0f963f3100ebe9d6be21db288cda74b152dd6.webp",
+      "bytes": 536,
+      "sha256": "78eecc9e0d71af7dc91249d8ecb0f963f3100ebe9d6be21db288cda74b152dd6",
+      "mime": "image/webp",
+      "width": 72,
+      "height": 42
+    },
+    {
+      "id": "stage_18",
+      "path": "/runemaster/images/stage_18.webp",
+      "key": "bga/runemaster/4bccc780b0b61b875911fb830c36eb72145b2ef4c1c99ae4f744d128dec36510.webp",
+      "bytes": 592,
+      "sha256": "4bccc780b0b61b875911fb830c36eb72145b2ef4c1c99ae4f744d128dec36510",
+      "mime": "image/webp",
+      "width": 78,
+      "height": 42
+    },
+    {
+      "id": "stage_19",
+      "path": "/runemaster/images/stage_19.webp",
+      "key": "bga/runemaster/1ad10c96a4d997b061fe870f8903d57874fe366e9c44f02423ccfaa5833e5ec2.webp",
+      "bytes": 468,
+      "sha256": "1ad10c96a4d997b061fe870f8903d57874fe366e9c44f02423ccfaa5833e5ec2",
+      "mime": "image/webp",
+      "width": 76,
+      "height": 40
+    },
+    {
+      "id": "stage_2",
+      "path": "/runemaster/images/stage_2.webp",
+      "key": "bga/runemaster/8be34ffb7ac577ac13b52c4b333806fa42a6483c2aa3e63b69aff6fb63ade08a.webp",
+      "bytes": 212,
+      "sha256": "8be34ffb7ac577ac13b52c4b333806fa42a6483c2aa3e63b69aff6fb63ade08a",
+      "mime": "image/webp",
+      "width": 32,
+      "height": 40
+    },
+    {
+      "id": "stage_20",
+      "path": "/runemaster/images/stage_20.webp",
+      "key": "bga/runemaster/9cc7c16dab2a1274a5bb414187a50e4f545e87847beea5f2b581a0e61281c5b7.webp",
+      "bytes": 392,
+      "sha256": "9cc7c16dab2a1274a5bb414187a50e4f545e87847beea5f2b581a0e61281c5b7",
+      "mime": "image/webp",
+      "width": 60,
+      "height": 40
+    },
+    {
+      "id": "stage_21",
+      "path": "/runemaster/images/stage_21.webp",
+      "key": "bga/runemaster/172e91adab1d876e7807b068ba1411cb8a14e0f638028b8535d7daf8d1e17080.webp",
+      "bytes": 454,
+      "sha256": "172e91adab1d876e7807b068ba1411cb8a14e0f638028b8535d7daf8d1e17080",
+      "mime": "image/webp",
+      "width": 76,
+      "height": 42
+    },
+    {
+      "id": "stage_22",
+      "path": "/runemaster/images/stage_22.webp",
+      "key": "bga/runemaster/a2f08af6e0f43e306aa469360b682244a2100c069f2d59737c0521708ed5e01e.webp",
+      "bytes": 470,
+      "sha256": "a2f08af6e0f43e306aa469360b682244a2100c069f2d59737c0521708ed5e01e",
+      "mime": "image/webp",
+      "width": 72,
+      "height": 42
+    },
+    {
+      "id": "stage_3",
+      "path": "/runemaster/images/stage_3.webp",
+      "key": "bga/runemaster/432ee0dc866654f45294397a5dcb5e2e914ca4fdff07657f20f109f9d9651012.webp",
+      "bytes": 236,
+      "sha256": "432ee0dc866654f45294397a5dcb5e2e914ca4fdff07657f20f109f9d9651012",
+      "mime": "image/webp",
+      "width": 54,
+      "height": 40
+    },
+    {
+      "id": "stage_4",
+      "path": "/runemaster/images/stage_4.webp",
+      "key": "bga/runemaster/1f298688244967e272ef33c7d20f456d33c7d23a6d493b2a636f74e110268d23.webp",
+      "bytes": 346,
+      "sha256": "1f298688244967e272ef33c7d20f456d33c7d23a6d493b2a636f74e110268d23",
+      "mime": "image/webp",
+      "width": 50,
+      "height": 40
+    },
+    {
+      "id": "stage_5",
+      "path": "/runemaster/images/stage_5.webp",
+      "key": "bga/runemaster/e30cbb5a12d8e642ee5d9d47a1d6b4d7f3c86ab63ed16b342000d925012454b3.webp",
+      "bytes": 304,
+      "sha256": "e30cbb5a12d8e642ee5d9d47a1d6b4d7f3c86ab63ed16b342000d925012454b3",
+      "mime": "image/webp",
+      "width": 30,
+      "height": 42
+    },
+    {
+      "id": "stage_6",
+      "path": "/runemaster/images/stage_6.webp",
+      "key": "bga/runemaster/5c8f9566b30685138fec12d3b41af2503a13b4063edcd432a409ab0ec9b475fc.webp",
+      "bytes": 354,
+      "sha256": "5c8f9566b30685138fec12d3b41af2503a13b4063edcd432a409ab0ec9b475fc",
+      "mime": "image/webp",
+      "width": 50,
+      "height": 42
+    },
+    {
+      "id": "stage_7",
+      "path": "/runemaster/images/stage_7.webp",
+      "key": "bga/runemaster/70c8707960a55f511d1417aa66a4902a93be85113a2b56794af777138d2965ee.webp",
+      "bytes": 430,
+      "sha256": "70c8707960a55f511d1417aa66a4902a93be85113a2b56794af777138d2965ee",
+      "mime": "image/webp",
+      "width": 70,
+      "height": 42
+    },
+    {
+      "id": "stage_8",
+      "path": "/runemaster/images/stage_8.webp",
+      "key": "bga/runemaster/b0b2c69007ae814939f1a83da68cdc93b08ec2d3041844ca3991d9d000e06cb7.webp",
+      "bytes": 416,
+      "sha256": "b0b2c69007ae814939f1a83da68cdc93b08ec2d3041844ca3991d9d000e06cb7",
+      "mime": "image/webp",
+      "width": 70,
+      "height": 42
+    },
+    {
+      "id": "stage_9",
+      "path": "/runemaster/images/stage_9.webp",
+      "key": "bga/runemaster/01c4ff93cce3103f16cbb79b19acd5b1995c08dcf60c7adef021592944f7bd1b.webp",
+      "bytes": 382,
+      "sha256": "01c4ff93cce3103f16cbb79b19acd5b1995c08dcf60c7adef021592944f7bd1b",
+      "mime": "image/webp",
+      "width": 48,
+      "height": 40
+    },
+    {
+      "id": "stage_easy",
+      "path": "/runemaster/images/stage_easy.webp",
+      "key": "bga/runemaster/e5bd6cc9cc28163f69a5a3a51913c2e36af33efe6ea713de23eb760407f21dd6.webp",
+      "bytes": 5898,
+      "sha256": "e5bd6cc9cc28163f69a5a3a51913c2e36af33efe6ea713de23eb760407f21dd6",
+      "mime": "image/webp",
+      "width": 124,
+      "height": 124
+    },
+    {
+      "id": "stage_easy_mode",
+      "path": "/runemaster/images/stage_easy_mode.webp",
+      "key": "bga/runemaster/4c4c113310513595c1abac38271df46bf9725ec23ab11026d43c705bcf4ba6c1.webp",
+      "bytes": 14338,
+      "sha256": "4c4c113310513595c1abac38271df46bf9725ec23ab11026d43c705bcf4ba6c1",
+      "mime": "image/webp",
+      "width": 124,
+      "height": 124
+    },
+    {
+      "id": "stage_easy_txt",
+      "path": "/runemaster/images/stage_easy_txt.webp",
+      "key": "bga/runemaster/d703ec53eb7249fc7bc1aeaed4e1e43ec705b5e3a1771dda2cea63d3d726c31e.webp",
+      "bytes": 1990,
+      "sha256": "d703ec53eb7249fc7bc1aeaed4e1e43ec705b5e3a1771dda2cea63d3d726c31e",
+      "mime": "image/webp",
+      "width": 80,
+      "height": 24
+    },
+    {
+      "id": "stage_hard_lock",
+      "path": "/runemaster/images/stage_hard_lock.webp",
+      "key": "bga/runemaster/2fb0e7bad23c93b6f14d51945b04abe83f3e253514453b4bfde06d8f74dbc367.webp",
+      "bytes": 11100,
+      "sha256": "2fb0e7bad23c93b6f14d51945b04abe83f3e253514453b4bfde06d8f74dbc367",
+      "mime": "image/webp",
+      "width": 124,
+      "height": 124
+    },
+    {
+      "id": "stage_hard_txt",
+      "path": "/runemaster/images/stage_hard_txt.webp",
+      "key": "bga/runemaster/ae5234ff6be2f53733a2373ba11f515178e6ced5403aa66ef926492fe0b8abde.webp",
+      "bytes": 1784,
+      "sha256": "ae5234ff6be2f53733a2373ba11f515178e6ced5403aa66ef926492fe0b8abde",
+      "mime": "image/webp",
+      "width": 84,
+      "height": 24
+    },
+    {
+      "id": "stage_hardl",
+      "path": "/runemaster/images/stage_hardl.webp",
+      "key": "bga/runemaster/d4f4da6f55618db341e49c13abba3b7f452576e57c1dd6b6a76eca67825cc777.webp",
+      "bytes": 5352,
+      "sha256": "d4f4da6f55618db341e49c13abba3b7f452576e57c1dd6b6a76eca67825cc777",
+      "mime": "image/webp",
+      "width": 124,
+      "height": 124
+    },
+    {
+      "id": "stage_hardl_mode",
+      "path": "/runemaster/images/stage_hardl_mode.webp",
+      "key": "bga/runemaster/c8922f978ccc58d7137549cfc80eafe8f7cb4bf9f88d7323adee0eaf8be2313e.webp",
+      "bytes": 13440,
+      "sha256": "c8922f978ccc58d7137549cfc80eafe8f7cb4bf9f88d7323adee0eaf8be2313e",
+      "mime": "image/webp",
+      "width": 124,
+      "height": 124
+    },
+    {
+      "id": "stage_link_h",
+      "path": "/runemaster/images/stage_link_h.webp",
+      "key": "bga/runemaster/a366cda20fbdd885fdc912b933a02875d95bfa14950c540650370c6fcc257287.webp",
+      "bytes": 182,
+      "sha256": "a366cda20fbdd885fdc912b933a02875d95bfa14950c540650370c6fcc257287",
+      "mime": "image/webp",
+      "width": 16,
+      "height": 68
+    },
+    {
+      "id": "stage_link_h_on1",
+      "path": "/runemaster/images/stage_link_h_on1.webp",
+      "key": "bga/runemaster/1a2bf670fe0a32b28ba890c2e39b178a31fe2715bed0a76ac1b3716faf732c85.webp",
+      "bytes": 150,
+      "sha256": "1a2bf670fe0a32b28ba890c2e39b178a31fe2715bed0a76ac1b3716faf732c85",
+      "mime": "image/webp",
+      "width": 16,
+      "height": 68
+    },
+    {
+      "id": "stage_link_h_on2",
+      "path": "/runemaster/images/stage_link_h_on2.webp",
+      "key": "bga/runemaster/716fe4f80084d9c476f309d6f24ae083c11cf92045457ca7b692bb4d08b06ce3.webp",
+      "bytes": 276,
+      "sha256": "716fe4f80084d9c476f309d6f24ae083c11cf92045457ca7b692bb4d08b06ce3",
+      "mime": "image/webp",
+      "width": 16,
+      "height": 68
+    },
+    {
+      "id": "stage_link_w",
+      "path": "/runemaster/images/stage_link_w.webp",
+      "key": "bga/runemaster/04df3e537d1f6c1bac073b87a70b0abea7d2a66a939031e38380471909a48b06.webp",
+      "bytes": 212,
+      "sha256": "04df3e537d1f6c1bac073b87a70b0abea7d2a66a939031e38380471909a48b06",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 16
+    },
+    {
+      "id": "stage_link_w_on1",
+      "path": "/runemaster/images/stage_link_w_on1.webp",
+      "key": "bga/runemaster/465128c6b7641471d9cc41c7fee1972549ece3b861e7567a969e9ceed5f0a8a5.webp",
+      "bytes": 180,
+      "sha256": "465128c6b7641471d9cc41c7fee1972549ece3b861e7567a969e9ceed5f0a8a5",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 16
+    },
+    {
+      "id": "stage_link_w_on2",
+      "path": "/runemaster/images/stage_link_w_on2.webp",
+      "key": "bga/runemaster/6be755e3faf1a5c29d3450c91473c088a3f4949b3a44ede989d86604e3e25944.webp",
+      "bytes": 278,
+      "sha256": "6be755e3faf1a5c29d3450c91473c088a3f4949b3a44ede989d86604e3e25944",
+      "mime": "image/webp",
+      "width": 68,
+      "height": 16
+    },
+    {
+      "id": "stage_lock",
+      "path": "/runemaster/images/stage_lock.webp",
+      "key": "bga/runemaster/b73f7618852a32a0370a9d40ef58666d46bec47e2009fd639c4ff4530106edad.webp",
+      "bytes": 6972,
+      "sha256": "b73f7618852a32a0370a9d40ef58666d46bec47e2009fd639c4ff4530106edad",
+      "mime": "image/webp",
+      "width": 124,
+      "height": 124
+    },
+    {
+      "id": "stage_mode_txt",
+      "path": "/runemaster/images/stage_mode_txt.webp",
+      "key": "bga/runemaster/2e396657d9947a947a57a60cbd8e12c1289daf0a3f47b4fb7a66e8f217321ce5.webp",
+      "bytes": 3578,
+      "sha256": "2e396657d9947a947a57a60cbd8e12c1289daf0a3f47b4fb7a66e8f217321ce5",
+      "mime": "image/webp",
+      "width": 212,
+      "height": 24
+    },
+    {
+      "id": "stage_normal",
+      "path": "/runemaster/images/stage_normal.webp",
+      "key": "bga/runemaster/043da8a62ae3a639c20f89ad74616b58b0cc97ecbc455557d91dcb48723632b2.webp",
+      "bytes": 5504,
+      "sha256": "043da8a62ae3a639c20f89ad74616b58b0cc97ecbc455557d91dcb48723632b2",
+      "mime": "image/webp",
+      "width": 124,
+      "height": 124
+    },
+    {
+      "id": "stage_normal_mode",
+      "path": "/runemaster/images/stage_normal_mode.webp",
+      "key": "bga/runemaster/9aa6f5a2eea304d140be3f9c149db44de59208af44a18a4933fa450935a00c8e.webp",
+      "bytes": 14202,
+      "sha256": "9aa6f5a2eea304d140be3f9c149db44de59208af44a18a4933fa450935a00c8e",
+      "mime": "image/webp",
+      "width": 124,
+      "height": 124
+    },
+    {
+      "id": "stage_normal_txt",
+      "path": "/runemaster/images/stage_normal_txt.webp",
+      "key": "bga/runemaster/5a7efd7086b99533d025163320a36fb3442a42f08ceb82ee54c13acfa937ca54.webp",
+      "bytes": 2850,
+      "sha256": "5a7efd7086b99533d025163320a36fb3442a42f08ceb82ee54c13acfa937ca54",
+      "mime": "image/webp",
+      "width": 128,
+      "height": 24
+    },
+    {
+      "id": "stage_txt",
+      "path": "/runemaster/images/stage_txt.webp",
+      "key": "bga/runemaster/ee94ac12ca1bcae57cdff84a4ec49b8df762b825a3901cbb1f06e3b9b7623e05.webp",
+      "bytes": 2366,
+      "sha256": "ee94ac12ca1bcae57cdff84a4ec49b8df762b825a3901cbb1f06e3b9b7623e05",
+      "mime": "image/webp",
+      "width": 100,
+      "height": 24
+    },
+    {
+      "id": "star_off",
+      "path": "/runemaster/images/star_off.webp",
+      "key": "bga/runemaster/374809951f91e439636fa8ea0286ae12df855eb4c3bc8da644cf6b0eddf46770.webp",
+      "bytes": 334,
+      "sha256": "374809951f91e439636fa8ea0286ae12df855eb4c3bc8da644cf6b0eddf46770",
+      "mime": "image/webp",
+      "width": 36,
+      "height": 36
+    },
+    {
+      "id": "star_on",
+      "path": "/runemaster/images/star_on.webp",
+      "key": "bga/runemaster/ce9aaf254e1cc36ae5f14e78c73c783d6b42bf41c952607e411989a5a58f8b6f.webp",
+      "bytes": 1024,
+      "sha256": "ce9aaf254e1cc36ae5f14e78c73c783d6b42bf41c952607e411989a5a58f8b6f",
+      "mime": "image/webp",
+      "width": 36,
+      "height": 36
+    },
+    {
+      "id": "start",
+      "path": "/runemaster/images/start.webp",
+      "key": "bga/runemaster/f7aa666283070b544b5d75a38a560086fdec853db630df973f3984f34105da56.webp",
+      "bytes": 16258,
+      "sha256": "f7aa666283070b544b5d75a38a560086fdec853db630df973f3984f34105da56",
+      "mime": "image/webp",
+      "width": 284,
+      "height": 80
+    },
+    {
+      "id": "title_bg",
+      "path": "/runemaster/images/title_bg.webp",
+      "key": "bga/runemaster/a98425fceca73fe25de49c561db335ff84e21c60a43030e61525544c98fd0077.webp",
+      "bytes": 941186,
+      "sha256": "a98425fceca73fe25de49c561db335ff84e21c60a43030e61525544c98fd0077",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 1136
+    },
+    {
+      "id": "tutorial_UI_Button",
+      "path": "/runemaster/images/tutorial_UI_Button.webp",
+      "key": "bga/runemaster/ffd15d33b3076446e6ac7b5a17e83bb8a05d92b27f400d2a5536f4b924f307c8.webp",
+      "bytes": 5536,
+      "sha256": "ffd15d33b3076446e6ac7b5a17e83bb8a05d92b27f400d2a5536f4b924f307c8",
+      "mime": "image/webp",
+      "width": 114,
+      "height": 160
+    },
+    {
+      "id": "tutorial_UI_Button_ON",
+      "path": "/runemaster/images/tutorial_UI_Button_ON.webp",
+      "key": "bga/runemaster/703f72897a6e121e70aa7ad63963871d6380b9edeb66990d2b18173e4b664624.webp",
+      "bytes": 5780,
+      "sha256": "703f72897a6e121e70aa7ad63963871d6380b9edeb66990d2b18173e4b664624",
+      "mime": "image/webp",
+      "width": 114,
+      "height": 160
+    },
+    {
+      "id": "tutorial_arrows",
+      "path": "/runemaster/images/tutorial_arrows.webp",
+      "key": "bga/runemaster/ed508165c15c90a6fc42deef8f4cccbb656d9675f82bee219541f0450f9e1217.webp",
+      "bytes": 11112,
+      "sha256": "ed508165c15c90a6fc42deef8f4cccbb656d9675f82bee219541f0450f9e1217",
+      "mime": "image/webp",
+      "width": 250,
+      "height": 250
+    },
+    {
+      "id": "tutorial_finger",
+      "path": "/runemaster/images/tutorial_finger.webp",
+      "key": "bga/runemaster/77747de477984642f24da0ac3231efb3ceb42cb243f1d56edcc27df77bd04155.webp",
+      "bytes": 19394,
+      "sha256": "77747de477984642f24da0ac3231efb3ceb42cb243f1d56edcc27df77bd04155",
+      "mime": "image/webp",
+      "width": 194,
+      "height": 235
+    },
+    {
+      "id": "txt_runemaster",
+      "path": "/runemaster/images/txt_runemaster.webp",
+      "key": "bga/runemaster/476c971dc24608dc2e40aa1f7af4c93348333ac67fa5b7bed4e1b5a75cf8531d.webp",
+      "bytes": 15504,
+      "sha256": "476c971dc24608dc2e40aa1f7af4c93348333ac67fa5b7bed4e1b5a75cf8531d",
+      "mime": "image/webp",
+      "width": 281,
+      "height": 49
+    },
+    {
+      "id": "ui_button",
+      "path": "/runemaster/images/ui_button.webp",
+      "key": "bga/runemaster/5e85c27633245a706f5433552ea6f839e6653edae652c6ec5cad58c5edbe03f1.webp",
+      "bytes": 16868,
+      "sha256": "5e85c27633245a706f5433552ea6f839e6653edae652c6ec5cad58c5edbe03f1",
+      "mime": "image/webp",
+      "width": 384,
+      "height": 80
+    },
+    {
+      "id": "ui_button_02",
+      "path": "/runemaster/images/ui_button_02.webp",
+      "key": "bga/runemaster/0d49c55d75e751a6aa915b1d7664bc309b17440ec7cdb25e6d3833a02c660d53.webp",
+      "bytes": 9360,
+      "sha256": "0d49c55d75e751a6aa915b1d7664bc309b17440ec7cdb25e6d3833a02c660d53",
+      "mime": "image/webp",
+      "width": 194,
+      "height": 80
+    },
+    {
+      "id": "ui_button_small",
+      "path": "/runemaster/images/ui_button_small.webp",
+      "key": "bga/runemaster/ed87a6bb8ede4fd28c5052e302c1422dc3e65a0aefefb3fa6e4117e1bbad1a5c.webp",
+      "bytes": 15132,
+      "sha256": "ed87a6bb8ede4fd28c5052e302c1422dc3e65a0aefefb3fa6e4117e1bbad1a5c",
+      "mime": "image/webp",
+      "width": 333,
+      "height": 83
+    },
+    {
+      "id": "ui_menuDefault",
+      "path": "/runemaster/images/ui_menuDefault.webp",
+      "key": "bga/runemaster/4bd54cfad8a42687c53ec657c4273b5273138aa8234114d246ea9a104cf7944f.webp",
+      "bytes": 5020,
+      "sha256": "4bd54cfad8a42687c53ec657c4273b5273138aa8234114d246ea9a104cf7944f",
+      "mime": "image/webp",
+      "width": 148,
+      "height": 76
+    },
+    {
+      "id": "ui_txt_freeshop",
+      "path": "/runemaster/images/ui_txt_freeshop.webp",
+      "key": "bga/runemaster/8f073643018b3c31348f81943efbe09a5312ee880651482a1ca3cb4da1bb0a7f.webp",
+      "bytes": 6434,
+      "sha256": "8f073643018b3c31348f81943efbe09a5312ee880651482a1ca3cb4da1bb0a7f",
+      "mime": "image/webp",
+      "width": 136,
+      "height": 38
+    },
+    {
+      "id": "ui_up",
+      "path": "/runemaster/images/ui_up.webp",
+      "key": "bga/runemaster/278cef12eae099da71045df29ea943d7865334615d73b517f0cf4f16673f079d.webp",
+      "bytes": 25748,
+      "sha256": "278cef12eae099da71045df29ea943d7865334615d73b517f0cf4f16673f079d",
+      "mime": "image/webp",
+      "width": 640,
+      "height": 52
+    },
+    {
+      "id": "y_1",
+      "path": "/runemaster/images/y_1.webp",
+      "key": "bga/runemaster/28a79017a71e243776fd33fe5446c21d8644f678e426d96c2fa631cabc61a489.webp",
+      "bytes": 2804,
+      "sha256": "28a79017a71e243776fd33fe5446c21d8644f678e426d96c2fa631cabc61a489",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "y_2",
+      "path": "/runemaster/images/y_2.webp",
+      "key": "bga/runemaster/8dbaa55c8ba8206974e16ffa9890e132a57917956833f07176867044f0e1f9a1.webp",
+      "bytes": 2086,
+      "sha256": "8dbaa55c8ba8206974e16ffa9890e132a57917956833f07176867044f0e1f9a1",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "y_3",
+      "path": "/runemaster/images/y_3.webp",
+      "key": "bga/runemaster/3a299fb143751df8bd8b959325bb85bad375ea85a74a8b25f227436df5b8cb02.webp",
+      "bytes": 2042,
+      "sha256": "3a299fb143751df8bd8b959325bb85bad375ea85a74a8b25f227436df5b8cb02",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "y_4",
+      "path": "/runemaster/images/y_4.webp",
+      "key": "bga/runemaster/1669321a545d82769c71d2eaba2e92bdc558bd380a38e97dfed7aa3054fbdcd8.webp",
+      "bytes": 2698,
+      "sha256": "1669321a545d82769c71d2eaba2e92bdc558bd380a38e97dfed7aa3054fbdcd8",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "y_5",
+      "path": "/runemaster/images/y_5.webp",
+      "key": "bga/runemaster/c57973f8ce4973af53dd06f4ca0dd74935cf4f103a676bf40417fccc59913016.webp",
+      "bytes": 2776,
+      "sha256": "c57973f8ce4973af53dd06f4ca0dd74935cf4f103a676bf40417fccc59913016",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "yellow_01",
+      "path": "/runemaster/images/yellow_01.webp",
+      "key": "bga/runemaster/751e7c7cf0724f3686b3635855562437db7d1ef84a599257d9909b6a39320018.webp",
+      "bytes": 2090,
+      "sha256": "751e7c7cf0724f3686b3635855562437db7d1ef84a599257d9909b6a39320018",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "yellow_02",
+      "path": "/runemaster/images/yellow_02.webp",
+      "key": "bga/runemaster/9b254438f4bab14fbc6d1562bf9395361683a9fe1f93a48b3cf803ff874bb89d.webp",
+      "bytes": 2486,
+      "sha256": "9b254438f4bab14fbc6d1562bf9395361683a9fe1f93a48b3cf803ff874bb89d",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "yellow_03",
+      "path": "/runemaster/images/yellow_03.webp",
+      "key": "bga/runemaster/b8a6e8fcf02a22fc8a29a77f7f7895a171a0cea4002d63357d0b00957f4ec8ce.webp",
+      "bytes": 2600,
+      "sha256": "b8a6e8fcf02a22fc8a29a77f7f7895a171a0cea4002d63357d0b00957f4ec8ce",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "yellow_04",
+      "path": "/runemaster/images/yellow_04.webp",
+      "key": "bga/runemaster/3f24d50c913a17269411eccf580947890522fdc7fdebc0277595c6bbc25d16ff.webp",
+      "bytes": 2852,
+      "sha256": "3f24d50c913a17269411eccf580947890522fdc7fdebc0277595c6bbc25d16ff",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    },
+    {
+      "id": "yellow_05",
+      "path": "/runemaster/images/yellow_05.webp",
+      "key": "bga/runemaster/76377d595550836142e4540c27dc567894491468de4284d33ab4daf8eb236369.webp",
+      "bytes": 3436,
+      "sha256": "76377d595550836142e4540c27dc567894491468de4284d33ab4daf8eb236369",
+      "mime": "image/webp",
+      "width": 104,
+      "height": 106
+    }
+  ]
+}

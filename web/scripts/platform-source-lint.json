@@ -147,7 +147,7 @@
   "rules": [
     "camelCase/PascalCase bindings; kebab-case web filenames/classes and snake_case Go filenames with package matching the registered directory",
     "No code comments, TypeScript any or dynamic execution",
-    "No imports from games or workspace escape",
+    "games/registry.go may import games/<id>/server modules as the composition root. Other platform sources cannot import games or escape the workspace",
     "Integer or fixed-point numeric comparison operands in businessSources; pure floating storage and calculation are allowed, while tolerance/extrema/sorting cannot hide floating comparison",
     "AudioContext physical destination cannot receive output; platformAudioSources use a native MediaStream destination",
     "Only declared platform audio may create native audio players or AudioContext",

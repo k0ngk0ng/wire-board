@@ -319,7 +319,8 @@ func inspectSource(input sourceInput) []string {
 		if name == "unsafe" {
 			record("no-unsafe", imported)
 		}
-		if strings.Contains(name, "/games/") && (strings.HasPrefix(input.File, "internal/") || !strings.Contains(name, "/games/"+ownerGame+"/")) {
+		compositionImport := input.File == "games/registry.go" && input.ExpectedPackage == "games" && regexp.MustCompile(`^github\.com/k0ngk0ng/wire-board/games/[a-z][a-z0-9_-]*/server$`).MatchString(name)
+		if strings.Contains(name, "/games/") && !compositionImport && (strings.HasPrefix(input.File, "internal/") || !strings.Contains(name, "/games/"+ownerGame+"/")) {
 			record("no-cross-game-import", imported)
 		}
 	}

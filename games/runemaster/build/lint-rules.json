@@ -1,0 +1,27 @@
+{
+  "scope": "All authored Go, TypeScript, JavaScript, Python, CSS and JSON in games/runemaster; this is not a whole-repository check",
+  "directories": ["games/runemaster"],
+  "output": ".local/runemaster/verification/lint",
+  "externalResourceDirectory": "games/runemaster/assets/public",
+  "metadataFiles": ["games/runemaster/build/requirements.txt"],
+  "businessTypeScript": ["input.ts", "presentation.ts"],
+  "languages": {
+    "go": { "extensions": [".go"], "filename": "^[a-z][a-z0-9_]*\\.go$", "comments": false },
+    "typescript": { "extensions": [".ts", ".tsx"], "filename": "^(?:[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*\\.tsx?|[A-Z][A-Za-z0-9]*\\.tsx)$", "comments": false },
+    "javascript": { "extensions": [".js", ".mjs", ".cjs"], "filename": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*\\.(?:[mc]js|js)$", "comments": false },
+    "css": { "extensions": [".css"], "filename": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.css$", "comments": false },
+    "python": { "extensions": [".py"], "filename": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*\\.py$", "comments": false },
+    "json": { "extensions": [".json"], "filename": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*\\.json$", "comments": false }
+  },
+  "rules": [
+    "All code comments are prohibited",
+    "TypeScript/JavaScript and Go bindings use camelCase/PascalCase; uppercase snake constants are permitted in TypeScript/JavaScript",
+    "Go package names match engine, server, build and test directory roles",
+    "Python filenames, functions, parameters and assigned names use snake_case with PascalCase classes and uppercase snake constants; tokenize rejects code comments; evaluation, pickle and randomness are prohibited; display fractions are permitted",
+    "Business Go uses integer types and integer numeric literals; input and presentation TypeScript reject fractional numeric constants, Number.EPSILON and Math.random; direct pointer comparisons require integer quantization",
+    "Dynamic evaluation, TypeScript any, cross-game implementation imports, direct audio players and embedded media payloads are prohibited",
+    "Temporary output paths are restricted to .local/runemaster and system-default temporary directories are prohibited",
+    "CSS classes and custom properties use kebab-case; JSON must parse and cannot contain prototype keys",
+    "Symlink traversal and unsupported source locations are rejected"
+  ]
+}
