@@ -121,17 +121,19 @@ test("twinbow catalog, controls, rules, long hands and spectators", async () => 
       "/@fs/" + root + "games/twinbow/web/module.tsx",
     );
     assert.equal(module.id, "twinbow");
-    assert.equal(module.name, "双虹接龙");
-    assert.equal(module.maxPlayers, 6);
+    assert.equal(module.name, "UNO");
+    assert.equal(module.maxPlayers, 10);
     assert.equal(module.minPlayers, 2);
     assert.equal(module.supportsBots, true);
     const rules = renderToStaticMarkup(createElement(module.Rules));
     for (const key of [
-      "搭桥",
-      "最后一张",
-      "万色",
+      "500",
+      "质疑",
+      "108",
+      "UNO",
+      "万能",
       "加二",
-      "反向",
+      "反转",
       "跳过",
       "托管",
     ])
@@ -140,7 +142,8 @@ test("twinbow catalog, controls, rules, long hands and spectators", async () => 
       id: i + 1,
       rank: (i % 12) + 1,
       color: "red",
-      targets: [true, false],
+      playable: true,
+      legal: true,
     }));
     const seats = Array.from({ length: 6 }, (_, i) => ({
       name: "玩家" + i,
@@ -159,7 +162,14 @@ test("twinbow catalog, controls, rules, long hands and spectators", async () => 
           turn: 0,
           direction: 1,
           move: 1,
-          tops: [cards[0], cards[1]],
+          ruleset: "classic",
+          top: cards[0],
+          phase: "play",
+          scores: [0, 0, 0, 0, 0, 0],
+          round: 1,
+          dealer: 0,
+          uno: -1,
+          canDraw: true,
           drawn: 0,
           hand: you === 0 ? cards : [],
           counts: [33, 7, 6, 4, 2, 1],
@@ -171,7 +181,10 @@ test("twinbow catalog, controls, rules, long hands and spectators", async () => 
         (markup.match(/data-playable=/g) || []).length,
         you === 0 ? 33 : 0,
       );
-      assert.equal(markup.includes("twinbow-draw"), you === 0);
+      assert.equal(markup.includes("uno-draw"), you === 0);
+      assert.equal((markup.match(/data-discard-pile/g) || []).length, 1);
+      assert.ok(!markup.includes("搭桥"));
+      assert.ok(!markup.includes("右叠"));
     }
   } finally {
     await vite.close();

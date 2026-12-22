@@ -3,6 +3,8 @@ package twinbow_test
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -14,13 +16,43 @@ import (
 )
 
 type snapshot struct {
-	Hands                        [][]int
-	Stock, Discard               []int
-	Tops                         [2]int
-	Colors                       [2]string
-	Turn, Direction, Drawn, Move int
+	Hands                                                         [][]int
+	Stock, Discard                                                []int
+	Top, Turn, Direction, Drawn, Move, Dealer, Round, Uno, Winner int
+	Color, Phase                                                  string
+	Scores                                                        []int
+	Pending                                                       *struct {
+		Offender, Target int
+		Illegal          bool
+		Cards            []int
+	}
 }
 
+func card(color, rank int) int {
+	if rank == 0 {
+		return 1 + color*25
+	}
+	if rank <= 9 {
+		return color*25 + rank + 1
+	}
+	return color*25 + 20 + (rank-10)*2
+}
+func rank(id int) int {
+	if id > 104 {
+		return 14
+	}
+	if id > 100 {
+		return 13
+	}
+	n := (id - 1) % 25
+	if n == 0 {
+		return 0
+	}
+	if n <= 18 {
+		return (n-1)%9 + 1
+	}
+	return 10 + (n-19)/2
+}
 func inspect(t *testing.T, m gameapi.Match) snapshot {
 	t.Helper()
 	var s snapshot
@@ -30,14 +62,14 @@ func inspect(t *testing.T, m gameapi.Match) snapshot {
 	all := slices.Concat(s.Hands...)
 	all = append(all, s.Stock...)
 	all = append(all, s.Discard...)
-	all = append(all, s.Tops[:]...)
+	all = append(all, s.Top)
 	slices.Sort(all)
-	if len(all) != 102 {
-		t.Fatal("missing cards", s)
+	if len(all) != 108 {
+		t.Fatal("missing cards", len(all))
 	}
 	for i, id := range all {
 		if i+1 != id {
-			t.Fatal("duplicate card", id)
+			t.Fatal("duplicate", id)
 		}
 	}
 	if err := m.Validate(len(s.Hands)); err != nil {
@@ -45,136 +77,121 @@ func inspect(t *testing.T, m gameapi.Match) snapshot {
 	}
 	return s
 }
-
-func TestTwinbowCompleteMatches(t *testing.T) {
-	mod := game.Module()
-	for _, n := range []int{1, 7} {
-		if _, err := mod.Configure(n, nil); err == nil {
-			t.Fatal(n)
-		}
+func evidence(t *testing.T, name string, data any) {
+	t.Helper()
+	dir := filepath.Join("..", "..", "..", ".local", "twinbow", "classic", "verification", "rules")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := mod.Configure(2, json.RawMessage(`{"cards":1}`)); err == nil {
-		t.Fatal("unsupported options")
-	}
-	for n := 2; n <= 6; n++ {
-		t.Run(fmt.Sprint(n), func(t *testing.T) {
-			ctx := gameapi.Context{Players: n, Now: time.Unix(1900000000, 0)}
-			for round := 0; round < 12; round++ {
-				opts, err := mod.Configure(n, nil)
-				if err != nil {
-					t.Fatal(err)
-				}
-				m, err := mod.Start(ctx, opts)
-				if err != nil {
-					t.Fatal(err)
-				}
-				s := inspect(t, m)
-				for _, cards := range s.Hands {
-					if len(cards) != 7 {
-						t.Fatal(cards)
-					}
-				}
-				for _, id := range s.Tops {
-					if id > 96 || (id-1)%12 >= 9 {
-						t.Fatal("starting effect", id)
-					}
-				}
-				for step := 1; step <= 400; step++ {
-					if m.Result != nil {
-						break
-					}
-					if !slices.Equal(m.Actors, []int{s.Turn}) || !slices.Equal(m.TimeoutActors, m.Actors) || m.Deadline != ctx.Now.Add(45*time.Second).UnixMilli() {
-						t.Fatal("turn or clock")
-					}
-					ctx.Actor = s.Turn
-					move, err := mod.BotAction(ctx, m)
-					if err != nil || len(move) == 0 {
-						t.Fatal(err)
-					}
-					if step == 1 {
-						var hidden map[string]any
-						json.Unmarshal(m.Data, &hidden)
-						slices.Reverse(hidden["stock"].([]any))
-						other := m
-						other.Data, _ = json.Marshal(hidden)
-						again, err := mod.BotAction(ctx, other)
-						if err != nil || string(again) != string(move) {
-							t.Fatal("hidden order changed bot decision")
-						}
-						ctx.Actor = (s.Turn + 1) % n
-						if wrong, _ := mod.BotAction(ctx, m); len(wrong) > 0 {
-							t.Fatal("off-turn play")
-						}
-						ctx.Actor = s.Turn
-					}
-					ctx.Now = ctx.Now.Add(time.Second)
-					next, err := mod.Apply(ctx, m, move)
-					if err != nil {
-						t.Fatal(err, string(move))
-					}
-					if _, err := mod.Apply(ctx, next, move); err == nil {
-						t.Fatal("stale or postgame action")
-					}
-					m = next
-					s = inspect(t, m)
-					if s.Move != step+1 {
-						t.Fatal("wrong move number")
-					}
-				}
-				if m.Result == nil || len(m.Result.Winners) != 1 || len(s.Hands[m.Result.Winners[0]]) != 0 {
-					t.Fatal("did not finish", s)
-				}
-				for seat, hand := range s.Hands {
-					rank := 1
-					for _, opponent := range s.Hands {
-						if len(opponent) < len(hand) {
-							rank++
-						}
-					}
-					if m.Result.Ranks[seat] != rank {
-						t.Fatal("incorrect standings")
-					}
-				}
-			}
-		})
+	raw, _ := json.MarshalIndent(map[string]any{"test": t.Name(), "passed": !t.Failed(), "data": data}, "", "  ")
+	if err := os.WriteFile(filepath.Join(dir, name+".json"), raw, 0600); err != nil {
+		t.Fatal(err)
 	}
 }
 
-func deal(hands [][]int, top [2]int, draw ...int) gameapi.Module {
-	mod := game.Module()
-	start := mod.Start
-	mod.Start = func(ctx gameapi.Context, opts json.RawMessage) (gameapi.Match, error) {
-		m, err := start(ctx, opts)
-		if err != nil {
-			return m, err
+func TestUNOOriginalDeckAndOpening(t *testing.T) {
+	m := game.Module()
+	if m.Name != "UNO" || m.MinPlayers != 2 || m.MaxPlayers != 10 {
+		t.Fatal("original registration", m.Name, m.MinPlayers, m.MaxPlayers)
+	}
+	for _, n := range []int{1, 11} {
+		if _, err := m.Configure(n, nil); err == nil {
+			t.Fatal(n)
 		}
-		var raw map[string]any
-		json.Unmarshal(m.Data, &raw)
+	}
+	if _, err := m.Configure(2, json.RawMessage(`{"bridge":true}`)); err == nil {
+		t.Fatal("house rule accepted")
+	}
+	seen := map[int]bool{}
+	for attempt := 0; attempt < 500; attempt++ {
+		c := gameapi.Context{Players: 4, Now: time.Unix(1900000000, 0)}
+		match, err := m.Start(c, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := inspect(t, match)
+		if match.Schema != 2 || s.Round != 1 || s.Move != 1 || !slices.Equal(s.Scores, []int{0, 0, 0, 0}) {
+			t.Fatal("initial match", s)
+		}
+		r := rank(s.Top)
+		seen[r] = true
+		left := (s.Dealer + 1) % 4
+		turn, dir, phase := left, 1, "play"
+		if r == 10 {
+			turn, dir = s.Dealer, -1
+		}
+		if r == 11 || r == 12 {
+			turn = (left + 1) % 4
+		}
+		if r == 13 {
+			phase = "color"
+		}
+		if r == 14 {
+			t.Fatal("opening +4 must be returned")
+		}
+		for seat, hand := range s.Hands {
+			n := 7
+			if r == 12 && seat == left {
+				n = 9
+			}
+			if len(hand) != n {
+				t.Fatal("wrong opening deal", r, seat, len(hand))
+			}
+		}
+		if s.Phase != phase || s.Turn != turn || s.Direction != dir || s.Drawn != 0 {
+			t.Fatal("opening effect", r, s)
+		}
+		if r == 13 && s.Color != "" {
+			t.Fatal("opening wild preselected")
+		}
+	}
+	for r := 0; r <= 13; r++ {
+		if !seen[r] {
+			t.Fatal("opening never exercised", r)
+		}
+	}
+	evidence(t, "opening", seen)
+}
+
+func fixture(hands [][]int, top int, extra map[string]any, stock ...int) gameapi.Module {
+	m := game.Module()
+	begin := m.Start
+	m.Start = func(c gameapi.Context, o json.RawMessage) (gameapi.Match, error) {
+		v, err := begin(c, o)
+		if err != nil {
+			return v, err
+		}
+		var s map[string]any
+		json.Unmarshal(v.Data, &s)
 		used := slices.Concat(hands...)
-		used = append(used, top[:]...)
-		used = append(used, draw...)
-		var discard []int
-		for id := 1; id <= 102; id++ {
+		used = append(used, stock...)
+		used = append(used, top)
+		discard := []int{}
+		for id := 1; id <= 108; id++ {
 			if !slices.Contains(used, id) {
 				discard = append(discard, id)
 			}
 		}
-		raw["hands"], raw["tops"], raw["colors"] = hands, top, []string{"red", "blue"}
-		raw["stock"], raw["discard"], raw["turn"] = draw, discard, 0
-		m.Data, _ = json.Marshal(raw)
-		m.TimeoutActors = []int{0}
-		m.Actors = []int{0}
-		return m, nil
+		s["hands"], s["top"], s["turn"], s["color"] = hands, top, 0, []string{"red", "yellow", "green", "blue"}[(top-1)/25]
+		s["stock"], s["discard"], s["phase"], s["dealer"], s["direction"] = stock, discard, "play", len(hands)-1, 1
+		s["uno"], s["winner"], s["pending"], s["drawn"], s["move"] = -1, -1, nil, 0, 1
+		for k, value := range extra {
+			s[k] = value
+		}
+		v.Data, _ = json.Marshal(s)
+		v.Actors = []int{0}
+		v.Attention = []int{0}
+		v.TimeoutActors = []int{0}
+		return v, nil
 	}
-	return mod
+	return m
 }
-
 func view(t *testing.T, c *gametest.Client) game.View {
 	t.Helper()
 	data := gametest.Data(c.Room())
-	for _, key := range []string{"hands", "stock", "discard"} {
-		if _, leak := data[key]; leak {
-			t.Fatal("private cards exposed")
+	for _, key := range []string{"hands", "stock", "discard", "pending"} {
+		if _, ok := data[key]; ok {
+			t.Fatal("private state leaked", key)
 		}
 	}
 	var v game.View
@@ -184,107 +201,455 @@ func view(t *testing.T, c *gametest.Client) game.View {
 	}
 	return v
 }
+func action(t *testing.T, h *gametest.HTTP, seat int, kind string, fields map[string]any, status int) game.View {
+	t.Helper()
+	before := view(t, h.People[seat])
+	req := map[string]any{"type": kind, "move": before.Move}
+	for key, val := range fields {
+		req[key] = val
+	}
+	h.People[seat].Action(req, status)
+	return view(t, h.People[seat])
+}
 
-func TestTwinbowRoomHTTP(t *testing.T) {
-	h := gametest.NewHTTP(t, 3, deal([][]int{{27, 4, 97}, {53, 60}, {79, 80}}, [2]int{3, 29}, 6), "twinbow")
+func TestUNOOnePileAndVoluntaryDrawHTTP(t *testing.T) {
+	h := gametest.NewHTTP(t, 3, fixture([][]int{{card(0, 7), card(1, 7), 101}, {card(2, 2), card(2, 8)}, {card(3, 3), card(3, 8)}}, card(0, 2), nil, card(0, 6)), "twinbow")
 	h.AssertPublished()
-	h.AssertUnpublished()
 	h.Start(nil)
-	a, b := h.People[0], h.People[1]
-	first := view(t, a)
-	if len(first.Hand) != 3 || len(view(t, b).Hand) != 2 || len(view(t, h.Spectator).Hand) != 0 || !slices.Equal(first.Counts, []int{3, 2, 2}) {
-		t.Fatal("projection", first)
-	}
-	move := map[string]any{"type": "play", "move": 1, "card": 27, "pile": 0}
-	b.Action(move, 400)
-	h.Spectator.Action(move, 400)
-	for _, invalid := range []map[string]any{
-		{"type": "draw", "move": 1}, {"type": "pass", "move": 1}, {"type": "play", "move": 1, "card": 4},
-		{"type": "play", "move": 1, "card": 4, "pile": 1}, {"type": "play", "move": 1, "card": 97, "pile": 0},
-		{"type": "play", "move": 1, "card": 97, "pile": 1, "color": "gray"}, {"type": "play", "move": 1, "card": 4, "pile": 0, "color": "blue"},
-		{"type": "play", "move": 1, "card": 4, "pile": 0, "call": true}, {"type": "play", "move": 1, "card": 4, "pile": -1},
-		{"type": "play", "move": 1, "card": 4, "pile": 2}, {"type": "play", "move": 1, "card": 53, "pile": 1},
-		{"type": "play", "move": 1, "card": 0, "pile": 1}, {"type": "play", "move": 1, "card": 103, "pile": 1},
-		{"type": "draw", "move": 1, "seat": 1}, {"type": "end", "move": 1},
+	before := view(t, h.People[0])
+	action(t, h, 1, "play", map[string]any{"card": card(1, 7)}, 400)
+	h.Spectator.Action(map[string]any{"type": "draw", "move": 1}, 400)
+	for _, bad := range []map[string]any{
+		{"type": "play", "move": 1, "card": card(0, 7), "pile": 1},
+		{"type": "play", "move": 1, "cards": []int{card(0, 7), card(1, 7)}},
+		{"type": "play", "move": 1, "card": 101},
+		{"type": "play", "move": 1, "card": 0},
+		{"type": "play", "move": 1, "card": 109},
+		{"type": "play", "move": 1, "card": card(0, 7), "color": "blue"},
+		{"type": "play", "move": 1, "card": card(2, 2)},
+		{"type": "play", "move": 1, "card": card(0, 7), "call": true},
+		{"type": "pass", "move": 1}, {"type": "draw", "move": 0},
 	} {
-		a.Action(invalid, 400)
+		h.People[0].Action(bad, 400)
 	}
-	if !reflect.DeepEqual(view(t, a), first) {
-		t.Fatal("rejection mutated room")
+	if !reflect.DeepEqual(before, view(t, h.People[0])) {
+		t.Fatal("rejection mutated match")
 	}
-	req := a.ActionRequest(move)
+	drawn := action(t, h, 0, "draw", nil, 200)
+	if drawn.Drawn != card(0, 6) || drawn.Turn != 0 || len(drawn.Hand) != 4 {
+		t.Fatal("must allow voluntary one-card draw", drawn)
+	}
+	if view(t, h.People[1]).Drawn != 0 || view(t, h.Spectator).Drawn != 0 {
+		t.Fatal("private draw leaked")
+	}
+	action(t, h, 0, "play", map[string]any{"card": card(0, 7)}, 400)
+	action(t, h, 0, "draw", nil, 400)
+	req := h.People[0].ActionRequest(map[string]any{"type": "play", "move": drawn.Move, "card": drawn.Drawn})
+	id := h.People[0].Room()["id"].(string)
 	for range 2 {
-		a.Request("POST", "/api/rooms/"+a.Room()["id"].(string), req, 200)
+		h.People[0].Request("POST", "/api/rooms/"+id, req, 200)
 	}
-	bridge := view(t, a)
-	if bridge.Turn != 0 || bridge.Move != 2 || bridge.Tops[0].ID != 27 || bridge.Tops[1].ID != 29 || len(bridge.Hand) != 2 {
-		t.Fatal("bridge or replay", bridge)
+	after := view(t, h.People[0])
+	if after.Turn != 1 || after.Top.ID != drawn.Drawn || after.Move != 3 {
+		t.Fatal("one play and replay", after)
 	}
-	a.Action(move, 400)
+	h.People[0].Action(map[string]any{"type": "play", "move": after.Move, "card": card(0, 7)}, 400)
+	h.Record("one pile, voluntary draw, one new card, no extra turn")
 	h.Restart()
-	if !reflect.DeepEqual(view(t, a), bridge) {
-		t.Fatal("restore lost bonus")
+	if !reflect.DeepEqual(after, view(t, h.People[0])) {
+		t.Fatal("restore changed state")
 	}
-	a.Action(map[string]any{"type": "play", "move": 2, "card": 97, "pile": 1, "color": "gold", "call": true}, 200)
-	after := view(t, a)
-	if after.Turn != 1 || after.Tops[1].Color != "gold" || len(after.Hand) != 1 {
-		t.Fatal(after)
+}
+func TestUNODrawThenPassHTTP(t *testing.T) {
+	for _, newCard := range []int{card(0, 6), card(3, 8)} {
+		h := gametest.NewHTTP(t, 2, fixture([][]int{{card(1, 2), card(2, 3)}, {card(0, 8), card(0, 9)}}, card(0, 4), nil, newCard), "twinbow")
+		h.Start(nil)
+		v := action(t, h, 0, "draw", nil, 200)
+		if newCard == card(3, 8) {
+			if v.Turn != 1 || v.Drawn != 0 {
+				t.Fatal("unplayable draw did not pass")
+			}
+		} else {
+			if v.Turn != 0 || v.Drawn != newCard {
+				t.Fatal(v)
+			}
+			deadline := h.People[0].Room()["turnDeadline"]
+			h.People[0].Command("autoplay", map[string]any{"enabled": true}, 200)
+			h.People[0].Command("autoplay", map[string]any{"enabled": false}, 200)
+			if !reflect.DeepEqual(v, view(t, h.People[0])) || deadline != h.People[0].Room()["turnDeadline"] {
+				t.Fatal("takeover changed pending draw")
+			}
+			v = action(t, h, 0, "pass", nil, 200)
+			if v.Turn != 1 || v.Drawn != 0 || len(v.Hand) != 3 {
+				t.Fatal("pass rejected")
+			}
+		}
+		h.Record("one draw and pass")
 	}
-	h.Record("bridge, restart, declared last card and wild")
 }
 
-func TestTwinbowDrawHTTP(t *testing.T) {
-	h := gametest.NewHTTP(t, 2, deal([][]int{{54, 55}, {19, 21}}, [2]int{3, 29}, 25), "twinbow")
-	h.Start(nil)
-	a := h.People[0]
-	a.Action(map[string]any{"type": "draw", "move": 1}, 200)
-	v := view(t, a)
-	if v.Drawn != 25 || v.Turn != 0 || view(t, h.People[1]).Drawn != 0 || view(t, h.Spectator).Drawn != 0 {
-		t.Fatal(v)
-	}
-	a.Action(map[string]any{"type": "draw", "move": 2}, 400)
-	a.Action(map[string]any{"type": "play", "move": 2, "card": 54, "pile": 0}, 400)
-	a.Command("autoplay", map[string]any{"enabled": true}, 200)
-	a.Command("autoplay", map[string]any{"enabled": false}, 200)
-	if !reflect.DeepEqual(view(t, a), v) {
-		t.Fatal("reclaim discarded pending draw")
-	}
-	a.Action(map[string]any{"type": "pass", "move": 2}, 200)
-	if v := view(t, a); v.Turn != 1 || len(v.Hand) != 3 || v.Drawn != 0 {
-		t.Fatal(v)
-	}
-	h.Record("drawn card private, handoff, pass")
-}
-
-func TestTwinbowEffectsHTTP(t *testing.T) {
+func TestUNOFunctionsAndNoBridgeHTTP(t *testing.T) {
 	for _, tc := range []struct {
-		name                              string
-		card, players, turn, dir, penalty int
+		name                            string
+		players, first, turn, dir, draw int
 	}{
-		{"reverse", 10, 3, 2, -1, 0}, {"duel", 10, 2, 0, -1, 0}, {"skip", 11, 3, 2, 1, 0}, {"plus", 12, 3, 2, 1, 2},
+		{"same-number", 3, card(1, 2), 1, 1, 0},
+		{"reverse", 3, card(0, 10), 2, -1, 0},
+		{"reverse-duel", 2, card(0, 10), 0, -1, 0},
+		{"skip", 3, card(0, 11), 2, 1, 0},
+		{"skip-duel", 2, card(0, 11), 0, 1, 0},
+		{"draw-two", 3, card(0, 12), 2, 1, 2},
+		{"draw-two-duel", 2, card(0, 12), 0, 1, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			hands := [][]int{{tc.card, 8}, {25, 28}, {50, 51}}
-			h := gametest.NewHTTP(t, tc.players, deal(hands[:tc.players], [2]int{3, 29}), "twinbow")
+			hands := [][]int{{tc.first, card(0, 8), card(3, 9)}, {card(2, 8), card(2, 9)}, {card(3, 4), card(3, 5)}}
+			h := gametest.NewHTTP(t, tc.players, fixture(hands[:tc.players], card(0, 2), nil), "twinbow")
 			h.Start(nil)
-			a := h.People[0]
-			a.Action(map[string]any{"type": "play", "move": 1, "card": tc.card, "pile": 0}, 200)
-			v := view(t, a)
-			if v.Turn != tc.turn || v.Direction != tc.dir || v.Counts[1] != 2+tc.penalty || len(v.Hand) != 3 {
-				t.Fatal("effects or missed call", v)
+			v := action(t, h, 0, "play", map[string]any{"card": tc.first}, 200)
+			if v.Turn != tc.turn || v.Direction != tc.dir || v.Counts[1] != 2+tc.draw || v.Counts[0] != 2 {
+				t.Fatal("function", v)
 			}
-			h.Record("function and recycled penalties")
+			h.Record(tc.name)
 		})
 	}
 }
 
-func TestTwinbowFinishHTTP(t *testing.T) {
-	h := gametest.NewHTTP(t, 2, deal([][]int{{12}, {25}}, [2]int{3, 29}), "twinbow")
-	h.Start(nil)
-	h.People[0].Action(map[string]any{"type": "play", "move": 1, "card": 12, "pile": 0}, 200)
-	room := h.People[0].Room()
-	if room["status"] != "finished" || !slices.Equal(view(t, h.Spectator).Counts, []int{0, 3}) || !reflect.DeepEqual(room["game"].(map[string]any)["winners"], []any{float64(0)}) {
-		t.Fatal("last action", room)
+func TestUNOCallsAndCatchWindowHTTP(t *testing.T) {
+	for _, mode := range []string{"caught", "self", "called", "late", "twice"} {
+		t.Run(mode, func(t *testing.T) {
+			h := gametest.NewHTTP(t, 3, fixture([][]int{{card(0, 7), card(0, 8)}, {card(1, 7), card(1, 8)}, {card(2, 7), card(2, 8)}}, card(0, 2), nil, card(0, 6), card(0, 5), card(3, 3)), "twinbow")
+			h.Start(nil)
+			action(t, h, 1, "catch", nil, 400)
+			v := action(t, h, 0, "play", map[string]any{"card": card(0, 7), "call": mode == "called"}, 200)
+			if v.Counts[0] != 1 {
+				t.Fatal("missed UNO must not auto-penalize")
+			}
+			deadline := h.People[0].Room()["turnDeadline"]
+			if mode == "self" {
+				action(t, h, 0, "uno", nil, 200)
+			}
+			if mode == "late" {
+				action(t, h, 1, "draw", nil, 200)
+			}
+			status := 200
+			if mode == "called" || mode == "self" || mode == "late" {
+				status = 400
+			}
+			v = action(t, h, 2, "catch", nil, status)
+			if status == 200 {
+				if v.Counts[0] != 3 || v.Turn != 1 {
+					t.Fatal("missed UNO catch", v)
+				}
+				action(t, h, 1, "catch", nil, 400)
+				if h.People[0].Room()["turnDeadline"] != deadline {
+					t.Fatal("catch changed player's clock")
+				}
+			}
+			h.Record(mode)
+		})
 	}
-	h.Record("last plus two settled")
+}
+
+func TestUNOWildDrawFourChallengeHTTP(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		other            int
+		challenge        bool
+		turn             int
+		offender, target int
+	}{
+		{"guilty", card(0, 8), true, 1, 6, 2},
+		{"innocent-same-number", card(2, 2), true, 2, 2, 8},
+		{"accepted", card(0, 8), false, 2, 2, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := gametest.NewHTTP(t, 3, fixture([][]int{{105, tc.other, card(3, 7)}, {card(2, 8), card(2, 9)}, {card(3, 4), card(3, 5)}}, card(0, 2), nil), "twinbow")
+			h.Start(nil)
+			v := action(t, h, 0, "play", map[string]any{"card": 105, "color": "yellow"}, 200)
+			if v.Phase != "draw4" || v.Turn != 1 || v.Top.Rank != 14 {
+				t.Fatal("no challenge", v)
+			}
+			h.Restart()
+			if !reflect.DeepEqual(v, view(t, h.People[0])) {
+				t.Fatal("pending challenge not restored")
+			}
+			for _, c := range []*gametest.Client{h.People[0], h.People[1], h.People[2], h.Spectator} {
+				if view(t, c).Proof != nil {
+					t.Fatal("pre-challenge hand leaked")
+				}
+			}
+			action(t, h, 1, "play", map[string]any{"card": card(2, 8)}, 400)
+			action(t, h, 1, "draw", nil, 400)
+			kind := "accept"
+			if tc.challenge {
+				kind = "challenge"
+			}
+			v = action(t, h, 1, kind, nil, 200)
+			if v.Turn != tc.turn || v.Counts[0] != tc.offender || v.Counts[1] != tc.target || v.Phase != "play" || v.Top.Color != "yellow" {
+				t.Fatal("draw4 resolved incorrectly", v)
+			}
+			for seat, c := range []*gametest.Client{h.People[0], h.People[1], h.People[2], h.Spectator} {
+				proof := view(t, c).Proof
+				if tc.challenge && seat == 1 {
+					if proof == nil || len(proof.Cards) != 2 || proof.Illegal != (tc.name == "guilty") {
+						t.Fatal("challenger missing evidence", proof)
+					}
+				} else if proof != nil {
+					t.Fatal("private evidence exposed")
+				}
+			}
+			action(t, h, 1, kind, nil, 400)
+			h.Record(tc.name)
+		})
+	}
+}
+
+func TestUNOEndRoundAndFiveHundredHTTP(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		last   int
+		scores []int
+		ending string
+	}{
+		{"number-499", card(0, 2), []int{488, 0, 0}, "round"},
+		{"number-500", card(0, 2), []int{489, 0, 0}, "finished"},
+		{"plus-two", card(0, 12), []int{0, 0, 0}, "round"},
+		{"plus-four", 105, []int{0, 0, 0}, "round"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := gametest.NewHTTP(t, 3, fixture([][]int{{tc.last}, {card(1, 3)}, {card(2, 8)}}, card(0, 5), map[string]any{"scores": tc.scores}, card(3, 1), card(3, 2), card(3, 3), card(3, 4)), "twinbow")
+			h.Start(nil)
+			fields := map[string]any{"card": tc.last}
+			if tc.last == 105 {
+				fields["color"] = "blue"
+			}
+			action(t, h, 0, "play", fields, 200)
+			if tc.last == 105 {
+				if view(t, h.People[0]).Phase != "draw4" {
+					t.Fatal("last +4 skipped challenge")
+				}
+				action(t, h, 1, "accept", nil, 200)
+			}
+			v := view(t, h.People[0])
+			if v.Phase != tc.ending || v.RoundResult == nil || v.RoundResult.Winner != 0 {
+				t.Fatal("round result", v)
+			}
+			points := 11
+			if tc.last == card(0, 12) {
+				points += 7
+			}
+			if tc.last == 105 {
+				points += 10
+			}
+			if v.Scores[0] != tc.scores[0]+points || v.RoundResult.Points != points {
+				t.Fatal("score before penalties", v)
+			}
+			if tc.ending == "finished" {
+				if h.People[0].Room()["status"] != "finished" {
+					t.Fatal("500 not finished")
+				}
+				action(t, h, 0, "next", nil, 400)
+			} else {
+				before := v
+				action(t, h, before.Dealer, "next", nil, 200)
+				v = view(t, h.People[0])
+				if v.Round != 2 || !slices.Equal(v.Scores, before.Scores) || v.Dealer != 0 {
+					t.Fatal("next round lost scores")
+				}
+				for _, count := range v.Counts {
+					if count != 7 && count != 9 {
+						t.Fatal("deal", v)
+					}
+				}
+			}
+			h.Record(tc.name)
+		})
+	}
+}
+
+func TestUNOOriginalFullMatches(t *testing.T) {
+	m := game.Module()
+	totals := map[int]int{}
+	for players := 2; players <= 10; players++ {
+		t.Run(fmt.Sprint(players), func(t *testing.T) {
+			for run := 0; run < 4; run++ {
+				c := gameapi.Context{Players: players, Now: time.Unix(1900000000, 0)}
+				v, err := m.Start(c, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				beforeRound := 1
+				for step := 0; step < 16000 && v.Result == nil; step++ {
+					s := inspect(t, v)
+					if s.Round < beforeRound {
+						t.Fatal("round regressed")
+					}
+					beforeRound = s.Round
+					c.Actor = v.TimeoutActors[0]
+					c.Now = c.Now.Add(time.Second)
+					raw, err := m.BotAction(c, v)
+					if err != nil || len(raw) == 0 {
+						t.Fatal("bot unable to continue", err, s)
+					}
+					prev := s
+					v, err = m.Apply(c, v, raw)
+					if err != nil {
+						t.Fatal("bot invalid", err, string(raw))
+					}
+					after := inspect(t, v)
+					if prev.Round == after.Round && prev.Phase == "play" && prev.Drawn == 0 {
+						var request map[string]any
+						json.Unmarshal(raw, &request)
+						if request["type"] == "play" && rank(prev.Top) <= 9 && rank(int(request["card"].(float64))) <= 9 && v.Result == nil && after.Phase == "play" {
+							if after.Turn == (prev.Turn) {
+								t.Fatal("number card caused another turn")
+							}
+						}
+					}
+					if _, err = m.Apply(c, v, raw); err == nil {
+						t.Fatal("replay accepted")
+					}
+					totals[players]++
+				}
+				s := inspect(t, v)
+				if v.Result == nil || len(v.Result.Winners) != 1 || s.Scores[v.Result.Winners[0]] < 500 {
+					t.Fatal("full original match did not finish", s)
+				}
+				for seat, score := range s.Scores {
+					want := 1
+					for _, other := range s.Scores {
+						if other > score {
+							want++
+						}
+					}
+					if v.Result.Ranks[seat] != want {
+						t.Fatal("ranks not score-based")
+					}
+				}
+			}
+		})
+	}
+	evidence(t, "full-matches", totals)
+}
+
+func TestUNOLegacyRoomRemainsReadable(t *testing.T) {
+	m := game.Module()
+	raw := map[string]any{"hands": [][]int{{1, 2}, {3, 4}}, "stock": []int{}, "discard": []int{}, "tops": []int{5, 6}, "colors": []string{"red", "red"}, "turn": 0, "direction": 1, "move": 1, "drawn": 0}
+	stock := []int{}
+	for i := 7; i <= 102; i++ {
+		stock = append(stock, i)
+	}
+	raw["stock"] = stock
+	data, _ := json.Marshal(raw)
+	match := gameapi.Match{Schema: 1, Data: data, Actors: []int{0}, TimeoutActors: []int{0}, Deadline: time.Now().Add(time.Minute).UnixMilli()}
+	dataView, err := m.View(match, 0)
+	if err != nil {
+		t.Fatal("old rooms cannot be read", err)
+	}
+	encoded, _ := json.Marshal(dataView)
+	var fields map[string]any
+	json.Unmarshal(encoded, &fields)
+	if fields["ruleset"] != "legacy" {
+		t.Fatal("old match presented as classic")
+	}
+	next, err := m.Apply(gameapi.Context{Actor: 0, Players: 2, Now: time.Now()}, match, json.RawMessage(`{"type":"play","move":1,"card":1,"pile":0}`))
+	if err != nil || next.Schema != 1 {
+		t.Fatal("old room cannot finish", err)
+	}
+}
+
+func TestUNOFullHTTPMatchAndRestore(t *testing.T) {
+	for _, players := range []int{2, 10} {
+		t.Run(fmt.Sprint(players), func(t *testing.T) {
+			m := game.Module()
+			var current gameapi.Match
+			start, apply := m.Start, m.Apply
+			m.Start = func(c gameapi.Context, o json.RawMessage) (gameapi.Match, error) {
+				v, e := start(c, o)
+				current = v
+				return v, e
+			}
+			m.Apply = func(c gameapi.Context, v gameapi.Match, a json.RawMessage) (gameapi.Match, error) {
+				next, e := apply(c, v, a)
+				if e == nil {
+					current = next
+				}
+				return next, e
+			}
+			h := gametest.NewHTTP(t, players, m, "twinbow")
+			h.Start(nil)
+			actions := []any{}
+			for step := 0; step < 8000 && current.Result == nil; step++ {
+				actor := current.TimeoutActors[0]
+				raw, err := m.BotAction(gameapi.Context{Actor: actor, Players: players, Now: time.Now()}, current)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var req map[string]any
+				json.Unmarshal(raw, &req)
+				h.People[actor].Action(req, 200)
+				actions = append(actions, req)
+				if step == 20 {
+					prev := view(t, h.People[0])
+					h.Restart()
+					if !reflect.DeepEqual(prev, view(t, h.People[0])) {
+						t.Fatal("restarted match reset")
+					}
+				}
+			}
+			if current.Result == nil {
+				t.Fatal("HTTP strategies did not finish")
+			}
+			final := view(t, h.People[0])
+			if h.People[0].Room()["status"] != "finished" || final.Phase != "finished" || slices.Max(final.Scores) < 500 {
+				t.Fatal("incomplete original match", final)
+			}
+			h.Record("full classic 500-point match")
+			evidence(t, fmt.Sprintf("http-%d", players), map[string]any{"actions": actions, "final": final})
+		})
+	}
+}
+
+func TestUNOBotIgnoresHiddenCards(t *testing.T) {
+	m := game.Module()
+	for attempt := 0; attempt < 40; attempt++ {
+		c := gameapi.Context{Players: 4, Now: time.Now()}
+		v, err := m.Start(c, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := inspect(t, v)
+		c.Actor = s.Turn
+		expected, err := m.BotAction(c, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		detached := v
+		var raw map[string]any
+		json.Unmarshal(v.Data, &raw)
+		slices.Reverse(raw["stock"].([]any))
+		for seat, hand := range raw["hands"].([]any) {
+			if seat != c.Actor {
+				slices.Reverse(hand.([]any))
+			}
+		}
+		detached.Data, _ = json.Marshal(raw)
+		actual, err := m.BotAction(c, detached)
+		if err != nil || string(actual) != string(expected) {
+			t.Fatal("hidden order altered bot decision")
+		}
+	}
+}
+
+func TestUNOPrivatePlayabilityHTTP(t *testing.T) {
+	h := gametest.NewHTTP(t, 2, fixture([][]int{{card(0, 7), card(0, 8)}, {105, card(3, 2)}}, card(0, 2), nil), "twinbow")
+	h.Start(nil)
+	v := view(t, h.People[1])
+	if !v.Hand[0].Legal {
+		t.Fatal("off-turn +4 legality uses another player's private hand")
+	}
+	if len(view(t, h.Spectator).Hand) != 0 {
+		t.Fatal("spectator received cards")
+	}
+	h.Record("legality depends only on the viewer's hand")
 }

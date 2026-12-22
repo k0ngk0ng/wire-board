@@ -7,17 +7,39 @@ import (
 )
 
 func botAction(c gameapi.Context, m gameapi.Match) (json.RawMessage, error) {
-	if m.Result != nil || len(m.Actors) != 1 || c.Actor != m.Actors[0] {
+	if m.Schema == 1 {
+		return legacyBotAction(c, m)
+	}
+	if m.Result != nil {
 		return nil, nil
 	}
 	s, err := decode(m)
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(choose(s.project(c.Actor)))
+	v := s.project(c.Actor)
+	if v.CanUno {
+		return json.Marshal(action{Type: "uno", Move: v.Move})
+	}
+	if c.Actor != v.Turn {
+		return nil, nil
+	}
+	return json.Marshal(choose(v))
 }
-
 func choose(v View) action {
+	a := action{Move: v.Move, Type: "draw"}
+	switch v.Phase {
+	case "round":
+		a.Type = "next"
+		return a
+	case "draw4":
+		a.Type = "accept"
+		return a
+	}
+	if v.CanCatch {
+		a.Type = "catch"
+		return a
+	}
 	strength := map[string]int{}
 	for _, card := range v.Hand {
 		strength[card.Color]++
@@ -28,39 +50,34 @@ func choose(v View) action {
 			favorite = color
 		}
 	}
-	next := (v.Turn + v.Direction + len(v.Counts)) % len(v.Counts)
-	best := action{Type: "draw", Move: v.Move}
-	score := -100
+	if v.Phase == "color" {
+		a.Type, a.Color = "color", favorite
+		return a
+	}
+	if v.Drawn != 0 {
+		a.Type = "pass"
+	}
+	best := -1000
 	for _, card := range v.Hand {
-		for pile, allowed := range card.Targets {
-			if !allowed {
-				continue
-			}
-			value := strength[card.Color] - strength[v.Tops[pile].Color]
-			color := ""
-			if card.Bridge {
-				value += 30
-			}
-			switch card.Rank {
-			case skip, plus, reverse:
-				if card.Rank != reverse || len(v.Counts) == 2 {
-					value += 7
-					if v.Counts[next] <= 2 {
-						value += 25
-					}
-					if card.Rank == plus {
-						value += 2
-					}
-				}
-			case wild:
-				color = favorite
-				value -= 20
-			}
-			if value > score {
-				score = value
-				best = action{Type: "play", Move: v.Move, Card: card.ID, Pile: &pile, Color: color, Call: len(v.Hand) == 2}
+		if !card.Playable || !card.Legal {
+			continue
+		}
+		score := points(card) + strength[card.Color]*3
+		if card.Rank >= wild {
+			score -= 55
+		}
+		if card.Rank == plus || card.Rank == skip || card.Rank == reverse && len(v.Counts) == 2 {
+			score += 12
+		}
+		if score > best {
+			best = score
+			a.Type, a.Card, a.Call = "play", card.ID, len(v.Hand) == 2
+			if card.Rank >= wild {
+				a.Color = favorite
+			} else {
+				a.Color = ""
 			}
 		}
 	}
-	return best
+	return a
 }

@@ -1,0 +1,515 @@
+.twinbow {
+  width: 100%;
+  height: 100%;
+  min-height: 242px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: size;
+  color: #fff5d7;
+  background: radial-gradient(
+    ellipse at 50% 53%,
+    #488d93 0,
+    #246071 45%,
+    #102f46 94%
+  );
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px #bedfda47;
+  font-family: "Trebuchet MS", "PingFang SC", sans-serif;
+}
+.twinbow-lake {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 86%;
+  pointer-events: none;
+  z-index: -2;
+}
+.twinbow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    #041a2e75,
+    transparent 22%,
+    transparent 46%,
+    #061e35 83%,
+    #06192c
+  );
+}
+.twinbow-table {
+  --hand: clamp(50px, min(16cqh, 21cqw), 114px);
+
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 36px minmax(0, 1fr) 56px calc(
+      var(--hand) * 1.45 + 36px
+    );
+  align-items: center;
+  padding: 10px 0;
+  box-sizing: border-box;
+}
+.twinbow button {
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+.twinbow button:disabled {
+  opacity: 1;
+  cursor: default;
+  filter: none;
+}
+.twinbow button:focus-visible,
+.twinbow button[data-controller-focus] {
+  outline: 3px dashed #fff;
+  outline-offset: 3px;
+  z-index: 2;
+}
+.twinbow-players {
+  display: none;
+  padding: 0 12px;
+  gap: 4px;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+[data-room-fullscreen] .twinbow-players {
+  display: flex;
+  padding-top: 4px;
+}
+.twinbow-players > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #061f33;
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: #fff5d7;
+  min-width: 0;
+  max-width: 29%;
+}
+.twinbow-players > span > span,
+.twinbow-news > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.twinbow-players > span[data-current="true"] {
+  background: #ffda80;
+  color: #192732;
+}
+.twinbow-summary {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.twinbow-news {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: clamp(12px, 2.3cqh, 16px);
+  line-height: 1.3;
+  text-shadow: 0 1px 3px #031b30;
+}
+.twinbow-news > b {
+  color: #ffdb87;
+  max-width: 32%;
+}
+.twinbow-news span {
+  text-align: center;
+}
+.twinbow-piles {
+  grid-row: 3;
+  align-self: stretch;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(48px, 9cqw, 96px);
+  position: relative;
+}
+.twinbow-direction {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffecbe;
+  background: #0e334b;
+  width: clamp(32px, 6cqw, 50px);
+  aspect-ratio: 1;
+  box-shadow:
+    0 0 0 1px #eedcb177,
+    0 0 0 5px #112f443f;
+}
+.twinbow-direction svg {
+  width: 59%;
+  height: 59%;
+}
+.twinbow-piles button {
+  width: clamp(40px, min(57cqh, 28cqw), 166px);
+  aspect-ratio: 0.7;
+  border-radius: 10%;
+  background: #fdf1d7;
+  box-shadow:
+    0 2px 0 #9e7e51,
+    0 5px 0 #ffefce,
+    0 6px 0 #9e7e51,
+    0 8px 0 #fff0d0,
+    0 18px 15px #01131d88;
+  transition: transform 0.14s;
+}
+.twinbow-piles button:enabled {
+  box-shadow:
+    0 0 0 4px #ffdf74,
+    0 0 0 8px #ffd56044,
+    0 0 32px #ffc25a,
+    0 14px 15px #01131d88;
+}
+.twinbow-top {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.twinbow [data-hue="red"] {
+  --ink: #ae2634;
+  --light: #df5139;
+}
+.twinbow [data-hue="blue"] {
+  --ink: #144179;
+  --light: #2a72b7;
+}
+.twinbow [data-hue="gold"] {
+  --ink: #ec991d;
+  --light: #ffcf51;
+  --paper: #3a240c;
+}
+.twinbow [data-hue="jade"] {
+  --ink: #075847;
+  --light: #158570;
+}
+.twinbow [data-hue="wild"] {
+  --ink: #383157;
+  --light: #66528c;
+}
+.twinbow-face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  box-sizing: border-box;
+  container-type: inline-size;
+  overflow: hidden;
+  pointer-events: none;
+  border: clamp(2px, 0.55cqh, 5px) solid #fff0d3;
+  border-radius: 10% / 7%;
+  background: radial-gradient(ellipse, var(--light), var(--ink) 74%);
+  color: var(--paper, #fff3d9);
+  box-shadow: inset 0 0 0 1px #432e1847;
+}
+.twinbow-face::before,
+.twinbow-face::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.twinbow-face::before {
+  inset: 4% 6%;
+  border-radius: 9% / 6%;
+  border: 1px solid currentColor;
+  opacity: 0.56;
+}
+.twinbow-face::after {
+  width: 130%;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(
+    currentColor 0 2deg,
+    transparent 2.5deg 14deg
+  );
+  mask: radial-gradient(circle, transparent 28%, #000 36%, transparent 53%);
+  opacity: 0.42;
+}
+.twinbow-face[data-hue="wild"]::after {
+  background: conic-gradient(#f76753, #ffd55e, #48b99d, #70abfa, #f76753);
+  mask: radial-gradient(circle, transparent 24%, #000 25% 39%, transparent 40%);
+  opacity: 1;
+}
+.twinbow-index,
+.twinbow-suit {
+  position: absolute;
+  line-height: 1;
+  font:
+    bold 24cqw/1 "Trebuchet MS",
+    sans-serif;
+  text-align: center;
+}
+.twinbow-index {
+  left: 9%;
+  top: 7%;
+  min-width: 21%;
+  letter-spacing: -0.05em;
+}
+.twinbow-index i {
+  display: block;
+  font: normal 18cqw/1.2 sans-serif;
+}
+.twinbow-suit {
+  bottom: 8%;
+  right: 10%;
+  font-size: 21cqw;
+}
+.twinbow-print {
+  font:
+    900 67cqw/1 Georgia,
+    "Trebuchet MS",
+    serif;
+  font-variant-numeric: lining-nums;
+  text-shadow: 0 2cqw 0 #351b2050;
+  transform: rotate(-7deg);
+}
+.twinbow-print[data-wide="true"] {
+  font:
+    900 43cqw/1 "Trebuchet MS",
+    sans-serif;
+  transform: none;
+}
+.twinbow-actions {
+  grid-row: 4;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(6px, 2cqw, 18px);
+  font-size: clamp(13px, 2.2cqh, 16px);
+  margin: 0 4px;
+}
+.twinbow-hint {
+  max-width: 54%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #000;
+}
+.twinbow-actions button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  background: #ffe3a1;
+  color: #10283a;
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.twinbow-actions button:disabled {
+  color: #d6e1eb;
+  background: #16384e;
+  box-shadow: inset 0 0 0 1px #6390a3;
+}
+.twinbow-actions button:enabled:active {
+  transform: scale(0.97);
+}
+.twinbow-draw small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.twinbow-actions .twinbow-call[aria-pressed="false"] {
+  background: #af2930;
+  color: #fff;
+  border: 1px solid #ff9985;
+}
+.twinbow-colors {
+  display: flex;
+  gap: 5px;
+}
+.twinbow-colors button {
+  min-width: 44px;
+  padding: 0;
+  background: var(--ink);
+  border: 2px solid #fff1da99;
+  color: var(--paper, #fff);
+  font-size: 23px;
+}
+.twinbow-colors button[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px #ffdf74;
+}
+.twinbow-hand {
+  grid-row: 5;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #d7bd84 #0e3148;
+  padding: 0 8px;
+}
+.twinbow-hand > span {
+  margin: auto;
+}
+.twinbow-cards {
+  --step: clamp(
+    34px,
+    calc((100cqw - 20px - var(--hand)) / max(1, var(--cards) - 1)),
+    calc(var(--hand) + 7px)
+  );
+  display: flex;
+  margin: auto;
+  padding-top: 10px;
+}
+.twinbow-cards button {
+  display: block;
+  text-align: left;
+  width: var(--step);
+  height: calc(var(--hand) / 0.7);
+  flex: none;
+  border-radius: 8px;
+  justify-items: start;
+  transition: transform 0.14s;
+}
+.twinbow-cards button:last-child {
+  width: var(--hand);
+}
+.twinbow-cards .twinbow-face {
+  width: var(--hand);
+  box-shadow: -3px 4px 8px #020f1f5e;
+  transition: filter 0.15s;
+}
+.twinbow-cards button[data-playable="false"] .twinbow-face {
+  filter: brightness(0.77) saturate(0.48);
+}
+.twinbow-cards button[data-drawn="true"] .twinbow-face {
+  box-shadow: 0 0 0 2px #8cfbfe;
+}
+.twinbow-cards button[aria-pressed="true"] {
+  transform: translateY(-14px);
+}
+.twinbow-cards button[aria-pressed="true"] .twinbow-face {
+  box-shadow:
+    0 0 0 3px #ffce56,
+    0 3px 14px #f5a43280;
+  filter: none;
+}
+.twinbow [data-arrived="true"] .twinbow-face {
+  animation: twinbow-deal 0.32s ease-out;
+}
+@keyframes twinbow-deal {
+  from {
+    opacity: 0.4;
+    transform: translateY(-24%) rotate(10deg) scale(0.82);
+  }
+}
+@media (hover: hover) {
+  .twinbow-piles button:enabled:hover {
+    transform: scale(1.05);
+  }
+  .twinbow-cards button:enabled:not([aria-pressed="true"]):hover {
+    transform: translateY(-6px);
+  }
+  .twinbow-actions button:enabled:hover {
+    filter: brightness(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .twinbow * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 600px) {
+  .twinbow-players {
+    display: flex;
+    justify-content: flex-start;
+    padding-right: 108px;
+  }
+  .twinbow-players > span {
+    max-width: calc(50% - 3px);
+    padding: 3px 6px;
+  }
+  .twinbow-players b {
+    white-space: nowrap;
+  }
+  [data-room-fullscreen] .twinbow-players {
+    padding: 50px 6px 0;
+    justify-content: center;
+  }
+  [data-room-fullscreen] .twinbow-players > span {
+    max-width: 30%;
+  }
+  .twinbow-news {
+    font-size: 12px;
+  }
+  [data-room-fullscreen] .twinbow-news {
+    margin-right: 0;
+    justify-content: center;
+  }
+  .twinbow-actions button {
+    padding: 0 8px;
+  }
+  .twinbow-actions .twinbow-colors button {
+    padding: 0;
+  }
+  .twinbow-actions:has(.twinbow-call) .twinbow-draw:disabled {
+    display: none;
+  }
+  .twinbow-actions:has(.twinbow-call) button svg {
+    display: none;
+  }
+  .twinbow-colors {
+    gap: 4px;
+  }
+  .twinbow-actions:has(.twinbow-colors) .twinbow-draw small,
+  .twinbow-actions:has(.twinbow-colors) .twinbow-draw svg {
+    display: none;
+  }
+  .twinbow-actions:has(.twinbow-colors):has(.twinbow-call) {
+    gap: 3px;
+  }
+  .twinbow-actions:has(.twinbow-colors):has(.twinbow-call) button {
+    padding: 0 4px;
+  }
+  .twinbow-actions:has(.twinbow-colors) .twinbow-draw {
+    min-width: 44px;
+  }
+}
+@container (height < 410px) {
+  .twinbow-table {
+    --hand: clamp(44px, 17cqh, 68px);
+
+    padding: 0;
+    grid-template-rows: auto 28px minmax(0, 1fr) 46px calc(
+        var(--hand) * 1.45 + 26px
+      );
+  }
+  .twinbow-cards button[aria-pressed="true"] {
+    transform: translateY(-9px);
+  }
+  .twinbow-news {
+    font-size: 12px;
+  }
+  .twinbow-piles button {
+    box-shadow:
+      0 4px 0 #dfc692,
+      0 8px 14px #04152275;
+  }
+  [data-room-fullscreen] .twinbow-players {
+    padding: 6px 60px 0 124px;
+  }
+}

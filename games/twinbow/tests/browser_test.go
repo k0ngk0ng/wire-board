@@ -17,6 +17,40 @@ func TestTwinbowBrowser(t *testing.T) {
 		t.Skip("local browser acceptance")
 	}
 	m := game.Module()
+	if os.Getenv("UNO_UI_FIXTURE") == "1" {
+		start := m.Start
+		m.Start = func(c gameapi.Context, o json.RawMessage) (gameapi.Match, error) {
+			match, err := start(c, o)
+			if err != nil {
+				return match, err
+			}
+			var state map[string]any
+			json.Unmarshal(match.Data, &state)
+			hands := make([][]int, c.Players)
+			hands[0] = []int{101, 105}
+			available := []int{}
+			for id := 1; id <= 108; id++ {
+				if id != 3 && id != 101 && id != 105 {
+					available = append(available, id)
+				}
+			}
+			for seat := 1; seat < c.Players; seat++ {
+				hands[seat] = append([]int{}, available[:7]...)
+				available = available[7:]
+			}
+			scores := make([]int, c.Players)
+			for i := range scores {
+				scores[i] = 495
+			}
+			state["hands"], state["stock"], state["discard"] = hands, available, []int{}
+			state["top"], state["color"], state["turn"], state["direction"] = 3, "red", 0, 1
+			state["dealer"], state["scores"], state["phase"], state["drawn"] = c.Players-1, scores, "play", 0
+			match.Data, _ = json.Marshal(state)
+			match.Actors, match.Attention, match.TimeoutActors = []int{0}, []int{0}, []int{0}
+			return match, nil
+		}
+	}
+
 	controls, err := os.ReadFile("../controls.json")
 	if err != nil {
 		t.Fatal(err)

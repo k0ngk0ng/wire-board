@@ -46,7 +46,7 @@
 | 国际象棋 | [chess.md](rules/chess.md) |
 | 征服时代 | [conquest.md](rules/conquest.md) |
 | 魂斗罗 | [contra.md](rules/contra.md) |
-| 双虹接龙 | [twinbow.md](rules/twinbow.md) |
+| UNO | [twinbow.md](rules/twinbow.md) |
 | 斗地主 | [doudizhu.md](rules/doudizhu.md) |
 | 绿茵足球 | [football.md](rules/football.md) |
 | 疯狂坦克 | [fortressblue.md](rules/fortressblue.md) |
