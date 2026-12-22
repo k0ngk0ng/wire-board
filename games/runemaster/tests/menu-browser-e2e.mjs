@@ -9,7 +9,9 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
-const output = path.join(root, ".local/runemaster/refinement/menu-tests");
+const phase = process.env.RUNEMASTER_MENU_PHASE ?? "acceptance";
+assert.match(phase, /^[a-z][a-z0-9-]*$/);
+const output = path.join(root, ".local/runemaster/menu-readability", phase);
 const harness = path.join(output, "harness");
 const bundle = path.join(output, "bundle");
 const execute = promisify(execFile);
@@ -87,10 +89,15 @@ try {
   await writeFile(path.join(harness, "app.tsx"), `import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Menu} from ${JSON.stringify(path.join(root, "games/runemaster/web/Menu.tsx"))};
+import game from ${JSON.stringify(path.join(root, "games/runemaster/web/module.tsx"))};
+import ${JSON.stringify(path.join(root, "web/src/style.css"))};
+import ${JSON.stringify(path.join(root, "web/src/ui/platform.css"))};
+import ${JSON.stringify(path.join(root, "web/src/ui/launcher.css"))};
+const Rules=game.Rules;
 import './fixture.css';
 window.menuCalls=[];window.menuTouches=[];
 document.addEventListener('pointerdown',event=>window.menuTouches.push({trusted:event.isTrusted,pointerType:event.pointerType}),true);
-function App(){const [settings,setSettings]=useState({music:7000,effect:9000});const [controls,setControls]=useState({busy:false,canRestart:true,canSave:true,notice:''});window.menuSetControls=value=>setControls(previous=>({...previous,...value}));return <><button id="outside">菜单外按钮</button><div className="menu-test-stage"><Menu {...controls} panelImage="" buttonImage="" musicVolumeBasisPoints={settings.music} effectVolumeBasisPoints={settings.effect} rules={<p>横、竖或斜向四颗同色符石成线消除。</p>} onContinue={()=>window.menuCalls.push({type:'continue'})} onRestart={()=>window.menuCalls.push({type:'restart'})} onSave={()=>window.menuCalls.push({type:'save'})} onMusicVolume={value=>{window.menuCalls.push({type:'music',value});setSettings(previous=>({...previous,music:value}));}} onEffectVolume={value=>{window.menuCalls.push({type:'effect',value});setSettings(previous=>({...previous,effect:value}));}}/></div></>};createRoot(document.getElementById('root')).render(<App/>);`);
+function App(){const [settings,setSettings]=useState({music:7000,effect:9000});const [controls,setControls]=useState({busy:false,canRestart:true,canSave:true,notice:''});window.menuSetControls=value=>setControls(previous=>({...previous,...value}));return <><button id="outside">菜单外按钮</button><div className="menu-test-stage joyverse"><Menu {...controls} panelImage="/common_popup_bg.webp" buttonImage="/ui_button.webp" musicVolumeBasisPoints={settings.music} effectVolumeBasisPoints={settings.effect} rules={<Rules/>} onContinue={()=>window.menuCalls.push({type:'continue'})} onRestart={()=>window.menuCalls.push({type:'restart'})} onSave={()=>window.menuCalls.push({type:'save'})} onMusicVolume={value=>{window.menuCalls.push({type:'music',value});setSettings(previous=>({...previous,music:value}));}} onEffectVolume={value=>{window.menuCalls.push({type:'effect',value});setSettings(previous=>({...previous,effect:value}));}}/></div></>};createRoot(document.getElementById('root')).render(<App/>);`);
   await writeFile(path.join(harness, "fixture.css"), "*{box-sizing:border-box}html,body,#root{margin:0;min-height:100%;background:#080604;color:#fff}#root{display:grid;place-items:center;min-height:100dvh}.menu-test-stage{position:relative;width:min(100vw,calc(100dvh * 2 / 3));aspect-ratio:2 / 3;container-type:inline-size;background:#654020}#outside{position:fixed;left:0;top:0}");
   const { build } = await import(require.resolve("vite"));
   const react = (await import(require.resolve("@vitejs/plugin-react"))).default;
@@ -100,8 +107,9 @@ function App(){const [settings,setSettings]=useState({music:7000,effect:9000});c
     const file = path.resolve(bundle, "." + (pathname === "/" ? "/index.html" : pathname));
     if (!file.startsWith(bundle + path.sep)) { response.writeHead(400).end(); return; }
     try {
-      const bytes = await readFile(file);
-      response.setHeader("Content-Type", file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : "text/html");
+      const image = ["/common_popup_bg.webp", "/ui_button.webp"].includes(pathname);
+      const bytes = await readFile(image ? path.join(root, "games/runemaster/assets/public/runemaster/images", pathname.slice(1)) : file);
+      response.setHeader("Content-Type", file.endsWith(".js") ? "application/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".webp") ? "image/webp" : "text/html");
       response.end(bytes);
     } catch { response.writeHead(404).end(); }
   });
@@ -125,7 +133,7 @@ function App(){const [settings,setSettings]=useState({music:7000,effect:9000});c
   attached = (await cdp("Target.attachToTarget", { targetId: target.targetId, flatten: true }, undefined)).sessionId;
   await cdp("Page.enable");
   await cdp("Runtime.enable");
-  for (const device of [{ name: "desktop", width: 1280, height: 900, touch: false }, { name: "phone", width: 320, height: 780, touch: true }, { name: "pad", width: 768, height: 1024, touch: true }]) {
+  for (const device of [{ name: "desktop", width: 1280, height: 900, touch: false }, { name: "phone", width: 320, height: 780, touch: true }, { name: "phone-landscape", width: 844, height: 390, touch: true }, { name: "pad", width: 768, height: 1024, touch: true }]) {
     touchDevice = device.touch;
     await cdp("Emulation.setDeviceMetricsOverride", { width: device.width, height: device.height, deviceScaleFactor: 1, mobile: device.touch });
     await cdp("Emulation.setTouchEmulationEnabled", { enabled: device.touch, maxTouchPoints: 5 });
@@ -172,6 +180,31 @@ function App(){const [settings,setSettings]=useState({music:7000,effect:9000});c
     check(`${device.name}-escape-returns-from-subpage`, (await evaluate("window.menuCalls.filter(call=>call.type==='continue').length")) === 0 && await evaluate("Boolean([...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='声音设置'))"), {});
     await button("玩法速查");
     check(`${device.name}-rules-visible`, await evaluate("document.querySelector('[role=dialog]').textContent.includes('四颗同色')"), {});
+    await waitFor("Promise.all(['/common_popup_bg.webp','/ui_button.webp'].map(src=>new Promise(resolve=>{const image=new Image();image.onload=()=>resolve(true);image.onerror=()=>resolve(false);image.src=src}))).then(results=>results.every(Boolean))");
+    const readability = await evaluate("(() => {const region=document.querySelector('.rm-menu-rule-content');const paragraph=region.querySelector('p');const text=getComputedStyle(paragraph);const surface=getComputedStyle(region);const channels=value=>value.match(/[0-9.]+/g).map(Number);const luminance=value=>channels(value).slice(0,3).map(channel=>{const c=channel/255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4}).reduce((sum,c,index)=>sum+c*[0.2126,0.7152,0.0722][index],0);const a=luminance(text.color),b=luminance(surface.backgroundColor);return {text:text.color,background:surface.backgroundColor,backgroundAlphaMilli:Math.round((channels(surface.backgroundColor)[3]??1)*1000),contrastMilli:Math.round((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)*1000),fontMilli:Math.round(parseFloat(text.fontSize)*1000),lineMilli:Math.round(parseFloat(text.lineHeight)*1000),overflow:surface.overflowY,focusable:region.tabIndex===0}})()");
+    check(`${device.name}-rules-stable-contrast`, readability.backgroundAlphaMilli === 1000 && readability.contrastMilli >= 4500 && readability.fontMilli >= 14000 && readability.lineMilli >= 20000 && readability.focusable, readability);
+    const rulesLayout = () => evaluate("(() => {const dialog=document.querySelector('[role=dialog]');const region=dialog.querySelector('.rm-menu-rule-content');const back=dialog.querySelector('button');const rect=element=>{const r=element.getBoundingClientRect();return {left:Math.round(r.left*1000),right:Math.round(r.right*1000),top:Math.round(r.top*1000),bottom:Math.round(r.bottom*1000)}};return {dialog:rect(dialog),title:rect(dialog.querySelector('h2')),region:rect(region),back:rect(back),scrollTop:Math.round(region.scrollTop),scrollHeight:region.scrollHeight,clientHeight:region.clientHeight}})()");
+    const initialRules = await rulesLayout();
+    check(`${device.name}-rules-title-and-back-visible`, initialRules.title.top >= 0 && initialRules.title.bottom <= initialRules.region.top && initialRules.region.bottom <= initialRules.back.top && initialRules.back.bottom <= device.height * 1000, initialRules);
+    await screenshot(`${device.name}-rules-top`);
+    const scrollPoint = { x: Math.round((initialRules.region.left + initialRules.region.right) / 2000), y: Math.round(initialRules.region.bottom / 1000 - 24) };
+    if (device.touch) {
+      for (let attempt = 0; attempt < 14; attempt++) {
+        await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ id: 1, ...scrollPoint }] });
+        for (let step = 1; step <= 5; step++) await cdp("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ id: 1, x: scrollPoint.x, y: Math.round(scrollPoint.y - (initialRules.region.bottom - initialRules.region.top) / 1000 * step / 8) }] });
+        await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
+    } else await cdp("Input.dispatchMouseEvent", { type: "mouseWheel", ...scrollPoint, deltaX: 0, deltaY: 10000 });
+    await waitFor("(() => {const r=document.querySelector('.rm-menu-rule-content');return Math.round(r.scrollTop+r.clientHeight)>=r.scrollHeight-1})()");
+    const scrolledRules = await rulesLayout();
+    check(`${device.name}-rules-independent-scroll`, JSON.stringify(scrolledRules.title) === JSON.stringify(initialRules.title) && JSON.stringify(scrolledRules.back) === JSON.stringify(initialRules.back), { initialRules, scrolledRules });
+    await screenshot(`${device.name}-rules-bottom`);
+    await browser("focus", ".rm-menu-rule-content");
+    await browser("press", "Control+Home");
+    await browser("press", "Control+End");
+    await waitFor("(() => {const r=document.querySelector('.rm-menu-rule-content');return Math.round(r.scrollTop+r.clientHeight)>=r.scrollHeight-1})()");
+    await button("返回菜单");
+    await button("玩法速查");
     await browser("press", "Escape");
     await evaluate("window.menuSetControls({busy:true,canRestart:false,canSave:false,notice:'保存失败，请重试'})");
     const permissions = await waitFor("(() => {const all=[...document.querySelectorAll('button')];const restart=all.find(button=>button.textContent.trim()==='重新开始本局');const save=all.find(button=>button.textContent.trim()==='保存并退出');return restart?.disabled&&save?.disabled&&document.querySelector('[role=alert]')?.textContent==='保存失败，请重试'})()");

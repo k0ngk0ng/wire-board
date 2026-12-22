@@ -56,7 +56,7 @@ export function Menu({ busy, canRestart, canSave, musicVolumeBasisPoints, effect
       return;
     }
     if (event.key !== "Tab" || !dialog.current) return;
-    const controls = [...dialog.current.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]")].filter(element => element.getClientRects().length > 0);
+    const controls = [...dialog.current.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex='0']")].filter(element => element.getClientRects().length > 0);
     const first = controls[0];
     const last = controls.at(-1);
     if (!first || !last) return;
@@ -99,8 +99,8 @@ export function Menu({ busy, canRestart, canSave, musicVolumeBasisPoints, effect
         <button type="button" className="rm-menu-action" style={buttonStyle} data-rm-menu-initial onClick={() => selectPage("main")}>返回菜单</button>
       </>}
       {page === "rules" && <>
-        <div className="rm-menu-rule-content">{rules}</div>
-        <button type="button" className="rm-menu-action" style={buttonStyle} data-rm-menu-initial onClick={() => selectPage("main")}>返回菜单</button>
+        <div className="rm-menu-rule-content" role="region" aria-label="玩法速查正文" tabIndex={0} data-rm-menu-initial>{rules}</div>
+        <button type="button" className="rm-menu-action" style={buttonStyle} onClick={() => selectPage("main")}>返回菜单</button>
       </>}
     </section>
   </div>;

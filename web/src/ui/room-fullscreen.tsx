@@ -14,6 +14,7 @@ import { GameOverlayRoot } from "./game-overlay-root";
 import { protectGameControls } from "./game-control-guard";
 import { restoreGameFocusOnBackground } from "./game-focus";
 import { placeFullscreenOverlay } from "./fullscreen-overlay";
+import { useFullscreenDrag } from "./fullscreen-drag";
 
 type Mode = "native" | "page" | "";
 type FullscreenDocument = Document & {
@@ -153,16 +154,27 @@ function FullscreenButton({
   active,
   pending,
   toggle,
-}: ReturnType<typeof useRoomFullscreen>) {
+  drag,
+}: ReturnType<typeof useRoomFullscreen> & { drag: ReturnType<typeof useFullscreenDrag> }) {
   return (
     <button
       className="room-fullscreen-toggle"
       data-fullscreen-toggle
+      data-fullscreen-draggable={drag.draggable || undefined}
+      data-fullscreen-dragging={drag.dragging || undefined}
       aria-label={active ? "退出全屏" : "全屏"}
       aria-pressed={active}
       disabled={pending}
-      title={active ? "退出全屏（Esc）" : "全屏显示游戏"}
-      onClick={() => void toggle()}
+      title={active ? "拖动调整位置，点击退出全屏（Esc）" : "全屏显示游戏"}
+      {...drag.handlers}
+      onClick={event => {
+        if (drag.consumeClick(event.detail)) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        void toggle();
+      }}
     >
       {active ? <Minimize size={16} /> : <Maximize size={16} />}
     </button>
@@ -205,6 +217,7 @@ export function GameFullscreen({
   const autoStarted = useRef("");
   const overlay = toolbarOverlay !== false;
   const fullscreen = useRoomFullscreen(enabled || preserveWhileLoading || autoEnter ? scope : undefined, root);
+  const drag = useFullscreenDrag(root, toolbar, fullscreen.active && overlay, scope);
   useEffect(() => () => { autoStarted.current = ""; }, [root, scope]);
   useEffect(() => {
     if (!autoEnter || !root || autoStarted.current === scope) return;
@@ -249,12 +262,26 @@ export function GameFullscreen({
       const style = getComputedStyle(element);
       const safeTop = Math.round(parseFloat(style.top) * 1000);
       const safeEdge = Math.round(parseFloat(edge === 'right' ? style.right : style.left) * 1000);
-      const inset = Math.max(8000, Number.isSafeInteger(safeTop) ? safeTop : 8000, Number.isSafeInteger(safeEdge) ? safeEdge : 8000);
+      const safeBottom = Math.round(parseFloat(style.scrollMarginBottom) * 1000);
+      const inset = Math.max(8000, Number.isSafeInteger(safeTop) ? safeTop : 8000, Number.isSafeInteger(safeEdge) ? safeEdge : 8000, Number.isSafeInteger(safeBottom) ? safeBottom : 8000);
       const box = element.getBoundingClientRect();
       const size = { width: Math.round(box.width * 1000), height: Math.round(box.height * 1000) };
       if (size.width <= 0 || size.height <= 0) return undefined;
       const bounds = rectangle(root);
-      const placed = placeFullscreenOverlay({ bounds, size, obstacles, edge, inset });
+      const preferred = element === actions ? drag.point.current : undefined;
+      const viewport = window.visualViewport;
+      const visible = {
+        left: Math.max(bounds.left, Math.round((viewport?.offsetLeft ?? 0) * 1000)) + inset,
+        top: Math.max(bounds.top, Math.round((viewport?.offsetTop ?? 0) * 1000)) + inset,
+        right: Math.min(bounds.right, Math.round(((viewport?.offsetLeft ?? 0) + (viewport?.width ?? innerWidth)) * 1000)) - inset,
+        bottom: Math.min(bounds.bottom, Math.round(((viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight)) * 1000)) - inset,
+      };
+      const manual = preferred ? {
+        left: Math.max(visible.left, Math.min(preferred.right - size.width, visible.right - size.width)),
+        top: Math.max(visible.top, Math.min(preferred.top, visible.bottom - size.height)),
+      } : undefined;
+      if (manual) drag.point.current = { right: manual.left + size.width, top: manual.top };
+      const placed = manual ? { ...manual, overlap: obstacles.some(obstacle => manual.left < obstacle.right && manual.left + size.width > obstacle.left && manual.top < obstacle.bottom && manual.top + size.height > obstacle.top) } : placeFullscreenOverlay({ bounds, size, obstacles, edge, inset });
       element.style.left = (placed.left - bounds.left) / 1000 + 'px';
       element.style.top = (placed.top - bounds.top) / 1000 + 'px';
       element.style.right = 'auto';
@@ -274,8 +301,9 @@ export function GameFullscreen({
       const statusBox = status ? position(status, actionBox ? [...obstacles, actionBox] : obstacles, 'left') : undefined;
       root.style.setProperty('--game-fullscreen-status-width', status ? status.getBoundingClientRect().width + 'px' : '0px');
       root.style.setProperty('--game-fullscreen-status-offset', statusBox ? (statusBox.right - rectangle(root).left + 8000) / 1000 + 'px' : '0px');
-      root.style.setProperty('--game-fullscreen-toolbar-offset', actionBox ? (rectangle(root).right - actionBox.left + 8000) / 1000 + 'px' : '0px');
-      const bottom = Math.max(actionBox?.bottom ?? 0, statusBox?.bottom ?? 0) - rectangle(root).top + 8000;
+      const topActionBox = actionBox && (!drag.point.current || actionBox.top <= rectangle(root).top + 8000 + actionBox.bottom - actionBox.top) ? actionBox : undefined;
+      root.style.setProperty('--game-fullscreen-toolbar-offset', topActionBox ? (rectangle(root).right - topActionBox.left + 8000) / 1000 + 'px' : '0px');
+      const bottom = Math.max(topActionBox?.bottom ?? rectangle(root).top, statusBox?.bottom ?? rectangle(root).top) - rectangle(root).top + 8000;
       root.style.setProperty('--game-fullscreen-toolbar-bottom', bottom / 1000 + 'px');
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
@@ -287,12 +315,18 @@ export function GameFullscreen({
     const changes = new MutationObserver(schedule);
     changes.observe(container, { childList: true, subtree: true, characterData: true });
     window.addEventListener('resize', schedule);
+    root.addEventListener('fullscreencontrolmove', schedule);
+    window.visualViewport?.addEventListener('resize', schedule);
+    window.visualViewport?.addEventListener('scroll', schedule);
     measure();
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
       changes.disconnect();
       window.removeEventListener('resize', schedule);
+      root.removeEventListener('fullscreencontrolmove', schedule);
+      window.visualViewport?.removeEventListener('resize', schedule);
+      window.visualViewport?.removeEventListener('scroll', schedule);
       for (const property of ['--game-fullscreen-toolbar-width', '--game-fullscreen-status-width', '--game-fullscreen-toolbar-bottom', '--game-fullscreen-status-offset', '--game-fullscreen-toolbar-offset']) root.style.removeProperty(property);
     };
   }, [fullscreen.active, root, overlay]);
@@ -324,7 +358,7 @@ export function GameFullscreen({
             {toolbarActions && (
               <div className="game-fullscreen-actions">{toolbarActions}</div>
             )}
-            <FullscreenButton {...fullscreen} />
+            <FullscreenButton {...fullscreen} drag={drag} />
           </div>
         )}
         <div

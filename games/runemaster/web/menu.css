@@ -64,6 +64,7 @@
 }
 
 .rm-menu-action:focus-visible,
+.rm-menu-rule-content:focus-visible,
 .rm-menu-volume input:focus-visible {
   outline: 2px solid #fff0b0;
   outline-offset: 2px;
@@ -78,7 +79,6 @@
 }
 
 .rm-menu-confirmation,
-.rm-menu-rule-content,
 .rm-menu-notice {
   margin: 0 0 16px;
   color: #fff0c3;
@@ -86,8 +86,55 @@
   text-align: left;
 }
 
-.rm-menu-rule-content p {
+.rm-menu-dialog[data-rm-menu-page="rules"] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 92%;
+  overflow: hidden;
+  padding: clamp(14px, 5cqw, 28px);
+}
+
+.rm-menu-dialog[data-rm-menu-page="rules"] > h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: #442a16;
+  color: #fff0c3;
+  font: bold clamp(20px, 5cqw, 28px)/1.25 Georgia, "Times New Roman", serif;
+}
+
+.rm-menu-dialog[data-rm-menu-page="rules"] > button {
+  flex: 0 0 auto;
+}
+
+.rm-menu-rule-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 1px solid #a17b42;
+  border-radius: 5px;
+  background: #f4e5c0;
+  color: #23160d;
+  font: clamp(14px, 3.4cqw, 18px)/1.65 system-ui, sans-serif;
+  text-align: left;
+  text-shadow: none;
+  color-scheme: light;
+  scrollbar-color: #795332 #e7cea0;
+  scrollbar-width: thin;
+}
+
+.rm-menu-dialog .rm-menu-rule-content p {
   margin: 0 0 12px;
+}
+
+.rm-menu-dialog .rm-menu-rule-content p:last-child {
+  margin-bottom: 0;
 }
 
 .rm-menu-volume-controls {

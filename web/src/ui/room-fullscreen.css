@@ -68,6 +68,25 @@
   border-radius: 7px;
   background: rgba(0, 0, 0, 0.58);
   color: var(--joy-text);
+  scroll-margin-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+[data-room-fullscreen] .room-fullscreen-toggle[data-fullscreen-draggable] {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+[data-room-fullscreen]:not([data-fullscreen-toolbar-owned]) .room-fullscreen-toggle[data-fullscreen-draggable] {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+[data-room-fullscreen] .room-fullscreen-toggle[data-fullscreen-dragging] {
+  cursor: grabbing;
 }
 [data-room-fullscreen][data-fullscreen-toolbar-overlay]
   > .game-fullscreen-board {

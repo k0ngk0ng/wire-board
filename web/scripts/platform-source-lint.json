@@ -2,6 +2,8 @@
   "scope": "Only explicitly registered platform TypeScript/JavaScript/JSON/Go/CSS files and Git-added lines of registered existing files; no game imports or game execution, with the shared Go AST lint helper reused without running game code",
   "sources": [
     "web/src/admin/game-sort.tsx",
+    "web/src/ui/fullscreen-drag.ts",
+    "web/tests/fullscreen-drag-browser.test.mjs",
     "web/tests/admin-game-list-browser.test.mjs",
     "web/src/audio-spatial.ts",
     "web/src/game-api/default-players.ts",
@@ -121,9 +123,15 @@
     "internal/server/module_realtime.go",
     "internal/server/realtime_stream.go",
     "internal/server/spectators.go",
-    "scripts/platform-admin/check-room-history.py"
+    "scripts/platform-admin/check-room-history.py",
+    "web/src/ui/platform.css",
+    "web/src/ui/room-fullscreen.tsx",
+    "web/src/ui/room-fullscreen.css"
   ],
-  "platformAudioSources": ["web/src/audio-spatial.ts", "web/src/audio.ts"],
+  "platformAudioSources": [
+    "web/src/audio-spatial.ts",
+    "web/src/audio.ts"
+  ],
   "businessSources": [
     "web/src/game-api/default-players.ts",
     "web/src/game-api/action-scope.ts",
@@ -142,7 +150,8 @@
     ".local/platform-lint",
     ".local/_common",
     ".local/room-flow",
-    ".local/rft"
+    ".local/rft",
+    ".local/runemaster"
   ],
   "filename": "^(?:[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*\\.(?:tsx?|mjs|json|css)|[A-Z][A-Za-z0-9]*\\.tsx)$",
   "rules": [

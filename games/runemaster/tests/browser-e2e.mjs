@@ -212,7 +212,7 @@ func main() {
     check(`${phase}-original-resource-errors-zero`, gameErrors.length === 0, gameErrors);
   };
   const clickNamed = async pattern => {
-    const selector = await evaluate(`(() => { const b=[...document.querySelectorAll('button')].find(e=>new RegExp(${JSON.stringify(pattern)}).test(e.getAttribute('aria-label')||e.textContent||''));if(!b)return null;b.setAttribute('data-rune-test-button','target');return '[data-rune-test-button="target"]';})()`);
+    const selector = await evaluate(`(() => { const scope=document.querySelector('.rm-menu-dialog')||document;const b=[...scope.querySelectorAll('button')].find(e=>new RegExp(${JSON.stringify(pattern)}).test(e.getAttribute('aria-label')||e.textContent||''));if(!b)return null;b.setAttribute('data-rune-test-button','target');return '[data-rune-test-button="target"]';})()`);
     assert.ok(selector, `button not found ${pattern}`);
     await browser("scrollintoview", selector);
     await browser("click", selector);

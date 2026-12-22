@@ -1376,39 +1376,24 @@ function App() {
                                     ?.fullscreenToolbarOverlay
                                 }
                                 toolbarActions={
-                                  room.supportsSave ||
-                                  (autoPlay &&
-                                    canAutoPlay &&
-                                    isIndependentGame(room.kind) &&
-                                    gameModule(room.kind)?.viewportFit) ? (
+                                  autoPlay &&
+                                  canAutoPlay &&
+                                  isIndependentGame(room.kind) &&
+                                  gameModule(room.kind)?.viewportFit ? (
                                     <>
-                                      <SaveGameControl
-                                        iconOnly
-                                        room={room}
-                                        userID={state.user.id}
-                                        busy={busy}
-                                        command={roomCommand}
-                                      />
-                                      {autoPlay &&
-                                        canAutoPlay &&
-                                        isIndependentGame(room.kind) &&
-                                        gameModule(room.kind)?.viewportFit && (
-                                          <>
-                                            <span role="status">托管中</span>
-                                            <RoomToolButton
-                                              label="取消托管"
-                                              data-viewport-resume
-                                              disabled={busy}
-                                              onClick={() =>
-                                                roomCommand("autoplay", {
-                                                  enabled: false,
-                                                })
-                                              }
-                                            >
-                                              <Hand size={16} />
-                                            </RoomToolButton>
-                                          </>
-                                        )}
+                                      <span role="status">托管中</span>
+                                      <RoomToolButton
+                                        label="取消托管"
+                                        data-viewport-resume
+                                        disabled={busy}
+                                        onClick={() =>
+                                          roomCommand("autoplay", {
+                                            enabled: false,
+                                          })
+                                        }
+                                      >
+                                        <Hand size={16} />
+                                      </RoomToolButton>
                                     </>
                                   ) : undefined
                                 }

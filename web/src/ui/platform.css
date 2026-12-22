@@ -544,6 +544,9 @@ body .modal .rating-gain {
 body .table-chat .chat-toggle {
   background: var(--joy-blue);
   color: var(--joy-bg);
+  border-color: var(--joy-blue);
+  filter: none;
+  opacity: 1;
   box-shadow: 0 4px 16px #0004;
 }
 body

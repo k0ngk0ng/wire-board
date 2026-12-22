@@ -66,10 +66,20 @@ export async function verifyResponsiveSwap(harness, device, move, delayMs, rejec
 export async function verifyMenuActions(harness, device) {
   const { current, clickNamed, waitFor, evaluate, browser, check, idle, screen, cdp } = harness;
   const before = (await current()).game.data;
+  check(`${device.name}-normal-room-save-retained`, await evaluate("!!document.querySelector('.saved-game-control')&&!document.querySelector('.saved-game-control').closest('[data-game-fullscreen-surface]')"), {});
+  await clickNamed("^全屏$");
+  await waitFor("!!document.querySelector('[data-room-fullscreen]')");
+  check(`${device.name}-fullscreen-has-no-public-save`, await evaluate("!document.querySelector('[data-room-fullscreen] .game-fullscreen-toolbar .saved-game-control')"), {});
   await clickNamed("^游戏菜单$");
   await waitFor("!!document.querySelector('[role=dialog][aria-label=\"RuneMaster 游戏菜单\"]')");
   const originalAudio = await waitFor("(() => {const music=[...document.querySelectorAll('audio[data-platform-music]')].find(audio=>!audio.paused&&!audio.muted);if(!music)return false;const preferences=JSON.parse(localStorage.getItem('runemaster-audio-v1')||'null');return {volumeMilli:Math.round(music.volume*1000),time:Math.round(music.currentTime*1000),volumeBasisPoints:preferences?.musicVolumeBasisPoints??7000}})()");
   const expectedMusicVolume = Math.round(originalAudio.volumeMilli * 3500 / originalAudio.volumeBasisPoints);
+  await clickNamed("^玩法速查$");
+  await waitFor("!!document.querySelector('.rm-menu-rule-content')");
+  const help = await evaluate("(() => {const region=document.querySelector('.rm-menu-rule-content');const text=getComputedStyle(region.querySelector('p'));const surface=getComputedStyle(region);const r=region.getBoundingClientRect();const title=document.querySelector('.rm-menu-dialog h2').getBoundingClientRect();const back=document.querySelector('.rm-menu-dialog button').getBoundingClientRect();return {text:text.color,background:surface.backgroundColor,fontMilli:Math.round(parseFloat(text.fontSize)*1000),layout:title.bottom<=r.top&&r.bottom<=back.top&&back.bottom<=innerHeight}})()");
+  check(`${device.name}-live-rules-readable`, help.text === "rgb(35, 22, 13)" && help.background === "rgb(244, 229, 192)" && help.fontMilli >= 14000 && help.layout, help);
+  await screen(device.name + "-rules");
+  await clickNamed("^返回菜单$");
   await clickNamed("^重新开始本局$");
   check(`${device.name}-restart-confirmation-default-cancel`, await evaluate("document.activeElement?.textContent.trim()==='取消'"), {});
   await clickNamed("^取消$");
