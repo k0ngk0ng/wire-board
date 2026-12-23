@@ -1,0 +1,11 @@
+{
+  "game": "dune2",
+  "aliases": ["dune-2", "md-dune2"],
+  "languages": {
+    "go": [".go"],
+    "javascript": [".mjs"],
+    "typescript": [".ts", ".tsx"],
+    "python": [".py"],
+    "css": [".css"]
+  }
+}

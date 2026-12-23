@@ -1,0 +1,435 @@
+package dune2
+
+import (
+	"slices"
+	"strings"
+)
+
+const cells = 64 * 64
+
+type landscape struct {
+	ground string
+	homes  [3]Point
+}
+
+func validMap(id string) bool { _, ok := campaigns[id]; return ok || id == "skirmish" }
+func (s *State) cols() int {
+	if s.Map == "skirmish" {
+		return 42
+	}
+	return 64
+}
+func (s *State) rows() int {
+	if s.Map == "skirmish" {
+		return 32
+	}
+	return 64
+}
+func (s *State) size() int { return s.cols() * s.rows() }
+
+const period = 160
+const limit = 36
+
+type Spec struct {
+	Kind, Name                                  string
+	HP, Cost, Ticks, W, H, Power, Storage, Mask int
+	From, Needs                                 string
+	Speed, Reload, Reach, Damage, Sight         int
+}
+
+var specs = func() map[string]Spec {
+	m := make(map[string]Spec)
+	for _, v := range catalog {
+		m[v.Kind] = v
+	}
+	return m
+}()
+var houses = []string{"atreides", "harkonnen", "ordos"}
+var masks = map[string]int{"harkonnen": 1, "atreides": 2, "ordos": 4}
+
+type Point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+type Player struct {
+	House    string `json:"house"`
+	Color    int    `json:"color"`
+	Home     Point  `json:"home"`
+	Credits  int    `json:"credits"`
+	Capacity int    `json:"capacity"`
+	Power    int    `json:"power"`
+	Used     int    `json:"used"`
+	Out      bool   `json:"out"`
+	Rank     int    `json:"rank,omitempty"`
+	Harvest  int    `json:"harvest,omitempty"`
+	Kills    int    `json:"kills,omitempty"`
+}
+type Unit struct {
+	Volley bool     `json:"volley,omitempty"`
+	ID     int      `json:"id"`
+	Owner  int      `json:"owner"`
+	Kind   string   `json:"kind"`
+	X      int      `json:"x"`
+	Y      int      `json:"y"`
+	HP     int      `json:"hp"`
+	Build  int      `json:"build,omitempty"`
+	Queue  []string `json:"queue,omitempty"`
+	Time   int      `json:"time,omitempty"`
+	Ready  int      `json:"ready,omitempty"`
+	Mode   string   `json:"mode,omitempty"`
+	Goal   *Point   `json:"goal,omitempty"`
+	Origin Point    `json:"origin,omitzero"`
+	Target int      `json:"target,omitempty"`
+	Move   int      `json:"move,omitempty"`
+	Fire   int      `json:"fire,omitempty"`
+	Face   int      `json:"face,omitempty"`
+	Cargo  int      `json:"cargo,omitempty"`
+	Repair bool     `json:"repair,omitempty"`
+	Loyal  int      `json:"loyal,omitempty"`
+	Until  int      `json:"until,omitempty"`
+}
+type Effect struct {
+	Flight int    `json:"flight,omitempty"`
+	Kind   string `json:"kind"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	To     Point  `json:"to"`
+	Owner  int    `json:"owner"`
+}
+type State struct {
+	Map        string      `json:"map"`
+	Shots      []Shot      `json:"shots,omitempty"`
+	WormWait   int         `json:"wormWait,omitempty"`
+	Tick       int         `json:"tick"`
+	Serial     int         `json:"serial"`
+	Players    []Player    `json:"players"`
+	Units      []*Unit     `json:"units"`
+	Spice      map[int]int `json:"spice"`
+	Base       map[int]int `json:"base"`
+	Effects    []Effect    `json:"effects,omitempty"`
+	Worm       Point       `json:"worm"`
+	Next       int64       `json:"next"`
+	Result     *Outcome    `json:"result,omitempty"`
+	Known      [][]byte    `json:"known"`
+	ground     [cells]byte
+	occupied   [cells]*Unit
+	visibility [3][cells]bool
+	index      map[int]*Unit
+}
+type Outcome struct {
+	Winners []int `json:"winners"`
+	Ranks   []int `json:"ranks"`
+	Draw    bool  `json:"draw"`
+}
+
+func (s *State) cell(x, y int) int    { return y*s.cols() + x }
+func (s *State) inside(x, y int) bool { return x >= 0 && y >= 0 && x < s.cols() && y < s.rows() }
+func abs(x int) int                   { return max(x, -x) }
+func dist(a, b Point) int             { return max(abs(a.X-b.X), abs(a.Y-b.Y)) }
+func (u *Unit) pos() Point            { return Point{u.X, u.Y} }
+func (u *Unit) aim() Point            { v := specs[u.Kind]; return Point{u.X + v.W/2, u.Y + v.H/2} }
+func (u *Unit) distance(p Point) int {
+	v := specs[u.Kind]
+	return max(u.X-p.X, p.X-u.X-v.W+1, u.Y-p.Y, p.Y-u.Y-v.H+1, 0)
+}
+func (u *Unit) air() bool                            { return u.Kind == "carryall" || u.Kind == "thopter" }
+func (u *Unit) mobile() bool                         { return specs[u.Kind].Speed > 0 }
+func (u *Unit) order(mode string, to *Point, id int) { u.Mode = mode; u.Goal = to; u.Target = id }
+func (s *State) unit(p int, k string) *Unit {
+	for _, u := range s.Units {
+		if u.Owner == p && u.Kind == k && u.HP > 0 && u.Build == 0 {
+			return u
+		}
+	}
+	return nil
+}
+func (s *State) count(p int, k string) int {
+	n := 0
+	for _, u := range s.Units {
+		if u.Owner == p && u.HP > 0 && (k == "" || u.Kind == k) {
+			n++
+		}
+	}
+	return n
+}
+func (s *State) mapGround() {
+	if m, ok := campaigns[s.Map]; ok {
+		for i := range m.ground {
+			t := m.ground[i]
+			if t == 'l' || t == 'h' {
+				t = 's'
+			}
+			s.ground[i] = t
+		}
+		return
+	}
+	for y := 0; y < s.rows(); y++ {
+		for x := 0; x < s.cols(); x++ {
+			a, b := min(x, s.cols()-1-x), min(y, s.rows()-1-y)
+			t := byte('s')
+			if (a*13+b*5)%11 < 3 {
+				t = 'd'
+			}
+			if (a == 14 || a == 15) && b >= 6 && b <= 9 || a == 19 && b >= 12 && b <= 14 {
+				t = 'm'
+			}
+			if b < 4 && a > 16 || a >= 8 && a <= 10 && b >= 13 {
+				t = 'r'
+			}
+			for _, p := range s.Players {
+				dx, dy := abs(p.Home.X-x), abs(p.Home.Y-y)
+				if max(dx, dy) <= 6 && dx+dy <= 10 {
+					t = 'r'
+				}
+			}
+			s.ground[s.cell(x, y)] = t
+		}
+	}
+}
+func (s *State) occupy(u *Unit, add bool) {
+	if u.air() {
+		return
+	}
+	v := specs[u.Kind]
+	for j := 0; j < v.H; j++ {
+		for i := 0; i < v.W; i++ {
+			n := s.cell(u.X+i, u.Y+j)
+			if add {
+				s.occupied[n] = u
+			} else if s.occupied[n] == u {
+				s.occupied[n] = nil
+			}
+		}
+	}
+}
+func (s *State) rebuild() {
+	s.mapGround()
+	s.index = make(map[int]*Unit, len(s.Units))
+	for _, u := range s.Units {
+		s.index[u.ID] = u
+		s.occupy(u, true)
+	}
+	s.scan()
+}
+func (s *State) scan() {
+	clear(s.visibility[:])
+	for _, u := range s.Units {
+		if u.HP <= 0 {
+			continue
+		}
+		p := u.Owner
+		v := specs[u.Kind]
+		r := v.Sight
+		if u.Build > 0 || u.Kind == "outpost" && s.low(p) {
+			r = 2
+		}
+		for y := max(0, u.Y-r); y < min(s.rows(), u.Y+v.H+r); y++ {
+			for x := max(0, u.X-r); x < min(s.cols(), u.X+v.W+r); x++ {
+				dx, dy := max(0, u.X-x, x-u.X-v.W+1), max(0, u.Y-y, y-u.Y-v.H+1)
+				if dx*dx+dy*dy > r*r {
+					continue
+				}
+				n := s.cell(x, y)
+				s.visibility[p][n] = true
+				s.Known[p][n/8] |= 1 << uint(n%8)
+			}
+		}
+	}
+}
+func (s *State) visible(p int, u *Unit) bool {
+	return p < 0 || p == u.Owner || s.visibility[p][s.cell(u.X, u.Y)] || s.visibility[p][s.cell(u.aim().X, u.aim().Y)]
+}
+func (s *State) low(p int) bool { return s.Players[p].Power < s.Players[p].Used }
+func (s *State) refresh() {
+	for i := range s.Players {
+		p := &s.Players[i]
+		p.Capacity = 5000
+		p.Power = 0
+		p.Used = 0
+	}
+	for _, u := range s.Units {
+		if u.HP <= 0 || u.Build > 0 {
+			continue
+		}
+		p := &s.Players[u.Owner]
+		v := specs[u.Kind]
+		p.Capacity += v.Storage
+		p.Power += max(0, v.Power) * u.HP / v.HP
+		p.Used += max(0, -v.Power)
+	}
+	for i := range s.Players {
+		s.Players[i].Credits = min(s.Players[i].Credits, s.Players[i].Capacity)
+	}
+	s.scan()
+}
+func (s *State) add(p int, k string, x, y int) *Unit {
+	s.Serial++
+	u := &Unit{ID: s.Serial, Owner: p, Kind: k, X: x, Y: y, HP: specs[k].HP}
+	if k == "harvester" {
+		u.Mode = "harvest"
+	}
+	s.Units = append(s.Units, u)
+	s.index[u.ID] = u
+	s.occupy(u, true)
+	return u
+}
+func (s *State) spawn(p int, k string, at Point) *Unit {
+	for r := 0; r <= 7; r++ {
+		for j := -r; j <= r; j++ {
+			for i := -r; i <= r; i++ {
+				x, y := at.X+i, at.Y+j
+				if !s.inside(x, y) || max(abs(i), abs(j)) != r {
+					continue
+				}
+				n := s.cell(x, y)
+				if k == "thopter" || k == "carryall" || s.occupied[n] == nil && s.ground[n] != 'm' {
+					return s.add(p, k, x, y)
+				}
+			}
+		}
+	}
+	return nil
+}
+func (s *State) available(p int, v Spec) bool {
+	if v.Mask&masks[s.Players[p].House] == 0 || v.From == "" {
+		return false
+	}
+	if v.Needs != "" {
+		for _, k := range strings.Split(v.Needs, ",") {
+			if s.unit(p, k) == nil {
+				return false
+			}
+		}
+	}
+	return true
+}
+func listed(list, k string) bool { return slices.Contains(strings.Split(list, ","), k) }
+func (s *State) legal(p int, k string, x, y int, ignore *Unit) bool {
+	v := specs[k]
+	if v.W == 0 || !s.inside(x, y) || x > s.cols()-v.W || y > s.rows()-v.H {
+		return false
+	}
+	close := ignore != nil
+	for j := y; j < y+v.H; j++ {
+		for i := x; i < x+v.W; i++ {
+			n := s.cell(i, j)
+			if s.ground[n] != 'r' || s.occupied[n] != nil && s.occupied[n] != ignore || !s.visibility[p][n] {
+				return false
+			}
+			if _, ok := s.Base[n]; ok && (k == "tile" || k == "slab") {
+				return false
+			}
+			for _, d := range steps {
+				if !s.inside(i+d.X, j+d.Y) {
+					continue
+				}
+				c := s.cell(i+d.X, j+d.Y)
+				if a := s.occupied[c]; a != nil && a.Owner == p && a.Build == 0 && !a.mobile() {
+					close = true
+				}
+				if s.Base[c] == p+1 {
+					close = true
+				}
+			}
+		}
+	}
+	return close
+}
+func (s *State) site(p int, k string) (Action, bool) {
+	a := Action{Type: "build", Kind: k}
+	if !s.available(p, specs[k]) || s.unit(p, "yard") == nil {
+		return a, false
+	}
+	h := s.Players[p].Home
+	for r := 1; r < s.cols(); r++ {
+		for y := max(0, h.Y-r); y <= min(s.rows()-1, h.Y+r); y++ {
+			for x := max(0, h.X-r); x <= min(s.cols()-1, h.X+r); x++ {
+				if y < h.Y-2 && x <= h.X+2 && x+specs[k].W > h.X {
+					continue
+				}
+				if dist(Point{x, y}, h) == r && s.legal(p, k, x, y, nil) {
+					a.X = x
+					a.Y = y
+					return a, true
+				}
+			}
+		}
+	}
+	return a, false
+}
+func initial(h []string, now int64, key string) *State {
+	homes := []Point{{6, 15}, {35, 15}}
+	if len(h) == 3 {
+		homes = []Point{{6, 7}, {35, 7}, {20, 25}}
+	}
+	m, native := campaigns[key]
+	if native {
+		homes = m.homes[:len(h)]
+	}
+	s := &State{Map: key, Next: now + period, Spice: map[int]int{}, Base: map[int]int{}, Worm: Point{20, 14}, index: map[int]*Unit{}}
+	used := [3]bool{}
+	for i, k := range h {
+		color := slices.Index(houses, k)
+		for used[color] {
+			color = (color + 1) % 3
+		}
+		used[color] = true
+		s.Players = append(s.Players, Player{House: k, Color: color, Home: homes[i], Credits: 4800})
+		s.Known = append(s.Known, make([]byte, s.size()/8))
+	}
+	s.mapGround()
+	for i, p := range s.Players {
+		x, y := p.Home.X, p.Home.Y
+		for _, a := range []struct {
+			k      string
+			dx, dy int
+		}{{"yard", 0, 0}, {"wind", -2, 0}, {"refinery", 0, -2}, {"outpost", -2, -2}, {"harvester", 1, -3}, {"quad", 2, 2}, {"infantry", 0, 3}} {
+			if masks[p.House]&specs[a.k].Mask == 0 {
+				a.k = "troopers"
+			}
+			s.add(i, a.k, x+a.dx, y+a.dy)
+		}
+		if native {
+			continue
+		}
+		cx, cy := x, y-7
+		if len(h) == 3 && i != 2 {
+			cx = x + 7
+			cy = y + 1
+			if i == 1 {
+				cx = x - 7
+			}
+		}
+		for a := -2; a <= 2; a++ {
+			for b := -2; b <= 2; b++ {
+				tx, ty := cx+a, cy+b
+				if s.inside(tx, ty) && s.ground[s.cell(tx, ty)] != 'r' && s.ground[s.cell(tx, ty)] != 'm' && abs(a)+abs(b) <= 3 {
+					s.Spice[s.cell(tx, ty)] = 1300
+				}
+			}
+		}
+	}
+	if native {
+		for n := range m.ground {
+			switch m.ground[n] {
+			case 'l':
+				s.Spice[n] = 650
+			case 'h':
+				s.Spice[n] = 1300
+			}
+		}
+		s.refresh()
+		return s
+	}
+	for _, n := range []int{s.cell(20, 10), s.cell(21, 21), s.cell(14, 16), s.cell(27, 16)} {
+		for d := -1; d <= 1; d++ {
+			for j := -1; j <= 1; j++ {
+				if s.ground[n+d+j*s.cols()] == 's' || s.ground[n+d+j*s.cols()] == 'd' {
+					s.Spice[n+d+j*s.cols()] = 1600
+				}
+			}
+		}
+	}
+	s.refresh()
+	return s
+}

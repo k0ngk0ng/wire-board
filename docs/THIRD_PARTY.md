@@ -1,5 +1,11 @@
 # 数据与素材来源
 
+## 沙丘 2
+
+《Dune II – The Battle for Arrakis》由 Westwood Studios 开发、Virgin Games 发行。本地研究依据用户提供的 Mega Drive 欧版卡带镜像。单位和建筑数值、界面图标、地形、单位图案和原版画面取自该版本。家族颜色、部分图形和对战规则经过适配。原作的名称、角色、设定与原始素材权利归各自权利人所有，项目许可证不授予这些内容的再分发权。
+
+经典版解码卡带图块、字体和预览图，并从本地回放提取界面部件。重制版以这些素材为参考，用 `gpt-image-2.5` 编辑建筑、单位、地形、生产面板、预览图和封面。两版使用独立的 Go 对战规则和 TypeScript 界面。末两关的地形数据由卡带读取，音乐、语音和战斗音效从原版试听菜单录制。Genesis Plus GX 仅用于本地原版对照，不随对战客户端分发。版本、提取和验收范围见[沙丘 2 开发说明](../games/dune2/README.md)。
+
 ## RuneMaster Puzzle
 
 「符文大师」复刻 ATTOMEDIA 的初代《RuneMaster Puzzle》，iOS App Store ID 为 `470156573`。原版图像和声音从初代应用的 Android 3.5.5 发行包 `com.PolarBearTeam.RMSingle` 中提取；原包 SHA-256 为 `cddbfad0bd5d52b46faf932c795cb584d2f458a51dbddc19002562bbdfa4ad8f`。3.3.3 与 3.5.5 包中的核心图集和 45 份原音频逐字节一致。372 张派生 WebP 逐张校验完整 RGBA 与原图相同，音频保留原始 Vorbis 编码及字节。具体来源、摘要和版本边界见[资源记录](research/runemaster/media.md)、[原版规则证据](research/runemaster/original-rules.md)及游戏目录下的资源清单。

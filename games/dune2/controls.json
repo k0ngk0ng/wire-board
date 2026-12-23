@@ -1,0 +1,159 @@
+{
+  "layout": "game",
+  "actions": [
+    {
+      "id": "up",
+      "label": "向上",
+      "keys": ["ArrowUp"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 12
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "label": "向下",
+      "keys": ["ArrowDown"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 13
+        }
+      ]
+    },
+    {
+      "id": "left",
+      "label": "向左",
+      "keys": ["ArrowLeft"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 14
+        }
+      ]
+    },
+    {
+      "id": "right",
+      "label": "向右",
+      "keys": ["ArrowRight"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 15
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "label": "选择或下令",
+      "keys": ["Enter", "KeyJ"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "id": "cancel",
+      "label": "取消",
+      "keys": ["Escape", "KeyK"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 1
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "label": "建造",
+      "keys": ["KeyB"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 2
+        }
+      ]
+    },
+    {
+      "id": "army",
+      "label": "选中作战部队",
+      "keys": ["KeyA"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 3
+        }
+      ]
+    },
+    {
+      "id": "base",
+      "label": "返回基地",
+      "keys": ["Space"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 8
+        }
+      ]
+    },
+    {
+      "id": "stop",
+      "label": "停止",
+      "keys": ["KeyS"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 10
+        }
+      ]
+    },
+    {
+      "id": "zoomIn",
+      "label": "放大",
+      "keys": ["Equal"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 5
+        }
+      ]
+    },
+    {
+      "id": "zoomOut",
+      "label": "缩小",
+      "keys": ["Minus"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 4
+        }
+      ]
+    },
+    {
+      "id": "options",
+      "label": "选项",
+      "keys": ["KeyO"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 9
+        }
+      ]
+    },
+    {
+      "id": "quick",
+      "label": "快捷生产或使用能力",
+      "keys": ["KeyL"],
+      "gamepad": [
+        {
+          "type": "button",
+          "index": 7
+        }
+      ]
+    }
+  ]
+}

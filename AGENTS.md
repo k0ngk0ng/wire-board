@@ -38,6 +38,7 @@
 | 宝可梦：巡径守卫 | [pokepath.md](rules/pokepath.md) |
 | 热血篮球 | [basketball.md](rules/basketball.md) |
 | 红色警戒 | [redalert.md](rules/redalert.md) |
+| 沙丘 2 | [dune2.md](rules/dune2.md) |
 | 坦克大战 | [battlecity.md](rules/battlecity.md) |
 | 泡泡堂 | [bubbleparty.md](rules/bubbleparty.md) |
 | 卡卡颂 | [carcassonne.md](rules/carcassonne.md) |

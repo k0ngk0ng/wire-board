@@ -1,0 +1,141 @@
+body .room-page.playing .game-fullscreen-board:has(.dune-board) {
+  --game-surface: #000;
+  background: #000;
+}
+.dune-board {
+  position: relative;
+  isolation: isolate;
+  margin: auto;
+  width: min(100%, max(480px, calc((100svh - 198px) * 10 / 7)));
+  aspect-ratio: 10/7;
+  background: #000;
+  color: #eee;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dune-board canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: none;
+}
+.dune-board[data-panel]:not([data-panel="map"]) canvas {
+  cursor: default;
+}
+.dune-board[data-edition="remastered"] canvas {
+  image-rendering: auto;
+}
+.dune-board button {
+  position: absolute;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  touch-action: none;
+  cursor: pointer;
+}
+.dune-board button,
+.dune-board button:hover,
+.dune-board button:active {
+  background: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 0;
+  transform: none !important;
+}
+.dune-board button:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: -1px;
+}
+.dune-summary {
+  white-space: nowrap;
+  font-size: 12px;
+  color: inherit;
+}
+.dune-roster select,
+.dune-version select {
+  min-height: 36px;
+  width: auto;
+  font-size: 14px;
+}
+.dune-version {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+[data-room-fullscreen] .game-fullscreen-board:has(.dune-board) {
+  display: grid;
+  place-items: center;
+  background: #000;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+[data-room-fullscreen] .dune-board {
+  width: min(100dvw, calc(100dvh * 10 / 7));
+  max-width: 100%;
+  max-height: 100dvh;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .dune-board {
+    width: min(100%, calc(94svh * 10 / 7));
+  }
+}
+
+body .room-page .dune-version select,
+body .room-page .dune-version select option {
+  color-scheme: dark;
+  background-color: #121212;
+  color: #fff;
+  border: 1px solid #484848;
+  border-radius: 7px;
+  padding: 0 12px;
+  min-width: 122px;
+  font-weight: 500;
+  cursor: pointer;
+}
+body .room-page .dune-version select:disabled {
+  color: #d3d3d3;
+  opacity: 1;
+  cursor: default;
+}
+body .room-page .dune-version select:focus-visible {
+  outline: 2px solid #00a0d0;
+  outline-offset: 2px;
+}
+.dune-settings {
+  display: flex;
+  align-items: center;
+  gap: 10px 22px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.dune-settings .dune-version {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.dune-version select[data-dune-map] {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+@media (max-width: 560px) {
+  .dune-settings .dune-version {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 4em minmax(0, 1fr);
+  }
+  .dune-settings .dune-version select {
+    width: 100%;
+    min-width: 0;
+  }
+}

@@ -10,6 +10,7 @@ import (
 	cs16 "github.com/k0ngk0ng/wire-board/games/cs16/server"
 	dota "github.com/k0ngk0ng/wire-board/games/dota/server"
 	doudizhu "github.com/k0ngk0ng/wire-board/games/doudizhu/server"
+	dune2 "github.com/k0ngk0ng/wire-board/games/dune2/server"
 	football "github.com/k0ngk0ng/wire-board/games/football/server"
 	fortressblue "github.com/k0ngk0ng/wire-board/games/fortressblue/server"
 	gomoku "github.com/k0ngk0ng/wire-board/games/gomoku/server"
@@ -44,6 +45,7 @@ func Modules() []gameapi.Module {
 	modules = append(modules, football.Module())
 	modules = append(modules, runemaster.Module())
 	modules = append(modules, twinbow.Module())
+	modules = append(modules, dune2.Module())
 	for i := range modules {
 		modules[i].Controls = ControllerDefinitionFor(modules[i].ID)
 	}
