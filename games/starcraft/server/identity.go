@@ -1,6 +1,6 @@
 package starcraft
 
-const rulesIdentity = "8e3bb996b44027a1d20129893fc68a1d3e3b7f15dcdf76b931f52ff0d464315e"
+const rulesIdentity = "4cba7079c0a98d97d0d981e95bda4ab8487e2655d871e2c7970aa30b030560a5"
 const protocolVersion = "broodwar-browser-host-2"
 const referenceMapHash = "e9a79d2c7cf92655da9ffbb7dcf212b356d62232fb3d7500375c9eff11f410da"
 
