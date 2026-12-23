@@ -74,7 +74,9 @@ function execute(game,unit,slot,depth=0){
  throw Error("原始图像程序没有在有效边界内 yield");
 }
 function runEntry(game,unit,slot,animation,reason,depth=0){const state=stateOf(unit),row=state[a.images][slot];row[i.animation]=animation;row[i.pc]=data.scripts[data.images[row[i.type]][0]][animation];row[i.returnAddress]=0;row[i.wait]=0;row[i.entry]++;const survived=execute(game,unit,slot,depth);emit(game,unit,row,{type:"entry",animation,reason,pc:row[i.pc],wait:row[i.wait],frameBase:row[i.frame]});return survived;}
-export function initializeAnimation(game,unit,type=data.kinds[unit.kind]){if(unit.animation?.[a.kind]===unit.kind)return false;const generation=(unit.animation?.[a.generation]??0)+1;unit.animation=[unit.kind,generation,0,1,-1,-1,0,-1,0,0,0,-1,[],0,0,0,[],unit.heading??0,-1];if(type===undefined)throw Error("对象没有原始图像映射："+unit.kind);createImage(game,unit,type,0,0);return true;}
+function resetAnimation(game,unit,type){const generation=(unit.animation?.[a.generation]??0)+1;unit.animation=[unit.kind,generation,0,1,-1,-1,0,-1,0,0,0,-1,[],0,0,0,[],unit.heading??0,-1];if(type===undefined)throw Error("对象没有原始图像映射："+unit.kind);createImage(game,unit,type,0,0);return true;}
+export function initializeAnimation(game,unit,type=data.kinds[unit.kind]){if(unit.animation?.[a.kind]===unit.kind)return false;return resetAnimation(game,unit,type);}
+export function restartAnimation(game,unit){return resetAnimation(game,unit,data.kinds[unit.kind]);}
 export function enterAnimation(game,unit,animation,reason="explicit",event){
  if(!Number.isSafeInteger(animation)||animation<0||animation>27||event!==undefined&&(!Number.isSafeInteger(event)||event<0))throw Error("无效动画入口或事件");
  const state=stateOf(unit),serial=event??state[a.serial]+1;if(serial<=state[a.serial])return false;

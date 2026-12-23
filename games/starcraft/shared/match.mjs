@@ -19,7 +19,7 @@ import {issueMaintenance,advanceMaintenance,advanceConstructionOrder,releaseCons
 import {initializeEcology,poweredAt,advanceVitals,creepAt,synchronizeEcology,advanceEcology,rememberCreep} from "./ecology.mjs";
 import {allied,hostile,visionMask} from "./diplomacy.mjs";
 import {beginTargetSearch,endTargetSearch,invalidateTargetSearch,updateTargetSearch,nearbyTargets,movementTargets} from "./target-search.mjs";
-import {initializeAnimation,finishAnimationFrame,animationMovement,stopAnimationWork,startAnimationAttack,stopAnimationAttack,setAnimationHeading,validateAnimationCheckpoint} from "./animation.mjs";
+import {initializeAnimation,restartAnimation,finishAnimationFrame,animationMovement,stopAnimationWork,startAnimationAttack,stopAnimationAttack,setAnimationHeading,validateAnimationCheckpoint} from "./animation.mjs";
 import {initializeTurret,finishTurretFrame,aimTurret,startTurretAttack,stopTurretAttack,beginTankTransform,advanceTankTransform,validateTurretCheckpoint} from "./turrets.mjs";
 
 const maximumRadius=Math.max(...Object.values(catalog).map(spec=>spec.radius));
@@ -428,6 +428,7 @@ export class BroodWarMatch{
      if(worker&&building.started&&catalog[building.kind].race==="zerg"){
       const point=this.findFree(building.x,building.y);
       Object.assign(worker,{hp:building.droneHp,x:point.x,y:point.y});
+      restartAnimation(this,worker);
      }
      if(worker?.order?.target===building.id)this.setOrder(worker,{type:"stop"});
     }else{
