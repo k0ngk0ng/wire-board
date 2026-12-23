@@ -89,7 +89,7 @@ export class HostedSession{
   if(!this.confirmed)return null;
   const source=this.connected?this.owner?.game??this.confirmed:this.confirmed,now=this.now(),elapsed=now-this.origin,clock=Math.floor(elapsed/tickMillis),target=this.connected?Math.min(source.frame+12,Math.max(source.frame,this.lastShown,minimum,clock)):source.frame,pending=this.connected?this.pending.filter(request=>request.sequence>(source.relaySequences?.[request.actor]??0)):[],revision=this.owner?this.owner.revision:this.revision;if(this.connected&&clock>target)this.origin=now-target*tickMillis;else if(this.connected&&clock<source.frame)this.origin=now-source.frame*tickMillis-elapsed%tickMillis;
   if(target===source.frame&&!pending.length){this.projection=source;this.forecast=null;}
-  else{if(!this.forecast||this.forecast.source!==source||this.sourceFrame!==source.frame||this.sourceRevision!==revision)this.forecast=new HostedPrediction(source,{history:!this.owner,revision:this.revision});this.projection=this.forecast.display(pending,target-source.frame,this.view.controls);}
+  else{if(!this.forecast||this.forecast.source!==source||this.sourceFrame!==source.frame||this.sourceRevision!==revision)this.forecast=new HostedPrediction(source,{history:!this.owner,revision});this.projection=this.forecast.display(pending,target-source.frame,this.view.controls);}
   this.sourceFrame=source.frame;this.sourceRevision=revision;this.dirty=false;
   this.lastShown=Math.max(this.lastShown,this.projection.frame);this.onChange?.(this.projection,this.confirmed);return this.projection;
  }
@@ -100,7 +100,7 @@ export class HostedSession{
    if(!this.nextAt)this.nextAt=now+2*tickMillis;if(now-this.nextAt>1000)this.nextAt=now+2*tickMillis;
    for(let step=0;step<4&&now>=this.nextAt&&this.owner.game.winner===null;step++){
     if(this.sent.size>=16||this.owner.game.frame>=this.confirmed.frame+120)break;
-    const packet=this.owner.step(2),state=this.owner.game.fork();state.relaySequences=packet.sequences.slice();this.sent.set(key(packet),packet);this.states.set(packet,state);this.nextAt+=2*tickMillis;this.dirty=true;this.emit(packet);
+    const packet=this.owner.step(2,this.forecast),state=this.owner.game.fork();state.relaySequences=packet.sequences.slice();this.sent.set(key(packet),packet);this.states.set(packet,state);this.nextAt+=2*tickMillis;this.dirty=true;this.emit(packet);
    }
   }else if(this.actor>=0&&this.visible()&&this.view.winner===null&&now-this.lastHostAt>=2600+this.actor*20&&now>=this.claimAt){this.claimAt=now+2000;this.emit(this.message({type:"hostClaim",frame:this.confirmed.frame,checksum:this.confirmed.checksum()}));}
   this.voteResult();

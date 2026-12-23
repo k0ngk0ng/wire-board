@@ -7,6 +7,7 @@ export class ClassicEcology{
  }
  draw(context,game,camera,width,height,record=true,actor=0){
   const result=[],map=game.map,grid=game.knownCreep[actor],seen=game.visibility[actor],size=32*camera.zoom,left=Math.max(0,Math.floor((camera.x-width/(2*camera.zoom))/32)),right=Math.min(map.width,Math.ceil((camera.x+width/(2*camera.zoom))/32)),top=Math.max(0,Math.floor((camera.y-height/(2*camera.zoom))/32)),bottom=Math.min(map.height,Math.ceil((camera.y+height/(2*camera.zoom))/32));
+  if(!game.ecology.creep.some(Boolean)&&!grid.some(Boolean))return result;
   const has=(x,y)=>x>=0&&y>=0&&x<map.width&&y<map.height&&Boolean(seen.has(y*map.width+x)?game.ecology.creep[y*map.width+x]:grid[y*map.width+x]);
   for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
    const at=y*map.width+x,interior=has(x,y);let entry,frame;

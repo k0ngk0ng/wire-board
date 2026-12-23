@@ -22,7 +22,7 @@ import {initializeAnimation,finishAnimationFrame,animationMovement,stopAnimation
 import {initializeTurret,finishTurretFrame,aimTurret,startTurretAttack,stopTurretAttack,beginTankTransform,advanceTankTransform,validateTurretCheckpoint} from "./turrets.mjs";
 
 const maximumRadius=Math.max(...Object.values(catalog).map(spec=>spec.radius));
-const visionCircles=new Map(),visionBuffers=new WeakMap(),movementBuffers=new WeakMap();
+const visionCircles=new Map(),visionBuffers=new WeakMap(),movementBuffers=new WeakMap(),indexedObjects=new WeakSet();
 
 function visionCircle(range){let offsets=visionCircles.get(range);if(offsets)return offsets;offsets=[];for(let dy=-range;dy<=range;dy++)for(let dx=-range;dx<=range;dx++)if(dx*dx+dy*dy<=range*range)offsets.push(dx,dy);visionCircles.set(range,offsets);return offsets;}
 
@@ -67,7 +67,7 @@ function restoreMatch(map,state,owned=false){
  const count=state.players?.length;
  if(state.version!==ruleVersion||state.mapHash!==map.sourceHash||!Number.isSafeInteger(count)||count<2||count>Math.min(8,map.starts.length)||state.players.some((player,actor)=>player.actor!==actor||!races[player.race]||!Number.isSafeInteger(player.team)||player.team<0||player.team>7)||[state.sequences,state.explored,state.visibleTiles,state.knownCreep].some(values=>!Array.isArray(values)||values.length!==count)||!Array.isArray(state.winners))throw Error("检查点版本、地图或席位不一致");
  if(!owned){validateAnimationCheckpoint(state);validateTurretCheckpoint(state,map);}
- const match=Object.create(BroodWarMatch.prototype);Object.assign(match,owned?state:clone(state),{map,visibility:state.visibleTiles.map(tiles=>new Set(tiles)),blockedGeneration:-1});if(!owned){freezeLedger(match.tape);freezeLedger(match.events);}return match;
+ const match=Object.create(BroodWarMatch.prototype);Object.assign(match,owned?state:clone(state),{map,visibility:state.visibleTiles.map(tiles=>new Set(tiles)),blockedGeneration:-1});if(match.objects.every((object,index)=>object.id===index+1))indexedObjects.add(match.objects);if(!owned){freezeLedger(match.tape);freezeLedger(match.events);}return match;
 }
 
 export class BroodWarMatch{
@@ -78,7 +78,7 @@ export class BroodWarMatch{
   this.map=map;this.version=ruleVersion;this.frame=0;this.seed=options.seed??1161;this.initialSeed=this.seed;this.nextId=1;this.winner=null;this.winners=[];
   if(!Number.isSafeInteger(this.seed)||this.seed<0||this.seed>4294967295)throw Error("无效随机种子");
   this.players=Array.from({length:count},(value,actor)=>({actor,race:options.races?.[actor]??"terran",team:options.teams?.[actor]??actor,minerals:50,gas:0,upgrades:{},automated:Boolean(options.automated?.[actor]),defeated:false}));
-  this.objects=[];this.projectiles=[];this.nextProjectileId=1;this.scans=[];this.fields=[];this.nextSpellId=1;this.sequences=Array(count).fill(0);this.tape=[];this.events=[];this.explored=Array.from({length:count},()=>[]);this.visibility=Array.from({length:count},()=>new Set());
+  this.objects=[];indexedObjects.add(this.objects);this.projectiles=[];this.nextProjectileId=1;this.scans=[];this.fields=[];this.nextSpellId=1;this.sequences=Array(count).fill(0);this.tape=[];this.events=[];this.explored=Array.from({length:count},()=>[]);this.visibility=Array.from({length:count},()=>new Set());
   this.generation=0;this.blockedGeneration=-1;initializeEcology(this);
   for(const resource of map.resources)this.add("mineral",-1,resource.x,resource.y,{amount:resource.amount});
   for(const resource of map.geysers??[])this.add("geyser",-1,resource.x,resource.y,{amount:resource.amount});
@@ -98,12 +98,12 @@ export class BroodWarMatch{
  }
  add(kind,actor,x,y,extra={}){
   const spec=catalog[kind],object={id:this.nextId++,kind,actor,x,y,hp:spec.hp*fixedScale,shields:spec.shields*fixedScale,energy:spec.hasEnergy?(spec.initialEnergy===undefined?Math.floor(energyMaximum(this,{kind,actor})/4):spec.initialEnergy*fixedScale):0,cloaked:false,burrowed:false,stance:null,acidSpores:[],statusCycle:0,stimTicks:0,lockdownTicks:0,stasisTicks:0,maelstromTicks:0,ensnareTicks:0,plagueTicks:0,stormTicks:0,parasiteMask:0,passiveCloak:false,hallucination:false,summon:null,matrixHp:0,matrixTicks:0,irradiateTicks:0,blind:false,casting:null,spellCooldown:0,remaining:0,queue:[],order:null,orders:[],path:[],cooldown:0,cargo:0,cargoKind:"minerals",heading:0,lifted:false,flight:null,landingSite:null,rally:null,mines:kind==="vulture"?3:0,...kind==="spider-mine"?{minePhase:"arming",mineAt:this.frame+60}:{},...extra};
-  this.objects.push(object);this.generation++;
+  this.objects.push(object);if(object.id!==this.objects.length)indexedObjects.delete(this.objects);this.generation++;
   initializeAnimation(this,object);initializeTurret(this,object);
   if(spec.building&&spec.race==="zerg"&&!object.remaining)synchronizeEcology(this);
   return object;
  }
- get(id){return Number.isSafeInteger(id)&&id>0?this.objects.find(o=>o.id===id&&o.hp>0):undefined;}
+ get(id){if(!Number.isSafeInteger(id)||id<=0)return undefined;const object=indexedObjects.has(this.objects)?this.objects[id-1]:undefined;return object?.id===id?object.hp>0?object:undefined:this.objects.find(o=>o.id===id&&o.hp>0);}
  owned(actor,kind){return this.objects.filter(o=>o.actor===actor&&o.hp>0&&(!kind||o.kind===kind));}
  nearestMineral(unit){const known=new Set(this.explored[unit.actor]);return this.objects.filter(o=>o.kind==="mineral"&&o.amount>0&&known.has(tileIndex(this.map,o.x,o.y))).sort((a,b)=>squareDistance(unit,a)-squareDistance(unit,b)||a.id-b.id)[0];}
  supply(actor,race=this.players[actor].race){

@@ -65,15 +65,20 @@ export function predictHosted(game,requests,frames,controls=[]){
  return new HostedPrediction(game).display(requests,frames,controls);
 }
 export class HostedPrediction{
- constructor(game,options={}){this.source=game;this.base=game.frame;this.game=game.fork();this.requests=[];this.applied=0;this.revision=options.revision??0;this.track=Boolean(options.history);this.tracking=false;this.history=new Map([[game.frame,{game,applied:0}]]);}
+ constructor(game,options={}){this.source=game;this.base=game.frame;this.game=game.fork();this.requests=[];this.applied=0;this.revision=options.revision??0;this.track=Boolean(options.history);this.tracking=false;this.history=new Map([[game.frame,{game,applied:0}]]);this.sourceGeneration=game.generation;this.sourceSequences=game.sequences.slice();this.claimed=false;}
+ take(game,frames,controls,revision){
+  if(this.claimed||this.track||this.source!==game||this.base!==game.frame||this.revision!==revision||this.sourceGeneration!==game.generation||this.requests.length||this.applied||!this.game||this.game.frame<=game.frame||this.game.frame>game.frame+frames||this.sourceSequences.some((value,actor)=>value!==game.sequences[actor])||this.controlKey!==JSON.stringify(controls)||controls.some(control=>control.frame===this.game.frame))return null;
+  const value=this.game;value.relaySequences=game.relaySequences.slice();this.claimed=true;this.game=null;return value;
+ }
  capture(){
   if(!this.tracking)return;const game=this.game.fork();game.relaySequences=this.source.relaySequences.slice();this.history.set(game.frame,{game,applied:this.applied});for(const frame of this.history.keys())if(frame<game.frame-12)this.history.delete(frame);
  }
  accept(view){
-  const prior=this.history.get(view.frame);if(!this.tracking||view.revision!==this.revision||!prior||prior.applied!==0||!Array.isArray(view.sequences)||prior.game.relaySequences.some((value,actor)=>value!==view.sequences[actor])||prior.game.relaySequences.length!==view.sequences.length||prior.game.checksum()!==view.checksum)return null;
+  const prior=this.history.get(view.frame);if(this.claimed||!this.tracking||view.revision!==this.revision||!prior||prior.applied!==0||!Array.isArray(view.sequences)||prior.game.relaySequences.some((value,actor)=>value!==view.sequences[actor])||prior.game.relaySequences.length!==view.sequences.length||prior.game.checksum()!==view.checksum)return null;
   this.source=prior.game;this.base=view.frame;for(const frame of this.history.keys())if(frame<view.frame)this.history.delete(frame);return prior.game;
  }
  display(requests,frames,controls=[]){
+ if(this.claimed)throw Error("预测已交给主机");this.controlKey=JSON.stringify(controls);
  if(!integer(frames,0,12)||!Array.isArray(requests)||requests.length>8)throw Error("预测超出上限");
  for(const request of requests)if(!integer(request.actor,0,this.source.players.length-1)||!validateOrder(request.command,this.source.map)||request.frame!==undefined&&!integer(request.frame,0,4294967295))throw Error("预测操作无效");
  const target=this.base+frames;
@@ -94,10 +99,10 @@ export class BrowserHost{
   if(this.game.winner!==null||!integer(request.actor,0,this.game.players.length-1)||request.sequence!==this.received[request.actor]+1||!validateOrder(request.command,this.game.map)||this.queue.length>=64||request.sequence>this.game.relaySequences[request.actor]+8)return false;
   this.received[request.actor]=request.sequence;this.queue.push(structuredClone(request));return true;
  }
- step(frames=1){
+ step(frames=1,forecast){
   if(!integer(frames,1,120))throw Error("主机推进超出上限");if(this.game.winner!==null)return null;
-  const inputs=[];
-  for(let count=0;count<frames&&this.game.winner===null;count++){
+  const inputs=[],start=this.game.frame,adopted=!this.queue.length&&forecast instanceof HostedPrediction?forecast.take(this.game,frames,this.view.controls,this.revision):null;if(adopted)this.game=adopted;
+  for(let count=this.game.frame-start;count<frames&&this.game.winner===null;count++){
    controlAt(this.game,this.view.controls,this.game.frame);
    for(const request of this.queue){if(this.game.winner!==null)break;const accepted=this.game.command({...request.command,actor:request.actor,sequence:this.game.sequences[request.actor]+1});this.game.relaySequences[request.actor]=request.sequence;inputs.push({actor:request.actor,sequence:request.sequence,frame:this.game.frame,command:request.command,accepted});}
    this.queue=[];this.game.advance(1,true);
