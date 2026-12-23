@@ -98,6 +98,7 @@
     "web/src/types.ts",
     "web/src/audio.ts",
     "web/src/game-api/module.ts",
+    "web/src/ui/room-settings.tsx",
     "web/src/game-api/host.tsx",
     "web/src/main.tsx",
     "web/src/realtime-stream.ts",

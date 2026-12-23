@@ -122,7 +122,7 @@ export function RoomSettings({
       }}
     >
       <div className="form-grid">
-        {room.kind === "catan" && counts.length > 1 && (
+        {(room.kind === "catan" || game.capacityAffectsOptions) && counts.length > 1 && (
           <label>
             房间人数
             <select

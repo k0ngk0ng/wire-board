@@ -234,6 +234,7 @@ export type GameModule<Data = unknown, Options = unknown> = {
   maxPlayers: number;
   defaultPlayers?: number;
   playerCounts?: readonly number[];
+  capacityAffectsOptions?: boolean;
   supportsBots?: boolean;
   mobilePlayNotice?: boolean;
   ownsSounds?: boolean;

@@ -26,7 +26,7 @@ if(!frontend){
  node("late-history-performance","performance","history-performance-e2e");
 }
 node("room","browser","room-browser-e2e");node("bgh-room","browser","multiplayer-room-e2e",["--map=big-game-hunters"]);node("input","browser","input-e2e");node("hud","browser","hud-e2e");node("selection","browser","selection-browser-e2e");node("selection-meters","browser","selection-meters-browser-e2e");node("selection-circles","browser","selection-circle-browser-e2e");node("turrets","browser","turret-browser-e2e",["--selection"]);node("animation","browser","animation-browser-e2e",["--selection"]);node("economy","browser","economy-browser-e2e");node("audio","browser","audio-browser-e2e");node("cues","browser","cue-browser-e2e");node("core-play","browser","browser-e2e",["--races","--technology","--transport"]);
-node("dense-host","browser","dense-browser-e2e",["--turrets"]);node("dense-guest","browser","dense-browser-e2e",["--turrets","--guest"]);
+node("waiting-maps","browser","waiting-map-browser-e2e");node("dense-host","browser","dense-browser-e2e",["--turrets"]);node("dense-guest","browser","dense-browser-e2e",["--turrets","--guest"]);
 add("source-policy","source",["node","games/starcraft/build/lint.mjs"]);node("source-policy-cases","source","lint-e2e");
 const plan={ruleVersion,identity:host.identity,budgetMillis,resourceDownloadBudget:0,ruleConcurrency:3,frontendOnly:frontend,extended,checks};
 if(args.includes("--plan"))console.log(JSON.stringify(plan));
