@@ -1,0 +1,13 @@
+{
+  "scope": "Authored fixture derived from recorded fully-explored BGH failure with three remaining hidden buildings; full world preserved, only events and tape reduced",
+  "source": {
+    "bytes": 50896348,
+    "sha256": "5154acccdea8c17ab314c02957e5e088e5ceccf113f3def738585b5014bdf0bc"
+  },
+  "fixture": {
+    "path": ".local/starcraft/validation/classic-computer/air-patrol-frame60000.json",
+    "bytes": 4907651,
+    "sha256": "c62d5707a0fbaabfb43fe280ea4772f463d365e5c17c525ed5a79c31ebe60574",
+    "mime": "application/json"
+  }
+}

@@ -7353,6 +7353,13 @@
     },
     {
       "scope": "test",
+      "path": "validation/classic-computer/air-patrol-frame60000.json",
+      "bytes": 4907651,
+      "sha256": "c62d5707a0fbaabfb43fe280ea4772f463d365e5c17c525ed5a79c31ebe60574",
+      "mime": "application/json"
+    },
+    {
+      "scope": "test",
       "path": "validation/classic-computer/rich-economy-frame60000.json",
       "bytes": 7293433,
       "sha256": "4b59ab50cf57b8ca44488d7a0ffaac55aef967b88068eb0cbdfe33479e24286d",
