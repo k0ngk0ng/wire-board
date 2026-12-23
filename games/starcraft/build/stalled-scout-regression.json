@@ -1,0 +1,13 @@
+{
+  "scope": "Authored fixture derived from the recorded scale-six BGH failure; full world preserved, only events reduced to last 256 and tape cleared",
+  "source": {
+    "bytes": 70069744,
+    "sha256": "b80b638424ac0ec76d14f2ceb0d5e59712f1eac2e18ebe51701ab477772949cc"
+  },
+  "fixture": {
+    "path": ".local/starcraft/validation/classic-computer/stalled-scout-frame60000.json",
+    "bytes": 7354411,
+    "sha256": "d1ddabcabe30936009121fc63161517ce33456721bc66601092db7e3cd1df272",
+    "mime": "application/json"
+  }
+}

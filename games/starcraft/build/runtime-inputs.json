@@ -7360,6 +7360,13 @@
     },
     {
       "scope": "test",
+      "path": "validation/classic-computer/stalled-scout-frame60000.json",
+      "bytes": 7354411,
+      "sha256": "d1ddabcabe30936009121fc63161517ce33456721bc66601092db7e3cd1df272",
+      "mime": "application/json"
+    },
+    {
+      "scope": "test",
       "path": "validation/computer/landing/frame-393-before.json",
       "bytes": 2611213,
       "sha256": "a2cad99dbf9d37ea956667ffd9df5f4b8381d6637cd237c4f1da5d63d069bbbc",
