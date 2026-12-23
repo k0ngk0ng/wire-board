@@ -7346,6 +7346,286 @@
     },
     {
       "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/abilities.mjs",
+      "bytes": 4667,
+      "sha256": "7c49de892736040960c5822429fafd7c86417c5c3e32999b00cac62645867d22",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/animation-data.json",
+      "bytes": 244351,
+      "sha256": "4096fe7a3d418ed28d4733a3e06fc20c0c91f17a8ebb0c6d73f1be15e98439eb",
+      "mime": "application/json"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/animation.mjs",
+      "bytes": 20692,
+      "sha256": "129fa0b4a34110b4f0a0e56ffbb609b92bbdece50ff3661d908f021b1f732f1c",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/arcane.mjs",
+      "bytes": 7241,
+      "sha256": "6b1c2a4eb637d91ffb481fc3f40bd0d210f8d6efd2a42ec6bee65cb40f36e220",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/areas.mjs",
+      "bytes": 1183,
+      "sha256": "0d628e29fcc179ec996e036e64063e3fd69c729b548999e1699f2e2d3d17ce96",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/arsenal.mjs",
+      "bytes": 12475,
+      "sha256": "640b4ef9f17cc10f42e5daddb83413c778604c2c6b73a02dda98ec5dfb173d04",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/catalog.mjs",
+      "bytes": 15246,
+      "sha256": "41f90a1cfbf5e41868fe6dc4e8f7f935e230bb275069c099070a6e43f9e9c4e8",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/combat.mjs",
+      "bytes": 14577,
+      "sha256": "bb9696a5d4d8c98bb92b4ee404b608b629c15b5eeacb968240df51da3c54d644",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/computer-combat.mjs",
+      "bytes": 18979,
+      "sha256": "9b4418e1503d7a7c40f5af6ca1810d4b1535b24ce9512c1a6fccfaec9d3ace00",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/computer-context.mjs",
+      "bytes": 7069,
+      "sha256": "57050b218eb5043826260ff7904e2cdca6c6d9e8fd4c3d35defbe853b092a626",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/computer-economy.mjs",
+      "bytes": 19349,
+      "sha256": "2c723f11f17af567ff33acb4ce23597733b936d0ca1798f177232f95e4e6a406",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/computer-flight.mjs",
+      "bytes": 7471,
+      "sha256": "9b2e9118a6d9c56c27c75ca4ae6482c6f251d0a0eb69cbf4a3009559baa46a67",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/computer-navigation.mjs",
+      "bytes": 6136,
+      "sha256": "62d4af035b3a5a884aafb93e1831441ce1fed54fb29c4881464c4c0deca99132",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/computer-placement.mjs",
+      "bytes": 1948,
+      "sha256": "60f44cec2e6f8f75327acd352b2a5681feb51101f2210741531bcaa755277e9d",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/computer-plan.mjs",
+      "bytes": 1967,
+      "sha256": "3e4e75b57f06fd1ef7da97925900a6516ce2176657515e8550e6094dd652d312",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/computer-technology.mjs",
+      "bytes": 9423,
+      "sha256": "1d433fd4de76ce6f2a7fc0b74e4fc7785592a968c421950f25f2181374b4df6c",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/computer.mjs",
+      "bytes": 544,
+      "sha256": "4513cadbf00f63e765fe61cb0079270a4ade2c27a0b2d842634f5a8faf79e136",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/diplomacy.mjs",
+      "bytes": 455,
+      "sha256": "318e98d2fb4aff18d74d0aa68a0967e0c66b5881c84ff36c1e4cce5abadd8265",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/ecology.mjs",
+      "bytes": 7367,
+      "sha256": "d062504d7f8c2cc3e2c75a9e8867634887dc203a2deecc9f9806f3afd2987f7b",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/economy.mjs",
+      "bytes": 5856,
+      "sha256": "68c6b8a00a62411cf9f3de98c34cb35b7db42b50ca93bcaea6dfac274ff79b42",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/formation.mjs",
+      "bytes": 4620,
+      "sha256": "4d485a33685821dfc58f8bc138867ad5475edaaafbd39368614582bedb0c061f",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/geometry.mjs",
+      "bytes": 1529,
+      "sha256": "df5f6557c23b31adc35a9d35582ee8f83be0b50e64c7be8a8f96d669b8f17a14",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/history.mjs",
+      "bytes": 740,
+      "sha256": "11be93c37925e270eb7294f94e17783c4a9a7fac08dbf33f21232f5dcc8ebb28",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/maintenance.mjs",
+      "bytes": 10326,
+      "sha256": "cf0263f3a6f450f0cd38505db3e6fe59ba72f3a4165b0808d8c682c9386bb5ec",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/maps.json",
+      "bytes": 2045,
+      "sha256": "51cf2d629bf2cfae4244d011b274ed30cc09f4f0d8b8b3e2be0798affe2dec7f",
+      "mime": "application/json"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/match.mjs",
+      "bytes": 60277,
+      "sha256": "f256ec0e8e7a0f5a07aa0a8755f53014f092b1f1c4c65e5a3d3d42b9e2c1f75c",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/morph.mjs",
+      "bytes": 2106,
+      "sha256": "6d62d78b9f88780c628ee48f0f3fd9418b0c7f922a35219d8344532ea86aff2c",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/navigation.mjs",
+      "bytes": 9890,
+      "sha256": "233876ad4386ac75a7cd954b806ce29ae5a98ea7071ed19722598c38f18ed672",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/operations.mjs",
+      "bytes": 13568,
+      "sha256": "27d57bb51cc7c7da79c35edefd1be0291d63c217c2b21248bb09929275680c0f",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/path-regions.mjs",
+      "bytes": 15436,
+      "sha256": "93f42663d32bd5c32e1a6927b188c7ec672ae082af19da59f71c5b777306ae9d",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/pathing.mjs",
+      "bytes": 15166,
+      "sha256": "81497056dd0d61861300ac9f16bde4926efd454e3f6d5c1a00559f8d597dda7c",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/random.mjs",
+      "bytes": 211,
+      "sha256": "fda95fc06d706425e4d03efb48acd5c0226cf4621f5a7716c43ee41de317d451",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/research-data.json",
+      "bytes": 31449,
+      "sha256": "6f7435d7ee17f181e3c7f10bc59a5ed4ae1d8d5370d9567a1bbd2b28380f0713",
+      "mime": "application/json"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/research.mjs",
+      "bytes": 8573,
+      "sha256": "a952e00652871d67490fea9d51402c0882da91d80bda4190d164e24689a2cf59",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/scouting.mjs",
+      "bytes": 3382,
+      "sha256": "f46fff93f966d29e486d430c656cc2456329b93a1e83a5cdb359599bf318dc26",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/spell-data.json",
+      "bytes": 155218,
+      "sha256": "83a770c6734904161367d0b7e131b36c24d242c7ddbf032c81000a9cc10e0b95",
+      "mime": "application/json"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/spells.mjs",
+      "bytes": 11230,
+      "sha256": "67f3d7fb524c361783ede8cc293d1c4cc51b2db5bb8a5adc2a231bf2176a4d1e",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/target-search.mjs",
+      "bytes": 6916,
+      "sha256": "3e709a4298cf222476459671621ee9a73c586db8993f61d5c7c1581a26a945d6",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/turrets.mjs",
+      "bytes": 10867,
+      "sha256": "135ffbb0781d440c73b43a286fdfaa91f08e0a3af3d7167b3ecec8dac9263e91",
+      "mime": "text/javascript"
+    },
+    {
+      "scope": "test",
+      "path": "validation/animation/baseline/pre-crowd/shared/unit-data.json",
+      "bytes": 124396,
+      "sha256": "c8c336f010ee7ce50e46c5d9467c9da5316093fff319cb8075fb30c8f70fe053",
+      "mime": "application/json"
+    },
+    {
+      "scope": "test",
       "path": "validation/animation/baseline/program-trace.json",
       "bytes": 3059590,
       "sha256": "2fae7d6e8b02f4b040db32a0d5735c69791c94376feee49fb1ddccf53375ef93",
