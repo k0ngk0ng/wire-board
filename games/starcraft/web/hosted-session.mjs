@@ -87,7 +87,8 @@ export class HostedSession{
  }
  display(minimum=0){
   if(!this.confirmed)return null;
-  const source=this.connected?this.owner?.game??this.confirmed:this.confirmed,now=this.now(),elapsed=now-this.origin,clock=Math.floor(elapsed/tickMillis),target=this.connected?Math.min(source.frame+12,Math.max(source.frame,this.lastShown,minimum,clock)):source.frame,pending=this.connected?this.pending.filter(request=>request.sequence>(source.relaySequences?.[request.actor]??0)):[],revision=this.owner?this.owner.revision:this.revision;if(this.connected&&clock>target)this.origin=now-target*tickMillis;else if(this.connected&&clock<source.frame)this.origin=now-source.frame*tickMillis-elapsed%tickMillis;
+  const source=this.connected?this.owner?.game??this.confirmed:this.confirmed,now=this.now(),elapsed=now-this.origin,clock=Math.floor(elapsed/tickMillis),pending=this.connected?this.pending.filter(request=>request.sequence>(source.relaySequences?.[request.actor]??0)):[],revision=this.owner?this.owner.revision:this.revision;
+  const horizon=this.owner&&!pending.length?Math.min(12,Math.max(1,this.lastShown-source.frame,minimum-source.frame)):12,target=this.connected?Math.min(source.frame+horizon,Math.max(source.frame,this.lastShown,minimum,clock)):source.frame;if(this.connected&&clock>target)this.origin=now-target*tickMillis;else if(this.connected&&clock<source.frame)this.origin=now-source.frame*tickMillis-elapsed%tickMillis;
   if(target===source.frame&&!pending.length){this.projection=source;this.forecast=null;}
   else{if(!this.forecast||this.forecast.source!==source||this.sourceFrame!==source.frame||this.sourceRevision!==revision)this.forecast=new HostedPrediction(source,{history:!this.owner,revision});this.projection=this.forecast.display(pending,target-source.frame,this.view.controls);}
   this.sourceFrame=source.frame;this.sourceRevision=revision;this.dirty=false;
