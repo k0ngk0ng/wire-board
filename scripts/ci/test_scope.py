@@ -212,6 +212,7 @@ class ScopeTests(unittest.TestCase):
         workflow=(ROOT/'.github/workflows/build.yml').read_text()
         block=workflow.split('      - name: Install dependencies for game rendering checks',1)[1].split('      - name: Prepare PvZ asset verification environment',1)[0]
         self.assertIn("matrix.game == 'yuyuhakusho'",block)
+        self.assertIn("matrix.game == 'nineball'",block)
         self.assertNotIn("matrix.game == 'stoneage'",block)
         self.assertIn('npm --prefix web ci',block)
 
