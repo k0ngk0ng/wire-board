@@ -7360,6 +7360,13 @@
     },
     {
       "scope": "test",
+      "path": "validation/classic-computer/congested-army-frame60000.json",
+      "bytes": 7423967,
+      "sha256": "4dfb63059a6b9ec845716d46e1f950c2c8c02f21b95b7f5b3b0af84df85cbf9c",
+      "mime": "application/json"
+    },
+    {
+      "scope": "test",
       "path": "validation/classic-computer/rich-economy-frame60000.json",
       "bytes": 7293433,
       "sha256": "4b59ab50cf57b8ca44488d7a0ffaac55aef967b88068eb0cbdfe33479e24286d",

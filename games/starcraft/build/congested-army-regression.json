@@ -1,0 +1,13 @@
+{
+  "scope": "Authored fixture from actual BGH recovery-trial failure; complete world preserved, only events reduced and tape cleared",
+  "source": {
+    "bytes": 68065185,
+    "sha256": "74413dcc688d916e86d8b978e3a2fc16412e749f4b44fc8694636511ddd93a91"
+  },
+  "fixture": {
+    "path": ".local/starcraft/validation/classic-computer/congested-army-frame60000.json",
+    "bytes": 7423967,
+    "sha256": "4dfb63059a6b9ec845716d46e1f950c2c8c02f21b95b7f5b3b0af84df85cbf9c",
+    "mime": "application/json"
+  }
+}

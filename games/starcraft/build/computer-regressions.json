@@ -290,12 +290,6 @@
       "path": ".local/starcraft/validation/computer/landing/reference/shared/unit-data.json",
       "bytes": 124396,
       "sha256": "c8c336f010ee7ce50e46c5d9467c9da5316093fff319cb8075fb30c8f70fe053"
-    },
-    {
-      "kind": "landing-reference-archive",
-      "path": ".local/starcraft/validation/computer/path-regions/host-session-gate-31824/source-snapshot.tar.gz",
-      "bytes": 607438,
-      "sha256": "3b23fb263dde2c6476b94d872c667c2143408e075c80f5f0f47e8219dccc4cd4"
     }
   ],
   "landingPerformance": [
@@ -311,5 +305,11 @@
       "bytes": 2613470,
       "sha256": "e8e3c98f661271b9dc4a74f7d06b0b8c7667756ccd4f280d2966bddb57f926b6"
     }
-  ]
+  ],
+  "landingReferenceArchive": {
+    "kind": "landing-reference-archive",
+    "path": ".local/starcraft/validation/computer/path-regions/host-session-gate-31824/source-snapshot.tar.gz",
+    "bytes": 607438,
+    "sha256": "3b23fb263dde2c6476b94d872c667c2143408e075c80f5f0f47e8219dccc4cd4"
+  }
 }

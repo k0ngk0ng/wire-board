@@ -691,9 +691,11 @@ export class BroodWarMatch{
    return true;
   };
   if(!clear(x,y)){
+   if(unit.path.length>1&&!next.partial&&tileIndex(this.map,unit.x,unit.y)===tileIndex(this.map,next.x,next.y)){unit.path.shift();animationMovement(this,unit,"blocked");return false;}
    unit.blockedSteps=(unit.blockedSteps??0)+1;
    if(unit.blockedSteps>=24){unit.path=[];unit.blockedSteps=0;animationMovement(this,unit,"blocked");return false;}
-   let side=false;for(let choice=0;choice<7;choice++){let vx,vy;if(choice===0){vx=dy;vy=-dx;}else if(choice===1){vx=-dy;vy=dx;}else if(choice===2){vx=dx+dy;vy=dy-dx;}else if(choice===3){vx=dx-dy;vy=dy+dx;}else if(choice===4){vx=-dx+dy;vy=-dx-dy;}else if(choice===5){vx=-dx-dy;vy=dx-dy;}else{vx=-dx;vy=-dy;}const distance=Math.max(1,Math.floor(Math.sqrt(vx*vx+vy*vy))),candidateX=unit.x+Math.trunc(vx*speed/distance),candidateY=unit.y+Math.trunc(vy*speed/distance);if(clear(candidateX,candidateY)){x=candidateX;y=candidateY;side=true;break;}}
+   let side=false;for(let choice=0;choice<2;choice++){const horizontal=Math.abs(dx)>=Math.abs(dy)?choice===0:choice===1,candidateX=horizontal?unit.x+Math.sign(dx)*Math.min(Math.abs(dx),speed):unit.x,candidateY=horizontal?unit.y:unit.y+Math.sign(dy)*Math.min(Math.abs(dy),speed);if(candidateX===unit.x&&candidateY===unit.y)continue;if(clear(candidateX,candidateY)){x=candidateX;y=candidateY;side=true;break;}}
+   for(let choice=0;choice<7&&!side;choice++){let vx,vy;if(choice===0){vx=dy;vy=-dx;}else if(choice===1){vx=-dy;vy=dx;}else if(choice===2){vx=dx+dy;vy=dy-dx;}else if(choice===3){vx=dx-dy;vy=dy+dx;}else if(choice===4){vx=-dx+dy;vy=-dx-dy;}else if(choice===5){vx=-dx-dy;vy=dx-dy;}else{vx=-dx;vy=-dy;}const distance=Math.max(1,Math.floor(Math.sqrt(vx*vx+vy*vy))),candidateX=unit.x+Math.trunc(vx*speed/distance),candidateY=unit.y+Math.trunc(vy*speed/distance);if(clear(candidateX,candidateY)){x=candidateX;y=candidateY;side=true;break;}}
    if(!side){if(this.frame%24===unit.id%24)unit.path=[];animationMovement(this,unit,"blocked");return false;}
   }else unit.blockedSteps=0;
   unit.x=x;unit.y=y;

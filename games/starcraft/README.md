@@ -108,6 +108,7 @@ stage27 接入三类独立炮塔的 306 帧公开明文图层。炮塔保留独�
 | `node games/starcraft/tests/computer-building-e2e.mjs` | 完整搜索对照、三族经济通路、气泉预留、人口补充、附属迁移与中立附属重连 |
 | `node games/starcraft/tests/computer-connectivity-e2e.mjs` | 多基地间地面通路、同轮建造、全图绕行、安全替代选址和施工恢复重演 |
 | `node games/starcraft/tests/computer-recovery-e2e.mjs` | 扩张基地轮转选址、缺电原因、虫族战后工人恢复及正常付费重演 |
+| `node games/starcraft/tests/movement-crowd-e2e.mjs` | 十二单位狭窄通道、静态阻挡、逐帧碰撞、检查点和普通命令重演 |
 | `node games/starcraft/tests/visibility-e2e.mjs` | 隐藏、寄生、同盟、显形、扫描、侦测范围相邻整数及供能状态 |
 | `node games/starcraft/tests/spatial-e2e.mjs` | 移动、生产、死亡、召回、精神控制、卸载、出矿和坑道的逐帧完整状态对照 |
 | `node games/starcraft/tests/dense-e2e.mjs` | 八席 1000 对象、动态战斗与射程边界的未优化规则对照及 30 毫秒规则预算 |
