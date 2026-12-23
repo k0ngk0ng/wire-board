@@ -62,7 +62,7 @@ def plan(rows, baseline, owners=None):
         for original in rows:
             row = dict(original)
             if row.get('boundURL') is True:
-                cdn.validate_dota_bound_row(row)
+                cdn.validate_bound_row(row)
                 canonical.append(row)
                 continue
             path = row['path']
@@ -89,7 +89,7 @@ def plan(rows, baseline, owners=None):
     for raw in sorted(rows, key=lambda row: row['path']):
         row = dict(raw)
         if row.get('boundURL') is True:
-            cdn.validate_dota_bound_row(row)
+            cdn.validate_bound_row(row)
             result.append(row)
             continue
         previous = by_path.get(row['path'])

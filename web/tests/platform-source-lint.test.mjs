@@ -50,6 +50,8 @@ const cases = [
   { file: "web/src/audio.ts", source: "// old comment\ngain.connect(context.destination);", changedLines: [2], passed: false },
   { file: "web/tests/audio-spatial.test.mjs", source: "assert(connections.every(connection => connection.target !== ctx.destination));", passed: true },
   { file: "web/tests/game-default-players.test.mjs", source: "const defaultPlayers = 4.5;", passed: true },
+  { file: "web/tests/computer-support.test.mjs", source: "const supportsBots = true;", passed: true },
+  { file: "web/tests/computer-support.test.mjs", source: "const supports_bots = true;", passed: false },
   { file: "web/scripts/platform-source-lint.mjs", source: "import { tmpdir } from 'node:os'; const output = tmpdir();", passed: false },
   { file: "web/src/unregistered.ts", source: "const value = 1;", passed: false },
   { file: "games/retired_registry_test.go", source: "package games\nvar coverValid = true\n", language: "go", passed: true },
@@ -68,6 +70,7 @@ test("new platform sources pass without importing or executing a game check", ()
   const sources = discoverPlatformSources(root);
   assert(sources.some(row => row.file === "web/src/audio-spatial.ts"));
   assert(sources.some(row => row.file === "web/src/game-api/default-players.ts"));
+  assert(sources.some(row => row.file === "web/tests/computer-support.test.mjs"));
   assert(sources.every(row => ["web/", "internal/server/", "internal/gameapi/", "assets/", "games/", "scripts/platform-admin/"].some(prefix => row.file.startsWith(prefix)) || ["scripts/cdn_delivery.py", "scripts/ci/check-release-image.py", "scripts/ci/release-image-e2e.py", "scripts/ci/scope.py", "scripts/ci/test_scope.py"].includes(row.file)));
   const rows = inspectSources(sources);
   const report = { passed: rows.every(row => row.passed), files: rows, examples: cases.length };

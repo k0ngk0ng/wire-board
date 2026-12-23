@@ -80,6 +80,29 @@ class AssetReuseE2E(unittest.TestCase):
         self.assertEqual(manifest['worker'], OLD + 'assets/previous-worker.js')
         self.assertEqual(manifest['workerPath'], 'assets/resident-worker.js')
 
+    def test_starcraft_bound_assets_preserve_their_identity_in_both_planning_paths(self):
+        for suffix, mime in [('.mjs', 'text/javascript'), ('.js', 'text/javascript'), ('.css', 'text/css'), ('.json', 'application/json'), ('.png', 'image/png'), ('.webp', 'image/webp'), ('.flac', 'audio/flac'), ('.wav', 'audio/wav')]:
+            body = ('fixed-starcraft-' + suffix).encode()
+            digest = hashlib.sha256(body).hexdigest()
+            name = digest + suffix
+            row = {**self.record(reuse.configuration()['CDN_ORIGIN'] + '/bga/starcraft/' + name, body, mime), 'path': 'starcraft/' + name, 'wireBytes': len(body), 'boundURL': True, 'requiresIdentity': True}
+            if mime.startswith('audio/'):
+                row['requiresRange'] = True
+            baseline = {'objects': {'previous': self.record(OLD + 'duplicate' + suffix, body, mime)}}
+            self.assertEqual(reuse.plan([row], baseline), [row])
+            self.assertEqual(reuse.plan([row], baseline, owners={row['path']: '_common'}), [row])
+
+    def test_starcraft_bound_assets_reject_every_changed_identity_and_unknown_namespace(self):
+        body = b'fixed-starcraft-audio'
+        digest = hashlib.sha256(body).hexdigest()
+        name = digest + '.flac'
+        row = {**self.record(reuse.configuration()['CDN_ORIGIN'] + '/bga/starcraft/' + name, body, 'audio/flac'), 'path': 'starcraft/' + name, 'wireBytes': len(body), 'boundURL': True, 'requiresIdentity': True, 'requiresRange': True}
+        invalid = [{'sha256': 'bad'}, {'bytes': 0}, {'bytes': 1.5}, {'bytes': 67108865, 'wireBytes': 67108865}, {'wireBytes': 1}, {'encoding': 'gzip'}, {'requiresIdentity': False}, {'requiresRange': False}, {'mime': 'image/png'}, {'url': row['url'] + '?v=1'}, {'url': row['url'].replace('/starcraft/', '/dota/')}, {'url': 'https://other.invalid/' + name}, {'path': 'starcraft/alias/' + name}, {'path': 'unknown/' + name}]
+        for change in invalid:
+            for owners in [None, {}]:
+                with self.subTest(change=change, owners=owners), self.assertRaises(ValueError):
+                    reuse.plan([{**row, **change}], {}, owners=owners)
+
     def test_one_changed_file_preserves_other_urls_and_old_references(self):
         self.put('images/original.webp', self.body + b'changed')
         self.put('images/other.webp', self.body)

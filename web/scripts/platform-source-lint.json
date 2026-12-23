@@ -65,7 +65,8 @@
     "internal/server/admin_spectate_e2e_test.go",
     "scripts/platform-admin/check-history-results.mjs",
     "internal/server/starcraft_delivery_e2e_test.go",
-    "games/starcraft_registration_test.go"
+    "games/starcraft_registration_test.go",
+    "web/tests/computer-support.test.mjs"
   ],
   "patterns": [
     {
@@ -139,7 +140,9 @@
     "web/src/ui/room-fullscreen.css"
   ],
   "compositionImports": {
-    "web/vite.config.ts": ["../games/starcraft/build/platform-delivery.mjs"]
+    "web/vite.config.ts": [
+      "../games/starcraft/build/platform-delivery.mjs"
+    ]
   },
   "platformAudioSources": [
     "web/src/audio-spatial.ts",

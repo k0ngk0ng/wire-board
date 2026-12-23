@@ -156,6 +156,7 @@ test("fullscreen exit moves with trusted pointers and chat retains the exact bra
         await pointer("up", chatEnd, device.touch);
         check(name + "-chat-drag-not-open", await evaluate("!document.querySelector('.chat-panel')"));
         await activate(".chat-toggle", device.touch);
+        await wait("!!document.querySelector('.chat-panel textarea')");
         check(name + "-draft-retained", await evaluate("document.querySelector('.chat-panel textarea').value==='拖动与全屏切换后保留的草稿'"));
         await activate('button[aria-label="收起聊天"]', device.touch);
         const cancelStart = await center("[data-fullscreen-toggle]");

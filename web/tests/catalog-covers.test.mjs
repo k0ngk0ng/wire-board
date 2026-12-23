@@ -47,6 +47,7 @@ const games = [
   "hotlinemiami",
   "cs16",
   "pal",
+  "starcraft",
 ];
 
 test("replacement covers register game ownership and matching publication metadata", async () => {

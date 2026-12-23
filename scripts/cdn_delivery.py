@@ -94,6 +94,16 @@ def validate_dota_bound_row(row):
  if not isinstance(row.get('sha256'),str) or not SHA256.fullmatch(row['sha256']) or type(row.get('bytes')) is not int or not 0<row['bytes']<=65*1024*1024 or row.get('wireBytes')!=row['bytes']:raise ValueError('Invalid bound DotA content identity')
  if suffix not in ('.pack.gz','.js','.css') or row.get('path')!='dota/'+name or name!=row.get('sha256','')+suffix or row.get('url')!=configuration()['CDN_ORIGIN']+'/bga/dota/'+name or row.get('encoding')!='' or row.get('requiresIdentity') is not True:raise ValueError('Invalid bound DotA publication identity')
  if row.get('mime')!={'.pack.gz':'application/octet-stream','.js':'text/javascript','.css':'text/css'}[suffix]:raise ValueError('Invalid bound DotA MIME')
+def validate_starcraft_bound_row(row):
+ name=Path(row.get('path','')).name;suffix=Path(name).suffix;types={'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.flac':'audio/flac','.wav':'audio/wav'}
+ if not isinstance(row.get('sha256'),str) or not SHA256.fullmatch(row['sha256']) or type(row.get('bytes')) is not int or not 0<row['bytes']<=67108864 or type(row.get('wireBytes')) is not int or row['wireBytes']!=row['bytes']:raise ValueError('Invalid bound StarCraft content identity')
+ if suffix not in types or row.get('path')!='starcraft/'+name or name!=row['sha256']+suffix or row.get('url')!=configuration()['CDN_ORIGIN']+'/bga/starcraft/'+name or row.get('encoding')!='' or row.get('requiresIdentity') is not True:raise ValueError('Invalid bound StarCraft publication identity')
+ if row.get('mime')!=types[suffix] or suffix in ('.flac','.wav') and row.get('requiresRange') is not True:raise ValueError('Invalid bound StarCraft response contract')
+def validate_bound_row(row):
+ path=row.get('path','')
+ if path.startswith('dota/'):validate_dota_bound_row(row)
+ elif path.startswith('starcraft/'):validate_starcraft_bound_row(row)
+ else:raise ValueError('Unknown bound publication namespace')
 def dota_inventory(dist,base):
  folder=dist/'dota';metadata=dist/'dota-delivery.json'
  if folder.is_symlink() or metadata.is_symlink():raise ValueError('Symlink DotA delivery input')
