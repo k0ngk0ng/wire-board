@@ -59,7 +59,7 @@
     {
       "id": "cancel",
       "label": "取消",
-      "keys": ["Escape", "KeyK"],
+      "keys": ["KeyK", "Backspace"],
       "gamepad": [
         {
           "type": "button",

@@ -104,6 +104,12 @@ try {
     clients.push({ page, post, state, command });
   }
   const [a, b] = clients;
+  const profiles = await (
+    await a.page.context().request.get(origin + "/api/controllers?game=dune2")
+  ).json();
+  const defaults = profiles.profiles["game:dune2"];
+  assert.equal(defaults.keyboard.cancel, "KeyK");
+  await a.post("/api/controllers/game:dune2", defaults);
   const { id } = await a.post("/api/rooms", {
     kind: "dune2",
     capacity: 3,
@@ -470,7 +476,7 @@ try {
     await a.page.bringToFront();
     await a.page.keyboard.press("b");
     await a.page.locator('[data-panel="yard"]').waitFor();
-    await a.page.keyboard.press("Escape");
+    await a.page.keyboard.press("Backspace");
     await a.page.locator('[data-panel="yard"]').waitFor({ state: "hidden" });
     await a.page.keyboard.press("o");
     await a.page.locator("[data-panel=options]").waitFor();
