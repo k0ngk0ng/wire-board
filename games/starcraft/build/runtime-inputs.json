@@ -7661,6 +7661,13 @@
     },
     {
       "scope": "test",
+      "path": "validation/computer/matrix/accepted.bin",
+      "bytes": 32081503,
+      "sha256": "e6da21e1de2f5322eff58c17eb63c59d7b1ccc2deb5bd14492921dc446959fae",
+      "mime": "application/octet-stream"
+    },
+    {
+      "scope": "test",
       "path": "validation/computer/regressions/army-egress-hunters-seven-final.json",
       "bytes": 26191679,
       "sha256": "8fb73340d3204c80c981411eeca3cf53c6bf5c98a8a316be3ca8990db66bd3e0",
