@@ -13,6 +13,7 @@ assert(!(frontend&&extended),"StarCraft frontend and extended scopes cannot be c
 function add(name,phase,command){checks.push({name,phase,command});}
 function node(name,phase,entry,extra=[]){add(name,phase,["node","games/starcraft/tests/"+entry+".mjs",...extra]);}
 add("restore-inputs","prepare",["python3","-B","games/starcraft/build/runtime_inputs.py","--tests"]);
+node("performance-policy","prepare","performance-policy-e2e");
 if(!frontend)node("computer-rules","prepare","computer-e2e",["--full"]);
 node("browser-tools","prepare","browser-tools-e2e");node("production-entry","prepare","production-entry-e2e");node("production-assets","prepare","production-assets-e2e");
 for(const [name,path]of [["publication-contract","publication_e2e.py"],["runtime-input-contract","runtime_inputs_e2e.py"]])add(name,"prepare",["python3","-B","games/starcraft/tests/"+path]);

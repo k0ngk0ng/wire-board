@@ -7949,8 +7949,8 @@
     {
       "scope": "test",
       "path": "validation/computer/matrix/accepted.bin",
-      "bytes": 32081495,
-      "sha256": "0513ef4bc2cd28c29bb284c3612df48361d6356239ad76d85742c8a2eb407e71",
+      "bytes": 32081652,
+      "sha256": "c1906ec77d5717d2e9c302d81afe2e017ccc36854405acd17708769cc7162209",
       "mime": "application/octet-stream"
     },
     {
