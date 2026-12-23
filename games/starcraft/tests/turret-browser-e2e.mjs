@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,readFile,writeFile,rm} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {createFormationFixture} from "./formation-fixture.mjs";
 import {ruleVersion,tileSize} from "../shared/catalog.mjs";
 
 const root=fileURLToPath(new URL("../../../",import.meta.url)),local=root+".local/starcraft/",out=local+(process.argv.includes("--selection")?"validation/selection/turret-browser/":"validation/turrets/browser/"),profile=local+"profiles/turrets",report={passed:false,ruleVersion,physicalDeviceVerified:false,nativeLoIdentified:false,cases:[],errors:[]};for(const folder of [out,profile,local+"tmp",local+"cache",local+"config",local+"s"])await mkdir(folder,{recursive:true});
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CACHE_HOME:local+"cache",XDG_CONFIG_HOME:local+"config",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1"}),named=spawnSync("agent-browser",["session","id","--scope","worktree","--prefix","sc-turrets"],{cwd:root,env,encoding:"utf8"});assert.equal(named.status,0,named.stderr);const session=named.stdout.trim();assert(session.startsWith("sc-turrets-"));
 function browser(...args){const result=spawnSync("agent-browser",["--session",session,"--profile",profile,...args],{cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:8*1024*1024});assert.equal(result.status,0,result.stdout+result.stderr);return result.stdout;}
-function evaluate(code){const value=JSON.parse(browser("eval",code,"--json"));assert(value.success,JSON.stringify(value));return value.data.result;}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",profile],cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:8*1024*1024});}
 function state(){return evaluate("window.starcraft.inspect()");}
 let socket,attached,address,serial=0;const pending=new Map();
 function send(method,params,attach=true){const id=++serial;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error("Turret CDP timeout: "+method));},15000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params,...attach?{sessionId:attached}:{}}));});}

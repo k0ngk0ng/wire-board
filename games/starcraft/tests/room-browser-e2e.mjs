@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,readFile,writeFile,rm} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -12,7 +12,7 @@ const server=spawn("go",["test","./games/starcraft/server","-run","^TestHostingP
 function pause(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 async function until(test,timeout=45000){const start=performance.now();for(;;){const value=await test();if(value)return value;if(exited||performance.now()-start>timeout)throw Error("Room acceptance timed out: "+log.slice(-1800));await pause(50);}}
 function browser(which,...args){const run=spawnSync("agent-browser",["--session","sc-room-"+which,"--ignore-https-errors","--profile",local+"room-"+which+"-profile",...args],{cwd:root,env,encoding:"utf8",timeout:60000});if(run.status)throw Error(run.stderr||run.stdout);return run.stdout;}
-function evaluate(which,code){const response=JSON.parse(browser(which,"eval",code,"--json"));assert(response.success,JSON.stringify(response));return response.data.result;}
+function evaluate(which,code){return evaluateBrowser(code,{args:["--session","sc-room-"+which,"--ignore-https-errors","--profile",local+"room-"+which+"-profile"],cwd:root,env,encoding:"utf8",timeout:60000});}
 function inspect(which){return evaluate(which,'(()=>{const alert=document.querySelector(".sc-room [role=alert]");if(alert)throw Error(alert.textContent);const child=document.querySelector(".sc-room-frame")?.contentWindow;if(child?.document.querySelector("[data-sc-error]"))throw Error(child.document.querySelector(".sc-loading").textContent);return child?.starcraft?.inspect()})()');}
 const connections=[],inputs={},transport={},mineralPalette=new Set();
 function record(name,details={}){const row={name,passed:true,...details};report.cases.push(row);console.log(JSON.stringify(row));}

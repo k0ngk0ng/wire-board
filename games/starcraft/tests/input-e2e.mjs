@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -16,11 +16,7 @@ function browser(...args){
  if(run.status)throw Error(run.stderr||run.stdout);
  return run.stdout;
 }
-function evaluate(code){
- const response=JSON.parse(browser("eval",code,"--json"));
- if(!response.success)throw Error(JSON.stringify(response));
- return response.data.result;
-}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",local+"input-profile"],cwd:root,env,encoding:"utf8",timeout:45000});}
 function inspect(){return evaluate("window.starcraft.inspect()");}
 async function cdp(method,params,attached=true){
  const id=++messageId;

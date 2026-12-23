@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -10,7 +10,7 @@ const root=fileURLToPath(new URL("../../../",import.meta.url)),local=root+".loca
 for(const folder of [out,local+"hud-profile",local+"tmp",local+"cache",local+"config",local+"s"])await mkdir(folder,{recursive:true});
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CACHE_HOME:local+"cache",XDG_CONFIG_HOME:local+"config",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1"});
 function browser(...args){const run=spawnSync("agent-browser",["--session",session,"--profile",local+"hud-profile",...args],{cwd:root,env,encoding:"utf8",timeout:45000});if(run.status)throw Error(run.stderr||run.stdout);return run.stdout;}
-function evaluate(code){const response=JSON.parse(browser("eval",code,"--json"));assert(response.success,JSON.stringify(response));return response.data.result;}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",local+"hud-profile"],cwd:root,env,encoding:"utf8",timeout:45000});}
 function artwork(){
  const frames=evaluate('Array.from(document.querySelectorAll(".sc-commands button"),button=>{const c=button.querySelector("canvas"),d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let left=c.width,top=c.height,right=0,bottom=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+1);bottom=Math.max(bottom,y+1);}return {icon:Number(button.dataset.scIcon),rect:[left,top,right-left,bottom-top]}})');
  const expected={0:[2,1,32,31],7:[2,1,32,32],37:[2,1,32,32],64:[2,1,32,31],106:[2,1,32,32],228:[4,3,27,28],229:[4,3,27,28],230:[3,3,29,28],231:[4,4,28,25],234:[7,7,22,20],236:[5,4,26,26],254:[5,3,26,27],255:[4,3,27,28],282:[5,3,26,27],283:[5,3,26,27],286:[4,3,27,27],311:[6,6,23,22]};

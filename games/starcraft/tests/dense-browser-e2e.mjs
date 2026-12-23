@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {browserAcceptance,browserFramesPass,browserInputsPass} from "../build/performance-policy.mjs";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -13,7 +13,7 @@ const mapId=turrets?"big-game-hunters":"hunters";
 const root=fileURLToPath(new URL("../../../",import.meta.url)),local=root+".local/starcraft/",out=local+(turrets?"validation/turrets/dense/":"validation/strategy/")+(guest?"guest-browser/":active?"active-browser/":"browser/"),profile=local+"profiles/"+(turrets?"turret-":"")+(guest?"dense-guest":active?"dense-active":"dense"),map=JSON.parse(await readFile(local+"maps/"+mapId+".json")),report={passed:false,ruleVersion,browserAcceptance,fixture:true,role:guest?"guest":"host",workload:active?"active":"stationary",sessionBaseline:baseline,network:"simulated-ack",physicalDeviceVerified:false,cases:[],errors:[]};for(const directory of [out,profile,local+"tmp",local+"cache/browser",local+"config",local+"s"])await mkdir(directory,{recursive:true});
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CACHE_HOME:local+"cache/browser",XDG_CONFIG_HOME:local+"config",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1"});
 function browser(...args){const value=spawnSync("agent-browser",["--session",session,"--profile",profile,...args],{cwd:root,env,encoding:"utf8",timeout:60000,maxBuffer:6*1024*1024});if(value.status)throw Error(value.stderr||value.stdout);return value.stdout;}
-function evaluate(code){const response=JSON.parse(browser("eval",code,"--json"));assert(response.success,JSON.stringify(response));return response.data.result;}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",profile],cwd:root,env,encoding:"utf8",timeout:60000,maxBuffer:6*1024*1024});}
 function state(){return evaluate("window.starcraft.inspect()");}
 let server,socket,attached,address,session,next=0,opened=false;const pending=new Map();
 function send(method,params,attach=true){const id=++next;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Dense CDP timeout: "+method)),15000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params,...attach?{sessionId:attached}:{}}));});}

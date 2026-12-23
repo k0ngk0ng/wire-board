@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -21,11 +21,7 @@ function browser(...args){
  if(run.status)throw Error(JSON.stringify(args)+": "+(run.stderr||run.stdout));
  return run.stdout;
 }
-function evaluate(code){
- const r=JSON.parse(browser("eval",code,"--json"));
- if(!r.success)throw Error(JSON.stringify(r));
- return r.data.result;
-}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",local+"profile"],cwd:root,env,encoding:"utf8",timeout:45000});}
 function clickAt(point,button="left"){
  assert(point.every(Number.isFinite),"Invalid screen coordinates "+JSON.stringify(point));
  assert(point.every(value=>value>=0),"Offscreen pointer "+JSON.stringify(point));

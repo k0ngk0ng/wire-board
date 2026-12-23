@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {initializeAnimation} from "../shared/animation.mjs";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {mkdir,readFile,writeFile,rm} from "node:fs/promises";
@@ -13,7 +13,7 @@ for(const directory of [out,profile,local+"tmp",local+"cache",local+"config",loc
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CACHE_HOME:local+"cache",XDG_CONFIG_HOME:local+"config",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1"});
 const scoped=spawnSync("agent-browser",["session","id","--scope","worktree","--prefix","sc-render"],{cwd:root,env,encoding:"utf8"});assert.equal(scoped.status,0,scoped.stderr);const session=scoped.stdout.trim();assert(session.startsWith("sc-render-"));
 function browser(...args){const run=spawnSync("agent-browser",["--session",session,"--profile",profile,...args],{cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:8*1024*1024});if(run.status)throw Error(run.stderr||run.stdout);return run.stdout;}
-function evaluate(code){const result=JSON.parse(browser("eval",code,"--json"));assert(result.success,JSON.stringify(result));return result.data.result;}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",profile],cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:8*1024*1024});}
 function inspect(){return evaluate("window.starcraft.inspect()");}
 function checkpoint(){return evaluate("window.starcraft.checkpoint()");}
 let address="",socket,attached,serial=0;const pending=new Map();

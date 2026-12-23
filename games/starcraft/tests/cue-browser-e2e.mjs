@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -10,7 +10,7 @@ const root=fileURLToPath(new URL("../../../",import.meta.url)),local=root+".loca
 for(const directory of [out,local+"cue-profile",local+"tmp",local+"cache",local+"config",local+"s"])await mkdir(directory,{recursive:true});
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CACHE_HOME:local+"cache",XDG_CONFIG_HOME:local+"config",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1"});
 function browser(...args){const run=spawnSync("agent-browser",["--session",session,"--profile",local+"cue-profile",...args],{cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:4*1024*1024});if(run.status)throw Error(run.stderr||run.stdout);return run.stdout;}
-function evaluate(code){const response=JSON.parse(browser("eval",code,"--json"));assert(response.success,JSON.stringify(response));return response.data.result;}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",local+"cue-profile"],cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:4*1024*1024});}
 function state(){return evaluate("window.starcraft.inspect()");}
 let address="",socket,attached,serial=0;const pending=new Map();
 function send(method,params,attach=true){const id=++serial;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error("Cue CDP timeout: "+method));},15000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params,...attach?{sessionId:attached}:{}}));});}

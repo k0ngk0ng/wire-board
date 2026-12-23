@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -11,7 +11,7 @@ const root=fileURLToPath(new URL("../../../",import.meta.url)),local=root+".loca
 for(const directory of [out,local+"audio-profile",local+"tmp",local+"cache",local+"config",local+"s"])await mkdir(directory,{recursive:true});
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CACHE_HOME:local+"cache",XDG_CONFIG_HOME:local+"config",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1"});
 function browser(...args){const result=spawnSync("agent-browser",["--session",session,"--profile",local+"audio-profile",...args],{cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:4*1024*1024});if(result.status)throw Error(result.stderr||result.stdout);return result.stdout;}
-function evaluate(source){const response=JSON.parse(browser("eval",source,"--json"));assert(response.success,JSON.stringify(response));return response.data.result;}
+function evaluate(source){return evaluateBrowser(source,{args:["--session",session,"--profile",local+"audio-profile"],cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:4*1024*1024});}
 let address="",socket,attached,serial=0;const pending=new Map();
 function send(method,params,attach=true){const id=++serial;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error("Audio browser CDP timed out: "+method));},15000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params,...attach?{sessionId:attached}:{}}));});}
 async function connect(){socket=new WebSocket(JSON.parse(browser("get","cdp-url","--json")).data.cdpUrl);await new Promise((resolve,reject)=>{socket.addEventListener("open",resolve,{once:true});socket.addEventListener("error",reject,{once:true});});socket.addEventListener("message",event=>{const message=JSON.parse(event.data),wait=pending.get(message.id);if(wait){clearTimeout(wait.timer);pending.delete(message.id);if(message.error)wait.reject(Error(message.error.message));else wait.resolve(message.result);}});const targets=await send("Target.getTargets",{},false),page=targets.targetInfos.find(target=>target.type==="page"&&target.url.startsWith(address));assert(page);attached=(await send("Target.attachToTarget",{targetId:page.targetId,flatten:true},false)).sessionId;}

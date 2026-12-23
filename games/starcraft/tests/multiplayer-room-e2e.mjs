@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,readFile,writeFile,rm} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -11,7 +11,7 @@ const server=spawn("go",["test","./games/starcraft/server","-run","^TestHostingP
 function pause(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 async function until(test,timeout=45000){const start=performance.now();for(;;){const value=await test();if(value)return value;if(exited||performance.now()-start>timeout)throw Error("Multiplayer room condition timed out: "+serverLog.slice(-1500));await pause(40);}}
 function browser(which,...args){const value=spawnSync("agent-browser",["--session",sessions[which],"--ignore-https-errors","--profile",local+"profiles/multiplayer-room/"+which,...args],{cwd:root,env,encoding:"utf8",timeout:60000,maxBuffer:5*1024*1024});if(value.status)throw Error(value.stderr||value.stdout);return value.stdout;}
-function evaluate(which,code){const value=JSON.parse(browser(which,"eval",code,"--json"));assert(value.success,JSON.stringify(value));return value.data.result;}
+function evaluate(which,code){return evaluateBrowser(code,{args:["--session",sessions[which],"--ignore-https-errors","--profile",local+"profiles/multiplayer-room/"+which],cwd:root,env,encoding:"utf8",timeout:60000,maxBuffer:5*1024*1024});}
 function child(which,expression){return evaluate(which,'(()=>{const w=document.querySelector(".sc-room-frame")?.contentWindow;if(!w)return;return ('+expression+')})()');}
 function inspect(which){return child(which,'w.starcraft?.inspect()');}
 function record(name,fields={}){report.cases.push({name,passed:true,...fields});console.log(JSON.stringify(report.cases.at(-1)));}

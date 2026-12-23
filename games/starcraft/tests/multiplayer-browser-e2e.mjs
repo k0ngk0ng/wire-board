@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
@@ -9,7 +9,7 @@ import {catalog,races,tileSize,ruleVersion} from "../shared/catalog.mjs";
 const root=fileURLToPath(new URL("../../../",import.meta.url)),local=root+".local/starcraft/",selectedMap=process.argv.find(value=>value.startsWith("--map="))?.slice(6)??"hunters",out=local+(selectedMap==="hunters"?"validation/multiplayer/":"validation/classic-maps/browser/"),report={passed:false,ruleVersion,map:selectedMap,cases:[],errors:[]};for(const directory of [out,local+"profiles/multiplayer",local+"tmp",local+"cache/browser",local+"config",local+"s"])await mkdir(directory,{recursive:true});
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CACHE_HOME:local+"cache/browser",XDG_CONFIG_HOME:local+"config",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1"}),named=spawnSync("agent-browser",["session","id","--scope","worktree","--prefix","sc-multiplayer"],{cwd:root,env,encoding:"utf8"});assert.equal(named.status,0);const session=named.stdout.trim();
 function browser(...args){const result=spawnSync("agent-browser",["--session",session,"--profile",local+"profiles/multiplayer",...args],{cwd:root,env,encoding:"utf8",timeout:60000,maxBuffer:5*1024*1024});if(result.status)throw Error(result.stderr||result.stdout);return result.stdout;}
-function evaluate(code){const result=JSON.parse(browser("eval",code,"--json"));assert(result.success,JSON.stringify(result));return result.data.result;}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",local+"profiles/multiplayer"],cwd:root,env,encoding:"utf8",timeout:60000,maxBuffer:5*1024*1024});}
 function state(){return evaluate("window.starcraft.inspect()");}
 let address="",socket,attached,serial=0;const pending=new Map();
 function send(method,params,attach=true){const id=++serial;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error("Multiplayer CDP timeout: "+method));},15000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params,...attach?{sessionId:attached}:{}}));});}

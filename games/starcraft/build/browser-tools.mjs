@@ -1,5 +1,6 @@
 import {accessSync,constants,statSync} from "node:fs";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 
 function executableFile(filename){try{if(!statSync(filename).isFile())return false;accessSync(filename,constants.X_OK);return true;}catch{return false;}}
 
@@ -18,4 +19,12 @@ export function resolveBrowserExecutable({env=process.env,platform=process.platf
 export function browserEnvironment(env=process.env){
  const socket=env.STARCRAFT_BROWSER_SOCKET_DIR;if(socket!==undefined&&(typeof socket!=="string"||!socket.trim()||!path.isAbsolute(socket)))throw Error("STARCRAFT_BROWSER_SOCKET_DIR must be an absolute task-owned directory");
  return {...env,...socket!==undefined?{AGENT_BROWSER_SOCKET_DIR:socket}:{},AGENT_BROWSER_EXECUTABLE_PATH:resolveBrowserExecutable({env})};
+}
+
+export function evaluateBrowser(code,{args=[],timeout=45000,maxBuffer=1024*1024,...options}={},execute=spawnSync){
+ if(typeof code!=="string")throw Error("Browser evaluation requires a script string");
+ const run=execute("agent-browser",[...args,"eval","--stdin","--json"],{...options,timeout,maxBuffer,input:code,encoding:"utf8"});
+ if(run.error)throw run.error;
+ if(run.status!==0)throw Error(run.stderr||run.stdout||"Browser evaluation failed"+(run.signal?": "+run.signal:""));
+ const response=JSON.parse(run.stdout);if(!response.success)throw Error(JSON.stringify(response));return response.data.result;
 }

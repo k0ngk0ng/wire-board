@@ -23,6 +23,11 @@ function inspect(filename,source){
    if(typescript.isClassDeclaration(node)&&node.name&&!new RegExp(policy.javascriptClass).test(node.name.text))issues.push(filename+": class");
    if(typescript.isNewExpression(node)&&typescript.isIdentifier(node.expression)&&["Audio","AudioContext","webkitAudioContext"].includes(node.expression.text))issues.push(filename+": use platform audio");
    if(filename!==policy.browserExecutableModule&&typescript.isPropertyAssignment(node)&&node.name.text===policy.browserExecutableVariable&&(typescript.isStringLiteral(node.initializer)||typescript.isNoSubstitutionTemplateLiteral(node.initializer)))issues.push(filename+": use portable browser tools instead of a fixed executable");
+   if(filename.startsWith("tests/")&&typescript.isCallExpression(node)&&typescript.isIdentifier(node.expression)){
+    const string=(value,text)=>value&&typescript.isStringLiteral(value)&&value.text===text;
+    if(node.expression.text==="browser"&&(string(node.arguments[0],"eval")||node.arguments[0]&&!typescript.isStringLiteral(node.arguments[0])&&string(node.arguments[1],"eval")))issues.push(filename+": use stdin for browser evaluation");
+    if(node.expression.text==="spawnSync"&&string(node.arguments[0],"agent-browser")&&node.arguments[1]&&typescript.isArrayLiteralExpression(node.arguments[1])){const args=node.arguments[1].elements;if(args.some(value=>string(value,"eval"))&&!args.some(value=>string(value,"--stdin")))issues.push(filename+": use stdin for browser evaluation");}
+   }
    if(filename.startsWith("shared/")){
     if(typescript.isNumericLiteral(node)&&/[.eE]/.test(node.text))issues.push(filename+": noninteger literal");
     if(typescript.isIdentifier(node)&&["Date","performance","WebAssembly","eval"].includes(node.text))issues.push(filename+": runtime");

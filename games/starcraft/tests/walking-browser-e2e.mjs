@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {enterAnimation,advanceAnimation,setAnimationHeading} from "../shared/animation.mjs";
-import {browserEnvironment} from "../build/browser-tools.mjs";
+import {browserEnvironment,evaluateBrowser} from "../build/browser-tools.mjs";
 import {spawn,spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {mkdir,readFile,writeFile,rm} from "node:fs/promises";
@@ -13,7 +13,7 @@ for(const directory of [out,profile,local+"tmp",local+"cache",local+"config",loc
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CACHE_HOME:local+"cache",XDG_CONFIG_HOME:local+"config",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1"});
 const scoped=spawnSync("agent-browser",["session","id","--scope","worktree","--prefix","sc-walking"],{cwd:root,env,encoding:"utf8"});assert.equal(scoped.status,0,scoped.stderr);const session=scoped.stdout.trim();assert(session.startsWith("sc-walking-"));
 function browser(...args){const run=spawnSync("agent-browser",["--session",session,"--profile",profile,...args],{cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:8*1024*1024});if(run.status)throw Error(run.stderr||run.stdout);return run.stdout;}
-function evaluate(code){const run=spawnSync("agent-browser",["--session",session,"--profile",profile,"eval","--stdin","--json"],{cwd:root,env,input:code,encoding:"utf8",timeout:45000,maxBuffer:8*1024*1024});if(run.error)throw run.error;assert.equal(run.status,0,run.stderr||run.stdout);const response=JSON.parse(run.stdout);assert(response.success,JSON.stringify(response));return response.data.result;}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",profile],cwd:root,env,encoding:"utf8",timeout:45000,maxBuffer:8*1024*1024});}
 function state(){return evaluate("window.starcraft.inspect()");}
 let address="",socket,attached,serial=0;const pending=new Map();
 function send(method,params,attach=true){const id=++serial;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error("Walking CDP timeout: "+method));},15000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params,...attach?{sessionId:attached}:{}}));});}
