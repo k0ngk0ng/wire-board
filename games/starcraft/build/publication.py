@@ -71,7 +71,7 @@ def starcraft_inventory(directory, origin):
     reference(value['runtime']['bootstrap'], 'text/javascript')
     reference(value['runtime']['css'], 'text/css')
     asset_set(value['assets'])
-    if any(name not in value['assets'] for name in ['manifest.json', 'map.json', 'terrain.png']) or type(value['assetBytes']) is not int or value['assetBytes'] != size(value['assets']):
+    if any(name not in value['assets'] for name in ['manifest.json', 'map.json', 'terrain.png', 'cover.png']) or type(value['assetBytes']) is not int or value['assetBytes'] != size(value['assets']):
         raise ValueError('Incomplete StarCraft common assets or byte total')
     for name, selected in value['maps'].items():
         expected = catalog.get(name)

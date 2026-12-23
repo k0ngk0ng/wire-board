@@ -311,6 +311,13 @@
     },
     {
       "scope": "runtime",
+      "path": "assets/cover.png",
+      "bytes": 179092,
+      "sha256": "33fc991946fa0a42f2716da25fd58c6095a19d931ca7a4266dab32ab98845427",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
       "path": "assets/covert-ops-team.png",
       "bytes": 970,
       "sha256": "8cc243e136a010b9655e76b0bd87a2692c6bd7b088e37e4bab58ef22bb0aa139",
@@ -7942,8 +7949,8 @@
     {
       "scope": "test",
       "path": "validation/computer/matrix/accepted.bin",
-      "bytes": 32081503,
-      "sha256": "e6da21e1de2f5322eff58c17eb63c59d7b1ccc2deb5bd14492921dc446959fae",
+      "bytes": 32081495,
+      "sha256": "0513ef4bc2cd28c29bb284c3612df48361d6356239ad76d85742c8a2eb407e71",
       "mime": "application/octet-stream"
     },
     {

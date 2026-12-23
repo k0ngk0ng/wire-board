@@ -17,6 +17,7 @@ export async function prepareRoomDelivery(root,options){
   const extension=entry.path.split(".").at(-1);if(extension==="json"&&!jsons.has(entry.path)&&entry.path!=="manifest.json")continue;
   const bytes=await presentation.readAsset(entry.path);if(entry.sha256&&createHash("sha256").update(bytes).digest("hex")!==entry.sha256)throw Error("派生资源摘要不符 "+entry.path);records[entry.path]=await store(bytes,extension,mime[extension]??"application/octet-stream");
  }
+ records["cover.png"]=await store(await readFile(new URL(".local/starcraft/assets/cover.png",root)),"png","image/png");
  function assetBytes(assets){return [...new Map(Object.values(assets).map(record=>[record.url,record])).values()].reduce((sum,record)=>sum+record.bytes,0);}
  const groups={};for(const [id,map]of Object.entries(maps)){const selected=await loadPresentation(root,{map:id}),assets={};for(const path of ["manifest.json","map.json","terrain.png"]){const extension=path.split(".").at(-1);assets[path]=await store(await selected.readAsset(path),extension,mime[extension]);}groups[id]={name:map.name,sourceHash:map.sourceHash,width:map.width,height:map.height,slots:map.slots,assets,assetBytes:assetBytes({...records,...assets})};}
  const manifest={version:1,identity:host.identity,sourceZip:native.sourceZip,runtime,assets:records,assetBytes:assetBytes(records),maps:groups};await writeFile(new URL("starcraft-delivery.json",publicPath),JSON.stringify(manifest)+"\n");return {manifest,created,publicPath:fileURLToPath(publicPath)};

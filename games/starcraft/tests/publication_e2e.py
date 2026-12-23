@@ -37,12 +37,13 @@ def fixture(directory):
     bootstrap = store(b'export const ready=true;', '.mjs', 'text/javascript')
     css = store(b'.sc-room{display:block}', '.css', 'text/css')
     terrain = store(b'fixture-native-terrain', '.png', 'image/png')
+    cover = store(b'fixture-official-cover', '.png', 'image/png')
     sound = store(b'fLaC-fixture', '.flac', 'audio/flac')
     source_hash = CATALOG['big-game-hunters']['sourceHash']
     map_body = json.dumps({'width': 128, 'height': 128, 'starts': [{'x': index * 256, 'y': 256} for index in range(8)], 'sourceHash': source_hash}).encode()
     map_record = store(map_body, '.json', 'application/json')
     manifest = store(json.dumps({'map': 'big-game-hunters', 'files': []}).encode(), '.json', 'application/json')
-    assets = {'manifest.json': manifest, 'map.json': map_record, 'terrain.png': terrain, 'sound.flac': sound}
+    assets = {'manifest.json': manifest, 'map.json': map_record, 'terrain.png': terrain, 'sound.flac': sound, 'cover.png': cover}
     size = sum(row['bytes'] for row in assets.values())
     document = {'version': 1, 'identity': HOST['identity'], 'sourceZip': '1b9f0bf5b719c59ec44563ba0df834bfc7087332315d7a9e67b0731268ae90dc', 'runtime': {'bootstrap': bootstrap, 'css': css}, 'assets': assets, 'assetBytes': size, 'maps': {'big-game-hunters': {'name': 'Big Game Hunters', 'sourceHash': source_hash, 'width': 128, 'height': 128, 'slots': 8, 'assets': {name: assets[name] for name in ['manifest.json', 'map.json', 'terrain.png']}, 'assetBytes': size}}}
     (directory / 'starcraft-delivery.json').write_text(json.dumps(document))
@@ -66,7 +67,7 @@ def check(name, mutate=None):
                 return
             raise AssertionError('Invalid publication was accepted: ' + name)
         rows = CDN.starcraft_inventory(directory, BASE)
-        assert len(rows) == 6
+        assert len(rows) == 7
         assert all(row['boundURL'] and row['requiresIdentity'] and row['encoding'] == '' for row in rows)
         audio = [row for row in rows if row['mime'] == 'audio/flac']
         assert len(audio) == 1 and audio[0]['requiresRange']
@@ -77,8 +78,17 @@ def check(name, mutate=None):
         REPORT['cases'].append({'name': name, 'passed': True, 'objects': len(rows), 'slots': 8})
 
 
+def omit_cover(directory, document):
+    cover = document['assets'].pop('cover.png')
+    (directory / 'starcraft' / (cover['sha256'] + '.png')).unlink()
+    document['assetBytes'] -= cover['bytes']
+    for selected in document['maps'].values():
+        selected['assetBytes'] -= cover['bytes']
+
+
 try:
     check('fixed-starcraft-addresses-eight-seat-metadata-and-seekable-audio')
+    check('missing-official-cover-even-with-consistent-byte-totals', omit_cover)
     check('missing-root-receipt', lambda directory, document: (directory / 'starcraft-delivery.json').unlink())
     check('missing-object-directory', lambda directory, document: (directory / 'starcraft').rename(directory / 'wrong'))
     check('unsupported-version', lambda directory, document: document.update(version=2))
