@@ -1,8 +1,9 @@
 import {tileSize,catalog,isWorker,clampInteger,isHidden,isFlying} from "./catalog.mjs";
 import {pathObstacles,pathObstacleTiles,pathObstacleRegion} from "./target-search.mjs";
 import {pathRegionMinimum,pathRegionRoute} from "./path-regions.mjs";
+import {labelTerrain} from "./connectivity.mjs";
 
-const stepX=[0,1,0,-1,1,1,-1,-1],stepY=[-1,0,1,0,-1,1,1,-1],sideX=[1,1,3,3],sideY=[0,2,2,0],routeGrids=new WeakMap();
+const stepX=[0,1,0,-1,1,1,-1,-1],stepY=[-1,0,1,0,-1,1,1,-1],sideX=[1,1,3,3],sideY=[0,2,2,0],routeGrids=new WeakMap(),routeCaches=new WeakMap();
 
 function routeGrid(map){
  let grid=routeGrids.get(map);if(grid?.width===map.width&&grid.height===map.height)return grid;
@@ -50,10 +51,11 @@ function borderTiles(map,box){
  return result;
 }
 export function economyAccess(game,actor,extra){
- const map=game.map,blocked=new Uint8Array(game.blockedTiles()),seen=new Uint8Array(map.width*map.height),queue=new Int32Array(seen.length);let head=0,tail=0;
+ const map=game.map,blocked=new Uint8Array(game.blockedTiles()),seen=new Uint8Array(map.width*map.height);
  if(extra)for(let y=extra.top/tileSize;y<extra.bottom/tileSize;y++)for(let x=extra.left/tileSize;x<extra.right/tileSize;x++)blocked[y*map.width+x]=1;
- for(const base of game.owned(actor).filter(unit=>catalog[unit.kind].depot&&!isFlying(unit)&&(!unit.remaining||unit.morphFrom)))for(const at of borderTiles(map,footprint(base)))if(map.walk[at]&&!blocked[at]&&!seen[at]){seen[at]=1;queue[tail++]=at;}
- while(head<tail){const at=queue[head++],cx=at%map.width,cy=Math.floor(at/map.width);for(let direction=0;direction<8;direction++){const dx=stepX[direction],dy=stepY[direction],x=cx+dx,y=cy+dy,next=y*map.width+x;if(x<0||y<0||x>=map.width||y>=map.height||seen[next]||!map.walk[next]||blocked[next]||dx&&dy&&(!map.walk[cy*map.width+x]||!map.walk[y*map.width+cx]||blocked[cy*map.width+x]||blocked[y*map.width+cx]))continue;seen[next]=1;queue[tail++]=next;}}
+ const {labels,sizes}=labelTerrain(map,blocked),groups=new Uint8Array(sizes.length);
+ for(const base of game.owned(actor).filter(unit=>catalog[unit.kind].depot&&!isFlying(unit)&&(!unit.remaining||unit.morphFrom)))for(const at of borderTiles(map,footprint(base)))if(map.walk[at]&&!blocked[at])groups[labels[at]]=1;
+ for(let at=0;at<seen.length;at++)seen[at]=groups[labels[at]];
  return seen;
 }
 function connectedBoundary(game,box,before){
@@ -82,7 +84,9 @@ export function pathTo(game,unit,destination){
  const map=game.map,start=tileIndex(map,unit.x,unit.y);
  const target=tileIndex(map,clampInteger(destination.x,0,map.width*tileSize-1),clampInteger(destination.y,0,map.height*tileSize-1));
  let best=start,bestDistance=Number.MAX_SAFE_INTEGER;
- const tx=target%map.width,ty=Math.floor(target/map.width),goalBox=catalog[destination.kind]?.w?footprint(destination):null,region=!goalBox&&destination.id===undefined&&destination.repairTarget===undefined?pathObstacleRegion(game,unit):null,base=game.blockedTiles(),blocked=region&&region.blocked[start]===base[start]?region.blocked:new Uint8Array(region?.blocked??base);if(region&&blocked!==region.blocked)blocked[start]=base[start];
+ const goalBox=catalog[destination.kind]?.w?footprint(destination):null,boxRegion=goalBox&&!destination.repairTarget?pathObstacleRegion(game,unit):null;let routeCache=null,routeKey;
+ if(boxRegion){routeCache=routeCaches.get(boxRegion);if(!routeCache||routeCache.revision!==boxRegion.revision){routeCache={revision:boxRegion.revision,entries:new Map(),points:0};routeCaches.set(boxRegion,routeCache);}routeKey=JSON.stringify([unit.kind,unit.order?.type,start,destination.kind,destination.id,destination.x,destination.y,goalBox.left,goalBox.right,goalBox.top,goalBox.bottom]);const cached=routeCache.entries.get(routeKey);if(cached)return cached.map(point=>({...point}));}
+ const tx=target%map.width,ty=Math.floor(target/map.width),region=!goalBox&&destination.id===undefined&&destination.repairTarget===undefined?pathObstacleRegion(game,unit):null,base=game.blockedTiles(),blocked=region&&region.blocked[start]===base[start]?region.blocked:new Uint8Array(region?.blocked??base);if(region&&blocked!==region.blocked)blocked[start]=base[start];
  const repairTarget=destination.repairTarget?game.get(destination.repairTarget):null;
  if(repairTarget&&catalog[repairTarget.kind].w){const box=footprint(repairTarget);if(destination.x>=box.left&&destination.x<box.right&&destination.y>=box.top&&destination.y<box.bottom)blocked[target]=0;}
  if(!region)for(const object of pathObstacles(game)){
@@ -122,5 +126,6 @@ export function pathTo(game,unit,destination){
   const padding=Math.min(catalog[unit.kind].radius,tileSize/2-1,isWorker(unit.kind)&&["gather","construct"].includes(unit.order?.type)?Math.floor(Math.sqrt(tileSize*tileSize/8)):tileSize),left=(best%map.width)*tileSize,top=Math.floor(best/map.width)*tileSize;
   route.push({x:clampInteger(destination.x,left+padding,left+tileSize-padding),y:clampInteger(destination.y,top+padding,top+tileSize-padding),partial:true});
  }
+ if(routeCache&&route.length<=8192){while(routeCache.entries.size&&(routeCache.entries.size>=256||routeCache.points+route.length>8192)){const oldest=routeCache.entries.keys().next().value;routeCache.points-=routeCache.entries.get(oldest).length;routeCache.entries.delete(oldest);}routeCache.entries.set(routeKey,route.map(point=>({...point})));routeCache.points+=route.length;}
  return route;
 }

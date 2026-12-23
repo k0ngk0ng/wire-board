@@ -3,6 +3,7 @@ import {catalog,races,fixedScale,tileSize,ruleVersion,isBuilding,isWorker,square
 import {canLand,issueNavigation,advanceFlight,advanceFollow,advancePatrol,preparePatrol,applyRally,forgetNavigationTarget,airPoint} from "./navigation.mjs";
 import {pathTo,footprint,terrainFree,tileIndex,economyAccess,preservesEconomyAccess} from "./pathing.mjs";
 import {computerOrders} from "./computer.mjs";
+import {prepareTerrainRouting} from "./path-regions.mjs";
 import {researchCatalog,researchCost,upgradeLevel} from "./research.mjs";
 import {formationDestinations} from "./formation.mjs";
 import {launchAttack,advanceProjectiles} from "./combat.mjs";
@@ -67,7 +68,7 @@ function restoreMatch(map,state,owned=false){
  const count=state.players?.length;
  if(state.version!==ruleVersion||state.mapHash!==map.sourceHash||!Number.isSafeInteger(count)||count<2||count>Math.min(8,map.starts.length)||state.players.some((player,actor)=>player.actor!==actor||!races[player.race]||!Number.isSafeInteger(player.team)||player.team<0||player.team>7)||[state.sequences,state.explored,state.visibleTiles,state.knownCreep].some(values=>!Array.isArray(values)||values.length!==count)||!Array.isArray(state.winners))throw Error("检查点版本、地图或席位不一致");
  if(!owned){validateAnimationCheckpoint(state);validateTurretCheckpoint(state,map);}
- const match=Object.create(BroodWarMatch.prototype);Object.assign(match,owned?state:clone(state),{map,visibility:state.visibleTiles.map(tiles=>new Set(tiles)),blockedGeneration:-1});if(match.objects.every((object,index)=>object.id===index+1))indexedObjects.add(match.objects);if(!owned){freezeLedger(match.tape);freezeLedger(match.events);}return match;
+ const match={__proto__:BroodWarMatch.prototype,...owned?state:clone(state),map,visibility:state.visibleTiles.map(tiles=>new Set(tiles)),blockedGeneration:-1};if(match.objects.every((object,index)=>object.id===index+1))indexedObjects.add(match.objects);if(!owned){freezeLedger(match.tape);freezeLedger(match.events);}return match;
 }
 
 export class BroodWarMatch{
@@ -75,6 +76,7 @@ export class BroodWarMatch{
   if(!Number.isSafeInteger(map.width)||!Number.isSafeInteger(map.height)||map.width<32||map.height<32||map.width>256||map.height>256||!Array.isArray(map.starts)||map.starts.length<2||map.starts.length>8||map.walk.length!==map.width*map.height)throw Error("地图与已选对照不符");
   const count=options.races?.length??options.automated?.length??2;
   if(!Number.isSafeInteger(count)||count<2||count>map.starts.length||options.races&&(!Array.isArray(options.races)||options.races.some(race=>!races[race]))||options.automated&&(!Array.isArray(options.automated)||options.automated.length!==count||options.automated.some(value=>typeof value!=="boolean"))||options.teams&&(!Array.isArray(options.teams)||options.teams.length!==count||options.teams.some(team=>!Number.isSafeInteger(team)||team<0||team>7)||new Set(options.teams).size<2))throw Error("无效人数、种族或同盟");
+  prepareTerrainRouting(map);
   this.map=map;this.version=ruleVersion;this.frame=0;this.seed=options.seed??1161;this.initialSeed=this.seed;this.nextId=1;this.winner=null;this.winners=[];
   if(!Number.isSafeInteger(this.seed)||this.seed<0||this.seed>4294967295)throw Error("无效随机种子");
   this.players=Array.from({length:count},(value,actor)=>({actor,race:options.races?.[actor]??"terran",team:options.teams?.[actor]??actor,minerals:50,gas:0,upgrades:{},automated:Boolean(options.automated?.[actor]),defeated:false}));
@@ -150,6 +152,7 @@ export class BroodWarMatch{
  canBuild(actor,kind,x,y,placementOnly=false){
   return this.buildFailure(actor,kind,x,y,placementOnly)===null;
  }
+ buildOccupied(box){return this.objects.some(o=>o.hp>0&&!isHidden(o)&&!isFlying(o)&&(catalog[o.kind].solid||o.kind==="larva"||o.kind==="egg")&&o.x>=box.left&&o.x<box.right&&o.y>=box.top&&o.y<box.bottom);}
  buildFailure(actor,kind,x,y,placementOnly=false){
   if(!isBuilding(kind)||catalog[kind].unbuildable||!this.players[actor]||!Number.isSafeInteger(x)||!Number.isSafeInteger(y))return "building";
   if(catalog[kind].race!==this.players[actor].race&&!(kind==="nydus-canal"&&this.owned(actor,kind).length)&&!this.owned(actor).some(unit=>isWorker(unit.kind)&&!unit.hallucination&&catalog[unit.kind].race===catalog[kind].race))return "race";
@@ -158,7 +161,7 @@ export class BroodWarMatch{
   if(box.left<0||box.top<0||box.right>this.map.width*tileSize||box.bottom>this.map.height*tileSize)return "bounds";
   if(box.left%tileSize||box.top%tileSize)return "alignment";
   for(let row=box.top/tileSize;row<box.bottom/tileSize;row++)for(let col=box.left/tileSize;col<box.right/tileSize;col++)if(!seen.has(row*this.map.width+col))return "vision";
-  if(this.objects.some(o=>o.hp>0&&!isHidden(o)&&!isFlying(o)&&(catalog[o.kind].solid||o.kind==="larva"||o.kind==="egg")&&o.x>=box.left&&o.x<box.right&&o.y>=box.top&&o.y<box.bottom))return "occupied";
+  if(this.buildOccupied(box))return "occupied";
   const gasNode=spec.gasBuilding?this.objects.find(o=>o.kind==="geyser"&&o.x===x&&o.y===y&&!this.get(o.occupiedBy)):null;
   if(spec.gasBuilding&&!gasNode)return "geyser";
   if(spec.requiresPower&&!this.powered(actor,{x,y}))return "power";
@@ -267,13 +270,14 @@ export class BroodWarMatch{
    const gas=this.objects.filter(o=>o.kind==="geyser").sort((a,b)=>squareDistance(base,a)-squareDistance(base,b)||a.id-b.id).find(o=>this.canBuild(actor,kind,o.x,o.y)&&accept(o)&&preservesEconomyAccess(this,actor,kind,o,access));
    return gas&&preservesEconomyAccess(this,actor,kind,gas,access)?{x:gas.x,y:gas.y}:null;
   }
-  const reserved=this.owned(actor).filter(parent=>!isFlying(parent)&&!this.get(parent.addon)).flatMap(parent=>Object.keys(catalog).filter(key=>catalog[key].addonFor===parent.kind).map(key=>footprint({kind:key,x:parent.x+(catalog[parent.kind].w+catalog[key].w)*tileSize/2,y:parent.y+(catalog[parent.kind].h-catalog[key].h)*tileSize/2})));
+  const addons=new Map();for(const key of Object.keys(catalog)){const producer=catalog[key].addonFor;if(!producer)continue;let kinds=addons.get(producer);if(!kinds){kinds=[];addons.set(producer,kinds);}kinds.push(key);}
+  const reserved=this.owned(actor).filter(parent=>!isFlying(parent)&&!this.get(parent.addon)).flatMap(parent=>(addons.get(parent.kind)??[]).map(key=>footprint({kind:key,x:parent.x+(catalog[parent.kind].w+catalog[key].w)*tileSize/2,y:parent.y+(catalog[parent.kind].h-catalog[key].h)*tileSize/2})));
   for(let radius=3;radius<13;radius++)for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
    if(Math.abs(dx)!==radius&&Math.abs(dy)!==radius)continue;
    const site=this.snapBuild(kind,base.x+dx*tileSize,base.y+dy*tileSize);
    if(!this.canBuild(actor,kind,site.x,site.y))continue;
    const box=footprint({kind,...site});if(reserved.some(addon=>box.left<addon.right&&box.right>addon.left&&box.top<addon.bottom&&box.bottom>addon.top))continue;
-   const addonKind=Object.keys(catalog).find(key=>catalog[key].addonFor===kind);
+   const addonKind=addons.get(kind)?.[0];
    if(addonKind){
     const addon=catalog[addonKind],x=site.x+(catalog[kind].w+addon.w)*tileSize/2,y=site.y+(catalog[kind].h-addon.h)*tileSize/2;
     if(!this.canBuild(actor,addonKind,x,y,true))continue;
@@ -679,14 +683,17 @@ export class BroodWarMatch{
   const dx=next.x-unit.x,dy=next.y-unit.y,length=Math.max(1,Math.floor(Math.sqrt(dx*dx+dy*dy))),speed=movementSpeed(this,unit);
   let x=length<=speed?next.x:unit.x+Math.trunc(dx*speed/length),y=length<=speed?next.y:unit.y+Math.trunc(dy*speed/length);
   const clearance=catalog[unit.kind].radius+maximumRadius+speed,neighbors=isFlying(unit)||isWorker(unit.kind)&&unit.order?.type==="gather"?[]:movementTargets(this,unit.x-clearance,unit.x+clearance,unit.y-clearance,unit.y+clearance);
-  let collisionData=movementBuffers.get(this),collisionKnown=0;if(!collisionData){collisionData=[];movementBuffers.set(this,collisionData);}const repairTarget=destination.repairTarget?this.get(destination.repairTarget):null;
+  let collisionData=movementBuffers.get(this),collisionKnown=0,collisionCount=0;if(!collisionData){collisionData=[];movementBuffers.set(this,collisionData);}const repairTarget=destination.repairTarget?this.get(destination.repairTarget):null;
   const clear=(px,py)=>{
    if(isFlying(unit))return px>=0&&py>=0&&px<this.map.width*tileSize&&py<this.map.height*tileSize;
    if(repairTarget)return repairPositionClear(this,unit,repairTarget,{x:px,y:py});
    if(!terrainFree(this.map,px,py)||this.blockedTiles()[tileIndex(this.map,px,py)])return false;
-   for(let index=0;index<neighbors.length;index++){
-    const at=index*5;if(index>=collisionKnown){collisionKnown=index+1;const other=neighbors[index],active=other.id!==unit.id&&!(unit.order?.type==="merge"&&unit.order.target===other.id)&&other.hp>0&&!isHidden(other)&&!other.burrowed&&catalog[other.kind].solid&&!isFlying(other)&&!(isWorker(unit.kind)&&unit.order?.type==="gather")&&!(isWorker(other.kind)&&other.order?.type==="gather");collisionData[at+4]=Number(Boolean(active));if(active){collisionData[at]=other.x;collisionData[at+1]=other.y;collisionData[at+2]=(catalog[unit.kind].radius+catalog[other.kind].radius)**2;collisionData[at+3]=-1;}}
-    if(!collisionData[at+4])continue;const distance=(px-collisionData[at])**2+(py-collisionData[at+1])**2;if(distance>=collisionData[at+2])continue;let before=collisionData[at+3];if(before<0){before=(unit.x-collisionData[at])**2+(unit.y-collisionData[at+1])**2;collisionData[at+3]=before;}if(distance<before)return false;
+   for(let index=0;index<collisionCount||collisionKnown<neighbors.length;index++){
+    if(index>=collisionCount){
+     while(collisionKnown<neighbors.length){const other=neighbors[collisionKnown++],spec=catalog[other.kind],radius=catalog[unit.kind].radius+(spec?.radius??0),reach=radius+speed,dx=other.x-unit.x,dy=other.y-unit.y,active=other.id!==unit.id&&dx>-reach&&dx<reach&&dy>-reach&&dy<reach&&!(unit.order?.type==="merge"&&unit.order.target===other.id)&&other.hp>0&&!isHidden(other)&&!other.burrowed&&spec.solid&&!isFlying(other)&&!(isWorker(unit.kind)&&unit.order?.type==="gather")&&!(isWorker(other.kind)&&other.order?.type==="gather");if(!active)continue;const at=collisionCount++*4;collisionData[at]=other.x;collisionData[at+1]=other.y;collisionData[at+2]=radius*radius;collisionData[at+3]=-1;break;}
+     if(index>=collisionCount)break;
+    }
+    const at=index*4,distance=(px-collisionData[at])**2+(py-collisionData[at+1])**2;if(distance>=collisionData[at+2])continue;let before=collisionData[at+3];if(before<0){before=(unit.x-collisionData[at])**2+(unit.y-collisionData[at+1])**2;collisionData[at+3]=before;}if(distance<before)return false;
    }
    return true;
   };

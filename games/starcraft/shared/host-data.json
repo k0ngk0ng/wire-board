@@ -1,5 +1,5 @@
 {
-  "identity": "e7399ef958b5ade93e07eb6cc733794bd345e551c9a79e9ea7e64e67a0c264a2",
+  "identity": "a793d5b0ff845a2bce0002c35dd235ebda1314a1bdeec85caf4e053222014a55",
   "protocol": "broodwar-browser-host-2",
   "ruleVersion": "broodwar-1.16.1-turrets-stage-27",
   "mapHash": "e9a79d2c7cf92655da9ffbb7dcf212b356d62232fb3d7500375c9eff11f410da",
@@ -67,6 +67,7 @@
     "games/starcraft/shared/computer-plan.mjs",
     "games/starcraft/shared/computer-technology.mjs",
     "games/starcraft/shared/computer.mjs",
+    "games/starcraft/shared/connectivity.mjs",
     "games/starcraft/shared/diplomacy.mjs",
     "games/starcraft/shared/ecology.mjs",
     "games/starcraft/shared/economy.mjs",

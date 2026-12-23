@@ -1,7 +1,7 @@
 import {catalog,races,fixedScale,isHidden,isFlying,matchesKind} from "./catalog.mjs";
 import {disabled} from "./spells.mjs";
 import {visionMask} from "./diplomacy.mjs";
-import {canPlace} from "./computer-placement.mjs";
+import {canPlace,occupiedBuildArea} from "./computer-placement.mjs";
 
 const publicStatuses=["lockdownTicks","stasisTicks","maelstromTicks","ensnareTicks","plagueTicks","irradiateTicks","stormTicks","matrixHp"];
 function observation(unit,mask,ids){
@@ -14,7 +14,7 @@ export function computerContext(game,actor){
  const own=game.owned(actor),visible=game.visible(actor),ids=new Set(visible.map(unit=>unit.id)),mask=visionMask(game,actor),observed=visible.map(unit=>unit.actor===actor?unit:observation(unit,mask,ids)),objects=[...own,...observed.filter(unit=>unit.actor!==actor)],gasNodes=new Set(own.map(unit=>unit.gasNode).filter(Boolean));
  let armyLosses=0;for(const unit of game.objects){if(unit.actor!==actor||unit.hp>0||unit.hallucination)continue;const spec=catalog[unit.kind];if(!spec.worker&&!spec.building&&!spec.special&&!spec.fighter&&(spec.damage||spec.airWeapon?.damage||spec.fighterKind))armyLosses++;}
  for(const node of game.objects)if(gasNodes.has(node.id)&&!objects.some(unit=>unit.id===node.id))objects.push(observation(node,mask,ids));
- const view=Object.assign(Object.create(Object.getPrototypeOf(game)),game,{objects,players:game.players.map(player=>player.actor===actor?{...player}:({actor:player.actor,race:player.race,team:player.team,defeated:player.defeated,minerals:0,gas:0,upgrades:{},automated:false})),blockedGeneration:-1,visible(){return observed;}}),commands=[],busy=new Set(),adjusted=new Map(),population=new Map(Object.keys(races).map(race=>{const supply=game.supply(actor,race);return [race,supply.capacityHalf-supply.usedHalf-supply.reservedHalf];}));
+ const view={__proto__:Object.getPrototypeOf(game),...game,objects,players:game.players.map(player=>player.actor===actor?{...player}:({actor:player.actor,race:player.race,team:player.team,defeated:player.defeated,minerals:0,gas:0,upgrades:{},automated:false})),blockedGeneration:-1,visible(){return observed;}},commands=[],busy=new Set(),adjusted=new Map(),population=new Map(Object.keys(races).map(race=>{const supply=game.supply(actor,race);return [race,supply.capacityHalf-supply.usedHalf-supply.reservedHalf];}));
  const nativeOwned=view.owned,nativeRequirements=view.hasRequirements,owners=new Map(),requirements=new Map();let cachedGeneration=-1,index=new Map();
  function refresh(){if(cachedGeneration===view.generation)return;cachedGeneration=view.generation;index=new Map(view.objects.filter(unit=>unit.hp>0).map(unit=>[unit.id,unit]));owners.clear();requirements.clear();}
  view.get=id=>{refresh();const unit=Number.isSafeInteger(id)&&id>0?index.get(id):undefined;return unit?.hp>0?unit:undefined;};
@@ -30,5 +30,5 @@ export function computerContext(game,actor){
   emit(command,price={},kind,populationExtra){const supply=populationExtra??(kind?(catalog[kind].supplyHalf??0)*(catalog[kind].count??1):0),race=kind?catalog[kind].race:null,claims=command.type!=="rally";if(!context.afford(price)||supply>0&&(population.get(race)??0)<supply||claims&&command.units?.some(id=>busy.has(id)))return false;view.players[actor].minerals-=price.minerals??0;view.players[actor].gas-=price.gas??0;if(supply>0)population.set(race,population.get(race)-supply);commands.push(command);if(claims)for(const id of command.units??[])busy.add(id);if(kind)context.adjust(kind,catalog[kind].count??1);return true;},
   reserveBuilding(kind,point,parent){const spec=catalog[kind],unit={id:view.nextId++,kind,actor,x:point.x,y:point.y,hp:Math.max(1,Math.floor(spec.hp*fixedScale/10)),shields:0,remaining:spec.time,queue:[],orders:[],parent:parent?.id,order:null};view.objects.push(unit);context.plannedBuildings.push(unit);view.generation++;view.blockedGeneration=-1;context.adjust(kind,1);if(spec.gasBuilding){const node=view.objects.find(other=>other.kind==="geyser"&&other.x===point.x&&other.y===point.y);if(node)node.occupiedBy=unit.id;}return unit;},
   complete(kind){return own.filter(unit=>matchesKind(unit.kind,kind)&&!unit.remaining&&!isFlying(unit));}
- };view.canBuild=(actor,kind,x,y,placementOnly=false)=>{if(!canPlace(context,actor,kind,x,y))return false;const failure=view.buildFailure(actor,kind,x,y,placementOnly);if(failure==="power"&&!placementOnly)context.needPower=true;return failure===null;};return context;
+ };view.buildOccupied=box=>occupiedBuildArea(context,box);view.canBuild=(actor,kind,x,y,placementOnly=false)=>{if(!canPlace(context,actor,kind,x,y))return false;const failure=view.buildFailure(actor,kind,x,y,placementOnly);if(failure==="power"&&!placementOnly)context.needPower=true;return failure===null;};return context;
 }

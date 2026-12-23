@@ -1,0 +1,8 @@
+{
+  "sourceSHA": "7c7ce32222cadf1f900d5533efe3b95e19df2a3d",
+  "path": "games/starcraft/shared/match.mjs",
+  "member": "move.clear",
+  "bytes": 1302,
+  "sha256": "0d7cd78851debf1fc4fc3fbd553d7229099377fa1b5c5c942d74ba22ebe0e0e5",
+  "body": "  const clear=(px,py)=>{\n   if(isFlying(unit))return px>=0&&py>=0&&px<this.map.width*tileSize&&py<this.map.height*tileSize;\n   if(repairTarget)return repairPositionClear(this,unit,repairTarget,{x:px,y:py});\n   if(!terrainFree(this.map,px,py)||this.blockedTiles()[tileIndex(this.map,px,py)])return false;\n   for(let index=0;index<neighbors.length;index++){\n    const at=index*5;if(index>=collisionKnown){collisionKnown=index+1;const other=neighbors[index],active=other.id!==unit.id&&!(unit.order?.type===\"merge\"&&unit.order.target===other.id)&&other.hp>0&&!isHidden(other)&&!other.burrowed&&catalog[other.kind].solid&&!isFlying(other)&&!(isWorker(unit.kind)&&unit.order?.type===\"gather\")&&!(isWorker(other.kind)&&other.order?.type===\"gather\");collisionData[at+4]=Number(Boolean(active));if(active){collisionData[at]=other.x;collisionData[at+1]=other.y;collisionData[at+2]=(catalog[unit.kind].radius+catalog[other.kind].radius)**2;collisionData[at+3]=-1;}}\n    if(!collisionData[at+4])continue;const distance=(px-collisionData[at])**2+(py-collisionData[at+1])**2;if(distance>=collisionData[at+2])continue;let before=collisionData[at+3];if(before<0){before=(unit.x-collisionData[at])**2+(unit.y-collisionData[at+1])**2;collisionData[at+3]=before;}if(distance<before)return false;\n   }\n   return true;\n  };"
+}
