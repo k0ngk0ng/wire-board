@@ -8,7 +8,7 @@ import {catalog,races,fixedScale,tileSize,ruleVersion} from "../shared/catalog.m
 import {researchCatalog} from "../shared/research.mjs";
 import {createFormationFixture} from "./formation-fixture.mjs";
 
-const local=new URL("../../../.local/starcraft/",import.meta.url),out=new URL("validation/computer/",local),maps=Object.fromEntries(await Promise.all(["heartbreak-ridge","python","hunters"].map(async name=>[name,JSON.parse(await readFile(new URL("maps/"+name+".json",local)))]))),map=maps["heartbreak-ridge"],report={passed:false,ruleVersion,cases:[],errors:[]};await mkdir(out,{recursive:true});
+const local=new URL("../../../.local/starcraft/",import.meta.url),out=new URL("validation/computer/",local),maps=Object.fromEntries(await Promise.all(["heartbreak-ridge","python","hunters"].map(async name=>[name,JSON.parse(await readFile(new URL("maps/"+name+".json",local)))]))),map=maps["heartbreak-ridge"],report={passed:false,ruleVersion,runtime:{node:process.version,v8:process.versions.v8,platform:process.platform,arch:process.arch},cases:[],errors:[]};await mkdir(out,{recursive:true});
 function issue(game,actor,command){return game.command({...command,actor,sequence:game.sequences[actor]+1});}
 function fixture(race="terran",minerals=1000,gas=1000){const game=new BroodWarMatch(map,{races:[race,"terran"],automated:[false,false]});game.players[0].minerals=minerals;game.players[0].gas=gas;return game;}
 function funded(race="terran"){const game=fixture(race,10000,10000);for(let index=0;index<5;index++){if(race==="zerg")game.add("overlord",0,game.map.starts[0].x,game.map.starts[0].y);else{const kind=races[race].supply,site=game.findBuildSite(0,kind);assert(site);game.add(kind,0,site.x,site.y);game.updateVisibility();}}return game;}

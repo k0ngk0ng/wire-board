@@ -57,6 +57,7 @@ class ScopeTests(unittest.TestCase):
         self.assertIn('agent-browser@0.41.2', block)
         self.assertIn('.local/starcraft/validation/', block)
         self.assertIn('timeout-minutes: 30', block)
+        self.assertIn("node-version: ${{ matrix.game == 'starcraft' && '24' || '22' }}", block)
 
     def test_pal_lint_policy_selects_frontend_without_rebuilding_native_rules(self):
         self.assertEqual(self.plan('games/pal/build/lint-rules.json')['games'], [{'game': 'pal', 'backend': False}])
