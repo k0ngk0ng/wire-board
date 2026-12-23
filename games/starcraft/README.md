@@ -106,6 +106,7 @@ stage27 接入三类独立炮塔的 306 帧公开明文图层。炮塔保留独�
 | `node games/starcraft/tests/computer-matrix-proof-e2e.mjs` | 完整矩阵证明的缺失、损坏、配置、预算与源码变化拒绝场景 |
 | `node games/starcraft/tests/validation-queue-e2e.mjs` | 独立规则检查的三路上限、恰好一次、失败停派与在途结果收取 |
 | `node games/starcraft/tests/computer-building-e2e.mjs` | 完整搜索对照、三族经济通路、气泉预留、人口补充、附属迁移与中立附属重连 |
+| `node games/starcraft/tests/computer-connectivity-e2e.mjs` | 多基地间地面通路、同轮建造、全图绕行、安全替代选址和施工恢复重演 |
 | `node games/starcraft/tests/visibility-e2e.mjs` | 隐藏、寄生、同盟、显形、扫描、侦测范围相邻整数及供能状态 |
 | `node games/starcraft/tests/spatial-e2e.mjs` | 移动、生产、死亡、召回、精神控制、卸载、出矿和坑道的逐帧完整状态对照 |
 | `node games/starcraft/tests/dense-e2e.mjs` | 八席 1000 对象、动态战斗与射程边界的未优化规则对照及 30 毫秒规则预算 |

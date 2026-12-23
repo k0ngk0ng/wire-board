@@ -18,6 +18,16 @@ function contactGrid(context,worker,terrainOnly=false){
 export function groundRegions(context){return contactGrid(context,null,true);}
 export function groundComponent(context,point){const map=context.game.map;if(point.x<0||point.y<0||point.x>=map.width*tileSize||point.y>=map.height*tileSize)return 0;return contactGrid(context,point,true).labels[tileIndex(map,point.x,point.y)];}
 export function groundScoutMap(context,unit){const grid=contactGrid(context,unit,true),group=groundComponent(context,unit);if(!group)return null;if(!grid.scopes.has(group)){const walk=new Uint8Array(grid.labels.length);for(let at=0;at<walk.length;at++)walk[at]=Number(grid.labels[at]===group);grid.scopes.set(group,{...context.game.map,walk});}return grid.scopes.get(group);}
+export function preservesGroundAccess(context,kind,point){
+ const map=context.game.map,box=footprint({kind,...point}),left=box.left/tileSize,right=box.right/tileSize,top=box.top/tileSize,bottom=box.bottom/tileSize;if(![left,right,top,bottom].every(Number.isSafeInteger)||left<0||top<0||right>map.width||bottom>map.height)return false;const grid=contactGrid(context,null,true),groups=new Map(),neighbors=contactNeighbors(map);
+ for(let y=Math.max(0,top-1);y<=Math.min(map.height-1,bottom);y++)for(let x=Math.max(0,left-1);x<=Math.min(map.width-1,right);x++){if(x>=left&&x<right&&y>=top&&y<bottom)continue;const at=y*map.width+x,label=grid.labels[at];if(!label)continue;let cells=groups.get(label);if(!cells){cells=[];groups.set(label,cells);}cells.push(at);}
+ function joined(cells,label,x0,y0,x1,y1){
+  const width=x1-x0+1,height=y1-y0+1,seen=new Uint8Array(width*height),queue=new Int32Array(seen.length),pending=new Set(cells);queue[0]=cells[0];seen[(Math.floor(cells[0]/map.width)-y0)*width+cells[0]%map.width-x0]=1;pending.delete(cells[0]);let head=0,tail=1;
+  while(head<tail&&pending.size){const at=queue[head++];for(let direction=0;direction<4;direction++){const next=neighbors[at*4+direction];if(next<0||grid.labels[next]!==label)continue;const x=next%map.width,y=Math.floor(next/map.width);if(x<x0||y<y0||x>x1||y>y1||x>=left&&x<right&&y>=top&&y<bottom)continue;const index=(y-y0)*width+x-x0;if(seen[index])continue;seen[index]=1;queue[tail++]=next;pending.delete(next);}}
+  return pending.size===0;
+ }
+ for(const [label,cells]of groups)if(cells.length>1&&!joined(cells,label,Math.max(0,left-2),Math.max(0,top-2),Math.min(map.width-1,right+1),Math.min(map.height-1,bottom+1))&&!joined(cells,label,0,0,map.width-1,map.height-1))return false;return true;
+}
 function targetContacts(grid,map,box,target,padding){
  const key=target.kind+":"+target.x+":"+target.y+":"+padding;if(grid.targets.has(key))return grid.targets.get(key);const groups=new Map();
  for(let y=Math.max(0,Math.floor(box.top/tileSize)-1);y<=Math.min(map.height-1,Math.floor(box.bottom/tileSize)+1);y++)for(let x=Math.max(0,Math.floor(box.left/tileSize)-1);x<=Math.min(map.width-1,Math.floor(box.right/tileSize)+1);x++){const group=grid.labels[y*map.width+x];if(!group)continue;const point={x:clampInteger(target.x,x*tileSize+padding,(x+1)*tileSize-padding),y:clampInteger(target.y,y*tileSize+padding,(y+1)*tileSize-padding)};if(contactDistance(point,box)>4096**2)continue;let points=groups.get(group);if(!points){points=[];groups.set(group,points);}points.push(point);}
