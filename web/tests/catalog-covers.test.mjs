@@ -26,6 +26,7 @@ const games = [
   "football",
   "guandan",
   "shengji",
+  "nineball",
   "snooker",
   "pairs",
   "gomoku",

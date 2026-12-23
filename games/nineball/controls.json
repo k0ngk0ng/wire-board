@@ -1,0 +1,17 @@
+{
+  "layout": "navigation",
+  "actions": [
+    {
+      "id": "fineLeft",
+      "label": "向左微调",
+      "keys": ["KeyQ"],
+      "gamepad": [{ "type": "button", "index": 2 }]
+    },
+    {
+      "id": "fineRight",
+      "label": "向右微调",
+      "keys": ["KeyE"],
+      "gamepad": [{ "type": "button", "index": 3 }]
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import (
 	hotlinemiami "github.com/k0ngk0ng/wire-board/games/hotlinemiami/server"
 	junqi "github.com/k0ngk0ng/wire-board/games/junqi/server"
 	monopoly "github.com/k0ngk0ng/wire-board/games/monopoly/server"
+	nineball "github.com/k0ngk0ng/wire-board/games/nineball/server"
 	pairs "github.com/k0ngk0ng/wire-board/games/pairs/server"
 	pokepath "github.com/k0ngk0ng/wire-board/games/pokepath/server"
 	pvz "github.com/k0ngk0ng/wire-board/games/pvz/server"
@@ -48,6 +49,7 @@ func Modules() []gameapi.Module {
 	modules = append(modules, twinbow.Module())
 	modules = append(modules, dune2.Module())
 	modules = append(modules, starcraft.Module())
+	modules = append(modules, nineball.Module())
 	for i := range modules {
 		modules[i].Controls = ControllerDefinitionFor(modules[i].ID)
 	}

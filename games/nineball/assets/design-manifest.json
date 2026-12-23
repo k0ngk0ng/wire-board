@@ -1,0 +1,113 @@
+{
+  "design_resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "table_geometry": {
+    "asset_size": {
+      "width": 1600,
+      "height": 900
+    },
+    "playable_cushion_bounds": {
+      "left": 100,
+      "top": 100,
+      "right": 1500,
+      "bottom": 800,
+      "width": 1400,
+      "height": 700,
+      "aspect_ratio": "2:1"
+    },
+    "head_string_x": 450,
+    "foot_spot": {
+      "x": 1150,
+      "y": 450
+    },
+    "pockets": [
+      {
+        "id": "top_left",
+        "x": 100,
+        "y": 100,
+        "radius": 34
+      },
+      {
+        "id": "top_right",
+        "x": 1500,
+        "y": 100,
+        "radius": 34
+      },
+      {
+        "id": "bottom_left",
+        "x": 100,
+        "y": 800,
+        "radius": 34
+      },
+      {
+        "id": "bottom_right",
+        "x": 1500,
+        "y": 800,
+        "radius": 34
+      },
+      {
+        "id": "top_center",
+        "x": 800,
+        "y": 88,
+        "radius": 32
+      },
+      {
+        "id": "bottom_center",
+        "x": 800,
+        "y": 812,
+        "radius": 32
+      }
+    ]
+  },
+  "physics_constants": {
+    "recommended_ball_render_diameter_px": 31.5,
+    "recommended_ball_render_radius_px": 15.75,
+    "ball_sprite_source_size_px": 128,
+    "ball_sprite_circle_radius_px": 56,
+    "cue_stick_pivot": {
+      "x": 0,
+      "y": 18,
+      "note": "Tip is at exact left-center (0, 18)"
+    }
+  },
+  "z_index_layers": [
+    {
+      "z": 0,
+      "layer": "table/bg_arena.webp"
+    },
+    {
+      "z": 1,
+      "layer": "table/table_base.png"
+    },
+    {
+      "z": 2,
+      "layer": "dynamic_aim_lines_and_kitchen_zone"
+    },
+    {
+      "z": 3,
+      "layer": "balls/ball_shadow.png"
+    },
+    {
+      "z": 4,
+      "layer": "balls/ball_cue.png & ball_01..09.png"
+    },
+    {
+      "z": 5,
+      "layer": "balls/ball_highlight.png"
+    },
+    {
+      "z": 6,
+      "layer": "table/table_pockets_overlay.png"
+    },
+    {
+      "z": 7,
+      "layer": "cue/cue_stick.png"
+    },
+    {
+      "z": 8,
+      "layer": "ui_and_hud_overlay"
+    }
+  ]
+}

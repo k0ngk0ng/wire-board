@@ -61,6 +61,7 @@
 | 铁路环游 | [rail.md](rules/rail.md) |
 | 三国杀 | [sanguosha.md](rules/sanguosha.md) |
 | 升级 | [shengji.md](rules/shengji.md) |
+| 九球对决 | [nineball.md](rules/nineball.md) |
 | 斯诺克 | [snooker.md](rules/snooker.md) |
 | 璀璨宝石 | [splendor.md](rules/splendor.md) |
 | 星垒 | [starfort.md](rules/starfort.md) |

@@ -1,0 +1,302 @@
+{
+  "gameId": "nineball",
+  "note": "素材正文在 Git 外单独交付；本清单仅记录逻辑路径、大小、MIME 与 SHA-256。",
+  "resources": [
+    {
+      "logicalPath": "nineball/balls/ball_01.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 15044,
+      "mime": "image/png",
+      "sha256": "dc032b268b14f73e2926a1f5f08a3f64a07596b7d387a3771886ada72f7a1a65",
+      "key": "bga/nineball/dc032b268b14f73e2926a1f5f08a3f64a07596b7d387a3771886ada72f7a1a65.png"
+    },
+    {
+      "logicalPath": "nineball/balls/ball_02.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 14646,
+      "mime": "image/png",
+      "sha256": "d5e540d2d3dab1a240b9a3b9b74b8e0c9d736f1e8adc52c76afd40db862f6d5c",
+      "key": "bga/nineball/d5e540d2d3dab1a240b9a3b9b74b8e0c9d736f1e8adc52c76afd40db862f6d5c.png"
+    },
+    {
+      "logicalPath": "nineball/balls/ball_03.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 14539,
+      "mime": "image/png",
+      "sha256": "e6a7b4ebaa130461bf83ec7eebcf866c872d9df6e744a97f4a1cfbfd6a3a9a89",
+      "key": "bga/nineball/e6a7b4ebaa130461bf83ec7eebcf866c872d9df6e744a97f4a1cfbfd6a3a9a89.png"
+    },
+    {
+      "logicalPath": "nineball/balls/ball_04.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 14526,
+      "mime": "image/png",
+      "sha256": "534d5323edc0e3bfeda36864d2ea5565dd4fd05b574871edf5cd313f8fc91840",
+      "key": "bga/nineball/534d5323edc0e3bfeda36864d2ea5565dd4fd05b574871edf5cd313f8fc91840.png"
+    },
+    {
+      "logicalPath": "nineball/balls/ball_05.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 15199,
+      "mime": "image/png",
+      "sha256": "1004ef0c08a00d7c71e2731ee569aefc9ccde13d345e913ceaade221eb332b4c",
+      "key": "bga/nineball/1004ef0c08a00d7c71e2731ee569aefc9ccde13d345e913ceaade221eb332b4c.png"
+    },
+    {
+      "logicalPath": "nineball/balls/ball_06.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 14353,
+      "mime": "image/png",
+      "sha256": "2d98e1c9f8adafc6b7cc2befaaab008b75faa5657d9e2146860545bc906f7e56",
+      "key": "bga/nineball/2d98e1c9f8adafc6b7cc2befaaab008b75faa5657d9e2146860545bc906f7e56.png"
+    },
+    {
+      "logicalPath": "nineball/balls/ball_07.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 13387,
+      "mime": "image/png",
+      "sha256": "c227d7149519032372807c1f471e93e01d7820d2383786391321f70ce7208605",
+      "key": "bga/nineball/c227d7149519032372807c1f471e93e01d7820d2383786391321f70ce7208605.png"
+    },
+    {
+      "logicalPath": "nineball/balls/ball_08.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 12263,
+      "mime": "image/png",
+      "sha256": "195db44b7cc82abdc7f124390ebf3610044dcc224411a7a18591bb9b9385fe07",
+      "key": "bga/nineball/195db44b7cc82abdc7f124390ebf3610044dcc224411a7a18591bb9b9385fe07.png"
+    },
+    {
+      "logicalPath": "nineball/balls/ball_09.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 16874,
+      "mime": "image/png",
+      "sha256": "ebb04000b1c56093fc08ce7ec3c8957c1340ba55a5b55343916092cc1b908629",
+      "key": "bga/nineball/ebb04000b1c56093fc08ce7ec3c8957c1340ba55a5b55343916092cc1b908629.png"
+    },
+    {
+      "logicalPath": "nineball/balls/ball_cue.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 13862,
+      "mime": "image/png",
+      "sha256": "db8dff64bd8715060c50a83590c249704219df484959df82458e5da7df9ad196",
+      "key": "bga/nineball/db8dff64bd8715060c50a83590c249704219df484959df82458e5da7df9ad196.png"
+    },
+    {
+      "logicalPath": "nineball/cue/cue_stick.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 5121,
+      "mime": "image/png",
+      "sha256": "ab7f4068806c23182e59d2942dd872b30d36a7539b1b9d0c7d7fd200258232bc",
+      "key": "bga/nineball/ab7f4068806c23182e59d2942dd872b30d36a7539b1b9d0c7d7fd200258232bc.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_01_active.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3166,
+      "mime": "image/png",
+      "sha256": "1b84c8f9791efdb2fc4a70df39e935abc37925281bd4c53bfb898730d746eb35",
+      "key": "bga/nineball/1b84c8f9791efdb2fc4a70df39e935abc37925281bd4c53bfb898730d746eb35.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_01_dim.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3048,
+      "mime": "image/png",
+      "sha256": "0622bb27f93a686bbd16de8fd29d9b336dfef0fc26032d92491288bb3fe375ac",
+      "key": "bga/nineball/0622bb27f93a686bbd16de8fd29d9b336dfef0fc26032d92491288bb3fe375ac.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_02_active.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3575,
+      "mime": "image/png",
+      "sha256": "72c83b87095e0f21060d367895fd1da096479dae949298719535501be4f6fc0e",
+      "key": "bga/nineball/72c83b87095e0f21060d367895fd1da096479dae949298719535501be4f6fc0e.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_02_dim.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3108,
+      "mime": "image/png",
+      "sha256": "bab07d6df566bdda7b8a13947413a336779f44292970713b3641aaa44cf57eca",
+      "key": "bga/nineball/bab07d6df566bdda7b8a13947413a336779f44292970713b3641aaa44cf57eca.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_03_active.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3591,
+      "mime": "image/png",
+      "sha256": "0fac02b242896db8dea253cf8733571dc4e0dd829dc1d25206cac163bb2c9f0a",
+      "key": "bga/nineball/0fac02b242896db8dea253cf8733571dc4e0dd829dc1d25206cac163bb2c9f0a.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_03_dim.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3129,
+      "mime": "image/png",
+      "sha256": "0894be88fc87707e1a5b3cf2de8f1b1cb8bb0aac53558fa67bcf6103349d9c61",
+      "key": "bga/nineball/0894be88fc87707e1a5b3cf2de8f1b1cb8bb0aac53558fa67bcf6103349d9c61.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_04_active.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3622,
+      "mime": "image/png",
+      "sha256": "69d22aef30d8d9d872ec0b29545926754dca7baa93ad6a298f26f1e919d927e8",
+      "key": "bga/nineball/69d22aef30d8d9d872ec0b29545926754dca7baa93ad6a298f26f1e919d927e8.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_04_dim.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3083,
+      "mime": "image/png",
+      "sha256": "02e0dd60298156adf5cf7b2b8015fb9a81d35c611e8eda07d0951575b2b60693",
+      "key": "bga/nineball/02e0dd60298156adf5cf7b2b8015fb9a81d35c611e8eda07d0951575b2b60693.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_05_active.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3435,
+      "mime": "image/png",
+      "sha256": "9d7d21685c45bcdea1ff3997d06593b7bf6a7c5ec40a5dd2f235a10e2e0958d1",
+      "key": "bga/nineball/9d7d21685c45bcdea1ff3997d06593b7bf6a7c5ec40a5dd2f235a10e2e0958d1.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_05_dim.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3127,
+      "mime": "image/png",
+      "sha256": "09cd3834e0f7ad412dbeda9acf88e3891cb2bc225088dc7b75b690d12828ec0b",
+      "key": "bga/nineball/09cd3834e0f7ad412dbeda9acf88e3891cb2bc225088dc7b75b690d12828ec0b.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_06_active.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3723,
+      "mime": "image/png",
+      "sha256": "06c48526f15d46796b2a9268ab93d2b7e47c87f9526f1da18e7439fd1a50f2c2",
+      "key": "bga/nineball/06c48526f15d46796b2a9268ab93d2b7e47c87f9526f1da18e7439fd1a50f2c2.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_06_dim.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3115,
+      "mime": "image/png",
+      "sha256": "0ec07562aac037dc1a9138197a3a3e3c36192c94a8ebeee1911966f23703a244",
+      "key": "bga/nineball/0ec07562aac037dc1a9138197a3a3e3c36192c94a8ebeee1911966f23703a244.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_07_active.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3633,
+      "mime": "image/png",
+      "sha256": "708c1eda708ee2bc06614226243c2b423d333513f3111f679b68ca381f154eec",
+      "key": "bga/nineball/708c1eda708ee2bc06614226243c2b423d333513f3111f679b68ca381f154eec.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_07_dim.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3069,
+      "mime": "image/png",
+      "sha256": "46cddd91c1df3b2f9ec1d67aff43be24f1dd5301f53ec553a60def5f314f38dc",
+      "key": "bga/nineball/46cddd91c1df3b2f9ec1d67aff43be24f1dd5301f53ec553a60def5f314f38dc.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_08_active.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3748,
+      "mime": "image/png",
+      "sha256": "a4ed13f52159f7d41bc27b08774ca22e8278b10991cd6116c131ca3ed93ddc37",
+      "key": "bga/nineball/a4ed13f52159f7d41bc27b08774ca22e8278b10991cd6116c131ca3ed93ddc37.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_08_dim.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3155,
+      "mime": "image/png",
+      "sha256": "e364b31492e09a509623ac293f74dd8253024f3bf94d40774eab437f16e4dcc4",
+      "key": "bga/nineball/e364b31492e09a509623ac293f74dd8253024f3bf94d40774eab437f16e4dcc4.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_09_active.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 2748,
+      "mime": "image/png",
+      "sha256": "d9bf78d870cf594b63176e1d4a09e5ea8a822371ebc662bb41053b4f87e53236",
+      "key": "bga/nineball/d9bf78d870cf594b63176e1d4a09e5ea8a822371ebc662bb41053b4f87e53236.png"
+    },
+    {
+      "logicalPath": "nineball/hud_ball_icons/ball_icon_09_dim.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 3118,
+      "mime": "image/png",
+      "sha256": "aaad98c2b25daf5d88dd24f73b46ec9711cb36f051929012b036dbbe16e549f2",
+      "key": "bga/nineball/aaad98c2b25daf5d88dd24f73b46ec9711cb36f051929012b036dbbe16e549f2.png"
+    },
+    {
+      "logicalPath": "nineball/table/bg_arena.webp",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 15592,
+      "mime": "image/webp",
+      "sha256": "e788a8e21e981933fbbe4b4b6c07850c8303aa8498ca948e5e606cb3312cb373",
+      "key": "bga/nineball/e788a8e21e981933fbbe4b4b6c07850c8303aa8498ca948e5e606cb3312cb373.webp"
+    },
+    {
+      "logicalPath": "nineball/table/table_base.webp",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 136754,
+      "mime": "image/webp",
+      "sha256": "0e3c06702a6e6d10540026e8af85e2b02125e24b26aa5f4a830ed5c57abac0b6",
+      "key": "bga/nineball/0e3c06702a6e6d10540026e8af85e2b02125e24b26aa5f4a830ed5c57abac0b6.webp"
+    },
+    {
+      "logicalPath": "nineball/table/table_pockets_overlay.png",
+      "source": "用户提供的分层素材包 9ball_web_game_assets.zip",
+      "license": "MITNC-1.0",
+      "bytes": 9344,
+      "mime": "image/png",
+      "sha256": "8373751b7d95c47c08c13c3d967cf2a97254bd51af2fe5f672221d4e80374027",
+      "key": "bga/nineball/8373751b7d95c47c08c13c3d967cf2a97254bd51af2fe5f672221d4e80374027.png"
+    }
+  ],
+  "cover": {
+    "key": "bga/nineball/ac81f6da9fde9dac67236520bcd327e28c5d4ffff635e3a43034de256763c63a.png",
+    "bytes": 176028,
+    "sha256": "ac81f6da9fde9dac67236520bcd327e28c5d4ffff635e3a43034de256763c63a",
+    "mime": "image/png",
+    "logicalPath": "game-covers/nineball.png",
+    "source": "用户提供的九球对决封面，经确认裁切为 480 × 285"
+  }
+}
