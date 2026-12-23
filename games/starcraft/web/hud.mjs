@@ -16,8 +16,34 @@ export class ClassicHud{
   this.root=root;this.images=images;this.data=data;this.map=map;this.backgrounds=backgrounds;this.race="";this.statsKey="";
   this.grid=root.querySelector(".sc-command-grid");this.tooltip=root.querySelector(".sc-command-tooltip");this.wire=root.querySelector(".sc-wireframe");this.portrait=root.querySelector(".sc-portrait");this.stats=root.querySelector(".sc-unit-stats");
   this.hp=document.createElement("span");this.hp.className="sc-hitpoints";this.shields=document.createElement("span");this.shields.className="sc-shields";this.energy=document.createElement("span");this.energy.className="sc-energy";root.querySelector(".sc-unit-health").replaceChildren(this.shields,this.hp,this.energy);
-  root.classList.add("sc-classic");this.resize();
+  root.classList.add("sc-classic");this.enableCommands();this.resize();
  }
+ enableCommands(){
+  this.commandPointers=new Set();this.commandPress=null;this.commandRelease=null;this.commandTouch=false;this.commandRuns=new WeakMap();this.commandEpoch=0;
+  const release=()=>this.releaseCommands();
+  const pointer=event=>{
+   if(event.pointerType==="mouse"){if(event.type==="pointerdown"){this.commandTouch=false;this.releaseCommands();}return;}
+   const target=event.target.closest?.("[data-sc-command]"),button=target&&this.grid.contains(target)?target:null;
+   if(event.type==="pointerdown"){
+    this.commandRelease=null;
+    this.commandPointers.add(event.pointerId);if(button)this.commandTouch=true;
+    this.commandPress=this.commandPointers.size===1&&event.isPrimary&&event.button===0&&button&&!button.disabled?{id:event.pointerId,button,x:Math.round(event.clientX*64),y:Math.round(event.clientY*64),valid:true,epoch:this.commandEpoch}:null;return;
+   }
+   const press=this.commandPress;
+   if(press?.id===event.pointerId){
+    const dx=Math.round(event.clientX*64)-press.x,dy=Math.round(event.clientY*64)-press.y;
+    if(!press.button.isConnected||press.button.disabled||!this.grid.contains(press.button)||document.elementFromPoint(event.clientX,event.clientY)?.closest("[data-sc-command]")!==press.button||dx*dx+dy*dy>512*512)press.valid=false;
+    if(["pointerup","pointercancel","lostpointercapture"].includes(event.type)){
+     this.commandPress=null;const execute=event.type==="pointerup"&&press.valid&&this.commandPointers.size===1;this.commandPointers.delete(event.pointerId);this.commandRelease=execute?press:null;return;
+    }
+   }
+   if(["pointerup","pointercancel","lostpointercapture"].includes(event.type))this.commandPointers.delete(event.pointerId);
+  };
+  for(const type of ["pointerdown","pointermove","pointerup","pointercancel","lostpointercapture"])document.addEventListener(type,pointer,{capture:true});
+  document.addEventListener("pointerup",event=>{const press=this.commandRelease;if(press?.id!==event.pointerId)return;this.commandRelease=null;if(press.epoch===this.commandEpoch&&!event.defaultPrevented&&press.button.isConnected&&!press.button.disabled&&this.grid.contains(press.button))this.commandRuns.get(press.button)?.(event);});
+  window.addEventListener("blur",release);document.addEventListener("visibilitychange",release);document.addEventListener("fullscreenchange",release);
+ }
+ releaseCommands(){this.commandPointers?.clear();this.commandPress=null;this.commandRelease=null;this.commandEpoch=(this.commandEpoch??0)+1;}
  resize(){
   if(!this.root.dataset.scInput)this.root.dataset.scInput=navigator.maxTouchPoints>0?"touch":"mouse";
   const compact=this.root.clientWidth<=700,scale=compact||this.root.clientHeight<=480?1.1:1.2,mapScale=this.root.clientWidth<=360?.48:compact?.64:scale;
@@ -66,7 +92,7 @@ export class ClassicHud{
   this.occupied.add(slot);const button=document.createElement("button");button.dataset.scCommand=command;button.dataset.scIcon=icon??236;button.dataset.scSlot=slot;button.setAttribute("aria-label",label);
   const key=(record?.hotkey??hotkey??(/^[A-Z]$/.test(caption)?caption:null))?.toUpperCase(),description=label+(key?" ("+key+")":"")+(caption&&!/^[A-Z]$/.test(caption)?" · "+caption:"");if(key){button.dataset.scHotkey=key.toLowerCase();button.setAttribute("aria-keyshortcuts",key);}button.setAttribute("aria-description",description);
   const canvas=document.createElement("canvas");canvas.className="sc-command-icon";this.frame(canvas,this.data.icons,icon??236);button.append(canvas);
-  const show=()=>{this.tooltip.textContent=description;this.tooltip.hidden=false;};button.addEventListener("pointerenter",show);button.addEventListener("focus",show);button.addEventListener("pointerleave",()=>{this.tooltip.hidden=true;});button.addEventListener("blur",()=>{this.tooltip.hidden=true;});button.onclick=run;this.grid.children[slot].append(button);
+  const show=()=>{this.tooltip.textContent=description;this.tooltip.hidden=false;};button.addEventListener("pointerenter",show);button.addEventListener("focus",show);button.addEventListener("pointerleave",()=>{this.tooltip.hidden=true;});button.addEventListener("blur",()=>{this.tooltip.hidden=true;});this.commandRuns.set(button,run);button.onclick=event=>{if(event.detail!==0&&(this.commandTouch||event.pointerType&&event.pointerType!=="mouse"||event.sourceCapabilities?.firesTouchEvents))return;return run(event);};this.grid.children[slot].append(button);
  }
  update(game,units,cargo,actor=0){
   this.skin(game.players[actor].race);const unit=units[0],single=units.length===1;this.root.dataset.scSelection=units.length>1?"group":unit?"single":"empty";this.root.dataset.scCargo=String(cargo.length>0);

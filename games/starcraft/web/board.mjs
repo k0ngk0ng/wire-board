@@ -460,6 +460,7 @@ function inspect(){
 shell.addEventListener("pointerdown",event=>{shell.dataset.scInput=event.pointerType==="mouse"?"mouse":"touch";},{capture:true});
 canvas.addEventListener("pointerdown",pointerDown);canvas.addEventListener("pointermove",pointerMove);canvas.addEventListener("pointerup",pointerUp);
 function releaseInput(){
+ nativeHud?.releaseCommands();
  pointers.clear();heldKeys.clear();anchor=null;drag=null;gesture=null;edgeX=0;edgeY=0;hover=null;lastTime=0;lastAnimation=0;
 }
 canvas.addEventListener("pointercancel",()=>{releaseInput();draw();});
@@ -472,6 +473,7 @@ function focusSelection(){
 }
 window.addEventListener("keydown",event=>{
  if(event.isComposing||event.altKey||event.metaKey||event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])'))return;
+ if(event.target?.closest?.("button")&&(event.key==="Enter"||event.key===" "))return;
  buttonKey=event.key.toLowerCase();
  if(buttonKey==="f10"){event.preventDefault();if(!event.repeat&&game){if(help.open)help.close();else help.showModal();releaseInput();}return;}
  if(buttonKey==="escape"){
