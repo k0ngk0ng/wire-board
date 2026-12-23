@@ -7,7 +7,7 @@ import test from "node:test";
 import { discoverPlatformSources, inspectSources } from "../scripts/platform-source-lint.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const output = path.join(root, ".local/cs16/verification/lint");
+const output = path.join(root, ".local/_common/platform-source-lint");
 mkdirSync(output, { recursive: true });
 
 const cases = [
@@ -16,6 +16,10 @@ const cases = [
   { file: "scripts/platform-admin/check-browser.py", source: "list_order = []\n", changedLines: [1], language: "python", passed: true },
   { file: "scripts/platform-admin/check-browser.py", source: "listOrder = []\n", changedLines: [1], language: "python", passed: false },
   { file: "scripts/platform-admin/check-browser.py", source: "# forbidden\nlist_order = []\n", changedLines: [1, 2], language: "python", passed: false },
+  { file: "web/vite.config.ts", source: 'import { prepareStarcraftDelivery } from "../games/starcraft/build/platform-delivery.mjs";', changedLines: [1], passed: true },
+  { file: "web/vite.config.ts", source: 'import { BroodWarMatch } from "../games/starcraft/shared/match.mjs";', changedLines: [1], passed: false },
+  { file: "web/src/audio-spatial.ts", source: 'import { prepareStarcraftDelivery } from "../../games/starcraft/build/platform-delivery.mjs";', passed: false },
+  { file: "internal/server/static_media.go", source: "package server\n\nconst frame = 42\n", changedLines: [3], language: "go", passed: true },
   { file: "web/src/ui/published-image.ts", source: "const origin = import.meta.env.VITE_CDN_ORIGIN;", passed: true },
   { file: "web/src/ui/published-image.ts", source: "const origin = 'https://assets.example.test';", passed: false },
   { file: "web/src/ui/published-image.ts", source: "const origin = 'assets.example.test';", passed: false },
@@ -64,7 +68,7 @@ test("new platform sources pass without importing or executing a game check", ()
   const sources = discoverPlatformSources(root);
   assert(sources.some(row => row.file === "web/src/audio-spatial.ts"));
   assert(sources.some(row => row.file === "web/src/game-api/default-players.ts"));
-  assert(sources.every(row => ["web/", "internal/server/", "internal/gameapi/", "assets/", "games/", "scripts/platform-admin/"].some(prefix => row.file.startsWith(prefix))));
+  assert(sources.every(row => ["web/", "internal/server/", "internal/gameapi/", "assets/", "games/", "scripts/platform-admin/"].some(prefix => row.file.startsWith(prefix)) || ["scripts/cdn_delivery.py", "scripts/ci/check-release-image.py", "scripts/ci/release-image-e2e.py", "scripts/ci/scope.py", "scripts/ci/test_scope.py"].includes(row.file)));
   const rows = inspectSources(sources);
   const report = { passed: rows.every(row => row.passed), files: rows, examples: cases.length };
   writeFileSync(path.join(output, "platform-source.json"), JSON.stringify(report, null, 2) + "\n");

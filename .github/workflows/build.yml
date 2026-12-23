@@ -299,8 +299,21 @@ jobs:
           scope: game
           game: ${{ matrix.game }}
       - name: Install dependencies for game rendering checks
-        if: (matrix.game == 'battlecity' || matrix.game == 'bubbleparty' || matrix.game == 'conquest' || matrix.game == 'tabletennis' || matrix.game == 'contra' || matrix.game == 'racing' || matrix.game == 'pal' || matrix.game == 'pokepath' || matrix.game == 'yuyuhakusho' || matrix.game == 'hotlinemiami' || matrix.game == 'cs16' || matrix.game == 'runemaster' || matrix.game == 'redalert' || matrix.game == 'dota' || matrix.game == 'twinbow')
+        if: (matrix.game == 'battlecity' || matrix.game == 'bubbleparty' || matrix.game == 'conquest' || matrix.game == 'tabletennis' || matrix.game == 'contra' || matrix.game == 'racing' || matrix.game == 'pal' || matrix.game == 'pokepath' || matrix.game == 'yuyuhakusho' || matrix.game == 'hotlinemiami' || matrix.game == 'cs16' || matrix.game == 'runemaster' || matrix.game == 'redalert' || matrix.game == 'dota' || matrix.game == 'twinbow' || matrix.game == 'starcraft')
         run: npm --prefix web ci
+      - name: Prepare the installed browser for StarCraft acceptance
+        if: matrix.game == 'starcraft'
+        run: |
+          mkdir -p .local/starcraft/tools/browser .local/starcraft/cache/npm .local/starcraft/tmp
+          npm --prefix .local/starcraft/tools/browser install --cache .local/starcraft/cache/npm --no-save --no-package-lock --ignore-scripts --no-audit --no-fund agent-browser@0.41.2
+          if [ -n "${AGENT_BROWSER_EXECUTABLE_PATH:-}" ]; then
+            test -x "$AGENT_BROWSER_EXECUTABLE_PATH"
+          else
+            browser=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)
+            test -x "$browser"
+            echo "AGENT_BROWSER_EXECUTABLE_PATH=$browser" >> "$GITHUB_ENV"
+          fi
+          echo "$PWD/.local/starcraft/tools/browser/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Verify cached DotA packages and extract test inputs
         if: matrix.game == 'dota'
         run: python3 -B games/dota/build/runtime_inputs.py restore
@@ -363,6 +376,7 @@ jobs:
           name: game-${{ matrix.game }}-acceptance
           path: |
             .local/ci/${{ matrix.game }}/
+            .local/starcraft/validation/
             .local/redalert/verification/ci/
             .local/redalert/verification/*/*.json
             .local/pokepath/verification/ci/

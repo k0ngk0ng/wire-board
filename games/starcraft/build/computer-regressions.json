@@ -1,0 +1,315 @@
+{
+  "version": 1,
+  "scope": "pinned actual stalled technology and crowded-army checkpoints; original economy inputs remain unchanged",
+  "movement": [
+    {
+      "kind": "transport-target-loss-hunters-seven",
+      "map": "hunters",
+      "frame": 60000,
+      "path": ".local/starcraft/validation/computer/regressions/transport-target-loss-hunters-seven-final.json",
+      "bytes": 26380231,
+      "sha256": "51783d64a24f28485bebc247173a4646440b317a2566cace0d51dfe5c078bdb5"
+    },
+    {
+      "kind": "army-egress-hunters-seven",
+      "map": "hunters",
+      "frame": 60000,
+      "path": ".local/starcraft/validation/computer/regressions/army-egress-hunters-seven-final.json",
+      "bytes": 26191679,
+      "sha256": "8fb73340d3204c80c981411eeca3cf53c6bf5c98a8a316be3ca8990db66bd3e0"
+    }
+  ],
+  "files": [
+    {
+      "race": "terran",
+      "path": ".local/starcraft/validation/computer/regressions/terran.json",
+      "bytes": 1570846,
+      "sha256": "e4b4684993b65093dd82f265e27c0624988b664a87135a1f78e80247c3a9aea7"
+    },
+    {
+      "race": "protoss",
+      "path": ".local/starcraft/validation/computer/regressions/protoss.json",
+      "bytes": 1536570,
+      "sha256": "42fb950344f7857da9c1f7b64fe8fbc84e717a13ebf461ef68a05b9effec8258"
+    },
+    {
+      "race": "zerg",
+      "path": ".local/starcraft/validation/computer/regressions/zerg.json",
+      "bytes": 393042,
+      "sha256": "0af201ea66f41c19582334a70919cf5563c2c728d278bb379c008997f729cc4c"
+    }
+  ],
+  "resourceRecovery": [
+    {
+      "kind": "resource-depletion-hunters-eight",
+      "map": "hunters",
+      "frame": 60000,
+      "actor": 7,
+      "path": ".local/starcraft/validation/computer/regressions/resource-depletion-hunters-eight-final.json",
+      "bytes": 27298124,
+      "sha256": "95f9a2a21d43e712deb0f85fbadc3370aa76aa5433e871e3d1b2300e0cf8eb2c"
+    }
+  ],
+  "huntRecovery": [
+    {
+      "kind": "fully-explored-last-building-hunters-eight",
+      "map": "hunters",
+      "frame": 60000,
+      "actor": 6,
+      "target": 1061,
+      "path": ".local/starcraft/validation/computer/regressions/fully-explored-last-building-eight-final.json",
+      "bytes": 33371341,
+      "sha256": "ebc22409a31b0ebd1048db7154942e69b4d5aa501fc98c5e5eaf24bc1e89add8"
+    }
+  ],
+  "landingReference": [
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/abilities.mjs",
+      "bytes": 4624,
+      "sha256": "b276e790b40a83f374d415aee76bfe11a8a8ff3f432e7f36b81ad5a3e2f74d9d"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/arcane.mjs",
+      "bytes": 7198,
+      "sha256": "ee5dd7ec0fd1a1d9e1f6589ab7b9bc66c19805c92c9d71c56161b46fe69b33d3"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/areas.mjs",
+      "bytes": 1140,
+      "sha256": "a86ec5d85d67eba4f4ab4e752b95445ada6b6ae64b3bfc1df6e476e6695320df"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/arsenal.mjs",
+      "bytes": 12432,
+      "sha256": "777e6ad1c01c9a70aa9263c7657ae94b206b56cf0fa364cb4df4763b0a9d19bb"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/catalog.mjs",
+      "bytes": 15247,
+      "sha256": "0d5f5d681ee26ba3dec965e6dbeb689cc6862f3fab8431fc0877f704d98704cd"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/combat.mjs",
+      "bytes": 14518,
+      "sha256": "0cf85c0b91732360ebb2c9f176d4d7f6463a76ae843b23eb9c61fe275fea2269"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/computer-combat.mjs",
+      "bytes": 17717,
+      "sha256": "e32d157f6939c8f4a75aae23906531136ce92dff0451c2ba38fa86dd1095e1c7"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/computer-context.mjs",
+      "bytes": 6799,
+      "sha256": "2632be126b73726796460407fd2350e985e024afc14215dbb3f62425c1b8ba68"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/computer-economy.mjs",
+      "bytes": 19349,
+      "sha256": "2c723f11f17af567ff33acb4ce23597733b936d0ca1798f177232f95e4e6a406"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/computer-flight.mjs",
+      "bytes": 7440,
+      "sha256": "a7f7beaab7f72b49bbf9071f619f145068158ce38251922ff6bbefbe0f567713"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/computer-navigation.mjs",
+      "bytes": 5744,
+      "sha256": "6ce03cbfee23ae0ae25b5bbd7a31bcb2d2eadd025d0b6483a07bd7b36cf831b6"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/computer-placement.mjs",
+      "bytes": 1948,
+      "sha256": "60f44cec2e6f8f75327acd352b2a5681feb51101f2210741531bcaa755277e9d"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/computer-plan.mjs",
+      "bytes": 1967,
+      "sha256": "3e4e75b57f06fd1ef7da97925900a6516ce2176657515e8550e6094dd652d312"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/computer-technology.mjs",
+      "bytes": 8738,
+      "sha256": "538f555510a6e54eecf7c4f2131f8cd3426c6c09cd60c586aa86dba914192427"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/computer.mjs",
+      "bytes": 544,
+      "sha256": "4513cadbf00f63e765fe61cb0079270a4ade2c27a0b2d842634f5a8faf79e136"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/diplomacy.mjs",
+      "bytes": 455,
+      "sha256": "318e98d2fb4aff18d74d0aa68a0967e0c66b5881c84ff36c1e4cce5abadd8265"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/ecology.mjs",
+      "bytes": 7367,
+      "sha256": "d062504d7f8c2cc3e2c75a9e8867634887dc203a2deecc9f9806f3afd2987f7b"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/economy.mjs",
+      "bytes": 5575,
+      "sha256": "0a892e1716b9da49d4f00010ee207827eb57a1465c69f931b994fd3b323c7386"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/formation.mjs",
+      "bytes": 4620,
+      "sha256": "4d485a33685821dfc58f8bc138867ad5475edaaafbd39368614582bedb0c061f"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/geometry.mjs",
+      "bytes": 1529,
+      "sha256": "df5f6557c23b31adc35a9d35582ee8f83be0b50e64c7be8a8f96d669b8f17a14"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/host-data.json",
+      "bytes": 2754,
+      "sha256": "521a4be058a9d0bdbeac0512a2c94058942ce06ac882a6d63d2f61a29d113030"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/hosting.mjs",
+      "bytes": 11870,
+      "sha256": "c8df22d7969753ee3b656cb4180a9cebd464bd29175fdbfe457941a46776b0ad"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/maintenance.mjs",
+      "bytes": 9931,
+      "sha256": "5220cf1f20042d02d0d7772347e66e65ab1fee452c4697fe0d00a1f41c56e44e"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/maps.json",
+      "bytes": 918,
+      "sha256": "cb5424998a4761bd2995a31c05926359b1b345dd80c2d3fbbbc7fa27244717f0"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/match.mjs",
+      "bytes": 58465,
+      "sha256": "b6d8cc1f0ea02b47eaff886b6263c75b9297ce322b21717ff6f9d835b3247769"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/morph.mjs",
+      "bytes": 2063,
+      "sha256": "00a7acda9cfd8096807d343d9f90a4d111967024548fbbcabdb58c2996dd9bc3"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/navigation.mjs",
+      "bytes": 9701,
+      "sha256": "ed18c0380377da4a62ab4081849913c7017455141635603684a9879f1994bf06"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/operations.mjs",
+      "bytes": 13525,
+      "sha256": "701d943efb25ce04862bd597d14a4b31673894b9d2bebcdaeafe2f10add9cceb"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/path-regions.mjs",
+      "bytes": 15408,
+      "sha256": "c7a23a12e970e5416eb2d27f629814a8ae6eb60e4ea47f94378574fef8a4f50b"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/pathing.mjs",
+      "bytes": 15166,
+      "sha256": "81497056dd0d61861300ac9f16bde4926efd454e3f6d5c1a00559f8d597dda7c"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/random.mjs",
+      "bytes": 211,
+      "sha256": "fda95fc06d706425e4d03efb48acd5c0226cf4621f5a7716c43ee41de317d451"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/research-data.json",
+      "bytes": 31449,
+      "sha256": "6f7435d7ee17f181e3c7f10bc59a5ed4ae1d8d5370d9567a1bbd2b28380f0713"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/research.mjs",
+      "bytes": 8573,
+      "sha256": "a952e00652871d67490fea9d51402c0882da91d80bda4190d164e24689a2cf59"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/scouting.mjs",
+      "bytes": 3382,
+      "sha256": "f46fff93f966d29e486d430c656cc2456329b93a1e83a5cdb359599bf318dc26"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/spell-data.json",
+      "bytes": 155218,
+      "sha256": "83a770c6734904161367d0b7e131b36c24d242c7ddbf032c81000a9cc10e0b95"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/spells.mjs",
+      "bytes": 11187,
+      "sha256": "bba3b2b75160df9d055b3b7919db237106be089b956c60d130f4aa94b7edc716"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/target-search.mjs",
+      "bytes": 4997,
+      "sha256": "25ca16355322a9bebd5be56b79c5e727f88e3c07b4c014e7d04427de71f97802"
+    },
+    {
+      "kind": "landing-reference",
+      "path": ".local/starcraft/validation/computer/landing/reference/shared/unit-data.json",
+      "bytes": 124396,
+      "sha256": "c8c336f010ee7ce50e46c5d9467c9da5316093fff319cb8075fb30c8f70fe053"
+    },
+    {
+      "kind": "landing-reference-archive",
+      "path": ".local/starcraft/validation/computer/path-regions/host-session-gate-31824/source-snapshot.tar.gz",
+      "bytes": 607438,
+      "sha256": "3b23fb263dde2c6476b94d872c667c2143408e075c80f5f0f47e8219dccc4cd4"
+    }
+  ],
+  "landingPerformance": [
+    {
+      "kind": "frame-393-before",
+      "path": ".local/starcraft/validation/computer/landing/frame-393-before.json",
+      "bytes": 2611213,
+      "sha256": "a2cad99dbf9d37ea956667ffd9df5f4b8381d6637cd237c4f1da5d63d069bbbc"
+    },
+    {
+      "kind": "frame-394-after",
+      "path": ".local/starcraft/validation/computer/landing/frame-394-after.json",
+      "bytes": 2613470,
+      "sha256": "e8e3c98f661271b9dc4a74f7d06b0b8c7667756ccd4f280d2966bddb57f926b6"
+    }
+  ]
+}

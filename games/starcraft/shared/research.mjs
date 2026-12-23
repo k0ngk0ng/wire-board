@@ -1,0 +1,90 @@
+import source from "./research-data.json" with {type:"json"};
+
+const definitions={
+ "infantry-armor":{id:0,label:"步兵护甲",race:"terran",producer:"engineering-bay",tier2:"science-facility",tier3:"science-facility"},
+ "vehicle-armor":{id:1,label:"战车装甲",race:"terran",producer:"armory",tier2:"science-facility",tier3:"science-facility"},
+ "ship-armor":{id:2,label:"舰船装甲",race:"terran",producer:"armory",tier2:"science-facility",tier3:"science-facility"},
+ "zerg-carapace":{id:3,label:"地面甲壳",race:"zerg",producer:"evolution-chamber",tier2:"lair",tier3:"hive"},
+ "flyer-carapace":{id:4,label:"空中甲壳",race:"zerg",producer:"spire",tier2:"lair",tier3:"hive"},
+ "ground-armor":{id:5,label:"地面护甲",race:"protoss",producer:"forge",tier2:"templar-archives",tier3:"templar-archives"},
+ "air-armor":{id:6,label:"空中护甲",race:"protoss",producer:"cybernetics-core",tier2:"fleet-beacon",tier3:"fleet-beacon"},
+ "infantry-weapons":{id:7,label:"步兵武器",race:"terran",producer:"engineering-bay",tier2:"science-facility",tier3:"science-facility"},
+ "vehicle-weapons":{id:8,label:"战车武器",race:"terran",producer:"armory",tier2:"science-facility",tier3:"science-facility"},
+ "ship-weapons":{id:9,label:"舰船武器",race:"terran",producer:"armory",tier2:"science-facility",tier3:"science-facility"},
+ "melee-attacks":{id:10,label:"近战攻击",race:"zerg",producer:"evolution-chamber",tier2:"lair",tier3:"hive"},
+ "missile-attacks":{id:11,label:"远程攻击",race:"zerg",producer:"evolution-chamber",tier2:"lair",tier3:"hive"},
+ "flyer-attacks":{id:12,label:"空中攻击",race:"zerg",producer:"spire",tier2:"lair",tier3:"hive"},
+ "ground-weapons":{id:13,label:"地面武器",race:"protoss",producer:"forge",tier2:"templar-archives",tier3:"templar-archives"},
+ "air-weapons":{id:14,label:"空中武器",race:"protoss",producer:"cybernetics-core",tier2:"fleet-beacon",tier3:"fleet-beacon"},
+ "plasma-shields":{id:15,label:"等离子护盾",race:"protoss",producer:"forge",tier2:"templar-archives",tier3:"templar-archives"},
+ "u-238-shells":{id:16,label:"U-238 弹药",race:"terran",producer:"academy"},
+ "ion-thrusters":{id:17,label:"离子推进器",race:"terran",producer:"machine-shop"},
+ "ventral-sacs":{id:24,label:"腹囊",race:"zerg",producer:"lair"},
+ "overlord-speed":{id:26,label:"王虫气囊",race:"zerg",producer:"lair"},
+ "metabolic-boost":{id:27,label:"代谢加速",race:"zerg",producer:"spawning-pool"},
+ "adrenal-glands":{id:28,label:"肾上腺素",race:"zerg",producer:"spawning-pool",requires:["hive"]},
+ "muscular-augments":{id:29,label:"肌肉强化",race:"zerg",producer:"hydralisk-den"},
+ "grooved-spines":{id:30,label:"脊针强化",race:"zerg",producer:"hydralisk-den"},
+ "singularity-charge":{id:33,label:"奇点充能",race:"protoss",producer:"cybernetics-core"},
+ "leg-enhancements":{id:34,label:"腿部强化",race:"protoss",producer:"citadel-of-adun"},
+ "charon-boosters":{id:54,label:"卡戎推进器",race:"terran",producer:"machine-shop",requires:["armory"]},
+ "spider-mines":{id:3,type:"technology",label:"蜘蛛雷",race:"terran",producer:"machine-shop"},
+ "siege-mode":{id:5,type:"technology",label:"攻城模式",race:"terran",producer:"machine-shop"},
+ "cloaking-field":{id:9,type:"technology",label:"隐形力场",race:"terran",producer:"control-tower"},
+ "personnel-cloaking":{id:10,type:"technology",label:"个人隐形",race:"terran",producer:"covert-ops"},
+ burrowing:{id:11,type:"technology",label:"潜地",race:"zerg",producer:"hatchery"},
+ "lurker-aspect":{id:32,type:"technology",label:"潜伏者变形",race:"zerg",producer:"hydralisk-den",requires:["lair"],commandIcon:103},
+ "ocular-implants":{id:20,label:"视觉植入",race:"terran",producer:"covert-ops"},
+ "moebius-reactor":{id:21,label:"莫比斯反应堆",race:"terran",producer:"covert-ops"},
+ "apollo-reactor":{id:22,label:"阿波罗反应堆",race:"terran",producer:"control-tower"},
+ "colossus-reactor":{id:23,label:"巨像反应堆",race:"terran",producer:"physics-lab"},
+ "titan-reactor":{id:19,label:"泰坦反应堆",race:"terran",producer:"science-facility"},
+ "caduceus-reactor":{id:51,label:"卡杜恩反应堆",race:"terran",producer:"academy"},
+ "stim-packs":{id:0,type:"technology",label:"兴奋剂",race:"terran",producer:"academy"},
+ lockdown:{id:1,type:"technology",label:"锁定",race:"terran",producer:"covert-ops"},
+ "emp-shockwave":{id:2,type:"technology",label:"EMP 冲击波",race:"terran",producer:"science-facility"},
+ irradiate:{id:7,type:"technology",label:"辐射",race:"terran",producer:"science-facility"},
+ "yamato-gun":{id:8,type:"technology",label:"大和炮",race:"terran",producer:"physics-lab"},
+ restoration:{id:24,type:"technology",label:"恢复",race:"terran",producer:"academy"},
+ "optical-flare":{id:30,type:"technology",label:"致盲",race:"terran",producer:"academy"},
+ "spawn-broodlings":{id:13,type:"technology",label:"产卵",race:"zerg",producer:"queens-nest"},
+ plague:{id:15,type:"technology",label:"瘟疫",race:"zerg",producer:"defiler-mound"},
+ consume:{id:16,type:"technology",label:"吞噬",race:"zerg",producer:"defiler-mound"},
+ ensnare:{id:17,type:"technology",label:"诱捕",race:"zerg",producer:"queens-nest"},
+ "psionic-storm":{id:19,type:"technology",label:"心灵风暴",race:"protoss",producer:"templar-archives"},
+ hallucination:{id:20,type:"technology",label:"幻象",race:"protoss",producer:"templar-archives"},
+ recall:{id:21,type:"technology",label:"召回",race:"protoss",producer:"arbiter-tribunal"},
+ "stasis-field":{id:22,type:"technology",label:"停滞场",race:"protoss",producer:"arbiter-tribunal"},
+ "disruption-web":{id:25,type:"technology",label:"分裂网",race:"protoss",producer:"fleet-beacon",commandIcon:368},
+ "mind-control":{id:27,type:"technology",label:"精神控制",race:"protoss",producer:"templar-archives"},
+ maelstrom:{id:31,type:"technology",label:"漩涡",race:"protoss",producer:"templar-archives"},
+ "gamete-meiosis":{id:31,label:"配子分裂",race:"zerg",producer:"queens-nest"},
+ "metasynaptic-node":{id:32,label:"突触节点",race:"zerg",producer:"defiler-mound"},
+ "khaydarin-amulet":{id:40,label:"凯达林护符",race:"protoss",producer:"templar-archives"},
+ "khaydarin-core":{id:44,label:"凯达林核心",race:"protoss",producer:"arbiter-tribunal"},
+ "argus-jewel":{id:47,label:"阿古斯宝石",race:"protoss",producer:"fleet-beacon"},
+ "argus-talisman":{id:49,label:"阿古斯护符",race:"protoss",producer:"templar-archives"},
+ "scarab-damage":{id:35,label:"圣甲虫伤害",race:"protoss",producer:"robotics-support-bay"},
+ "reaver-capacity":{id:36,label:"金甲虫容量",race:"protoss",producer:"robotics-support-bay"},
+ "gravitic-drive":{id:37,label:"重力驱动器",race:"protoss",producer:"robotics-support-bay"},
+ "apial-sensors":{id:41,label:"阿皮亚感应器",race:"protoss",producer:"fleet-beacon"},
+ "gravitic-thrusters":{id:42,label:"重力推进器",race:"protoss",producer:"fleet-beacon"},
+ "carrier-capacity":{id:43,label:"航母容量",race:"protoss",producer:"fleet-beacon"},
+ antennae:{id:25,label:"触角强化",race:"zerg",producer:"lair"},
+ "sensor-array":{id:38,label:"感应阵列",race:"protoss",producer:"observatory"},
+ "gravitic-boosters":{id:39,label:"重力推进器",race:"protoss",producer:"observatory"},
+ "chitinous-plating":{id:52,label:"几丁质装甲",race:"zerg",producer:"ultralisk-cavern"},
+ "anabolic-synthesis":{id:53,label:"合成代谢",race:"zerg",producer:"ultralisk-cavern"}
+};
+export const researchCatalog=Object.fromEntries(Object.entries(definitions).map(([kind,definition])=>{
+ const data=(definition.type==="technology"?source.technologies:source.upgrades)[definition.id];
+ return [kind,{mineralStep:0,gasStep:0,timeStep:0,...data,maxLevel:definition.type==="technology"?1:data.maxLevel,...definition}];
+}));
+export const researchByUpgradeId=Object.fromEntries(Object.entries(researchCatalog).filter(([,spec])=>spec.type!=="technology").map(([kind,spec])=>[spec.id,kind]));
+export function researchCost(kind,currentLevel){
+ const spec=researchCatalog[kind];
+ if(!spec||!Number.isInteger(currentLevel)||currentLevel<0||currentLevel>=spec.maxLevel)throw Error("无效研究项目或等级");
+ return {minerals:spec.mineralBase+spec.mineralStep*currentLevel,gas:spec.gasBase+spec.gasStep*currentLevel,time:spec.timeBase+spec.timeStep*currentLevel};
+}
+export function upgradeLevel(game,actor,kind){return actor<0?0:game.players[actor].upgrades[kind]??0;}
+export function combatUpgradeLevel(game,actor,id){return upgradeLevel(game,actor,researchByUpgradeId[id]);}

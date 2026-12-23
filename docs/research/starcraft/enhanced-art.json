@@ -1,0 +1,4495 @@
+{
+  "reference": "StarCraft: Brood War 1.16.1",
+  "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+  "passed": true,
+  "model": "gpt-image-2.5",
+  "manifest": {
+    "path": ".local/starcraft/enhanced/manifest.json",
+    "bytes": 4294,
+    "sha256": "66e042af79f2f40cecd6eebe3a1e865a1b4b8f0b7e49bc6070e9d60a405cd1f6"
+  },
+  "kinds": [
+    "scv",
+    "command-center",
+    "mineral"
+  ],
+  "frames": 61,
+  "uniqueFrames": 36,
+  "bytes": 814135,
+  "files": [
+    {
+      "path": ".local/starcraft/enhanced/scv-c70f2ca68eb4b54a03c186ad938fd4cd768e9d3b2d96cd04cf42d7fad9dc55be.png",
+      "bytes": 236163,
+      "sha256": "c70f2ca68eb4b54a03c186ad938fd4cd768e9d3b2d96cd04cf42d7fad9dc55be"
+    },
+    {
+      "path": ".local/starcraft/enhanced/scv-team-ccc3d9de8c755719119d95b2ecd192aa9bda154912e2fec30718c0c47406c1f7.png",
+      "bytes": 31103,
+      "sha256": "ccc3d9de8c755719119d95b2ecd192aa9bda154912e2fec30718c0c47406c1f7"
+    },
+    {
+      "path": ".local/starcraft/enhanced/command-center-f5a8972eaf2d36651d8c35584f504d2074671868436fd145f0618a7917770812.png",
+      "bytes": 429239,
+      "sha256": "f5a8972eaf2d36651d8c35584f504d2074671868436fd145f0618a7917770812"
+    },
+    {
+      "path": ".local/starcraft/enhanced/command-center-team-8740e0c199a185a3bf76b1fe08f8b9630909ebb575e9d36b3015506c9599b45f.png",
+      "bytes": 29654,
+      "sha256": "8740e0c199a185a3bf76b1fe08f8b9630909ebb575e9d36b3015506c9599b45f"
+    },
+    {
+      "path": ".local/starcraft/enhanced/mineral-07c42b8da86b6af798fd43d171e9d5012f16a44376785fafc0da577fe2296388.png",
+      "bytes": 86372,
+      "sha256": "07c42b8da86b6af798fd43d171e9d5012f16a44376785fafc0da577fe2296388"
+    },
+    {
+      "path": ".local/starcraft/enhanced/mineral-team-718ead7b465daaabb1080f85e8d5076945eb0267440179dd2cb700ce634adbfd.png",
+      "bytes": 1604,
+      "sha256": "718ead7b465daaabb1080f85e8d5076945eb0267440179dd2cb700ce634adbfd"
+    }
+  ],
+  "generations": [
+    {
+      "kind": "command-center",
+      "input": {
+        "path": ".local/starcraft/imagegen/input/command-center-reference.png",
+        "bytes": 71933,
+        "sha256": "b0ba9988f9d077ad61231cd9dff68a10cea0c3dcc0ef30e7cf81a8e4e12e2d11"
+      },
+      "output": {
+        "path": ".local/starcraft/imagegen/output/command-center-v1.png",
+        "bytes": 1407929,
+        "sha256": "abfbd1a334de6dff0661c585d44deaea5bd251163f39599dfad255988e890d91"
+      },
+      "prompt": {
+        "path": ".local/starcraft/imagegen/prompts/command-center.txt",
+        "bytes": 1724,
+        "sha256": "43603c647e4311339e2a4515dea41708ae00e34f5dccf75edfb724e47bbb6b2a"
+      },
+      "returnedSize": [
+        1536,
+        1024
+      ]
+    },
+    {
+      "kind": "mineral",
+      "input": {
+        "path": ".local/starcraft/imagegen/input/mineral-reference.png",
+        "bytes": 17351,
+        "sha256": "c83553aceed230f6b8cec185348b7ad3a682191b815b30e2ccc8d1898ee2a3dc"
+      },
+      "output": {
+        "path": ".local/starcraft/imagegen/output/mineral-v1.png",
+        "bytes": 477756,
+        "sha256": "a04098b6d6c45bad6b25cf2a1616fd241ce240ad8e9ce5ffa5aecf009ffe17d1"
+      },
+      "prompt": {
+        "path": ".local/starcraft/imagegen/prompts/mineral.txt",
+        "bytes": 1387,
+        "sha256": "50137021ac88cf56ff2e5942e8c74ca60fe7cfc34044a137db6e50860add797a"
+      },
+      "returnedSize": [
+        1254,
+        1254
+      ]
+    },
+    {
+      "kind": "scv",
+      "input": {
+        "path": ".local/starcraft/imagegen/input/scv-reference.png",
+        "bytes": 20911,
+        "sha256": "27ce9cb9d3e368924a1411a5602471ff445410ffd4984cd46899c88a9a7cb7cb"
+      },
+      "output": {
+        "path": ".local/starcraft/imagegen/output/scv-v1.png",
+        "bytes": 431442,
+        "sha256": "c56ffbacfc06998ec08367045626ef528fa78dec250f9e1fd8e8aa1ca37c0841"
+      },
+      "prompt": {
+        "path": ".local/starcraft/imagegen/prompts/scv.txt",
+        "bytes": 1513,
+        "sha256": "d987a94100db28f1d118e6cd58666b710a99d0c46a645316567e65ded7eefe7d"
+      },
+      "returnedSize": [
+        1254,
+        1254
+      ]
+    },
+    {
+      "kind": "scv",
+      "input": {
+        "path": ".local/starcraft/imagegen/input/scv-motion-a-reference.png",
+        "bytes": 34442,
+        "sha256": "71ae737dab0fa7b59f4a84c0fb2f76960f868cec2b5178ad1a9dbfc04a1b5841"
+      },
+      "output": {
+        "path": ".local/starcraft/imagegen/output/scv-motion-a-v1.png",
+        "bytes": 492288,
+        "sha256": "10d4fd767b12a536285ee1b92fde98b1f3a5f11a9723e1f9b515f16043d065d2"
+      },
+      "prompt": {
+        "path": ".local/starcraft/imagegen/prompts/scv-motion-a.txt",
+        "bytes": 1702,
+        "sha256": "e4857c424120d5b70df1c155f52bb5fddfcaf08e8f23a8475487fa4269e63f7d"
+      },
+      "returnedSize": [
+        1254,
+        1254
+      ]
+    },
+    {
+      "kind": "scv",
+      "input": {
+        "path": ".local/starcraft/imagegen/input/scv-motion-b-reference.png",
+        "bytes": 10994,
+        "sha256": "66f90e30a33687ee46b1892f30336e59c559eba56192e423f05cf2ce8fcf9afb"
+      },
+      "output": {
+        "path": ".local/starcraft/imagegen/output/scv-motion-b-v1.png",
+        "bytes": 136760,
+        "sha256": "ada7c7b3afe06888880acc2b3a9c58b3fce30e4447b0f3310c162016b4b3ed0e"
+      },
+      "prompt": {
+        "path": ".local/starcraft/imagegen/prompts/scv-motion-b.txt",
+        "bytes": 1920,
+        "sha256": "b6a6a8b94511c9b1236430c1dfae90a21a43b0531acc2c9e9e3c01ede2593d72"
+      },
+      "returnedSize": [
+        1254,
+        1254
+      ]
+    }
+  ],
+  "terrainTrial": {
+    "path": ".local/starcraft/imagegen/output/terrain-v1.png",
+    "bytes": 3393886,
+    "sha256": "16d5cd03eeb2e1b4cd4c43193450a7cc894ed16acf224fa52cd816eba71d4be2",
+    "integrated": false
+  },
+  "allSpritesEnhanced": false,
+  "checks": {
+    "assets": {
+      "passed": true,
+      "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+      "cases": [
+        {
+          "name": "requested-model-three-kinds-and-all-61-frames",
+          "passed": true
+        },
+        {
+          "name": "measured-returned-sizes-and-original-model-output-identities",
+          "passed": true
+        },
+        {
+          "name": "native-world-size-and-exact-alpha-with-reconstructed-detail",
+          "passed": true
+        },
+        {
+          "name": "team-paint-does-not-leak-into-original-neutral-body-colors",
+          "passed": true
+        },
+        {
+          "name": "identical-native-frames-reuse-identical-enhanced-frames",
+          "passed": true
+        },
+        {
+          "name": "separate-red-and-blue-team-previews-without-background-matte",
+          "passed": true
+        },
+        {
+          "name": "immutable-enhanced-addresses-and-untouched-native-assets",
+          "passed": true
+        },
+        {
+          "name": "offline-rebuild-is-byte-identical-without-another-image-request",
+          "passed": true
+        },
+        {
+          "name": "invalid-model-scale-hash-frame-coverage-and-path-inputs-rejected",
+          "passed": true
+        },
+        {
+          "name": "content-addressed-enhanced-delivery-and-no-duplicate-uploads",
+          "passed": true
+        },
+        {
+          "name": "absent-enhancements-retain-byte-identical-classic-presentation",
+          "passed": true
+        },
+        {
+          "name": "stale-native-sources-corrupt-files-and-path-escapes-rejected",
+          "passed": true
+        }
+      ],
+      "errors": [],
+      "kinds": 3,
+      "frames": 61,
+      "uniqueFrames": 36,
+      "changedPixels": 341295,
+      "opaquePixels": 341500,
+      "rejected": [
+        "model",
+        "scale",
+        "hash",
+        "frame",
+        "coverage",
+        "path"
+      ],
+      "originalRuntimeVerified": false
+    },
+    "browser": {
+      "passed": true,
+      "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+      "cases": [
+        {
+          "mode": "enhanced",
+          "device": "desktop",
+          "width": 1280,
+          "height": 800,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 157,
+              "different": 795,
+              "height": 598,
+              "matched": 794,
+              "mismatches": [
+                {
+                  "actual": [
+                    4,
+                    4,
+                    5
+                  ],
+                  "expected": [
+                    8,
+                    8,
+                    8
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      8,
+                      8
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "x": 637,
+                  "y": 301
+                }
+              ],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 1280,
+              "wrongArtMatched": 0
+            },
+            "mineral": {
+              "ambiguous": 737,
+              "different": 3715,
+              "height": 598,
+              "matched": 3713,
+              "mismatches": [
+                {
+                  "actual": [
+                    47,
+                    79,
+                    119
+                  ],
+                  "expected": [
+                    60,
+                    114,
+                    175
+                  ],
+                  "sourceColors": [
+                    [
+                      60,
+                      114,
+                      175
+                    ],
+                    [
+                      33,
+                      44,
+                      62
+                    ]
+                  ],
+                  "x": 637,
+                  "y": 302
+                },
+                {
+                  "actual": [
+                    59,
+                    58,
+                    59
+                  ],
+                  "expected": [
+                    33,
+                    44,
+                    62
+                  ],
+                  "sourceColors": [
+                    [
+                      33,
+                      44,
+                      62
+                    ]
+                  ],
+                  "x": 622,
+                  "y": 325
+                }
+              ],
+              "referenceMatched": 3713,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2978,
+              "unambiguousMatched": 2978,
+              "width": 1280,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 2596,
+              "different": 12968,
+              "height": 598,
+              "matched": 12960,
+              "mismatches": [
+                {
+                  "actual": [
+                    4,
+                    21,
+                    43
+                  ],
+                  "expected": [
+                    4,
+                    22,
+                    44
+                  ],
+                  "sourceColors": [
+                    [
+                      3,
+                      18,
+                      38
+                    ],
+                    [
+                      4,
+                      22,
+                      44
+                    ]
+                  ],
+                  "x": 637,
+                  "y": 302
+                },
+                {
+                  "actual": [
+                    26,
+                    26,
+                    26
+                  ],
+                  "expected": [
+                    30,
+                    30,
+                    30
+                  ],
+                  "sourceColors": [
+                    [
+                      22,
+                      21,
+                      22
+                    ],
+                    [
+                      30,
+                      30,
+                      30
+                    ]
+                  ],
+                  "x": 632,
+                  "y": 308
+                },
+                {
+                  "actual": [
+                    57,
+                    58,
+                    62
+                  ],
+                  "expected": [
+                    59,
+                    59,
+                    62
+                  ],
+                  "sourceColors": [
+                    [
+                      59,
+                      59,
+                      62
+                    ],
+                    [
+                      55,
+                      56,
+                      61
+                    ]
+                  ],
+                  "x": 627,
+                  "y": 314
+                },
+                {
+                  "actual": [
+                    56,
+                    59,
+                    60
+                  ],
+                  "expected": [
+                    58,
+                    61,
+                    61
+                  ],
+                  "sourceColors": [
+                    [
+                      58,
+                      61,
+                      61
+                    ],
+                    [
+                      51,
+                      54,
+                      55
+                    ]
+                  ],
+                  "x": 622,
+                  "y": 320
+                },
+                {
+                  "actual": [
+                    84,
+                    55,
+                    32
+                  ],
+                  "expected": [
+                    86,
+                    57,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      77,
+                      50,
+                      30
+                    ],
+                    [
+                      86,
+                      57,
+                      32
+                    ]
+                  ],
+                  "x": 617,
+                  "y": 327
+                },
+                {
+                  "actual": [
+                    88,
+                    93,
+                    107
+                  ],
+                  "expected": [
+                    68,
+                    71,
+                    87
+                  ],
+                  "sourceColors": [
+                    [
+                      107,
+                      114,
+                      126
+                    ],
+                    [
+                      68,
+                      71,
+                      87
+                    ]
+                  ],
+                  "x": 612,
+                  "y": 333
+                },
+                {
+                  "actual": [
+                    27,
+                    32,
+                    46
+                  ],
+                  "expected": [
+                    39,
+                    47,
+                    61
+                  ],
+                  "sourceColors": [
+                    [
+                      39,
+                      47,
+                      61
+                    ],
+                    [
+                      15,
+                      17,
+                      31
+                    ]
+                  ],
+                  "x": 607,
+                  "y": 339
+                },
+                {
+                  "actual": [
+                    116,
+                    125,
+                    134
+                  ],
+                  "expected": [
+                    126,
+                    134,
+                    142
+                  ],
+                  "sourceColors": [
+                    [
+                      85,
+                      97,
+                      109
+                    ],
+                    [
+                      126,
+                      134,
+                      142
+                    ]
+                  ],
+                  "x": 597,
+                  "y": 352
+                }
+              ],
+              "referenceMatched": 12960,
+              "sourceSubtexels": 4096,
+              "unambiguous": 10372,
+              "unambiguousMatched": 10372,
+              "width": 1280,
+              "wrongArtMatched": 9
+            },
+            "scv-blue": {
+              "ambiguous": 157,
+              "different": 795,
+              "height": 598,
+              "matched": 794,
+              "mismatches": [
+                {
+                  "actual": [
+                    4,
+                    4,
+                    5
+                  ],
+                  "expected": [
+                    8,
+                    8,
+                    8
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      8,
+                      8
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "x": 637,
+                  "y": 301
+                }
+              ],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 1280,
+              "wrongArtMatched": 0
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "enhanced",
+          "device": "phone",
+          "width": 390,
+          "height": 844,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 505,
+              "different": 505,
+              "height": 608,
+              "matched": 505,
+              "mismatches": [],
+              "referenceMatched": 473,
+              "sourceSubtexels": 4096,
+              "unambiguous": 0,
+              "unambiguousMatched": 0,
+              "width": 390,
+              "wrongArtMatched": 1
+            },
+            "mineral": {
+              "ambiguous": 2381,
+              "different": 2381,
+              "height": 608,
+              "matched": 2376,
+              "mismatches": [
+                {
+                  "actual": [
+                    29,
+                    48,
+                    76
+                  ],
+                  "expected": [
+                    29,
+                    48,
+                    80
+                  ],
+                  "sourceColors": [
+                    [
+                      29,
+                      48,
+                      80
+                    ],
+                    [
+                      29,
+                      47,
+                      72
+                    ]
+                  ],
+                  "x": 191,
+                  "y": 309
+                },
+                {
+                  "actual": [
+                    36,
+                    45,
+                    59
+                  ],
+                  "expected": [
+                    28,
+                    35,
+                    47
+                  ],
+                  "sourceColors": [
+                    [
+                      44,
+                      54,
+                      70
+                    ],
+                    [
+                      28,
+                      35,
+                      47
+                    ]
+                  ],
+                  "x": 184,
+                  "y": 319
+                },
+                {
+                  "actual": [
+                    19,
+                    41,
+                    82
+                  ],
+                  "expected": [
+                    16,
+                    36,
+                    73
+                  ],
+                  "sourceColors": [
+                    [
+                      16,
+                      36,
+                      73
+                    ],
+                    [
+                      21,
+                      46,
+                      90
+                    ]
+                  ],
+                  "x": 183,
+                  "y": 321
+                },
+                {
+                  "actual": [
+                    42,
+                    70,
+                    109
+                  ],
+                  "expected": [
+                    39,
+                    64,
+                    101
+                  ],
+                  "sourceColors": [
+                    [
+                      45,
+                      75,
+                      116
+                    ],
+                    [
+                      39,
+                      64,
+                      101
+                    ]
+                  ],
+                  "x": 182,
+                  "y": 322
+                },
+                {
+                  "actual": [
+                    49,
+                    77,
+                    112
+                  ],
+                  "expected": [
+                    34,
+                    53,
+                    84
+                  ],
+                  "sourceColors": [
+                    [
+                      34,
+                      53,
+                      84
+                    ],
+                    [
+                      64,
+                      101,
+                      140
+                    ]
+                  ],
+                  "x": 181,
+                  "y": 324
+                }
+              ],
+              "referenceMatched": 2376,
+              "sourceSubtexels": 4096,
+              "unambiguous": 0,
+              "unambiguousMatched": 0,
+              "width": 390,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 8308,
+              "different": 8308,
+              "height": 608,
+              "matched": 8308,
+              "mismatches": [],
+              "referenceMatched": 7980,
+              "sourceSubtexels": 4096,
+              "unambiguous": 0,
+              "unambiguousMatched": 0,
+              "width": 390,
+              "wrongArtMatched": 57
+            },
+            "scv-blue": {
+              "ambiguous": 505,
+              "different": 505,
+              "height": 608,
+              "matched": 505,
+              "mismatches": [],
+              "referenceMatched": 472,
+              "sourceSubtexels": 4096,
+              "unambiguous": 0,
+              "unambiguousMatched": 0,
+              "width": 390,
+              "wrongArtMatched": 1
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "enhanced",
+          "device": "narrow-phone",
+          "width": 320,
+          "height": 740,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 505,
+              "different": 505,
+              "height": 504,
+              "matched": 505,
+              "mismatches": [],
+              "referenceMatched": 473,
+              "sourceSubtexels": 4096,
+              "unambiguous": 0,
+              "unambiguousMatched": 0,
+              "width": 320,
+              "wrongArtMatched": 4
+            },
+            "mineral": {
+              "ambiguous": 2382,
+              "different": 2382,
+              "height": 504,
+              "matched": 2374,
+              "mismatches": [
+                {
+                  "actual": [
+                    33,
+                    44,
+                    69
+                  ],
+                  "expected": [
+                    30,
+                    50,
+                    89
+                  ],
+                  "sourceColors": [
+                    [
+                      30,
+                      50,
+                      89
+                    ],
+                    [
+                      31,
+                      57,
+                      97
+                    ],
+                    [
+                      38,
+                      45,
+                      66
+                    ],
+                    [
+                      28,
+                      43,
+                      72
+                    ]
+                  ],
+                  "x": 159,
+                  "y": 252
+                },
+                {
+                  "actual": [
+                    47,
+                    53,
+                    63
+                  ],
+                  "expected": [
+                    36,
+                    45,
+                    63
+                  ],
+                  "sourceColors": [
+                    [
+                      36,
+                      45,
+                      63
+                    ],
+                    [
+                      58,
+                      60,
+                      62
+                    ],
+                    [
+                      33,
+                      44,
+                      62
+                    ],
+                    [
+                      38,
+                      35,
+                      34
+                    ]
+                  ],
+                  "x": 158,
+                  "y": 254
+                },
+                {
+                  "actual": [
+                    59,
+                    106,
+                    164
+                  ],
+                  "expected": [
+                    106,
+                    161,
+                    209
+                  ],
+                  "sourceColors": [
+                    [
+                      106,
+                      161,
+                      209
+                    ],
+                    [
+                      64,
+                      119,
+                      181
+                    ],
+                    [
+                      74,
+                      123,
+                      178
+                    ],
+                    [
+                      44,
+                      89,
+                      149
+                    ]
+                  ],
+                  "x": 157,
+                  "y": 255
+                },
+                {
+                  "actual": [
+                    21,
+                    18,
+                    19
+                  ],
+                  "expected": [
+                    29,
+                    48,
+                    80
+                  ],
+                  "sourceColors": [
+                    [
+                      29,
+                      48,
+                      80
+                    ],
+                    [
+                      29,
+                      47,
+                      72
+                    ],
+                    [
+                      18,
+                      15,
+                      16
+                    ],
+                    [
+                      24,
+                      21,
+                      21
+                    ]
+                  ],
+                  "x": 156,
+                  "y": 257
+                },
+                {
+                  "actual": [
+                    77,
+                    118,
+                    176
+                  ],
+                  "expected": [
+                    44,
+                    54,
+                    70
+                  ],
+                  "sourceColors": [
+                    [
+                      44,
+                      54,
+                      70
+                    ],
+                    [
+                      28,
+                      35,
+                      47
+                    ],
+                    [
+                      80,
+                      120,
+                      178
+                    ],
+                    [
+                      73,
+                      115,
+                      174
+                    ]
+                  ],
+                  "x": 149,
+                  "y": 267
+                },
+                {
+                  "actual": [
+                    32,
+                    56,
+                    94
+                  ],
+                  "expected": [
+                    16,
+                    36,
+                    73
+                  ],
+                  "sourceColors": [
+                    [
+                      16,
+                      36,
+                      73
+                    ],
+                    [
+                      21,
+                      46,
+                      90
+                    ],
+                    [
+                      31,
+                      53,
+                      89
+                    ],
+                    [
+                      33,
+                      59,
+                      98
+                    ]
+                  ],
+                  "x": 148,
+                  "y": 269
+                },
+                {
+                  "actual": [
+                    48,
+                    70,
+                    103
+                  ],
+                  "expected": [
+                    45,
+                    75,
+                    116
+                  ],
+                  "sourceColors": [
+                    [
+                      45,
+                      75,
+                      116
+                    ],
+                    [
+                      39,
+                      64,
+                      101
+                    ],
+                    [
+                      31,
+                      51,
+                      85
+                    ],
+                    [
+                      65,
+                      88,
+                      120
+                    ]
+                  ],
+                  "x": 147,
+                  "y": 270
+                },
+                {
+                  "actual": [
+                    37,
+                    62,
+                    97
+                  ],
+                  "expected": [
+                    34,
+                    53,
+                    84
+                  ],
+                  "sourceColors": [
+                    [
+                      34,
+                      53,
+                      84
+                    ],
+                    [
+                      64,
+                      101,
+                      140
+                    ],
+                    [
+                      35,
+                      57,
+                      89
+                    ],
+                    [
+                      38,
+                      66,
+                      104
+                    ]
+                  ],
+                  "x": 146,
+                  "y": 272
+                }
+              ],
+              "referenceMatched": 14,
+              "sourceSubtexels": 4096,
+              "unambiguous": 0,
+              "unambiguousMatched": 0,
+              "width": 320,
+              "wrongArtMatched": 1
+            },
+            "command-center": {
+              "ambiguous": 8303,
+              "different": 8303,
+              "height": 504,
+              "matched": 8303,
+              "mismatches": [],
+              "referenceMatched": 84,
+              "sourceSubtexels": 4096,
+              "unambiguous": 0,
+              "unambiguousMatched": 0,
+              "width": 320,
+              "wrongArtMatched": 68
+            },
+            "scv-blue": {
+              "ambiguous": 505,
+              "different": 505,
+              "height": 504,
+              "matched": 505,
+              "mismatches": [],
+              "referenceMatched": 474,
+              "sourceSubtexels": 4096,
+              "unambiguous": 0,
+              "unambiguousMatched": 0,
+              "width": 320,
+              "wrongArtMatched": 4
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "enhanced",
+          "device": "phone-landscape",
+          "width": 844,
+          "height": 390,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 156,
+              "different": 794,
+              "height": 182,
+              "matched": 791,
+              "mismatches": [
+                {
+                  "actual": [
+                    54,
+                    41,
+                    30
+                  ],
+                  "expected": [
+                    50,
+                    40,
+                    30
+                  ],
+                  "sourceColors": [
+                    [
+                      57,
+                      42,
+                      29
+                    ],
+                    [
+                      50,
+                      40,
+                      30
+                    ]
+                  ],
+                  "x": 429,
+                  "y": 83
+                },
+                {
+                  "actual": [
+                    15,
+                    16,
+                    20
+                  ],
+                  "expected": [
+                    9,
+                    12,
+                    18
+                  ],
+                  "sourceColors": [
+                    [
+                      20,
+                      20,
+                      21
+                    ],
+                    [
+                      9,
+                      12,
+                      18
+                    ]
+                  ],
+                  "x": 424,
+                  "y": 88
+                },
+                {
+                  "actual": [
+                    4,
+                    4,
+                    5
+                  ],
+                  "expected": [
+                    0,
+                    0,
+                    1
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      8,
+                      8
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "x": 419,
+                  "y": 93
+                }
+              ],
+              "referenceMatched": 791,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 844,
+              "wrongArtMatched": 1
+            },
+            "mineral": {
+              "ambiguous": 739,
+              "different": 3717,
+              "height": 182,
+              "matched": 3710,
+              "mismatches": [
+                {
+                  "actual": [
+                    5,
+                    8,
+                    11
+                  ],
+                  "expected": [
+                    1,
+                    1,
+                    1
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      14,
+                      20
+                    ],
+                    [
+                      1,
+                      1,
+                      1
+                    ]
+                  ],
+                  "x": 444,
+                  "y": 57
+                },
+                {
+                  "actual": [
+                    132,
+                    181,
+                    222
+                  ],
+                  "expected": [
+                    89,
+                    134,
+                    189
+                  ],
+                  "sourceColors": [
+                    [
+                      89,
+                      134,
+                      189
+                    ],
+                    [
+                      174,
+                      228,
+                      255
+                    ]
+                  ],
+                  "x": 439,
+                  "y": 64
+                },
+                {
+                  "actual": [
+                    19,
+                    45,
+                    90
+                  ],
+                  "expected": [
+                    22,
+                    48,
+                    91
+                  ],
+                  "sourceColors": [
+                    [
+                      15,
+                      41,
+                      89
+                    ],
+                    [
+                      22,
+                      48,
+                      91
+                    ]
+                  ],
+                  "x": 434,
+                  "y": 72
+                },
+                {
+                  "actual": [
+                    81,
+                    119,
+                    165
+                  ],
+                  "expected": [
+                    92,
+                    131,
+                    176
+                  ],
+                  "sourceColors": [
+                    [
+                      92,
+                      131,
+                      176
+                    ],
+                    [
+                      70,
+                      106,
+                      154
+                    ]
+                  ],
+                  "x": 429,
+                  "y": 79
+                },
+                {
+                  "actual": [
+                    39,
+                    63,
+                    106
+                  ],
+                  "expected": [
+                    56,
+                    85,
+                    131
+                  ],
+                  "sourceColors": [
+                    [
+                      21,
+                      41,
+                      80
+                    ],
+                    [
+                      56,
+                      85,
+                      131
+                    ]
+                  ],
+                  "x": 424,
+                  "y": 87
+                },
+                {
+                  "actual": [
+                    47,
+                    79,
+                    119
+                  ],
+                  "expected": [
+                    60,
+                    114,
+                    175
+                  ],
+                  "sourceColors": [
+                    [
+                      60,
+                      114,
+                      175
+                    ],
+                    [
+                      33,
+                      44,
+                      62
+                    ]
+                  ],
+                  "x": 419,
+                  "y": 94
+                },
+                {
+                  "actual": [
+                    49,
+                    50,
+                    53
+                  ],
+                  "expected": [
+                    33,
+                    44,
+                    62
+                  ],
+                  "sourceColors": [
+                    [
+                      33,
+                      44,
+                      62
+                    ]
+                  ],
+                  "x": 404,
+                  "y": 117
+                }
+              ],
+              "referenceMatched": 3710,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2978,
+              "unambiguousMatched": 2978,
+              "width": 844,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 2585,
+              "different": 12957,
+              "height": 182,
+              "matched": 12957,
+              "mismatches": [],
+              "referenceMatched": 12957,
+              "sourceSubtexels": 4096,
+              "unambiguous": 10372,
+              "unambiguousMatched": 10372,
+              "width": 844,
+              "wrongArtMatched": 11
+            },
+            "scv-blue": {
+              "ambiguous": 156,
+              "different": 794,
+              "height": 182,
+              "matched": 794,
+              "mismatches": [],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 844,
+              "wrongArtMatched": 1
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "enhanced",
+          "device": "pad",
+          "width": 1024,
+          "height": 768,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 157,
+              "different": 795,
+              "height": 566,
+              "matched": 794,
+              "mismatches": [
+                {
+                  "actual": [
+                    4,
+                    4,
+                    5
+                  ],
+                  "expected": [
+                    8,
+                    8,
+                    8
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      8,
+                      8
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "x": 509,
+                  "y": 285
+                }
+              ],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 1024,
+              "wrongArtMatched": 0
+            },
+            "mineral": {
+              "ambiguous": 737,
+              "different": 3715,
+              "height": 566,
+              "matched": 3713,
+              "mismatches": [
+                {
+                  "actual": [
+                    47,
+                    79,
+                    119
+                  ],
+                  "expected": [
+                    60,
+                    114,
+                    175
+                  ],
+                  "sourceColors": [
+                    [
+                      60,
+                      114,
+                      175
+                    ],
+                    [
+                      33,
+                      44,
+                      62
+                    ]
+                  ],
+                  "x": 509,
+                  "y": 286
+                },
+                {
+                  "actual": [
+                    59,
+                    58,
+                    59
+                  ],
+                  "expected": [
+                    33,
+                    44,
+                    62
+                  ],
+                  "sourceColors": [
+                    [
+                      33,
+                      44,
+                      62
+                    ]
+                  ],
+                  "x": 494,
+                  "y": 309
+                }
+              ],
+              "referenceMatched": 3713,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2978,
+              "unambiguousMatched": 2978,
+              "width": 1024,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 2596,
+              "different": 12968,
+              "height": 566,
+              "matched": 12960,
+              "mismatches": [
+                {
+                  "actual": [
+                    4,
+                    21,
+                    43
+                  ],
+                  "expected": [
+                    4,
+                    22,
+                    44
+                  ],
+                  "sourceColors": [
+                    [
+                      3,
+                      18,
+                      38
+                    ],
+                    [
+                      4,
+                      22,
+                      44
+                    ]
+                  ],
+                  "x": 509,
+                  "y": 286
+                },
+                {
+                  "actual": [
+                    26,
+                    26,
+                    26
+                  ],
+                  "expected": [
+                    30,
+                    30,
+                    30
+                  ],
+                  "sourceColors": [
+                    [
+                      22,
+                      21,
+                      22
+                    ],
+                    [
+                      30,
+                      30,
+                      30
+                    ]
+                  ],
+                  "x": 504,
+                  "y": 292
+                },
+                {
+                  "actual": [
+                    57,
+                    58,
+                    62
+                  ],
+                  "expected": [
+                    59,
+                    59,
+                    62
+                  ],
+                  "sourceColors": [
+                    [
+                      59,
+                      59,
+                      62
+                    ],
+                    [
+                      55,
+                      56,
+                      61
+                    ]
+                  ],
+                  "x": 499,
+                  "y": 298
+                },
+                {
+                  "actual": [
+                    56,
+                    59,
+                    60
+                  ],
+                  "expected": [
+                    58,
+                    61,
+                    61
+                  ],
+                  "sourceColors": [
+                    [
+                      58,
+                      61,
+                      61
+                    ],
+                    [
+                      51,
+                      54,
+                      55
+                    ]
+                  ],
+                  "x": 494,
+                  "y": 304
+                },
+                {
+                  "actual": [
+                    84,
+                    55,
+                    32
+                  ],
+                  "expected": [
+                    86,
+                    57,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      77,
+                      50,
+                      30
+                    ],
+                    [
+                      86,
+                      57,
+                      32
+                    ]
+                  ],
+                  "x": 489,
+                  "y": 311
+                },
+                {
+                  "actual": [
+                    88,
+                    93,
+                    107
+                  ],
+                  "expected": [
+                    68,
+                    71,
+                    87
+                  ],
+                  "sourceColors": [
+                    [
+                      107,
+                      114,
+                      126
+                    ],
+                    [
+                      68,
+                      71,
+                      87
+                    ]
+                  ],
+                  "x": 484,
+                  "y": 317
+                },
+                {
+                  "actual": [
+                    27,
+                    32,
+                    46
+                  ],
+                  "expected": [
+                    39,
+                    47,
+                    61
+                  ],
+                  "sourceColors": [
+                    [
+                      39,
+                      47,
+                      61
+                    ],
+                    [
+                      15,
+                      17,
+                      31
+                    ]
+                  ],
+                  "x": 479,
+                  "y": 323
+                },
+                {
+                  "actual": [
+                    116,
+                    125,
+                    134
+                  ],
+                  "expected": [
+                    126,
+                    134,
+                    142
+                  ],
+                  "sourceColors": [
+                    [
+                      85,
+                      97,
+                      109
+                    ],
+                    [
+                      126,
+                      134,
+                      142
+                    ]
+                  ],
+                  "x": 469,
+                  "y": 336
+                }
+              ],
+              "referenceMatched": 12960,
+              "sourceSubtexels": 4096,
+              "unambiguous": 10372,
+              "unambiguousMatched": 10372,
+              "width": 1024,
+              "wrongArtMatched": 9
+            },
+            "scv-blue": {
+              "ambiguous": 157,
+              "different": 795,
+              "height": 566,
+              "matched": 794,
+              "mismatches": [
+                {
+                  "actual": [
+                    4,
+                    4,
+                    5
+                  ],
+                  "expected": [
+                    8,
+                    8,
+                    8
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      8,
+                      8
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "x": 509,
+                  "y": 285
+                }
+              ],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 1024,
+              "wrongArtMatched": 0
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "enhanced",
+          "device": "retina-desktop",
+          "width": 1280,
+          "height": 800,
+          "dpr": 2,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 650,
+              "different": 3176,
+              "height": 1196,
+              "matched": 3176,
+              "mismatches": [],
+              "referenceMatched": 3176,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2526,
+              "unambiguousMatched": 2526,
+              "width": 2560,
+              "wrongArtMatched": 6
+            },
+            "mineral": {
+              "ambiguous": 2982,
+              "different": 14890,
+              "height": 1196,
+              "matched": 14886,
+              "mismatches": [
+                {
+                  "actual": [
+                    66,
+                    66,
+                    71
+                  ],
+                  "expected": [
+                    49,
+                    46,
+                    55
+                  ],
+                  "sourceColors": [
+                    [
+                      49,
+                      46,
+                      55
+                    ],
+                    [
+                      83,
+                      86,
+                      87
+                    ]
+                  ],
+                  "x": 1277,
+                  "y": 601
+                },
+                {
+                  "actual": [
+                    42,
+                    77,
+                    127
+                  ],
+                  "expected": [
+                    34,
+                    60,
+                    104
+                  ],
+                  "sourceColors": [
+                    [
+                      50,
+                      93,
+                      149
+                    ],
+                    [
+                      34,
+                      60,
+                      104
+                    ]
+                  ],
+                  "x": 1272,
+                  "y": 609
+                },
+                {
+                  "actual": [
+                    97,
+                    140,
+                    189
+                  ],
+                  "expected": [
+                    102,
+                    147,
+                    197
+                  ],
+                  "sourceColors": [
+                    [
+                      92,
+                      132,
+                      180
+                    ],
+                    [
+                      102,
+                      147,
+                      197
+                    ]
+                  ],
+                  "x": 1252,
+                  "y": 639
+                },
+                {
+                  "actual": [
+                    39,
+                    61,
+                    95
+                  ],
+                  "expected": [
+                    37,
+                    58,
+                    92
+                  ],
+                  "sourceColors": [
+                    [
+                      37,
+                      58,
+                      92
+                    ],
+                    [
+                      40,
+                      64,
+                      98
+                    ]
+                  ],
+                  "x": 1247,
+                  "y": 646
+                }
+              ],
+              "referenceMatched": 14886,
+              "sourceSubtexels": 4096,
+              "unambiguous": 11908,
+              "unambiguousMatched": 11908,
+              "width": 2560,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 10344,
+              "different": 51897,
+              "height": 1196,
+              "matched": 51873,
+              "mismatches": [
+                {
+                  "actual": [
+                    181,
+                    168,
+                    169
+                  ],
+                  "expected": [
+                    181,
+                    167,
+                    170
+                  ],
+                  "sourceColors": [
+                    [
+                      181,
+                      167,
+                      170
+                    ],
+                    [
+                      182,
+                      169,
+                      166
+                    ]
+                  ],
+                  "x": 1342,
+                  "y": 519
+                },
+                {
+                  "actual": [
+                    11,
+                    6,
+                    4
+                  ],
+                  "expected": [
+                    13,
+                    7,
+                    5
+                  ],
+                  "sourceColors": [
+                    [
+                      4,
+                      2,
+                      2
+                    ],
+                    [
+                      13,
+                      7,
+                      5
+                    ]
+                  ],
+                  "x": 1337,
+                  "y": 526
+                },
+                {
+                  "actual": [
+                    7,
+                    3,
+                    3
+                  ],
+                  "expected": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "sourceColors": [
+                    [
+                      11,
+                      6,
+                      6
+                    ],
+                    [
+                      3,
+                      0,
+                      0
+                    ]
+                  ],
+                  "x": 1332,
+                  "y": 532
+                },
+                {
+                  "actual": [
+                    115,
+                    118,
+                    126
+                  ],
+                  "expected": [
+                    101,
+                    102,
+                    109
+                  ],
+                  "sourceColors": [
+                    [
+                      101,
+                      102,
+                      109
+                    ],
+                    [
+                      128,
+                      133,
+                      143
+                    ]
+                  ],
+                  "x": 1327,
+                  "y": 538
+                },
+                {
+                  "actual": [
+                    26,
+                    20,
+                    22
+                  ],
+                  "expected": [
+                    28,
+                    21,
+                    24
+                  ],
+                  "sourceColors": [
+                    [
+                      28,
+                      21,
+                      24
+                    ],
+                    [
+                      18,
+                      15,
+                      14
+                    ]
+                  ],
+                  "x": 1322,
+                  "y": 544
+                },
+                {
+                  "actual": [
+                    11,
+                    8,
+                    7
+                  ],
+                  "expected": [
+                    11,
+                    9,
+                    7
+                  ],
+                  "sourceColors": [
+                    [
+                      9,
+                      6,
+                      8
+                    ],
+                    [
+                      11,
+                      9,
+                      7
+                    ]
+                  ],
+                  "x": 1317,
+                  "y": 551
+                },
+                {
+                  "actual": [
+                    2,
+                    1,
+                    2
+                  ],
+                  "expected": [
+                    4,
+                    1,
+                    3
+                  ],
+                  "sourceColors": [
+                    [
+                      0,
+                      0,
+                      0
+                    ],
+                    [
+                      4,
+                      1,
+                      3
+                    ]
+                  ],
+                  "x": 1312,
+                  "y": 557
+                },
+                {
+                  "actual": [
+                    1,
+                    3,
+                    4
+                  ],
+                  "expected": [
+                    0,
+                    2,
+                    4
+                  ],
+                  "sourceColors": [
+                    [
+                      3,
+                      4,
+                      3
+                    ],
+                    [
+                      0,
+                      2,
+                      4
+                    ]
+                  ],
+                  "x": 1277,
+                  "y": 601
+                },
+                {
+                  "actual": [
+                    5,
+                    17,
+                    28
+                  ],
+                  "expected": [
+                    4,
+                    21,
+                    36
+                  ],
+                  "sourceColors": [
+                    [
+                      6,
+                      12,
+                      19
+                    ],
+                    [
+                      4,
+                      21,
+                      36
+                    ]
+                  ],
+                  "x": 1272,
+                  "y": 607
+                },
+                {
+                  "actual": [
+                    30,
+                    32,
+                    35
+                  ],
+                  "expected": [
+                    27,
+                    29,
+                    31
+                  ],
+                  "sourceColors": [
+                    [
+                      27,
+                      29,
+                      31
+                    ],
+                    [
+                      32,
+                      34,
+                      39
+                    ]
+                  ],
+                  "x": 1267,
+                  "y": 613
+                },
+                {
+                  "actual": [
+                    25,
+                    28,
+                    32
+                  ],
+                  "expected": [
+                    31,
+                    35,
+                    40
+                  ],
+                  "sourceColors": [
+                    [
+                      31,
+                      35,
+                      40
+                    ],
+                    [
+                      8,
+                      7,
+                      9
+                    ]
+                  ],
+                  "x": 1262,
+                  "y": 619
+                },
+                {
+                  "actual": [
+                    40,
+                    41,
+                    42
+                  ],
+                  "expected": [
+                    41,
+                    43,
+                    43
+                  ],
+                  "sourceColors": [
+                    [
+                      35,
+                      35,
+                      37
+                    ],
+                    [
+                      41,
+                      43,
+                      43
+                    ]
+                  ],
+                  "x": 1257,
+                  "y": 626
+                }
+              ],
+              "referenceMatched": 51872,
+              "sourceSubtexels": 4096,
+              "unambiguous": 41553,
+              "unambiguousMatched": 41553,
+              "width": 2560,
+              "wrongArtMatched": 33
+            },
+            "scv-blue": {
+              "ambiguous": 650,
+              "different": 3176,
+              "height": 1196,
+              "matched": 3176,
+              "mismatches": [],
+              "referenceMatched": 3176,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2526,
+              "unambiguousMatched": 2526,
+              "width": 2560,
+              "wrongArtMatched": 6
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "enhanced",
+          "device": "retina-phone",
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 0,
+              "different": 2018,
+              "height": 1216,
+              "matched": 2018,
+              "mismatches": [],
+              "referenceMatched": 2018,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2018,
+              "unambiguousMatched": 2018,
+              "width": 780,
+              "wrongArtMatched": 0
+            },
+            "mineral": {
+              "ambiguous": 0,
+              "different": 9527,
+              "height": 1216,
+              "matched": 9527,
+              "mismatches": [],
+              "referenceMatched": 9527,
+              "sourceSubtexels": 4096,
+              "unambiguous": 9527,
+              "unambiguousMatched": 9527,
+              "width": 780,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 0,
+              "different": 33236,
+              "height": 1216,
+              "matched": 33236,
+              "mismatches": [],
+              "referenceMatched": 33236,
+              "sourceSubtexels": 4096,
+              "unambiguous": 33236,
+              "unambiguousMatched": 33236,
+              "width": 780,
+              "wrongArtMatched": 0
+            },
+            "scv-blue": {
+              "ambiguous": 0,
+              "different": 2018,
+              "height": 1216,
+              "matched": 2018,
+              "mismatches": [],
+              "referenceMatched": 2018,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2018,
+              "unambiguousMatched": 2018,
+              "width": 780,
+              "wrongArtMatched": 0
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "classic",
+          "device": "desktop",
+          "width": 1280,
+          "height": 800,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 157,
+              "different": 795,
+              "height": 598,
+              "matched": 794,
+              "mismatches": [
+                {
+                  "actual": [
+                    10,
+                    4,
+                    20
+                  ],
+                  "expected": [
+                    12,
+                    0,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      12,
+                      0,
+                      32
+                    ],
+                    [
+                      8,
+                      8,
+                      8
+                    ]
+                  ],
+                  "x": 637,
+                  "y": 301
+                }
+              ],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 1280,
+              "wrongArtMatched": 1
+            },
+            "mineral": {
+              "ambiguous": 737,
+              "different": 3715,
+              "height": 598,
+              "matched": 3713,
+              "mismatches": [
+                {
+                  "actual": [
+                    66,
+                    82,
+                    94
+                  ],
+                  "expected": [
+                    88,
+                    128,
+                    164
+                  ],
+                  "sourceColors": [
+                    [
+                      88,
+                      128,
+                      164
+                    ],
+                    [
+                      44,
+                      36,
+                      24
+                    ]
+                  ],
+                  "x": 637,
+                  "y": 302
+                },
+                {
+                  "actual": [
+                    56,
+                    50,
+                    44
+                  ],
+                  "expected": [
+                    28,
+                    28,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      28,
+                      28,
+                      32
+                    ]
+                  ],
+                  "x": 622,
+                  "y": 325
+                }
+              ],
+              "referenceMatched": 3713,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2978,
+              "unambiguousMatched": 2978,
+              "width": 1280,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 2596,
+              "different": 12968,
+              "height": 598,
+              "matched": 12961,
+              "mismatches": [
+                {
+                  "actual": [
+                    11,
+                    11,
+                    11
+                  ],
+                  "expected": [
+                    12,
+                    12,
+                    12
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      8,
+                      8
+                    ],
+                    [
+                      12,
+                      12,
+                      12
+                    ]
+                  ],
+                  "x": 637,
+                  "y": 302
+                },
+                {
+                  "actual": [
+                    34,
+                    34,
+                    34
+                  ],
+                  "expected": [
+                    16,
+                    16,
+                    16
+                  ],
+                  "sourceColors": [
+                    [
+                      52,
+                      52,
+                      52
+                    ],
+                    [
+                      16,
+                      16,
+                      16
+                    ]
+                  ],
+                  "x": 632,
+                  "y": 308
+                },
+                {
+                  "actual": [
+                    46,
+                    46,
+                    50
+                  ],
+                  "expected": [
+                    40,
+                    40,
+                    48
+                  ],
+                  "sourceColors": [
+                    [
+                      40,
+                      40,
+                      48
+                    ],
+                    [
+                      52,
+                      52,
+                      52
+                    ]
+                  ],
+                  "x": 627,
+                  "y": 314
+                },
+                {
+                  "actual": [
+                    31,
+                    22,
+                    18
+                  ],
+                  "expected": [
+                    28,
+                    16,
+                    8
+                  ],
+                  "sourceColors": [
+                    [
+                      28,
+                      16,
+                      8
+                    ],
+                    [
+                      40,
+                      40,
+                      48
+                    ]
+                  ],
+                  "x": 622,
+                  "y": 320
+                },
+                {
+                  "actual": [
+                    84,
+                    96,
+                    132
+                  ],
+                  "expected": [
+                    104,
+                    104,
+                    148
+                  ],
+                  "sourceColors": [
+                    [
+                      64,
+                      88,
+                      116
+                    ],
+                    [
+                      104,
+                      104,
+                      148
+                    ]
+                  ],
+                  "x": 612,
+                  "y": 333
+                },
+                {
+                  "actual": [
+                    56,
+                    76,
+                    100
+                  ],
+                  "expected": [
+                    48,
+                    64,
+                    84
+                  ],
+                  "sourceColors": [
+                    [
+                      48,
+                      64,
+                      84
+                    ],
+                    [
+                      64,
+                      88,
+                      116
+                    ]
+                  ],
+                  "x": 607,
+                  "y": 339
+                },
+                {
+                  "actual": [
+                    60,
+                    82,
+                    108
+                  ],
+                  "expected": [
+                    64,
+                    88,
+                    116
+                  ],
+                  "sourceColors": [
+                    [
+                      48,
+                      64,
+                      84
+                    ],
+                    [
+                      64,
+                      88,
+                      116
+                    ]
+                  ],
+                  "x": 597,
+                  "y": 352
+                }
+              ],
+              "referenceMatched": 12961,
+              "sourceSubtexels": 4096,
+              "unambiguous": 10372,
+              "unambiguousMatched": 10372,
+              "width": 1280,
+              "wrongArtMatched": 3
+            },
+            "scv-blue": {
+              "ambiguous": 157,
+              "different": 795,
+              "height": 598,
+              "matched": 794,
+              "mismatches": [
+                {
+                  "actual": [
+                    10,
+                    4,
+                    20
+                  ],
+                  "expected": [
+                    12,
+                    0,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      12,
+                      0,
+                      32
+                    ],
+                    [
+                      8,
+                      8,
+                      8
+                    ]
+                  ],
+                  "x": 637,
+                  "y": 301
+                }
+              ],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 1280,
+              "wrongArtMatched": 1
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "classic",
+          "device": "phone",
+          "width": 390,
+          "height": 844,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 0,
+              "different": 505,
+              "height": 608,
+              "matched": 505,
+              "mismatches": [],
+              "referenceMatched": 505,
+              "sourceSubtexels": 4096,
+              "unambiguous": 505,
+              "unambiguousMatched": 505,
+              "width": 390,
+              "wrongArtMatched": 0
+            },
+            "mineral": {
+              "ambiguous": 0,
+              "different": 2381,
+              "height": 608,
+              "matched": 2381,
+              "mismatches": [],
+              "referenceMatched": 2381,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2381,
+              "unambiguousMatched": 2381,
+              "width": 390,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 0,
+              "different": 8308,
+              "height": 608,
+              "matched": 8308,
+              "mismatches": [],
+              "referenceMatched": 8308,
+              "sourceSubtexels": 4096,
+              "unambiguous": 8308,
+              "unambiguousMatched": 8308,
+              "width": 390,
+              "wrongArtMatched": 0
+            },
+            "scv-blue": {
+              "ambiguous": 0,
+              "different": 505,
+              "height": 608,
+              "matched": 505,
+              "mismatches": [],
+              "referenceMatched": 505,
+              "sourceSubtexels": 4096,
+              "unambiguous": 505,
+              "unambiguousMatched": 505,
+              "width": 390,
+              "wrongArtMatched": 0
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "classic",
+          "device": "narrow-phone",
+          "width": 320,
+          "height": 740,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 0,
+              "different": 505,
+              "height": 504,
+              "matched": 505,
+              "mismatches": [],
+              "referenceMatched": 505,
+              "sourceSubtexels": 4096,
+              "unambiguous": 505,
+              "unambiguousMatched": 505,
+              "width": 320,
+              "wrongArtMatched": 0
+            },
+            "mineral": {
+              "ambiguous": 0,
+              "different": 2382,
+              "height": 504,
+              "matched": 2382,
+              "mismatches": [],
+              "referenceMatched": 2382,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2382,
+              "unambiguousMatched": 2382,
+              "width": 320,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 0,
+              "different": 8310,
+              "height": 504,
+              "matched": 8310,
+              "mismatches": [],
+              "referenceMatched": 8310,
+              "sourceSubtexels": 4096,
+              "unambiguous": 8310,
+              "unambiguousMatched": 8310,
+              "width": 320,
+              "wrongArtMatched": 0
+            },
+            "scv-blue": {
+              "ambiguous": 0,
+              "different": 505,
+              "height": 504,
+              "matched": 505,
+              "mismatches": [],
+              "referenceMatched": 505,
+              "sourceSubtexels": 4096,
+              "unambiguous": 505,
+              "unambiguousMatched": 505,
+              "width": 320,
+              "wrongArtMatched": 0
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "classic",
+          "device": "phone-landscape",
+          "width": 844,
+          "height": 390,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 156,
+              "different": 794,
+              "height": 182,
+              "matched": 791,
+              "mismatches": [
+                {
+                  "actual": [
+                    26,
+                    18,
+                    12
+                  ],
+                  "expected": [
+                    40,
+                    24,
+                    12
+                  ],
+                  "sourceColors": [
+                    [
+                      12,
+                      12,
+                      12
+                    ],
+                    [
+                      40,
+                      24,
+                      12
+                    ]
+                  ],
+                  "x": 429,
+                  "y": 83
+                },
+                {
+                  "actual": [
+                    32,
+                    36,
+                    44
+                  ],
+                  "expected": [
+                    52,
+                    52,
+                    52
+                  ],
+                  "sourceColors": [
+                    [
+                      12,
+                      20,
+                      36
+                    ],
+                    [
+                      52,
+                      52,
+                      52
+                    ]
+                  ],
+                  "x": 424,
+                  "y": 88
+                },
+                {
+                  "actual": [
+                    10,
+                    4,
+                    20
+                  ],
+                  "expected": [
+                    8,
+                    8,
+                    8
+                  ],
+                  "sourceColors": [
+                    [
+                      12,
+                      0,
+                      32
+                    ],
+                    [
+                      8,
+                      8,
+                      8
+                    ]
+                  ],
+                  "x": 419,
+                  "y": 93
+                }
+              ],
+              "referenceMatched": 791,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 844,
+              "wrongArtMatched": 0
+            },
+            "mineral": {
+              "ambiguous": 739,
+              "different": 3717,
+              "height": 182,
+              "matched": 3711,
+              "mismatches": [
+                {
+                  "actual": [
+                    28,
+                    36,
+                    46
+                  ],
+                  "expected": [
+                    8,
+                    8,
+                    8
+                  ],
+                  "sourceColors": [
+                    [
+                      48,
+                      64,
+                      84
+                    ],
+                    [
+                      8,
+                      8,
+                      8
+                    ]
+                  ],
+                  "x": 444,
+                  "y": 57
+                },
+                {
+                  "actual": [
+                    74,
+                    112,
+                    160
+                  ],
+                  "expected": [
+                    52,
+                    76,
+                    108
+                  ],
+                  "sourceColors": [
+                    [
+                      52,
+                      76,
+                      108
+                    ],
+                    [
+                      96,
+                      148,
+                      212
+                    ]
+                  ],
+                  "x": 439,
+                  "y": 64
+                },
+                {
+                  "actual": [
+                    64,
+                    98,
+                    144
+                  ],
+                  "expected": [
+                    56,
+                    92,
+                    148
+                  ],
+                  "sourceColors": [
+                    [
+                      72,
+                      104,
+                      140
+                    ],
+                    [
+                      56,
+                      92,
+                      148
+                    ]
+                  ],
+                  "x": 434,
+                  "y": 72
+                },
+                {
+                  "actual": [
+                    60,
+                    84,
+                    112
+                  ],
+                  "expected": [
+                    72,
+                    104,
+                    140
+                  ],
+                  "sourceColors": [
+                    [
+                      48,
+                      64,
+                      84
+                    ],
+                    [
+                      72,
+                      104,
+                      140
+                    ]
+                  ],
+                  "x": 424,
+                  "y": 87
+                },
+                {
+                  "actual": [
+                    66,
+                    82,
+                    94
+                  ],
+                  "expected": [
+                    88,
+                    128,
+                    164
+                  ],
+                  "sourceColors": [
+                    [
+                      88,
+                      128,
+                      164
+                    ],
+                    [
+                      44,
+                      36,
+                      24
+                    ]
+                  ],
+                  "x": 419,
+                  "y": 94
+                },
+                {
+                  "actual": [
+                    46,
+                    42,
+                    38
+                  ],
+                  "expected": [
+                    28,
+                    28,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      28,
+                      28,
+                      32
+                    ]
+                  ],
+                  "x": 404,
+                  "y": 117
+                }
+              ],
+              "referenceMatched": 3711,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2978,
+              "unambiguousMatched": 2978,
+              "width": 844,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 2585,
+              "different": 12957,
+              "height": 182,
+              "matched": 12957,
+              "mismatches": [],
+              "referenceMatched": 12957,
+              "sourceSubtexels": 4096,
+              "unambiguous": 10372,
+              "unambiguousMatched": 10372,
+              "width": 844,
+              "wrongArtMatched": 5
+            },
+            "scv-blue": {
+              "ambiguous": 156,
+              "different": 794,
+              "height": 182,
+              "matched": 794,
+              "mismatches": [],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 844,
+              "wrongArtMatched": 0
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "classic",
+          "device": "pad",
+          "width": 1024,
+          "height": 768,
+          "dpr": 1,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 157,
+              "different": 795,
+              "height": 566,
+              "matched": 794,
+              "mismatches": [
+                {
+                  "actual": [
+                    10,
+                    4,
+                    20
+                  ],
+                  "expected": [
+                    12,
+                    0,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      12,
+                      0,
+                      32
+                    ],
+                    [
+                      8,
+                      8,
+                      8
+                    ]
+                  ],
+                  "x": 509,
+                  "y": 285
+                }
+              ],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 1024,
+              "wrongArtMatched": 1
+            },
+            "mineral": {
+              "ambiguous": 737,
+              "different": 3715,
+              "height": 566,
+              "matched": 3713,
+              "mismatches": [
+                {
+                  "actual": [
+                    66,
+                    82,
+                    94
+                  ],
+                  "expected": [
+                    88,
+                    128,
+                    164
+                  ],
+                  "sourceColors": [
+                    [
+                      88,
+                      128,
+                      164
+                    ],
+                    [
+                      44,
+                      36,
+                      24
+                    ]
+                  ],
+                  "x": 509,
+                  "y": 286
+                },
+                {
+                  "actual": [
+                    56,
+                    50,
+                    44
+                  ],
+                  "expected": [
+                    28,
+                    28,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      28,
+                      28,
+                      32
+                    ]
+                  ],
+                  "x": 494,
+                  "y": 309
+                }
+              ],
+              "referenceMatched": 3713,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2978,
+              "unambiguousMatched": 2978,
+              "width": 1024,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 2596,
+              "different": 12968,
+              "height": 566,
+              "matched": 12961,
+              "mismatches": [
+                {
+                  "actual": [
+                    11,
+                    11,
+                    11
+                  ],
+                  "expected": [
+                    12,
+                    12,
+                    12
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      8,
+                      8
+                    ],
+                    [
+                      12,
+                      12,
+                      12
+                    ]
+                  ],
+                  "x": 509,
+                  "y": 286
+                },
+                {
+                  "actual": [
+                    34,
+                    34,
+                    34
+                  ],
+                  "expected": [
+                    16,
+                    16,
+                    16
+                  ],
+                  "sourceColors": [
+                    [
+                      52,
+                      52,
+                      52
+                    ],
+                    [
+                      16,
+                      16,
+                      16
+                    ]
+                  ],
+                  "x": 504,
+                  "y": 292
+                },
+                {
+                  "actual": [
+                    46,
+                    46,
+                    50
+                  ],
+                  "expected": [
+                    40,
+                    40,
+                    48
+                  ],
+                  "sourceColors": [
+                    [
+                      40,
+                      40,
+                      48
+                    ],
+                    [
+                      52,
+                      52,
+                      52
+                    ]
+                  ],
+                  "x": 499,
+                  "y": 298
+                },
+                {
+                  "actual": [
+                    31,
+                    22,
+                    18
+                  ],
+                  "expected": [
+                    28,
+                    16,
+                    8
+                  ],
+                  "sourceColors": [
+                    [
+                      28,
+                      16,
+                      8
+                    ],
+                    [
+                      40,
+                      40,
+                      48
+                    ]
+                  ],
+                  "x": 494,
+                  "y": 304
+                },
+                {
+                  "actual": [
+                    84,
+                    96,
+                    132
+                  ],
+                  "expected": [
+                    104,
+                    104,
+                    148
+                  ],
+                  "sourceColors": [
+                    [
+                      64,
+                      88,
+                      116
+                    ],
+                    [
+                      104,
+                      104,
+                      148
+                    ]
+                  ],
+                  "x": 484,
+                  "y": 317
+                },
+                {
+                  "actual": [
+                    56,
+                    76,
+                    100
+                  ],
+                  "expected": [
+                    48,
+                    64,
+                    84
+                  ],
+                  "sourceColors": [
+                    [
+                      48,
+                      64,
+                      84
+                    ],
+                    [
+                      64,
+                      88,
+                      116
+                    ]
+                  ],
+                  "x": 479,
+                  "y": 323
+                },
+                {
+                  "actual": [
+                    60,
+                    82,
+                    108
+                  ],
+                  "expected": [
+                    64,
+                    88,
+                    116
+                  ],
+                  "sourceColors": [
+                    [
+                      48,
+                      64,
+                      84
+                    ],
+                    [
+                      64,
+                      88,
+                      116
+                    ]
+                  ],
+                  "x": 469,
+                  "y": 336
+                }
+              ],
+              "referenceMatched": 12961,
+              "sourceSubtexels": 4096,
+              "unambiguous": 10372,
+              "unambiguousMatched": 10372,
+              "width": 1024,
+              "wrongArtMatched": 3
+            },
+            "scv-blue": {
+              "ambiguous": 157,
+              "different": 795,
+              "height": 566,
+              "matched": 794,
+              "mismatches": [
+                {
+                  "actual": [
+                    10,
+                    4,
+                    20
+                  ],
+                  "expected": [
+                    12,
+                    0,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      12,
+                      0,
+                      32
+                    ],
+                    [
+                      8,
+                      8,
+                      8
+                    ]
+                  ],
+                  "x": 509,
+                  "y": 285
+                }
+              ],
+              "referenceMatched": 794,
+              "sourceSubtexels": 4096,
+              "unambiguous": 638,
+              "unambiguousMatched": 638,
+              "width": 1024,
+              "wrongArtMatched": 1
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "classic",
+          "device": "retina-desktop",
+          "width": 1280,
+          "height": 800,
+          "dpr": 2,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 650,
+              "different": 3176,
+              "height": 1196,
+              "matched": 3176,
+              "mismatches": [],
+              "referenceMatched": 3176,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2526,
+              "unambiguousMatched": 2526,
+              "width": 2560,
+              "wrongArtMatched": 0
+            },
+            "mineral": {
+              "ambiguous": 2982,
+              "different": 14890,
+              "height": 1196,
+              "matched": 14886,
+              "mismatches": [
+                {
+                  "actual": [
+                    58,
+                    70,
+                    84
+                  ],
+                  "expected": [
+                    64,
+                    88,
+                    116
+                  ],
+                  "sourceColors": [
+                    [
+                      64,
+                      88,
+                      116
+                    ],
+                    [
+                      52,
+                      52,
+                      52
+                    ]
+                  ],
+                  "x": 1277,
+                  "y": 601
+                },
+                {
+                  "actual": [
+                    50,
+                    70,
+                    96
+                  ],
+                  "expected": [
+                    48,
+                    64,
+                    84
+                  ],
+                  "sourceColors": [
+                    [
+                      52,
+                      76,
+                      108
+                    ],
+                    [
+                      48,
+                      64,
+                      84
+                    ]
+                  ],
+                  "x": 1272,
+                  "y": 609
+                },
+                {
+                  "actual": [
+                    72,
+                    110,
+                    160
+                  ],
+                  "expected": [
+                    72,
+                    116,
+                    180
+                  ],
+                  "sourceColors": [
+                    [
+                      72,
+                      104,
+                      140
+                    ],
+                    [
+                      72,
+                      116,
+                      180
+                    ]
+                  ],
+                  "x": 1252,
+                  "y": 639
+                },
+                {
+                  "actual": [
+                    44,
+                    68,
+                    104
+                  ],
+                  "expected": [
+                    52,
+                    76,
+                    108
+                  ],
+                  "sourceColors": [
+                    [
+                      52,
+                      76,
+                      108
+                    ],
+                    [
+                      36,
+                      60,
+                      100
+                    ]
+                  ],
+                  "x": 1247,
+                  "y": 646
+                }
+              ],
+              "referenceMatched": 14886,
+              "sourceSubtexels": 4096,
+              "unambiguous": 11908,
+              "unambiguousMatched": 11908,
+              "width": 2560,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 10344,
+              "different": 51897,
+              "height": 1196,
+              "matched": 51878,
+              "mismatches": [
+                {
+                  "actual": [
+                    142,
+                    125,
+                    124
+                  ],
+                  "expected": [
+                    132,
+                    116,
+                    116
+                  ],
+                  "sourceColors": [
+                    [
+                      132,
+                      116,
+                      116
+                    ],
+                    [
+                      172,
+                      152,
+                      148
+                    ]
+                  ],
+                  "x": 1342,
+                  "y": 519
+                },
+                {
+                  "actual": [
+                    40,
+                    42,
+                    46
+                  ],
+                  "expected": [
+                    24,
+                    24,
+                    24
+                  ],
+                  "sourceColors": [
+                    [
+                      24,
+                      24,
+                      24
+                    ],
+                    [
+                      56,
+                      60,
+                      68
+                    ]
+                  ],
+                  "x": 1327,
+                  "y": 538
+                },
+                {
+                  "actual": [
+                    43,
+                    57,
+                    81
+                  ],
+                  "expected": [
+                    52,
+                    76,
+                    108
+                  ],
+                  "sourceColors": [
+                    [
+                      52,
+                      76,
+                      108
+                    ],
+                    [
+                      16,
+                      0,
+                      0
+                    ]
+                  ],
+                  "x": 1322,
+                  "y": 544
+                },
+                {
+                  "actual": [
+                    118,
+                    111,
+                    105
+                  ],
+                  "expected": [
+                    152,
+                    148,
+                    140
+                  ],
+                  "sourceColors": [
+                    [
+                      16,
+                      0,
+                      0
+                    ],
+                    [
+                      152,
+                      148,
+                      140
+                    ]
+                  ],
+                  "x": 1317,
+                  "y": 551
+                },
+                {
+                  "actual": [
+                    22,
+                    8,
+                    4
+                  ],
+                  "expected": [
+                    16,
+                    0,
+                    0
+                  ],
+                  "sourceColors": [
+                    [
+                      28,
+                      16,
+                      8
+                    ],
+                    [
+                      16,
+                      0,
+                      0
+                    ]
+                  ],
+                  "x": 1312,
+                  "y": 557
+                },
+                {
+                  "actual": [
+                    2,
+                    2,
+                    20
+                  ],
+                  "expected": [
+                    0,
+                    0,
+                    24
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      8,
+                      8
+                    ],
+                    [
+                      0,
+                      0,
+                      24
+                    ]
+                  ],
+                  "x": 1277,
+                  "y": 601
+                },
+                {
+                  "actual": [
+                    10,
+                    10,
+                    10
+                  ],
+                  "expected": [
+                    12,
+                    12,
+                    12
+                  ],
+                  "sourceColors": [
+                    [
+                      8,
+                      8,
+                      8
+                    ],
+                    [
+                      12,
+                      12,
+                      12
+                    ]
+                  ],
+                  "x": 1272,
+                  "y": 607
+                },
+                {
+                  "actual": [
+                    34,
+                    34,
+                    40
+                  ],
+                  "expected": [
+                    40,
+                    40,
+                    48
+                  ],
+                  "sourceColors": [
+                    [
+                      40,
+                      40,
+                      48
+                    ],
+                    [
+                      28,
+                      28,
+                      32
+                    ]
+                  ],
+                  "x": 1267,
+                  "y": 613
+                },
+                {
+                  "actual": [
+                    30,
+                    32,
+                    66
+                  ],
+                  "expected": [
+                    36,
+                    36,
+                    76
+                  ],
+                  "sourceColors": [
+                    [
+                      36,
+                      36,
+                      76
+                    ],
+                    [
+                      12,
+                      20,
+                      36
+                    ]
+                  ],
+                  "x": 1262,
+                  "y": 619
+                },
+                {
+                  "actual": [
+                    31,
+                    31,
+                    45
+                  ],
+                  "expected": [
+                    28,
+                    28,
+                    44
+                  ],
+                  "sourceColors": [
+                    [
+                      40,
+                      40,
+                      48
+                    ],
+                    [
+                      28,
+                      28,
+                      44
+                    ]
+                  ],
+                  "x": 1257,
+                  "y": 626
+                },
+                {
+                  "actual": [
+                    45,
+                    35,
+                    28
+                  ],
+                  "expected": [
+                    52,
+                    40,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      52,
+                      40,
+                      32
+                    ],
+                    [
+                      24,
+                      20,
+                      16
+                    ]
+                  ],
+                  "x": 1242,
+                  "y": 644
+                },
+                {
+                  "actual": [
+                    58,
+                    45,
+                    38
+                  ],
+                  "expected": [
+                    52,
+                    40,
+                    32
+                  ],
+                  "sourceColors": [
+                    [
+                      76,
+                      60,
+                      56
+                    ],
+                    [
+                      52,
+                      40,
+                      32
+                    ]
+                  ],
+                  "x": 1237,
+                  "y": 651
+                }
+              ],
+              "referenceMatched": 51878,
+              "sourceSubtexels": 4096,
+              "unambiguous": 41553,
+              "unambiguousMatched": 41553,
+              "width": 2560,
+              "wrongArtMatched": 23
+            },
+            "scv-blue": {
+              "ambiguous": 650,
+              "different": 3176,
+              "height": 1196,
+              "matched": 3176,
+              "mismatches": [],
+              "referenceMatched": 3176,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2526,
+              "unambiguousMatched": 2526,
+              "width": 2560,
+              "wrongArtMatched": 0
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        },
+        {
+          "mode": "classic",
+          "device": "retina-phone",
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "fixture": true,
+          "proof": {
+            "scv": {
+              "ambiguous": 0,
+              "different": 2018,
+              "height": 1216,
+              "matched": 2018,
+              "mismatches": [],
+              "referenceMatched": 2018,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2018,
+              "unambiguousMatched": 2018,
+              "width": 780,
+              "wrongArtMatched": 0
+            },
+            "mineral": {
+              "ambiguous": 0,
+              "different": 9527,
+              "height": 1216,
+              "matched": 9527,
+              "mismatches": [],
+              "referenceMatched": 9527,
+              "sourceSubtexels": 4096,
+              "unambiguous": 9527,
+              "unambiguousMatched": 9527,
+              "width": 780,
+              "wrongArtMatched": 0
+            },
+            "command-center": {
+              "ambiguous": 0,
+              "different": 33236,
+              "height": 1216,
+              "matched": 33236,
+              "mismatches": [],
+              "referenceMatched": 33236,
+              "sourceSubtexels": 4096,
+              "unambiguous": 33236,
+              "unambiguousMatched": 33236,
+              "width": 780,
+              "wrongArtMatched": 0
+            },
+            "scv-blue": {
+              "ambiguous": 0,
+              "different": 2018,
+              "height": 1216,
+              "matched": 2018,
+              "mismatches": [],
+              "referenceMatched": 2018,
+              "sourceSubtexels": 4096,
+              "unambiguous": 2018,
+              "unambiguousMatched": 2018,
+              "width": 780,
+              "wrongArtMatched": 0
+            }
+          },
+          "animatedFrames": [
+            4,
+            8,
+            46,
+            29,
+            12
+          ],
+          "cargo": 8,
+          "checksum": "cd3f1454"
+        }
+      ],
+      "errors": [],
+      "enhancedNewDownloads": 0,
+      "classicNewDownloads": 0
+    }
+  },
+  "sourceHashes": {
+    "games/starcraft/README.md": "8c87c2c92e0a23184d377c73998a022ae1e7b403d8d37450e7f4570885bb7d99",
+    "games/starcraft/build/animation-checkpoint.mjs": "8ad38e823ee277ef79202988e610f9f5d5cd91b1adb05abd4e02fdaa7ec68d31",
+    "games/starcraft/build/animation-regressions.json": "0f3ea3c2a4c4e0eb03a13150ee60ce8abdd49a9deac9ebe6782f68f2516e8c38",
+    "games/starcraft/build/animation_data.py": "e44034e184081759a3f68223fde1098cfba151206a42bb032e75b4c71d808090",
+    "games/starcraft/build/audio_script.py": "48b0cd510b86173f8621a722eec67736d583acc05f40f3892ed099bca2ccbae7",
+    "games/starcraft/build/browser-tools.mjs": "0201352c58c7ea616e4c899c04cad407b11bc2550e95e6f9844f0e6e6466a480",
+    "games/starcraft/build/computer-matrix-proof.mjs": "40784f687faf5b0a03edef808341b557a0f3803077f589d9211e8a26f61417b4",
+    "games/starcraft/build/computer-regressions.json": "c9d0beeab0882247945c785bd13cf02f061dfc71b1cac734d6739e05b26fe507",
+    "games/starcraft/build/enhance_assets.py": "3905cbcdbdaad90e93f197bd393e00b5b704fb49fed362032c33bb34a18da28d",
+    "games/starcraft/build/enhanced-inputs.json": "d54f0a3e2babcd17a907a792fc815495263d6a121266ae8be3835e6d65dba52d",
+    "games/starcraft/build/extract_assets.py": "f6405f1d37cfe7c640d22c2d4bf47b3bc7654db65e9ebb183523668da97c05c7",
+    "games/starcraft/build/extract_maps.py": "8e2027b31da77e263bf950516efbfd72da99a9bfe6268bfd15c6c42a27f5e89b",
+    "games/starcraft/build/host-identity.mjs": "cb6ab0065947b786b4c3d7d7d52edfcccd511e0172f27bae599daa9f272cd8e2",
+    "games/starcraft/build/hosting-check.mjs": "9d1f6e7cd0c14a0fe928361f7c092ff9c3d5dbca333b549a294dedb0a2dc7fdb",
+    "games/starcraft/build/lint-policy.json": "d9d79a4f98a2e0ffeb19c7c7b4766288fcbf05d5aa2436ba1eaad10f804602e5",
+    "games/starcraft/build/lint.mjs": "a87e07a8bc62b6368d9ffa495e4d5016da425b7fe25cca7b60910a48bf647601",
+    "games/starcraft/build/lint_go.go": "0682c8be278ef188f4ca79e6c87c3e8886ad56317e60b25b9b7545cebe1f691a",
+    "games/starcraft/build/lint_python.py": "87aea1752cf9503ebe9fdc9603ebd35c228d7142f24e82a45144c3051a831c7a",
+    "games/starcraft/build/platform-preview.mjs": "d2e0256e7a63259a15cb987ea79794cf924150a5a4683fff7a751bd97f5f0f56",
+    "games/starcraft/build/presentation.mjs": "7e1cdf0968064504c6dd2d0f05a42a4d4c54f5340b217e3cb70c78b4f12f9850",
+    "games/starcraft/build/report.mjs": "d74e733e8a2324c844ba116fdcb8faf40f3d6ecf8e589f151ee21c860202f82d",
+    "games/starcraft/build/room-check.mjs": "b4a9fd072d4c5247d604e38eaeb3c47c830012263a2338d88fd7478a979a8c4d",
+    "games/starcraft/build/room-delivery.mjs": "0d29e5f97343051049f64943993e095ebe7b9685aa4c1307a308a08731745322",
+    "games/starcraft/build/serve.mjs": "1039bda3fa425bc71058f72e7cfe380ba2df6d008a228ceac77cb93fbc413665",
+    "games/starcraft/build/strategy-baseline.json": "a803f3d5d28f98e313945ab05ae6d6bc078dd0b60bd664a01ca36dff32683a06",
+    "games/starcraft/build/validation-queue.mjs": "4d9d13591146e81947c75b9799c477b6fad60b70904c9d738ca974c7e69d937c",
+    "games/starcraft/server/identity.go": "b2236c5c43f175b5abd3cc59499f327b1b339be6aec995f50ee996bbe52b3a4f",
+    "games/starcraft/server/module.go": "161bd808cb7c7a4b8f13662c25385ee0c34e2979b784ae5056b57170a91ac818",
+    "games/starcraft/server/multiplayer_e2e_test.go": "cfb32842e65970579c62c30e695d8be189bb1bfa71269f6cb1a4b493eb65d9e1",
+    "games/starcraft/server/platform_e2e_test.go": "069d0cd7380a0eae8c4d1f03c31699a3843d46e0c7320eade60663df28ca00f5",
+    "games/starcraft/server/relay_e2e_test.go": "2d4f4b9391e23b367d83af760e4d1c9d6f67eee6664c3a95e7d38d48b34cebbb",
+    "games/starcraft/shared/abilities.mjs": "b276e790b40a83f374d415aee76bfe11a8a8ff3f432e7f36b81ad5a3e2f74d9d",
+    "games/starcraft/shared/animation-data.json": "4920047f2b360ab8553ba63c289b3e4ff1c29abd08d12e71fc55ad0aea018ce9",
+    "games/starcraft/shared/animation.mjs": "e5c9cec090bc42735081dc190da055f068e7bae9bc522bd1fdf0963342acaa08",
+    "games/starcraft/shared/arcane.mjs": "ee5dd7ec0fd1a1d9e1f6589ab7b9bc66c19805c92c9d71c56161b46fe69b33d3",
+    "games/starcraft/shared/areas.mjs": "a86ec5d85d67eba4f4ab4e752b95445ada6b6ae64b3bfc1df6e476e6695320df",
+    "games/starcraft/shared/arsenal.mjs": "777e6ad1c01c9a70aa9263c7657ae94b206b56cf0fa364cb4df4763b0a9d19bb",
+    "games/starcraft/shared/catalog.mjs": "f1dac976b3883cb0849cba78f19e79c9dd7a112e3f32f405801f96913e845d30",
+    "games/starcraft/shared/combat.mjs": "0cf85c0b91732360ebb2c9f176d4d7f6463a76ae843b23eb9c61fe275fea2269",
+    "games/starcraft/shared/computer-combat.mjs": "e32d157f6939c8f4a75aae23906531136ce92dff0451c2ba38fa86dd1095e1c7",
+    "games/starcraft/shared/computer-context.mjs": "2632be126b73726796460407fd2350e985e024afc14215dbb3f62425c1b8ba68",
+    "games/starcraft/shared/computer-economy.mjs": "2c723f11f17af567ff33acb4ce23597733b936d0ca1798f177232f95e4e6a406",
+    "games/starcraft/shared/computer-flight.mjs": "9b2e9118a6d9c56c27c75ca4ae6482c6f251d0a0eb69cbf4a3009559baa46a67",
+    "games/starcraft/shared/computer-navigation.mjs": "62d4af035b3a5a884aafb93e1831441ce1fed54fb29c4881464c4c0deca99132",
+    "games/starcraft/shared/computer-placement.mjs": "60f44cec2e6f8f75327acd352b2a5681feb51101f2210741531bcaa755277e9d",
+    "games/starcraft/shared/computer-plan.mjs": "3e4e75b57f06fd1ef7da97925900a6516ce2176657515e8550e6094dd652d312",
+    "games/starcraft/shared/computer-technology.mjs": "538f555510a6e54eecf7c4f2131f8cd3426c6c09cd60c586aa86dba914192427",
+    "games/starcraft/shared/computer.mjs": "4513cadbf00f63e765fe61cb0079270a4ade2c27a0b2d842634f5a8faf79e136",
+    "games/starcraft/shared/diplomacy.mjs": "318e98d2fb4aff18d74d0aa68a0967e0c66b5881c84ff36c1e4cce5abadd8265",
+    "games/starcraft/shared/ecology.mjs": "d062504d7f8c2cc3e2c75a9e8867634887dc203a2deecc9f9806f3afd2987f7b",
+    "games/starcraft/shared/economy.mjs": "e2ce2afc981ac7132036d56e50661f4f4c72bfb093a5c2b119735119f1e9b3b9",
+    "games/starcraft/shared/formation.mjs": "4d485a33685821dfc58f8bc138867ad5475edaaafbd39368614582bedb0c061f",
+    "games/starcraft/shared/geometry.mjs": "df5f6557c23b31adc35a9d35582ee8f83be0b50e64c7be8a8f96d669b8f17a14",
+    "games/starcraft/shared/host-data.json": "6b0d0fddf83e84fc5881fc17da22b44c03fd416842db97f66a0de958c0c7910d",
+    "games/starcraft/shared/hosting.mjs": "c8df22d7969753ee3b656cb4180a9cebd464bd29175fdbfe457941a46776b0ad",
+    "games/starcraft/shared/maintenance.mjs": "7558b5cfb7082c9e9e43b82493b04e23508af0922279bed19fcc22d30cdf87f9",
+    "games/starcraft/shared/maps.json": "cb5424998a4761bd2995a31c05926359b1b345dd80c2d3fbbbc7fa27244717f0",
+    "games/starcraft/shared/match.mjs": "32cf79245e577552e9ed4cc99f423653052412dc2058f03f9f5104c90e10375c",
+    "games/starcraft/shared/morph.mjs": "00a7acda9cfd8096807d343d9f90a4d111967024548fbbcabdb58c2996dd9bc3",
+    "games/starcraft/shared/navigation.mjs": "b92210ab2f09dc8f5204bbef7e1ad554095709c092a87ad67d5b959e28492198",
+    "games/starcraft/shared/operations.mjs": "701d943efb25ce04862bd597d14a4b31673894b9d2bebcdaeafe2f10add9cceb",
+    "games/starcraft/shared/path-regions.mjs": "93f42663d32bd5c32e1a6927b188c7ec672ae082af19da59f71c5b777306ae9d",
+    "games/starcraft/shared/pathing.mjs": "81497056dd0d61861300ac9f16bde4926efd454e3f6d5c1a00559f8d597dda7c",
+    "games/starcraft/shared/random.mjs": "fda95fc06d706425e4d03efb48acd5c0226cf4621f5a7716c43ee41de317d451",
+    "games/starcraft/shared/research-data.json": "6f7435d7ee17f181e3c7f10bc59a5ed4ae1d8d5370d9567a1bbd2b28380f0713",
+    "games/starcraft/shared/research.mjs": "a952e00652871d67490fea9d51402c0882da91d80bda4190d164e24689a2cf59",
+    "games/starcraft/shared/scouting.mjs": "f46fff93f966d29e486d430c656cc2456329b93a1e83a5cdb359599bf318dc26",
+    "games/starcraft/shared/spell-data.json": "83a770c6734904161367d0b7e131b36c24d242c7ddbf032c81000a9cc10e0b95",
+    "games/starcraft/shared/spells.mjs": "bba3b2b75160df9d055b3b7919db237106be089b956c60d130f4aa94b7edc716",
+    "games/starcraft/shared/target-search.mjs": "7c0d902874fcda3a7fa471f96ac894674a06cdf8503fa4321822d044b8aedae0",
+    "games/starcraft/shared/unit-data.json": "c8c336f010ee7ce50e46c5d9467c9da5316093fff319cb8075fb30c8f70fe053",
+    "games/starcraft/tests/animation-browser-e2e.mjs": "95391fe879ffd1a72cc9e81c2ccf934057bc31da19b92e8373ca60ab3105651d",
+    "games/starcraft/tests/animation-checkpoint-e2e.mjs": "7d4e010dcdee130205ac64389aec825850cee937d884222b8046f83889a06e0c",
+    "games/starcraft/tests/animation-data-e2e.mjs": "49ad8cbef672076ad1de07bbae972aaee6fc1d39eb9f5e5a8025da505369cb0e",
+    "games/starcraft/tests/animation-e2e.mjs": "fa6b7fcd89bff62673e761caf7a201794201ede711bfbfabb3456fb366ff3ef8",
+    "games/starcraft/tests/animation-kernel-e2e.mjs": "2e67a65729f7eb72f54367bf1419d04045aa467fc137947396e521c8389495d0",
+    "games/starcraft/tests/animation-scenarios.md": "b3808f25a8696bcd9bd22be316bc6e00a4f922c18eef6b981a23e77d8b7eaec0",
+    "games/starcraft/tests/animation-trace.mjs": "1f5df2c7a9677b60315df0d3e8d9fe7c142bb9138cff4e534dcca824d7295f90",
+    "games/starcraft/tests/arcane-browser-e2e.mjs": "16f2b515975fe20d1a84889d8427ccd6a3c736cb7130c9b73c5f686a365a8139",
+    "games/starcraft/tests/arcane-e2e.mjs": "6cb244eea6f7f9a366b2539ea260baee5508fdde3d074084501705b9803d27f4",
+    "games/starcraft/tests/arcane-fixture.mjs": "3b6d9583c3220f294bdcbd75efb9a698c263cb4dae7e2bad772b675137e27195",
+    "games/starcraft/tests/arsenal-browser-e2e.mjs": "7538cf7f06f0e8beb155829de7d2424e6962531d135cbbe5313cedbf32cff609",
+    "games/starcraft/tests/arsenal-e2e.mjs": "12ef385b1e440f0679ef9be059e1ca0ff4cd44e433ff4162c42bc60304d7fae1",
+    "games/starcraft/tests/arsenal-fixture.mjs": "84418911d635157868d77c039dfe7b074ac1e87bde72394579df3ca53c8befff",
+    "games/starcraft/tests/assets-e2e.mjs": "2a325760f4db0da1cac17fa07a1d51c25b73b9a18814491ebbf38e6793441cf0",
+    "games/starcraft/tests/audio-assets-e2e.mjs": "811d585ef6b6e0c8c671c056c57566ed65469f964e2150ea7989789bfb867ffa",
+    "games/starcraft/tests/audio-browser-e2e.mjs": "0137c29eb5470b806575f9bbb79dea1132bd5260e12a5fe22bf3f2ccc9142e64",
+    "games/starcraft/tests/audio-previous.json": "6d619d88566cdd6f1a5e79871da80f57026a4e599d61243b0779462d8a9dd7a8",
+    "games/starcraft/tests/audio-scenarios.md": "74cc0630330a61b71f8ba95f52af956be93359c9d323265158dc47e04965aa4c",
+    "games/starcraft/tests/audio_scripts.py": "ccd15839fb7bae79e2a780e12ff96a8c77c1364f0606e69ee18edcb75026f19f",
+    "games/starcraft/tests/browser-e2e.mjs": "8aa76a3a6d980bd19293d8025363e4e939f0965f831efc38f7ba6fbb10f0a695",
+    "games/starcraft/tests/browser-tools-e2e.mjs": "7b50ded3af106cefc5f8d53332def1e961e9aa4e8d8636c833ce6c9369cfc676",
+    "games/starcraft/tests/browser-tools-scenarios.md": "6c16a5c198594244e1ec6c35430c05f940185e110e8c45cb3ea60bf154e64f31",
+    "games/starcraft/tests/combat-browser-e2e.mjs": "09d6b8c3075b6e0e794d57eb676c59d31b35f857872c47ab7b86c189e47fa7a4",
+    "games/starcraft/tests/combat-e2e.mjs": "8e4358ac711daf582ff860b43b94ee035aa82fb562da01407ad4b878cd786e15",
+    "games/starcraft/tests/combat-fixture.mjs": "d52aebbcc197c3c1792e7ed2523b7122414d89ed6b80c58d9f06e879d44118ba",
+    "games/starcraft/tests/computer-building-e2e.mjs": "852ca0b35ae4b4dd9cc48a87efad77f716d36887fc741a08297a56d9d3994142",
+    "games/starcraft/tests/computer-combat-e2e.mjs": "a6d315200a125ec847ae0c20968d2a524f103acdc17ce4bcf2d15fe315d5d974",
+    "games/starcraft/tests/computer-e2e.mjs": "add388a3e9ba0c2463c450cb3f66c03fe8b25b98a98e4c3e81b514e341a03fc3",
+    "games/starcraft/tests/computer-matrix-e2e.mjs": "7ec7b0ed7aa516ef0cbe37505966c7e503bd0b7591c5cf5e9c4cda529c63b32d",
+    "games/starcraft/tests/computer-matrix-proof-e2e.mjs": "98b2a650f33f7a1b6d4915c095352876edde540029ec1200b596cb8cd4a7740c",
+    "games/starcraft/tests/computer-resource-e2e.mjs": "b86d9f60da8164ef616c4f16908cc5a22b68853dfb2f1d03212619370311de0d",
+    "games/starcraft/tests/computer-scenarios.md": "f6c53a6f9d2ee051af4e7aaa6e1e49d1ad667a44624eee98c53434cbf82e3c5d",
+    "games/starcraft/tests/cue-assets-e2e.mjs": "90023a6c59afd93ecd91c85731072700926a4032800044ea01255dc71d1f835b",
+    "games/starcraft/tests/cue-browser-e2e.mjs": "578d109b713012ad8feeb9f80e6d825f0d21bfbc3adce19af3f4f0b9684f7829",
+    "games/starcraft/tests/cue-previous.json": "88219a1e1f7d2d6f426e00ca86332011dff6f80bec4d8bcf0246f56bd29de421",
+    "games/starcraft/tests/cue-scenarios.md": "659aa3c12f38f622eca9adf18902bec545517b3ab030df5eceb0df2b2c9b1b6a",
+    "games/starcraft/tests/cue_scripts.py": "9b13153d33dbb833b82f7374a05567786e6e658bce6fb16c8f92aa131ec86c4e",
+    "games/starcraft/tests/dense-authority.mjs": "d1c1b249a055f10cc3f6542e5ac1a5c51508bfc86cff7387a8147abe4f8f95ab",
+    "games/starcraft/tests/dense-browser-e2e.mjs": "7a0369fa1d757b10b87be06c0f1057e0a4121a36a5751a9e2c89ea69c9f22a08",
+    "games/starcraft/tests/dense-e2e.mjs": "fa73cfb53f309bcb519a3accf22c6e83485bac8dadf7d031f31a1008a48202d5",
+    "games/starcraft/tests/dense-runtime.mjs": "9a7b9999c233f1259431fcf93c294b1613bb29e33137782173d63180ac506034",
+    "games/starcraft/tests/dense-server.mjs": "2b6af857972a4283fd6814bc5ed98b464a5be6aaf1f66b65f923a0b3d9ec615c",
+    "games/starcraft/tests/ecology-assets-e2e.mjs": "42d86d0d073ef141aeef4132117b7a4ed9e2723320f2cfaa7f07540aeb0f8dd7",
+    "games/starcraft/tests/ecology-browser-e2e.mjs": "0a88c5f55bd0b4afde222de5837d51cfa601146b3300e62f9e59c1635eed72d5",
+    "games/starcraft/tests/ecology-e2e.mjs": "16aa944d8f52438ca631edf91ef254e16d6a7f2dc2e27f69d50817aa4237add2",
+    "games/starcraft/tests/ecology-fixture.mjs": "178f564096e953ea1edf46afa9c072ca3de3067c0db16603ab5b1528aff0087e",
+    "games/starcraft/tests/ecology_assets.py": "7eafe9bbd05ad89ef480eaebb1963540f90c04674c57a5f177e95c6d93122fa6",
+    "games/starcraft/tests/economy-assets-e2e.mjs": "7a77f65b39c504f0a7d177b70cfb1c5583fd40b825af6dcbdf0c61381fd876b3",
+    "games/starcraft/tests/economy-browser-e2e.mjs": "9ae65efac21cb1a690e599487ab4ae5a7fa6f84576a1e88c95acad9fc408d226",
+    "games/starcraft/tests/economy-e2e.mjs": "ab5a93a727c18183349ee26c4a8b23bdfdf9384daceea0f97c66d1ccba5db097",
+    "games/starcraft/tests/enhanced-assets-e2e.mjs": "6acf51a04f14ec0a987ba0e36059765d9bfec1a8793be512308f1c7e68478996",
+    "games/starcraft/tests/enhanced-browser-e2e.mjs": "d9fa2f0ea05e71d5c3314138c8e58b63697a426052bc6f64196b26cbef97061d",
+    "games/starcraft/tests/enhanced-scenarios.md": "28c0762acbc56dbf2e399d9135cd2368456b083defff792954c1d964718c2b5b",
+    "games/starcraft/tests/enhanced_assets.py": "0c25f9d60ed2236b6c05fc580c564a28071f87a5a8b0df1e4c7da21917b5848a",
+    "games/starcraft/tests/fork-e2e.mjs": "d6e838d7dc1c361f7ab35b7bc9bcde7701c016340b35cb31508166e478fbf4fd",
+    "games/starcraft/tests/fork-scenarios.md": "f8c0c6862f025ce4a92e43890a475588cc914171e63ad35ce1fce4bd66427ab2",
+    "games/starcraft/tests/formation-e2e.mjs": "667a59db710575b4d224eec51f54e884a123ed3a03be596c9b6b04692ca2c1d4",
+    "games/starcraft/tests/formation-fixture.mjs": "738b0b72d7cda0cafd7a42aeb9d92960ca8df6a880fc6b7ef757ab5963a332a2",
+    "games/starcraft/tests/hosting-e2e.mjs": "9f92f98cf26c6731109c664331a07cdcf54c48cf17f92da3411d30fa52bb6778",
+    "games/starcraft/tests/hosting-platform-e2e.mjs": "4d5a89797ae1e7500d565f24a38b857ba0597d04c2178c210548255e5840cbcf",
+    "games/starcraft/tests/hosting-scenarios.md": "9edfc81f993130ce1aa6cf8518a198127789f3a963e859fbcc897f4a54833145",
+    "games/starcraft/tests/hud-assets-e2e.mjs": "b944211eefcc598e5f4d0d829c2a966b2a3561616caf841801ca197926c8be15",
+    "games/starcraft/tests/hud-e2e.mjs": "1ea82ab771d379754d9c780d43cee68006258c4653b4250832fb46c75d0ffb03",
+    "games/starcraft/tests/input-e2e.mjs": "e641d3967461765e9cc108ae192cd0b457a9874a4ca0de670f2d452615b561e9",
+    "games/starcraft/tests/lint-e2e.mjs": "e2d84f4d7b08a79792d2c5171f0f302c296ff901a84892d2f306999a4f30c244",
+    "games/starcraft/tests/maintenance-browser-e2e.mjs": "d6b50a6a730c296dba343239c19ad585ca2488ca98db5a1c9714fb8ec6bbf512",
+    "games/starcraft/tests/maintenance-e2e.mjs": "b0c746ed53c52f6d2929fd2d6f1bef737d03c5ba1c4c4478ab4c8a57f63fd8ca",
+    "games/starcraft/tests/maintenance-fixture.mjs": "c0d3b626e97e6cae8d9722f2dd3651f3db200cffd7c5f18ba1377f4f974cb9a7",
+    "games/starcraft/tests/match-e2e.mjs": "65757059617dfa49cfdb8855fb41aeaed0d03dd98545a939731bbdfa997fd793",
+    "games/starcraft/tests/multiplayer-assets-e2e.mjs": "cebce4ee53983e846a71908b0c22d43dcc8e852286cc32d7c9a6e2e65e44e015",
+    "games/starcraft/tests/multiplayer-browser-e2e.mjs": "6dbd3ef18d7bb610e21db35665b9cacee5b99f6a3a74642edfbbc96c1779cc50",
+    "games/starcraft/tests/multiplayer-e2e.mjs": "d7fb6d243cbfb6c014017082fbf5ffe5ba0dc6dbf44c0a769d4c15319f1ebd47",
+    "games/starcraft/tests/multiplayer-fork-e2e.mjs": "2e6c52af6cd78e6955bde879d3d364246629d6b71cd15c4b149bf350b779d48b",
+    "games/starcraft/tests/multiplayer-platform-e2e.mjs": "1937c88da4335f0a57c30757750f3684961ff4da667e9503ddbd2621cccb25da",
+    "games/starcraft/tests/multiplayer-room-e2e.mjs": "16c6ac14cdaa29728b55e44fcdd4f1d50d02027a5ce6861124b3dd67dda2a806",
+    "games/starcraft/tests/multiplayer-scenarios.md": "555981a70a694de1f8f5500d28baf173846e5ee68a74e311883aa285e58478b3",
+    "games/starcraft/tests/navigation-browser-e2e.mjs": "976411dff911b3742aaa9e57b76a90dcde93943daa9d23275b4e75f6c2df2cd3",
+    "games/starcraft/tests/navigation-e2e.mjs": "f56d529a5ca0bef32a017ac9a304b8b3633e3daaca47f2e61bd5e1032c916a1d",
+    "games/starcraft/tests/navigation-fixture.mjs": "123c85f5987227cf8f7eda985d2a927d2acc56017e65f604af3724aeb007d186",
+    "games/starcraft/tests/operations-browser-e2e.mjs": "62dfc394585ec1d56c6d0801f3c13a98b6c640d60c18f4f46316d992d207f1a3",
+    "games/starcraft/tests/operations-e2e.mjs": "05daef6a1b0766c769d6e136a9c953f53326aa6b1652499eb5c8afef417fa4d0",
+    "games/starcraft/tests/operations-fixture.mjs": "56443aed6265d2869009e0c4877e6e435cf35951eeee6eceed20c31af5a9ac31",
+    "games/starcraft/tests/path-regions-e2e.mjs": "276f87b7e63e06d3fac070c51dc50269727f32777680865ba0cd898d39a908b4",
+    "games/starcraft/tests/races-e2e.mjs": "cd7e0b43a93334cc06289b4119b196e6873f420e19dc83dec90ebc8e9527371e",
+    "games/starcraft/tests/render-browser-e2e.mjs": "989db655465e0b12d1ec7648e6e8aae9010a724c1ddef1e415e3aa627581087a",
+    "games/starcraft/tests/render-scenarios.md": "b6643070e58850e218a45de81df73d6f1fa48fddb41809c629f61e824786732e",
+    "games/starcraft/tests/research-e2e.mjs": "be198c0bab905d368c19e7c253f2ba63a2d25546e6e7ea3f92f8ffef382b9cbb",
+    "games/starcraft/tests/room-assets-e2e.mjs": "b21aa1f4648cb870823610274049520638398dafb78c32d3ff5282d52046b8dc",
+    "games/starcraft/tests/room-browser-e2e.mjs": "9697f50e71acdd811a23af046d7c5561bc2d0ad1885d2fbb20f82446cefa8a2b",
+    "games/starcraft/tests/room-scenarios.md": "616a4b60037f16df92204657cdd840de7612b940961e6f584c7192ff7684af56",
+    "games/starcraft/tests/roster-browser-e2e.mjs": "2169a57d76f75eaf56cdb4c02cb4f309490216a177e176220e1f1db38dc3a9ef",
+    "games/starcraft/tests/roster-e2e.mjs": "4f6431f94dd90ce08aafaf1e2ccd6d32771f369fa4b2fc3f78887c9911e34f90",
+    "games/starcraft/tests/roster-fixture.mjs": "1f3b22824a492a49e2e3baee0eb4650b633b49e989dc1b6ae5bb87805f0728b8",
+    "games/starcraft/tests/scenarios.md": "8f3bf2da999f44bfd920e0896e339423a6644088a7a1bb2e40cc0cc7beb09c42",
+    "games/starcraft/tests/seat-browser-e2e.mjs": "2eb916d00396c6c65ab7f3b1e688835ccb0186d97993b94c69298893a8d82593",
+    "games/starcraft/tests/session-e2e.mjs": "6da5220b9111c192be8cc7416dc3db86fb7c09e3d58e1b17bf4da52ffa61781f",
+    "games/starcraft/tests/spatial-e2e.mjs": "91f5b9859493e100b318869a8376c23f026dcba1125d2725b42404b696203c1e",
+    "games/starcraft/tests/spells-browser-e2e.mjs": "84287b1dc1aaec8ef97e8902f4fcd5c56533b584306638d9183866776950eb54",
+    "games/starcraft/tests/spells-e2e.mjs": "b196ba3ace293e4d9662002765bee4cd5a2781bfd9c2c70b6a6c10528fd00733",
+    "games/starcraft/tests/spells-fixture.mjs": "e6960c39934d417e0b162ea6041b3289761e47309cf9f09bffd11ac3a26cd216",
+    "games/starcraft/tests/strategy-e2e.mjs": "498bb4bafc72826fa9b512827ce937e956bc49220c627943188f6758e92bc9c0",
+    "games/starcraft/tests/strategy-scenarios.md": "ab4e75921a79b1075f4dc6d415dca370e1bb9938d0c150dbb9c94f3d41a60a4c",
+    "games/starcraft/tests/technology-e2e.mjs": "7f39ed188a7e6d7d1c4e4a6d47ac3eb9183c67d8e76a42e8b0678f27e11714e1",
+    "games/starcraft/tests/transport-e2e.mjs": "ca824cfb52a83c85790c546d7a5d694d487bb8b2c8c87d480aed303a5c9b0b2e",
+    "games/starcraft/tests/validation-queue-e2e.mjs": "5e8e0de7bbbae5b0c4b784fddf5672c0f315e5f75efdf2c1ca433e555aa50509",
+    "games/starcraft/tests/visibility-e2e.mjs": "9612b383998fd4ba433447542a8ec3cd6f70a4f71780e6e5984251b297ccc7b3",
+    "games/starcraft/tests/walking-browser-e2e.mjs": "f9235811d629bdb83620488c5aba78a24e9c42151963845f4430066c020f8b5e",
+    "games/starcraft/web/board.mjs": "fab0c881c625aab7ff606d462dcc5a2260f85ffc78a016afde1a81416c382c01",
+    "games/starcraft/web/delivery.mjs": "b092bfafb318f2e50b5bf12e4769caa72332e61cf865cc46bcdcebb149b944a5",
+    "games/starcraft/web/ecology.mjs": "1c10619e1ab7b16c54e9d9e0161651753d3d00ac4804ea3b4ba5fc9657993bb9",
+    "games/starcraft/web/effects.mjs": "cc77238234e0a30a676f78fdbc1ed34d4fb989fcf788e4d8a6d5107686453828",
+    "games/starcraft/web/hosted-session.mjs": "674e4ffc1b2c86d619715677b7b50477f987f3262de09e0cedfbc42dfa37c067",
+    "games/starcraft/web/hud.css": "0b6b63dff924d11c5f6430cb4a1cb801c0118ba102e0f25b29c4d2705d2b0901",
+    "games/starcraft/web/hud.mjs": "7558f95c4c3421886010077be878a5e1ffc777faac0a61cbd680b2f823078740",
+    "games/starcraft/web/index.html": "8b4983a7f0f4c7ce5e238774090d7a69aaac0131cc9ea311d0d0df8a7cf9060f",
+    "games/starcraft/web/platform.mjs": "0e5846b7a17dae34456a26853d29dec6739da016392ec2d8c29c59f4e10610b2",
+    "games/starcraft/web/render-lists.mjs": "eff331235a7d5db7f5f2fc8bb3686af1e5f13bb6879d46985135e1a24573663f",
+    "games/starcraft/web/room-bootstrap.mjs": "1c001d0dedd1ee3948c6213d7f3a4ef3940d811391178df8c82fe4967ad90e4c",
+    "games/starcraft/web/room-catalog.mjs": "70d479d79866b2dfb198332b5c363dff6bf1b2f31d9af8f2cc5618e3329d06e4",
+    "games/starcraft/web/room-module.mjs": "f9da18ee298afa4fb96cfa8767e58c313a3191e5feec8a1ea5a13b82461cdec5",
+    "games/starcraft/web/room.css": "bf58eb6311d631b7baa56314400ad6e466563ecac3192c7fdf5a72127f47c942",
+    "games/starcraft/web/runtime.mjs": "85c0067d7daed45279c5af274f586c27a79056a481aaf6afd2622a733530c80d",
+    "games/starcraft/web/sound.mjs": "a32c1ad17905e15dbe4e68d2549f8f32fa91930c6f2284e0c5f6ea11b3d97a9f",
+    "games/starcraft/web/style.css": "6120cc8edf50fe98d1938076528c920041957fe5611b237d8abea70b33a8aaa9"
+  },
+  "artifacts": [
+    {
+      "path": ".local/starcraft/validation/enhanced/assets.json",
+      "bytes": 1685,
+      "sha256": "70e0f3df05a767994c1531f5691b483f6e3fd8b4f48a087a87e3be5530268191"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/browser.json",
+      "bytes": 84991,
+      "sha256": "662259ec9dd47b60b7366a518e3715c09af5f86a8b0856527a9465344fd4218f"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/classic-desktop.png",
+      "bytes": 375001,
+      "sha256": "6b0fab4705c295083e3947a58bb1520512bf0f642a5cd580ddddb3d37d38321a"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/classic-narrow-phone.png",
+      "bytes": 178456,
+      "sha256": "c308ebd5f1332c9f70bafdcf6b3874151b718b35c4324feeb9668854bbfd1ed8"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/classic-pad.png",
+      "bytes": 320249,
+      "sha256": "559368eb1c9ed7029881ee41b592dc00e50605ad6aa502b9f3bda5117d62738f"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/classic-phone-landscape.png",
+      "bytes": 153781,
+      "sha256": "a576171f541c078336f86dbe00cf0502444ff85a1aca6ebf93ae01c232d937b4"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/classic-phone.png",
+      "bytes": 254941,
+      "sha256": "5b577b29baaf0a6cd883acbe9054b2a89e4cd6338f2daa5da131cf9129d8a5c8"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/classic-retina-desktop.png",
+      "bytes": 577415,
+      "sha256": "76e5291c61717e98a09db375588e0cab439d657600c6145986f9237f0d827278"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/classic-retina-phone.png",
+      "bytes": 254910,
+      "sha256": "3fac8f917ad072621b6b9db01ffd00ff0273ba4f364ce0b343383510bef2b60d"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/command-center-blue.png",
+      "bytes": 430249,
+      "sha256": "a9af9d903aabf3a6ba9ecf75a4a592c6071805595f300c7d3518b7a42a7529df"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/command-center-red.png",
+      "bytes": 429632,
+      "sha256": "a8d26dfe96cad97bfc69a720ecc64d23f123582b189b99fd4152ae313deae9ea"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/comparison.png",
+      "bytes": 244555,
+      "sha256": "7196836cb009b579fc80e3ec041861f225aa2ddd20e23b322b84d144e1ea2e15"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/enhanced-desktop.png",
+      "bytes": 410048,
+      "sha256": "f2870ec4fab2e5e1a89b14dcc5a0b6b90f94b1449c59a2c239f9f3b375446b24"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/enhanced-narrow-phone.png",
+      "bytes": 181678,
+      "sha256": "7613a2cf9090d83f13e97a792716ae317bf781f4540f0677d124082cf2683d1c"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/enhanced-pad.png",
+      "bytes": 354036,
+      "sha256": "09e4cc6cf14a81202b9242190692f9b9a8b30aa5973176823f7fba56af3e43d0"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/enhanced-phone-landscape.png",
+      "bytes": 163469,
+      "sha256": "2f5160b03e96fcbc5eaf2fb8a85b7c342c2ab4d0141d369313f567b99157933e"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/enhanced-phone.png",
+      "bytes": 260053,
+      "sha256": "76545215ebf83c60bea8db7b89d67f32f5a165e0f026cfe8be549975fa8f4def"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/enhanced-retina-desktop.png",
+      "bytes": 594517,
+      "sha256": "395227b1f62bec0ff499846dc12ffa7c2e86905e2ebcd6570ba97f82d57468ba"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/enhanced-retina-phone.png",
+      "bytes": 259997,
+      "sha256": "f5a9252e707dfab76c51c61464fcd46948e6f09afd66a3421d69c723eaa3106e"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/mineral-blue.png",
+      "bytes": 88051,
+      "sha256": "3933f94935eadcc0d1bfaa1bcbb720d5e4647aa474b4484d6b0654c8bd7c3247"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/mineral-red.png",
+      "bytes": 88051,
+      "sha256": "3933f94935eadcc0d1bfaa1bcbb720d5e4647aa474b4484d6b0654c8bd7c3247"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/scv-blue.png",
+      "bytes": 240867,
+      "sha256": "b5add9d506823b8d8acd49d98ddc7ed442bd2a50a382f0d5336f21a95cd0d5a9"
+    },
+    {
+      "path": ".local/starcraft/validation/enhanced/scv-red.png",
+      "bytes": 240637,
+      "sha256": "ef433a5d3f8f50dd9bad35380f7532400605c2a90264938fbfad1390ce6e9bf9"
+    }
+  ],
+  "fullGameDelivered": false
+}

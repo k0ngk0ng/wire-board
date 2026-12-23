@@ -31,6 +31,33 @@ scope = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scope)
 
 class ScopeTests(unittest.TestCase):
+    def test_starcraft_shared_rules_select_complete_game_verification(self):
+        for path in ['games/starcraft/shared/match.mjs', 'games/starcraft/shared/unit-data.json', 'games/starcraft/build/compile_classic_maps.py', 'games/starcraft/build/classic-map-inputs.json', 'games/starcraft_registration_test.go']:
+            self.assertEqual(self.plan(path)['games'], [{'game': 'starcraft', 'backend': True}], path)
+        self.assertEqual(self.plan('games/starcraft/web/board.mjs')['games'], [{'game': 'starcraft', 'backend': False}])
+
+    def test_starcraft_dispatch_uses_its_explicit_bounded_checker(self):
+        temporary = ROOT / '.local/_common/ci-scope'
+        temporary.mkdir(parents=True, exist_ok=True)
+        for backend, extended in [(False, False), (True, False), (True, True)]:
+            with tempfile.TemporaryDirectory(dir=temporary) as folder, patch.object(scope, 'ROOT', Path(folder)), patch.object(scope, 'frontend_tests', return_value=[]), patch.object(scope, 'go_commands', return_value=[]), patch.object(scope, 'build_commands', return_value=[]), patch.object(scope.subprocess, 'run') as run:
+                scope.run(SimpleNamespace(game='starcraft', backend=backend, extended=extended, shard=0, count=1))
+                expected = ['node', 'games/starcraft/build/check-ci.mjs']
+                if not backend:
+                    expected.append('--frontend-only')
+                elif extended:
+                    expected.append('--extended')
+                run.assert_called_once_with(expected, cwd=Path(folder), check=True)
+
+    def test_starcraft_workflow_prepares_browser_and_retains_evidence_within_budget(self):
+        workflow = (ROOT / '.github/workflows/build.yml').read_text()
+        block = workflow.split('  games:', 1)[1].split('  verify:', 1)[0]
+        dependencies = block.split('Install dependencies for game rendering checks', 1)[1].split('run: npm --prefix web ci', 1)[0]
+        self.assertIn("matrix.game == 'starcraft'", dependencies)
+        self.assertIn('agent-browser@0.41.2', block)
+        self.assertIn('.local/starcraft/validation/', block)
+        self.assertIn('timeout-minutes: 30', block)
+
     def test_pal_lint_policy_selects_frontend_without_rebuilding_native_rules(self):
         self.assertEqual(self.plan('games/pal/build/lint-rules.json')['games'], [{'game': 'pal', 'backend': False}])
         for path in ['games/pal/build/native.py', 'games/pal/build/runtime_archive.py', 'games/pal/native/bridge.c']:

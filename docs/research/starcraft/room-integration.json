@@ -1,0 +1,2902 @@
+{
+  "reference": "StarCraft: Brood War 1.16.1",
+  "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+  "protocol": "broodwar-browser-host-2",
+  "identity": "2729a081e67057a91248e7b8600c5c803036f720b1d4de5da8d78c3ccd4437ae",
+  "passed": true,
+  "checks": {
+    "passed": true,
+    "millis": 1638980,
+    "checks": [
+      {
+        "name": "browser-tools",
+        "command": [
+          "node",
+          "games/starcraft/tests/browser-tools-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 2277
+      },
+      {
+        "name": "computer-matrix-proof",
+        "command": [
+          "node",
+          "games/starcraft/tests/computer-matrix-e2e.mjs",
+          "--verify"
+        ],
+        "passed": true,
+        "millis": 707
+      },
+      {
+        "name": "computer-matrix-proof-cases",
+        "command": [
+          "node",
+          "games/starcraft/tests/computer-matrix-proof-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 257
+      },
+      {
+        "name": "validation-queue-cases",
+        "command": [
+          "node",
+          "games/starcraft/tests/validation-queue-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 116
+      },
+      {
+        "name": "hosting",
+        "command": [
+          "node",
+          "games/starcraft/build/hosting-check.mjs"
+        ],
+        "passed": true,
+        "millis": 52008
+      },
+      {
+        "name": "session",
+        "command": [
+          "node",
+          "games/starcraft/tests/session-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 5257
+      },
+      {
+        "name": "animation-data",
+        "command": [
+          "node",
+          "games/starcraft/tests/animation-data-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 45
+      },
+      {
+        "name": "animation-kernel",
+        "command": [
+          "node",
+          "games/starcraft/tests/animation-kernel-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 247
+      },
+      {
+        "name": "animation-checkpoint",
+        "command": [
+          "node",
+          "games/starcraft/tests/animation-checkpoint-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 8754
+      },
+      {
+        "name": "assets",
+        "command": [
+          "node",
+          "games/starcraft/tests/assets-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 230
+      },
+      {
+        "name": "hud-assets",
+        "command": [
+          "node",
+          "games/starcraft/tests/hud-assets-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 48
+      },
+      {
+        "name": "ecology-assets",
+        "command": [
+          "node",
+          "games/starcraft/tests/ecology-assets-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 2822
+      },
+      {
+        "name": "audio-assets",
+        "command": [
+          "node",
+          "games/starcraft/tests/audio-assets-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 164
+      },
+      {
+        "name": "cue-assets",
+        "command": [
+          "node",
+          "games/starcraft/tests/cue-assets-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 165
+      },
+      {
+        "name": "enhanced-assets",
+        "command": [
+          "node",
+          "games/starcraft/tests/enhanced-assets-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 4644
+      },
+      {
+        "name": "multiplayer-assets",
+        "command": [
+          "node",
+          "games/starcraft/tests/multiplayer-assets-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 539
+      },
+      {
+        "name": "races-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/races-e2e.mjs",
+          "--full"
+        ],
+        "passed": true,
+        "millis": 79740
+      },
+      {
+        "name": "match-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/match-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 86719
+      },
+      {
+        "name": "technology-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/technology-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 9896
+      },
+      {
+        "name": "research-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/research-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 18697
+      },
+      {
+        "name": "transport-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/transport-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 16594
+      },
+      {
+        "name": "combat-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/combat-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 365
+      },
+      {
+        "name": "formation-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/formation-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 12630
+      },
+      {
+        "name": "spells-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/spells-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 14549
+      },
+      {
+        "name": "roster-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/roster-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 30368
+      },
+      {
+        "name": "arsenal-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/arsenal-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 17693
+      },
+      {
+        "name": "arcane-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/arcane-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 26713
+      },
+      {
+        "name": "navigation-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/navigation-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 8877
+      },
+      {
+        "name": "operations-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/operations-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 15840
+      },
+      {
+        "name": "maintenance-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/maintenance-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 3308
+      },
+      {
+        "name": "economy-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/economy-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 6350
+      },
+      {
+        "name": "ecology-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/ecology-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 3368
+      },
+      {
+        "name": "visibility-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/visibility-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 4121
+      },
+      {
+        "name": "path-regions-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/path-regions-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 1153
+      },
+      {
+        "name": "spatial-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/spatial-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 12161
+      },
+      {
+        "name": "fork-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/fork-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 2229
+      },
+      {
+        "name": "animation-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/animation-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 2076
+      },
+      {
+        "name": "computer-resource-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/computer-resource-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 21684
+      },
+      {
+        "name": "strategy-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/strategy-e2e.mjs",
+          "--full"
+        ],
+        "passed": true,
+        "millis": 499514
+      },
+      {
+        "name": "dense-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/dense-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 24874
+      },
+      {
+        "name": "computer-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/computer-e2e.mjs",
+          "--full"
+        ],
+        "passed": true,
+        "millis": 65841
+      },
+      {
+        "name": "computer-combat-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/computer-combat-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 1682
+      },
+      {
+        "name": "computer-building-rules",
+        "command": [
+          "node",
+          "games/starcraft/tests/computer-building-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 27907
+      },
+      {
+        "name": "delivery",
+        "command": [
+          "node",
+          "games/starcraft/tests/room-assets-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 824
+      },
+      {
+        "name": "common-source-policy",
+        "command": [
+          "node",
+          "web/scripts/platform-source-lint.mjs",
+          "--batch"
+        ],
+        "passed": true,
+        "millis": 608
+      },
+      {
+        "name": "common-metadata",
+        "command": [
+          "go",
+          "test",
+          "./internal/server",
+          "-run",
+          "^Test(StarcraftDeliveryMetadataHTTP|StaticMedia)",
+          "-count=1"
+        ],
+        "passed": true,
+        "millis": 5271
+      },
+      {
+        "name": "room",
+        "command": [
+          "node",
+          "games/starcraft/tests/room-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 89532
+      },
+      {
+        "name": "dense-browser",
+        "command": [
+          "node",
+          "games/starcraft/tests/dense-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 17241
+      },
+      {
+        "name": "active-browser",
+        "command": [
+          "node",
+          "games/starcraft/tests/dense-browser-e2e.mjs",
+          "--active"
+        ],
+        "passed": true,
+        "millis": 13892
+      },
+      {
+        "name": "guest-browser",
+        "command": [
+          "node",
+          "games/starcraft/tests/dense-browser-e2e.mjs",
+          "--active",
+          "--guest"
+        ],
+        "passed": true,
+        "millis": 17293
+      },
+      {
+        "name": "multiplayer-room",
+        "command": [
+          "node",
+          "games/starcraft/tests/multiplayer-room-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 37944
+      },
+      {
+        "name": "multiplayer-browser",
+        "command": [
+          "node",
+          "games/starcraft/tests/multiplayer-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 6451
+      },
+      {
+        "name": "seats",
+        "command": [
+          "node",
+          "games/starcraft/tests/seat-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 5108
+      },
+      {
+        "name": "input",
+        "command": [
+          "node",
+          "games/starcraft/tests/input-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 4215
+      },
+      {
+        "name": "hud",
+        "command": [
+          "node",
+          "games/starcraft/tests/hud-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 13798
+      },
+      {
+        "name": "economy-assets",
+        "command": [
+          "node",
+          "games/starcraft/tests/economy-assets-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 9344
+      },
+      {
+        "name": "economy",
+        "command": [
+          "node",
+          "games/starcraft/tests/economy-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 9965
+      },
+      {
+        "name": "audio",
+        "command": [
+          "node",
+          "games/starcraft/tests/audio-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 22953
+      },
+      {
+        "name": "cues",
+        "command": [
+          "node",
+          "games/starcraft/tests/cue-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 33900
+      },
+      {
+        "name": "enhanced",
+        "command": [
+          "node",
+          "games/starcraft/tests/enhanced-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 20332
+      },
+      {
+        "name": "walking",
+        "command": [
+          "node",
+          "games/starcraft/tests/walking-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 32836
+      },
+      {
+        "name": "animation",
+        "command": [
+          "node",
+          "games/starcraft/tests/animation-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 33033
+      },
+      {
+        "name": "render-order",
+        "command": [
+          "node",
+          "games/starcraft/tests/render-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 150863
+      },
+      {
+        "name": "browser",
+        "command": [
+          "node",
+          "games/starcraft/tests/browser-e2e.mjs",
+          "--races",
+          "--technology",
+          "--transport"
+        ],
+        "passed": true,
+        "millis": 141558
+      },
+      {
+        "name": "combat",
+        "command": [
+          "node",
+          "games/starcraft/tests/combat-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 8106
+      },
+      {
+        "name": "roster",
+        "command": [
+          "node",
+          "games/starcraft/tests/roster-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 70448
+      },
+      {
+        "name": "spells",
+        "command": [
+          "node",
+          "games/starcraft/tests/spells-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 28740
+      },
+      {
+        "name": "arcane",
+        "command": [
+          "node",
+          "games/starcraft/tests/arcane-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 42555
+      },
+      {
+        "name": "arsenal",
+        "command": [
+          "node",
+          "games/starcraft/tests/arsenal-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 28097
+      },
+      {
+        "name": "operations",
+        "command": [
+          "node",
+          "games/starcraft/tests/operations-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 30582
+      },
+      {
+        "name": "navigation",
+        "command": [
+          "node",
+          "games/starcraft/tests/navigation-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 40894
+      },
+      {
+        "name": "maintenance",
+        "command": [
+          "node",
+          "games/starcraft/tests/maintenance-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 8301
+      },
+      {
+        "name": "ecology",
+        "command": [
+          "node",
+          "games/starcraft/tests/ecology-browser-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 12512
+      },
+      {
+        "name": "source-policy",
+        "command": [
+          "node",
+          "games/starcraft/build/lint.mjs"
+        ],
+        "passed": true,
+        "millis": 873
+      },
+      {
+        "name": "source-policy-cases",
+        "command": [
+          "node",
+          "games/starcraft/tests/lint-e2e.mjs"
+        ],
+        "passed": true,
+        "millis": 2758
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "native-race-preparation-preserves-seat-permissions",
+      "passed": true
+    },
+    {
+      "name": "application-delivery-metadata-stays-fresh-after-resident-sealing",
+      "passed": true
+    },
+    {
+      "name": "read-only-spectator-repaints-confirmed-world",
+      "passed": true
+    },
+    {
+      "name": "actual-two-seat-canvas-mining-and-loading-gate",
+      "passed": true
+    },
+    {
+      "name": "public-fullscreen-and-overlays-preserve-native-controls",
+      "passed": true
+    },
+    {
+      "name": "both-seat-native-audio-bridge-plays",
+      "passed": true
+    },
+    {
+      "name": "native-desktop-box-selection-and-keyboard-control-group",
+      "passed": true
+    },
+    {
+      "name": "actual-guest-desktop-economy-construction-and-native-controls",
+      "passed": true
+    },
+    {
+      "name": "actual-guest-phone-economy-construction-and-native-controls",
+      "passed": true
+    },
+    {
+      "name": "actual-guest-narrow-phone-economy-construction-and-native-controls",
+      "passed": true
+    },
+    {
+      "name": "actual-guest-phone-landscape-economy-construction-and-native-controls",
+      "passed": true
+    },
+    {
+      "name": "actual-guest-pad-economy-construction-and-native-controls",
+      "passed": true
+    },
+    {
+      "name": "native-local-prediction-with-750ms-peer-delay",
+      "passed": true,
+      "responses": [
+        {
+          "delay": 0,
+          "confirmedFrame": 806,
+          "elapsedMicros": 14400,
+          "frame": 809,
+          "pending": 1,
+          "positionChanged": true,
+          "trusted": true
+        },
+        {
+          "delay": 0,
+          "confirmedFrame": 818,
+          "elapsedMicros": 14300,
+          "frame": 820,
+          "pending": 1,
+          "positionChanged": true,
+          "trusted": true
+        },
+        {
+          "delay": 0,
+          "confirmedFrame": 828,
+          "elapsedMicros": 13300,
+          "frame": 832,
+          "pending": 1,
+          "positionChanged": true,
+          "trusted": true
+        },
+        {
+          "delay": 750,
+          "confirmedFrame": 838,
+          "elapsedMicros": 14400,
+          "frame": 841,
+          "pending": 1,
+          "positionChanged": true,
+          "trusted": true
+        },
+        {
+          "delay": 750,
+          "confirmedFrame": 868,
+          "elapsedMicros": 13100,
+          "frame": 870,
+          "pending": 1,
+          "positionChanged": true,
+          "trusted": true
+        },
+        {
+          "delay": 750,
+          "confirmedFrame": 896,
+          "elapsedMicros": 17700,
+          "frame": 899,
+          "pending": 1,
+          "positionChanged": true,
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "name": "parent-native-audio-output-has-audible-samples",
+      "passed": true,
+      "error": null,
+      "frames": 40,
+      "peakMillion": 540299,
+      "playing": true,
+      "timeMillis": 38687
+    },
+    {
+      "name": "both-seats-train-workers-with-real-native-clock",
+      "passed": true,
+      "produced": [
+        {
+          "which": "host",
+          "kind": "scv",
+          "frames": 303,
+          "produced": 1
+        },
+        {
+          "which": "guest",
+          "kind": "drone",
+          "frames": 301,
+          "produced": 1
+        }
+      ]
+    },
+    {
+      "name": "player-remount-retains-world-and-local-assets-after-http-cache-clear",
+      "passed": true
+    },
+    {
+      "name": "worker-restart-range-and-missing-body-never-refetch-native-assets",
+      "passed": true,
+      "range": {
+        "status": 206,
+        "bytes": 32
+      },
+      "missing": 504,
+      "workerEvents": [
+        {
+          "status": "running",
+          "target": "1B3025DAB3A994FF0A43EA1923C361C9",
+          "version": "3"
+        },
+        {
+          "status": "stopping",
+          "target": "1B3025DAB3A994FF0A43EA1923C361C9",
+          "version": "3"
+        },
+        {
+          "status": "stopped",
+          "version": "3"
+        },
+        {
+          "status": "starting",
+          "version": "3"
+        },
+        {
+          "status": "starting",
+          "target": "1B3025DAB3A994FF0A43EA1923C361C9",
+          "version": "3"
+        },
+        {
+          "status": "starting",
+          "target": "1B3025DAB3A994FF0A43EA1923C361C9",
+          "version": "3"
+        },
+        {
+          "status": "running",
+          "target": "1B3025DAB3A994FF0A43EA1923C361C9",
+          "version": "3"
+        }
+      ]
+    },
+    {
+      "name": "automatic-host-handoff-and-original-owner-recovery",
+      "passed": true,
+      "term": 2
+    },
+    {
+      "name": "public-automation-and-manual-return-preserve-selection",
+      "passed": true
+    },
+    {
+      "name": "native-menu-surrender-and-independent-platform-result",
+      "passed": true
+    },
+    {
+      "name": "retained-native-bodies-and-bounded-navigation-program-check",
+      "passed": true,
+      "requests": 2769,
+      "afterReady": 1,
+      "nativeAfterReady": 0,
+      "playingDownloads": 0,
+      "navigationWorkerChecks": [
+        {
+          "at": 1797951572827,
+          "path": "/bga/assets/resident-worker-ZkJ9nY1N.js",
+          "range": ""
+        }
+      ],
+      "worker": "/bga/assets/resident-worker-ZkJ9nY1N.js",
+      "reload": {
+        "started": 1797951570654,
+        "ready": 1797951574050
+      }
+    }
+  ],
+  "devices": [
+    {
+      "which": "host",
+      "actor": 0,
+      "touch": false,
+      "nativeHud": true,
+      "ownSelection": true,
+      "skinPixels": {
+        "sampled": 182,
+        "matched": 182,
+        "colors": 29
+      }
+    },
+    {
+      "which": "guest",
+      "actor": 1,
+      "touch": true,
+      "nativeHud": true,
+      "ownSelection": true,
+      "skinPixels": {
+        "sampled": 298,
+        "matched": 298,
+        "colors": 43
+      }
+    },
+    {
+      "device": "desktop",
+      "width": 1280,
+      "height": 900,
+      "touch": false,
+      "actor": 1,
+      "actualBuildAndCancel": true,
+      "nativeHudPixels": {
+        "sampled": 298,
+        "matched": 298,
+        "colors": 43
+      },
+      "frames": {
+        "draws": 66,
+        "elapsedMicros": 1100700,
+        "fpsMilli": 59961,
+        "intervals": [
+          14600,
+          15200,
+          15700,
+          16000,
+          16100,
+          16100,
+          16100,
+          16200,
+          16300,
+          16300,
+          16300,
+          16300,
+          16300,
+          16300,
+          16400,
+          16400,
+          16400,
+          16400,
+          16500,
+          16500,
+          16500,
+          16600,
+          16600,
+          16600,
+          16600,
+          16600,
+          16600,
+          16600,
+          16600,
+          16600,
+          16700,
+          16700,
+          16700,
+          16700,
+          16700,
+          16700,
+          16700,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16900,
+          17000,
+          17000,
+          17000,
+          17000,
+          17000,
+          17100,
+          17100,
+          17100,
+          17200,
+          17300,
+          17300,
+          17300,
+          17400,
+          17400,
+          17400,
+          17800,
+          18800
+        ],
+        "p95Micros": 17400
+      }
+    },
+    {
+      "device": "phone",
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "actor": 1,
+      "actualBuildAndCancel": true,
+      "nativeHudPixels": {
+        "sampled": 298,
+        "matched": 298,
+        "colors": 43
+      },
+      "frames": {
+        "draws": 67,
+        "elapsedMicros": 1105400,
+        "fpsMilli": 60611,
+        "intervals": [
+          13800,
+          13900,
+          14400,
+          14700,
+          14700,
+          15000,
+          15000,
+          15000,
+          15100,
+          15100,
+          15200,
+          15200,
+          15300,
+          15400,
+          15600,
+          15700,
+          15800,
+          15800,
+          15800,
+          15800,
+          15800,
+          15900,
+          15900,
+          16000,
+          16100,
+          16200,
+          16300,
+          16300,
+          16300,
+          16400,
+          16400,
+          16400,
+          16600,
+          16600,
+          16600,
+          16700,
+          16700,
+          16800,
+          16800,
+          16800,
+          17000,
+          17000,
+          17100,
+          17300,
+          17300,
+          17500,
+          17500,
+          17600,
+          17700,
+          17800,
+          17800,
+          17800,
+          18000,
+          18000,
+          18100,
+          18100,
+          18200,
+          18200,
+          18200,
+          18500,
+          18700,
+          18800,
+          19000,
+          19000,
+          20100,
+          20200
+        ],
+        "p95Micros": 19000
+      }
+    },
+    {
+      "device": "narrow-phone",
+      "width": 320,
+      "height": 740,
+      "touch": true,
+      "actor": 1,
+      "actualBuildAndCancel": true,
+      "nativeHudPixels": {
+        "sampled": 298,
+        "matched": 298,
+        "colors": 43
+      },
+      "frames": {
+        "draws": 66,
+        "elapsedMicros": 1101400,
+        "fpsMilli": 59923,
+        "intervals": [
+          14800,
+          15100,
+          15200,
+          15200,
+          15300,
+          15300,
+          15400,
+          15400,
+          15500,
+          15600,
+          15600,
+          15800,
+          15900,
+          16000,
+          16000,
+          16200,
+          16200,
+          16200,
+          16300,
+          16400,
+          16400,
+          16400,
+          16500,
+          16500,
+          16600,
+          16600,
+          16600,
+          16600,
+          16600,
+          16700,
+          16700,
+          16700,
+          16700,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16800,
+          16900,
+          16900,
+          16900,
+          17000,
+          17100,
+          17100,
+          17200,
+          17200,
+          17200,
+          17200,
+          17200,
+          17300,
+          17300,
+          17300,
+          17500,
+          17500,
+          17500,
+          17500,
+          17600,
+          17800,
+          17900,
+          18300,
+          18400,
+          19000
+        ],
+        "p95Micros": 17900
+      }
+    },
+    {
+      "device": "phone-landscape",
+      "width": 844,
+      "height": 390,
+      "touch": true,
+      "actor": 1,
+      "actualBuildAndCancel": true,
+      "nativeHudPixels": {
+        "sampled": 298,
+        "matched": 298,
+        "colors": 43
+      },
+      "frames": {
+        "draws": 66,
+        "elapsedMicros": 1100700,
+        "fpsMilli": 59961,
+        "intervals": [
+          12800,
+          13500,
+          13700,
+          13900,
+          13900,
+          14000,
+          14100,
+          14100,
+          14100,
+          14200,
+          14200,
+          14700,
+          14800,
+          14800,
+          14800,
+          14800,
+          14900,
+          14900,
+          15000,
+          15100,
+          15500,
+          15700,
+          15700,
+          15800,
+          16000,
+          16100,
+          16100,
+          16200,
+          16200,
+          16300,
+          16500,
+          16800,
+          16800,
+          16800,
+          16900,
+          16900,
+          17000,
+          17100,
+          17100,
+          17300,
+          17400,
+          17500,
+          17600,
+          17600,
+          17700,
+          18000,
+          18100,
+          18400,
+          18400,
+          18500,
+          18500,
+          19000,
+          19000,
+          19000,
+          19000,
+          19100,
+          19100,
+          19200,
+          19200,
+          19200,
+          19200,
+          19400,
+          19600,
+          20000,
+          20300
+        ],
+        "p95Micros": 19400
+      }
+    },
+    {
+      "device": "pad",
+      "width": 1024,
+      "height": 768,
+      "touch": true,
+      "actor": 1,
+      "actualBuildAndCancel": true,
+      "nativeHudPixels": {
+        "sampled": 298,
+        "matched": 298,
+        "colors": 43
+      },
+      "frames": {
+        "draws": 66,
+        "elapsedMicros": 1102100,
+        "fpsMilli": 59885,
+        "intervals": [
+          12400,
+          13000,
+          13100,
+          13600,
+          13700,
+          13800,
+          14400,
+          14600,
+          14700,
+          14800,
+          14800,
+          14800,
+          14900,
+          15000,
+          15000,
+          15200,
+          15300,
+          15300,
+          15300,
+          15400,
+          15400,
+          15500,
+          15700,
+          15800,
+          15800,
+          15900,
+          16300,
+          16300,
+          16600,
+          16600,
+          16600,
+          16700,
+          16700,
+          16700,
+          16700,
+          17000,
+          17100,
+          17200,
+          17200,
+          17200,
+          17200,
+          17300,
+          17500,
+          17600,
+          17800,
+          17800,
+          17800,
+          17900,
+          17900,
+          18000,
+          18000,
+          18200,
+          18400,
+          18500,
+          18600,
+          18900,
+          18900,
+          19100,
+          19100,
+          19700,
+          19700,
+          20100,
+          20200,
+          20400,
+          20900
+        ],
+        "p95Micros": 20100
+      }
+    }
+  ],
+  "audioOutput": {
+    "error": null,
+    "frames": 40,
+    "peakMillion": 540299,
+    "playing": true,
+    "timeMillis": 38687
+  },
+  "residentAssets": {
+    "requests": 2769,
+    "afterReady": 1,
+    "nativeAfterReady": 0,
+    "playingDownloads": 0,
+    "navigationWorkerChecks": [
+      {
+        "at": 1797951572827,
+        "path": "/bga/assets/resident-worker-ZkJ9nY1N.js",
+        "range": ""
+      }
+    ],
+    "worker": "/bga/assets/resident-worker-ZkJ9nY1N.js",
+    "reload": {
+      "started": 1797951570654,
+      "ready": 1797951574050
+    }
+  },
+  "transport": {
+    "host": {
+      "inputMessages": 664,
+      "gameMessages": 825,
+      "maxGameBytes": 903,
+      "ackRoundtripMillis": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        4,
+        4,
+        4,
+        4,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        13,
+        13,
+        21
+      ],
+      "connectionRttMillis": 0
+    },
+    "guest": {
+      "inputMessages": 198,
+      "gameMessages": 841,
+      "maxGameBytes": 903,
+      "ackRoundtripMillis": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        4
+      ],
+      "connectionRttMillis": 0
+    },
+    "watcher": {
+      "inputMessages": 0,
+      "gameMessages": 841,
+      "maxGameBytes": 903,
+      "ackRoundtripMillis": [],
+      "connectionRttMillis": 0
+    }
+  },
+  "sessionCases": [
+    {
+      "name": "host-clock-and-peer-confirmed-replay",
+      "passed": true,
+      "confirmed": 20
+    },
+    {
+      "name": "guest-predicts-before-transport-ack-and-never-backdates-new-input",
+      "passed": true
+    },
+    {
+      "name": "automatic-eligible-host-handoff-and-original-host-return",
+      "passed": true
+    },
+    {
+      "name": "control-change-recovery-preserves-world-and-manual-return",
+      "passed": true
+    },
+    {
+      "name": "same-frame-terminal-input-produces-independent-result-vote",
+      "passed": true
+    },
+    {
+      "name": "independent-result-vote-does-not-wait-for-render-loop",
+      "passed": true
+    },
+    {
+      "name": "result-vote-includes-independently-replayed-winner-list",
+      "passed": true
+    },
+    {
+      "name": "mismatched-winner-list-never-produces-an-independent-vote",
+      "passed": true
+    },
+    {
+      "name": "bounded-guest-pending-queue-and-spectator-control",
+      "passed": true
+    },
+    {
+      "name": "merged-react-views-preserve-all-intermediate-operations",
+      "passed": true
+    },
+    {
+      "name": "disposed-session-does-not-send-or-advance-old-match",
+      "passed": true
+    },
+    {
+      "name": "spectator-repaints-confirmed-frames-without-opening-input",
+      "passed": true
+    },
+    {
+      "name": "owner-confirmations-adopt-issued-worlds-without-repeating-simulation",
+      "passed": true,
+      "work": {
+        "issued": {
+          "advancedFrames": 6,
+          "advanceCalls": 6,
+          "forks": 3,
+          "checksums": 3
+        },
+        "confirmed": {
+          "advancedFrames": 0,
+          "advanceCalls": 0,
+          "forks": 0,
+          "checksums": 0
+        },
+        "merged": {
+          "advancedFrames": 0,
+          "advanceCalls": 0,
+          "forks": 0,
+          "checksums": 0
+        }
+      }
+    },
+    {
+      "name": "owner-keeps-live-world-identity-and-planning-caches-between-packets",
+      "passed": true
+    },
+    {
+      "name": "acknowledged-world-remains-immutable-while-owner-advances",
+      "passed": true,
+      "confirmedFrame": 2,
+      "liveFrame": 4
+    },
+    {
+      "name": "owner-at-authority-boundary-renders-without-a-prediction-copy",
+      "passed": true,
+      "work": {
+        "advancedFrames": 0,
+        "advanceCalls": 0,
+        "forks": 0,
+        "checksums": 0
+      }
+    },
+    {
+      "name": "guest-prediction-advances-incrementally-between-authority-updates",
+      "passed": true,
+      "work": {
+        "advancedFrames": 3,
+        "advanceCalls": 3,
+        "forks": 1,
+        "checksums": 0
+      }
+    },
+    {
+      "name": "new-local-input-extends-existing-prediction-without-replaying-history",
+      "passed": true,
+      "work": {
+        "advancedFrames": 1,
+        "advanceCalls": 1,
+        "forks": 1,
+        "checksums": 0
+      }
+    },
+    {
+      "name": "unchanged-prediction-does-not-fork-advance-or-hash",
+      "passed": true,
+      "work": {
+        "advancedFrames": 0,
+        "advanceCalls": 0,
+        "forks": 0,
+        "checksums": 0
+      }
+    },
+    {
+      "name": "authority-correction-rebases-prediction-and-keeps-new-input-after-shown-frame",
+      "passed": true
+    },
+    {
+      "name": "disconnect-discards-unconfirmed-world-and-freezes-acknowledged-frame",
+      "passed": true,
+      "confirmedFrame": 2,
+      "work": {
+        "advancedFrames": 0,
+        "advanceCalls": 0,
+        "forks": 0,
+        "checksums": 1
+      }
+    },
+    {
+      "name": "coalesced-owner-ack-consumes-rejection-once-and-retains-next-sequence",
+      "passed": true,
+      "requests": 2,
+      "ruleCommands": 1,
+      "rejected": 1
+    },
+    {
+      "name": "owner-rejects-tampered-issued-ack-before-adopting-state",
+      "passed": true,
+      "recoveries": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "unconfirmed-owner-packets-and-guest-prediction-remain-bounded",
+      "passed": true,
+      "packets": 16,
+      "lead": 32
+    },
+    {
+      "name": "guest-confirmation-reuses-matching-predicted-history-without-replaying",
+      "passed": true,
+      "work": {
+        "advancedFrames": 0,
+        "advanceCalls": 0,
+        "forks": 0,
+        "checksums": 1
+      }
+    },
+    {
+      "name": "prediction-history-cannot-hide-a-rejected-transport-revision",
+      "passed": true
+    },
+    {
+      "name": "delayed-confirmations-preserve-render-clock-phase-and-prediction-bound",
+      "passed": true,
+      "recoveryDistinctFrames": 27,
+      "distinctFrames": 27,
+      "cachedFrames": 1
+    }
+  ],
+  "seatCases": [
+    {
+      "device": "desktop",
+      "width": 1280,
+      "height": 800,
+      "actor": 1,
+      "nativeZergHud": true,
+      "ownEconomy": true,
+      "noEnemyBaseLeak": true,
+      "ownVoice": true,
+      "fixture": false
+    },
+    {
+      "device": "phone",
+      "width": 390,
+      "height": 844,
+      "actor": 1,
+      "nativeZergHud": true,
+      "ownEconomy": true,
+      "noEnemyBaseLeak": true,
+      "ownVoice": true,
+      "fixture": false
+    },
+    {
+      "device": "narrow-phone",
+      "width": 320,
+      "height": 740,
+      "actor": 1,
+      "nativeZergHud": true,
+      "ownEconomy": true,
+      "noEnemyBaseLeak": true,
+      "ownVoice": true,
+      "fixture": false
+    },
+    {
+      "device": "phone-landscape",
+      "width": 844,
+      "height": 390,
+      "actor": 1,
+      "nativeZergHud": true,
+      "ownEconomy": true,
+      "noEnemyBaseLeak": true,
+      "ownVoice": true,
+      "fixture": false
+    },
+    {
+      "device": "pad",
+      "width": 1024,
+      "height": 768,
+      "actor": 1,
+      "nativeZergHud": true,
+      "ownEconomy": true,
+      "noEnemyBaseLeak": true,
+      "ownVoice": true,
+      "fixture": false
+    },
+    {
+      "device": "desktop",
+      "actor": 1,
+      "fixture": true,
+      "lostEnemySelectionCleared": true,
+      "hiddenEnemyPanelEmpty": true
+    },
+    {
+      "device": "desktop",
+      "actor": 1,
+      "fixture": false,
+      "visibleMineralArtworkHit": true,
+      "nativePixel": [
+        134,
+        180,
+        221,
+        255
+      ]
+    }
+  ],
+  "roomAssetCases": [
+    {
+      "name": "complete-native-resident-manifest",
+      "passed": true
+    },
+    {
+      "name": "content-addresses-and-byte-identities",
+      "passed": true
+    },
+    {
+      "name": "unchanged-release-creates-no-new-objects",
+      "passed": true
+    },
+    {
+      "name": "metadata-only-application-entry",
+      "passed": true
+    },
+    {
+      "name": "deduplicated-actual-loading-bytes",
+      "passed": true
+    }
+  ],
+  "sourceScope": "games/starcraft/**",
+  "sourceHashes": {
+    "games/starcraft/README.md": "8c87c2c92e0a23184d377c73998a022ae1e7b403d8d37450e7f4570885bb7d99",
+    "games/starcraft/build/animation-checkpoint.mjs": "8ad38e823ee277ef79202988e610f9f5d5cd91b1adb05abd4e02fdaa7ec68d31",
+    "games/starcraft/build/animation-regressions.json": "0f3ea3c2a4c4e0eb03a13150ee60ce8abdd49a9deac9ebe6782f68f2516e8c38",
+    "games/starcraft/build/animation_data.py": "e44034e184081759a3f68223fde1098cfba151206a42bb032e75b4c71d808090",
+    "games/starcraft/build/audio_script.py": "48b0cd510b86173f8621a722eec67736d583acc05f40f3892ed099bca2ccbae7",
+    "games/starcraft/build/browser-tools.mjs": "0201352c58c7ea616e4c899c04cad407b11bc2550e95e6f9844f0e6e6466a480",
+    "games/starcraft/build/computer-matrix-proof.mjs": "40784f687faf5b0a03edef808341b557a0f3803077f589d9211e8a26f61417b4",
+    "games/starcraft/build/computer-regressions.json": "c9d0beeab0882247945c785bd13cf02f061dfc71b1cac734d6739e05b26fe507",
+    "games/starcraft/build/enhance_assets.py": "3905cbcdbdaad90e93f197bd393e00b5b704fb49fed362032c33bb34a18da28d",
+    "games/starcraft/build/enhanced-inputs.json": "d54f0a3e2babcd17a907a792fc815495263d6a121266ae8be3835e6d65dba52d",
+    "games/starcraft/build/extract_assets.py": "f6405f1d37cfe7c640d22c2d4bf47b3bc7654db65e9ebb183523668da97c05c7",
+    "games/starcraft/build/extract_maps.py": "8e2027b31da77e263bf950516efbfd72da99a9bfe6268bfd15c6c42a27f5e89b",
+    "games/starcraft/build/host-identity.mjs": "cb6ab0065947b786b4c3d7d7d52edfcccd511e0172f27bae599daa9f272cd8e2",
+    "games/starcraft/build/hosting-check.mjs": "9d1f6e7cd0c14a0fe928361f7c092ff9c3d5dbca333b549a294dedb0a2dc7fdb",
+    "games/starcraft/build/lint-policy.json": "d9d79a4f98a2e0ffeb19c7c7b4766288fcbf05d5aa2436ba1eaad10f804602e5",
+    "games/starcraft/build/lint.mjs": "a87e07a8bc62b6368d9ffa495e4d5016da425b7fe25cca7b60910a48bf647601",
+    "games/starcraft/build/lint_go.go": "0682c8be278ef188f4ca79e6c87c3e8886ad56317e60b25b9b7545cebe1f691a",
+    "games/starcraft/build/lint_python.py": "87aea1752cf9503ebe9fdc9603ebd35c228d7142f24e82a45144c3051a831c7a",
+    "games/starcraft/build/platform-preview.mjs": "d2e0256e7a63259a15cb987ea79794cf924150a5a4683fff7a751bd97f5f0f56",
+    "games/starcraft/build/presentation.mjs": "7e1cdf0968064504c6dd2d0f05a42a4d4c54f5340b217e3cb70c78b4f12f9850",
+    "games/starcraft/build/report.mjs": "d74e733e8a2324c844ba116fdcb8faf40f3d6ecf8e589f151ee21c860202f82d",
+    "games/starcraft/build/room-check.mjs": "b4a9fd072d4c5247d604e38eaeb3c47c830012263a2338d88fd7478a979a8c4d",
+    "games/starcraft/build/room-delivery.mjs": "0d29e5f97343051049f64943993e095ebe7b9685aa4c1307a308a08731745322",
+    "games/starcraft/build/serve.mjs": "1039bda3fa425bc71058f72e7cfe380ba2df6d008a228ceac77cb93fbc413665",
+    "games/starcraft/build/strategy-baseline.json": "a803f3d5d28f98e313945ab05ae6d6bc078dd0b60bd664a01ca36dff32683a06",
+    "games/starcraft/build/validation-queue.mjs": "4d9d13591146e81947c75b9799c477b6fad60b70904c9d738ca974c7e69d937c",
+    "games/starcraft/server/identity.go": "b2236c5c43f175b5abd3cc59499f327b1b339be6aec995f50ee996bbe52b3a4f",
+    "games/starcraft/server/module.go": "161bd808cb7c7a4b8f13662c25385ee0c34e2979b784ae5056b57170a91ac818",
+    "games/starcraft/server/multiplayer_e2e_test.go": "cfb32842e65970579c62c30e695d8be189bb1bfa71269f6cb1a4b493eb65d9e1",
+    "games/starcraft/server/platform_e2e_test.go": "069d0cd7380a0eae8c4d1f03c31699a3843d46e0c7320eade60663df28ca00f5",
+    "games/starcraft/server/relay_e2e_test.go": "2d4f4b9391e23b367d83af760e4d1c9d6f67eee6664c3a95e7d38d48b34cebbb",
+    "games/starcraft/shared/abilities.mjs": "b276e790b40a83f374d415aee76bfe11a8a8ff3f432e7f36b81ad5a3e2f74d9d",
+    "games/starcraft/shared/animation-data.json": "4920047f2b360ab8553ba63c289b3e4ff1c29abd08d12e71fc55ad0aea018ce9",
+    "games/starcraft/shared/animation.mjs": "e5c9cec090bc42735081dc190da055f068e7bae9bc522bd1fdf0963342acaa08",
+    "games/starcraft/shared/arcane.mjs": "ee5dd7ec0fd1a1d9e1f6589ab7b9bc66c19805c92c9d71c56161b46fe69b33d3",
+    "games/starcraft/shared/areas.mjs": "a86ec5d85d67eba4f4ab4e752b95445ada6b6ae64b3bfc1df6e476e6695320df",
+    "games/starcraft/shared/arsenal.mjs": "777e6ad1c01c9a70aa9263c7657ae94b206b56cf0fa364cb4df4763b0a9d19bb",
+    "games/starcraft/shared/catalog.mjs": "f1dac976b3883cb0849cba78f19e79c9dd7a112e3f32f405801f96913e845d30",
+    "games/starcraft/shared/combat.mjs": "0cf85c0b91732360ebb2c9f176d4d7f6463a76ae843b23eb9c61fe275fea2269",
+    "games/starcraft/shared/computer-combat.mjs": "e32d157f6939c8f4a75aae23906531136ce92dff0451c2ba38fa86dd1095e1c7",
+    "games/starcraft/shared/computer-context.mjs": "2632be126b73726796460407fd2350e985e024afc14215dbb3f62425c1b8ba68",
+    "games/starcraft/shared/computer-economy.mjs": "2c723f11f17af567ff33acb4ce23597733b936d0ca1798f177232f95e4e6a406",
+    "games/starcraft/shared/computer-flight.mjs": "9b2e9118a6d9c56c27c75ca4ae6482c6f251d0a0eb69cbf4a3009559baa46a67",
+    "games/starcraft/shared/computer-navigation.mjs": "62d4af035b3a5a884aafb93e1831441ce1fed54fb29c4881464c4c0deca99132",
+    "games/starcraft/shared/computer-placement.mjs": "60f44cec2e6f8f75327acd352b2a5681feb51101f2210741531bcaa755277e9d",
+    "games/starcraft/shared/computer-plan.mjs": "3e4e75b57f06fd1ef7da97925900a6516ce2176657515e8550e6094dd652d312",
+    "games/starcraft/shared/computer-technology.mjs": "538f555510a6e54eecf7c4f2131f8cd3426c6c09cd60c586aa86dba914192427",
+    "games/starcraft/shared/computer.mjs": "4513cadbf00f63e765fe61cb0079270a4ade2c27a0b2d842634f5a8faf79e136",
+    "games/starcraft/shared/diplomacy.mjs": "318e98d2fb4aff18d74d0aa68a0967e0c66b5881c84ff36c1e4cce5abadd8265",
+    "games/starcraft/shared/ecology.mjs": "d062504d7f8c2cc3e2c75a9e8867634887dc203a2deecc9f9806f3afd2987f7b",
+    "games/starcraft/shared/economy.mjs": "e2ce2afc981ac7132036d56e50661f4f4c72bfb093a5c2b119735119f1e9b3b9",
+    "games/starcraft/shared/formation.mjs": "4d485a33685821dfc58f8bc138867ad5475edaaafbd39368614582bedb0c061f",
+    "games/starcraft/shared/geometry.mjs": "df5f6557c23b31adc35a9d35582ee8f83be0b50e64c7be8a8f96d669b8f17a14",
+    "games/starcraft/shared/host-data.json": "6b0d0fddf83e84fc5881fc17da22b44c03fd416842db97f66a0de958c0c7910d",
+    "games/starcraft/shared/hosting.mjs": "c8df22d7969753ee3b656cb4180a9cebd464bd29175fdbfe457941a46776b0ad",
+    "games/starcraft/shared/maintenance.mjs": "7558b5cfb7082c9e9e43b82493b04e23508af0922279bed19fcc22d30cdf87f9",
+    "games/starcraft/shared/maps.json": "cb5424998a4761bd2995a31c05926359b1b345dd80c2d3fbbbc7fa27244717f0",
+    "games/starcraft/shared/match.mjs": "32cf79245e577552e9ed4cc99f423653052412dc2058f03f9f5104c90e10375c",
+    "games/starcraft/shared/morph.mjs": "00a7acda9cfd8096807d343d9f90a4d111967024548fbbcabdb58c2996dd9bc3",
+    "games/starcraft/shared/navigation.mjs": "b92210ab2f09dc8f5204bbef7e1ad554095709c092a87ad67d5b959e28492198",
+    "games/starcraft/shared/operations.mjs": "701d943efb25ce04862bd597d14a4b31673894b9d2bebcdaeafe2f10add9cceb",
+    "games/starcraft/shared/path-regions.mjs": "93f42663d32bd5c32e1a6927b188c7ec672ae082af19da59f71c5b777306ae9d",
+    "games/starcraft/shared/pathing.mjs": "81497056dd0d61861300ac9f16bde4926efd454e3f6d5c1a00559f8d597dda7c",
+    "games/starcraft/shared/random.mjs": "fda95fc06d706425e4d03efb48acd5c0226cf4621f5a7716c43ee41de317d451",
+    "games/starcraft/shared/research-data.json": "6f7435d7ee17f181e3c7f10bc59a5ed4ae1d8d5370d9567a1bbd2b28380f0713",
+    "games/starcraft/shared/research.mjs": "a952e00652871d67490fea9d51402c0882da91d80bda4190d164e24689a2cf59",
+    "games/starcraft/shared/scouting.mjs": "f46fff93f966d29e486d430c656cc2456329b93a1e83a5cdb359599bf318dc26",
+    "games/starcraft/shared/spell-data.json": "83a770c6734904161367d0b7e131b36c24d242c7ddbf032c81000a9cc10e0b95",
+    "games/starcraft/shared/spells.mjs": "bba3b2b75160df9d055b3b7919db237106be089b956c60d130f4aa94b7edc716",
+    "games/starcraft/shared/target-search.mjs": "7c0d902874fcda3a7fa471f96ac894674a06cdf8503fa4321822d044b8aedae0",
+    "games/starcraft/shared/unit-data.json": "c8c336f010ee7ce50e46c5d9467c9da5316093fff319cb8075fb30c8f70fe053",
+    "games/starcraft/tests/animation-browser-e2e.mjs": "95391fe879ffd1a72cc9e81c2ccf934057bc31da19b92e8373ca60ab3105651d",
+    "games/starcraft/tests/animation-checkpoint-e2e.mjs": "7d4e010dcdee130205ac64389aec825850cee937d884222b8046f83889a06e0c",
+    "games/starcraft/tests/animation-data-e2e.mjs": "49ad8cbef672076ad1de07bbae972aaee6fc1d39eb9f5e5a8025da505369cb0e",
+    "games/starcraft/tests/animation-e2e.mjs": "fa6b7fcd89bff62673e761caf7a201794201ede711bfbfabb3456fb366ff3ef8",
+    "games/starcraft/tests/animation-kernel-e2e.mjs": "2e67a65729f7eb72f54367bf1419d04045aa467fc137947396e521c8389495d0",
+    "games/starcraft/tests/animation-scenarios.md": "b3808f25a8696bcd9bd22be316bc6e00a4f922c18eef6b981a23e77d8b7eaec0",
+    "games/starcraft/tests/animation-trace.mjs": "1f5df2c7a9677b60315df0d3e8d9fe7c142bb9138cff4e534dcca824d7295f90",
+    "games/starcraft/tests/arcane-browser-e2e.mjs": "16f2b515975fe20d1a84889d8427ccd6a3c736cb7130c9b73c5f686a365a8139",
+    "games/starcraft/tests/arcane-e2e.mjs": "6cb244eea6f7f9a366b2539ea260baee5508fdde3d074084501705b9803d27f4",
+    "games/starcraft/tests/arcane-fixture.mjs": "3b6d9583c3220f294bdcbd75efb9a698c263cb4dae7e2bad772b675137e27195",
+    "games/starcraft/tests/arsenal-browser-e2e.mjs": "7538cf7f06f0e8beb155829de7d2424e6962531d135cbbe5313cedbf32cff609",
+    "games/starcraft/tests/arsenal-e2e.mjs": "12ef385b1e440f0679ef9be059e1ca0ff4cd44e433ff4162c42bc60304d7fae1",
+    "games/starcraft/tests/arsenal-fixture.mjs": "84418911d635157868d77c039dfe7b074ac1e87bde72394579df3ca53c8befff",
+    "games/starcraft/tests/assets-e2e.mjs": "2a325760f4db0da1cac17fa07a1d51c25b73b9a18814491ebbf38e6793441cf0",
+    "games/starcraft/tests/audio-assets-e2e.mjs": "811d585ef6b6e0c8c671c056c57566ed65469f964e2150ea7989789bfb867ffa",
+    "games/starcraft/tests/audio-browser-e2e.mjs": "0137c29eb5470b806575f9bbb79dea1132bd5260e12a5fe22bf3f2ccc9142e64",
+    "games/starcraft/tests/audio-previous.json": "6d619d88566cdd6f1a5e79871da80f57026a4e599d61243b0779462d8a9dd7a8",
+    "games/starcraft/tests/audio-scenarios.md": "74cc0630330a61b71f8ba95f52af956be93359c9d323265158dc47e04965aa4c",
+    "games/starcraft/tests/audio_scripts.py": "ccd15839fb7bae79e2a780e12ff96a8c77c1364f0606e69ee18edcb75026f19f",
+    "games/starcraft/tests/browser-e2e.mjs": "8aa76a3a6d980bd19293d8025363e4e939f0965f831efc38f7ba6fbb10f0a695",
+    "games/starcraft/tests/browser-tools-e2e.mjs": "7b50ded3af106cefc5f8d53332def1e961e9aa4e8d8636c833ce6c9369cfc676",
+    "games/starcraft/tests/browser-tools-scenarios.md": "6c16a5c198594244e1ec6c35430c05f940185e110e8c45cb3ea60bf154e64f31",
+    "games/starcraft/tests/combat-browser-e2e.mjs": "09d6b8c3075b6e0e794d57eb676c59d31b35f857872c47ab7b86c189e47fa7a4",
+    "games/starcraft/tests/combat-e2e.mjs": "8e4358ac711daf582ff860b43b94ee035aa82fb562da01407ad4b878cd786e15",
+    "games/starcraft/tests/combat-fixture.mjs": "d52aebbcc197c3c1792e7ed2523b7122414d89ed6b80c58d9f06e879d44118ba",
+    "games/starcraft/tests/computer-building-e2e.mjs": "852ca0b35ae4b4dd9cc48a87efad77f716d36887fc741a08297a56d9d3994142",
+    "games/starcraft/tests/computer-combat-e2e.mjs": "a6d315200a125ec847ae0c20968d2a524f103acdc17ce4bcf2d15fe315d5d974",
+    "games/starcraft/tests/computer-e2e.mjs": "add388a3e9ba0c2463c450cb3f66c03fe8b25b98a98e4c3e81b514e341a03fc3",
+    "games/starcraft/tests/computer-matrix-e2e.mjs": "7ec7b0ed7aa516ef0cbe37505966c7e503bd0b7591c5cf5e9c4cda529c63b32d",
+    "games/starcraft/tests/computer-matrix-proof-e2e.mjs": "98b2a650f33f7a1b6d4915c095352876edde540029ec1200b596cb8cd4a7740c",
+    "games/starcraft/tests/computer-resource-e2e.mjs": "b86d9f60da8164ef616c4f16908cc5a22b68853dfb2f1d03212619370311de0d",
+    "games/starcraft/tests/computer-scenarios.md": "f6c53a6f9d2ee051af4e7aaa6e1e49d1ad667a44624eee98c53434cbf82e3c5d",
+    "games/starcraft/tests/cue-assets-e2e.mjs": "90023a6c59afd93ecd91c85731072700926a4032800044ea01255dc71d1f835b",
+    "games/starcraft/tests/cue-browser-e2e.mjs": "578d109b713012ad8feeb9f80e6d825f0d21bfbc3adce19af3f4f0b9684f7829",
+    "games/starcraft/tests/cue-previous.json": "88219a1e1f7d2d6f426e00ca86332011dff6f80bec4d8bcf0246f56bd29de421",
+    "games/starcraft/tests/cue-scenarios.md": "659aa3c12f38f622eca9adf18902bec545517b3ab030df5eceb0df2b2c9b1b6a",
+    "games/starcraft/tests/cue_scripts.py": "9b13153d33dbb833b82f7374a05567786e6e658bce6fb16c8f92aa131ec86c4e",
+    "games/starcraft/tests/dense-authority.mjs": "d1c1b249a055f10cc3f6542e5ac1a5c51508bfc86cff7387a8147abe4f8f95ab",
+    "games/starcraft/tests/dense-browser-e2e.mjs": "7a0369fa1d757b10b87be06c0f1057e0a4121a36a5751a9e2c89ea69c9f22a08",
+    "games/starcraft/tests/dense-e2e.mjs": "fa73cfb53f309bcb519a3accf22c6e83485bac8dadf7d031f31a1008a48202d5",
+    "games/starcraft/tests/dense-runtime.mjs": "9a7b9999c233f1259431fcf93c294b1613bb29e33137782173d63180ac506034",
+    "games/starcraft/tests/dense-server.mjs": "2b6af857972a4283fd6814bc5ed98b464a5be6aaf1f66b65f923a0b3d9ec615c",
+    "games/starcraft/tests/ecology-assets-e2e.mjs": "42d86d0d073ef141aeef4132117b7a4ed9e2723320f2cfaa7f07540aeb0f8dd7",
+    "games/starcraft/tests/ecology-browser-e2e.mjs": "0a88c5f55bd0b4afde222de5837d51cfa601146b3300e62f9e59c1635eed72d5",
+    "games/starcraft/tests/ecology-e2e.mjs": "16aa944d8f52438ca631edf91ef254e16d6a7f2dc2e27f69d50817aa4237add2",
+    "games/starcraft/tests/ecology-fixture.mjs": "178f564096e953ea1edf46afa9c072ca3de3067c0db16603ab5b1528aff0087e",
+    "games/starcraft/tests/ecology_assets.py": "7eafe9bbd05ad89ef480eaebb1963540f90c04674c57a5f177e95c6d93122fa6",
+    "games/starcraft/tests/economy-assets-e2e.mjs": "7a77f65b39c504f0a7d177b70cfb1c5583fd40b825af6dcbdf0c61381fd876b3",
+    "games/starcraft/tests/economy-browser-e2e.mjs": "9ae65efac21cb1a690e599487ab4ae5a7fa6f84576a1e88c95acad9fc408d226",
+    "games/starcraft/tests/economy-e2e.mjs": "ab5a93a727c18183349ee26c4a8b23bdfdf9384daceea0f97c66d1ccba5db097",
+    "games/starcraft/tests/enhanced-assets-e2e.mjs": "6acf51a04f14ec0a987ba0e36059765d9bfec1a8793be512308f1c7e68478996",
+    "games/starcraft/tests/enhanced-browser-e2e.mjs": "d9fa2f0ea05e71d5c3314138c8e58b63697a426052bc6f64196b26cbef97061d",
+    "games/starcraft/tests/enhanced-scenarios.md": "28c0762acbc56dbf2e399d9135cd2368456b083defff792954c1d964718c2b5b",
+    "games/starcraft/tests/enhanced_assets.py": "0c25f9d60ed2236b6c05fc580c564a28071f87a5a8b0df1e4c7da21917b5848a",
+    "games/starcraft/tests/fork-e2e.mjs": "d6e838d7dc1c361f7ab35b7bc9bcde7701c016340b35cb31508166e478fbf4fd",
+    "games/starcraft/tests/fork-scenarios.md": "f8c0c6862f025ce4a92e43890a475588cc914171e63ad35ce1fce4bd66427ab2",
+    "games/starcraft/tests/formation-e2e.mjs": "667a59db710575b4d224eec51f54e884a123ed3a03be596c9b6b04692ca2c1d4",
+    "games/starcraft/tests/formation-fixture.mjs": "738b0b72d7cda0cafd7a42aeb9d92960ca8df6a880fc6b7ef757ab5963a332a2",
+    "games/starcraft/tests/hosting-e2e.mjs": "9f92f98cf26c6731109c664331a07cdcf54c48cf17f92da3411d30fa52bb6778",
+    "games/starcraft/tests/hosting-platform-e2e.mjs": "4d5a89797ae1e7500d565f24a38b857ba0597d04c2178c210548255e5840cbcf",
+    "games/starcraft/tests/hosting-scenarios.md": "9edfc81f993130ce1aa6cf8518a198127789f3a963e859fbcc897f4a54833145",
+    "games/starcraft/tests/hud-assets-e2e.mjs": "b944211eefcc598e5f4d0d829c2a966b2a3561616caf841801ca197926c8be15",
+    "games/starcraft/tests/hud-e2e.mjs": "1ea82ab771d379754d9c780d43cee68006258c4653b4250832fb46c75d0ffb03",
+    "games/starcraft/tests/input-e2e.mjs": "e641d3967461765e9cc108ae192cd0b457a9874a4ca0de670f2d452615b561e9",
+    "games/starcraft/tests/lint-e2e.mjs": "e2d84f4d7b08a79792d2c5171f0f302c296ff901a84892d2f306999a4f30c244",
+    "games/starcraft/tests/maintenance-browser-e2e.mjs": "d6b50a6a730c296dba343239c19ad585ca2488ca98db5a1c9714fb8ec6bbf512",
+    "games/starcraft/tests/maintenance-e2e.mjs": "b0c746ed53c52f6d2929fd2d6f1bef737d03c5ba1c4c4478ab4c8a57f63fd8ca",
+    "games/starcraft/tests/maintenance-fixture.mjs": "c0d3b626e97e6cae8d9722f2dd3651f3db200cffd7c5f18ba1377f4f974cb9a7",
+    "games/starcraft/tests/match-e2e.mjs": "65757059617dfa49cfdb8855fb41aeaed0d03dd98545a939731bbdfa997fd793",
+    "games/starcraft/tests/multiplayer-assets-e2e.mjs": "cebce4ee53983e846a71908b0c22d43dcc8e852286cc32d7c9a6e2e65e44e015",
+    "games/starcraft/tests/multiplayer-browser-e2e.mjs": "6dbd3ef18d7bb610e21db35665b9cacee5b99f6a3a74642edfbbc96c1779cc50",
+    "games/starcraft/tests/multiplayer-e2e.mjs": "d7fb6d243cbfb6c014017082fbf5ffe5ba0dc6dbf44c0a769d4c15319f1ebd47",
+    "games/starcraft/tests/multiplayer-fork-e2e.mjs": "2e6c52af6cd78e6955bde879d3d364246629d6b71cd15c4b149bf350b779d48b",
+    "games/starcraft/tests/multiplayer-platform-e2e.mjs": "1937c88da4335f0a57c30757750f3684961ff4da667e9503ddbd2621cccb25da",
+    "games/starcraft/tests/multiplayer-room-e2e.mjs": "16c6ac14cdaa29728b55e44fcdd4f1d50d02027a5ce6861124b3dd67dda2a806",
+    "games/starcraft/tests/multiplayer-scenarios.md": "555981a70a694de1f8f5500d28baf173846e5ee68a74e311883aa285e58478b3",
+    "games/starcraft/tests/navigation-browser-e2e.mjs": "976411dff911b3742aaa9e57b76a90dcde93943daa9d23275b4e75f6c2df2cd3",
+    "games/starcraft/tests/navigation-e2e.mjs": "f56d529a5ca0bef32a017ac9a304b8b3633e3daaca47f2e61bd5e1032c916a1d",
+    "games/starcraft/tests/navigation-fixture.mjs": "123c85f5987227cf8f7eda985d2a927d2acc56017e65f604af3724aeb007d186",
+    "games/starcraft/tests/operations-browser-e2e.mjs": "62dfc394585ec1d56c6d0801f3c13a98b6c640d60c18f4f46316d992d207f1a3",
+    "games/starcraft/tests/operations-e2e.mjs": "05daef6a1b0766c769d6e136a9c953f53326aa6b1652499eb5c8afef417fa4d0",
+    "games/starcraft/tests/operations-fixture.mjs": "56443aed6265d2869009e0c4877e6e435cf35951eeee6eceed20c31af5a9ac31",
+    "games/starcraft/tests/path-regions-e2e.mjs": "276f87b7e63e06d3fac070c51dc50269727f32777680865ba0cd898d39a908b4",
+    "games/starcraft/tests/races-e2e.mjs": "cd7e0b43a93334cc06289b4119b196e6873f420e19dc83dec90ebc8e9527371e",
+    "games/starcraft/tests/render-browser-e2e.mjs": "989db655465e0b12d1ec7648e6e8aae9010a724c1ddef1e415e3aa627581087a",
+    "games/starcraft/tests/render-scenarios.md": "b6643070e58850e218a45de81df73d6f1fa48fddb41809c629f61e824786732e",
+    "games/starcraft/tests/research-e2e.mjs": "be198c0bab905d368c19e7c253f2ba63a2d25546e6e7ea3f92f8ffef382b9cbb",
+    "games/starcraft/tests/room-assets-e2e.mjs": "b21aa1f4648cb870823610274049520638398dafb78c32d3ff5282d52046b8dc",
+    "games/starcraft/tests/room-browser-e2e.mjs": "9697f50e71acdd811a23af046d7c5561bc2d0ad1885d2fbb20f82446cefa8a2b",
+    "games/starcraft/tests/room-scenarios.md": "616a4b60037f16df92204657cdd840de7612b940961e6f584c7192ff7684af56",
+    "games/starcraft/tests/roster-browser-e2e.mjs": "2169a57d76f75eaf56cdb4c02cb4f309490216a177e176220e1f1db38dc3a9ef",
+    "games/starcraft/tests/roster-e2e.mjs": "4f6431f94dd90ce08aafaf1e2ccd6d32771f369fa4b2fc3f78887c9911e34f90",
+    "games/starcraft/tests/roster-fixture.mjs": "1f3b22824a492a49e2e3baee0eb4650b633b49e989dc1b6ae5bb87805f0728b8",
+    "games/starcraft/tests/scenarios.md": "8f3bf2da999f44bfd920e0896e339423a6644088a7a1bb2e40cc0cc7beb09c42",
+    "games/starcraft/tests/seat-browser-e2e.mjs": "2eb916d00396c6c65ab7f3b1e688835ccb0186d97993b94c69298893a8d82593",
+    "games/starcraft/tests/session-e2e.mjs": "6da5220b9111c192be8cc7416dc3db86fb7c09e3d58e1b17bf4da52ffa61781f",
+    "games/starcraft/tests/spatial-e2e.mjs": "91f5b9859493e100b318869a8376c23f026dcba1125d2725b42404b696203c1e",
+    "games/starcraft/tests/spells-browser-e2e.mjs": "84287b1dc1aaec8ef97e8902f4fcd5c56533b584306638d9183866776950eb54",
+    "games/starcraft/tests/spells-e2e.mjs": "b196ba3ace293e4d9662002765bee4cd5a2781bfd9c2c70b6a6c10528fd00733",
+    "games/starcraft/tests/spells-fixture.mjs": "e6960c39934d417e0b162ea6041b3289761e47309cf9f09bffd11ac3a26cd216",
+    "games/starcraft/tests/strategy-e2e.mjs": "498bb4bafc72826fa9b512827ce937e956bc49220c627943188f6758e92bc9c0",
+    "games/starcraft/tests/strategy-scenarios.md": "ab4e75921a79b1075f4dc6d415dca370e1bb9938d0c150dbb9c94f3d41a60a4c",
+    "games/starcraft/tests/technology-e2e.mjs": "7f39ed188a7e6d7d1c4e4a6d47ac3eb9183c67d8e76a42e8b0678f27e11714e1",
+    "games/starcraft/tests/transport-e2e.mjs": "ca824cfb52a83c85790c546d7a5d694d487bb8b2c8c87d480aed303a5c9b0b2e",
+    "games/starcraft/tests/validation-queue-e2e.mjs": "5e8e0de7bbbae5b0c4b784fddf5672c0f315e5f75efdf2c1ca433e555aa50509",
+    "games/starcraft/tests/visibility-e2e.mjs": "9612b383998fd4ba433447542a8ec3cd6f70a4f71780e6e5984251b297ccc7b3",
+    "games/starcraft/tests/walking-browser-e2e.mjs": "f9235811d629bdb83620488c5aba78a24e9c42151963845f4430066c020f8b5e",
+    "games/starcraft/web/board.mjs": "fab0c881c625aab7ff606d462dcc5a2260f85ffc78a016afde1a81416c382c01",
+    "games/starcraft/web/delivery.mjs": "b092bfafb318f2e50b5bf12e4769caa72332e61cf865cc46bcdcebb149b944a5",
+    "games/starcraft/web/ecology.mjs": "1c10619e1ab7b16c54e9d9e0161651753d3d00ac4804ea3b4ba5fc9657993bb9",
+    "games/starcraft/web/effects.mjs": "cc77238234e0a30a676f78fdbc1ed34d4fb989fcf788e4d8a6d5107686453828",
+    "games/starcraft/web/hosted-session.mjs": "674e4ffc1b2c86d619715677b7b50477f987f3262de09e0cedfbc42dfa37c067",
+    "games/starcraft/web/hud.css": "0b6b63dff924d11c5f6430cb4a1cb801c0118ba102e0f25b29c4d2705d2b0901",
+    "games/starcraft/web/hud.mjs": "7558f95c4c3421886010077be878a5e1ffc777faac0a61cbd680b2f823078740",
+    "games/starcraft/web/index.html": "8b4983a7f0f4c7ce5e238774090d7a69aaac0131cc9ea311d0d0df8a7cf9060f",
+    "games/starcraft/web/platform.mjs": "0e5846b7a17dae34456a26853d29dec6739da016392ec2d8c29c59f4e10610b2",
+    "games/starcraft/web/render-lists.mjs": "eff331235a7d5db7f5f2fc8bb3686af1e5f13bb6879d46985135e1a24573663f",
+    "games/starcraft/web/room-bootstrap.mjs": "1c001d0dedd1ee3948c6213d7f3a4ef3940d811391178df8c82fe4967ad90e4c",
+    "games/starcraft/web/room-catalog.mjs": "70d479d79866b2dfb198332b5c363dff6bf1b2f31d9af8f2cc5618e3329d06e4",
+    "games/starcraft/web/room-module.mjs": "f9da18ee298afa4fb96cfa8767e58c313a3191e5feec8a1ea5a13b82461cdec5",
+    "games/starcraft/web/room.css": "bf58eb6311d631b7baa56314400ad6e466563ecac3192c7fdf5a72127f47c942",
+    "games/starcraft/web/runtime.mjs": "85c0067d7daed45279c5af274f586c27a79056a481aaf6afd2622a733530c80d",
+    "games/starcraft/web/sound.mjs": "a32c1ad17905e15dbe4e68d2549f8f32fa91930c6f2284e0c5f6ea11b3d97a9f",
+    "games/starcraft/web/style.css": "6120cc8edf50fe98d1938076528c920041957fe5611b237d8abea70b33a8aaa9",
+    "web/src/game-api/resident-assets.ts": "c7423180bbfcf1f61f724b274d33a70b67a21882bae7c943c47e69d6814d42f7",
+    "web/src/game-api/resident-worker.ts": "4c65da124a09517cea2c0ddbffcfc14d5b1d53266aab530b4b7078d600ffc3c9",
+    "web/scripts/platform-source-lint.json": "56616acff741d273fba904ebaf67ee5a5d073008be57a405bce2d5f345818654",
+    "internal/server/static_media.go": "6e5ca3e151114bc4e09f34c3736566e2753561950401047cc57a2d37c7b161eb",
+    "internal/server/starcraft_delivery_e2e_test.go": "8cea75ecd02eed628c51e7764bc9f9e92c59b97b903b2a1ba6b8ac1ec53915ac"
+  },
+  "artifacts": [
+    {
+      "path": ".local/starcraft/validation/room-assets/result.json",
+      "bytes": 569,
+      "sha256": "4b381458107a48ff0ecbd4ebc037bb1db385147491cd792509cd9f8f84dcb936"
+    },
+    {
+      "path": ".local/starcraft/validation/room-stage/result.json",
+      "bytes": 156114,
+      "sha256": "cc653cad9a1c17532e427be7ad07567bb184a674f30f9185005178b5b1fcd047"
+    },
+    {
+      "path": ".local/starcraft/validation/room/cdn-requests.json",
+      "bytes": 344551,
+      "sha256": "96f74b953e9a26a73bb548ae1d7b667ed1591dd7b3dddcbbb1600863b574e939"
+    },
+    {
+      "path": ".local/starcraft/validation/room/desktop-native-build.png",
+      "bytes": 478132,
+      "sha256": "0c31b4932e36923c11b22eb56372fa7578eefe8542e11207e079af9366359e8b"
+    },
+    {
+      "path": ".local/starcraft/validation/room/guest-mining.png",
+      "bytes": 161994,
+      "sha256": "312822fcd114b9af1cdaf263602e44f36fd400a6457324bbcb42d5a2482eb177"
+    },
+    {
+      "path": ".local/starcraft/validation/room/guest-native-hud.png",
+      "bytes": 162271,
+      "sha256": "2a910e7dcb2c84ca33660ed300042c200cabd3d7262c64f5486e631cbffdf363"
+    },
+    {
+      "path": ".local/starcraft/validation/room/host-fullscreen.png",
+      "bytes": 521937,
+      "sha256": "652aa0c0d5b7240d0b43f6f3df5d2e1c031886edc84c85cfadad30cacd5dae4c"
+    },
+    {
+      "path": ".local/starcraft/validation/room/host-mining.png",
+      "bytes": 414925,
+      "sha256": "52cf62f4c5a738d3456d9b4c2dd106204e20ca3835e133c171b5346bd7ddcb70"
+    },
+    {
+      "path": ".local/starcraft/validation/room/host-native-hud.png",
+      "bytes": 414932,
+      "sha256": "45c3be04623ddb913264439d15a250546c5d1b41d61721ca827ed1a9b93be74e"
+    },
+    {
+      "path": ".local/starcraft/validation/room/narrow-phone-native-build.png",
+      "bytes": 187967,
+      "sha256": "394afe102209a687707ac6fcd7e41a4b2d3fb48932107b265c148f8dc2acc171"
+    },
+    {
+      "path": ".local/starcraft/validation/room/pad-native-build.png",
+      "bytes": 433679,
+      "sha256": "92c81988131e468cea04c49d9c98ab8c44580d21192076c981dd2cbb14d6f6b7"
+    },
+    {
+      "path": ".local/starcraft/validation/room/phone-landscape-native-build.png",
+      "bytes": 207716,
+      "sha256": "b4ee73b66f0c3a954eed26acb8fbdc2780686c79158c8d640b07153df9b127b2"
+    },
+    {
+      "path": ".local/starcraft/validation/room/phone-native-build.png",
+      "bytes": 265266,
+      "sha256": "bc063e4b68dbfb1b7577f19724b5c700eb55a202f2eb1cc216497d60236deee9"
+    },
+    {
+      "path": ".local/starcraft/validation/room/public-result.png",
+      "bytes": 121503,
+      "sha256": "3a7274f3c7cbaed80d6373da27376fa86d147308ebc39216c3e04e23395d2cb0"
+    },
+    {
+      "path": ".local/starcraft/validation/room/result.json",
+      "bytes": 34147,
+      "sha256": "9e032599e85a7796cf8b8b631317641d5dab4df72090d2917d580e1c5860fe51"
+    },
+    {
+      "path": ".local/starcraft/validation/seats/desktop-guest-mining.png",
+      "bytes": 374071,
+      "sha256": "9350474290889419c7befcab84c6ac56422c2045aeb749aeecb31ef5b1efadb6"
+    },
+    {
+      "path": ".local/starcraft/validation/seats/lost-enemy-selection.png",
+      "bytes": 376692,
+      "sha256": "de1b12b434230ddfe4b15694464b6a1b413de9ffa08a23fb94fd342887a96cc4"
+    },
+    {
+      "path": ".local/starcraft/validation/seats/narrow-phone-guest-mining.png",
+      "bytes": 199769,
+      "sha256": "cdaaaac3693b03e623ab3fb3c3bdbf74d61bfee2c92398a7f9c05b9584f6e667"
+    },
+    {
+      "path": ".local/starcraft/validation/seats/native-mineral-artwork-hit.png",
+      "bytes": 352642,
+      "sha256": "b9e47cee4adfa23ffbafdd3a55a77ee852b1b59578322256b51ed549cf68c463"
+    },
+    {
+      "path": ".local/starcraft/validation/seats/pad-guest-mining.png",
+      "bytes": 364205,
+      "sha256": "1eee8cdce6fc0b2a617df406803d43603ad548a54601b72e9490cd708edbb233"
+    },
+    {
+      "path": ".local/starcraft/validation/seats/phone-guest-mining.png",
+      "bytes": 310926,
+      "sha256": "31492e1b1870631db6377e385d720ce8451d632c5200d7a3073b260da781aeca"
+    },
+    {
+      "path": ".local/starcraft/validation/seats/phone-landscape-guest-mining.png",
+      "bytes": 192193,
+      "sha256": "1a64c888dca87c47cb63d63db7ce8f7663dcbf12ffb123fa17b65ec01747ede9"
+    },
+    {
+      "path": ".local/starcraft/validation/seats/result.json",
+      "bytes": 1650,
+      "sha256": "06e6669d268cb650eb1fb98cf028d4e24d343342ec65ad87edafc09340173389"
+    },
+    {
+      "path": ".local/starcraft/validation/session/result.json",
+      "bytes": 4681,
+      "sha256": "f09c2b49d9762e09293355c184a3e347ebfeba537ce857e0254b6644877c42ca"
+    }
+  ],
+  "authenticatedBoardVerified": true,
+  "registeredInLobby": false,
+  "formalNetworkVerified": false,
+  "physicalTouchDeviceVerified": false,
+  "runtimeVerifiedAgainstOriginal": false,
+  "fullGameDelivered": false
+}

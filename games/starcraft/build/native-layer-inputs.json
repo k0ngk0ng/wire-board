@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "provenance": {
+    "repository": "https://github.com/msikma/bwmapgfx",
+    "commit": "997130ec718841ef74e0aafe29a193aa66bec975",
+    "format": "ordinary plaintext GRP; no archive access"
+  },
+  "palette": {
+    "path": ".local/starcraft/research/maps/classic-source/public-terrain/jungle.wpe",
+    "bytes": 1024,
+    "sha256": "55985cc07c12504659f4748a7401cff8754dc9596ba843b7c5e32be359186eee"
+  },
+  "tables": {
+    "images": {
+      "path": ".local/starcraft/research/animation/public-walking/pyms-images.dat",
+      "bytes": 37962,
+      "sha256": "6b6123e2cc6771d96f914fc9bb92d34da17cc3319dc02e2db0cd10b4f3d2efdc"
+    },
+    "strings": {
+      "path": ".local/starcraft/research/animation/public-walking/pyms-images.tbl",
+      "bytes": 24009,
+      "sha256": "5fef82279f56fd51581ae81ecb6207dd0d3e42109821a97f0fceaf42a9224f86"
+    },
+    "units": {
+      "path": ".local/starcraft/research/animation/public-walking/pyms-units.dat",
+      "bytes": 19876,
+      "sha256": "da2ee6f116b77329048ec6be9e02721a527fde23d4b05b1b1336e634490abcba"
+    },
+    "flingy": {
+      "path": ".local/starcraft/research/animation/public-walking/pyms-flingy.dat",
+      "bytes": 3135,
+      "sha256": "89013fa6d81edad96b68efcfc0bb5342f1c7fa2ef7a0880a71b0169eab13d1ad"
+    },
+    "sprites": {
+      "path": ".local/starcraft/research/animation/public-walking/pyms-sprites.dat",
+      "bytes": 3229,
+      "sha256": "3e5ea29bf9937558d0a3a302cd85852c220cd126ec049c0da176c77739bb4a71"
+    }
+  },
+  "images": [
+    {
+      "name": "goliath-body",
+      "imageId": 234,
+      "source": "resources/unit/terran/goliath.grp",
+      "input": {
+        "path": ".local/starcraft/research/graphics/native-layers/goliath.grp",
+        "bytes": 65055,
+        "sha256": "b179e1459429f618002196d2ea109fdedd4ef5be56d3af768f9d67777cb215d3"
+      },
+      "unitId": 3,
+      "baseline": "goliath"
+    },
+    {
+      "name": "goliath-turret",
+      "imageId": 235,
+      "source": "resources/unit/terran/goliatht.grp",
+      "input": {
+        "path": ".local/starcraft/research/graphics/native-layers/goliatht.grp",
+        "bytes": 70084,
+        "sha256": "0da03c9f77e021dc2f73470c159f4ae23cddf967146a0ae276de61f4975296c7"
+      },
+      "unitId": 4
+    },
+    {
+      "name": "tank-body",
+      "imageId": 250,
+      "source": "resources/unit/terran/tank.grp",
+      "input": {
+        "path": ".local/starcraft/research/graphics/native-layers/tank.grp",
+        "bytes": 57610,
+        "sha256": "f16bba2bf83470a60a215509f63d6a04c19fb05faae09b587798a2d0884944a8"
+      },
+      "unitId": 5,
+      "baseline": "siege-tank"
+    },
+    {
+      "name": "tank-turret",
+      "imageId": 251,
+      "source": "resources/unit/terran/tankt.grp",
+      "input": {
+        "path": ".local/starcraft/research/graphics/native-layers/tankt.grp",
+        "bytes": 7141,
+        "sha256": "2e0a408e6ad73ee874ca71e4b5d0dd35ef8d42efc04127f89e13cef79dc88aa4"
+      },
+      "unitId": 6
+    },
+    {
+      "name": "siege-tank-body",
+      "imageId": 253,
+      "source": "resources/unit/terran/stank.grp",
+      "input": {
+        "path": ".local/starcraft/research/graphics/native-layers/stank.grp",
+        "bytes": 15737,
+        "sha256": "47870197f018178e80b4085d95b4cb2586a3300497e57337baea0d595ffed629"
+      },
+      "unitId": 30,
+      "baseline": "siege-tank-deployed"
+    },
+    {
+      "name": "siege-tank-turret",
+      "imageId": 254,
+      "source": "resources/unit/terran/stankt.grp",
+      "input": {
+        "path": ".local/starcraft/research/graphics/native-layers/stankt.grp",
+        "bytes": 13037,
+        "sha256": "13bf900f193615aae5beaad606a60db98bfc74056a26e54a278106ce70dcb2c9"
+      },
+      "unitId": 31
+    },
+    {
+      "name": "scv-attack-spark",
+      "imageId": 526,
+      "source": "resources/unit/bullet/scvspark.grp",
+      "input": {
+        "path": ".local/starcraft/research/graphics/native-layers/scvspark.grp",
+        "bytes": 1225,
+        "sha256": "ab59a7c65ab3d8c3bbaddd52126e967fa13282835c509650ea2c5f92295010ab"
+      }
+    }
+  ]
+}

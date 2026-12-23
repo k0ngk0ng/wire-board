@@ -10,7 +10,7 @@ import tarfile
 
 SHA = re.compile(r'[a-f0-9]{64}')
 IMAGE_DIGEST = re.compile(r'sha256:[a-f0-9]{64}')
-SERVER_METADATA = {'web/dist/index.html', 'web/dist/game-load-manifest.json', 'web/dist/cdn-assets-manifest.json', 'web/dist/contra-delivery.json', 'web/dist/dota-delivery.json'}
+SERVER_METADATA = {'web/dist/index.html', 'web/dist/game-load-manifest.json', 'web/dist/cdn-assets-manifest.json', 'web/dist/contra-delivery.json', 'web/dist/dota-delivery.json', 'web/dist/starcraft-delivery.json'}
 OCI_INDEX = {'application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json'}
 OCI_MANIFEST = {'application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'}
 
@@ -32,7 +32,7 @@ def file_digest(path):
 def package_files(package, proof):
     binary = package / 'wire-board'
     metadata = proof.get('embeddedFiles', [])
-    required = SERVER_METADATA - {'web/dist/contra-delivery.json', 'web/dist/dota-delivery.json'}
+    required = SERVER_METADATA - {'web/dist/contra-delivery.json', 'web/dist/dota-delivery.json', 'web/dist/starcraft-delivery.json'}
     require(proof.get('passed') is True and proof.get('metadataOnly') is True and isinstance(metadata, list) and len(metadata) == len(set(metadata)) and required <= set(metadata) <= SERVER_METADATA and proof.get('binaryBytes') == binary.stat().st_size and proof.get('binarySHA256') == file_digest(binary), 'server package boundary differs from the runtime application binary')
     pal_root = package / 'pal'
     manifest = json.loads((pal_root / 'manifest.json').read_bytes())

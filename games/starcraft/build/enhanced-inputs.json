@@ -1,0 +1,525 @@
+{
+  "version": 1,
+  "model": "gpt-image-2.5",
+  "scale": 2,
+  "sourceZip": "1b9f0bf5b719c59ec44563ba0df834bfc7087332315d7a9e67b0731268ae90dc",
+  "kinds": [
+    "scv",
+    "command-center",
+    "mineral"
+  ],
+  "jobs": [
+    {
+      "kind": "command-center",
+      "image": "imagegen/input/command-center-reference.png",
+      "size": [
+        1536,
+        1024
+      ],
+      "grid": [
+        3,
+        2
+      ],
+      "sourceScale": 3,
+      "sourceFrames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "nativeSize": [
+        128,
+        160
+      ],
+      "cells": [
+        {
+          "frame": 0,
+          "left": 64,
+          "top": 16,
+          "width": 384,
+          "height": 480
+        },
+        {
+          "frame": 1,
+          "left": 576,
+          "top": 16,
+          "width": 384,
+          "height": 480
+        },
+        {
+          "frame": 2,
+          "left": 1088,
+          "top": 16,
+          "width": 384,
+          "height": 480
+        },
+        {
+          "frame": 3,
+          "left": 64,
+          "top": 528,
+          "width": 384,
+          "height": 480
+        },
+        {
+          "frame": 4,
+          "left": 576,
+          "top": 528,
+          "width": 384,
+          "height": 480
+        },
+        {
+          "frame": 5,
+          "left": 1088,
+          "top": 528,
+          "width": 384,
+          "height": 480
+        }
+      ],
+      "sha256": "b0ba9988f9d077ad61231cd9dff68a10cea0c3dcc0ef30e7cf81a8e4e12e2d11",
+      "output": "imagegen/output/command-center-v1.png",
+      "outputSha256": "abfbd1a334de6dff0661c585d44deaea5bd251163f39599dfad255988e890d91",
+      "returnedSize": [
+        1536,
+        1024
+      ],
+      "prompt": "imagegen/prompts/command-center.txt",
+      "promptSha256": "43603c647e4311339e2a4515dea41708ae00e34f5dccf75edfb724e47bbb6b2a"
+    },
+    {
+      "kind": "mineral",
+      "image": "imagegen/input/mineral-reference.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "grid": [
+        2,
+        2
+      ],
+      "sourceScale": 4,
+      "sourceFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "nativeSize": [
+        64,
+        96
+      ],
+      "cells": [
+        {
+          "frame": 0,
+          "left": 128,
+          "top": 64,
+          "width": 256,
+          "height": 384
+        },
+        {
+          "frame": 1,
+          "left": 640,
+          "top": 64,
+          "width": 256,
+          "height": 384
+        },
+        {
+          "frame": 2,
+          "left": 128,
+          "top": 576,
+          "width": 256,
+          "height": 384
+        },
+        {
+          "frame": 3,
+          "left": 640,
+          "top": 576,
+          "width": 256,
+          "height": 384
+        }
+      ],
+      "sha256": "c83553aceed230f6b8cec185348b7ad3a682191b815b30e2ccc8d1898ee2a3dc",
+      "output": "imagegen/output/mineral-v1.png",
+      "outputSha256": "a04098b6d6c45bad6b25cf2a1616fd241ce240ad8e9ce5ffa5aecf009ffe17d1",
+      "returnedSize": [
+        1254,
+        1254
+      ],
+      "prompt": "imagegen/prompts/mineral.txt",
+      "promptSha256": "50137021ac88cf56ff2e5942e8c74ca60fe7cfc34044a137db6e50860add797a"
+    },
+    {
+      "kind": "scv",
+      "image": "imagegen/input/scv-reference.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "sourceScale": 3,
+      "sourceFrames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "nativeSize": [
+        72,
+        72
+      ],
+      "cells": [
+        {
+          "frame": 0,
+          "left": 20,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 1,
+          "left": 276,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 2,
+          "left": 532,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 3,
+          "left": 788,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 4,
+          "left": 20,
+          "top": 276,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 5,
+          "left": 276,
+          "top": 276,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 6,
+          "left": 532,
+          "top": 276,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 7,
+          "left": 788,
+          "top": 276,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 8,
+          "left": 20,
+          "top": 532,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 9,
+          "left": 276,
+          "top": 532,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 10,
+          "left": 532,
+          "top": 532,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 11,
+          "left": 788,
+          "top": 532,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 12,
+          "left": 20,
+          "top": 788,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 13,
+          "left": 276,
+          "top": 788,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 14,
+          "left": 532,
+          "top": 788,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 15,
+          "left": 788,
+          "top": 788,
+          "width": 216,
+          "height": 216
+        }
+      ],
+      "sha256": "27ce9cb9d3e368924a1411a5602471ff445410ffd4984cd46899c88a9a7cb7cb",
+      "output": "imagegen/output/scv-v1.png",
+      "outputSha256": "c56ffbacfc06998ec08367045626ef528fa78dec250f9e1fd8e8aa1ca37c0841",
+      "returnedSize": [
+        1254,
+        1254
+      ],
+      "prompt": "imagegen/prompts/scv.txt",
+      "promptSha256": "d987a94100db28f1d118e6cd58666b710a99d0c46a645316567e65ded7eefe7d"
+    },
+    {
+      "kind": "scv",
+      "name": "scv-motion-a",
+      "image": "imagegen/input/scv-motion-a-reference.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "sourceScale": 3,
+      "sourceFrames": [
+        16,
+        17,
+        19,
+        21,
+        23,
+        25,
+        27,
+        29,
+        31,
+        33,
+        34,
+        36,
+        38,
+        40,
+        42,
+        44
+      ],
+      "nativeSize": [
+        72,
+        72
+      ],
+      "cells": [
+        {
+          "frame": 16,
+          "left": 20,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 17,
+          "left": 276,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 19,
+          "left": 532,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 21,
+          "left": 788,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 23,
+          "left": 20,
+          "top": 276,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 25,
+          "left": 276,
+          "top": 276,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 27,
+          "left": 532,
+          "top": 276,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 29,
+          "left": 788,
+          "top": 276,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 31,
+          "left": 20,
+          "top": 532,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 33,
+          "left": 276,
+          "top": 532,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 34,
+          "left": 532,
+          "top": 532,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 36,
+          "left": 788,
+          "top": 532,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 38,
+          "left": 20,
+          "top": 788,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 40,
+          "left": 276,
+          "top": 788,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 42,
+          "left": 532,
+          "top": 788,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 44,
+          "left": 788,
+          "top": 788,
+          "width": 216,
+          "height": 216
+        }
+      ],
+      "sha256": "71ae737dab0fa7b59f4a84c0fb2f76960f868cec2b5178ad1a9dbfc04a1b5841",
+      "output": "imagegen/output/scv-motion-a-v1.png",
+      "outputSha256": "10d4fd767b12a536285ee1b92fde98b1f3a5f11a9723e1f9b515f16043d065d2",
+      "returnedSize": [
+        1254,
+        1254
+      ],
+      "prompt": "imagegen/prompts/scv-motion-a.txt",
+      "promptSha256": "e4857c424120d5b70df1c155f52bb5fddfcaf08e8f23a8475487fa4269e63f7d"
+    },
+    {
+      "kind": "scv",
+      "name": "scv-motion-b",
+      "image": "imagegen/input/scv-motion-b-reference.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "grid": [
+        4,
+        4
+      ],
+      "sourceScale": 3,
+      "sourceFrames": [
+        46,
+        48,
+        50
+      ],
+      "nativeSize": [
+        72,
+        72
+      ],
+      "cells": [
+        {
+          "frame": 46,
+          "left": 20,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 48,
+          "left": 276,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        },
+        {
+          "frame": 50,
+          "left": 532,
+          "top": 20,
+          "width": 216,
+          "height": 216
+        }
+      ],
+      "sha256": "66f90e30a33687ee46b1892f30336e59c559eba56192e423f05cf2ce8fcf9afb",
+      "output": "imagegen/output/scv-motion-b-v1.png",
+      "outputSha256": "ada7c7b3afe06888880acc2b3a9c58b3fce30e4447b0f3310c162016b4b3ed0e",
+      "returnedSize": [
+        1254,
+        1254
+      ],
+      "prompt": "imagegen/prompts/scv-motion-b.txt",
+      "promptSha256": "b6a6a8b94511c9b1236430c1dfae90a21a43b0531acc2c9e9e3c01ede2593d72"
+    }
+  ]
+}

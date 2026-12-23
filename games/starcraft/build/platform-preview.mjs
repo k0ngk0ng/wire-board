@@ -1,0 +1,18 @@
+import {mkdir,readFile,writeFile,cp,readdir} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import {createRequire} from "node:module";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import {prepareRoomDelivery} from "./room-delivery.mjs";
+import {gameLoadManifest} from "../../../web/scripts/game-load-manifest.mjs";
+
+const root=new URL("../../../",import.meta.url),rootPath=fileURLToPath(root),local=new URL(".local/starcraft/platform/",root),require=createRequire(rootPath+"web/package.json"),{build}=await import(pathToFileURL(require.resolve("vite")).href),{default:react}=await import(pathToFileURL(require.resolve("@vitejs/plugin-react")).href);
+if(!process.env.CDN_ORIGIN)throw Error("Scoped StarCraft platform build requires CDN_ORIGIN");
+await prepareRoomDelivery(root,{baseURL:process.env.CDN_ORIGIN+"/bga/starcraft/"});const publicPath=new URL("public/",local),output=new URL("web-dist/",local);await mkdir(output,{recursive:true});await cp(new URL("web/public/",root),publicPath,{recursive:true});
+const published=JSON.parse(await readFile(new URL("web/src/ui/published-images.json",root))),resources=JSON.parse(await readFile(new URL("assets/resources.json",root))),needed=new Set(Object.values(published));
+for(const [filename,record]of Object.entries(resources.files))if(needed.has(record.key)){try{const bytes=await readFile(new URL(filename,root)),target=new URL(record.key.replace(/^bga[/]/,""),publicPath);await mkdir(new URL("./",target),{recursive:true});await writeFile(target,bytes);if(record.key.startsWith("bga/starcraft/"))await writeFile(new URL(record.key.slice(4),new URL("cdn/",local)),bytes);}catch(error){if(error.code!=="ENOENT")throw error;}}
+const facade=rootPath+"games/starcraft/web/module.tsx";
+const scoped={name:"starcraft-scoped-registry",enforce:"pre",transform(source,id){if(!id.endsWith("/web/src/game-api/registry.ts"))return;const start=source.indexOf("const catalogs ="),end=source.indexOf("const modules =");if(start<0||end<0)throw Error("Platform registry changed");return source.slice(0,start)+'import starcraftCatalog from "'+rootPath+'games/starcraft/web/catalog.tsx";\nconst catalogs={"../../../games/starcraft/web/catalog.tsx":{default:starcraftCatalog}};\nconst runtimes={"../../../games/starcraft/web/module.tsx":()=>import('+JSON.stringify(facade)+')};\n'+source.slice(end);}};
+await build({root:rootPath+"web",base:process.env.CDN_ORIGIN+"/bga/",configFile:false,publicDir:fileURLToPath(publicPath),plugins:[scoped,react(),gameLoadManifest()],define:{"import.meta.env.VITE_CDN_ORIGIN":JSON.stringify(process.env.CDN_ORIGIN)},resolve:{dedupe:["react","react-dom","lucide-react","three","fflate"]},worker:{format:"es"},build:{outDir:fileURLToPath(output),target:"es2022",emptyOutDir:true}});
+const metadata=new Set(["index.html","game-load-manifest.json","starcraft-delivery.json","cdn-assets-manifest.json"]),mime={js:"text/javascript",mjs:"text/javascript",css:"text/css",json:"application/json",png:"image/png",svg:"image/svg+xml",webp:"image/webp",woff:"font/woff",woff2:"font/woff2"},files={};
+async function inventory(directory,prefix=""){for(const item of await readdir(directory,{withFileTypes:true})){const name=prefix+item.name,path=new URL(item.name+(item.isDirectory()?"/":""),directory);if(item.isDirectory())await inventory(path,name+"/");else if(!metadata.has(name)){const bytes=await readFile(path);files["/"+name]={url:process.env.CDN_ORIGIN+"/bga/"+name,bytes:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex"),mime:mime[name.split(".").at(-1)]??"application/octet-stream"};}}}
+await inventory(output);await writeFile(new URL("cdn-assets-manifest.json",output),JSON.stringify({version:1,assetBase:process.env.CDN_ORIGIN+"/bga/",files}));

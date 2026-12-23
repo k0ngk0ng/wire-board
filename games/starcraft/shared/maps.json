@@ -1,0 +1,62 @@
+{
+ "heartbreak-ridge": {
+  "name": "Heartbreak Ridge",
+  "width": 128,
+  "height": 96,
+  "slots": 2,
+  "terrain": "jungle",
+  "sourceHash": "e9a79d2c7cf92655da9ffbb7dcf212b356d62232fb3d7500375c9eff11f410da",
+  "mapSha256": "64527ae691307756dbc2700c68ab5878476eed27c3dfc9a64411955f4107f50b",
+  "member": "maps/BroodWar/AIIDE/(2)Heartbreak Ridge.scx"
+ },
+ "python": {
+  "name": "Python",
+  "width": 128,
+  "height": 128,
+  "slots": 4,
+  "terrain": "jungle",
+  "sourceHash": "a58c462022b217a7c22e78ed19366bf0f8c6dc101ceed9d915b2c1a4c18d95e3",
+  "mapSha256": "1c3a35ae8c08af479d3329822691bba89aa4d06367a41d40f2a44f7286491002",
+  "member": "maps/BroodWar/AIIDE/(4)Python.scx"
+ },
+ "hunters": {
+  "name": "Hunters KeSPA 1.1",
+  "width": 128,
+  "height": 128,
+  "slots": 8,
+  "terrain": "jungle",
+  "sourceHash": "24c433fb5cb05049972aa633c55141466058e158372294237776d4009b30759c",
+  "mapSha256": "53e4b9cd7ba0d080f4f2885b73ef4afb2d9845aff3ed9a76c19d79ed48122455",
+  "member": "maps/BroodWar/ICCup/ICCup Hunters_KeSPA1.1.scm"
+ },
+ "lost-temple": {
+  "name": "Lost Temple (iCCup 2.4)",
+  "width": 128,
+  "height": 128,
+  "slots": 4,
+  "terrain": "jungle",
+  "sourceHash": "19cffc59d2b6ff0cb909374b8a2a3b4bfbb5da03f135b26b3ab13f778a6f3f50",
+  "source": {
+   "kind": "public-replay",
+   "repository": "https://github.com/icza/bwhf",
+   "commit": "87d089dd3efbf5f7e531df66985db7db5e66af5a",
+   "member": "replays/example hacker reps/build anywhere hack.rep",
+   "sha256": "99c685e6b521adefe1596cd3840c2cf62130dccb46db2e6bb06acdaa827d8bdf"
+  }
+ },
+ "big-game-hunters": {
+  "name": "Big Game Hunters",
+  "width": 128,
+  "height": 128,
+  "slots": 8,
+  "terrain": "jungle",
+  "sourceHash": "7f1ac79989f7b1714de72905e542edbd273097d9bbb78ee7988146ef03b4e98d",
+  "source": {
+   "kind": "public-replay",
+   "repository": "https://github.com/icza/bwhf",
+   "commit": "87d089dd3efbf5f7e531df66985db7db5e66af5a",
+   "member": "replays/demo reps/2009-01-11 03-17-29 LastRep.rep",
+   "sha256": "b12bb3a16e75c76a6e30fef752597ce681b5f9b7731f67bc28eeeee1715cc6de"
+  }
+ }
+}

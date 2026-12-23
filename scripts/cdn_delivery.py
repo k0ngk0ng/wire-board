@@ -3,6 +3,7 @@
 Actions may upload and package candidates. Tags require the local readback gate.
 """
 import argparse,base64,concurrent.futures,gzip,hashlib,hmac,json,os,re,shutil,sys,time,threading,zlib
+import importlib.util
 from email.utils import formatdate
 from pathlib import Path
 from urllib.request import Request,urlopen as standard_urlopen,getproxies,proxy_bypass
@@ -66,8 +67,8 @@ MIME['.ico']='image/x-icon'
 MIME['.otf']='font/otf'
 MIME['.zip']='application/zip'
 MIME.update({'.jpeg':'image/jpeg','.gif':'image/gif','.json':'application/json','.txt':'text/plain','.md':'text/plain','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.flac':'audio/flac','.idx':'application/octet-stream','.rgb':'application/octet-stream','.pvzr':'application/octet-stream'})
-SERVER_METADATA={'index.html','game-load-manifest.json','contra-delivery.json','dota-delivery.json','cdn-assets-manifest.json'}
-DELIVERY_METADATA={'contra-delivery.json':'contraDeliverySHA256','dota-delivery.json':'dotaDeliverySHA256'}
+SERVER_METADATA={'index.html','game-load-manifest.json','contra-delivery.json','dota-delivery.json','starcraft-delivery.json','cdn-assets-manifest.json'}
+DELIVERY_METADATA={'contra-delivery.json':'contraDeliverySHA256','dota-delivery.json':'dotaDeliverySHA256','starcraft-delivery.json':'starcraftDeliverySHA256'}
 REMASTER_MANIFEST=Path(__file__).resolve().parents[1]/'games/yuyuhakusho/assets/remaster.json'
 SHA256=re.compile(r'[a-f0-9]{64}\Z')
 PVZR_MAX_COMPRESSED_BYTES=16*1024*1024
@@ -82,6 +83,12 @@ def validate_delivery_pins(dist,report):
   path=dist/name;prefix=name.removesuffix('-delivery.json')+'/'
   if path.exists() or key in report or any(row.get('path','').startswith(prefix) for row in report.get('files',[])):
    if path.is_symlink() or not path.is_file() or report.get(key)!=sha(path.read_bytes()):raise ValueError('Runtime delivery metadata changed or was not verified: '+name)
+def starcraft_inventory(dist,base):
+ source=Path(__file__).resolve().parents[1]/'games/starcraft/build/publication.py'
+ spec=importlib.util.spec_from_file_location('starcraft_publication',source)
+ module=importlib.util.module_from_spec(spec)
+ spec.loader.exec_module(module)
+ return module.starcraft_inventory(dist,base.split('/bga/',1)[0])
 def validate_dota_bound_row(row):
  name=Path(row.get('path','')).name;suffix='.pack.gz' if name.endswith('.pack.gz') else Path(name).suffix
  if not isinstance(row.get('sha256'),str) or not SHA256.fullmatch(row['sha256']) or type(row.get('bytes')) is not int or not 0<row['bytes']<=65*1024*1024 or row.get('wireBytes')!=row['bytes']:raise ValueError('Invalid bound DotA content identity')
@@ -311,6 +318,7 @@ def inventory(dist,base,*,verified_ancestor=None):
  if dist.is_symlink():raise ValueError('Symlink public directory')
  runtime_rows=contra_inventory(dist,base)
  dota_rows=dota_inventory(dist,base)
+ starcraft_rows=starcraft_inventory(dist,base)
  manual_gzip=manual_gzip_inventory(dist,base)
  delivery=dist/'cdn-assets-manifest.json'
  if delivery.is_symlink():raise ValueError('Symlink delivery manifest')
@@ -333,7 +341,7 @@ def inventory(dist,base,*,verified_ancestor=None):
   if not p.is_file():continue
   rel=p.relative_to(dist).as_posix()
   if not re.fullmatch(r'[A-Za-z0-9._/-]+',rel) or any(part.startswith('.') for part in Path(rel).parts):raise ValueError('Noncanonical public asset path: '+rel)
-  if rel in SERVER_METADATA or rel.startswith(('contra/','dota/')):continue
+  if rel in SERVER_METADATA or rel.startswith(('contra/','dota/','starcraft/')):continue
   if p.suffix=='.gz':
    if rel in manual_gzip:
     rows.append(manual_gzip[rel])
@@ -368,6 +376,7 @@ def inventory(dist,base,*,verified_ancestor=None):
  if atlases:raise ValueError('Missing remaster atlas: '+min(atlases))
  rows.extend(runtime_rows)
  rows.extend(dota_rows)
+ rows.extend(starcraft_rows)
  if not rows:raise ValueError('No published assets')
  load_manifest=dist/'game-load-manifest.json'
  mapping={path.lstrip('/'):record for path,record in delivery_document['files'].items()} if delivery_document is not None else json.loads(load_manifest.read_bytes()).get('assetMap') if load_manifest.exists() else None
@@ -377,7 +386,7 @@ def inventory(dist,base,*,verified_ancestor=None):
    record=mapping[row['path']]
    if set(record)!={'url','bytes','sha256','mime','encoding'} or any(record.get(key)!=row[key] for key in ('bytes','sha256','mime','encoding')):raise ValueError('Mapped asset identity differs')
    validate_asset_url(record['url'])
-   if row.get('boundURL') and record['url']!=row['url']:raise ValueError('Mapped DotA URL differs from its bound delivery metadata')
+   if row.get('boundURL') and record['url']!=row['url']:raise ValueError('Mapped '+('StarCraft' if row['path'].startswith('starcraft/') else 'DotA')+' URL differs from its bound delivery metadata')
    row['url']=record['url']
    if delivery_document is not None:row['previouslyPublished']=delivery_document.get('objects',{}).get(row['url'],{}).get('verified') is True
  return rows

@@ -1,0 +1,1185 @@
+{
+  "reference": [
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/abilities.mjs",
+      "bytes": 4587,
+      "sha256": "a036afe8650c6da3a3ddfafbe7391451f5373d64ed30ac2b4d654c0626c177cc"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/arcane.mjs",
+      "bytes": 7198,
+      "sha256": "ee5dd7ec0fd1a1d9e1f6589ab7b9bc66c19805c92c9d71c56161b46fe69b33d3"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/areas.mjs",
+      "bytes": 1140,
+      "sha256": "a86ec5d85d67eba4f4ab4e752b95445ada6b6ae64b3bfc1df6e476e6695320df"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/arsenal.mjs",
+      "bytes": 12432,
+      "sha256": "777e6ad1c01c9a70aa9263c7657ae94b206b56cf0fa364cb4df4763b0a9d19bb"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/catalog.mjs",
+      "bytes": 15247,
+      "sha256": "180de7f3803c6a7a3feb6d2a1a4e35e7b317d9318f54c4a509b42c430e8cff96"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/combat.mjs",
+      "bytes": 14518,
+      "sha256": "0cf85c0b91732360ebb2c9f176d4d7f6463a76ae843b23eb9c61fe275fea2269"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/computer.mjs",
+      "bytes": 4680,
+      "sha256": "39d17b0dfa225dc4c5df76818d9ab16892351d869a3c4fe847a436693619d333"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/diplomacy.mjs",
+      "bytes": 455,
+      "sha256": "318e98d2fb4aff18d74d0aa68a0967e0c66b5881c84ff36c1e4cce5abadd8265"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/ecology.mjs",
+      "bytes": 7367,
+      "sha256": "d062504d7f8c2cc3e2c75a9e8867634887dc203a2deecc9f9806f3afd2987f7b"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/economy.mjs",
+      "bytes": 5575,
+      "sha256": "0a892e1716b9da49d4f00010ee207827eb57a1465c69f931b994fd3b323c7386"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/formation.mjs",
+      "bytes": 3999,
+      "sha256": "3f8af38cd54e7e4040245d0cf4215a19698f735998a7cfc30d77e42f7c279ce4"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/geometry.mjs",
+      "bytes": 1529,
+      "sha256": "df5f6557c23b31adc35a9d35582ee8f83be0b50e64c7be8a8f96d669b8f17a14"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/host-data.json",
+      "bytes": 2208,
+      "sha256": "064e0cc6d1fb9be7691d8533c1253c1aabe08092f26ae152ed7d1bdb5aafa73a"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/hosting.mjs",
+      "bytes": 10222,
+      "sha256": "43a84dbf6d2f972991baf060bbfeff898f117105823ffab6c9b70e040713719b"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/maintenance.mjs",
+      "bytes": 9931,
+      "sha256": "5220cf1f20042d02d0d7772347e66e65ab1fee452c4697fe0d00a1f41c56e44e"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/maps.json",
+      "bytes": 918,
+      "sha256": "cb5424998a4761bd2995a31c05926359b1b345dd80c2d3fbbbc7fa27244717f0"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/match.mjs",
+      "bytes": 53519,
+      "sha256": "af75a50f2f5acc8eac4c7b53d308aa082e678d63973f295ae3b93ad6f13f548e"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/morph.mjs",
+      "bytes": 2063,
+      "sha256": "00a7acda9cfd8096807d343d9f90a4d111967024548fbbcabdb58c2996dd9bc3"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/navigation.mjs",
+      "bytes": 9701,
+      "sha256": "ed18c0380377da4a62ab4081849913c7017455141635603684a9879f1994bf06"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/operations.mjs",
+      "bytes": 13525,
+      "sha256": "701d943efb25ce04862bd597d14a4b31673894b9d2bebcdaeafe2f10add9cceb"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/pathing.mjs",
+      "bytes": 6256,
+      "sha256": "6cd44e5b88ac7e3f32d2455259260dfe81bf8388e718e5462fe6dbacb5e0cf48"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/random.mjs",
+      "bytes": 211,
+      "sha256": "fda95fc06d706425e4d03efb48acd5c0226cf4621f5a7716c43ee41de317d451"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/research-data.json",
+      "bytes": 31449,
+      "sha256": "6f7435d7ee17f181e3c7f10bc59a5ed4ae1d8d5370d9567a1bbd2b28380f0713"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/research.mjs",
+      "bytes": 8573,
+      "sha256": "a952e00652871d67490fea9d51402c0882da91d80bda4190d164e24689a2cf59"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/scouting.mjs",
+      "bytes": 2963,
+      "sha256": "c74c91c6a21b53e8f81bfb389ebb2a9b7c826a33b9cd01c77c2bf5117d9e11d5"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/spell-data.json",
+      "bytes": 155218,
+      "sha256": "83a770c6734904161367d0b7e131b36c24d242c7ddbf032c81000a9cc10e0b95"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/spells.mjs",
+      "bytes": 11187,
+      "sha256": "bba3b2b75160df9d055b3b7919db237106be089b956c60d130f4aa94b7edc716"
+    },
+    {
+      "path": ".local/starcraft/validation/strategy/performance-baseline/shared/unit-data.json",
+      "bytes": 124396,
+      "sha256": "c8c336f010ee7ce50e46c5d9467c9da5316093fff319cb8075fb30c8f70fe053"
+    }
+  ],
+  "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+  "identity": "2729a081e67057a91248e7b8600c5c803036f720b1d4de5da8d78c3ccd4437ae",
+  "passed": true,
+  "scouting": {
+    "passed": true,
+    "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+    "cases": [
+      {
+        "name": "hunters-leaves-an-explored-empty-start",
+        "passed": true,
+        "command": {
+          "type": "attack-move",
+          "units": [
+            175,
+            176,
+            177,
+            178,
+            171,
+            172,
+            173,
+            174
+          ],
+          "x": 958464,
+          "y": 675840
+        },
+        "starts": 8,
+        "players": 2
+      },
+      {
+        "name": "after-all-starts-scout-reachable-frontier-not-islands",
+        "passed": true,
+        "command": {
+          "type": "attack-move",
+          "units": [
+            15,
+            16,
+            17,
+            18,
+            11,
+            12,
+            13,
+            14
+          ],
+          "x": 20480,
+          "y": 126976
+        }
+      },
+      {
+        "name": "fully-explored-map-keeps-patrolling-reachable-areas",
+        "passed": true,
+        "command": {
+          "type": "attack-move",
+          "units": [
+            175,
+            176,
+            177,
+            178,
+            171,
+            172,
+            173,
+            174
+          ],
+          "x": 847872,
+          "y": 110592
+        }
+      },
+      {
+        "name": "hidden-enemy-layout-does-not-change-computer-orders",
+        "passed": true
+      },
+      {
+        "name": "visible-targets-respect-current-army-air-weapons",
+        "passed": true,
+        "races": 3
+      },
+      {
+        "name": "disabled-loaded-and-active-attack-units-are-not-reordered",
+        "passed": true
+      },
+      {
+        "name": "eighth-seat-and-shared-allied-exploration",
+        "passed": true,
+        "actor": 7,
+        "command": {
+          "type": "attack-move",
+          "units": [
+            205,
+            206,
+            207,
+            208,
+            201,
+            202,
+            203,
+            204
+          ],
+          "x": 106496,
+          "y": 69632
+        }
+      },
+      {
+        "name": "scouting-advances-through-legal-orders-and-replays-after-restore",
+        "passed": true,
+        "frames": 648,
+        "revealed": 1141,
+        "commands": 9
+      },
+      {
+        "name": "actual-fully-explored-eight-seat-army-rediscovers-the-last-hidden-building",
+        "passed": true,
+        "frames": 5813,
+        "winners": [
+          6
+        ],
+        "restored": true,
+        "replayed": true,
+        "scope": "Post-failure recovery only; complete matches retain60000-frame limit"
+      },
+      {
+        "name": "complete-computer-match-hunters-2",
+        "passed": true,
+        "frame": 37362,
+        "winners": [
+          0
+        ],
+        "commands": 8752,
+        "checksum": "8f913c87",
+        "replayed": true
+      },
+      {
+        "name": "complete-computer-match-python-4",
+        "passed": true,
+        "frame": 37858,
+        "winners": [
+          1,
+          3
+        ],
+        "commands": 11922,
+        "checksum": "637fbe3c",
+        "replayed": true
+      },
+      {
+        "name": "complete-computer-match-hunters-8",
+        "passed": true,
+        "frame": 22423,
+        "winners": [
+          1,
+          3,
+          7
+        ],
+        "commands": 10875,
+        "checksum": "ac8a8707",
+        "replayed": true
+      }
+    ],
+    "errors": []
+  },
+  "visibility": {
+    "passed": true,
+    "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+    "cases": [
+      {
+        "name": "visibility-ownership-hidden-parasite-and-fog-expectations",
+        "passed": true,
+        "assertions": 11
+      },
+      {
+        "name": "every-revealing-status-still-requires-fog-visibility",
+        "passed": true,
+        "statuses": 8
+      },
+      {
+        "name": "scan-allies-defeat-and-integer-radius-boundaries",
+        "passed": true,
+        "assertions": 18
+      },
+      {
+        "name": "detector-bounds-disabling-and-power-expectations",
+        "passed": true,
+        "assertions": 27
+      },
+      {
+        "name": "full-visibility-content-and-iteration-order-match-the-pinned-reference",
+        "passed": true,
+        "comparisons": 6
+      },
+      {
+        "name": "eight-actor-bit-boundaries-map-edges-and-separate-games-keep-visibility",
+        "passed": true,
+        "comparisons": 6
+      },
+      {
+        "name": "duplicate-unit-and-scan-circles-keep-order-with-outside-map-sources",
+        "passed": true,
+        "duplicateSources": 91
+      },
+      {
+        "name": "odd-map-size-keeps-every-trailing-cell-for-all-eight-actors",
+        "passed": true,
+        "cells": 1155,
+        "trailingCells": 3
+      }
+    ],
+    "errors": []
+  },
+  "spatial": {
+    "passed": true,
+    "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+    "cases": [
+      {
+        "name": "movement-crosses-partitions-spawns-and-deaths-match-reference",
+        "passed": true,
+        "frames": 344,
+        "checksum": "8ebcb476"
+      },
+      {
+        "name": "recall-relocates-other-units-before-later-searches",
+        "passed": true,
+        "frames": 184,
+        "checksum": "00397aac"
+      },
+      {
+        "name": "mind-control-updates-hostility-during-the-current-frame",
+        "passed": true,
+        "frames": 184,
+        "checksum": "1c071630"
+      },
+      {
+        "name": "unloaded-passengers-immediately-reenter-target-search",
+        "passed": true,
+        "frames": 68,
+        "checksum": "2d188c1d"
+      },
+      {
+        "name": "gas-workers-become-visible-at-the-current-exit",
+        "passed": true,
+        "frames": 244,
+        "checksum": "49f5de8f"
+      },
+      {
+        "name": "nydus-travel-reindexes-teleported-fighters",
+        "passed": true,
+        "frames": 184,
+        "checksum": "0832df5f"
+      },
+      {
+        "name": "out-of-frame-queries-and-forks-use-current-state",
+        "passed": true,
+        "frames": 6,
+        "checksum": "f9036d0c"
+      },
+      {
+        "name": "new-neutral-solid-unit-blocks-an-already-moving-friendly-route",
+        "passed": true,
+        "frames": 184,
+        "checksum": "1bf2c0da"
+      },
+      {
+        "name": "an-earlier-arrival-becomes-a-blocker-before-a-later-unit-plans-its-route",
+        "passed": true,
+        "frames": 184,
+        "checksum": "f9ec4efc"
+      },
+      {
+        "name": "moving-constructor-updates-its-collision-tiles-between-two-route-queries",
+        "passed": true,
+        "frames": 184,
+        "checksum": "8101b244"
+      },
+      {
+        "name": "collision-contact-overlap-and-ignored-classes-keep-exact-integer-boundaries",
+        "passed": true,
+        "frames": 4,
+        "checksum": "2a649204"
+      },
+      {
+        "name": "movement-candidate-reuse-preserves-order-live-updates-and-bounded-storage",
+        "passed": true,
+        "frames": 4,
+        "checksum": "c281ce39"
+      }
+    ],
+    "errors": []
+  },
+  "dense": {
+    "passed": true,
+    "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+    "budgetMicros": 30000,
+    "cases": [
+      {
+        "name": "every-dense-tick-matches-unoptimized-complete-state",
+        "passed": true,
+        "ticks": 32,
+        "objects": 1000,
+        "checksum": "07daf940"
+      },
+      {
+        "name": "moving-cloaking-fighting-and-dying-match-reference-every-tick",
+        "passed": true,
+        "ticks": 200,
+        "checksum": "1b17934b"
+      },
+      {
+        "name": "long-range-upgrades-and-fixed-point-neighbors-match-reference",
+        "passed": true,
+        "samples": 12
+      },
+      {
+        "name": "eight-seat-thousand-object-rule-time-budget",
+        "passed": true,
+        "objects": 1000,
+        "samples": [
+          1202,
+          1213,
+          1194,
+          1997,
+          1236,
+          1210,
+          1230,
+          2047,
+          1240,
+          1229,
+          1265,
+          1931,
+          1150,
+          1704,
+          1133,
+          1983,
+          1177,
+          1141,
+          1145,
+          1951,
+          1102,
+          1091,
+          1098,
+          1894,
+          1081,
+          1078,
+          1076,
+          1876,
+          1081,
+          1074,
+          1076,
+          1867,
+          1080,
+          1080,
+          1083,
+          1850,
+          1098,
+          1090,
+          1082,
+          1868,
+          1082,
+          1075,
+          1071,
+          1853,
+          1094,
+          1075,
+          1072,
+          1865,
+          1082,
+          1076,
+          1083,
+          1860,
+          1389,
+          1099,
+          1085,
+          1877,
+          1090,
+          1086,
+          1090,
+          1859,
+          1092,
+          1105,
+          1097,
+          1870
+        ],
+        "p95Micros": 1951,
+        "checksum": "85af82d7"
+      }
+    ],
+    "errors": []
+  },
+  "browser": {
+    "passed": true,
+    "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+    "fixture": true,
+    "role": "host",
+    "workload": "stationary",
+    "sessionBaseline": false,
+    "network": "simulated-ack",
+    "physicalDeviceVerified": false,
+    "cases": [
+      {
+        "device": "desktop",
+        "width": 1280,
+        "height": 800,
+        "touch": false,
+        "frames": {
+          "draws": 67,
+          "elapsedMicros": 1113000,
+          "fpsMilli": 60197,
+          "p95Micros": 25100,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 44
+      },
+      {
+        "device": "phone",
+        "width": 390,
+        "height": 844,
+        "touch": true,
+        "frames": {
+          "draws": 67,
+          "elapsedMicros": 1115500,
+          "fpsMilli": 60062,
+          "p95Micros": 24900,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 104
+      },
+      {
+        "device": "narrow-phone",
+        "width": 320,
+        "height": 740,
+        "touch": true,
+        "frames": {
+          "draws": 66,
+          "elapsedMicros": 1100600,
+          "fpsMilli": 59967,
+          "p95Micros": 28200,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 242
+      },
+      {
+        "device": "phone-landscape",
+        "width": 844,
+        "height": 390,
+        "touch": true,
+        "frames": {
+          "draws": 66,
+          "elapsedMicros": 1102400,
+          "fpsMilli": 59869,
+          "p95Micros": 24700,
+          "ruleFrames": 25,
+          "visibleUpdates": 26
+        },
+        "confirmedFrame": 296
+      },
+      {
+        "device": "pad",
+        "width": 1024,
+        "height": 768,
+        "touch": true,
+        "frames": {
+          "draws": 66,
+          "elapsedMicros": 1101800,
+          "fpsMilli": 59901,
+          "p95Micros": 25800,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 338
+      }
+    ],
+    "errors": [],
+    "initial": {
+      "automatedSeats": 0,
+      "computerCommands": 0,
+      "delayedReceived": 0,
+      "error": "",
+      "fixture": true,
+      "frame": 0,
+      "hostFrame": 2,
+      "movedArmy": 0,
+      "objects": 1000,
+      "players": 8,
+      "role": "host",
+      "workload": "stationary"
+    },
+    "frameSamples": [
+      {
+        "device": "desktop",
+        "draws": 67,
+        "elapsedMicros": 1113000,
+        "fpsMilli": 60197,
+        "p95Micros": 25100,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "phone",
+        "draws": 67,
+        "elapsedMicros": 1115500,
+        "fpsMilli": 60062,
+        "p95Micros": 24900,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "narrow-phone",
+        "draws": 66,
+        "elapsedMicros": 1100600,
+        "fpsMilli": 59967,
+        "p95Micros": 28200,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "phone-landscape",
+        "draws": 66,
+        "elapsedMicros": 1102400,
+        "fpsMilli": 59869,
+        "p95Micros": 24700,
+        "ruleFrames": 25,
+        "visibleUpdates": 26
+      },
+      {
+        "device": "pad",
+        "draws": 66,
+        "elapsedMicros": 1101800,
+        "fpsMilli": 59901,
+        "p95Micros": 25800,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      }
+    ],
+    "inputs": [
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 30600,
+        "frame": 37,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 750,
+        "moved": true,
+        "elapsedMicros": 24900,
+        "frame": 44,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 25600,
+        "frame": 103,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 25300,
+        "frame": 240,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 25700,
+        "frame": 295,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 24700,
+        "frame": 336,
+        "pending": 1,
+        "trusted": true
+      }
+    ],
+    "final": {
+      "automatedSeats": 0,
+      "computerCommands": 0,
+      "delayedReceived": 10,
+      "error": "",
+      "fixture": true,
+      "frame": 340,
+      "hostFrame": 342,
+      "movedArmy": 1,
+      "objects": 1000,
+      "players": 8,
+      "role": "host",
+      "workload": "stationary"
+    },
+    "downloads": 0
+  },
+  "referenceArchive": {
+    "path": ".local/starcraft/validation/strategy/performance-baseline/reference.tar.gz",
+    "bytes": 75852,
+    "sha256": "1f7ff9d6246efe6b1355a912b3e77d32e9b6be1cb478bf7fb597e947ad692087"
+  },
+  "syntheticBrowser": true,
+  "formalNetworkVerified": false,
+  "fullComputerTechnologyVerified": false,
+  "activeBrowser": {
+    "passed": true,
+    "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+    "fixture": true,
+    "role": "host",
+    "workload": "active",
+    "sessionBaseline": false,
+    "network": "simulated-ack",
+    "physicalDeviceVerified": false,
+    "cases": [
+      {
+        "device": "desktop",
+        "width": 1280,
+        "height": 800,
+        "touch": false,
+        "frames": {
+          "draws": 67,
+          "elapsedMicros": 1102900,
+          "fpsMilli": 60748,
+          "p95Micros": 35600,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 48
+      },
+      {
+        "device": "phone",
+        "width": 390,
+        "height": 844,
+        "touch": true,
+        "frames": {
+          "draws": 67,
+          "elapsedMicros": 1101200,
+          "fpsMilli": 60842,
+          "p95Micros": 38800,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 114
+      },
+      {
+        "device": "narrow-phone",
+        "width": 320,
+        "height": 740,
+        "touch": true,
+        "frames": {
+          "draws": 66,
+          "elapsedMicros": 1118100,
+          "fpsMilli": 59028,
+          "p95Micros": 38000,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 158
+      },
+      {
+        "device": "phone-landscape",
+        "width": 844,
+        "height": 390,
+        "touch": true,
+        "frames": {
+          "draws": 66,
+          "elapsedMicros": 1107900,
+          "fpsMilli": 59572,
+          "p95Micros": 38200,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 206
+      },
+      {
+        "device": "pad",
+        "width": 1024,
+        "height": 768,
+        "touch": true,
+        "frames": {
+          "draws": 64,
+          "elapsedMicros": 1123900,
+          "fpsMilli": 56944,
+          "p95Micros": 42400,
+          "ruleFrames": 26,
+          "visibleUpdates": 25
+        },
+        "confirmedFrame": 256
+      }
+    ],
+    "errors": [],
+    "initial": {
+      "automatedSeats": 7,
+      "computerCommands": 0,
+      "delayedReceived": 0,
+      "error": "",
+      "fixture": true,
+      "frame": 0,
+      "hostFrame": 2,
+      "movedArmy": 0,
+      "objects": 1000,
+      "players": 8,
+      "role": "host",
+      "workload": "active"
+    },
+    "frameSamples": [
+      {
+        "device": "desktop",
+        "draws": 67,
+        "elapsedMicros": 1102900,
+        "fpsMilli": 60748,
+        "p95Micros": 35600,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "phone",
+        "draws": 67,
+        "elapsedMicros": 1101200,
+        "fpsMilli": 60842,
+        "p95Micros": 38800,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "narrow-phone",
+        "draws": 66,
+        "elapsedMicros": 1118100,
+        "fpsMilli": 59028,
+        "p95Micros": 38000,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "phone-landscape",
+        "draws": 66,
+        "elapsedMicros": 1107900,
+        "fpsMilli": 59572,
+        "p95Micros": 38200,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "pad",
+        "draws": 64,
+        "elapsedMicros": 1123900,
+        "fpsMilli": 56944,
+        "p95Micros": 42400,
+        "ruleFrames": 26,
+        "visibleUpdates": 25
+      }
+    ],
+    "inputs": [
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 38600,
+        "frame": 40,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 750,
+        "moved": true,
+        "elapsedMicros": 37400,
+        "frame": 46,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 46700,
+        "frame": 110,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 41100,
+        "frame": 156,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 46300,
+        "frame": 202,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 59900,
+        "frame": 254,
+        "pending": 1,
+        "trusted": true
+      }
+    ],
+    "final": {
+      "automatedSeats": 7,
+      "computerCommands": 578,
+      "delayedReceived": 12,
+      "error": "",
+      "fixture": true,
+      "frame": 260,
+      "hostFrame": 262,
+      "movedArmy": 427,
+      "objects": 1062,
+      "players": 8,
+      "role": "host",
+      "workload": "active"
+    },
+    "downloads": 0
+  },
+  "guestBrowser": {
+    "passed": true,
+    "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+    "fixture": true,
+    "role": "guest",
+    "workload": "active",
+    "sessionBaseline": false,
+    "network": "simulated-ack",
+    "physicalDeviceVerified": false,
+    "cases": [
+      {
+        "device": "desktop",
+        "width": 1280,
+        "height": 800,
+        "touch": false,
+        "frames": {
+          "draws": 62,
+          "elapsedMicros": 1128100,
+          "fpsMilli": 54959,
+          "p95Micros": 36300,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 130
+      },
+      {
+        "device": "phone",
+        "width": 390,
+        "height": 844,
+        "touch": true,
+        "frames": {
+          "draws": 66,
+          "elapsedMicros": 1109300,
+          "fpsMilli": 59496,
+          "p95Micros": 31300,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 180
+      },
+      {
+        "device": "narrow-phone",
+        "width": 320,
+        "height": 740,
+        "touch": true,
+        "frames": {
+          "draws": 66,
+          "elapsedMicros": 1106000,
+          "fpsMilli": 59674,
+          "p95Micros": 34300,
+          "ruleFrames": 25,
+          "visibleUpdates": 26
+        },
+        "confirmedFrame": 230
+      },
+      {
+        "device": "phone-landscape",
+        "width": 844,
+        "height": 390,
+        "touch": true,
+        "frames": {
+          "draws": 67,
+          "elapsedMicros": 1111000,
+          "fpsMilli": 60306,
+          "p95Micros": 37300,
+          "ruleFrames": 26,
+          "visibleUpdates": 27
+        },
+        "confirmedFrame": 282
+      },
+      {
+        "device": "pad",
+        "width": 1024,
+        "height": 768,
+        "touch": true,
+        "frames": {
+          "draws": 65,
+          "elapsedMicros": 1101800,
+          "fpsMilli": 58994,
+          "p95Micros": 34800,
+          "ruleFrames": 25,
+          "visibleUpdates": 26
+        },
+        "confirmedFrame": 336
+      }
+    ],
+    "errors": [],
+    "initial": {
+      "automatedSeats": 6,
+      "computerCommands": 1,
+      "delayedReceived": 0,
+      "error": "",
+      "fixture": true,
+      "frame": 0,
+      "hostFrame": 2,
+      "movedArmy": 0,
+      "objects": 1000,
+      "players": 8,
+      "role": "guest",
+      "workload": "active"
+    },
+    "frameSamples": [
+      {
+        "device": "desktop",
+        "draws": 62,
+        "elapsedMicros": 1128100,
+        "fpsMilli": 54959,
+        "p95Micros": 36300,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "phone",
+        "draws": 66,
+        "elapsedMicros": 1109300,
+        "fpsMilli": 59496,
+        "p95Micros": 31300,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "narrow-phone",
+        "draws": 66,
+        "elapsedMicros": 1106000,
+        "fpsMilli": 59674,
+        "p95Micros": 34300,
+        "ruleFrames": 25,
+        "visibleUpdates": 26
+      },
+      {
+        "device": "phone-landscape",
+        "draws": 67,
+        "elapsedMicros": 1111000,
+        "fpsMilli": 60306,
+        "p95Micros": 37300,
+        "ruleFrames": 26,
+        "visibleUpdates": 27
+      },
+      {
+        "device": "pad",
+        "draws": 65,
+        "elapsedMicros": 1101800,
+        "fpsMilli": 58994,
+        "p95Micros": 34800,
+        "ruleFrames": 25,
+        "visibleUpdates": 26
+      }
+    ],
+    "delayedFrames": {
+      "draws": 67,
+      "elapsedMicros": 1110800,
+      "fpsMilli": 60316,
+      "p95Micros": 32400,
+      "ruleFrames": 26,
+      "visibleUpdates": 27
+    },
+    "inputs": [
+      {
+        "delay": 750,
+        "moved": true,
+        "elapsedMicros": 32500,
+        "frame": 83,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 34800,
+        "frame": 114,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 39200,
+        "frame": 175,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 47500,
+        "frame": 224,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 59800,
+        "frame": 274,
+        "pending": 1,
+        "trusted": true
+      },
+      {
+        "delay": 25,
+        "moved": true,
+        "elapsedMicros": 60300,
+        "frame": 328,
+        "pending": 1,
+        "trusted": true
+      }
+    ],
+    "final": {
+      "automatedSeats": 6,
+      "computerCommands": 610,
+      "delayedReceived": 43,
+      "error": "",
+      "fixture": true,
+      "frame": 340,
+      "hostFrame": 340,
+      "movedArmy": 371,
+      "objects": 1063,
+      "players": 8,
+      "role": "guest",
+      "workload": "active"
+    },
+    "downloads": 0
+  },
+  "fullGameDelivered": false
+}

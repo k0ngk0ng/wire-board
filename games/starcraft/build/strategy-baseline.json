@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "ruleVersion": "broodwar-1.16.1-strategy-stage-23",
+  "scope": "BroodWarMatch after scouting changes and before performance optimization",
+  "directory": ".local/starcraft/validation/strategy/performance-baseline/shared/",
+  "archive": {
+    "path": ".local/starcraft/validation/strategy/performance-baseline/reference.tar.gz",
+    "bytes": 75852,
+    "sha256": "1f7ff9d6246efe6b1355a912b3e77d32e9b6be1cb478bf7fb597e947ad692087"
+  },
+  "unusedProtocolMetadata": [
+    "host-data.json",
+    "hosting.mjs"
+  ],
+  "files": [
+    {
+      "path": "abilities.mjs",
+      "bytes": 4587,
+      "sha256": "a036afe8650c6da3a3ddfafbe7391451f5373d64ed30ac2b4d654c0626c177cc"
+    },
+    {
+      "path": "arcane.mjs",
+      "bytes": 7198,
+      "sha256": "ee5dd7ec0fd1a1d9e1f6589ab7b9bc66c19805c92c9d71c56161b46fe69b33d3"
+    },
+    {
+      "path": "areas.mjs",
+      "bytes": 1140,
+      "sha256": "a86ec5d85d67eba4f4ab4e752b95445ada6b6ae64b3bfc1df6e476e6695320df"
+    },
+    {
+      "path": "arsenal.mjs",
+      "bytes": 12432,
+      "sha256": "777e6ad1c01c9a70aa9263c7657ae94b206b56cf0fa364cb4df4763b0a9d19bb"
+    },
+    {
+      "path": "catalog.mjs",
+      "bytes": 15247,
+      "sha256": "180de7f3803c6a7a3feb6d2a1a4e35e7b317d9318f54c4a509b42c430e8cff96"
+    },
+    {
+      "path": "combat.mjs",
+      "bytes": 14518,
+      "sha256": "0cf85c0b91732360ebb2c9f176d4d7f6463a76ae843b23eb9c61fe275fea2269"
+    },
+    {
+      "path": "computer.mjs",
+      "bytes": 4680,
+      "sha256": "39d17b0dfa225dc4c5df76818d9ab16892351d869a3c4fe847a436693619d333"
+    },
+    {
+      "path": "diplomacy.mjs",
+      "bytes": 455,
+      "sha256": "318e98d2fb4aff18d74d0aa68a0967e0c66b5881c84ff36c1e4cce5abadd8265"
+    },
+    {
+      "path": "ecology.mjs",
+      "bytes": 7367,
+      "sha256": "d062504d7f8c2cc3e2c75a9e8867634887dc203a2deecc9f9806f3afd2987f7b"
+    },
+    {
+      "path": "economy.mjs",
+      "bytes": 5575,
+      "sha256": "0a892e1716b9da49d4f00010ee207827eb57a1465c69f931b994fd3b323c7386"
+    },
+    {
+      "path": "formation.mjs",
+      "bytes": 3999,
+      "sha256": "3f8af38cd54e7e4040245d0cf4215a19698f735998a7cfc30d77e42f7c279ce4"
+    },
+    {
+      "path": "geometry.mjs",
+      "bytes": 1529,
+      "sha256": "df5f6557c23b31adc35a9d35582ee8f83be0b50e64c7be8a8f96d669b8f17a14"
+    },
+    {
+      "path": "host-data.json",
+      "bytes": 2208,
+      "sha256": "064e0cc6d1fb9be7691d8533c1253c1aabe08092f26ae152ed7d1bdb5aafa73a"
+    },
+    {
+      "path": "hosting.mjs",
+      "bytes": 10222,
+      "sha256": "43a84dbf6d2f972991baf060bbfeff898f117105823ffab6c9b70e040713719b"
+    },
+    {
+      "path": "maintenance.mjs",
+      "bytes": 9931,
+      "sha256": "5220cf1f20042d02d0d7772347e66e65ab1fee452c4697fe0d00a1f41c56e44e"
+    },
+    {
+      "path": "maps.json",
+      "bytes": 918,
+      "sha256": "cb5424998a4761bd2995a31c05926359b1b345dd80c2d3fbbbc7fa27244717f0"
+    },
+    {
+      "path": "match.mjs",
+      "bytes": 53519,
+      "sha256": "af75a50f2f5acc8eac4c7b53d308aa082e678d63973f295ae3b93ad6f13f548e"
+    },
+    {
+      "path": "morph.mjs",
+      "bytes": 2063,
+      "sha256": "00a7acda9cfd8096807d343d9f90a4d111967024548fbbcabdb58c2996dd9bc3"
+    },
+    {
+      "path": "navigation.mjs",
+      "bytes": 9701,
+      "sha256": "ed18c0380377da4a62ab4081849913c7017455141635603684a9879f1994bf06"
+    },
+    {
+      "path": "operations.mjs",
+      "bytes": 13525,
+      "sha256": "701d943efb25ce04862bd597d14a4b31673894b9d2bebcdaeafe2f10add9cceb"
+    },
+    {
+      "path": "pathing.mjs",
+      "bytes": 6256,
+      "sha256": "6cd44e5b88ac7e3f32d2455259260dfe81bf8388e718e5462fe6dbacb5e0cf48"
+    },
+    {
+      "path": "random.mjs",
+      "bytes": 211,
+      "sha256": "fda95fc06d706425e4d03efb48acd5c0226cf4621f5a7716c43ee41de317d451"
+    },
+    {
+      "path": "research-data.json",
+      "bytes": 31449,
+      "sha256": "6f7435d7ee17f181e3c7f10bc59a5ed4ae1d8d5370d9567a1bbd2b28380f0713"
+    },
+    {
+      "path": "research.mjs",
+      "bytes": 8573,
+      "sha256": "a952e00652871d67490fea9d51402c0882da91d80bda4190d164e24689a2cf59"
+    },
+    {
+      "path": "scouting.mjs",
+      "bytes": 2963,
+      "sha256": "c74c91c6a21b53e8f81bfb389ebb2a9b7c826a33b9cd01c77c2bf5117d9e11d5"
+    },
+    {
+      "path": "spell-data.json",
+      "bytes": 155218,
+      "sha256": "83a770c6734904161367d0b7e131b36c24d242c7ddbf032c81000a9cc10e0b95"
+    },
+    {
+      "path": "spells.mjs",
+      "bytes": 11187,
+      "sha256": "bba3b2b75160df9d055b3b7919db237106be089b956c60d130f4aa94b7edc716"
+    },
+    {
+      "path": "unit-data.json",
+      "bytes": 124396,
+      "sha256": "c8c336f010ee7ce50e46c5d9467c9da5316093fff319cb8075fb30c8f70fe053"
+    }
+  ]
+}

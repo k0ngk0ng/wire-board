@@ -53,7 +53,7 @@ def app_package(folder):
         target = path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
-    meta = ['cdn-assets-manifest.json', 'contra-delivery.json', 'dota-delivery.json', 'game-load-manifest.json', 'index.html']
+    meta = ['cdn-assets-manifest.json', 'contra-delivery.json', 'dota-delivery.json', 'starcraft-delivery.json', 'game-load-manifest.json', 'index.html']
     source = ast.parse((ROOT / 'scripts/cdn_delivery.py').read_bytes())
     declared = next(ast.literal_eval(row.value) for row in source.body if isinstance(row, ast.Assign) and any(isinstance(name, ast.Name) and name.id == 'SERVER_METADATA' for name in row.targets))
     assert set(meta) == declared
@@ -154,6 +154,11 @@ with tempfile.TemporaryDirectory(prefix='release-image-e2e-', dir=scratch) as te
     for label, member in [('duplicate', 'dota-delivery.json'), ('alias', 'dota/dota-delivery.json'), ('script', 'dota/client.js'), ('texture', 'dota/icon.blp'), ('pack', 'dota/' + 'a' * 64 + '.pack.gz')]:
         boundary.write_bytes(content({**proof, 'embeddedFiles': [*proof['embeddedFiles'], 'web/dist/' + member]}))
         result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'dota-' + label, 'server package boundary differs'))
+    boundary.write_bytes(content({**proof, 'embeddedFiles': [name for name in proof['embeddedFiles'] if name != 'web/dist/starcraft-delivery.json']}))
+    result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'prior-server-without-starcraft'))
+    for label, member in [('duplicate', 'starcraft-delivery.json'), ('alias', 'starcraft/starcraft-delivery.json'), ('script', 'starcraft/client.mjs'), ('texture', 'starcraft/icon.png'), ('audio', 'starcraft/tone.flac')]:
+        boundary.write_bytes(content({**proof, 'embeddedFiles': [*proof['embeddedFiles'], 'web/dist/' + member]}))
+        result.append(case(folder, package, boundary, [*baseline, clean], baseline, 'starcraft-' + label, 'server package boundary differs'))
     build = (ROOT / '.github/workflows/build.yml').read_text()
     assert any('LICENSE' in line.split() for line in build.splitlines() if line.strip().startswith('cp ') and line.endswith(' dist/package/'))
     workflow = (ROOT / '.github/workflows/publish-verified.yml').read_text()
@@ -190,5 +195,5 @@ with tempfile.TemporaryDirectory(prefix='release-image-e2e-', dir=scratch) as te
         else:
             assert error in model.stderr
         result.append({'case': label, 'rejected': bool(error)})
-assert len(result) == 27 and sum(row['rejected'] for row in result) == 22
-print(json.dumps({'passed': True, 'accepted': 5, 'rejected': 22, 'cases': result}))
+assert len(result) == 33 and sum(row['rejected'] for row in result) == 27
+print(json.dumps({'passed': True, 'accepted': 6, 'rejected': 27, 'cases': result}))

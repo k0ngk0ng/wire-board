@@ -78,6 +78,14 @@ Carcassonne / 卡卡颂的名称、商标和商业美术归各自权利人。可
 
 原版侧栏、位图字体、单位、美术、固定地图与 311 段音效按独立清单提供。封面采用 [原版 Windows 数字封面](https://upload.wikimedia.org/wikipedia/en/7/71/Cncra-win-cover.jpg)，居中裁切、两侧同图延伸，处理后 SHA-256 为 `f3fd83ad5d19428b84bc380e7f41e2f13da41f19ed7eaa942e834eace4e780cc`。媒体身份见 `games/redalert/build/runtime-manifest.json`，完整本地原稿及处理记录保存在 `.local/redalert/`。原版媒体与商标归 EA／原权利人，代码开放许可不包含这些媒体的重新授权。客户端媒体不进入 Git、服务器包或镜像；服务端规则 ZIP 只含计算所需规则和无像素元数据。
 
+## 星际争霸：母巢之战
+
+开发对照使用《星际争霸：母巢之战》1.16.1 Expansion 样本，原版程序、图像、声音、地图与商标归 Blizzard Entertainment 及各自权利人。样本来源和摘要见[可行性研究](research/starcraft/feasibility.md)，地图身份与开发期读取说明见[多人证据](research/starcraft/multiplayer.md)。项目原创代码的许可不改变这些第三方内容的权利；原版样本与派生媒体只保存在忽略目录，尚未执行生产发布。
+
+开发期读取 Hunters 压缩成员使用 [StormLib](https://github.com/ladislav-zezula/StormLib/tree/86f9b99ffe4d3417dad16d00541cf6f2e3d7bf79)，固定提交 `86f9b99ffe4d3417dad16d00541cf6f2e3d7bf79`，MIT 许可，Copyright (c) 1999–2013 Ladislav Zezula。原始 LICENSE 随本地工具源码保留；该库不进入浏览器运行时、应用服务器或镜像。原图经 `gpt-image-2.5` 编辑的试样与处理记录见[素材增强证据](research/starcraft/enhanced-art.md)，保留原素材来源说明。
+
+新增 BGH 与 Lost Temple（iCCup 2.4）的公开录像及明文地形来源见[经典地图证据](research/starcraft/classic-maps.md)。研究期使用固定提交的 [screp](https://github.com/icza/screp/tree/d9a53e8cb23268d82b14797ff193c4119c05fab9) 做录像压缩解码，代码采用 Apache-2.0，原始许可证随本地证据保留，该工具不进入发布运行时。公开的 bwmapgfx 图形与 scmapanalyzer 派生地形数据仍保留 Blizzard 原始素材权利，不因存放于软件仓库而视为获得软件代码的许可。项目仓库仅保存编译器、来源及摘要清单，素材正文保留在忽略目录。
+
 ## DotA 的网页模型解析
 
 DotA 使用 Three.js 0.180.0 绘制 3D 场景，使用 MIT 许可的 mdx-m3-viewer 5.12.0 中的 MDX、W3E、DOO、MPQ 场景容器和 BLP 格式解析模块，以及 tga-js 1.1.1 的 TGA 解码。局域网 HTTP 的资源摘要通过 MIT 许可的 @noble/hashes 2.0.1 校验。原始安装包与地图的文件提取通过 REA 执行。MPQ 压缩解码的移植来源见 DotA 的 [codec 说明](../games/dota/build/codec-license.md)。依赖版本固定在前端锁文件，原版美术和游戏数据的权利归各自权利人。[Three.js](https://github.com/mrdoob/three.js) · [mdx-m3-viewer](https://github.com/flowtsohg/mdx-m3-viewer) · [tga-js](https://github.com/vthibault/tga.js)

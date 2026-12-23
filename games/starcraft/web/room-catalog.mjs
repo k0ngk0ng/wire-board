@@ -1,0 +1,1 @@
+export default {id:"starcraft",name:"星际争霸：母巢之战",description:"以 1.16.1 母巢之战为基准的三族即时战略对战。",category:"realtime",minPlayers:2,maxPlayers:8,defaultPlayers:2,playerCounts:[2,3,4,5,6,7,8],supportsBots:true,realtime:true,streamInputOnly:true,ownsSounds:true};

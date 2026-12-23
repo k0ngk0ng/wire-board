@@ -58,12 +58,15 @@ function controlled(script: string): Promise<ServiceWorker> {
 
 function connect(source: string, build: string): Promise<ServiceWorker> {
   if (!("serviceWorker" in navigator) || !("caches" in globalThis)) return Promise.reject(Error("当前浏览器无法保存本地游戏资源"));
-  const published = new URL(source, location.href);
-  const script = published.origin === location.origin ? published : new URL("/asset-cache-worker.js", location.href);
+  const base = document.baseURI;
+  const published = new URL(source, base);
+  const script = published.origin === new URL(base).origin ? published : new URL("/asset-cache-worker.js", base);
   script.searchParams.set("build", build);
   if (!workerReady || workerSource !== script.href) {
     workerSource = script.href;
     const pending = (async () => {
+      const current = navigator.serviceWorker.controller;
+      if (current?.scriptURL === script.href && current.state === "activated") return current;
       const registration = await navigator.serviceWorker.register(script.href, {
         scope: "/",
         type: script.searchParams.get("type") === "module" ? "module" : "classic",

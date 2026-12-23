@@ -1,0 +1,20 @@
+{
+ "directories":["shared","web","build","tests","server"],
+ "resourceDirectories":["assets/runtime","assets/test-inputs","assets/public"],
+ "rootFiles":["README.md"],
+ "sourceExtensions":[".mjs",".tsx",".mts",".py",".go",".css",".html",".json",".md"],
+ "fileName":"^[a-z][a-z0-9-]*\\.(mjs|tsx|css|html|json|md)$",
+ "typescriptDeclarationFileName":"^[a-z][a-z0-9-]*\\.d\\.mts$",
+ "pythonFileName":"^[a-z][a-z0-9_]*\\.py$",
+ "goFileName":"^[a-z][a-z0-9_]*\\.go$",
+ "goIdentifier":"^[A-Za-z][A-Za-z0-9]*$",
+ "goForbiddenImports":["os/exec","syscall","unsafe","plugin","embed"],
+ "javascriptIdentifier":"^[a-z][A-Za-z0-9]*$",
+ "javascriptClass":"^[A-Z][A-Za-z0-9]*$",
+ "pythonIdentifier":"^([a-z][a-z0-9_]*|[A-Z][A-Z0-9_]*)$",
+ "cssClass":"^sc-[a-z0-9-]+$",
+ "runtimeForbidden":["Date","performance","Math.random","WebAssembly","eval"],
+ "browserExecutableVariable":"AGENT_BROWSER_EXECUTABLE_PATH",
+ "browserExecutableModule":"build/browser-tools.mjs",
+ "outputRoot":".local/starcraft/"
+}

@@ -1,4 +1,6 @@
 .local/
+games/starcraft/assets/runtime/
+games/starcraft/assets/test-inputs/
 games/spf2t/assets/public/
 games/battlecity/assets/public/
 games/fortressblue/assets/public/fortressblue/v2/

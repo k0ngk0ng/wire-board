@@ -25,6 +25,7 @@ import (
 	runemaster "github.com/k0ngk0ng/wire-board/games/runemaster/server"
 	shengji "github.com/k0ngk0ng/wire-board/games/shengji/server"
 	snooker "github.com/k0ngk0ng/wire-board/games/snooker/server"
+	starcraft "github.com/k0ngk0ng/wire-board/games/starcraft/server"
 	starfort "github.com/k0ngk0ng/wire-board/games/starfort/server"
 	tabletennis "github.com/k0ngk0ng/wire-board/games/tabletennis/server"
 	tetris "github.com/k0ngk0ng/wire-board/games/tetris/server"
@@ -46,6 +47,7 @@ func Modules() []gameapi.Module {
 	modules = append(modules, runemaster.Module())
 	modules = append(modules, twinbow.Module())
 	modules = append(modules, dune2.Module())
+	modules = append(modules, starcraft.Module())
 	for i := range modules {
 		modules[i].Controls = ControllerDefinitionFor(modules[i].ID)
 	}

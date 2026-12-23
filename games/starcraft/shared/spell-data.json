@@ -1,0 +1,7650 @@
+{
+  "weapons": [
+    {
+      "id": 0,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 1,
+      "label": 230,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 18,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 2,
+      "label": 231,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 7,
+      "damageType": 2,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 10,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 324,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 3,
+      "label": 232,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 7,
+      "damageType": 2,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 30,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 324,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 4,
+      "label": 233,
+      "graphics": 145,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 8,
+      "damageType": 2,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 2,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 64,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 325,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 532,
+        "image": "bullet\\grenade.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 5,
+      "label": 234,
+      "graphics": 145,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 8,
+      "damageType": 2,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 30,
+      "bonus": 2,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 64,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 325,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 532,
+        "image": "bullet\\grenade.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 6,
+      "label": 316,
+      "graphics": 172,
+      "technology": 3,
+      "targets": 18,
+      "minimumRange": 0,
+      "range": 2560,
+      "upgrade": 60,
+      "damageType": 1,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 2,
+      "innerSplash": 12800,
+      "middleSplash": 19200,
+      "outerSplash": 25600,
+      "damage": 125,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 364,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 7,
+      "label": 235,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 8,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 12,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 326,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 8,
+      "label": 236,
+      "graphics": 146,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 8,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 30,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 10,
+      "bonus": 2,
+      "cooldown": 22,
+      "factor": 2,
+      "angle": 32,
+      "spin": 64,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 327,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 529,
+        "image": "bullet\\missile.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 9,
+      "label": 237,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 8,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 24,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 326,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 10,
+      "label": 238,
+      "graphics": 146,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 8,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 30,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 2,
+      "angle": 32,
+      "spin": 64,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 327,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 529,
+        "image": "bullet\\missile.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 11,
+      "label": 239,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 8,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 30,
+      "bonus": 3,
+      "cooldown": 37,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 328,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 12,
+      "label": 240,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 8,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 70,
+      "bonus": 3,
+      "cooldown": 37,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 328,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 13,
+      "label": 241,
+      "graphics": 141,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 2560,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 5,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 329,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 526,
+        "image": "bullet\\scvspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 14,
+      "label": 242,
+      "graphics": 141,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 2560,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 0,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 10,
+      "upward": 0,
+      "error": 879,
+      "icon": 330,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 526,
+        "image": "bullet\\scvspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 15,
+      "label": 243,
+      "graphics": 144,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 9,
+      "damageType": 1,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 2,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 331,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 528,
+        "image": "bullet\\gemini.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 16,
+      "label": 244,
+      "graphics": 149,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 9,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 8,
+      "bonus": 1,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 45,
+      "upward": 0,
+      "error": 879,
+      "icon": 332,
+      "projectile": {
+        "speed": 17067,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 535,
+        "image": "thingy\\elbfireW.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 17,
+      "label": 245,
+      "graphics": 144,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 9,
+      "damageType": 1,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 40,
+      "bonus": 2,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 331,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 528,
+        "image": "bullet\\gemini.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 18,
+      "label": 246,
+      "graphics": 149,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 9,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 16,
+      "bonus": 1,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 45,
+      "upward": 0,
+      "error": 879,
+      "icon": 332,
+      "projectile": {
+        "speed": 17067,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 535,
+        "image": "thingy\\elbfireW.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 19,
+      "label": 247,
+      "graphics": 148,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 9,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 25,
+      "bonus": 3,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 75,
+      "upward": 0,
+      "error": 879,
+      "icon": 333,
+      "projectile": {
+        "speed": 25600,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 534,
+        "image": "thingy\\elbfire.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 20,
+      "label": 248,
+      "graphics": 148,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 9,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 25,
+      "bonus": 3,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 75,
+      "upward": 0,
+      "error": 879,
+      "icon": 334,
+      "projectile": {
+        "speed": 25600,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 534,
+        "image": "thingy\\elbfire.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 21,
+      "label": 249,
+      "graphics": 148,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 9,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 50,
+      "bonus": 3,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 75,
+      "upward": 0,
+      "error": 879,
+      "icon": 333,
+      "projectile": {
+        "speed": 25600,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 534,
+        "image": "thingy\\elbfire.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 22,
+      "label": 250,
+      "graphics": 148,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 9,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 50,
+      "bonus": 3,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 75,
+      "upward": 0,
+      "error": 879,
+      "icon": 334,
+      "projectile": {
+        "speed": 25600,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 534,
+        "image": "thingy\\elbfire.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 23,
+      "label": 251,
+      "graphics": 148,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 9,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 30,
+      "bonus": 3,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 75,
+      "upward": 0,
+      "error": 879,
+      "icon": 333,
+      "projectile": {
+        "speed": 25600,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 534,
+        "image": "thingy\\elbfire.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 24,
+      "label": 252,
+      "graphics": 148,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 9,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 30,
+      "bonus": 3,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 75,
+      "upward": 0,
+      "error": 879,
+      "icon": 334,
+      "projectile": {
+        "speed": 25600,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 534,
+        "image": "thingy\\elbfire.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 25,
+      "label": 253,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 8192,
+      "upgrade": 7,
+      "damageType": 2,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 3,
+      "innerSplash": 3840,
+      "middleSplash": 5120,
+      "outerSplash": 6400,
+      "damage": 8,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 335,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 26,
+      "label": 254,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 8192,
+      "upgrade": 7,
+      "damageType": 2,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 3,
+      "innerSplash": 3840,
+      "middleSplash": 5120,
+      "outerSplash": 6400,
+      "damage": 16,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 335,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 27,
+      "label": 255,
+      "graphics": 150,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 16384,
+      "range": 98304,
+      "upgrade": 8,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 2,
+      "innerSplash": 2560,
+      "middleSplash": 6400,
+      "outerSplash": 10240,
+      "damage": 70,
+      "bonus": 5,
+      "cooldown": 75,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 336,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 533,
+        "image": "thingy\\mushroom.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 28,
+      "label": 256,
+      "graphics": 150,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 16384,
+      "range": 98304,
+      "upgrade": 8,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 2,
+      "innerSplash": 2560,
+      "middleSplash": 6400,
+      "outerSplash": 10240,
+      "damage": 150,
+      "bonus": 5,
+      "cooldown": 75,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 336,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 533,
+        "image": "thingy\\mushroom.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 29,
+      "label": 257,
+      "graphics": 146,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 60,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 0,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 10,
+      "upward": 20,
+      "error": 879,
+      "icon": 337,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 529,
+        "image": "bullet\\missile.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 30,
+      "label": 321,
+      "graphics": 158,
+      "technology": 8,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 81920,
+      "upgrade": 60,
+      "damageType": 1,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 15,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 260,
+      "bonus": 0,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 251,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 541,
+        "image": "bullet\\eycBull.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 31,
+      "label": 258,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 768,
+      "upgrade": 60,
+      "damageType": 1,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 5,
+      "innerSplash": 32768,
+      "middleSplash": 49152,
+      "outerSplash": 65536,
+      "damage": 600,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 311,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 32,
+      "label": 314,
+      "graphics": 146,
+      "technology": 1,
+      "targets": 23,
+      "minimumRange": 0,
+      "range": 65536,
+      "upgrade": 60,
+      "damageType": 2,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 4,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 25,
+      "upward": 0,
+      "error": 881,
+      "icon": 240,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 529,
+        "image": "bullet\\missile.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 33,
+      "label": 259,
+      "graphics": 151,
+      "technology": 2,
+      "targets": 67,
+      "minimumRange": 0,
+      "range": 65536,
+      "upgrade": 60,
+      "damageType": 2,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 8,
+      "innerSplash": 16384,
+      "middleSplash": 16384,
+      "outerSplash": 16384,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 25,
+      "upward": 0,
+      "error": 879,
+      "icon": 241,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 554,
+        "image": "bullet\\missile.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 34,
+      "label": 342,
+      "graphics": 172,
+      "technology": 7,
+      "targets": 67,
+      "minimumRange": 0,
+      "range": 73728,
+      "upgrade": 60,
+      "damageType": 4,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 9,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 250,
+      "bonus": 0,
+      "cooldown": 75,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 241,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 35,
+      "label": 260,
+      "graphics": 0,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 3840,
+      "upgrade": 10,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 5,
+      "bonus": 1,
+      "cooldown": 8,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 338,
+      "projectile": null,
+      "hits": 1
+    },
+    {
+      "id": 36,
+      "label": 261,
+      "graphics": 0,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 3840,
+      "upgrade": 10,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 10,
+      "bonus": 1,
+      "cooldown": 8,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 338,
+      "projectile": null,
+      "hits": 1
+    },
+    {
+      "id": 37,
+      "label": 262,
+      "graphics": 0,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 3840,
+      "upgrade": 10,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 50,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 338,
+      "projectile": null,
+      "hits": 1
+    },
+    {
+      "id": 38,
+      "label": 263,
+      "graphics": 171,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 11,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 10,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 339,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 504,
+        "image": "bullet\\zspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 39,
+      "label": 264,
+      "graphics": 171,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 11,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 339,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 504,
+        "image": "bullet\\zspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 40,
+      "label": 265,
+      "graphics": 0,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 6400,
+      "upgrade": 10,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 3,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 340,
+      "projectile": null,
+      "hits": 1
+    },
+    {
+      "id": 41,
+      "label": 266,
+      "graphics": 0,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 6400,
+      "upgrade": 10,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 50,
+      "bonus": 3,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 340,
+      "projectile": null,
+      "hits": 1
+    },
+    {
+      "id": 42,
+      "label": 267,
+      "graphics": 0,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 512,
+      "upgrade": 10,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 4,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 341,
+      "projectile": null,
+      "hits": 1
+    },
+    {
+      "id": 43,
+      "label": 268,
+      "graphics": 171,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 8192,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 5,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 342,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 504,
+        "image": "bullet\\zspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 44,
+      "label": 268,
+      "graphics": 171,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 342,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 504,
+        "image": "bullet\\zspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 45,
+      "label": 270,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 16384,
+      "upgrade": 12,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 30,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 343,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 46,
+      "label": 271,
+      "graphics": 163,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 65536,
+      "upgrade": 12,
+      "damageType": 3,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 2,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 344,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 509,
+        "image": "thingy\\ep3Shot.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 2
+      },
+      "hits": 1
+    },
+    {
+      "id": 47,
+      "label": 272,
+      "graphics": 163,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 65536,
+      "upgrade": 12,
+      "damageType": 3,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 40,
+      "bonus": 2,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 344,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 509,
+        "image": "thingy\\ep3Shot.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 2
+      },
+      "hits": 1
+    },
+    {
+      "id": 48,
+      "label": 273,
+      "graphics": 165,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 24576,
+      "upgrade": 12,
+      "damageType": 3,
+      "behavior": 7,
+      "lifetime": 60,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 9,
+      "bonus": 1,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 345,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 511,
+        "image": "bullet\\spores.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 49,
+      "label": 274,
+      "graphics": 165,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 24576,
+      "upgrade": 12,
+      "damageType": 3,
+      "behavior": 7,
+      "lifetime": 60,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 18,
+      "bonus": 1,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 345,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 511,
+        "image": "bullet\\spores.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 50,
+      "label": 275,
+      "graphics": 162,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 11,
+      "damageType": 2,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 2,
+      "innerSplash": 2560,
+      "middleSplash": 5120,
+      "outerSplash": 7680,
+      "damage": 5,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 25,
+      "upward": 0,
+      "error": 879,
+      "icon": 346,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 507,
+        "image": "thingy\\ep2Fire.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 51,
+      "label": 276,
+      "graphics": 162,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 11,
+      "damageType": 2,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 2,
+      "innerSplash": 2560,
+      "middleSplash": 5120,
+      "outerSplash": 7680,
+      "damage": 10,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 25,
+      "upward": 0,
+      "error": 879,
+      "icon": 346,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 507,
+        "image": "thingy\\ep2Fire.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 52,
+      "label": 278,
+      "graphics": 166,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 1,
+      "lifetime": 60,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 15,
+      "bonus": 0,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 347,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 515,
+        "image": "bullet\\Spore2.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 53,
+      "label": 279,
+      "graphics": 161,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 60,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 40,
+      "bonus": 0,
+      "cooldown": 32,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 348,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 506,
+        "image": "bullet\\Tentacle.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 54,
+      "label": 280,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 768,
+      "upgrade": 60,
+      "damageType": 1,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 2,
+      "innerSplash": 5120,
+      "middleSplash": 10240,
+      "outerSplash": 15360,
+      "damage": 500,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 349,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 55,
+      "label": 280,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 768,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 6,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 110,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 350,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 56,
+      "label": 377,
+      "graphics": 167,
+      "technology": 18,
+      "targets": 19,
+      "minimumRange": 0,
+      "range": 98304,
+      "upgrade": 60,
+      "damageType": 0,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 6,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 885,
+      "icon": 271,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 516,
+        "image": "bullet\\parasite.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 57,
+      "label": 375,
+      "graphics": 167,
+      "technology": 13,
+      "targets": 178,
+      "minimumRange": 0,
+      "range": 73728,
+      "upgrade": 60,
+      "damageType": 0,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 7,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 886,
+      "icon": 40,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 516,
+        "image": "bullet\\parasite.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 58,
+      "label": 381,
+      "graphics": 167,
+      "technology": 17,
+      "targets": 67,
+      "minimumRange": 0,
+      "range": 73728,
+      "upgrade": 60,
+      "damageType": 0,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 10,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 267,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 516,
+        "image": "bullet\\parasite.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 59,
+      "label": 376,
+      "graphics": 172,
+      "technology": 14,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 73728,
+      "upgrade": 60,
+      "damageType": 0,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 13,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 270,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 60,
+      "label": 378,
+      "graphics": 168,
+      "technology": 15,
+      "targets": 67,
+      "minimumRange": 0,
+      "range": 73728,
+      "upgrade": 60,
+      "damageType": 0,
+      "behavior": 4,
+      "lifetime": 255,
+      "explosion": 11,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 300,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 265,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 387,
+        "image": "thingy\\ebbCloud.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 61,
+      "label": 379,
+      "graphics": 169,
+      "technology": 16,
+      "targets": 283,
+      "minimumRange": 0,
+      "range": 4096,
+      "upgrade": 60,
+      "damageType": 0,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 14,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 265,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 517,
+        "image": "thingy\\consume.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 2
+      },
+      "hits": 1
+    },
+    {
+      "id": 62,
+      "label": 281,
+      "graphics": 153,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 8192,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 5,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 351,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 520,
+        "image": "bullet\\ephFire.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 3
+      },
+      "hits": 1
+    },
+    {
+      "id": 63,
+      "label": 281,
+      "graphics": 153,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 2560,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 0,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 352,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 520,
+        "image": "bullet\\ephFire.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 3
+      },
+      "hits": 1
+    },
+    {
+      "id": 64,
+      "label": 282,
+      "graphics": 0,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 3840,
+      "upgrade": 13,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 8,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 353,
+      "projectile": null,
+      "hits": 1
+    },
+    {
+      "id": 65,
+      "label": 283,
+      "graphics": 0,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 3840,
+      "upgrade": 13,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 353,
+      "projectile": null,
+      "hits": 1
+    },
+    {
+      "id": 66,
+      "label": 286,
+      "graphics": 159,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 13,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 2,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 354,
+      "projectile": {
+        "speed": 17067,
+        "acceleration": 850,
+        "movementType": 1,
+        "imageId": 523,
+        "image": "bullet\\dragbull.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 67,
+      "label": 287,
+      "graphics": 159,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 13,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 45,
+      "bonus": 2,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 354,
+      "projectile": {
+        "speed": 17067,
+        "acceleration": 850,
+        "movementType": 1,
+        "imageId": 523,
+        "image": "bullet\\dragbull.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 68,
+      "label": 288,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 24576,
+      "upgrade": 13,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 5,
+      "bonus": 1,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 355,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 69,
+      "label": 289,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 24576,
+      "upgrade": 13,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 355,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 70,
+      "label": 290,
+      "graphics": 156,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 16384,
+      "upgrade": 13,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 3,
+      "innerSplash": 768,
+      "middleSplash": 3840,
+      "outerSplash": 7680,
+      "damage": 30,
+      "bonus": 3,
+      "cooldown": 20,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 356,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 548,
+        "image": "thingy\\emsHit.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 71,
+      "label": 291,
+      "graphics": 156,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 16384,
+      "upgrade": 13,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 3,
+      "innerSplash": 768,
+      "middleSplash": 3840,
+      "outerSplash": 7680,
+      "damage": 60,
+      "bonus": 3,
+      "cooldown": 20,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 356,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 548,
+        "image": "thingy\\emsHit.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 72,
+      "label": 292,
+      "graphics": 152,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 8192,
+      "upgrade": 14,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 4,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 357,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 519,
+        "image": "bullet\\pspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 73,
+      "label": 293,
+      "graphics": 152,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 14,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 8,
+      "bonus": 1,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 358,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 519,
+        "image": "bullet\\pspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 74,
+      "label": 294,
+      "graphics": 154,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 14,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 30,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 14,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 2,
+      "angle": 32,
+      "spin": 64,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 359,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 521,
+        "image": "bullet\\hks.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 75,
+      "label": 295,
+      "graphics": 152,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 14,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 1,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 358,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 519,
+        "image": "bullet\\pspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 76,
+      "label": 296,
+      "graphics": 154,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 14,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 30,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 28,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 2,
+      "angle": 32,
+      "spin": 64,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 359,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 521,
+        "image": "bullet\\hks.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 77,
+      "label": 297,
+      "graphics": 159,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 14,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 10,
+      "bonus": 1,
+      "cooldown": 45,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 360,
+      "projectile": {
+        "speed": 17067,
+        "acceleration": 850,
+        "movementType": 1,
+        "imageId": 523,
+        "image": "bullet\\dragbull.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 78,
+      "label": 298,
+      "graphics": 159,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 14,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 1,
+      "cooldown": 45,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 360,
+      "projectile": {
+        "speed": 17067,
+        "acceleration": 850,
+        "movementType": 1,
+        "imageId": 523,
+        "image": "bullet\\dragbull.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 79,
+      "label": 299,
+      "graphics": 155,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 14,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 361,
+      "projectile": {
+        "speed": 21333,
+        "acceleration": 850,
+        "movementType": 1,
+        "imageId": 522,
+        "image": "bullet\\blastcan.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 80,
+      "label": 300,
+      "graphics": 160,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 20,
+      "error": 879,
+      "icon": 362,
+      "projectile": {
+        "speed": 17067,
+        "acceleration": 850,
+        "movementType": 1,
+        "imageId": 524,
+        "image": "bullet\\epbBul.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 3
+      },
+      "hits": 1
+    },
+    {
+      "id": 81,
+      "label": 301,
+      "graphics": 160,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 20,
+      "error": 879,
+      "icon": 362,
+      "projectile": {
+        "speed": 17067,
+        "acceleration": 850,
+        "movementType": 1,
+        "imageId": 524,
+        "image": "bullet\\epbBul.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 3
+      },
+      "hits": 1
+    },
+    {
+      "id": 82,
+      "label": 302,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 35,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 3,
+      "innerSplash": 5120,
+      "middleSplash": 10240,
+      "outerSplash": 15360,
+      "damage": 100,
+      "bonus": 25,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 85,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 83,
+      "label": 403,
+      "graphics": 172,
+      "technology": 22,
+      "targets": 67,
+      "minimumRange": 0,
+      "range": 73728,
+      "upgrade": 60,
+      "damageType": 0,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 12,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 1,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 278,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 84,
+      "label": 400,
+      "graphics": 157,
+      "technology": 19,
+      "targets": 83,
+      "minimumRange": 0,
+      "range": 73728,
+      "upgrade": 60,
+      "damageType": 4,
+      "behavior": 3,
+      "lifetime": 60,
+      "explosion": 2,
+      "innerSplash": 12288,
+      "middleSplash": 12288,
+      "outerSplash": 12288,
+      "damage": 14,
+      "bonus": 1,
+      "cooldown": 45,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 278,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 525,
+        "image": "thingy\\psiStorm.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 85,
+      "label": 285,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 3840,
+      "upgrade": 13,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 100,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 353,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 86,
+      "label": 284,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 3840,
+      "upgrade": 13,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 45,
+      "bonus": 1,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 353,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 87,
+      "label": 303,
+      "graphics": 146,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 60,
+      "damageType": 1,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 7,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 363,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 529,
+        "image": "bullet\\missile.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 88,
+      "label": 304,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 7,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 0,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 89,
+      "label": 305,
+      "graphics": 144,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 8192,
+      "upgrade": 60,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 60,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 7,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 0,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 528,
+        "image": "bullet\\gemini.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 90,
+      "label": 306,
+      "graphics": 146,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 60,
+      "damageType": 1,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 7,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 0,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 529,
+        "image": "bullet\\missile.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 91,
+      "label": 307,
+      "graphics": 152,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 7,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 0,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 519,
+        "image": "bullet\\pspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 92,
+      "label": 312,
+      "graphics": 148,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 57344,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 7,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 0,
+      "projectile": {
+        "speed": 25600,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 534,
+        "image": "thingy\\elbfire.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 93,
+      "label": 312,
+      "graphics": 148,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 7,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 128,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 0,
+      "projectile": {
+        "speed": 25600,
+        "acceleration": 8533,
+        "movementType": 1,
+        "imageId": 534,
+        "image": "thingy\\elbfire.grp",
+        "directional": true,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 94,
+      "label": 312,
+      "graphics": 152,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 4,
+      "bonus": 1,
+      "cooldown": 9,
+      "factor": 1,
+      "angle": 96,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 0,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 519,
+        "image": "bullet\\pspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 95,
+      "label": 308,
+      "graphics": 145,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 30,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 64,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 0,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 532,
+        "image": "bullet\\grenade.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 96,
+      "label": 309,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 8,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 10,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 326,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 97,
+      "label": 310,
+      "graphics": 146,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 8,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 30,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 10,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 2,
+      "angle": 32,
+      "spin": 64,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 327,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 529,
+        "image": "bullet\\missile.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 98,
+      "label": 311,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 16384,
+      "upgrade": 7,
+      "damageType": 2,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 3,
+      "innerSplash": 3840,
+      "middleSplash": 5120,
+      "outerSplash": 6400,
+      "damage": 8,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 32,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 335,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 99,
+      "label": 310,
+      "graphics": 146,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 8,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 30,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 10,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 2,
+      "angle": 32,
+      "spin": 64,
+      "forward": 10,
+      "upward": 0,
+      "error": 879,
+      "icon": 327,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 529,
+        "image": "bullet\\missile.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 100,
+      "label": 1240,
+      "graphics": 206,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 40960,
+      "upgrade": 14,
+      "damageType": 1,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 24,
+      "innerSplash": 1280,
+      "middleSplash": 12800,
+      "outerSplash": 25600,
+      "damage": 5,
+      "bonus": 1,
+      "cooldown": 8,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 332,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 964,
+        "image": "thingy\\PcsSplsh.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 3
+      },
+      "hits": 1
+    },
+    {
+      "id": 101,
+      "label": 1265,
+      "graphics": 172,
+      "technology": 25,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 73728,
+      "upgrade": 60,
+      "damageType": 4,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 17,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 359,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 102,
+      "label": 1248,
+      "graphics": 172,
+      "technology": 24,
+      "targets": 67,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 60,
+      "damageType": 4,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 16,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 0,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 241,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 103,
+      "label": 1237,
+      "graphics": 202,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 9,
+      "damageType": 1,
+      "behavior": 8,
+      "lifetime": 255,
+      "explosion": 24,
+      "innerSplash": 1280,
+      "middleSplash": 12800,
+      "outerSplash": 25600,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 64,
+      "factor": 2,
+      "angle": 32,
+      "spin": 64,
+      "forward": 20,
+      "upward": 0,
+      "error": 879,
+      "icon": 331,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 965,
+        "image": "bullet\\SMmissle.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 104,
+      "label": 1238,
+      "graphics": 204,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 12,
+      "damageType": 1,
+      "behavior": 0,
+      "lifetime": 255,
+      "explosion": 18,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 25,
+      "bonus": 2,
+      "cooldown": 100,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 45,
+      "upward": 0,
+      "error": 879,
+      "icon": 344,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 962,
+        "image": "thingy\\ZDvPuke.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 105,
+      "label": 1241,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 67,
+      "minimumRange": 0,
+      "range": 65536,
+      "upgrade": 60,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 19,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 8,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 332,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 106,
+      "label": 1267,
+      "graphics": 157,
+      "technology": 29,
+      "targets": 67,
+      "minimumRange": 0,
+      "range": 81920,
+      "upgrade": 60,
+      "damageType": 4,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 20,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 8,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 332,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 525,
+        "image": "thingy\\psiStorm.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 107,
+      "label": 1249,
+      "graphics": 201,
+      "technology": 30,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 73728,
+      "upgrade": 60,
+      "damageType": 0,
+      "behavior": 1,
+      "lifetime": 255,
+      "explosion": 21,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 8,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 332,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 667,
+        "movementType": 1,
+        "imageId": 966,
+        "image": "bullet\\grenade.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 108,
+      "label": 1259,
+      "graphics": 172,
+      "technology": 31,
+      "targets": 67,
+      "minimumRange": 0,
+      "range": 81920,
+      "upgrade": 60,
+      "damageType": 0,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 22,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 0,
+      "bonus": 1,
+      "cooldown": 1,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 1328,
+      "icon": 240,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 109,
+      "label": 1239,
+      "graphics": 203,
+      "technology": 31,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 11,
+      "damageType": 3,
+      "behavior": 9,
+      "lifetime": 255,
+      "explosion": 3,
+      "innerSplash": 5120,
+      "middleSplash": 5120,
+      "outerSplash": 5120,
+      "damage": 20,
+      "bonus": 2,
+      "cooldown": 37,
+      "factor": 1,
+      "angle": 0,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 1328,
+      "icon": 382,
+      "projectile": {
+        "speed": 4800,
+        "acceleration": 4800,
+        "movementType": 1,
+        "imageId": 985,
+        "image": "zerg\\zmarker.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "effect": {
+        "imageId": 961,
+        "image": "bullet\\Spike.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 110,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 111,
+      "label": 284,
+      "graphics": 172,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 3840,
+      "upgrade": 13,
+      "damageType": 3,
+      "behavior": 5,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 40,
+      "bonus": 3,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 353,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 503,
+        "image": "bullet\\circle14.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 112,
+      "label": 231,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 7,
+      "damageType": 2,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 25,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 324,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 113,
+      "label": 231,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 7,
+      "damageType": 2,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 25,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 324,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 114,
+      "label": 293,
+      "graphics": 152,
+      "technology": 44,
+      "targets": 2,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 14,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 20,
+      "bonus": 1,
+      "cooldown": 30,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 358,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 519,
+        "image": "bullet\\pspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 115,
+      "label": 294,
+      "graphics": 154,
+      "technology": 44,
+      "targets": 1,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 14,
+      "damageType": 1,
+      "behavior": 1,
+      "lifetime": 30,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 28,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 2,
+      "angle": 32,
+      "spin": 64,
+      "forward": 5,
+      "upward": 0,
+      "error": 879,
+      "icon": 359,
+      "projectile": {
+        "speed": 8533,
+        "acceleration": 267,
+        "movementType": 1,
+        "imageId": 521,
+        "image": "bullet\\hks.grp",
+        "directional": true,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 116,
+      "label": 231,
+      "graphics": 143,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 49152,
+      "upgrade": 7,
+      "damageType": 2,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 30,
+      "bonus": 1,
+      "cooldown": 22,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 324,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 531,
+        "image": "thingy\\ecaHit.grp",
+        "directional": false,
+        "drawFunction": 9,
+        "remapping": 1
+      },
+      "hits": 1
+    },
+    {
+      "id": 117,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 118,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 119,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 120,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 121,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 122,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 123,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 124,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 125,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 126,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 127,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 128,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    },
+    {
+      "id": 129,
+      "label": 229,
+      "graphics": 142,
+      "technology": 44,
+      "targets": 3,
+      "minimumRange": 0,
+      "range": 32768,
+      "upgrade": 7,
+      "damageType": 3,
+      "behavior": 2,
+      "lifetime": 255,
+      "explosion": 1,
+      "innerSplash": 0,
+      "middleSplash": 0,
+      "outerSplash": 0,
+      "damage": 6,
+      "bonus": 1,
+      "cooldown": 15,
+      "factor": 1,
+      "angle": 16,
+      "spin": 0,
+      "forward": 0,
+      "upward": 0,
+      "error": 879,
+      "icon": 323,
+      "projectile": {
+        "speed": 0,
+        "acceleration": 0,
+        "movementType": 2,
+        "imageId": 527,
+        "image": "bullet\\tspark.grp",
+        "directional": false,
+        "drawFunction": 0,
+        "remapping": 0
+      },
+      "hits": 1
+    }
+  ],
+  "casting": {
+    "ghost": {
+      "order": 115,
+      "animation": 7,
+      "delay": 1,
+      "duration": 3,
+      "frames": [
+        {
+          "frame": 204,
+          "at": 1
+        },
+        {
+          "frame": 34,
+          "at": 3
+        }
+      ],
+      "trace": {
+        "imageId": 228,
+        "script": 70,
+        "animation": 7,
+        "frames": [
+          {
+            "frame": 204,
+            "at": 1
+          },
+          {
+            "frame": 34,
+            "at": 3
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 3,
+        "fireAt": 1,
+        "signals": [],
+        "sounds": [
+          {
+            "at": 1,
+            "ids": [
+              240
+            ]
+          }
+        ]
+      }
+    },
+    "science-vessel": {
+      "order": 122,
+      "animation": 7,
+      "delay": 3,
+      "duration": 3,
+      "frames": [],
+      "trace": {
+        "imageId": 260,
+        "script": 88,
+        "animation": 7,
+        "frames": [],
+        "children": [
+          {
+            "at": 0,
+            "trace": {
+              "imageId": 539,
+              "script": 252,
+              "animation": 0,
+              "frames": [
+                {
+                  "frame": 0,
+                  "at": 0
+                },
+                {
+                  "frame": 1,
+                  "at": 2
+                },
+                {
+                  "frame": 2,
+                  "at": 4
+                },
+                {
+                  "frame": 1,
+                  "at": 6
+                },
+                {
+                  "frame": 0,
+                  "at": 8
+                },
+                {
+                  "frame": 1,
+                  "at": 10
+                },
+                {
+                  "frame": 2,
+                  "at": 12
+                },
+                {
+                  "frame": 1,
+                  "at": 14
+                },
+                {
+                  "frame": 0,
+                  "at": 16
+                },
+                {
+                  "frame": 1,
+                  "at": 18
+                },
+                {
+                  "frame": 2,
+                  "at": 20
+                },
+                {
+                  "frame": 1,
+                  "at": 22
+                },
+                {
+                  "frame": 0,
+                  "at": 24
+                },
+                {
+                  "frame": 1,
+                  "at": 26
+                },
+                {
+                  "frame": 2,
+                  "at": 28
+                },
+                {
+                  "frame": 1,
+                  "at": 30
+                }
+              ],
+              "children": [],
+              "sprites": [],
+              "moves": [],
+              "randomWaits": [],
+              "delay": 32,
+              "fireAt": null,
+              "signals": [],
+              "sounds": []
+            }
+          }
+        ],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 3,
+        "fireAt": 3,
+        "signals": [],
+        "sounds": []
+      }
+    },
+    "medic": {
+      "order": 180,
+      "animation": 7,
+      "delay": 3,
+      "duration": 9,
+      "frames": [
+        {
+          "frame": 17,
+          "at": 0
+        },
+        {
+          "frame": 34,
+          "at": 3
+        },
+        {
+          "frame": 17,
+          "at": 6
+        }
+      ],
+      "trace": {
+        "imageId": 944,
+        "script": 360,
+        "animation": 7,
+        "frames": [
+          {
+            "frame": 17,
+            "at": 0
+          },
+          {
+            "frame": 34,
+            "at": 3
+          },
+          {
+            "frame": 17,
+            "at": 6
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 9,
+        "fireAt": 3,
+        "signals": [
+          {
+            "value": 2,
+            "at": 3
+          }
+        ],
+        "sounds": []
+      }
+    },
+    "battlecruiser": {
+      "order": 113,
+      "animation": 7,
+      "delay": 44,
+      "duration": 49,
+      "frames": [],
+      "trace": {
+        "imageId": 218,
+        "script": 66,
+        "animation": 7,
+        "frames": [],
+        "children": [
+          {
+            "at": 0,
+            "trace": {
+              "imageId": 543,
+              "script": 314,
+              "animation": 0,
+              "frames": [
+                {
+                  "frame": 4,
+                  "at": 0
+                },
+                {
+                  "frame": 5,
+                  "at": 2
+                },
+                {
+                  "frame": 6,
+                  "at": 4
+                },
+                {
+                  "frame": 7,
+                  "at": 6
+                },
+                {
+                  "frame": 8,
+                  "at": 8
+                },
+                {
+                  "frame": 9,
+                  "at": 10
+                },
+                {
+                  "frame": 10,
+                  "at": 12
+                },
+                {
+                  "frame": 4,
+                  "at": 14
+                },
+                {
+                  "frame": 5,
+                  "at": 16
+                },
+                {
+                  "frame": 6,
+                  "at": 18
+                },
+                {
+                  "frame": 7,
+                  "at": 20
+                },
+                {
+                  "frame": 8,
+                  "at": 22
+                },
+                {
+                  "frame": 9,
+                  "at": 24
+                },
+                {
+                  "frame": 10,
+                  "at": 26
+                },
+                {
+                  "frame": 4,
+                  "at": 28
+                },
+                {
+                  "frame": 5,
+                  "at": 30
+                },
+                {
+                  "frame": 6,
+                  "at": 32
+                },
+                {
+                  "frame": 7,
+                  "at": 34
+                },
+                {
+                  "frame": 8,
+                  "at": 36
+                },
+                {
+                  "frame": 9,
+                  "at": 38
+                },
+                {
+                  "frame": 10,
+                  "at": 40
+                },
+                {
+                  "frame": 0,
+                  "at": 42
+                },
+                {
+                  "frame": 1,
+                  "at": 44
+                },
+                {
+                  "frame": 2,
+                  "at": 46
+                },
+                {
+                  "frame": 3,
+                  "at": 48
+                }
+              ],
+              "children": [],
+              "sprites": [],
+              "moves": [],
+              "randomWaits": [],
+              "delay": 49,
+              "fireAt": 44,
+              "signals": [
+                {
+                  "value": 2,
+                  "at": 49
+                }
+              ],
+              "sounds": [
+                {
+                  "at": 0,
+                  "ids": [
+                    178
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 0,
+        "fireAt": 44,
+        "signals": [],
+        "sounds": []
+      }
+    },
+    "high-templar": {
+      "order": 142,
+      "animation": 7,
+      "delay": 4,
+      "duration": 5,
+      "frames": [
+        {
+          "frame": 0,
+          "at": 0
+        },
+        {
+          "frame": 17,
+          "at": 1
+        },
+        {
+          "frame": 34,
+          "at": 2
+        },
+        {
+          "frame": 51,
+          "at": 3
+        },
+        {
+          "frame": 68,
+          "at": 4
+        }
+      ],
+      "trace": {
+        "imageId": 126,
+        "script": 158,
+        "animation": 7,
+        "frames": [
+          {
+            "frame": 0,
+            "at": 0
+          },
+          {
+            "frame": 17,
+            "at": 1
+          },
+          {
+            "frame": 34,
+            "at": 2
+          },
+          {
+            "frame": 51,
+            "at": 3
+          },
+          {
+            "frame": 68,
+            "at": 4
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 5,
+        "fireAt": 4,
+        "signals": [
+          {
+            "value": 2,
+            "at": 4
+          }
+        ],
+        "sounds": []
+      }
+    },
+    "dark-archon": {
+      "order": 186,
+      "animation": 7,
+      "delay": 0,
+      "duration": 0,
+      "frames": [],
+      "trace": {
+        "imageId": 925,
+        "script": 365,
+        "animation": 7,
+        "frames": [],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 0,
+        "fireAt": 0,
+        "signals": [
+          {
+            "value": 2,
+            "at": 0
+          }
+        ],
+        "sounds": []
+      }
+    },
+    "arbiter": {
+      "order": 147,
+      "animation": 7,
+      "delay": 1,
+      "duration": 1,
+      "frames": [],
+      "trace": {
+        "imageId": 130,
+        "script": 146,
+        "animation": 7,
+        "frames": [],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 1,
+        "fireAt": 1,
+        "signals": [],
+        "sounds": [
+          {
+            "at": 1,
+            "ids": [
+              548
+            ]
+          }
+        ]
+      }
+    },
+    "queen": {
+      "order": 120,
+      "animation": 7,
+      "delay": 3,
+      "duration": 5,
+      "frames": [
+        {
+          "frame": 85,
+          "at": 0
+        },
+        {
+          "frame": 102,
+          "at": 1
+        },
+        {
+          "frame": 119,
+          "at": 2
+        },
+        {
+          "frame": 136,
+          "at": 3
+        },
+        {
+          "frame": 153,
+          "at": 4
+        },
+        {
+          "frame": 170,
+          "at": 5
+        }
+      ],
+      "trace": {
+        "imageId": 46,
+        "script": 27,
+        "animation": 7,
+        "frames": [
+          {
+            "frame": 85,
+            "at": 0
+          },
+          {
+            "frame": 102,
+            "at": 1
+          },
+          {
+            "frame": 119,
+            "at": 2
+          },
+          {
+            "frame": 136,
+            "at": 3
+          },
+          {
+            "frame": 153,
+            "at": 4
+          },
+          {
+            "frame": 170,
+            "at": 5
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 5,
+        "fireAt": 3,
+        "signals": [
+          {
+            "value": 2,
+            "at": 3
+          }
+        ],
+        "sounds": []
+      }
+    },
+    "defiler": {
+      "order": 119,
+      "animation": 7,
+      "delay": 4,
+      "duration": 4,
+      "frames": [
+        {
+          "frame": 0,
+          "at": 0
+        },
+        {
+          "frame": 17,
+          "at": 1
+        },
+        {
+          "frame": 34,
+          "at": 2
+        },
+        {
+          "frame": 17,
+          "at": 3
+        }
+      ],
+      "trace": {
+        "imageId": 13,
+        "script": 9,
+        "animation": 7,
+        "frames": [
+          {
+            "frame": 0,
+            "at": 0
+          },
+          {
+            "frame": 17,
+            "at": 1
+          },
+          {
+            "frame": 34,
+            "at": 2
+          },
+          {
+            "frame": 17,
+            "at": 3
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 4,
+        "fireAt": 4,
+        "signals": [],
+        "sounds": []
+      }
+    },
+    "corsair": {
+      "order": 181,
+      "animation": 7,
+      "delay": 2,
+      "duration": 2,
+      "frames": [
+        {
+          "frame": 0,
+          "at": 0
+        },
+        {
+          "frame": 0,
+          "at": 1
+        }
+      ],
+      "trace": {
+        "imageId": 929,
+        "script": 369,
+        "animation": 7,
+        "frames": [
+          {
+            "frame": 0,
+            "at": 0
+          },
+          {
+            "frame": 0,
+            "at": 1
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 2,
+        "fireAt": 2,
+        "signals": [],
+        "sounds": [
+          {
+            "at": 2,
+            "ids": [
+              1059
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "scan": {
+    "unit": 33,
+    "sight": 10,
+    "duration": 156,
+    "fragments": [
+      {
+        "sprite": 380,
+        "x": 0,
+        "y": 0,
+        "at": 0
+      },
+      {
+        "sprite": 380,
+        "x": 32,
+        "y": 32,
+        "at": 6
+      },
+      {
+        "sprite": 380,
+        "x": 48,
+        "y": 5,
+        "at": 8
+      },
+      {
+        "sprite": 380,
+        "x": 32,
+        "y": -32,
+        "at": 13
+      },
+      {
+        "sprite": 380,
+        "x": -5,
+        "y": -48,
+        "at": 15
+      },
+      {
+        "sprite": 380,
+        "x": -32,
+        "y": -32,
+        "at": 17
+      },
+      {
+        "sprite": 380,
+        "x": -48,
+        "y": -2,
+        "at": 22
+      },
+      {
+        "sprite": 380,
+        "x": -32,
+        "y": 32,
+        "at": 25
+      },
+      {
+        "sprite": 380,
+        "x": 3,
+        "y": 48,
+        "at": 30
+      }
+    ]
+  },
+  "overlays": {
+    "matrix": {
+      "imageId": 371,
+      "image": "thingy\\edmFronS.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "matrix-1": {
+      "imageId": 372,
+      "image": "thingy\\edmFronM.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "matrix-2": {
+      "imageId": 373,
+      "image": "thingy\\edmFronL.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "matrix-back": {
+      "imageId": 374,
+      "image": "thingy\\edmBackS.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "matrix-back-1": {
+      "imageId": 375,
+      "image": "thingy\\edmBackM.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "matrix-back-2": {
+      "imageId": 376,
+      "image": "thingy\\edmBackL.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "irradiate": {
+      "imageId": 380,
+      "image": "thingy\\eradLrg.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 2
+    },
+    "irradiate-1": {
+      "imageId": 381,
+      "image": "thingy\\eradLrg.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 2
+    },
+    "irradiate-2": {
+      "imageId": 382,
+      "image": "thingy\\eradLrg.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 2
+    },
+    "lockdown": {
+      "imageId": 361,
+      "image": "thingy\\eldSmall.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "lockdown-1": {
+      "imageId": 362,
+      "image": "thingy\\eldMed.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "lockdown-2": {
+      "imageId": 363,
+      "image": "thingy\\eldLarge.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "restoration": {
+      "imageId": 967,
+      "image": "thingy\\tCureSml.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "restoration-1": {
+      "imageId": 968,
+      "image": "thingy\\tCureMed.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "restoration-2": {
+      "imageId": 969,
+      "image": "thingy\\tCureLrg.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "flare": {
+      "imageId": 976,
+      "image": "thingy\\TmeFlshS.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "flare-1": {
+      "imageId": 977,
+      "image": "thingy\\TmeFlshM.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "flare-2": {
+      "imageId": 978,
+      "image": "thingy\\TmeFlshL.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "scan": {
+      "imageId": 546,
+      "image": "thingy\\eveCast.grp",
+      "directional": false,
+      "drawFunction": 0,
+      "remapping": 0
+    },
+    "yamato-charge": {
+      "imageId": 543,
+      "image": "thingy\\eycBlast.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "dark-swarm": {
+      "imageId": 337,
+      "image": "thingy\\Dswarm.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "disruption-web": {
+      "imageId": 951,
+      "image": "thingy\\Disrupt.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "archon-energy": {
+      "imageId": 134,
+      "image": "protoss\\archon.grp",
+      "directional": false,
+      "drawFunction": 0,
+      "remapping": 0
+    },
+    "archon-body": {
+      "imageId": 135,
+      "image": "protoss\\archonT.grp",
+      "directional": true,
+      "drawFunction": 0,
+      "remapping": 0
+    },
+    "dark-archon-energy": {
+      "imageId": 925,
+      "image": "protoss\\darchn.grp",
+      "directional": false,
+      "drawFunction": 0,
+      "remapping": 0
+    },
+    "dark-archon-body": {
+      "imageId": 926,
+      "image": "protoss\\darchnT.grp",
+      "directional": true,
+      "drawFunction": 0,
+      "remapping": 0
+    },
+    "stasis": {
+      "imageId": 365,
+      "image": "thingy\\esfSmall.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "stasis-1": {
+      "imageId": 366,
+      "image": "thingy\\esfSmall.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "stasis-2": {
+      "imageId": 367,
+      "image": "thingy\\esfLarge.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "ensnare": {
+      "imageId": 384,
+      "image": "thingy\\ensGooS.grp",
+      "directional": false,
+      "drawFunction": 1,
+      "remapping": 0
+    },
+    "ensnare-1": {
+      "imageId": 385,
+      "image": "thingy\\ensGooM.grp",
+      "directional": false,
+      "drawFunction": 1,
+      "remapping": 0
+    },
+    "ensnare-2": {
+      "imageId": 386,
+      "image": "thingy\\ensGooL.grp",
+      "directional": false,
+      "drawFunction": 1,
+      "remapping": 0
+    },
+    "plague": {
+      "imageId": 388,
+      "image": "thingy\\ebbHitS.grp",
+      "directional": false,
+      "drawFunction": 1,
+      "remapping": 0
+    },
+    "plague-1": {
+      "imageId": 389,
+      "image": "thingy\\ebbHitM.grp",
+      "directional": false,
+      "drawFunction": 1,
+      "remapping": 0
+    },
+    "plague-2": {
+      "imageId": 390,
+      "image": "thingy\\ebbHitL.grp",
+      "directional": false,
+      "drawFunction": 1,
+      "remapping": 0
+    },
+    "maelstrom": {
+      "imageId": 982,
+      "image": "thingy\\PDaParSm.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "maelstrom-1": {
+      "imageId": 983,
+      "image": "thingy\\PDaParMd.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "maelstrom-2": {
+      "imageId": 984,
+      "image": "thingy\\PDaParLg.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "mind-control": {
+      "imageId": 973,
+      "image": "thingy\\PDaMyoSm.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "mind-control-1": {
+      "imageId": 974,
+      "image": "thingy\\PDaMyoMd.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "mind-control-2": {
+      "imageId": 975,
+      "image": "thingy\\PDaMyoLg.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "feedback": {
+      "imageId": 979,
+      "image": "thingy\\PDaPsySm.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "feedback-1": {
+      "imageId": 980,
+      "image": "thingy\\PDaPsyMd.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "feedback-2": {
+      "imageId": 981,
+      "image": "thingy\\PDaPsyLg.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "recall": {
+      "imageId": 391,
+      "image": "thingy\\recall.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "recharge": {
+      "imageId": 368,
+      "image": "thingy\\sbaSmall.grp",
+      "directional": false,
+      "drawFunction": 1,
+      "remapping": 0
+    },
+    "recharge-1": {
+      "imageId": 369,
+      "image": "thingy\\sbaSmall.grp",
+      "directional": false,
+      "drawFunction": 1,
+      "remapping": 0
+    },
+    "recharge-2": {
+      "imageId": 370,
+      "image": "thingy\\sbaLarge.grp",
+      "directional": false,
+      "drawFunction": 1,
+      "remapping": 0
+    },
+    "82": {
+      "imageId": 444,
+      "image": "thingy\\psaExplo.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 3
+    },
+    "6": {
+      "imageId": 429,
+      "image": "thingy\\tmnExplo.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "54": {
+      "imageId": 10,
+      "image": "thingy\\zbgExplo.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 2
+    },
+    "31": {
+      "imageId": 318,
+      "image": "thingy\\NukeHit.grp",
+      "directional": false,
+      "drawFunction": 9,
+      "remapping": 1
+    },
+    "nuke-target": {
+      "imageId": 233,
+      "image": "thingy\\NukeTarg.grp",
+      "directional": false,
+      "drawFunction": 0,
+      "remapping": 0
+    },
+    "infested-command-center": {
+      "imageId": 101,
+      "image": "zerg\\Infest03.grp",
+      "directional": false,
+      "drawFunction": 0,
+      "remapping": 0
+    }
+  },
+  "fields": {
+    "dark-swarm": {
+      "unit": 202,
+      "bounds": {
+        "left": 20480,
+        "top": 20480,
+        "right": 20224,
+        "bottom": 20224
+      }
+    },
+    "disruption-web": {
+      "unit": 105,
+      "bounds": {
+        "left": 15360,
+        "top": 10240,
+        "right": 15104,
+        "bottom": 9984
+      }
+    }
+  },
+  "merges": {
+    "archon": {
+      "warp": {
+        "imageId": 134,
+        "script": 147,
+        "animation": 13,
+        "frames": [
+          {
+            "frame": 10,
+            "at": 0
+          },
+          {
+            "frame": 11,
+            "at": 2
+          },
+          {
+            "frame": 12,
+            "at": 4
+          },
+          {
+            "frame": 13,
+            "at": 6
+          },
+          {
+            "frame": 14,
+            "at": 8
+          },
+          {
+            "frame": 15,
+            "at": 10
+          },
+          {
+            "frame": 16,
+            "at": 12
+          },
+          {
+            "frame": 17,
+            "at": 14
+          },
+          {
+            "frame": 16,
+            "at": 16
+          },
+          {
+            "frame": 15,
+            "at": 18
+          },
+          {
+            "frame": 14,
+            "at": 20
+          },
+          {
+            "frame": 13,
+            "at": 22
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 24,
+        "fireAt": null,
+        "signals": [],
+        "sounds": [
+          {
+            "at": 0,
+            "ids": [
+              617
+            ]
+          }
+        ]
+      },
+      "birth": {
+        "imageId": 134,
+        "script": 147,
+        "animation": 0,
+        "frames": [
+          {
+            "frame": 18,
+            "at": 0
+          },
+          {
+            "frame": 19,
+            "at": 2
+          },
+          {
+            "frame": 20,
+            "at": 4
+          },
+          {
+            "frame": 21,
+            "at": 6
+          },
+          {
+            "frame": 22,
+            "at": 8
+          },
+          {
+            "frame": 23,
+            "at": 10
+          },
+          {
+            "frame": 24,
+            "at": 12
+          },
+          {
+            "frame": 25,
+            "at": 14
+          },
+          {
+            "frame": 26,
+            "at": 16
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 18,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 4,
+            "at": 18
+          }
+        ],
+        "sounds": []
+      },
+      "idle": {
+        "imageId": 134,
+        "script": 147,
+        "animation": 11,
+        "frames": [
+          {
+            "frame": 0,
+            "at": 0
+          },
+          {
+            "frame": 1,
+            "at": 1
+          },
+          {
+            "frame": 2,
+            "at": 2
+          },
+          {
+            "frame": 3,
+            "at": 3
+          },
+          {
+            "frame": 4,
+            "at": 4
+          },
+          {
+            "frame": 5,
+            "at": 5
+          },
+          {
+            "frame": 6,
+            "at": 6
+          },
+          {
+            "frame": 7,
+            "at": 7
+          },
+          {
+            "frame": 8,
+            "at": 8
+          },
+          {
+            "frame": 9,
+            "at": 9
+          },
+          {
+            "frame": 8,
+            "at": 10
+          },
+          {
+            "frame": 7,
+            "at": 11
+          },
+          {
+            "frame": 6,
+            "at": 12
+          },
+          {
+            "frame": 5,
+            "at": 13
+          },
+          {
+            "frame": 4,
+            "at": 14
+          },
+          {
+            "frame": 3,
+            "at": 15
+          },
+          {
+            "frame": 2,
+            "at": 16
+          },
+          {
+            "frame": 1,
+            "at": 17
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 18,
+        "fireAt": null,
+        "signals": [],
+        "sounds": []
+      },
+      "body": {
+        "imageId": 135,
+        "script": 148,
+        "animation": 0,
+        "frames": [
+          {
+            "frame": 170,
+            "at": 0
+          },
+          {
+            "frame": 187,
+            "at": 4
+          },
+          {
+            "frame": 204,
+            "at": 8
+          },
+          {
+            "frame": 221,
+            "at": 12
+          },
+          {
+            "frame": 204,
+            "at": 16
+          },
+          {
+            "frame": 187,
+            "at": 20
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 24,
+        "fireAt": null,
+        "signals": [],
+        "sounds": []
+      }
+    },
+    "dark-archon": {
+      "warp": {
+        "imageId": 925,
+        "script": 365,
+        "animation": 13,
+        "frames": [
+          {
+            "frame": 10,
+            "at": 0
+          },
+          {
+            "frame": 11,
+            "at": 2
+          },
+          {
+            "frame": 12,
+            "at": 4
+          },
+          {
+            "frame": 13,
+            "at": 6
+          },
+          {
+            "frame": 14,
+            "at": 8
+          },
+          {
+            "frame": 15,
+            "at": 10
+          },
+          {
+            "frame": 16,
+            "at": 12
+          },
+          {
+            "frame": 17,
+            "at": 14
+          },
+          {
+            "frame": 16,
+            "at": 16
+          },
+          {
+            "frame": 15,
+            "at": 18
+          },
+          {
+            "frame": 14,
+            "at": 20
+          },
+          {
+            "frame": 13,
+            "at": 22
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 24,
+        "fireAt": null,
+        "signals": [],
+        "sounds": [
+          {
+            "at": 0,
+            "ids": [
+              617
+            ]
+          }
+        ]
+      },
+      "birth": {
+        "imageId": 925,
+        "script": 365,
+        "animation": 0,
+        "frames": [
+          {
+            "frame": 18,
+            "at": 0
+          },
+          {
+            "frame": 19,
+            "at": 2
+          },
+          {
+            "frame": 20,
+            "at": 4
+          },
+          {
+            "frame": 21,
+            "at": 6
+          },
+          {
+            "frame": 22,
+            "at": 8
+          },
+          {
+            "frame": 23,
+            "at": 10
+          },
+          {
+            "frame": 24,
+            "at": 12
+          },
+          {
+            "frame": 25,
+            "at": 14
+          },
+          {
+            "frame": 26,
+            "at": 16
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 18,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 4,
+            "at": 18
+          }
+        ],
+        "sounds": []
+      },
+      "idle": {
+        "imageId": 925,
+        "script": 365,
+        "animation": 11,
+        "frames": [
+          {
+            "frame": 0,
+            "at": 0
+          },
+          {
+            "frame": 1,
+            "at": 1
+          },
+          {
+            "frame": 2,
+            "at": 2
+          },
+          {
+            "frame": 3,
+            "at": 3
+          },
+          {
+            "frame": 4,
+            "at": 4
+          },
+          {
+            "frame": 5,
+            "at": 5
+          },
+          {
+            "frame": 6,
+            "at": 6
+          },
+          {
+            "frame": 7,
+            "at": 7
+          },
+          {
+            "frame": 8,
+            "at": 8
+          },
+          {
+            "frame": 9,
+            "at": 9
+          },
+          {
+            "frame": 7,
+            "at": 10
+          },
+          {
+            "frame": 5,
+            "at": 11
+          },
+          {
+            "frame": 3,
+            "at": 12
+          },
+          {
+            "frame": 1,
+            "at": 13
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 14,
+        "fireAt": null,
+        "signals": [],
+        "sounds": []
+      },
+      "body": {
+        "imageId": 926,
+        "script": 366,
+        "animation": 0,
+        "frames": [
+          {
+            "frame": 0,
+            "at": 0
+          },
+          {
+            "frame": 17,
+            "at": 4
+          },
+          {
+            "frame": 34,
+            "at": 8
+          },
+          {
+            "frame": 51,
+            "at": 12
+          },
+          {
+            "frame": 68,
+            "at": 16
+          },
+          {
+            "frame": 85,
+            "at": 20
+          },
+          {
+            "frame": 102,
+            "at": 24
+          },
+          {
+            "frame": 119,
+            "at": 28
+          },
+          {
+            "frame": 136,
+            "at": 32
+          },
+          {
+            "frame": 153,
+            "at": 36
+          },
+          {
+            "frame": 136,
+            "at": 40
+          },
+          {
+            "frame": 119,
+            "at": 44
+          },
+          {
+            "frame": 102,
+            "at": 48
+          },
+          {
+            "frame": 85,
+            "at": 52
+          },
+          {
+            "frame": 68,
+            "at": 56
+          },
+          {
+            "frame": 51,
+            "at": 60
+          },
+          {
+            "frame": 34,
+            "at": 64
+          },
+          {
+            "frame": 17,
+            "at": 68
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 72,
+        "fireAt": null,
+        "signals": [],
+        "sounds": []
+      }
+    }
+  },
+  "arsenal": {
+    "scarabDetonation": {
+      "imageId": 147,
+      "script": 160,
+      "animation": 13,
+      "frames": [],
+      "children": [],
+      "sprites": [],
+      "moves": [],
+      "randomWaits": [],
+      "delay": 0,
+      "fireAt": 0,
+      "signals": [
+        {
+          "value": 1,
+          "at": 0
+        }
+      ],
+      "sounds": []
+    }
+  },
+  "flight": {
+    "command-center": {
+      "lift": {
+        "imageId": 275,
+        "script": 102,
+        "animation": 18,
+        "frames": [
+          {
+            "frame": 5,
+            "at": 0
+          },
+          {
+            "frame": 2,
+            "at": 5
+          },
+          {
+            "frame": 3,
+            "at": 10
+          },
+          {
+            "frame": 4,
+            "at": 15
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 140,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 15
+          }
+        ],
+        "sounds": [
+          {
+            "at": 0,
+            "ids": [
+              471
+            ]
+          }
+        ]
+      },
+      "land": {
+        "imageId": 275,
+        "script": 102,
+        "animation": 17,
+        "frames": [
+          {
+            "frame": 4,
+            "at": 18
+          },
+          {
+            "frame": 3,
+            "at": 23
+          },
+          {
+            "frame": 2,
+            "at": 28
+          },
+          {
+            "frame": 5,
+            "at": 33
+          },
+          {
+            "frame": 0,
+            "at": 38
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 163,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 38
+          }
+        ],
+        "sounds": [
+          {
+            "at": 18,
+            "ids": [
+              472
+            ]
+          }
+        ]
+      }
+    },
+    "barracks": {
+      "lift": {
+        "imageId": 266,
+        "script": 96,
+        "animation": 18,
+        "frames": [
+          {
+            "frame": 5,
+            "at": 0
+          },
+          {
+            "frame": 2,
+            "at": 8
+          },
+          {
+            "frame": 3,
+            "at": 16
+          },
+          {
+            "frame": 4,
+            "at": 24
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 149,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 24
+          }
+        ],
+        "sounds": [
+          {
+            "at": 0,
+            "ids": [
+              471
+            ]
+          }
+        ]
+      },
+      "land": {
+        "imageId": 266,
+        "script": 96,
+        "animation": 17,
+        "frames": [
+          {
+            "frame": 4,
+            "at": 15
+          },
+          {
+            "frame": 3,
+            "at": 23
+          },
+          {
+            "frame": 2,
+            "at": 31
+          },
+          {
+            "frame": 5,
+            "at": 39
+          },
+          {
+            "frame": 0,
+            "at": 47
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 172,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 47
+          }
+        ],
+        "sounds": [
+          {
+            "at": 15,
+            "ids": [
+              472
+            ]
+          }
+        ]
+      }
+    },
+    "factory": {
+      "lift": {
+        "imageId": 285,
+        "script": 111,
+        "animation": 18,
+        "frames": [
+          {
+            "frame": 6,
+            "at": 0
+          },
+          {
+            "frame": 2,
+            "at": 5
+          },
+          {
+            "frame": 3,
+            "at": 10
+          },
+          {
+            "frame": 4,
+            "at": 15
+          },
+          {
+            "frame": 5,
+            "at": 20
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 145,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 20
+          }
+        ],
+        "sounds": [
+          {
+            "at": 0,
+            "ids": [
+              471
+            ]
+          }
+        ]
+      },
+      "land": {
+        "imageId": 285,
+        "script": 111,
+        "animation": 17,
+        "frames": [
+          {
+            "frame": 5,
+            "at": 15
+          },
+          {
+            "frame": 4,
+            "at": 20
+          },
+          {
+            "frame": 3,
+            "at": 25
+          },
+          {
+            "frame": 2,
+            "at": 30
+          },
+          {
+            "frame": 6,
+            "at": 35
+          },
+          {
+            "frame": 0,
+            "at": 40
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 165,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 40
+          }
+        ],
+        "sounds": [
+          {
+            "at": 15,
+            "ids": [
+              472
+            ]
+          }
+        ]
+      }
+    },
+    "starport": {
+      "lift": {
+        "imageId": 319,
+        "script": 134,
+        "animation": 18,
+        "frames": [
+          {
+            "frame": 4,
+            "at": 0
+          },
+          {
+            "frame": 1,
+            "at": 5
+          },
+          {
+            "frame": 2,
+            "at": 10
+          },
+          {
+            "frame": 3,
+            "at": 15
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 140,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 15
+          }
+        ],
+        "sounds": [
+          {
+            "at": 0,
+            "ids": [
+              471
+            ]
+          }
+        ]
+      },
+      "land": {
+        "imageId": 319,
+        "script": 134,
+        "animation": 17,
+        "frames": [
+          {
+            "frame": 3,
+            "at": 20
+          },
+          {
+            "frame": 2,
+            "at": 25
+          },
+          {
+            "frame": 1,
+            "at": 30
+          },
+          {
+            "frame": 4,
+            "at": 35
+          },
+          {
+            "frame": 0,
+            "at": 40
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 165,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 40
+          }
+        ],
+        "sounds": [
+          {
+            "at": 20,
+            "ids": [
+              472
+            ]
+          }
+        ]
+      }
+    },
+    "science-facility": {
+      "lift": {
+        "imageId": 309,
+        "script": 126,
+        "animation": 18,
+        "frames": [
+          {
+            "frame": 2,
+            "at": 0
+          },
+          {
+            "frame": 3,
+            "at": 5
+          },
+          {
+            "frame": 4,
+            "at": 10
+          },
+          {
+            "frame": 5,
+            "at": 15
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 140,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 15
+          }
+        ],
+        "sounds": [
+          {
+            "at": 0,
+            "ids": [
+              471
+            ]
+          }
+        ]
+      },
+      "land": {
+        "imageId": 309,
+        "script": 126,
+        "animation": 17,
+        "frames": [
+          {
+            "frame": 4,
+            "at": 18
+          },
+          {
+            "frame": 3,
+            "at": 23
+          },
+          {
+            "frame": 2,
+            "at": 28
+          },
+          {
+            "frame": 0,
+            "at": 33
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 158,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 33
+          }
+        ],
+        "sounds": [
+          {
+            "at": 18,
+            "ids": [
+              472
+            ]
+          }
+        ]
+      }
+    },
+    "engineering-bay": {
+      "lift": {
+        "imageId": 322,
+        "script": 136,
+        "animation": 18,
+        "frames": [
+          {
+            "frame": 5,
+            "at": 0
+          },
+          {
+            "frame": 3,
+            "at": 4
+          },
+          {
+            "frame": 2,
+            "at": 8
+          },
+          {
+            "frame": 4,
+            "at": 12
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 137,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 12
+          }
+        ],
+        "sounds": [
+          {
+            "at": 0,
+            "ids": [
+              471
+            ]
+          }
+        ]
+      },
+      "land": {
+        "imageId": 322,
+        "script": 136,
+        "animation": 17,
+        "frames": [
+          {
+            "frame": 4,
+            "at": 25
+          },
+          {
+            "frame": 2,
+            "at": 29
+          },
+          {
+            "frame": 3,
+            "at": 33
+          },
+          {
+            "frame": 5,
+            "at": 37
+          },
+          {
+            "frame": 0,
+            "at": 41
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 166,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 41
+          }
+        ],
+        "sounds": [
+          {
+            "at": 25,
+            "ids": [
+              472
+            ]
+          }
+        ]
+      }
+    },
+    "infested-command-center": {
+      "lift": {
+        "imageId": 63,
+        "script": 39,
+        "animation": 18,
+        "frames": [
+          {
+            "frame": 5,
+            "at": 0
+          },
+          {
+            "frame": 2,
+            "at": 5
+          },
+          {
+            "frame": 3,
+            "at": 10
+          },
+          {
+            "frame": 4,
+            "at": 15
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 140,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 15
+          }
+        ],
+        "sounds": [
+          {
+            "at": 0,
+            "ids": [
+              471
+            ]
+          }
+        ]
+      },
+      "land": {
+        "imageId": 63,
+        "script": 39,
+        "animation": 17,
+        "frames": [
+          {
+            "frame": 4,
+            "at": 18
+          },
+          {
+            "frame": 3,
+            "at": 23
+          },
+          {
+            "frame": 2,
+            "at": 28
+          },
+          {
+            "frame": 5,
+            "at": 33
+          },
+          {
+            "frame": 0,
+            "at": 38
+          }
+        ],
+        "children": [],
+        "sprites": [],
+        "moves": [],
+        "randomWaits": [],
+        "delay": 163,
+        "fireAt": null,
+        "signals": [
+          {
+            "value": 16,
+            "at": 38
+          }
+        ],
+        "sounds": [
+          {
+            "at": 18,
+            "ids": [
+              472
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "operations": {
+    "mineWalking": {
+      "imageId": 258,
+      "script": 87,
+      "animation": 11,
+      "frames": [
+        {
+          "frame": 0,
+          "at": 1
+        },
+        {
+          "frame": 1,
+          "at": 2
+        },
+        {
+          "frame": 2,
+          "at": 3
+        },
+        {
+          "frame": 3,
+          "at": 4
+        },
+        {
+          "frame": 4,
+          "at": 5
+        },
+        {
+          "frame": 5,
+          "at": 6
+        },
+        {
+          "frame": 6,
+          "at": 7
+        },
+        {
+          "frame": 7,
+          "at": 8
+        }
+      ],
+      "children": [],
+      "sprites": [],
+      "moves": [
+        {
+          "distance": 4096,
+          "at": 0
+        },
+        {
+          "distance": 4096,
+          "at": 1
+        },
+        {
+          "distance": 4096,
+          "at": 2
+        },
+        {
+          "distance": 4096,
+          "at": 3
+        },
+        {
+          "distance": 4096,
+          "at": 4
+        },
+        {
+          "distance": 4096,
+          "at": 5
+        },
+        {
+          "distance": 4096,
+          "at": 6
+        },
+        {
+          "distance": 4096,
+          "at": 7
+        }
+      ],
+      "randomWaits": [],
+      "delay": 8,
+      "fireAt": null,
+      "signals": [],
+      "sounds": [
+        {
+          "at": 0,
+          "ids": [
+            355
+          ]
+        }
+      ]
+    },
+    "nukeImpact": {
+      "imageId": 318,
+      "script": 133,
+      "animation": 0,
+      "frames": [
+        {
+          "frame": 0,
+          "at": 0
+        },
+        {
+          "frame": 1,
+          "at": 2
+        },
+        {
+          "frame": 2,
+          "at": 4
+        },
+        {
+          "frame": 3,
+          "at": 6
+        },
+        {
+          "frame": 4,
+          "at": 8
+        },
+        {
+          "frame": 5,
+          "at": 10
+        },
+        {
+          "frame": 6,
+          "at": 12
+        },
+        {
+          "frame": 7,
+          "at": 14
+        },
+        {
+          "frame": 8,
+          "at": 16
+        },
+        {
+          "frame": 9,
+          "at": 18
+        },
+        {
+          "frame": 10,
+          "at": 20
+        },
+        {
+          "frame": 11,
+          "at": 22
+        },
+        {
+          "frame": 12,
+          "at": 24
+        },
+        {
+          "frame": 13,
+          "at": 26
+        },
+        {
+          "frame": 14,
+          "at": 28
+        },
+        {
+          "frame": 15,
+          "at": 30
+        },
+        {
+          "frame": 16,
+          "at": 32
+        },
+        {
+          "frame": 17,
+          "at": 34
+        },
+        {
+          "frame": 18,
+          "at": 36
+        },
+        {
+          "frame": 19,
+          "at": 38
+        },
+        {
+          "frame": 20,
+          "at": 40
+        },
+        {
+          "frame": 21,
+          "at": 42
+        },
+        {
+          "frame": 22,
+          "at": 44
+        },
+        {
+          "frame": 23,
+          "at": 46
+        },
+        {
+          "frame": 24,
+          "at": 48
+        },
+        {
+          "frame": 25,
+          "at": 50
+        }
+      ],
+      "children": [],
+      "sprites": [],
+      "moves": [],
+      "randomWaits": [],
+      "delay": 52,
+      "fireAt": null,
+      "signals": [],
+      "sounds": [
+        {
+          "at": 0,
+          "ids": [
+            85
+          ]
+        },
+        {
+          "at": 8,
+          "ids": [
+            13
+          ]
+        },
+        {
+          "at": 18,
+          "ids": [
+            13
+          ]
+        },
+        {
+          "at": 28,
+          "ids": [
+            13
+          ]
+        },
+        {
+          "at": 38,
+          "ids": [
+            13
+          ]
+        }
+      ]
+    },
+    "ghostPaint": {
+      "imageId": 228,
+      "script": 70,
+      "animation": 13,
+      "frames": [
+        {
+          "frame": 0,
+          "at": 0
+        },
+        {
+          "frame": 17,
+          "at": 1
+        },
+        {
+          "frame": 34,
+          "at": 2
+        }
+      ],
+      "children": [],
+      "sprites": [],
+      "moves": [],
+      "randomWaits": [],
+      "delay": 128,
+      "fireAt": null,
+      "signals": [],
+      "sounds": []
+    },
+    "mineBurrow": {
+      "imageId": 258,
+      "script": 87,
+      "animation": 25,
+      "frames": [
+        {
+          "frame": 8,
+          "at": 0
+        },
+        {
+          "frame": 9,
+          "at": 1
+        },
+        {
+          "frame": 10,
+          "at": 2
+        },
+        {
+          "frame": 11,
+          "at": 3
+        }
+      ],
+      "children": [],
+      "sprites": [],
+      "moves": [],
+      "randomWaits": [],
+      "delay": 4,
+      "fireAt": null,
+      "signals": [
+        {
+          "value": 4,
+          "at": 4
+        }
+      ],
+      "sounds": [
+        {
+          "at": 0,
+          "ids": [
+            354
+          ]
+        }
+      ]
+    },
+    "mineUnburrow": {
+      "imageId": 258,
+      "script": 87,
+      "animation": 26,
+      "frames": [
+        {
+          "frame": 10,
+          "at": 0
+        },
+        {
+          "frame": 9,
+          "at": 1
+        },
+        {
+          "frame": 8,
+          "at": 2
+        },
+        {
+          "frame": 0,
+          "at": 3
+        }
+      ],
+      "children": [],
+      "sprites": [],
+      "moves": [],
+      "randomWaits": [],
+      "delay": 3,
+      "fireAt": null,
+      "signals": [
+        {
+          "value": 4,
+          "at": 3
+        }
+      ],
+      "sounds": [
+        {
+          "at": 0,
+          "ids": [
+            354
+          ]
+        }
+      ]
+    },
+    "mineExplosion": {
+      "imageId": 258,
+      "script": 87,
+      "animation": 13,
+      "frames": [],
+      "children": [],
+      "sprites": [],
+      "moves": [],
+      "randomWaits": [],
+      "delay": 0,
+      "fireAt": 0,
+      "signals": [
+        {
+          "value": 1,
+          "at": 0
+        }
+      ],
+      "sounds": []
+    },
+    "infestedExplosion": {
+      "imageId": 8,
+      "script": 6,
+      "animation": 13,
+      "frames": [],
+      "children": [],
+      "sprites": [
+        {
+          "sprite": 136,
+          "x": 0,
+          "y": 0,
+          "at": 0
+        }
+      ],
+      "moves": [],
+      "randomWaits": [],
+      "delay": 0,
+      "fireAt": 0,
+      "signals": [
+        {
+          "value": 1,
+          "at": 0
+        }
+      ],
+      "sounds": []
+    },
+    "nukeWarp": {
+      "imageId": 316,
+      "script": 131,
+      "animation": 21,
+      "frames": [],
+      "children": [],
+      "sprites": [],
+      "moves": [],
+      "randomWaits": [],
+      "delay": 375,
+      "fireAt": null,
+      "signals": [
+        {
+          "value": 2,
+          "at": 250
+        }
+      ],
+      "sounds": []
+    },
+    "nukeExplosion": {
+      "imageId": 316,
+      "script": 131,
+      "animation": 13,
+      "frames": [],
+      "children": [],
+      "sprites": [
+        {
+          "sprite": 267,
+          "x": 0,
+          "y": -42,
+          "at": 0
+        }
+      ],
+      "moves": [],
+      "randomWaits": [],
+      "delay": 0,
+      "fireAt": 0,
+      "signals": [
+        {
+          "value": 1,
+          "at": 0
+        }
+      ],
+      "sounds": []
+    }
+  }
+}

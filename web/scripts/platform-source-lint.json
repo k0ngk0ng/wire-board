@@ -63,7 +63,9 @@
     "internal/server/room_input_execution.go",
     "internal/server/room_execution_e2e_test.go",
     "internal/server/admin_spectate_e2e_test.go",
-    "scripts/platform-admin/check-history-results.mjs"
+    "scripts/platform-admin/check-history-results.mjs",
+    "internal/server/starcraft_delivery_e2e_test.go",
+    "games/starcraft_registration_test.go"
   ],
   "patterns": [
     {
@@ -72,6 +74,13 @@
     }
   ],
   "patchSources": [
+    "scripts/cdn_delivery.py",
+    "scripts/ci/check-release-image.py",
+    "scripts/ci/release-image-e2e.py",
+    "scripts/ci/scope.py",
+    "scripts/ci/test_scope.py",
+    "web/vite.config.ts",
+    "internal/server/static_media.go",
     "internal/gameapi/controllers.go",
     "internal/server/controllers.go",
     "internal/server/controller_models.go",
@@ -128,6 +137,9 @@
     "web/src/ui/room-fullscreen.tsx",
     "web/src/ui/room-fullscreen.css"
   ],
+  "compositionImports": {
+    "web/vite.config.ts": ["../games/starcraft/build/platform-delivery.mjs"]
+  },
   "platformAudioSources": [
     "web/src/audio-spatial.ts",
     "web/src/audio.ts"
@@ -157,7 +169,7 @@
   "rules": [
     "camelCase/PascalCase bindings; kebab-case web filenames/classes and snake_case Go filenames with package matching the registered directory",
     "No code comments, TypeScript any or dynamic execution",
-    "games/registry.go may import games/<id>/server modules as the composition root. Other platform sources cannot import games or escape the workspace",
+    "games/registry.go may import games/<id>/server modules as the composition root. Vite may import only its explicitly registered build composition helpers. Other platform sources cannot import games or escape the workspace",
     "Integer or fixed-point numeric comparison operands in businessSources; pure floating storage and calculation are allowed, while tolerance/extrema/sorting cannot hide floating comparison",
     "AudioContext physical destination cannot receive output; platformAudioSources use a native MediaStream destination",
     "Only declared platform audio may create native audio players or AudioContext",

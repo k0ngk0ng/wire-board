@@ -1,0 +1,244 @@
+{
+  "version": 1,
+  "tables": {
+    "units": {
+      "path": ".local/starcraft/research/animation/public-walking/pyms-units.dat",
+      "bytes": 19876,
+      "sha256": "da2ee6f116b77329048ec6be9e02721a527fde23d4b05b1b1336e634490abcba"
+    },
+    "flingy": {
+      "path": ".local/starcraft/research/animation/public-walking/pyms-flingy.dat",
+      "bytes": 3135,
+      "sha256": "89013fa6d81edad96b68efcfc0bb5342f1c7fa2ef7a0880a71b0169eab13d1ad"
+    },
+    "sprites": {
+      "path": ".local/starcraft/research/animation/public-walking/pyms-sprites.dat",
+      "bytes": 3229,
+      "sha256": "3e5ea29bf9937558d0a3a302cd85852c220cd126ec049c0da176c77739bb4a71"
+    }
+  },
+  "circles": [
+    {
+      "imageId": 561,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o022.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o022.grp",
+        "bytes": 151,
+        "sha256": "24dd060de4ec3ee51d26bd26ece54a54a31d93c84d2975cd81d6c2bdb7ecb812"
+      }
+    },
+    {
+      "imageId": 562,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o032.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o032.grp",
+        "bytes": 228,
+        "sha256": "76a316f2add42c1c9c9b6382e608685561eff4398db5ec4af8c2ebd094d154d2"
+      }
+    },
+    {
+      "imageId": 563,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o048.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o048.grp",
+        "bytes": 343,
+        "sha256": "f999e56ce4600366fe4e26b3edad807ad3d92f50dfeddb10e61bd7c5b0b2110e"
+      }
+    },
+    {
+      "imageId": 564,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o062.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o062.grp",
+        "bytes": 439,
+        "sha256": "5dc0a6b84b935be4918ed97f2352631f3e7103cb5792382ed2920825bf41e9dc"
+      }
+    },
+    {
+      "imageId": 565,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o072.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o072.grp",
+        "bytes": 509,
+        "sha256": "e715d6cd6c76f653939b0144cd8837bebb1924a8e86c83af370a3fb387c68952"
+      }
+    },
+    {
+      "imageId": 566,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o094.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o094.grp",
+        "bytes": 676,
+        "sha256": "32feb0d5872646e3b2d1f15c180b188944a5797ccbf39d790918fc72f46174a9"
+      }
+    },
+    {
+      "imageId": 567,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o110.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o110.grp",
+        "bytes": 796,
+        "sha256": "a888779a17e4134cf3e7eae808744387c2e8ecca3a3a48f9412a8d05bd1c3dde"
+      }
+    },
+    {
+      "imageId": 568,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o122.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o122.grp",
+        "bytes": 879,
+        "sha256": "8d297eff1da1772b6059a2cc38a44ad1219d4d6a7d8deb438a5e3644a1b1cd28"
+      }
+    },
+    {
+      "imageId": 569,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o146.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o146.grp",
+        "bytes": 1120,
+        "sha256": "54c2fa336cf49f5b49a2ec6d9875cf391e31ca658620a964b2bb73f5ee21b067"
+      }
+    },
+    {
+      "imageId": 570,
+      "source": "https://raw.githubusercontent.com/poiuyqwert/PyMS/6e325d2e9474716fa2be3aca6479ff7d29dbaab5/PyMS/MPQ/unit/thingy/o224.grp",
+      "input": {
+        "path": ".local/starcraft/research/ui-selection/plain/o224.grp",
+        "bytes": 1692,
+        "sha256": "72bbbc1e74356ddeb3d5d21c5d95b0e481f287afbe4576990e266c26ec563672"
+      }
+    }
+  ],
+  "colors": [
+    [
+      36,
+      152,
+      36
+    ],
+    [
+      36,
+      152,
+      36
+    ],
+    [
+      36,
+      152,
+      36
+    ],
+    [
+      214,
+      160,
+      71
+    ],
+    [
+      214,
+      160,
+      71
+    ],
+    [
+      214,
+      160,
+      71
+    ],
+    [
+      220,
+      55,
+      50
+    ],
+    [
+      220,
+      55,
+      50
+    ],
+    [
+      220,
+      55,
+      50
+    ],
+    [
+      8,
+      8,
+      8
+    ],
+    [
+      105,
+      156,
+      225
+    ],
+    [
+      105,
+      156,
+      225
+    ],
+    [
+      163,
+      137,
+      229
+    ],
+    [
+      163,
+      137,
+      229
+    ],
+    [
+      163,
+      137,
+      229
+    ],
+    [
+      24,
+      24,
+      24
+    ],
+    [
+      24,
+      24,
+      24
+    ],
+    [
+      24,
+      24,
+      24
+    ],
+    [
+      8,
+      8,
+      8
+    ]
+  ],
+  "nativeAllColorsVerified": false,
+  "colorEvidence": {
+    "observedColorIndices": [
+      0,
+      1,
+      2,
+      18
+    ],
+    "source": ".local/starcraft/research/ui-selection/native-bars/row-colors.json",
+    "pending": [
+      "amber",
+      "red",
+      "shield",
+      "energy",
+      "empty"
+    ]
+  },
+  "rejectedSources": [
+    {
+      "path": "thpbar.pcx",
+      "reason": "Synthetic fixture: data indices15through33 and all-black RGB palette; not the native health palette",
+      "sha256": "c5fb7734de80f32e286fd736f9450caf9983cdedbde38e78624bc7251007d0de"
+    }
+  ],
+  "ownCircleColor": [
+    36,
+    152,
+    36
+  ],
+  "ownCircleEvidence": {
+    "path": ".local/starcraft/research/ui-selection/native-bars/circle-colors.json",
+    "samples": 270,
+    "matchingPixels": 20456,
+    "scope": "Native1.16.1 own Tank circle indices4and6 outside known body/turret pixels"
+  }
+}

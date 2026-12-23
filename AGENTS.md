@@ -64,6 +64,7 @@
 | 斯诺克 | [snooker.md](rules/snooker.md) |
 | 璀璨宝石 | [splendor.md](rules/splendor.md) |
 | 星垒 | [starfort.md](rules/starfort.md) |
+| 星际争霸：母巢之战（开发阶段） | [starcraft.md](rules/starcraft.md) |
 | 仙剑奇侠传 | [pal.md](rules/pal.md) |
 | 植物大战僵尸 | [pvz.md](rules/pvz.md) |
 | 乒乓球 | [tabletennis.md](rules/tabletennis.md) |

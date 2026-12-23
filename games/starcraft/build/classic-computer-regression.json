@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "scope": "Authored fixture derived from failed current BGH eight-player FFA; complete world preserved, event history reduced to last256 and command tape cleared",
+  "original": {
+    "path": ".local/starcraft/validation/computer/matrix/big-game-hunters-8-ffa-failure.json",
+    "bytes": 75426924,
+    "sha256": "2c4602a3df0f89e9dd70a9a674b1f2edc1e59113a64418c157c530fe4c4d21f0"
+  },
+  "fixture": {
+    "path": ".local/starcraft/validation/classic-computer/rich-economy-frame60000.json",
+    "bytes": 7293433,
+    "sha256": "4b59ab50cf57b8ca44488d7a0ffaac55aef967b88068eb0cbdfe33479e24286d"
+  },
+  "sourceArchive": {
+    "path": ".local/starcraft/validation/classic-computer/before-rich-economy.tar.gz",
+    "bytes": 6984286,
+    "sha256": "5fabb4f2efc555ea1216c81c7d2e121f7a05e0810e4719bf17e662e663ee6d4e"
+  },
+  "originalMatrixPassed": false,
+  "originalMatrixCases": 19,
+  "originalMatrixPassingCases": 18
+}

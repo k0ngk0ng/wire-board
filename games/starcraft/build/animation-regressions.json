@@ -1,0 +1,32 @@
+{
+  "ruleVersion": "broodwar-1.16.1-animation-stage-25",
+  "map": "hunters",
+  "frames": 384,
+  "scope": "Complete current checkpoint before allocation optimization; visual state included",
+  "files": [
+    {
+      "phase": "start",
+      "path": ".local/starcraft/validation/animation/baseline/mixed-ai-budget/start.json",
+      "bytes": 1309862,
+      "sha256": "b34b78200032da83a59819da96458539221c363d2c1bef70c50f65efc7e7b602"
+    },
+    {
+      "phase": "end",
+      "path": ".local/starcraft/validation/animation/baseline/mixed-ai-budget/end.json",
+      "bytes": 2810942,
+      "sha256": "61bb6cb8468e7988f44bc9c1d85385b3e746560dc775d68103715c3b55969e2c"
+    }
+  ],
+  "initialObjects": 1000,
+  "checkpointFrame": 24,
+  "checkpointObjects": 1005,
+  "trace": {
+    "path": ".local/starcraft/validation/animation/baseline/program-trace.json",
+    "bytes": 3059590,
+    "sha256": "2fae7d6e8b02f4b040db32a0d5735c69791c94376feee49fb1ddccf53375ef93",
+    "requests": 117,
+    "events": 23490,
+    "ticksPerRequest": 96,
+    "sourceSha256": "17ed5422a8b482a770c2b6697baa0755f06a2d460770d12ac3c082175534b7fa"
+  }
+}

@@ -123,14 +123,14 @@ function inspectScript(item) {
       const imported = node.moduleSpecifier.text;
       if (imported.startsWith(".")) {
         const target = path.resolve(root, path.dirname(item.file), imported);
-        if (within(path.join(root, "games"), target)) emit("no-cross-game-import", node.moduleSpecifier);
+        if (within(path.join(root, "games"), target) && !policy.compositionImports?.[item.file]?.includes(imported)) emit("no-cross-game-import", node.moduleSpecifier);
       }
     }
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length && ts.isStringLiteral(node.arguments[0])) {
       const imported = node.arguments[0].text;
       if (imported.startsWith(".")) {
         const target = path.resolve(root, path.dirname(item.file), imported);
-        if (within(path.join(root, "games"), target)) emit("no-cross-game-import", node.arguments[0]);
+        if (within(path.join(root, "games"), target) && !policy.compositionImports?.[item.file]?.includes(imported)) emit("no-cross-game-import", node.arguments[0]);
       }
     }
     for (const child of node.getChildren(file)) walk(child);

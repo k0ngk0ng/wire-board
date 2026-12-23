@@ -1,0 +1,473 @@
+{
+  "date": "2026-12-19",
+  "selectedReference": {
+    "platform": "Windows",
+    "product": "StarCraft: Brood War",
+    "patch": "1.16.1",
+    "mode": "Expansion",
+    "referenceRuntimeVerified": false,
+    "retailEquivalenceVerified": false
+  },
+  "extendedReplayStudy": {
+    "sourceRef": "replayStudy.url",
+    "httpRange": "bytes=0-16777215",
+    "sha256Range": "41406ad66fe89c3c91a5118af456661fd156a24654629627cf47e0fc18b01e05",
+    "parserRef": "replayStudy.parser",
+    "optionsRef": "replayStudy.parserOptions",
+    "repetitions": 2,
+    "firstFiveIncluded": true,
+    "completeReplayMembers": 144,
+    "incompleteLastMemberExcluded": true,
+    "uniqueReplayHashes": 144,
+    "parseErrors": 0,
+    "allFramesOrderedAndInRange": true,
+    "engine": "Brood War",
+    "speed": "Fastest",
+    "versionRange": "-1.16",
+    "modes": {
+      "One on One": 31,
+      "Melee": 40,
+      "Use map settings": 73
+    },
+    "excludeTypes": [
+      "Chat",
+      "Minimap Ping",
+      "Leave Game",
+      "Hotkey",
+      "Select",
+      "Select Add",
+      "Select Remove",
+      "Alliance",
+      "Vision"
+    ],
+    "groupBy": [
+      "replay SHA-256",
+      "Frame",
+      "PlayerID"
+    ],
+    "results": "replay-counts.csv",
+    "countsSha256": "a520aee7deed39936215aae553b248cb2e132272c0cac7f60e574692b066e0e4",
+    "segments": {
+      "standardTwo": {
+        "commands": 678704,
+        "frames": 2069329,
+        "filteredCommands": 310182,
+        "filteredGroups": 8273,
+        "filteredExtra": 8785,
+        "distinctTypeGroups": 1135,
+        "count": 60,
+        "gamesWithGroup": 57,
+        "gamesWithDifferentTypesInGroup": 53,
+        "maxOnePlayerOneFrame": 8,
+        "p95FramesNearestRank": 59160,
+        "p95CommandsNearestRank": 18516,
+        "matchups": {
+          "PvP": 6,
+          "PvT": 27,
+          "PvZ": 18,
+          "TvT": 7,
+          "TvZ": 1,
+          "ZvZ": 1
+        },
+        "mapHashes": 39
+      },
+      "otherMelee": {
+        "commands": 148614,
+        "frames": 394540,
+        "filteredCommands": 61571,
+        "filteredGroups": 5244,
+        "filteredExtra": 5501,
+        "distinctTypeGroups": 435,
+        "count": 11,
+        "gamesWithGroup": 11,
+        "gamesWithDifferentTypesInGroup": 11,
+        "maxOnePlayerOneFrame": 17,
+        "p95FramesNearestRank": 65444,
+        "p95CommandsNearestRank": 27955
+      },
+      "mapSettings": {
+        "commands": 1001800,
+        "frames": 2737276,
+        "filteredCommands": 411432,
+        "filteredGroups": 16112,
+        "filteredExtra": 16939,
+        "distinctTypeGroups": 1912,
+        "count": 73,
+        "gamesWithGroup": 73,
+        "gamesWithDifferentTypesInGroup": 72,
+        "maxOnePlayerOneFrame": 13,
+        "p95FramesNearestRank": 65878,
+        "p95CommandsNearestRank": 25685
+      },
+      "all": {
+        "commands": 1829118,
+        "frames": 5201145,
+        "filteredCommands": 783185,
+        "filteredGroups": 29629,
+        "filteredExtra": 31225,
+        "distinctTypeGroups": 3482,
+        "count": 144,
+        "gamesWithGroup": 141,
+        "gamesWithDifferentTypesInGroup": 136,
+        "maxOnePlayerOneFrame": 17,
+        "p95FramesNearestRank": 65328,
+        "p95CommandsNearestRank": 23579
+      }
+    }
+  },
+  "sampledState": {
+    "source": "https://github.com/TorchCraft/StarData",
+    "url": "https://dl.fbaipublicfiles.com/stardata/dumped_replays/0.tar.gz",
+    "httpRange": "bytes=0-1048575",
+    "sha256Range": "ed5a35bf2b375b29620957aefa063f9818a59768f511d0e2f308ac93e81efa45",
+    "name": "0/bwrep_bqrdp.tcr",
+    "bytes": 964143,
+    "sha256": "399c9dcafb798c2e61244aebf4ca9194601edadf18c03772eff4c96beffe8cf7",
+    "zstd": "1.5.7",
+    "decompressedBytes": 28921146,
+    "decompressedSha256": "97fd361548cc2aa1c1be92ba7d269f50c4523460842f8b250105eb630dba79ef",
+    "torchCraftCommit": "8f09ba0a8425b172b1c2700f242afa24336e7237",
+    "schema": "BWEnv/fbs/messages.fbs",
+    "schemaSha256": "4f9c67fca7b3937cacdc09b09d306c19506916e78b1ca3f552a73d3a70564029",
+    "sourceReportedHz": 8,
+    "matchedToRep": false,
+    "frameCount": 1884,
+    "keyframeInterval": 1885,
+    "fullFrames": 1,
+    "diffFrames": 1883,
+    "flatBuffersVerified": 1884,
+    "frameEntries": {
+      "p50": 150,
+      "p95": 163,
+      "max": 166,
+      "aggregate": 284885
+    },
+    "rawFramePayloadBytes": {
+      "p50": 15112,
+      "p95": 16608,
+      "max": 61056,
+      "aggregate": 28643908
+    },
+    "repetitions": 2,
+    "truncatedTo300000BytesRejected": true,
+    "recordSummaryFormat": "index payloadBytes unitEntries playerGroups resourceGroups (ASCII decimal, single spaces, LF, zero-based)",
+    "recordSummarySha256": "35b8d9442f6362a0c358a758c5ff7f9b47ee5506cabb92b582e45e77a3cff432"
+  },
+  "platformReference": {
+    "revision": "9d8b212c",
+    "game": "dota",
+    "environment": {
+      "go": "1.26.2",
+      "node": "24.15.0",
+      "platform": "darwin/arm64"
+    },
+    "inputs": {
+      "browserHostGo": "8a5eb85b63c21d7dcf8365c6f3da7ded676c0d599cf1ff73c2c94a6b68e882fd",
+      "browserHostE2ETestGo": "5412854d8e9c02b94c9069bc5eeff56e6caa5abaa276dfb780e49612049d15c2",
+      "pressureMjs": "fa125e76a76c5c07de5139c2f15e6b4a24a44cd750944c16932a415c76ce655f",
+      "browserHostMjs": "b007f7cf01db8799eba4032d4c6cdef0aca200d207f1daa0685452945f96a7bf",
+      "hostedSessionMjs": "2779038d9e98ca8e114f459da66cf83047f800988e0933abc2619534b3161f18"
+    },
+    "relay": {
+      "tests": [
+        "TestBrowserHostRelay",
+        "TestBrowserHostParallelRooms",
+        "TestBrowserHostPlayerInput"
+      ],
+      "checks": [
+        "cold-start",
+        "authenticated-commands",
+        "packed-delta",
+        "idle-server",
+        "isolated-host",
+        "lease-boundaries",
+        "restored-log",
+        "verified-result"
+      ],
+      "passed": true,
+      "identity": "6.83d-match-65:0775bae844fe08c0b8641f472b913d66ffa1c17757afc03e465b4724fd7c023d:80226ee5b6dab34ecbe0ccd069c750b099fc001603e839c766515e83b20584d9",
+      "initialBytes": 371,
+      "coldUs": 610,
+      "parallelRooms": 16,
+      "lastTerm": 2,
+      "lastHost": 0,
+      "lastFrame": 11
+    },
+    "pressure": {
+      "file": "games/dota/tests/host_pressure_e2e.mjs",
+      "ruleVersion": "6.83d-match-65",
+      "passed": true,
+      "checked": 20,
+      "passedCases": [
+        "right-click-0",
+        "right-click-450",
+        "right-click-1000",
+        "coalesced-owner-ack",
+        "hash",
+        "revision",
+        "sequence",
+        "term",
+        "epoch",
+        "guest-gap",
+        "rollback-on-transient-rejection",
+        "unsafe-resume-term",
+        "unsafe-resume-automation",
+        "unsafe-resume-repeat",
+        "resume-timeout",
+        "resume-disconnect",
+        "resume-rejected",
+        "first-send-after-long-render",
+        "socket-close-before",
+        "socket-close-after"
+      ],
+      "commands": [
+        {
+          "test": "right-click-0",
+          "accepted": 160,
+          "confirmed": 160,
+          "frames": 180,
+          "sends": 50,
+          "maxPacketBytes": 230,
+          "checksum": "af571c42",
+          "stepP95Us": 3253
+        },
+        {
+          "test": "right-click-450",
+          "accepted": 160,
+          "confirmed": 160,
+          "frames": 180,
+          "sends": 50,
+          "maxPacketBytes": 230,
+          "checksum": "af571c42",
+          "stepP95Us": 3032
+        },
+        {
+          "test": "right-click-1000",
+          "accepted": 160,
+          "confirmed": 160,
+          "frames": 180,
+          "sends": 50,
+          "maxPacketBytes": 230,
+          "checksum": "af571c42",
+          "stepP95Us": 3073
+        }
+      ]
+    }
+  },
+  "battleNet": {
+    "page": "https://download.battle.net/en-us/?product=scr",
+    "download": "https://downloader.battle.net//download/getInstallerForGame?os=win&gameProgram=STARCRAFT&version=Live",
+    "installerVersion": "2.0.0.4232",
+    "installerBytes": 4700880,
+    "installerSha256": "f4643a2086c0cecb1ab68cc601bf38c1a0a6f7ef5914ad03375cc9449385bec6",
+    "installerExitCode": 0,
+    "launcherVersion": "2.54.2.18141",
+    "windowsSignatureStatus": "Valid",
+    "publisher": "Blizzard Entertainment, Inc.",
+    "gameBootstrapper": {
+      "url": "https://downloader.battle.net/download/getInstaller?os=win&installer=StarCraft-Setup.exe",
+      "version": "1.19.0.3190",
+      "bytes": 4959952,
+      "sha256": "54ebfe9cd60695ebed0d4d91c5e3e864fb5e5070fd2d38ff4e7e8997adbb6f8d",
+      "windowsSignatureStatus": "Valid",
+      "product": "s1",
+      "exitCode": 0,
+      "handoff": "Battle.net"
+    }
+  },
+  "source": {
+    "page": "https://davechurchill.ca/starcraft/resources/",
+    "url": "https://davechurchill.ca/starcraft/files/Starcraft_1161.zip",
+    "bytes": 106486192,
+    "sha256": "1b9f0bf5b719c59ec44563ba0df834bfc7087332315d7a9e67b0731268ae90dc",
+    "zipDirectory": {
+      "files": 143,
+      "directories": 9,
+      "scm": 20,
+      "scx": 70,
+      "rep": 0,
+      "selected": [
+        {
+          "path": "StarCraft.exe",
+          "bytes": 1220608,
+          "sha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46"
+        },
+        {
+          "path": "BROODAT.MPQ",
+          "bytes": 23519727,
+          "sha256": "5788e4df8cd7a4606d0ec664990ba20b4e0c6b5041dbe3e06c131ca9bdee8f46"
+        },
+        {
+          "path": "STARDAT.MPQ",
+          "bytes": 66184491,
+          "sha256": "63c53eb726435569fb94ff2aed7a3e2cfd0e9cc803fca752a4f6df6b1ea1100b"
+        },
+        {
+          "path": "patch_rt.mpq",
+          "bytes": 636958,
+          "sha256": "285a45f2ede329c14713120de4aad001e7fb82046f149fad11a7f6f40b7ebe71"
+        },
+        {
+          "path": "StarCraft.mpq",
+          "bytes": 2831483,
+          "sha256": "311c521a3a35d2030a2379ab6af3bb2783dc9dc7e4800eb5e9cf8cc8757e94ee"
+        },
+        {
+          "path": "ReadMe.txt",
+          "bytes": 1492,
+          "sha256": "cde5ff8aa6becd8921f3ed4907215c2ca446cae26b05ff72ee89707b0b0fa104"
+        },
+        {
+          "path": "patch.txt",
+          "bytes": 35902,
+          "sha256": "1cf9f8d28e6743c638c1b7c307ea4a834cc49735ff9ec660e5380865f46da79e"
+        },
+        {
+          "path": "License.html",
+          "bytes": 92375,
+          "sha256": "f7c1404fb352448caf8bf778d35d58beea85fcae970a9e734218fe88de760ddf"
+        }
+      ]
+    }
+  },
+  "rea": {
+    "version": "6.5.0",
+    "inspectArtifact": {
+      "operation": "inspect_artifact",
+      "graphSha256": "c64d5bf8ab691c6aa8b2d4cf79ae5961caf6da030be2dd29446f264a1e6d55c6",
+      "manifestNodeCount": 152,
+      "manifestOccurrenceCountIncludingRoot": 153,
+      "manifestEdgeCount": 152,
+      "sourceComplete": true,
+      "manifest": "agm_1669919383809c06469a9a2d649774c8f5387ac86e5fef6c2d16e9b20435749a",
+      "inventory": "ev_e0e9c005cc095255f3fb729768cb9ceb46054f5b0825214a686836336f23d4ce",
+      "inspection": "ev_1d6ef538574b30f319a0e99abb3a6d2a6b1420e70c0d93166139d0cbe4986473",
+      "summary": "ev_8a869c90d5b23248ba5254a991d98562b5a6e0ccb24735323a121cd44d95f8b4",
+      "integrityContradictions": 0
+    },
+    "inspectPeResources": {
+      "operation": "inspect_pe_resources",
+      "examinedEntries": 52,
+      "coverage": "complete",
+      "evidence": "ev_f2b1ffd88edbfeea717d46cadc5f4bf386bf343c6aab06330c913054ebe9ec01",
+      "format": "pe32",
+      "machine": 332,
+      "resourceCount": 22,
+      "versionResource": {
+        "rva": 3059368,
+        "location": {
+          "offset": 1216168,
+          "bytes": 808
+        },
+        "sha256": "553af5ed9e3ab6d497ec017f893672b4a4aa60a9bba2726d0a0d500b93473cec"
+      }
+    },
+    "providerCheck": {
+      "tool": "rea doctor",
+      "scope": "ghidra",
+      "target": "StarCraft.exe",
+      "ghidra": "12.1.4",
+      "passed": true
+    }
+  },
+  "versionStrings": {
+    "source": "VS_VERSION_INFO",
+    "fileVersion": "1.16.1",
+    "productVersion": "1.16.1"
+  },
+  "replayStudy": {
+    "source": "https://github.com/TorchCraft/StarData",
+    "url": "https://dl.fbaipublicfiles.com/stardata/original_replays.tar.gz",
+    "httpRange": "bytes=0-1048575",
+    "sha256Range": "f1f3cd282c30f8de438b98d80da2e629b7452e8975ce2d688837507fa5af7be1",
+    "directory": "stardata_original_replays/0/",
+    "parser": "github.com/icza/screp/cmd/screp@v1.14.4",
+    "parserOptions": [
+      "-computed=false",
+      "-cmds",
+      "-map",
+      "-mapDataHash",
+      "sha256",
+      "-indent=false",
+      "-stdin"
+    ],
+    "repetitions": 2,
+    "matches": [
+      {
+        "file": "IC_PvP_IC323654.rep",
+        "sha256": "6474e2ad46d5756d48d1a762dfdc9d2f55daaa5286419bb5e0bb44bda5213363",
+        "mapHash": "0ff75f86300a79231ae4e432d242770f4a7344dfe15b7b3eb1b6940da30f12ed",
+        "version": "-1.16",
+        "engine": "Brood War",
+        "type": "One on One",
+        "speed": "Fastest",
+        "players": 2,
+        "frames": 11596,
+        "commands": 3009,
+        "parseErrors": 0,
+        "maxCommandsPerFrame": 3,
+        "ordered": true
+      },
+      {
+        "file": "IC_PvP_IC348188.rep",
+        "sha256": "791fe72b6c7700e1ac0f07d810084b4263438e4652dd135b00686578432d3b6c",
+        "mapHash": "12ed0ddc7d426a96cf1e7c4cb19b92adaf511d11a23a35c7c797554b04d01ede",
+        "version": "-1.16",
+        "engine": "Brood War",
+        "type": "Melee",
+        "speed": "Fastest",
+        "players": 2,
+        "frames": 36460,
+        "commands": 13305,
+        "parseErrors": 0,
+        "maxCommandsPerFrame": 4,
+        "ordered": true
+      },
+      {
+        "file": "IC_PvP_IC417320.rep",
+        "sha256": "656bd2b08777b3cd890e961a5a02ffa571d3979b5a1eb96e93366507fdf70897",
+        "mapHash": "50e56aa217dc93baeec2bb2360ae1679b005b9dee31ff1256a13dbb007acb19b",
+        "version": "-1.16",
+        "engine": "Brood War",
+        "type": "One on One",
+        "speed": "Fastest",
+        "players": 2,
+        "frames": 15203,
+        "commands": 4035,
+        "parseErrors": 0,
+        "maxCommandsPerFrame": 3,
+        "ordered": true
+      },
+      {
+        "file": "IC_PvT_IC323685.rep",
+        "sha256": "479d37501ced647cee6ba2efb4add2eba772ef97daf9dea9e7231d0ab94a08b0",
+        "mapHash": "ea17ca0b3672061fea5d13c3f7eb4b0c15fe1f115b3f9987c2df6b5181fceb95",
+        "version": "-1.16",
+        "engine": "Brood War",
+        "type": "One on One",
+        "speed": "Fastest",
+        "players": 2,
+        "frames": 10142,
+        "commands": 2975,
+        "parseErrors": 0,
+        "maxCommandsPerFrame": 3,
+        "ordered": true
+      },
+      {
+        "file": "IC_PvT_IC340548.rep",
+        "sha256": "cb12c0ae5790989553da8c81653f2783ad2e0200a7d8f773500db3aa2a648e4d",
+        "mapHash": "15f810c4ab9ebcb7130a7cd7fb403cbda5fb1d23e2f93b187eabb542a85f2d40",
+        "version": "-1.16",
+        "engine": "Brood War",
+        "type": "Use map settings",
+        "speed": "Fastest",
+        "players": 2,
+        "frames": 47361,
+        "commands": 15196,
+        "parseErrors": 0,
+        "maxCommandsPerFrame": 4,
+        "ordered": true
+      }
+    ]
+  }
+}

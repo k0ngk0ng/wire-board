@@ -230,6 +230,22 @@ class ResourceTrafficE2E(unittest.TestCase):
             if scope == 'shared':
                 self.assertIn('internal/server/testdata/input.bin', names)
 
+    def test_starcraft_frontend_restores_runtime_without_game_test_inputs(self):
+        runtime = 'games/starcraft/assets/runtime/maps/terrain.png'
+        fixture = 'games/starcraft/assets/test-inputs/reference/maps/big-game-hunters.chk'
+        unrelated = 'games/splendor/engine/testdata/replay.bin'
+        self.add_resource(runtime, b'plaintext terrain')
+        self.add_resource(fixture, b'plaintext map fixture')
+        (self.root / 'assets/resources.json').write_text(json.dumps({'version': 1, 'files': self.files}))
+        for scope in ['frontend', 'server', 'shared', 'game']:
+            result, plan = self.invoke('plan', scope=scope, game='starcraft')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            names = set(plan['files'])
+            self.assertEqual(runtime in names, scope in ['frontend', 'game'])
+            self.assertEqual(fixture in names, scope == 'game')
+            self.assertNotIn(unrelated, names)
+        self.assertEqual(self.requests, [])
+
     def test_redalert_server_restores_only_source_bound_rules(self):
         prefix = 'games/redalert/assets/public/redalert/identity/'
         for name in ['core.wasm', 'rules.zip', 'art.zip', 'audio.zip', 'cover.webp']:

@@ -399,6 +399,9 @@ def plan(paths, games, manual='', legacy_sources=None, contra_campaigns=False, v
             for name in re.findall(r'^func ((?:Test|Example|Fuzz)\w*)\(', source, re.M):
                 for game in owner(Path(path), name, games):
                     add(game, True)
+        if len(parts) == 2 and parts[0] == 'games' and path.endswith('_test.go'):
+            for game in owner(Path(path), '', games):
+                add(game, True)
         if len(parts) > 2 and parts[0] == 'games':
 
 
@@ -407,7 +410,8 @@ def plan(paths, games, manual='', legacy_sources=None, contra_campaigns=False, v
                 'games/pal/assets/source-manifest.json', 'games/pal/assets/authority-release.json', 'games/pal/assets/server-release.json',
             })
             redalert_rules = parts[1] == 'redalert' and (parts[2] == 'native' or path in {'games/redalert/build/world.py', 'games/redalert/build/source.py', 'games/redalert/build/production-manifest.json', 'games/redalert/build/prepare_server.py', 'games/redalert/build/runtime-manifest.json'})
-            add(parts[1], (path.endswith('.go') and path not in LINT_TOOL_FILES) or parts[2] == 'server' or engine_data or pal_rules or redalert_rules or '/tests/testdata/' in path)
+            starcraft_rules = parts[1] == 'starcraft' and (parts[2] == 'shared' or path in {'games/starcraft/build/compile_classic_maps.py', 'games/starcraft/build/classic-map-inputs.json'})
+            add(parts[1], (path.endswith('.go') and path not in LINT_TOOL_FILES) or parts[2] == 'server' or engine_data or pal_rules or redalert_rules or starcraft_rules or '/tests/testdata/' in path)
             continue
         if path.startswith(('web/src/poker/', 'scripts/poker/', 'internal/gametest/poker_', 'internal/gametest/browser_e2e')):
             for game in POKER: add(game, path.endswith('.go'))
@@ -778,6 +782,14 @@ def collect_cs16_artifacts(output):
         shutil.copy2(path, destination)
 
 def run(args):
+    if args.game == 'starcraft':
+        command = ['node', 'games/starcraft/build/check-ci.mjs']
+        if not args.backend:
+            command.append('--frontend-only')
+        elif extended_mode(args):
+            command.append('--extended')
+        subprocess.run(command, cwd=ROOT, check=True)
+        return
     if args.game == 'redalert':
         command = ['python3', '-B', 'games/redalert/build/check_ci.py']
         if not args.backend:

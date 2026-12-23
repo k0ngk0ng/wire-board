@@ -226,7 +226,6 @@ async function observeResource(contract: Contract, lease: string, resource: Stor
 async function residentResponse(event: ResourceEvent): Promise<Response> {
   const source = normalized(event.request.url);
   const contract = await readContract(event.clientId);
-  if (!contract && (await scope.clients.get(event.clientId))?.type === "window") return fetch(event.request);
   const cache = await caches.open(assetCacheName);
   const mapped = contract ? await mappedTarget(contract, source) : undefined;
   const target = mapped ?? source;
@@ -240,6 +239,7 @@ async function residentResponse(event: ResourceEvent): Promise<Response> {
     if (contract) { const size = Number(retained.headers.get("X-Wire-Board-Bytes")); noteResource(contract, contract.lease, source, size, size, target); await observeResource(contract, contract.lease, {target,bytes:size}); }
     return rangeResponse(retained, event.request);
   }
+  if (!contract && (await scope.clients.get(event.clientId))?.type === "window") return fetch(event.request);
   if (!contract || contract.phase === "playing") return failure();
   if (mapped && !(contract.phase === "loading" && contract.repairProgram && requirements.get(contract)?.has(source))) return failure();
   if (contract.origins.length && !contract.origins.includes(new URL(source).origin)) return failure();
@@ -409,7 +409,7 @@ async function command(event: CommandEvent) {
 function isResource(request: Request) {
   const url = new URL(request.url);
   if (!["http:", "https:"].includes(url.protocol)) return false;
-  if (url.origin === scope.location.origin && (url.pathname.startsWith("/api/") || ["/game-load-manifest.json", "/cdn-assets-manifest.json", "/dota-delivery.json", "/asset-cache-worker.js", "/resident-worker.js"].includes(url.pathname))) return false;
+  if (url.origin === scope.location.origin && (url.pathname.startsWith("/api/") || ["/game-load-manifest.json", "/cdn-assets-manifest.json", "/dota-delivery.json", "/starcraft-delivery.json", "/asset-cache-worker.js", "/resident-worker.js"].includes(url.pathname))) return false;
   if (request.destination === "script" && /^\/(?:src|@fs|@vite|games)\//.test(url.pathname)) return false;
   return ["image", "audio", "video", "font", "style", "script", "worker"].includes(request.destination) || /^\/(?:bga|_media|assets)\//.test(url.pathname) || /\.(?:wasm|json|txt|gz|zip|flac|mp3|wav|ogg|png|jpg|jpeg|svg|gif|webp|woff2?|ttf|otf|glb|pvzr|bin|idx|rgb|ico)$/.test(url.pathname);
 }

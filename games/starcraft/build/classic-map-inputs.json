@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "terrain": {
+    "cv5": {
+      "path": ".local/starcraft/research/maps/classic-source/public-terrain/jungle.cv5",
+      "bytes": 106392,
+      "sha256": "6c638df7815fbe95424526ddaf78339a034fb6a45d7e0da244678e8d9689f8e5"
+    },
+    "vx4": {
+      "path": ".local/starcraft/research/maps/classic-source/public-terrain/jungle.vx4",
+      "bytes": 161472,
+      "sha256": "17fdc33d1103f56aab73674c1c255a8c2e740b7fc112d8ed76f7e9a33cb7c7c3"
+    },
+    "vr4": {
+      "path": ".local/starcraft/research/maps/classic-source/public-terrain/jungle.vr4",
+      "bytes": 3564160,
+      "sha256": "f37d530d20cf6f87553bdb85a83352689c26b1a6fa90be99915f547867d53c0b"
+    },
+    "wpe": {
+      "path": ".local/starcraft/research/maps/classic-source/public-terrain/jungle.wpe",
+      "bytes": 1024,
+      "sha256": "55985cc07c12504659f4748a7401cff8754dc9596ba843b7c5e32be359186eee"
+    },
+    "features": {
+      "path": ".local/starcraft/research/maps/classic-source/public-terrain/jungle-features.bin",
+      "bytes": 261896,
+      "sha256": "fc7820cc9b66b24a27c7d21443d796837638daf0c4f1192f819a8a3d4da602a8"
+    }
+  },
+  "provenance": {
+    "graphics": {
+      "repository": "https://github.com/msikma/bwmapgfx",
+      "commit": "997130ec718841ef74e0aafe29a193aa66bec975",
+      "files": [
+        {
+          "source": "resources/tileset/jungle.cv5",
+          "path": "jungle.cv5",
+          "bytes": 106392,
+          "sha256": "6c638df7815fbe95424526ddaf78339a034fb6a45d7e0da244678e8d9689f8e5"
+        },
+        {
+          "source": "resources/tileset/jungle.vr4",
+          "path": "jungle.vr4",
+          "bytes": 3564160,
+          "sha256": "f37d530d20cf6f87553bdb85a83352689c26b1a6fa90be99915f547867d53c0b"
+        },
+        {
+          "source": "resources/tileset/jungle.vx4",
+          "path": "jungle.vx4",
+          "bytes": 161472,
+          "sha256": "17fdc33d1103f56aab73674c1c255a8c2e740b7fc112d8ed76f7e9a33cb7c7c3"
+        },
+        {
+          "source": "resources/tileset/jungle.wpe",
+          "path": "jungle.wpe",
+          "bytes": 1024,
+          "sha256": "55985cc07c12504659f4748a7401cff8754dc9596ba843b7c5e32be359186eee"
+        }
+      ],
+      "sourceProgramsExecuted": false
+    },
+    "features": {
+      "repository": "https://github.com/marianogappa/scmapanalyzer",
+      "commit": "5cc5c6392aeb0a6f373507aa4e3b4919903b1e4e",
+      "source": "internal/mapgfx/data/tilesets/jungle/features.bin",
+      "path": "public-terrain/jungle-features.bin",
+      "bytes": 261896,
+      "sha256": "fc7820cc9b66b24a27c7d21443d796837638daf0c4f1192f819a8a3d4da602a8",
+      "sourceProgramsExecuted": false
+    },
+    "decoder": {
+      "repository": "https://github.com/icza/screp",
+      "commit": "d9a53e8cb23268d82b14797ff193c4119c05fab9",
+      "format": "replay compression only"
+    }
+  },
+  "maps": {
+    "heartbreak-ridge": {
+      "scenario": {
+        "path": ".local/starcraft/reference/maps/heartbreak-ridge.chk",
+        "bytes": 166997,
+        "sha256": "e9a79d2c7cf92655da9ffbb7dcf212b356d62232fb3d7500375c9eff11f410da"
+      }
+    },
+    "python": {
+      "scenario": {
+        "path": ".local/starcraft/reference/maps/python.chk",
+        "bytes": 252749,
+        "sha256": "a58c462022b217a7c22e78ed19366bf0f8c6dc101ceed9d915b2c1a4c18d95e3"
+      }
+    },
+    "hunters": {
+      "scenario": {
+        "path": ".local/starcraft/reference/maps/hunters.chk",
+        "bytes": 153058,
+        "sha256": "24c433fb5cb05049972aa633c55141466058e158372294237776d4009b30759c"
+      }
+    },
+    "lost-temple": {
+      "scenario": {
+        "path": ".local/starcraft/reference/maps/lost-temple.chk",
+        "bytes": 102497,
+        "sha256": "19cffc59d2b6ff0cb909374b8a2a3b4bfbb5da03f135b26b3ab13f778a6f3f50"
+      },
+      "oracle": {
+        "path": ".local/starcraft/research/maps/classic-source/replays/lost-temple-iccup-2-4.json",
+        "bytes": 12966,
+        "sha256": "2ec34e23e9a5e9407a942981899d535b2b4e39d835cad8d80e057bee4f640027"
+      }
+    },
+    "big-game-hunters": {
+      "scenario": {
+        "path": ".local/starcraft/reference/maps/big-game-hunters.chk",
+        "bytes": 186178,
+        "sha256": "7f1ac79989f7b1714de72905e542edbd273097d9bbb78ee7988146ef03b4e98d"
+      },
+      "oracle": {
+        "path": ".local/starcraft/research/maps/classic-source/replays/bgh.json",
+        "bytes": 24798,
+        "sha256": "46c8b047b29b06e9970f7090c11080720e43f7eae0e9e1d3051bb55cebd23b97"
+      }
+    }
+  }
+}

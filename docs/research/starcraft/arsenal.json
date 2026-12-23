@@ -1,0 +1,591 @@
+{
+  "reference": "StarCraft: Brood War 1.16.1",
+  "ruleVersion": "broodwar-1.16.1-attack-presentation-stage-26",
+  "passed": true,
+  "objectKinds": 103,
+  "researchProjects": 74,
+  "remainingNativeKinds": [],
+  "cases": [
+    {
+      "name": "native-fighter-unit-upgrade-and-button-identities",
+      "nativeProducerResearch": 74,
+      "passed": true
+    },
+    {
+      "name": "normal-protoss-economy-to-fighters-research-battery-and-replay",
+      "frame": 67988,
+      "fighters": 7,
+      "passed": true
+    },
+    {
+      "name": "carrier-queued-capacity-default-upgrade-and-refund",
+      "capacity": [
+        4,
+        8
+      ],
+      "passed": true
+    },
+    {
+      "name": "reaver-capacity-counts-internal-and-queued-scarabs",
+      "capacity": [
+        5,
+        10
+      ],
+      "passed": true
+    },
+    {
+      "name": "zero-supply-ammo-production-while-over-race-capacity",
+      "manufacturedWithoutSupply": true,
+      "passed": true
+    },
+    {
+      "name": "docked-fighters-hidden-not-selectable-not-targetable-and-no-vision",
+      "hiddenChildren": 2,
+      "passed": true
+    },
+    {
+      "name": "carrier-interceptors-ground-air-combat-and-parent-does-not-fire",
+      "targets": [
+        "ground",
+        "air"
+      ],
+      "passed": true
+    },
+    {
+      "name": "interceptor-quarter-shield-boundary-return-and-refill",
+      "boundaries": [
+        -1,
+        0,
+        1
+      ],
+      "passed": true
+    },
+    {
+      "name": "docked-repair-one-unit-per-idle-frame-paused-by-manufacturing",
+      "repairRaw": 128,
+      "passed": true
+    },
+    {
+      "name": "carrier-destruction-kills-docked-and-expires-outside-deterministically",
+      "orphanLifetime": [
+        15,
+        45
+      ],
+      "passed": true
+    },
+    {
+      "name": "scarab-delayed-ground-splash-and-friendly-filter",
+      "groundOnly": true,
+      "passed": true
+    },
+    {
+      "name": "scarab-upgrade-in-flight-and-pylon-bounds",
+      "damage": 125,
+      "passed": true
+    },
+    {
+      "name": "scarab-dynamic-wall-fizzle-no-through-wall-damage",
+      "expiredWithoutHit": true,
+      "passed": true
+    },
+    {
+      "name": "scarab-parent-death-continues-shot-and-stop-removes-shot",
+      "detachedShotContinues": true,
+      "passed": true
+    },
+    {
+      "name": "transported-reaver-manufactures-queued-ammo-and-recursive-destruction",
+      "nestedCleanup": true,
+      "passed": true
+    },
+    {
+      "name": "mind-control-transfers-internal-and-external-fighters",
+      "allChildrenTransferred": true,
+      "passed": true
+    },
+    {
+      "name": "hallucination-reaver-copies-fake-ammo-carrier-remains-empty",
+      "fakeAmmo": 2,
+      "passed": true
+    },
+    {
+      "name": "battery-initial-energy-caster-upgraded-quarter-and-fixed-recharge",
+      "rechargeRaw": 1280,
+      "startEnergy": 100,
+      "passed": true
+    },
+    {
+      "name": "battery-range-adjacent-fixed-integers-and-power-loss",
+      "boundaries": [
+        -1,
+        0,
+        1
+      ],
+      "passed": true
+    },
+    {
+      "name": "battery-target-validation-low-energy-no-overfill-and-area-order",
+      "lowEnergyRaw": 1,
+      "passed": true
+    },
+    {
+      "name": "new-protoss-mobility-and-scout-sight-upgrades",
+      "mobility": 2,
+      "passed": true
+    }
+  ],
+  "devices": [
+    {
+      "device": "desktop",
+      "width": 1280,
+      "height": 800,
+      "fixture": true,
+      "carrier": true,
+      "reaver": true,
+      "battery": true,
+      "transport": true,
+      "noShortcutOverlay": true,
+      "trustedTouches": 0
+    },
+    {
+      "device": "phone",
+      "width": 390,
+      "height": 844,
+      "fixture": true,
+      "carrier": true,
+      "reaver": true,
+      "battery": true,
+      "transport": true,
+      "noShortcutOverlay": true,
+      "trustedTouches": 16
+    },
+    {
+      "device": "narrow-phone",
+      "width": 320,
+      "height": 740,
+      "fixture": true,
+      "carrier": true,
+      "reaver": true,
+      "battery": true,
+      "transport": true,
+      "noShortcutOverlay": true,
+      "trustedTouches": 32
+    },
+    {
+      "device": "phone-landscape",
+      "width": 844,
+      "height": 390,
+      "fixture": true,
+      "carrier": true,
+      "reaver": true,
+      "battery": true,
+      "transport": true,
+      "noShortcutOverlay": true,
+      "trustedTouches": 48
+    },
+    {
+      "device": "pad",
+      "width": 1024,
+      "height": 768,
+      "fixture": true,
+      "carrier": true,
+      "reaver": true,
+      "battery": true,
+      "transport": true,
+      "noShortcutOverlay": true,
+      "trustedTouches": 64
+    }
+  ],
+  "nativeInputs": {
+    "arr\\images.dat": {
+      "archive": "BROODAT.MPQ",
+      "sha256": "6b6123e2cc6771d96f914fc9bb92d34da17cc3319dc02e2db0cd10b4f3d2efdc",
+      "bytes": 37962
+    },
+    "arr\\orders.dat": {
+      "archive": "BROODAT.MPQ",
+      "sha256": "0b79cc64f1cd8b23c77419bdf1fb39fb91cde1359c1ad9cb73884d5cceb8f7c9",
+      "bytes": 4158
+    },
+    "arr\\techdata.dat": {
+      "archive": "patch_rt.mpq",
+      "sha256": "98f9805ebc8efc707492b7406871298d39d6e94931458aca1f82feaf18a271af",
+      "bytes": 836
+    },
+    "arr\\units.dat": {
+      "archive": "patch_rt.mpq",
+      "sha256": "da2ee6f116b77329048ec6be9e02721a527fde23d4b05b1b1336e634490abcba",
+      "bytes": 19876
+    },
+    "arr\\upgrades.dat": {
+      "archive": "patch_rt.mpq",
+      "sha256": "787ff7dff69c0a0bb417ce1aabdcc11fa8b0959f77372b635c4882bdc3adb59b",
+      "bytes": 1281
+    },
+    "arr\\weapons.dat": {
+      "archive": "patch_rt.mpq",
+      "sha256": "80de165015519f9bed46ea8858195c2d2d0120b65b9e55e1c0a50b19135f4b62",
+      "bytes": 5460
+    },
+    "rez\\stat_txt.tbl": {
+      "archive": "patch_rt.mpq",
+      "sha256": "f82db085affc284013732914cca9490bdb3938ee05efc120d95ba39af335f4c9",
+      "bytes": 40398
+    },
+    "scripts\\iscript.bin": {
+      "archive": "patch_rt.mpq",
+      "sha256": "cd35e04eaa8ea95cbbccc980bfaf4cae236f4b18b620dfb4a765822ec32c1cd0",
+      "bytes": 40482
+    }
+  },
+  "publicInputs": [
+    {
+      "path": ".local/starcraft/research/combat/bwgame.h",
+      "bytes": 799047,
+      "sha256": "5ee316ca2c008c9252f7fde7444ca5dc7f35440549be2576dc37fa228fb31ae6",
+      "url": "https://raw.githubusercontent.com/OpenBW/openbw/4b046d5f65302b10cb0a745f0fecd37ec85b20a8/bwgame.h"
+    },
+    {
+      "path": ".local/starcraft/research/combat/data_loading.h",
+      "bytes": 64650,
+      "sha256": "5bce24b2f441062f501cbb2fc837a5ac3637ab5dc00c783e276e08ad87a41629",
+      "url": "https://raw.githubusercontent.com/OpenBW/openbw/4b046d5f65302b10cb0a745f0fecd37ec85b20a8/data_loading.h"
+    },
+    {
+      "path": ".local/starcraft/research/combat/data_types.h",
+      "bytes": 10154,
+      "sha256": "9ce5aa1ed99ce4e75bc929ee30dfeabd6d83aa291173e95048f3a49642b2f1dd",
+      "url": "https://raw.githubusercontent.com/OpenBW/openbw/4b046d5f65302b10cb0a745f0fecd37ec85b20a8/data_types.h"
+    },
+    {
+      "path": ".local/starcraft/research/combat/ui-ui.h",
+      "bytes": 70487,
+      "sha256": "ea1c41c4ebf8f76038d5e12c5f35f754625953e72e74a9cbb5307475e248035a",
+      "url": "https://raw.githubusercontent.com/OpenBW/openbw/4b046d5f65302b10cb0a745f0fecd37ec85b20a8/ui/ui.h"
+    },
+    {
+      "path": ".local/starcraft/research/combat/bwenums.h",
+      "bytes": 53898,
+      "sha256": "8941989594df54f5ebe65a75e0d0414183fb29e90a4d3519c980aa0fd9cb6264",
+      "url": "https://raw.githubusercontent.com/OpenBW/openbw/4b046d5f65302b10cb0a745f0fecd37ec85b20a8/bwenums.h"
+    },
+    {
+      "path": ".local/starcraft/research/ecology/game-types.h",
+      "bytes": 17548,
+      "sha256": "68d26020a148596d0de416c4dc759ab443eed6535ab97f77a70478edcccae61d",
+      "url": "https://raw.githubusercontent.com/OpenBW/openbw/4b046d5f65302b10cb0a745f0fecd37ec85b20a8/game_types.h"
+    }
+  ],
+  "sourceScope": "games/starcraft/**",
+  "sourceHashes": {
+    "games/starcraft/README.md": "8c87c2c92e0a23184d377c73998a022ae1e7b403d8d37450e7f4570885bb7d99",
+    "games/starcraft/build/animation-checkpoint.mjs": "8ad38e823ee277ef79202988e610f9f5d5cd91b1adb05abd4e02fdaa7ec68d31",
+    "games/starcraft/build/animation-regressions.json": "0f3ea3c2a4c4e0eb03a13150ee60ce8abdd49a9deac9ebe6782f68f2516e8c38",
+    "games/starcraft/build/animation_data.py": "e44034e184081759a3f68223fde1098cfba151206a42bb032e75b4c71d808090",
+    "games/starcraft/build/audio_script.py": "48b0cd510b86173f8621a722eec67736d583acc05f40f3892ed099bca2ccbae7",
+    "games/starcraft/build/browser-tools.mjs": "0201352c58c7ea616e4c899c04cad407b11bc2550e95e6f9844f0e6e6466a480",
+    "games/starcraft/build/computer-matrix-proof.mjs": "40784f687faf5b0a03edef808341b557a0f3803077f589d9211e8a26f61417b4",
+    "games/starcraft/build/computer-regressions.json": "c9d0beeab0882247945c785bd13cf02f061dfc71b1cac734d6739e05b26fe507",
+    "games/starcraft/build/enhance_assets.py": "3905cbcdbdaad90e93f197bd393e00b5b704fb49fed362032c33bb34a18da28d",
+    "games/starcraft/build/enhanced-inputs.json": "d54f0a3e2babcd17a907a792fc815495263d6a121266ae8be3835e6d65dba52d",
+    "games/starcraft/build/extract_assets.py": "f6405f1d37cfe7c640d22c2d4bf47b3bc7654db65e9ebb183523668da97c05c7",
+    "games/starcraft/build/extract_maps.py": "8e2027b31da77e263bf950516efbfd72da99a9bfe6268bfd15c6c42a27f5e89b",
+    "games/starcraft/build/host-identity.mjs": "cb6ab0065947b786b4c3d7d7d52edfcccd511e0172f27bae599daa9f272cd8e2",
+    "games/starcraft/build/hosting-check.mjs": "9d1f6e7cd0c14a0fe928361f7c092ff9c3d5dbca333b549a294dedb0a2dc7fdb",
+    "games/starcraft/build/lint-policy.json": "d9d79a4f98a2e0ffeb19c7c7b4766288fcbf05d5aa2436ba1eaad10f804602e5",
+    "games/starcraft/build/lint.mjs": "a87e07a8bc62b6368d9ffa495e4d5016da425b7fe25cca7b60910a48bf647601",
+    "games/starcraft/build/lint_go.go": "0682c8be278ef188f4ca79e6c87c3e8886ad56317e60b25b9b7545cebe1f691a",
+    "games/starcraft/build/lint_python.py": "87aea1752cf9503ebe9fdc9603ebd35c228d7142f24e82a45144c3051a831c7a",
+    "games/starcraft/build/platform-preview.mjs": "d2e0256e7a63259a15cb987ea79794cf924150a5a4683fff7a751bd97f5f0f56",
+    "games/starcraft/build/presentation.mjs": "7e1cdf0968064504c6dd2d0f05a42a4d4c54f5340b217e3cb70c78b4f12f9850",
+    "games/starcraft/build/report.mjs": "d74e733e8a2324c844ba116fdcb8faf40f3d6ecf8e589f151ee21c860202f82d",
+    "games/starcraft/build/room-check.mjs": "b4a9fd072d4c5247d604e38eaeb3c47c830012263a2338d88fd7478a979a8c4d",
+    "games/starcraft/build/room-delivery.mjs": "0d29e5f97343051049f64943993e095ebe7b9685aa4c1307a308a08731745322",
+    "games/starcraft/build/serve.mjs": "1039bda3fa425bc71058f72e7cfe380ba2df6d008a228ceac77cb93fbc413665",
+    "games/starcraft/build/strategy-baseline.json": "a803f3d5d28f98e313945ab05ae6d6bc078dd0b60bd664a01ca36dff32683a06",
+    "games/starcraft/build/validation-queue.mjs": "4d9d13591146e81947c75b9799c477b6fad60b70904c9d738ca974c7e69d937c",
+    "games/starcraft/server/identity.go": "b2236c5c43f175b5abd3cc59499f327b1b339be6aec995f50ee996bbe52b3a4f",
+    "games/starcraft/server/module.go": "161bd808cb7c7a4b8f13662c25385ee0c34e2979b784ae5056b57170a91ac818",
+    "games/starcraft/server/multiplayer_e2e_test.go": "cfb32842e65970579c62c30e695d8be189bb1bfa71269f6cb1a4b493eb65d9e1",
+    "games/starcraft/server/platform_e2e_test.go": "069d0cd7380a0eae8c4d1f03c31699a3843d46e0c7320eade60663df28ca00f5",
+    "games/starcraft/server/relay_e2e_test.go": "2d4f4b9391e23b367d83af760e4d1c9d6f67eee6664c3a95e7d38d48b34cebbb",
+    "games/starcraft/shared/abilities.mjs": "b276e790b40a83f374d415aee76bfe11a8a8ff3f432e7f36b81ad5a3e2f74d9d",
+    "games/starcraft/shared/animation-data.json": "4920047f2b360ab8553ba63c289b3e4ff1c29abd08d12e71fc55ad0aea018ce9",
+    "games/starcraft/shared/animation.mjs": "e5c9cec090bc42735081dc190da055f068e7bae9bc522bd1fdf0963342acaa08",
+    "games/starcraft/shared/arcane.mjs": "ee5dd7ec0fd1a1d9e1f6589ab7b9bc66c19805c92c9d71c56161b46fe69b33d3",
+    "games/starcraft/shared/areas.mjs": "a86ec5d85d67eba4f4ab4e752b95445ada6b6ae64b3bfc1df6e476e6695320df",
+    "games/starcraft/shared/arsenal.mjs": "777e6ad1c01c9a70aa9263c7657ae94b206b56cf0fa364cb4df4763b0a9d19bb",
+    "games/starcraft/shared/catalog.mjs": "f1dac976b3883cb0849cba78f19e79c9dd7a112e3f32f405801f96913e845d30",
+    "games/starcraft/shared/combat.mjs": "0cf85c0b91732360ebb2c9f176d4d7f6463a76ae843b23eb9c61fe275fea2269",
+    "games/starcraft/shared/computer-combat.mjs": "e32d157f6939c8f4a75aae23906531136ce92dff0451c2ba38fa86dd1095e1c7",
+    "games/starcraft/shared/computer-context.mjs": "2632be126b73726796460407fd2350e985e024afc14215dbb3f62425c1b8ba68",
+    "games/starcraft/shared/computer-economy.mjs": "2c723f11f17af567ff33acb4ce23597733b936d0ca1798f177232f95e4e6a406",
+    "games/starcraft/shared/computer-flight.mjs": "9b2e9118a6d9c56c27c75ca4ae6482c6f251d0a0eb69cbf4a3009559baa46a67",
+    "games/starcraft/shared/computer-navigation.mjs": "62d4af035b3a5a884aafb93e1831441ce1fed54fb29c4881464c4c0deca99132",
+    "games/starcraft/shared/computer-placement.mjs": "60f44cec2e6f8f75327acd352b2a5681feb51101f2210741531bcaa755277e9d",
+    "games/starcraft/shared/computer-plan.mjs": "3e4e75b57f06fd1ef7da97925900a6516ce2176657515e8550e6094dd652d312",
+    "games/starcraft/shared/computer-technology.mjs": "538f555510a6e54eecf7c4f2131f8cd3426c6c09cd60c586aa86dba914192427",
+    "games/starcraft/shared/computer.mjs": "4513cadbf00f63e765fe61cb0079270a4ade2c27a0b2d842634f5a8faf79e136",
+    "games/starcraft/shared/diplomacy.mjs": "318e98d2fb4aff18d74d0aa68a0967e0c66b5881c84ff36c1e4cce5abadd8265",
+    "games/starcraft/shared/ecology.mjs": "d062504d7f8c2cc3e2c75a9e8867634887dc203a2deecc9f9806f3afd2987f7b",
+    "games/starcraft/shared/economy.mjs": "e2ce2afc981ac7132036d56e50661f4f4c72bfb093a5c2b119735119f1e9b3b9",
+    "games/starcraft/shared/formation.mjs": "4d485a33685821dfc58f8bc138867ad5475edaaafbd39368614582bedb0c061f",
+    "games/starcraft/shared/geometry.mjs": "df5f6557c23b31adc35a9d35582ee8f83be0b50e64c7be8a8f96d669b8f17a14",
+    "games/starcraft/shared/host-data.json": "6b0d0fddf83e84fc5881fc17da22b44c03fd416842db97f66a0de958c0c7910d",
+    "games/starcraft/shared/hosting.mjs": "c8df22d7969753ee3b656cb4180a9cebd464bd29175fdbfe457941a46776b0ad",
+    "games/starcraft/shared/maintenance.mjs": "7558b5cfb7082c9e9e43b82493b04e23508af0922279bed19fcc22d30cdf87f9",
+    "games/starcraft/shared/maps.json": "cb5424998a4761bd2995a31c05926359b1b345dd80c2d3fbbbc7fa27244717f0",
+    "games/starcraft/shared/match.mjs": "32cf79245e577552e9ed4cc99f423653052412dc2058f03f9f5104c90e10375c",
+    "games/starcraft/shared/morph.mjs": "00a7acda9cfd8096807d343d9f90a4d111967024548fbbcabdb58c2996dd9bc3",
+    "games/starcraft/shared/navigation.mjs": "b92210ab2f09dc8f5204bbef7e1ad554095709c092a87ad67d5b959e28492198",
+    "games/starcraft/shared/operations.mjs": "701d943efb25ce04862bd597d14a4b31673894b9d2bebcdaeafe2f10add9cceb",
+    "games/starcraft/shared/path-regions.mjs": "93f42663d32bd5c32e1a6927b188c7ec672ae082af19da59f71c5b777306ae9d",
+    "games/starcraft/shared/pathing.mjs": "81497056dd0d61861300ac9f16bde4926efd454e3f6d5c1a00559f8d597dda7c",
+    "games/starcraft/shared/random.mjs": "fda95fc06d706425e4d03efb48acd5c0226cf4621f5a7716c43ee41de317d451",
+    "games/starcraft/shared/research-data.json": "6f7435d7ee17f181e3c7f10bc59a5ed4ae1d8d5370d9567a1bbd2b28380f0713",
+    "games/starcraft/shared/research.mjs": "a952e00652871d67490fea9d51402c0882da91d80bda4190d164e24689a2cf59",
+    "games/starcraft/shared/scouting.mjs": "f46fff93f966d29e486d430c656cc2456329b93a1e83a5cdb359599bf318dc26",
+    "games/starcraft/shared/spell-data.json": "83a770c6734904161367d0b7e131b36c24d242c7ddbf032c81000a9cc10e0b95",
+    "games/starcraft/shared/spells.mjs": "bba3b2b75160df9d055b3b7919db237106be089b956c60d130f4aa94b7edc716",
+    "games/starcraft/shared/target-search.mjs": "7c0d902874fcda3a7fa471f96ac894674a06cdf8503fa4321822d044b8aedae0",
+    "games/starcraft/shared/unit-data.json": "c8c336f010ee7ce50e46c5d9467c9da5316093fff319cb8075fb30c8f70fe053",
+    "games/starcraft/tests/animation-browser-e2e.mjs": "95391fe879ffd1a72cc9e81c2ccf934057bc31da19b92e8373ca60ab3105651d",
+    "games/starcraft/tests/animation-checkpoint-e2e.mjs": "7d4e010dcdee130205ac64389aec825850cee937d884222b8046f83889a06e0c",
+    "games/starcraft/tests/animation-data-e2e.mjs": "49ad8cbef672076ad1de07bbae972aaee6fc1d39eb9f5e5a8025da505369cb0e",
+    "games/starcraft/tests/animation-e2e.mjs": "fa6b7fcd89bff62673e761caf7a201794201ede711bfbfabb3456fb366ff3ef8",
+    "games/starcraft/tests/animation-kernel-e2e.mjs": "2e67a65729f7eb72f54367bf1419d04045aa467fc137947396e521c8389495d0",
+    "games/starcraft/tests/animation-scenarios.md": "b3808f25a8696bcd9bd22be316bc6e00a4f922c18eef6b981a23e77d8b7eaec0",
+    "games/starcraft/tests/animation-trace.mjs": "1f5df2c7a9677b60315df0d3e8d9fe7c142bb9138cff4e534dcca824d7295f90",
+    "games/starcraft/tests/arcane-browser-e2e.mjs": "16f2b515975fe20d1a84889d8427ccd6a3c736cb7130c9b73c5f686a365a8139",
+    "games/starcraft/tests/arcane-e2e.mjs": "6cb244eea6f7f9a366b2539ea260baee5508fdde3d074084501705b9803d27f4",
+    "games/starcraft/tests/arcane-fixture.mjs": "3b6d9583c3220f294bdcbd75efb9a698c263cb4dae7e2bad772b675137e27195",
+    "games/starcraft/tests/arsenal-browser-e2e.mjs": "7538cf7f06f0e8beb155829de7d2424e6962531d135cbbe5313cedbf32cff609",
+    "games/starcraft/tests/arsenal-e2e.mjs": "12ef385b1e440f0679ef9be059e1ca0ff4cd44e433ff4162c42bc60304d7fae1",
+    "games/starcraft/tests/arsenal-fixture.mjs": "84418911d635157868d77c039dfe7b074ac1e87bde72394579df3ca53c8befff",
+    "games/starcraft/tests/assets-e2e.mjs": "2a325760f4db0da1cac17fa07a1d51c25b73b9a18814491ebbf38e6793441cf0",
+    "games/starcraft/tests/audio-assets-e2e.mjs": "811d585ef6b6e0c8c671c056c57566ed65469f964e2150ea7989789bfb867ffa",
+    "games/starcraft/tests/audio-browser-e2e.mjs": "0137c29eb5470b806575f9bbb79dea1132bd5260e12a5fe22bf3f2ccc9142e64",
+    "games/starcraft/tests/audio-previous.json": "6d619d88566cdd6f1a5e79871da80f57026a4e599d61243b0779462d8a9dd7a8",
+    "games/starcraft/tests/audio-scenarios.md": "74cc0630330a61b71f8ba95f52af956be93359c9d323265158dc47e04965aa4c",
+    "games/starcraft/tests/audio_scripts.py": "ccd15839fb7bae79e2a780e12ff96a8c77c1364f0606e69ee18edcb75026f19f",
+    "games/starcraft/tests/browser-e2e.mjs": "8aa76a3a6d980bd19293d8025363e4e939f0965f831efc38f7ba6fbb10f0a695",
+    "games/starcraft/tests/browser-tools-e2e.mjs": "7b50ded3af106cefc5f8d53332def1e961e9aa4e8d8636c833ce6c9369cfc676",
+    "games/starcraft/tests/browser-tools-scenarios.md": "6c16a5c198594244e1ec6c35430c05f940185e110e8c45cb3ea60bf154e64f31",
+    "games/starcraft/tests/combat-browser-e2e.mjs": "09d6b8c3075b6e0e794d57eb676c59d31b35f857872c47ab7b86c189e47fa7a4",
+    "games/starcraft/tests/combat-e2e.mjs": "8e4358ac711daf582ff860b43b94ee035aa82fb562da01407ad4b878cd786e15",
+    "games/starcraft/tests/combat-fixture.mjs": "d52aebbcc197c3c1792e7ed2523b7122414d89ed6b80c58d9f06e879d44118ba",
+    "games/starcraft/tests/computer-building-e2e.mjs": "852ca0b35ae4b4dd9cc48a87efad77f716d36887fc741a08297a56d9d3994142",
+    "games/starcraft/tests/computer-combat-e2e.mjs": "a6d315200a125ec847ae0c20968d2a524f103acdc17ce4bcf2d15fe315d5d974",
+    "games/starcraft/tests/computer-e2e.mjs": "add388a3e9ba0c2463c450cb3f66c03fe8b25b98a98e4c3e81b514e341a03fc3",
+    "games/starcraft/tests/computer-matrix-e2e.mjs": "7ec7b0ed7aa516ef0cbe37505966c7e503bd0b7591c5cf5e9c4cda529c63b32d",
+    "games/starcraft/tests/computer-matrix-proof-e2e.mjs": "98b2a650f33f7a1b6d4915c095352876edde540029ec1200b596cb8cd4a7740c",
+    "games/starcraft/tests/computer-resource-e2e.mjs": "b86d9f60da8164ef616c4f16908cc5a22b68853dfb2f1d03212619370311de0d",
+    "games/starcraft/tests/computer-scenarios.md": "f6c53a6f9d2ee051af4e7aaa6e1e49d1ad667a44624eee98c53434cbf82e3c5d",
+    "games/starcraft/tests/cue-assets-e2e.mjs": "90023a6c59afd93ecd91c85731072700926a4032800044ea01255dc71d1f835b",
+    "games/starcraft/tests/cue-browser-e2e.mjs": "578d109b713012ad8feeb9f80e6d825f0d21bfbc3adce19af3f4f0b9684f7829",
+    "games/starcraft/tests/cue-previous.json": "88219a1e1f7d2d6f426e00ca86332011dff6f80bec4d8bcf0246f56bd29de421",
+    "games/starcraft/tests/cue-scenarios.md": "659aa3c12f38f622eca9adf18902bec545517b3ab030df5eceb0df2b2c9b1b6a",
+    "games/starcraft/tests/cue_scripts.py": "9b13153d33dbb833b82f7374a05567786e6e658bce6fb16c8f92aa131ec86c4e",
+    "games/starcraft/tests/dense-authority.mjs": "d1c1b249a055f10cc3f6542e5ac1a5c51508bfc86cff7387a8147abe4f8f95ab",
+    "games/starcraft/tests/dense-browser-e2e.mjs": "7a0369fa1d757b10b87be06c0f1057e0a4121a36a5751a9e2c89ea69c9f22a08",
+    "games/starcraft/tests/dense-e2e.mjs": "fa73cfb53f309bcb519a3accf22c6e83485bac8dadf7d031f31a1008a48202d5",
+    "games/starcraft/tests/dense-runtime.mjs": "9a7b9999c233f1259431fcf93c294b1613bb29e33137782173d63180ac506034",
+    "games/starcraft/tests/dense-server.mjs": "2b6af857972a4283fd6814bc5ed98b464a5be6aaf1f66b65f923a0b3d9ec615c",
+    "games/starcraft/tests/ecology-assets-e2e.mjs": "42d86d0d073ef141aeef4132117b7a4ed9e2723320f2cfaa7f07540aeb0f8dd7",
+    "games/starcraft/tests/ecology-browser-e2e.mjs": "0a88c5f55bd0b4afde222de5837d51cfa601146b3300e62f9e59c1635eed72d5",
+    "games/starcraft/tests/ecology-e2e.mjs": "16aa944d8f52438ca631edf91ef254e16d6a7f2dc2e27f69d50817aa4237add2",
+    "games/starcraft/tests/ecology-fixture.mjs": "178f564096e953ea1edf46afa9c072ca3de3067c0db16603ab5b1528aff0087e",
+    "games/starcraft/tests/ecology_assets.py": "7eafe9bbd05ad89ef480eaebb1963540f90c04674c57a5f177e95c6d93122fa6",
+    "games/starcraft/tests/economy-assets-e2e.mjs": "7a77f65b39c504f0a7d177b70cfb1c5583fd40b825af6dcbdf0c61381fd876b3",
+    "games/starcraft/tests/economy-browser-e2e.mjs": "9ae65efac21cb1a690e599487ab4ae5a7fa6f84576a1e88c95acad9fc408d226",
+    "games/starcraft/tests/economy-e2e.mjs": "ab5a93a727c18183349ee26c4a8b23bdfdf9384daceea0f97c66d1ccba5db097",
+    "games/starcraft/tests/enhanced-assets-e2e.mjs": "6acf51a04f14ec0a987ba0e36059765d9bfec1a8793be512308f1c7e68478996",
+    "games/starcraft/tests/enhanced-browser-e2e.mjs": "d9fa2f0ea05e71d5c3314138c8e58b63697a426052bc6f64196b26cbef97061d",
+    "games/starcraft/tests/enhanced-scenarios.md": "28c0762acbc56dbf2e399d9135cd2368456b083defff792954c1d964718c2b5b",
+    "games/starcraft/tests/enhanced_assets.py": "0c25f9d60ed2236b6c05fc580c564a28071f87a5a8b0df1e4c7da21917b5848a",
+    "games/starcraft/tests/fork-e2e.mjs": "d6e838d7dc1c361f7ab35b7bc9bcde7701c016340b35cb31508166e478fbf4fd",
+    "games/starcraft/tests/fork-scenarios.md": "f8c0c6862f025ce4a92e43890a475588cc914171e63ad35ce1fce4bd66427ab2",
+    "games/starcraft/tests/formation-e2e.mjs": "667a59db710575b4d224eec51f54e884a123ed3a03be596c9b6b04692ca2c1d4",
+    "games/starcraft/tests/formation-fixture.mjs": "738b0b72d7cda0cafd7a42aeb9d92960ca8df6a880fc6b7ef757ab5963a332a2",
+    "games/starcraft/tests/hosting-e2e.mjs": "9f92f98cf26c6731109c664331a07cdcf54c48cf17f92da3411d30fa52bb6778",
+    "games/starcraft/tests/hosting-platform-e2e.mjs": "4d5a89797ae1e7500d565f24a38b857ba0597d04c2178c210548255e5840cbcf",
+    "games/starcraft/tests/hosting-scenarios.md": "9edfc81f993130ce1aa6cf8518a198127789f3a963e859fbcc897f4a54833145",
+    "games/starcraft/tests/hud-assets-e2e.mjs": "b944211eefcc598e5f4d0d829c2a966b2a3561616caf841801ca197926c8be15",
+    "games/starcraft/tests/hud-e2e.mjs": "1ea82ab771d379754d9c780d43cee68006258c4653b4250832fb46c75d0ffb03",
+    "games/starcraft/tests/input-e2e.mjs": "e641d3967461765e9cc108ae192cd0b457a9874a4ca0de670f2d452615b561e9",
+    "games/starcraft/tests/lint-e2e.mjs": "e2d84f4d7b08a79792d2c5171f0f302c296ff901a84892d2f306999a4f30c244",
+    "games/starcraft/tests/maintenance-browser-e2e.mjs": "d6b50a6a730c296dba343239c19ad585ca2488ca98db5a1c9714fb8ec6bbf512",
+    "games/starcraft/tests/maintenance-e2e.mjs": "b0c746ed53c52f6d2929fd2d6f1bef737d03c5ba1c4c4478ab4c8a57f63fd8ca",
+    "games/starcraft/tests/maintenance-fixture.mjs": "c0d3b626e97e6cae8d9722f2dd3651f3db200cffd7c5f18ba1377f4f974cb9a7",
+    "games/starcraft/tests/match-e2e.mjs": "65757059617dfa49cfdb8855fb41aeaed0d03dd98545a939731bbdfa997fd793",
+    "games/starcraft/tests/multiplayer-assets-e2e.mjs": "cebce4ee53983e846a71908b0c22d43dcc8e852286cc32d7c9a6e2e65e44e015",
+    "games/starcraft/tests/multiplayer-browser-e2e.mjs": "6dbd3ef18d7bb610e21db35665b9cacee5b99f6a3a74642edfbbc96c1779cc50",
+    "games/starcraft/tests/multiplayer-e2e.mjs": "d7fb6d243cbfb6c014017082fbf5ffe5ba0dc6dbf44c0a769d4c15319f1ebd47",
+    "games/starcraft/tests/multiplayer-fork-e2e.mjs": "2e6c52af6cd78e6955bde879d3d364246629d6b71cd15c4b149bf350b779d48b",
+    "games/starcraft/tests/multiplayer-platform-e2e.mjs": "1937c88da4335f0a57c30757750f3684961ff4da667e9503ddbd2621cccb25da",
+    "games/starcraft/tests/multiplayer-room-e2e.mjs": "16c6ac14cdaa29728b55e44fcdd4f1d50d02027a5ce6861124b3dd67dda2a806",
+    "games/starcraft/tests/multiplayer-scenarios.md": "555981a70a694de1f8f5500d28baf173846e5ee68a74e311883aa285e58478b3",
+    "games/starcraft/tests/navigation-browser-e2e.mjs": "976411dff911b3742aaa9e57b76a90dcde93943daa9d23275b4e75f6c2df2cd3",
+    "games/starcraft/tests/navigation-e2e.mjs": "f56d529a5ca0bef32a017ac9a304b8b3633e3daaca47f2e61bd5e1032c916a1d",
+    "games/starcraft/tests/navigation-fixture.mjs": "123c85f5987227cf8f7eda985d2a927d2acc56017e65f604af3724aeb007d186",
+    "games/starcraft/tests/operations-browser-e2e.mjs": "62dfc394585ec1d56c6d0801f3c13a98b6c640d60c18f4f46316d992d207f1a3",
+    "games/starcraft/tests/operations-e2e.mjs": "05daef6a1b0766c769d6e136a9c953f53326aa6b1652499eb5c8afef417fa4d0",
+    "games/starcraft/tests/operations-fixture.mjs": "56443aed6265d2869009e0c4877e6e435cf35951eeee6eceed20c31af5a9ac31",
+    "games/starcraft/tests/path-regions-e2e.mjs": "276f87b7e63e06d3fac070c51dc50269727f32777680865ba0cd898d39a908b4",
+    "games/starcraft/tests/races-e2e.mjs": "cd7e0b43a93334cc06289b4119b196e6873f420e19dc83dec90ebc8e9527371e",
+    "games/starcraft/tests/render-browser-e2e.mjs": "989db655465e0b12d1ec7648e6e8aae9010a724c1ddef1e415e3aa627581087a",
+    "games/starcraft/tests/render-scenarios.md": "b6643070e58850e218a45de81df73d6f1fa48fddb41809c629f61e824786732e",
+    "games/starcraft/tests/research-e2e.mjs": "be198c0bab905d368c19e7c253f2ba63a2d25546e6e7ea3f92f8ffef382b9cbb",
+    "games/starcraft/tests/room-assets-e2e.mjs": "b21aa1f4648cb870823610274049520638398dafb78c32d3ff5282d52046b8dc",
+    "games/starcraft/tests/room-browser-e2e.mjs": "9697f50e71acdd811a23af046d7c5561bc2d0ad1885d2fbb20f82446cefa8a2b",
+    "games/starcraft/tests/room-scenarios.md": "616a4b60037f16df92204657cdd840de7612b940961e6f584c7192ff7684af56",
+    "games/starcraft/tests/roster-browser-e2e.mjs": "2169a57d76f75eaf56cdb4c02cb4f309490216a177e176220e1f1db38dc3a9ef",
+    "games/starcraft/tests/roster-e2e.mjs": "4f6431f94dd90ce08aafaf1e2ccd6d32771f369fa4b2fc3f78887c9911e34f90",
+    "games/starcraft/tests/roster-fixture.mjs": "1f3b22824a492a49e2e3baee0eb4650b633b49e989dc1b6ae5bb87805f0728b8",
+    "games/starcraft/tests/scenarios.md": "8f3bf2da999f44bfd920e0896e339423a6644088a7a1bb2e40cc0cc7beb09c42",
+    "games/starcraft/tests/seat-browser-e2e.mjs": "2eb916d00396c6c65ab7f3b1e688835ccb0186d97993b94c69298893a8d82593",
+    "games/starcraft/tests/session-e2e.mjs": "6da5220b9111c192be8cc7416dc3db86fb7c09e3d58e1b17bf4da52ffa61781f",
+    "games/starcraft/tests/spatial-e2e.mjs": "91f5b9859493e100b318869a8376c23f026dcba1125d2725b42404b696203c1e",
+    "games/starcraft/tests/spells-browser-e2e.mjs": "84287b1dc1aaec8ef97e8902f4fcd5c56533b584306638d9183866776950eb54",
+    "games/starcraft/tests/spells-e2e.mjs": "b196ba3ace293e4d9662002765bee4cd5a2781bfd9c2c70b6a6c10528fd00733",
+    "games/starcraft/tests/spells-fixture.mjs": "e6960c39934d417e0b162ea6041b3289761e47309cf9f09bffd11ac3a26cd216",
+    "games/starcraft/tests/strategy-e2e.mjs": "498bb4bafc72826fa9b512827ce937e956bc49220c627943188f6758e92bc9c0",
+    "games/starcraft/tests/strategy-scenarios.md": "ab4e75921a79b1075f4dc6d415dca370e1bb9938d0c150dbb9c94f3d41a60a4c",
+    "games/starcraft/tests/technology-e2e.mjs": "7f39ed188a7e6d7d1c4e4a6d47ac3eb9183c67d8e76a42e8b0678f27e11714e1",
+    "games/starcraft/tests/transport-e2e.mjs": "ca824cfb52a83c85790c546d7a5d694d487bb8b2c8c87d480aed303a5c9b0b2e",
+    "games/starcraft/tests/validation-queue-e2e.mjs": "5e8e0de7bbbae5b0c4b784fddf5672c0f315e5f75efdf2c1ca433e555aa50509",
+    "games/starcraft/tests/visibility-e2e.mjs": "9612b383998fd4ba433447542a8ec3cd6f70a4f71780e6e5984251b297ccc7b3",
+    "games/starcraft/tests/walking-browser-e2e.mjs": "f9235811d629bdb83620488c5aba78a24e9c42151963845f4430066c020f8b5e",
+    "games/starcraft/web/board.mjs": "fab0c881c625aab7ff606d462dcc5a2260f85ffc78a016afde1a81416c382c01",
+    "games/starcraft/web/delivery.mjs": "b092bfafb318f2e50b5bf12e4769caa72332e61cf865cc46bcdcebb149b944a5",
+    "games/starcraft/web/ecology.mjs": "1c10619e1ab7b16c54e9d9e0161651753d3d00ac4804ea3b4ba5fc9657993bb9",
+    "games/starcraft/web/effects.mjs": "cc77238234e0a30a676f78fdbc1ed34d4fb989fcf788e4d8a6d5107686453828",
+    "games/starcraft/web/hosted-session.mjs": "674e4ffc1b2c86d619715677b7b50477f987f3262de09e0cedfbc42dfa37c067",
+    "games/starcraft/web/hud.css": "0b6b63dff924d11c5f6430cb4a1cb801c0118ba102e0f25b29c4d2705d2b0901",
+    "games/starcraft/web/hud.mjs": "7558f95c4c3421886010077be878a5e1ffc777faac0a61cbd680b2f823078740",
+    "games/starcraft/web/index.html": "8b4983a7f0f4c7ce5e238774090d7a69aaac0131cc9ea311d0d0df8a7cf9060f",
+    "games/starcraft/web/platform.mjs": "0e5846b7a17dae34456a26853d29dec6739da016392ec2d8c29c59f4e10610b2",
+    "games/starcraft/web/render-lists.mjs": "eff331235a7d5db7f5f2fc8bb3686af1e5f13bb6879d46985135e1a24573663f",
+    "games/starcraft/web/room-bootstrap.mjs": "1c001d0dedd1ee3948c6213d7f3a4ef3940d811391178df8c82fe4967ad90e4c",
+    "games/starcraft/web/room-catalog.mjs": "70d479d79866b2dfb198332b5c363dff6bf1b2f31d9af8f2cc5618e3329d06e4",
+    "games/starcraft/web/room-module.mjs": "f9da18ee298afa4fb96cfa8767e58c313a3191e5feec8a1ea5a13b82461cdec5",
+    "games/starcraft/web/room.css": "bf58eb6311d631b7baa56314400ad6e466563ecac3192c7fdf5a72127f47c942",
+    "games/starcraft/web/runtime.mjs": "85c0067d7daed45279c5af274f586c27a79056a481aaf6afd2622a733530c80d",
+    "games/starcraft/web/sound.mjs": "a32c1ad17905e15dbe4e68d2549f8f32fa91930c6f2284e0c5f6ea11b3d97a9f",
+    "games/starcraft/web/style.css": "6120cc8edf50fe98d1938076528c920041957fe5611b237d8abea70b33a8aaa9"
+  },
+  "artifacts": [
+    {
+      "path": ".local/starcraft/validation/arsenal.json",
+      "bytes": 3209,
+      "sha256": "41bf8016b6c935d624431e634a9de9ac3ff9cb3b1474df27278fcc2aa0257f7f"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/desktop-battery.png",
+      "bytes": 517836,
+      "sha256": "1082a8b2628248aae43894cb182b66526708409f591d6ca634c0ab7c234137aa"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/desktop-carrier.png",
+      "bytes": 528894,
+      "sha256": "f2e60819c4cf7a47fe8b763573b7e2d216b30e2d9ec880a69382395c6095ab6c"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/desktop-reaver.png",
+      "bytes": 412667,
+      "sha256": "af8bcb567122244d7d44b889de65c9f150cec286f6a51216adb0934338caac6c"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/desktop-transport.png",
+      "bytes": 498381,
+      "sha256": "2db26dfe84fe09f641833429a5bfcb188e4049c58af717713863764ef63c35ae"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/narrow-phone-battery.png",
+      "bytes": 195038,
+      "sha256": "94da5a456bb4415b563daabe60832894bd181d3ceee8404e8727fdae6d7f7d12"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/narrow-phone-carrier.png",
+      "bytes": 211757,
+      "sha256": "19b5d23c58fef70c830564cbeb840b98c93a524405ef81d4dd30563b323eee49"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/narrow-phone-reaver.png",
+      "bytes": 185826,
+      "sha256": "c351640477b40e3640dcca26401beb56dd7883b22886467b541041514217da9e"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/narrow-phone-transport.png",
+      "bytes": 181468,
+      "sha256": "97325f5fafb7f4dce23055917bb036802b49c85b16ee9dc6257a0804eb9e7ca9"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/pad-battery.png",
+      "bytes": 438756,
+      "sha256": "260f4fa03f266580afdec4115c5272b9f65aa6731e284b7916f1b0a3dee194a4"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/pad-carrier.png",
+      "bytes": 447082,
+      "sha256": "fc8ace372d97b1134691b208328b677f0d5623f0aea541245bf7efa0408efa3e"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/pad-reaver.png",
+      "bytes": 345519,
+      "sha256": "1057e55ae3035667f25121ef8f380c9c37b249da90d90b87aa5e9f958433eec7"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/pad-transport.png",
+      "bytes": 393516,
+      "sha256": "264e06231b3676c818f25af4dcd1ce75c192765cc4763f4809b72a486e07d3c1"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/phone-battery.png",
+      "bytes": 317203,
+      "sha256": "2d880191df01f99cfd29c8ca7fd48052f37307055a39c05b636f24e04dfac1da"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/phone-carrier.png",
+      "bytes": 317735,
+      "sha256": "53d060843854d391271f17f045153f50583d092233d8d9bc3d63fa9432c90ab2"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/phone-landscape-battery.png",
+      "bytes": 171225,
+      "sha256": "d6b18ea69a46ca15a7b7e83504f50d3c96ee8c843ecd3f0f0b7644f7b93ff180"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/phone-landscape-carrier.png",
+      "bytes": 205259,
+      "sha256": "36a541be9e42993eb7b0c0f714a567a72f9a450aa916fe70c8d9771379197a55"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/phone-landscape-reaver.png",
+      "bytes": 173897,
+      "sha256": "da83effb7562058545fb61c736f4d4baed2e553c9f2795e182ba7ba9fbe1730e"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/phone-landscape-transport.png",
+      "bytes": 161418,
+      "sha256": "938380c518607a44050f2ac8ecb80e303a8aa0e7032ce7b25f835b3df594f7e5"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/phone-reaver.png",
+      "bytes": 243612,
+      "sha256": "95224d35b432f4fdb00f838a4633927b070fdfdde276883c35c59a1b414a4a2f"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/phone-transport.png",
+      "bytes": 315882,
+      "sha256": "25e5675c1de37097ab51ae8eb8c1be89ca43aca0071a280c4d08a244db638c75"
+    },
+    {
+      "path": ".local/starcraft/validation/arsenal/result.json",
+      "bytes": 1412,
+      "sha256": "0ab4f9529904e164d0c44a7977bd3cc7d77c8fd6e00d2f57f9c03400b911b454"
+    }
+  ],
+  "runtimeVerifiedAgainstOriginal": false,
+  "fullGameDelivered": false
+}
