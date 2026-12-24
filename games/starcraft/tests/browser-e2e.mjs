@@ -11,7 +11,7 @@ const local=root+".local/starcraft/",out=local+"validation/";
 await mkdir(out,{recursive:true});
 for(const folder of ["tmp","config","cache","profile","s"])await mkdir(local+folder,{recursive:true});
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CACHE_HOME:local+"cache",XDG_CONFIG_HOME:local+"config",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1"});
-const session="sc-e2e",report={passed:false,ruleVersion,devices:[],errors:[]};
+const named=spawnSync("agent-browser",["session","id","--scope","worktree","--prefix","sc-core"],{cwd:root,env,encoding:"utf8"});assert.equal(named.status,0);const session=named.stdout.trim(),report={passed:false,ruleVersion,devices:[],errors:[]};
 const selectedTechnology=process.argv.find(arg=>arg.startsWith("--technology-case="))?.slice(18);
 if(selectedTechnology)assert(/^(terran|protoss|zerg)-(desktop|phone|phone-landscape|pad)$/.test(selectedTechnology));
 let socket,cdpSession,messageId=0;
@@ -61,7 +61,7 @@ try{
   if(selectedTechnology)continue;
   browser("set","viewport",String(width),String(height));
   await cdp("Emulation.setTouchEmulationEnabled",{enabled:name!=="desktop",maxTouchPoints:5});
-  evaluate("window.starcraft.reset();window.starcraft.center()");
+  browser("open",address+"?test=1");browser("wait",'[data-sc-ready="true"]',"--timeout","30000");evaluate("window.starcraft.reset();window.starcraft.center()");
   const snapshot=evaluate("window.starcraft.inspect()");
   const worker=snapshot.objects.find(o=>o.kind==="scv"&&o.actor===0);
   console.log(JSON.stringify({name,worker:worker.screen,width:snapshot.battleWidth,height:snapshot.battleHeight}));
@@ -124,7 +124,7 @@ try{
   browser("set","viewport","1280","800");
   await cdp("Emulation.setTouchEmulationEnabled",{enabled:false,maxTouchPoints:5});
   for(const [race,workerKind,baseKind,supplyKind,productionKind,soldierKind]of [["protoss","probe","nexus","pylon","gateway","zealot"],["zerg","drone","hatchery","overlord","spawning-pool","zergling"]]){
-   evaluate('window.starcraft.reset({races:["'+race+'","terran"],automated:[false,false]})');
+   browser("open",address+"?test=1");browser("wait",'[data-sc-ready="true"]',"--timeout","30000");evaluate('window.starcraft.reset({races:["'+race+'","terran"],automated:[false,false]})');
    const start=evaluate("window.starcraft.inspect()");
    assert.equal(start.players[0].race,race);
    const workers=start.objects.filter(o=>o.kind===workerKind&&o.actor===0),mineral=start.objects.find(o=>o.kind==="mineral"&&o.screen[0]>0&&o.screen[1]>start.canvasTop);
@@ -165,7 +165,7 @@ try{
    if(selectedTechnology&&selectedTechnology!==race+"-"+device)continue;
    const touchDevice=device!=="desktop",workerKind={terran:"scv",protoss:"probe",zerg:"drone"}[race];
    browser("set","viewport",String(width),String(height));await cdp("Emulation.setTouchEmulationEnabled",{enabled:touchDevice,maxTouchPoints:5});
-   evaluate('window.starcraft.reset({races:["'+race+'","terran"],automated:[false,false]})');
+   browser("open",address+"?test=1");browser("wait",'[data-sc-ready="true"]',"--timeout","30000");evaluate('window.starcraft.reset({races:["'+race+'","terran"],automated:[false,false]})');
    async function activate(point,secondary=false){
     assert(point.every(Number.isFinite));
     if(touchDevice)await tap(point);
