@@ -9,12 +9,14 @@ export function SoundControls({
   onVolume,
   onMute,
   onPreview,
+  portalTarget,
 }: {
   enabled: boolean;
   volume: number;
   onVolume: (value: number) => void;
   onMute: () => void;
   onPreview: () => Promise<string>;
+  portalTarget?: HTMLElement;
 }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState("");
@@ -110,7 +112,6 @@ export function SoundControls({
             aria-label="声音控制"
             style={position}
             onKeyDown={(event) => {
-              // Range keys, Space and Escape belong to this popup, not the game.
               event.stopPropagation();
               if (event.key === "Escape") {
                 event.preventDefault();
@@ -178,7 +179,7 @@ export function SoundControls({
               {status}
             </div>
           </div>,
-          document.body,
+          portalTarget ?? document.body,
         )}
     </div>
   );

@@ -34,7 +34,7 @@ function gamePage(){
   return ()=>observer.disconnect();
  },[]);
  const button=createElement("button",{"data-sc-fullscreen":true,"aria-label":"全屏","aria-pressed":active,hidden:active,disabled:!ready,onClick:()=>{shell.querySelector(".sc-help").close();void fullscreen.current?.enter();}},"⛶");
- const sound=createElement(SoundControls,{enabled:preferences.enabled,volume:preferences.volume,onVolume:volume=>setPreferences(value=>({...value,volume})),onMute:()=>setPreferences(value=>({...value,enabled:!value.enabled})),onPreview:async()=>await engine.play("preview")?"音效已播放":"请先点击页面后重试"});
+ const sound=createElement(SoundControls,{portalTarget:shell.querySelector(".sc-help"),enabled:preferences.enabled,volume:preferences.volume,onVolume:volume=>setPreferences(value=>({...value,volume})),onMute:()=>setPreferences(value=>({...value,enabled:!value.enabled})),onPreview:async()=>await engine.play("preview")?"音效已播放":"请先点击页面后重试"});
  return createElement(GameFullscreen,{ref:fullscreen,scope:"starcraft-development",enabled:ready,toolbarOverlay:true,onReadyChange},createElement(gameContent),createPortal(createElement("div",{className:"sc-platform-actions"},button,sound),actions));
 }
 createRoot(host).render(createElement(gamePage));
