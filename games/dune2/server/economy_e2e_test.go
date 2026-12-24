@@ -140,20 +140,26 @@ func TestSupplyAtEveryBase(t *testing.T) {
 			for i := range c.Automated {
 				c.Automated[i] = true
 			}
-			var first, second [3]int
+			var delivery, first, second [3]int
 			for n := 0; n < 500 && x.Result == nil; n++ {
 				x = advance(t, m, c, x, 1)
 				s := battleState(t, x)
 				for i, p := range s.Players {
-					if p.Harvest >= 700 && first[i] == 0 {
+					if u := s.unit(i, "harvester"); u != nil && delivery[i] == 0 {
+						if u.Mode != "delivery" || u.Dock == 0 || s.count(i, "harvester") != 1 || len(s.index[u.Dock].Queue) != 0 {
+							t.Fatal("missing included harvester", i, u)
+						}
+						delivery[i] = s.Tick
+					}
+					if p.Harvest >= 707 && first[i] == 0 {
 						first[i] = s.Tick
 					}
-					if p.Harvest >= 1400 && second[i] == 0 {
+					if p.Harvest >= 1407 && second[i] == 0 {
 						second[i] = s.Tick
 					}
 				}
 				if !slices.Contains(second[:], 0) {
-					t.Log(key, "two full deliveries", first, second)
+					t.Log(key, "two full deliveries", first, second, "included harvesters", delivery)
 					return
 				}
 			}

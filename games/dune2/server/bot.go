@@ -105,7 +105,7 @@ func (s *State) plan(p int) Action {
 	}
 	if s.count(p, "harvester") == 0 {
 		for _, b := range s.Units {
-			if b.Owner == p && slices.Contains(b.Queue, "harvester") {
+			if b.Owner == p && (b.DeliveryDue || slices.Contains(b.Queue, "harvester")) {
 				return Action{}
 			}
 		}

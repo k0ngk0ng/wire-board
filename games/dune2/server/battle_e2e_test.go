@@ -206,13 +206,14 @@ func TestHouseTechnologyAndEconomy(t *testing.T) {
 					wait(12)
 				}
 				if k == "refinery" {
-					if get("harvester") != 0 {
-						t.Fatal("free harvester")
+					state := battleState(t, x)
+					truck := state.unit(0, "harvester")
+					if truck == nil || truck.Mode != "delivery" || truck.Dock != get("refinery") || state.Players[0].Credits != s.Players[0].Credits {
+						t.Fatal("refinery did not include one harvester", truck)
 					}
-					act(Action{Type: "train", ID: get("refinery"), Kind: "harvester"})
-					wait(specs["harvester"].Ticks)
-					if get("harvester") == 0 {
-						t.Fatal("no manual production")
+					wait(38)
+					if battleState(t, x).Players[0].Harvest != 7 {
+						t.Fatal("initial cargo not discharged")
 					}
 					hID := get("harvester")
 					stages := []string{}
@@ -247,10 +248,10 @@ func TestHouseTechnologyAndEconomy(t *testing.T) {
 									t.Fatal("dock restore")
 								}
 							}
-						} else if s.Players[0].Credits != initial && s.Players[0].Harvest != 700 {
+						} else if s.Players[0].Credits != initial && s.Players[0].Harvest != 707 {
 							t.Fatal("credited while outside")
 						}
-						if s.Players[0].Harvest == 700 && truck.Mode == "mining" {
+						if s.Players[0].Harvest == 707 && truck.Mode == "mining" {
 							break
 						}
 					}

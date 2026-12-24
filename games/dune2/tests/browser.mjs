@@ -5,23 +5,33 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { checkHouses } from "./houses.mjs";
 import { opening, media } from "./opening.mjs";
+import { checkService } from "./service.mjs";
+const prefix = process.env.DUNE2_PREFIX ? "/" + process.env.DUNE2_PREFIX : "";
+assert(["", "/bga", "/_media"].includes(prefix));
 const originalEconomy = process.env.DUNE2_ECONOMY === "md";
-const tech = process.env.DUNE2_TECH === "1";
+const tech = !prefix && process.env.DUNE2_TECH === "1";
 const battlefield = process.env.DUNE2_MAP ?? "arrakis8";
-const duel = !originalEconomy && process.env.DUNE2_MAP === "arrakis8";
+const duel =
+  !prefix && !originalEconomy && process.env.DUNE2_MAP === "arrakis8";
 const humanThird = tech || duel;
-const capacity = process.env.DUNE2_MAP && !humanThird ? 2 : 3;
+const capacity = prefix || (process.env.DUNE2_MAP && !humanThird) ? 2 : 3;
 const base = resolve(".local/dune2");
 const out = resolve(
   base,
   "parity",
-  process.env.DUNE2_ENCOUNTER === "1" ? "evidence/encounter" : "results",
+  prefix
+    ? "evidence/service"
+    : process.env.DUNE2_ENCOUNTER === "1"
+      ? "evidence/encounter"
+      : "results",
   process.env.DUNE2_EDITION === "classic" ? "classic" : "remastered",
-  originalEconomy
-    ? "economy"
-    : tech
-      ? "technology"
-      : (process.env.DUNE2_MAP ?? "mixed"),
+  prefix
+    ? prefix.slice(1)
+    : originalEconomy
+      ? "economy"
+      : tech
+        ? "technology"
+        : (process.env.DUNE2_MAP ?? "mixed"),
 );
 mkdirSync(out, { recursive: true });
 const { chromium } = await import(
@@ -48,9 +58,13 @@ const browser = await chromium.launch({
 const results = [],
   errors = [];
 const link =
-  !tech && !process.env.DUNE2_MAP ? await delayLink(origin) : undefined;
+  !prefix && !tech && !process.env.DUNE2_MAP
+    ? await delayLink(origin)
+    : undefined;
 try {
   const clients = [];
+  const requests = [],
+    downloads = [];
   for (const [i, name] of (humanThird
     ? ["沙丘验收", "沙丘客人", "沙丘友人"]
     : ["沙丘验收", "沙丘客人"]
@@ -64,6 +78,11 @@ try {
             : { width: 1366, height: 880 },
       hasTouch: !!i,
     });
+    if (prefix && !i)
+      context.on("request", (r) => {
+        if (r.serviceWorker() && r.url().endsWith(".flac"))
+          downloads.push(new URL(r.url()).pathname);
+      });
     const post = async (path, data) => {
       const r = await context.request.post(origin + path, { data });
       assert(r.ok(), await r.text());
@@ -97,6 +116,9 @@ try {
           () =>
             window.dunePlayback.push({
               duration: this.duration,
+              src: this.currentSrc.endsWith(".flac")
+                ? new URL(this.currentSrc).pathname
+                : undefined,
               loop: this.loop,
               stream: !!this.srcObject,
             }),
@@ -115,6 +137,19 @@ try {
         console.error(name, url.pathname, r.failure()?.errorText);
     });
     page.on("response", (r) => {
+      if (prefix && !i && r.url().endsWith(".flac")) {
+        requests.push({
+          path: new URL(r.url()).pathname,
+          status: r.status(),
+          worker: r.fromServiceWorker(),
+          range: r.request().headers().range,
+          error: r.headers()["x-wire-board-resident"],
+        });
+        writeFileSync(
+          resolve(out, "requests.json"),
+          JSON.stringify(requests, null, 2),
+        );
+      }
       if (r.status() >= 400) {
         console.log(r.status(), r.url());
         errors.push(r.url());
@@ -333,12 +368,16 @@ try {
         ? "/dune2/" + n + ".png"
         : "/dune2/remastered/" + n + ".webp",
     );
-    assert.deepEqual(atlases, paths);
-    assert(resources.includes("/dune2/effects.png"));
+    assert.deepEqual(
+      atlases,
+      paths.map((p) => prefix + p),
+    );
+    assert(resources.includes(prefix + "/dune2/effects.png"));
     const matched = resources.filter((n) => /arrakis[0-9]+[.]png/.test(n));
-    if (edition === "classic")
-      assert(matched.some((n) => n === "/dune2/" + battlefield + ".png"));
-    else assert.equal(matched.length, 0);
+    assert.deepEqual(
+      [...new Set(matched)],
+      [prefix + "/dune2/" + battlefield + ".png"],
+    );
     for (const name of [
       "trenching",
       "command",
@@ -354,15 +393,23 @@ try {
       "acknowledged",
       "cannon",
     ])
-      assert(resources.includes("/dune2/audio/" + name + ".flac"), name);
+      assert(
+        resources.includes(prefix + "/dune2/audio/" + name + ".flac"),
+        name,
+      );
     loaded.push(atlases);
   }
-  const movie = !!process.env.DUNE2_MAP;
-  await Promise.all(
-    clients
-      .slice(0, movie ? 1 : clients.length)
-      .map((c, i) => opening(c, i, out, tech, movie)),
-  );
+  const movie = !prefix && !!process.env.DUNE2_MAP;
+  if (prefix) {
+    await checkService(a, b, out, prefix, requests, downloads);
+    assert.deepEqual(errors, []);
+    console.log("PASS", edition, prefix);
+  } else
+    await Promise.all(
+      clients
+        .slice(0, movie ? 1 : clients.length)
+        .map((c, i) => opening(c, i, out, tech, movie)),
+    );
   if (movie) {
     const page = a.page;
     const canvas = page.locator("[data-map]");
@@ -569,7 +616,7 @@ try {
     );
     console.log("PASS mouse", battlefield, edition);
   } else if (tech) await checkHouses(clients, out, errors);
-  else {
+  else if (!prefix) {
     await Promise.all(
       clients.map(async ({ page, state }, i) => {
         const use = (item) => (i ? item.tap() : item.click());

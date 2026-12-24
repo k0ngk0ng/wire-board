@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -9,6 +10,7 @@ import type { BoardProps, GameRoom } from "../../../web/src/game-api/module";
 import { useGameController } from "../../../web/src/controllers/use-game-controller";
 import { specs } from "./catalog-data";
 import {
+  assetPath,
   clamp,
   clans,
   contains,
@@ -38,9 +40,11 @@ export function battleAssets(room: GameRoom) {
   const extension = editionOf(room) === "remastered" ? ".webp" : ".png";
   const map = (room.options as Options | undefined)?.map ?? "arrakis8";
   const ground =
-    editionOf(room) === "classic" && map !== "skirmish"
+    map !== "skirmish"
       ? ["/dune2/" + map + ".png"]
-      : [];
+      : editionOf(room) === "remastered"
+        ? ["/dune2/atlas.png"]
+        : [];
   return [
     base + "atlas" + extension,
     base + "console" + extension,
@@ -121,7 +125,11 @@ export function Board(props: BoardProps<View>) {
     edition = editionOf(room),
     scale = edition === "classic" ? 1 : 4;
   const { width, height } = dimensions(data.map);
-  const mix = useRef(new Soundscape(room.matchId ?? room.id)).current;
+  const epoch = room.matchId ?? room.id;
+  const mix = useMemo(
+    () => new Soundscape(epoch, props.assets),
+    [epoch, props.assets],
+  );
   const me = room.spectating ? -1 : room.you;
   const player = data.players[Math.max(0, me)];
   const own = data.units.filter((u) => u.owner === me);
@@ -154,6 +162,10 @@ export function Board(props: BoardProps<View>) {
     first.id !== hidden &&
     page === "map"
       ? work
+      : "";
+  const supply =
+    first?.kind === "wind"
+      ? " · 用电 " + player.used + " / 发电 " + player.power
       : "";
   const items = choices(first, own, player);
   const preferred = first
@@ -318,7 +330,7 @@ export function Board(props: BoardProps<View>) {
     field.current?.focus(player.home, true);
     select(yard ? [yard.id] : []);
   };
-  function click(p: Point, right = false) {
+  function click(p: Point, right = false, mouse = false) {
     if (!can || page !== "map") return;
     state.point = p;
     const u =
@@ -376,7 +388,7 @@ export function Board(props: BoardProps<View>) {
         panel(u);
         return;
       }
-      if (first?.kind === "harvester" && u.kind === "refinery") {
+      if (!mouse && first?.kind === "harvester" && u.kind === "refinery") {
         order("return", p);
         return;
       }
@@ -389,7 +401,7 @@ export function Board(props: BoardProps<View>) {
       else mix.cue("select");
       return;
     }
-    if (mobile) {
+    if (mobile && (!mouse || right)) {
       const k =
         u && u.owner !== me
           ? "attack"
@@ -605,11 +617,18 @@ export function Board(props: BoardProps<View>) {
       );
       raf = requestAnimationFrame(tick);
     }
-    const [src, shell, fx, desert] = battleAssets(latest.current.room);
+    const resolveAsset = (path: string) => assetPath(props.assets, path);
+    const [src, shell, fx, desert] = battleAssets(latest.current.room).map(
+      resolveAsset,
+    );
     const animations = new Image();
+    animations.crossOrigin = "anonymous";
     animations.src = fx;
     const landscape = desert.endsWith(".png") ? new Image() : undefined;
-    if (landscape) landscape.src = desert;
+    if (landscape) {
+      landscape.crossOrigin = "anonymous";
+      landscape.src = desert;
+    }
     const img = new Image(),
       ui = new Image();
     img.src = src;
@@ -623,7 +642,7 @@ export function Board(props: BoardProps<View>) {
       landscape?.decode(),
       ui.decode(),
       latest.current.audio
-        .prepare(sounds(latest.current.data.map))
+        .prepare(sounds(latest.current.data.map).map(resolveAsset))
         .catch(() => false),
     ])
       .then(() => {
@@ -651,7 +670,7 @@ export function Board(props: BoardProps<View>) {
       document.removeEventListener("visibilitychange", clear);
       clear();
     };
-  }, [room.matchId, scale]);
+  }, [mix, props.assets, scale]);
   useEffect(() => {
     if (!can || (ids.length && !first)) {
       select([]);
@@ -745,7 +764,7 @@ export function Board(props: BoardProps<View>) {
     const q = at(e),
       a = world(c, q.x, q.y);
     if (!p.drag) {
-      if (e.button !== 1) click(a, p.right);
+      if (e.button !== 1) click(a, p.right, e.pointerType === "mouse");
     } else if (p.box && box)
       select(
         own
@@ -852,8 +871,8 @@ export function Board(props: BoardProps<View>) {
           {first && can && (
             <>
               <button
-                title={tech[first.kind].name}
-                aria-label={tech[first.kind].name + " · 指令"}
+                title={tech[first.kind].name + supply}
+                aria-label={tech[first.kind].name + " · 指令" + supply}
                 style={region(272, 48, 32, 32)}
                 onClick={() => (mobile ? open("orders") : panel(first))}
                 onContextMenu={(e) => {

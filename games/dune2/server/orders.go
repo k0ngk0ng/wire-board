@@ -221,6 +221,9 @@ func duration(factory string, v Spec) int {
 
 func (s *State) build(u *Unit) {
 	p := &s.Players[u.Owner]
+	if u.DeliveryDue {
+		s.deliverHarvester(u)
+	}
 	if u.Kind == "palace" && u.Build == 0 {
 		u.advanceCharge(clockPerStep, s.low(u.Owner))
 	}
@@ -241,6 +244,9 @@ func (s *State) build(u *Unit) {
 			}
 			uncovered := (v.W*v.H - paved) * 256 / (v.W * v.H)
 			u.HP = max(1, u.HP-(v.HP/2*uncovered+80)/256)
+			if u.Kind == "refinery" {
+				s.deliverHarvester(u)
+			}
 			s.effect("build", u.aim(), u.aim(), u.Owner)
 		}
 		return

@@ -151,32 +151,41 @@ export async function opening(client, i, out, tech, record) {
     (us) => us.some((u) => u.kind === "refinery" && !u.build),
     "refinery",
   );
-  assert.equal((await owned("harvester")).length, 0);
+  const delivery = await owned("harvester");
+  assert.equal(delivery.length, 1);
+  assert.equal(delivery[0].mode, "delivery");
+  assert.equal((await game()).players[i].credits, 1300);
   assert.equal((await owned("wind"))[0].hp, 200);
   assert.equal((await owned("refinery"))[0].hp, 450);
   await page.locator("[data-placing=refinery]").waitFor({ state: "hidden" });
-  await tap(150 + offset, 171);
-  await page.locator("[data-selected=refinery]").waitFor();
-  await tap(150 + offset, 171);
-  await page.locator("[data-panel=refinery]").waitFor();
-  await click(page.locator("[data-kind=harvester]"));
-  if (!i && record) {
-    await wait(
-      (us) => us.some((u) => u.kind === "refinery" && u.time <= 3),
-      "production countdown",
-    );
-    await media(page);
+  if (!i && process.env.DUNE2_PREFIX) {
+    const deliveryFrame = async (mode, ticks) => {
+      await wait(
+        (us) =>
+          us.some(
+            (u) =>
+              u.kind === "harvester" && u.mode === mode && u.bayTicks <= ticks,
+          ),
+        mode,
+      );
+      await page.screenshot({ path: resolve(out, mode + ".png") });
+    };
+    await deliveryFrame("delivery", 13);
+    await deliveryFrame("landing", 13);
   }
+  if (!i && record) await media(page);
   const first = await wait(
-    (us) => us.find((u) => u.kind === "harvester"),
+    (us) => us.find((u) => u.kind === "harvester" && u.mode === "exit"),
     "truck",
   );
+  assert.equal(first.id, delivery[0].id);
   assert.equal(first.mode, "exit");
   assert.equal(first.dock, (await owned("refinery"))[0].id);
   await wait(
     (us) => us.some((u) => u.kind === "harvester" && !u.dock),
     "released",
   );
+  assert.equal((await game()).players[i].harvest, 7);
   if (tech) return;
   const target = await wait(
     (us) => us.find((u) => u.kind === "harvester" && u.goal)?.goal,
@@ -212,7 +221,7 @@ export async function opening(client, i, out, tech, record) {
   }
   const phases = [];
 
-  let lastIncome = 0;
+  let lastIncome = 7;
   await wait(
     async (us, p, data) => {
       const h = us.find((u) => u.kind === "harvester");
@@ -247,9 +256,9 @@ export async function opening(client, i, out, tech, record) {
           tick: data.tick,
           mode: h.mode,
           cargo: h.cargo ?? 0,
-          earned: p.harvest ?? 0,
+          earned: p.harvest - 7,
         });
-      return p.harvest >= 700 && h.mode === "mining";
+      return p.harvest >= 707 && h.mode === "mining";
     },
     "refinery cycle",
     md ? 3800 : 450,

@@ -16,7 +16,24 @@ func unloadRate(ref *Unit) int {
 	return max(1, (3*(numerator/denominator)+80)>>8)
 }
 
-func (u *Unit) insideBay() bool { return u.Dock != 0 && (u.Mode == "enter" || u.Mode == "unload") }
+func (s *State) deliverHarvester(ref *Unit) {
+	if s.production(ref.Owner) >= limit || s.docked(ref.ID) != nil {
+		ref.DeliveryDue = true
+		return
+	}
+	ref.DeliveryDue = false
+	truck := s.register(ref.Owner, "harvester", ref.X+2, ref.Y+1)
+	truck.Dock = ref.ID
+	truck.Mode = "delivery"
+	truck.Cargo = 1
+	truck.BayTicks = 23
+	truck.Face = 2
+	truck.Origin = Point{ref.X + 2, ref.Y + 2}
+}
+
+func (u *Unit) insideBay() bool {
+	return u.Dock != 0 && (u.Mode == "delivery" || u.Mode == "landing" || u.Mode == "enter" || u.Mode == "unload")
+}
 
 func (u *Unit) sheltered() bool { return u.insideBay() || u.Mode == "airlift" }
 
@@ -85,6 +102,13 @@ func (s *State) exitBay(u *Unit, ref *Unit, broken bool) {
 	s.occupy(u, true)
 }
 
+func (u *Unit) unload(p *Player, limit int) {
+	amount := min(limit, u.Cargo, max(0, p.Capacity-p.Credits)/7)
+	u.Cargo -= amount
+	p.Credits += amount * 7
+	p.Harvest += amount * 7
+}
+
 func (s *State) service(u *Unit) {
 	ref := s.index[u.Dock]
 	if u.Mode == "airlift" {
@@ -94,6 +118,10 @@ func (s *State) service(u *Unit) {
 		return
 	}
 	if ref == nil || ref.HP <= 0 || ref.Owner != u.Owner {
+		if u.Mode == "delivery" {
+			u.HP = 0
+			return
+		}
 		if ref == nil {
 			ref = &Unit{Kind: "refinery", X: u.X - 2, Y: u.Y - 1}
 		}
@@ -108,16 +136,27 @@ func (s *State) service(u *Unit) {
 	}
 	if u.BayTicks > 0 {
 		u.BayTicks--
-		if u.BayTicks > 0 {
+		if u.BayTicks > 0 && u.Mode != "landing" {
 			return
 		}
 	}
 	switch u.Mode {
+	case "delivery":
+		u.Mode = "landing"
+		u.BayTicks = 15
+		s.effect("dispatch", ref.aim(), u.pos(), u.Owner)
 	case "enter":
 		u.Mode = "unload"
 		u.Work = settlePeriod
 		u.Face = 2
 		s.effect("unload", ref.aim(), u.pos(), u.Owner)
+	case "landing":
+		if u.BayTicks <= 9 && u.Cargo > 0 {
+			u.unload(&s.Players[u.Owner], 1)
+		}
+		if u.BayTicks == 0 && u.Cargo == 0 {
+			s.exitBay(u, ref, false)
+		}
 	case "unload":
 		p := &s.Players[u.Owner]
 		if u.Cargo == 0 {
@@ -136,10 +175,7 @@ func (s *State) service(u *Unit) {
 			u.Work += emptyPeriod
 			limit = unloadRate(ref)
 		}
-		amount := min(limit, u.Cargo, max(0, p.Capacity-p.Credits)/7)
-		u.Cargo -= amount
-		p.Credits += amount * 7
-		p.Harvest += amount * 7
+		u.unload(p, limit)
 		if u.Cargo == 0 {
 			if s.OriginalEconomy {
 				u.BayTicks = 9

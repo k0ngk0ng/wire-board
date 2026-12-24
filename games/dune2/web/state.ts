@@ -1,4 +1,6 @@
 import { specs } from "./catalog-data";
+export const assetPath = (base: string, path: string) =>
+  base.replace(/\/$/, "") + path;
 export const battlefields = {
   arrakis8: "中央矿带",
   arrakis17: "南北沙海",

@@ -1,6 +1,13 @@
 import { defineGame } from "../../../web/src/game-api/module";
 import catalog from "./catalog";
-import { houses, clans, battlefields, type View, type Options } from "./state";
+import {
+  assetPath,
+  houses,
+  clans,
+  battlefields,
+  type View,
+  type Options,
+} from "./state";
 import { Board, battleAssets } from "./Board";
 import "./style.css";
 
@@ -17,7 +24,15 @@ export default defineGame<View, Options>({
   resources: battleAssets,
   Board,
   preparationOwnsOptions: true,
-  WaitingSeats: ({ room, options, host, busy, prepare, renderSeat }) => (
+  WaitingSeats: ({
+    assets,
+    room,
+    options,
+    host,
+    busy,
+    prepare,
+    renderSeat,
+  }) => (
     <div>
       <div className="dune-settings">
         <label className="dune-version">
@@ -69,7 +84,7 @@ export default defineGame<View, Options>({
           >
             <span className="dune-map-preview">
               <img
-                src="/dune2/maps.webp"
+                src={assetPath(assets, "/dune2/maps.webp")}
                 alt=""
                 style={{ left: -i * 100 + "%" }}
               />
@@ -133,12 +148,12 @@ export default defineGame<View, Options>({
       <ol>
         <li>
           开局只有一座建造厂和 2,000
-          资金。先造风力发电站，再建精炼厂。再次点精炼厂，花 300
-          生产第一辆采集车。所有部队都要自己生产。采集车自动寻找香料，点选它再点橙色矿区可以改采集点。满载后回厂，进入右侧卸料位才会增加资金。每车最多
+          资金。先造风力发电站，再建精炼厂。每座精炼厂落成后，运输机会送来一辆采集车，出厂后自动寻找香料。额外的采集车每辆
+          300。选中采集车，右键点橙色矿区可以改采集点。满载后回厂，进入右侧卸料位才会增加资金。每车最多
           100 单位，每单位换 7 资金。房主可选原版或快速采矿节奏。小心沙虫。
         </li>
         <li>
-          点选建造厂，再点建筑或右上图标打开生产面板。选择建筑后先生产，等进度条结束，在紧邻己方建筑或地基的岩地上确认。绿纹可以放置，红纹代表位置无效。完全没铺地基的建筑只有一半耐久。维修风力发电站可恢复供电，原版节奏下维修精炼厂可加快卸料。电力不足会减慢生产并使防御塔与王宫停机。
+          点选建造厂，再点建筑或右上图标打开生产面板。选择建筑后先生产，等进度条结束，在紧邻己方建筑或地基的岩地上确认。绿纹可以放置，红纹代表位置无效。完全没铺地基的建筑只有一半耐久。选中风力发电站，右上图标下第一条是耐久，第二条蓝条显示全基地用电比例，下方数字为用电量／发电量。维修风力发电站可恢复供电，原版节奏下维修精炼厂可加快卸料。电力不足会减慢生产并使防御塔与王宫停机。
         </li>
         <li>
           全科技无需闯关。轻工厂和前哨站解锁重工厂，重工厂解锁高科工厂。建星际港后可修建王宫。再次选择生产建筑可订购单位。面板顶部
@@ -152,9 +167,9 @@ export default defineGame<View, Options>({
           导弹塔近距离改用炮弹。重装兵远射改用小火箭。炮弹会被山地和建筑拦截，火箭可能偏离，爆炸也会伤及友军。重炮轰击矿区会消耗香料。
         </li>
         <li>
-          点选单位，再点地面移动或点敌军进攻。点右上头像打开部队指令，点生产面板右侧的圆形风口打开建筑指令。点资金或按
+          视野内的敌军和建筑上方显示血量。触屏或手柄选中单位后，再选地面移动或选敌军进攻。点右上头像打开部队指令，点生产面板右侧的圆形风口打开建筑指令。点资金或按
           O
-          打开选项，可缩放、回到基地或投降。鼠标左键点选或拖框选择，右键移动、采集、攻击或取消选址。按住中键或
+          打开选项，可缩放、回到基地或投降。鼠标左键点选或拖框选择，左键点空地取消选择，右键移动、采集或攻击。选址或指定指令目标时，左键确认，右键取消。按住中键或
           Alt
           加左键拖动平移，滚轮缩放。触屏拖动平移，长按后拖动框选，双指缩放。小地图可拖动定位。方向键移动准星或选择菜单，回车或
           J 确认，K 或退格键取消，L 快捷生产或使用能力，B 建造，A
