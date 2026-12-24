@@ -5,7 +5,9 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { checkHouses } from "./houses.mjs";
 import { opening, media } from "./opening.mjs";
+import { checkField, observeField } from "./controls.mjs";
 import { checkService } from "./service.mjs";
+const checkControls = process.env.DUNE2_CONTROLS === "1";
 const prefix = process.env.DUNE2_PREFIX ? "/" + process.env.DUNE2_PREFIX : "";
 assert(["", "/bga", "/_media"].includes(prefix));
 const originalEconomy = process.env.DUNE2_ECONOMY === "md";
@@ -19,11 +21,13 @@ const base = resolve(".local/dune2");
 const out = resolve(
   base,
   "parity",
-  prefix
-    ? "evidence/service"
-    : process.env.DUNE2_ENCOUNTER === "1"
-      ? "evidence/encounter"
-      : "results",
+  checkControls
+    ? "evidence/controls"
+    : prefix
+      ? "evidence/controls/room"
+      : process.env.DUNE2_ENCOUNTER === "1"
+        ? "evidence/encounter"
+        : "results",
   process.env.DUNE2_EDITION === "classic" ? "classic" : "remastered",
   prefix
     ? prefix.slice(1)
@@ -106,6 +110,7 @@ try {
     });
     const page = await context.newPage();
     await page.addInitScript(monitor);
+    if (checkControls) await page.addInitScript(observeField);
     await page.addInitScript(() => {
       performance.setResourceTimingBufferSize(5000);
       window.dunePlayback = [];
@@ -158,7 +163,7 @@ try {
     page.on("console", (m) => {
       if (m.type() === "error") console.error(m.text().slice(0, 160));
     });
-    page.setDefaultTimeout(14000);
+    page.setDefaultTimeout(48000);
     clients.push({ page, post, state, command });
   }
   const [a, b] = clients;
@@ -401,7 +406,8 @@ try {
   }
   const movie = !prefix && !!process.env.DUNE2_MAP;
   if (prefix) {
-    await checkService(a, b, out, prefix, requests, downloads);
+    if (checkControls) await checkField(a, out);
+    else await checkService(a, b, out, prefix, requests, downloads);
     assert.deepEqual(errors, []);
     console.log("PASS", edition, prefix);
   } else
@@ -460,11 +466,11 @@ try {
     if (battlefield === "arrakis8" && !originalEconomy) {
       await build("light", 2, -2, 400);
       await build("outpost", -2, -2, 400);
-      await build("heavy", -3, 2, 600);
+
       await waitFor((d) => d.players[0].credits >= 600);
-      await pointer(72, 169);
-      await page.locator("[data-selected=heavy]").waitFor();
-      await pointer(72, 169);
+      await pointer(209, 45);
+      await page.locator("[data-selected=light]").waitFor();
+      await pointer(209, 45);
       await page.locator("[data-kind=siege]").click();
       await waitFor((d) =>
         d.units.some((u) => u.owner === 0 && u.kind === "siege"),
@@ -650,12 +656,12 @@ try {
           assert.equal(factory(before).hp, 400);
           await use(page.getByRole("button", { name: "维修", exact: true }));
           let after = before;
-          while (after.tick - before.tick < 35 && factory(after).hp < 800) {
+          while (after.tick - before.tick < 120 && factory(after).hp < 800) {
             await page.waitForTimeout(120);
             after = (await state()).game.data;
           }
           assert.equal(factory(after).hp, 800);
-          assert(after.tick - before.tick >= 20);
+          assert(after.tick - before.tick >= 104);
           await hit();
         }
         await use(page.locator("[data-kind=quad]"));
@@ -728,10 +734,7 @@ try {
       const x = box.width * 0.62,
         y = box.height * 0.68;
       if (i) await page.locator("[data-map]").tap({ position: { x, y } });
-      else
-        await page
-          .locator("[data-map]")
-          .click({ position: { x, y }, button: "right" });
+      else await page.locator("[data-map]").click({ position: { x, y } });
       await page.waitForTimeout(120);
       await page.screenshot({ path: resolve(out, "battle-" + w + ".png") });
       results.push({ w, h, box });

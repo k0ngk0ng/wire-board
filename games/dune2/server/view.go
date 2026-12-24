@@ -20,7 +20,7 @@ type Projection struct {
 	Spice   map[int]int `json:"spice"`
 	Base    map[int]int `json:"base"`
 	Effects []Effect    `json:"effects"`
-	Worm    *Point      `json:"worm,omitempty"`
+	Worms   []Point     `json:"worms,omitempty"`
 	Terrain string      `json:"terrain,omitempty"`
 	Sight   []byte      `json:"sight"`
 	Known   []byte      `json:"known"`
@@ -59,7 +59,10 @@ func view(m gameapi.Match, p int) (any, error) {
 		}
 	}
 	if s.WormWait == 0 && visible(s.Worm.X, s.Worm.Y) {
-		v.Worm = &s.Worm
+		v.Worms = append(v.Worms, s.Worm)
+	}
+	if s.OtherWorm != nil && s.OtherWait == 0 && visible(s.OtherWorm.X, s.OtherWorm.Y) {
+		v.Worms = append(v.Worms, *s.OtherWorm)
 	}
 	for i, n := range s.Spice {
 		if p < 0 || s.visibility[p][i] {
@@ -160,7 +163,7 @@ func stream(m gameapi.Match, p int, prior string) (gameapi.StreamViewResult, err
 	}
 	old := previous.View
 	v.Effects = slices.DeleteFunc(v.Effects, func(e Effect) bool { return e.ID <= old.EventID })
-	changes := map[string]any{"delta": true, "tick": v.Tick, "from": old.Tick, "effects": v.Effects, "eventID": v.EventID, "worm": v.Worm}
+	changes := map[string]any{"delta": true, "tick": v.Tick, "from": old.Tick, "effects": v.Effects, "eventID": v.EventID, "worms": v.Worms}
 	if old.Music != v.Music {
 		changes["music"] = v.Music
 	}

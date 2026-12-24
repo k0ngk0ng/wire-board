@@ -80,6 +80,69 @@ export function refinery(
   }
 }
 
+export function sandDrift(
+  g: Context,
+  x: number,
+  y: number,
+  size: number,
+  cell: number,
+  now: number,
+) {
+  if (size < 16 || now <= 0) return;
+  const shift = (now / 1850 + cell * 0.317) % 1;
+  g.save();
+  for (let i = 0; i < 8; i++) {
+    const part = (shift + i * 0.219) % 1;
+    const u = (cell * 13 + i * 17) % 29;
+    const v = ((cell * 11 + i * 7) % 20) + 5;
+    const dx = 3 + (u % 18) + part * 9;
+    const dy = v + part * 3;
+    g.globalAlpha = 0.34 * Math.sin(part * Math.PI);
+    g.fillStyle = "#ffe5aa";
+    g.fillRect(
+      Math.floor(x + (dx * size) / 32),
+      Math.floor(y + (dy * size) / 32),
+      Math.max(1, Math.round(size / 18)),
+      1,
+    );
+  }
+  g.restore();
+}
+
+export function sandWake(
+  g: Context,
+  sheet: Sprite,
+  x: number,
+  y: number,
+  size: number,
+  now: number,
+) {
+  g.save();
+  for (let i = 0; i < 3; i++) {
+    const age = (now / 1260 + i / 3) % 1;
+    g.globalAlpha = (1 - age) * 0.9;
+    frame(g, sheet, 213, x, y, size * (0.6 + age * 1.35));
+    g.beginPath();
+    g.ellipse(
+      x,
+      y + size * 0.05,
+      size * (0.24 + age * 0.74),
+      size * (0.12 + age * 0.52),
+      -0.36,
+      0.18,
+      Math.PI * 1.88,
+    );
+    g.strokeStyle = "#673613";
+    g.lineWidth = Math.max(1, size / 14);
+    g.stroke();
+    g.translate(0, -1);
+    g.strokeStyle = "#fdd892";
+    g.lineWidth = Math.max(1, size / 24);
+    g.stroke();
+  }
+  g.restore();
+}
+
 export function scoop(
   g: Context,
   sheet: Sprite,
@@ -139,13 +202,15 @@ function vapor(
 export function visual(item: Effect, now: number, tick: number): Visual {
   const duration = item.flight
     ? item.flight * 160
-    : item.kind === "destroy"
-      ? 2500
-      : item.kind === "explosion"
-        ? 1250
-        : item.kind === "gas"
-          ? 1480
-          : 620;
+    : item.kind === "worm"
+      ? 1050
+      : item.kind === "destroy"
+        ? 2500
+        : item.kind === "explosion"
+          ? 1250
+          : item.kind === "gas"
+            ? 1480
+            : 620;
   const skipped = Math.max(0, tick - item.tick) * 160;
   const when = now - Math.min(skipped, Math.max(0, duration - 200));
   return { item, when, end: when + duration };

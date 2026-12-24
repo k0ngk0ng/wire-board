@@ -88,7 +88,6 @@ function choices(
     "barracks",
     "wor",
     "light",
-    "heavy",
     "high",
     "repair",
     "starport",
@@ -98,6 +97,22 @@ function choices(
     "palace",
     "tile",
   ];
+  if (k === "light" || k === "heavy") {
+    const vehicles = [
+      "trike",
+      "raider",
+      "quad",
+      "harvester",
+      "mcv",
+      "tank",
+      "siege",
+      "launcher",
+      "devastator",
+      "sonic",
+      "deviator",
+    ];
+    options.sort((a, b) => vehicles.indexOf(a.kind) - vehicles.indexOf(b.kind));
+  }
   if (k === "yard")
     options.sort((a, b) => sequence.indexOf(a.kind) - sequence.indexOf(b.kind));
   return options.map((v) => v.kind);
@@ -112,6 +127,7 @@ const at = (e: Press<HTMLCanvasElement>) => {
 type Drag = Point & {
   at: number;
   start: Point;
+  screen: Point;
   multi: boolean;
   box: boolean;
   right: boolean;
@@ -173,6 +189,7 @@ export function Board(props: BoardProps<View>) {
       ? last[first.id]
       : items[0]
     : undefined;
+  const scroll = useRef<Point | null>(null);
   const pointers = useRef(new Map<number, Drag>());
   const state = useRef<Interaction>({
     selection: [],
@@ -193,6 +210,7 @@ export function Board(props: BoardProps<View>) {
     if (k !== "map") mix.cue("menu");
     hover(0);
     setPage(k);
+    scroll.current = null;
     state.box = null;
     pointers.current.clear();
   };
@@ -241,7 +259,12 @@ export function Board(props: BoardProps<View>) {
   }
   function order(k: string, p: Point, target = 0) {
     const group = selected
-      .filter((u) => tech[u.kind].speed > 0 && !u.dock)
+      .filter(
+        (u) =>
+          tech[u.kind].speed > 0 &&
+          !u.dock &&
+          (!(k === "harvest" || k === "return") || u.kind === "harvester"),
+      )
       .map((u) => u.id);
     if (group.length)
       mix.cue(
@@ -330,16 +353,13 @@ export function Board(props: BoardProps<View>) {
     field.current?.focus(player.home, true);
     select(yard ? [yard.id] : []);
   };
-  function click(p: Point, right = false, mouse = false) {
+  function click(p: Point, pointer?: Point, mouse = false) {
     if (!can || page !== "map") return;
     state.point = p;
     const u =
+      (pointer && field.current?.pick(data.units, pointer)) ??
       data.units.find((v) => v.owner !== me && contains(v, p)) ??
       data.units.find((v) => contains(v, p));
-    if (right && (placing || mode)) {
-      cancel();
-      return;
-    }
     if (placing) {
       if (!validSite(data, me, placing, p)) {
         mix.cue("invalid");
@@ -356,14 +376,7 @@ export function Board(props: BoardProps<View>) {
       setMode("");
       return;
     }
-    if (
-      first &&
-      (mode === "rally" ||
-        (right &&
-          items.length &&
-          first.kind !== "yard" &&
-          first.kind !== "refinery"))
-    ) {
+    if (first && mode === "rally") {
       state.mark = { p, time: performance.now() };
       send({ type: "rally", id: first.id, ...p });
       setMode("");
@@ -373,26 +386,17 @@ export function Board(props: BoardProps<View>) {
       order(mode, p, mode === "attack" && u?.owner !== me ? u?.id : 0);
       return;
     }
-    if (
-      right &&
-      first?.kind === "harvester" &&
-      u?.owner === me &&
-      u.kind === "refinery"
-    ) {
-      order("return", p);
-      return;
-    }
-    if (!right && u?.owner === me) {
+    if (u?.owner === me) {
       if (u.dock) return;
       if (u.id === first?.id && !mobile) {
         panel(u);
         return;
       }
-      if (!mouse && first?.kind === "harvester" && u.kind === "refinery") {
+      if (first?.kind === "harvester" && u.kind === "refinery") {
         order("return", p);
         return;
       }
-      if (first?.id === u.id && mobile) {
+      if (!mouse && first?.id === u.id && mobile) {
         select([]);
         return;
       }
@@ -401,7 +405,7 @@ export function Board(props: BoardProps<View>) {
       else mix.cue("select");
       return;
     }
-    if (mobile && (!mouse || right)) {
+    if (mobile) {
       const k =
         u && u.owner !== me
           ? "attack"
@@ -409,7 +413,7 @@ export function Board(props: BoardProps<View>) {
             ? "harvest"
             : "move";
       order(k, p, k === "attack" ? u?.id : 0);
-      if (!right && selected.length === 1) select([]);
+      if (!mouse && selected.length === 1) select([]);
     } else select([]);
   }
   const row = (
@@ -539,6 +543,7 @@ export function Board(props: BoardProps<View>) {
         open(page === "options" ? "map" : "options");
         continue;
       }
+      if (dx || dy) scroll.current = null;
       if (dx || dy) repeat.current = now + (page === "map" ? 40 : 135);
       if (page === "panel") {
         if (key === "choose") activate(focus);
@@ -583,7 +588,7 @@ export function Board(props: BoardProps<View>) {
       e.preventDefault();
       const b = input.getBoundingClientRect(),
         c = field.current?.camera;
-      if (c && !state.menu.length && !state.panel)
+      if (c && !state.menu.length && !state.panel && !pointers.current.size)
         magnify(
           c,
           e.deltaY < 0 ? 1.14 : 0.88,
@@ -593,16 +598,41 @@ export function Board(props: BoardProps<View>) {
     };
     function clear() {
       if (document.hidden) mix.stop();
+      scroll.current = null;
       pointers.current.clear();
       pressed.current.clear();
       state.box = null;
       state.point = null;
       state.pointer = null;
     }
+    let lastFrame = 0;
     function tick(time: number) {
       if (stopped) return;
       const p = latest.current;
       handle.current(time);
+      const elapsed = Math.min(50, Math.max(0, time - lastFrame));
+      lastFrame = time;
+      const edge = scroll.current,
+        camera = field.current?.camera;
+      if (
+        edge &&
+        camera &&
+        !pointers.current.size &&
+        !state.menu.length &&
+        !state.panel &&
+        !document.hidden &&
+        !p.room.loading &&
+        !p.room.game?.finished
+      ) {
+        const distance =
+          (elapsed * 0.23) /
+          (camera.tile * Math.max(1, Math.hypot(edge.x, edge.y)));
+        camera.x += distance * edge.x;
+        camera.y += distance * edge.y;
+        limit(camera);
+        if (state.pointer)
+          state.point = world(camera, state.pointer.x, state.pointer.y);
+      }
       const drawn = field.current?.animate(p.data, state, time);
       if (drawn && !signaled) {
         signaled = true;
@@ -692,11 +722,13 @@ export function Board(props: BoardProps<View>) {
     }
     const q = at(e),
       ps = pointers.current;
-    if (e.button === 1) e.preventDefault();
+    scroll.current = null;
+    if (e.button === 1 || e.button === 2) e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     ps.set(e.pointerId, {
       ...q,
       start: q,
+      screen: { x: e.clientX, y: e.clientY },
       at: performance.now(),
       drag: false,
       box:
@@ -724,9 +756,19 @@ export function Board(props: BoardProps<View>) {
       q = at(e);
     state.pointer = q;
     state.point = world(c, q.x, q.y);
-    if (!p) return;
-    const dx = q.x - p.x,
-      dy = q.y - p.y;
+    if (!p) {
+      if (e.pointerType === "mouse" && e.buttons === 0 && !ps.size) {
+        const axis = (pos: number, end: number) =>
+          pos < 9 ? -(1 - pos / 12) : pos > end - 9 ? 1 - (end - pos) / 12 : 0;
+        const x = axis(q.x, 320),
+          y = axis(q.y, 224);
+        scroll.current = x || y ? { x, y } : null;
+      }
+      return;
+    }
+    const last = p.drag || p.multi ? p : p.start;
+    const dx = q.x - last.x,
+      dy = q.y - last.y;
     if (ps.size === 2) {
       const other = [...ps.values()].find((x) => x !== p)!;
       const before = Math.hypot(other.x - p.x, other.y - p.y),
@@ -737,17 +779,22 @@ export function Board(props: BoardProps<View>) {
       c.y -= dy / (2 * c.tile);
       limit(c);
     } else if (!p.multi) {
-      if (!p.drag && Math.hypot(q.x - p.start.x, q.y - p.start.y) > 4) {
+      if (
+        !p.drag &&
+        Math.hypot(e.clientX - p.screen.x, e.clientY - p.screen.y) >=
+          (e.pointerType === "touch" ? 8 : 4)
+      ) {
         p.drag = true;
         p.box =
           p.box ||
           (e.pointerType === "touch" && performance.now() - p.at > 360);
-        if (p.box) state.box = world(c, p.start.x, p.start.y);
+        if (p.box) state.box = p.start;
       }
       if (p.drag && !p.box) {
         c.x -= dx / c.tile;
         c.y -= dy / c.tile;
         limit(c);
+        state.point = world(c, q.x, q.y);
       }
     }
     p.x = q.x;
@@ -756,30 +803,28 @@ export function Board(props: BoardProps<View>) {
   function up(e: Press<HTMLCanvasElement>, aborted = false) {
     const c = field.current?.camera,
       p = pointers.current.get(e.pointerId);
-    pointers.current.delete(e.pointerId);
     if (!p || !c) return;
+    if (!aborted && !p.multi) move(e);
+    pointers.current.delete(e.pointerId);
     const box = state.box;
     state.box = null;
     if (aborted || p.multi) return;
     const q = at(e),
       a = world(c, q.x, q.y);
     if (!p.drag) {
-      if (e.button !== 1) click(a, p.right, e.pointerType === "mouse");
-    } else if (p.box && box)
+      if (p.right) cancel();
+      else if (e.button === 0) click(a, q, e.pointerType === "mouse");
+    } else if (can && p.box && box && field.current) {
+      const f = field.current;
       select(
         own
           .filter(
-            (u) =>
-              tech[u.kind].speed &&
-              !u.dock &&
-              u.x >= Math.min(a.x, box.x) &&
-              u.x <= Math.max(a.x, box.x) &&
-              u.y >= Math.min(a.y, box.y) &&
-              u.y <= Math.max(a.y, box.y),
+            (u) => tech[u.kind].speed > 0 && !u.dock && f.intersects(u, box, q),
           )
           .map((u) => u.id)
           .slice(0, 36),
       );
+    }
   }
   function navigate(e: Press<HTMLButtonElement>) {
     const b = e.currentTarget.getBoundingClientRect(),
@@ -817,6 +862,11 @@ export function Board(props: BoardProps<View>) {
       ref={root}
       onPointerDownCapture={(e) => {
         pressedTarget.current = e.target;
+        if (e.target !== canvas.current && e.button === 2) {
+          e.preventDefault();
+          e.stopPropagation();
+          cancel();
+        }
       }}
       onClickCapture={(e) => {
         if (
@@ -841,6 +891,9 @@ export function Board(props: BoardProps<View>) {
         ref={canvas}
         onPointerDown={down}
         onPointerMove={move}
+        onPointerLeave={() => {
+          scroll.current = null;
+        }}
         onPointerUp={(e) => up(e)}
         onPointerCancel={(e) => up(e, true)}
         onLostPointerCapture={(e) => up(e, true)}
@@ -875,10 +928,6 @@ export function Board(props: BoardProps<View>) {
                 aria-label={tech[first.kind].name + " · 指令" + supply}
                 style={region(272, 48, 32, 32)}
                 onClick={() => (mobile ? open("orders") : panel(first))}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  open("orders");
-                }}
               />
               {(work || preferred || first.kind === "palace") && (
                 <button

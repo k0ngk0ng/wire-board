@@ -144,8 +144,8 @@ for (const round of Object.values(observed.starts))
   assert(round.groundMismatch === 0 && round.terrainMatches === 4096);
 film("evidence/md-refinery");
 film("evidence/md-combat");
-const fields = load("evidence/md/field");
-const series = load("evidence/md/openings-result");
+const fields = load("evidence/controls/openings/field");
+const series = load("evidence/controls/openings/openings-result");
 const sprites = load("evidence/md/animated-pixels");
 assert.equal(fields.length, 6);
 assert.equal(series.length, 6);
@@ -473,10 +473,10 @@ const html = `<!doctype html>
 <p>经典版和重制版共核对 ${flight.length} 个画布绘制位置。重制版中纯粒子和弧线效果没有对应的图块中心，未计入此项。</p>
 <a href="evidence/md/flight.json">浏览器绘制读数</a><a href="results/classic/arrakis8/impacts.json">经典实战命中</a><a href="results/remastered/arrakis8/impacts.json">重制实战命中</a></section>
 <section class="pixels"><header><h2>同状态整帧对照</h2><select id="scene" aria-label="原版战役取样"><option value="A8">厄崔迪 第八关</option><option value="A9">厄崔迪 第九关</option><option value="H8">哈肯尼 第八关</option><option value="H9">哈肯尼 第九关</option><option value="O8">奥多斯 第八关</option><option value="O9">奥多斯 第九关</option></select></header>
-<p>每关连续取样 180 帧，合计 1,080 帧，其中各关不同画面共 ${distinct} 个。每帧 320 × 224 像素，以原版提交的朝向、已探索范围、资金和动画相位在浏览器独立绘制。此处测试绘图，实际对局的决策与时钟另行运行。</p>
-<div class="pair"><article><h3>原版参考帧</h3><img id="source" alt="MD 原版画面" src="evidence/A8.png"></article><article><h3>经典版 · 全帧差异 0 像素</h3><img id="copy" alt="同状态重绘" src="evidence/md/A8-board.png"></article></div>
+<p>每关连续取样 180 帧，合计 1,080 帧，其中各关不同画面共 ${distinct} 个。每帧 320 × 224 像素，以原版提交的朝向、已探索范围、资金和动画相位在浏览器独立绘制。逐帧记录分别列出卡带原始差异和按固定坐标补上己方血条后的差异。此处只核对绘图。</p>
+<div class="pair"><article><h3>原版参考帧</h3><img id="source" alt="MD 原版画面" src="evidence/A8.png"></article><article><h3>经典版 · 含己方血条</h3><img id="copy" alt="同状态重绘" src="evidence/controls/openings/A8-board.png"></article></div>
 <p>图中守军来自战役对照输入。平台对战从单座建造厂开始。</p>
-<a href="evidence/md/openings-result.json">逐帧记录</a><a href="evidence/md/animated-pixels.json">16 个特效取样</a><a href="evidence/md/phases.json">引导灯与矿尘时序</a><a href="evidence/md/computers.log">电脑完局记录</a></section>
+<a href="evidence/controls/openings/openings-result.json">逐帧记录</a><a href="evidence/md/animated-pixels.json">16 个特效取样</a><a href="evidence/md/phases.json">引导灯与矿尘时序</a><a href="evidence/md/computers.log">电脑完局记录</a></section>
 <section><header><h2>原版音源试听</h2><nav><select id="sound" aria-label="选择试听音源"><option value="trenching">Trenching</option><option value="command">Command Post</option><option value="lego">The Lego Tune</option><option value="music">Spice Trip</option><option value="battle">Evasive Action</option><option value="reporting">部队报到</option><option value="complete">建造完成</option><option value="earning">资金增加</option><option value="cannon">开炮</option><option value="multi">连续爆炸</option></select><audio id="sample" controls preload="none" src="../../../games/dune2/assets/public/dune2/audio/trenching.flac"></audio></nav></header><p>本地内核输出与 FLAC 解码结果逐文件比对。试听需要保留仓库内的游戏音频目录。</p></section>
 <section><h2>从一座建造厂起步</h2><p>每座精炼厂建成时附送一辆采集车，先卸下 1 单位香料，增加 7 资金。增购车辆每辆 300。满载 100 单位，进入工位后逐步增加 700 资金。按原版节奏，精炼厂耐久低于 507 时每次卸 1 单位，达到 507 时卸 2 单位，达到 809 时卸 3 单位。没铺地基的精炼厂落成耐久为 450。三张地图按六个原版关卡的地形去重，名称取自地貌。</p><a href="results/classic/arrakis8/harvest.mp4">经典版快速采矿</a><a href="results/remastered/arrakis8/harvest.mp4">重制版快速采矿</a><a href="evidence/rules/bay-health.json">原版工厂耐久记录</a>
 <div class="pair"><article><h3>准备区 · 房主选图</h3><a href="results/remastered/economy/room.png"><img alt="选图" src="results/remastered/economy/room.png"></a></article><article><h3>开局 · 中央矿带</h3><a href="results/remastered/economy/opening-0.png"><img alt="只有一座建造厂" src="results/remastered/economy/opening-0.png"></a></article></div></section>
@@ -524,7 +524,7 @@ for(const button of options)button.onclick=()=>{
 document.getElementById("play").onclick=()=>jump(true)
 document.getElementById("scene").onchange=e=>{
  document.getElementById("source").src="evidence/"+e.target.value+".png"
- document.getElementById("copy").src="evidence/md/"+e.target.value+"-board.png"
+ document.getElementById("copy").src="evidence/controls/openings/"+e.target.value+"-board.png"
 }
 document.getElementById("sound").onchange=e=>{
  const audio=document.getElementById("sample")

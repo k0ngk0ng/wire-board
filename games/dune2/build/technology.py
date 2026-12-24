@@ -53,8 +53,8 @@ NAMES = [
     "混凝土",
     "地基组",
     "王宫",
-    "轻工厂",
-    "重工厂",
+    "车辆工厂",
+    "车辆工厂",
     "高科工厂",
     "IX",
     "重兵营",
@@ -150,8 +150,12 @@ def catalog(data):
                 if kind in ("trike", "raider", "quad")
                 else "heavy"
             )
-        if kind == "harvester":
-            producer = "refinery,heavy"
+        if kind == "heavy":
+            producer = ""
+        if kind in ("high", "repair"):
+            needs = "light,wind,outpost"
+        if producer in ("light", "heavy"):
+            producer = "light,heavy"
         speed, reload, reach, damage = (0, 0, 0, 0)
         if unit:
             speed = max(1, min(5, (60 + row[32] - 1) // row[32]))

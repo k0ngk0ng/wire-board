@@ -56,6 +56,7 @@ export type Player = {
   out: boolean;
   kills?: number;
   harvest?: number;
+  attackAt?: number;
 };
 export type Unit = Point & {
   id: number;
@@ -106,7 +107,7 @@ export type View = {
   base: Record<number, number>;
   ruins?: Record<number, number>;
   spice: Record<number, number>;
-  worm?: Point;
+  worms?: Point[];
 };
 export type Camera = {
   map?: MapId;
@@ -144,7 +145,6 @@ export const isMarket = (v: Spec) =>
     "trike",
     "raider",
     "quad",
-    "harvester",
     "mcv",
   ].includes(v.kind);
 export const pass = (v: Spec, p: Player, market = false) =>
@@ -152,7 +152,14 @@ export const pass = (v: Spec, p: Player, market = false) =>
 export const missing = (v: Spec, owned: Unit[]) =>
   v.needs
     .split(",")
-    .filter((k) => k && !owned.some((u) => u.kind === k && !u.build));
+    .filter(
+      (k) =>
+        k &&
+        !owned.some(
+          (u) =>
+            (u.kind === k || (k === "light" && u.kind === "heavy")) && !u.build,
+        ),
+    );
 export function validSite(data: View, seat: number, k: string, p: Point) {
   const { width, height } = dimensions(data.map);
   const v = tech[k];
@@ -202,7 +209,7 @@ export function limit(c: Camera) {
   const { width, height } = dimensions(c.map);
   c.tile = clamp(
     c.tile,
-    Math.max(15, Math.ceil(c.w / width), Math.ceil(c.h / height)),
+    Math.max(Math.ceil(c.w / width), Math.ceil(c.h / height)),
     Math.max(90, Math.ceil(c.w / width), Math.ceil(c.h / height)),
   );
   const w = c.w / (2 * c.tile),

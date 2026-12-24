@@ -180,7 +180,7 @@ export async function checkService(a, b, out, prefix, requests, downloads) {
     await page.locator("[data-selected=harvester]").waitFor();
   };
   await find();
-  await tap(110, 70);
+  await tap(110, 70, "right");
   assert.equal(await tray.getAttribute("data-count"), "0");
   assert.equal(await orders(), count);
   await find();
@@ -195,11 +195,11 @@ export async function checkService(a, b, out, prefix, requests, downloads) {
     await page.locator("[data-selected=harvester]").waitFor();
   };
   await drag();
-  await tap(110, 70);
+  await tap(110, 70, "right");
   assert.equal(await tray.getAttribute("data-count"), "0");
   assert.equal(await orders(), count);
   await drag();
-  await tap(110, 70, "right");
+  await tap(110, 70);
   await page.waitForFunction(
     (n) => window.dunePaints.inputs.filter((e) => e.order).length === n + 1,
     count,
@@ -220,7 +220,7 @@ export async function checkService(a, b, out, prefix, requests, downloads) {
     count,
   );
   await aim(page, enemy.x + 2.5, enemy.y + 0.5);
-  await tap(160, 112, "right");
+  await tap(160, 112);
   await page.waitForFunction(
     (n) => window.dunePaints.inputs.filter((e) => e.order).length === n + 3,
     count,
@@ -235,7 +235,7 @@ export async function checkService(a, b, out, prefix, requests, downloads) {
     430,
   );
   await aim(page, enemy.x + 1.5, enemy.y + 0.5);
-  await page.mouse.move(box.x + box.width * 0.06, box.y + box.height * 0.05);
+  await page.mouse.move(box.x + box.width * 0.09, box.y + box.height * 0.09);
   await page.waitForTimeout(580);
   await page.screenshot({ path: resolve(out, "enemy.png") });
   const bars = await map.evaluate((el) => {

@@ -102,6 +102,9 @@ func (s *State) damage(p int, u *Unit, n int) {
 	if u.HP <= 0 {
 		return
 	}
+	if n > 0 && p >= 0 && p != u.Owner {
+		s.Players[u.Owner].AttackAt = s.Tick
+	}
 	u.HP -= n
 	if u.HP > 0 && u.Until > 0 {
 		s.weakenControl(u, susceptibility[s.Players[u.Owner].House])
@@ -339,32 +342,68 @@ func (s *State) update(u *Unit) {
 		}
 	}
 }
-func (s *State) sandworm() {
-	if s.WormWait > 0 {
-		s.WormWait--
+
+var wormSites = map[string][2]Point{
+	"arrakis8":  {{21, 29}, {40, 30}},
+	"arrakis17": {{34, 22}, {30, 47}},
+	"arrakis27": {{16, 29}, {41, 32}},
+	"skirmish":  {{20, 14}, {}},
+}
+
+func (s *State) looseSand(p Point) bool {
+	if !s.inside(p.X, p.Y) {
+		return false
+	}
+	cell := s.cell(p.X, p.Y)
+	return s.ground[cell] != 'r' && s.ground[cell] != 'm' && s.Base[cell] == 0
+}
+
+func (s *State) huntWorm(worm *Point, wait *int, home Point) {
+	if *wait > 0 {
+		*wait--
 		return
 	}
 	if s.Tick%6 != 0 {
 		return
 	}
 	var prey *Unit
+	nearest := 5
 	for _, u := range s.Units {
-		if u.air() || !u.mobile() || u.sheltered() || s.ground[s.cell(u.X, u.Y)] == 'r' || u.HP < 1 {
+		if u.HP <= 0 || u.air() || !u.mobile() || u.sheltered() || !s.looseSand(u.pos()) {
 			continue
 		}
-		if dist(u.pos(), s.Worm) < 7 && (prey == nil || dist(u.pos(), s.Worm) < dist(prey.pos(), s.Worm)) {
-			prey = u
+		if d := dist(u.pos(), *worm); d < nearest {
+			prey, nearest = u, d
 		}
 	}
-	if prey != nil {
-		s.Worm.X += sign(prey.X - s.Worm.X)
-		s.Worm.Y += sign(prey.Y - s.Worm.Y)
-		if s.Worm == prey.pos() {
-			s.effect("worm", prey.pos(), prey.pos(), prey.Owner)
-			s.damage(-1, prey, 500)
-			s.WormWait = 245
-			s.Worm = Point{20, 14}
+	if prey == nil {
+		return
+	}
+	if nearest > 0 {
+		dir := course(*worm, prey.pos())
+		for _, offset := range [...]int{0, -1, 1, -2, 2} {
+			next := stepTo(*worm, dir+offset)
+			if s.looseSand(next) && dist(next, prey.pos()) <= nearest {
+				*worm = next
+				break
+			}
 		}
+	}
+	if *worm == prey.pos() {
+		s.effect("worm", prey.pos(), prey.pos(), prey.Owner)
+		s.damage(-1, prey, 500)
+		if prey.HP <= 0 {
+			prey.Mode = "swallowed"
+		}
+		*wait = 245
+		*worm = home
+	}
+}
+func (s *State) sandworm() {
+	sites := wormSites[s.Map]
+	s.huntWorm(&s.Worm, &s.WormWait, sites[0])
+	if s.OtherWorm != nil {
+		s.huntWorm(s.OtherWorm, &s.OtherWait, sites[1])
 	}
 }
 func (s *State) step() {
@@ -428,7 +467,7 @@ func (s *State) cleanup() {
 	}
 	for _, u := range s.Units {
 		if u.HP <= 0 {
-			if u.Mode != "delivery" {
+			if u.Mode != "delivery" && u.Mode != "swallowed" {
 				s.effect("destroy", u.aim(), u.aim(), u.Owner)
 			}
 			s.occupy(u, false)

@@ -137,7 +137,7 @@ export async function checkDelivery(clients, delay, out) {
             );
             await use(page.getByRole("button", { name: "移动", exact: true }));
             await map.tap({ position });
-          } else await map.click({ position, button: "right" });
+          } else await map.click({ position });
           await page.waitForTimeout(850);
         }
         return page.evaluate(() => ({

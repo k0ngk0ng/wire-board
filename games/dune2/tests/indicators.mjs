@@ -8,7 +8,7 @@ const { chromium } = await import(
       ".local/tools/rea/7.2.0/node_modules/rea-agents/node_modules/playwright-core/index.mjs",
     )
 );
-const out = resolve(".local/dune2/parity/evidence/service");
+const out = resolve(".local/dune2/parity/evidence/controls/visual");
 mkdirSync(out, { recursive: true });
 const { outputFiles } = await build({
   entryPoints: ["games/dune2/web/field.ts"],
@@ -42,7 +42,7 @@ try {
       );
     };
     const { frames, ...results } = await page.evaluate(
-      async ({ scale, atlas, ui, landscape }) => {
+      async ({ scale, atlas, ui, landscape, fx }) => {
         const load = async (src) => {
           const img = new Image();
           img.src = src;
@@ -59,7 +59,7 @@ try {
           await load(ui),
           await load(atlas),
           scale,
-          undefined,
+          await load(fx),
           await load(landscape),
         );
         const state = {
@@ -77,6 +77,8 @@ try {
         const enemies = [yard, tank];
         const sight = btoa("\xff".repeat(512));
         let tick = 0;
+        let worms = [],
+          effects = [];
         const paint = (units, used = 30, power = 50) => {
           tick++;
           if (
@@ -94,7 +96,8 @@ try {
                 tick,
                 base: {},
                 spice: {},
-                effects: [],
+                effects,
+                worms,
               },
               state,
               tick * 200,
@@ -201,12 +204,98 @@ try {
           flights.push(planes);
           frames[mode] = canvas.toDataURL();
         }
+        const own = { ...tank, owner: 0 };
+        paint([own]);
+        const ownHp = bars(0x00ee00)[1];
+        const facings = [0, 4, 1, 5, 2, 6, 3, 7];
+        const angles = [];
+        let rotations = [];
+        g.drawImage = (img, ...args) => {
+          const t = g.getTransform();
+          if (
+            Math.round(t.e / scale) === 201 &&
+            Math.round(t.f / scale) === 137
+          ) {
+            if (scale === 4)
+              rotations.push(
+                (Math.round((Math.atan2(t.b, t.a) * 4) / Math.PI) + 8) % 8,
+              );
+            else if (args[0] >= 768)
+              rotations.push(facings.indexOf((args[0] - 768) / 32));
+          }
+          draw(img, ...args);
+        };
+        for (const kind of ["tank", "siege"]) {
+          for (const face of facings) {
+            rotations = [];
+            paint([{ ...own, kind, face, turret: 0 }]);
+            angles.push(rotations[0]);
+          }
+        }
+        g.drawImage = draw;
+        const units = facings.flatMap((face, i) =>
+          ["tank", "siege"].map((kind, j) => ({
+            ...own,
+            id: 10 + i * 2 + j,
+            x: 17 + i,
+            y: 20 + j * 2,
+            face,
+            turret: 0,
+            kind,
+            hp: j ? 300 : 200,
+          })),
+        );
+        paint(units);
+        frames.armour = canvas.toDataURL();
+        field.camera.x = 26.5;
+        field.camera.y = 13.5;
+        paint([]);
+        frames.dunes = canvas.toDataURL();
+        const sand = g.getImageData(
+          138 * scale,
+          80 * scale,
+          44 * scale,
+          64 * scale,
+        ).data;
+        worms = [
+          { x: 26, y: 13 },
+          { x: 24, y: 14 },
+        ];
+        paint([]);
+        frames.sandwave = canvas.toDataURL();
+        const wake = g.getImageData(
+          138 * scale,
+          80 * scale,
+          44 * scale,
+          64 * scale,
+        ).data;
+        const changes = wake.reduce(
+          (sum, v, i) => sum + Number(v !== sand[i]),
+          0,
+        );
+        worms = [];
+        effects = [
+          {
+            kind: "worm",
+            id: 30,
+            tick: tick + 1,
+            owner: 0,
+            to: { x: 26, y: 13 },
+          },
+        ];
+        paint([]);
+        paint([]);
+        frames.bite = canvas.toDataURL();
+        effects = [];
         field.camera.tile = 15;
         field.camera.x = 20.5;
         field.camera.y = 20.5;
         paint([{ ...tank, x: 20, y: 13 }]);
         const edge = peak(147, 0, 26, 0x00ee00);
         return {
+          ownHp,
+          angles,
+          changes,
           flights,
           full,
           half,
@@ -222,6 +311,11 @@ try {
       },
       {
         scale,
+        fx:
+          "data:image/png;base64," +
+          readFileSync("games/dune2/assets/public/dune2/effects.png").toString(
+            "base64",
+          ),
         atlas: asset("atlas"),
         ui: asset("console"),
         landscape:
@@ -241,6 +335,12 @@ try {
       JSON.stringify(results, null, 2),
     );
     console.log(edition, results);
+    assert.equal(results.ownHp, results.full[1]);
+    assert.deepEqual(
+      results.angles,
+      Array.from({ length: 16 }, (_, i) => i % 8),
+    );
+    assert(results.changes > 100);
     assert(results.full[0] > results.full[1] && results.full[1] >= 18);
     for (const i of [0, 1]) {
       assert(Math.abs(results.half[i] * 2 - results.full[i]) <= 1);

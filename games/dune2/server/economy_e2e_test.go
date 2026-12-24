@@ -60,14 +60,15 @@ func TestCartridgeEconomy(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := battleState(t, x)
-			s.WormWait = 8000
+			s.WormWait, s.OtherWait = 8000, 8000
 			home := s.Players[0].Home
 			s.add(0, "wind", home.X-2, home.Y)
 			factory := s.add(0, "refinery", home.X, home.Y+2)
 			factory.HP = 450
+			shop := s.add(0, "light", home.X+2, home.Y-2)
 			s.refresh()
 			x, _ = s.envelope()
-			x, err = m.Apply(c, x, raw(Action{Type: "train", ID: factory.ID, Kind: "harvester"}))
+			x, err = m.Apply(c, x, raw(Action{Type: "train", ID: shop.ID, Kind: "harvester"}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -299,7 +300,7 @@ func TestDestroyedSiteAndRebuilding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	x = advance(t, m, c, x, 10)
+	x = advance(t, m, c, x, 16)
 	x, err = m.Apply(c, x, raw(Action{Type: "build", Kind: "slab", ID: yard.ID, X: b.X, Y: b.Y}))
 	if err != nil {
 		t.Fatal(err)
