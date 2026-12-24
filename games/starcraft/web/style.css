@@ -60,3 +60,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #99d67b;outline-offset:2p
 @media(max-width:700px){.sc-menu{left:6px;right:auto;bottom:calc(128px*var(--sc-map-scale) + 10px);width:64px;height:44px}.sc-menu-label{left:calc((64px - 27px*var(--sc-ui-scale))/2)}}
 
 .sc-shell[data-sc-input="touch"] .sc-tools{display:flex;top:auto;bottom:calc(52px*var(--sc-ui-scale,1) + 8px)}
+
+@media(max-width:700px){.sc-shell[data-sc-input="touch"] .sc-tools{display:grid;grid-template-columns:repeat(3,44px);grid-auto-rows:44px;width:138px}.sc-shell[data-sc-input="touch"] .sc-tools button{min-width:44px;min-height:44px;padding:4px}}
+
+.sc-shell[data-sc-input="touch"] .sc-tools button{min-width:44px;min-height:44px}
