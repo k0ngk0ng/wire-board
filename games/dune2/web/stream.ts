@@ -14,7 +14,7 @@ export function mergeStreamData(previous: unknown, incoming: unknown) {
   if (!view?.terrain || view.tick !== change.from)
     throw Error("沙丘同步进度不一致");
   const { from, delta, updated, removed, deposits, motion, ...fields } = change;
-  if (!fields.worm) fields.worm = undefined;
+  if (!fields.worms) fields.worms = undefined;
   if (!fields.eventID) fields.eventID = undefined;
   fields.effects = [
     ...view.effects.filter((e) => e.tick > change.tick! - 16),

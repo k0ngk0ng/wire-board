@@ -19,7 +19,6 @@ export async function checkHouses(clients, out, errors) {
     "light",
     "wind",
     "outpost",
-    "heavy",
     "wind",
     "high",
     "starport",
@@ -183,10 +182,10 @@ export async function checkHouses(clients, out, errors) {
         "armour",
       );
       const { x: hx, y: hy } = placed.palace;
-      const openFactory = () => hit(placed.heavy.x, placed.heavy.y);
+      const openFactory = () => hit(placed.light.x, placed.light.y);
       await openFactory();
       await page
-        .locator('[data-selected="heavy"]')
+        .locator('[data-selected="light"]')
         .waitFor()
         .catch(async (e) => {
           await page.screenshot({
@@ -203,13 +202,13 @@ export async function checkHouses(clients, out, errors) {
       await openFactory();
       await page.waitForTimeout(250);
       const factory = (await state()).game.data.units.find(
-        (u) => u.kind === "heavy" && u.owner === i,
+        (u) => u.kind === "light" && u.owner === i,
       );
       assert(
         !factory.repair && !factory.queue?.length,
         house + " panel tap triggered a command",
       );
-      await page.locator("[data-panel=heavy]").waitFor();
+      await page.locator("[data-panel=light]").waitFor();
       const items = await page
         .locator("[data-kind]")
         .evaluateAll((nodes) => nodes.map((el) => el.dataset.kind));

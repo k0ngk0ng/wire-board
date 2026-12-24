@@ -74,20 +74,24 @@ func TestRefineryDelivery(t *testing.T) {
 	if after := frame(sell(advance(t, m, c, built, 25), ref.ID), 1); after.count(0, "harvester") != 1 || after.unit(0, "harvester").Dock != 0 {
 		t.Fatal("lost landed vehicle")
 	}
-	train := Action{Type: "train", ID: ref.ID, Kind: "harvester"}
-	more, err := m.Apply(c, built, raw(train))
+	extra := battleState(t, built)
+	shop := extra.add(0, "light", home.X+2, home.Y-2)
+	extra.refresh()
+	ready, _ := extra.envelope()
+	train := Action{Type: "train", ID: shop.ID, Kind: "harvester"}
+	more, err := m.Apply(c, ready, raw(train))
 	if err != nil {
 		t.Fatal(err)
 	}
 	pending := frame(more, 30)
-	if pending.count(0, "harvester") != 1 || pending.Players[0].Credits != 1707 || len(pending.index[ref.ID].Queue) != 1 {
+	if pending.count(0, "harvester") != 1 || pending.Players[0].Credits != 1707 || len(pending.index[shop.ID].Queue) != 1 {
 		t.Fatal("queue collision")
 	}
-	after := frame(more, 55)
-	if after.count(0, "harvester") != 2 || after.Players[0].Credits != 1707 || len(after.index[ref.ID].Queue) != 0 {
+	after := frame(more, 94)
+	if after.count(0, "harvester") != 2 || after.Players[0].Credits != 1707 || len(after.index[shop.ID].Queue) != 0 {
 		t.Fatal("second vehicle missing")
 	}
-	cancelled, err := m.Apply(c, more, raw(Action{Type: "cancel", ID: ref.ID}))
+	cancelled, err := m.Apply(c, more, raw(Action{Type: "cancel", ID: shop.ID}))
 	if err != nil {
 		t.Fatal(err)
 	}

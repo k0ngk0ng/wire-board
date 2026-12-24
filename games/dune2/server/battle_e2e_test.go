@@ -168,7 +168,7 @@ func TestHouseTechnologyAndEconomy(t *testing.T) {
 			if _, err := m.Apply(c, x, raw(Action{ID: get("yard"), Type: "produce", Kind: "refinery"})); err == nil {
 				t.Fatal("refinery without power")
 			}
-			for _, k := range []string{"wind", "refinery", "light", "outpost", "wind", "heavy", "wind", "high", "starport", "wind", "palace"} {
+			for _, k := range []string{"wind", "refinery", "light", "outpost", "wind", "wind", "high", "starport", "wind", "palace"} {
 				for n := 0; n < 500 && battleState(t, x).Players[0].Credits < specs[k].Cost; n += 20 {
 					wait(20)
 				}
@@ -182,7 +182,7 @@ func TestHouseTechnologyAndEconomy(t *testing.T) {
 				if _, err := m.Apply(c, x, raw(a)); err == nil {
 					t.Fatal("placed unfinished building")
 				}
-				wait(80)
+				wait((specs[k].Ticks*30000 + 7951) / 7952)
 				s = battleState(t, x)
 				a, ok = s.site(0, k)
 				if !ok {
@@ -203,7 +203,7 @@ func TestHouseTechnologyAndEconomy(t *testing.T) {
 							act(Action{Type: "repair", ID: station.ID})
 						}
 					}
-					wait(12)
+					wait(57)
 				}
 				if k == "refinery" {
 					state := battleState(t, x)
@@ -263,14 +263,14 @@ func TestHouseTechnologyAndEconomy(t *testing.T) {
 			}
 			kinds := []string{"sonic", "devastator", "deviator"}
 			for j, k := range kinds {
-				a := Action{Type: "train", ID: get("heavy"), Kind: k}
+				a := Action{Type: "train", ID: get("light"), Kind: k}
 				if j == h {
 					act(a)
 				} else if _, e := m.Apply(c, x, raw(a)); e == nil {
 					t.Fatal("rival technology", k)
 				}
 			}
-			wait(80)
+			wait((specs[kinds[h]].Ticks*60000 + 7951) / 7952)
 			id := get(kinds[h])
 			if id == 0 {
 				t.Fatal("production")
@@ -416,7 +416,7 @@ func TestRoomEditionsAndProduction(t *testing.T) {
 	if json.Unmarshal(raw(mid), &restored) != nil {
 		t.Fatal("restore")
 	}
-	ready := advance(t, m, c, restored, 12)
+	ready := advance(t, m, c, restored, 42)
 	v = battleState(t, ready)
 	a, ok := v.site(0, "wind")
 	a.ID = id
@@ -547,7 +547,7 @@ func TestNativeWeaponClock(t *testing.T) {
 	if json.Unmarshal(raw(next), &restored) != nil {
 		t.Fatal("restore")
 	}
-	after := advance(t, m, c, restored, 12)
+	after := advance(t, m, c, restored, 42)
 	if !slices.Equal(after.Data, advance(t, m, c, next, 12).Data) {
 		t.Fatal("lost in-flight shot")
 	}
@@ -715,16 +715,13 @@ func TestRefineryDispatchAndBlockedExit(t *testing.T) {
 	s.WormWait = 200
 	s.add(0, "wind", h.X-2, h.Y)
 	ref := s.add(0, "refinery", h.X, h.Y+2)
+	ref.Build = 1
 	s.refresh()
 	x, _ = s.envelope()
-	x, err := m.Apply(c, x, raw(Action{Type: "train", ID: ref.ID, Kind: "harvester"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	x = advance(t, m, c, x, specs["harvester"].Ticks)
+	x = advance(t, m, c, x, 39)
 	s = battleState(t, x)
 	truck := s.unit(0, "harvester")
-	if truck == nil || truck.Mode != "exit" || truck.Dock != ref.ID || truck.Move <= 0 || s.Players[0].Credits != 1700 {
+	if truck == nil || truck.Mode != "exit" || truck.Dock != ref.ID || truck.Move <= 0 || s.Players[0].Credits != 2007 {
 		t.Fatal("cart did not leave bay", truck)
 	}
 	s = battleState(t, advance(t, m, c, x, 6))
@@ -758,15 +755,15 @@ func TestRefineryDispatchAndBlockedExit(t *testing.T) {
 	x, _ = s.envelope()
 	x = advance(t, m, c, x, 10)
 	locked := battleState(t, x)
-	if !locked.index[truck.ID].insideBay() || locked.Players[0].Harvest != 35 {
+	if !locked.index[truck.ID].insideBay() || locked.Players[0].Harvest != 42 {
 		t.Fatal("teleported or billed twice")
 	}
-	x, err = m.Apply(c, x, raw(Action{Type: "sell", ID: wall.ID}))
+	x, err := m.Apply(c, x, raw(Action{Type: "sell", ID: wall.ID}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s = battleState(t, advance(t, m, c, x, 1))
-	if u := s.index[truck.ID]; u.pos() != entry || u.Mode != "exit" || s.Players[0].Harvest != 35 {
+	if u := s.index[truck.ID]; u.pos() != entry || u.Mode != "exit" || s.Players[0].Harvest != 42 {
 		t.Fatal("did not exit after clearing bay", u)
 	}
 }

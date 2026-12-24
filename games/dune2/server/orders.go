@@ -60,6 +60,7 @@ func (s *State) command(p int, a Action) error {
 				return errors.New("资金不足")
 			}
 			yard.Queue = []string{v.Kind}
+			yard.Work = 0
 			yard.Time = v.Ticks
 			return nil
 		}
@@ -150,7 +151,7 @@ func (s *State) command(p int, a Action) error {
 		}
 		u.Repair = !u.Repair
 	case "train":
-		market := u.Kind == "starport" && listed("carryall,thopter,launcher,tank,siege,trike,raider,quad,harvester,mcv", a.Kind)
+		market := u.Kind == "starport" && listed("carryall,thopter,launcher,tank,siege,trike,raider,quad,mcv", a.Kind)
 		if !market && (!listed(v.From, u.Kind) || !s.available(p, v)) || v.Speed == 0 || market && v.Mask&masks[pl.House] == 0 && a.Kind != "launcher" {
 			return errors.New("该工厂无法生产此单位")
 		}
@@ -162,6 +163,7 @@ func (s *State) command(p int, a Action) error {
 		}
 		pl.Credits -= v.Cost
 		if len(u.Queue) == 0 {
+			u.Work = 0
 			u.Time = duration(u.Kind, v)
 		}
 		u.Queue = append(u.Queue, v.Kind)
@@ -178,6 +180,7 @@ func (s *State) command(p int, a Action) error {
 		}
 		u.Queue = u.Queue[:i]
 		if i == 0 {
+			u.Work = 0
 			u.Time = 0
 		}
 	case "rally":
@@ -251,11 +254,22 @@ func (s *State) build(u *Unit) {
 		}
 		return
 	}
-	if u.Repair && p.Credits > 0 {
-		gain := min(20, v.HP-u.HP, p.Credits*4)
-		u.HP += gain
-		p.Credits -= (gain + 3) / 4
+	if u.Repair {
+		if (s.Tick*clockPerStep)%30000 >= clockPerStep {
+			return
+		}
+		price := (v.Cost*(8*256/v.HP) + 80) / 256
+		if u.Kind == "palace" {
+			price = 0
+		}
+		if p.Credits < price || u.HP >= v.HP {
+			u.Repair = false
+			return
+		}
+		u.HP = min(v.HP, u.HP+14)
+		p.Credits -= price
 		u.Repair = u.HP < v.HP
+		return
 	}
 	if u.Kind == "repair" && p.Credits > 0 {
 		for _, b := range s.Units {
@@ -273,41 +287,34 @@ func (s *State) build(u *Unit) {
 	if len(u.Queue) == 0 {
 		return
 	}
-	if u.Kind == "yard" {
-		if u.Time > 0 {
+	if u.Time > 0 {
+		if u.Kind != "starport" {
+			const interval = 30000 * 256
+			rate := max(1, 256*u.HP/v.HP)
+			u.Work += clockPerStep * rate
+			if u.Work < interval {
+				return
+			}
+			u.Work -= interval
+		}
+		if u.Kind == "yard" {
 			plan := specs[u.Queue[0]]
 			debit := paid(plan, u.Time-1) - paid(plan, u.Time)
-			if p.Credits >= debit {
-				u.Time--
-				p.Credits -= debit
+			if p.Credits < debit {
+				return
 			}
+			p.Credits -= debit
 		}
-		return
-	}
-	if u.Time > 0 {
 		u.Time--
 	}
-	if u.Time > 0 {
+	if u.Kind == "yard" || u.Time > 0 {
 		return
 	}
-	var b *Unit
-	if u.Kind == "refinery" {
-		if s.docked(u.ID) != nil {
-			return
-		}
-		at, ok := s.bayExit(u, Point{u.X + 2, u.Y + 2})
-		if !ok {
-			return
-		}
-		b = s.add(u.Owner, "harvester", at.X, at.Y)
-		b.depart(u, at)
-		s.effect("dispatch", Point{u.X + 2, u.Y + 1}, b.pos(), u.Owner)
-	} else {
-		b = s.spawn(u.Owner, u.Queue[0], u.aim())
-		if b == nil {
-			return
-		}
+	b := s.spawn(u.Owner, u.Queue[0], u.aim())
+	if b == nil {
+		return
 	}
+	u.Work = 0
 	if u.Goal != nil && b.Kind != "harvester" {
 		b.order("move", u.Goal, 0)
 	}

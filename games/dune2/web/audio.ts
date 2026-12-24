@@ -191,13 +191,14 @@ export class Soundscape {
           (e.kind === "build" || e.kind === "trained")
         )
           alert ??= "complete";
-        else if (
-          e.owner !== seat &&
-          e.flight &&
-          data.units.some((u) => u.owner === seat && contains(u, e.to))
-        )
-          alert ??= "under-attack";
       }
+      if (
+        seat >= 0 &&
+        player?.attackAt &&
+        player.attackAt > first.tick &&
+        data.tick - player.attackAt <= 3
+      )
+        alert = "under-attack";
       if (
         !alert &&
         seat >= 0 &&

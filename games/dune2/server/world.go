@@ -53,6 +53,7 @@ type Point struct {
 	Y int `json:"y"`
 }
 type Player struct {
+	AttackAt int    `json:"attackAt,omitempty"`
 	House    string `json:"house"`
 	Color    int    `json:"color"`
 	Home     Point  `json:"home"`
@@ -125,6 +126,8 @@ type State struct {
 	EventID         int         `json:"eventID,omitempty"`
 	Map             string      `json:"map"`
 	Shots           []Shot      `json:"shots,omitempty"`
+	OtherWorm       *Point      `json:"otherWorm,omitempty"`
+	OtherWait       int         `json:"otherWait,omitempty"`
 	WormWait        int         `json:"wormWait,omitempty"`
 	Tick            int         `json:"tick"`
 	Serial          int         `json:"serial"`
@@ -341,7 +344,7 @@ func (s *State) available(p int, v Spec) bool {
 	}
 	if v.Needs != "" {
 		for _, k := range strings.Split(v.Needs, ",") {
-			if s.unit(p, k) == nil {
+			if s.unit(p, k) == nil && !(k == "light" && s.unit(p, "heavy") != nil) {
 				return false
 			}
 		}
@@ -412,6 +415,11 @@ func initial(h []string, now int64, key string) *State {
 		homes = m.homes[:len(h)]
 	}
 	s := &State{Random: 0x0ec9cc, Map: key, Next: now + period, Spice: map[int]int{}, Base: map[int]int{}, Worm: Point{20, 14}, index: map[int]*Unit{}}
+	if native {
+		pair := wormSites[key]
+		s.Worm = pair[0]
+		s.OtherWorm = &pair[1]
+	}
 	s.beginMusic()
 	used := [3]bool{}
 	for i, k := range h {

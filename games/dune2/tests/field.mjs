@@ -3,7 +3,8 @@ import { build } from "../../../web/node_modules/esbuild/lib/main.js";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 const dir = resolve(".local/dune2/parity/evidence");
-const dest = resolve(dir, "md");
+const samples = resolve(dir, "md");
+const dest = resolve(dir, "controls/openings");
 mkdirSync(dest, { recursive: true });
 const { chromium } = await import(
   process.env.PLAYWRIGHT_CORE ??
@@ -44,12 +45,15 @@ try {
       readFileSync(
         resolve("games/dune2/assets/public/dune2", file + ".png"),
       ).toString("base64");
-  const series = JSON.parse(readFileSync(resolve(dest, "openings.json")));
+  const series = JSON.parse(readFileSync(resolve(samples, "openings.json")));
   for (const [k, r] of Object.entries(series)) {
     assert.equal(r.frames.length, 180);
+    resources[k + "-still"] =
+      "data:image/png;base64," +
+      readFileSync(resolve(dir, k + ".png")).toString("base64");
     resources[k + "-reference"] =
       "data:image/png;base64," +
-      readFileSync(resolve(dest, k + "-source.png")).toString("base64");
+      readFileSync(resolve(samples, k + "-source.png")).toString("base64");
   }
   const checks = await page.evaluate(
     async ({ cases, resources, series }) => {
@@ -145,11 +149,53 @@ try {
         ref.height = source.height;
         const r = ref.getContext("2d");
         r.drawImage(source, 0, 0);
+        const expectedHealth = (pixels) => {
+          for (const unit of row.actors) {
+            const left = 125 + (unit.x - x) * 32;
+            const top = 84 + (unit.y - y) * 32;
+            for (let i = 0; i < 24; i++)
+              for (let j = 0; j < 4; j++) {
+                const col = left + i,
+                  line = top + j;
+                if (
+                  col < 0 ||
+                  col >= 320 ||
+                  line < 0 ||
+                  line >= 224 ||
+                  (col >= 240 && col < 304 && line >= 144 && line < 208)
+                )
+                  continue;
+                pixels.set(
+                  i > 0 && i < 23 && j > 0 && j < 3
+                    ? [0, 238, 0, 255]
+                    : [16, 12, 11, 255],
+                  4 * (line * 320 + col),
+                );
+              }
+          }
+          return pixels;
+        };
         const references = Array.from(
           { length: ref.height / 224 },
           (_, i) => r.getImageData(0, i * 224, 320, 224).data,
         );
-        const sequence = [];
+        const expectedFrames = references.map((r) => expectedHealth(r.slice()));
+        const sequence = [],
+          cartridge = [];
+        const sampleReference = await (async () => {
+          const image = new Image();
+          image.src = resources[name + "-still"];
+          await image.decode();
+          const surface = document.createElement("canvas");
+          surface.width = 320;
+          surface.height = 224;
+          const g = surface.getContext("2d");
+          g.drawImage(image, 0, 0);
+          const pixels = g.getImageData(0, 0, 320, 224);
+          expectedHealth(pixels.data);
+          g.putImageData(pixels, 0, 0);
+          return surface.toDataURL();
+        })();
         const offsets = [0, 4, 1, 5, 2, 6, 3, 7];
         for (const snap of frames) {
           const actors = view.units.map((u, i) =>
@@ -178,9 +224,18 @@ try {
             ((phase + 0.5) * 1000) / 49.7014591857706,
           );
           const actual = g.getImageData(0, 0, 320, 224).data;
-          const expected = references[snap.reference];
-          let difference = 0;
+          const expected = expectedFrames[snap.reference],
+            original = references[snap.reference];
+          let difference = 0,
+            raw = 0;
           for (let j = 0; j < actual.length; j += 4) {
+            if (
+              actual[j] !== original[j] ||
+              actual[j + 1] !== original[j + 1] ||
+              actual[j + 2] !== original[j + 2] ||
+              actual[j + 3] !== original[j + 3]
+            )
+              raw++;
             if (
               actual[j] !== expected[j] ||
               actual[j + 1] !== expected[j + 1] ||
@@ -190,15 +245,18 @@ try {
               difference++;
           }
           sequence.push(difference);
+          cartridge.push(raw);
         }
-        all.push({ name, screen, sequence });
+        all.push({ name, screen, sequence, cartridge, sampleReference });
       }
       return all;
     },
     { cases: original.starts, resources, series },
   );
   const result = [];
-  const motion = checks.map(({ name, sequence }) => ({
+  const motion = checks.map(({ name, sequence, cartridge }) => ({
+    rawCartridgeMismatch: cartridge.reduce((a, b) => a + b, 0),
+    addedLayer: "friendly health bars",
     name,
     frames: sequence.length,
     compared: sequence.length * 320 * 224,
@@ -213,14 +271,12 @@ try {
     "motion",
     motion.map(({ name, frames, mismatch }) => [name, frames, mismatch]),
   );
-  for (const { name, screen } of checks) {
+  for (const { name, screen, sampleReference } of checks) {
     writeFileSync(
       resolve(dest, name + "-board.png"),
       Buffer.from(screen, "base64"),
     );
-    const ref =
-      "data:image/png;base64," +
-      readFileSync(resolve(dir, name + ".png")).toString("base64");
+    const ref = sampleReference;
     const stats = await page.evaluate(
       async ({ ref, screen }) => {
         const canvas = document.createElement("canvas");
