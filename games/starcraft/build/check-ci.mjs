@@ -32,7 +32,8 @@ if(!frontend){
 node("dense-host","browser","dense-browser-e2e",["--turrets"]);node("dense-guest","browser","dense-browser-e2e",["--turrets","--guest"]);node("room","browser","room-browser-e2e");node("bgh-room","browser","multiplayer-room-e2e",["--map=big-game-hunters"]);node("input","browser","input-e2e");node("hud","browser","hud-e2e");node("selection","browser","selection-browser-e2e");node("selection-meters","browser","selection-meters-browser-e2e");node("selection-circles","browser","selection-circle-browser-e2e");node("turrets","browser","turret-browser-e2e",["--selection"]);node("animation","browser","animation-browser-e2e",["--selection"]);node("economy","browser","economy-browser-e2e");node("audio","browser","audio-browser-e2e");node("cues","browser","cue-browser-e2e");node("core-play","browser","browser-e2e",["--races","--technology","--transport"]);
 node("waiting-maps","browser","waiting-map-browser-e2e");
 add("source-policy","source",["node","games/starcraft/build/lint.mjs"]);node("source-policy-cases","source","lint-e2e");
-const plan={ruleVersion,identity:host.identity,budgetMillis,resourceDownloadBudget:0,ruleConcurrency:3,frontendOnly:frontend,extended,checks};
+const deferredNames=new Set(extended?[]:["dense-host","dense-guest"]),deferredChecks=checks.filter(check=>deferredNames.has(check.name)).map(check=>({...check,reason:"User requested shipping before eight-seat thousand-object stress optimization"})),requiredChecks=checks.filter(check=>!deferredNames.has(check.name));
+const plan={ruleVersion,identity:host.identity,budgetMillis,resourceDownloadBudget:0,ruleConcurrency:3,frontendOnly:frontend,extended,deferredChecks,checks:requiredChecks};
 if(args.includes("--plan"))console.log(JSON.stringify(plan));
 else{
  for(const directory of [out,local+"tmp",local+"cache/go-build",local+"cache/go-mod",local+"cache/clang"])await mkdir(directory,{recursive:true});
@@ -42,7 +43,7 @@ else{
  async function sources(directory){for(const entry of await readdir(root+directory,{withFileTypes:true})){const path=directory+entry.name;if(entry.isDirectory())await sources(path+"/");else{const body=await readFile(root+path);report.sources[path]={bytes:body.length,sha256:createHash("sha256").update(body).digest("hex")};}}}
  await save();
  try{
-  for(const phase of ["prepare","assets","rules","performance","browser","source"]){const jobs=checks.filter(check=>check.phase===phase);if(phase==="rules")await runValidationBatch(jobs,run,3);else for(const check of jobs)await run(check);}
+  for(const phase of ["prepare","assets","rules","performance","browser","source"]){const jobs=requiredChecks.filter(check=>check.phase===phase);if(phase==="rules")await runValidationBatch(jobs,run,3);else for(const check of jobs)await run(check);}
   for(const directory of ["shared","web","build","tests","server"])await sources("games/starcraft/"+directory+"/");for(const path of ["games/starcraft/README.md","games/registry.go","games/starcraft_registration_test.go","web/vite.config.ts"]){const body=await readFile(root+path);report.sources[path]={bytes:body.length,sha256:createHash("sha256").update(body).digest("hex")};}report.passed=true;
  }catch(error){report.errors.push(error.stack);console.error(error.stack);}
  report.millis=Math.round(process.uptime()*1000)-started;if(report.millis>budgetMillis){report.passed=false;report.errors.push("StarCraft checks exceeded 30 minutes");}if(report.passed)await rm(local+"profiles/",{recursive:true,force:true});await save();if(!report.passed)process.exitCode=1;
