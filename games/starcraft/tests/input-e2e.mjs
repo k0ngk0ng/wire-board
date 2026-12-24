@@ -161,7 +161,7 @@ try{
  });
  await scenario("shared-fullscreen-and-edge-scroll",async()=>{
   evaluate("window.starcraft.reset({automated:[false,false]})");
-  browser("click","[data-sc-fullscreen]");
+  browser("click",'[data-sc-action="help"]');browser("click","[data-sc-fullscreen]");
   browser("wait","[data-room-fullscreen]");
   assert(evaluate('document.querySelector("[data-room-fullscreen]").hasAttribute("data-game-fullscreen-surface")'));
   assert(evaluate('document.querySelector("[data-room-fullscreen]").contains(document.querySelector(".sc-console"))'));
@@ -181,7 +181,7 @@ try{
  });
  await scenario("shared-page-fullscreen-fallback",async()=>{
   evaluate('window.savedFullscreen=Element.prototype.requestFullscreen;Element.prototype.requestFullscreen=()=>Promise.reject(new DOMException("Test refusal","NotAllowedError"))');
-  browser("click","[data-sc-fullscreen]");browser("wait",'[data-room-fullscreen="page"]');
+  browser("click",'[data-sc-action="help"]');browser("click","[data-sc-fullscreen]");browser("wait",'[data-room-fullscreen="page"]');
   assert.equal(inspect().fullscreen,true);
   browser("press","Escape");browser("wait","[data-room-fullscreen]","--state","detached");
   evaluate("Element.prototype.requestFullscreen=window.savedFullscreen;delete window.savedFullscreen");

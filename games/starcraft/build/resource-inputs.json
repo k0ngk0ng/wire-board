@@ -1,0 +1,230 @@
+{
+  "glyphs": {
+    "5": {
+      "source": [
+        0,
+        0,
+        6,
+        8
+      ],
+      "advance": 7,
+      "nativeRect": [
+        452,
+        6,
+        5,
+        7
+      ],
+      "captureSHA256": "dc90861fe9a1a357f42f0a86333b6017ffe1622256e87e740f5d4d541ae6133a"
+    },
+    "0": {
+      "source": [
+        16,
+        0,
+        6,
+        8
+      ],
+      "advance": 7,
+      "nativeRect": [
+        459,
+        6,
+        5,
+        7
+      ],
+      "captureSHA256": "dc90861fe9a1a357f42f0a86333b6017ffe1622256e87e740f5d4d541ae6133a"
+    },
+    "4": {
+      "source": [
+        32,
+        0,
+        6,
+        8
+      ],
+      "advance": 7,
+      "nativeRect": [
+        588,
+        6,
+        5,
+        7
+      ],
+      "captureSHA256": "dc90861fe9a1a357f42f0a86333b6017ffe1622256e87e740f5d4d541ae6133a"
+    },
+    "/": {
+      "source": [
+        48,
+        0,
+        4,
+        9
+      ],
+      "advance": 5,
+      "nativeRect": [
+        595,
+        6,
+        3,
+        8
+      ],
+      "captureSHA256": "dc90861fe9a1a357f42f0a86333b6017ffe1622256e87e740f5d4d541ae6133a"
+    },
+    "1": {
+      "source": [
+        64,
+        0,
+        4,
+        8
+      ],
+      "advance": 5,
+      "nativeRect": [
+        600,
+        6,
+        3,
+        7
+      ],
+      "captureSHA256": "dc90861fe9a1a357f42f0a86333b6017ffe1622256e87e740f5d4d541ae6133a"
+    },
+    "6": {
+      "source": [
+        80,
+        0,
+        6,
+        8
+      ],
+      "advance": 7,
+      "nativeRect": [
+        452,
+        6,
+        5,
+        7
+      ],
+      "captureSHA256": "8a8cef79727bf61c82f074df7e2b5e31da7c649efebe359c6564a772e19c9b43"
+    },
+    "2": {
+      "source": [
+        96,
+        0,
+        6,
+        8
+      ],
+      "advance": 7,
+      "nativeRect": [
+        459,
+        6,
+        5,
+        7
+      ],
+      "captureSHA256": "8a8cef79727bf61c82f074df7e2b5e31da7c649efebe359c6564a772e19c9b43"
+    },
+    "8": {
+      "source": [
+        112,
+        0,
+        6,
+        8
+      ],
+      "advance": 7,
+      "nativeRect": [
+        459,
+        6,
+        5,
+        7
+      ],
+      "captureSHA256": "dfef45e92d59c596ac0caa521aa8a0c52709bed3ec607dd94647fefe826f03af"
+    },
+    "9": {
+      "source": [
+        128,
+        0,
+        6,
+        8
+      ],
+      "advance": 7,
+      "nativeRect": [
+        473,
+        6,
+        5,
+        7
+      ],
+      "captureSHA256": "dfef45e92d59c596ac0caa521aa8a0c52709bed3ec607dd94647fefe826f03af"
+    },
+    "7": {
+      "source": [
+        144,
+        0,
+        6,
+        8
+      ],
+      "advance": 7,
+      "nativeRect": [
+        527,
+        6,
+        5,
+        7
+      ],
+      "captureSHA256": "dfef45e92d59c596ac0caa521aa8a0c52709bed3ec607dd94647fefe826f03af"
+    },
+    "3": {
+      "source": [
+        160,
+        0,
+        6,
+        8
+      ],
+      "advance": 7,
+      "nativeRect": [
+        464,
+        6,
+        5,
+        7
+      ],
+      "captureSHA256": "60ff0bcd1ce3da45f424ab38430e143c7f3847f83426474c1437ad4fd4342490"
+    }
+  },
+  "menu": {
+    "source": [
+      192,
+      0,
+      27,
+      7
+    ],
+    "nativeRect": [
+      435,
+      396,
+      26,
+      6
+    ],
+    "captureSHA256": "dc90861fe9a1a357f42f0a86333b6017ffe1622256e87e740f5d4d541ae6133a"
+  },
+  "fontSource": {
+    "path": ".local/starcraft/research/graphics/top-bar/native-font-captures.png",
+    "bytes": 895,
+    "sha256": "c90254e6621ea657a87499150ed17309d208b703eac9475d418cfce0fe638e0a"
+  },
+  "provenance": {
+    "nativeVersion": "1.16.1",
+    "captureSet": "Previously authorized Windows observation; resource-number foreground and MENU label cropped without redrawing",
+    "captures": [
+      {
+        "capture": ".local/starcraft/research/ui-selection/native-run/second/remote-evidence/010-terran-game.png",
+        "sha256": "dc90861fe9a1a357f42f0a86333b6017ffe1622256e87e740f5d4d541ae6133a"
+      },
+      {
+        "capture": ".local/starcraft/research/ui-selection/native-run/second/remote-evidence/012-rich-done.png",
+        "sha256": "8a8cef79727bf61c82f074df7e2b5e31da7c649efebe359c6564a772e19c9b43"
+      },
+      {
+        "capture": ".local/starcraft/research/graphics/native-goliath/remote-evidence/011-resources.png",
+        "sha256": "dfef45e92d59c596ac0caa521aa8a0c52709bed3ec607dd94647fefe826f03af"
+      },
+      {
+        "capture": ".local/starcraft/research/animation/native-attack/remote-evidence/011-resources.png",
+        "sha256": "60ff0bcd1ce3da45f424ab38430e143c7f3847f83426474c1437ad4fd4342490"
+      }
+    ],
+    "iconsRepository": "https://github.com/raydogg779/StarCraft",
+    "iconsTree": "e226434577e28b4f051c55f084f6f624a9e8de98",
+    "iconsBlob": "3a2977747e9396217f3774019cea97d7cb9483dc"
+  },
+  "iconSource": {
+    "path": ".local/starcraft/research/graphics/top-bar/Thingy.png",
+    "bytes": 1171,
+    "sha256": "960fd2d389123f1033192e0dc9bbb335344878799ef40266345488a491e86537"
+  }
+}

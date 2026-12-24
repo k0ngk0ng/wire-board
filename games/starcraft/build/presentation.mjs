@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import maps from "../shared/maps.json" with {type:"json"};
 import {loadImageLayers} from "./layer-delivery.mjs";
 import {loadConstructionLayers} from "./construction-delivery.mjs";
+import {loadResourceHud} from "./resource-delivery.mjs";
 
 function sha256(bytes){return createHash("sha256").update(bytes).digest("hex");}
 export async function loadPresentation(root,options={}){
@@ -22,6 +23,7 @@ export async function loadPresentation(root,options={}){
  }
  const layers=await loadImageLayers(root);for(const [path,entry]of layers){if(original.has(path)||extra.has(path))throw Error("独立图层与已有资源冲突");extra.set(path,entry);}manifest={...manifest,layers:{index:"image-layers.json",imageIds:[235,251,254]},files:[...manifest.files,...[...layers.values()].map(entry=>entry.file)]};bytes=Buffer.from(JSON.stringify(manifest)+"\n");
  const construction=await loadConstructionLayers(root);for(const [path,entry]of construction){if(original.has(path)||extra.has(path))throw Error("施工图层与已有资源冲突");extra.set(path,entry);}manifest={...manifest,construction:{index:"construction.json"},files:[...manifest.files,...[...construction.values()].map(entry=>entry.file)]};bytes=Buffer.from(JSON.stringify(manifest)+"\n");
+ const resources=await loadResourceHud(root);for(const [path,entry]of resources){if(original.has(path)||extra.has(path))throw Error("原版资源栏与已有图集冲突");extra.set(path,entry);}manifest={...manifest,resourceHUD:{index:"resource-hud.json"},files:[...manifest.files,...[...resources.values()].map(entry=>entry.file)]};bytes=Buffer.from(JSON.stringify(manifest)+"\n");
  if(options.map!==undefined){
   const expected=Object.hasOwn(maps,options.map)?maps[options.map]:null;if(!expected)throw Error("地图未登记");const directory=new URL("maps/",base),catalog=JSON.parse(await readFile(new URL("manifest.json",directory))),entry=catalog.maps?.[options.map];
   if(catalog.version!==1||catalog.sourceZip!==native.sourceZip||!entry||["sourceHash","mapSha256","width","height","slots"].some(key=>entry[key]!==expected[key])||entry.terrainName!==expected.terrain)throw Error("地图素材身份不一致");

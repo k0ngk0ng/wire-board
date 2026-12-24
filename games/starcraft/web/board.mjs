@@ -6,6 +6,7 @@ import {ClassicHud} from "./hud.mjs";
 import {ClassicEffects} from "./effects.mjs";
 import {ClassicEcology} from "./ecology.mjs";
 import {ClassicConstruction} from "./construction.mjs";
+import {ClassicResources} from "./resource-hud.mjs";
 import {concealed,energyMaximum} from "../shared/abilities.mjs";
 import {spellCatalog,spellKnown,disabled} from "../shared/spells.mjs";
 import {canLift,canRally} from "../shared/navigation.mjs";
@@ -38,7 +39,7 @@ const count=Number(parameters.get("players")??2);if(!Number.isSafeInteger(count)
 let matchRaces=parameters.has("races")?parameters.get("races").split(","):Array.from({length:count},(value,index)=>parameters.get(index===0?"race":"versus")??"terran");
 const matchTeams=parameters.has("teams")?parameters.get("teams").split(",").map(Number):undefined;
 const heldKeys=new Set();
-let game,map,sprites,imageLayers,constructionMetadata,nativeConstruction,hud,effects,effectPalette,teamPalette,nativeEffects,nativeHud,nativeEconomy,ecology,nativeEcology,sound,manifest,selected=[],mode="select",buildMenu=null,dragMode="pan",anchor,drag,hover,buttonKey="",lastTime=0,accumulated=0,battleWidth=0,battleHeight=0,renderedFrame=0,renderedEffects=[],renderedStatuses=[],renderedSprites={},renderedMirrors={},renderedOffsets={},renderedTurrets=[],renderedBars=[],renderedCircles=[],renderedCargo=[],renderedCreep=[],renderedDamage=[],renderedConstruction=[],gesture,revision="",errors=[],feedback=[],inputAt=0,lastResponse=0,assetBytes=0,trustedTouches=0,targetFeedback=null,edgeX=0,edgeY=0,lastAnimation=0;
+let game,map,sprites,imageLayers,constructionMetadata,nativeConstruction,resourceMetadata,nativeResources,hud,effects,effectPalette,teamPalette,nativeEffects,nativeHud,nativeEconomy,ecology,nativeEcology,sound,manifest,selected=[],mode="select",buildMenu=null,dragMode="pan",anchor,drag,hover,buttonKey="",lastTime=0,accumulated=0,battleWidth=0,battleHeight=0,renderedFrame=0,renderedEffects=[],renderedStatuses=[],renderedSprites={},renderedMirrors={},renderedOffsets={},renderedTurrets=[],renderedBars=[],renderedCircles=[],renderedCargo=[],renderedCreep=[],renderedDamage=[],renderedConstruction=[],gesture,revision="",errors=[],feedback=[],inputAt=0,lastResponse=0,assetBytes=0,trustedTouches=0,targetFeedback=null,edgeX=0,edgeY=0,lastAnimation=0;
 function assetURL(path){return platform.assetURL?platform.assetURL(path):"/assets/"+path+"?map="+encodeURIComponent(parameters.get("map")??"heartbreak-ridge");}
 async function fetchAsset(path){
  const response=await fetch(assetURL(path));
@@ -377,9 +378,7 @@ function draw(){
 function sizePixels(){return 32*camera.zoom;}
 function updatePanel(){
  const player=game.players[viewActor],units=selectedUnits(),supply=game.supply(viewActor,units.find(unit=>unit.actor===actor)?catalog[units.find(unit=>unit.actor===actor).kind].race:player.race);
- document.querySelector("[data-sc-minerals]").textContent=player.minerals;
- document.querySelector("[data-sc-gas]").textContent=player.gas;
- document.querySelector("[data-sc-supply]").textContent=supply.used+" / "+supply.capacity;
+ nativeResources.update(game,viewActor,units.find(unit=>unit.actor===actor)?catalog[units.find(unit=>unit.actor===actor).kind].race:player.race,supply);
  const seconds=Math.floor(game.frame*tickMillis/1000);
  document.querySelector(".sc-clock").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
  const pending=units[0],pendingKind=pending?.morphKind??pending?.kind,transport=units.length===1&&pending.actor===actor&&game.transportReady(pending)?pending:null,cargo=transport?game.passengers(transport):[],space=transport?game.transportSpace(transport):null,ready=units.every(unit=>!unit.remaining&&!unit.stance&&!unit.summon&&!disabled(unit));
@@ -574,7 +573,7 @@ try{
   if(checksum!==files.get(name).sha256)throw Error("资源摘要不一致 "+name);
   return JSON.parse(new TextDecoder().decode(bytes));
  };
- [map,sprites,hud,effects,effectPalette,nativeEconomy,ecology,teamPalette,imageLayers,constructionMetadata]=await Promise.all([json("map.json"),json("sprites.json"),json("hud.json"),json("effects.json"),json("effect-palette.json"),json("economy.json"),json("ecology.json"),json("team-colors.json"),json("image-layers.json"),json("construction.json")]);
+ [map,sprites,hud,effects,effectPalette,nativeEconomy,ecology,teamPalette,imageLayers,constructionMetadata,resourceMetadata]=await Promise.all([json("map.json"),json("sprites.json"),json("hud.json"),json("effects.json"),json("effect-palette.json"),json("economy.json"),json("ecology.json"),json("team-colors.json"),json("image-layers.json"),json("construction.json"),json("resource-hud.json")]);
  if(imageLayers.version!==1||Object.keys(imageLayers.images).join(",")!=="235,251,254")throw Error("独立图层目录不完整");
  if(teamPalette.shades.length!==16||teamPalette.minimap.length!==16)throw Error("原版队色表无效");colors.push(...teamPalette.minimap.map(color=>"rgb("+color.join(",")+")"));
  if(manifest.enhanced&&parameters.get("art")!=="classic"){
@@ -584,7 +583,7 @@ try{
  }
  sound=await StarcraftSound.create(platform,await json("sounds.json"),fetchAsset,actor);
  await Promise.all(manifest.files.filter(f=>f.path.endsWith(".png")).map(async file=>{images[file.path]=await loadImage(file.path);loadedAsset(file.path,file.bytes);}));
- nativeConstruction=new ClassicConstruction(constructionMetadata,sprites);nativeHud=await ClassicHud.create(shell,images,hud,map);nativeEffects=new ClassicEffects(images,effects,effectPalette);nativeEcology=new ClassicEcology(images,ecology);resize();
+ nativeConstruction=new ClassicConstruction(constructionMetadata,sprites);nativeResources=new ClassicResources(document.querySelector(".sc-resources"),document.querySelector(".sc-menu-label"),images,resourceMetadata);nativeHud=await ClassicHud.create(shell,images,hud,map);nativeEffects=new ClassicEffects(images,effects,effectPalette);nativeEcology=new ClassicEcology(images,ecology);resize();
  if(platform.open){game=await platform.open(map);if(actor>=game.players.length)throw Error("观看席位未参加本局");matchRaces=game.players.map(player=>player.race);selected=actor>=0?[game.owned(actor,races[game.players[viewActor].race].base)[0]?.id].filter(Boolean):[];sound.bind(game);center();}else reset();
  if(matchRaces.length>2)document.querySelector(".sc-race-options").hidden=true;
  window.starcraft={inspect,center};

@@ -8344,6 +8344,41 @@
       "bytes": 123463,
       "sha256": "a5cf15cc11b8ab2651576d919fee6c935a6da9b27b14b429a0a81290c6601fa5",
       "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/resources/manifest.json",
+      "bytes": 341,
+      "sha256": "49356b1be4395c7d55c6238894790071788ee58dce6948cfa714fd30ec1d3d70",
+      "mime": "application/json"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/resources/resource-hud.json",
+      "bytes": 1867,
+      "sha256": "e9769a7bebf9853ef3b2d8c8aac64dec99c01c90a7ed500295435ffe21bab9d6",
+      "mime": "application/json"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/resources/resource-hud.png",
+      "bytes": 1431,
+      "sha256": "4aa46cdc186085e8a8fec2733b95933a77e4caa787ff1843264a15e3058f8813",
+      "mime": "image/png"
+    },
+    {
+      "scope": "test",
+      "path": "research/graphics/top-bar/Thingy.png",
+      "bytes": 1171,
+      "sha256": "960fd2d389123f1033192e0dc9bbb335344878799ef40266345488a491e86537",
+      "mime": "image/png"
+    },
+    {
+      "scope": "test",
+      "path": "research/graphics/top-bar/native-font-captures.png",
+      "bytes": 895,
+      "sha256": "c90254e6621ea657a87499150ed17309d208b703eac9475d418cfce0fe638e0a",
+      "mime": "image/png"
     }
   ]
 }
