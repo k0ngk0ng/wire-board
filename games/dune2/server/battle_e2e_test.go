@@ -547,8 +547,9 @@ func TestNativeWeaponClock(t *testing.T) {
 	if json.Unmarshal(raw(next), &restored) != nil {
 		t.Fatal("restore")
 	}
-	after := advance(t, m, c, restored, 42)
-	if !slices.Equal(after.Data, advance(t, m, c, next, 12).Data) {
+	const elapsedTicks = 12
+	after := advance(t, m, c, restored, elapsedTicks)
+	if !slices.Equal(after.Data, advance(t, m, c, next, elapsedTicks).Data) {
 		t.Fatal("lost in-flight shot")
 	}
 	v := battleState(t, after)
