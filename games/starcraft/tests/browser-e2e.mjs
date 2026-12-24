@@ -81,7 +81,7 @@ try{
   assert.equal(preview.mode,"build:supply-depot");
   browser("press","Escape");
   assert.equal(evaluate("window.starcraft.inspect().mode"),"select");
-  if(name==="phone-landscape"){browser("click",'[data-sc-action="zoom-out"]');browser("click",'[data-sc-action="zoom-out"]');}
+  if(name==="phone-landscape")for(let count=0;count<2;count++)await tap(evaluate('(()=>{const r=document.querySelector("[data-sc-action=zoom-out]").getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()'));
   browser("click",'[data-sc-command="basic-build"]');browser("click",'[data-sc-command="build-supply-depot"]');
   const candidate=evaluate("window.starcraft.inspect().placement");assert(candidate);
   const mini=evaluate('(()=>{const r=document.querySelector(".sc-minimap").getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}})()'),mapPoint=[mini.x+candidate.x/(128*8192)*mini.width,mini.y+candidate.y/(96*8192)*mini.height];
@@ -92,7 +92,7 @@ try{
   assert.equal(evaluate("window.starcraft.inspect().counts['supply-depot']"),1);
   evaluate("window.starcraft.advance(1800)");
   assert.equal(evaluate("window.starcraft.inspect().supply.capacity"),18);
-  browser("click",'[data-sc-action="center"]');
+  const centerState=evaluate("window.starcraft.inspect()"),centerBase=centerState.objects.find(unit=>unit.kind==="command-center"&&unit.actor===0),centerMap=evaluate('(()=>{const r=document.querySelector(".sc-minimap").getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}})()'),centerPoint=[centerMap.x+centerBase.x/(centerState.map.width*8192)*centerMap.width,centerMap.y+centerBase.y/(centerState.map.height*8192)*centerMap.height];if(name==="desktop")clickAt(centerPoint);else await tap(centerPoint);
   const base=evaluate("window.starcraft.inspect().objects.find(o=>o.kind==='command-center'&&o.actor===0)");
   if(name==="desktop")clickAt(base.screen);else await tap(base.screen);
   browser("click",'[data-sc-command="train-scv"]');
