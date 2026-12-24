@@ -38,9 +38,9 @@
   flex-wrap: wrap;
   gap: 16px;
   padding: 18px;
-  background: #ffffff;
-  color: #172f36;
-  border: 1px solid #cbd8de;
+  background: var(--joy-panel);
+  color: var(--joy-text);
+  border: 1px solid var(--joy-line);
   border-radius: 14px;
   min-width: 0;
 }
@@ -61,7 +61,7 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
-  color: #435c65;
+  color: var(--joy-secondary);
   font-size: 13px;
 }
 .admin-invite-meta .green {
@@ -73,12 +73,12 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 8px;
-  color: #435c65;
+  color: var(--joy-secondary);
   font-size: 12px;
   min-width: 0;
 }
 .admin-user-invite code {
-  color: #172f36;
+  color: var(--joy-text);
 }
 @media (max-width: 600px) {
   .admin-invite-value code {

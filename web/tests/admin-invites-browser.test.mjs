@@ -266,6 +266,10 @@ test(
       await evaluate(
         '(()=>{const original=window.fetch;window.inviteGenerateCount=0;window.fetch=async (...args)=>{const response=await original(...args);if(args[0]==="/api/admin/invites"&&args[1]?.method==="POST"){window.inviteGenerateCount++;if(window.inviteGenerateCount===1)await new Promise(resolve=>setTimeout(resolve,1500));}return response;}})()',
       );
+      const textContrast = async (selector) =>
+        evaluate(
+          `(()=>{const element=document.querySelector(${JSON.stringify(selector)}),color=getComputedStyle(element).color;let background=element;while(background.parentElement&&getComputedStyle(background).backgroundColor==="rgba(0, 0, 0, 0)")background=background.parentElement;const light=value=>{const rgb=value.match(/[0-9.]+/g).slice(0,3).map(Number).map(channel=>channel/255).map(channel=>channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2.4);return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;},a=light(color),b=light(getComputedStyle(background).backgroundColor);return Math.round((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)*1000)})()`,
+        );
       const codes = [];
       for (const [device, width, height, touch] of [
         ["desktop", 1440, 1000, false],
@@ -346,6 +350,10 @@ test(
               (button) => button.width >= 44 && button.height >= 44,
             ),
           );
+        check(
+          device + " readable invite code",
+          (await textContrast(".admin-invite-card code")) >= 4500,
+        );
         await browser("screenshot", path.join(output, device + ".png"));
         report.viewports.push({ device, width, height, touch, geometry });
       }
@@ -409,7 +417,25 @@ test(
             ")",
         ),
       );
-      await browser("screenshot", path.join(output, "registered-source.png"));
+      for (const [device, width, height] of [
+        ["desktop", 1440, 1000],
+        ["phone", 320, 800],
+        ["pad", 768, 1024],
+      ]) {
+        await browser("set", "viewport", String(width), String(height));
+        check(
+          device + " readable registration source",
+          (await textContrast(".admin-user-invite code")) >= 4500,
+        );
+        check(
+          device + " user source without overflow",
+          await evaluate("document.documentElement.scrollWidth<=innerWidth"),
+        );
+        await browser(
+          "screenshot",
+          path.join(output, "registered-source-" + device + ".png"),
+        );
+      }
       await browser("fill", ".admin-search input", "InviteRoot");
       check(
         "historical source remains unknown",
@@ -439,10 +465,10 @@ test(
         "internal/server/server.go",
         "internal/server/admin.go",
         "web/src/admin.tsx",
-      "web/src/admin.css",
-      "web/src/admin/invite-codes.tsx",
-      "web/src/admin/invite-codes.css",
-      "internal/server/admin_invites_browser_test.go",
+        "web/src/admin.css",
+        "web/src/admin/invite-codes.tsx",
+        "web/src/admin/invite-codes.css",
+        "internal/server/admin_invites_browser_test.go",
         "web/tests/fixtures/admin-invites.tsx",
         "web/tests/admin-invites-browser.test.mjs",
       ]) {

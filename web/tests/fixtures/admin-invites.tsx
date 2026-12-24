@@ -5,6 +5,7 @@ import { Auth } from "../../src/ui/auth";
 import type { User } from "../../src/types";
 import "../../src/style.css";
 import "../../src/ui/lobby-theme.css";
+import "../../src/ui/platform.css";
 
 function App() {
   const [user, setUser] = useState<User>();
