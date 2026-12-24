@@ -464,7 +464,7 @@ const html = `<!doctype html>
 <section><h2>相同起点下的独立演算</h2>
 <p>开发时用 REA 核对 ${nativeFunctions} 个原版函数。对照时在本地设置相同的地形、距离、朝向、生命和随机种子，分别运行卡带函数和平台规则。40 组移动靶中有 ${misses} 组避开攻击。分数为一致数与取样数，不能据此推算整局还原率。</p>
 <div class="scroll"><table class="matrix"><thead><tr><th>项目</th><th>测量内容</th><th>一致 / 取样</th><th>测量内容</th><th>一致 / 取样</th></tr></thead><tbody>${summaryRows}</tbody></table></div>
-<details><summary>试验条件与范围</summary><p>平台每 160 毫秒推进一次，每步计算两次弹体和地面位移。测试包含 32 组定点发射、2 组连续双发和 40 组单格移动靶。防御塔测试固定搜索上限，检验选弹、威力、炮口和装填。毁灭者测试在原版函数入口把 D6 设为 0。偏离者使用各家族作为人类目标时的概率。手动购车、多人视野、独立采矿随机数、电脑决策、部分特技和音乐切换仍有多人适配。整局按键与所有视频帧尚未做一一对照。</p></details>
+<details><summary>试验条件与范围</summary><p>平台每 160 毫秒推进一次，每步计算两次弹体和地面位移。测试包含 32 组定点发射、2 组连续双发和 40 组单格移动靶。防御塔测试固定搜索上限，检验选弹、威力、炮口和装填。毁灭者测试在原版函数入口把 D6 设为 0。偏离者使用各家族作为人类目标时的概率。多人视野、独立采矿随机数、电脑决策、部分特技和音乐切换仍有多人适配。整局按键与所有视频帧尚未做一一对照。</p></details>
 <a href="evidence/rules/original.json">卡带函数读数</a><a href="evidence/rules/comparison.json">规则对照结果</a><a href="evidence/rules/events.json">发射方收到的事件</a><a href="evidence/rea/assembly.json">反汇编补充</a>
 </section>
 <section id="physics"><header><h2>逐步查看弹道</h2><select id="trace" aria-label="武器、目标偏移与种子">${traceOptions}</select></header>
@@ -478,9 +478,9 @@ const html = `<!doctype html>
 <p>图中守军来自战役对照输入。平台对战从单座建造厂开始。</p>
 <a href="evidence/md/openings-result.json">逐帧记录</a><a href="evidence/md/animated-pixels.json">16 个特效取样</a><a href="evidence/md/phases.json">引导灯与矿尘时序</a><a href="evidence/md/computers.log">电脑完局记录</a></section>
 <section><header><h2>原版音源试听</h2><nav><select id="sound" aria-label="选择试听音源"><option value="trenching">Trenching</option><option value="command">Command Post</option><option value="lego">The Lego Tune</option><option value="music">Spice Trip</option><option value="battle">Evasive Action</option><option value="reporting">部队报到</option><option value="complete">建造完成</option><option value="earning">资金增加</option><option value="cannon">开炮</option><option value="multi">连续爆炸</option></select><audio id="sample" controls preload="none" src="../../../games/dune2/assets/public/dune2/audio/trenching.flac"></audio></nav></header><p>本地内核输出与 FLAC 解码结果逐文件比对。试听需要保留仓库内的游戏音频目录。</p></section>
-<section><h2>从一座建造厂起步</h2><p>先建风力发电站、精炼厂，再用 300 资金生产第一辆采集车。满载 100 单位，进入工位后逐步增加 700 资金。按原版节奏，精炼厂耐久低于 507 时每次卸 1 单位，达到 507 时卸 2 单位，达到 809 时卸 3 单位。没铺地基的精炼厂落成耐久为 450。三张地图按六个原版关卡的地形去重，名称取自地貌。</p><a href="results/classic/arrakis8/harvest.mp4">经典版快速采矿</a><a href="results/remastered/arrakis8/harvest.mp4">重制版快速采矿</a><a href="evidence/rules/bay-health.json">原版工厂耐久记录</a>
+<section><h2>从一座建造厂起步</h2><p>每座精炼厂建成时附送一辆采集车，先卸下 1 单位香料，增加 7 资金。增购车辆每辆 300。满载 100 单位，进入工位后逐步增加 700 资金。按原版节奏，精炼厂耐久低于 507 时每次卸 1 单位，达到 507 时卸 2 单位，达到 809 时卸 3 单位。没铺地基的精炼厂落成耐久为 450。三张地图按六个原版关卡的地形去重，名称取自地貌。</p><a href="results/classic/arrakis8/harvest.mp4">经典版快速采矿</a><a href="results/remastered/arrakis8/harvest.mp4">重制版快速采矿</a><a href="evidence/rules/bay-health.json">原版工厂耐久记录</a>
 <div class="pair"><article><h3>准备区 · 房主选图</h3><a href="results/remastered/economy/room.png"><img alt="选图" src="results/remastered/economy/room.png"></a></article><article><h3>开局 · 中央矿带</h3><a href="results/remastered/economy/opening-0.png"><img alt="只有一座建造厂" src="results/remastered/economy/opening-0.png"></a></article></div></section>
-<section><h2>每个出生位的前两车收入</h2><p>三人电脑房，快速采矿。表中为开局后累计收入达到 700 和 1,400 的时间，单位为秒。三个家族按相同的席位顺序在每张图上建厂和购车。</p>
+<section><h2>每个出生位的前两车收入</h2><p>三人电脑房，快速采矿。表中为开局后采集收入达到 700 和 1,400 的时间，单位为秒。随厂交付的初始 7 资金单独统计。三个家族按相同席位顺序在每张图上建厂。</p>
 <div class="scroll"><table id="income"><thead><tr><th>地图</th><th>第一席</th><th>第二席</th><th>第三席</th></tr></thead><tbody>${payments}</tbody></table></div>
 <p>三张图的双人和三人对局在原版、快速节奏下均能完局。中央矿带另测 36 种家族组合。双人九局按席位统计的胜场为 ${wins[2].join("、")}，三人二十七局为 ${wins[3].join("、")}。固定开局和电脑策略下第一席占优。这组数据不能推算真人胜率。</p></section>
 <section><h2>两名玩家和一名电脑的同步表现</h2><p>本地 Chromium 浏览器，触屏使用设备模拟。慢连接通过 TCP 代理给触屏端上下行各增加 150 毫秒延迟。每组每端发送 6 条指令。落点时间从指针松开计到画布绘制，确认时间从发送计到服务器回复，均取中位数。增量大小按解压后的消息统计。</p>

@@ -333,6 +333,24 @@ export function renderStatus(
     4,
     u.hp * 3 < hp ? "#ee0000" : u.hp * 3 < hp * 2 ? "#eece00" : "#00aa00",
   );
+  if (u.kind === "wind") {
+    const { used, power } = data.players[u.owner];
+    const width =
+      power > 0 ? Math.ceil((32 * used) / power) - 2 : used > 0 ? 30 : 0;
+    rect(g, 272, 82, 32, 6, "black");
+    rect(g, 273, 83, Math.min(30, Math.max(0, width)), 4, "#0044cd");
+    const label = used + "/" + power;
+    const size = (label.length + 1) * 8;
+    const left = Math.min(272, 312 - size);
+    rect(g, left - 2, 89, size + 4, 12, used > power ? "#851e14" : "#090e1c");
+    const bolt = used > power ? "#ffdf51" : "#8acaff";
+    for (let i = 0; i < 4; i++) {
+      rect(g, left + 4 - i, 91 + i, 3, 1, bolt);
+      rect(g, left + 4 - i, 95 + i, Math.max(1, 3 - i), 1, bolt);
+    }
+    text(g, img, label, left + 8, 91, "left", true);
+    return;
+  }
   const next = u.queue?.[0] ?? preferred;
   if (next) tile(g, img, next, 272, 88);
   if (u.kind === "palace")

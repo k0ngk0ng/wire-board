@@ -66,6 +66,7 @@ type Player struct {
 	Kills    int    `json:"kills,omitempty"`
 }
 type Unit struct {
+	DeliveryDue bool     `json:"awaitingHarvester,omitempty"`
 	Lock        int      `json:"lock,omitempty"`
 	Transit     *transit `json:"transit,omitempty"`
 	Route       []int    `json:"route,omitempty"`
@@ -249,7 +250,7 @@ func (s *State) rebuild() {
 func (s *State) scan() {
 	clear(s.visibility[:])
 	for _, u := range s.Units {
-		if u.HP <= 0 {
+		if u.HP <= 0 || u.Mode == "delivery" {
 			continue
 		}
 		p := u.Owner
@@ -303,6 +304,11 @@ func (s *State) add(p int, k string, x, y int) *Unit {
 			delete(s.Ruins, s.cell(x+i%spec.W, y+i/spec.W))
 		}
 	}
+	u := s.register(p, k, x, y)
+	s.occupy(u, true)
+	return u
+}
+func (s *State) register(p int, k string, x, y int) *Unit {
 	s.Serial++
 	u := &Unit{ID: s.Serial, Owner: p, Kind: k, X: x, Y: y, HP: specs[k].HP}
 	if k == "harvester" {
@@ -310,7 +316,6 @@ func (s *State) add(p int, k string, x, y int) *Unit {
 	}
 	s.Units = append(s.Units, u)
 	s.index[u.ID] = u
-	s.occupy(u, true)
 	return u
 }
 func (s *State) spawn(p int, k string, at Point) *Unit {

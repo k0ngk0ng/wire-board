@@ -1,4 +1,4 @@
-import { desert, Deposits } from "./desert";
+import { TerrainDetail } from "./desert";
 import {
   cartridgeFrame,
   refinery,
@@ -16,6 +16,7 @@ import {
   type Panel,
 } from "./console";
 import {
+  clamp,
   dimensions,
   tech,
   visible,
@@ -104,7 +105,6 @@ function terrain(
   width: number,
   height: number,
 ) {
-  if (img.naturalWidth === 2304) return desert(img, land, width, height);
   const el = document.createElement("canvas");
   el.width = width * 32;
   el.height = height * 32;
@@ -146,10 +146,13 @@ function terrain(
 export class Battlefield {
   camera: Camera = { x: 0, y: 0, w: 0, h: 0, tile: 0 };
   previous?: View;
+  stepTime = 0;
   scene?: HTMLCanvasElement | HTMLImageElement;
   tracks = new Map<number, Tween>();
   effects: Visual[] = [];
-  deposits = new Deposits();
+  detail?: TerrainDetail;
+  groundAtlas: HTMLImageElement;
+  landscape?: HTMLImageElement;
   lights = new Map<number, number>();
   sight = "";
   known = "";
@@ -159,8 +162,13 @@ export class Battlefield {
     public img: HTMLImageElement,
     public scale: number,
     public fx?: HTMLImageElement,
-    public landscape?: HTMLImageElement,
-  ) {}
+    ground?: HTMLImageElement,
+  ) {
+    this.landscape = ground?.naturalWidth === 2048 ? ground : undefined;
+    this.groundAtlas = ground && !this.landscape ? ground : img;
+    if (this.landscape && scale > 1)
+      this.detail = new TerrainDetail(this.landscape, fx);
+  }
   focus(at: Point, reset = false) {
     const c = this.camera;
     c.x = at.x + (c.map && c.map !== "skirmish" ? 39 / 32 : 1.25);
@@ -194,7 +202,8 @@ export class Battlefield {
     }
     if (!this.scene || this.previous?.terrain !== data.terrain) {
       this.scene =
-        this.landscape ?? terrain(this.img, data.terrain, width, height);
+        this.landscape ??
+        terrain(this.groundAtlas, data.terrain, width, height);
       this.focus(
         data.players[Math.max(0, state.actor)]?.home ?? { x: 20, y: 15 },
         true,
@@ -202,6 +211,7 @@ export class Battlefield {
     }
     limit(c);
     if (this.previous !== data) {
+      if (this.previous?.tick !== data.tick) this.stepTime = now;
       const fresh =
         this.previous &&
         data.tick - this.previous.tick <= 4 &&
@@ -260,7 +270,7 @@ export class Battlefield {
       oy = Math.round(c.h / 2 - c.y * t);
     const px = (x: number) => Math.round(ox + x * t),
       py = (y: number) => Math.round(oy + y * t);
-    g.drawImage(this.scene, ox, oy, t * width, t * height);
+    if (!this.detail) g.drawImage(this.scene, ox, oy, t * width, t * height);
     const hover = state.point;
     for (
       let y = Math.max(0, Math.floor(-oy / t));
@@ -275,7 +285,18 @@ export class Battlefield {
         const n = x + y * width,
           x0 = px(x),
           y0 = py(y);
-        if (this.landscape && visible(this.known, n)) {
+        if (this.detail) {
+          let tile = n;
+          const kind = data.terrain[n];
+          if (this.fx && visible(this.sight, n)) {
+            if ((kind === "l" || kind === "h") && !data.spice[n])
+              tile = width * height;
+            else if (kind === "h" && data.spice[n] <= 300)
+              tile = width * height + 1;
+          }
+          if (visible(this.known, n))
+            g.drawImage(this.detail.tile(tile), x0, y0, t, t);
+        } else if (this.landscape && visible(this.known, n)) {
           const border = edges(
             x,
             y,
@@ -301,28 +322,24 @@ export class Battlefield {
           g.fillRect(x0, y0, t, t);
           continue;
         }
-        if (this.landscape && this.fx) {
+        if (this.landscape && this.fx && !this.detail) {
           const field = data.terrain[n];
           if ((field === "l" || field === "h") && !data.spice[n])
             g.drawImage(this.fx, 96, 640, 32, 32, x0, y0, t, t);
           else if (field === "h" && data.spice[n] <= 300)
             g.drawImage(this.fx, 128, 640, 32, 32, x0, y0, t, t);
-        } else if (data.spice[n]) {
-          const patch = this.img.naturalWidth === 2304;
-          if (patch)
-            this.deposits.paint(g, this.img, data.spice, n, width, x0, y0, t);
-          else
-            sprite(
-              g,
-              this.img,
-              data.spice[n] > 300 ? 5 : 4,
-              12,
-              x0,
-              y0,
-              t,
-              t,
-              32,
-            );
+        } else if (!this.landscape && data.spice[n]) {
+          sprite(
+            g,
+            this.groundAtlas,
+            data.spice[n] > 300 ? 5 : 4,
+            12,
+            x0,
+            y0,
+            t,
+            t,
+            32,
+          );
         }
         const rubble = data.ruins?.[n];
         if (rubble && this.fx) {
@@ -372,9 +389,8 @@ export class Battlefield {
     const walls = new Set(
       data.units.filter((u) => u.kind === "wall").map((u) => u.y * width + u.x),
     );
-    const paint = (u: Unit) => {
-      const v = tech[u.kind],
-        p = this.position(u, now);
+    const paint = (u: Unit, p = this.position(u, now)) => {
+      const v = tech[u.kind];
       const x = px(p.x),
         y = py(p.y) + (u.mode === "airlift" ? Math.round(t * 0.25) : 0);
       if (x < -2 * t || y < -2 * t || x > c.w + 2 * t || y > c.h + 2 * t)
@@ -613,12 +629,89 @@ export class Battlefield {
     };
     for (const u of data.units) if (!tech[u.kind].speed) paint(u);
     for (const u of data.units)
-      if (tech[u.kind].speed && u.kind !== "carryall" && u.kind !== "thopter")
+      if (
+        tech[u.kind].speed &&
+        u.kind !== "carryall" &&
+        u.kind !== "thopter" &&
+        u.mode !== "delivery"
+      )
         paint(u);
     for (const u of data.units)
       if (u.kind === "carryall" || u.kind === "thopter") paint(u);
+    const fraction = clamp((now - this.stepTime) / 160, 0, 1);
+    for (const u of bays.values()) {
+      if (u.mode !== "delivery" && (u.mode !== "landing" || !u.bayTicks))
+        continue;
+      const incoming = u.mode === "delivery";
+      const remaining = (u.bayTicks ?? 0) - fraction;
+      const q = incoming ? (remaining / 23) ** 2 : (15 - remaining) / 15;
+      const dock = center(u);
+      const point = {
+        x: dock.x + (incoming ? 4 * q : -2 * Math.sin(q * Math.PI)),
+        y: dock.y - (incoming ? 6 * q : 9 * q),
+      };
+      const cx = Math.floor(point.x),
+        cy = Math.floor(point.y);
+      if (
+        cx < 0 ||
+        cy < 0 ||
+        cx >= width ||
+        cy >= height ||
+        (u.owner !== state.actor && !visible(this.sight, cx + cy * width))
+      )
+        continue;
+      if (incoming) paint(u, point);
+      paint(
+        {
+          ...u,
+          id: -u.id,
+          kind: "carryall",
+          face: incoming ? 6 : q < 0.4 ? 7 : 0,
+        },
+        { ...point, y: point.y - 0.32 },
+      );
+    }
     if (this.fx)
       drawEffects(g, this.fx, this.effects, now, t, px, py, this.scale > 1);
+    for (const u of data.units) {
+      if (
+        u.owner === state.actor ||
+        u.hp <= 0 ||
+        u.mode === "delivery" ||
+        u.mode === "airlift"
+      )
+        continue;
+      const v = tech[u.kind],
+        p = this.position(u, now);
+      const x = px(p.x),
+        y = py(p.y),
+        w = v.w * t,
+        h = v.h * t;
+      if (
+        x + w / 2 <= 0 ||
+        x - w / 2 >= c.w ||
+        y + h / 2 <= 0 ||
+        y - h / 2 >= c.h
+      )
+        continue;
+      const size = clamp(Math.round(w * 0.75), 12, v.speed ? 32 : 48);
+      const left = clamp(Math.round(x - size / 2), 0, c.w - size);
+      const top = clamp(Math.round(y - h / 2) - 5, 0, c.h - 4);
+      g.fillStyle = "#100c0b";
+      g.fillRect(left, top, size, 4);
+      g.fillStyle =
+        u.hp * 3 < v.hp
+          ? "#ee0000"
+          : u.hp * 3 < 2 * v.hp
+            ? "#eece00"
+            : "#00ee00";
+      g.fillRect(
+        left + 1,
+        top + 1,
+        clamp(Math.round(((size - 2) * u.hp) / v.hp), 1, size - 2),
+        2,
+      );
+    }
     if (hover) {
       const v = tech[state.placement],
         x = px(hover.x),

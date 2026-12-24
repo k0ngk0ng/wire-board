@@ -125,7 +125,7 @@ func (s *State) damage(p int, u *Unit, n int) {
 func (s *State) blast(p int, a Point, r, d int, friendly bool) {
 	s.effect("explosion", a, a, p)
 	for _, u := range s.Units {
-		if !friendly && p == u.Owner || u.air() || u.Mode == "airlift" {
+		if !friendly && p == u.Owner || u.air() || u.Mode == "airlift" || u.Mode == "delivery" {
 			continue
 		}
 		if x := u.distance(a); x <= r {
@@ -212,7 +212,7 @@ func (s *State) impact(shot Shot) {
 		s.effect("wave", b, b, p)
 		dx, dy := b.X-a.X, b.Y-a.Y
 		for _, e := range s.Units {
-			if e.air() || e.Mode == "airlift" || e.Kind == "sonic" || e.Owner == p || e.distance(a) > v.Reach {
+			if e.air() || e.Mode == "airlift" || e.Mode == "delivery" || e.Kind == "sonic" || e.Owner == p || e.distance(a) > v.Reach {
 				continue
 			}
 			ex, ey := e.aim().X-a.X, e.aim().Y-a.Y
@@ -428,7 +428,9 @@ func (s *State) cleanup() {
 	}
 	for _, u := range s.Units {
 		if u.HP <= 0 {
-			s.effect("destroy", u.aim(), u.aim(), u.Owner)
+			if u.Mode != "delivery" {
+				s.effect("destroy", u.aim(), u.aim(), u.Owner)
+			}
 			s.occupy(u, false)
 			delete(s.index, u.ID)
 		}

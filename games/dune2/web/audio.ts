@@ -1,5 +1,5 @@
 import type { GameAudioPort } from "../../../web/src/game-api/module";
-import { contains, type View, type MapId } from "./state";
+import { assetPath, contains, type View, type MapId } from "./state";
 
 const clips = [
   "target",
@@ -91,17 +91,29 @@ export class Soundscape {
   serial = 0;
   song = "";
   active = false;
-  constructor(public epoch: string) {}
+  constructor(
+    public epoch: string,
+    private assets = "",
+  ) {}
+  private files(name: Clip) {
+    return [assetPath(this.assets, source(name))];
+  }
   cue(name: Clip, voice = false) {
     if (!this.active || !this.port || document.hidden) return;
     const playbackID = this.epoch + "-" + ++this.serial;
     if (voice)
       void this.port
-        .effect("dune-voice", [source(name)], { playbackID, reuseLoaded: true })
+        .effect("dune-voice", this.files(name), {
+          playbackID,
+          reuseLoaded: true,
+        })
         .catch(() => false);
     else
       void this.port
-        .transient("dune-" + name, [source(name)], { playbackID, volume: 0.55 })
+        .transient("dune-" + name, this.files(name), {
+          playbackID,
+          volume: 0.55,
+        })
         .catch(() => false);
   }
   stop() {
@@ -212,7 +224,7 @@ export class Soundscape {
     if (current !== this.song) {
       this.song = current;
       void port
-        .music([source(song)], {
+        .music(this.files(song), {
           playbackID: this.epoch + "-" + song + "-" + ++this.serial,
           volume: 0.48,
           loop: false,

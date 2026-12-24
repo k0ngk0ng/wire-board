@@ -90,6 +90,7 @@ func view(m gameapi.Match, p int) (any, error) {
 			continue
 		}
 		a := *u
+		a.DeliveryDue = false
 		a.Volley = false
 		a.Guiding = guides[u.ID]
 		a.SpiceSeed = 0
@@ -105,7 +106,7 @@ func view(m gameapi.Match, p int) (any, error) {
 			a.Time = 0
 			a.Cargo = 0
 			a.Origin = Point{}
-			if a.Kind != "harvester" || !listed("mining,enter,unload,exit,airlift", a.Mode) {
+			if a.Kind != "harvester" || !listed("mining,enter,unload,exit,airlift,delivery,landing", a.Mode) {
 				a.Mode = ""
 			}
 			a.Target = 0
