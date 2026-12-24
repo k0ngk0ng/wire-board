@@ -8,8 +8,9 @@ import (
 const cells = 64 * 64
 
 type landscape struct {
-	ground string
-	homes  [3]Point
+	surface string
+	ground  string
+	homes   [3]Point
 }
 
 func validMap(id string) bool { _, ok := campaigns[id]; return ok || id == "skirmish" }
@@ -65,56 +66,80 @@ type Player struct {
 	Kills    int    `json:"kills,omitempty"`
 }
 type Unit struct {
-	Volley bool     `json:"volley,omitempty"`
-	ID     int      `json:"id"`
-	Owner  int      `json:"owner"`
-	Kind   string   `json:"kind"`
-	X      int      `json:"x"`
-	Y      int      `json:"y"`
-	HP     int      `json:"hp"`
-	Build  int      `json:"build,omitempty"`
-	Queue  []string `json:"queue,omitempty"`
-	Time   int      `json:"time,omitempty"`
-	Ready  int      `json:"ready,omitempty"`
-	Mode   string   `json:"mode,omitempty"`
-	Goal   *Point   `json:"goal,omitempty"`
-	Origin Point    `json:"origin,omitzero"`
-	Target int      `json:"target,omitempty"`
-	Move   int      `json:"move,omitempty"`
-	Fire   int      `json:"fire,omitempty"`
-	Face   int      `json:"face,omitempty"`
-	Cargo  int      `json:"cargo,omitempty"`
-	Repair bool     `json:"repair,omitempty"`
-	Loyal  int      `json:"loyal,omitempty"`
-	Until  int      `json:"until,omitempty"`
+	Lock        int      `json:"lock,omitempty"`
+	Transit     *transit `json:"transit,omitempty"`
+	Route       []int    `json:"route,omitempty"`
+	Destination int      `json:"destination,omitempty"`
+	Guiding     bool     `json:"guiding,omitempty"`
+	Work        int      `json:"work,omitempty"`
+	SpiceSeed   uint32   `json:"spiceSeed,omitempty"`
+	Dock        int      `json:"dock,omitempty"`
+	BayTicks    int      `json:"bayTicks,omitempty"`
+	Volley      bool     `json:"volley,omitempty"`
+	ID          int      `json:"id"`
+	Owner       int      `json:"owner"`
+	Kind        string   `json:"kind"`
+	X           int      `json:"x"`
+	Y           int      `json:"y"`
+	HP          int      `json:"hp"`
+	Build       int      `json:"build,omitempty"`
+	Queue       []string `json:"queue,omitempty"`
+	Time        int      `json:"time,omitempty"`
+	Ready       int      `json:"ready,omitempty"`
+	Mode        string   `json:"mode,omitempty"`
+	Goal        *Point   `json:"goal,omitempty"`
+	Origin      Point    `json:"origin,omitzero"`
+	Target      int      `json:"target,omitempty"`
+	Move        int      `json:"move,omitempty"`
+	Fire        int      `json:"fire,omitempty"`
+	Face        int      `json:"face,omitempty"`
+	Turret      int      `json:"turret,omitempty"`
+	Cargo       int      `json:"cargo,omitempty"`
+	Repair      bool     `json:"repair,omitempty"`
+	Loyal       int      `json:"loyal,omitempty"`
+	Until       int      `json:"until,omitempty"`
 }
 type Effect struct {
-	Flight int    `json:"flight,omitempty"`
-	Kind   string `json:"kind"`
-	X      int    `json:"x"`
-	Y      int    `json:"y"`
-	To     Point  `json:"to"`
-	Owner  int    `json:"owner"`
+	Track   []int  `json:"track,omitempty"`
+	Ammo    int    `json:"ammo,omitempty"`
+	Line    []int  `json:"line,omitempty"`
+	Missile bool   `json:"missile,omitempty"`
+	ID      int    `json:"id"`
+	Tick    int    `json:"tick"`
+	Seen    int    `json:"seen,omitempty"`
+	Flight  int    `json:"flight,omitempty"`
+	Kind    string `json:"kind"`
+	X       int    `json:"x"`
+	Y       int    `json:"y"`
+	To      Point  `json:"to"`
+	Owner   int    `json:"owner"`
 }
 type State struct {
-	Map        string      `json:"map"`
-	Shots      []Shot      `json:"shots,omitempty"`
-	WormWait   int         `json:"wormWait,omitempty"`
-	Tick       int         `json:"tick"`
-	Serial     int         `json:"serial"`
-	Players    []Player    `json:"players"`
-	Units      []*Unit     `json:"units"`
-	Spice      map[int]int `json:"spice"`
-	Base       map[int]int `json:"base"`
-	Effects    []Effect    `json:"effects,omitempty"`
-	Worm       Point       `json:"worm"`
-	Next       int64       `json:"next"`
-	Result     *Outcome    `json:"result,omitempty"`
-	Known      [][]byte    `json:"known"`
-	ground     [cells]byte
-	occupied   [cells]*Unit
-	visibility [3][cells]bool
-	index      map[int]*Unit
+	Music           musicCue `json:"music"`
+	MusicFrames     int      `json:"musicFrames"`
+	Random          uint32   `json:"random"`
+	surface         [cells]byte
+	Ruins           map[int]int `json:"ruins,omitempty"`
+	OriginalEconomy bool        `json:"originalEconomy,omitempty"`
+	EventID         int         `json:"eventID,omitempty"`
+	Map             string      `json:"map"`
+	Shots           []Shot      `json:"shots,omitempty"`
+	WormWait        int         `json:"wormWait,omitempty"`
+	Tick            int         `json:"tick"`
+	Serial          int         `json:"serial"`
+	Players         []Player    `json:"players"`
+	Units           []*Unit     `json:"units"`
+	Spice           map[int]int `json:"spice"`
+	Base            map[int]int `json:"base"`
+	Effects         []Effect    `json:"effects,omitempty"`
+	Worm            Point       `json:"worm"`
+	Next            int64       `json:"next"`
+	Result          *Outcome    `json:"result,omitempty"`
+	Known           [][]byte    `json:"known"`
+	ground          [cells]byte
+	occupied        [cells]*Unit
+	visibility      [3][cells]bool
+	index           map[int]*Unit
 }
 type Outcome struct {
 	Winners []int `json:"winners"`
@@ -132,9 +157,17 @@ func (u *Unit) distance(p Point) int {
 	v := specs[u.Kind]
 	return max(u.X-p.X, p.X-u.X-v.W+1, u.Y-p.Y, p.Y-u.Y-v.H+1, 0)
 }
-func (u *Unit) air() bool                            { return u.Kind == "carryall" || u.Kind == "thopter" }
-func (u *Unit) mobile() bool                         { return specs[u.Kind].Speed > 0 }
-func (u *Unit) order(mode string, to *Point, id int) { u.Mode = mode; u.Goal = to; u.Target = id }
+func (u *Unit) air() bool    { return u.Kind == "carryall" || u.Kind == "thopter" }
+func (u *Unit) mobile() bool { return specs[u.Kind].Speed > 0 }
+func (u *Unit) order(mode string, to *Point, id int) {
+	if to == nil || u.Goal == nil || *to != *u.Goal || id != u.Target {
+		u.Route = nil
+		u.Destination = 0
+	}
+	u.Mode = mode
+	u.Goal = to
+	u.Target = id
+}
 func (s *State) unit(p int, k string) *Unit {
 	for _, u := range s.Units {
 		if u.Owner == p && u.Kind == k && u.HP > 0 && u.Build == 0 {
@@ -156,6 +189,7 @@ func (s *State) mapGround() {
 	if m, ok := campaigns[s.Map]; ok {
 		for i := range m.ground {
 			t := m.ground[i]
+			s.surface[i] = m.surface[i] - 48
 			if t == 'l' || t == 'h' {
 				t = 's'
 			}
@@ -183,11 +217,12 @@ func (s *State) mapGround() {
 				}
 			}
 			s.ground[s.cell(x, y)] = t
+			s.surface[s.cell(x, y)] = map[byte]byte{'m': 6, 'r': 5, 'd': 3}[t]
 		}
 	}
 }
 func (s *State) occupy(u *Unit, add bool) {
-	if u.air() {
+	if u.air() || u.sheltered() {
 		return
 	}
 	v := specs[u.Kind]
@@ -263,6 +298,11 @@ func (s *State) refresh() {
 	s.scan()
 }
 func (s *State) add(p int, k string, x, y int) *Unit {
+	if spec := specs[k]; spec.Speed == 0 {
+		for i := 0; i < spec.W*spec.H; i++ {
+			delete(s.Ruins, s.cell(x+i%spec.W, y+i/spec.W))
+		}
+	}
 	s.Serial++
 	u := &Unit{ID: s.Serial, Owner: p, Kind: k, X: x, Y: y, HP: specs[k].HP}
 	if k == "harvester" {
@@ -366,7 +406,8 @@ func initial(h []string, now int64, key string) *State {
 	if native {
 		homes = m.homes[:len(h)]
 	}
-	s := &State{Map: key, Next: now + period, Spice: map[int]int{}, Base: map[int]int{}, Worm: Point{20, 14}, index: map[int]*Unit{}}
+	s := &State{Random: 0x0ec9cc, Map: key, Next: now + period, Spice: map[int]int{}, Base: map[int]int{}, Worm: Point{20, 14}, index: map[int]*Unit{}}
+	s.beginMusic()
 	used := [3]bool{}
 	for i, k := range h {
 		color := slices.Index(houses, k)
@@ -374,20 +415,20 @@ func initial(h []string, now int64, key string) *State {
 			color = (color + 1) % 3
 		}
 		used[color] = true
-		s.Players = append(s.Players, Player{House: k, Color: color, Home: homes[i], Credits: 4800})
+		s.Players = append(s.Players, Player{House: k, Color: color, Home: homes[i], Credits: 2000})
 		s.Known = append(s.Known, make([]byte, s.size()/8))
 	}
 	s.mapGround()
 	for i, p := range s.Players {
 		x, y := p.Home.X, p.Home.Y
-		for _, a := range []struct {
-			k      string
-			dx, dy int
-		}{{"yard", 0, 0}, {"wind", -2, 0}, {"refinery", 0, -2}, {"outpost", -2, -2}, {"harvester", 1, -3}, {"quad", 2, 2}, {"infantry", 0, 3}} {
-			if masks[p.House]&specs[a.k].Mask == 0 {
-				a.k = "troopers"
+		s.add(i, "yard", x, y)
+		for dy := -10; dy <= 10; dy++ {
+			for dx := -10; dx <= 10; dx++ {
+				if dx*dx+dy*dy <= 100 && s.inside(x+dx, y+dy) {
+					n := s.cell(x+dx, y+dy)
+					s.Known[i][n/8] |= 1 << uint(n%8)
+				}
 			}
-			s.add(i, a.k, x+a.dx, y+a.dy)
 		}
 		if native {
 			continue
@@ -413,9 +454,9 @@ func initial(h []string, now int64, key string) *State {
 		for n := range m.ground {
 			switch m.ground[n] {
 			case 'l':
-				s.Spice[n] = 650
+				s.Spice[n] = 300
 			case 'h':
-				s.Spice[n] = 1300
+				s.Spice[n] = 600
 			}
 		}
 		s.refresh()

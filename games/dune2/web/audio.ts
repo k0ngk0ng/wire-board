@@ -1,5 +1,5 @@
 import type { GameAudioPort } from "../../../web/src/game-api/module";
-import { contains, type View } from "./state";
+import { contains, type View, type MapId } from "./state";
 
 const clips = [
   "target",
@@ -26,12 +26,30 @@ const clips = [
   "acknowledged",
   "moving-out",
   "reporting",
+  "countdown",
+  "spending",
+  "earning",
+  "drop",
+  "heavy",
+  "multi",
+  "dud",
+  "scream",
   "music",
-  "battle",
+  "turbulence",
+  "command",
+  "trenching",
+  "lego",
 ] as const;
 type Clip = (typeof clips)[number];
 const source = (name: Clip) => "/dune2/audio/" + name + ".flac";
-export const sounds = clips.map(source);
+const rotation: Record<number, Clip> = {
+  1: "music",
+  2: "trenching",
+  3: "command",
+  4: "lego",
+  10: "turbulence",
+};
+export const sounds = (_map?: MapId) => clips.map(source);
 const weapons: Record<string, Clip> = {
   tank: "cannon",
   siege: "cannon",
@@ -53,19 +71,22 @@ const weapons: Record<string, Clip> = {
 const noises: Record<string, Clip> = {
   ...weapons,
   missile: "missile",
-  gas: "gas",
   worm: "worm",
   destroy: "destroy",
-  explosion: "explosion",
+  explosion: "heavy",
+  miss: "dud",
+  dispatch: "drop",
+  lift: "drop",
   build: "placement",
   trained: "building",
+  impact: "explosion",
+  gas: "gas",
   fremen: "placement",
   frigate: "placement",
 };
 export class Soundscape {
   port?: GameAudioPort;
   last?: View;
-  battleUntil = 0;
   noticeUntil = 0;
   serial = 0;
   song = "";
@@ -99,18 +120,60 @@ export class Soundscape {
     const first = this.last;
     this.last = data;
     if (first === data) return;
-    if (first && data.tick > first.tick && data.tick - first.tick <= 3) {
+    if (first && data.tick >= first.tick && data.tick - first.tick <= 3) {
+      const previous = first.players[seat];
+      const player = data.players[seat];
+      if (player && previous) {
+        if (player.credits > previous.credits) this.cue("earning");
+        else if (player.credits < previous.credits) this.cue("spending");
+        if (
+          data.units.some(
+            (u) =>
+              u.owner === seat &&
+              u.time === 1 &&
+              first.units.some((b) => b.id === u.id && (b.time ?? 0) > 1),
+          )
+        )
+          this.cue("countdown");
+      }
       const played = new Set<Clip>();
       let alert: Clip | undefined;
       for (const e of data.effects) {
-        const clip = noises[e.kind];
+        if (e.id <= (first.eventID ?? 0) || data.tick - e.tick > 3) continue;
+        let clip = e.missile
+          ? "missile"
+          : e.kind === "rocket" && e.ammo === 23
+            ? noises.turret
+            : noises[e.kind];
+        if (e.kind === "destroy") {
+          const lost = first.units.find(
+            (u) => u.owner === e.owner && contains(u, e.to),
+          );
+          if (
+            lost &&
+            ["soldier", "trooper", "infantry", "troopers", "saboteur"].includes(
+              lost.kind,
+            )
+          )
+            clip = "scream";
+          else if (
+            lost &&
+            [
+              "yard",
+              "refinery",
+              "palace",
+              "heavy",
+              "light",
+              "starport",
+            ].includes(lost.kind)
+          )
+            clip = "multi";
+        }
         if (clip && !played.has(clip) && played.size < 4) {
           this.cue(clip);
           played.add(clip);
         }
-        if (weapons[e.kind] || e.kind === "missile")
-          this.battleUntil = data.tick + 320;
-        if (e.kind === "missile") alert = "death-hand";
+        if (e.kind === "missile" || e.kind === "warning") alert = "death-hand";
         else if (
           e.owner === seat &&
           (e.kind === "build" || e.kind === "trained")
@@ -140,14 +203,20 @@ export class Soundscape {
         this.noticeUntil = data.tick + 50;
       }
     }
-    const song = data.tick < this.battleUntil ? "battle" : "music";
-    if (song !== this.song) {
-      this.song = song;
+    const since = data.music?.since ?? 0;
+    const song =
+      rotation[data.music?.driver ?? 0] ??
+      (data.map === "arrakis17" ? "command" : "trenching");
+    const offset = Math.max(0, data.tick - since) * 160;
+    const current = song + "-" + since;
+    if (current !== this.song) {
+      this.song = current;
       void port
         .music([source(song)], {
           playbackID: this.epoch + "-" + song + "-" + ++this.serial,
           volume: 0.48,
-          loop: true,
+          loop: false,
+          startOffset: offset / 1000,
         })
         .catch(() => false);
     }

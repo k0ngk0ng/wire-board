@@ -41,6 +41,17 @@ func TestDuneBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer app.Close()
+	if group := os.Getenv("DUNE2_SUITE"); group != "" {
+		switch group {
+		case "technology", "classic", "remastered", "network":
+		default:
+			t.Fatal("unknown test group")
+		}
+		dir = filepath.Join(dir, "parity", "tmp", group)
+		if err = os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	site := httptest.NewServer(app.Handler())
 	defer site.Close()
 	if err = os.WriteFile(filepath.Join(dir, "url"), []byte(site.URL), 0600); err != nil {

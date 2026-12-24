@@ -10,6 +10,7 @@ import (
 )
 
 type Options struct {
+	Economy string   `json:"economy"`
 	Map     string   `json:"map"`
 	Edition string   `json:"edition"`
 	Houses  []string `json:"houses"`
@@ -34,9 +35,15 @@ func valid(b json.RawMessage, d any) bool {
 	return x.Decode(d) == nil && x.Decode(new(any)) == io.EOF
 }
 func options(n int, b json.RawMessage) (Options, error) {
-	o := Options{Map: "skirmish", Edition: "remastered"}
+	o := Options{Economy: "md", Map: "arrakis8", Edition: "remastered"}
 	if n < 2 || n > 3 || len(b) > 0 && !valid(b, &o) || len(o.Houses) > 3 {
 		return o, errors.New("请选择 2～3 个席位")
+	}
+	if o.Economy != "md" && o.Economy != "fast" {
+		return o, errors.New("未知采矿节奏")
+	}
+	if o.Map == "skirmish" {
+		o.Map = "arrakis8"
 	}
 	if !validMap(o.Map) {
 		return o, errors.New("未知对战地图")
@@ -64,6 +71,7 @@ func configure(n int, b json.RawMessage) (json.RawMessage, error) {
 }
 func prepare(c gameapi.PreparationContext, b, a json.RawMessage) (json.RawMessage, error) {
 	var v struct {
+		Economy string `json:"economy"`
 		Map     string `json:"map"`
 		Edition string `json:"edition"`
 		Seat    int    `json:"seat"`
@@ -77,8 +85,18 @@ func prepare(c gameapi.PreparationContext, b, a json.RawMessage) (json.RawMessag
 	if !valid(a, &v) || c.Actor < 0 || c.Actor >= len(c.Bots) {
 		return nil, errors.New("无效准备请求")
 	}
+	if v.Type == "economy" {
+		if !c.Host || v.House != "" || v.Map != "" || v.Edition != "" || v.Economy != "md" && v.Economy != "fast" {
+			return nil, errors.New("仅房主可调整采矿节奏")
+		}
+		o.Economy = v.Economy
+		return json.Marshal(o)
+	}
+	if v.Economy != "" {
+		return nil, errors.New("无效采矿设置")
+	}
 	if v.Type == "map" {
-		if !c.Host || v.House != "" || v.Edition != "" || !validMap(v.Map) {
+		if !c.Host || v.House != "" || v.Edition != "" || v.Map == "skirmish" || !validMap(v.Map) {
 			return nil, errors.New("仅房主可选择有效地图")
 		}
 		o.Map = v.Map
@@ -157,7 +175,9 @@ func start(c gameapi.Context, b json.RawMessage) (gameapi.Match, error) {
 	if e != nil {
 		return gameapi.Match{}, e
 	}
-	return initial(o.Houses, c.Now.UnixMilli(), o.Map).envelope()
+	s := initial(o.Houses, c.Now.UnixMilli(), o.Map)
+	s.OriginalEconomy = o.Economy == "md"
+	return s.envelope()
 }
 func apply(c gameapi.Context, m gameapi.Match, b json.RawMessage) (gameapi.Match, error) {
 	var a Action

@@ -1,11 +1,10 @@
 import { specs } from "./catalog-data";
 export const battlefields = {
-  skirmish: "自由对战 · 42 × 32",
-  arrakis8: "厄崔迪 8 · 奥多斯 9",
-  arrakis17: "奥多斯 8 · 哈肯尼 9",
-  arrakis27: "哈肯尼 8 · 厄崔迪 9",
+  arrakis8: "中央矿带",
+  arrakis17: "南北沙海",
+  arrakis27: "三角高地",
 };
-export type MapId = keyof typeof battlefields;
+export type MapId = keyof typeof battlefields | "skirmish";
 export const dimensions = (map?: MapId) =>
   map && map !== "skirmish"
     ? { width: 64, height: 64 }
@@ -14,7 +13,12 @@ export const dimensions = (map?: MapId) =>
 export const houses = ["atreides", "harkonnen", "ordos"] as const;
 export type House = (typeof houses)[number];
 export type Edition = "classic" | "remastered";
-export type Options = { houses: House[]; edition: Edition; map: MapId };
+export type Options = {
+  economy: "md" | "fast";
+  houses: House[];
+  edition: Edition;
+  map: MapId;
+};
 export const clans = {
   atreides: {
     name: "厄崔迪",
@@ -66,17 +70,29 @@ export type Unit = Point & {
   move?: number;
   fire?: number;
   face?: number;
+  turret?: number;
+  guiding?: boolean;
   cargo?: number;
+  dock?: number;
+  bayTicks?: number;
   repair?: boolean;
   until?: number;
 };
 export type Effect = Point & {
+  track?: number[];
+  line?: [number, number] | [number, number, number, number];
+  ammo?: number;
+  missile?: boolean;
+  id: number;
+  tick: number;
   kind: string;
   to: Point;
   owner: number;
   flight?: number;
 };
 export type View = {
+  music?: { driver: number; since: number };
+  eventID?: number;
   map: MapId;
   tick: number;
   terrain: string;
@@ -86,6 +102,7 @@ export type View = {
   players: Player[];
   effects: Effect[];
   base: Record<number, number>;
+  ruins?: Record<number, number>;
   spice: Record<number, number>;
   worm?: Point;
 };

@@ -1,15 +1,27 @@
+import { checkDelivery, delayLink } from "./delivery.mjs";
+import { monitor } from "./paint.mjs";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { checkHouses } from "./houses.mjs";
+import { opening, media } from "./opening.mjs";
+const originalEconomy = process.env.DUNE2_ECONOMY === "md";
 const tech = process.env.DUNE2_TECH === "1";
-const battlefield = process.env.DUNE2_MAP ?? "skirmish";
+const battlefield = process.env.DUNE2_MAP ?? "arrakis8";
+const duel = !originalEconomy && process.env.DUNE2_MAP === "arrakis8";
+const humanThird = tech || duel;
+const capacity = process.env.DUNE2_MAP && !humanThird ? 2 : 3;
 const base = resolve(".local/dune2");
 const out = resolve(
   base,
-  "results",
+  "parity",
+  process.env.DUNE2_ENCOUNTER === "1" ? "evidence/encounter" : "results",
   process.env.DUNE2_EDITION === "classic" ? "classic" : "remastered",
-  battlefield === "skirmish" ? "" : battlefield,
+  originalEconomy
+    ? "economy"
+    : tech
+      ? "technology"
+      : (process.env.DUNE2_MAP ?? "mixed"),
 );
 mkdirSync(out, { recursive: true });
 const { chromium } = await import(
@@ -18,7 +30,10 @@ const { chromium } = await import(
       ".local/tools/rea/7.2.0/node_modules/rea-agents/node_modules/playwright-core/index.mjs",
     )
 );
-const origin = readFileSync(resolve(base, "url"), "utf8");
+const group = process.env.DUNE2_SUITE ?? "";
+assert(["", "technology", "classic", "remastered", "network"].includes(group));
+const signal = group ? resolve(base, "parity", "tmp", group) : base;
+const origin = readFileSync(resolve(signal, "url"), "utf8");
 const browser = await chromium.launch({
   headless: true,
   executablePath:
@@ -32,9 +47,11 @@ const browser = await chromium.launch({
 });
 const results = [],
   errors = [];
+const link =
+  !tech && !process.env.DUNE2_MAP ? await delayLink(origin) : undefined;
 try {
   const clients = [];
-  for (const [i, name] of (tech
+  for (const [i, name] of (humanThird
     ? ["沙丘验收", "沙丘客人", "沙丘友人"]
     : ["沙丘验收", "沙丘客人"]
   ).entries()) {
@@ -69,6 +86,7 @@ try {
       ...(i ? { invite: "dune2-test" } : {}),
     });
     const page = await context.newPage();
+    await page.addInitScript(monitor);
     await page.addInitScript(() => {
       performance.setResourceTimingBufferSize(5000);
       window.dunePlayback = [];
@@ -91,6 +109,11 @@ try {
       errors.push(e.message);
       console.error(e.message);
     });
+    page.on("requestfailed", (r) => {
+      const url = new URL(r.url());
+      if (url.pathname.startsWith("/dune2/"))
+        console.error(name, url.pathname, r.failure()?.errorText);
+    });
     page.on("response", (r) => {
       if (r.status() >= 400) {
         console.log(r.status(), r.url());
@@ -104,6 +127,7 @@ try {
     clients.push({ page, post, state, command });
   }
   const [a, b] = clients;
+
   const profiles = await (
     await a.page.context().request.get(origin + "/api/controllers?game=dune2")
   ).json();
@@ -112,7 +136,7 @@ try {
   await a.post("/api/controllers/game:dune2", defaults);
   const { id } = await a.post("/api/rooms", {
     kind: "dune2",
-    capacity: 3,
+    capacity,
     name: "厄拉科斯",
   });
   await b.post("/api/rooms/" + id, {
@@ -120,14 +144,16 @@ try {
     version: (await a.state()).version,
     nonce: crypto.randomUUID(),
   });
-  if (tech)
+  if (humanThird)
     await clients[2].post("/api/rooms/" + id, {
       type: "join",
       version: (await a.state()).version,
       nonce: crypto.randomUUID(),
     });
-  else await a.command("add_bot");
-  for (const c of clients) await c.page.goto(origin);
+  else if (capacity === 3) await a.command("add_bot");
+  assert.equal((await a.state()).options.houses.length, capacity);
+  for (const c of clients)
+    await c.page.goto(c === b && link ? link.origin : origin);
   await a.page.locator("[data-dune-house]").first().waitFor();
   await b.page.locator("[data-dune-house]").nth(1).selectOption("ordos");
   await a.page.waitForFunction(
@@ -155,23 +181,48 @@ try {
     "remastered",
   );
   assert(await b.page.locator("[data-dune-edition]").isDisabled());
-  const mapBox = a.page.locator("[data-dune-map]");
-  assert.equal(await mapBox.inputValue(), "skirmish");
-  assert(await b.page.locator("[data-dune-map]").isDisabled());
-  assert.deepEqual(
-    await mapBox
-      .locator("option")
-      .evaluateAll((nodes) => nodes.map((n) => n.value)),
-    ["skirmish", "arrakis8", "arrakis17", "arrakis27"],
-  );
-  for (const key of ["arrakis8", "arrakis17", "arrakis27", battlefield]) {
-    if ((await mapBox.inputValue()) !== key) await mapBox.selectOption(key);
+  const pace = a.page.locator("[data-dune-economy]");
+  assert.equal(await pace.inputValue(), "md");
+  assert(await b.page.locator("[data-dune-economy]").isDisabled());
+  for (const value of originalEconomy ? ["fast", "md"] : ["fast"]) {
+    await pace.selectOption(value);
     await Promise.all(
       clients.map((c) =>
         c.page.waitForFunction(
-          (key) => document.querySelector("[data-dune-map]")?.value === key,
-          key,
+          (v) => document.querySelector("[data-dune-economy]")?.value === v,
+          value,
         ),
+      ),
+    );
+  }
+  const maps = ["arrakis8", "arrakis17", "arrakis27"];
+  const cards = a.page.locator("[data-dune-map]");
+  assert.deepEqual(
+    await cards.evaluateAll((nodes) => nodes.map((n) => n.dataset.duneMap)),
+    maps,
+  );
+  assert.deepEqual(await cards.allTextContents(), [
+    "中央矿带",
+    "南北沙海",
+    "三角高地",
+  ]);
+  assert.equal(
+    await a.page
+      .locator("[data-dune-map][aria-pressed=true]")
+      .getAttribute("data-dune-map"),
+    "arrakis8",
+  );
+  assert(await b.page.locator("[data-dune-map]").first().isDisabled());
+  for (const key of [...maps, battlefield]) {
+    const el = a.page.locator('[data-dune-map="' + key + '"]');
+    await el.locator("img").evaluate((im) => im.decode());
+    assert((await el.locator(".dune-map-preview").boundingBox()).width >= 110);
+    if ((await el.getAttribute("aria-pressed")) !== "true") await el.click();
+    await Promise.all(
+      clients.map((c) =>
+        c.page
+          .locator('[data-dune-map="' + key + '"][aria-pressed=true]')
+          .waitFor(),
       ),
     );
   }
@@ -222,12 +273,27 @@ try {
   await a.command("start");
   const loaded = [];
   for (const { page } of clients) {
-    await page.waitForFunction(
-      (edition) =>
-        document.querySelector(".dune-board")?.dataset.edition === edition &&
-        Number(document.querySelector(".dune-board")?.dataset.tick) > 2,
-      edition,
-    );
+    await page
+      .waitForFunction(
+        (edition) =>
+          document.querySelector(".dune-board")?.dataset.edition === edition &&
+          Number(document.querySelector(".dune-board")?.dataset.tick) > 2,
+        edition,
+      )
+      .catch(async (error) => {
+        await page.screenshot({ path: resolve(out, "load-failure.png") });
+        const room = await a.state();
+        console.error(
+          room.status,
+          room.loading,
+          room.game?.data?.tick,
+          await page
+            .locator("body")
+            .innerText()
+            .then((s) => s.slice(-280)),
+        );
+        throw error;
+      });
     assert.equal(
       await page
         .locator(".dune-console,.dune-wallet,.dune-shortcuts,.dune-grid")
@@ -236,6 +302,7 @@ try {
     );
     assert.equal(await page.locator("[data-dune-edition]").count(), 0);
     assert.equal(await page.locator("[data-dune-map]").count(), 0);
+    assert.equal(await page.locator("[data-dune-economy]").count(), 0);
     assert.equal(
       await page.locator(".dune-board").getAttribute("data-terrain"),
       battlefield,
@@ -267,9 +334,21 @@ try {
         : "/dune2/remastered/" + n + ".webp",
     );
     assert.deepEqual(atlases, paths);
+    assert(resources.includes("/dune2/effects.png"));
+    const matched = resources.filter((n) => /arrakis[0-9]+[.]png/.test(n));
+    if (edition === "classic")
+      assert(matched.some((n) => n === "/dune2/" + battlefield + ".png"));
+    else assert.equal(matched.length, 0);
     for (const name of [
+      "trenching",
+      "command",
+      "turbulence",
       "music",
-      "battle",
+      "lego",
+      "spending",
+      "earning",
+      "drop",
+      "multi",
       "reporting",
       "complete",
       "acknowledged",
@@ -278,7 +357,13 @@ try {
       assert(resources.includes("/dune2/audio/" + name + ".flac"), name);
     loaded.push(atlases);
   }
-  if (battlefield !== "skirmish") {
+  const movie = !!process.env.DUNE2_MAP;
+  await Promise.all(
+    clients
+      .slice(0, movie ? 1 : clients.length)
+      .map((c, i) => opening(c, i, out, tech, movie)),
+  );
+  if (movie) {
     const page = a.page;
     const canvas = page.locator("[data-map]");
     const screen = await canvas.boundingBox();
@@ -295,51 +380,152 @@ try {
       await page.mouse.up({ button });
     };
     assert.equal((await a.state()).game.data.terrain.length, 4096);
-    await pointer(145, 111);
-    await pointer(145, 111);
-    await page.locator("[data-panel=yard]").waitFor();
-    await page.locator("[data-kind=wind]").click();
-    await page.locator("[data-placing=wind]").waitFor();
-    await pointer(194, 114, "right");
-    await page.locator("[data-placing=wind]").waitFor({ state: "hidden" });
-    await page.locator('[aria-label*="快捷生产"]').click();
-    await page.locator("[data-placing=wind]").waitFor();
-    if (battlefield === "arrakis27") await pointer(232, 40);
-    else await pointer(72, 170);
-    await page.waitForFunction(async () => {
-      const s = (await (await fetch("/api/state")).json()).room;
-      return (
-        s.game.data.units.filter(
-          (u) => u.kind === "wind" && u.owner === s.you && !u.build,
-        ).length === 2
+    const home = (await a.state()).game.data.players[0].home;
+    const waitFor = async (fn, limit = 450) => {
+      for (let i = 0; i < limit; i++) {
+        const d = (await a.state()).game.data;
+        if (fn(d)) return;
+        await page.waitForTimeout(100);
+      }
+      throw Error("Timed out on " + fn.toString());
+    };
+    const build = async (k, x, y, cost) => {
+      await waitFor((d) => d.players[0].credits >= cost);
+      await page.locator("[data-options]").click();
+      await page.locator("[data-dune-build]").click();
+      await page.locator("[data-kind=" + k + "]").click();
+      await page.locator("[data-placing=" + k + "]").waitFor();
+      await pointer(137 + x * 32, 105 + y * 32);
+      await waitFor((d) =>
+        d.units.some(
+          (u) =>
+            u.owner === 0 &&
+            u.kind === k &&
+            u.x === home.x + x &&
+            u.y === home.y + y &&
+            !u.build,
+        ),
       );
-    });
-    await page
-      .locator("[data-placing=wind]")
-      .waitFor({ state: "hidden" })
-      .catch(async (error) => {
-        await page.screenshot({ path: resolve(out, "selection-failure.png") });
-        const current = await a.state();
-        console.log(
-          "yard state",
-          current.you,
-          current.game.data.units.filter(
-            (u) => u.owner === current.you && ["yard", "wind"].includes(u.kind),
-          ),
-        );
-        throw error;
-      });
-    await drag(100, 142, 220, 213, "left");
-    await page.waitForTimeout(200);
-    await page.locator('[data-count="2"]').waitFor();
+      await page
+        .locator("[data-placing=" + k + "]")
+        .waitFor({ state: "hidden" });
+    };
+    if (battlefield === "arrakis8" && !originalEconomy) {
+      await build("light", 2, -2, 400);
+      await build("outpost", -2, -2, 400);
+      await build("heavy", -3, 2, 600);
+      await waitFor((d) => d.players[0].credits >= 600);
+      await pointer(72, 169);
+      await page.locator("[data-selected=heavy]").waitFor();
+      await pointer(72, 169);
+      await page.locator("[data-kind=siege]").click();
+      await waitFor((d) =>
+        d.units.some((u) => u.owner === 0 && u.kind === "siege"),
+      );
+    }
+    await drag(16, 18, 237, 212, "left");
+    await page.waitForTimeout(140);
     await page.screenshot({ path: resolve(out, "mouse.png") });
-    await pointer(235, 140, "right");
-    await page.waitForFunction(async () => {
-      const d = (await (await fetch("/api/state")).json()).room;
-      return d.game.data.units.some(
-        (u) => u.owner === d.you && u.mode === "move",
+    if (battlefield === "arrakis8" && !originalEconomy) {
+      await page.locator("[data-options]").click();
+      await page.locator("[data-dune-army]").click();
+      await page.locator("[data-selected=siege]").waitFor();
+      await page.getByRole("button", { name: "攻城坦克 · 指令" }).click();
+      await page.getByRole("button", { name: "进攻", exact: true }).click();
+      const end = (await a.state()).game.data.players[1].home;
+      const radar = page.locator("[data-radar]");
+      const box = await radar.boundingBox();
+      await radar.click({
+        position: {
+          x: ((end.x + 1) * box.width) / 64,
+          y: ((end.y + 1) * box.height) / 64,
+        },
+      });
+      await pointer(160, 112);
+      await waitFor(
+        (d) =>
+          d.units.some(
+            (u) =>
+              u.owner === 0 &&
+              u.kind === "siege" &&
+              Math.max(Math.abs(u.x - end.x), Math.abs(u.y - end.y)) <= 7,
+          ),
+        750,
       );
-    });
+      await page.locator("[data-options]").click();
+      await page.locator("[data-zoom-out]").click();
+      await page.locator("[data-resume]").click();
+      await radar.click({
+        position: {
+          x: ((end.x + 1) * box.width) / 64,
+          y: ((end.y + 3.5) * box.height) / 64,
+        },
+      });
+      await page.mouse.move(...at(32, 24));
+      await media(page);
+      const events = new Map();
+      const start = Date.now();
+      do {
+        const d = (await a.state()).game.data;
+        for (const e of d.effects ?? []) {
+          if (!events.has(e.id) && ["siege", "explosion"].includes(e.kind))
+            events.set(e.id, { ...e, ms: Date.now() - start });
+        }
+        await page.waitForTimeout(125);
+      } while (Date.now() - start < 17500);
+      await media(page, resolve(out, "combat.webm"));
+      const log = Array.from(events.values());
+      for (const e of log.filter((event) => event.kind === "siege")) {
+        assert.equal(Math.ceil(e.track.length / 6), e.flight);
+        assert.deepEqual(e.track.slice(0, 2), e.line.slice(0, 2));
+        assert.deepEqual(e.track.slice(-3, -1), e.line.slice(2));
+      }
+      writeFileSync(resolve(out, "impacts.json"), JSON.stringify(log, null, 2));
+      assert(
+        log.filter(
+          (e) => e.kind === "siege" && e.ammo === 23 && e.line?.length === 4,
+        ).length >= 2,
+        JSON.stringify(log),
+      );
+      assert(
+        log.filter((e) => e.kind === "explosion" && e.line?.length === 2)
+          .length >= 2,
+        JSON.stringify(log),
+      );
+      const draws = await page.evaluate(() => window.dunePaints);
+      assert(
+        draws.shots > 0 && draws.bursts > 0 && draws.flashes > 0,
+        JSON.stringify([draws.shots, draws.bursts, draws.flashes]),
+      );
+      writeFileSync(resolve(out, "combat.json"), JSON.stringify(draws));
+      await waitFor(
+        (d) =>
+          d.units.some(
+            (u) => u.owner === 1 && u.kind === "yard" && u.hp <= 120,
+          ),
+        1250,
+      );
+      await media(page);
+      await waitFor((d) => d.players[1].out, 400);
+      await page.waitForTimeout(3600);
+      await media(page, resolve(out, "destroy.webm"));
+      const debris = (await a.state()).game.data.ruins;
+      const cells = Object.entries(debris).filter(
+        ([n]) =>
+          Math.abs((Number(n) % 64) - end.x) <= 1 &&
+          Math.abs(Math.floor(Number(n) / 64) - end.y) <= 1,
+      );
+      const painted = await page.evaluate(() => window.dunePaints.rubble);
+      assert(
+        cells.length > 0 && painted > 0,
+        JSON.stringify({ cells, painted, debri: debris }),
+      );
+      await page.screenshot({ path: resolve(out, "ruins.png") });
+      writeFileSync(
+        resolve(out, "ruins.json"),
+        JSON.stringify({ cells, painted }),
+      );
+    }
     await page.mouse.move(...at(150, 100));
     await page.mouse.wheel(0, 330);
     await drag(150, 80, 90, 60, "middle");
@@ -350,8 +536,22 @@ try {
     await b.page.locator('[data-terrain="' + battlefield + '"]').waitFor();
     assert.equal((await b.state()).game.data.map, battlefield);
     const playback = await page.evaluate(() => window.dunePlayback);
+    const music = JSON.parse(
+      readFileSync(resolve(base, "campaign/evidence/sounds.json")),
+    )[battlefield === "arrakis17" ? "command" : "trenching"];
     assert(
-      playback.some((p) => p.duration > 90 && p.loop),
+      playback.some(
+        (e) =>
+          !e.loop &&
+          Math.abs(
+            Math.round(e.duration * 1000) -
+              Math.round((music.frames * 1000) / music.rate),
+          ) <= 1,
+      ),
+      JSON.stringify(playback.slice(0, 5)),
+    );
+    assert(
+      playback.some((p) => p.duration > 90 && !p.loop),
       JSON.stringify(playback.slice(-5)),
     );
     assert(
@@ -362,7 +562,7 @@ try {
     writeFileSync(
       resolve(out, "map.json"),
       JSON.stringify(
-        { battlefield, edition, playback, loaded, mouse: true },
+        { battlefield, edition, capacity, playback, loaded, mouse: true },
         null,
         2,
       ),
@@ -372,107 +572,56 @@ try {
   else {
     await Promise.all(
       clients.map(async ({ page, state }, i) => {
-        const click = async (item) => (i ? item.tap() : item.click());
+        const use = (item) => (i ? item.tap() : item.click());
+        await use(page.locator("[data-options]"));
+        await use(page.locator("[data-dune-build]"));
+        await use(page.locator("[data-kind=light]"));
+        await page.locator("[data-placing=light]").waitFor();
         const map = page.locator("[data-map]");
-        const tap = async (x, y) => {
-          const box = await map.boundingBox();
-          const p = { x: (x * box.width) / 320, y: (y * box.height) / 224 };
-          if (i) await map.tap({ position: p });
-          else await map.click({ position: p });
+        const box = await map.boundingBox();
+        const position = {
+          x: (box.width * (i ? 201 : 73)) / 320,
+          y: (box.height * 41) / 224,
         };
-        await tap(150, 115);
-        await page.locator("[data-selected=yard]").waitFor();
-        await page.screenshot({ path: resolve(out, "yard-" + i + ".png") });
-        await tap(150, 115);
-        await page.locator("[data-panel=yard]").waitFor();
-        await page.screenshot({ path: resolve(out, "tech-" + i + ".png") });
-        if (!i) {
-          await click(page.locator('[data-kind="light"]'));
-          await page.locator('[data-work="light"]').waitFor();
-          await page.keyboard.press("b");
-          await page.locator("[data-panel=yard]").waitFor();
-          await page.locator('[data-exit][aria-current="true"]').waitFor();
-          await page.keyboard.press("ArrowRight");
-          await page
-            .locator('[aria-label="维修"][aria-current="true"]')
-            .waitFor();
-          await page.keyboard.press("ArrowRight");
-          await page
-            .locator('[aria-label="停止"][aria-current="true"]')
-            .waitFor();
-          await page.keyboard.press("j");
-          await page.locator('[data-work=""][data-panel="map"]').waitFor();
-          await page.keyboard.press("l");
-          await page.locator('[data-work="light"]').waitFor();
-        } else {
-          await click(page.locator('[data-kind="light"]'));
-          await page.locator('[data-work="light"]').waitFor();
+        const hit = () => (i ? map.tap({ position }) : map.click({ position }));
+        for (let step = 0; step < 20; step++) {
+          await hit();
+          await page.waitForTimeout(210);
+          if (!(await page.locator("[data-placing=light]").count())) break;
         }
-        await page.screenshot({
-          path: resolve(out, "production-" + i + ".png"),
-        });
-        if (i) {
-          await page.reload();
-          await page
-            .locator(".dune-board[data-edition='" + edition + "'] [data-map]")
-            .waitFor();
-          await page
-            .locator(".dune-board")
-            .evaluate((el) =>
-              el.scrollIntoView({ block: "center", behavior: "instant" }),
-            );
-          await tap(150, 115);
-          await page.locator('[data-work="light"]').waitFor();
-        }
-        await page.locator('[data-placing="light"]').waitFor();
-        await tap(150, 115);
-        assert.equal(
-          await page.locator(".dune-board").getAttribute("data-placing"),
-          "light",
-        );
-        await page.screenshot({
-          path: resolve(out, "placement-" + i + ".png"),
-        });
-        await tap(198, 103);
-        await page.waitForFunction(async () => {
-          const s = (await (await fetch("/api/state")).json()).room;
-          return s.game.data.units.some(
-            (u) => u.kind === "light" && u.owner === s.you && !u.build,
-          );
-        });
+        await page.locator("[data-placing=light]").waitFor({ state: "hidden" });
+        await hit();
         await page
-          .locator('[data-placing="light"]')
-          .waitFor({ state: "hidden" });
-        await tap(198, 103);
-        await page.locator("[data-selected=light]").waitFor();
-        await page
-          .locator('[data-selected="light"][data-building-ticks="0"]')
+          .locator('[data-selected=light][data-building-ticks="0"]')
           .waitFor();
-        await tap(198, 103);
-        await page.locator('[data-panel="light"]').waitFor();
-        await page.screenshot({ path: resolve(out, "factory-" + i + ".png") });
+        await hit();
+        await page.locator("[data-panel=light]").waitFor();
         if (i) {
-          await click(page.getByRole("button", { name: "维修", exact: true }));
-          await page.waitForFunction(async () => {
-            const s = (await (await fetch("/api/state")).json()).room;
-            return s.game.data.units.some(
-              (u) => u.kind === "light" && u.owner === s.you && u.hp === 800,
-            );
-          });
-          await tap(198, 103);
-          await page.locator('[data-panel="light"]').waitFor();
+          const factory = (data) =>
+            data.units.find((u) => u.owner === i && u.kind === "light");
+          const before = (await state()).game.data;
+          assert.equal(factory(before).hp, 400);
+          await use(page.getByRole("button", { name: "维修", exact: true }));
+          let after = before;
+          while (after.tick - before.tick < 35 && factory(after).hp < 800) {
+            await page.waitForTimeout(120);
+            after = (await state()).game.data;
+          }
+          assert.equal(factory(after).hp, 800);
+          assert(after.tick - before.tick >= 20);
+          await hit();
         }
-        await click(page.locator('[data-kind="quad"]'));
-        await page.waitForFunction(async () => {
-          const s = (await (await fetch("/api/state")).json()).room;
-          return (
-            s.game.data.units.filter(
-              (u) => u.owner === s.you && u.kind === "quad",
-            ).length >= 2
-          );
-        });
+        await use(page.locator("[data-kind=quad]"));
+        await page.locator("[data-work=quad]").waitFor();
+        await page.locator('[data-selected=light][data-work=""]').waitFor();
+        const trained = (await state()).game.data;
+        assert(
+          trained.units.some((u) => u.owner === i && u.kind === "quad"),
+          JSON.stringify(trained.units),
+        );
       }),
     );
+    await checkDelivery(clients, link.delay, out);
     await a.page.bringToFront();
     await a.page.keyboard.press("b");
     await a.page.locator('[data-panel="yard"]').waitFor();
@@ -581,4 +730,5 @@ try {
   }
 } finally {
   await browser.close();
+  link?.stop();
 }

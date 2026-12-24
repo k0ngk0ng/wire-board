@@ -10,6 +10,9 @@ import (
 )
 
 type Projection struct {
+	Music   musicCue    `json:"music"`
+	Ruins   map[int]int `json:"ruins"`
+	EventID int         `json:"eventID,omitempty"`
 	Map     string      `json:"map,omitempty"`
 	Tick    int         `json:"tick"`
 	Players []Player    `json:"players"`
@@ -31,7 +34,11 @@ func view(m gameapi.Match, p int) (any, error) {
 	if p < -1 || p >= len(s.Players) {
 		return nil, errors.New("无效观察席位")
 	}
-	v := Projection{Map: s.Map, Tick: s.Tick, Players: s.Players, Units: []Unit{}, Terrain: string(s.ground[:s.size()]), Sight: make([]byte, s.size()/8), Known: make([]byte, s.size()/8), Base: map[int]int{}, Spice: map[int]int{}, Effects: []Effect{}}
+	v := Projection{Ruins: map[int]int{}, EventID: s.EventID, Map: s.Map, Tick: s.Tick, Players: s.Players, Units: []Unit{}, Terrain: string(s.ground[:s.size()]), Sight: make([]byte, s.size()/8), Known: make([]byte, s.size()/8), Base: map[int]int{}, Spice: map[int]int{}, Effects: []Effect{}}
+	if terrain, ok := campaigns[s.Map]; ok {
+		v.Terrain = terrain.ground
+	}
+	v.Music = s.Music
 	if s.Result != nil {
 		p = -1
 	}
@@ -59,9 +66,23 @@ func view(m gameapi.Match, p int) (any, error) {
 			v.Spice[i] = n
 		}
 	}
+	for i, n := range s.Ruins {
+		if p < 0 || s.visibility[p][i] {
+			v.Ruins[i] = n
+		}
+	}
 	for i, n := range s.Base {
 		if p < 0 || s.visibility[p][i] {
 			v.Base[i] = n
+		}
+	}
+	guides := map[int]bool{}
+	for _, truck := range s.Units {
+		if truck.Kind != "harvester" || truck.Mode != "return" || truck.Cargo < 1 || !s.visible(p, truck) {
+			continue
+		}
+		if ref := s.destination(truck); ref != nil {
+			guides[ref.ID] = true
 		}
 	}
 	for _, u := range s.Units {
@@ -69,13 +90,24 @@ func view(m gameapi.Match, p int) (any, error) {
 			continue
 		}
 		a := *u
+		a.Volley = false
+		a.Guiding = guides[u.ID]
+		a.SpiceSeed = 0
+		a.Route = nil
+		a.Transit = nil
+		a.Destination = 0
+		a.Work = 0
+		a.Ready += a.Lock
+		a.Lock = 0
 		if p != u.Owner {
 			a.Goal = nil
 			a.Queue = nil
 			a.Time = 0
 			a.Cargo = 0
 			a.Origin = Point{}
-			a.Mode = ""
+			if a.Kind != "harvester" || !listed("mining,enter,unload,exit,airlift", a.Mode) {
+				a.Mode = ""
+			}
 			a.Target = 0
 			a.Ready = 0
 			a.Loyal = 0
@@ -84,7 +116,8 @@ func view(m gameapi.Match, p int) (any, error) {
 		v.Units = append(v.Units, a)
 	}
 	for _, f := range s.Effects {
-		if visible(f.X, f.Y) && visible(f.To.X, f.To.Y) {
+		if p < 0 || f.Seen&(1<<p) != 0 {
+			f.Seen = 0
 			v.Effects = append(v.Effects, f)
 		}
 	}
@@ -96,9 +129,16 @@ type cursor struct {
 	View Projection
 }
 
-func sameUnit(a, b Unit) bool {
-	return a.ID == b.ID && a.Owner == b.Owner && a.Kind == b.Kind && a.X == b.X && a.Y == b.Y && a.HP == b.HP && a.Build == b.Build && slices.Equal(a.Queue, b.Queue) && a.Time == b.Time && a.Ready == b.Ready && a.Mode == b.Mode && (a.Goal == nil && b.Goal == nil || a.Goal != nil && b.Goal != nil && *a.Goal == *b.Goal) && a.Origin == b.Origin && a.Target == b.Target && a.Move == b.Move && a.Fire == b.Fire && a.Face == b.Face && a.Cargo == b.Cargo && a.Repair == b.Repair && a.Loyal == b.Loyal && a.Until == b.Until
+func sameProfile(a, b Unit) bool {
+	return a.Guiding == b.Guiding && a.Dock == b.Dock && a.Owner == b.Owner && a.Kind == b.Kind && slices.Equal(a.Queue, b.Queue) && a.Mode == b.Mode && (a.Goal == nil && b.Goal == nil || a.Goal != nil && b.Goal != nil && *a.Goal == *b.Goal) && a.Origin == b.Origin && a.Target == b.Target && a.Repair == b.Repair && a.Loyal == b.Loyal && a.Until == b.Until
 }
+
+type motion [13]int
+
+func pose(u Unit) motion {
+	return motion{u.ID, u.X, u.Y, u.HP, u.Move, u.Fire, u.Face, u.Cargo, u.Time, u.Build, u.Ready, u.BayTicks, u.Turret}
+}
+
 func stream(m gameapi.Match, p int, prior string) (gameapi.StreamViewResult, error) {
 	data, e := view(m, p)
 	if e != nil {
@@ -118,15 +158,37 @@ func stream(m gameapi.Match, p int, prior string) (gameapi.StreamViewResult, err
 		return out, nil
 	}
 	old := previous.View
-	changes := map[string]any{"delta": true, "tick": v.Tick, "from": old.Tick, "effects": v.Effects, "worm": v.Worm}
+	v.Effects = slices.DeleteFunc(v.Effects, func(e Effect) bool { return e.ID <= old.EventID })
+	changes := map[string]any{"delta": true, "tick": v.Tick, "from": old.Tick, "effects": v.Effects, "eventID": v.EventID, "worm": v.Worm}
+	if old.Music != v.Music {
+		changes["music"] = v.Music
+	}
 	if !slices.Equal(old.Players, v.Players) {
 		changes["players"] = v.Players
+	}
+	if !maps.Equal(old.Ruins, v.Ruins) {
+		changes["ruins"] = v.Ruins
 	}
 	if !maps.Equal(old.Base, v.Base) {
 		changes["base"] = v.Base
 	}
 	if !maps.Equal(old.Spice, v.Spice) {
-		changes["spice"] = v.Spice
+		deposits := map[int]int{}
+		for n, q := range v.Spice {
+			if old.Spice[n] != q {
+				deposits[n] = q
+			}
+		}
+		for n := range old.Spice {
+			if v.Spice[n] == 0 {
+				deposits[n] = 0
+			}
+		}
+		if len(deposits) < len(v.Spice) {
+			changes["deposits"] = deposits
+		} else {
+			changes["spice"] = v.Spice
+		}
 	}
 	if !bytes.Equal(old.Known, v.Known) {
 		changes["known"] = v.Known
@@ -135,6 +197,7 @@ func stream(m gameapi.Match, p int, prior string) (gameapi.StreamViewResult, err
 		changes["sight"] = v.Sight
 	}
 	var updated []Unit
+	var moving []motion
 	var removed []int
 	i := 0
 	for _, u := range v.Units {
@@ -146,13 +209,18 @@ func stream(m gameapi.Match, p int, prior string) (gameapi.StreamViewResult, err
 			updated = append(updated, u)
 			continue
 		}
-		if !sameUnit(old.Units[i], u) {
+		if !sameProfile(old.Units[i], u) {
 			updated = append(updated, u)
+		} else if current := pose(u); current != pose(old.Units[i]) {
+			moving = append(moving, current)
 		}
 		i++
 	}
 	for ; i < len(old.Units); i++ {
 		removed = append(removed, old.Units[i].ID)
+	}
+	if len(moving) > 0 {
+		changes["motion"] = moving
 	}
 	if len(updated) > 0 {
 		changes["updated"] = updated

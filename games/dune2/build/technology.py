@@ -150,16 +150,18 @@ def catalog(data):
                 if kind in ("trike", "raider", "quad")
                 else "heavy"
             )
+        if kind == "harvester":
+            producer = "refinery,heavy"
         speed, reload, reach, damage = (0, 0, 0, 0)
         if unit:
             speed = max(1, min(5, (60 + row[32] - 1) // row[32]))
-            reload, reach, damage = (row[39] * 6 + 2) // 5, row[40], row[41]
+            reload, reach, damage = row[39], row[40], row[41]
         if kind == "thopter":
             reach = 4
         if kind == "turret":
-            reload, reach, damage = 6, 5, 37
+            reload, reach, damage = 24, 5, 20
         if kind == "rocket":
-            reload, reach, damage = 9, 8, 68
+            reload, reach, damage = 54, 8, 30
         values = [
             kind,
             NAMES[i],

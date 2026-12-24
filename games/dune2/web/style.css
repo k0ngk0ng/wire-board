@@ -124,10 +124,6 @@ body .room-page .dune-version select:focus-visible {
   min-width: 0;
   max-width: 100%;
 }
-.dune-version select[data-dune-map] {
-  max-width: 100%;
-  text-overflow: ellipsis;
-}
 @media (max-width: 560px) {
   .dune-settings .dune-version {
     width: 100%;
@@ -137,5 +133,92 @@ body .room-page .dune-version select:focus-visible {
   .dune-settings .dune-version select {
     width: 100%;
     min-width: 0;
+  }
+}
+
+.dune-maps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+}
+body .room-page .dune-maps button {
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  gap: 8px;
+  align-content: start;
+  justify-items: center;
+  min-width: 0;
+  font-size: 14px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #b9b9b9;
+  letter-spacing: 0;
+}
+.dune-map-preview {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  max-width: 140px;
+  aspect-ratio: 1;
+  border-radius: 7px;
+  background: #211409;
+}
+.dune-map-preview img {
+  position: absolute;
+  width: 300%;
+  max-width: none;
+  height: 100%;
+  top: 0;
+  display: block;
+  pointer-events: none;
+}
+.dune-map-preview:after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffffff30;
+  pointer-events: none;
+}
+body .room-page .dune-maps button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+body .room-page .dune-maps button[aria-pressed="true"] {
+  color: #fff;
+}
+.dune-maps button[aria-pressed="true"] .dune-map-preview:after {
+  box-shadow: inset 0 0 0 3px #00a0d0;
+}
+.dune-maps button[aria-pressed="true"] .dune-map-preview:before {
+  content: "✓";
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: #00a0d0;
+  color: #05111e;
+  font-weight: 800;
+  padding: 2px 6px 3px;
+  line-height: 18px;
+  z-index: 1;
+  border-radius: 0 0 0 6px;
+}
+.dune-maps button:enabled:is(:hover, :focus-visible) .dune-map-preview {
+  outline: 2px solid #80d6f5;
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .dune-maps {
+    gap: 8px;
+  }
+  body .room-page .dune-maps button {
+    font-size: 13px;
+    gap: 5px;
   }
 }

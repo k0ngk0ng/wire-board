@@ -69,7 +69,7 @@ func (s *State) plan(p int) Action {
 			busy = true
 			continue
 		}
-		if u.Kind == "harvester" && u.Mode != "harvest" && u.Mode != "return" {
+		if u.Kind == "harvester" && u.Dock == 0 && !listed("harvest,mining,return", u.Mode) {
 			return Action{Type: "order", Mode: "return", IDs: []int{u.ID}}
 		}
 		if u.Kind == "yard" && u.HP < 550 && pl.Credits > 400 && !u.Repair {
@@ -92,7 +92,7 @@ func (s *State) plan(p int) Action {
 			}
 		}
 	}
-	if u := s.unit(p, "palace"); u != nil && u.Ready == 0 && !s.low(p) && (mobile <= limit-3 || pl.House == "harkonnen") {
+	if u := s.unit(p, "palace"); u != nil && u.Ready == 0 && !s.low(p) && (mobile <= limit-5 || pl.House == "harkonnen" || pl.House == "ordos" && mobile < limit) {
 		return Action{Type: "power", ID: u.ID, X: goal.X, Y: goal.Y}
 	}
 	if len(army) > 0 && s.Tick >= 100 && (s.Tick+p)%48 == 0 {
@@ -109,6 +109,9 @@ func (s *State) plan(p int) Action {
 				return Action{}
 			}
 		}
+		if f := s.unit(p, "refinery"); f != nil && pl.Credits >= specs["harvester"].Cost && mobile < limit {
+			return Action{Type: "train", ID: f.ID, Kind: "harvester"}
+		}
 		if f := s.unit(p, "heavy"); f != nil && pl.Credits >= 300 && len(f.Queue) < 5 && mobile < limit {
 			return Action{Type: "train", ID: f.ID, Kind: "harvester"}
 		}
@@ -119,14 +122,14 @@ func (s *State) plan(p int) Action {
 				}
 			}
 		}
-		if !busy && pl.Credits >= 400 {
+		if !busy && pl.Credits >= 400 && s.unit(p, "refinery") == nil {
 			if _, ok := s.site(p, "refinery"); ok {
 				return Action{Type: "produce", Kind: "refinery", ID: s.unit(p, "yard").ID}
 			}
 		}
 	}
 	if !busy {
-		choices := []string{"refinery", "wind", "light", "heavy", "high", "starport", "palace", "turret", "rocket", "silo"}
+		choices := []string{"wind", "refinery", "light", "outpost", "heavy", "high", "starport", "palace", "turret", "rocket", "silo"}
 		if pl.Used+30 > pl.Power && s.count(p, "wind") < 6 {
 			choices = append([]string{"wind"}, choices...)
 		}
@@ -141,7 +144,7 @@ func (s *State) plan(p int) Action {
 			}
 		}
 	}
-	if mobile < limit && (!busy || pl.Credits > 1800) {
+	if s.count(p, "harvester") > 0 && mobile < limit && (!busy || pl.Credits > 1800) {
 		if port := s.unit(p, "starport"); port != nil && len(port.Queue) == 0 && pl.Credits >= specs["launcher"].Cost && len(army) >= 4 && s.count(p, "launcher")*3 < len(army) {
 			return Action{Type: "train", ID: port.ID, Kind: "launcher"}
 		}

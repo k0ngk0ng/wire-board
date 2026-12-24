@@ -5,149 +5,119 @@ import "slices"
 var steps = []Point{{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}}
 
 func sign(v int) int { return max(-1, min(1, v)) }
+func direction(a, b Point) int {
+	for i, d := range steps {
+		if d.X == sign(b.X-a.X) && d.Y == sign(b.Y-a.Y) {
+			return i
+		}
+	}
+	return 0
+}
+
+var octants = [8]int{0, 2, 4, 6, 1, 3, 5, 7}
+var directions = [8]int{0, 4, 1, 5, 2, 6, 3, 7}
+
+func heading(a, b Point) int {
+	return directions[((bearing(a, b)+16)>>5)&7]
+}
+
+func (u *Unit) align(target Point) bool {
+	goal := heading(u.aim(), target)
+	switch u.Kind {
+	case "siege", "tank", "turret", "rocket":
+		delta := (octants[goal] - octants[u.Turret] + 8) % 8
+		if delta == 0 {
+			return true
+		}
+		turn := 1
+		if delta > 4 {
+			turn = -1
+		}
+		u.Turret = directions[(octants[u.Turret]+turn+8)%8]
+		return u.Turret == goal
+	default:
+		u.Face = goal
+		return true
+	}
+}
+
 func (s *State) walk(u *Unit, to Point) {
-	if u.Move > 0 || u.pos() == to {
+	if u.Move > 0 || u.pos() == to || !s.inside(to.X, to.Y) {
 		return
 	}
-	dx, dy := sign(to.X-u.X), sign(to.Y-u.Y)
-	can := func(x, y int) bool {
-		if !s.inside(x, y) {
-			return false
+	nav := navigator{s, u, to}
+	goal := s.cell(to.X, to.Y) + 1
+	if u.Destination != goal || len(u.Route) == 0 || nav.cost(stepTo(u.pos(), u.Route[0])) >= 256 {
+		u.Route = nil
+		u.Destination = goal
+		dir := course(u.pos(), to)
+		if nav.cost(stepTo(u.pos(), dir)) < 256 {
+			u.Route = []int{dir}
+		} else {
+			found := s.findRoute(u, to)
+			u.Route = found.steps[:min(16, len(found.steps))]
 		}
-		n := s.cell(x, y)
-		return u.air() || s.occupied[n] == nil && s.ground[n] != 'm'
 	}
-	next := Point{u.X + dx, u.Y + dy}
-	if !can(next.X, next.Y) {
-		var queue [cells]Point
-		var route [cells]int
-		start := u.pos()
-		queue[0] = start
-		route[s.cell(start.X, start.Y)] = -1
-		best := dist(start, to)
-		end := 1
-		next = start
-		for head := 0; head < end && best > 0; head++ {
-			at := queue[head]
-			for i, d := range steps {
-				a, b := at.X+d.X, at.Y+d.Y
-				if !can(a, b) {
-					continue
-				}
-				n := s.cell(a, b)
-				if route[n] != 0 {
-					continue
-				}
-				route[n] = i + 1
-				if head > 0 {
-					route[n] = route[s.cell(at.X, at.Y)]
-				}
-				queue[end] = Point{a, b}
-				end++
-				delta := dist(Point{a, b}, to)
-				if delta < best {
-					best = delta
-					first := steps[route[n]-1]
-					next = Point{start.X + first.X, start.Y + first.Y}
-					if best <= 1 {
-						break
-					}
-				}
-			}
-			if best <= 1 {
-				break
-			}
-		}
-		if next == start {
+	if len(u.Route) == 0 {
+		return
+	}
+	d := u.Route[0]
+	u.Route = u.Route[1:]
+	next := stepTo(u.pos(), d)
+	if !s.inside(next.X, next.Y) {
+		u.Route = nil
+		return
+	}
+	n := s.cell(next.X, next.Y)
+	factor := travelFactor(u.Kind, s.surfaceAt(n), u.HP < specs[u.Kind].HP/2)
+	if factor == 0 {
+		u.Route = nil
+		return
+	}
+	if enemy := s.occupied[n]; !u.air() && enemy != nil && enemy != u {
+		if !canCrush(u, enemy) {
+			u.Route = nil
 			return
 		}
+		s.damage(u.Owner, enemy, enemy.HP)
 	}
-	for i, d := range steps {
-		if d.X == next.X-u.X && d.Y == next.Y-u.Y {
-			u.Face = i
-			break
-		}
+	u.Face = directions[d]
+	if u.Kind == "tank" || u.Kind == "siege" {
+		u.align(to)
 	}
 	s.occupy(u, false)
-	u.X = next.X
-	u.Y = next.Y
+	u.X, u.Y = next.X, next.Y
 	s.occupy(u, true)
-	u.Move = specs[u.Kind].Speed
-	if !u.air() && s.ground[s.cell(u.X, u.Y)] == 'd' {
-		u.Move++
+	u.Move = travelSteps(u.Kind, factor, d)
+	if !s.OriginalEconomy && u.Kind == "harvester" {
+		u.Move = specs[u.Kind].Speed
+	} else if !u.air() {
+		fraction, _ := motionRate(u.Kind, factor)
+		u.Transit = &transit{Position: centerPoint(stepTo(next, d+4)), Delta: project(Point{}, 32*d, 32+(d&1)*8), Rate: fraction}
 	}
+	s.weakenControl(u, 10)
 }
-func (s *State) harvest(u *Unit) {
-	p := &s.Players[u.Owner]
-	if u.Mode == "return" || u.Cargo >= 350 {
-		var base *Unit
-		for _, v := range s.Units {
-			if v.Owner == u.Owner && v.HP > 0 && v.Kind == "refinery" && v.Build == 0 && (base == nil || v.distance(u.pos()) < base.distance(u.pos())) {
-				base = v
-			}
-		}
-		if base == nil {
-			return
-		}
-		u.Mode = "return"
-		if base.distance(u.pos()) > 1 {
-			s.walk(u, base.aim())
-			return
-		}
-		unload := min(35, u.Cargo, max(0, p.Capacity-p.Credits))
-		u.Cargo -= unload
-		p.Credits += unload
-		p.Harvest += unload
-		if u.Cargo == 0 {
-			u.Mode = "harvest"
-			s.effect("unload", base.aim(), base.aim(), u.Owner)
-		}
-		return
-	}
-	if u.Goal != nil && dist(*u.Goal, u.pos()) > 1 {
-		s.walk(u, *u.Goal)
-		return
-	}
-	if u.Goal != nil && s.Spice[s.cell(u.Goal.X, u.Goal.Y)] == 0 {
-		u.Goal = nil
-	}
-	best := s.cols() + 1
-	target := Point{}
-	for n, quantity := range s.Spice {
-		if quantity == 0 || s.Known[u.Owner][n/8]&(1<<uint(n%8)) == 0 {
-			continue
-		}
-		t := Point{n % s.cols(), n / s.cols()}
-		d := dist(u.pos(), t)
-		if d < best || d == best && n < s.cell(target.X, target.Y) {
-			best = d
-			target = t
-		}
-	}
-	if best > s.cols() {
-		if u.Cargo > 0 {
-			u.Mode = "return"
-		}
-		return
-	}
-	if best > 1 {
-		s.walk(u, target)
-		return
-	}
-	n := s.cell(target.X, target.Y)
-	amount := min(s.Spice[n], 350-u.Cargo, 12)
-	u.Cargo += amount
-	s.Spice[n] -= amount
-	if s.Spice[n] == 0 {
-		delete(s.Spice, n)
-		u.Goal = nil
-	}
-}
+
 func (s *State) damage(p int, u *Unit, n int) {
 	if u.HP <= 0 {
 		return
 	}
 	u.HP -= n
+	if u.HP > 0 && u.Until > 0 {
+		s.weakenControl(u, susceptibility[s.Players[u.Owner].House])
+	}
+	if u.HP <= 0 && !u.mobile() {
+		if s.Ruins == nil {
+			s.Ruins = map[int]int{}
+		}
+		v := specs[u.Kind]
+		base := map[int]int{1: 20, 4: 16, 6: 10, 9: 1}[v.W*v.H]
+		for i := 0; i < v.W*v.H; i++ {
+			cell := s.cell(u.X+i%v.W, u.Y+i/v.W)
+			delete(s.Base, cell)
+			s.Ruins[cell] = base + i
+		}
+	}
 	if u.HP <= 0 && p >= 0 && p != u.Owner {
 		s.Players[p].Kills++
 	}
@@ -155,7 +125,7 @@ func (s *State) damage(p int, u *Unit, n int) {
 func (s *State) blast(p int, a Point, r, d int, friendly bool) {
 	s.effect("explosion", a, a, p)
 	for _, u := range s.Units {
-		if !friendly && p == u.Owner || u.air() {
+		if !friendly && p == u.Owner || u.air() || u.Mode == "airlift" {
 			continue
 		}
 		if x := u.distance(a); x <= r {
@@ -165,50 +135,57 @@ func (s *State) blast(p int, a Point, r, d int, friendly bool) {
 }
 
 type Shot struct {
-	Kind   string `json:"kind"`
-	Owner  int    `json:"owner"`
-	Target int    `json:"target"`
-	From   Point  `json:"from"`
-	To     Point  `json:"to"`
-	At     int    `json:"at"`
+	Source     int         `json:"source,omitempty"`
+	Trajectory *trajectory `json:"trajectory,omitempty"`
+	Kind       string      `json:"kind"`
+	Owner      int         `json:"owner"`
+	Target     int         `json:"target"`
+	From       Point       `json:"from"`
+	To         Point       `json:"to"`
+	At         int         `json:"at"`
 }
 
 func (s *State) hit(u, t *Unit) {
 	k := u.Kind
-	v := specs[k]
 	p := u.Owner
 	if k == "saboteur" {
-		u.HP = 0
-		s.blast(p, t.aim(), 1, 850, false)
+		if u.Move > 0 {
+			return
+		}
+		if t.distance(u.pos()) > 1 {
+			s.walk(u, t.aim())
+			return
+		}
+		v := specs[t.Kind]
+		entry := Point{min(t.X+v.W-1, max(t.X, u.X)), min(t.Y+v.H-1, max(t.Y, u.Y))}
+		s.demolish(u, centerPoint(entry))
 		return
 	}
 	a, b := u.aim(), t.aim()
-	if u.mobile() {
-		for i, d := range steps {
-			if d.X == sign(b.X-a.X) && d.Y == sign(b.Y-a.Y) {
-				u.Face = i
-				break
-			}
-		}
-	}
-	u.Fire = v.Reload
-	if u.HP*2 > v.HP && listed("infantry,troopers,trike,raider,quad,launcher,siege,devastator,thopter", k) && !u.Volley {
-		u.Volley = true
-		u.Fire = 3 + ((u.ID + s.Tick) & 1)
-	} else {
-		u.Volley = false
-	}
-	flight := max(1, dist(a, b))
-	if listed("soldier,infantry,troopers,trooper,trike,raider,quad,thopter", k) {
-		flight = max(1, (flight+1)/2)
-	}
-	s.Shots = append(s.Shots, Shot{k, p, t.ID, a, b, s.Tick + flight})
-	s.Effects = append(s.Effects, Effect{Flight: flight, Kind: k, X: a.X, Y: a.Y, To: b, Owner: p})
+	w := launch(u, t, &s.Random)
+	u.Fire = reloadSteps(w)
+	s.event(k, a, b, p, 0)
+	event := &s.Effects[len(s.Effects)-1]
+	event.Seen |= 1 << p
+	end, flight := s.flight(u, w, event)
+	trace := w.trace()
+	s.Shots = append(s.Shots, Shot{Kind: k, Owner: p, Target: t.ID, From: a, To: b, At: s.Tick + flight, Source: u.ID, Trajectory: &trace})
+	event.Flight = flight
+	event.Ammo = w.ammo
+	event.Missile = w.ammo == 22
+	event.Line = []int{w.origin.X, w.origin.Y, end.X, end.Y}
+	s.weakenControl(u, 20)
 }
 
 func (s *State) advanceShots() {
 	pending := s.Shots[:0]
 	for _, shot := range s.Shots {
+		if shot.Trajectory != nil {
+			if !s.advanceProjectile(&shot) {
+				pending = append(pending, shot)
+			}
+			continue
+		}
 		if shot.At > s.Tick {
 			pending = append(pending, shot)
 			continue
@@ -223,14 +200,19 @@ func (s *State) impact(shot Shot) {
 	k, p := shot.Kind, shot.Owner
 	v := specs[k]
 	a, b := shot.From, shot.To
+	if k == "missile" {
+		s.deathHand(p, centerPoint(b))
+		return
+	}
 	if listed("launcher,siege,rocket,devastator", k) && (t == nil || !t.air()) {
 		s.blast(p, b, 1, v.Damage, false)
 		return
 	}
 	if k == "sonic" {
+		s.effect("wave", b, b, p)
 		dx, dy := b.X-a.X, b.Y-a.Y
 		for _, e := range s.Units {
-			if e.air() || e.Kind == "sonic" || e.Owner == p || e.distance(a) > v.Reach {
+			if e.air() || e.Mode == "airlift" || e.Kind == "sonic" || e.Owner == p || e.distance(a) > v.Reach {
 				continue
 			}
 			ex, ey := e.aim().X-a.X, e.aim().Y-a.Y
@@ -240,14 +222,15 @@ func (s *State) impact(shot Shot) {
 		}
 		return
 	}
-	if t == nil || t.HP <= 0 || t.Owner == p || t.distance(b) > 1 {
+	if t == nil || t.HP <= 0 || t.Owner == p || t.distance(b) > 1 || t.sheltered() {
+		s.effect("miss", b, b, p)
 		return
 	}
 	if k == "deviator" {
 		if t.Until == 0 {
 			t.Loyal = t.Owner
 		}
-		t.Until = 100
+		t.Until = s.Tick + controlTime(120)
 		t.Owner = p
 		t.order("guard", nil, 0)
 		s.effect("gas", b, b, p)
@@ -265,23 +248,23 @@ func (s *State) target(u *Unit) *Unit {
 	var found *Unit
 	best := 1000
 	for _, e := range s.Units {
-		if e.Owner == u.Owner || e.HP <= 0 || !s.visible(u.Owner, e) {
+		if e.Owner == u.Owner || e.HP <= 0 || e.sheltered() || !s.visible(u.Owner, e) {
 			continue
 		}
 		if e.air() && !listed("rocket,launcher,trooper,troopers,thopter", u.Kind) {
 			continue
 		}
-		if u.Kind == "deviator" && (!e.mobile() || e.air() || listed("infantry,soldier,trooper,troopers,saboteur", e.Kind)) {
+		if u.Kind == "deviator" && (!e.mobile() || e.Until > 0 || listed("carryall,saboteur", e.Kind)) {
 			continue
 		}
 		if u.Kind == "saboteur" && e.mobile() {
 			continue
 		}
-		d := e.distance(u.aim())
-		if d > v.Reach && (u.Mode != "attack" && u.Mode != "hunt" && u.Mode != "patrol" || d > v.Sight+3 && u.Target != e.ID) {
+		d := e.rangeAt(u.center())
+		if d > v.Reach*256 && (u.Mode != "attack" && u.Mode != "hunt" && u.Mode != "patrol" || d > (v.Sight+3)*256 && u.Target != e.ID) {
 			continue
 		}
-		score := d * 5
+		score := d * 5 / 256
 		if e.ID == u.Target {
 			score -= 200
 		}
@@ -300,14 +283,10 @@ func (s *State) target(u *Unit) *Unit {
 }
 func (s *State) update(u *Unit) {
 	if u.Until > 0 && s.Tick >= u.Until {
-		s.effect("release", u.pos(), u.pos(), u.Owner)
-		u.Owner = u.Loyal
-		u.Until = 0
-		if s.Players[u.Owner].Out {
-			u.HP = 0
+		s.weakenControl(u, 0)
+		if u.HP <= 0 {
 			return
 		}
-		u.order("guard", nil, 0)
 	}
 	if u.Fire > 0 {
 		u.Fire--
@@ -321,40 +300,20 @@ func (s *State) update(u *Unit) {
 			return
 		}
 	}
-	if u.Kind == "harvester" && (u.Mode == "harvest" || u.Mode == "return") {
+	if u.Dock != 0 {
+		s.service(u)
+		return
+	}
+	if u.Kind == "harvester" && (u.Mode == "harvest" || u.Mode == "mining" || u.Mode == "return") {
 		s.harvest(u)
 		return
 	}
-	if u.Kind == "carryall" && u.Goal == nil && u.Mode != "stop" {
-		for _, h := range s.Units {
-			if h.Owner == u.Owner && h.Kind == "harvester" && h.Mode == "return" && h.Cargo > 0 {
-				if dist(u.pos(), h.pos()) > 1 {
-					s.walk(u, h.pos())
-					return
-				}
-				if b := s.unit(u.Owner, "refinery"); b != nil && b.distance(h.pos()) > 2 {
-					for _, d := range steps {
-						x, y := b.X+d.X, b.Y+d.Y
-						if s.inside(x, y) && s.occupied[s.cell(x, y)] == nil {
-							s.occupy(h, false)
-							from := h.pos()
-							h.X = x
-							h.Y = y
-							s.occupy(h, true)
-							u.X = x
-							u.Y = y
-							s.effect("lift", from, h.pos(), u.Owner)
-							return
-						}
-					}
-				}
-			}
-		}
+	if u.Kind == "carryall" && s.transport(u) {
 		return
 	}
 	if target := s.target(u); target != nil {
-		if target.distance(u.aim()) <= specs[u.Kind].Reach {
-			if u.Fire == 0 {
+		if target.rangeAt(u.center()) <= specs[u.Kind].Reach*256 {
+			if u.align(target.aim()) && u.Fire == 0 {
 				s.hit(u, target)
 			}
 		} else if u.mobile() {
@@ -390,7 +349,7 @@ func (s *State) sandworm() {
 	}
 	var prey *Unit
 	for _, u := range s.Units {
-		if u.air() || !u.mobile() || s.ground[s.cell(u.X, u.Y)] == 'r' || u.HP < 1 {
+		if u.air() || !u.mobile() || u.sheltered() || s.ground[s.cell(u.X, u.Y)] == 'r' || u.HP < 1 {
 			continue
 		}
 		if dist(u.pos(), s.Worm) < 7 && (prey == nil || dist(u.pos(), s.Worm) < dist(prey.pos(), s.Worm)) {
@@ -410,8 +369,14 @@ func (s *State) sandworm() {
 }
 func (s *State) step() {
 	s.Tick++
-	s.Effects = nil
-	s.advanceShots()
+	s.advanceMusic()
+	s.Effects = slices.DeleteFunc(s.Effects, func(e Effect) bool { return s.Tick-e.Tick >= 16 })
+	for n := 0; n < 2; n++ {
+		for _, u := range s.Units {
+			u.advanceMotion()
+		}
+		s.advanceShots()
+	}
 	for _, u := range s.Units {
 		if u.HP > 0 {
 			s.update(u)
@@ -421,6 +386,14 @@ func (s *State) step() {
 	s.cleanup()
 }
 func (s *State) cleanup() {
+	for _, u := range s.Units {
+		if u.Dock != 0 && u.HP > 0 {
+			ref := s.index[u.Dock]
+			if ref == nil || ref.HP <= 0 {
+				s.service(u)
+			}
+		}
+	}
 	alive := 0
 	for _, p := range s.Players {
 		if !p.Out {

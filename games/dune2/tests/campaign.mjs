@@ -33,7 +33,31 @@ assert(
   intervals[2][0] - intervals[1][0] >= 340 &&
     intervals[2][0] - intervals[1][0] <= 500,
 );
-assert.equal(Object.keys(sounds).length, 26);
+assert.equal(Object.keys(sounds).length, 38);
+for (const [key, id] of Object.entries({
+  trenching: 7,
+  command: 6,
+  lego: 3,
+  turbulence: 4,
+  countdown: 6,
+  spending: 7,
+  earning: 8,
+  drop: 18,
+  heavy: 23,
+  multi: 25,
+  dud: 26,
+  scream: 27,
+})) {
+  assert.equal(sounds[key].slot, id);
+}
+for (const [key, code] of Object.entries({
+  command: 3,
+  trenching: 2,
+  lego: 4,
+  turbulence: 10,
+}))
+  assert.equal(sounds[key].driver, code);
+
 for (const n of [
   "reporting",
   "yes-sir",

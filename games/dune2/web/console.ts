@@ -320,7 +320,7 @@ export function renderStatus(
   preferred: string | undefined,
   data: View,
 ) {
-  text(g, img, String(credits), 304, 16, "right");
+  text(g, img, String(credits), 304, 16, "right", !!data.map);
   if (!u) return;
   tile(g, img, u.kind, 272, 48);
   const hp = tech[u.kind].hp;
@@ -350,9 +350,11 @@ export function renderStatus(
       u.kind === "starport"
         ? 32
         : u.ready
-          ? 240
+          ? { atreides: 230, harkonnen: 700, ordos: 365 }[
+              data.players[u.owner].house
+            ]
           : u.cargo
-            ? 350
+            ? 100
             : tech[next ?? u.kind].ticks;
     const current = u.cargo ?? total - (u.time ?? u.ready ?? 0);
     rect(g, 272, 114, 32, 6, "black");

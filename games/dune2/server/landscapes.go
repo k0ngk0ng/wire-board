@@ -1,196 +1,199 @@
 package dune2
 
 var campaigns = map[string]landscape{
-	"arrakis8": {homes: [3]Point{{23, 42}, {51, 5}, {11, 20}}, ground: "rrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrllhhhhhhhhhhhhhllrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrmmmrrrslhhhhhhhhhhhhhhlrrrrrrrrrrrrrrrrr" +
-		"rrmmmrrrrrrrrrrrrrrrrrrrrmmrrslhhhhhhhhhhlhlllsrrrrrrrrrrrrrrrrr" +
-		"rrmmmrrrrrrrrrrrrrrrrrrrrrrsrssllhhhhlhhlrllsrrrrrrrrrrrrrrrrrrr" +
-		"rrmmmrrrrrrrrrrrrrmmmrrrrrrrssslslhhllllrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrmmmrrrrrrrsslllhhhlsssrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrmmrrrrrrrrssllhllssssrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrrrllslssrrllllssssssrsrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrsllhllldddslsssssssrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrsrsrslhhhlddddsrrsrrrsrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrssssslhlldddddrrrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrsrssssssllddddddrrrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrsrrsddssddddddrrrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrdddsdddddddrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrdddsrrrddddssssrrrrrrrrrrsrrrrsrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrmmmrrrrrrsrrrrrrrrssssssssrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrmmmrrrsrsrrrrrsrrrrssrssrrrrrrrsrrrrrsrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrmmrrrrrrrrrrrrrrrrrsrrrrslrrrsssrrrrrrmmrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsrrrrllllslsslssrrrmmrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrrmmrrrrrrrrrrrrrrsllllhllllsrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrssssrmmrrsrrrrrrrrrrrslhhhhlllssrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrsslsrrrsssrrrrmmrrrrsllhhlsllsssrrssrrrrrrrrrrr" +
-		"rrmmmrrrrrrrrrrrrllhlsssddddrrrmmrrrssslhhhlllslssssrrrrrrrrrrrr" +
-		"rrmmmrrrrrrsrrrrllhhhlddddddddrrrrrsdsslhhhhhhlllslsrrrrrrrrrrrr" +
-		"rrrmmrrrrrssrrrslhhhlsddddddddsrrrssddddlhhhhhhhhlllrrrrrrrrrrrr" +
-		"rrrrrrrrrrssssslhhhllddddddddddddsddddddslhhhhhhhhhllrrsrrrrrrrr" +
-		"ssrrrrrrrssssslhhhhlddddddddddddddddddddddlhhhhhhhhlllsrrrrrrrrr" +
-		"ssllrssrssssllhhhhlddddddlslldddddddddddddslhhhhhhhhllsssrmmrrrr" +
-		"sllhlllssslllhhhllddddddllllhldddddddddddddslhhhhhhhhllsrrmmrrrr" +
-		"lhhhhlhlsllhhhhhlddddddslhhhhhldddddsdddddslhhhhhhhhhlllsrrrsrrr" +
-		"hhhhhhhhlhhhhhlldddddsslhhhhhhhlssssssddddddlhhhhhhhhllsrrrrssrr" +
-		"hhhhhhhhhhhhhllddddsrrslhhhhhhhlllsllsddddddlhlhhhhhlslsrrrrssrs" +
-		"hhhhhhhhhhhlldddddrrrrsslhhhhhhhhhlhhllddddddlslhlllllssrrrrrsss" +
-		"hhhhhhhhhllldddddrrrrrssslhhhhhhhhhhhhllsddddddsldlslsssrrrrssss" +
-		"hhhhhhhhllddddddrrrrrrrrslhhhhhhhhhhhhhhldddddddddsddddssrrrssss" +
-		"hhhhhhllddddddrrrrrrmmrrrsllhhhhhhhhhhhhhlsdddddddddddddsssrssss" +
-		"hlhhllddddddddrrrrrrmmrrrssslhhhhhhhlhhhhhlsdddddddddddddsssssss" +
-		"lsllsddddddddrrrrrrrrrrrrsslhhhhhhllllhhhhhldddddddddddddsssssss" +
-		"ssssdddddsrsssrrrrrrrrrrrrssllhhhhlsslhhhhhhlssdddsssddddsssssds" +
-		"srrsssrrrrrsrrrrrrrrrrrrrrssssllhllssslhhhhhllssssssssrssssdsddd" +
-		"rrrrsssrrrrrrrrrrrrrrrrrrrrsrrssllssslhhhhhhllsssrrrrrrrrrrsdddd" +
-		"mmmrrsrrrrrrrrrrrrrrrrrrrrrrrrsssssssllhhhhhlssssrrrrmmrrrssdddd" +
-		"mmmrrrrrrrrrrrrrrrrrrrrrrrrrrssssrrrrslhhlhlsssrrrrrrmmrrrsssddd" +
-		"rmmrrrrrrrrrrrrrrrrrrrrrrrmmmrsrrrrrrrllllldddrrrrrrrrrrrrrsrddd" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrrrmmrsllsddddsrrrrrrrrrrrrrrsss" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrrrmmrssddddddsrrrrrrrrrrrrrssss" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsddddddsssrrrrrrrrrrrrrrss" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrddddddrrrrrrrrrrrrrrrrrss" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsddddrrrrrrrrrrrrrrrrsrss" +
-		"rrrrrrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrrrrrdddssrrrrrrrrrrrrrrrssss" +
-		"rrrrrrrrrmmmrrrrrrmmmrrrrrrrrrrrrrrrrrrsdssssrrrrrrrrrrrrrrrrsss" +
-		"rrrrrrrrrmmmrrrrrrrmmrrrrrrrrrrrrrrrrsrssssllrrrrrrrrrrrrrrrrsss" +
-		"rrrrrrrrrmmmrrrrrrrrrrrrrrrrrrrrrrrssssslslhllrrrrrrrrrrmmrrrrss" +
-		"rrsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrssslllhhhlsrrrrrrrrrmmrrrsss" +
-		"rrrrrrrlllrrrrrrrrrrrrrrrrrrrrrrrrrrrrssllhhlssrrrrrrrrrrrrsslll" +
-		"srsrssllllsrrrrrrrrrrrrrrrrrrrrrrrrrrrrlllhhhllsrrrrrrrrrrssslls" +
-		"sssssslhhhlssrrrrrrrrrrrrrrrrrrrrrrrrrrrllhhhhllrrsrrrrrsssslhhl" +
-		"sllsssllhllsrrrrrrrrrrrrrrrrrrrrrrrrrrrssslhhhhllsssrrrrrsslhhhh" +
-		"llhlsslsllssrsrrrrrrrrrrrrrrrrrrrrrrrrrsssslhhhhlssrrrrrssllhhhh" +
-		"lhhlslllsssrrrrrrrrrrrrrrrrrrrrrrrrrrsrrrssslhhhhlsrrrrssslhhhhh" +
-		"hhhhlhhhlrrrrrrrrrrrrrrrrrrrrrmmrrrrrrrrrsslhhhhhhlsrrsslslhhhhh" +
-		"hhhhhhhlssrrrrrrrrrrrrrrrrrrrrmmrrrrrrrrrrslhhhhhhhlllslhlhhhhhh" +
-		"hhhhhhhhlrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrslhhhhhhhhhlhhhhhhhhh" +
-		"hhhhhhhhlsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrslhhhhhhhhhhhhhhhhhh"},
-	"arrakis17": {homes: [3]Point{{11, 27}, {48, 8}, {53, 44}}, ground: "hhhhhhhhhhhllhhhllllsrrrrmmmrrrrrrrrrrrrrrrrssdddddddddsllhhhhhh" +
-		"hhhhhhlhllhlllllsrrrrrrrrmmmrrrrrrrrrrrrrrrrrrrrdssdrrsrssllhhhh" +
-		"hhhhllsllslsslrsrrrrrrrrrrmmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrlhhh" +
-		"hhlllrssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsslhh" +
-		"hllsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsssssll" +
-		"lsssrrrrmmmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrrsrrs" +
-		"sssrrsrrmmmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrrrrss" +
-		"srrrrrrrrmmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrrrrmmrrrrrrrrs" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrrrrrrrssrssddd" +
-		"dddrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrmmrrrrrsrsrrrrrsdddd" +
-		"ddddrsrrsrrrrrrrrrrrrrrrrmmmrrrrrrrmmrrrrrrrrrsrrssssssrrrrslsld" +
-		"dddsssssssrssrsrrrrrrrrrrmmmrrrrrrrmmrrrsrssssssrssssssrsrllhlhl" +
-		"dlssllssssssrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrssssssssssssssllhhhhhh" +
-		"lhlllhllssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrssssslllsllhhhhhhhh" +
-		"hhhhhhhllsssrrrrrrrrrrsrrrrrrrrrrrrrrsrrrrrrrrssllhlhlhhhhhhhhhh" +
-		"hhhhhhhhlsssrrrsdrrrrrssrrrrrrrrrrrsssslrlrlsssslhhhhhhhhhhhhhhh" +
-		"hhhhhhhhllsllssdddddrrssrrrrrrrrssllsllllhlllsslhhhhhhhhhhhhhhhh" +
-		"hhhhhhhhhhllhlsddddddsddsrsrrsssllhllhhhhhhllssslhhhhhhhhhhhhhhh" +
-		"hhhhhhhhhhhhhllddddddddddddsssllhhhhhhhhhhlsssssslhhhhhhhhhhhhhh" +
-		"hhhhhhhlhhlhhlssddddddddddddllhhhhhhhhhhhllssddddsllhhhhhhhhhhhh" +
-		"hhhhhhlsllslldddddddddddddslhhhhhhhlhhhlhllsddddddsslhhhhhhhhhhh" +
-		"hhhhhhllsdddddddddddddddddddlhhhhhlllllslsssddddddsslhhhhhhhhhhl" +
-		"llhlllllddddddddddddddddddddlllllllslssssssdddddsssllhhhhhhhllls" +
-		"sslssdddddddrdddrrsdddddddddssllsssssssssddddddsssssllhhhhhllsss" +
-		"sssddddddrrrrrrrrrrsddddddrssrsssssrsssdddddddsssssssslllhhhlsss" +
-		"ssrrdddrrrrrrrmmmrrrsrdrrrrrrrrrrrrrssdddddddsssssssssslsllhlldd" +
-		"rrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrrrrrssddddddddddddddddddsssllddd" +
-		"rrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrrssssssdddddddddddddddddsssssddd" +
-		"rrrrrrrrrrrrrrrrrrrrrrmmmrrsrrrssrssssssdddddddddddddddssslslddd" +
-		"rrrrrrrrrrrrrrrrrrrrrrmmmrrrrrrrrrrrrssssssddddddddddsslllhlllsl" +
-		"rrrrrrrrrrrrrrrrrrrrrrrmmmmrrrrrrrrrssrrsssssdddddddssssllhhhhll" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrmmrrrrmmrrrrrrrrsssssssssssssssslllhlll" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrmmrrrrrrrrsssllllssssssssrlrllrss" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsrsrsrslllhllssrrsrrsrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrrrsrrrrrrrrrrrrsddssllhhhhllrrrrrrrrrrrrrrmm" +
-		"rrrrrrrmmrrrrrrrrrrrsssrsssssrssrrsddddllhhhhllsrrrrrrmmmrrrrrmm" +
-		"rrrrrrrmmmmrrrrrrrrrrsssssslllsssddddddslhhllsrrrrrrrrmmmrrrrrrr" +
-		"rrrrrrrrrmmrrrrrrmmrrrrrsslhhhllsddddddssllsrrrrrrrrrmmmmrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrmmrrrrsrllhhhhllddddddddsrrrrrrrrrrrmmrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrsllhlhldddddddddssrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrsssrlslrsrrrrrrsssllldddddddddrrsrrrrrrrrrrrrrrrrrrrrr" +
-		"mmrrrrsrssssslllllssrsrrrssssssdddddddrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"mmrrrrrrsssslhhhhhlssslrlllsllssssssrrmmmrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrssrrsllhhhhhhhlslllhhlllllsssrrrrmmmrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrssssssllhhhhhhhhhlhhhhhlllllrrrrrrrrmmrrrrrrrrrrrrrrrrrrrrrrr" +
-		"dddddssslhhhhhhhhhhhhhhlhlslddddrrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrr" +
-		"dddddsslhhhhhhhhhlhhlllsddddddddssrrrrrrrrrrrrrrrrrrrrrrmmmrrrrr" +
-		"dddddslhhhhhhlhhllllslslddddddddsrrssrrrrrrrrrrrrrrrrrrrrmmrrrrr" +
-		"dddlslhhhhhhlslllslllllllsdddddddddsrrrrrrrrrrsrrsrrrrrrrrrrrrrr" +
-		"sslllhhhhhhlssddddslllllsrddddddddddrrrrrddrddddssssslllrlrrrrrr" +
-		"sslhhhhhhhlsssddddssrslrrrssddsdddddddddddddddddslsllhlhlllrrsrr" +
-		"sllhhllhhlsssrrssrrrrrrrrrrrrrrrrddddddddddlddlllhlhhhhhhlslrsss" +
-		"sslhhlsllsrsrrrrrrrrrrrrrrrrrrrrrrrddddddslllllhhhhhhhhhhhlllsss" +
-		"ddsllsrsrrrrrrrrmmmrrrrrrrrrrmmmrrrsdddddlllsslhhhhhhhhhhhllssss" +
-		"dddsssrrrrrrrmmmmmmrrrrrrrrrrmmmrsrsdddddsllsllhhhhhhhhhhllsssss" +
-		"dddrsrrrrrrrrmmmrmmrrrrrrrrrrrmmrrrsrddddssssslhhhhhhhhllslsssss" +
-		"dddrrrmmrrrrrrmmrrrrrrrrrrrrrrrrrrrrrrsrsssllsslhhhhhhlllsllssss" +
-		"drrrrrmmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrssllhllllhhhhhhlhlhhlsls" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrlllhhlllllhhhhhhhhhhllll" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsssddllhlllllhhhhhhhhhhhhlhh" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrssdddddlllllhhhhhhhhhhhhhhhh" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrddddslllhhhhhhhhhhhhhhhhhh" +
-		"rrrrrrrrrrrmmmrrrrrrrrrrrrrrmmmrrrrrrrddddlhlhhhhhhhhhhhhhhhhhhh" +
-		"rrrrrrrrrrrmmmrrrrrrrrrrrrrrmmmrrrrrrrrssllhhhhhhhhhhhhhhhhhhhhh"},
-	"arrakis27": {homes: [3]Point{{42, 40}, {10, 16}, {48, 6}}, ground: "hhhhhhhlsssrrrrrrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrsddddddddslsllssss" +
-		"hhhhlllsssrrrmmrrrrrrrrrrrrrrrrrrrrrrrrmmmrrrrrddddddlslllhhllss" +
-		"hhhhlldddrrrrmmrrrrrrrmmmrrrrrrrrrrrrrrrmmrrrrrrrdddlhlhhhhhhhls" +
-		"hhhhlldddrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrrrrrrrrrrrrrlhhhhhlhhhls" +
-		"hhhhldddddrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrrrrrrrrrrrrrllllllllhhll" +
-		"hhhlsddddddrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsssrlrrrlhhlr" +
-		"hhhhlldddrsrrrmmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrlllsr" +
-		"hhhhhllrsrrrrrmmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsllllrrr" +
-		"hlhlhlrrrrrrrrrrrrrsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrslhhhlrrr" +
-		"lllslslrrrsssrrssssrsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrllhhhlsrrr" +
-		"sssslllllslssssssrsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsllhhhlsrrrr" +
-		"sssllhhhhlllsrsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrlhhllrrrrr" +
-		"sslhhhhhhlllsrrrrrrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrrmmrrlhhlsrrrrr" +
-		"slhhhhlllssrrrrrrrrrrrrrrrrrrrrmmmrrrrrrrrrrrrrrrrmmrrlhhlrrrrrr" +
-		"llhhhhlsrrrrrrrrrrrrrrrrrrrrrrrrmmrrrsssrrrrrrrrrrrrllhhllrrrrrr" +
-		"slhlllrrrrrrrrrrrrrrrrrrrrrrrrrrrrddrrsslslsrdddrsllhhhhlssrrrrr" +
-		"sslsrrrrrrrrrrrrrrrrrrrrrrrrrsrrsddddsslllllddddlllhhhhhhldrrrrr" +
-		"srrrrrrrrrrrrrrrrrrrrrrrrrrrrddddddddrlllllsdddllllllllllddddrrr" +
-		"ssrrrrrrrrrrrmmrrrrrrrrrrrrrrddddddrrrslrlssddlllllslddddddddrdd" +
-		"ssrrrsddddrrrmmrrrrrrrrrrrsddddddrrrrrrrrrrrrsslsssddddddddddddd" +
-		"dsrssddddddrsrrrrrrrrrsrrrdddddddrrrrrrrrrrrrrrssssrdddrdddddddd" +
-		"dddssddddddlsrlrrrrrsrrsssdddsrrrrrmmrrrrrrrrrrrsrrrrrrrrrdddddd" +
-		"dddssssdddllllhllrlrsssssssrrrrrrrrmmrrrrrrrrrrrrrrrrrrrrrrrdsss" +
-		"dsssssddddslllhhhlllssrrsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrssss" +
-		"srrrssrrdsdddllhhllrrrrrrrmmmrrrrrrrrrrrrrrrrrmmmrrrrrrrrrrrrsll" +
-		"srrrrrrrrrdddsslllrrrrrrrrmmmrrrrrrrrrrrrrrrrrmmmrrrrrrrrrsslllh" +
-		"rrrrmmrrrrdllslsdrrrrrrrrrmmmrrrrrrrrrrrrrsrrrmmmrrrrrrrslllhhhh" +
-		"rrrrmmrsrsllhlhlsdddsrsrsrrrrrrrrrrrrrrrrsdddrrrrrsrrrsllhhhhhhh" +
-		"rrrrrrrsllhhhhhlldddrsrrrrrrrrrrrrrrrrsssddddsrrrrddddlhhhhhhhhh" +
-		"rrrrrlllllhhhhhldddrrrrrrrrrrrrrrrrrrsssssdllsssrrdddlhhhhhhhhhh" +
-		"srrlllhlhhhhhllssddrrrrrrrrrrrrrrrrsrsrsllllhllsssdllhhhhhhhhhhh" +
-		"sslllhhhhhhllllssddrrrrrrrrrrrrrmmmrrrrllhhhhhllslllhhhhhhhhhhhh" +
-		"sssllhhhhhlsllllssdsrrrrrrrrrrrrmmmrrrrsllhhhhhhlhhhhhhhhhhhhhlh" +
-		"sllllhlhhhhllllsrrrrmmmrrrrrrrrrrmmrrrrsdlhhhhhhhhlhhhhhhhhhhlll" +
-		"lhllllslhhhllssssrrrmmmrrrrrrrrrrrrrrrsllhhhhhhlllslhhhhhhhhlssl" +
-		"hhlsrrrllhhhllsssrrrrmmrrrsrrrrrrrsrlllhhhhhhhlslssslhhhhhhlssss" +
-		"llsrrrlllllhllsssrrrrrrrrrrsrrsrssllhhlhhlllllsrrrsrslhhhhlsrsrs" +
-		"sssrrrslsrslllssssrrrrrrrrsllllsllhhhhlllrsslrsrrrrrrrlhllrrrrrr" +
-		"rrrrrrrrsrrrsssssrrsrrrrrrllhllllhhhllsrrrrrrrrrrrrrrrrllrrrrrrr" +
-		"rrrrmmrrsrrrssssddddddrrrllhhlsslhllssrrrrrrrrrrrrrrrrrrsrrrmmmr" +
-		"rrrrmmrrrrrrrrrdddddddddrllhldddslssrrsrrrrrrsrrrmmmrrrrrrrrmmmr" +
-		"rrrmmrrrrrrrrrrddddddddddslldddddddssrrrrrrrrrrrrmmmrrrrrrrrrmmr" +
-		"rrrmmrrrrrrrrrrsrrdddddddddddddddddrrrmmmrrrrrrrrrmmrrrrrrrrrrrr" +
-		"mmrrrrrrrrmmmrrrrrsdddddddddddddrrrrrrmmmrrrrrrrrrrrrrrrrrrrrrrr" +
-		"mmrrrrrrrrmmmrrrrrrslddddddddddsrrrrrrmmmrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrmmrsrrsslhldddddddddrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrsrrrsllslhhllsdddddddsllrlrrrrrrrrrrrrrrrrrrrrrrrmmmrr" +
-		"rrrrrrrrrrrrrrllllhhhlsssddddddllllllsrrrrrrrrrrrrrrrrrrrrrmmmrr" +
-		"rrrrrrrrrrrrrsrlsllllssdddddddllllllsssrrsrrrrrrrrrrrrrrrmmmmmrr" +
-		"rrrrrrrrrrrrrrrrrrrlrssdddddddslsrlrssrrrrrrrrrrrrrrrrrrrmmmrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrdddddddddrrrrrrrrrrrrrrrrrrrrrrrrrmmrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrrrrssslllddddrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrrrrrrrrrrrrrrrrrrslhhldddrrrrmmmrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"mmmrrrrrrrrrrrrrrrrrrrrllhhhlssrrrrrmmmrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"mmmrrrrrrrrrrrrrrrrrrrllhhhlsrrrrrrrmmmrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"mmmrrrrrrrrrrrmmrrrrrrlhhhhlsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrssrrrrrrrrmmrrsdllhhhhlssrssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrrssllrrrrrrddllhhhhhlsssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrsllhllsrrsslllhhhhhlssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrrrlhhhhlslsllhhhhhhhhhlssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"rrrrslhhhhhhlllhhhhhhlhhhhhlllsrrrrrrrrrrrrrrrmmrrrrrrrrrrrrrrrr" +
-		"rrssllhhhhhhhhhhhlhllslhllhhllsrsssrrrrrrrrrrrmmrrrrrrrrrrrrrrrr" +
-		"ddsllhhhhhhhhhhllslsrrslslhhllssrrrrmmrrrrrrrrrrrrrrrrrrrrrrrrrr" +
-		"dddllhhhhhhhhllsssrrrrrrrslllsrrrrrrmmrrrrrrrrrrrrrrrrrrrrrrrrrr"},
+	"arrakis8": readLandscape([3]Point{{22, 42}, {51, 5}, {11, 20}},
+		"5555555555555555555555557675555889999999999999885555555555555555"+
+			"5555555555555555555555557665510899999999999999815555555555555555"+
+			"5576755555555555555555555775108999999999989888055555555555555555"+
+			"5566655555555555555555555550100889999899818801555555555555555555"+
+			"5566755555555555557675555551000808998888155115555555555555555555"+
+			"5555555555555555557665555555008889998000555555555555555555555555"+
+			"5555555555555555555775555151500889880000155555555555555555555555"+
+			"5555555555555555555551880800118888000000105555555555555555555555"+
+			"5555555555555555555108898883330800000001555555555555555555555555"+
+			"5555555555555555010108999833230150111055555555555555555555555555"+
+			"5555555555551151000008988322331555555555555557675555555555555555"+
+			"5555555555555101000000883223335555555555555556665555555555555555"+
+			"5555555555555551011033003232331555555555555556675555555555555555"+
+			"5555555555555555555533303333333111555555555555555555555555555555"+
+			"5555555555555555555533301113333000011115555550555105555555555555"+
+			"5555555555557675555110155511510000000055555555555115555555555555"+
+			"5555555555557665510101555505551001001155551011555055555555555555"+
+			"5555555555555775555155555555555501551081110001155156755555555555"+
+			"5555555555555555555555555555555505555888808008001557755555555555"+
+			"5555555555555555515156755555555555551088889888805555555555555555"+
+			"5555555555555555000017751015555555551089999888001555555555555555"+
+			"5555555555555555100801110001555675551088998088000110055555555555"+
+			"5576755555555555188980003333115775510008999888080000155555555555"+
+			"5576655555105555889998332223335555103008999999888080155555555555"+
+			"5557755555001110899980322223330111003333899999999888155555555555"+
+			"5115515551000008999883332332233330332233089999999998815055555555"+
+			"0015511550000089999833222333332333222323338999999998880115555555"+
+			"0088100100008899998322333808833222222222330899999999880005675555"+
+			"0889888000888999883222238888983323223322233089999999988015775555"+
+			"8999989808899999832223308999998333330332330899999999988805550155"+
+			"9999999989999988322330089999999800000032233389999999988015550015"+
+			"9999999999999883223011089999999888088033222389899999808055550010"+
+			"9999999999988332231551008999999999899883333338089888880015551000"+
+			"9999999998883232315551000899999999999988032333308380800011550000"+
+			"9999999988332233115555510899999999999999833322333303333001510000"+
+			"9999998833222315555567551088999999999999980332222332223300010000"+
+			"9899883322323355555577551000899999998999998033223223322330000000"+
+			"8088032323333155555555551008999999888899999833332333333230000000"+
+			"0000333330100055555555555100889999800899999980033300033330000030"+
+			"0110001155101555555555555500008898800089999988000000001000030333"+
+			"5555000555555555555555555510110088000899999988000151155515103223"+
+			"7675101555555555555555555555510000000889999980000551567555003333"+
+			"7665555555555555555555555555500001111089989800015555577555000323"+
+			"5775555555555555555555555576710155555588888333155555555555101333"+
+			"5555555555555555555555555566651555567508803223055555555555551000"+
+			"5555555555555555555555555566755555577100332333015555555555550000"+
+			"5555555555555555555555555555555555555103232330005555555555555500"+
+			"5555555555555555555555555555555555555513333231115555555555555100"+
+			"5555555555555555555555555555555555555550322315555555555555550100"+
+			"5555555555555555557675555555555555555551333005555555555555550000"+
+			"5555555557675555557665555555555555555550300005555555555555551000"+
+			"5555555556665555555775555555555555551010000881555555555555555000"+
+			"5555555556675555555555555555555555500000808988155555555567555100"+
+			"5505555111555555555555555555555555510008889998055555555577555000"+
+			"5511551888155555555555555555555555555100889980015555555555500888"+
+			"0101008888015555555555555555555555555118889998801555555511000880"+
+			"0000008999800555555555555555555555555551889999881101555500008998"+
+			"0880008898801155555555555555555555555550008999988000555510089999"+
+			"8898008088001055555555555555555555555550000899998001555100889999"+
+			"8998088800015555555555555555555555555011100089999801551000899999"+
+			"9999899981155555555555555555556755555555500899999980150080899999"+
+			"9999999800555555555555555555557755555555510899999998880898999999"+
+			"9999999981555555555555555555555555555555551089999999998999999999"+
+			"9999999980555555555555555555555555555555555108999999999999999999"),
+	"arrakis17": readLandscape([3]Point{{13, 29}, {48, 8}, {53, 44}},
+		"9999999999988999888805555767555555555555555100333333333088999999"+
+			"9999998988988888011115555766555555555555555551113003110100889999"+
+			"9999880880800810555555555577555555555555555555555555555551118999"+
+			"9988810000111555555555555555555555555555555555555555555555100899"+
+			"9880155555555555555555555555555555555555555555555555555550000088"+
+			"8000555576755555555555555555555555555555555555555555767555510110"+
+			"0001105576655555555555555555555555555555555555555555766555555500"+
+			"0151555557755555555555555555555555555555555767551555577515551510"+
+			"1155555555555555555555555555555555555555555766551555555500100333"+
+			"3331155555555555555555555555555555555555555577551510105551103333"+
+			"2333101105555555555555555767555555567551555551011000000155108083"+
+			"2330000000100105155555555666555555577551010000001000000101889898"+
+			"3800880000001155555555555667555555555555510000000000000088999999"+
+			"8988898800005555555555551555555555555555555150000088808899999999"+
+			"9999999880005555555555015555555555111015555511008898989999999999"+
+			"9999999980001110311551001555555555100008181800008999999999999999"+
+			"9999999988088003333311001555555100880888898880089999999999999999"+
+			"9999999999889803222330330101100088988999999880008999999999999999"+
+			"9999999999999883333233233330008899999999998000000899999999999999"+
+			"9999999899899800332222222233889999999999988003333088999999999999"+
+			"9999998088088333322322322308999999989998988032323300899999999999"+
+			"9999998803333222323332223333899999888880800032223300899999999998"+
+			"8898888832323333333322223223888888808000000322230008899999998880"+
+			"0080033333331333110333233233008800000000033223300000889999988000"+
+			"0003322331555555551033333310010000010003323223000000008889998000"+
+			"0011333155555576755101311551555151510032322230000000000808898833"+
+			"5155555555555566655555555555555555550033222233333333333300088322"+
+			"5555555555555566755555555555555510000003323222322332322300000332"+
+			"5555555555555555555555767550511001000000333323222222233000808333"+
+			"5555555555555555555555766555555155111000000333223232300888988808"+
+			"5555555555555555555555577675555555550011000003333333000088999988"+
+			"5555555555555555555555555775555675551555100000000000000008889888"+
+			"5555555555555555555555555555555775555555100088880000000018188100"+
+			"5555555555555555555555555555555551501010108889880011051015555515"+
+			"5555555555555555555551015551555555103300889999881555555555555567"+
+			"5555555675555555555500010000010011032338899998805555557675555577"+
+			"5555555776755555555510000008880003323330899880111555557665555555"+
+			"5555555557755555567551510089998803222330088015555555567775555555"+
+			"5555555555555555577555501889999883322233301555555555577555555555"+
+			"5555555555155555555555551088989833222232300555555555555555555555"+
+			"5555555551000180810155555000888323332333110555555555555555555555"+
+			"6755550500000888880010511000000333333315555555555555555555555555"+
+			"7755555500008999998000818880880000001576755555555555555555555555"+
+			"5555100110889999999808889988888000115576655555555555555555555555"+
+			"1110000008899999999989999988888115555557755555555555555555555555"+
+			"3333300089999999999999989808333315555555555555555555555576755555"+
+			"2232300899999999989988803333232300555555555555555555555576655555"+
+			"3223308999999899888808083333223301100155555555555555515557755555"+
+			"3338089999998088808888888032223333301555555551011011511555555555"+
+			"0088899999980033330888880133323322331111133133330000088818155555"+
+			"0089999999800033330010815100330333333333323332330808898988811051"+
+			"0889988998000110015555555511551113333222233833888989999998081000"+
+			"0089980880101555555555555555555555533323308888899999999999888000"+
+			"3308801055555555767555555555576755503333388800899999999999880000"+
+			"2330001555555767766555555555576650103332308808899999999998800000"+
+			"2331015555555766577555555555557755101333300000899999999880800000"+
+			"2335556755555577555555555555555555555101000880089999998880880000"+
+			"3155557755555555555555555555555555555551008898888999999898998080"+
+			"5555555555555555555555555555555555555551888998888899999999998888"+
+			"5555555555555555555555555555555551110003388988888999999999999899"+
+			"5555555555555555555555555555555555510033333888889999999999999999"+
+			"5555555555555555555555555555555555555132230888999999999999999999"+
+			"5555555555576755555555555555767555555533338989999999999999999999"+
+			"5555555555576655555555555555766555555110088999999999999999999999"),
+	"arrakis27": readLandscape([3]Point{{43, 43}, {10, 16}, {48, 6}},
+		"9999999800011555555555555555555555555557675555032223233080880000"+
+			"9999888000155675555555555555555555555557665555133332380888998800"+
+			"9999883331555775555555767555555555555555775555511333898999999980"+
+			"9999883231555555555555666555555555555555555555555551899999899980"+
+			"9999833233155555555555667555555555555555555555555511888888889988"+
+			"9998033323315555555555555555555555555555555555555110001815189981"+
+			"9999883331055567555555555555555555555555555555555555155555188805"+
+			"9999988105555577555555555555555555555555555555555555555508888155"+
+			"9898981555555555511015555555555555555555555555555555551089998555"+
+			"8880808111000110000105555555555555555555555555555555518899980155"+
+			"0000888880800000010155555555555555555555555555555555088999801555"+
+			"0008899998880105555555555555555555555555555555555555558998815555"+
+			"0089999998880155555555555555555767555555555555555567558998015555"+
+			"0899998880055555555555555555555766555555555555555577518998155555"+
+			"8899998011155555555555555555555577515000111555551551889988155555"+
+			"0898885555555555555555555555555551331100808013331088999980015555"+
+			"0080155555555555555555555555101103233008888832238889999998311555"+
+			"0115555555555555555555555555533333333188888032388888888883333555"+
+			"0055555155555675555555555551133223315108180033888880833332233133"+
+			"0015503333155775555555555503322331555555551110080003322333223322"+
+			"3010032323310555555555011132233331555555555555100001333133323223"+
+			"3330033322380181555501100033305555567555555555510151555551333333"+
+			"3330000333888898818100000001115555577555555555555555555555513000"+
+			"3000003333088899988800110155555555555555555555555555555555550000"+
+			"0111001130333889988111555576755555555555555555767555555555511088"+
+			"0555515551333008885555555566655555555555555555666555555151008889"+
+			"1155675551388080311555555566755555555555550555667555555108889999"+
+			"5555771010889898033301050555555555555555103331555101510889999999"+
+			"1555511088999998832310155555555555555100033330155533338999999999"+
+			"1555588888999998333555555555555555511000003880001133389999999999"+
+			"0118889899999880033555555555555555501010888898800038899999999999"+
+			"0088899999988880033155555555555576755518899999880888999999999999"+
+			"0008899999808888003055555555555576655550889999998999999999999989"+
+			"0888898999988880155576755555555557755550389999999989999999999888"+
+			"8988880899988000055576655555555555551108899999988808999999998008"+
+			"9980151889998800015557755101555555018889999999808000899999980000"+
+			"8805558888898800011555555110110100889989988888011101089999801010"+
+			"0005550801088800005555555508888088999988810081055555518988151555"+
+			"1155511101510000011011555188988889998801155115555555551881555555"+
+			"5555675505550000333333151889980089880015555511555555555501557675"+
+			"5555775555551113233223331889833308001105555550115767555551157665"+
+			"5556755555555553333322333088332333300555555555155766555555555775"+
+			"5557755555555510113322223333232233315576755555555577555555555555"+
+			"6755555555767555550333322232222311555566655555555555555555555555"+
+			"7755555555766555511083322222233055555566755555555555555555555555"+
+			"5555555555577101100898333233223115555555555555555555555555555555"+
+			"5555555555051108808998803332333088181555555555555555555555576755"+
+			"5555555555555588889998000322223888888015555555555555555555576655"+
+			"5555555555515018088880033232338888880001105555555555555557677755"+
+			"5555555555555555551810033323330801810055155555555555555557665555"+
+			"5555555555555555555555113333333335555555555555555555555555775555"+
+			"5555555555555555555555500088832231555555555555555555555555555555"+
+			"5555555555555555555555510899833311157675555555555555555555555555"+
+			"7675555555555555555551188999800155556665555555555555555555555555"+
+			"6665555555555555555555889998015555556675555555555555555555555555"+
+			"6675555555555567555551899998055555555555555555555555555555555555"+
+			"5555001115155577510388999980010055555555555555555555555555555555"+
+			"5555511008815555133889999980001115555555555555555555555555555555"+
+			"5555550889880110088899999800001555555555555555555555555555555555"+
+			"5555518999980808899999999980000555555555555555555555555555555555"+
+			"5551089999998889999998999998880151555555555555675555555555555555"+
+			"5100889999999999989880898899880100055555555555775555555555555555"+
+			"3308899999999998808011080899880011556755555555555555555555555555"+
+			"3338899999999880005555551088805555557755555555555555555555555555"),
 }

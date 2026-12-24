@@ -89,6 +89,82 @@ def encode(name, pcm, rate, index, source):
     }
 
 
+def additions(q, options, b, records):
+    for i, name in {
+        6: "countdown",
+        7: "spending",
+        8: "earning",
+        18: "drop",
+        23: "heavy",
+        25: "multi",
+        26: "dud",
+        27: "scream",
+    }.items():
+        q.restore(options)
+        q.tap(1, 28)
+        for _ in range(4):
+            q.tap(5, 14)
+        for _ in range(i):
+            q.tap(7, 15)
+        q.step(70)
+        q.output.clear()
+        q.tap(1, 220)
+        records[name] = encode(
+            name,
+            q.output,
+            q.rate,
+            i,
+            b[0x20990 + i * 16 : 0x2099F + i * 16].decode().strip(),
+        )
+    music(
+        q,
+        options,
+        b,
+        records,
+        [(3, "lego"), (4, "turbulence"), (6, "command"), (7, "trenching")],
+    )
+
+
+def music(q, options, b, records, songs):
+    for i, name in songs:
+        q.restore(options)
+        q.tap(5, 20)
+        q.tap(1, 24)
+        for _ in range(2):
+            q.tap(5, 20)
+        for _ in range(i):
+            q.tap(7, 18)
+        q.step(100)
+        q.output.clear()
+        q.tap(1, 100)
+        driver = q.checkpoint()[72638]
+        q.step(10200 if i == 4 else 8500)
+        records[name] = encode(
+            name,
+            q.output,
+            q.rate,
+            i,
+            b[0x20870 + i * 16 : 0x2087F + i * 16].decode().strip(),
+        )
+        records[name]["driver"] = driver
+
+
+def register(records):
+    manifest = GAME / "assets/runtime-manifest.json"
+    state = json.loads(manifest.read_text())
+    table = {item["urlPath"]: item for item in state["entries"]}
+    for info in records.values():
+        path = "/dune2/" + info["file"]
+        table[path] = {
+            "urlPath": path,
+            "bytes": info["size"],
+            "sha256": info["sha256"],
+            "mime": "audio/flac",
+        }
+    state["entries"] = [table[p] for p in sorted(table)]
+    manifest.write_text(json.dumps(state, indent=2) + "\n")
+
+
 def main():
     q = Replay(Path(sys.argv[1]))
     b = read()
@@ -98,6 +174,20 @@ def main():
     records = {}
     evidence = LOCAL / "campaign/evidence"
     evidence.mkdir(parents=True, exist_ok=True)
+    if sys.argv[2:] == ["--turbulence"]:
+        index = evidence / "sounds.json"
+        previous = json.loads(index.read_text())
+        try:
+            music(q, options, b, records, [(4, "turbulence")])
+            if records["turbulence"]["driver"] != 10:
+                raise ValueError("unexpected song")
+        finally:
+            q.close()
+        register(records)
+        previous.update(records)
+        index.write_text(json.dumps(previous, indent=2) + "\n")
+        print(records)
+        return
     q.tap(1, 28)
     for _ in range(4):
         q.tap(5, 14)
@@ -139,7 +229,9 @@ def main():
             i,
             b[0x20870 + i * 16 : 0x2087F + i * 16].decode().strip(),
         )
+    additions(q, options, b, records)
     q.close()
+    register(records)
     (evidence / "sounds.json").write_text(json.dumps(records, indent=2) + "\n")
     for name, meta in records.items():
         print(name, meta["source"], meta["frames"], meta["size"])

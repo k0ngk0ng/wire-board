@@ -7,9 +7,9 @@ from replay import Replay
 from technology import GAME, LOCAL, read
 
 HOMES = {
-    8: [(23, 42), (51, 5), (11, 20)],
-    17: [(11, 27), (48, 8), (53, 44)],
-    27: [(42, 40), (10, 16), (48, 6)],
+    8: [(22, 42), (51, 5), (11, 20)],
+    17: [(13, 29), (48, 8), (53, 44)],
+    27: [(43, 43), (10, 16), (48, 6)],
 }
 EVIDENCE = LOCAL / "campaign/evidence"
 
@@ -87,7 +87,7 @@ def main():
                 "sha256": hashlib.sha256(raw).hexdigest(),
                 "sources": [],
                 "spice": ground.count("l") + ground.count("h"),
-                "ground": ground,
+                "original": "".join(str(b[0x5818 + k]) for k in raw),
             },
         )
         m["sources"].append({"name": tag, "offset": hex(address), "field": hex(p)})
@@ -97,10 +97,10 @@ def main():
     rows = ["package dune2", "", "var campaigns = map[string]landscape{"]
     for m in sorted(maps.values(), key=lambda m: m["index"]):
         homes = ",".join(f"{{{x},{y}}}" for x, y in m["homes"])
-        field = m.pop("ground")
-        rows.append('"' + m["code"] + '":{homes:[3]Point{' + homes + "},ground:")
+        field = m.pop("original")
+        rows.append('"' + m["code"] + '":readLandscape([3]Point{' + homes + "},")
         rows.append(
-            "+\n".join('"' + field[k : k + 64] + '"' for k in range(0, 4096, 64)) + "},"
+            "+\n".join('"' + field[k : k + 64] + '"' for k in range(0, 4096, 64)) + "),"
         )
         print(m["code"], m["sources"])
     (GAME / "server/landscapes.go").write_text("\n".join([*rows, "}", ""]))

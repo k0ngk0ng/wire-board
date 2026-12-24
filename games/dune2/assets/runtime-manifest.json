@@ -1,9 +1,27 @@
 {
   "entries": [
     {
+      "urlPath": "/dune2/arrakis17.png",
+      "bytes": 225495,
+      "sha256": "eeac008debb088f0eb1271a0d24a75bb68b663dd38658dfa474064b1df83deb2",
+      "mime": "image/png"
+    },
+    {
+      "urlPath": "/dune2/arrakis27.png",
+      "bytes": 237919,
+      "sha256": "31dcbaaaf22bbc95556a593e479b808fa5f8b27ebdf10f25d6243bd660689413",
+      "mime": "image/png"
+    },
+    {
+      "urlPath": "/dune2/arrakis8.png",
+      "bytes": 214724,
+      "sha256": "33444cadae1c614886e08fbfa77373f782c4daed33977beef7a95fabd7eee799",
+      "mime": "image/png"
+    },
+    {
       "urlPath": "/dune2/atlas.png",
-      "bytes": 255844,
-      "sha256": "5cba1d8745be84af584c046f688e14bcb8ab7ef717037f5de6d2138db0de2809",
+      "bytes": 172356,
+      "sha256": "6a76ad5db18f904d3e73d5a952344e4b31e99b75353e1768327bb3e77529d4fd",
       "mime": "image/png"
     },
     {
@@ -37,9 +55,21 @@
       "mime": "audio/flac"
     },
     {
+      "urlPath": "/dune2/audio/command.flac",
+      "bytes": 7198188,
+      "sha256": "fd8ef5284a8a70559183fd919eb12215b85e4682f3ddbbffe9d0aa8588e0a31f",
+      "mime": "audio/flac"
+    },
+    {
       "urlPath": "/dune2/audio/complete.flac",
       "bytes": 72953,
       "sha256": "17211ed00cc3f1c082227769df2830f5b3690be2332129ce038dde8d7cdbc533",
+      "mime": "audio/flac"
+    },
+    {
+      "urlPath": "/dune2/audio/countdown.flac",
+      "bytes": 21578,
+      "sha256": "ae9a0bb0f429087f53309abeb5e5fad42750d1959298c3da61a4cd858a35fc26",
       "mime": "audio/flac"
     },
     {
@@ -55,6 +85,24 @@
       "mime": "audio/flac"
     },
     {
+      "urlPath": "/dune2/audio/drop.flac",
+      "bytes": 17572,
+      "sha256": "5e7752e7b9d6c3d25b4889e03889c900a1318e8036338835eb447297299d0498",
+      "mime": "audio/flac"
+    },
+    {
+      "urlPath": "/dune2/audio/dud.flac",
+      "bytes": 17751,
+      "sha256": "fec4e5cb83d13a8409d141a117585b66f89c8966a8f9736a0f99d608a22ee7e4",
+      "mime": "audio/flac"
+    },
+    {
+      "urlPath": "/dune2/audio/earning.flac",
+      "bytes": 9621,
+      "sha256": "2a42f88889a857e6c47b4b4b6e21e7083f4a2d3993256e255dd18bee93751437",
+      "mime": "audio/flac"
+    },
+    {
       "urlPath": "/dune2/audio/explosion.flac",
       "bytes": 84864,
       "sha256": "fbe196d6d818dc1423baa4fdf059c3d2ec4075104449b7671ad25fb2151757f6",
@@ -67,9 +115,21 @@
       "mime": "audio/flac"
     },
     {
+      "urlPath": "/dune2/audio/heavy.flac",
+      "bytes": 62954,
+      "sha256": "1d18cde3ba69a5a47906e6dc207cdbef76d147e9819e7a963eba61e19c86fa82",
+      "mime": "audio/flac"
+    },
+    {
       "urlPath": "/dune2/audio/invalid.flac",
       "bytes": 19944,
       "sha256": "30b635f7eaca81b282cf6e68b37247dbc0969f19146a790b5ef160488e1e8821",
+      "mime": "audio/flac"
+    },
+    {
+      "urlPath": "/dune2/audio/lego.flac",
+      "bytes": 10236629,
+      "sha256": "88d44c837a7d485e97806114737d23bf62078d7f59dcb85f3df13bf5c40c1864",
       "mime": "audio/flac"
     },
     {
@@ -94,6 +154,12 @@
       "urlPath": "/dune2/audio/moving-out.flac",
       "bytes": 45057,
       "sha256": "8ab044793860249a99e017c01a7e56af5fb253687bb68b766c0c0cef5a68ff3b",
+      "mime": "audio/flac"
+    },
+    {
+      "urlPath": "/dune2/audio/multi.flac",
+      "bytes": 156982,
+      "sha256": "f6974257299fdf0e071ef24b92431225bf1867d61ada7e4d7fbfe80be7907129",
       "mime": "audio/flac"
     },
     {
@@ -127,6 +193,12 @@
       "mime": "audio/flac"
     },
     {
+      "urlPath": "/dune2/audio/scream.flac",
+      "bytes": 36036,
+      "sha256": "6bccf195a420092dfba3da13b1ace66ae55aff9ad1ccc9ef5322373f1ca5f217",
+      "mime": "audio/flac"
+    },
+    {
       "urlPath": "/dune2/audio/select.flac",
       "bytes": 17106,
       "sha256": "36588e9986df2d936c45c2a4de7eb512ca99a0f65fb4d577f79a80a6f907a6b0",
@@ -139,9 +211,27 @@
       "mime": "audio/flac"
     },
     {
+      "urlPath": "/dune2/audio/spending.flac",
+      "bytes": 9497,
+      "sha256": "566762919f7b01244fdb3769cb923502fdc26fc0981571691c29d5e10f699c14",
+      "mime": "audio/flac"
+    },
+    {
       "urlPath": "/dune2/audio/target.flac",
       "bytes": 18499,
       "sha256": "7d2fcb5e276f9a04fb632e83a2310bb0f13aad9c77797a1c1befde5bd8af95c0",
+      "mime": "audio/flac"
+    },
+    {
+      "urlPath": "/dune2/audio/trenching.flac",
+      "bytes": 8116168,
+      "sha256": "3ed7ff31d63d0df0af51280a50b1cd1f0e78baf6f7c3ae5452a54c4f72983b8d",
+      "mime": "audio/flac"
+    },
+    {
+      "urlPath": "/dune2/audio/turbulence.flac",
+      "bytes": 8891858,
+      "sha256": "cc3f33fc06a4de731a9ab9718f1688666c8b47691655b6ae1b9ea12625427083",
       "mime": "audio/flac"
     },
     {
@@ -179,6 +269,18 @@
       "bytes": 12127,
       "sha256": "bfee8f9c169f4a4395f2cedc92ecd6dfded9b1e1960c3c4687685875d278ecc8",
       "mime": "image/png"
+    },
+    {
+      "urlPath": "/dune2/effects.png",
+      "bytes": 25386,
+      "sha256": "a4a05596d363e504d2aa56440ad6ec706e1fbdf51923f7d480ea247954f64bd2",
+      "mime": "image/png"
+    },
+    {
+      "urlPath": "/dune2/maps.webp",
+      "bytes": 51168,
+      "sha256": "24c7b9ec2df69629e779e83136b6fb93694839cb34919eacab8d4317c1a68ef2",
+      "mime": "image/webp"
     },
     {
       "urlPath": "/dune2/remastered/atlas.webp",

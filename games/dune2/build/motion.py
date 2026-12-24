@@ -57,8 +57,20 @@ def make_frames(atlas):
                         n = angle * 3 + (step + j) % 3 if len(frames) == 9 else angle
                         layer = frames[n]
                         if body:
-                            layer = body[angle].copy()
-                            layer.alpha_composite(frames[n])
+                            hull = body[angle]
+                            if flip:
+                                hull = hull.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                            if reverse:
+                                hull = hull.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                            atlas.paste(
+                                hull,
+                                (
+                                    768 + 32 * facing + (32 - hull.width) // 2,
+                                    1248
+                                    + (team * 18 + i) * 32
+                                    + (32 - hull.height) // 2,
+                                ),
+                            )
                         if flip:
                             layer = layer.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                         if reverse:

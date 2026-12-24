@@ -6,7 +6,17 @@ import (
 )
 
 func (s *State) effect(k string, a, b Point, p int) {
-	s.Effects = append(s.Effects, Effect{Kind: k, X: a.X, Y: a.Y, To: b, Owner: p})
+	s.event(k, a, b, p, 0)
+}
+func (s *State) event(k string, a, b Point, p, flight int) {
+	s.EventID++
+	seen := 0
+	for i := range s.Players {
+		if s.visibility[i][s.cell(a.X, a.Y)] && s.visibility[i][s.cell(b.X, b.Y)] {
+			seen |= 1 << i
+		}
+	}
+	s.Effects = append(s.Effects, Effect{ID: s.EventID, Tick: s.Tick, Seen: seen, Flight: flight, Kind: k, X: a.X, Y: a.Y, To: b, Owner: p})
 }
 func (s *State) production(p int) int {
 	n := 0
@@ -62,7 +72,9 @@ func (s *State) command(p int, a Action) error {
 		if a.Kind == "slab" || a.Kind == "tile" {
 			for i := 0; i < v.W; i++ {
 				for j := 0; j < v.H; j++ {
-					s.Base[s.cell(a.X+i, a.Y+j)] = p + 1
+					cell := s.cell(a.X+i, a.Y+j)
+					delete(s.Ruins, cell)
+					s.Base[cell] = p + 1
 				}
 			}
 			s.effect("build", point, point, p)
@@ -84,7 +96,7 @@ func (s *State) command(p int, a Action) error {
 		}
 		for _, id := range a.IDs {
 			u := s.index[id]
-			if u == nil || u.Owner != p || !u.mobile() {
+			if u == nil || u.Owner != p || !u.mobile() || u.Dock != 0 {
 				return errors.New("无法控制这支部队")
 			}
 			if (a.Mode == "harvest" || a.Mode == "return") && u.Kind != "harvester" {
@@ -101,7 +113,7 @@ func (s *State) command(p int, a Action) error {
 			if a.Mode == "patrol" {
 				u.Origin = u.pos()
 			}
-			if a.Mode == "return" {
+			if a.Mode == "return" && s.occupied[s.cell(a.X, a.Y)] == nil {
 				u.Goal = nil
 			}
 		}
@@ -186,37 +198,12 @@ func (s *State) command(p int, a Action) error {
 		if u.Kind != "devastator" {
 			return errors.New("请选择毁灭者")
 		}
-		u.HP = 0
-		s.blast(p, u.pos(), 3, 500, true)
+		s.demolish(u, u.center())
 	case "power":
 		if u.Kind != "palace" || u.Ready > 0 || s.low(p) {
 			return errors.New("王宫未就绪或电力不足")
 		}
-		switch pl.House {
-		case "harkonnen":
-			s.effect("missile", u.aim(), point, p)
-			s.blast(p, point, 3, 560, true)
-		case "atreides":
-			if s.production(p) > limit-3 {
-				return errors.New("兵力已满")
-			}
-			for i := 0; i < 3; i++ {
-				if f := s.spawn(p, "troopers", point); f != nil {
-					f.order("hunt", &point, 0)
-				}
-			}
-			s.effect("fremen", point, point, p)
-		case "ordos":
-			if s.production(p) >= limit {
-				return errors.New("兵力已满")
-			}
-			f := s.spawn(p, "saboteur", u.aim())
-			if f == nil {
-				return errors.New("王宫出口被阻挡")
-			}
-			f.order("attack", &point, 0)
-		}
-		u.Ready = 240
+		return s.usePower(u, point)
 	default:
 		return errors.New("指令不存在")
 	}
@@ -234,6 +221,9 @@ func duration(factory string, v Spec) int {
 
 func (s *State) build(u *Unit) {
 	p := &s.Players[u.Owner]
+	if u.Kind == "palace" && u.Build == 0 {
+		u.advanceCharge(clockPerStep, s.low(u.Owner))
+	}
 	if s.low(u.Owner) && s.Tick%2 != 0 && u.Kind != "wind" {
 		return
 	}
@@ -249,11 +239,9 @@ func (s *State) build(u *Unit) {
 					}
 				}
 			}
-			u.HP = max(1, u.HP-v.HP*(v.W*v.H-paved)/(v.W*v.H*4))
+			uncovered := (v.W*v.H - paved) * 256 / (v.W * v.H)
+			u.HP = max(1, u.HP-(v.HP/2*uncovered+80)/256)
 			s.effect("build", u.aim(), u.aim(), u.Owner)
-			if u.Kind == "refinery" && s.production(u.Owner) < limit {
-				s.spawn(u.Owner, "harvester", u.aim())
-			}
 		}
 		return
 	}
@@ -273,7 +261,7 @@ func (s *State) build(u *Unit) {
 			break
 		}
 	}
-	if u.Ready > 0 && !s.low(u.Owner) {
+	if u.Kind != "palace" && u.Ready > 0 && !s.low(u.Owner) {
 		u.Ready--
 	}
 	if len(u.Queue) == 0 {
@@ -296,9 +284,23 @@ func (s *State) build(u *Unit) {
 	if u.Time > 0 {
 		return
 	}
-	b := s.spawn(u.Owner, u.Queue[0], u.aim())
-	if b == nil {
-		return
+	var b *Unit
+	if u.Kind == "refinery" {
+		if s.docked(u.ID) != nil {
+			return
+		}
+		at, ok := s.bayExit(u, Point{u.X + 2, u.Y + 2})
+		if !ok {
+			return
+		}
+		b = s.add(u.Owner, "harvester", at.X, at.Y)
+		b.depart(u, at)
+		s.effect("dispatch", Point{u.X + 2, u.Y + 1}, b.pos(), u.Owner)
+	} else {
+		b = s.spawn(u.Owner, u.Queue[0], u.aim())
+		if b == nil {
+			return
+		}
 	}
 	if u.Goal != nil && b.Kind != "harvester" {
 		b.order("move", u.Goal, 0)

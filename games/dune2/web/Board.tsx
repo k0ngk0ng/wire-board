@@ -36,7 +36,18 @@ export function battleAssets(room: GameRoom) {
   const base =
     editionOf(room) === "remastered" ? "/dune2/remastered/" : "/dune2/";
   const extension = editionOf(room) === "remastered" ? ".webp" : ".png";
-  return [base + "atlas" + extension, base + "console" + extension, ...sounds];
+  const map = (room.options as Options | undefined)?.map ?? "arrakis8";
+  const ground =
+    editionOf(room) === "classic" && map !== "skirmish"
+      ? ["/dune2/" + map + ".png"]
+      : [];
+  return [
+    base + "atlas" + extension,
+    base + "console" + extension,
+    "/dune2/effects.png",
+    ...ground,
+    ...sounds(map),
+  ];
 }
 function region(x: number, y: number, w: number, h: number): CSSProperties {
   return {
@@ -55,7 +66,11 @@ function choices(
   const k = first.kind;
   const market = k === "starport";
   const options = specs.filter((v) => {
-    if (!pass(v, p, market)) return false;
+    if (
+      !pass(v, p, market) ||
+      (v.kind === "tile" && !own.some((b) => b.kind === "wind" && !b.build))
+    )
+      return false;
     if (market) return isMarket(v);
     if (!v.from.split(",").includes(k) || missing(v, own).length) return false;
     return k === "yard" ? v.speed === 0 : v.speed > 0;
@@ -214,7 +229,7 @@ export function Board(props: BoardProps<View>) {
   }
   function order(k: string, p: Point, target = 0) {
     const group = selected
-      .filter((u) => tech[u.kind].speed > 0)
+      .filter((u) => tech[u.kind].speed > 0 && !u.dock)
       .map((u) => u.id);
     if (group.length)
       mix.cue(
@@ -225,6 +240,11 @@ export function Board(props: BoardProps<View>) {
             : "acknowledged",
         true,
       );
+    if (
+      group.length &&
+      ["move", "attack", "patrol", "harvest", "return"].includes(k)
+    )
+      state.mark = { p, time: performance.now() };
     if (group.length)
       send({
         type: "order",
@@ -319,14 +339,20 @@ export function Board(props: BoardProps<View>) {
       return;
     }
     if (first && mode === "power") {
+      state.mark = { p, time: performance.now() };
       send({ type: "power", id: first.id, ...p });
       setMode("");
       return;
     }
     if (
       first &&
-      (mode === "rally" || (right && items.length && first.kind !== "yard"))
+      (mode === "rally" ||
+        (right &&
+          items.length &&
+          first.kind !== "yard" &&
+          first.kind !== "refinery"))
     ) {
+      state.mark = { p, time: performance.now() };
       send({ type: "rally", id: first.id, ...p });
       setMode("");
       return;
@@ -345,6 +371,7 @@ export function Board(props: BoardProps<View>) {
       return;
     }
     if (!right && u?.owner === me) {
+      if (u.dock) return;
       if (u.id === first?.id && !mobile) {
         panel(u);
         return;
@@ -369,7 +396,6 @@ export function Board(props: BoardProps<View>) {
           : first.kind === "harvester" && data.spice[index(p, data.map)]
             ? "harvest"
             : "move";
-      state.mark = { p, time: performance.now() };
       order(k, p, k === "attack" ? u?.id : 0);
       if (!right && selected.length === 1) select([]);
     } else select([]);
@@ -453,7 +479,7 @@ export function Board(props: BoardProps<View>) {
             select([]);
           }),
         );
-      if (items.length && first.kind !== "yard")
+      if (items.length && first.kind !== "yard" && first.kind !== "refinery")
         rows.push(row("RALLY", "集结", () => arm("rally")));
     }
   }
@@ -579,7 +605,11 @@ export function Board(props: BoardProps<View>) {
       );
       raf = requestAnimationFrame(tick);
     }
-    const [src, shell] = battleAssets(latest.current.room);
+    const [src, shell, fx, desert] = battleAssets(latest.current.room);
+    const animations = new Image();
+    animations.src = fx;
+    const landscape = desert.endsWith(".png") ? new Image() : undefined;
+    if (landscape) landscape.src = desert;
     const img = new Image(),
       ui = new Image();
     img.src = src;
@@ -589,12 +619,23 @@ export function Board(props: BoardProps<View>) {
     document.addEventListener("visibilitychange", clear);
     Promise.all([
       img.decode(),
+      animations.decode(),
+      landscape?.decode(),
       ui.decode(),
-      latest.current.audio.prepare(sounds).catch(() => false),
+      latest.current.audio
+        .prepare(sounds(latest.current.data.map))
+        .catch(() => false),
     ])
       .then(() => {
         if (stopped) return;
-        field.current = new Battlefield(input, ui, img, scale);
+        field.current = new Battlefield(
+          input,
+          ui,
+          img,
+          scale,
+          animations,
+          landscape,
+        );
         raf = requestAnimationFrame(tick);
       })
       .catch(() => {
@@ -711,6 +752,7 @@ export function Board(props: BoardProps<View>) {
           .filter(
             (u) =>
               tech[u.kind].speed &&
+              !u.dock &&
               u.x >= Math.min(a.x, box.x) &&
               u.x <= Math.max(a.x, box.x) &&
               u.y >= Math.min(a.y, box.y) &&

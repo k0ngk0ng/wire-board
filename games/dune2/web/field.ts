@@ -1,3 +1,12 @@
+import { desert, Deposits } from "./desert";
+import {
+  cartridgeFrame,
+  refinery,
+  scoop,
+  visual,
+  drawEffects,
+  type Visual,
+} from "./effects";
 import {
   corners,
   stripe,
@@ -16,7 +25,6 @@ import {
   type Point,
   type View,
   type Unit,
-  type Effect,
 } from "./state";
 
 export type Marker = { p: Point; time: number; bad?: boolean };
@@ -57,23 +65,6 @@ function sprite(
   h: number,
   crop = 96,
 ) {
-  if (img.naturalWidth === 2304 && row === 12) {
-    const patch = [0, 1, 2, 1, 3, 3, 0, 1][i];
-    const tx = Math.round(x / w) % 6,
-      ty = Math.round(y / h) % 6;
-    ctx.drawImage(
-      img,
-      patch * 576 + tx * 96,
-      1728 + ty * 96,
-      96,
-      96,
-      x,
-      y,
-      w,
-      h,
-    );
-    return;
-  }
   const ratio = img.naturalWidth / 1152;
 
   const s = (96 - crop) / 2;
@@ -89,19 +80,36 @@ function sprite(
     Math.ceil(h),
   );
 }
+const compass = [0, 2, 4, 6, 1, 3, 5, 7];
+
+function edges(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  has: (n: number) => boolean,
+) {
+  const n = y * width + x;
+  return (
+    Number(y > 0 && has(n - width)) |
+    (Number(x + 1 < width && has(n + 1)) << 1) |
+    (Number(y + 1 < height && has(n + width)) << 2) |
+    (Number(x > 0 && has(n - 1)) << 3)
+  );
+}
+
 function terrain(
   img: HTMLImageElement,
   land: string,
   width: number,
   height: number,
 ) {
+  if (img.naturalWidth === 2304) return desert(img, land, width, height);
   const el = document.createElement("canvas");
-  const factor = img.naturalWidth === 1152 ? 1 : width === 64 ? 2 : 3;
-  el.width = width * 32 * factor;
-  el.height = height * 32 * factor;
+  el.width = width * 32;
+  el.height = height * 32;
   const g = el.getContext("2d")!;
-  g.scale(factor, factor);
-  g.imageSmoothingEnabled = factor > 1;
+  g.imageSmoothingEnabled = false;
   for (let n = 0; n < land.length; n++) {
     const x = n % width,
       y = Math.floor(n / width);
@@ -111,14 +119,10 @@ function terrain(
     const px = x * 32,
       py = y * 32;
     sprite(g, img, id, 12, px, py, 32, 32, 32);
-    if (factor === 1 && r === "r" && seed % 4 === 0) {
+    if (r === "r" && seed % 4 === 0) {
       g.globalAlpha = 0.28;
       sprite(g, img, 7, 12, px, py, 32, 32, 32);
       g.globalAlpha = 1;
-    }
-    if (factor > 1 && r === "m") {
-      g.fillStyle = "#231a127e";
-      g.fillRect(px, py, 32, 32);
     }
     if (r === "r") {
       for (const [dx, dy] of [
@@ -142,9 +146,11 @@ function terrain(
 export class Battlefield {
   camera: Camera = { x: 0, y: 0, w: 0, h: 0, tile: 0 };
   previous?: View;
-  scene?: HTMLCanvasElement;
+  scene?: HTMLCanvasElement | HTMLImageElement;
   tracks = new Map<number, Tween>();
-  effects: { item: Effect; when: number }[] = [];
+  effects: Visual[] = [];
+  deposits = new Deposits();
+  lights = new Map<number, number>();
   sight = "";
   known = "";
   constructor(
@@ -152,11 +158,13 @@ export class Battlefield {
     public ui: HTMLImageElement,
     public img: HTMLImageElement,
     public scale: number,
+    public fx?: HTMLImageElement,
+    public landscape?: HTMLImageElement,
   ) {}
   focus(at: Point, reset = false) {
     const c = this.camera;
-    c.x = at.x + 1.25;
-    c.y = at.y + 0.75;
+    c.x = at.x + (c.map && c.map !== "skirmish" ? 39 / 32 : 1.25);
+    c.y = at.y + (c.map && c.map !== "skirmish" ? 23 / 32 : 0.75);
     if (reset || !c.tile) c.tile = 32;
     limit(c);
   }
@@ -169,6 +177,7 @@ export class Battlefield {
     const { width, height } = dimensions(c.map);
     c.w = 320;
     c.h = 224;
+    const frame = cartridgeFrame(now);
     const selected = data.units.find((u) => state.selection.includes(u.id));
     const balance = data.players[Math.max(0, state.actor)].credits;
     if (state.menu.length) {
@@ -184,7 +193,8 @@ export class Battlefield {
       return true;
     }
     if (!this.scene || this.previous?.terrain !== data.terrain) {
-      this.scene = terrain(this.img, data.terrain, width, height);
+      this.scene =
+        this.landscape ?? terrain(this.img, data.terrain, width, height);
       this.focus(
         data.players[Math.max(0, state.actor)]?.home ?? { x: 20, y: 15 },
         true,
@@ -202,11 +212,27 @@ export class Battlefield {
         this.tracks.clear();
       }
       const live = new Set(data.units.map((u) => u.id));
+      for (const id of this.lights.keys())
+        if (!live.has(id)) this.lights.delete(id);
       for (const id of this.tracks.keys())
         if (!live.has(id)) this.tracks.delete(id);
       for (const u of data.units) {
         const old = before.get(u.id);
-        if (!fresh || !old || (old.x === u.x && old.y === u.y)) continue;
+        if (!fresh) continue;
+        if (!old) {
+          if (u.kind === "harvester" && u.dock && u.mode === "exit") {
+            const refinery = before.get(u.dock);
+            if (refinery)
+              this.tracks.set(u.id, {
+                start: { x: refinery.x + 2.5, y: refinery.y + 1.5 },
+                to: center(u),
+                since: now,
+                span: (u.move ?? 4) * 160,
+              });
+          }
+          continue;
+        }
+        if (old.x === u.x && old.y === u.y) continue;
         this.tracks.set(u.id, {
           start: this.position(old, now),
           to: center(u),
@@ -214,8 +240,17 @@ export class Battlefield {
           span: (u.move ?? 1) * 160,
         });
       }
-      if (fresh && this.previous?.tick !== data.tick)
-        for (const item of data.effects) this.effects.push({ item, when: now });
+      if (fresh) {
+        const seen = this.previous?.eventID ?? 0;
+        for (const item of data.effects) {
+          if (
+            item.id <= seen ||
+            data.tick - item.tick > Math.max(item.flight ?? 0, 3)
+          )
+            continue;
+          this.effects.push(visual(item, now, data.tick));
+        }
+      }
       this.sight = atob(data.sight);
       this.known = atob(data.known);
       this.previous = data;
@@ -240,32 +275,47 @@ export class Battlefield {
         const n = x + y * width,
           x0 = px(x),
           y0 = py(y);
-        if (!visible(this.sight, n)) {
-          g.fillStyle = visible(this.known, n) ? "#11121f90" : "#100f12";
-          g.fillRect(x0, y0, t, t);
-          continue;
-        }
-        if (data.spice[n]) {
-          const patch = this.img.naturalWidth === 2304;
-          if (patch) {
-            g.globalAlpha = data.spice[n] > 750 ? 1 : 0.62;
+        if (this.landscape && visible(this.known, n)) {
+          const border = edges(
+            x,
+            y,
+            width,
+            height,
+            (k) => !visible(this.known, k),
+          );
+          if (border)
             g.drawImage(
               this.img,
-              1728 + (x % 6) * 96,
-              1728 + (y % 6) * 96,
-              96,
-              96,
+              512 + 32 * border,
+              1216,
+              32,
+              32,
               x0,
               y0,
               t,
               t,
             );
-            g.globalAlpha = 1;
-          } else
+        }
+        if (!visible(this.sight, n)) {
+          g.fillStyle = visible(this.known, n) ? "#08091593" : "#000";
+          g.fillRect(x0, y0, t, t);
+          continue;
+        }
+        if (this.landscape && this.fx) {
+          const field = data.terrain[n];
+          if ((field === "l" || field === "h") && !data.spice[n])
+            g.drawImage(this.fx, 96, 640, 32, 32, x0, y0, t, t);
+          else if (field === "h" && data.spice[n] <= 300)
+            g.drawImage(this.fx, 128, 640, 32, 32, x0, y0, t, t);
+        } else if (data.spice[n]) {
+          const patch = this.img.naturalWidth === 2304;
+          if (patch)
+            this.deposits.paint(g, this.img, data.spice, n, width, x0, y0, t);
+          else
             sprite(
               g,
               this.img,
-              data.spice[n] > 750 ? 5 : 4,
+              data.spice[n] > 300 ? 5 : 4,
               12,
               x0,
               y0,
@@ -274,7 +324,26 @@ export class Battlefield {
               32,
             );
         }
-        if (data.base[n]) sprite(g, this.img, 0, 0, x0, y0, t, t);
+        const rubble = data.ruins?.[n];
+        if (rubble && this.fx) {
+          const slot = rubble - 1;
+          g.drawImage(
+            this.fx,
+            (slot % 16) * 32,
+            704 + Math.floor(slot / 16) * 32,
+            32,
+            32,
+            x0,
+            y0,
+            t,
+            t,
+          );
+        }
+        if (data.base[n]) {
+          if (this.scale === 1)
+            g.drawImage(this.img, 0, 0, 32, 32, x0, y0, t, t);
+          else sprite(g, this.img, 0, 0, x0, y0, t, t);
+        }
       }
     }
     if (data.worm) {
@@ -296,11 +365,18 @@ export class Battlefield {
         g.stroke();
       }
     }
+    this.effects = this.effects.filter((f) => now < f.end);
+    const bays = new Map(
+      data.units.filter((u) => u.dock).map((u) => [u.dock, u]),
+    );
+    const walls = new Set(
+      data.units.filter((u) => u.kind === "wall").map((u) => u.y * width + u.x),
+    );
     const paint = (u: Unit) => {
       const v = tech[u.kind],
         p = this.position(u, now);
       const x = px(p.x),
-        y = py(p.y);
+        y = py(p.y) + (u.mode === "airlift" ? Math.round(t * 0.25) : 0);
       if (x < -2 * t || y < -2 * t || x > c.w + 2 * t || y > c.h + 2 * t)
         return;
       const w = t * v.w,
@@ -311,22 +387,30 @@ export class Battlefield {
       if (v.speed) {
         g.save();
         g.translate(x, y);
-        const a = [
-          0,
-          Math.PI / 2,
-          Math.PI,
-          -Math.PI / 2,
-          Math.PI / 4,
-          Math.PI * 0.75,
-          -Math.PI * 0.75,
-          -Math.PI / 4,
-        ][u.face ?? 0];
+        const pivot = u.kind === "tank" || u.kind === "siege";
+        const face = pivot ? (u.turret ?? 0) : (u.face ?? 0);
+        const a = (compass[face] * Math.PI) / 4;
+        const poseY =
+          1248 + (data.players[u.owner].color * 18 + v.index - 18) * 32;
+        if (this.scale === 1 && pivot)
+          g.drawImage(
+            this.img,
+            768 + 32 * (u.face ?? 0),
+            poseY,
+            32,
+            32,
+            -Math.floor(t / 2),
+            -Math.floor(t / 2),
+            t,
+            t,
+          );
         const air = u.kind === "carryall" || u.kind === "thopter";
-        g.fillStyle = air
-          ? "#27170370"
-          : this.scale > 1
-            ? "#1b0d0560"
-            : "transparent";
+        g.fillStyle =
+          air && this.scale > 1
+            ? "#27170370"
+            : this.scale > 1
+              ? "#1b0d0560"
+              : "transparent";
         g.beginPath();
         g.ellipse(
           air ? t * 0.35 : t * 0.05,
@@ -362,8 +446,8 @@ export class Battlefield {
         if (this.scale === 1) {
           g.drawImage(
             this.img,
-            ((u.face ?? 0) * 3 + phase) * 32,
-            1248 + (data.players[u.owner].color * 18 + v.index - 18) * 32,
+            (face * 3 + phase) * 32,
+            poseY,
             32,
             32,
             -Math.floor(t / 2),
@@ -395,6 +479,25 @@ export class Battlefield {
           );
         }
         g.restore();
+        if (u.kind === "harvester" && u.mode === "mining" && this.fx)
+          scoop(g, this.fx, x, y, u.face ?? 0, t, now, this.scale > 1);
+        if (
+          u.kind === "harvester" &&
+          u.owner === state.actor &&
+          (u.mode === "unload" || u.mode === "mining") &&
+          (this.scale > 1 || sel)
+        ) {
+          const amount = (u.cargo ?? 0) / 100;
+          g.fillStyle = "#100c0b";
+          g.fillRect(x - t * 0.42, y - t * 0.53, t * 0.84, 3);
+          g.fillStyle = "#ffb044";
+          g.fillRect(
+            x - t * 0.42 + 1,
+            y - t * 0.53 + 1,
+            (t * 0.84 - 2) * amount,
+            1,
+          );
+        }
       } else {
         if (this.scale > 1) {
           g.fillStyle = "#23120696";
@@ -402,19 +505,64 @@ export class Battlefield {
         }
         g.fillStyle = "#484328";
         g.fillRect(left, top, w, h);
-        if (u.build) g.globalAlpha = 0.55;
-        sprite(
-          g,
-          this.img,
-          v.index,
-          data.players[u.owner].color * 3,
-          left,
-          top,
-          w,
-          h,
-        );
-        if (this.scale === 1 && v.w > 1) {
-          const phase = Math.floor(now / 160) % 8;
+        if (u.build && this.scale > 1) g.globalAlpha = 0.55;
+        if (this.scale === 1) {
+          if (u.build) {
+            const count = v.w * v.h;
+            const start =
+              count === 9 ? 0 : count === 6 ? 9 : count === 4 ? 15 : 19;
+            for (let i = 0; i < count; i++)
+              g.drawImage(
+                this.img,
+                (start + i) * 32,
+                1056,
+                32,
+                32,
+                left + (i % v.w) * t,
+                top + Math.floor(i / v.w) * t,
+                t,
+                t,
+              );
+          } else if (u.kind === "turret" || u.kind === "rocket") {
+            g.drawImage(
+              this.img,
+              (u.kind === "rocket" ? 256 : 0) + compass[u.turret ?? 0] * 32,
+              1216,
+              32,
+              32,
+              left,
+              top,
+              t,
+              t,
+            );
+          } else if (u.kind === "wall") {
+            const pattern = edges(u.x, u.y, width, height, (n) => walls.has(n));
+            g.drawImage(this.img, pattern * 32, 1104, 32, 32, left, top, t, t);
+          } else
+            g.drawImage(
+              this.img,
+              (v.index % 12) * 96,
+              Math.floor(v.index / 12) * 96,
+              v.w * 32,
+              v.h * 32,
+              left,
+              top,
+              w,
+              h,
+            );
+        } else
+          sprite(
+            g,
+            this.img,
+            v.index,
+            data.players[u.owner].color * 3,
+            left,
+            top,
+            w,
+            h,
+          );
+        if (this.scale === 1 && v.w > 1 && !u.build) {
+          const phase = Math.floor(frame / 8) % 8;
           g.drawImage(
             this.img,
             data.players[u.owner].color * 128 + phase * 16,
@@ -429,59 +577,48 @@ export class Battlefield {
         }
         g.globalAlpha = 1;
 
-        if (u.build) stripe(g, left, top, w, h, true);
+        if (u.build && this.scale > 1) stripe(g, left, top, w, h, true);
+        const truck = bays.get(u.id);
+        if (u.kind === "refinery" && this.fx) {
+          if (u.guiding || (truck && truck.mode !== "unload")) {
+            if (!this.lights.has(u.id)) this.lights.set(u.id, now);
+            refinery(
+              g,
+              this.fx,
+              truck ?? u,
+              left,
+              top,
+              t,
+              now - this.lights.get(u.id)!,
+              this.scale > 1,
+            );
+          } else {
+            this.lights.delete(u.id);
+            if (truck && this.scale > 1)
+              refinery(g, this.fx, truck, left, top, t, now, true);
+          }
+        }
       }
-      if (sel) corners(g, left - 1, top - 1, w + 2, h + 2);
+      if (sel && this.scale === 1 && Math.floor(frame / 11) % 2 === 0) {
+        for (const dx of [0, 1])
+          for (const dy of [0, 1]) {
+            g.save();
+            g.translate(left + (dx ? w + 5 : -3), top + (dy ? h + 5 : -3));
+            g.scale(dx ? -1 : 1, dy ? -1 : 1);
+            g.drawImage(this.img, 384, 1152, 16, 16, 0, 0, 16, 16);
+            g.restore();
+          }
+      } else if (sel && this.scale !== 1)
+        corners(g, left - 1, top - 1, w + 2, h + 2);
     };
     for (const u of data.units) if (!tech[u.kind].speed) paint(u);
-    for (const u of data.units) if (tech[u.kind].speed) paint(u);
-    const duration = (f: Effect) => (f.flight ? f.flight * 160 : 380);
-    this.effects = this.effects.filter((f) => now - f.when < duration(f.item));
-    for (const { item: f, when } of this.effects) {
-      const q = (now - when) / duration(f),
-        hit = [
-          "destroy",
-          "explosion",
-          "build",
-          "unload",
-          "fremen",
-          "frigate",
-          "release",
-          "impact",
-          "gas",
-          "worm",
-          "trained",
-        ].includes(f.kind);
-      const progress = f.flight ? q : 1;
-      const x = px(f.x + 0.5 + (f.to.x - f.x) * progress),
-        y = py(f.y + 0.5 + (f.to.y - f.y) * progress);
-      g.globalAlpha = f.flight ? 1 : 1 - q;
-      g.beginPath();
-      if (hit) {
-        g.strokeStyle = f.kind === "destroy" ? "#ff6725" : "#ffec8e";
-        g.lineWidth = t * (1 - q) * 0.2;
-        g.arc(x, y, (0.16 + q) * t, 0, 7);
-        g.stroke();
-      } else {
-        g.strokeStyle =
-          f.kind === "sonic"
-            ? "#91ecff"
-            : f.kind === "deviator"
-              ? "#8aff69"
-              : "#ffe891";
-        g.lineWidth = f.kind === "sonic" ? 5 : 2;
-        const tail = Math.max(0, progress - (f.kind === "sonic" ? 0.5 : 0.14));
-        g.moveTo(
-          px(f.x + 0.5 + (f.to.x - f.x) * tail),
-          py(f.y + 0.5 + (f.to.y - f.y) * tail),
-        );
-        g.lineTo(x, y);
-        g.stroke();
-        g.fillStyle = "#ffffd7";
-        g.fillRect(x - 3, y - 3, 6, 6);
-      }
-      g.globalAlpha = 1;
-    }
+    for (const u of data.units)
+      if (tech[u.kind].speed && u.kind !== "carryall" && u.kind !== "thopter")
+        paint(u);
+    for (const u of data.units)
+      if (u.kind === "carryall" || u.kind === "thopter") paint(u);
+    if (this.fx)
+      drawEffects(g, this.fx, this.effects, now, t, px, py, this.scale > 1);
     if (hover) {
       const v = tech[state.placement],
         x = px(hover.x),
@@ -548,7 +685,7 @@ export class Battlefield {
     g.fillStyle =
       seat < 0
         ? "#eee"
-        : ["#0044cd", "#ac0000", "#00aa00"][v.players[seat].color];
+        : ["#0044cd", "#8b0000", "#00aa00"][v.players[seat].color];
     g.fillRect(0, 0, 64, 64);
     g.beginPath();
     g.rect(1, 1, 62, 62);
@@ -576,7 +713,7 @@ export class Battlefield {
         );
       }
     for (const u of v.units) {
-      if (!radar && u.owner !== seat) continue;
+      if (!radar) break;
       g.fillStyle = ["#0044cd", "#ee0000", "#00aa00"][v.players[u.owner].color];
       g.fillRect(
         1 + Math.floor(u.x * w),
@@ -584,6 +721,19 @@ export class Battlefield {
         Math.ceil(w * tech[u.kind].w),
         Math.ceil(h * tech[u.kind].h),
       );
+    }
+    if (!radar) {
+      const x = Math.floor(c.x) - 2,
+        y = Math.floor(c.y) - 1;
+      g.fillStyle = "#eee";
+      for (const dx of [-1, 1])
+        for (const dy of [-1, 1]) {
+          g.fillRect(x + 2 * dx, y + 2 * dy, 1, 1);
+          g.fillRect(x + dx, y + 2 * dy, 1, 1);
+          g.fillRect(x + 2 * dx, y + dy, 1, 1);
+        }
+      g.restore();
+      return;
     }
     g.lineWidth = 1;
     g.strokeStyle = "#eee";
