@@ -8197,6 +8197,153 @@
       "bytes": 124396,
       "sha256": "c8c336f010ee7ce50e46c5d9467c9da5316093fff319cb8075fb30c8f70fe053",
       "mime": "application/json"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-protoss-warp-team.png",
+      "bytes": 334,
+      "sha256": "68fc0abaa20d49ec38191c9e500afcb2dc70045716139390550eaeea84646604",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-protoss-warp.png",
+      "bytes": 14390,
+      "sha256": "7164042bc9d670b60787ddfac993ede8b05bd582f64853e2f55c3715a412e212",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-terran-large-team.png",
+      "bytes": 556,
+      "sha256": "eb1bb3b9faf05d7b7562bdc4328d4923d4985150103551a1494ed622bf394bab",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-terran-large.png",
+      "bytes": 8258,
+      "sha256": "d5c69dbc3bc66695d32e197b23f324f5900fd0c73410c1a4f65ed93e6e369966",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-terran-medium-team.png",
+      "bytes": 346,
+      "sha256": "6f17d19038cb4faf288bba44b52941e0167e2e9c884922e164e79378c73ab6ab",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-terran-medium.png",
+      "bytes": 2450,
+      "sha256": "f57b56063ed1f4f8afff457d3bb241f7e631ff463c4bfd0631a924abd353bf54",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-terran-small-team.png",
+      "bytes": 437,
+      "sha256": "d99784e962ef425bbf7565219a7ace59c9cae4ddcd8d1e78bdcc7a3fa0e3c14d",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-terran-small.png",
+      "bytes": 3218,
+      "sha256": "ff5b6ca5c21a6c19e375c388189d02a3f420687aee99e03941a084f02cf5f043",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-zerg-large-team.png",
+      "bytes": 9131,
+      "sha256": "758470157fb05a178548379dddc68ea1d9401b6e7a0cd3e15e2f72ba74a5ef84",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-zerg-large.png",
+      "bytes": 33940,
+      "sha256": "77a3deb672450f4d2baa83ef6f961fd4a9f0fd695c59efd9c639f5691851a951",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-zerg-medium-team.png",
+      "bytes": 5732,
+      "sha256": "b54baca6ede8375d74d2939165d26b1935d984f99c3fcccde6c0f83b418cdf95",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-zerg-medium.png",
+      "bytes": 21658,
+      "sha256": "f644677d9e123f9ceb06ca12c9bc4995a7d842a7f2216f306c3b88dd0ede31fa",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-zerg-small-team.png",
+      "bytes": 1844,
+      "sha256": "3b2a4630780ed4bfa7257a35e992405d374f128dfaec7d847de8b298bb962ccd",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction-zerg-small.png",
+      "bytes": 11504,
+      "sha256": "c23e840f91678e3222dda1eb05c52675ac96ad01ba146aaad653a9c9e2431fc6",
+      "mime": "image/png"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/construction.json",
+      "bytes": 13592,
+      "sha256": "e77b409f7eab1076c99b9b78980c865bd29c16023995128df222861cc07062ab",
+      "mime": "application/json"
+    },
+    {
+      "scope": "runtime",
+      "path": "layers/construction/manifest.json",
+      "bytes": 15760,
+      "sha256": "09797595180760bf630cf63f2557a4c932c94e1540055942c8e6290239b79fa8",
+      "mime": "application/json"
+    },
+    {
+      "scope": "test",
+      "path": "research/graphics/construction/tbldsml.grp",
+      "bytes": 3189,
+      "sha256": "bd9a6e0ab440930aeda601082cec5128aa033f9de7a43cdb184827681ed50468",
+      "mime": "application/octet-stream"
+    },
+    {
+      "scope": "test",
+      "path": "research/graphics/construction/tbldlrg.grp",
+      "bytes": 8184,
+      "sha256": "7f44ede1b676eae78d8cbec0327592992f89d22996dc90ba61d4b089579738f9",
+      "mime": "application/octet-stream"
+    },
+    {
+      "scope": "test",
+      "path": "research/graphics/construction/complete-TerranBuilding.png",
+      "bytes": 183026,
+      "sha256": "26ed0a353e85530ce2e7be96762f8b71b14778eacac075d7e91ffbc7d75a7740",
+      "mime": "image/png"
+    },
+    {
+      "scope": "test",
+      "path": "research/graphics/construction/complete-ZergBuilding.png",
+      "bytes": 287124,
+      "sha256": "937db24d1ea15430a58cdeb12f3e4a2d833d8787b734b9892cdfa4fb398e8719",
+      "mime": "image/png"
+    },
+    {
+      "scope": "test",
+      "path": "research/graphics/construction/complete-ProtossBuilding.png",
+      "bytes": 123463,
+      "sha256": "a5cf15cc11b8ab2651576d919fee6c935a6da9b27b14b429a0a81290c6601fa5",
+      "mime": "image/png"
     }
   ]
 }

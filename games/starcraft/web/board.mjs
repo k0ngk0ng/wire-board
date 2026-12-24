@@ -5,6 +5,7 @@ import {researchCatalog,researchCost} from "../shared/research.mjs";
 import {ClassicHud} from "./hud.mjs";
 import {ClassicEffects} from "./effects.mjs";
 import {ClassicEcology} from "./ecology.mjs";
+import {ClassicConstruction} from "./construction.mjs";
 import {concealed,energyMaximum} from "../shared/abilities.mjs";
 import {spellCatalog,spellKnown,disabled} from "../shared/spells.mjs";
 import {canLift,canRally} from "../shared/navigation.mjs";
@@ -30,14 +31,14 @@ shell.dataset.scActor=String(actor);
 const testing=!platform.hosted&&new URL(location.href).searchParams.has("test"),images={},tints={},pointers=new Map(),groups=new Map(),assetSources=new Set();
 const camera={x:0,y:0,zoom:1},colors=[];
 const parameters=new URL(location.href).searchParams;
-const renderLists=new RenderLists(!testing||parameters.get("render-cache")!=="off");
-let minimapView,cameraRevision=0,minimapRevision=-1;
+const renderLists=new RenderLists(!testing||parameters.get("render-cache")!=="off"),constructionPresentations=new Map();
+let minimapView,cameraRevision=0,minimapRevision=-1,layoutScale=1;
 let enhancedAssets={model:null,scale:1,kinds:[],frames:0};
 const count=Number(parameters.get("players")??2);if(!Number.isSafeInteger(count)||count<2||count>8)throw Error("无效的参赛人数");
 let matchRaces=parameters.has("races")?parameters.get("races").split(","):Array.from({length:count},(value,index)=>parameters.get(index===0?"race":"versus")??"terran");
 const matchTeams=parameters.has("teams")?parameters.get("teams").split(",").map(Number):undefined;
 const heldKeys=new Set();
-let game,map,sprites,imageLayers,hud,effects,effectPalette,teamPalette,nativeEffects,nativeHud,nativeEconomy,ecology,nativeEcology,sound,manifest,selected=[],mode="select",buildMenu=null,dragMode="pan",anchor,drag,hover,buttonKey="",lastTime=0,accumulated=0,battleWidth=0,battleHeight=0,renderedFrame=0,renderedEffects=[],renderedStatuses=[],renderedSprites={},renderedMirrors={},renderedOffsets={},renderedTurrets=[],renderedBars=[],renderedCircles=[],renderedCargo=[],renderedCreep=[],renderedDamage=[],gesture,revision="",errors=[],feedback=[],inputAt=0,lastResponse=0,assetBytes=0,trustedTouches=0,targetFeedback=null,edgeX=0,edgeY=0,lastAnimation=0;
+let game,map,sprites,imageLayers,constructionMetadata,nativeConstruction,hud,effects,effectPalette,teamPalette,nativeEffects,nativeHud,nativeEconomy,ecology,nativeEcology,sound,manifest,selected=[],mode="select",buildMenu=null,dragMode="pan",anchor,drag,hover,buttonKey="",lastTime=0,accumulated=0,battleWidth=0,battleHeight=0,renderedFrame=0,renderedEffects=[],renderedStatuses=[],renderedSprites={},renderedMirrors={},renderedOffsets={},renderedTurrets=[],renderedBars=[],renderedCircles=[],renderedCargo=[],renderedCreep=[],renderedDamage=[],renderedConstruction=[],gesture,revision="",errors=[],feedback=[],inputAt=0,lastResponse=0,assetBytes=0,trustedTouches=0,targetFeedback=null,edgeX=0,edgeY=0,lastAnimation=0;
 function assetURL(path){return platform.assetURL?platform.assetURL(path):"/assets/"+path+"?map="+encodeURIComponent(parameters.get("map")??"heartbreak-ridge");}
 async function fetchAsset(path){
  const response=await fetch(assetURL(path));
@@ -62,6 +63,7 @@ function cameraBounds(){
 }
 function resize(){
  nativeHud?.resize();
+ const scale=Number(shell.style.getPropertyValue("--sc-ui-scale"))||1;camera.zoom=camera.zoom*scale/layoutScale;layoutScale=scale;
  battleWidth=canvas.clientWidth;battleHeight=canvas.clientHeight;
  const ratio=Math.min(2,window.devicePixelRatio||1);
  canvas.width=Math.round(battleWidth*ratio);canvas.height=Math.round(battleHeight*ratio);
@@ -73,7 +75,7 @@ function center(){
  if(battleWidth!==canvas.clientWidth||battleHeight!==canvas.clientHeight)resize();
  const base=game.owned(viewActor,races[game.players[viewActor].race].base)[0]??game.owned(viewActor)[0];
  if(base){camera.x=base.x/fixedScale;camera.y=base.y/fixedScale;}
- camera.zoom=battleWidth<600?1:1.25;cameraBounds();draw();
+ cameraBounds();draw();
 }
 function message(text){status.textContent=text;}
 function buildError(reason,kind){
@@ -100,6 +102,13 @@ function send(type,fields={}){
  draw();return accepted;
 }
 function selectedUnits(){return selected.map(id=>game.get(id)).filter(unit=>unit&&!isHidden(unit)&&!catalog[unit.kind].fighter);}
+function constructionSelection(id){
+ if(game.get(id))return id;
+ const previous=game.objects.find(unit=>unit.id===id);if(previous?.actor!==actor)return null;
+ if(previous.kind==="drone"){const building=game.owned(actor).find(unit=>unit.worker===id&&unit.remaining&&unit.started&&catalog[unit.kind].race==="zerg");if(building)return building.id;}
+ if(catalog[previous.kind].race==="zerg"&&isBuilding(previous.kind)){const worker=game.get(previous.worker);if(worker?.actor===actor&&worker.kind==="drone")return worker.id;}
+ return null;
+}
 function contextMaintenance(units,target){if(!units.length||units.some(unit=>unit.kind!=="scv"||unit.hallucination))return null;if(units.some(unit=>canResumeConstruction(game,unit,target)))return "resume";if(units.some(unit=>canRepair(game,unit,target))&&target.hp<catalog[target.kind].hp*fixedScale)return "repair";return null;}
 function choose(ids,append=false){
  const clean=ids.filter(id=>game.get(id)&&!isHidden(game.get(id))&&!catalog[game.get(id).kind].fighter);
@@ -112,7 +121,7 @@ function hit(x,y,accept=()=>true){
  const candidates=game.visible(viewActor).filter(o=>accept(o)&&!(o.actor===actor&&catalog[o.kind].fighter)).sort((a,b)=>Number(Boolean(isFlying(b)))-Number(Boolean(isFlying(a)))||Number(Boolean(a.burrowed))-Number(Boolean(b.burrowed))||b.y-a.y||b.id-a.id);
  for(const object of candidates){
   const head=renderedTurrets.find(layer=>layer.unit===object.id);if(head){const entry=imageLayers.images[head.imageId],[baseX,baseY]=point(object);let sx=Math.floor((x-baseX)/camera.zoom-head.offsetX+entry.width/2);const sy=Math.floor((y-baseY)/camera.zoom-head.offsetY+entry.height/2);if(sx>=0&&sy>=0&&sx<entry.width&&sy<entry.height){if(head.flipped)sx=entry.width-1-sx;const [left,top]=entry.frames[head.frame];hitContext.clearRect(0,0,1,1);hitContext.drawImage(images[entry.image],left+sx,top+sy,1,1,0,0,1,1);hitContext.drawImage(images[entry.teamImage],left+sx,top+sy,1,1,0,0,1,1);if(hitContext.getImageData(0,0,1,1).data[3])return object;}}
-  const entry=sprites[object.kind],frame=renderedSprites[object.id];if(!entry||frame===undefined)continue;const [baseX,baseY]=point(object),[offsetX,offsetY]=renderedOffsets[object.id],px=baseX+offsetX*camera.zoom,py=baseY+offsetY*camera.zoom;let sx=Math.floor((x-px)/camera.zoom+entry.width/2);const sy=Math.floor((y-py)/camera.zoom+entry.height/2);if(sx<0||sy<0||sx>=entry.width||sy>=entry.height)continue;if(renderedMirrors[object.id]&&!isBuilding(object.kind)&&(object.actor>=0||object.neutralUnit))sx=entry.width-1-sx;const [left,top]=entry.frames[frame];hitContext.clearRect(0,0,1,1);hitContext.drawImage(images[entry.nativeImage??entry.image],left+sx,top+sy,1,1,0,0,1,1);if(images[entry.nativeTeamImage??entry.teamImage])hitContext.drawImage(images[entry.nativeTeamImage??entry.teamImage],left+sx,top+sy,1,1,0,0,1,1);if(hitContext.getImageData(0,0,1,1).data[3])return object;
+  const appearance=constructionPresentations.get(object.id),entry=appearance?.entry??sprites[object.kind],frame=appearance?.frame??renderedSprites[object.id];if(!entry||frame===undefined)continue;const [baseX,baseY]=point(object),[offsetX,offsetY]=renderedOffsets[object.id],px=baseX+offsetX*camera.zoom,py=baseY+offsetY*camera.zoom;let sx=Math.floor((x-px)/camera.zoom+entry.width/2);const sy=Math.floor((y-py)/camera.zoom+entry.height/2);if(sx<0||sy<0||sx>=entry.width||sy>=entry.height)continue;if(renderedMirrors[object.id]&&!isBuilding(object.kind)&&(object.actor>=0||object.neutralUnit))sx=entry.width-1-sx;const [left,top]=entry.frames[frame];hitContext.clearRect(0,0,1,1);hitContext.drawImage(images[entry.nativeImage??entry.image],left+sx,top+sy,1,1,0,0,1,1);if(images[entry.nativeTeamImage??entry.teamImage])hitContext.drawImage(images[entry.nativeTeamImage??entry.teamImage],left+sx,top+sy,1,1,0,0,1,1);if(hitContext.getImageData(0,0,1,1).data[3])return object;
  }
  return candidates.filter(o=>{
   const spec=catalog[o.kind];
@@ -201,7 +210,7 @@ function pointerMove(event){
  const p=local(event);hover=p;
  if(pointers.has(event.pointerId))pointers.set(event.pointerId,p);
  if(pointers.size>=2&&gesture){
-  const a=[...pointers.values()];camera.zoom=Math.max(.35,Math.min(2.5,gesture.zoom*Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])/Math.max(1,gesture.distance)));cameraBounds();draw();return;
+  const a=[...pointers.values()];camera.zoom=Math.max(.35*layoutScale,Math.min(2.5*layoutScale,gesture.zoom*Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])/Math.max(1,gesture.distance)));cameraBounds();draw();return;
  }
  if(!anchor){if(mode.startsWith("build:"))draw();return;}
  if(Math.hypot(p[0]-anchor.point[0],p[1]-anchor.point[1])>6)drag={from:anchor.point,to:p};
@@ -235,21 +244,22 @@ function tint(name,actor,entry=sprites[name]){
  tints[key]=result;return result;
 }
 function sprite(object){
- const entry=sprites[object.kind],[baseX,baseY]=point(object),legacyPose=Boolean(object.flight||object.burrowed||object.operationPose||object.stance||object.summon||object.casting||object.remaining||spellData.merges[object.kind]),heading=legacyPose?object.heading??0:animationHeading(object),direction=entry.directional?(heading<=16?heading:32-heading):0,flipped=legacyPose?heading>16:animationFlipped(object),offsetX=legacyPose?0:animationOffsetX(object),offsetY=legacyPose?0:animationOffsetY(object),x=baseX+offsetX*camera.zoom,y=baseY+offsetY*camera.zoom;
- let index=legacyPose?0:animationFrame(object);if(index===null)return;
+ const construction=nativeConstruction.presentation(game,object),entry=construction?.entry??sprites[object.kind],[baseX,baseY]=point(object),legacyPose=Boolean(object.flight||object.burrowed||object.operationPose||object.stance||object.summon||object.casting||object.remaining||spellData.merges[object.kind]),heading=legacyPose?object.heading??0:animationHeading(object),direction=entry.directional?(heading<=16?heading:32-heading):0,flipped=legacyPose?heading>16:animationFlipped(object),offsetX=construction?construction.offsetX:legacyPose?0:animationOffsetX(object),offsetY=construction?construction.offsetY:legacyPose?0:animationOffsetY(object),x=baseX+offsetX*camera.zoom,y=baseY+offsetY*camera.zoom;
+ let index=construction?construction.frame:legacyPose?0:animationFrame(object);if(index===null)return;
  if(object.lifted&&object.flight){const pose=spellData.flight[object.kind],trace=object.flight.phase==="land"?pose.land:pose.lift,age=["lift","land"].includes(object.flight.phase)?game.frame-object.flight.start:Number.MAX_SAFE_INTEGER;index=trace.frames.findLast(frame=>frame.at<=age)?.frame??pose.lift.frames.at(-1).frame;}
  if(object.kind==="mineral")index=object.amount<500?2:0;
- if(object.remaining&&!['egg','cocoon','lurker-egg'].includes(object.kind))index=entry.frames.length-1;
+ if(!construction&&object.remaining&&!['egg','cocoon','lurker-egg'].includes(object.kind))index=entry.frames.length-1;
  if(object.burrowed)index=object.kind==="spider-mine"?11:catalog[object.kind].burrow.frame+direction;
  if(object.kind==="spider-mine"&&object.minePhase==="chase"){const trace=spellData.operations.mineWalking,age=(game.frame-object.mineAt)%trace.delay;index=trace.frames.findLast(frame=>frame.at<=age)?.frame??0;}
  if(object.operationPose){const trace=spellData.operations[object.operationPose.kind],frame=trace.frames.findLast(frame=>frame.at<=game.frame-object.operationPose.start);if(frame)index=frame.frame+direction;}
  if(object.stance){const frame=object.stance.frames.findLast(frame=>frame.at<=game.frame-object.stance.start);if(frame)index=frame.frame+direction;}
  if(object.summon){const pose=spellData.merges[object.kind],birth=game.frame>=object.summon.warpUntil,trace=birth?pose.birth:pose.warp,age=birth?game.frame-object.summon.warpUntil:(game.frame-object.summon.start)%Math.max(1,trace.delay),frame=trace.frames.findLast(frame=>frame.at<=age);if(frame)index=frame.frame+direction;}
  if(object.casting){const frame=object.casting.frames.findLast(frame=>frame.at<=game.frame-object.casting.start);if(frame)index=frame.frame+direction;}
- if(legacyPose)index=Math.min(entry.frames.length-1,index);else if(!Number.isSafeInteger(index)||index<0||index>=entry.frames.length)throw Error("原始主体帧不在保留图集中："+object.kind+" / "+index);
+ if(legacyPose&&!construction)index=Math.min(entry.frames.length-1,index);else if(!Number.isSafeInteger(index)||index<0||index>=entry.frames.length)throw Error("原始主体帧不在保留图集中："+object.kind+" / "+index);
  const merging=spellData.merges[object.kind];if(merging){if(!object.summon){const trace=merging.idle,age=(game.frame-(object.mergedAt??0))%Math.max(1,trace.delay);index=trace.frames.findLast(frame=>frame.at<=age)?.frame??0;}else{const birth=game.frame>=object.summon.warpUntil,trace=birth?merging.birth:merging.warp,age=birth?game.frame-object.summon.warpUntil:(game.frame-object.summon.start)%Math.max(1,trace.delay);index=trace.frames.findLast(frame=>frame.at<=age)?.frame??0;}}
  const [sx,sy]=entry.frames[index],width=entry.width*camera.zoom,height=entry.height*camera.zoom,sourceScale=entry.sourceScale??1;
  if(x+width/2<0||y+height/2<0||x-width/2>battleWidth||y-height/2>battleHeight)return;
+ if(construction){constructionPresentations.set(object.id,construction);renderedConstruction.push({id:object.id,imageId:construction.imageId,frame:construction.frame,nativeFrame:construction.nativeFrame,stage:construction.stage,atlas:construction.atlas});}
  const nativeCircle=selected.includes(object.id)?nativeSelection.drawCircle(context,object,actor,[baseX,baseY],camera.zoom):null;if(nativeCircle)renderedCircles.push(nativeCircle);
  context.save();context.translate(x,y);
  if(concealed(object)&&!object.burrowed)context.globalAlpha=.45;
@@ -258,7 +268,7 @@ function sprite(object){
  renderedSprites[object.id]=index;
  renderedMirrors[object.id]=flipped;
  renderedOffsets[object.id]=[offsetX,offsetY];
- if(!merging&&(object.actor>=0||object.neutralUnit||object.neutralStructure))context.drawImage(tint(object.kind,object.hallucination&&object.actor===actor?1:object.actor<0?11:object.actor),sx*sourceScale,sy*sourceScale,entry.width*sourceScale,entry.height*sourceScale,-width/2,-height/2,width,height);
+ if(!merging&&(object.actor>=0||object.neutralUnit||object.neutralStructure))context.drawImage(tint(construction?"construction-"+construction.atlas:object.kind,object.hallucination&&object.actor===actor?1:object.actor<0?11:object.actor,entry),sx*sourceScale,sy*sourceScale,entry.width*sourceScale,entry.height*sourceScale,-width/2,-height/2,width,height);
  context.restore();
  const turret=turretPresentation(object);if(turret){const layer=imageLayers.images[turret.imageId];if(!layer||!layer.frames[turret.frame])throw Error("缺少独立炮塔图像帧");const [sx,sy]=layer.frames[turret.frame],width=layer.width*camera.zoom,height=layer.height*camera.zoom,tx=baseX+turret.offsetX*camera.zoom,ty=baseY+turret.offsetY*camera.zoom;context.save();context.translate(tx,ty);if(concealed(object))context.globalAlpha=.45;if(turret.flipped)context.scale(-1,1);context.drawImage(images[layer.image],sx,sy,layer.width,layer.height,-width/2,-height/2,width,height);context.drawImage(tint("layer"+turret.imageId,object.hallucination&&object.actor===actor?1:object.actor<0?11:object.actor,layer),sx,sy,layer.width,layer.height,-width/2,-height/2,width,height);context.restore();renderedTurrets.push({unit:object.id,...turret,x:tx-width/2,y:ty-height/2,width,height});}
  if(object.cargo>0&&nativeEconomy?.workers[object.kind]){
@@ -310,10 +320,10 @@ function statusEffect(object,state,age,back=false){
 function draw(){
  if(!game||!images["terrain.png"])return;
  const view=renderLists.resolve(game,viewActor,true),visible=view.visible,visibleIds=view.ids;
- selected=selected.filter(id=>game.get(id)&&!isHidden(game.get(id))&&!catalog[game.get(id).kind].fighter&&(game.get(id).actor===actor||visibleIds.has(id)));
+ selected=selected.map(constructionSelection).filter(id=>id!==null&&game.get(id)&&!isHidden(game.get(id))&&!catalog[game.get(id).kind].fighter&&(game.get(id).actor===actor||visibleIds.has(id)));
  context.fillStyle="#000";context.fillRect(0,0,battleWidth,battleHeight);
  context.drawImage(images["terrain.png"],(battleWidth/2-camera.x*camera.zoom),(battleHeight/2-camera.y*camera.zoom),map.width*32*camera.zoom,map.height*32*camera.zoom);
- renderedSprites={};renderedMirrors={};renderedOffsets={};renderedTurrets=[];renderedBars=[];renderedCircles=[];renderedEffects=[];renderedStatuses=[];renderedCargo=[];renderedDamage=[];renderedCreep=nativeEcology.draw(context,game,camera,battleWidth,battleHeight,true,viewActor);
+ renderedConstruction=[];constructionPresentations.clear();renderedSprites={};renderedMirrors={};renderedOffsets={};renderedTurrets=[];renderedBars=[];renderedCircles=[];renderedEffects=[];renderedStatuses=[];renderedCargo=[];renderedDamage=[];renderedCreep=nativeEcology.draw(context,game,camera,battleWidth,battleHeight,true,viewActor);
  const audible=platform.confirmed?.()??game;
  sound?.update(audible,new Set(renderLists.resolve(audible,viewActor).visible.filter(object=>{const [x,y]=point(object);return x>=-128&&y>=-128&&x<=battleWidth+128&&y<=battleHeight+128;}).map(object=>object.id)));
  function paintUnit(object){
@@ -459,7 +469,7 @@ function reset(options={}){
 function inspect(){
  const rect=canvas.getBoundingClientRect();
  const site=mode.startsWith("build:")?game.findBuildSite(actor,mode.slice(6)):null;
- const result={map:{id:manifest.map,width:map.width,height:map.height,slots:map.starts.length,sourceHash:map.sourceHash},actor,frame:game.frame,phase:game.winner===null?"playing":"ended",winner:game.winner,winners:game.winners,players:game.players,minerals:game.players[viewActor].minerals,gas:game.players[viewActor].gas,supply:game.supply(viewActor),selected,mode,buildMenu,targetFeedback,controlGroups:Object.fromEntries(groups),fullscreen:Boolean(platform.fullscreen||shell.closest("[data-room-fullscreen]")),placement:site?{...site,screen:[point(site)[0]+rect.left,point(site)[1]+rect.top]}:null,renderedFrame,renderedEffects,renderedStatuses,renderedSprites,renderedMirrors,renderedOffsets,renderedTurrets,renderedBars,renderedCircles,renderedCargo,renderedCreep,renderedDamage,audio:sound?.inspect(),scans:game.scans.filter(scan=>scan.actor===actor),fields:game.fields,projectiles:game.projectiles.filter(projectile=>game.frame>=projectile.activates&&game.visibility[viewActor].has(tileIndex(map,projectile.x,projectile.y))).map(projectile=>({...projectile,screen:[point(projectile)[0]+rect.left,point(projectile)[1]+rect.top]})),counts:Object.fromEntries(Object.keys(catalog).map(kind=>[kind,game.owned(actor,kind).length])),battleWidth,battleHeight,canvasTop:rect.top,canvasLeft:rect.left,camera:{...camera},lastResponse,trustedTouches,assets:{enhanced:enhancedAssets,spriteFrames:Object.values(sprites).reduce((sum,entry)=>sum+entry.frames.length,0),terrainTiles:map.terrainTiles,bytes:assetBytes,source:manifest.sourceZip},objects:game.visible(viewActor).map(o=>({id:o.id,kind:o.kind,actor:o.actor,lifted:o.lifted,flight:o.actor===actor?o.flight:undefined,landingSite:o.actor===actor?o.landingSite:undefined,rally:o.actor===actor?o.rally:undefined,neutralStructure:o.neutralStructure,neutralUnit:o.neutralUnit,x:o.x,y:o.y,hp:o.hp,shields:o.shields,energy:o.actor===actor?o.energy:undefined,cloaked:o.cloaked,burrowed:o.burrowed,stance:o.actor===actor?o.stance:undefined,unitMorph:o.actor===actor?o.unitMorph:undefined,acidSpores:o.acidSpores,hallucination:o.hallucination,summon:o.summon,passiveCloak:o.passiveCloak,parasiteMask:o.parasiteMask,ensnareTicks:o.ensnareTicks,plagueTicks:o.plagueTicks,stasisTicks:o.stasisTicks,maelstromTicks:o.maelstromTicks,blind:o.blind,stimTicks:o.stimTicks,lockdownTicks:o.lockdownTicks,matrixHp:o.matrixHp,irradiateTicks:o.irradiateTicks,casting:o.actor===actor?o.casting:undefined,cargo:o.cargo,cargoKind:o.cargoKind,gatherTarget:o.gatherTarget,gatherUntil:o.gatherUntil,remaining:o.remaining,queue:o.queue,research:o.research,tankTransform:o.actor===actor?o.tankTransform:undefined,order:o.order,parent:o.parent,addon:o.addon,mines:o.actor===actor?o.mines:undefined,minePhase:o.actor===actor?o.minePhase:undefined,nuke:o.actor===actor?o.nuke:undefined,nukePhase:o.actor===actor?o.nukePhase:undefined,nydusExit:o.actor===actor?o.nydusExit:undefined,arsenal:o.actor===actor&&catalog[o.kind].fighterKind?arsenalState(game,o):undefined,fighterPhase:o.actor===actor?o.fighterPhase:undefined,passengers:o.actor===actor&&(catalog[o.kind].transport||catalog[o.kind].garrison)?game.passengers(o).map(unit=>({id:unit.id,kind:unit.kind,hp:unit.hp})):undefined,screen:[point(o)[0]+rect.left,point(o)[1]+rect.top]})),events:game.events.slice(-300),errors,checksum:game.checksum()};
+ const result={map:{id:manifest.map,width:map.width,height:map.height,slots:map.starts.length,sourceHash:map.sourceHash},actor,frame:game.frame,phase:game.winner===null?"playing":"ended",winner:game.winner,winners:game.winners,players:game.players,minerals:game.players[viewActor].minerals,gas:game.players[viewActor].gas,supply:game.supply(viewActor),selected,mode,buildMenu,targetFeedback,controlGroups:Object.fromEntries(groups),fullscreen:Boolean(platform.fullscreen||shell.closest("[data-room-fullscreen]")),placement:site?{...site,screen:[point(site)[0]+rect.left,point(site)[1]+rect.top]}:null,renderedFrame,renderedEffects,renderedStatuses,renderedSprites,renderedMirrors,renderedOffsets,renderedTurrets,renderedBars,renderedCircles,renderedCargo,renderedCreep,renderedDamage,renderedConstruction,audio:sound?.inspect(),scans:game.scans.filter(scan=>scan.actor===actor),fields:game.fields,projectiles:game.projectiles.filter(projectile=>game.frame>=projectile.activates&&game.visibility[viewActor].has(tileIndex(map,projectile.x,projectile.y))).map(projectile=>({...projectile,screen:[point(projectile)[0]+rect.left,point(projectile)[1]+rect.top]})),counts:Object.fromEntries(Object.keys(catalog).map(kind=>[kind,game.owned(actor,kind).length])),battleWidth,battleHeight,canvasTop:rect.top,canvasLeft:rect.left,camera:{...camera},lastResponse,trustedTouches,assets:{enhanced:enhancedAssets,spriteFrames:Object.values(sprites).reduce((sum,entry)=>sum+entry.frames.length,0),terrainTiles:map.terrainTiles,bytes:assetBytes,source:manifest.sourceZip},objects:game.visible(viewActor).map(o=>({id:o.id,kind:o.kind,actor:o.actor,lifted:o.lifted,flight:o.actor===actor?o.flight:undefined,landingSite:o.actor===actor?o.landingSite:undefined,rally:o.actor===actor?o.rally:undefined,neutralStructure:o.neutralStructure,neutralUnit:o.neutralUnit,x:o.x,y:o.y,hp:o.hp,shields:o.shields,energy:o.actor===actor?o.energy:undefined,cloaked:o.cloaked,burrowed:o.burrowed,stance:o.actor===actor?o.stance:undefined,unitMorph:o.actor===actor?o.unitMorph:undefined,acidSpores:o.acidSpores,hallucination:o.hallucination,summon:o.summon,passiveCloak:o.passiveCloak,parasiteMask:o.parasiteMask,ensnareTicks:o.ensnareTicks,plagueTicks:o.plagueTicks,stasisTicks:o.stasisTicks,maelstromTicks:o.maelstromTicks,blind:o.blind,stimTicks:o.stimTicks,lockdownTicks:o.lockdownTicks,matrixHp:o.matrixHp,irradiateTicks:o.irradiateTicks,casting:o.actor===actor?o.casting:undefined,cargo:o.cargo,cargoKind:o.cargoKind,gatherTarget:o.gatherTarget,gatherUntil:o.gatherUntil,remaining:o.remaining,queue:o.queue,research:o.research,tankTransform:o.actor===actor?o.tankTransform:undefined,order:o.order,parent:o.parent,addon:o.addon,mines:o.actor===actor?o.mines:undefined,minePhase:o.actor===actor?o.minePhase:undefined,nuke:o.actor===actor?o.nuke:undefined,nukePhase:o.actor===actor?o.nukePhase:undefined,nydusExit:o.actor===actor?o.nydusExit:undefined,arsenal:o.actor===actor&&catalog[o.kind].fighterKind?arsenalState(game,o):undefined,fighterPhase:o.actor===actor?o.fighterPhase:undefined,passengers:o.actor===actor&&(catalog[o.kind].transport||catalog[o.kind].garrison)?game.passengers(o).map(unit=>({id:unit.id,kind:unit.kind,hp:unit.hp})):undefined,screen:[point(o)[0]+rect.left,point(o)[1]+rect.top]})),events:game.events.slice(-300),errors,checksum:game.checksum()};
  if(platform.hosted){
   const visible=new Set(result.objects.map(unit=>unit.id));result.players=game.players.map(player=>player.actor===actor?{...player}:{actor:player.actor,race:player.race,team:player.team,defeated:player.defeated});
   result.objects=result.objects.map(unit=>unit.actor===actor?unit:Object.fromEntries(Object.entries(unit).filter(([key])=>["id","kind","actor","x","y","hp","shields","cloaked","burrowed","acidSpores","ensnareTicks","plagueTicks","stasisTicks","maelstromTicks","screen"].includes(key))));
@@ -476,7 +486,7 @@ function releaseInput(){
 canvas.addEventListener("pointercancel",()=>{releaseInput();draw();});
 canvas.addEventListener("lostpointercapture",event=>{if(pointers.has(event.pointerId)){releaseInput();draw();}});
 canvas.addEventListener("contextmenu",event=>event.preventDefault());
-canvas.addEventListener("wheel",event=>{event.preventDefault();const before=world(...local(event));camera.zoom=Math.max(.35,Math.min(2.5,camera.zoom*(event.deltaY>0?.9:1.1)));const after=world(...local(event));camera.x+=(before.x-after.x)/fixedScale;camera.y+=(before.y-after.y)/fixedScale;cameraBounds();draw();},{passive:false});
+canvas.addEventListener("wheel",event=>{event.preventDefault();const before=world(...local(event));camera.zoom=Math.max(.35*layoutScale,Math.min(2.5*layoutScale,camera.zoom*(event.deltaY>0?.9:1.1)));const after=world(...local(event));camera.x+=(before.x-after.x)/fixedScale;camera.y+=(before.y-after.y)/fixedScale;cameraBounds();draw();},{passive:false});
 function focusSelection(){
  const unit=selectedUnits()[0];
  if(unit){camera.x=unit.x/fixedScale;camera.y=unit.y/fixedScale;cameraBounds();}
@@ -529,8 +539,8 @@ function updateCamera(elapsed){
 document.querySelector(".sc-tools").addEventListener("click",event=>{
  const action=event.target.closest("button")?.dataset.scAction;if(!action)return;
  if(action==="pan"||action==="select")dragMode=action;
- if(action==="zoom-in")camera.zoom=Math.min(2.5,camera.zoom*1.2);
- if(action==="zoom-out")camera.zoom=Math.max(.35,camera.zoom/1.2);
+ if(action==="zoom-in")camera.zoom=Math.min(2.5*layoutScale,camera.zoom*1.2);
+ if(action==="zoom-out")camera.zoom=Math.max(.35*layoutScale,camera.zoom/1.2);
  if(action==="center")center();
  cameraBounds();draw();
 });
@@ -564,7 +574,7 @@ try{
   if(checksum!==files.get(name).sha256)throw Error("资源摘要不一致 "+name);
   return JSON.parse(new TextDecoder().decode(bytes));
  };
- [map,sprites,hud,effects,effectPalette,nativeEconomy,ecology,teamPalette,imageLayers]=await Promise.all([json("map.json"),json("sprites.json"),json("hud.json"),json("effects.json"),json("effect-palette.json"),json("economy.json"),json("ecology.json"),json("team-colors.json"),json("image-layers.json")]);
+ [map,sprites,hud,effects,effectPalette,nativeEconomy,ecology,teamPalette,imageLayers,constructionMetadata]=await Promise.all([json("map.json"),json("sprites.json"),json("hud.json"),json("effects.json"),json("effect-palette.json"),json("economy.json"),json("ecology.json"),json("team-colors.json"),json("image-layers.json"),json("construction.json")]);
  if(imageLayers.version!==1||Object.keys(imageLayers.images).join(",")!=="235,251,254")throw Error("独立图层目录不完整");
  if(teamPalette.shades.length!==16||teamPalette.minimap.length!==16)throw Error("原版队色表无效");colors.push(...teamPalette.minimap.map(color=>"rgb("+color.join(",")+")"));
  if(manifest.enhanced&&parameters.get("art")!=="classic"){
@@ -574,7 +584,7 @@ try{
  }
  sound=await StarcraftSound.create(platform,await json("sounds.json"),fetchAsset,actor);
  await Promise.all(manifest.files.filter(f=>f.path.endsWith(".png")).map(async file=>{images[file.path]=await loadImage(file.path);loadedAsset(file.path,file.bytes);}));
- nativeHud=await ClassicHud.create(shell,images,hud,map);nativeEffects=new ClassicEffects(images,effects,effectPalette);nativeEcology=new ClassicEcology(images,ecology);resize();
+ nativeConstruction=new ClassicConstruction(constructionMetadata,sprites);nativeHud=await ClassicHud.create(shell,images,hud,map);nativeEffects=new ClassicEffects(images,effects,effectPalette);nativeEcology=new ClassicEcology(images,ecology);resize();
  if(platform.open){game=await platform.open(map);if(actor>=game.players.length)throw Error("观看席位未参加本局");matchRaces=game.players.map(player=>player.race);selected=actor>=0?[game.owned(actor,races[game.players[viewActor].race].base)[0]?.id].filter(Boolean):[];sound.bind(game);center();}else reset();
  if(matchRaces.length>2)document.querySelector(".sc-race-options").hidden=true;
  window.starcraft={inspect,center};

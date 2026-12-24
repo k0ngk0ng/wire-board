@@ -12,7 +12,7 @@ export async function prepareRoomDelivery(root,options){
  const built=await require("esbuild").build({entryPoints:[rootPath+"games/starcraft/web/room-bootstrap.mjs"],outdir:rootPath+".local/starcraft/platform/runtime",bundle:true,format:"esm",target:"es2022",write:false,legalComments:"none",logLevel:"silent",nodePaths:[rootPath+"web/node_modules"],tsconfig:rootPath+"web/tsconfig.json"}),runtime={};
  for(const output of built.outputFiles){if(output.path.endsWith(".js"))runtime.bootstrap=await store(output.contents,"mjs","text/javascript");else if(output.path.endsWith(".css"))runtime.css=await store(output.contents,"css","text/css");}
  if(!runtime.bootstrap||!runtime.css)throw Error("星际界面构建不完整");
- const records={},jsons=new Set(["map.json","sprites.json","hud.json","effects.json","effect-palette.json","ecology.json","economy.json","sounds.json","team-colors.json","image-layers.json"]),mime={png:"image/png",flac:"audio/flac",wav:"audio/wav",json:"application/json"};
+ const records={},jsons=new Set(["map.json","sprites.json","hud.json","effects.json","effect-palette.json","ecology.json","economy.json","sounds.json","team-colors.json","image-layers.json","construction.json"]),mime={png:"image/png",flac:"audio/flac",wav:"audio/wav",json:"application/json"};
  for(const entry of [...native.files,{path:"manifest.json"}]){
   const extension=entry.path.split(".").at(-1);if(extension==="json"&&!jsons.has(entry.path)&&entry.path!=="manifest.json")continue;
   const bytes=await presentation.readAsset(entry.path);if(entry.sha256&&createHash("sha256").update(bytes).digest("hex")!==entry.sha256)throw Error("派生资源摘要不符 "+entry.path);records[entry.path]=await store(bytes,extension,mime[extension]??"application/octet-stream");

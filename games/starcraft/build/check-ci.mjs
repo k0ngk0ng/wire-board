@@ -19,6 +19,7 @@ node("browser-tools","prepare","browser-tools-e2e");node("production-entry","pre
 for(const [name,path]of [["publication-contract","publication_e2e.py"],["runtime-input-contract","runtime_inputs_e2e.py"]])add(name,"prepare",["python3","-B","games/starcraft/tests/"+path]);
 node("matrix-cache-contract","prepare","matrix-cache-e2e");if(!extended)add("restore-computer-matrix","prepare",["node","games/starcraft/build/matrix-cache.mjs","--restore"]);
 for(const name of ["assets","hud-assets","economy-assets","selection-assets"])node(name,"assets",name+"-e2e");node("classic-assets","assets","multiplayer-assets-e2e",["--classic-maps"]);node("classic-computer-plan","assets","classic-computer-e2e");node("selection-status","assets","selection-e2e");
+node("construction-assets","assets","construction-assets-e2e");
 node("ecology-paint","assets","ecology-paint-e2e");
 node("host-forecast","assets","host-forecast-e2e");
 node("room-start","prepare","unfilled-room-e2e");
@@ -33,6 +34,7 @@ if(!frontend){
 node("dense-host","browser","dense-browser-e2e",["--turrets"]);node("dense-guest","browser","dense-browser-e2e",["--turrets","--guest"]);node("room","browser","room-browser-e2e");node("bgh-room","browser","multiplayer-room-e2e",["--map=big-game-hunters"]);node("input","browser","input-e2e");node("hud","browser","hud-e2e");node("selection","browser","selection-browser-e2e");node("selection-meters","browser","selection-meters-browser-e2e");node("selection-circles","browser","selection-circle-browser-e2e");node("turrets","browser","turret-browser-e2e",["--selection"]);node("animation","browser","animation-browser-e2e",["--selection"]);node("economy","browser","economy-browser-e2e");node("audio","browser","audio-browser-e2e");node("cues","browser","cue-browser-e2e");node("core-play","browser","browser-e2e",["--races","--technology","--transport"]);
 node("waiting-maps","browser","waiting-map-browser-e2e");
 node("presentation","browser","presentation-browser-e2e");
+node("construction","browser","construction-browser-e2e");
 add("source-policy","source",["node","games/starcraft/build/lint.mjs"]);node("source-policy-cases","source","lint-e2e");
 const deferredNames=new Set(extended?[]:["dense-host","dense-guest"]),deferredChecks=checks.filter(check=>deferredNames.has(check.name)).map(check=>({...check,reason:"User requested shipping before eight-seat thousand-object stress optimization"})),requiredChecks=checks.filter(check=>!deferredNames.has(check.name));
 const plan={ruleVersion,identity:host.identity,budgetMillis,resourceDownloadBudget:0,ruleConcurrency:3,frontendOnly:frontend,extended,deferredChecks,checks:requiredChecks};

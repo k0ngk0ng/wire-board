@@ -50,6 +50,8 @@ Carcassonne / 卡卡颂的名称、商标和商业美术归各自权利人。可
 
 三国杀身份局扩展继续使用相同固定版本的画像与卡图，军争、风火林山、神将和界限突破的来源与SHA-256见各 `sanguosha-*-assets.json`。基础国战的规则与美术参考独立项目 [Mogara/QSanguosha-For-Hegemony](https://github.com/Mogara/QSanguosha-For-Hegemony/tree/c787f870ac8f30084800c08782c89ba4ca32b039)，固定提交 `c787f870ac8f30084800c08782c89ba4ca32b039`。60张武将画像、1张暗将背面和6种专用牌图的来源见 [国战素材清单](sanguosha-hegemony-assets.json)，转换为WebP后仅存于独立素材服务；规则引擎独立以Go实现。
 
+施工主图像另使用 [bwmapgfx](https://github.com/msikma/bwmapgfx/tree/997130ec718841ef74e0aafe29a193aa66bec975) 的公开明文 GRP，以及 [raydogg779/StarCraft](https://github.com/raydogg779/StarCraft/tree/e226434577e28b4f051c55f084f6f624a9e8de98) 的已解码建筑复合 PNG。固定来源、逐文件 SHA-256、裁切与队色处理见 `games/starcraft/build/construction-inputs.json`。复合 PNG 存在量化和锚点差异，主图像阶段复现不代表原版完整子图像、阴影或时间线等价；这些素材仍属于原权利人。
+
 ## DotA
 
 经典 DotA 6.83d 的地图和 Warcraft III 原版素材归各自权利人所有。研究使用的版本、来源与摘要见[取证记录](../games/dota/research/evidence.json)。旧桌游曾使用 iCCup 的英雄和物品图标，历史来源可从提交 `ee269bd7` 的 `docs/research/dota1/retired-sources.json` 查询。
@@ -84,11 +86,13 @@ Carcassonne / 卡卡颂的名称、商标和商业美术归各自权利人。可
 
 ## 星际争霸：母巢之战
 
-开发对照使用《星际争霸：母巢之战》1.16.1 Expansion 样本，原版程序、图像、声音、地图与商标归 Blizzard Entertainment 及各自权利人。样本来源和摘要见[可行性研究](research/starcraft/feasibility.md)，地图身份与开发期读取说明见[多人证据](research/starcraft/multiplayer.md)。项目原创代码的许可不改变这些第三方内容的权利；原版样本与派生媒体只保存在忽略目录，尚未执行生产发布。
+开发对照使用《星际争霸：母巢之战》1.16.1 Expansion 样本，原版程序、图像、声音、地图与商标归 Blizzard Entertainment 及各自权利人。样本来源和摘要见[可行性研究](research/starcraft/feasibility.md)，地图身份与开发期读取说明见[多人证据](research/starcraft/multiplayer.md)。项目原创代码的许可不改变这些第三方内容的权利；原版样本只保存在忽略目录，派生媒体经项目资源清单发布到独立素材服务，不提交原始样本正文。
 
 开发期读取 Hunters 压缩成员使用 [StormLib](https://github.com/ladislav-zezula/StormLib/tree/86f9b99ffe4d3417dad16d00541cf6f2e3d7bf79)，固定提交 `86f9b99ffe4d3417dad16d00541cf6f2e3d7bf79`，MIT 许可，Copyright (c) 1999–2013 Ladislav Zezula。原始 LICENSE 随本地工具源码保留；该库不进入浏览器运行时、应用服务器或镜像。原图经 `gpt-image-2.5` 编辑的试样与处理记录见[素材增强证据](research/starcraft/enhanced-art.md)，保留原素材来源说明。
 
 新增 BGH 与 Lost Temple（iCCup 2.4）的公开录像及明文地形来源见[经典地图证据](research/starcraft/classic-maps.md)。研究期使用固定提交的 [screp](https://github.com/icza/screp/tree/d9a53e8cb23268d82b14797ff193c4119c05fab9) 做录像压缩解码，代码采用 Apache-2.0，原始许可证随本地证据保留，该工具不进入发布运行时。公开的 bwmapgfx 图形与 scmapanalyzer 派生地形数据仍保留 Blizzard 原始素材权利，不因存放于软件仓库而视为获得软件代码的许可。项目仓库仅保存编译器、来源及摘要清单，素材正文保留在忽略目录。
+
+施工主图像另使用 [bwmapgfx](https://github.com/msikma/bwmapgfx/tree/997130ec718841ef74e0aafe29a193aa66bec975) 的公开明文 GRP，以及 [raydogg779/StarCraft](https://github.com/raydogg779/StarCraft/tree/e226434577e28b4f051c55f084f6f624a9e8de98) 的已解码建筑复合 PNG。固定来源、逐文件 SHA-256、裁切与队色处理见 `games/starcraft/build/construction-inputs.json`。复合 PNG 存在量化和锚点差异，主图像阶段复现不代表原版完整子图像、阴影或时间线等价；这些素材仍属于原权利人。
 
 ## DotA 的网页模型解析
 

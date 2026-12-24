@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "reference": "Classic construction visual sources; decoded composites are distinct from original GRP frame equivalence",
+  "palette": {
+    "path": ".local/starcraft/research/maps/classic-source/public-terrain/jungle.wpe",
+    "bytes": 1024,
+    "sha256": "55985cc07c12504659f4748a7401cff8754dc9596ba843b7c5e32be359186eee"
+  },
+  "teamColors": {
+    "path": ".local/starcraft/maps/team-colors.json",
+    "bytes": 2189,
+    "sha256": "f93c24ca92cd78d33490041d1a32cbe6ba8f351d8345392d69e106d3a55e5f8a"
+  },
+  "sources": {
+    "terran-small": {
+      "path": ".local/starcraft/research/graphics/construction/tbldsml.grp",
+      "bytes": 3189,
+      "sha256": "bd9a6e0ab440930aeda601082cec5128aa033f9de7a43cdb184827681ed50468"
+    },
+    "terran-large": {
+      "path": ".local/starcraft/research/graphics/construction/tbldlrg.grp",
+      "bytes": 8184,
+      "sha256": "7f44ede1b676eae78d8cbec0327592992f89d22996dc90ba61d4b089579738f9"
+    },
+    "terran-sheet": {
+      "path": ".local/starcraft/research/graphics/construction/complete-TerranBuilding.png",
+      "bytes": 183026,
+      "sha256": "26ed0a353e85530ce2e7be96762f8b71b14778eacac075d7e91ffbc7d75a7740"
+    },
+    "zerg-sheet": {
+      "path": ".local/starcraft/research/graphics/construction/complete-ZergBuilding.png",
+      "bytes": 287124,
+      "sha256": "937db24d1ea15430a58cdeb12f3e4a2d833d8787b734b9892cdfa4fb398e8719"
+    },
+    "protoss-sheet": {
+      "path": ".local/starcraft/research/graphics/construction/complete-ProtossBuilding.png",
+      "bytes": 123463,
+      "sha256": "a5cf15cc11b8ab2651576d919fee6c935a6da9b27b14b429a0a81290c6601fa5"
+    }
+  },
+  "provenance": {
+    "grpRepository": "https://github.com/msikma/bwmapgfx",
+    "grpCommit": "997130ec718841ef74e0aafe29a193aa66bec975",
+    "decodedRepository": "https://github.com/raydogg779/StarCraft",
+    "decodedTree": "e226434577e28b4f051c55f084f6f624a9e8de98"
+  },
+  "composites": {
+    "terran-medium": {
+      "source": "terran-sheet",
+      "width": 96,
+      "height": 70,
+      "rects": [
+        [
+          498,
+          296
+        ],
+        [
+          594,
+          296
+        ],
+        [
+          690,
+          296
+        ]
+      ],
+      "team": true
+    },
+    "zerg-small": {
+      "source": "zerg-sheet",
+      "width": 88,
+      "height": 84,
+      "rects": [
+        [
+          36,
+          962
+        ],
+        [
+          196,
+          962
+        ],
+        [
+          356,
+          962
+        ],
+        [
+          516,
+          962
+        ],
+        [
+          676,
+          962
+        ],
+        [
+          836,
+          962
+        ],
+        [
+          996,
+          962
+        ],
+        [
+          1156,
+          962
+        ]
+      ],
+      "team": true
+    },
+    "zerg-medium": {
+      "source": "zerg-sheet",
+      "width": 120,
+      "height": 112,
+      "rects": [
+        [
+          20,
+          1048
+        ],
+        [
+          180,
+          1048
+        ],
+        [
+          340,
+          1048
+        ],
+        [
+          500,
+          1048
+        ],
+        [
+          660,
+          1048
+        ],
+        [
+          820,
+          1048
+        ]
+      ],
+      "team": true
+    },
+    "zerg-large": {
+      "source": "zerg-sheet",
+      "width": 160,
+      "height": 150,
+      "rects": [
+        [
+          0,
+          1160
+        ],
+        [
+          160,
+          1160
+        ],
+        [
+          320,
+          1160
+        ],
+        [
+          480,
+          1160
+        ],
+        [
+          640,
+          1160
+        ],
+        [
+          800,
+          1160
+        ]
+      ],
+      "team": true
+    },
+    "protoss-warp": {
+      "source": "protoss-sheet",
+      "width": 64,
+      "height": 64,
+      "rects": [
+        [
+          10,
+          658
+        ],
+        [
+          74,
+          658
+        ],
+        [
+          150,
+          658
+        ],
+        [
+          234,
+          658
+        ],
+        [
+          328,
+          658
+        ],
+        [
+          418,
+          658
+        ],
+        [
+          10,
+          722
+        ],
+        [
+          74,
+          722
+        ],
+        [
+          150,
+          722
+        ],
+        [
+          234,
+          722
+        ],
+        [
+          328,
+          722
+        ],
+        [
+          418,
+          722
+        ]
+      ],
+      "team": false
+    }
+  }
+}
