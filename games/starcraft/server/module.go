@@ -150,7 +150,7 @@ func configure(players int, raw json.RawMessage) (json.RawMessage, error) {
 		}
 	}
 	selectedMap, exists := referenceMaps[config.Map]
-	if !exists || players > selectedMap.Slots || len(config.Races) != players || len(config.Teams) != players {
+	if !exists || players > selectedMap.Slots || len(config.Races) < players || len(config.Races) > selectedMap.Slots || len(config.Teams) != len(config.Races) {
 		return nil, invalid
 	}
 	for _, race := range config.Races {
@@ -163,6 +163,8 @@ func configure(players int, raw json.RawMessage) (json.RawMessage, error) {
 			return nil, invalid
 		}
 	}
+	config.Races = slices.Clone(config.Races[:players])
+	config.Teams = slices.Clone(config.Teams[:players])
 	return json.Marshal(config)
 }
 

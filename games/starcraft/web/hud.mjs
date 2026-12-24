@@ -15,6 +15,7 @@ export class ClassicHud{
  constructor(root,images,data,map,backgrounds){
   this.root=root;this.images=images;this.data=data;this.map=map;this.backgrounds=backgrounds;this.race="";this.statsKey="";
   this.grid=root.querySelector(".sc-command-grid");this.tooltip=root.querySelector(".sc-command-tooltip");this.wire=root.querySelector(".sc-wireframe");this.portrait=root.querySelector(".sc-portrait");this.stats=root.querySelector(".sc-unit-stats");
+  this.productionLabel=document.createElement("div");this.productionLabel.className="sc-production-label";this.productionBar=document.createElement("div");this.productionBar.className="sc-production-track";this.productionBar.setAttribute("role","progressbar");this.productionBar.setAttribute("aria-valuemin","0");this.productionBar.setAttribute("aria-valuemax","1000");this.productionBar.hidden=true;this.productionFill=document.createElement("span");this.productionFill.className="sc-production-fill";this.productionBar.append(this.productionFill);root.querySelector(".sc-production").replaceChildren(this.productionLabel,this.productionBar);
   this.hp=document.createElement("span");this.hp.className="sc-hitpoints";this.shields=document.createElement("span");this.shields.className="sc-shields";this.energy=document.createElement("span");this.energy.className="sc-energy";root.querySelector(".sc-unit-health").replaceChildren(this.shields,this.hp,this.energy);
   root.classList.add("sc-classic");this.enableCommands();this.resize();
  }
@@ -46,10 +47,14 @@ export class ClassicHud{
  releaseCommands(){this.commandPointers?.clear();this.commandPress=null;this.commandRelease=null;this.commandEpoch=(this.commandEpoch??0)+1;}
  resize(){
   if(!this.root.dataset.scInput)this.root.dataset.scInput=navigator.maxTouchPoints>0?"touch":"mouse";
-  const compact=this.root.clientWidth<=700,scale=compact||this.root.clientHeight<=480?1.1:1.2,mapScale=this.root.clientWidth<=360?.48:compact?.64:scale;
+  const compact=this.root.clientWidth<=700,header=this.root.querySelector(".sc-top").clientHeight,scale=compact||this.root.clientHeight<=480?1.1:Math.max(1.2,Math.floor(Math.min(this.root.clientWidth/640,(this.root.clientHeight-header)/480)*20)/20),mapScale=this.root.clientWidth<=360?.48:compact?.64:scale;
   this.root.style.setProperty("--sc-ui-scale",String(scale));this.root.style.setProperty("--sc-map-scale",String(mapScale));
   const minimap=this.root.querySelector(".sc-minimap"),factor=128/Math.max(this.map.width,this.map.height),width=this.map.width*factor,height=this.map.height*factor;
   minimap.style.width=width*mapScale+"px";minimap.style.height=height*mapScale+"px";minimap.style.left=(6+(128-width)/2)*mapScale+"px";minimap.style.bottom=(2+(128-height)/2)*mapScale+"px";
+ }
+ production(label,remaining,total){
+  this.productionLabel.textContent=label;const active=Number.isSafeInteger(remaining)&&Number.isSafeInteger(total)&&total>0;this.productionBar.hidden=!active;
+  if(active){const value=Math.max(0,Math.min(1000,Math.floor((total-remaining)*1000/total)));this.productionBar.setAttribute("aria-label",label);this.productionBar.setAttribute("aria-valuenow",String(value));this.productionFill.style.width=value/10+"%";}
  }
  skin(race){
   if(this.race===race)return;this.race=race;this.root.dataset.scHudRace=race;

@@ -374,7 +374,18 @@ function updatePanel(){
  document.querySelector(".sc-clock").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
  const pending=units[0],pendingKind=pending?.morphKind??pending?.kind,transport=units.length===1&&pending.actor===actor&&game.transportReady(pending)?pending:null,cargo=transport?game.passengers(transport):[],space=transport?game.transportSpace(transport):null,ready=units.every(unit=>!unit.remaining&&!unit.stance&&!unit.summon&&!disabled(unit));
  nativeHud.update(game,units,cargo,viewActor);
- document.querySelector(".sc-production").textContent=pending?.actor!==actor?"":pending?.summon?"合体 "+Math.floor((game.frame-pending.summon.start)*100/(pending.summon.until-pending.summon.start))+"%":pending?.research?researchCatalog[pending.research.kind].label+" "+Math.floor((pending.research.time-pending.research.remaining)*100/pending.research.time)+"%":pending?.stance?(pending.stance.enabled?"潜地 ":"出土 ")+Math.floor((game.frame-pending.stance.start)*100/(pending.stance.until-pending.stance.start))+"%":pending?.tankTransform?"切换模式":pending?.remaining?(pending.unitMorph?"变形 ":pending.kind==="egg"?"孵化 ":"建造 ")+Math.floor((catalog[pendingKind].time-pending.remaining)*100/catalog[pendingKind].time)+"%":pending?.queue.length?pending.queue.map(q=>catalog[q.kind].label).join(" · "):pending&&catalog[pending.kind].fighterKind?arsenalState(game,pending).count+" / "+arsenalState(game,pending).capacity:transport?space.used+" / "+space.capacity:"";
+ let production="",remaining,total;
+ if(units.length===1&&pending.actor===actor){
+  if(pending.summon){production="合体";total=pending.summon.until-pending.summon.start;remaining=pending.summon.until-game.frame;}
+  else if(pending.research){production=researchCatalog[pending.research.kind].label;total=pending.research.time;remaining=pending.research.remaining;}
+  else if(pending.stance){production=pending.stance.enabled?"潜地":"出土";total=pending.stance.until-pending.stance.start;remaining=pending.stance.until-game.frame;}
+  else if(pending.tankTransform)production="切换模式";
+  else if(pending.remaining){production=pending.unitMorph?"变形":pending.kind==="egg"?"孵化":"建造";total=catalog[pendingKind].time;remaining=pending.remaining;}
+  else if(pending.queue.length){production=pending.queue.map(q=>catalog[q.kind].label).join(" · ");total=catalog[pending.queue[0].kind].time;remaining=pending.queue[0].remaining;}
+  else if(catalog[pending.kind].fighterKind)production=arsenalState(game,pending).count+" / "+arsenalState(game,pending).capacity;
+  else if(transport)production=space.used+" / "+space.capacity;
+ }
+ nativeHud.production(production,remaining,total);
  const nextKey=selected.join(",")+":"+mode+":"+buildMenu+":"+units.map(o=>o.kind+":"+Boolean(o.remaining)+":"+o.research?.kind+":"+Boolean(o.tankTransform)+":"+Boolean(o.cargo)+":"+Boolean(o.cloaked)+":"+Boolean(o.burrowed)+":"+Boolean(o.stance)+":"+Boolean(o.summon)+":"+Boolean(o.queue.length)+":"+Boolean(o.lifted)+":"+o.flight?.phase+":"+Boolean(o.nydusExit)+":"+Boolean(o.nuke)+":"+disabled(o)).join(",")+":"+player.automated+":"+JSON.stringify(player.upgrades)+":"+cargo.map(o=>o.id).join(",")+":"+game.owned(actor,"nuclear-silo").some(silo=>game.get(silo.nuke)?.nukePhase==="ready");
  if(nextKey!==revision){
   revision=nextKey;nativeHud.begin(units,buildMenu);document.querySelector(".sc-unit-list").replaceChildren();
