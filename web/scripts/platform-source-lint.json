@@ -66,7 +66,14 @@
     "scripts/platform-admin/check-history-results.mjs",
     "internal/server/starcraft_delivery_e2e_test.go",
     "games/starcraft_registration_test.go",
-    "web/tests/computer-support.test.mjs"
+    "web/tests/computer-support.test.mjs",
+    "internal/server/admin_invites.go",
+    "internal/server/admin_invites_e2e_test.go",
+    "internal/server/admin_invites_browser_test.go",
+    "web/src/admin/invite-codes.tsx",
+    "web/src/admin/invite-codes.css",
+    "web/tests/admin-invites-browser.test.mjs",
+    "web/tests/fixtures/admin-invites.tsx"
   ],
   "patterns": [
     {
@@ -167,7 +174,8 @@
     ".local/_common",
     ".local/room-flow",
     ".local/rft",
-    ".local/runemaster"
+    ".local/runemaster",
+    ".local/starcraft"
   ],
   "filename": "^(?:[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*\\.(?:tsx?|mjs|json|css)|[A-Z][A-Za-z0-9]*\\.tsx)$",
   "rules": [

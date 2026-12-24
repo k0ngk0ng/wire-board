@@ -11,6 +11,14 @@ const output = path.join(root, ".local/_common/platform-source-lint");
 mkdirSync(output, { recursive: true });
 
 const cases = [
+  { file: "internal/server/admin_invites.go", source: "package server\nvar inviteCount = 2\n", language: "go", passed: true },
+  { file: "internal/server/admin_invites.go", source: "package server\nvar invite_count = 2\n", language: "go", passed: false },
+  { file: "internal/server/admin_invites.go", source: "package server\n// forbidden\nvar inviteCount = 2\n", language: "go", passed: false },
+  { file: "web/src/admin/invite-codes.tsx", source: "const inviteCount = 2;", passed: true },
+  { file: "web/src/admin/invite-codes.tsx", source: "const invite_count = 2;", passed: false },
+  { file: "web/src/admin/invite-codes.tsx", source: "const inviteCount: any = 2;", passed: false },
+  { file: "web/src/admin/invite-codes.css", source: ".admin-invite-card { display: grid; }", language: "css", passed: true },
+  { file: "web/src/admin/invite-codes.css", source: ".adminInviteCard { display: grid; }", language: "css", passed: false },
   { file: "internal/gameapi/controllers.go", source: "package gameapi\ntype ControllerAction struct { ID string }\n", changedLines: [2], language: "go", passed: true },
   { file: "internal/gameapi/controllers.go", source: "package gameapi\ntype Bad_action struct { ID string }\n", changedLines: [2], language: "go", passed: false },
   { file: "scripts/platform-admin/check-browser.py", source: "list_order = []\n", changedLines: [1], language: "python", passed: true },

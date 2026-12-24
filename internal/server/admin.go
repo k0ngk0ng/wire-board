@@ -226,6 +226,8 @@ type adminUser struct {
 	Activity     string `json:"activity"`
 	RegisteredIP string `json:"registeredIP"`
 	LastLoginIP  string `json:"lastLoginIP"`
+	InviteID     string `json:"inviteId"`
+	InviteCode   string `json:"inviteCode"`
 }
 
 func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
@@ -234,7 +236,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.needAdmin(w, r); !ok {
 		return
 	}
-	rows, err := s.db.Query(`SELECT u.id,u.name,COALESCE(c.role,'player'),COALESCE(c.disabled,0),COALESCE(c.created_at,0),COALESCE(c.last_login,0),COALESCE(c.last_seen,0),COALESCE(a.registered_ip,''),COALESCE(a.last_login_ip,'') FROM users u LEFT JOIN user_controls c ON c.user_id=u.id LEFT JOIN user_access a ON a.user_id=u.id ORDER BY COALESCE(c.created_at,0) DESC,u.rowid DESC`)
+	rows, err := s.db.Query(`SELECT u.id,u.name,COALESCE(c.role,'player'),COALESCE(c.disabled,0),COALESCE(c.created_at,0),COALESCE(c.last_login,0),COALESCE(c.last_seen,0),COALESCE(a.registered_ip,''),COALESCE(a.last_login_ip,''),COALESCE(i.id,''),COALESCE(i.code,'') FROM users u LEFT JOIN user_controls c ON c.user_id=u.id LEFT JOIN user_access a ON a.user_id=u.id LEFT JOIN user_invites source ON source.user_id=u.id LEFT JOIN invite_codes i ON i.id=source.invite_id ORDER BY COALESCE(c.created_at,0) DESC,u.rowid DESC`)
 	if err != nil {
 		fail(w, 500, "无法读取用户")
 		return
@@ -243,7 +245,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 	online, playing, waiting := 0, 0, 0
 	for rows.Next() {
 		var u adminUser
-		if err = rows.Scan(&u.ID, &u.Name, &u.Role, &u.Disabled, &u.CreatedAt, &u.LastLogin, &u.LastSeen, &u.RegisteredIP, &u.LastLoginIP); err != nil {
+		if err = rows.Scan(&u.ID, &u.Name, &u.Role, &u.Disabled, &u.CreatedAt, &u.LastLogin, &u.LastSeen, &u.RegisteredIP, &u.LastLoginIP, &u.InviteID, &u.InviteCode); err != nil {
 			break
 		}
 		if at := s.presence[u.ID]; !at.IsZero() {

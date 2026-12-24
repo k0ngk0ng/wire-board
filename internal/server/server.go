@@ -214,9 +214,6 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 	if err := normalizeWishConfig(&cfg); err != nil {
 		return nil, err
 	}
-	if cfg.InviteCode == "" {
-		return nil, errors.New("请设置 INVITE_CODE 注册邀请码")
-	}
 	if cfg.Origin != "" {
 		u, e := url.Parse(cfg.Origin)
 		if e != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Path != "" {
@@ -236,6 +233,10 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 		return nil, e
 	}
 	s := &Server{instance: randomID(16), newGame: game.New, db: db, authSessions: authSessions, cfg: cfg, rooms: map[string]*Room{}, watchers: map[chan struct{}]bool{}, limits: map[string]bucket{}, files: files, hiddenGames: map[string]bool{}, presence: map[string]time.Time{}, connections: map[chan struct{}]string{}}
+	if e = s.initInvites(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	if e = s.initWishEditing(); e != nil {
 		db.Close()
 		return nil, e
@@ -493,6 +494,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/controllers/{model}", s.saveController)
 	mux.HandleFunc("GET /api/admin", s.adminOverview)
 	mux.HandleFunc("GET /api/admin/audit", s.adminAudit)
+	mux.HandleFunc("GET /api/admin/invites", s.adminInvites)
+	mux.HandleFunc("POST /api/admin/invites", s.adminInvites)
+	mux.HandleFunc("POST /api/admin/invites/{id}", s.adminManageInvite)
 	mux.HandleFunc("GET /api/admin/users/{id}/activity", s.adminUserActivity)
 	mux.HandleFunc("GET /api/admin/rooms/history", s.adminRoomHistory)
 	mux.HandleFunc("POST /api/admin/games/{kind}", s.adminGame)
@@ -666,8 +670,9 @@ func (s *Server) auth(w http.ResponseWriter, r *http.Request) {
 	}
 	var u User
 	var hash string
+	var inviteID string
 	if r.URL.Path == "/api/register" {
-		if digest(req.Invite) != digest(s.cfg.InviteCode) {
+		if err := s.db.QueryRow("SELECT id FROM invite_codes WHERE code=? AND enabled=1", req.Invite).Scan(&inviteID); err != nil {
 			fail(w, 403, "邀请码不正确")
 			return
 		}
@@ -677,11 +682,7 @@ func (s *Server) auth(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		u = User{randomID(12), req.Name}
-		_, e = s.db.Exec("INSERT INTO users VALUES(?,?,?)", u.ID, u.Name, string(h))
-		if e != nil {
-			fail(w, 409, "昵称已被使用")
-			return
-		}
+		hash = string(h)
 	} else {
 		e := s.db.QueryRow("SELECT u.id,u.name,u.password FROM users u LEFT JOIN user_controls c ON c.user_id=u.id WHERE u.name=? AND COALESCE(c.disabled,0)=0", req.Name).Scan(&u.ID, &u.Name, &hash)
 		if e != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) != nil {
@@ -697,6 +698,21 @@ func (s *Server) auth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
+	if r.URL.Path == "/api/register" {
+		var active bool
+		if err = tx.QueryRow("SELECT enabled FROM invite_codes WHERE id=?", inviteID).Scan(&active); err != nil || !active {
+			fail(w, 403, "邀请码不正确")
+			return
+		}
+		if _, err = tx.Exec("INSERT INTO users(id,name,password) VALUES(?,?,?)", u.ID, u.Name, hash); err != nil {
+			fail(w, 409, "昵称已被使用")
+			return
+		}
+		if _, err = tx.Exec("INSERT INTO user_invites(user_id,invite_id) VALUES(?,?)", u.ID, inviteID); err != nil {
+			fail(w, 500, "无法保存注册来源")
+			return
+		}
+	}
 	if _, err = tx.Exec(`INSERT INTO user_controls(user_id,created_at,last_login) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET last_login=excluded.last_login`, u.ID, now.Unix(), now.Unix()); err == nil {
 		registered := ""
 		if r.URL.Path == "/api/register" {

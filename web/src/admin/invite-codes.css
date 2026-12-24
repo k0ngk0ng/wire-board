@@ -1,0 +1,95 @@
+.admin-invites .admin-section-head {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.admin-invites button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.admin-invite-tools,
+.admin-invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-invites .admin-invite-tools {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.admin-invites .admin-section-head h2 {
+  margin: 0;
+}
+.admin-invite-tools .primary,
+.admin-invite-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.admin-invite-list {
+  display: grid;
+  gap: 12px;
+}
+.admin-invite-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 18px;
+  background: #ffffff;
+  color: #172f36;
+  border: 1px solid #cbd8de;
+  border-radius: 14px;
+  min-width: 0;
+}
+.admin-invite-value {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.admin-invite-value code,
+.admin-user-invite code {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  user-select: text;
+}
+.admin-invite-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  color: #435c65;
+  font-size: 13px;
+}
+.admin-invite-meta .green {
+  background: #dbf2e6;
+  color: #17623f;
+}
+.admin-user-invite {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #435c65;
+  font-size: 12px;
+  min-width: 0;
+}
+.admin-user-invite code {
+  color: #172f36;
+}
+@media (max-width: 600px) {
+  .admin-invite-value code {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .admin-invite-card {
+    padding: 14px;
+  }
+  .admin-invite-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

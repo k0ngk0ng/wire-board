@@ -5,6 +5,7 @@ import { reorderVisible } from "./admin/game-order";
 import { sortAdminUsers } from "./admin/user-sort";
 import { UserActivity } from "./admin/user-activity";
 import { RoomHistory, type HistoryTarget } from "./admin/room-history";
+import { InviteCodes } from "./admin/invite-codes";
 import { Modal } from "./ui/board-host";
 import { RefreshButton } from "./ui/refresh-button";
 import { RoomToolButton } from "./ui/room-tool-button";
@@ -30,6 +31,7 @@ import {
   Trophy,
   XCircle,
   Settings2,
+  Ticket,
 } from "lucide-react";
 import type { GameBaseConfig, Room, User } from "./types";
 import { PlayerName } from "./profiles";
@@ -51,6 +53,8 @@ type ManagedUser = User & {
   createdAt: number;
   registeredIP: string;
   lastLoginIP: string;
+  inviteId?: string;
+  inviteCode?: string;
 };
 type Game = {
   kind: string;
@@ -108,6 +112,9 @@ const actions: Record<string, string> = {
   user_logout: "强制退出",
   user_password: "重置密码",
   user_role: "调整权限",
+  invite_created: "生成邀请码",
+  invite_enable: "启用邀请码",
+  invite_disable: "停用邀请码",
   room_closed: "结束房间",
   room_watched: "管理员观战",
   wish_edited: "编辑许愿",
@@ -480,6 +487,7 @@ export function AdminDashboard({
           <nav className="admin-tabs" aria-label="管理分类">
             {[
               ["users", "用户管理", Users],
+              ["invites", "邀请码管理", Ticket],
               ["games", "游戏管理", Layers3],
               ["rooms", "房间管理", Activity],
               ["wishes", "许愿管理", Sparkles],
@@ -502,6 +510,7 @@ export function AdminDashboard({
               );
             })}
           </nav>
+          {tab === "invites" && <InviteCodes />}
           {tab === "games" && (
             <section>
               <div className="admin-section-head">
@@ -890,6 +899,10 @@ export function AdminDashboard({
                         <span>
                           最近登录 IP <b>{u.lastLoginIP || "暂无记录"}</b>
                         </span>
+                      </div>
+                      <div className="admin-user-invite">
+                        <span>注册邀请码</span>
+                        {u.inviteCode ? <code>{u.inviteCode}</code> : <span>历史未记录</span>}
                       </div>
                       <div className="admin-user-actions">
                         <button
