@@ -19,6 +19,7 @@ export class HostedSession{
  async load(){await this.recover();if(!this.confirmed)throw Error(this.error??"无法恢复房间");return this.display();}
  async recover(){
   if(this.closed||this.recovering)return;
+  const previous=this.confirmed;
   this.recovering=true;this.onStatus?.("正在同步对局");
   try{
    const view=await this.snapshot();if(this.closed)return;
@@ -28,6 +29,7 @@ export class HostedSession{
    this.pending=this.pending.filter(request=>request.sequence>view.sequences[this.actor]&&this.actor>=0&&view.winner===null);this.sequence=this.actor>=0?Math.max(view.sequences[this.actor],...this.pending.map(request=>request.sequence)):0;
    for(const request of view.queue??[])if(request.actor===this.actor&&!this.pending.some(pending=>pending.sequence===request.sequence)){this.pending.push({...request,frame:game.frame});this.sequence=Math.max(this.sequence,request.sequence);}
    this.owner=this.actor===view.host?new BrowserHost(game.fork(),view):null;this.sent.clear();this.states=new WeakMap();this.projection=null;this.forecast=null;this.dirty=true;this.failed=false;this.error="";this.onStatus?.("");
+   if(previous&&!this.closed)this.onRecovered?.(game);
    if(this.connected)for(const request of this.pending){if(this.owner){if(request.sequence>this.owner.received[request.actor])this.owner.order(request);}else if(!(view.queue??[]).some(input=>input.actor===request.actor&&input.sequence===request.sequence))this.emit(this.message({type:"order",sequence:request.sequence,command:request.command}));}
   }catch(error){if(!this.closed){this.error=error instanceof Error?error.message:String(error);this.onStatus?.(this.error);this.onError?.(this.error);}}
   finally{

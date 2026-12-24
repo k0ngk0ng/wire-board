@@ -1,5 +1,5 @@
 import {catalog,isFlying} from "../shared/catalog.mjs";
-import {watchAudioSuspended} from "./runtime.mjs";
+import {watchAudioSuspended,watchAudioRecovered} from "./runtime.mjs";
 
 export class StarcraftSound{
  static async create(platform,data,load,actor=0){
@@ -7,7 +7,7 @@ export class StarcraftSound{
   await Promise.all(Array.from({length:6},async()=>{while(next<entries.length){const [id,entry]=entries[next++];if(!bodies.has(entry.sha256))bodies.set(entry.sha256,(async()=>{const bytes=await load(entry.file),hash=await crypto.subtle.digest("SHA-256",bytes),sha256=[...new Uint8Array(hash)].map(value=>value.toString(16).padStart(2,"0")).join("");if(sha256!==entry.sha256)throw Error("音效摘要不一致 "+entry.file);let binary="";for(let offset=0;offset<bytes.length;offset+=32768)binary+=String.fromCharCode(...bytes.subarray(offset,offset+32768));const source="data:"+entry.mime+";base64,"+btoa(binary);if(!await platform.audio.prepare([source]))throw Error("音效初始化失败 "+entry.file);return source;})());urls[id]=await bodies.get(entry.sha256);}}));
   return new StarcraftSound(platform,data,urls,actor);
  }
- constructor(platform,data,urls,actor=0){this.actor=actor;this.platform=platform;this.data=data;this.urls=urls;this.prepared=Object.keys(urls).length;this.played=0;this.serial=0;this.castSerial=0;this.epoch=0;this.history=[];this.last=new Map();this.cursor=0;this.pending=[];watchAudioSuspended(()=>this.suspend());document.addEventListener("visibilitychange",()=>{this.suspend();if(document.hidden)platform.audio.stop();});window.addEventListener("pagehide",event=>{this.suspend();if(!event.persisted)platform.audio.stop();});}
+ constructor(platform,data,urls,actor=0){this.actor=actor;this.platform=platform;this.data=data;this.urls=urls;this.prepared=Object.keys(urls).length;this.played=0;this.serial=0;this.castSerial=0;this.epoch=0;this.history=[];this.last=new Map();this.cursor=0;this.pending=[];watchAudioSuspended(()=>this.suspend());watchAudioRecovered(game=>this.bind(game));document.addEventListener("visibilitychange",()=>{this.suspend();if(document.hidden)platform.audio.stop();});window.addEventListener("pagehide",event=>{this.suspend();if(!event.persisted)platform.audio.stop();});}
  suspend(){this.pending=[];if(this.game)this.cursor=this.game.events.length;}
  bind(game){this.game=game;this.suspend();this.epoch++;this.last.clear();this.previousVisible=new Set();this.platform.audio.stop();}
  play(ids,lane="voice",volume=.8,expectedFrame){
@@ -29,7 +29,7 @@ export class StarcraftSound{
   });
  }
  update(game,visible){
-  if(game!==this.game)this.bind(game);
+  if(!this.game)this.bind(game);else this.game=game;
   const previous=this.previousVisible;this.previousVisible=new Set(visible);
   const events=game.events.slice(this.cursor);this.cursor=game.events.length;
   if(!this.platform.enabled||document.hidden){this.suspend();return;}

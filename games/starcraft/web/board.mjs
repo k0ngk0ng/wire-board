@@ -442,8 +442,7 @@ function addButton(label,command,caption,run,hotkey){
 }
 function reset(options={}){
  matchRaces=options.races??matchRaces;
- game=new BroodWarMatch(map,{seed:1161,automated:matchRaces.map((race,index)=>actor!==index),teams:matchTeams,...options,races:matchRaces});if(actor>=game.players.length)throw Error("观看席位未参加本局");selected=actor>=0?[game.owned(actor,races[game.players[viewActor].race].base)[0].id]:[];mode="select";buildMenu=null;revision="";accumulated=0;feedback=[];targetFeedback=null;groups.clear();releaseInput();message("");center();draw();
- sound?.bind(game);
+ game=new BroodWarMatch(map,{seed:1161,automated:matchRaces.map((race,index)=>actor!==index),teams:matchTeams,...options,races:matchRaces});if(actor>=game.players.length)throw Error("观看席位未参加本局");selected=actor>=0?[game.owned(actor,races[game.players[viewActor].race].base)[0].id]:[];mode="select";buildMenu=null;revision="";accumulated=0;feedback=[];targetFeedback=null;groups.clear();releaseInput();sound?.bind(game);message("");center();draw();
  document.querySelector("[data-sc-player-race]").value=matchRaces[0];document.querySelector("[data-sc-enemy-race]").value=matchRaces[1];
 }
 function inspect(){
@@ -565,10 +564,10 @@ try{
  sound=await StarcraftSound.create(platform,await json("sounds.json"),fetchAsset,actor);
  await Promise.all(manifest.files.filter(f=>f.path.endsWith(".png")).map(async file=>{images[file.path]=await loadImage(file.path);loadedAsset(file.path,file.bytes);}));
  nativeHud=await ClassicHud.create(shell,images,hud,map);nativeEffects=new ClassicEffects(images,effects,effectPalette);nativeEcology=new ClassicEcology(images,ecology);resize();
- if(platform.open){game=await platform.open(map);if(actor>=game.players.length)throw Error("观看席位未参加本局");matchRaces=game.players.map(player=>player.race);selected=actor>=0?[game.owned(actor,races[game.players[viewActor].race].base)[0]?.id].filter(Boolean):[];center();sound.bind(game);}else reset();
+ if(platform.open){game=await platform.open(map);if(actor>=game.players.length)throw Error("观看席位未参加本局");matchRaces=game.players.map(player=>player.race);selected=actor>=0?[game.owned(actor,races[game.players[viewActor].race].base)[0]?.id].filter(Boolean):[];sound.bind(game);center();}else reset();
  if(matchRaces.length>2)document.querySelector(".sc-race-options").hidden=true;
  window.starcraft={inspect,center};
- if(testing)Object.assign(window.starcraft,{reset,restore(state){game=BroodWarMatch.restore(map,state);selected=[];mode="select";buildMenu=null;revision="";groups.clear();releaseInput();center();draw();},checkpoint(){return game.checkpoint();},advance(frames){game.advance(frames);draw();return game.frame;}});
+ if(testing)Object.assign(window.starcraft,{reset,restore(state){game=BroodWarMatch.restore(map,state);selected=[];mode="select";buildMenu=null;revision="";groups.clear();releaseInput();sound?.bind(game);center();draw();},checkpoint(){return game.checkpoint();},advance(frames){game.advance(frames);draw();return game.frame;}});
  loading.hidden=true;shell.dataset.scReady="true";platform.ready?.();
  function animate(time){
   const ratio=Math.min(2,window.devicePixelRatio||1);if(canvas.width!==Math.round(battleWidth*ratio)||canvas.height!==Math.round(battleHeight*ratio))resize();
