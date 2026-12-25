@@ -57,21 +57,17 @@ export function foundation(size: number) {
       g.fillRect(x + 121, y + 4, 3, 120);
       for (const a of [14, 114])
         for (const b of [14, 114]) {
+          if (
+            size === 2 &&
+            Math.abs(x + a - 128) === 14 &&
+            Math.abs(y + b - 128) === 14
+          )
+            continue;
           circle(x + a, y + b, 5, "#27241e");
           circle(x + a, y + b - 1, 3, "#a69c86");
           circle(x + a - 1, y + b - 2, 1.5, "#fff3ce");
         }
     }
-  if (size === 2) {
-    for (const [r, color] of [
-      [19, "#25231f"],
-      [16, "#afa48a"],
-      [13, "#514d42"],
-      [7, "#292720"],
-      [4, "#d7c49b"],
-    ] as const)
-      circle(128, 128, r, color);
-  }
   plates.set(size, plate);
   return plate;
 }

@@ -69,6 +69,24 @@ export async function checkExpansion(clients, out, edition) {
     await page.mouse.move(0, 0);
     await page.waitForTimeout(750);
     await picture("foundation");
+    if (edition === "remastered") {
+      const crossing = await map.evaluate((canvas) => {
+        const g = canvas.getContext("2d");
+        const scale = canvas.width / 320;
+        const x = 89 * scale;
+        const y = 121 * scale;
+        return [
+          g.getImageData(x - 32, y, 64, 1),
+          g.getImageData(x, y - 32, 1, 64),
+        ].map((line) =>
+          Math.max(...line.data.filter((channel, i) => i % 4 !== 3)),
+        );
+      });
+      assert.ok(
+        crossing.every((value) => value <= 50),
+        "uninterrupted slab seams " + crossing,
+      );
+    }
     const before = await data();
     assert.equal(Object.keys(before.slabs).length, 10);
     assert.equal(Object.keys(before.base).length, 11);

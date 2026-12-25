@@ -94,7 +94,7 @@ def main():
     q.close()
     if len(maps) != 3:
         raise ValueError("地图数异常")
-    rows = ["package dune2", "", "var campaigns = map[string]landscape{"]
+    rows = ["package dune2", "", "var campaigns = map[string]landscape{", '"rift": riftLandscape(),']
     for m in sorted(maps.values(), key=lambda m: m["index"]):
         homes = ",".join(f"{{{x},{y}}}" for x, y in m["homes"])
         field = m.pop("original")
