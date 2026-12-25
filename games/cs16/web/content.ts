@@ -7,6 +7,12 @@ export const maps = [
   { id: 'cs_assault', mode: 'hostage' },
   { id: 'fy_iceworld', mode: 'elimination' },
   { id: 'cs_bloodstrike', mode: 'elimination' },
+  { id: 'de_dust', mode: 'bomb' },
+  { id: 'cs_italy', mode: 'hostage' },
+  { id: 'de_nuke', mode: 'bomb' },
+  { id: 'fy_pool_day', mode: 'bomb' },
+  { id: 'awp_india', mode: 'elimination' },
+  { id: 'cs_mansion', mode: 'hostage' },
 ] as const;
 
 export const characters = [

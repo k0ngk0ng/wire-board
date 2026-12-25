@@ -14,10 +14,10 @@ const assets = [path.join(root, ".local/cs16/assets"), path.join(root, "games/cs
 if (!assets) throw Error("Missing verified CS16 assets; generate or restore the registered resources first");
 for (const name of ["verification", "go-cache", "go-mod", "tmp"]) mkdirSync(path.join(root, ".local/cs16", name), { recursive: true });
 const env = { ...process.env, GOCACHE: path.join(root, ".local/cs16/go-cache"), GOMODCACHE: path.join(root, ".local/cs16/go-mod"), GOTMPDIR: path.join(root, ".local/cs16/tmp"), TMPDIR: path.join(root, ".local/cs16/tmp"), GOTOOLCHAIN: "local", GOTELEMETRY: "off", GOENV: "off" };
-const maps = ["de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike"];
+const maps = ["de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike", "de_dust", "cs_italy", "de_nuke", "fy_pool_day", "awp_india", "cs_mansion"];
 const sha = value => createHash("sha256").update(value).digest("hex");
 
-test("六张原图的实际资源与原生WASM规则身份及共享运动逐步一致", { timeout: 180000 }, async () => {
+test("十二张原图的实际资源与原生WASM规则身份及共享运动逐步一致", { timeout: 180000 }, async () => {
   const manifest = JSON.parse(readFileSync(path.join(assets, "manifest.json"), "utf8"));
   validateAssets(manifest);
   const identities = mapRulesIdentity(root);

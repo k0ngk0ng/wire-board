@@ -11,8 +11,8 @@ const { transformSync } = require("esbuild");
 const builderFile = fileURLToPath(import.meta.url);
 const flags = ["-trimpath", "-buildvcs=false", "-ldflags=-s -w"];
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
-const maps = ["de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike"];
-const mapMode = id => id === "cs_assault" ? "hostage" : id === "fy_iceworld" || id === "cs_bloodstrike" ? "elimination" : "bomb";
+const maps = ["de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike", "de_dust", "cs_italy", "de_nuke", "fy_pool_day", "awp_india", "cs_mansion"];
+const mapMode = id => ["cs_assault", "cs_italy", "cs_mansion"].includes(id) ? "hostage" : ["fy_iceworld", "cs_bloodstrike", "awp_india"].includes(id) ? "elimination" : "bomb";
 const players = ["terror", "leet", "arctic", "guerilla", "urban", "gsg9", "sas", "gign"];
 const weapons = ["glock18", "usp", "p228", "deagle", "elite", "fiveseven", "m3", "xm1014", "mp5navy", "tmp", "p90", "mac10", "ump45", "galil", "famas", "ak47", "m4a1", "sg552", "aug", "scout", "awp", "g3sg1", "sg550", "m249"];
 

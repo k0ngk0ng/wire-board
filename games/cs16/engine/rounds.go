@@ -58,6 +58,16 @@ func InitRound(state *State) {
 			}
 		}
 		p.Inventory = withoutC4
+		p.MapEquipAt = 0
+		if state.World.SpawnStrip {
+			p.Inventory = nil
+			p.Weapon = ""
+			p.Armor, p.ArmorRemainder, p.Helmet = 0, 0, false
+			p.Defuser, p.NightVisionOwned = false, false
+		}
+		if state.World.SpawnEquipment != nil {
+			p.MapEquipAt = state.Frame + state.World.SpawnEquipment.Delay
+		}
 		p.Alive, p.Health = true, 100
 		p.Life++
 		p.VX, p.VY, p.VZ = 0, 0, 0

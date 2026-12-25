@@ -1,4 +1,6 @@
-# 首版真实浏览器验收
+# 真实浏览器验收
+
+当前目录有十二张地图。原有六图的完整输入、延迟、网络与对局驱动继续使用本文件入口，新六图的实际房间载入、原生键鼠与触屏使用 `expanded-maps-browser.mjs`。两组都核对十二图的选图目录，新增地图另通过十席自然对局。完整来源和结果见 `docs/research/cs16/expanded-maps.md`。
 
 本清单和验收脚本先于浏览器验证建立。入口为 `python3 -B games/cs16/tests/accept_browser.py`，使用生产 `web/dist`、真实 HTTP、SQLite 和 WebSocket；两个真人浏览器加八名电脑组成十席，另开一个观战浏览器。不将桌面触屏模拟称为实体手机实测。
 

@@ -90,6 +90,9 @@ type MapWeaponSpawn struct {
 	Count  int    `json:"count"`
 }
 type Map struct {
+	Buying          int              `json:"buying,omitempty"`
+	SpawnStrip      bool             `json:"spawnStrip,omitempty"`
+	SpawnEquipment  *SpawnEquipment  `json:"spawnEquipment,omitempty"`
 	ID              string           `json:"id"`
 	Name            string           `json:"name"`
 	Mode            string           `json:"mode"`
@@ -116,6 +119,13 @@ type Map struct {
 	NavHostageCosts [][]int          `json:"-"`
 	NavGroundCosts  [][]int          `json:"-"`
 	SurfaceIndex    map[int][]int    `json:"-"`
+}
+
+type SpawnEquipment struct {
+	Delay   int64         `json:"delay"`
+	Weapons []WeaponState `json:"weapons"`
+	Armor   int           `json:"armor"`
+	Helmet  bool          `json:"helmet"`
 }
 
 type Input struct {
@@ -240,6 +250,7 @@ type Player struct {
 	Pending          []Input       `json:"pending,omitempty"`
 	LastInputFrame   int64         `json:"lastInputFrame"`
 	NextAttack       int64         `json:"nextAttack"`
+	MapEquipAt       int64         `json:"mapEquipAt,omitempty"`
 	RecoilYaw        int           `json:"recoilYaw"`
 	RecoilPitch      int           `json:"recoilPitch"`
 	FlashUntil       int64         `json:"flashUntil"`

@@ -30,6 +30,8 @@
 
 ## 视觉和声音
 
+反恐精英使用固定第三方归档中的 GoldSrc 原图、贴图和模型，经离线转换供独立网页规则使用。新增 `de_dust`、`cs_italy`、`de_nuke`、`fy_pool_day`、`awp_india`、`cs_mansion` 的逐文件来源与摘要见 `games/cs16/assets/community-sources.json`。Valve 及地图作者保留原有权利，项目许可证不涵盖这些第三方素材。原始文件与客户端载荷不进入 Git 或正式服务器镜像。
+
 - 界面、大厅封面和未配置外部素材时的替代图案由本项目 SVG/CSS 实现，资源颜色对应基础版桌游含义。
 - 可选外部美术来自 Board Game Arena 的 Splendor（发展卡、贵族、筹码）、Ticket to Ride（列车牌、目的地、美国地图）及 CATAN（地形、资源卡、发展卡、港口与棋子）资源。目的地卡裁切后叠加中文名称和基础版分值；美术不包含在代码仓库、Release 或镜像中，由部署者上传到独立素材目录。
 - 图标来自 Lucide，ISC License（通过 npm 依赖安装，许可保存在该依赖包中）。

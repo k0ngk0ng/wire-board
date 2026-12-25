@@ -472,7 +472,7 @@ def required_models(source_root):
     for name in ("w_backpack", "w_thighpack"):
         if (source_root / (name + ".mdl")).is_file():
             result[name.replace("_", "-")] = source_root / (name + ".mdl")
-    for name in ("pred_plant", "abone_template1", "skeleton"):
+    for name in ("pred_plant", "abone_template1", "skeleton", "winebottle", "chick"):
         candidate = source_root / (name + ".mdl")
         if not candidate.is_file():
             candidate = source_root.parent.parent / "valve/models" / (name + ".mdl")

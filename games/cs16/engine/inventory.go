@@ -36,6 +36,10 @@ func CanBuy(state *State, seat int) bool {
 	if seat < 0 || seat >= len(state.Players) || state.Finished || state.Phase != "freeze" && state.Phase != "live" && state.Phase != "round_end" || state.Frame > state.BuyEndsAt {
 		return false
 	}
+	team := state.Players[seat].Team
+	if state.World.Buying == 3 || state.World.Buying == 1 && team == "t" || state.World.Buying == 2 && team == "ct" {
+		return false
+	}
 	return InBuyZone(state, seat)
 }
 

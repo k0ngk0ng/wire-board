@@ -140,6 +140,19 @@ func Advance(state *State, targetFrame int64) {
 		stepBrushes(state)
 		for seat := range state.Players {
 			p := &state.Players[seat]
+			if p.Alive && p.MapEquipAt > 0 && state.Frame >= p.MapEquipAt && state.World.SpawnEquipment != nil {
+				equip := state.World.SpawnEquipment
+				p.Inventory = append(p.Inventory, equip.Weapons...)
+				p.Armor, p.Helmet = equip.Armor, equip.Helmet
+				p.MapEquipAt = 0
+				p.Weapon = objectiveBestWeapon(p)
+				SyncWeapon(p)
+				for _, weapon := range equip.Weapons {
+					if weapon.ID != "knife" {
+						Emit(state, Event{Kind: "pickup", Seat: seat, Target: -1, Weapon: weapon.ID, X: p.X, Y: p.Y, Z: p.Z, Value: 1})
+					}
+				}
+			}
 			p.Previous = p.Input
 			for len(p.Pending) > 0 {
 				input := p.Pending[0]

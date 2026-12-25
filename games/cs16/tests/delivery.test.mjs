@@ -12,8 +12,8 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 const testRoot = path.join(root, ".local/cs16/verification/delivery-tests");
 mkdirSync(testRoot, { recursive: true });
 const sha = value => createHash("sha256").update(value).digest("hex");
-const maps = ["de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike"];
-const mapMode = id => id === "cs_assault" ? "hostage" : id === "fy_iceworld" || id === "cs_bloodstrike" ? "elimination" : "bomb";
+const maps = ["de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike", "de_dust", "cs_italy", "de_nuke", "fy_pool_day", "awp_india", "cs_mansion"];
+const mapMode = id => ["cs_assault", "cs_italy", "cs_mansion"].includes(id) ? "hostage" : ["fy_iceworld", "cs_bloodstrike", "awp_india"].includes(id) ? "elimination" : "bomb";
 
 function manifestFixture(item) {
   return {
@@ -86,7 +86,7 @@ test("无损压缩资源同时验证传输字节与还原身份", t => {
   assert.throws(() => resourceDescriptors({ a: item, b: { ...item, decodedBytes: item.decodedBytes + 1 } }), /Conflicting/);
 });
 
-test("首版资产必须完整包含六图八人物与24枪械", () => {
+test("首版资产必须完整包含十二图八人物与24枪械", () => {
   assert.throws(() => validateAssets({ schema: 1, maps: {}, players: {}, weapons: {} }), /map/i);
 });
 
@@ -110,7 +110,7 @@ test("有名字但缺少实际地图或枪械模型的清单不能发布", t => 
   }
 });
 
-test("运行时规则身份保留服务端原始对象字节和六图模式", t => {
+test("运行时规则身份保留服务端原始对象字节和十二图模式", t => {
   const { directory, worlds, rows, manifest } = rulesFixture(t);
   const identities = delivery.mapRulesIdentity(directory);
   assert.deepEqual(Object.keys(identities), maps);
@@ -139,9 +139,9 @@ test("公开规则即使重新计算资源摘要也不能偏离服务端规则",
   assert.throws(() => delivery.validateMapRules(directory, directory, manifest), /fy_iceworld/);
 });
 
-test("真实清单的六图资源及公开规则逐字节绑定服务端", () => {
+test("真实清单的十二图资源及公开规则逐字节绑定服务端", () => {
   const selected = [path.join(root, ".local/cs16/assets"), path.join(root, "games/cs16/assets/public/cs16")].find(directory => existsSync(path.join(directory, "manifest.json")));
-  assert.ok(selected, "需要恢复或生成真实六图资源");
+  assert.ok(selected, "需要恢复或生成真实十二图资源");
   const manifest = JSON.parse(readFileSync(path.join(selected, "manifest.json"), "utf8"));
   validateAssets(manifest);
   const identities = delivery.mapRulesIdentity(root);

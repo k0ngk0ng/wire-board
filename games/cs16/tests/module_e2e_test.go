@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/k0ngk0ng/wire-board/games/cs16/engine"
 	"os"
 	"path/filepath"
 	"sort"
@@ -177,7 +178,7 @@ func TestConfigurationAndPreparationTenSeats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike"} {
+	for _, id := range []string{"de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike", "de_dust", "cs_italy", "de_nuke", "fy_pool_day", "awp_india", "cs_mansion"} {
 		if _, err = module.Configure(10, encode(map[string]any{"map": id})); err != nil {
 			t.Fatal(id, err)
 		}
@@ -185,7 +186,7 @@ func TestConfigurationAndPreparationTenSeats(t *testing.T) {
 	if _, err = module.Configure(10, encode(map[string]any{"roundSeconds": 300})); err != nil {
 		t.Fatal("public five-minute option rejected", err)
 	}
-	artifact(t, map[string]any{"passed": true, "options": json.RawMessage(options), "teams": counts, "maps": []string{"de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike"}})
+	artifact(t, map[string]any{"passed": true, "options": json.RawMessage(options), "teams": counts, "maps": []string{"de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike", "de_dust", "cs_italy", "de_nuke", "fy_pool_day", "awp_india", "cs_mansion"}})
 }
 
 func TestInputAuthorityProjectionAndReclaim(t *testing.T) {
@@ -395,7 +396,7 @@ func TestLongClockPauseUsesBoundedCatchup(t *testing.T) {
 }
 
 func TestNaturalTenSeatClassicMapMatches(t *testing.T) {
-	for _, mapID := range []string{"de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike"} {
+	for _, mapID := range []string{"de_dust2", "de_inferno", "de_aztec", "cs_assault", "fy_iceworld", "cs_bloodstrike", "de_dust", "cs_italy", "de_nuke", "fy_pool_day", "awp_india", "cs_mansion"} {
 		t.Run(mapID, func(t *testing.T) {
 			module := game.Module()
 			ctx := gameapi.Context{Players: 10, Now: time.Unix(100000, 0), Automated: []bool{true, true, true, true, true, true, true, true, true, true}}
@@ -430,7 +431,8 @@ func TestNaturalTenSeatClassicMapMatches(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Logf("natural-match-start map=%s initialSeed=%s", mapID, startDiagnostic.InitialSeed)
-			elimination := mapID == "fy_iceworld" || mapID == "cs_bloodstrike"
+			mapWorld := engine.MapByID(mapID)
+			elimination := mapWorld.Mode == "elimination"
 			initialView := view(t, module, match, -1)
 			initialGroundWeapons := len(initialView["drops"].([]any))
 			if elimination && (integer(initialView["bomb"].(map[string]any)["carrier"]) != -1 || len(initialView["hostages"].([]any)) != 0) {
@@ -560,7 +562,7 @@ func TestNaturalTenSeatClassicMapMatches(t *testing.T) {
 				inputs += int(integer(own["receivedSeq"]))
 			}
 			acquisitions, requiredAcquisitions := buys, 10
-			if elimination {
+			if elimination || len(mapWorld.WorldWeapons) > 0 {
 				acquisitions, requiredAcquisitions = buys+pickups, 1
 			}
 			if match.Result == nil || inputs < 100 || acquisitions < requiredAcquisitions || !match.Result.Team || len(match.Result.Ranks) != 10 || !match.HasComputerPlayers || peakBytes > 32000 {

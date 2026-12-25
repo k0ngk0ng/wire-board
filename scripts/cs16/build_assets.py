@@ -15,7 +15,7 @@ import zlib
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MAPS = {"de_dust2": "沙漠 2", "de_inferno": "炼狱小镇", "de_aztec": "阿兹特克", "cs_assault": "仓库突击", "fy_iceworld": "冰雪世界", "cs_bloodstrike": "血战回廊"}
+MAPS = {"de_dust2": "沙漠 2", "de_inferno": "炼狱小镇", "de_aztec": "阿兹特克", "cs_assault": "仓库突击", "fy_iceworld": "冰雪世界", "cs_bloodstrike": "血战回廊", "de_dust": "de_dust", "cs_italy": "cs_italy", "de_nuke": "de_nuke", "fy_pool_day": "fy_pool_day", "awp_india": "awp_india", "cs_mansion": "cs_mansion"}
 UNIT = 256
 NORMAL_UNIT = 1048576
 LUMP_SIZES = {1: 20, 3: 12, 5: 24, 6: 40, 7: 20, 9: 8, 10: 28, 11: 2, 12: 4, 13: 4, 14: 64}
@@ -501,10 +501,40 @@ def collision_surfaces(bsp, source, brushes):
             face = bsp.faces[face_id]
             info = bsp.texinfo[face[4]]
             texture = bsp.textures[info[8]]
-            if texture is None:
-                raise ValueError("Collision face texture missing")
-            surfaces.append({"plane": face[0], "material": texture_material(texture["name"], materials), "texture": texture["name"], "vertices": [point_object(vertex) for vertex in bsp.polygon(face)], "brush": brush_id})
+            name = texture["name"] if texture is not None else ""
+            surfaces.append({"plane": face[0], "material": texture_material(name, materials), "texture": name, "vertices": [point_object(vertex) for vertex in bsp.polygon(face)], "brush": brush_id})
     return surfaces
+
+
+def spawn_equipment(bsp):
+    result = {}
+    parameters = [e for e in bsp.entities if e.get("classname") == "info_map_parameters"]
+    if parameters:
+        buying = int(parameters[0].get("buying", "0"))
+        if buying not in (0, 1, 2, 3):
+            raise ValueError("Invalid original map buying mode")
+        if buying:
+            result["buying"] = buying
+    managers = [e for e in bsp.entities if e.get("classname") == "multi_manager" and e.get("targetname") == "game_playerspawn"]
+    for manager in managers:
+        for entity in bsp.entities:
+            target = entity.get("targetname")
+            if not target or target not in manager:
+                continue
+            kind = entity.get("classname")
+            if kind == "player_weaponstrip":
+                if int(manager[target]) != 0:
+                    raise ValueError("Delayed weapon stripping is unsupported")
+                result["spawnStrip"] = True
+            if kind == "game_player_equip":
+                weapons = []
+                for name, value in entity.items():
+                    if name.startswith("weapon_"):
+                        if name not in ("weapon_awp", "weapon_knife") or int(value) != 1:
+                            raise ValueError("Unsupported original spawn equipment")
+                        weapons.append({"id": name.removeprefix("weapon_"), "ammo": 10 if name == "weapon_awp" else 0, "reserve": int(entity.get("ammo_338magnum", "0")) * 10 if name == "weapon_awp" else 0})
+                result["spawnEquipment"] = {"delay": round(float(manager[target]) * 100), "weapons": weapons, "armor": 100 if entity.get("item_assaultsuit") == "1" else 0, "helmet": entity.get("item_assaultsuit") == "1"}
+    return result
 
 
 def rules_for_map(bsp, map_id, source=None):
@@ -513,6 +543,7 @@ def rules_for_map(bsp, map_id, source=None):
     kinds = {entity.get("classname") for entity in bsp.entities}
     mode = "bomb" if kinds & {"func_bomb_target", "info_bomb_target"} else "hostage" if "hostage_entity" in kinds else "elimination"
     rule = {"id": map_id, "name": MAPS[map_id], "mode": mode, "sourceSHA256": digest(bsp.raw), "planes": [{"x": round(p[0] * NORMAL_UNIT), "y": round(p[1] * NORMAL_UNIT), "z": round(p[2] * NORMAL_UNIT), "dist": round(p[3] * UNIT)} for p in bsp.planes], "nodes": world["nodes"], "root": world["root"], "hulls": [node_graph(bsp, bsp.models[0][10], True), node_graph(bsp, bsp.models[0][12], True)], "spawnsT": [], "spawnsCT": [], "bombsites": [], "rescueZones": [], "hostages": [], "buyZones": [], "brushes": [], "ladders": []}
+    rule.update(spawn_equipment(bsp))
     world_weapons = []
     for entity_index, entity in enumerate(bsp.entities):
         kind = entity.get("classname", "")
@@ -718,7 +749,7 @@ def map_preview(render, map_id):
     scale = min((width - 24) / (max_x - min_x), (height - 24) / (max_y - min_y))
     offset_x = (width - (max_x - min_x) * scale) / 2
     offset_y = (height - (max_y - min_y) * scale) / 2
-    colors = {"de_dust2": (183, 160, 108), "de_inferno": (169, 139, 112), "de_aztec": (125, 145, 108), "cs_assault": (142, 151, 158), "fy_iceworld": (176, 205, 216), "cs_bloodstrike": (176, 126, 101)}
+    colors = {"de_dust2": (183, 160, 108), "de_inferno": (169, 139, 112), "de_aztec": (125, 145, 108), "cs_assault": (142, 151, 158), "fy_iceworld": (176, 205, 216), "cs_bloodstrike": (176, 126, 101), "de_dust": (183,160,108), "cs_italy": (179,151,118), "de_nuke": (145,163,174), "fy_pool_day": (135,197,214), "awp_india": (188,161,113), "cs_mansion": (149,170,130)}
     color = colors[map_id]
     for mesh in render["meshes"]:
         positions = mesh["positions"]
@@ -991,6 +1022,14 @@ def extend_maps(source, output, selected):
             if descriptor["file"] not in resources:
                 resources.add(descriptor["file"])
                 manifest["resources"].append(descriptor)
+        for decoration in json.loads((output / ("maps/" + map_id + "/render.json")).read_text()).get("decorations", []):
+            key = decoration["model"]
+            if key not in manifest["models"]:
+                model_path = source / "cstrike/models" / (key.removeprefix("prop-").replace("-", "_") + ".mdl")
+                spec = importlib.util.spec_from_file_location("cs16_incremental_models", Path(__file__).with_name("models.py"))
+                model_builder = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(model_builder)
+                manifest["models"][key] = model_builder.build_model_asset(model_path, key, output)
         manifest["maps"][map_id] = metadata
         rules.append(rule)
     data_path.write_text(existing[0] + "`" + json_bytes(rules).decode("utf-8") + "`" + existing[2])

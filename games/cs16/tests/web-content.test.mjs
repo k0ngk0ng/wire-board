@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weapons, maps, characters, defaultOptions, normalizeOptions, inventorySlots, mapMode, modeName } from '../web/content.ts';
 
-test('first version declares all 24 unique original firearms and six classic maps', () => {
+test('first version declares all 24 unique original firearms and twelve classic maps', () => {
   assert.equal(weapons.length, 24);
   assert.equal(new Set(weapons.map(weapon => weapon.id)).size, 24);
   for (const id of ['ak47', 'm4a1', 'awp', 'mp5navy', 'm249', 'elite', 'glock18', 'usp']) assert.ok(weapons.find(weapon => weapon.id === id));
-  assert.deepEqual(maps.map(map => map.id), ['de_dust2', 'de_inferno', 'de_aztec', 'cs_assault', 'fy_iceworld', 'cs_bloodstrike']);
+  assert.deepEqual(maps.map(map => map.id), ['de_dust2', 'de_inferno', 'de_aztec', 'cs_assault', 'fy_iceworld', 'cs_bloodstrike', 'de_dust', 'cs_italy', 'de_nuke', 'fy_pool_day', 'awp_india', 'cs_mansion']);
   for (const id of ['de_dust2', 'de_inferno', 'de_aztec']) assert.equal(mapMode(id), 'bomb');
   assert.equal(mapMode('cs_assault'), 'hostage');
   assert.equal(mapMode('fy_iceworld'), 'elimination');

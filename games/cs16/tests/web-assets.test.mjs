@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { assetURL, validateManifest, validateResource, selectModelKeys, selectSoundKeys, validateRulesIdentity, validateEffectSprite } from '../web/asset-contract.ts';
 
 const resource = (file = 'maps/de_dust2.json') => ({ file, bytes: 100, sha256: 'a'.repeat(64) });
-const mapModes = [['de_dust2', 'bomb'], ['de_inferno', 'bomb'], ['de_aztec', 'bomb'], ['cs_assault', 'hostage'], ['fy_iceworld', 'elimination'], ['cs_bloodstrike', 'elimination']];
+const mapModes = [['de_dust2', 'bomb'], ['de_inferno', 'bomb'], ['de_aztec', 'bomb'], ['cs_assault', 'hostage'], ['fy_iceworld', 'elimination'], ['cs_bloodstrike', 'elimination'], ['de_dust','bomb'], ['cs_italy','hostage'], ['de_nuke','bomb'], ['fy_pool_day','bomb'], ['awp_india','elimination'], ['cs_mansion','hostage']];
 const manifest = () => ({ schema: 1, maps: Object.fromEntries(mapModes.map(([id, mode]) => [id, { name: id, mode, render: resource(), rules: resource(), preview: resource(), sky: [] }])), models: {}, sounds: {} });
 
 test('native effect atlases preserve validated frame bounds, signed pivots, formats and source identity', () => {
@@ -34,14 +34,14 @@ test('rejects traversal, invalid byte counts and unknown media protocols', () =>
   assert.doesNotThrow(() => validateResource(resource()));
 });
 
-test('requires six classic maps with explicit modes and independently validates render/rules identities', () => {
+test('requires twelve classic maps with explicit modes and independently validates render/rules identities', () => {
   assert.doesNotThrow(() => validateManifest(manifest()));
   for (const [id] of mapModes) {
     const incomplete = manifest();
     delete incomplete.maps[id];
     assert.throws(() => validateManifest(incomplete), { message: `缺少原版地图：${id}` });
   }
-  for (const id of ['fy_iceworld', 'cs_bloodstrike']) {
+  for (const id of ['fy_iceworld', 'cs_bloodstrike', 'awp_india']) {
     for (const mode of ['bomb', 'hostage']) {
       const wrongMode = manifest();
       wrongMode.maps[id].mode = mode;

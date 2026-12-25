@@ -13,6 +13,14 @@
     "eallion": {
       "repository": "https://github.com/eallion/CS1.6",
       "commit": "4ea6a91b53520649e8171bfa70e93d6157b74ce4"
+    },
+    "martinsam16": {
+      "repository": "https://github.com/martinsam16/cstrike",
+      "commit": "651d0d248ba04028b1b8167b156888b522bbcb73"
+    },
+    "tonitaga": {
+      "repository": "https://github.com/tonitaga/cstrike",
+      "commit": "38e00e192e14f27d5368f2874fa2f49336450ddf"
     }
   },
   "files": [
@@ -132,6 +140,258 @@
       "sha256": "ed2ccb7f7d5bd7e2dee1bd6aca58d117c12473b94fd226f3c1e0c0e90a143127",
       "git_blob_sha1": "c3b9672645cf6b60150767d0259298ff56479efe",
       "source": "hpoon"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/maps/awp_india.bsp",
+      "path": "original/cstrike/maps/awp_india.bsp",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/maps/awp_india.bsp",
+      "bytes": 1204068,
+      "sha256": "c3d2311d633ab68aaf3708c49778e923f5a43e2dc2631abf5d602c56f2f2156f",
+      "git_blob_sha1": "47daef5f4785538d7333ebe28e2d0ddeccbe352f"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/maps/cs_italy.bsp",
+      "path": "original/cstrike/maps/cs_italy.bsp",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/maps/cs_italy.bsp",
+      "bytes": 2303480,
+      "sha256": "2a5a16044d69481a9fb3c623407fb0ba9d6b8863f30db35451992d2879c1ca9d",
+      "git_blob_sha1": "b38c8b5e7b0d1ff84bfaec4873d92977ee2fb9fc"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/maps/de_dust.bsp",
+      "path": "original/cstrike/maps/de_dust.bsp",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/maps/de_dust.bsp",
+      "bytes": 1359684,
+      "sha256": "ac94fbda94e4a170b971f05936fe8706cb9aa895e55f7797916dc160171cab11",
+      "git_blob_sha1": "c69b985a421b718a657640c4267391a655e2c8b6"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/maps/de_nuke.bsp",
+      "path": "original/cstrike/maps/de_nuke.bsp",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/maps/de_nuke.bsp",
+      "bytes": 2021352,
+      "sha256": "85e6386ffe33a25c2283100e36db7cb5e993cfa070924322339f48725360eeaa",
+      "git_blob_sha1": "7c695c6f1207ec227ba6e8963835b16bf31c456d"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/maps/fy_pool_day.bsp",
+      "path": "original/cstrike/maps/fy_pool_day.bsp",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/maps/fy_pool_day.bsp",
+      "bytes": 853064,
+      "sha256": "fb22ba78a20d762a7114bdd56d62ec01794695ac48c6777f1bbd676ab769d208",
+      "git_blob_sha1": "b0ef8b985e07436af6ee53046a44e6dd6e8da8ab"
+    },
+    {
+      "source": "hpoon",
+      "source_path": "cstrike/addons/podbot/wptdefault/cs_italy.pwf",
+      "path": "navigation/cs_italy.pwf",
+      "url": "https://raw.githubusercontent.com/hpoon/HLDS-CS1.6/ce852844b4adf87dfcc6782cfb9021adf0ab35f4/cstrike/addons/podbot/wptdefault/cs_italy.pwf",
+      "bytes": 79844,
+      "sha256": "9dccf5a515b7e2f54650c7fd30d5dcc8b418420a74506283c8c9d2519e61a363",
+      "git_blob_sha1": "1e97ba5e4f2db4fa94dc41a15553facc8f385c1f"
+    },
+    {
+      "source": "hpoon",
+      "source_path": "cstrike/addons/podbot/wptdefault/de_dust.pwf",
+      "path": "navigation/de_dust.pwf",
+      "url": "https://raw.githubusercontent.com/hpoon/HLDS-CS1.6/ce852844b4adf87dfcc6782cfb9021adf0ab35f4/cstrike/addons/podbot/wptdefault/de_dust.pwf",
+      "bytes": 97184,
+      "sha256": "de6a3654303e3934e4c986a6b5a37328f0383a4b3229e97cd40313aaf53c9a0f",
+      "git_blob_sha1": "de5b6e8616e5ab220e623e3e0c18afa311f83c67"
+    },
+    {
+      "source": "hpoon",
+      "source_path": "cstrike/addons/podbot/wptdefault/de_nuke.pwf",
+      "path": "navigation/de_nuke.pwf",
+      "url": "https://raw.githubusercontent.com/hpoon/HLDS-CS1.6/ce852844b4adf87dfcc6782cfb9021adf0ab35f4/cstrike/addons/podbot/wptdefault/de_nuke.pwf",
+      "bytes": 126152,
+      "sha256": "bf26f83e9ea4592719a767924ffd06f4494b2730dd587aaffc26062bff365070",
+      "git_blob_sha1": "cc482cd55c43df83de14512a1ec98878fe738b65"
+    },
+    {
+      "source": "tonitaga",
+      "source_path": "cstrike/addons/podbot/wptdefault/awp_india.pwf",
+      "path": "navigation/awp_india.pwf",
+      "url": "https://raw.githubusercontent.com/tonitaga/cstrike/38e00e192e14f27d5368f2874fa2f49336450ddf/cstrike/addons/podbot/wptdefault/awp_india.pwf",
+      "bytes": 175112,
+      "sha256": "2ecbcb4687c32145034e98c8070e6a5720dda36d5ffbd70a7029525eb0c8aaac",
+      "git_blob_sha1": "c2e4617ff6a05cf8790f6603d4e17e3d29c9a220"
+    },
+    {
+      "source": "tonitaga",
+      "source_path": "cstrike/addons/podbot/wptdefault/cs_mansion.pwf",
+      "path": "navigation/cs_mansion.pwf",
+      "url": "https://raw.githubusercontent.com/tonitaga/cstrike/38e00e192e14f27d5368f2874fa2f49336450ddf/cstrike/addons/podbot/wptdefault/cs_mansion.pwf",
+      "bytes": 92696,
+      "sha256": "d76451454660efca735fffdb5ccec3695a771a13186d8b46bfbca86d975ca244",
+      "git_blob_sha1": "a2a37ee071eee2931800dd4e707514c40749d659"
+    },
+    {
+      "source": "tonitaga",
+      "source_path": "cstrike/addons/podbot/wptdefault/fy_pool_day.pwf",
+      "path": "navigation/fy_pool_day.pwf",
+      "url": "https://raw.githubusercontent.com/tonitaga/cstrike/38e00e192e14f27d5368f2874fa2f49336450ddf/cstrike/addons/podbot/wptdefault/fy_pool_day.pwf",
+      "bytes": 37208,
+      "sha256": "ce485b2349af57ee4476a3a00ab12ce980c82d4cae1dc8536af14a289e6b9cd6",
+      "git_blob_sha1": "805588e8a4ac5a59bbbec04d17b500cb479219cb"
+    },
+    {
+      "source": "tonitaga",
+      "source_path": "cstrike/maps/cs_mansion.bsp",
+      "path": "original/cstrike/maps/cs_mansion.bsp",
+      "url": "https://raw.githubusercontent.com/tonitaga/cstrike/38e00e192e14f27d5368f2874fa2f49336450ddf/cstrike/maps/cs_mansion.bsp",
+      "bytes": 730888,
+      "sha256": "cd65250fdfd78950e8ea0146629613cb9d86566e3a663ce178e52457b6e1cd54",
+      "git_blob_sha1": "02bf9b7c936d8a75fea6b88f952fe2324cedde84"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/gfx/env/TrainYardBk.tga",
+      "path": "original/cstrike/gfx/env/TrainYardBk.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/gfx/env/TrainYardBk.tga",
+      "bytes": 196652,
+      "sha256": "de14299018fe95ce773ee8e0b3b6654952e919519e4ce110c445c0ba5cf28f73",
+      "git_blob_sha1": "6ae31b40b5952d65d720de566298ed15667d965c"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/gfx/env/TrainYardDn.tga",
+      "path": "original/cstrike/gfx/env/TrainYardDn.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/gfx/env/TrainYardDn.tga",
+      "bytes": 196652,
+      "sha256": "e7e14c3a177b0f61d1aee67e8c3d62e4be827582eff9b857c79eb4db1ef56de3",
+      "git_blob_sha1": "1f8dc4da36fd349a882b817d28891593d006ec61"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/gfx/env/TrainYardFt.tga",
+      "path": "original/cstrike/gfx/env/TrainYardFt.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/gfx/env/TrainYardFt.tga",
+      "bytes": 196652,
+      "sha256": "a747c6a219f1e01066eb98c726be784c6ef3697313869c513378401e64f66af9",
+      "git_blob_sha1": "b9a6e8ccbc68ff8750b9cfef575ccb3840c78987"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/gfx/env/TrainYardLf.tga",
+      "path": "original/cstrike/gfx/env/TrainYardLf.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/gfx/env/TrainYardLf.tga",
+      "bytes": 196652,
+      "sha256": "091400dbf14cb1d933a1c9238b17f227c9468f4cd6002107595025fbe43cded2",
+      "git_blob_sha1": "9abaa9d899d976ee3aef9864b449dc41299e626c"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/gfx/env/TrainYardRt.tga",
+      "path": "original/cstrike/gfx/env/TrainYardRt.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/gfx/env/TrainYardRt.tga",
+      "bytes": 196652,
+      "sha256": "d14a450cb414880cda6a6a10db74c3e61390496d35708ca419df1523492b439a",
+      "git_blob_sha1": "3be96edfddc7290e4601858df02601e1ea92688f"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/gfx/env/TrainYardUp.tga",
+      "path": "original/cstrike/gfx/env/TrainYardUp.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/gfx/env/TrainYardUp.tga",
+      "bytes": 196652,
+      "sha256": "57cbbcfe8545304097991e4cab44b0502c3ebbb45ab0df0ec28caba24906515a",
+      "git_blob_sha1": "9b7186f16438212f3496a7513716684ff99da6e3"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/itsitaly.wad",
+      "path": "original/cstrike/itsitaly.wad",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/itsitaly.wad",
+      "bytes": 1856328,
+      "sha256": "c7bf563dada738e11fc5cc1fe1594322c15752f6f5b6d0614ebdf8ca647aa968",
+      "git_blob_sha1": "523e826a25b63be231ef1381460aaa74afc02269"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/models/chick.mdl",
+      "path": "original/cstrike/models/chick.mdl",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/models/chick.mdl",
+      "bytes": 31936,
+      "sha256": "6bca06183be6abc5f149e6ae84e058324f2c4a698e19ca43c1f4f038cc42a588",
+      "git_blob_sha1": "159a6e8d465f63461da569eb55a7c02b5161d2b9"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/cstrike/models/winebottle.mdl",
+      "path": "original/cstrike/models/winebottle.mdl",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/cstrike/models/winebottle.mdl",
+      "bytes": 29912,
+      "sha256": "f8f41b02b294abbb336ada23c7daf7064fd5031cd5586d33dad747186278c21b",
+      "git_blob_sha1": "47e88544a3ef924570feb5a8d0af449eec377a8f"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/valve/gfx/env/citybk.tga",
+      "path": "original/valve/gfx/env/citybk.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/valve/gfx/env/citybk.tga",
+      "bytes": 196652,
+      "sha256": "c5407bfec4853d8e2575e09d667db07e60b83fb20a04d624e4d7c1e63667327c",
+      "git_blob_sha1": "94a74311d5f5b50d4b4c0f5ba1deaa2b81213894"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/valve/gfx/env/citydn.tga",
+      "path": "original/valve/gfx/env/citydn.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/valve/gfx/env/citydn.tga",
+      "bytes": 196652,
+      "sha256": "bfda6139dd822c5d544ef64d82591ae34a1a9a9e40e0e83b6aaa5dd12dd14fd4",
+      "git_blob_sha1": "05e8b45c3bae758840d24640e9e051f31d5f0f47"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/valve/gfx/env/cityft.tga",
+      "path": "original/valve/gfx/env/cityft.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/valve/gfx/env/cityft.tga",
+      "bytes": 196652,
+      "sha256": "eb3fa28e9d7782b1e9a7d6d71b8a611d45e09d47c33564cca0dbdc8e22ebed7e",
+      "git_blob_sha1": "b667485cd64c867b004e35a7024c33b684cf1c2e"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/valve/gfx/env/citylf.tga",
+      "path": "original/valve/gfx/env/citylf.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/valve/gfx/env/citylf.tga",
+      "bytes": 196652,
+      "sha256": "d8d0b3cc051175bc8b9673e7f860035b495a160c5a0114369c23caaac4587d30",
+      "git_blob_sha1": "e886b0a1b46f79e1f8e2caf7bbc3c76deff11332"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/valve/gfx/env/cityrt.tga",
+      "path": "original/valve/gfx/env/cityrt.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/valve/gfx/env/cityrt.tga",
+      "bytes": 196652,
+      "sha256": "1c3546688e87cbecf9d33e79822eb3726bdced16b9b1c953da58e925c529ae9f",
+      "git_blob_sha1": "340a6ebe73277904fafd5b8bbf967c7db9143169"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/valve/gfx/env/cityup.tga",
+      "path": "original/valve/gfx/env/cityup.tga",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/valve/gfx/env/cityup.tga",
+      "bytes": 196652,
+      "sha256": "a54f37348792b404978b259ec366c6755d227465101608602f4317662499cca9",
+      "git_blob_sha1": "d7559c1b68b6b2e7fd235950059f7446aaeb47d9"
+    },
+    {
+      "source": "martinsam16",
+      "source_path": "opt/hlds/valve/liquids.wad",
+      "path": "original/valve/liquids.wad",
+      "url": "https://raw.githubusercontent.com/martinsam16/cstrike/651d0d248ba04028b1b8167b156888b522bbcb73/opt/hlds/valve/liquids.wad",
+      "bytes": 475820,
+      "sha256": "0f5c3ae49af4e72f4f26752c1fd5dfbea8f88859f1097badf8733fa6093a8f95",
+      "git_blob_sha1": "83b8f4108ceefa282bcfba3ff40b2a69258af64d"
     }
   ]
 }

@@ -6,9 +6,9 @@ CS 1.6 的独立网页复刻，游戏 ID 为 `cs16`。首版支持 2 至 10 人�
 
 | 类型 | 范围 |
 | --- | --- |
-| 爆破 | `de_dust2`、`de_inferno`、`de_aztec` |
-| 人质营救 | `cs_assault` |
-| 回合歼灭 | `fy_iceworld`、`cs_bloodstrike` |
+| 爆破 | `de_dust2`、`de_inferno`、`de_aztec`、`de_dust`、`de_nuke`、`fy_pool_day` |
+| 人质营救 | `cs_assault`、`cs_italy`、`cs_mansion` |
+| 回合歼灭 | `fy_iceworld`、`cs_bloodstrike`、`awp_india` |
 | 手枪 | Glock 18、USP、P228、Desert Eagle、Dual Elites、Five-SeveN |
 | 霰弹枪 | M3、XM1014 |
 | 冲锋枪 | MP5 Navy、TMP、P90、MAC-10、UMP45 |

@@ -32,6 +32,7 @@ FIREARMS = set('glock18 usp p228 deagle elite fiveseven m3 xm1014 mp5navy tmp p9
 CLASSIC_MAPS = ('de_dust2', 'de_inferno', 'de_aztec', 'cs_assault')
 ADDED_MAPS = ('fy_iceworld', 'cs_bloodstrike')
 MAPS = CLASSIC_MAPS + ADDED_MAPS
+CATALOG_MAPS = MAPS + ('de_dust', 'cs_italy', 'de_nuke', 'fy_pool_day', 'awp_india', 'cs_mansion')
 REPORT['expectedMaps'] = list(MAPS)
 REPORT['expectedCaseCount'] = len(MAPS)
 REPORT['caseCount'] = 0
@@ -39,11 +40,12 @@ REPORT['sampleHealth'] = {'authorizedBy': 'user', 'maps': list(ADDED_MAPS), 'man
 REPORT['sampleWallet'] = {'maps': list(ADDED_MAPS), 'manualMaxRounds': 30, 'initialWallet': 16000, 'seats': [0, 1], 'initialStartOnly': True, 'naturalAndProductionUnchanged': True}
 REPORT['lifecycle'] = {'fixtureMinutes': 60, 'goTestTimeoutMinutes': 61, 'nativeProcessSeconds': 60, 'nextLifeSeconds': 120, 'denseCombatMaximumSeconds': 45, 'naturalFinishSeconds': 240}
 MAP_MODES = {'de_dust2': 'bomb', 'de_inferno': 'bomb', 'de_aztec': 'bomb', 'cs_assault': 'hostage', 'fy_iceworld': 'elimination', 'cs_bloodstrike': 'elimination'}
+MAP_MODES.update({'de_dust': 'bomb', 'cs_italy': 'hostage', 'de_nuke': 'bomb', 'fy_pool_day': 'bomb', 'awp_india': 'elimination', 'cs_mansion': 'hostage'})
 ADDED_MAP_SOURCE_NAMES = {'fy_iceworld': '冰雪世界', 'cs_bloodstrike': '血战回廊'}
 
 
 def check_catalogue(manifest):
-    assert set(manifest['maps']) == set(MAPS), {'expectedMaps': list(MAPS), 'actualMaps': list(manifest['maps'])}
+    assert set(manifest['maps']) == set(CATALOG_MAPS), {'expectedMaps': list(CATALOG_MAPS), 'actualMaps': list(manifest['maps'])}
     assert len(manifest['players']) == 8 and FIREARMS.issubset(set(manifest['weapons']))
     assert {key: value['mode'] for key, value in manifest['maps'].items()} == MAP_MODES
     assert all(manifest['maps'][key]['name'] == name for key, name in ADDED_MAP_SOURCE_NAMES.items())
@@ -550,13 +552,13 @@ def prepare_room(map_id, mobile=False, dual=False, natural=False):
     if friendly_fire:
         browser('main', 'check', '[data-cs16-setting=friendly-fire]')
         wait_for(lambda: room()['options'].get('friendlyFire') is True)
-    wait_for(lambda: evaluate('main', 'document.querySelectorAll("[data-cs16-map]").length===' + str(len(MAPS))))
+    wait_for(lambda: evaluate('main', 'document.querySelectorAll("[data-cs16-map]").length===' + str(len(CATALOG_MAPS))))
     images = evaluate('main', '''[...document.querySelectorAll("[data-cs16-map] img")].map(image=>{
         const button = image.closest("[data-cs16-map]");
         const title = button.querySelector("strong");
         return {map:button.dataset.cs16Map,title:title.textContent,alt:image.alt,label:button.textContent,clipped:title.scrollWidth>title.clientWidth,loaded:image.complete&&image.naturalWidth>0,src:image.src,rect:image.getBoundingClientRect().toJSON()};
     })''')
-    assert len(images) == len(MAPS) and {image['map'] for image in images} == set(MAPS) and all(image['loaded'] for image in images), images
+    assert len(images) == len(CATALOG_MAPS) and {image['map'] for image in images} == set(CATALOG_MAPS) and all(image['loaded'] for image in images), images
     for image in images:
         assert image['title'] == image['map'] and image['alt'] == image['map'] + ' 俯视图' and not image['clipped'], image
         if image['map'] in ADDED_MAPS:

@@ -50,7 +50,7 @@ const fixture = path.join(output, 'preparation-fixture.cjs');
 writeFileSync(fixture, compiled.outputFiles[0].contents);
 const { render, renderRules, renderBuy, groundProjection, renderRoster, catalog, renderTouch } = createRequire(import.meta.url)(fixture);
 const evidence = [];
-const mapIds = ['de_dust2', 'de_inferno', 'de_aztec', 'cs_assault', 'fy_iceworld', 'cs_bloodstrike'];
+const mapIds = ['de_dust2', 'de_inferno', 'de_aztec', 'cs_assault', 'fy_iceworld', 'cs_bloodstrike', 'de_dust', 'cs_italy', 'de_nuke', 'fy_pool_day', 'awp_india', 'cs_mansion'];
 
 test('Counter-Strike has one platform name and ten seats remain a capacity', () => {
   assert.equal(catalog.name, '反恐精英');
@@ -107,10 +107,10 @@ test('create and waiting show the original map IDs with three distinct objective
     const html = render('fy_iceworld', waiting);
     const labels = Array.from(html.matchAll(/data-cs16-map="([^"]+)"[^>]*>.*?<strong>([^<]*)<\/strong>/g), ([, id, label]) => [id, label]);
     assert.deepEqual(labels, mapIds.map(id => [id, id]));
-    assert.equal((html.match(/<span>爆破<\/span>/g) ?? []).length, 3);
-    assert.equal((html.match(/<span>人质营救<\/span>/g) ?? []).length, 1);
-    assert.equal((html.match(/<span>回合歼灭<\/span>/g) ?? []).length, 2);
-    evidence.push({ check: 'six-map labels', waiting, html });
+    assert.equal((html.match(/<span>爆破<\/span>/g) ?? []).length, 6);
+    assert.equal((html.match(/<span>人质营救<\/span>/g) ?? []).length, 3);
+    assert.equal((html.match(/<span>回合歼灭<\/span>/g) ?? []).length, 3);
+    evidence.push({ check: 'twelve-map labels', waiting, html });
   }
 });
 
@@ -118,7 +118,7 @@ test('elimination hides ineffective round duration in create and waiting while r
   for (const waiting of [false, true]) {
     for (const map of mapIds) {
       const html = render(map, waiting);
-      assert.equal(html.includes('aria-label="每回合时长"'), !['fy_iceworld', 'cs_bloodstrike'].includes(map), `${map}/${waiting}`);
+      assert.equal(html.includes('aria-label="每回合时长"'), !['fy_iceworld', 'cs_bloodstrike', 'awp_india'].includes(map), `${map}/${waiting}`);
       if (html.includes('aria-label="每回合时长"')) assert.ok(html.includes('<option value="180" selected="">3 分钟</option>'));
       assert.ok(html.includes('aria-label="比赛局数"'));
       assert.ok(html.includes('aria-label="允许队友伤害"'));
@@ -128,7 +128,7 @@ test('elimination hides ineffective round duration in create and waiting while r
 });
 
 test('only bomb maps offer a CT defuser and rules explain classic elimination rounds', () => {
-  for (const map of mapIds) assert.equal(renderBuy(map).includes('data-cs16-buy="defuser"'), ['de_dust2', 'de_inferno', 'de_aztec'].includes(map), map);
+  for (const map of mapIds) assert.equal(renderBuy(map).includes('data-cs16-buy="defuser"'), ['de_dust2', 'de_inferno', 'de_aztec','de_dust','de_nuke','fy_pool_day'].includes(map), map);
   const html = renderRules();
   for (const text of ['cs_assault', 'fy_iceworld', 'cs_bloodstrike', '回合歼灭', '地面武器', '中央购买区', '下一回合']) assert.ok(html.includes(text), text);
   evidence.push({ check: 'mode-specific equipment and rules', html });
