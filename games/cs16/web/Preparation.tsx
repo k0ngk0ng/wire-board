@@ -19,8 +19,8 @@ function useManifest(base: string) {
 function MapChoices({ selected, disabled, change, base, manifest }: { selected: string; disabled: boolean; change: (id: string) => void; base: string; manifest?: AssetManifest }) {
   return <div className="cs16-map-grid" role="group" aria-label="经典地图">
     {maps.map(map => <button type="button" key={map.id} data-cs16-map={map.id} disabled={disabled} aria-pressed={selected === map.id} onClick={() => change(map.id)}>
-      {manifest?.maps[map.id]?.preview ? <img src={assetURL(base, manifest.maps[map.id].preview.file)} alt={`${map.name}原地图俯视图`} draggable={false} /> : <span className="cs16-map-placeholder" />}
-      <strong>{map.name}</strong><span>{modeName(map.mode)}</span>
+      {manifest?.maps[map.id]?.preview ? <img src={assetURL(base, manifest.maps[map.id].preview.file)} alt={`${map.id} 俯视图`} draggable={false} /> : <span className="cs16-map-placeholder" />}
+      <strong>{map.id}</strong><span>{modeName(map.mode)}</span>
     </button>)}
   </div>;
 }

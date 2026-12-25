@@ -102,15 +102,14 @@ test('teams count actual participants and expose a clear available destination',
   evidence.push({ check: 'actual roster and team destination', html });
 });
 
-test('create and waiting render six maps with three distinct objective labels', () => {
+test('create and waiting show the original map IDs with three distinct objective labels', () => {
   for (const waiting of [false, true]) {
     const html = render('fy_iceworld', waiting);
-    for (const id of mapIds) assert.ok(html.includes(`data-cs16-map="${id}"`), id);
+    const labels = Array.from(html.matchAll(/data-cs16-map="([^"]+)"[^>]*>.*?<strong>([^<]*)<\/strong>/g), ([, id, label]) => [id, label]);
+    assert.deepEqual(labels, mapIds.map(id => [id, id]));
     assert.equal((html.match(/<span>爆破<\/span>/g) ?? []).length, 3);
     assert.equal((html.match(/<span>人质营救<\/span>/g) ?? []).length, 1);
     assert.equal((html.match(/<span>回合歼灭<\/span>/g) ?? []).length, 2);
-    assert.ok(html.includes('冰雪世界'));
-    assert.ok(html.includes('血战回廊'));
     evidence.push({ check: 'six-map labels', waiting, html });
   }
 });
@@ -131,7 +130,7 @@ test('elimination hides ineffective round duration in create and waiting while r
 test('only bomb maps offer a CT defuser and rules explain classic elimination rounds', () => {
   for (const map of mapIds) assert.equal(renderBuy(map).includes('data-cs16-buy="defuser"'), ['de_dust2', 'de_inferno', 'de_aztec'].includes(map), map);
   const html = renderRules();
-  for (const text of ['冰雪世界', '血战回廊', '回合歼灭', '地面武器', '中央购买区', '下一回合']) assert.ok(html.includes(text), text);
+  for (const text of ['cs_assault', 'fy_iceworld', 'cs_bloodstrike', '回合歼灭', '地面武器', '中央购买区', '下一回合']) assert.ok(html.includes(text), text);
   evidence.push({ check: 'mode-specific equipment and rules', html });
 });
 

@@ -6,8 +6,9 @@ CS 1.6 的独立网页复刻，游戏 ID 为 `cs16`。首版支持 2 至 10 人�
 
 | 类型 | 范围 |
 | --- | --- |
-| 地图 | de_dust2 沙漠 2、de_inferno 炼狱小镇、de_aztec 阿兹特克、cs_assault 仓库突击、fy_iceworld 冰雪世界、cs_bloodstrike 血战回廊 |
-| 玩法 | 三张爆破地图、仓库人质营救，以及冰雪世界与血战回廊的回合歼灭 |
+| 爆破 | `de_dust2`、`de_inferno`、`de_aztec` |
+| 人质营救 | `cs_assault` |
+| 回合歼灭 | `fy_iceworld`、`cs_bloodstrike` |
 | 手枪 | Glock 18、USP、P228、Desert Eagle、Dual Elites、Five-SeveN |
 | 霰弹枪 | M3、XM1014 |
 | 冲锋枪 | MP5 Navy、TMP、P90、MAC-10、UMP45 |

@@ -39,6 +39,7 @@ const count=Number(parameters.get("players")??2);if(!Number.isSafeInteger(count)
 let matchRaces=parameters.has("races")?parameters.get("races").split(","):Array.from({length:count},(value,index)=>parameters.get(index===0?"race":"versus")??"terran");
 const matchTeams=parameters.has("teams")?parameters.get("teams").split(",").map(Number):undefined;
 const heldKeys=new Set();
+const boxHoldMs=400;
 let game,map,sprites,imageLayers,constructionMetadata,nativeConstruction,resourceMetadata,nativeResources,hud,effects,effectPalette,teamPalette,nativeEffects,nativeHud,nativeEconomy,ecology,nativeEcology,sound,manifest,selected=[],mode="select",buildMenu=null,dragMode="pan",anchor,drag,hover,buttonKey="",lastTime=0,accumulated=0,battleWidth=0,battleHeight=0,renderedFrame=0,renderedEffects=[],renderedStatuses=[],renderedSprites={},renderedMirrors={},renderedOffsets={},renderedTurrets=[],renderedBars=[],renderedCircles=[],renderedCargo=[],renderedCreep=[],renderedDamage=[],renderedConstruction=[],gesture,revision="",errors=[],feedback=[],inputAt=0,lastResponse=0,assetBytes=0,trustedTouches=0,targetFeedback=null,edgeX=0,edgeY=0,lastAnimation=0;
 function assetURL(path){return platform.assetURL?platform.assetURL(path):"/assets/"+path+"?map="+encodeURIComponent(parameters.get("map")??"heartbreak-ridge");}
 async function fetchAsset(path){
@@ -64,6 +65,7 @@ function cameraBounds(){
 }
 function resize(){
  nativeHud?.resize();
+ if(pointers.size&&(battleWidth!==canvas.clientWidth||battleHeight!==canvas.clientHeight))releaseInput();
  const scale=Number(shell.style.getPropertyValue("--sc-ui-scale"))||1;camera.zoom=camera.zoom*scale/layoutScale;layoutScale=scale;
  battleWidth=canvas.clientWidth;battleHeight=canvas.clientHeight;
  const ratio=Math.min(2,window.devicePixelRatio||1);
@@ -202,10 +204,29 @@ function pointerDown(event){
  if(event.pointerType==="touch"&&event.isTrusted)trustedTouches++;
  edgeX=0;edgeY=0;
  const p=local(event);pointers.set(event.pointerId,p);hover=p;
- if(pointers.size===2){const a=[...pointers.values()];gesture={distance:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),zoom:camera.zoom};anchor=null;drag=null;return;}
+ if(pointers.size>1){
+  if(pointers.size===2){const a=[...pointers.values()];gesture={distance:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),zoom:camera.zoom};}
+  anchor=null;drag=null;draw();return;
+ }
  const touch=event.pointerType==="touch"||event.pointerType==="pen";
- anchor={point:p,camera:{x:camera.x,y:camera.y},button:event.button,shift:event.shiftKey,touch,selecting:event.button===0&&mode==="select"&&(!touch||dragMode==="select")};
+ const selectable=event.button===0&&mode==="select";
+ anchor={id:event.pointerId,point:p,camera:{x:camera.x,y:camera.y},button:event.button,shift:event.shiftKey,touch,at:Math.floor(event.timeStamp),held:false,canHold:touch&&selectable&&actor>=0&&!game.players[actor].automated,selecting:selectable&&(!touch||dragMode==="select")};
  drag=null;
+}
+function armBox(time){
+ if(!anchor?.touch||drag||anchor.held||Math.floor(time)-anchor.at<boxHoldMs)return;
+ anchor.held=true;
+ anchor.selecting=anchor.canHold&&mode==="select";
+}
+function moveDrag(p,time){
+ armBox(time);
+ const dx=p[0]-anchor.point[0],dy=p[1]-anchor.point[1];
+ const distance=Math.round(Math.hypot(dx,dy)*256);
+ if(!drag&&(anchor.touch?distance<12*256:distance<=6*256))return;
+ drag={from:anchor.point,to:p};
+ if(!anchor.selecting&&(mode==="select"||anchor.button!==0||anchor.touch)){
+  camera.x=anchor.camera.x-dx/camera.zoom;camera.y=anchor.camera.y-dy/camera.zoom;cameraBounds();
+ }
 }
 function pointerMove(event){
  const p=local(event);hover=p;
@@ -213,22 +234,21 @@ function pointerMove(event){
  if(pointers.size>=2&&gesture){
   const a=[...pointers.values()];camera.zoom=Math.max(.35*layoutScale,Math.min(2.5*layoutScale,gesture.zoom*Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])/Math.max(1,gesture.distance)));cameraBounds();draw();return;
  }
- if(!anchor){if(mode.startsWith("build:"))draw();return;}
- if(Math.hypot(p[0]-anchor.point[0],p[1]-anchor.point[1])>6)drag={from:anchor.point,to:p};
- if(drag&&!anchor.selecting&&(mode==="select"||anchor.button!==0)){
-  camera.x=anchor.camera.x-(p[0]-anchor.point[0])/camera.zoom;camera.y=anchor.camera.y-(p[1]-anchor.point[1])/camera.zoom;cameraBounds();
- }
+ if(!anchor||anchor.id!==event.pointerId){if(mode.startsWith("build:"))draw();return;}
+ moveDrag(p,event.timeStamp);
  draw();
 }
 function pointerUp(event){
- const p=local(event);pointers.delete(event.pointerId);
+ if(!pointers.delete(event.pointerId))return;
+ const p=local(event);
  if(gesture){if(!pointers.size)gesture=null;anchor=null;drag=null;draw();return;}
- if(!anchor)return;
+ if(!anchor||anchor.id!==event.pointerId)return;
+ if(anchor.touch)moveDrag(p,event.timeStamp);
  if(drag&&anchor.selecting){
   const [x1,y1]=drag.from,[x2,y2]=drag.to;
   const units=game.owned(actor).filter(o=>!isBuilding(o.kind)&&!isHidden(o)&&!catalog[o.kind].fighter&&!catalog[o.kind].special).filter(o=>{const [x,y]=point(o);return x>=Math.min(x1,x2)&&x<=Math.max(x1,x2)&&y>=Math.min(y1,y2)&&y<=Math.max(y1,y2);});
   choose(units.map(o=>o.id),anchor.shift);
- }else if(!drag)tap(p[0],p[1],anchor.button===2,anchor.shift,anchor.touch);
+ }else if(!drag&&!anchor.held)tap(p[0],p[1],anchor.button===2,anchor.shift,anchor.touch);
  anchor=null;drag=null;draw();
 }
 function tint(name,actor,entry=sprites[name]){
@@ -320,6 +340,7 @@ function statusEffect(object,state,age,back=false){
 }
 function draw(){
  if(!game||!images["terrain.png"])return;
+ if(anchor?.canHold&&(game.players[actor].automated||game.winner!==null||mode!=="select"))releaseInput();
  const view=renderLists.resolve(game,viewActor,true),visible=view.visible,visibleIds=view.ids;
  selected=selected.map(constructionSelection).filter(id=>id!==null&&game.get(id)&&!isHidden(game.get(id))&&!catalog[game.get(id).kind].fighter&&(game.get(id).actor===actor||visibleIds.has(id)));
  context.fillStyle="#000";context.fillRect(0,0,battleWidth,battleHeight);
@@ -354,6 +375,10 @@ function draw(){
  for(let index=game.events.length-1;index>=0;index--){const event=game.events[index];if(game.frame-event.frame>Math.max(24,spellData.operations.nukeImpact.delay))break;if(event.type==="impact")combatEffect(event,game.frame-event.frame);}
  fog(context,battleWidth,battleHeight);
  if(drag&&anchor?.selecting){context.strokeStyle="#72e15a";context.strokeRect(drag.from[0],drag.from[1],drag.to[0]-drag.from[0],drag.to[1]-drag.from[1]);}
+ else if(anchor?.held&&anchor.selecting){
+  const [x,y]=anchor.point;
+  context.save();context.strokeStyle="#72e15a";context.lineWidth=2;context.strokeRect(Math.round(x)-18,Math.round(y)-18,36,36);context.restore();
+ }
  if(mode==="land"&&hover&&selectedUnits().length===1){const unit=selectedUnits()[0],raw=world(...hover),target=game.snapBuild(unit.kind,raw.x,raw.y),spec=catalog[unit.kind],[x,y]=point(target);context.fillStyle=game.canLand(unit,target,true)?"#42ab5877":"#c8444477";context.fillRect(x-spec.w*sizePixels()/2,y-spec.h*sizePixels()/2,spec.w*sizePixels(),spec.h*sizePixels());}
  if(mode.startsWith("build:")&&hover){
   const kind=mode.slice(6),raw=world(...hover),site=game.snapBuild(kind,raw.x,raw.y),spec=catalog[kind],[x,y]=point(site);
@@ -476,7 +501,10 @@ function inspect(){
  }
  return result;
 }
-shell.addEventListener("pointerdown",event=>{shell.dataset.scInput=event.pointerType==="mouse"?"mouse":"touch";},{capture:true});
+shell.addEventListener("pointerdown",event=>{
+ if(event.target!==canvas&&pointers.size)releaseInput();
+ shell.dataset.scInput=event.pointerType==="mouse"?"mouse":"touch";
+},{capture:true});
 canvas.addEventListener("pointerdown",pointerDown);canvas.addEventListener("pointermove",pointerMove);canvas.addEventListener("pointerup",pointerUp);
 function releaseInput(){
  nativeHud?.releaseCommands();
@@ -590,6 +618,7 @@ try{
  if(testing)Object.assign(window.starcraft,{reset,restore(state){game=BroodWarMatch.restore(map,state);selected=[];mode="select";buildMenu=null;revision="";groups.clear();releaseInput();sound?.bind(game);center();draw();},checkpoint(){return game.checkpoint();},advance(frames){game.advance(frames);draw();return game.frame;}});
  loading.hidden=true;shell.dataset.scReady="true";platform.ready?.();
  function animate(time){
+  armBox(time);
   const ratio=Math.min(2,window.devicePixelRatio||1);if(canvas.width!==Math.round(battleWidth*ratio)||canvas.height!==Math.round(battleHeight*ratio))resize();
   if(lastAnimation)updateCamera(Math.min(100,time-lastAnimation));
   lastAnimation=time;

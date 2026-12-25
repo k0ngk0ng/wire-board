@@ -747,14 +747,19 @@ export class Battlefield {
       if (v) {
         const ok = validSite(data, state.actor, v.kind, hover);
         stripe(g, x, y, t * v.w, t * v.h, ok);
-      } else if (state.box && state.pointer) {
+      } else if (state.box) {
         const a = state.box,
           b = state.pointer;
         g.fillStyle = "#70e2fb30";
         g.strokeStyle = "#a8f9ff";
         g.lineWidth = 1;
-        g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-        g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        if (b) {
+          g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+          g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        } else {
+          const r = Math.max(5, Math.round((18 * c.w) / el.clientWidth));
+          g.strokeRect(a.x - r, a.y - r, r * 2, r * 2);
+        }
       }
     }
     if (!state.placement && !state.box) {

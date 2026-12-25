@@ -116,6 +116,10 @@ function inspectScript(item) {
     collect(ts.getTrailingCommentRanges(item.source, node.end));
     if ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isParameter(node) || ts.isClassDeclaration(node) || ts.isMethodDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) && node.name) binding(node.name);
     if (node.kind === ts.SyntaxKind.AnyKeyword) emit("no-any", node);
+    if (item.file === "games/cs16/web/content.ts" && (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && node.name.text === "name") {
+      const declaration = ts.findAncestor(node, ts.isVariableDeclaration);
+      if (declaration?.name.text === "maps") emit("map-id-as-name", node);
+    }
     if (ts.isIdentifier(node) && ["eval", "Function"].includes(node.text)) emit("no-dynamic-evaluation", node);
     if (ts.isElementAccessExpression(node) && node.argumentExpression && ts.isStringLiteral(node.argumentExpression)) {
       if (["eval", "Function"].includes(node.argumentExpression.text)) emit("no-dynamic-evaluation", node);

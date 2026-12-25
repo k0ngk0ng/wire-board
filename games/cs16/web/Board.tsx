@@ -6,7 +6,7 @@ import { loadBattleAssets, type LoadedAssets } from './assets';
 import { validateRulesIdentity } from './asset-contract';
 import { BuyMenu } from './BuyMenu';
 import { Scoreboard } from './Scoreboard';
-import { inventorySlots, itemName, mapName, mapMode, weapons } from './content';
+import { inventorySlots, itemName, mapMode, weapons } from './content';
 import { emptyInput, InputChannel } from './input';
 import { announcementSound, attackEventInCurrentLife, attackFeedbackBlocked, AttackFeedbackQueue, eventFeedback, grenadeLocalFeedback, isGrenadeWeapon, localFeedback, phaseAllowsFeedback, type FeedbackKind } from './feedback';
 import { EventCursor, MotionPrediction } from './prediction';
@@ -770,7 +770,7 @@ export function Board(props: BoardProps<View>) {
   const observed = observing ? candidates.find(player => player.seat === watch) ?? candidates[0] : undefined;
   const observedName = observed ? props.room.seats[observed.seat]?.name ?? '玩家' : '';
   return <div className={`cs16-board${buyOpen ? ' cs16-buying' : ''}${scoreboard ? ' cs16-scoring' : ''}`} data-cs16-board data-ready={ready ? 'true' : 'false'} ref={root} tabIndex={-1} aria-label="反恐精英战场" onPointerDownCapture={event => { const isTouch = event.pointerType === 'touch'; touchPointer.current = isTouch; if (isTouch) { touchMode.current = true; if (document.pointerLockElement === canvas.current) { try { beginTouch(); } catch {} } } else if (event.pointerType === 'mouse') { touchMode.current = false; if (autoFiring.current) { autoFiring.current = false; process.current(true); } } }}>
-    <canvas ref={canvas} data-cs16-canvas aria-label={`${mapName(props.data.mapId)}第一人称战场`} />
+    <canvas ref={canvas} data-cs16-canvas aria-label={`${props.data.mapId} 第一人称战场`} />
     {ready && <>
       {clock && <div data-chat-protected className="cs16-match-hud"><HudSprite hud={hud} base={props.assets} name="stopwatch" /><strong>{clock}</strong></div>}
       {phaseLabel && <div className="cs16-round-message">{phaseLabel}</div>}

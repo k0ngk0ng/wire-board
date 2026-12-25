@@ -162,7 +162,7 @@ stage27 接入三类独立炮塔的 306 帧公开明文图层。炮塔保留独�
 | `node games/starcraft/tests/browser-e2e.mjs --races` | 在上述设备流程外，操作神族水晶塔与传送门、虫族孵化池和幼虫编组并留存截图 |
 | `node games/starcraft/tests/browser-e2e.mjs --technology` | 四种设备视区内分别操作三族瓦斯科技、空军生产、研究和坦克架起收起，保留浏览器结果与截图 |
 | `node games/starcraft/tests/browser-e2e.mjs --races --technology --transport` | 18 项浏览器流程，四种视区分别完成三族科技、研究、运输与多次装卸，保留已装载与最终截图 |
-| `node games/starcraft/tests/input-e2e.mjs` | 水晶目标选圈像素、默认鼠标框选、Shift 选择、编队、公共全屏与回退、边缘移屏和触屏拖动 |
+| `node games/starcraft/tests/input-e2e.mjs` | 水晶目标选圈像素、默认鼠标框选、Shift 选择、编队、公共全屏与回退、边缘移屏、手机和平板横竖屏长按框选、直接平移、取消和双指缩放 |
 | `node games/starcraft/tests/walking-browser-e2e.mjs` | SCV 行走本体第零组、32 朝向与不同逻辑时刻、经典／增强图像实际像素、工作覆盖、携货偏移及四视区原生输入采矿交付 |
 | `node games/starcraft/tests/animation-data-e2e.mjs` | 独立读取公开明文程序，核对全部指令、入口、原始字节 PC 与对象图像映射 |
 | `node games/starcraft/tests/animation-kernel-e2e.mjs` | 25 项图像程序隔离契约；入口／正常推进、附图、随机、代次与局部序号，不代表整局或原生时序 |

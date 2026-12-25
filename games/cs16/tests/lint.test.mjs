@@ -10,6 +10,9 @@ const output = path.join(root, ".local/cs16/verification/lint");
 mkdirSync(output, { recursive: true });
 
 const cases = [
+  ["typescript", "games/cs16/web/content.ts", "export const maps = [{ id: 'de_dust2', mode: 'bomb' }] as const;", true],
+  ["typescript", "games/cs16/web/content.ts", "export const maps = [{ id: 'de_dust2', name: '沙漠 2', mode: 'bomb' }] as const;", false],
+  ["typescript", "games/cs16/web/content.ts", "export const characters = [{ id: 'urban', name: '海豹突击队', team: 'ct' }] as const;", true],
   ["typescript", "games/cs16/web/input.ts", "const moveSpeed = 1000;", true],
   ["typescript", "games/cs16/web/touch-input.ts", "const moveScale = 1000;", true],
   ["typescript", "games/cs16/web/touch-input.ts", "const moveScale = 0.5;", false],

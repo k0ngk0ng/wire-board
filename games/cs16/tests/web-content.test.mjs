@@ -29,6 +29,7 @@ test('phone inventory keeps every equipment slot reachable without a clipped sev
 
 test('ten-seat defaults and capacity resizing preserve existing valid choices', () => {
   const options = normalizeOptions(defaultOptions, 10);
+  assert.equal(options.map, 'de_dust2');
   assert.equal(options.teams.length, 10);
   assert.equal(options.teams.filter(team => team === 't').length, 5);
   assert.equal(options.teams.filter(team => team === 'ct').length, 5);

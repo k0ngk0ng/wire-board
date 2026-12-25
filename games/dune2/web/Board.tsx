@@ -124,8 +124,11 @@ const at = (e: Press<HTMLCanvasElement>) => {
     y: ((e.clientY - b.top) * 224) / b.height,
   };
 };
+const boxHoldMs = 400;
 type Drag = Point & {
   at: number;
+  touch: boolean;
+  canHold: boolean;
   start: Point;
   screen: Point;
   multi: boolean;
@@ -206,6 +209,21 @@ export function Board(props: BoardProps<View>) {
     menu: [],
     current: 0,
   }).current;
+  function armBox(p: Drag, now: number) {
+    if (
+      !p.canHold ||
+      p.drag ||
+      p.multi ||
+      p.box ||
+      state.placement ||
+      state.mode ||
+      Math.floor(now) - p.at < boxHoldMs
+    )
+      return;
+    p.box = true;
+    state.box = p.start;
+    state.pointer = null;
+  }
   const open = (k: WindowName) => {
     if (k !== "map") mix.cue("menu");
     hover(0);
@@ -610,6 +628,9 @@ export function Board(props: BoardProps<View>) {
       if (stopped) return;
       const p = latest.current;
       handle.current(time);
+      if (pointers.current.size === 1) {
+        for (const pointer of pointers.current.values()) armBox(pointer, time);
+      }
       const elapsed = Math.min(50, Math.max(0, time - lastFrame));
       lastFrame = time;
       const edge = scroll.current,
@@ -665,6 +686,7 @@ export function Board(props: BoardProps<View>) {
     ui.src = shell;
     input.addEventListener("wheel", wheel, { passive: false });
     window.addEventListener("blur", clear);
+    window.addEventListener("resize", clear);
     document.addEventListener("visibilitychange", clear);
     Promise.all([
       img.decode(),
@@ -697,6 +719,7 @@ export function Board(props: BoardProps<View>) {
       cancelAnimationFrame(raf);
       input.removeEventListener("wheel", wheel);
       window.removeEventListener("blur", clear);
+      window.removeEventListener("resize", clear);
       document.removeEventListener("visibilitychange", clear);
       clear();
     };
@@ -721,7 +744,8 @@ export function Board(props: BoardProps<View>) {
       return;
     }
     const q = at(e),
-      ps = pointers.current;
+      ps = pointers.current,
+      touch = e.pointerType === "touch" || e.pointerType === "pen";
     scroll.current = null;
     if (e.button === 1 || e.button === 2) e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -729,7 +753,9 @@ export function Board(props: BoardProps<View>) {
       ...q,
       start: q,
       screen: { x: e.clientX, y: e.clientY },
-      at: performance.now(),
+      at: Math.floor(e.timeStamp),
+      touch,
+      canHold: touch && e.button === 0 && can && !placing && !mode,
       drag: false,
       box:
         e.pointerType === "mouse" &&
@@ -773,23 +799,27 @@ export function Board(props: BoardProps<View>) {
       const other = [...ps.values()].find((x) => x !== p)!;
       const before = Math.hypot(other.x - p.x, other.y - p.y),
         after = Math.hypot(other.x - q.x, other.y - q.y);
-      if (before > 5 && after > 5)
+      if (
+        Math.round(before * 256) > 5 * 256 &&
+        Math.round(after * 256) > 5 * 256
+      )
         magnify(c, after / before, (other.x + q.x) / 2, (other.y + q.y) / 2);
       c.x -= dx / (2 * c.tile);
       c.y -= dy / (2 * c.tile);
       limit(c);
     } else if (!p.multi) {
+      armBox(p, e.timeStamp);
       if (
         !p.drag &&
-        Math.hypot(e.clientX - p.screen.x, e.clientY - p.screen.y) >=
-          (e.pointerType === "touch" ? 8 : 4)
+        Math.round(
+          Math.hypot(e.clientX - p.screen.x, e.clientY - p.screen.y) * 256,
+        ) >=
+          (p.touch ? 12 : 4) * 256
       ) {
         p.drag = true;
-        p.box =
-          p.box ||
-          (e.pointerType === "touch" && performance.now() - p.at > 360);
         if (p.box) state.box = p.start;
       }
+      if (p.box && state.box) state.pointer = p.drag ? q : null;
       if (p.drag && !p.box) {
         c.x -= dx / c.tile;
         c.y -= dy / c.tile;
@@ -812,6 +842,8 @@ export function Board(props: BoardProps<View>) {
     const q = at(e),
       a = world(c, q.x, q.y);
     if (!p.drag) {
+      if (p.touch && (p.box || Math.floor(e.timeStamp) - p.at >= boxHoldMs))
+        return;
       if (p.right) cancel();
       else if (e.button === 0) click(a, q, e.pointerType === "mouse");
     } else if (can && p.box && box && field.current) {
@@ -862,6 +894,10 @@ export function Board(props: BoardProps<View>) {
       ref={root}
       onPointerDownCapture={(e) => {
         pressedTarget.current = e.target;
+        if (e.target !== canvas.current && pointers.current.size) {
+          pointers.current.clear();
+          state.box = null;
+        }
         if (e.target !== canvas.current && e.button === 2) {
           e.preventDefault();
           e.stopPropagation();

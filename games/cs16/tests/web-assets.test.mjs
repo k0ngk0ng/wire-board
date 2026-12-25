@@ -39,7 +39,7 @@ test('requires six classic maps with explicit modes and independently validates 
   for (const [id] of mapModes) {
     const incomplete = manifest();
     delete incomplete.maps[id];
-    assert.throws(() => validateManifest(incomplete));
+    assert.throws(() => validateManifest(incomplete), { message: `缺少原版地图：${id}` });
   }
   for (const id of ['fy_iceworld', 'cs_bloodstrike']) {
     for (const mode of ['bomb', 'hostage']) {

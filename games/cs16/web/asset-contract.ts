@@ -33,7 +33,7 @@ export function validateManifest(value: AssetManifest): AssetManifest {
   if (!value || value.schema !== 1 || !value.maps || !value.models || !value.sounds) throw Error('素材清单格式无效');
   for (const map of maps) {
     const selected = value.maps[map.id];
-    if (!selected || selected.mode !== map.mode) throw Error(`缺少原版地图：${map.name}`);
+    if (!selected || selected.mode !== map.mode) throw Error(`缺少原版地图：${map.id}`);
     for (const resource of [selected.render, selected.rules, selected.preview, ...selected.sky ?? []]) validateResource(resource!);
   }
   for (const resource of [...Object.values(value.models), ...Object.values(value.sounds)]) validateResource(resource);

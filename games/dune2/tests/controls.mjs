@@ -37,6 +37,124 @@ export function observeField() {
     return stroke.apply(this, a);
   };
 }
+async function touchSelection(page, out) {
+  const map = page.locator("[data-map]");
+  const board = page.locator(".dune-board");
+  const session = await page.context().newCDPSession(page);
+  const desktop = page.viewportSize();
+  const orders = () =>
+    page.evaluate(() => window.dunePaints.inputs.filter((i) => i.order).length);
+  const before = await orders();
+  const samples = [];
+  const count = async () => Number(await board.getAttribute("data-count"));
+  const yard = () => page.evaluate(() => window.duneScene.yard);
+  const home = await yard();
+  await session.send("Emulation.setTouchEmulationEnabled", {
+    enabled: true,
+    maxTouchPoints: 5,
+  });
+  try {
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [768, 1024],
+      [1024, 768],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await map.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const area = await map.boundingBox();
+      const touch = (type, ...points) =>
+        session.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: points.map(([x, y], id) => ({
+            x: area.x + (x * area.width) / 320,
+            y: area.y + (y * area.height) / 224,
+            id: id + 1,
+          })),
+        });
+      const start = width < height ? [58, 35] : [228, 121];
+      const end = width < height ? [228, 121] : [58, 35];
+      const hold = async () => {
+        await page.evaluate(() => {
+          window.duneScene.box = null;
+        });
+        await touch("touchStart", start);
+        await touch("touchMove", [start[0] + 1, start[1] + 1]);
+        await page.waitForFunction(() => window.duneScene.box, null, {
+          timeout: 1800,
+        });
+      };
+      await page.keyboard.press("Space");
+      await page.waitForFunction(
+        (base) =>
+          document.querySelector(".dune-board").dataset.selected === "yard" &&
+          base.every((value, index) => window.duneScene.yard[index] === value),
+        home,
+        { timeout: 1800 },
+      );
+      const origin = await yard();
+      await hold();
+      await touch("touchMove", end);
+      await page.waitForFunction(
+        () => Math.abs(window.duneScene.box?.[2]) > 160,
+      );
+      const painted = await page.evaluate(() => window.duneScene.box);
+      await map.screenshot({
+        path: resolve(out, "touch-drag-" + width + ".png"),
+      });
+      await touch("touchEnd");
+      await page.waitForFunction(
+        () => document.querySelector(".dune-board").dataset.count === "2",
+        null,
+        { timeout: 1500 },
+      );
+      assert.equal(await board.getAttribute("data-selected"), "quad");
+      assert.deepEqual(await yard(), origin);
+      await hold();
+      await touch("touchEnd");
+      assert.equal(await count(), 2);
+      await hold();
+      await touch("touchMove", [111, 74]);
+      await touch("touchCancel");
+      assert.equal(await count(), 2);
+      await touch("touchStart", [130, 70]);
+      await touch("touchMove", [165, 91]);
+      await page.waitForTimeout(450);
+      await touch("touchMove", [183, 97]);
+      await touch("touchEnd");
+      assert.notDeepEqual(await yard(), origin);
+      assert.equal(await count(), 2);
+      await hold();
+      await touch("touchStart", start, [145, 77]);
+      await touch("touchMove", start, width < height ? [190, 103] : [96, 42]);
+      await touch("touchEnd");
+      await page.waitForFunction(
+        (size) => window.duneScene.yard[2] !== size,
+        origin[2],
+        { timeout: 1600 },
+      );
+      assert.equal(await count(), 2);
+      assert.equal(await orders(), before);
+      samples.push({
+        width,
+        height,
+        origin,
+        painted,
+        selected: await count(),
+        zoom: (await yard())[2],
+      });
+    }
+  } finally {
+    await session.send("Emulation.setTouchEmulationEnabled", {
+      enabled: false,
+    });
+    await session.detach();
+    await page.setViewportSize(desktop);
+    await map.scrollIntoViewIfNeeded();
+    await page.keyboard.press("Space");
+  }
+  return samples;
+}
 export async function checkField(client, out) {
   const { page, state } = client;
   const map = page.locator("[data-map]"),
@@ -56,6 +174,17 @@ export async function checkField(client, out) {
     await page.mouse.up({ button });
   };
   const scene = () => page.evaluate(() => window.duneScene);
+  const recordStop = (event) =>
+    map.evaluate((canvas, type) => {
+      window.duneScene.stopAt = null;
+      canvas.addEventListener(
+        type,
+        () => {
+          window.duneScene.stopAt = window.duneScene.yard.slice(0, 2);
+        },
+        { once: true },
+      );
+    }, event);
   const count = async () => Number(await board.getAttribute("data-count"));
   const orders = () =>
     page.evaluate(() => window.dunePaints.inputs.filter((i) => i.order).length);
@@ -87,17 +216,19 @@ export async function checkField(client, out) {
   const [x, y] = (await scene()).yard;
   await move(318, 105);
   await page.waitForTimeout(440);
-  const [east] = (await scene()).yard;
-  note("east", [x, east]);
+  await recordStop("pointermove");
   await move(150, 98);
   await page.waitForTimeout(160);
+  const [east] = (await scene()).stopAt;
+  note("east", [x, east]);
   note("stopped", (await scene()).yard[0]);
   await reset();
   await move(3, 3);
   await page.waitForTimeout(320);
-  note("corner", (await scene()).yard.slice(0, 2));
+  await recordStop("pointerleave");
   await page.mouse.move(box.x - 8, box.y + 10);
   await page.waitForTimeout(160);
+  note("corner", (await scene()).stopAt);
   note("outside", (await scene()).yard.slice(0, 2));
   await reset();
   await drag(160, 112, 126, 83, "right");
@@ -226,6 +357,8 @@ export async function checkField(client, out) {
   note("groupCount", await count());
   assert.equal(records.groupCount, 2, JSON.stringify(pair.units));
   await save("group");
+  note("touch", await touchSelection(page, out));
+  await reset();
   await move(146, 100);
   for (let n = 0; n < 19; n++) {
     await page.mouse.wheel(0, 250);

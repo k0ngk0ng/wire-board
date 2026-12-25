@@ -48,8 +48,10 @@ async function dragBox(from,to,modifiers=0){
  await mouse("mouseMoved",to,"left",modifiers);
  await mouse("mouseReleased",to,"left",modifiers);
 }
+let touching=false;
 async function touch(type,points){
  await cdp("Input.dispatchTouchEvent",{type,touchPoints:points.map(([x,y,id])=>({x,y,id,radiusX:5,radiusY:5,force:1}))});
+ touching=points.length>0;
 }
 async function tap(point){await touch("touchStart",[[...point,1]]);await touch("touchEnd",[]);}
 async function scenario(name,run){
@@ -199,6 +201,64 @@ try{
   assert.equal(inspect().events.filter(e=>e.type==="command").length,0);
   assert.equal(evaluate('getComputedStyle(document.querySelector("[data-sc-action=select]")).display')!=="none",true);
   return {trustedTouches:inspect().trustedTouches};
+ });
+ for(const [width,height] of [[390,844],[844,390],[768,1024],[1024,768]])await scenario("touch-hold-box-"+width,async()=>{
+  browser("set","viewport",String(width),String(height));
+  await cdp("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
+  evaluate("window.starcraft.reset({automated:[false,false]})");
+  const start=inspect(),workers=start.objects.filter(o=>o.actor===0&&o.kind==="scv");
+  const a=[Math.min(...workers.map(o=>o.screen[0]))-19,Math.min(...workers.map(o=>o.screen[1]))-21];
+  const b=[Math.max(...workers.map(o=>o.screen[0]))+19,Math.max(...workers.map(o=>o.screen[1]))+21];
+  const [from,to]=width<height?[a,b]:[b,a];
+  const boxPixels=()=>evaluate(`(()=>{const canvas=document.querySelector(".sc-canvas"),r=canvas.getBoundingClientRect(),scale=canvas.width/r.width,x=Math.round((${from[0]}-r.left)*scale),y=Math.round((${from[1]}-r.top)*scale),radius=Math.ceil(26*scale),pixels=canvas.getContext("2d").getImageData(x-radius,y-radius,radius*2,radius*2).data;let green=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i+1]>185&&pixels[i+1]-pixels[i]>64&&pixels[i+1]-pixels[i+2]>90)green++;return green})()`);
+  const hold=async()=>{
+   await touch("touchStart",[[...from,1]]);
+   await touch("touchMove",[[from[0]+3,from[1]+2,1]]);
+   await new Promise(resolve=>setTimeout(resolve,480));
+  };
+  try{
+   await tap(workers[0].screen);
+   assert.deepEqual(inspect().selected,[workers[0].id]);
+   const before=boxPixels();
+   await hold();
+   const held=boxPixels();
+   await screenshot("touch-hold-"+width+".png");
+   await touch("touchEnd",[]);
+   assert.deepEqual(inspect().selected,[workers[0].id]);
+   assert.equal(inspect().events.filter(e=>e.type==="command").length,0);
+   assert(held>before+24,JSON.stringify({before,held,from,to}));
+   await hold();
+   await touch("touchMove",[[...to,1]]);
+   await screenshot("touch-box-"+width+".png");
+   await touch("touchEnd",[]);
+   const boxed=inspect();
+   assert.deepEqual(boxed.selected,workers.map(o=>o.id));
+   assert.deepEqual(boxed.camera,start.camera);
+   await hold();
+   await touch("touchMove",[[...workers[0].screen,1]]);
+   await touch("touchCancel",[]);
+   assert.deepEqual(inspect().selected,boxed.selected);
+   await hold();
+   await touch("touchStart",[[...from,1],[...to,2]]);
+   await touch("touchMove",[[...from,1],[(from[0]+to[0])/2,to[1],2]]);
+   await touch("touchEnd",[]);
+   const pinched=inspect();
+   assert.notEqual(pinched.camera.zoom,start.camera.zoom);
+   assert.deepEqual(pinched.selected,boxed.selected);
+   await touch("touchStart",[[...a,1]]);
+   await touch("touchMove",[[a[0]+30,a[1],1]]);
+   await new Promise(resolve=>setTimeout(resolve,450));
+   await touch("touchMove",[[...b,1]]);
+   await touch("touchEnd",[]);
+   const moved=inspect();
+   assert.notDeepEqual(moved.camera,pinched.camera);
+   assert.deepEqual(moved.selected,boxed.selected);
+   assert.equal(moved.events.filter(e=>e.type==="command").length,0);
+   const worker=moved.objects.find(o=>o.id===workers[1].id);
+   await tap(worker.screen);
+   assert.deepEqual(inspect().selected,[worker.id]);
+   return {width,height,from,to,before,held,selected:boxed.selected,touches:inspect().trustedTouches-start.trustedTouches,zoom:pinched.camera.zoom};
+  }finally{if(touching)await touch("touchCancel",[]);}
  });
  report.passed=report.errors.length===0;
 }catch(error){report.errors.push({name:"setup",error:error.stack});}

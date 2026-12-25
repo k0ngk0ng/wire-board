@@ -39,14 +39,14 @@ REPORT['sampleHealth'] = {'authorizedBy': 'user', 'maps': list(ADDED_MAPS), 'man
 REPORT['sampleWallet'] = {'maps': list(ADDED_MAPS), 'manualMaxRounds': 30, 'initialWallet': 16000, 'seats': [0, 1], 'initialStartOnly': True, 'naturalAndProductionUnchanged': True}
 REPORT['lifecycle'] = {'fixtureMinutes': 60, 'goTestTimeoutMinutes': 61, 'nativeProcessSeconds': 60, 'nextLifeSeconds': 120, 'denseCombatMaximumSeconds': 45, 'naturalFinishSeconds': 240}
 MAP_MODES = {'de_dust2': 'bomb', 'de_inferno': 'bomb', 'de_aztec': 'bomb', 'cs_assault': 'hostage', 'fy_iceworld': 'elimination', 'cs_bloodstrike': 'elimination'}
-ADDED_MAP_NAMES = {'fy_iceworld': '冰雪世界', 'cs_bloodstrike': '血战回廊'}
+ADDED_MAP_SOURCE_NAMES = {'fy_iceworld': '冰雪世界', 'cs_bloodstrike': '血战回廊'}
 
 
 def check_catalogue(manifest):
     assert set(manifest['maps']) == set(MAPS), {'expectedMaps': list(MAPS), 'actualMaps': list(manifest['maps'])}
     assert len(manifest['players']) == 8 and FIREARMS.issubset(set(manifest['weapons']))
     assert {key: value['mode'] for key, value in manifest['maps'].items()} == MAP_MODES
-    assert all(manifest['maps'][key]['name'] == name for key, name in ADDED_MAP_NAMES.items())
+    assert all(manifest['maps'][key]['name'] == name for key, name in ADDED_MAP_SOURCE_NAMES.items())
 
 
 def check_case_coverage(cases, selected, skip_finish=False):
@@ -551,11 +551,16 @@ def prepare_room(map_id, mobile=False, dual=False, natural=False):
         browser('main', 'check', '[data-cs16-setting=friendly-fire]')
         wait_for(lambda: room()['options'].get('friendlyFire') is True)
     wait_for(lambda: evaluate('main', 'document.querySelectorAll("[data-cs16-map]").length===' + str(len(MAPS))))
-    images = evaluate('main', '[...document.querySelectorAll("[data-cs16-map] img")].map(image=>({map:image.closest("[data-cs16-map]").dataset.cs16Map,label:image.closest("[data-cs16-map]").textContent,loaded:image.complete&&image.naturalWidth>0,src:image.src,rect:image.getBoundingClientRect().toJSON()}))')
+    images = evaluate('main', '''[...document.querySelectorAll("[data-cs16-map] img")].map(image=>{
+        const button = image.closest("[data-cs16-map]");
+        const title = button.querySelector("strong");
+        return {map:button.dataset.cs16Map,title:title.textContent,alt:image.alt,label:button.textContent,clipped:title.scrollWidth>title.clientWidth,loaded:image.complete&&image.naturalWidth>0,src:image.src,rect:image.getBoundingClientRect().toJSON()};
+    })''')
     assert len(images) == len(MAPS) and {image['map'] for image in images} == set(MAPS) and all(image['loaded'] for image in images), images
     for image in images:
-        if image['map'] in ADDED_MAP_NAMES:
-            assert ADDED_MAP_NAMES[image['map']] in image['label'] and '人质' not in image['label'] and '爆破' not in image['label'], image
+        assert image['title'] == image['map'] and image['alt'] == image['map'] + ' 俯视图' and not image['clipped'], image
+        if image['map'] in ADDED_MAPS:
+            assert '人质' not in image['label'] and '爆破' not in image['label'], image
     screenshot('main', map_id + '-waiting')
     if mobile:
         browser('main', 'set', 'viewport', 310, 760)
@@ -575,6 +580,7 @@ def prepare_room(map_id, mobile=False, dual=False, natural=False):
     screenshot('main', map_id + '-first-frame')
     data = room()['game']['data']
     assert data['mapId'] == map_id and len(data['players']) == 10
+    assert evaluate('main', 'document.querySelector("[data-cs16-canvas]").getAttribute("aria-label")') == map_id + ' 第一人称战场'
     assert data['options'].get('friendlyFire', False) is friendly_fire, data['options']
     assert sum(player['team'] == 't' for player in data['players']) == 5
     assert sum(player['team'] == 'ct' for player in data['players']) == 5
