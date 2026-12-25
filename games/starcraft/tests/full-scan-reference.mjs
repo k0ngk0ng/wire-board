@@ -1,0 +1,8 @@
+import assert from "node:assert/strict";
+import {mkdir,mkdtemp,readdir,readFile,writeFile,rm} from "node:fs/promises";
+import {pathToFileURL} from "node:url";
+import {createHash} from "node:crypto";
+import {ruleVersion} from "../shared/catalog.mjs";
+
+const local=new URL("../../../.local/starcraft/",import.meta.url);
+export async function createFullScanReference(out,label){assert(/^[a-z][a-z0-9-]*$/.test(label));await mkdir(out,{recursive:true});await mkdir(new URL("tmp/",local),{recursive:true});const folder=pathToFileURL((await mkdtemp(new URL("spatial-control-",new URL("tmp/",local))))+"/"),source=new URL("../shared/",import.meta.url),files={};try{for(const name of (await readdir(source)).filter(name=>/\.(mjs|json)$/.test(name)).sort()){const original=await readFile(new URL(name,source));let body=original;if(name==="target-search.mjs"){let replaced=0;body=Buffer.from(original.toString().split("\n").map(line=>{if(!line.startsWith("export function beginTargetSearch(game){"))return line;replaced++;return "export function beginTargetSearch(game){}";}).join("\n"));assert.equal(replaced,1);}await writeFile(new URL(name,folder),body);files[name]={sourceSHA256:createHash("sha256").update(original).digest("hex"),controlSHA256:createHash("sha256").update(body).digest("hex")};}const module=await import(new URL("match.mjs",folder)),queries=await import(new URL("target-search.mjs",folder));await writeFile(new URL(label+"-reference.json",out),JSON.stringify({ruleVersion,scope:"Exact current rules; only beginTargetSearch disabled in the isolated control",files},null,2)+"\n");return {folder,referenceMatch:module.BroodWarMatch,queries};}catch(error){await rm(folder,{recursive:true,force:true});throw error;}}

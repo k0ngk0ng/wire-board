@@ -82,7 +82,7 @@ def recover(root, head, runs, jobs_for, verified_base=''):
             continue
         if named.get('Build application assets', {}).get('conclusion') != 'success':
             continue
-        candidates.append({'run': run, 'base': base, 'paths': paths, 'affected': {row['game'] for row in delta['games']}, 'named': named, 'module': module_at(root, base)})
+        candidates.append({'run': run, 'base': base, 'paths': paths, 'affected': {row['game'] for row in delta['games']}, 'backendAffected': {row['game'] for row in delta['games'] if row['backend']}, 'named': named, 'module': module_at(root, base)})
     candidates.sort(key=lambda row: (positions[row['base']], -row['run']['id']))
     shared_name = 'Shared platform HTTP, persistence and race checks'
     shared_commands = current.go_commands(root, 'shared', race=True)
@@ -108,7 +108,19 @@ def recover(root, head, runs, jobs_for, verified_base=''):
             else:
                 pending.append(game)
         baseline = candidates[0]
-        forced = [game for game in pending if signature(current, root, game) != signature(baseline['module'], root, game)]
+        backend_required = {row['game'] for row in verified_plan['games'] if row['backend']} if verified_plan is not None else set(pending)
+        backend_passed = set()
+        for game in pending:
+            for candidate in candidates:
+                job = candidate['named'].get('Game ' + game)
+                if not job or game in candidate['backendAffected'] or signature(current, root, game) != signature(candidate['module'], root, game):
+                    continue
+                if job['conclusion'] in ['failure', 'timed_out']:
+                    break
+                if job['conclusion'] == 'success':
+                    backend_passed.add(game)
+                    break
+        forced = [game for game in pending if signature(current, root, game) != signature(baseline['module'], root, game) or game in backend_required and game not in backend_passed]
         result = {'eligible': True, 'head': head, 'base': baseline['base'], 'sourceRun': baseline['run']['id'], 'changedPaths': baseline['paths'], 'affectedGames': sorted(baseline['affected']), 'reusedGames': reused, 'pendingGames': pending, 'forceBackendGames': forced, 'frontendJob': baseline['named']['Build application assets']['id']}
         if platform:
             result.update(platformSourceRun=platform['run']['id'], platformSourceSHA=platform['base'], sharedJob=platform['named'][shared_name]['id'])

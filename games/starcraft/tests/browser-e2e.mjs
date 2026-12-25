@@ -268,7 +268,7 @@ try{
     assert(evaluate('window.starcraft.inspect().objects.find(o=>o.id==='+carrier.id+').passengers.some(o=>o.id==='+passenger.id+')'));
     assert(!evaluate('window.starcraft.inspect().objects.some(o=>o.id==='+passenger.id+')'));
     browser("screenshot",out+"transport-"+race+"-"+device+".png");
-    await command("unload");const destination={x:passenger.x+2*8192,y:passenger.y+2*8192};await reveal(destination);
+    const destination={x:passenger.x+2*8192,y:passenger.y+2*8192};await reveal(destination);await command("unload");assert.equal(evaluate("window.starcraft.inspect().mode"),"unload");
     const screen=evaluate('(()=>{const s=window.starcraft.inspect();return [('+destination.x+'/256-s.camera.x)*s.camera.zoom+s.battleWidth/2+s.canvasLeft,('+destination.y+'/256-s.camera.y)*s.camera.zoom+s.battleHeight/2+s.canvasTop]})()');
     await activate(screen);evaluate("window.starcraft.advance(1800)");assert(evaluate('window.starcraft.inspect().objects.some(o=>o.id==='+passenger.id+')'));
     await command("load");await activate(evaluate('window.starcraft.inspect().objects.find(o=>o.id==='+passenger.id+').screen'));evaluate("window.starcraft.advance(1200)");

@@ -12,7 +12,7 @@ WORK.mkdir(parents=True, exist_ok=True)
 
 
 class ResumeE2E(unittest.TestCase):
-    def replay(self, change='ci', changed_command=False, failed_shared=False, ambiguous=False, recovered=False, newer_failure=False, newer_shared_failure=False, verified_baseline=False, skipped_shared=False):
+    def replay(self, change='ci', changed_command=False, failed_shared=False, ambiguous=False, recovered=False, newer_failure=False, newer_shared_failure=False, verified_baseline=False, skipped_shared=False, failed_rail=False, frontend_baseline=False):
         with tempfile.TemporaryDirectory(dir=WORK) as folder:
             root = Path(folder)
             def run(*args):
@@ -48,7 +48,10 @@ def plan(paths,games):return {'has_shared':any(p.startswith('internal/') for p i
                 run('git', 'add', '.')
                 run('git', 'commit', '-qm', 'verified ancestor')
                 baseline = run('git', 'rev-parse', 'HEAD')
-                write('games/rail/server/rules.go', 'package rail\nconst first=1\n')
+                if frontend_baseline:
+                    write('games/rail/web/Board.tsx', 'export const Board=()=>"initial";\n')
+                else:
+                    write('games/rail/server/rules.go', 'package rail\nconst first=1\n')
                 write('games/catan/server/rules.go', 'package catan\nconst first=1\n')
             run('git', 'add', '.')
             run('git', 'commit', '-qm', 'source validation')
@@ -65,6 +68,7 @@ def plan(paths,games):return {'has_shared':any(p.startswith('internal/') for p i
             run('git', 'commit', '-qm', 'policy change')
             head = run('git', 'rev-parse', 'HEAD')
             jobs = [{'name': 'Build application assets', 'conclusion': 'success', 'id': 1}, {'name': 'Shared platform HTTP, persistence and race checks', 'conclusion': 'failure' if failed_shared else 'success', 'id': 2}, {'name': 'Game rail', 'conclusion': 'success', 'id': 3}, {'name': 'Game catan', 'conclusion': 'cancelled', 'id': 4}]
+            if failed_rail:jobs[2]['conclusion'] = 'failure'
             if skipped_shared:jobs[1]['conclusion'] = 'skipped'
             if ambiguous:jobs.append(dict(jobs[2], id=5))
             data = {'workflow_runs': [{'id': 123, 'head_sha': base, 'head_branch': 'main', 'event': 'push', 'path': '.github/workflows/build.yml', 'status': 'completed', 'conclusion': 'cancelled'}], 'jobs': {'123': jobs}}
@@ -111,13 +115,17 @@ print(json.dumps({'jobs':data['jobs'][re.search(r'/runs/([0-9]+)/jobs',sys.argv[
                     selected = importlib.util.module_from_spec(selection)
                     selection.loader.exec_module(selected)
                     selected.ROOT = root
-                    self.assertEqual(selected.resume_selection(report, head, base, ['catan', 'rail', 'untouched']), ['catan', 'rail'] if change == 'frontend' and changed_command else ['catan'])
+                    needs_rail_backend = change == 'frontend' and (changed_command or failed_rail and not frontend_baseline)
+                    self.assertEqual(selected.resume_selection(report, head, base, ['catan', 'rail', 'untouched']), ['catan', 'rail'] if needs_rail_backend else ['catan'])
+                    if failed_rail and not frontend_baseline:self.assertIn('rail', report['forceBackendGames'])
+                    if failed_rail and frontend_baseline:self.assertNotIn('rail', report['forceBackendGames'])
                     broken = dict(report, requiredGames=['catan'])
                     with self.assertRaises(ValueError):
                         selected.resume_selection(broken, head, base, ['catan', 'rail', 'untouched'])
                 if recovered:
                     expected = ['rail'] if change == 'business' else ['catan'] if newer_failure else []
                     self.assertEqual(report['pendingGames'], expected)
+                    if newer_failure:self.assertIn('catan', report['forceBackendGames'])
                     sources = {row['game']: row['sourceRun'] for row in report['reusedGames']}
                     if 'catan' not in expected:self.assertEqual(sources['catan'], 124)
                     if 'rail' not in expected:self.assertEqual(sources['rail'], 123)
@@ -168,6 +176,12 @@ print(json.dumps({'jobs':data['jobs'][re.search(r'/runs/([0-9]+)/jobs',sys.argv[
     def test_changed_frontend_keeps_frontend_scope_when_its_previous_game_result_cannot_be_reused(self):
         self.replay(verified_baseline=True, skipped_shared=True, change='frontend')
         self.replay(verified_baseline=True, skipped_shared=True, change='frontend', changed_command=True)
+
+    def test_frontend_repair_cannot_drop_an_unverified_backend(self):
+        self.replay(verified_baseline=True, skipped_shared=True, change='frontend', failed_rail=True)
+
+    def test_an_originally_frontend_only_failure_stays_frontend_only(self):
+        self.replay(verified_baseline=True, skipped_shared=True, change='frontend', failed_rail=True, frontend_baseline=True)
 
     def test_workflow_attempts_partial_reuse_when_a_verified_ancestor_exists(self):
         workflow = (ROOT / '.github/workflows/build.yml').read_text()

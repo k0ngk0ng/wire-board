@@ -276,6 +276,10 @@ function tint(name,actor,entry=sprites[name]){
  brush.putImageData(image,0,0);
  tints[key]=result;return result;
 }
+function unitCircles(object){
+ const origin=point(object),circle=selected.includes(object.id)?nativeSelection.drawCircle(context,object,actor,origin,camera.zoom):null;if(circle)renderedCircles.push(circle);
+ if(targetFeedback?.id===object.id&&targetFeedback.until>performance.now()){const color=hostile(game,actor,object.actor)?[220,20,20]:object.actor<0?[220,220,60]:[36,152,36],target=nativeSelection.drawCircle(context,object,actor,origin,camera.zoom,color);if(target)renderedCircles.push({...target,target:true,color});}
+}
 function sprite(object){
  const construction=nativeConstruction.presentation(game,object),entry=construction?.entry??sprites[object.kind],[baseX,baseY]=point(object),legacyPose=Boolean(object.flight||object.burrowed||object.operationPose||object.stance||object.summon||object.casting||object.remaining||spellData.merges[object.kind]),heading=legacyPose?object.heading??0:animationHeading(object),direction=entry.directional?(heading<=16?heading:32-heading):0,flipped=legacyPose?heading>16:animationFlipped(object),offsetX=construction?construction.offsetX:legacyPose?0:animationOffsetX(object),offsetY=construction?construction.offsetY:legacyPose?0:animationOffsetY(object),x=baseX+offsetX*camera.zoom,y=baseY+offsetY*camera.zoom;
  let index=construction?construction.frame:legacyPose?0:animationFrame(object);if(index===null)return;
@@ -293,9 +297,7 @@ function sprite(object){
  const [sx,sy]=entry.frames[index],width=entry.width*camera.zoom,height=entry.height*camera.zoom,sourceScale=entry.sourceScale??1;
  if(x+width/2<0||y+height/2<0||x-width/2>battleWidth||y-height/2>battleHeight)return;
  if(construction){constructionPresentations.set(object.id,construction);renderedConstruction.push({id:object.id,imageId:construction.imageId,frame:construction.frame,nativeFrame:construction.nativeFrame,stage:construction.stage,atlas:construction.atlas});}
- const nativeCircle=selected.includes(object.id)?nativeSelection.drawCircle(context,object,actor,[baseX,baseY],camera.zoom):null;if(nativeCircle)renderedCircles.push(nativeCircle);
- const highlighted=targetFeedback?.id===object.id&&targetFeedback.until>performance.now();
- if(highlighted){const color=hostile(game,actor,object.actor)?[220,20,20]:object.actor<0?[220,220,60]:[36,152,36],circle=nativeSelection.drawCircle(context,object,actor,[baseX,baseY],camera.zoom,color);if(circle)renderedCircles.push({...circle,target:true,color});}
+ const nativeCircle=selected.includes(object.id)&&renderedCircles.some(circle=>circle.unit===object.id&&!circle.target);
  context.save();context.translate(x,y);
  if(concealed(object)&&!object.burrowed)context.globalAlpha=.45;
  if(flipped&&!isBuilding(object.kind)&&(object.actor>=0||object.neutralUnit))context.scale(-1,1);
@@ -379,6 +381,7 @@ function draw(){
   if(object.casting?.kind==="yamato-gun")statusEffect(object,"yamato-charge",game.frame-object.casting.start);
  }
  const ordered=view.ordered;
+ for(const object of ordered)unitCircles(object);
  for(const object of ordered)if(!isFlying(object))paintUnit(object);
  for(const field of game.fields)combatEffect({weapon:field.kind,x:field.x,y:field.y,heading:0},game.frame-field.start,true);
  for(const object of ordered)if(isFlying(object))paintUnit(object);
