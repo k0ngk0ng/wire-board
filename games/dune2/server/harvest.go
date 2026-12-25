@@ -217,8 +217,8 @@ func (s *State) bayRoute(u, ref *Unit) []int {
 		return nil
 	}
 	nav := navigator{s, u, ref.aim()}
-	var entered [cells]byte
-	var queue [cells]uint16
+	entered := make([]byte, s.size())
+	queue := make([]uint16, s.size())
 	root := s.cell(u.X, u.Y)
 	entered[root] = 9
 	queue[0] = uint16(root)

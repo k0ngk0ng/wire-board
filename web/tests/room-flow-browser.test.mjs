@@ -449,7 +449,7 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
         const enterLobby = async (kind) => {
           await activate('[data-nav="store"]', touch);
           await activate('[data-game-card="' + kind + '"]', touch);
-          await activate("[data-download-game]", touch);
+          await activate("[data-enter-game]", touch);
           await wait(shown('[data-game-lobby="' + kind + '"]'));
         };
         await activate('[data-category-tab="board"]', touch);
@@ -566,7 +566,7 @@ if err := http.Serve(listener, app.Handler()); err != nil {panic(err)}
           await activate('[data-nav="store"]', touch);
           await browser("fill", '[aria-label="搜索游戏"]', title);
           await activate('[data-game-card="' + kind + '"]', touch);
-          await activate("[data-download-game]", touch);
+          await activate("[data-enter-game]", touch);
           await wait(shown('[data-game-lobby="' + kind + '"]'));
           check(
             "creation has no name field " + kind + width,

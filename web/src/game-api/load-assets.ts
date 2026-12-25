@@ -1,17 +1,9 @@
-import {
-  assetCacheName,
-  mappingCacheName,
-  normalized,
-  mappingURL,
-} from "./resident-keys";
 import { VerifiedAssetCache } from "./load-cache";
 import workerEntry from "./resident-worker.ts?worker&url";
 import {
   aliasResidentResource,
   beginResidentResources,
   declareResidentResources,
-  releaseResidentResources,
-  sealResidentResources,
 } from "./resident-assets";
 import { residentResourcePlan } from "./resident-resource-plan";
 import { loadGame } from "./registry";
@@ -172,109 +164,13 @@ async function loadManifest(signal: AbortSignal): Promise<Manifest> {
   return manifest;
 }
 
-async function loadProgram(kind: string) {
-  const module = await loadGame(kind);
-  if (module.legacy) await import("../legacy/room-ui");
-  return module;
-}
-
-export type ProgramReceipt = {
-  bytes: number;
-  build: string;
-  entry: string;
-  files: File[];
-};
-
-export async function programAvailable(receipt: ProgramReceipt) {
-  if (import.meta.env.DEV) return false;
-  if (
-    !receipt.files?.length ||
-    !Array.from(document.scripts).some(
-      (script) => script.getAttribute("src") === receipt.entry,
-    )
-  )
-    return false;
-  if (!("caches" in globalThis)) return false;
-  const assets = await caches.open(assetCacheName);
-  const mappings = await caches.open(mappingCacheName);
-  for (const file of receipt.files) {
-    const source = normalized(file.url);
-    const mapping = await mappings.match(mappingURL(receipt.build, source));
-    const target = mapping ? (await mapping.json()).target : source;
-    const hit = await assets.match(target);
-    if (!hit || Number(hit.headers.get("X-Wire-Board-Bytes")) !== file.bytes)
-      return false;
-    void hit.body?.cancel().catch(() => {});
-  }
-  return true;
-}
-
-export async function downloadProgram(
-  kind: string,
-  repair: boolean,
-  signal: AbortSignal,
-  report: (loaded: number, total: number) => void,
-) {
-  if (import.meta.env.DEV) {
-    await loadProgram(kind);
-    signal.throwIfAborted();
-    return { bytes: 0, build: "development", entry: "", files: [] };
-  }
-  const manifest = await loadManifest(signal);
-  if (
-    !manifest.entry ||
-    !Array.from(document.scripts).some(
-      (script) => script.getAttribute("src") === manifest.entry,
-    )
-  )
-    throw Error("游戏版本已更新，请刷新页面");
-  const programs = manifest.games[kind];
-  if (!programs?.length) throw Error("暂时无法下载此游戏");
-  const files = [...new Map(programs.map((file) => [file.url, file])).values()];
-  const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
-  const lease = crypto.randomUUID();
-  const origins = [
-    ...new Set([
-      location.origin,
-      new URL(manifest.assetBase || "/", location.href).origin,
-    ]),
-  ];
-  report(0, bytes);
-  try {
-    await beginResidentResources(
-      workerEntry,
-      lease,
-      manifest.build,
-      residentFiles(files, ""),
-      origins,
-      signal,
-      repair,
-    );
-    await batch(
-      files,
-      manifest.build,
-      "",
-      signal,
-      report,
-      lease,
-      new VerifiedAssetCache(),
-    );
-    signal.throwIfAborted();
-    await loadProgram(kind);
-    signal.throwIfAborted();
-    await sealResidentResources(lease, signal);
-    retainedManifest = manifest;
-    return { bytes, build: manifest.build, entry: manifest.entry, files };
-  } finally {
-    await releaseResidentResources(lease);
-  }
-}
 export async function prepareGame(
   room: GameRoom,
   assets: string,
   signal: AbortSignal,
   progress: (p: LoadProgress) => void,
   lease: string,
+  repairProgram = false,
 ) {
   progress({ percent: 0, label: "准备对局" });
   let manifest: Manifest;
@@ -318,9 +214,11 @@ export async function prepareGame(
     residentFiles(files, ""),
     origins,
     signal,
+    repairProgram,
   );
+  const programCache = repairProgram ? new VerifiedAssetCache() : verifiedAssets;
   const warmCode = files.every((file) =>
-    verifiedAssets.has(file, manifest.build, ""),
+    programCache.has(file, manifest.build, ""),
   );
   await batch(
     files,
@@ -335,6 +233,7 @@ export async function prepareGame(
         total,
       }),
     lease,
+    programCache,
   );
   const module = await loadGame(room.kind);
   signal.throwIfAborted();

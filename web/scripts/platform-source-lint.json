@@ -2,6 +2,8 @@
   "scope": "Only explicitly registered platform TypeScript/JavaScript/JSON/Go/CSS files and Git-added lines of registered existing files; no game imports or game execution, with the shared Go AST lint helper reused without running game code",
   "sources": [
     "web/src/admin/game-sort.tsx",
+    "web/src/admin/user-sort.ts",
+    "web/tests/admin-user-sort.test.mjs",
     "web/src/ui/fullscreen-drag.ts",
     "web/tests/fullscreen-drag-browser.test.mjs",
     "web/tests/admin-game-list-browser.test.mjs",
@@ -97,6 +99,7 @@
     "scripts/platform-admin/check-browser.py",
     "internal/server/game_order.go",
     "internal/server/admin.go",
+    "internal/server/admin_test.go",
     "internal/server/admin_room_history.go",
     "internal/server/admin_room_history_e2e_test.go",
     "internal/server/profiles.go",

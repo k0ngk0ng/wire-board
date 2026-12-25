@@ -82,7 +82,7 @@ async function run(label, viewport, hasTouch) {
     await post("controllers/game:nineball", controls.profiles["game:nineball"]);
     await page.goto(origin);
     await press(page.locator('[data-game-card="nineball"]').first());
-    await press(page.locator('[data-download-game="nineball"]').first());
+    await press(page.locator('[data-enter-game="nineball"]').first());
     await press(page.locator(".lobby-create"));
     await press(page.locator("[data-add-bot]"));
     await press(page.getByRole("button", { name: "我准备好了", exact: true }));

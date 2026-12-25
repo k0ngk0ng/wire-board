@@ -330,8 +330,8 @@ func main() {
     await waitFor("!!document.querySelector('[data-game-card=runemaster]')");
     await browser("scrollintoview", "[data-game-card=runemaster]");
     await browser("click", "[data-game-card=runemaster]");
-    await waitFor("!!document.querySelector('[data-download-game=runemaster]')");
-    await browser("click", "[data-download-game=runemaster]");
+    await waitFor("!!document.querySelector('[data-enter-game=runemaster]')");
+    await browser("click", "[data-enter-game=runemaster]");
     await waitFor("!!document.querySelector('[data-game-lobby=runemaster] .lobby-create')", 60000);
     await browser("click", "[data-game-lobby=runemaster] .lobby-create");
     await waitFor("!!document.querySelector('[role=dialog] [aria-label=难度]')&&!!document.querySelector('[role=dialog] [aria-label=目标分数]')");

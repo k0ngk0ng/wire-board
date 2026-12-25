@@ -1,6 +1,6 @@
 import { recordPalette, verifyPalette } from "./joyverse-colors.mjs";
 import assert from "node:assert/strict";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
@@ -8,6 +8,9 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const owned = path.join(root, ".local/_common/joyverse");
 const html = path.join(owned, "Joyverse.html");
 const output = path.join(owned, "verification/offline");
+const { catalog } = JSON.parse(
+  await readFile(path.join(owned, "verification/result.json"), "utf8"),
+);
 const temporary = path.join(owned, randomUUID());
 for (const dir of [output, temporary]) await mkdir(dir, { recursive: true });
 process.env.TMPDIR = temporary;
@@ -69,9 +72,10 @@ try {
     await page.goto(pathToFileURL(html).href);
     await page.waitForSelector("[data-open-login]");
     await page.waitForFunction(
-      () =>
-        document.querySelectorAll("[data-game-card] img").length === 35 &&
+      (count) =>
+        document.querySelectorAll("[data-game-card]").length === count &&
         [...document.images].every((img) => img.naturalWidth > 0),
+      catalog.length,
     );
     assert.equal(await page.locator(".jv-auth").count(), 0);
     await shot("store");
@@ -98,9 +102,8 @@ try {
     await click('[data-game-card="gomoku"]');
     await button("加入愿望单");
     await shot("detail");
-    await click("[data-download-game]");
-    await page.waitForSelector(".jv-bar");
-    await shot("progress");
+    assert.doesNotMatch(await page.locator(".joyverse").textContent(), /下载/);
+    await button("进入游戏");
     await page.waitForSelector('[data-game-lobby="gomoku"]');
     await shot("lobby");
     await click(".lobby-create");

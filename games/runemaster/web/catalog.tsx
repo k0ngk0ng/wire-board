@@ -8,6 +8,7 @@ export default {
   minPlayers: 1,
   maxPlayers: 1,
   supportsBots: true,
+  configureOnCreate: true,
   ownsSounds: true,
   Cover,
 } as const;

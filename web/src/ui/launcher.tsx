@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import {
-  ArrowUpToLine,
   Monitor,
   Mic,
   LockKeyhole,
@@ -14,11 +13,9 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Download,
   Gamepad2,
   Heart,
   LayoutGrid,
-  Pause,
   Play,
   Search,
   Settings,
@@ -44,15 +41,13 @@ import {
   GameCatalog,
   useCatalog,
 } from "./launcher-catalog";
-import { bytesLabel, useDownloads, useLocalList } from "./downloads";
 import { ReleaseVersionLink } from "../releases/link";
-import "./launcher.css";
+import { LauncherNavigation } from "./launcher-navigation";
 
 const nav = [
   ["store", "商店", ShoppingBag],
   ["library", "游戏库", LayoutGrid],
   ["community", "社区", Users],
-  ["downloads", "下载", Download],
   ["settings", "设置", Settings],
 ] as const;
 const upcoming: Record<string, string> = {
@@ -72,8 +67,10 @@ const upcoming: Record<string, string> = {
   overlay: "游戏内叠加层",
   alerts: "通知设置",
 };
-const route = () => location.hash.slice(1) || "store";
-type Downloads = ReturnType<typeof useDownloads>;
+const route = () =>
+  location.hash === "#downloads"
+    ? "library"
+    : location.hash.slice(1) || "store";
 export type StoreData = Pick<State, "availableGames" | "version" | "saves"> & {
   rooms?: State["rooms"];
   user?: User;
@@ -108,87 +105,24 @@ type Props = {
   audio: ReactNode;
   lobby: (kind: string) => ReactNode;
 };
-function Transfer({
-  kind,
-  downloads,
-  cancel,
-}: {
-  kind: string;
-  downloads: Downloads;
-  cancel: () => void;
-}) {
-  const job = downloads.jobs.find((item) => item.kind === kind);
-  const progress =
-    downloads.progress?.kind === kind ? downloads.progress : undefined;
-  const active = downloads.active === kind;
-  const percent = progress?.total
-    ? Math.floor((progress.loaded * 100) / progress.total)
-    : 0;
-  const label = job?.error
-    ? "下载失败"
-    : job?.paused
-      ? "已暂停"
-      : !active
-        ? "等待下载"
-        : !progress?.total
-          ? "正在准备游戏"
-          : percent === 100
-            ? "正在校验程序"
-            : "正在下载";
-  return (
-    <div className="jv-transfer">
-      <div className="jv-spread">
-        <strong>{label}</strong>
-        {!!progress?.total && (
-          <span>
-            {bytesLabel(progress.loaded)} / {bytesLabel(progress.total)} ·{" "}
-            {percent}%
-          </span>
-        )}
-      </div>
-      <progress
-        aria-label="游戏下载进度"
-        value={progress?.total ? percent : undefined}
-        max={100}
-      />
-      {job?.error && (
-        <p className="jv-error" role="alert">
-          {job.error}
-        </p>
-      )}
-      <div className="jv-row">
-        {job?.error || job?.paused ? (
-          <button
-            className="jv-primary"
-            data-download-game
-            onClick={() => downloads.resume(kind)}
-          >
-            <Play />
-            {job.error ? "重试" : "继续"}
-          </button>
-        ) : active ? (
-          <button
-            className="jv-secondary"
-            onClick={() => downloads.pause(kind)}
-          >
-            <Pause />
-            暂停
-          </button>
-        ) : (
-          <button
-            className="jv-secondary"
-            onClick={() => downloads.prioritize(kind)}
-          >
-            <ArrowUpToLine />
-            优先下载
-          </button>
-        )}
-        <button className="jv-secondary" onClick={cancel}>
-          取消
-        </button>
-      </div>
-    </div>
-  );
+function useGameList(key: string) {
+  const [items, setItems] = useState<string[]>(() => {
+    try {
+      if (!key) return [];
+      const stored = JSON.parse(localStorage.getItem(key) ?? "[]");
+      return Array.isArray(stored)
+        ? stored.filter((id) => typeof id === "string")
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      if (key) localStorage.setItem(key, JSON.stringify(items));
+    } catch {}
+  }, [key, items]);
+  return [items, setItems] as const;
 }
 
 export function Launcher({
@@ -213,22 +147,13 @@ export function Launcher({
   const page = !user && section === "lobby" ? "game" : section;
   const account = user?.id ?? "";
   const available = state.availableGames.filter((id) => !!gameModule(id));
-  const valid = (id: string) => typeof id === "string";
-  const [wishlist, setWishlist] = useLocalList(
+  const [wishlist, setWishlist] = useGameList(
     account && "joyverse.wishlist." + account,
-    valid,
   );
-  const [cart, setCart] = useLocalList(
-    account && "joyverse.cart." + account,
-    valid,
-  );
+  const [cart, setCart] = useGameList(account && "joyverse.cart." + account);
   const [recent, setRecent] = useState<string[]>([]);
-  const downloads = useDownloads(account, user ? available : []);
   const { query, setQuery, filter, setFilter } = catalogControls;
-  const installed = downloads.installed;
   const game = available.includes(kind) ? gameModule(kind) : undefined;
-  const inLobby = page === "lobby" && !!game;
-  const ready = downloads.ready.includes(kind);
   const isStore = ["store", "browse", "free"].includes(page);
   const isLibrary = page === "library";
   const catalog = isStore || isLibrary || page === "wishlist";
@@ -250,10 +175,7 @@ export function Launcher({
       if (action.type === "controls") controls();
       if (action.type === "wishes") wishes();
       if (id && available.includes(id)) {
-        if (action.type === "lobby") {
-          downloads.enqueue(id, true);
-          go("lobby/" + id);
-        }
+        if (action.type === "lobby") go("lobby/" + id);
         if (action.type === "wishlist")
           setWishlist((items) => (items.includes(id) ? items : [id, ...items]));
         if (action.type === "cart")
@@ -288,9 +210,6 @@ export function Launcher({
       window.removeEventListener("focus", load);
     };
   }, [account]);
-  useEffect(() => {
-    if (inLobby && !ready) downloads.enqueue(kind);
-  }, [kind, inLobby, ready]);
   const inCart = available.filter((id) => cart.includes(id));
   const online = friends.filter(
     (friend) => friend.relationship === "friends" && friend.online,
@@ -299,7 +218,6 @@ export function Launcher({
   const invitations = friends.filter(
     (friend) => friend.relationship === "incoming",
   );
-  const current = downloads.active;
   const wishlistButton = (id: string) => (
     <button
       className="jv-secondary"
@@ -321,19 +239,13 @@ export function Launcher({
   const launch = (id: string) => (
     <button
       className="jv-primary"
-      data-download-game={id}
-      onClick={() => {
-        if (!user) return login?.({ type: "lobby", kind: id });
-        if (!downloads.ready.includes(id)) downloads.enqueue(id, true);
-        go("lobby/" + id);
-      }}
+      data-enter-game={id}
+      onClick={() =>
+        user ? go("lobby/" + id) : login?.({ type: "lobby", kind: id })
+      }
     >
-      {installed.includes(id) ? <Play /> : <Download />}
-      {downloads.jobs.some((item) => item.kind === id)
-        ? "查看下载"
-        : installed.includes(id)
-          ? "进入游戏"
-          : "免费下载"}
+      <Play />
+      进入游戏
     </button>
   );
   const empty = (title: string, reset = false) => (
@@ -354,18 +266,16 @@ export function Launcher({
   const renderDetail = () =>
     game && (
       <section className="jv-detail">
-        {!inLobby && (
-          <nav className="jv-tabs jv-detail-tabs" aria-label="游戏详情">
-            <button aria-pressed="true" onClick={() => window.scrollTo(0, 0)}>
-              概览
+        <nav className="jv-tabs jv-detail-tabs" aria-label="游戏详情">
+          <button aria-pressed="true" onClick={() => window.scrollTo(0, 0)}>
+            概览
+          </button>
+          {["dlc", "reviews", "community", "requirements"].map((id) => (
+            <button key={id} onClick={() => go(id + "/" + kind)}>
+              {upcoming[id]}
             </button>
-            {["dlc", "reviews", "community", "requirements"].map((id) => (
-              <button key={id} onClick={() => go(id + "/" + kind)}>
-                {upcoming[id]}
-              </button>
-            ))}
-          </nav>
-        )}
+          ))}
+        </nav>
         <div className="jv-detail-layout">
           <Art kind={kind} />
           <div className="jv-detail-info">
@@ -373,39 +283,24 @@ export function Launcher({
             <h1>{gameName(kind)}</h1>
             <p>{game.description}</p>
             <div className="jv-cost">免费</div>
-            {inLobby ? (
-              <Transfer
-                kind={kind}
-                downloads={downloads}
-                cancel={() => {
-                  downloads.cancel(kind);
-                  go("game/" + kind, true);
-                }}
-              />
-            ) : (
-              <>
-                {launch(kind)}
-                <div className="jv-row">
-                  {wishlistButton(kind)}
-                  <button
-                    className="jv-secondary"
-                    aria-label={
-                      cart.includes(kind) ? "查看购物车" : "加入购物车"
-                    }
-                    title={cart.includes(kind) ? "查看购物车" : "加入购物车"}
-                    onClick={() =>
-                      !user
-                        ? login?.({ type: "cart", kind })
-                        : cart.includes(kind)
-                          ? go("cart")
-                          : setCart((items) => [...items, kind])
-                    }
-                  >
-                    {cart.includes(kind) ? <Check /> : <ShoppingCart />}
-                  </button>
-                </div>
-              </>
-            )}
+            {launch(kind)}
+            <div className="jv-row">
+              {wishlistButton(kind)}
+              <button
+                className="jv-secondary"
+                aria-label={cart.includes(kind) ? "查看购物车" : "加入购物车"}
+                title={cart.includes(kind) ? "查看购物车" : "加入购物车"}
+                onClick={() =>
+                  !user
+                    ? login?.({ type: "cart", kind })
+                    : cart.includes(kind)
+                      ? go("cart")
+                      : setCart((items) => [...items, kind])
+                }
+              >
+                {cart.includes(kind) ? <Check /> : <ShoppingCart />}
+              </button>
+            </div>
           </div>
         </div>
         <div className="jv-more">
@@ -433,55 +328,6 @@ export function Launcher({
         </div>
       </section>
     );
-  const renderDownloads = () => (
-    <section>
-      <h1>下载</h1>
-      {!downloads.jobs.length && !downloads.history.length ? (
-        empty("暂无下载")
-      ) : (
-        <>
-          {!!downloads.jobs.length && <h2>下载队列</h2>}
-          {downloads.jobs.map((job) => (
-            <div
-              className="jv-item"
-              data-download-row={job.kind}
-              key={job.kind}
-            >
-              <Art kind={job.kind} />
-              <strong>{gameName(job.kind)}</strong>
-              <Transfer
-                kind={job.kind}
-                downloads={downloads}
-                cancel={() => downloads.cancel(job.kind)}
-              />
-            </div>
-          ))}
-          {!!downloads.history.length && <h2>下载记录</h2>}
-          {downloads.history
-            .filter(
-              (entry) => !downloads.jobs.some((job) => job.kind === entry.kind),
-            )
-            .map((entry) => (
-              <div
-                className="jv-item"
-                data-download-row={entry.kind}
-                key={entry.kind}
-              >
-                <Art kind={entry.kind} />
-                <div className="jv-grow">
-                  <strong>{gameName(entry.kind)}</strong>
-                  <small>
-                    {entry.bytes ? bytesLabel(entry.bytes) + " · " : ""}
-                    {new Date(entry.time).toLocaleDateString("zh-CN")}
-                  </small>
-                </div>
-                {launch(entry.kind)}
-              </div>
-            ))}
-        </>
-      )}
-    </section>
-  );
   const renderSettings = () => (
     <section className="jv-settings">
       <h1>设置</h1>
@@ -531,12 +377,7 @@ export function Launcher({
         无障碍
         <ChevronRight />
       </button>
-      <h2>下载与网络</h2>
-      <button onClick={() => go("downloads")}>
-        <Download />
-        下载队列
-        <ChevronRight />
-      </button>
+      <h2>系统与网络</h2>
       <button onClick={() => go("storage")}>
         <HardDrive />
         存储管理
@@ -599,7 +440,7 @@ export function Launcher({
             <div className="jv-item" key={id}>
               <Art kind={id} />
               <strong className="jv-grow">{gameName(id)}</strong>
-              <b>免费</b>
+              {launch(id)}
               <button
                 className="jv-icon"
                 aria-label={"移除" + gameName(id)}
@@ -611,20 +452,7 @@ export function Launcher({
               </button>
             </div>
           ))}
-          <div className="jv-spread">
-            <strong>共 {inCart.length} 款 · 免费</strong>
-            <button
-              className="jv-primary"
-              onClick={() => {
-                inCart.forEach((id) => downloads.enqueue(id, true));
-                setCart([]);
-                go("downloads");
-              }}
-            >
-              <Download />
-              全部下载
-            </button>
-          </div>
+          <strong>共 {inCart.length} 款 · 免费</strong>
         </>
       )}
     </section>
@@ -632,9 +460,7 @@ export function Launcher({
   const renderNotifications = () => (
     <section>
       <h1>通知</h1>
-      {!invitations.length && !downloads.history.length
-        ? empty("暂无新通知")
-        : null}
+      {!invitations.length && empty("暂无新通知")}
       {invitations.map((friend) => (
         <button
           key={friend.id}
@@ -643,17 +469,6 @@ export function Launcher({
         >
           <Users />
           {friend.name} 请求加你为好友
-          <ChevronRight />
-        </button>
-      ))}
-      {downloads.history.map((item) => (
-        <button
-          key={item.kind}
-          className="jv-item"
-          onClick={() => go("game/" + item.kind)}
-        >
-          <Check />
-          {gameName(item.kind)} 已下载
           <ChevronRight />
         </button>
       ))}
@@ -669,18 +484,16 @@ export function Launcher({
           recent={recent}
           wishlist={wishlist}
           controls={catalogControls}
-          downloads={downloads}
           go={go}
           wishlistButton={wishlistButton}
           empty={empty}
         />
       );
-    if (page === "downloads") return renderDownloads();
     if (page === "settings") return renderSettings();
     if (page === "notifications") return renderNotifications();
     if (page === "cart") return renderCart();
-    if (inLobby && ready) return lobby(kind);
-    if ((page === "game" || inLobby) && game) return renderDetail();
+    if (page === "lobby" && game) return lobby(kind);
+    if (page === "game" && game) return renderDetail();
     const title = Object.hasOwn(upcoming, page) ? upcoming[page] : "";
     const fromSettings = title && page !== "community" && page !== "coming";
     const destination = game
@@ -702,8 +515,6 @@ export function Launcher({
   const tabs = isLibrary
     ? [
         ["all", "全部游戏"],
-        ["downloaded", "已下载"],
-        ["missing", "未下载"],
         ["favorites", "收藏"],
         ["recent", "最近游玩"],
         ["saved", "有存档"],
@@ -716,44 +527,18 @@ export function Launcher({
       ];
   return (
     <div className="joyverse">
-      <aside className="jv-side">
-        <a
-          href="#store"
-          aria-label="乐境首页"
-          onClick={(e) => {
-            e.preventDefault();
-            go("store");
-          }}
-        >
-          <Brand />
-        </a>
-        <nav aria-label="主导航">
-          {nav.map(([id, label, Icon]) => (
-            <button
-              key={id}
-              data-nav={id}
-              aria-current={
-                (
-                  id === "store"
-                    ? isStore ||
-                      ["game", "lobby", "cart", "wishlist", "coming"].includes(
-                        page,
-                      )
-                    : id === page
-                )
-                  ? "page"
-                  : undefined
-              }
-              onClick={() => go(id)}
-            >
-              <Icon />
-              {label}
-              {id === "downloads" && !!downloads.jobs.length && (
-                <b>{downloads.jobs.length}</b>
-              )}
-            </button>
-          ))}
-        </nav>
+      <LauncherNavigation
+        label="主导航"
+        items={nav}
+        active={
+          isStore ||
+          ["game", "lobby", "cart", "wishlist", "coming"].includes(page)
+            ? "store"
+            : page
+        }
+        onSelect={go}
+        onHome={() => go("store")}
+      >
         <div className="jv-side-extra">
           <button onClick={leaderboard}>
             <Trophy />
@@ -799,7 +584,7 @@ export function Launcher({
             <ReleaseVersionLink version={state.version} />
           </div>
         </div>
-      </aside>
+      </LauncherNavigation>
       <div className="jv-body">
         <header className="jv-header">
           <button
@@ -904,27 +689,6 @@ export function Launcher({
         </header>
         <main className="jv-main">{renderPage()}</main>
       </div>
-      {current && page !== "downloads" && (
-        <div className="jv-bar">
-          <button onClick={() => go("downloads")}>
-            <Art kind={current} />
-            <strong>{gameName(current)}</strong>
-            <progress
-              aria-label="当前下载"
-              max={downloads.progress?.total || 1}
-              value={downloads.progress?.loaded ?? 0}
-            />
-            <span>下载队列 ({downloads.jobs.length})</span>
-          </button>
-          <button
-            className="jv-icon"
-            aria-label="暂停下载"
-            onClick={() => downloads.pause(current)}
-          >
-            <Pause />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

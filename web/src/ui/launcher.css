@@ -231,9 +231,6 @@
   margin-left: var(--jv-nav);
   padding: 8px 32px 56px;
 }
-.jv-body:has(+ .jv-bar) {
-  padding-bottom: 116px;
-}
 .jv-header,
 .jv-main {
   max-width: 1400px;
@@ -280,8 +277,7 @@
 .jv-tools {
   gap: 2px;
 }
-.jv-tools b,
-.jv-side nav b {
+.jv-tools b {
   position: absolute;
   min-width: 16px;
   height: 16px;
@@ -293,9 +289,6 @@
   font-size: 11px;
   line-height: 16px;
   text-align: center;
-}
-.jv-side nav b {
-  inset: 14px 12px auto auto;
 }
 .jv-icon {
   position: relative;
@@ -554,8 +547,7 @@
   flex: none;
   border-radius: 6px;
 }
-.jv-rail small,
-.jv-item small {
+.jv-rail small {
   display: block;
   margin-top: 4px;
   font-size: 12px;
@@ -630,11 +622,6 @@
   font-size: 13px;
   line-height: 21px;
   color: var(--joy-text);
-}
-.joyverse .jv-price svg {
-  width: 14px;
-  height: 14px;
-  color: var(--joy-blue);
 }
 .joyverse .jv-favorite {
   position: absolute;
@@ -727,62 +714,6 @@
   font-weight: 650;
   font-size: 18px;
 }
-.jv-transfer {
-  display: grid;
-  flex: 1;
-  gap: 12px;
-  min-width: 0;
-}
-.jv-transfer .jv-spread {
-  font-size: 13px;
-  color: var(--joy-subtle);
-}
-.joyverse progress {
-  width: 100%;
-  height: 8px;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 0;
-  background: var(--joy-track);
-  accent-color: var(--jv-accent);
-}
-.joyverse progress::-webkit-progress-bar {
-  background: var(--joy-track);
-}
-.joyverse progress::-webkit-progress-value {
-  background: var(--jv-accent);
-}
-.jv-transfer .jv-error {
-  color: var(--joy-text);
-  font-size: 14px;
-}
-.jv-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  position: fixed;
-  inset: auto 0 0 0;
-  padding: 10px 22px;
-  background: var(--joy-black);
-  border-top: 1px solid var(--jv-line);
-  z-index: 6;
-}
-.jv-bar button:first-child {
-  flex: 1;
-  justify-content: flex-start;
-  gap: 18px;
-  min-width: 0;
-}
-.jv-bar .jv-art {
-  width: 68px;
-  border-radius: 5px;
-  flex: none;
-}
-.jv-bar progress {
-  flex: 1;
-  min-width: 40px;
-  margin: 0 10px;
-}
 .jv-settings,
 .jv-main > section:has(.jv-item) {
   max-width: 1040px;
@@ -825,8 +756,8 @@
   flex: none;
   border-radius: 6px;
 }
-.jv-item .jv-transfer {
-  margin-left: 16px;
+.jv-item .jv-grow {
+  overflow-wrap: anywhere;
 }
 .joyverse .jv-empty {
   display: flex;
@@ -1074,7 +1005,8 @@
   }
   .jv-side nav {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 2px;
     height: auto;
   }
@@ -1092,18 +1024,8 @@
     background: none;
     box-shadow: none;
   }
-  .jv-side nav b {
-    inset: 0 14% auto auto;
-  }
   .jv-body {
     padding: 8px 20px calc(28px + var(--jv-bottom));
-  }
-  .jv-bar {
-    bottom: var(--jv-bottom);
-    padding: 6px 14px;
-  }
-  .jv-body:has(+ .jv-bar) {
-    padding-bottom: calc(80px + var(--jv-bottom));
   }
   .jv-header {
     min-height: 52px;
@@ -1224,28 +1146,17 @@
     gap: 12px;
     flex-wrap: wrap;
   }
-  .jv-item .jv-transfer {
-    margin-left: 0;
-    flex-basis: 100%;
-  }
   .jv-item .jv-primary {
     padding: 0 12px;
   }
-  .jv-bar .jv-art {
-    display: none;
-  }
-  .jv-bar strong {
-    max-width: 30%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .jv-bar button:first-child {
-    gap: 4px;
-    font-size: 13px;
-  }
 }
 @media (max-width: 540px) {
+  .jv-side nav [data-short-name] span {
+    display: none;
+  }
+  .jv-side nav [data-short-name]::after {
+    content: attr(data-short-name);
+  }
   .jv-header {
     margin-bottom: 14px;
   }

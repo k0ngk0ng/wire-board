@@ -91,6 +91,16 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         recursive: true,
       });
   }
+  for (const [id, file] of [
+    ["dune2", "dune2/cover-remastered.png"],
+    ["dune2", "dune2/maps.webp"],
+    ["runemaster", "runemaster/images/img_main_logo.webp"],
+    ["runemaster", "runemaster/images/in_game_ui_bg.webp"],
+  ]) {
+    const target = path.join(dist, file);
+    await mkdir(path.dirname(target), { recursive: true });
+    await cp(path.join(root, "games", id, "assets/public", file), target);
+  }
   await build({
     configFile: false,
     root: path.join(root, "web"),
@@ -188,6 +198,15 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
     check("public store available", guestReply.ok());
     const guestStore = await guestReply.json();
     report.catalog = guestStore.availableGames;
+    assert.deepEqual(
+      [...report.catalog].sort(),
+      Object.keys(bundled.games).sort(),
+    );
+    const modules = new Set(
+      Object.values(bundled.games).map(
+        (files) => new URL(files[0].url, origin).href,
+      ),
+    );
     assert.deepEqual(Object.keys(guestStore).sort(), [
       "availableGames",
       "version",
@@ -198,6 +217,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         (await anonymous.request.get(origin + url)).status() === 401,
       );
     await anonymous.close();
+    let disabledCode;
     for (const [width, height] of [
       [1440, 940],
       [320, 780],
@@ -217,6 +237,32 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         report.errors.push(String(e));
         console.error(e);
       });
+      const gameRequests = [];
+      page.on("request", (request) => {
+        if (
+          modules.has(request.url()) ||
+          request.url().endsWith("/game-load-manifest.json")
+        )
+          gameRequests.push(request.url());
+      });
+      const checkLauncher = async (name) => {
+        const launcher = page.locator(".joyverse");
+        assert.doesNotMatch(await launcher.textContent(), /下载|已安装|未安装/);
+        assert.deepEqual(
+          await launcher
+            .locator("[data-nav]")
+            .evaluateAll((nodes) => nodes.map((item) => item.dataset.nav)),
+          ["store", "library", "community", "settings"],
+        );
+        check(
+          name + " has no game download controls " + width,
+          (await launcher
+            .locator(
+              "[data-download-game], [data-download-row], .jv-transfer, .jv-bar",
+            )
+            .count()) === 0,
+        );
+      };
       const choose = (target) => (touch ? target.tap() : target.click());
       const click = (selector) => choose(page.locator(selector));
       const button = (name) =>
@@ -244,6 +290,191 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
       };
       const state = async () =>
         (await context.request.get(origin + "/api/state")).json();
+      const checkAdmin = async () => {
+        if (!disabledCode) {
+          const generated = await context.request.post(
+            origin + "/api/admin/invites",
+            { data: {} },
+          );
+          assert.equal(generated.status(), 201);
+          const invite = await generated.json();
+          disabledCode = invite.code;
+          const offline = await browser.newContext();
+          const registered = await offline.request.post(
+            origin + "/api/register",
+            {
+              data: {
+                name: "远山玩家",
+                password: "joyverse-local",
+                invite: disabledCode,
+              },
+            },
+          );
+          assert.ok(registered.ok());
+          assert.ok(
+            (
+              await offline.request.post(origin + "/api/logout", { data: {} })
+            ).ok(),
+          );
+          await offline.close();
+          assert.ok(
+            (
+              await context.request.post(
+                origin + "/api/admin/invites/" + invite.id,
+                {
+                  data: { action: "disable" },
+                },
+              )
+            ).ok(),
+          );
+        }
+        await click('[data-nav="settings"]');
+        const overview = page.waitForResponse(
+          (response) => response.url() === origin + "/api/admin",
+        );
+        await button("管理后台");
+        const { users } = await (await overview).json();
+        await page.waitForSelector(".admin-user-card");
+        check(
+          "admin uses platform navigation " + width,
+          await page.evaluate(() => {
+            const nav = document.querySelector(".jv-side .admin-tabs");
+            if (
+              !nav ||
+              getComputedStyle(nav.parentElement).position !== "fixed"
+            )
+              return false;
+            const box = nav.parentElement.getBoundingClientRect();
+            const buttons = [...nav.querySelectorAll("button")];
+            return (
+              buttons.length === 6 &&
+              buttons.every((button) => {
+                const r = button.getBoundingClientRect();
+                return (
+                  Math.round(r.width) >= 44 &&
+                  Math.round(r.height) >= 44 &&
+                  Math.round(r.left) >= 0 &&
+                  Math.round(r.right) <= innerWidth &&
+                  button.scrollWidth <= button.clientWidth &&
+                  button.scrollHeight <= button.clientHeight
+                );
+              }) &&
+              (innerWidth > 990
+                ? Math.round(box.left) === 0 &&
+                  Math.round(box.right) <=
+                    Math.round(
+                      document
+                        .querySelector(".admin-page")
+                        .getBoundingClientRect().left,
+                    )
+                : Math.round(box.bottom) === innerHeight &&
+                  Math.round(box.width) === innerWidth)
+            );
+          }),
+        );
+        const rows = await page
+          .locator(".admin-user-card")
+          .evaluateAll((cards) =>
+            cards.map((card) => ({
+              name: card.querySelector(".player-name").textContent,
+              times: card.querySelector(".admin-user-times").textContent,
+              dates: [...card.querySelectorAll(".admin-user-times time")].map(
+                (node) => node.dateTime,
+              ),
+              source:
+                card.querySelector(".admin-user-invite code")?.textContent ??
+                card.querySelector(".admin-user-invite").textContent,
+            })),
+          );
+        assert.deepEqual(
+          rows.map((row) => row.name),
+          users.map((user) => user.name),
+        );
+        for (const [index, user] of users.entries()) {
+          const row = rows[index];
+          assert.match(row.times, /活跃/);
+          assert.match(row.times, /注册时间/);
+          assert.doesNotMatch(row.times, /登录/);
+          assert.deepEqual(
+            row.dates,
+            [user.lastSeen, user.createdAt]
+              .filter(Boolean)
+              .map((value) => new Date(value * 1000).toISOString()),
+          );
+          if (index > 0) {
+            const previous = users[index - 1];
+            assert.ok(
+              previous.online === user.online
+                ? previous.lastSeen >= user.lastSeen
+                : previous.online,
+            );
+          }
+        }
+        assert.equal(
+          rows.find((row) => row.name === "星河玩家").source,
+          "joyverse-local",
+        );
+        assert.equal(
+          rows.find((row) => row.name === "远山玩家").source,
+          disabledCode,
+        );
+        assert.match(
+          rows.find((row) => row.name === "Joyverse").source,
+          /历史未记录/,
+        );
+        check(
+          "registered invite still visible when disabled " + width,
+          !users.find((user) => user.name === "远山玩家").online,
+        );
+        await capture("admin");
+        await page.fill(".admin-search input", "远山");
+        await page.waitForSelector(".admin-user-invite code");
+        assert.equal(
+          await page.locator(".admin-user-invite code").textContent(),
+          disabledCode,
+        );
+        await capture("admin-registration");
+        await click(".admin-metrics button:nth-child(2)");
+        await page.waitForSelector(".admin-check input:checked");
+        assert.equal(
+          await page.locator(".admin-user-card").count(),
+          users.filter((user) => user.online).length,
+        );
+        for (const [name, label, selector] of [
+          ["invites", "邀请码管理", ".admin-invite-card"],
+          ["games", "游戏管理", ".admin-game-card"],
+          ["rooms", "房间管理", ".admin-room-views"],
+          ["wishes", "许愿管理", ".admin-wish-filter"],
+          ["audit", "操作记录", ".admin-audit article"],
+        ]) {
+          await button(label);
+          await page.waitForSelector(selector);
+          assert.equal(
+            await page
+              .getByRole("button", { name: label, exact: true })
+              .getAttribute("aria-current"),
+            "page",
+          );
+          await capture("admin-" + name);
+          if (name === "rooms") {
+            await button("历史房间");
+            await page.waitForSelector("[data-admin-room-history]");
+            await click(".admin-metrics button:nth-child(4)");
+            await page.waitForSelector(
+              ".admin-room-views button[aria-pressed=true]",
+            );
+            assert.equal(
+              await page
+                .locator(".admin-room-views [aria-pressed=true]")
+                .innerText(),
+              "活动房间",
+            );
+          }
+        }
+        await button("用户管理");
+        await button("返回游戏");
+        await page.waitForSelector(".jv-settings");
+      };
       try {
         await page.goto(origin);
         await page.waitForSelector("[data-open-login]");
@@ -266,7 +497,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         assert.deepEqual(anonymousCards, guestStore.availableGames);
         check(
           "guest sees the full catalog without an auth wall " + width,
-          anonymousCards.length === 35 &&
+          anonymousCards.length === report.catalog.length &&
             !(await page
               .locator(
                 ".login-page,.login-hero,form.login-form,.modal,.room-list,.jv-profile",
@@ -278,6 +509,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
             (img) => img.complete && img.naturalWidth > 0,
           ),
         );
+        await checkLauncher("guest");
         await capture("guest");
         await page.fill('[aria-label="搜索游戏"]', "五子");
         await click("[data-open-login]");
@@ -291,13 +523,12 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           (await page.locator("[data-game-card]").count()) === 1,
         );
         await click('[data-game-card="gomoku"]');
-        await page.waitForSelector("[data-download-game]");
-        await click("[data-download-game]");
+        await button("进入游戏");
         await page.waitForSelector(".jv-auth");
         await click(".jv-auth .modal-head .icon-button");
         check(
           "dismiss auth preserves game " + width,
-          !!(await page.locator('[data-download-game="gomoku"]').count()),
+          !!(await page.locator('[data-enter-game="gomoku"]').count()),
         );
         await click('[data-nav="store"]');
         await click("[data-open-login]");
@@ -316,7 +547,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         assert.deepEqual(cards, available);
         check(
           "all games, no shared room list " + width,
-          cards.length === 35 &&
+          cards.length === report.catalog.length &&
             (await page.locator(".room-list").count()) === 0,
         );
         await page.waitForFunction(() =>
@@ -324,6 +555,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
             (img) => img.complete && img.naturalWidth > 0,
           ),
         );
+        await checkLauncher("store");
         await capture("home");
         if (width === 1440 || width === 320) {
           await button("我的玩家页面");
@@ -407,66 +639,45 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           await button("加入购物车");
           await button("购物车");
           await capture("cart");
-          let release;
-          const waiting = new Promise((done) => {
-            release = done;
-          });
-          await page.route(
-            "**/game-load-manifest.json",
-            async (r) => {
-              await waiting;
-              await r.continue().catch(() => {});
-            },
-            { times: 1 },
-          );
-          await button("全部下载");
-          await button("暂停");
-          await capture("paused");
-          release();
-          await button("取消");
-          check(
-            "cancel removes queue",
-            (await page.locator("[data-download-row]").count()) === 0,
-          );
+          await checkLauncher("cart");
+          await button("进入游戏");
+          await page.waitForSelector('[data-game-lobby="weiqi"]');
           await click('[data-nav="store"]');
         }
         await page.fill('[aria-label="搜索游戏"]', "五子");
         assert.deepEqual(await page.locator("[data-game-card]").count(), 1);
         await click('[data-game-card="gomoku"]');
-        await page.waitForSelector("[data-download-game]");
+        await page.waitForSelector('[data-enter-game="gomoku"]');
+        await page.evaluate(
+          (account) => {
+            localStorage.setItem(
+              "joyverse.downloads." + account,
+              JSON.stringify([
+                {
+                  kind: "gomoku",
+                  entry: "/old.js",
+                  build: "old",
+                  bytes: 123,
+                  files: [],
+                  time: 1,
+                },
+              ]),
+            );
+            sessionStorage.setItem("joyverse.queue." + account, '["gomoku"]');
+          },
+          (await state()).user.id,
+        );
+        await page.reload();
+        await page.waitForSelector(".jv-profile");
+        await checkLauncher("detail after update");
         await capture("detail");
         await button("加入愿望单");
-        if (width === 1440) {
-          await page.route(
-            "**/game-load-manifest.json",
-            (r) => r.fulfill({ status: 503, body: "unavailable" }),
-            { times: 1 },
-          );
-          await click("[data-download-game]");
-          await page.waitForSelector(".jv-error");
-          check(
-            "failed download does not enter lobby",
-            !(await page.locator(".room-list").count()),
-          );
-        }
-        await click("[data-download-game]");
+        await button("进入游戏");
         await page.waitForSelector('[data-game-lobby="gomoku"]');
+        await checkLauncher("lobby");
         check(
-          "downloaded program before lobby " + width,
-          await page.evaluate(async () => {
-            const m = await (await fetch("/game-load-manifest.json")).json();
-            const c = await caches.open("wire-board-resident-assets-v1");
-            return (
-              m.games.gomoku.length > 0 &&
-              (
-                await Promise.all(
-                  m.games.gomoku.map(
-                    async (file) => !!(await c.match(file.url)),
-                  ),
-                )
-              ).every(Boolean)
-            );
-          }),
+          "no manifest or runtime through lobby " + width,
+          gameRequests.length === 0,
         );
         check(
           "foreign room excluded " + width,
@@ -477,6 +688,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         );
         await capture("lobby");
         if ([820, 844].includes(width)) {
+          await checkAdmin();
           await context.close();
           continue;
         }
@@ -511,10 +723,30 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           await page.locator(".waiting-actions .primary.gold").hover();
           await capture("start-hover");
         }
+        if (!touch)
+          await page.route(
+            "**/game-load-manifest.json",
+            (route) => route.fulfill({ status: 503, body: "unavailable" }),
+            { times: 1 },
+          );
         await button("开始游戏");
+        if (!touch) {
+          await page.waitForSelector("[data-game-loading] [role=alert]");
+          check("failed loading blocks match", !!(await state()).room.loading);
+          await button("重试加载");
+        }
         await page.waitForSelector(".gomoku-board", { timeout: 30000 });
         await page.waitForFunction(
           async () => !(await (await fetch("/api/state")).json()).room.loading,
+        );
+        check(
+          "game ready with local program " + width,
+          await page.evaluate(async (files) => {
+            const cache = await caches.open("wire-board-resident-assets-v1");
+            return (
+              await Promise.all(files.map((file) => cache.match(file.url)))
+            ).every(Boolean);
+          }, bundled.games.gomoku),
         );
         await capture("board");
         await button("我的玩家页面");
@@ -561,6 +793,51 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         await capture("result");
         await button("返回房间");
         await page.waitForSelector(".waiting-layout");
+        if (!touch) {
+          const url = bundled.games.gomoku[0].url;
+          check(
+            "evict only the game program",
+            await page.evaluate(
+              async (url) =>
+                (await caches.open("wire-board-resident-assets-v1")).delete(
+                  url,
+                ),
+              url,
+            ),
+          );
+          if (
+            await page
+              .getByRole("button", { name: "我准备好了", exact: true })
+              .isVisible()
+          )
+            await button("我准备好了");
+          await button("开始游戏");
+          await page.waitForSelector("[data-game-loading] [role=alert]");
+          check(
+            "lost program blocks readiness",
+            !!(await state()).room.loading,
+          );
+          await button("重试加载");
+          await page.waitForSelector(".gomoku-board");
+          await page.waitForFunction(
+            async () =>
+              !(await (await fetch("/api/state")).json()).room.loading,
+          );
+          check(
+            "explicit retry restores missing program",
+            await page.evaluate(
+              async (url) =>
+                !!(await (
+                  await caches.open("wire-board-resident-assets-v1")
+                ).match(url)),
+              url,
+            ),
+          );
+          await button("认输");
+          await button("确认认输");
+          await button("返回房间");
+          await page.waitForSelector(".waiting-layout");
+        }
         await button("离开房间");
         await page.waitForSelector("[data-leave-confirm]");
         await capture("leave");
@@ -570,11 +847,14 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         await page.waitForSelector('[data-game-lobby="gomoku"]');
         await click('[data-nav="library"]');
         await page.waitForSelector('[data-game-card="gomoku"]');
+        await checkLauncher("library");
         await capture("library");
-        await click('[data-nav="downloads"]');
-        await page.waitForSelector('[data-download-row="gomoku"]');
-        await capture("downloads");
+        await button("收藏");
+        await page.waitForSelector('[data-game-card="gomoku"]');
+        await button("通知");
+        await checkLauncher("notifications");
         await click('[data-nav="settings"]');
+        await checkLauncher("settings");
         await capture("settings");
         await click("[data-sound-trigger]");
         await page.waitForSelector("[data-sound-panel]");
@@ -591,7 +871,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         await page.getByText("Coming Soon", { exact: true }).waitFor();
         await click('[data-nav="store"]');
         await click('[data-game-card="chess"]');
-        await click("[data-download-game]");
+        await button("进入游戏");
         await page.waitForSelector('[data-game-lobby="chess"] .room-row');
         await capture("join");
         await click(".join-button");
@@ -608,19 +888,8 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           await page.waitForSelector(".player-profile-modal");
           await capture("profile");
           await page.keyboard.press("Escape");
-          await click('[data-nav="settings"]');
-          await button("管理后台");
-          await page.waitForSelector(".admin-tabs");
-          await capture("admin");
-          for (const [name, label] of [
-            ["games", "游戏管理"],
-            ["rooms", "房间管理"],
-            ["wishes", "许愿管理"],
-          ]) {
-            await button(label);
-            await capture("admin-" + name);
-          }
         }
+        await checkAdmin();
         if (!touch) {
           await page.goto(origin + "/releases");
           await page.waitForSelector(".release-page");
@@ -628,39 +897,41 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           await page.locator(".release-search input").focus();
           await page.locator(".release-more").hover();
           await capture("releases-focus");
-          await page.goto(origin + "#library");
-          await button("已下载");
-          await page.waitForSelector('[data-game-card="chess"]');
-          await page.evaluate(async () => {
-            const m = await (await fetch("/game-load-manifest.json")).json();
-            const file = m.games.chess.find(
-              (file) =>
-                !m.games.gomoku.some((another) => file.url === another.url),
-            );
-            if (
-              !file ||
-              !(await (
-                await caches.open("wire-board-resident-assets-v1")
-              ).delete(file.url))
-            )
-              throw Error("Cannot remove preview program file");
-          });
-          await page.reload();
-          await button("已下载");
-          await page.waitForSelector('[data-game-card="gomoku"]');
-          check(
-            "missing cached file removes installed status",
-            (await page.locator('[data-game-card="chess"]').count()) === 0,
+          await page.goto(origin + "#downloads");
+          await page.waitForSelector(
+            '[data-nav="library"][aria-current="page"]',
           );
+          await checkLauncher("legacy downloads link");
+          await page.waitForSelector('[data-game-card="gomoku"]');
+          await click('[data-game-card="gomoku"]');
+          await button("进入游戏");
+          await page.waitForSelector('[data-game-lobby="gomoku"]');
         }
+        await click('[data-nav="store"]');
+        await click('[data-game-card="runemaster"]');
+        await button("进入游戏");
+        await page.waitForSelector('[data-game-lobby="runemaster"]');
+        await click(".lobby-create");
+        await page.waitForSelector('.game-create-options [aria-label="难度"]');
+        check(
+          "creation options precede room " + width,
+          !(await state()).room &&
+            (await page
+              .locator('.game-create-options [aria-label="目标分数"]')
+              .inputValue()) === "500",
+        );
+        await button("取消");
+        await page.waitForSelector(".game-create-options", { state: "hidden" });
         if (process.argv.includes("--rooms")) {
           if (!touch) await page.goto(origin);
           for (const id of available) {
             await click('[data-nav="store"]');
             await click('[data-game-card="' + id + '"]');
-            await click("[data-download-game]");
+            await button("进入游戏");
             await page.waitForSelector('[data-game-lobby="' + id + '"]');
             await click(".lobby-create");
+            if (id === "runemaster")
+              await click(".game-create-options [type=submit]");
             await page.waitForSelector(".waiting-layout");
             const room = (await state()).room;
             assert.equal(room.kind, id);
@@ -780,7 +1051,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
     const signup = await newcomer.newPage();
     signup.setDefaultTimeout(10000);
     await signup.goto(origin + "#game/gomoku");
-    await signup.locator("[data-download-game]").tap();
+    await signup.getByRole("button", { name: "进入游戏", exact: true }).tap();
     await signup.getByRole("button", { name: "创建账号", exact: true }).tap();
     for (const [name, value] of Object.entries({
       name: "初次见面",
@@ -796,7 +1067,8 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
     await signup.waitForSelector("[data-open-login]");
     check(
       "sign up goes to selected game and logout opens the store",
-      (await signup.locator("[data-game-card]").count()) === 35 &&
+      (await signup.locator("[data-game-card]").count()) ===
+        report.catalog.length &&
         !(await signup.locator(".jv-auth,.jv-profile").count()),
     );
     await newcomer.close();
@@ -804,7 +1076,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
     if (report.rooms.length)
       check(
         "all waiting rooms fit",
-        report.rooms.length === 70 &&
+        report.rooms.length === 2 * report.catalog.length &&
           report.rooms.every((room) => room.overflow <= 0),
       );
     if (report.rooms.length)

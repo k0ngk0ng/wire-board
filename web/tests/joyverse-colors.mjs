@@ -27,7 +27,6 @@ export async function recordPalette(page, report, screen) {
     };
     ideal(".joyverse", "backgroundColor", gray(18));
     ideal(".jv-side", "backgroundColor", gray(0));
-    ideal(".jv-bar", "backgroundColor", gray(0));
     ideal(".jv-search input", "backgroundColor", gray(28));
     ideal(
       ".jv-filters button[aria-pressed=false]:not(:hover)",
@@ -51,7 +50,6 @@ export async function recordPalette(page, report, screen) {
     ideal(".jv-rail small", "color", gray(163));
     ideal(".jv-avatar", "backgroundColor", gray(42));
     ideal(".jv-tools b", "backgroundColor", accent);
-    ideal(".jv-transfer progress", "backgroundColor", gray(42));
     ideal(".jv-auth .joyverse-brand", "color", accent);
     ideal(".jv-auth .login-submit:not(:disabled)", "backgroundColor", accent);
     ideal(

@@ -119,7 +119,7 @@ async function check([width, height, players], index) {
     assert.ok(registered.ok(), await registered.text());
     await page.reload();
     await press(select('[data-game-card="twinbow"]'));
-    await press(select("[data-download-game]"));
+    await press(select("[data-enter-game]"));
     await press(select(".lobby-create"));
     await page.waitForSelector(".waiting-layout");
     assert.equal((await state()).capacity, 10);

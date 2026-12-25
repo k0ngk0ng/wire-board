@@ -67,15 +67,23 @@ func (s *State) command(p int, a Action) error {
 		if len(yard.Queue) != 1 || yard.Queue[0] != a.Kind || yard.Time != 0 {
 			return errors.New("请等待生产完成")
 		}
-		if !s.legal(p, a.Kind, a.X, a.Y, nil) {
+		mask := s.placement(p, a.Kind, a.X, a.Y, nil)
+		if mask == 0 {
 			return errors.New("请选择紧邻己方建筑的空闲岩地")
 		}
 		if a.Kind == "slab" || a.Kind == "tile" {
-			for i := 0; i < v.W; i++ {
-				for j := 0; j < v.H; j++ {
-					cell := s.cell(a.X+i, a.Y+j)
-					delete(s.Ruins, cell)
-					s.Base[cell] = p + 1
+			if a.Kind == "slab" && s.Slabs == nil {
+				s.Slabs = map[int]int{}
+			}
+			for i := 0; i < v.W*v.H; i++ {
+				if mask&(1<<i) == 0 {
+					continue
+				}
+				cell := s.cell(a.X+i%v.W, a.Y+i/v.W)
+				delete(s.Ruins, cell)
+				s.Base[cell] = p + 1
+				if a.Kind == "slab" {
+					s.Slabs[cell] = i + 1
 				}
 			}
 			s.effect("build", point, point, p)

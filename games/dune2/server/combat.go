@@ -118,6 +118,7 @@ func (s *State) damage(p int, u *Unit, n int) {
 		for i := 0; i < v.W*v.H; i++ {
 			cell := s.cell(u.X+i%v.W, u.Y+i/v.W)
 			delete(s.Base, cell)
+			delete(s.Slabs, cell)
 			s.Ruins[cell] = base + i
 		}
 	}
@@ -165,7 +166,7 @@ func (s *State) hit(u, t *Unit) {
 		return
 	}
 	a, b := u.aim(), t.aim()
-	w := launch(u, t, &s.Random)
+	w := s.launch(u, t, &s.Random)
 	u.Fire = reloadSteps(w)
 	s.event(k, a, b, p, 0)
 	event := &s.Effects[len(s.Effects)-1]
@@ -344,6 +345,7 @@ func (s *State) update(u *Unit) {
 }
 
 var wormSites = map[string][2]Point{
+	"rift":      {{35, 60}, {92, 60}},
 	"arrakis8":  {{21, 29}, {40, 30}},
 	"arrakis17": {{34, 22}, {30, 47}},
 	"arrakis27": {{16, 29}, {41, 32}},

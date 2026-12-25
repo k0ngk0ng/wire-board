@@ -12,7 +12,6 @@ import { formatPlayerCounts } from "../game-api/default-players";
 import { ModuleCover } from "../game-api/host";
 import type { State } from "../types";
 import { categories, matchesCategory } from "./game-category";
-import type { useDownloads } from "./downloads";
 
 export const categoryName = (kind: string) =>
   categories.find(
@@ -74,7 +73,6 @@ type CatalogProps = {
   recent: string[];
   wishlist: string[];
   controls: ReturnType<typeof useCatalog>;
-  downloads: ReturnType<typeof useDownloads>;
   go: (next: string) => void;
   wishlistButton: (kind: string) => ReactNode;
   empty: (title: string, reset?: boolean) => ReactNode;
@@ -87,7 +85,6 @@ export function GameCatalog({
   recent,
   wishlist,
   controls,
-  downloads,
   go,
   wishlistButton,
   empty,
@@ -106,12 +103,9 @@ export function GameCatalog({
     feature,
     setFeature,
   } = controls;
-  const installed = downloads.installed;
   const isLibrary = page === "library";
   const lists: Record<string, string[]> = {
     all: available,
-    downloaded: installed,
-    missing: available.filter((id) => !installed.includes(id)),
     saved: available.filter((id) =>
       state.saves?.some((save) => save.kind === id),
     ),
@@ -141,12 +135,6 @@ export function GameCatalog({
   });
   if (sort === "name")
     visible.sort((a, b) => gameName(a).localeCompare(gameName(b), "zh-CN"));
-  if (sort === "recent")
-    visible.sort(
-      (a, b) =>
-        (downloads.history.find((item) => item.kind === b)?.time ?? 0) -
-        (downloads.history.find((item) => item.kind === a)?.time ?? 0),
-    );
   const featured = Array.from(
     new Set(["racing", "pal", "basketball", "splendor", "rail", ...available]),
   )
@@ -169,16 +157,7 @@ export function GameCatalog({
             <strong>{gameName(id)}</strong>
             <Details kind={id} />
           </span>
-          <span className="jv-price">
-            {installed.includes(id) ? (
-              <>
-                <Check />
-                已下载
-              </>
-            ) : (
-              "免费"
-            )}
-          </span>
+          <span className="jv-price">免费</span>
           {wishlist.includes(id) && (
             <Heart
               aria-label="已收藏"
@@ -336,7 +315,6 @@ export function GameCatalog({
           >
             <option value="default">默认排序</option>
             <option value="name">名称排序</option>
-            <option value="recent">最近下载</option>
           </select>
         </div>
       </div>

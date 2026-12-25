@@ -158,6 +158,7 @@ function App() {
     if (value) url.searchParams.set("admin", "1");
     else url.searchParams.delete("admin");
     history.replaceState(null, "", url);
+    window.scrollTo(0, 0);
   };
   const [state, setState] = useState<State>();
   const [actionScopes] = useState(() => new ActionScopes());
@@ -896,6 +897,82 @@ function App() {
     !room.game?.eliminated?.includes(room.you) &&
     (!isIndependentGame(room.kind) || !!gameModule(room.kind)?.supportsBots);
   const boardBusy = busy || autoPlay || presented.blocked;
+  const platformTools = (room || adminOpen) && (
+    <div className="header-right">
+      <div className="header-tools">
+        {canAdmin && !adminOpen && (
+          <button
+            className="subtle admin-nav-button"
+            aria-label="管理后台"
+            title="管理后台"
+            onClick={() => openAdmin(true)}
+          >
+            <ShieldCheck size={16} />
+            <span className="header-action-label">
+              管理后台
+            </span>
+          </button>
+        )}
+        <button
+          className="subtle wish-nav-button"
+          aria-label="打开游戏许愿池"
+          onClick={() => setWishOpen(true)}
+        >
+          <Sparkles size={16} />
+          <span className="header-action-label">许愿池</span>
+        </button>
+        <button
+          className="subtle"
+          aria-label="积分榜"
+          title="积分榜"
+          onClick={() => setShowLeaderboard(true)}
+        >
+          <Trophy size={16} />
+          <span className="header-action-label">积分榜</span>
+        </button>
+        <SoundControls
+          enabled={sound && volume > 0}
+          volume={volume}
+          onVolume={changeVolume}
+          onMute={toggleSound}
+          onPreview={previewAudio}
+        />
+        <button
+          className="icon-button"
+          aria-label="控制器设置"
+          title="控制器设置"
+          onClick={() => setControllerSettingsOpen(true)}
+        >
+          <Gamepad2 size={19} />
+        </button>
+        <button
+          className="icon-button"
+          aria-label="好友"
+          title="好友列表"
+          onClick={() => openFriends()}
+        >
+          <Users size={19} />
+        </button>
+      </div>
+      <NetworkSignal
+        info={connectionNetwork}
+        connected={online}
+      />
+      <button
+        className="profile-nav"
+        aria-label="我的玩家页面"
+        title="个人资料与战绩"
+        onClick={() => setProfileID(state.user.id)}
+      >
+        <span className="avatar" aria-hidden="true">
+          {state.user.name[0]}
+        </span>
+        <span className="profile-nav-text">
+          <span className="username">{state.user.name}</span>
+        </span>
+      </button>
+    </div>
+  );
   return (
     <ProfileContext.Provider value={setProfileID}>
       <AssetsContext.Provider value={mediaBase}>
@@ -923,7 +1000,7 @@ function App() {
               if (sound) enableAudio();
             }}
           >
-            {(room || adminOpen) && (
+            {room && !adminOpen && (
               <CompactRoomPanel
                 enabled={compactPoker}
                 label="平台"
@@ -933,7 +1010,7 @@ function App() {
                   <Logo />
                   <nav>
                     <span className="nav-active">
-                      {adminOpen ? "管理后台" : "游戏房间"}
+                      游戏房间
                     </span>
                     <span className="nav-caption">
                       <ReleaseVersionLink
@@ -942,80 +1019,7 @@ function App() {
                       />
                     </span>
                   </nav>
-                  <div className="header-right">
-                    <div className="header-tools">
-                      {canAdmin && (
-                        <button
-                          className={`subtle admin-nav-button ${adminOpen ? "active" : ""}`}
-                          aria-label={adminOpen ? "返回游戏" : "管理后台"}
-                          title={adminOpen ? "返回游戏" : "管理后台"}
-                          onClick={() => openAdmin(!adminOpen)}
-                        >
-                          <ShieldCheck size={16} />
-                          <span className="header-action-label">
-                            {adminOpen ? "返回游戏" : "管理后台"}
-                          </span>
-                        </button>
-                      )}
-                      <button
-                        className="subtle wish-nav-button"
-                        aria-label="打开游戏许愿池"
-                        onClick={() => setWishOpen(true)}
-                      >
-                        <Sparkles size={16} />
-                        <span className="header-action-label">许愿池</span>
-                      </button>
-                      <button
-                        className="subtle"
-                        aria-label="积分榜"
-                        title="积分榜"
-                        onClick={() => setShowLeaderboard(true)}
-                      >
-                        <Trophy size={16} />
-                        <span className="header-action-label">积分榜</span>
-                      </button>
-                      <SoundControls
-                        enabled={sound && volume > 0}
-                        volume={volume}
-                        onVolume={changeVolume}
-                        onMute={toggleSound}
-                        onPreview={previewAudio}
-                      />
-                      <button
-                        className="icon-button"
-                        aria-label="控制器设置"
-                        title="控制器设置"
-                        onClick={() => setControllerSettingsOpen(true)}
-                      >
-                        <Gamepad2 size={19} />
-                      </button>
-                      <button
-                        className="icon-button"
-                        aria-label="好友"
-                        title="好友列表"
-                        onClick={() => openFriends()}
-                      >
-                        <Users size={19} />
-                      </button>
-                    </div>
-                    <NetworkSignal
-                      info={connectionNetwork}
-                      connected={online}
-                    />
-                    <button
-                      className="profile-nav"
-                      aria-label="我的玩家页面"
-                      title="个人资料与战绩"
-                      onClick={() => setProfileID(state.user.id)}
-                    >
-                      <span className="avatar" aria-hidden="true">
-                        {state.user.name[0]}
-                      </span>
-                      <span className="profile-nav-text">
-                        <span className="username">{state.user.name}</span>
-                      </span>
-                    </button>
-                  </div>
+                  {platformTools}
                 </header>
               </CompactRoomPanel>
             )}
@@ -1070,6 +1074,8 @@ function App() {
                 <React.Suspense fallback={<main className="loading" role="status">正在加载管理后台…</main>}>
                   <AdminDashboard
                     user={state.user}
+                    tools={platformTools}
+                    version={state.version}
                     onBack={() => openAdmin(false)}
                     onChange={refresh}
                   />

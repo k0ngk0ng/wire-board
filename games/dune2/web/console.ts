@@ -1,3 +1,4 @@
+import { foundation } from "./foundation";
 import { tech, type Unit, type View } from "./state";
 type Context = CanvasRenderingContext2D;
 type Sheet = HTMLImageElement;
@@ -135,17 +136,29 @@ function tile(
       g.roundRect(x, y, w, h, 2.6);
       g.clip();
     }
-    g.drawImage(
-      img,
-      sx + 1,
-      sy + 2,
-      254,
-      166,
-      x + edge,
-      y + edge,
-      w - edge * 2,
-      h - edge * 2,
-    );
+    if (k === "tile" || k === "slab") {
+      const size = k === "slab" ? 2 : 1;
+      const span = Math.round((h - 2 * edge) * (size === 2 ? 1 : 0.65));
+      rect(g, x + edge, y + edge, w - edge * 2, h - edge * 2, "#282625");
+      g.drawImage(
+        foundation(size),
+        x + (w - span) / 2,
+        y + (h - span) / 2,
+        span,
+        span,
+      );
+    } else
+      g.drawImage(
+        img,
+        sx + 1,
+        sy + 2,
+        254,
+        166,
+        x + edge,
+        y + edge,
+        w - edge * 2,
+        h - edge * 2,
+      );
     if (!art) {
       g.strokeStyle = "#949db6";
       g.lineWidth = 0.55;
@@ -256,7 +269,13 @@ export function renderPanel(g: Context, img: Sheet, u: Unit, p: Panel) {
   tile(g, img, v.kind, 160, 40, true);
   if (item && focus >= 3) {
     if (!v.speed) stone(g, 240, 80, v.w, v.h);
-    text(g, img, labels[item] ?? item.toUpperCase(), 208, 104, "middle");
+    const label =
+      enhanced && item === "slab"
+        ? "SLAB 2x2"
+        : enhanced && item === "tile"
+          ? "SLAB 1x1"
+          : (labels[item] ?? item.toUpperCase());
+    text(g, img, label, 208, 104, "middle");
     text(g, img, String(v.cost), 256, 128, "right");
     text(g, img, String(v.power), 256, 160, "right");
     text(g, img, String(v.hp), 256, 192, "right");

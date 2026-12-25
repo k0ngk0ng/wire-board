@@ -19,6 +19,7 @@ type Projection struct {
 	Units   []Unit      `json:"units"`
 	Spice   map[int]int `json:"spice"`
 	Base    map[int]int `json:"base"`
+	Slabs   map[int]int `json:"slabs"`
 	Effects []Effect    `json:"effects"`
 	Worms   []Point     `json:"worms,omitempty"`
 	Terrain string      `json:"terrain,omitempty"`
@@ -74,9 +75,13 @@ func view(m gameapi.Match, p int) (any, error) {
 			v.Ruins[i] = n
 		}
 	}
+	v.Slabs = map[int]int{}
 	for i, n := range s.Base {
 		if p < 0 || s.visibility[p][i] {
 			v.Base[i] = n
+			if part := s.Slabs[i]; part != 0 {
+				v.Slabs[i] = part
+			}
 		}
 	}
 	guides := map[int]bool{}
@@ -172,6 +177,9 @@ func stream(m gameapi.Match, p int, prior string) (gameapi.StreamViewResult, err
 	}
 	if !maps.Equal(old.Ruins, v.Ruins) {
 		changes["ruins"] = v.Ruins
+	}
+	if !maps.Equal(old.Slabs, v.Slabs) {
+		changes["slabs"] = v.Slabs
 	}
 	if !maps.Equal(old.Base, v.Base) {
 		changes["base"] = v.Base

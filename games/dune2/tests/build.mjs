@@ -4,10 +4,15 @@ import { gameLoadManifest } from "../../../web/scripts/game-load-manifest.mjs";
 import { resolve } from "node:path";
 import { mkdirSync } from "node:fs";
 const base = resolve(".local/dune2");
-mkdirSync(base, { recursive: true });
+for (const dir of [base, resolve(base, "web"), resolve(base, "cache/vite")])
+  mkdirSync(dir, { recursive: true });
 await build({
   root: resolve("web"),
   configFile: false,
+  define: {
+    "import.meta.env.PROD": "false",
+    "import.meta.env.VITE_CDN_ORIGIN": '""',
+  },
   cacheDir: resolve(base, "cache/vite"),
   publicDir: resolve("games/dune2/assets/public"),
   plugins: [react(), gameLoadManifest()],

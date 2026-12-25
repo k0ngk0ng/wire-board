@@ -187,7 +187,7 @@ func main(){registry,err:=production.OpenAll(context.Background(),os.DirFS(os.Ar
             await browser("click", '[data-nav="store"]');
             await browser("fill", '[aria-label="搜索游戏"]', kind);
             await browser("click", '[data-game-card="' + kind + '"]');
-            await browser("click", "[data-download-game]");
+            await browser("click", "[data-enter-game]");
             await browser("wait", '[data-game-lobby="' + kind + '"]');
             await browser("click", ".lobby-create");
             await browser("wait", ".waiting-layout");

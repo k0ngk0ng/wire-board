@@ -35,7 +35,7 @@ func valid(b json.RawMessage, d any) bool {
 	return x.Decode(d) == nil && x.Decode(new(any)) == io.EOF
 }
 func options(n int, b json.RawMessage) (Options, error) {
-	o := Options{Economy: "md", Map: "arrakis8", Edition: "remastered"}
+	o := Options{Economy: "md", Map: "rift", Edition: "remastered"}
 	if n < 2 || n > 3 || len(b) > 0 && !valid(b, &o) || len(o.Houses) > 3 {
 		return o, errors.New("请选择 2～3 个席位")
 	}

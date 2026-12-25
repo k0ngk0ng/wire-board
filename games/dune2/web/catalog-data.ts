@@ -1,7 +1,7 @@
 export const specs = [
   {
     kind: "tile",
-    name: "混凝土",
+    name: "单格地基",
     hp: 10,
     cost: 5,
     ticks: 4,
@@ -20,7 +20,7 @@ export const specs = [
   },
   {
     kind: "slab",
-    name: "地基组",
+    name: "四格地基组",
     hp: 40,
     cost: 15,
     ticks: 4,

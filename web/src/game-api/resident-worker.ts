@@ -342,6 +342,7 @@ async function command(event: CommandEvent) {
     for (const file of resources) noteResource(contract, value.lease, normalized(file.url), 0, file.bytes);
   } else if (contract.lease === value.lease && value.type === "declare") {
     if (contract.phase !== "loading") throw Error("当前对局不能追加下载资源");
+    contract.repairProgram = false;
     const files = new Map(contract.resources.map(file => [normalized(file.url), file]));
     for (const file of parseResources(value.resources)) {
       const previous = files.get(file.url);

@@ -372,14 +372,14 @@ func TestAdminChangesPersistAndFailedAuditRollsBack(t *testing.T) {
 	}
 }
 
-func TestAdminUsersOrderOnlineFirstThenCreatedDesc(t *testing.T) {
+func TestAdminUsersOrderOnlineFirstThenLastSeenDesc(t *testing.T) {
 	s, ts, root := adminServer(t)
 	rootID := root.state()["user"].(map[string]any)["id"].(string)
 	registerWithTime := func(name string, createdAt int64) string {
 		c := newClient(t, ts.URL)
 		c.register(name)
 		id := c.state()["user"].(map[string]any)["id"].(string)
-		if _, err := s.db.Exec("UPDATE user_controls SET created_at=? WHERE user_id=?", createdAt, id); err != nil {
+		if _, err := s.db.Exec("UPDATE user_controls SET created_at=?,last_seen=0 WHERE user_id=?", createdAt, id); err != nil {
 			t.Fatal(err)
 		}
 		return id
@@ -394,14 +394,16 @@ func TestAdminUsersOrderOnlineFirstThenCreatedDesc(t *testing.T) {
 	fifthID := registerWithTime("GammaFifth", 400)
 
 	now := time.Now()
-	stale := now.Add(-5 * time.Minute)
+	if _, err := s.db.Exec("UPDATE user_controls SET last_seen=? WHERE user_id=?", now.Add(-2*time.Minute).Unix(), firstID); err != nil {
+		t.Fatal(err)
+	}
 	s.mu.Lock()
 	s.presence[rootID] = now
-	s.presence[secondID] = now
-	s.presence[fourthID] = now
-	s.presence[firstID] = stale
-	s.presence[thirdID] = stale
-	s.presence[fifthID] = stale
+	s.presence[secondID] = now.Add(-10 * time.Second)
+	s.presence[fourthID] = now.Add(-30 * time.Second)
+	s.presence[firstID] = now.Add(-6 * time.Minute)
+	s.presence[thirdID] = now.Add(-5 * time.Minute)
+	delete(s.presence, fifthID)
 	s.mu.Unlock()
 
 	rawUsers := overview(t, root)["users"].([]any)
@@ -409,7 +411,7 @@ func TestAdminUsersOrderOnlineFirstThenCreatedDesc(t *testing.T) {
 	for _, entry := range rawUsers {
 		got = append(got, entry.(map[string]any)["name"].(string))
 	}
-	want := []string{"OmegaFourth", "ZetaSecond", "RootKeeper", "GammaFifth", "BetaThird", "AlphaFirst"}
+	want := []string{"RootKeeper", "ZetaSecond", "OmegaFourth", "AlphaFirst", "BetaThird", "GammaFifth"}
 	if len(got) != len(want) {
 		t.Fatalf("users length = %d (%v), want %d (%v)", len(got), got, len(want), want)
 	}
@@ -420,14 +422,14 @@ func TestAdminUsersOrderOnlineFirstThenCreatedDesc(t *testing.T) {
 	}
 
 	s.mu.Lock()
-	s.presence[fifthID] = now
+	s.presence[fifthID] = s.presence[fourthID]
 	s.mu.Unlock()
 	rawUsers2 := overview(t, root)["users"].([]any)
 	got2 := make([]string, 0, len(rawUsers2))
 	for _, entry := range rawUsers2 {
 		got2 = append(got2, entry.(map[string]any)["name"].(string))
 	}
-	want2 := []string{"GammaFifth", "OmegaFourth", "ZetaSecond", "RootKeeper", "BetaThird", "AlphaFirst"}
+	want2 := []string{"RootKeeper", "ZetaSecond", "GammaFifth", "OmegaFourth", "AlphaFirst", "BetaThird"}
 	for i := range want2 {
 		if got2[i] != want2[i] {
 			t.Fatalf("same-second online tie-break order = %v, want %v", got2, want2)

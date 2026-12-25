@@ -33,8 +33,17 @@ try {
   const covers = JSON.parse(
     await readFile(path.join(root, "assets/game-covers.json"), "utf8"),
   ).games;
+  const custom = {
+    dune2: ["/dune2/cover-remastered.png"],
+    runemaster: [
+      "/runemaster/images/in_game_ui_bg.webp",
+      "/runemaster/images/img_main_logo.webp",
+    ],
+  };
   assert.ok(
-    report.passed && report.catalog?.length === Object.keys(covers).length,
+    report.passed &&
+      report.catalog?.length ===
+        new Set([...Object.keys(covers), ...Object.keys(custom)]).size,
     "Run the Joyverse browser acceptance first",
   );
   const { gameModule } = await preview.ssrLoadModule(
@@ -53,9 +62,14 @@ try {
       realtime,
       requiresFullTable,
     } = gameModule(id);
-    const file = covers[id].path;
-    const image = await readFile(
-      path.join(root, "games", id, "assets/public", file),
+    const images = await Promise.all(
+      (custom[id] ?? [covers[id].path]).map(async (file) => {
+        const data = await readFile(
+          path.join(root, "games", id, "assets/public", file),
+        );
+        const type = file.endsWith(".webp") ? "webp" : "png";
+        return "data:image/" + type + ";base64," + data.toString("base64");
+      }),
     );
     entries.push({
       id,
@@ -68,11 +82,7 @@ try {
       supportsBots,
       realtime,
       requiresFullTable,
-      image:
-        "data:image/" +
-        (file.endsWith("webp") ? "webp" : "png") +
-        ";base64," +
-        image.toString("base64"),
+      images,
     });
   }
   const boards = await Promise.all(
@@ -117,27 +127,13 @@ try {
             contents: `
         import {createElement} from "react";
         const entries=${JSON.stringify(entries)};
-        const modules=new Map(entries.map(({image,...game})=>[game.id,{...game,Cover:()=>createElement("img",{alt:"",src:image,width:480,height:285,style:{display:"block",width:"100%",height:"100%",objectFit:"cover"}})}]));
+        const modules=new Map(entries.map(({images,...game})=>[game.id,{...game,Cover:()=>createElement("div",{style:{width:"100%",height:"100%",position:"relative"}},images.map((src,index)=>createElement("img",{key:index,alt:"",src,width:480,height:285,style:index?{position:"absolute",inset:"7% 15%",width:"70%",height:"85%",objectFit:"contain"}:{display:"block",width:"100%",height:"100%",objectFit:"cover"}})))}]));
         export const gameModule=id=>modules.get(id);
         export const gameName=id=>modules.get(id)?.name??id;
         export const isIndependentGame=()=>true;
         export const useGameRegistry=()=>0;
         export const gameLoaded=()=>true;
         export const loadGame=async id=>gameModule(id);
-      `,
-          }));
-          build.onLoad({ filter: /\/game-api\/load-assets\.ts$/ }, () => ({
-            loader: "js",
-            contents: `
-        export const programAvailable=async()=>true;
-        export async function downloadProgram(kind,repair,signal,progress){
-          for(let n=0;n<=10;n++){
-            signal.throwIfAborted();
-            progress(n*1048576,10485760);
-            await new Promise(done=>setTimeout(done,85));
-          }
-          return {bytes:10485760,entry:"",build:"demo",files:[]};
-        }
       `,
           }));
           build.onLoad({ filter: /\.css$/ }, async (args) => ({

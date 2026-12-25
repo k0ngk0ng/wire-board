@@ -123,7 +123,7 @@ func (s *State) arrive(owner int, target Point) bool {
 	count := 0
 	for i := 0; i < 5; i++ {
 		angle := int(randomByte(&s.Random))
-		p := cellOf(offset(centerPoint(center), 30, &s.Random))
+		p := cellOf(s.offset(centerPoint(center), 30, &s.Random))
 		kind := reinforcements[s.roll(0, 3)]
 		if !s.inside(p.X, p.Y) || s.occupied[s.cell(p.X, p.Y)] != nil {
 			continue
@@ -142,7 +142,7 @@ func (s *State) arrive(owner int, target Point) bool {
 
 func (s *State) launchDeathHand(u *Unit, target Point) {
 	randomByte(&s.Random)
-	to := cellOf(offset(centerPoint(target), 160, &s.Random))
+	to := cellOf(s.offset(centerPoint(target), 160, &s.Random))
 	if !s.inside(to.X, to.Y) {
 		to = target
 	}

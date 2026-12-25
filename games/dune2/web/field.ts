@@ -1,3 +1,5 @@
+import { foundation } from "./foundation";
+import { riftTile } from "./rift";
 import { armour } from "./armour";
 import { TerrainDetail } from "./desert";
 import {
@@ -23,7 +25,7 @@ import {
   dimensions,
   tech,
   visible,
-  validSite,
+  placementMask,
   limit,
   type Camera,
   type Point,
@@ -206,10 +208,12 @@ export class Battlefield {
       });
       return true;
     }
+    const rift = data.map === "rift";
     if (!this.scene || this.previous?.terrain !== data.terrain) {
-      this.scene =
-        this.landscape ??
-        terrain(this.groundAtlas, data.terrain, width, height);
+      this.scene = rift
+        ? this.img
+        : (this.landscape ??
+          terrain(this.groundAtlas, data.terrain, width, height));
       this.focus(
         data.players[Math.max(0, state.actor)]?.home ?? { x: 20, y: 15 },
         true,
@@ -291,7 +295,11 @@ export class Battlefield {
       oy = Math.round(c.h / 2 - c.y * t);
     const px = (x: number) => Math.round(ox + x * t),
       py = (y: number) => Math.round(oy + y * t);
-    if (!this.detail) g.drawImage(this.scene, ox, oy, t * width, t * height);
+    if (rift) {
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, c.w, c.h);
+    } else if (!this.detail)
+      g.drawImage(this.scene, ox, oy, t * width, t * height);
     const hover = state.point;
     for (
       let y = Math.max(0, Math.floor(-oy / t));
@@ -304,9 +312,27 @@ export class Battlefield {
         x++
       ) {
         const n = x + y * width,
-          x0 = px(x),
-          y0 = py(y);
-        if (this.detail) {
+          x0 = rift ? ox + x * t : px(x),
+          y0 = rift ? oy + y * t : py(y);
+        if (rift) {
+          if (!visible(this.known, n)) continue;
+          if (this.scale > 1)
+            riftTile(g, this.img, data.terrain, n, data.spice[n], x0, y0, t);
+          else {
+            const land = data.terrain[n];
+            sprite(
+              g,
+              this.img,
+              land === "m" ? 3 : land === "r" ? 1 : land === "d" ? 2 : 0,
+              12,
+              x0,
+              y0,
+              t,
+              t,
+              32,
+            );
+          }
+        } else if (this.detail) {
           let tile = n;
           const kind = data.terrain[n];
           if (this.fx && visible(this.sight, n)) {
@@ -349,7 +375,11 @@ export class Battlefield {
             g.drawImage(this.fx, 96, 640, 32, 32, x0, y0, t, t);
           else if (field === "h" && data.spice[n] <= 300)
             g.drawImage(this.fx, 128, 640, 32, 32, x0, y0, t, t);
-        } else if (!this.landscape && data.spice[n]) {
+        } else if (
+          !this.landscape &&
+          (!rift || this.scale === 1) &&
+          data.spice[n]
+        ) {
           sprite(
             g,
             this.groundAtlas,
@@ -382,7 +412,21 @@ export class Battlefield {
         if (data.base[n]) {
           if (this.scale === 1)
             g.drawImage(this.img, 0, 0, 32, 32, x0, y0, t, t);
-          else sprite(g, this.img, 0, 0, x0, y0, t, t);
+          else {
+            const part = data.slabs?.[n] ?? 0;
+            const i = part ? part - 1 : 0;
+            g.drawImage(
+              foundation(part ? 2 : 1),
+              (i % 2) * 128,
+              Math.floor(i / 2) * 128,
+              128,
+              128,
+              x0,
+              y0,
+              t,
+              t,
+            );
+          }
         }
       }
     }
@@ -745,8 +789,15 @@ export class Battlefield {
         x = px(hover.x),
         y = py(hover.y);
       if (v) {
-        const ok = validSite(data, state.actor, v.kind, hover);
-        stripe(g, x, y, t * v.w, t * v.h, ok);
+        const mask = placementMask(data, state.actor, v.kind, hover);
+        if (v.kind === "slab") {
+          for (let i = 0; i < 4; i++) {
+            const dx = i % 2,
+              dy = Math.floor(i / 2);
+            if (hover.x + dx < width && hover.y + dy < height)
+              stripe(g, x + dx * t, y + dy * t, t, t, Boolean(mask & (1 << i)));
+          }
+        } else stripe(g, x, y, t * v.w, t * v.h, Boolean(mask));
       } else if (state.box) {
         const a = state.box,
           b = state.pointer;
@@ -870,8 +921,9 @@ export class Battlefield {
       );
     }
     if (!radar) {
-      const x = Math.floor(c.x) - 2,
-        y = Math.floor(c.y) - 1;
+      const x =
+          v.map === "rift" ? Math.floor(c.x * w) + 1 : Math.floor(c.x) - 2,
+        y = v.map === "rift" ? Math.floor(c.y * h) + 1 : Math.floor(c.y) - 1;
       g.fillStyle = "#eee";
       for (const dx of [-1, 1])
         for (const dy of [-1, 1]) {

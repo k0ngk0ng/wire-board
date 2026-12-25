@@ -22,7 +22,7 @@ import {
   missing,
   pass,
   tech,
-  validSite,
+  placementMask,
   world,
   type Point,
   type Options,
@@ -38,13 +38,15 @@ export function battleAssets(room: GameRoom) {
   const base =
     editionOf(room) === "remastered" ? "/dune2/remastered/" : "/dune2/";
   const extension = editionOf(room) === "remastered" ? ".webp" : ".png";
-  const map = (room.options as Options | undefined)?.map ?? "arrakis8";
+  const map = (room.options as Options | undefined)?.map ?? "rift";
   const ground =
-    map !== "skirmish"
-      ? ["/dune2/" + map + ".png"]
-      : editionOf(room) === "remastered"
-        ? ["/dune2/atlas.png"]
-        : [];
+    map === "rift"
+      ? []
+      : map !== "skirmish"
+        ? ["/dune2/" + map + ".png"]
+        : editionOf(room) === "remastered"
+          ? ["/dune2/atlas.png"]
+          : [];
   return [
     base + "atlas" + extension,
     base + "console" + extension,
@@ -70,11 +72,7 @@ function choices(
   const k = first.kind;
   const market = k === "starport";
   const options = specs.filter((v) => {
-    if (
-      !pass(v, p, market) ||
-      (v.kind === "tile" && !own.some((b) => b.kind === "wind" && !b.build))
-    )
-      return false;
+    if (!pass(v, p, market)) return false;
     if (market) return isMarket(v);
     if (!v.from.split(",").includes(k) || missing(v, own).length) return false;
     return k === "yard" ? v.speed === 0 : v.speed > 0;
@@ -82,6 +80,7 @@ function choices(
   const sequence = [
     "slab",
     "wind",
+    "tile",
     "refinery",
     "silo",
     "outpost",
@@ -95,7 +94,6 @@ function choices(
     "turret",
     "rocket",
     "palace",
-    "tile",
   ];
   if (k === "light" || k === "heavy") {
     const vehicles = [
@@ -379,7 +377,7 @@ export function Board(props: BoardProps<View>) {
       data.units.find((v) => v.owner !== me && contains(v, p)) ??
       data.units.find((v) => contains(v, p));
     if (placing) {
-      if (!validSite(data, me, placing, p)) {
+      if (!placementMask(data, me, placing, p)) {
         mix.cue("invalid");
         return;
       }

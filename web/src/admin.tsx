@@ -7,12 +7,14 @@ import { UserActivity } from "./admin/user-activity";
 import { RoomHistory, type HistoryTarget } from "./admin/room-history";
 import { InviteCodes } from "./admin/invite-codes";
 import { Modal } from "./ui/board-host";
+import { LauncherNavigation } from "./ui/launcher-navigation";
+import { ReleaseVersionLink } from "./releases/link";
 import { RefreshButton } from "./ui/refresh-button";
 import { RoomToolButton } from "./ui/room-tool-button";
 import { CategoryFilter, matchesCategory } from "./ui/game-category";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft,
+  ChevronLeft,
   ShieldCheck,
   Users,
   Radio,
@@ -49,7 +51,6 @@ type ManagedUser = User & {
   roomName?: string;
   roomGameName?: string;
   lastSeen: number;
-  lastLogin: number;
   createdAt: number;
   registeredIP: string;
   lastLoginIP: string;
@@ -94,6 +95,14 @@ type Decision = {
   password?: boolean;
   note?: boolean;
 };
+const navigation = [
+  ["users", "用户管理", Users, "用户"],
+  ["invites", "邀请码管理", Ticket, "邀请码"],
+  ["games", "游戏管理", Layers3, "游戏"],
+  ["rooms", "房间管理", Activity, "房间"],
+  ["wishes", "许愿管理", Sparkles, "许愿"],
+  ["audit", "操作记录", ScrollText, "记录"],
+] as const;
 const roles: Record<string, string> = {
   superadmin: "永久管理员",
   admin: "管理员",
@@ -133,6 +142,18 @@ const date = (value: number) =>
         minute: "2-digit",
       })
     : "暂无记录";
+const userDate = new Intl.DateTimeFormat("zh-CN", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+function UserTime({ value }: { value: number }) {
+  if (!value) return <b>暂无记录</b>;
+  const timestamp = new Date(value * 1000);
+  return <time dateTime={timestamp.toISOString()}>{userDate.format(timestamp)}</time>;
+}
 async function request(path: string, body?: unknown) {
   const r = await fetch("/api" + path, {
     method: body === undefined ? "GET" : "POST",
@@ -147,15 +168,20 @@ async function request(path: string, body?: unknown) {
 
 export function AdminDashboard({
   user,
+  tools,
+  version,
   onBack,
   onChange,
 }: {
   user: User;
+  tools?: ReactNode;
+  version?: string;
   onBack: () => void;
   onChange: () => Promise<void>;
 }) {
   const [data, setData] = useState<Overview>();
   const [tab, setTab] = useState("users");
+  const metrics = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   const [gameQuery, setGameQuery] = useState("");
   const [gameCategory, setGameCategory] = useState("all");
@@ -307,12 +333,11 @@ export function AdminDashboard({
       setQuery("");
     } else {
       setTab("rooms");
+      setRoomHistory(false);
       setRoomFilter(index === 2 ? "playing" : "waiting");
     }
     requestAnimationFrame(() =>
-      document
-        .querySelector(".admin-tabs")
-        ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+      metrics.current?.nextElementSibling?.scrollIntoView({ block: "start" }),
     );
   }
   useEffect(() => {
@@ -420,30 +445,8 @@ export function AdminDashboard({
         (!query || u.name.toLowerCase().includes(query.toLowerCase())),
     ),
   );
-  return (
+  const content = (
     <main className="admin-page">
-      <div className="admin-heading">
-        <div>
-          <h1>
-            <ShieldCheck size={30} />
-            乐境管理后台
-          </h1>
-          <p>管理游戏、玩家与房间。</p>
-        </div>
-        <button className="outline" onClick={onBack}>
-          <ArrowLeft size={16} />
-          返回房间与大厅
-        </button>
-      </div>
-      <div className="admin-identity">
-        <ShieldCheck size={19} />
-        <strong>{user.name}</strong>
-        <span>{roles[user.role || "player"]}</span>
-        {user.role === "superadmin" && (
-          <small>永久权限 · 不可被停用或降权</small>
-        )}
-        <RefreshButton className="subtle" onRefresh={refresh} />
-      </div>
       {(error || loadError) && (
         <div className="admin-message error" role="alert">
           {error || loadError}
@@ -461,7 +464,7 @@ export function AdminDashboard({
         <p className="admin-empty">正在读取管理信息…</p>
       ) : (
         <>
-          <section className="admin-metrics" aria-label="站点概览">
+          <section className="admin-metrics" aria-label="站点概览" ref={metrics}>
             {[
               [Users, "注册玩家", data.stats.users, "含管理员账号"],
               [
@@ -484,32 +487,6 @@ export function AdminDashboard({
               );
             })}
           </section>
-          <nav className="admin-tabs" aria-label="管理分类">
-            {[
-              ["users", "用户管理", Users],
-              ["invites", "邀请码管理", Ticket],
-              ["games", "游戏管理", Layers3],
-              ["rooms", "房间管理", Activity],
-              ["wishes", "许愿管理", Sparkles],
-              ["audit", "操作记录", ScrollText],
-            ].map(([key, label, Icon]) => {
-              const I = Icon as typeof Users;
-              return (
-                <button
-                  key={key as string}
-                  className={tab === key ? "active" : ""}
-                  aria-current={tab === key ? "page" : undefined}
-                  onClick={() => {
-                    setTab(key as string);
-                    if (key === "rooms") setRoomFilter("all");
-                  }}
-                >
-                  <I size={17} />
-                  {label as string}
-                </button>
-              );
-            })}
-          </nav>
           {tab === "invites" && <InviteCodes />}
           {tab === "games" && (
             <section>
@@ -825,11 +802,7 @@ export function AdminDashboard({
             <section>
               <div className="admin-section-head">
                 <div>
-                  <h2>玩家与在线情况</h2>
-                  <p>
-                    每 5
-                    秒自动刷新。多个标签页按同一个玩家统计；离线玩家的托管状态也会保留显示。
-                  </p>
+                  <h2>用户管理</h2>
                 </div>
                 <RefreshButton onRefresh={refresh} />
               </div>
@@ -875,7 +848,8 @@ export function AdminDashboard({
                             <span
                               className={`admin-presence ${u.online ? "is-online" : ""}`}
                             />
-                            {u.online ? "在线" : "离线"} · {u.activity}
+                            {u.online ? "在线" : "离线"}
+                            {u.activity !== "离线" && ` · ${u.activity}`}
                             {u.connections > 1
                               ? ` · ${u.connections} 个连接`
                               : ""}
@@ -886,11 +860,19 @@ export function AdminDashboard({
                       </div>
                       <div className="admin-user-times">
                         <span>
-                          最近活跃 <b>{date(u.lastSeen)}</b>
+                          最后活跃 <UserTime value={u.lastSeen} />
                         </span>
                         <span>
-                          最近登录 <b>{date(u.lastLogin)}</b>
+                          注册时间 <UserTime value={u.createdAt} />
                         </span>
+                        <div className="admin-user-invite">
+                          <span>注册邀请码</span>
+                          {u.inviteCode ? (
+                            <code>{u.inviteCode}</code>
+                          ) : (
+                            <span>历史未记录</span>
+                          )}
+                        </div>
                       </div>
                       <div className="admin-user-ips">
                         <span>
@@ -899,10 +881,6 @@ export function AdminDashboard({
                         <span>
                           最近登录 IP <b>{u.lastLoginIP || "暂无记录"}</b>
                         </span>
-                      </div>
-                      <div className="admin-user-invite">
-                        <span>注册邀请码</span>
-                        {u.inviteCode ? <code>{u.inviteCode}</code> : <span>历史未记录</span>}
                       </div>
                       <div className="admin-user-actions">
                         <button
@@ -1238,5 +1216,43 @@ export function AdminDashboard({
         </div>
       )}
     </main>
+  );
+  return (
+    <div className="joyverse admin-shell">
+      <LauncherNavigation
+        label="管理分类"
+        className="admin-tabs"
+        items={navigation}
+        active={tab}
+        onSelect={(id) => {
+          setTab(id);
+          if (id === "rooms") setRoomFilter("all");
+          window.scrollTo(0, 0);
+        }}
+      >
+        <div className="jv-social">
+          <div>
+            <span className="admin-identity">
+              <ShieldCheck />
+              {roles[user.role || "player"]}
+            </span>
+            <ReleaseVersionLink version={version} />
+          </div>
+        </div>
+      </LauncherNavigation>
+      <div className="jv-body">
+        <header className="topbar jv-header admin-heading">
+          <div className="admin-title">
+            <button className="jv-back" onClick={onBack} aria-label="返回游戏" title="返回游戏">
+              <ChevronLeft />
+              <span>返回游戏</span>
+            </button>
+            <h1>管理后台</h1>
+          </div>
+          {tools}
+        </header>
+        {content}
+      </div>
+    </div>
   );
 }

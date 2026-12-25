@@ -5,8 +5,6 @@ import (
 	"strings"
 )
 
-const cells = 64 * 64
-
 type landscape struct {
 	surface string
 	ground  string
@@ -15,7 +13,10 @@ type landscape struct {
 
 func validMap(id string) bool { _, ok := campaigns[id]; return ok || id == "skirmish" }
 func (s *State) cols() int {
-	if s.Map == "skirmish" {
+	switch s.Map {
+	case "rift":
+		return riftSize
+	case "skirmish":
 		return 42
 	}
 	return 64
@@ -24,7 +25,7 @@ func (s *State) rows() int {
 	if s.Map == "skirmish" {
 		return 32
 	}
-	return 64
+	return s.cols()
 }
 func (s *State) size() int { return s.cols() * s.rows() }
 
@@ -120,7 +121,7 @@ type State struct {
 	Music           musicCue `json:"music"`
 	MusicFrames     int      `json:"musicFrames"`
 	Random          uint32   `json:"random"`
-	surface         [cells]byte
+	surface         []byte
 	Ruins           map[int]int `json:"ruins,omitempty"`
 	OriginalEconomy bool        `json:"originalEconomy,omitempty"`
 	EventID         int         `json:"eventID,omitempty"`
@@ -135,14 +136,15 @@ type State struct {
 	Units           []*Unit     `json:"units"`
 	Spice           map[int]int `json:"spice"`
 	Base            map[int]int `json:"base"`
+	Slabs           map[int]int `json:"slabs,omitempty"`
 	Effects         []Effect    `json:"effects,omitempty"`
 	Worm            Point       `json:"worm"`
 	Next            int64       `json:"next"`
 	Result          *Outcome    `json:"result,omitempty"`
 	Known           [][]byte    `json:"known"`
-	ground          [cells]byte
-	occupied        [cells]*Unit
-	visibility      [3][cells]bool
+	ground          []byte
+	occupied        []*Unit
+	visibility      [3][]bool
 	index           map[int]*Unit
 }
 type Outcome struct {
@@ -190,6 +192,9 @@ func (s *State) count(p int, k string) int {
 	return n
 }
 func (s *State) mapGround() {
+	s.ground = make([]byte, s.size())
+	s.surface = make([]byte, s.size())
+	s.occupied = make([]*Unit, s.size())
 	if m, ok := campaigns[s.Map]; ok {
 		for i := range m.ground {
 			t := m.ground[i]
@@ -251,7 +256,13 @@ func (s *State) rebuild() {
 	s.scan()
 }
 func (s *State) scan() {
-	clear(s.visibility[:])
+	for p := range s.Players {
+		if len(s.visibility[p]) != s.size() {
+			s.visibility[p] = make([]bool, s.size())
+		} else {
+			clear(s.visibility[p])
+		}
+	}
 	for _, u := range s.Units {
 		if u.HP <= 0 || u.Mode == "delivery" {
 			continue
@@ -353,20 +364,25 @@ func (s *State) available(p int, v Spec) bool {
 }
 func listed(list, k string) bool { return slices.Contains(strings.Split(list, ","), k) }
 func (s *State) legal(p int, k string, x, y int, ignore *Unit) bool {
+	return s.placement(p, k, x, y, ignore) != 0
+}
+func (s *State) placement(p int, k string, x, y int, ignore *Unit) int {
 	v := specs[k]
-	if v.W == 0 || !s.inside(x, y) || x > s.cols()-v.W || y > s.rows()-v.H {
-		return false
+	if v.W == 0 || !s.inside(x, y) {
+		return 0
 	}
 	close := ignore != nil
+	mask := 0
 	for j := y; j < y+v.H; j++ {
 		for i := x; i < x+v.W; i++ {
 			n := s.cell(i, j)
-			if s.ground[n] != 'r' || s.occupied[n] != nil && s.occupied[n] != ignore || !s.visibility[p][n] {
-				return false
+			if !s.inside(i, j) || s.ground[n] != 'r' || s.occupied[n] != nil && s.occupied[n] != ignore || !s.visibility[p][n] || s.Base[n] != 0 && (k == "tile" || k == "slab") {
+				if k == "slab" {
+					continue
+				}
+				return 0
 			}
-			if _, ok := s.Base[n]; ok && (k == "tile" || k == "slab") {
-				return false
-			}
+			mask |= 1 << ((j-y)*v.W + i - x)
 			for _, d := range steps {
 				if !s.inside(i+d.X, j+d.Y) {
 					continue
@@ -381,7 +397,10 @@ func (s *State) legal(p int, k string, x, y int, ignore *Unit) bool {
 			}
 		}
 	}
-	return close
+	if !close {
+		return 0
+	}
+	return mask
 }
 func (s *State) site(p int, k string) (Action, bool) {
 	a := Action{Type: "build", Kind: k}

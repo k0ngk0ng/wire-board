@@ -210,7 +210,7 @@ func TestOriginalFunctions(t *testing.T) {
 			id = "arrakis8"
 		}
 		s := initial([]string{"atreides", "ordos"}, 0, id)
-		s.occupied = [cells]*Unit{}
+		clear(s.occupied)
 		if v.Map == 0 {
 			clear(s.Spice)
 			for n := range s.surface {
@@ -368,7 +368,7 @@ func TestOriginalFunctions(t *testing.T) {
 		a := Unit{Kind: v.Kind, X: 32, Y: 32, HP: specs[v.Kind].HP}
 		b := Unit{Kind: "tank", X: 32 + v.DX, Y: 32 + v.DY, HP: 200}
 		seed := uint32(0xec9cc)
-		z := launch(&a, &b, &seed)
+		z := work.launch(&a, &b, &seed)
 		check("towers", z.ammo == v.Munition && z.power == v.Damage && z.angle == v.Angle && z.delay == v.Delay && seed == v.State && z.origin == (Point{8320 + v.Origin[0], 8320 + v.Origin[1]}) && z.goal == (Point{8320 + v.Impact[0], 8320 + v.Impact[1]}), v, z)
 	}
 	for _, v := range cases.Pairs {
@@ -413,7 +413,7 @@ func TestOriginalFunctions(t *testing.T) {
 			continue
 		}
 		seed := v.Seed
-		z := launch(&a, &b, &seed)
+		z := work.launch(&a, &b, &seed)
 		origin := [2]int{z.origin.X - 8320, z.origin.Y - 8320}
 		end := [2]int{z.goal.X - 8320, z.goal.Y - 8320}
 		check("weapon", z.power == v.Damage && z.ammo == v.Munition && z.angle == v.Angle, v.Kind, z, v)

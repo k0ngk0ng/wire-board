@@ -10,7 +10,6 @@ import "./style.css";
 export default defineGame<View, RuneMasterOptions>({
   ...catalog,
   defaultOptions: DEFAULT_OPTIONS,
-  configureOnCreate: true,
   Options: OptionsForm,
   asyncBoard: true,
   assetLoading: "board",

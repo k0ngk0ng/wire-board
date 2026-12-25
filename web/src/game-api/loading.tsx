@@ -63,6 +63,7 @@ export function GameLoading({
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const latest = useRef(room);
   latest.current = room;
+  const retryFor = useRef("");
   const host = useRef<HTMLDivElement>(null),
     complete = useRef<() => void>(() => {}),
     alive = useRef(false),
@@ -106,6 +107,8 @@ export function GameLoading({
   useEffect(() => {
     const abort = new AbortController();
     const lease = crypto.randomUUID();
+    const repairProgram = retryFor.current === identity;
+    retryFor.current = "";
     const unwatch = watchResidentResources(lease, bytes => {
       if (!abort.signal.aborted) setProgress(previous => ({ ...previous, ...bytes }));
     });
@@ -182,6 +185,7 @@ export function GameLoading({
         abort.signal,
         (incoming) => setProgress((previous) => ({ ...previous, percent: incoming.percent, label: incoming.label })),
         lease,
+        repairProgram,
       );
       build = result.build;
       setLoadSizes(result.media);
@@ -273,7 +277,10 @@ export function GameLoading({
             {error && (
               <div role="alert">
                 <p>{error}</p>
-                <button className="primary" onClick={() => retry((n) => n + 1)}>
+                <button className="primary" onClick={() => {
+                  retryFor.current = identity;
+                  retry((n) => n + 1);
+                }}>
                   重试加载
                 </button>{" "}
                 <button className="outline" onClick={() => location.reload()}>

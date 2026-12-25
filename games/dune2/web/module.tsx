@@ -1,10 +1,13 @@
 import { defineGame } from "../../../web/src/game-api/module";
 import catalog from "./catalog";
+import { drawRiftPreview } from "./rift";
 import {
   assetPath,
   houses,
   clans,
   battlefields,
+  dimensions,
+  type MapId,
   type View,
   type Options,
 } from "./state";
@@ -18,7 +21,7 @@ export default defineGame<View, Options>({
   defaultOptions: {
     houses: [...houses],
     edition: "remastered",
-    map: "arrakis8",
+    map: "rift",
     economy: "md",
   },
   resources: battleAssets,
@@ -72,9 +75,9 @@ export default defineGame<View, Options>({
             type="button"
             key={id}
             aria-pressed={
-              (options.map && options.map !== "skirmish"
-                ? options.map
-                : "arrakis8") === id
+              (options.map === "skirmish"
+                ? "arrakis8"
+                : (options.map ?? "rift")) === id
             }
             data-dune-map={id}
             disabled={!host || busy || !!room.spectating}
@@ -83,13 +86,25 @@ export default defineGame<View, Options>({
             }}
           >
             <span className="dune-map-preview">
-              <img
-                src={assetPath(assets, "/dune2/maps.webp")}
-                alt=""
-                style={{ left: -i * 100 + "%" }}
-              />
+              {id === "rift" ? (
+                <canvas
+                  width="128"
+                  height="128"
+                  ref={drawRiftPreview}
+                  aria-hidden="true"
+                />
+              ) : (
+                <img
+                  src={assetPath(assets, "/dune2/maps.webp")}
+                  alt=""
+                  style={{ left: -(i - 1) * 100 + "%" }}
+                />
+              )}
             </span>
             <span>{label}</span>
+            <small>
+              {dimensions(id as MapId).width} × {dimensions(id as MapId).height}
+            </small>
           </button>
         ))}
       </div>
@@ -143,9 +158,15 @@ export default defineGame<View, Options>({
     <div>
       <p>
         2～3
-        人即时自由对战。准备时选择家族，房主可为电脑选择。房主可在经典版和重制版之间切换，默认重制版，两个版本共用同一套对战规则。房主在三张原版地形中选图，所有家族都能参加。最后保有建造厂或基地车的家族获胜。失去二者即出局。
+        人即时自由对战。准备时选择家族，房主可为电脑选择。房主可在经典版和重制版之间切换，默认重制版，两个版本共用同一套对战规则。新房间默认选择
+        128 × 128 的裂谷沙海。房主也可改选三张 64 × 64
+        地图，所有家族都能参加。最后保有建造厂或基地车的家族获胜。失去二者即出局。
       </p>
       <ol>
+        <li>
+          建造厂默认生产四格地基组，按 2 × 2
+          放置。绿色格可铺，红色格跳过。至少一格可铺且与己方基地相邻时消耗一组。需要补空位时选择单格地基。
+        </li>
         <li>
           开局只有一座建造厂和 2,000
           资金。先造风力发电站，再建精炼厂。每座精炼厂落成后，运输机会送来一辆采集车，出厂后自动寻找香料。额外采集车只能在车辆工厂生产，每辆

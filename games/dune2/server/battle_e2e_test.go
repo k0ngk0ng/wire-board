@@ -24,7 +24,7 @@ func startBattle(t *testing.T, houses ...string) (gameapi.Module, gameapi.Contex
 		t.Fatal(err)
 	}
 	c := gameapi.Context{Players: len(houses), Now: time.Unix(1000, 0), Automated: make([]bool, len(houses))}
-	opts, err := m.Configure(len(houses), raw(map[string]any{"houses": houses, "economy": "fast"}))
+	opts, err := m.Configure(len(houses), raw(map[string]any{"houses": houses, "economy": "fast", "map": "arrakis8"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +360,7 @@ func TestBattleThroughput(t *testing.T) {
 
 func TestRoomEditionsAndProduction(t *testing.T) {
 	m, c, x := startBattle(t, "atreides", "harkonnen")
-	opts, err := m.Configure(3, raw(map[string]string{"economy": "fast"}))
+	opts, err := m.Configure(3, raw(map[string]string{"economy": "fast", "map": "arrakis8"}))
 	if err != nil {
 		t.Fatal(err)
 	}

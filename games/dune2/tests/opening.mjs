@@ -99,7 +99,7 @@ export async function opening(client, i, out, tech, record) {
     await page
       .locator("[data-kind]")
       .evaluateAll((all) => all.map((a) => a.dataset.kind)),
-    ["slab", "wind"],
+    ["slab", "wind", "tile"],
   );
   await page.screenshot({ path: resolve(out, "production-" + i + ".png") });
   await click(page.locator("[data-kind=wind]"));

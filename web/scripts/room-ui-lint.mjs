@@ -14,9 +14,9 @@ const files = [
   "web/src/game-api/resident-worker.ts",
   "web/src/ui/launcher.tsx",
   "web/src/ui/launcher-catalog.tsx",
+  "web/src/ui/launcher-navigation.tsx",
   "web/src/ui/launcher.css",
   "web/src/ui/brand.tsx",
-  "web/src/ui/downloads.ts",
   "web/src/ui/platform.css",
   "web/src/ui/theme.css",
   "web/src/ui/auth.tsx",
@@ -203,7 +203,12 @@ export function inspectRoomUiFile(file, source) {
         : ts.ScriptKind.JS,
   );
   if (parsed.parseDiagnostics.length) issues.push("syntax");
+  const launcher = /^web\/src\/ui\/launcher(?:-catalog|-navigation)?\.tsx$/.test(file);
   const visit = (node) => {
+    if (launcher && (
+      (ts.isIdentifier(node) && /^(?:useDownloads|downloadProgram|programAvailable|data-download-game|data-download-row)$/.test(node.text)) ||
+      ((ts.isStringLiteralLike(node) || ts.isJsxText(node)) && /下载|[已未]安装|joyverse\.(?:queue|downloads)\./.test(node.text))
+    )) issues.push("no-launcher-downloads");
     if (
       [
         "web/tests/joyverse-browser.mjs",
@@ -379,7 +384,7 @@ export function lintRoomUi() {
     passed: results.every((file) => !file.issues.length) && !contract.length,
     paletteStyles: [...paletteStyles],
     scope:
-      "Joyverse palette and registered shared settlement, save controls, focus recovery, icon tools, compact waiting CSS, touch chat avoidance and controller UI fixtures; main room-actions and FC/MD focus markers checked as contracts",
+      "Joyverse web launcher without installation controls, palette and registered shared settlement, save controls, focus recovery, icon tools, compact waiting CSS, touch chat avoidance and controller UI fixtures. Main room-actions and FC/MD focus markers checked as contracts",
     languages: Object.keys(languages),
     files: results,
     contractFiles,

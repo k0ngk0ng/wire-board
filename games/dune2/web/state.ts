@@ -2,15 +2,18 @@ import { specs } from "./catalog-data";
 export const assetPath = (base: string, path: string) =>
   base.replace(/\/$/, "") + path;
 export const battlefields = {
+  rift: "裂谷沙海",
   arrakis8: "中央矿带",
   arrakis17: "南北沙海",
   arrakis27: "三角高地",
 };
 export type MapId = keyof typeof battlefields | "skirmish";
 export const dimensions = (map?: MapId) =>
-  map && map !== "skirmish"
-    ? { width: 64, height: 64 }
-    : { width: 42, height: 32 };
+  map === "rift"
+    ? { width: 128, height: 128 }
+    : map && map !== "skirmish"
+      ? { width: 64, height: 64 }
+      : { width: 42, height: 32 };
 
 export const houses = ["atreides", "harkonnen", "ordos"] as const;
 export type House = (typeof houses)[number];
@@ -105,6 +108,7 @@ export type View = {
   players: Player[];
   effects: Effect[];
   base: Record<number, number>;
+  slabs?: Record<number, number>;
   ruins?: Record<number, number>;
   spice: Record<number, number>;
   worms?: Point[];
@@ -160,58 +164,69 @@ export const missing = (v: Spec, owned: Unit[]) =>
             (u.kind === k || (k === "light" && u.kind === "heavy")) && !u.build,
         ),
     );
-export function validSite(data: View, seat: number, k: string, p: Point) {
+export function placementMask(data: View, seat: number, k: string, p: Point) {
   const { width, height } = dimensions(data.map);
   const v = tech[k];
-  if (p.x < 0 || p.y < 0 || p.x + v.w > width || p.y + v.h > height)
-    return false;
-  let near = false;
+  if (!v || p.x < 0 || p.y < 0 || p.x >= width || p.y >= height) return 0;
   const sight = atob(data.sight);
-  for (let y = p.y; y < p.y + v.h; y++)
-    for (let x = p.x; x < p.x + v.w; x++) {
-      const n = y * width + x;
+  const obstacles = data.units.filter(
+    (u) => u.kind !== "carryall" && u.kind !== "thopter" && !u.dock,
+  );
+  let near = false,
+    mask = 0;
+  for (let i = 0; i < v.w * v.h; i++) {
+    const x = p.x + (i % v.w),
+      y = p.y + Math.floor(i / v.w),
+      n = y * width + x;
+    if (
+      x >= width ||
+      y >= height ||
+      data.terrain[n] !== "r" ||
+      !visible(sight, n) ||
+      (data.base[n] && (k === "tile" || k === "slab")) ||
+      obstacles.some((u) => contains(u, { x, y }))
+    ) {
+      if (k === "slab") continue;
+      return 0;
+    }
+    mask |= 1 << i;
+    for (const u of obstacles) {
+      const s = tech[u.kind];
       if (
-        data.terrain[n] !== "r" ||
-        !visible(sight, n) ||
-        (data.base[n] && ["tile", "slab"].includes(k))
+        u.owner === seat &&
+        !s.speed &&
+        !u.build &&
+        x >= u.x - 1 &&
+        y >= u.y - 1 &&
+        x <= u.x + s.w &&
+        y <= u.y + s.h
       )
-        return false;
-      for (const u of data.units) {
-        if (u.kind === "carryall" || u.kind === "thopter") continue;
-        if (contains(u, { x, y })) return false;
-        const s = tech[u.kind];
+        near = true;
+    }
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
         if (
-          u.owner === seat &&
-          !s.speed &&
-          !u.build &&
-          x >= u.x - 1 &&
-          y >= u.y - 1 &&
-          x <= u.x + s.w &&
-          y <= u.y + s.h
+          (dx || dy) &&
+          x + dx >= 0 &&
+          x + dx < width &&
+          y + dy >= 0 &&
+          y + dy < height &&
+          data.base[(y + dy) * width + x + dx] === seat + 1
         )
           near = true;
       }
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) {
-          if (
-            x + dx >= 0 &&
-            x + dx < width &&
-            y + dy >= 0 &&
-            y + dy < height &&
-            data.base[(y + dy) * width + x + dx] === seat + 1
-          )
-            near = true;
-        }
-    }
-  return near;
+  }
+  return near ? mask : 0;
 }
 export function limit(c: Camera) {
   const { width, height } = dimensions(c.map);
-  c.tile = clamp(
-    c.tile,
-    Math.max(Math.ceil(c.w / width), Math.ceil(c.h / height)),
-    Math.max(90, Math.ceil(c.w / width), Math.ceil(c.h / height)),
-  );
+  const steps = c.map === "rift" ? 2 : 1;
+  const minTile =
+    Math.max(
+      Math.ceil((c.w * steps) / width),
+      Math.ceil((c.h * steps) / height),
+    ) / steps;
+  c.tile = clamp(c.tile, minTile, Math.max(90, minTile));
   const w = c.w / (2 * c.tile),
     h = c.h / (2 * c.tile);
   c.x = clamp(c.x, w, width - w);
@@ -226,7 +241,8 @@ export function world(c: Camera, x: number, y: number) {
 }
 export function magnify(c: Camera, by: number, x = c.w / 2, y = c.h / 2) {
   const before = c.tile;
-  c.tile = Math.round(before * by);
+  const steps = c.map === "rift" && Math.round(before * 2) <= 10 ? 2 : 1;
+  c.tile = Math.round(before * by * steps) / steps;
   limit(c);
   c.x += (x - c.w / 2) * (1 / before - 1 / c.tile);
   c.y += (y - c.h / 2) * (1 / before - 1 / c.tile);

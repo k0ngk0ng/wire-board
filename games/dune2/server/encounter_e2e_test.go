@@ -235,7 +235,7 @@ func TestContinuousReload(t *testing.T) {
 		target.Mode = "stop"
 		for _, candidate := range []uint32{0xec9cc, 0x11f2ab, 0x123456, 0x543210, 0x800001} {
 			probe, rng := *sh, candidate
-			if launch(&probe, target, &rng).delay == r.Counter {
+			if s.launch(&probe, target, &rng).delay == r.Counter {
 				s.Random = candidate
 				break
 			}

@@ -69,7 +69,7 @@ window.renderLobby('runemaster');
 `);
   const stubs = new Map([
     [path.join(root, "web/src/game-api/host.tsx"), "export const ModuleCover=()=>null;"],
-    [path.join(root, "web/src/game-api/registry.ts"), "export const gameModule=kind=>window.modules[kind];export const gameName=kind=>window.modules[kind]?.name??kind;"],
+    [path.join(root, "web/src/game-api/registry.ts"), "export const gameModule=kind=>window.modules[kind];export const gameName=kind=>window.modules[kind]?.name??kind;export const useGameRegistry=()=>0;export const gameLoaded=()=>true;export const loadGame=async kind=>window.modules[kind];"],
     [path.join(root, "web/src/profiles.tsx"), "export const PlayerName=({children})=>children;"],
     [path.join(root, "web/src/ui/saved-games.tsx"), "export const SavedGames=()=>null;"],
     [path.join(root, "games/rail/web/rail-expansions.ts"), "export const railMapNames={};"],

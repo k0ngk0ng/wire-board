@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { checkHouses } from "./houses.mjs";
 import { opening, media } from "./opening.mjs";
 import { checkField, observeField } from "./controls.mjs";
+import { checkExpansion } from "./expansion.mjs";
 import { checkService } from "./service.mjs";
 const checkControls = process.env.DUNE2_CONTROLS === "1";
 const prefix = process.env.DUNE2_PREFIX ? "/" + process.env.DUNE2_PREFIX : "";
@@ -110,7 +111,8 @@ try {
     });
     const page = await context.newPage();
     await page.addInitScript(monitor);
-    if (checkControls) await page.addInitScript(observeField);
+    if (checkControls || battlefield === "rift")
+      await page.addInitScript(observeField);
     await page.addInitScript(() => {
       performance.setResourceTimingBufferSize(5000);
       window.dunePlayback = [];
@@ -235,27 +237,29 @@ try {
       ),
     );
   }
-  const maps = ["arrakis8", "arrakis17", "arrakis27"];
+  const maps = ["rift", "arrakis8", "arrakis17", "arrakis27"];
   const cards = a.page.locator("[data-dune-map]");
   assert.deepEqual(
     await cards.evaluateAll((nodes) => nodes.map((n) => n.dataset.duneMap)),
     maps,
   );
   assert.deepEqual(await cards.allTextContents(), [
-    "中央矿带",
-    "南北沙海",
-    "三角高地",
+    "裂谷沙海128 × 128",
+    "中央矿带64 × 64",
+    "南北沙海64 × 64",
+    "三角高地64 × 64",
   ]);
   assert.equal(
     await a.page
       .locator("[data-dune-map][aria-pressed=true]")
       .getAttribute("data-dune-map"),
-    "arrakis8",
+    "rift",
   );
   assert(await b.page.locator("[data-dune-map]").first().isDisabled());
   for (const key of [...maps, battlefield]) {
     const el = a.page.locator('[data-dune-map="' + key + '"]');
-    await el.locator("img").evaluate((im) => im.decode());
+    if (key === "rift") await el.locator("canvas").waitFor();
+    else await el.locator("img").evaluate((im) => im.decode());
     assert((await el.locator(".dune-map-preview").boundingBox()).width >= 110);
     if ((await el.getAttribute("aria-pressed")) !== "true") await el.click();
     await Promise.all(
@@ -381,7 +385,7 @@ try {
     const matched = resources.filter((n) => /arrakis[0-9]+[.]png/.test(n));
     assert.deepEqual(
       [...new Set(matched)],
-      [prefix + "/dune2/" + battlefield + ".png"],
+      battlefield === "rift" ? [] : [prefix + "/dune2/" + battlefield + ".png"],
     );
     for (const name of [
       "trenching",
@@ -405,7 +409,10 @@ try {
     loaded.push(atlases);
   }
   const movie = !prefix && !!process.env.DUNE2_MAP;
-  if (prefix) {
+  if (battlefield === "rift") {
+    await checkExpansion(clients, out, edition);
+    assert.deepEqual(errors, []);
+  } else if (prefix) {
     if (checkControls) await checkField(a, out);
     else await checkService(a, b, out, prefix, requests, downloads);
     assert.deepEqual(errors, []);
@@ -416,7 +423,7 @@ try {
         .slice(0, movie ? 1 : clients.length)
         .map((c, i) => opening(c, i, out, tech, movie)),
     );
-  if (movie) {
+  if (movie && battlefield !== "rift") {
     const page = a.page;
     const canvas = page.locator("[data-map]");
     const screen = await canvas.boundingBox();
@@ -622,7 +629,7 @@ try {
     );
     console.log("PASS mouse", battlefield, edition);
   } else if (tech) await checkHouses(clients, out, errors);
-  else if (!prefix) {
+  else if (!prefix && battlefield !== "rift") {
     await Promise.all(
       clients.map(async ({ page, state }, i) => {
         const use = (item) => (i ? item.tap() : item.click());

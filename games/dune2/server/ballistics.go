@@ -51,16 +51,16 @@ func project(at Point, angle, distance int) Point {
 	return at
 }
 
-func scatter(target Point, distance int, seed *uint32) Point {
+func (s *State) scatter(target Point, distance int, seed *uint32) Point {
 	radius := distance >> 8
 	if randomByte(seed)&15 == 0 {
 		radius = int(randomByte(seed))
 	}
 	radius += 8
-	return offset(target, radius, seed)
+	return s.offset(target, radius, seed)
 }
 
-func offset(target Point, radius int, seed *uint32) Point {
+func (s *State) offset(target Point, radius int, seed *uint32) Point {
 	size := int(randomByte(seed))
 	for size >= radius {
 		size >>= 1
@@ -68,7 +68,7 @@ func offset(target Point, radius int, seed *uint32) Point {
 	angle := int(randomByte(seed))
 	x := target.X + (vectors[angle] * size >> 3 &^ 15)
 	y := target.Y + (-vectors[(angle+64)&255] * size >> 3 &^ 15)
-	if x < 256 || y < 256 || x >= 63*256 || y >= 63*256 {
+	if x < 256 || y < 256 || x >= (s.cols()-1)*256 || y >= (s.rows()-1)*256 {
 		return target
 	}
 	return Point{x, y}
@@ -81,7 +81,7 @@ type weaponShot struct {
 
 func reloadSteps(w weaponShot) int { return (w.delay + 1) / 2 }
 
-func launch(u, target *Unit, seed *uint32) weaponShot {
+func (s *State) launch(u, target *Unit, seed *uint32) weaponShot {
 	spec := motors[u.Kind]
 	a, b := u.center(), target.center()
 	shot := weaponShot{origin: a, goal: b, angle: bearing(a, b), ammo: spec.ammo, power: spec.damage, delay: spec.reload * 2}
@@ -105,7 +105,7 @@ func launch(u, target *Unit, seed *uint32) weaponShot {
 		return shot
 	}
 	if shot.ammo == 19 || shot.ammo == 21 {
-		shot.goal = scatter(b, fixedDistance(a, b), seed)
+		shot.goal = s.scatter(b, fixedDistance(a, b), seed)
 	}
 	u.Volley = spec.volley && u.HP > specs[u.Kind].HP/2 && !u.Volley
 	if u.Volley {

@@ -148,7 +148,8 @@ test("Joyverse follows the shared UI checks and uses a dedicated workspace", () 
     "guest-store.tsx",
     "launcher.css",
     "brand.tsx",
-    "downloads.ts",
+    "launcher-catalog.tsx",
+    "launcher-navigation.tsx",
     "platform.css",
   ])
     assert.ok(checked.includes("web/src/ui/" + name));
@@ -165,6 +166,22 @@ test("Joyverse follows the shared UI checks and uses a dedicated workspace", () 
     ),
     [],
   );
+});
+
+test("web launchers keep game installation out of the browser", () => {
+  for (const file of ["launcher.tsx", "launcher-catalog.tsx"]) {
+    const inspect = (source) => inspectRoomUiFile("web/src/ui/" + file, source);
+    assert.deepEqual(inspect('<button data-enter-game={id}>进入游戏</button>'), []);
+    assert.deepEqual(inspect('const previous = "downloads";'), []);
+    for (const source of [
+      '<button data-download-game={id}>下载</button>',
+      'const label = "已下载";',
+      'const jobs = useDownloads(user, available);',
+      'downloadProgram(kind, true);',
+      'const key = "joyverse.queue." + user;',
+    ])
+      assert.ok(inspect(source).includes("no-launcher-downloads"), source);
+  }
 });
 
 test("Joyverse styles allow neutral grays and the brand blue only", () => {

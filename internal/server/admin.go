@@ -290,7 +290,10 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sort.SliceStable(users, func(i, j int) bool {
-		return users[i].Online && !users[j].Online
+		if users[i].Online != users[j].Online {
+			return users[i].Online
+		}
+		return users[i].LastSeen > users[j].LastSeen
 	})
 	rooms := []map[string]any{}
 	for _, room := range s.rooms {

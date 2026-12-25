@@ -64,10 +64,6 @@
   color: var(--joy-secondary);
   font-size: 13px;
 }
-.admin-invite-meta .green {
-  background: #dbf2e6;
-  color: #17623f;
-}
 .admin-user-invite {
   display: flex;
   align-items: baseline;

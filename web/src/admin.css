@@ -1,68 +1,68 @@
 @import "ui/theme.css";
 .admin-page {
-  max-width: 1320px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 32px 30px 70px;
 }
-.admin-heading {
-  display: flex;
-  align-items: center;
+body .topbar.admin-heading {
+  padding: 0;
+  border: 0;
+  background: transparent;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 22px;
+  gap: 8px;
 }
-.admin-heading h1 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 32px;
-  margin: 9px 0;
-}
-.admin-heading p,
-.admin-section-head p {
-  color: var(--joy-secondary);
-  line-height: 1.7;
-}
+.admin-title,
 .admin-identity {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 15px 18px;
-  background: var(--joy-raised);
-  border: 1px solid var(--joy-line);
-  border-radius: 12px;
-  color: var(--joy-blue);
+  gap: 8px;
 }
-.admin-identity small {
+.admin-title {
+  gap: 20px;
+}
+.admin-title h1 {
+  font-size: 22px;
+  white-space: nowrap;
+}
+.admin-title .jv-back {
+  min-width: 44px;
+  gap: 4px;
+}
+.admin-heading .header-action-label {
+  display: none;
+}
+.admin-shell .admin-heading .profile-nav {
+  gap: 8px;
+  padding: 4px 14px 4px 4px;
+  border-radius: 24px;
+  background: var(--joy-control);
+}
+.admin-section-head p {
   color: var(--joy-secondary);
-}
-.admin-identity button {
-  margin-left: auto;
+  line-height: 1.7;
 }
 .admin-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  margin: 22px 0;
+  margin-bottom: 24px;
+}
+.admin-metrics + section {
+  scroll-margin-top: 18px;
 }
 .admin-metrics > button {
   position: relative;
   display: grid;
-  gap: 7px;
-  padding: 20px;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 6px;
+  padding: 16px 18px;
   border: 1px solid var(--joy-line);
   border-radius: 14px;
   background: var(--joy-panel);
   color: var(--joy-text);
   text-align: left;
 }
-.admin-metrics > button:nth-child(2) {
-  background: var(--joy-raised);
-}
-.admin-metrics > button:nth-child(3) {
-  background: var(--joy-raised);
-}
-.admin-metrics > button:nth-child(4) {
+.admin-metrics > button:hover {
   background: var(--joy-raised);
 }
 .admin-metrics > button > svg {
@@ -78,27 +78,6 @@
 }
 .admin-metrics small {
   color: var(--joy-secondary);
-}
-.admin-tabs {
-  display: flex;
-  gap: 9px;
-  padding: 6px;
-  background: var(--joy-raised);
-  border-radius: 12px;
-  margin: 24px 0;
-}
-.admin-tabs button {
-  flex: 1;
-  padding: 13px 8px;
-  border-radius: 8px;
-  font-weight: 650;
-  color: var(--joy-secondary);
-  white-space: nowrap;
-}
-.admin-tabs button.active {
-  background: var(--joy-panel);
-  color: var(--joy-blue);
-  box-shadow: 0 2px 5px #00000014;
 }
 .admin-section-head {
   display: flex;
@@ -295,17 +274,28 @@
 }
 .admin-user-card {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto;
-  gap: 15px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(240px, 1fr);
+  grid-template-areas:
+    "player addresses registration"
+    "actions actions actions";
+  align-items: center;
+  gap: 16px;
   padding: 19px;
   border: 1px solid var(--joy-line);
   background: var(--joy-panel);
   border-radius: 12px;
 }
 .admin-user-name {
+  grid-area: player;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
+}
+.admin-user-name > div,
+.admin-user-name .player-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .admin-user-name h3 {
   display: flex;
@@ -345,20 +335,41 @@
   background: var(--joy-text);
   box-shadow: 0 0 0 3px #ffffff16;
 }
-.admin-user-times {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  font-size: 12px;
+.admin-user-times,
+.admin-user-ips {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
   color: var(--joy-secondary);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
-.admin-user-times b {
+.admin-user-times {
+  grid-area: registration;
+}
+.admin-user-ips {
+  grid-area: addresses;
+}
+.admin-user-times > span,
+.admin-user-ips > span,
+.admin-user-times .admin-user-invite {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 8px;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+.admin-user-times :is(time, b),
+.admin-user-ips b {
   font-weight: 500;
   color: var(--joy-text);
-  margin-left: 10px;
+}
+.admin-user-times .admin-user-invite code {
+  font-size: inherit;
 }
 .admin-user-actions {
-  grid-column: 1/-1;
+  grid-area: actions;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -484,13 +495,15 @@
   justify-content: flex-end;
   margin-top: 20px;
 }
+@media (max-width: 1100px) {
+  .admin-metrics > button > svg {
+    display: none;
+  }
+}
 @media (max-width: 950px) {
   .admin-games,
   .admin-room-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .admin-page {
-    padding: 25px 20px 50px;
   }
   .admin-metrics {
     gap: 10px;
@@ -498,41 +511,31 @@
   .admin-metrics > button {
     padding: 15px;
   }
-  .admin-metrics > button > svg {
+}
+@media (max-width: 780px) {
+  .admin-user-card {
+    grid-template-columns: minmax(0, 1fr) minmax(224px, 1fr);
+    grid-template-areas:
+      "player registration"
+      "addresses registration"
+      "actions actions";
+  }
+}
+@media (max-width: 700px) {
+  .admin-title .jv-back span {
     display: none;
   }
-  .admin-identity small {
-    display: none;
+  .admin-title {
+    gap: 6px;
+  }
+  .admin-title h1 {
+    font-size: 19px;
+  }
+  .admin-shell .admin-heading .profile-nav {
+    padding: 4px;
   }
 }
 @media (max-width: 600px) {
-  .admin-page {
-    padding: 20px 14px 45px;
-  }
-  .admin-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .admin-heading h1 {
-    font-size: 27px;
-  }
-  .admin-heading > .outline {
-    font-size: 12px;
-    padding: 9px 12px;
-  }
-  .admin-identity {
-    gap: 8px;
-    padding: 12px;
-    font-size: 12px;
-  }
-  .admin-identity > svg {
-    display: none;
-  }
-  .admin-identity .subtle {
-    padding: 5px;
-    font-size: 12px;
-  }
   .admin-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin: 16px 0;
@@ -546,19 +549,6 @@
   .admin-metrics small {
     font-size: 10px;
     line-height: 1.5;
-  }
-  .admin-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 3px;
-    margin: 18px 0;
-    padding: 4px;
-  }
-  .admin-tabs button {
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 3px;
-    font-size: 11px;
   }
   .admin-section-head h2 {
     font-size: 20px;
@@ -585,17 +575,19 @@
   }
   .admin-user-card {
     grid-template-columns: minmax(0, 1fr);
-    padding: 15px;
+    grid-template-areas: "player" "registration" "addresses" "actions";
+    padding: 14px;
     gap: 12px;
   }
-  .admin-user-times {
-    flex-direction: row;
-    flex-wrap: wrap;
-    font-size: 11px;
-    gap: 10px;
+  .admin-user-times,
+  .admin-user-ips {
+    font-size: 12px;
   }
-  .admin-user-times b {
-    margin-left: 5px;
+  .admin-user-actions button,
+  .admin-page .admin-list-refresh,
+  .admin-check,
+  .admin-search input {
+    min-height: 44px;
   }
   .admin-filter {
     gap: 9px;
@@ -867,22 +859,6 @@
   white-space: nowrap;
 }
 
-.admin-section-head > .admin-metrics > button:hover {
-  border-color: var(--joy-line);
-  box-shadow: 0 2px 8px #00000020;
-}
-.admin-user-ips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  font-size: 12px;
-  color: var(--joy-secondary);
-  overflow-wrap: anywhere;
-}
-.admin-user-ips b {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
 .admin-room-filter {
   display: flex;
   align-items: center;
