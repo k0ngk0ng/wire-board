@@ -25,4 +25,4 @@ function initializeFixtureTurrets(map,state){
 }
 export function restoreAnimationFixture(map,state){const current=state.version===ruleVersion?state:["broodwar-1.16.1-animation-stage-25","broodwar-1.16.1-attack-presentation-stage-26"].includes(state.version)?initializeFixtureTurrets(map,state):initializeLegacyAnimationCheckpoint(map,state);return BroodWarMatch.restore(map,current);}
 
-export function legacyGameplayCheckpoint(state,version=legacyVersion){const copy=structuredClone(state);copy.version=version;for(const unit of copy.objects){delete unit.animation;delete unit.turret;}return copy;}
+export function legacyGameplayCheckpoint(state,version=legacyVersion){const copy=structuredClone(state);copy.version=version;for(const unit of copy.objects){delete unit.animation;delete unit.turret;if([legacyVersion,"broodwar-1.16.1-animation-stage-25","broodwar-1.16.1-attack-presentation-stage-26"].includes(version)&&unit.retaliationTarget===null)delete unit.retaliationTarget;}return copy;}
