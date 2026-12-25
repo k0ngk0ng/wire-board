@@ -4,11 +4,10 @@ import {performance} from "node:perf_hooks";
 import {Session} from "node:inspector";
 import {BroodWarMatch} from "../shared/match.mjs";
 import {catalog,tileSize,fixedScale,ruleVersion} from "../shared/catalog.mjs";
-import {createFullScanReference} from "./full-scan-reference.mjs";
 import {observePressure,browserAcceptance} from "../build/performance-policy.mjs";
 
 const local=new URL("../../../.local/starcraft/",import.meta.url),out=new URL("validation/strategy/",local),map=JSON.parse(await readFile(new URL("maps/hunters.json",local))),referenceMicros=30000,record=process.argv.includes("--record-baseline"),profileOnly=process.argv.includes("--profile-only"),report={passed:false,ruleVersion,referenceMicros,performanceStandard:"browser-frames-and-native-input",browserAcceptance,runtime:{node:process.version,v8:process.versions.v8,platform:process.platform,arch:process.arch},cases:[],errors:[]};await mkdir(out,{recursive:true});
-const controlSource=!record&&!profileOnly?await createFullScanReference(out,"dense"):null;
+const controlSource=!record&&!profileOnly?await(await import("./full-scan-reference.mjs")).createFullScanReference(out,"dense"):null;
 function fixture(matchType=BroodWarMatch){const game=new matchType(map,{races:Array(8).fill("terran"),automated:Array(8).fill(false)});game.version=ruleVersion;for(let actor=0;actor<8;actor++){const start=map.starts[actor];for(let index=0;index<100;index++)game.add("marine",actor,start.x+(index%10-5)*16*fixedScale,start.y+(Math.floor(index/10)+2)*16*fixedScale,{order:{type:"hold"}});}game.updateVisibility();return game;}
 async function scenario(name,run){const row={name,passed:false};try{await run(row);row.passed=true;}catch(error){report.errors.push({name,error:error.stack});console.error(name,error.message);}report.cases.push(row);console.log(JSON.stringify(row));}
 if(!record&&!profileOnly)await scenario("every-dense-tick-matches-unoptimized-complete-state",async row=>{
