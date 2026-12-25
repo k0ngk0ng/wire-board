@@ -157,6 +157,10 @@
   border: 1px solid var(--joy-line);
 }
 
+.table-chat[hidden] {
+  display: none !important;
+}
+
 .game-fullscreen-surface[data-room-fullscreen] .table-chat {
   position: fixed;
   top: auto;

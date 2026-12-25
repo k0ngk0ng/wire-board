@@ -2,12 +2,11 @@ import { specs } from "./catalog-data";
 export const assetPath = (base: string, path: string) =>
   base.replace(/\/$/, "") + path;
 export const battlefields = {
-  rift: "裂谷沙海",
   arrakis8: "中央矿带",
   arrakis17: "南北沙海",
   arrakis27: "三角高地",
 };
-export type MapId = keyof typeof battlefields | "skirmish";
+export type MapId = keyof typeof battlefields | "skirmish" | "rift";
 export const dimensions = (map?: MapId) =>
   map === "rift"
     ? { width: 128, height: 128 }
@@ -85,6 +84,7 @@ export type Unit = Point & {
   until?: number;
 };
 export type Effect = Point & {
+  homing?: boolean;
   track?: number[];
   line?: [number, number] | [number, number, number, number];
   ammo?: number;
@@ -96,7 +96,14 @@ export type Effect = Point & {
   owner: number;
   flight?: number;
 };
+export type Projectile = {
+  id: number;
+  kind: string;
+  ammo: number;
+  track: number[];
+};
 export type View = {
+  projectiles?: Projectile[];
   music?: { driver: number; since: number };
   eventID?: number;
   map: MapId;

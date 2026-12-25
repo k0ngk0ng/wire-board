@@ -473,7 +473,7 @@ export class BroodWarMatch{
   stopAnimationAttack(this,unit,"order-exit");
   stopTurretAttack(this,unit,"order-exit");
   if(unit.nukeMissile&&order.type!=="nuke-track")cancelNuclear(this,unit);
-  unit.order=order;unit.path=[];unit.pathAt=-100;unit.gatherUntil=0;unit.casting=null;unit.workingAt=-1;unit.workStart=null;
+  unit.retaliationTarget=null;unit.order=order;unit.path=[];unit.pathAt=-100;unit.gatherUntil=0;unit.casting=null;unit.workingAt=-1;unit.workStart=null;
   if(!queued)unit.orders=[];
  }
  advance(frames,automate=true){
@@ -603,6 +603,11 @@ export class BroodWarMatch{
   if(spec.damage&&(!spec.requiresBurrow||unit.burrowed)&&(!order||["stop","hold","attack-move","attack","patrol"].includes(order.type))){
    let enemy=order?.type==="attack"?this.get(order.target):null;
    if(enemy&&!unitVisible(this,unit.actor,enemy))enemy=null;
+   if(!enemy&&order?.type!=="attack"){
+    const attacker=this.get(unit.retaliationTarget),reach=attacker?attackRange(this,unit,attacker)+spec.radius+catalog[attacker.kind].radius:0;
+    if(attacker&&hostile(this,unit.actor,attacker.actor)&&!attacker.stasisTicks&&!catalog[attacker.kind].invincible&&attackWeapon(unit,attacker)&&unitVisible(this,unit.actor,attacker)&&insideRange(unit,attacker,order?.type==="hold"||!canMove(unit)?reach:spec.sight*tileSize))enemy=attacker;
+    else unit.retaliationTarget=null;
+   }
    if(!enemy){
     const hostileMask=this.players.reduce((mask,player)=>hostile(this,unit.actor,player.actor)?mask|1<<player.actor:mask,0),searchRadius=Math.max((Math.max(spec.sight,spec.seek??0)+4)*tileSize,Math.max(spec.groundWeapon?.range??0,spec.airWeapon?.range??0)+4*tileSize)+spec.radius+maximumRadius,left=unit.x-searchRadius,right=unit.x+searchRadius,top=unit.y-searchRadius,bottom=unit.y+searchRadius;
     const candidates=[];

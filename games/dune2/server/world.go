@@ -103,6 +103,7 @@ type Unit struct {
 	Until       int      `json:"until,omitempty"`
 }
 type Effect struct {
+	Homing  bool   `json:"homing,omitempty"`
 	Track   []int  `json:"track,omitempty"`
 	Ammo    int    `json:"ammo,omitempty"`
 	Line    []int  `json:"line,omitempty"`

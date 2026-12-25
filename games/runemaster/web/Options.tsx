@@ -6,7 +6,7 @@ export type RuneMasterOptions = {
   target: number;
 };
 
-export const DEFAULT_OPTIONS: RuneMasterOptions = { difficulty: "easy", target: 500 };
+export const DEFAULT_OPTIONS: RuneMasterOptions = { difficulty: "normal", target: 5000 };
 
 export function OptionsForm({ value, onChange, disabled }: OptionsProps<RuneMasterOptions>) {
   const difficulty = value?.difficulty ?? DEFAULT_OPTIONS.difficulty;

@@ -6,6 +6,27 @@ import (
 	"testing"
 )
 
+func TestRuneMasterHTTPNewRoomDefaults(t *testing.T) {
+	table := runeNewHTTPTable(t, false)
+	owner := table.owner
+	owner.request("POST", "/api/rooms", map[string]any{"kind": "runemaster", "name": "默认难度验收", "capacity": 1}, 201)
+	options := owner.room()["options"].(map[string]any)
+	if options["difficulty"] != "normal" || runeHTTPNumber(options["target"]) != 5000 {
+		t.Fatal("new room did not use requested defaults", options)
+	}
+	owner.command("start", nil, 200)
+	data := runeHTTPData(owner.room())
+	if data["difficulty"] != "normal" || runeHTTPNumber(data["target"]) != 5000 {
+		t.Fatal("start lost defaults", data)
+	}
+	table.restart()
+	restored := runeHTTPData(owner.room())
+	if restored["difficulty"] != "normal" || runeHTTPNumber(restored["target"]) != 5000 {
+		t.Fatal("SQLite restart lost defaults", restored)
+	}
+	table.verifyReplay()
+}
+
 func TestRuneMasterHTTPConfiguredTargetDifficultySaveAndRestart(t *testing.T) {
 	for _, mode := range []string{"easy", "normal", "hard"} {
 		t.Run(mode, func(t *testing.T) {

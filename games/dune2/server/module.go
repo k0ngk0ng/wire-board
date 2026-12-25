@@ -35,14 +35,14 @@ func valid(b json.RawMessage, d any) bool {
 	return x.Decode(d) == nil && x.Decode(new(any)) == io.EOF
 }
 func options(n int, b json.RawMessage) (Options, error) {
-	o := Options{Economy: "md", Map: "rift", Edition: "remastered"}
+	o := Options{Economy: "md", Map: "arrakis8", Edition: "remastered"}
 	if n < 2 || n > 3 || len(b) > 0 && !valid(b, &o) || len(o.Houses) > 3 {
 		return o, errors.New("请选择 2～3 个席位")
 	}
 	if o.Economy != "md" && o.Economy != "fast" {
 		return o, errors.New("未知采矿节奏")
 	}
-	if o.Map == "skirmish" {
+	if o.Map == "skirmish" || o.Map == "rift" {
 		o.Map = "arrakis8"
 	}
 	if !validMap(o.Map) {
@@ -96,7 +96,7 @@ func prepare(c gameapi.PreparationContext, b, a json.RawMessage) (json.RawMessag
 		return nil, errors.New("无效采矿设置")
 	}
 	if v.Type == "map" {
-		if !c.Host || v.House != "" || v.Edition != "" || v.Map == "skirmish" || !validMap(v.Map) {
+		if !c.Host || v.House != "" || v.Edition != "" || v.Map == "skirmish" || v.Map == "rift" || !validMap(v.Map) {
 			return nil, errors.New("仅房主可选择有效地图")
 		}
 		o.Map = v.Map

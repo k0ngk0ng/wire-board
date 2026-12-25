@@ -9,22 +9,30 @@ import (
 	"slices"
 )
 
+type Projectile struct {
+	ID    int    `json:"id"`
+	Kind  string `json:"kind"`
+	Ammo  int    `json:"ammo"`
+	Track []int  `json:"track"`
+}
+
 type Projection struct {
-	Music   musicCue    `json:"music"`
-	Ruins   map[int]int `json:"ruins"`
-	EventID int         `json:"eventID,omitempty"`
-	Map     string      `json:"map,omitempty"`
-	Tick    int         `json:"tick"`
-	Players []Player    `json:"players"`
-	Units   []Unit      `json:"units"`
-	Spice   map[int]int `json:"spice"`
-	Base    map[int]int `json:"base"`
-	Slabs   map[int]int `json:"slabs"`
-	Effects []Effect    `json:"effects"`
-	Worms   []Point     `json:"worms,omitempty"`
-	Terrain string      `json:"terrain,omitempty"`
-	Sight   []byte      `json:"sight"`
-	Known   []byte      `json:"known"`
+	Projectiles []Projectile `json:"projectiles"`
+	Music       musicCue     `json:"music"`
+	Ruins       map[int]int  `json:"ruins"`
+	EventID     int          `json:"eventID,omitempty"`
+	Map         string       `json:"map,omitempty"`
+	Tick        int          `json:"tick"`
+	Players     []Player     `json:"players"`
+	Units       []Unit       `json:"units"`
+	Spice       map[int]int  `json:"spice"`
+	Base        map[int]int  `json:"base"`
+	Slabs       map[int]int  `json:"slabs"`
+	Effects     []Effect     `json:"effects"`
+	Worms       []Point      `json:"worms,omitempty"`
+	Terrain     string       `json:"terrain,omitempty"`
+	Sight       []byte       `json:"sight"`
+	Known       []byte       `json:"known"`
 }
 
 func view(m gameapi.Match, p int) (any, error) {
@@ -36,6 +44,7 @@ func view(m gameapi.Match, p int) (any, error) {
 		return nil, errors.New("无效观察席位")
 	}
 	v := Projection{Ruins: map[int]int{}, EventID: s.EventID, Map: s.Map, Tick: s.Tick, Players: s.Players, Units: []Unit{}, Terrain: string(s.ground[:s.size()]), Sight: make([]byte, s.size()/8), Known: make([]byte, s.size()/8), Base: map[int]int{}, Spice: map[int]int{}, Effects: []Effect{}}
+	v.Projectiles = []Projectile{}
 	if terrain, ok := campaigns[s.Map]; ok {
 		v.Terrain = terrain.ground
 	}
@@ -50,6 +59,24 @@ func view(m gameapi.Match, p int) (any, error) {
 		}
 	}
 	visible := func(x, y int) bool { return p < 0 || s.visibility[p][s.cell(x, y)] }
+	for _, shot := range s.Shots {
+		if !shot.Homing || shot.Trajectory == nil || len(shot.Track) < 3 {
+			continue
+		}
+		at := cellOf(shot.Trajectory.Position)
+		if !s.inside(at.X, at.Y) || !visible(at.X, at.Y) {
+			continue
+		}
+		track := slices.Clone(shot.Track)
+		for i := 0; i < len(track); i += 3 {
+			point := cellOf(Point{track[i], track[i+1]})
+			if !s.inside(point.X, point.Y) || !visible(point.X, point.Y) {
+				track = track[len(track)-3:]
+				break
+			}
+		}
+		v.Projectiles = append(v.Projectiles, Projectile{ID: shot.Event, Kind: shot.Kind, Ammo: shot.Trajectory.Ammo, Track: track})
+	}
 	for i := 0; i < s.size(); i++ {
 		bit := byte(1 << uint(i%8))
 		if p < 0 || s.visibility[p][i] {
@@ -169,6 +196,9 @@ func stream(m gameapi.Match, p int, prior string) (gameapi.StreamViewResult, err
 	old := previous.View
 	v.Effects = slices.DeleteFunc(v.Effects, func(e Effect) bool { return e.ID <= old.EventID })
 	changes := map[string]any{"delta": true, "tick": v.Tick, "from": old.Tick, "effects": v.Effects, "eventID": v.EventID, "worms": v.Worms}
+	if len(v.Projectiles) > 0 || len(old.Projectiles) > 0 {
+		changes["projectiles"] = v.Projectiles
+	}
 	if old.Music != v.Music {
 		changes["music"] = v.Music
 	}

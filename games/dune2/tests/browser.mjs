@@ -237,14 +237,13 @@ try {
       ),
     );
   }
-  const maps = ["rift", "arrakis8", "arrakis17", "arrakis27"];
+  const maps = ["arrakis8", "arrakis17", "arrakis27"];
   const cards = a.page.locator("[data-dune-map]");
   assert.deepEqual(
     await cards.evaluateAll((nodes) => nodes.map((n) => n.dataset.duneMap)),
     maps,
   );
   assert.deepEqual(await cards.allTextContents(), [
-    "裂谷沙海128 × 128",
     "中央矿带64 × 64",
     "南北沙海64 × 64",
     "三角高地64 × 64",
@@ -253,7 +252,7 @@ try {
     await a.page
       .locator("[data-dune-map][aria-pressed=true]")
       .getAttribute("data-dune-map"),
-    "rift",
+    "arrakis8",
   );
   assert(await b.page.locator("[data-dune-map]").first().isDisabled());
   for (const key of [...maps, battlefield]) {

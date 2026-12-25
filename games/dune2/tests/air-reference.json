@@ -1,0 +1,373 @@
+{
+  "rom": "31979d1d9a5d6fe5c9ae95f3cfc1dd6f9f51e9e075268bb8a9f9ca57da847547",
+  "core": "1d08b724cf975de17af146f9ba4292946a609b26d03da3d0d9414c90983095da",
+  "method": "Cartridge functions: md_towerFire then md_update; controlled target positions; other unit logic disabled",
+  "samples": [
+    {
+      "air": false,
+      "launch": {
+        "kind": "rocket",
+        "dx": 5,
+        "dy": 0,
+        "delay": 90,
+        "damage": 30,
+        "munition": 20,
+        "angle": 64,
+        "origin": [
+          0,
+          0
+        ],
+        "impact": [
+          1280,
+          0
+        ],
+        "state": 969164
+      },
+      "trace": [
+        {
+          "step": 0,
+          "target": [
+            9600,
+            8320
+          ],
+          "position": [
+            8320,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 64,
+          "life": 59,
+          "flags": 3,
+          "targetRef": 16448
+        },
+        {
+          "step": 3,
+          "target": [
+            9600,
+            8064
+          ],
+          "position": [
+            8463,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 64,
+          "life": 58,
+          "flags": 35,
+          "targetRef": 16448
+        },
+        {
+          "step": 6,
+          "target": [
+            9600,
+            7808
+          ],
+          "position": [
+            8606,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 64,
+          "life": 57,
+          "flags": 3,
+          "targetRef": 16448
+        },
+        {
+          "step": 9,
+          "target": [
+            9600,
+            7552
+          ],
+          "position": [
+            8749,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 64,
+          "life": 56,
+          "flags": 35,
+          "targetRef": 16448
+        },
+        {
+          "step": 12,
+          "target": [
+            9600,
+            7296
+          ],
+          "position": [
+            8892,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 64,
+          "life": 55,
+          "flags": 3,
+          "targetRef": 16448
+        },
+        {
+          "step": 15,
+          "target": [
+            9600,
+            7040
+          ],
+          "position": [
+            9035,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 64,
+          "life": 54,
+          "flags": 35,
+          "targetRef": 16448
+        },
+        {
+          "step": 18,
+          "target": [
+            9600,
+            7040
+          ],
+          "position": [
+            9178,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 64,
+          "life": 53,
+          "flags": 3,
+          "targetRef": 16448
+        },
+        {
+          "step": 21,
+          "target": [
+            9600,
+            7040
+          ],
+          "position": [
+            9321,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 64,
+          "life": 52,
+          "flags": 35,
+          "targetRef": 16448
+        }
+      ]
+    },
+    {
+      "air": true,
+      "launch": {
+        "kind": "rocket",
+        "dx": 5,
+        "dy": 0,
+        "delay": 90,
+        "damage": 30,
+        "munition": 20,
+        "angle": 64,
+        "origin": [
+          0,
+          0
+        ],
+        "impact": [
+          1280,
+          0
+        ],
+        "state": 969164
+      },
+      "trace": [
+        {
+          "step": 0,
+          "target": [
+            9600,
+            8320
+          ],
+          "position": [
+            8320,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 64,
+          "life": 59,
+          "flags": 3,
+          "targetRef": 16448
+        },
+        {
+          "step": 3,
+          "target": [
+            9600,
+            8064
+          ],
+          "position": [
+            8463,
+            8320
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 64,
+          "desired": 54,
+          "life": 58,
+          "flags": 35,
+          "targetRef": 16448
+        },
+        {
+          "step": 6,
+          "target": [
+            9600,
+            7808
+          ],
+          "position": [
+            8601,
+            8286
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 45,
+          "desired": 45,
+          "life": 57,
+          "flags": 3,
+          "targetRef": 16448
+        },
+        {
+          "step": 9,
+          "target": [
+            9600,
+            7552
+          ],
+          "position": [
+            8728,
+            8222
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 45,
+          "desired": 37,
+          "life": 56,
+          "flags": 35,
+          "targetRef": 16448
+        },
+        {
+          "step": 12,
+          "target": [
+            9600,
+            7296
+          ],
+          "position": [
+            8841,
+            8134
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 30,
+          "desired": 30,
+          "life": 55,
+          "flags": 3,
+          "targetRef": 16448
+        },
+        {
+          "step": 15,
+          "target": [
+            9600,
+            7040
+          ],
+          "position": [
+            8937,
+            8028
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 30,
+          "desired": 25,
+          "life": 54,
+          "flags": 35,
+          "targetRef": 16448
+        },
+        {
+          "step": 18,
+          "target": [
+            9600,
+            7040
+          ],
+          "position": [
+            9019,
+            7912
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 24,
+          "desired": 24,
+          "life": 53,
+          "flags": 3,
+          "targetRef": 16448
+        },
+        {
+          "step": 21,
+          "target": [
+            9600,
+            7040
+          ],
+          "position": [
+            9098,
+            7794
+          ],
+          "goal": [
+            9600,
+            8320
+          ],
+          "angle": 24,
+          "desired": 24,
+          "life": 52,
+          "flags": 35,
+          "targetRef": 16448
+        }
+      ]
+    }
+  ]
+}

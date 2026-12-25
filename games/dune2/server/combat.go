@@ -139,6 +139,9 @@ func (s *State) blast(p int, a Point, r, d int, friendly bool) {
 }
 
 type Shot struct {
+	Event      int         `json:"event,omitempty"`
+	Homing     bool        `json:"homing,omitempty"`
+	Track      []int       `json:"track,omitempty"`
 	Source     int         `json:"source,omitempty"`
 	Trajectory *trajectory `json:"trajectory,omitempty"`
 	Kind       string      `json:"kind"`
@@ -173,7 +176,14 @@ func (s *State) hit(u, t *Unit) {
 	event.Seen |= 1 << p
 	end, flight := s.flight(u, w, event)
 	trace := w.trace()
-	s.Shots = append(s.Shots, Shot{Kind: k, Owner: p, Target: t.ID, From: a, To: b, At: s.Tick + flight, Source: u.ID, Trajectory: &trace})
+	homing := t.air() && w.ammo >= 19 && w.ammo <= 22
+	shot := Shot{Kind: k, Owner: p, Target: t.ID, From: a, To: b, At: s.Tick + flight, Source: u.ID, Trajectory: &trace, Event: event.ID, Homing: homing}
+	if homing {
+		shot.Track = []int{w.origin.X, w.origin.Y, w.angle}
+		event.Track = nil
+	}
+	s.Shots = append(s.Shots, shot)
+	event.Homing = homing
 	event.Flight = flight
 	event.Ammo = w.ammo
 	event.Missile = w.ammo == 22
@@ -328,6 +338,10 @@ func (s *State) update(u *Unit) {
 	if !u.mobile() {
 		return
 	}
+	if u.Kind == "thopter" && u.Mode == "hunt" {
+		s.autopilot(u, s.Players[u.Owner].Home, true)
+		return
+	}
 	if u.Goal != nil {
 		to := *u.Goal
 		if u.pos() == to || dist(u.pos(), to) == 1 && s.occupied[s.cell(to.X, to.Y)] != nil {
@@ -335,6 +349,8 @@ func (s *State) update(u *Unit) {
 				old := u.Origin
 				u.Origin = to
 				u.Goal = &old
+			} else if u.air() {
+				u.order("hunt", nil, 0)
 			} else {
 				u.order("guard", nil, 0)
 			}

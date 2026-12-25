@@ -8,15 +8,40 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
 
-func TestRiftMapAndExploration(t *testing.T) {
+func TestOriginalMapsForNewGames(t *testing.T) {
+	m := Module()
+	for _, players := range []int{2, 3} {
+		for _, input := range []json.RawMessage{nil, raw(map[string]any{}), raw(map[string]string{"map": "rift"})} {
+			options, err := m.Configure(players, input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var o Options
+			if json.Unmarshal(options, &o) != nil || o.Map != "arrakis8" {
+				t.Fatal("retired map remained a new game default", string(options))
+			}
+			c := gameapi.Context{Players: players, Now: time.Unix(1000, 0), Automated: make([]bool, players)}
+			x, err := m.Start(c, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			state := battleState(t, x)
+			if state.Map != "arrakis8" || state.cols() != 64 || state.rows() != 64 || len(state.Units) != players {
+				t.Fatal("new match did not use the complete MD map")
+			}
+			p := gameapi.PreparationContext{Capacity: players, Host: true, Bots: make([]bool, players)}
+			if _, err := m.Prepare(p, options, raw(map[string]string{"type": "map", "map": "rift"})); err == nil {
+				t.Fatal("retired map was selectable")
+			}
+		}
+	}
+}
+
+func TestLegacyRiftMapAndExploration(t *testing.T) {
 	m := Module()
 	for _, n := range []int{2, 3} {
 		c := gameapi.Context{Players: n, Now: time.Unix(1000, 0), Automated: make([]bool, n)}
-		opts, err := m.Configure(n, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		x, err := m.Start(c, opts)
+		x, err := initial(houses[:n], c.Now.UnixMilli(), "rift").envelope()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -75,11 +100,7 @@ func TestRiftMapAndExploration(t *testing.T) {
 func TestSlabPartialPlacementAndStream(t *testing.T) {
 	m := Module()
 	c := gameapi.Context{Players: 2, Actor: 0, Now: time.Unix(1000, 0), Automated: make([]bool, 2)}
-	options, err := m.Configure(2, raw(map[string]string{"map": "rift", "economy": "fast"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	x, err := m.Start(c, options)
+	x, err := initial(houses[:2], c.Now.UnixMilli(), "rift").envelope()
 	if err != nil {
 		t.Fatal(err)
 	}

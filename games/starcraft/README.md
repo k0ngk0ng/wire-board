@@ -181,3 +181,5 @@ stage27 接入三类独立炮塔的 306 帧公开明文图层。炮塔保留独�
 测试用 `?test=1` 暂停实时时钟，通过原规则推进帧数，生产、采集、建造和战斗都使用同一规则。普通页面和认证房间测试按现实时间推进。认证房间另外测量原生输入到画布像素、显示帧间隔与 750 毫秒传输延迟下的本地预测。上述验收均使用 Chrome 和触屏模拟；物理设备、正式网络及 Windows 原程序相同场景对照仍未完成。
 
 增强素材的离线重建和验收使用 `.local/starcraft/tools/imagegen/bin/python`，安装 `openai==3.65.0` 与 `Pillow==13.0.0`，缓存与临时目录仍放在 `.local/starcraft/`。原始模型输出、参考图和提示词位于 `.local/starcraft/imagegen/`，身份记录为 `build/enhanced-inputs.json`。执行 `.local/starcraft/tools/imagegen/bin/python -B games/starcraft/build/enhance_assets.py` 仅从已有结果重建 `.local/starcraft/enhanced/`，不会再次调用计费接口；缺少输入时须先恢复已核验的原稿。CI 和游戏运行时不调用生图服务。
+
+本轮鼠标、小地图、Shift 路径、目标选圈、自由还击及网页内全屏修正见 [操作补充](../../docs/research/starcraft/input-followup.md)。

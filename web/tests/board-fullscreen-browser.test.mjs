@@ -39,7 +39,7 @@ test('shared fullscreen uses overlay controls and maximizes five proportional ch
   await writeFile(path.join(temporary, 'index.html'), `<meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}</style><div id="root"></div><script>window.fullscreenBoardAssets=${JSON.stringify('/@fs' + root.replace(/\/$/, ''))}</script><script type="module" src="/@fs${path.join(root, 'web/tests/BoardFullscreenFixture.tsx')}"></script>`);
   const server = await createServer({ configFile: false, root: temporary, cacheDir: path.join(temporary, 'vite-cache'), publicDir: false, plugins: [react()], resolve: { alias: { react: path.join(root, 'web/node_modules/react'), 'react-dom': path.join(root, 'web/node_modules/react-dom'), 'lucide-react': path.join(root, 'web/node_modules/lucide-react'), fflate: path.join(root, 'web/node_modules/fflate'), three: path.join(root, 'web/node_modules/three') }, dedupe: ['react', 'react-dom'] }, server: { host: '127.0.0.1', port: 0, fs: { allow: [root] } } });
   await server.listen();
-  const report = { passed: false, phase: red ? 'red' : 'acceptance', scope: 'Actual Board/Chat/GameFullscreen DOM with anonymized static views, trusted Chromium mouse/touch, native and explicit page fallback; no complete rule match or physical device claim', checks: [], layouts: [], sources: {} };
+  const report = { passed: false, phase: red ? 'red' : 'acceptance', scope: 'Actual Board/Chat/GameFullscreen DOM with anonymized static views, trusted Chromium mouse/touch, page fullscreen preserving Escape; no complete rule match or physical device claim', checks: [], layouts: [], sources: {} };
   const sourceFiles = ['web/src/ui/room-fullscreen.tsx', 'web/src/ui/room-fullscreen.css', 'web/src/ui/fullscreen-overlay.ts', 'web/src/ui/map-controls.ts', 'web/tests/BoardFullscreenFixture.tsx', 'web/tests/board-fullscreen-browser.test.mjs', 'web/tests/fixtures/board-fullscreen.json', ...['gomoku', 'weiqi', 'chess', 'xiangqi', 'junqi'].map(kind => 'games/' + kind + '/web/style.css'), 'games/gomoku/web/Board.tsx'];
   const sourceHashes = async () => Object.fromEntries(await Promise.all(sourceFiles.map(async file => [file, createHash('sha256').update(await readFile(path.join(root, file))).digest('hex')])));
   report.sources = await sourceHashes();
@@ -123,8 +123,11 @@ test('shared fullscreen uses overlay controls and maximizes five proportional ch
       for (const [width, height, touch] of views) {
         await viewport(width, height, touch);
         await capture(current.id + '-' + width + '-normal');
-        for (const mode of red ? ['page'] : ['native', 'page']) {
+        for (const mode of ['page']) {
           await evaluate(`(()=>{window.fullscreenNativeRequest??=Element.prototype.requestFullscreen;Element.prototype.requestFullscreen=${mode === 'page' ? '()=>Promise.reject(Error("explicit page fallback"))' : 'window.fullscreenNativeRequest'};return true})()`);
+          await activate('.chat-toggle', touch);
+          await browser('fill', '.chat-panel textarea', '全屏草稿');
+          await activate('button[aria-label="收起聊天"]', touch);
           await activate('[data-enter]', touch);
           await wait('!!document.querySelector("[data-room-fullscreen]")');
           await viewport(width, height, touch);
@@ -171,15 +174,14 @@ test('shared fullscreen uses overlay controls and maximizes five proportional ch
             await activate('button[aria-label="保存"]', touch);
             check(id + ' save action retained', await evaluate('window.fullscreenBoardProbe.actions.length') === before + 1);
           }
-          await activate('.chat-toggle', touch);
-          await wait('!!document.querySelector(".chat-panel textarea")');
-          await browser('fill', '.chat-panel textarea', '全屏草稿');
-          await activate('button[aria-label="收起聊天"]', touch);
+          check(id + ' no fullscreen chat', await evaluate('document.querySelector(".chat-toggle").getClientRects().length===0'));
           if (!red && mode === 'page') {
             await evaluate('document.querySelector("[data-fullscreen-board]").focus({preventScroll:true});true');
             await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
             await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
             check(id + ' Escape forwarded', await evaluate('window.fullscreenBoardProbe.keys.includes("Escape")'));
+            check(id + ' Escape kept fullscreen', await evaluate('!!document.querySelector("[data-room-fullscreen]")'));
+            await activate('button[aria-label="退出全屏"]', touch);
           } else await activate('button[aria-label="退出全屏"]', touch);
           await wait('!document.querySelector("[data-room-fullscreen]")');
           check(id + ' cleanup', await evaluate('!document.querySelector("[data-platform]").inert&&document.documentElement.style.overflow===""&&window.fullscreenBoardProbe.mounts===1'));

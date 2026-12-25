@@ -157,7 +157,7 @@ func (w weaponShot) trace() trajectory {
 
 var ammunition = [...]string{"missile", "rocket", "airRocket", "gasRocket", "smallRocket", "bullet", "wave"}
 
-func (v *trajectory) next() (Point, bool) {
+func (v *trajectory) next(aim ...Point) (Point, bool) {
 	key := ammunition[v.Ammo-18]
 	ammo := motors[key]
 	at := v.Position
@@ -174,11 +174,15 @@ func (v *trajectory) next() (Point, bool) {
 		v.Prior = after
 	}
 	if left > 0 {
-		v.Angle = turnToward(v.Angle, bearing(at, v.Goal), ammo.turn*4*(1+v.Count%2))
+		target := v.Goal
+		if len(aim) > 0 {
+			target = aim[0]
+		}
+		v.Angle = turnToward(v.Angle, bearing(at, target), ammo.turn*4*(1+v.Count%2))
 	}
 	v.Position = at
 	v.Count++
-	return at, done || v.Count >= 48 && v.Ammo != 18 || v.Count >= 112
+	return at, done || v.Count >= max(48, ammo.reach+1) && v.Ammo != 18 || v.Count >= 112
 }
 
 func cellOf(p Point) Point { return Point{p.X >> 8, p.Y >> 8} }
@@ -285,7 +289,17 @@ func (s *State) detonation(owner int, at Point, kind, power int) {
 
 func (s *State) advanceProjectile(shot *Shot) bool {
 	v := shot.Trajectory
-	at, done := v.next()
+	var aim []Point
+	if target := s.index[shot.Target]; shot.Homing && target != nil && target.HP > 0 && target.air() && !target.sheltered() {
+		aim = append(aim, target.center())
+	}
+	at, done := v.next(aim...)
+	if shot.Homing {
+		shot.Track = append(shot.Track, at.X, at.Y, v.Angle)
+		if len(shot.Track) > 9 {
+			shot.Track = shot.Track[len(shot.Track)-9:]
+		}
+	}
 	p := cellOf(at)
 	if !s.inside(p.X, p.Y) {
 		return true

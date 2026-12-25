@@ -35,6 +35,7 @@ export function weaponDamage(game,projectile,target,divisor=1,rawAmount){
  amount=Math.floor(amount*multiplier/4);if(!shieldDamage)amount=Math.max(128,amount);
  const hpDamage=Math.min(target.hp,amount);target.hp-=hpDamage;
  appendEvent(game,{type:"hit",frame:game.frame,actor:projectile.actor,source:projectile.source,target:target.id,projectile:projectile.id,weapon:weapon.id,x:target.x,y:target.y,hpDamage,shieldDamage,...matrixDamage?{matrixDamage}:{}});
+ const source=game.get(projectile.source);if(target.hp>0&&(hpDamage||shieldDamage||matrixDamage)&&source&&hostile(game,target.actor,source.actor)&&unitVisible(game,target.actor,source))target.retaliationTarget=source.id;
  if(!target.hp)game.destroy(target);
 }
 function impact(game,projectile){

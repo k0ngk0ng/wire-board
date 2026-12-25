@@ -150,13 +150,13 @@ scenario("double and combo keep clear-before-fall order and settle to authority"
     { board: second, matched: [10, 11, 12, 13], groups: 1, combo: 2, scoreDelta: 100, spiritDelta: 1 },
   ] };
   const stages = createSequence(event, final, false);
-  assert.deepEqual(stages.map(stage => stage.kind), ["swap", "clear", "fall", "clear", "fall", "settled"]);
-  assert.equal(stages[1].groups, 2);
-  assert.equal(stages[1].combo, 1);
-  assert.equal(stages[3].groups, 1);
-  assert.equal(stages[3].combo, 2);
+  assert.deepEqual(stages.map(stage => stage.kind), ["swap", "match", "clear", "fall", "match", "clear", "fall", "settled"]);
+  assert.equal(stages[2].groups, 2);
+  assert.equal(stages[2].combo, 1);
+  assert.equal(stages[5].groups, 1);
+  assert.equal(stages[5].combo, 2);
   assert.deepEqual(stages[1].board, first);
-  assert.deepEqual(stages[2].board, second);
+  assert.deepEqual(stages[3].board, second);
   assert.deepEqual(stages.at(-1).board, final);
   assert.ok(stages.every(stage => Number.isInteger(stage.durationMs)));
   const reduced = createSequence(event, final, true);
@@ -343,7 +343,10 @@ scenario("native swap and eleven explosion frames keep their sourced timing", as
   const event = { id: 1, kind: "swap", a: 0, b: 1, frames: [{ board, matched: [0, 1, 2, 3], groups: 1, combo: 1, scoreDelta: 100, spiritDelta: 0 }] };
   const stages = createSequence(event, board, false);
   assert.equal(stages[0].durationMs, 160);
-  assert.equal(stages[1].durationMs, 350);
+  assert.equal(stages[1].kind, "match");
+  assert.equal(stages[1].durationMs, 150);
+  assert.equal(stages[2].kind, "clear");
+  assert.equal(stages[2].durationMs, 350);
   assert.deepEqual(Array.from({ length: 11 }, (_, distance) => dropDuration(distance)), [0, 150, 180, 210, 240, 270, 300, 330, 360, 390, 180]);
 });
 
@@ -378,8 +381,8 @@ scenario("original elastic text lasts one second and terminal overlays wait for 
   const frame = { board, matched: [0, 1, 2, 3], groups: 2, combo: 1, scoreDelta: 400, spiritDelta: 1 };
   assert.equal(feedbackDuration(frame), 1300);
   const event = { id: 1, kind: "swap", frames: [frame] };
-  assert.equal(presentationDuration(event, board, false, false), 510);
-  assert.equal(presentationDuration(event, board, false, true), 1460);
+  assert.equal(presentationDuration(event, board, false, false), 660);
+  assert.equal(presentationDuration(event, board, false, true), 1610);
 });
 
 scenario("low spirit warns once per changed value and reconnect begins silently", async () => {
@@ -404,7 +407,7 @@ scenario("new spirit waits for fall and completes its sourced 700 millisecond bo
   const sequence = createSequence(event, board, false);
   assert.equal(sequence.find(stage => stage.kind === "fall").board[0].spirit, false);
   assert.equal(sequence.at(-1).board[0].spirit, true);
-  assert.equal(presentationDuration(event, board, false, false), 1210);
+  assert.equal(presentationDuration(event, board, false, false), 1360);
 });
 
 scenario("local preview shares only its remaining native swap time with the platform blocker", async () => {

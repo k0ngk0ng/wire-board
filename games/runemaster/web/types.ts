@@ -56,7 +56,7 @@ export type SwapAction = {
 };
 
 export type PresentationStage = {
-  kind: "swap" | "clear" | "fall" | "settled";
+  kind: "swap" | "match" | "clear" | "fall" | "settled";
   board: Stone[];
   matched: number[];
   groups: number;

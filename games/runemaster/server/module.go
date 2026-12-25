@@ -30,7 +30,7 @@ func configure(players int, raw json.RawMessage) (json.RawMessage, error) {
 	if players != 1 {
 		return nil, errors.New("RuneMaster Puzzle 需要 1 名玩家")
 	}
-	options := Options{Difficulty: "easy", Target: firstTarget}
+	options := Options{Difficulty: "normal", Target: defaultTarget}
 	var fields struct {
 		Difficulty json.RawMessage `json:"difficulty"`
 		Target     json.RawMessage `json:"target"`

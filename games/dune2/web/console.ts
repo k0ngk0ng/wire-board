@@ -221,7 +221,7 @@ export function renderPanel(g: Context, img: Sheet, u: Unit, p: Panel) {
   }
   text(g, img, String(credits), 296, 16, "right");
   const fixed = u.hp >= tech[u.kind].hp;
-  const heads = [0, fixed ? 1 : 3, u.queue?.length ? 4 : 2];
+  const heads = [0, fixed && !u.repair ? 1 : 3, u.queue?.length ? 4 : 2];
   for (const [i, head] of heads.entries()) {
     if (enhanced) {
       const x = 32 + i * 32;
@@ -233,7 +233,7 @@ export function renderPanel(g: Context, img: Sheet, u: Unit, p: Panel) {
       outline(g, x + 0.5, 48.5, 31, 23, "#8d9bb2", 0.4);
       typeset(
         g,
-        ["EXIT", "FIX", "STOP"][i],
+        ["EXIT", u.repair ? "STOP" : "FIX", "STOP"][i],
         x + 16,
         60,
         "middle",
@@ -352,12 +352,29 @@ export function renderStatus(
     4,
     u.hp * 3 < hp ? "#ee0000" : u.hp * 3 < hp * 2 ? "#eece00" : "#00aa00",
   );
-  if (u.kind === "wind") {
-    const { used, power } = data.players[u.owner];
+  const gauge = (amount: number, capacity: number) => {
     const width =
-      power > 0 ? Math.ceil((32 * used) / power) - 2 : used > 0 ? 30 : 0;
+      capacity > 0
+        ? Math.ceil((32 * amount) / capacity) - 2
+        : amount > 0
+          ? 30
+          : 0;
     rect(g, 272, 82, 32, 6, "black");
     rect(g, 273, 83, Math.min(30, Math.max(0, width)), 4, "#0044cd");
+  };
+  if (!tech[u.kind].speed && u.kind !== "yard") {
+    rect(g, 270, 124, 36, 14, "#090e1c");
+    outline(g, 270, 124, 36, 14, "#959fba");
+    text(g, img, "SELL", 288, 127, "middle", true);
+  }
+  if (u.kind === "harvester") gauge(u.cargo ?? 0, 100);
+  if (u.kind === "refinery" || u.kind === "silo") {
+    const p = data.players[u.owner];
+    gauge(p.credits, p.capacity);
+  }
+  if (u.kind === "wind") {
+    const { used, power } = data.players[u.owner];
+    gauge(used, power);
     const label = used + "/" + power;
     const size = (label.length + 1) * 8;
     const left = Math.min(272, 312 - size);
@@ -382,7 +399,7 @@ export function renderStatus(
       272,
       88,
     );
-  if (u.time || u.ready || u.cargo) {
+  if (u.time || u.ready) {
     const total =
       u.kind === "starport"
         ? 32
@@ -390,10 +407,8 @@ export function renderStatus(
           ? { atreides: 230, harkonnen: 700, ordos: 365 }[
               data.players[u.owner].house
             ]
-          : u.cargo
-            ? 100
-            : tech[next ?? u.kind].ticks;
-    const current = u.cargo ?? total - (u.time ?? u.ready ?? 0);
+          : tech[next ?? u.kind].ticks;
+    const current = total - (u.time ?? u.ready ?? 0);
     rect(g, 272, 114, 32, 6, "black");
     rect(
       g,

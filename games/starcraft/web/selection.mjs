@@ -12,9 +12,9 @@ export function selectionStatus(game,unit,viewer){
  let meter;if(meterVisible)meter=timed?barSegments(unit.hallucination?1350:1800,Math.max(0,(unit.expires??game.frame)-game.frame),geometry.rawWidth):barSegments(Math.floor(energyMaximum(game,unit)/fixedScale),Math.floor(unit.energy/fixedScale),geometry.rawWidth);
  return {width:geometry.width,height,left:-Math.floor(geometry.width/2),top:geometry.offsetY-Math.floor(height/2),rawWidth:geometry.rawWidth,hasShield,healthPercent:health.percent,healthFilled:health.filled,colorClass:health.percent>=66?"green":health.percent>=33?"amber":"red",shieldFilled:shield?.filled,meterKind:meterVisible?timed?"lifetime":"energy":null,meterVisible,meterPercent:meter?.percent,meterFilled:meter?.filled};
 }
-export function selectionCircle(unit,viewer){
- const geometry=data.kinds[unit.kind];if(!geometry||viewer<0||unit.actor!==viewer||unit.hp<=0||isHidden(unit))return null;const circle=data.circles[geometry.circle-561];return {...circle,left:-Math.floor(circle.width/2),top:geometry.circleVpos-Math.floor(circle.height/2)};
-}
+function circleGeometry(unit){const geometry=data.kinds[unit.kind];if(!geometry||unit.hp<=0||isHidden(unit))return null;const circle=data.circles[geometry.circle-561];return {...circle,left:-Math.floor(circle.width/2),top:geometry.circleVpos-Math.floor(circle.height/2)};}
+export function selectionCircle(unit,viewer){return viewer<0||unit.actor!==viewer?null:circleGeometry(unit);}
+
 export function rasterStatusBars(state){
  if(!state)return new Uint8ClampedArray();if(!Number.isSafeInteger(state.width)||state.width<19||state.width>255||![5,7,11,13].includes(state.height)||!Number.isSafeInteger(state.healthFilled))throw Error("无效状态条图像");
  const pixels=new Uint8ClampedArray(state.width*state.height*4),base={green:0,amber:3,red:6}[state.colorClass];if(base===undefined)throw Error("无效生命条颜色类别");
@@ -29,8 +29,8 @@ export function rasterStatusBars(state){
 }
 export class ClassicSelection{
  constructor(){this.images=new Map();this.circles=new Map();}
- drawCircle(context,unit,viewer,point,zoom){
-  const circle=selectionCircle(unit,viewer);if(!circle)return null;let image=this.circles.get(circle.imageId);if(!image){image=document.createElement("canvas");image.width=circle.width;image.height=circle.height;const pixels=new Uint8ClampedArray(circle.width*circle.height*4);for(const [x,y,count]of circle.maskRuns)for(let dx=0;dx<count;dx++){const at=(y*circle.width+x+dx)*4;pixels.set(data.ownCircleColor,at);pixels[at+3]=255;}image.getContext("2d").putImageData(new ImageData(pixels,circle.width,circle.height),0,0);this.circles.set(circle.imageId,image);}
+ drawCircle(context,unit,viewer,point,zoom,targetColor){
+  const circle=targetColor?circleGeometry(unit):selectionCircle(unit,viewer);if(!circle)return null;const color=targetColor??data.ownCircleColor,key=circle.imageId+":"+color.join(",");let image=this.circles.get(key);if(!image){image=document.createElement("canvas");image.width=circle.width;image.height=circle.height;const pixels=new Uint8ClampedArray(circle.width*circle.height*4);for(const [x,y,count]of circle.maskRuns)for(let dx=0;dx<count;dx++){const at=(y*circle.width+x+dx)*4;pixels.set(color,at);pixels[at+3]=255;}image.getContext("2d").putImageData(new ImageData(pixels,circle.width,circle.height),0,0);this.circles.set(key,image);}
   const x=point[0]+(circle.left-(unit.x/fixedScale-Math.floor(unit.x/fixedScale)))*zoom,y=point[1]+(circle.top-(unit.y/fixedScale-Math.floor(unit.y/fixedScale)))*zoom,width=circle.width*zoom,height=circle.height*zoom;context.drawImage(image,x,y,width,height);return {unit:unit.id,imageId:circle.imageId,x,y,width,height,frameLeft:circle.frameLeft,frameTop:circle.frameTop,frameWidth:circle.frameWidth,frameHeight:circle.frameHeight};
  }
  draw(context,game,unit,viewer,point,zoom,screenHeight){

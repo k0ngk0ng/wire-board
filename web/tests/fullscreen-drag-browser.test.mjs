@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-test("fullscreen exit moves with trusted pointers and chat retains the exact brand color", { timeout: 300000 }, async () => {
+test("fullscreen exit moves with trusted pointers and chat stays hidden while playing", { timeout: 300000 }, async () => {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const phase = process.env.FULLSCREEN_DRAG_PHASE ?? "acceptance";
   assert.match(phase, /^[a-z][a-z0-9-]*$/);
@@ -95,7 +95,7 @@ test("fullscreen exit moves with trusted pointers and chat retains the exact bra
     const { targetInfos } = await cdp("Target.getTargets");
     attached = (await cdp("Target.attachToTarget", { targetId: targetInfos.find(item => item.type === "page" && item.url.startsWith(origin)).targetId, flatten: true })).sessionId;
     for (const device of [{ name: "desktop", width: 1280, height: 900, touch: false }, { name: "phone", width: 320, height: 780, touch: true }, { name: "phone-landscape", width: 844, height: 390, touch: true }, { name: "pad", width: 768, height: 1024, touch: true }]) {
-      for (const mode of ["native", "page"]) {
+      for (const mode of ["page"]) {
         const name = `${device.name}-${mode}`;
         await cdp("Page.navigate", { url: origin });
         await wait("!!document.querySelector('[data-enter]:not(:disabled)')");
@@ -144,21 +144,7 @@ test("fullscreen exit moves with trusted pointers and chat retains the exact bra
         await pointer("up", lostStart, device.touch);
         check(name + "-lost-capture-releases", await evaluate("!!document.querySelector('[data-room-fullscreen]')&&!document.querySelector('[data-fullscreen-dragging]')"));
         await capture(name + "-moved");
-        await color(name + "-fullscreen-brand-color");
-        if (!device.touch) { await browser("hover", ".chat-toggle"); await color(name + "-hover-brand-color"); }
-
-        const chat = await center(".chat-toggle");
-        await pointer("down", chat, device.touch);
-        await color(name + "-pressed-brand-color");
-        const chatEnd = { x: Math.round(device.width / 2), y: Math.round(device.height * 3 / 4) };
-        await pointer("move", chatEnd, device.touch);
-        await color(name + "-dragged-brand-color");
-        await pointer("up", chatEnd, device.touch);
-        check(name + "-chat-drag-not-open", await evaluate("!document.querySelector('.chat-panel')"));
-        await activate(".chat-toggle", device.touch);
-        await wait("!!document.querySelector('.chat-panel textarea')");
-        check(name + "-draft-retained", await evaluate("document.querySelector('.chat-panel textarea').value==='拖动与全屏切换后保留的草稿'"));
-        await activate('button[aria-label="收起聊天"]', device.touch);
+        check(name + "-chat-hidden-in-fullscreen", await evaluate("document.querySelector('.table-chat').getClientRects().length===0&&document.querySelector('.chat-toggle').getClientRects().length===0"));
         const cancelStart = await center("[data-fullscreen-toggle]");
         await pointer("down", cancelStart, device.touch);
         await pointer("move", { x: cancelStart.x + 30, y: cancelStart.y + 20 }, device.touch);
@@ -180,9 +166,16 @@ test("fullscreen exit moves with trusted pointers and chat retains the exact bra
         await wait("!document.querySelector('[data-room-fullscreen]')");
         check(name + "-click-exits-and-restores", await evaluate("!document.querySelector('[data-platform]').inert&&document.documentElement.style.overflow===''&&window.controlProbe.mounts===1&&!!document.querySelector('[data-normal-save]')"));
         await viewport(device.width, device.height, device.touch);
+        await color(name + "-normal-restored-brand-color");
+        await activate(".chat-toggle", device.touch);
+        await wait("!!document.querySelector('.chat-panel textarea')");
+        check(name + "-draft-retained", await evaluate("document.querySelector('.chat-panel textarea').value==='拖动与全屏切换后保留的草稿'"));
         await activate("[data-enter]", device.touch);
         await wait("!!document.querySelector('[data-room-fullscreen]')");
+        check(name + "-open-chat-also-hidden", await evaluate("document.querySelector('.chat-panel').getClientRects().length===0&&document.activeElement!==document.querySelector('.chat-panel textarea')"));
         await browser("press", "Escape");
+        check(name + "-escape-keeps-fullscreen", await evaluate("!!document.querySelector('[data-room-fullscreen]')"));
+        await activate("[data-fullscreen-toggle]", device.touch);
         await wait("!document.querySelector('[data-room-fullscreen]')");
         check(name + "-escape-and-trusted-events", await evaluate(`window.controlProbe.mounts===1&&window.controlProbe.pointers.some(event=>event.trusted&&event.type==='${device.touch ? "touch" : "mouse"}')`));
       }

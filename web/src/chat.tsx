@@ -23,9 +23,6 @@ export function Chat({
     return element;
   });
   useLayoutEffect(() => {
-    // Keep the portal target stable: changing it remounts the composer and can
-    // lose a draft, scroll position or pending-send guard. The normal slot stays
-    // outside fullscreen and can become inert without disabling this host.
     (fullscreenTarget ?? home.current)?.appendChild(host);
   }, [fullscreenTarget, host]);
   useLayoutEffect(() => () => host.remove(), [host]);
@@ -49,14 +46,14 @@ export function Chat({
   ).length;
   const length = Array.from(draft.trim()).length;
   useEffect(() => {
-    if (!open) return;
+    if (!open || fullscreenTarget) return;
     setSeen(new Set(messages.map((m) => m.id)));
     if (nearBottom.current && list.current)
       list.current.scrollTop = list.current.scrollHeight;
-  }, [open, latest]);
+  }, [open, latest, fullscreenTarget]);
   useEffect(() => {
-    if (open) input.current?.focus({ preventScroll: true });
-  }, [open]);
+    if (open && !fullscreenTarget) input.current?.focus({ preventScroll: true });
+  }, [open, fullscreenTarget]);
   const close = () => {
     input.current?.blur();
     setOpen(false);
@@ -86,6 +83,7 @@ export function Chat({
   const content = (
     <div
       className="table-chat"
+      hidden={Boolean(fullscreenTarget)}
       data-chat-compact={position.compact || undefined}
       style={position.style}
       onKeyDown={(event) => {

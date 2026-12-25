@@ -323,6 +323,9 @@ func (s *State) build(u *Unit) {
 		return
 	}
 	u.Work = 0
+	if b.air() {
+		b.Mode = "hunt"
+	}
 	if u.Goal != nil && b.Kind != "harvester" {
 		b.order("move", u.Goal, 0)
 	}

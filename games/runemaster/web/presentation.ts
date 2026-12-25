@@ -12,6 +12,7 @@ export function createSequence(event: RuneEvent, finalBoard: Stone[], reduced: b
   if (event.kind === "swap") stages.push({ ...empty, kind: "swap", board: event.frames[0]?.board ?? finalBoard, durationMs: reduced ? 1 : 160 });
   for (let index = 0; index < event.frames.length; index += 1) {
     const frame = event.frames[index];
+    stages.push({ ...frame, kind: "match", scoreDelta: 0, spiritDelta: 0, durationMs: reduced ? 1 : 150 });
     stages.push({ ...frame, kind: "clear", durationMs: reduced ? 60 : 350 });
     const nextBoard = event.frames[index + 1]?.board ?? finalBoard;
     const born = index === event.frames.length - 1 ? new Set(newSpiritIds(event, finalBoard)) : new Set<number>();

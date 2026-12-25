@@ -6,17 +6,17 @@ import {fileURLToPath} from "node:url";
 import {ruleVersion} from "../shared/catalog.mjs";
 
 const root=fileURLToPath(new URL("../../../",import.meta.url)),local=root+".local/starcraft/",out=local+"validation/input/";
-for(const folder of [out,local+"input-profile",local+"tmp",local+"config",local+"cache",local+"s"])await mkdir(folder,{recursive:true});
+for(const folder of [out,local+"followup-input-profile",local+"tmp",local+"config",local+"cache",local+"s"])await mkdir(folder,{recursive:true});
 const env=browserEnvironment({...process.env,TMPDIR:local+"tmp",XDG_CONFIG_HOME:local+"config",XDG_CACHE_HOME:local+"cache",AGENT_BROWSER_SOCKET_DIR:local+"s",AGENT_BROWSER_NO_VERSION_CHECK:"1",AGENT_BROWSER_DEFAULT_TIMEOUT:"6000"});
-const report={passed:false,ruleVersion,cases:[],errors:[]},session="sc-input";
+const report={passed:false,ruleVersion,cases:[],errors:[]},session=spawnSync("agent-browser",["session","id","--scope","worktree","--prefix","sc-fup-input"],{cwd:root,env,encoding:"utf8"}).stdout.trim();
 let address="",socket,cdpSession,messageId=0;
 const waiting=new Map();
 function browser(...args){
- const run=spawnSync("agent-browser",["--session",session,"--profile",local+"input-profile",...args],{cwd:root,env,encoding:"utf8",timeout:45000});
+ const run=spawnSync("agent-browser",["--session",session,"--profile",local+"followup-input-profile",...args],{cwd:root,env,encoding:"utf8",timeout:45000});
  if(run.status)throw Error(run.stderr||run.stdout);
  return run.stdout;
 }
-function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",local+"input-profile"],cwd:root,env,encoding:"utf8",timeout:45000});}
+function evaluate(code){return evaluateBrowser(code,{args:["--session",session,"--profile",local+"followup-input-profile"],cwd:root,env,encoding:"utf8",timeout:45000});}
 function inspect(){return evaluate("window.starcraft.inspect()");}
 async function cdp(method,params,attached=true){
  const id=++messageId;
@@ -185,9 +185,57 @@ try{
   evaluate('window.savedFullscreen=Element.prototype.requestFullscreen;Element.prototype.requestFullscreen=()=>Promise.reject(new DOMException("Test refusal","NotAllowedError"))');
   browser("click",'[data-sc-action="help"]');browser("click","[data-sc-fullscreen]");browser("wait",'[data-room-fullscreen="page"]');
   assert.equal(inspect().fullscreen,true);
-  browser("press","Escape");browser("wait","[data-room-fullscreen]","--state","detached");
+  browser("press","Escape");assert.equal(inspect().fullscreen,true);browser("click","[data-fullscreen-toggle]");browser("wait","[data-room-fullscreen]","--state","detached");
   evaluate("Element.prototype.requestFullscreen=window.savedFullscreen;delete window.savedFullscreen");
-  return {fallback:"page",escapeReleased:true};
+  return {fallback:"page",escapePreserved:true};
+ });
+ await scenario("context-menu-and-image-drag-guard",async()=>{
+  evaluate("window.starcraft.reset({automated:[false,false]})");
+  const result=evaluate(`(()=>{const selectors=[".sc-canvas",".sc-minimap",".sc-command-icon",".sc-console",".sc-portrait"],rows=selectors.map(selector=>{const node=document.querySelector(selector);if(!node)throw Error(selector);const context=new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2}),drag=new Event("dragstart",{bubbles:true,cancelable:true});node.dispatchEvent(context);node.dispatchEvent(drag);return {selector,menu:context.defaultPrevented,drag:drag.defaultPrevented};});const editor=document.createElement("input");document.querySelector(".sc-shell").append(editor);const menu=new MouseEvent("contextmenu",{bubbles:true,cancelable:true});editor.dispatchEvent(menu);editor.remove();return {rows,editor:menu.defaultPrevented};})()`);
+  assert(result.rows.every(row=>row.menu&&row.drag),JSON.stringify(result));assert.equal(result.editor,false);
+  evaluate('window.nativeMenuEvents=[];document.addEventListener("contextmenu",event=>{if(event.isTrusted)window.nativeMenuEvents.push({prevented:event.defaultPrevented,trusted:event.isTrusted,target:event.target.className});})');
+  for(const selector of [".sc-canvas",".sc-minimap",".sc-command-icon"]){const point=evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];})()`);await click(point,"right");}
+  result.trusted=evaluate("window.nativeMenuEvents");assert.equal(result.trusted.length,3);assert(result.trusted.every(event=>event.prevented&&event.trusted));
+  return result;
+ });
+ await scenario("minimap-orders-and-camera",async()=>{
+  evaluate("window.starcraft.reset({automated:[false,false]})");
+  const start=inspect(),worker=start.objects.find(o=>o.kind==="scv"&&o.actor===0);await click(worker.screen);
+  const box=evaluate('(()=>{const r=document.querySelector(".sc-minimap").getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};})()'),point=[box.x+box.width*.55,box.y+box.height*.5];
+  await click(point,"right");const ordered=inspect(),unit=ordered.objects.find(o=>o.id===worker.id);
+  assert.equal(unit.order?.type,"move");assert.deepEqual(ordered.camera,start.camera);
+  browser("press","m");await click([point[0]+8,point[1]]);assert.equal(inspect().mode,"select");
+  const previous=inspect().camera;await click([box.x+box.width*.8,box.y+box.height*.7]);assert.notDeepEqual(inspect().camera,previous);
+  await screenshot("minimap-order.png");return {order:unit.order,ordinaryLeftPan:true};
+ });
+ await scenario("shift-waypoint-queue",async()=>{
+  evaluate("window.starcraft.reset({automated:[false,false]})");
+  const start=inspect(),worker=start.objects.find(o=>o.kind==="scv"&&o.actor===0);await click(worker.screen);
+  const p=[start.canvasLeft+start.battleWidth/2,start.canvasTop+start.battleHeight/2];
+  await click(p,"right");await click([p[0]+80,p[1]],"right",8);await click([p[0]+80,p[1]+60],"right",8);
+  let unit=evaluate(`window.starcraft.checkpoint().objects.find(o=>o.id===${worker.id})`);assert.equal(unit.orders.length,2);
+  browser("press","s");browser("press","m");await click(p,"left",8);assert.equal(inspect().mode,"move");await click([p[0]+80,p[1]],"left",8);await click([p[0]+80,p[1]+60],"left",8);
+  unit=evaluate(`window.starcraft.checkpoint().objects.find(o=>o.id===${worker.id})`);assert.equal(unit.orders.length,2);
+  const queued=unit.orders,visited=[];browser("press","Escape");assert.equal(inspect().mode,"select");
+  for(let frame=0;frame<700;frame++){const current=evaluate(`(()=>{window.starcraft.advance(1);const u=window.starcraft.checkpoint().objects.find(o=>o.id===${worker.id});return {order:u.order,remaining:u.orders.length,x:u.x,y:u.y};})()`);if(!visited.length||JSON.stringify(visited.at(-1).order)!==JSON.stringify(current.order))visited.push(current);if(current.order.type==="stop"&&!current.remaining)break;}
+  for(const expected of queued)assert(visited.some(step=>step.order.x===expected.x&&step.order.y===expected.y),"Queued waypoint never executed");const finished=visited.at(-1);assert.equal(finished.remaining,0);assert.equal(finished.order.type,"stop");
+  browser("press","m");await click([p[0]+40,p[1]+60]);assert.equal(inspect().mode,"select");
+  return {queued,visited,completed:{x:finished.x,y:finished.y}};
+ });
+ await scenario("building-target-uses-original-selection-mask",async()=>{
+  evaluate("window.starcraft.reset({automated:[false,false]})");
+  const start=inspect(),base=start.objects.find(o=>o.kind==="command-center"&&o.actor===0),worker=start.objects.find(o=>o.kind==="scv"&&o.actor===0),original=start.renderedCircles.find(circle=>circle.unit===base.id);
+  assert(original);await click(worker.screen);await click(base.screen,"right");const after=inspect(),target=after.renderedCircles.find(circle=>circle.unit===base.id);
+  assert(target,"建筑目标未使用原图遮罩");for(const key of ["imageId","x","y","width","height"])assert.equal(target[key],original[key],key);
+  assert.equal(after.targetFeedback.id,base.id);await screenshot("building-target-circle.png");return {original,target};
+ });
+ await scenario("classic-pointer-and-target-mode",async()=>{
+  evaluate("window.starcraft.reset({automated:[false,false]})");const start=inspect(),worker=start.objects.find(o=>o.kind==="scv"&&o.actor===0);
+  await mouse("mouseMoved",[start.canvasLeft+start.battleWidth/2,start.canvasTop+start.battleHeight/2]);
+  const normal=evaluate('getComputedStyle(document.querySelector(".sc-canvas")).cursor');assert(normal.includes("url("),normal);
+  await click(worker.screen);browser("press","m");await mouse("mouseMoved",[start.canvasLeft+start.battleWidth/2+50,start.canvasTop+start.battleHeight/2]);
+  const target=evaluate('getComputedStyle(document.querySelector(".sc-canvas")).cursor');assert(target.includes("url("));assert.notEqual(target,normal);browser("press","Escape");
+  return {normal,target};
  });
  await scenario("touch-drag-preserved-without-order",async()=>{
   browser("set","viewport","390","844");
@@ -261,7 +309,7 @@ try{
   }finally{if(touching)await touch("touchCancel",[]);}
  });
  report.passed=report.errors.length===0;
-}catch(error){report.errors.push({name:"setup",error:error.stack});}
+}catch(error){let page;try{page=evaluate("({ready:document.querySelector('.sc-shell')?.dataset,loading:document.querySelector('.sc-loading')?.textContent,errors:window.starcraft?.inspect().errors})");}catch{}report.errors.push({name:"setup",error:error.stack,page});}
 finally{
  socket?.close();try{browser("close");}catch{}
  server.kill("SIGTERM");

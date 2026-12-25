@@ -83,12 +83,26 @@ func TestRuneMasterTargetOptionsValidateIntegerBoundaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	defaultMap := map[string]json.RawMessage{}
-	if err = json.Unmarshal(defaultOptions, &defaultMap); err != nil || len(defaultMap) != 2 || string(defaultMap["difficulty"]) != `"easy"` || string(defaultMap["target"]) != `500` {
-		t.Fatal("legacy empty options did not normalize to Easy and 500", string(defaultOptions), err)
+	if err = json.Unmarshal(defaultOptions, &defaultMap); err != nil || len(defaultMap) != 2 || string(defaultMap["difficulty"]) != `"normal"` || string(defaultMap["target"]) != `5000` {
+		t.Fatal("new room defaults are not Normal and 5000", string(defaultOptions), err)
 	}
 	empty, err := module.Configure(1, raw(map[string]any{}))
 	if err != nil || !bytes.Equal(empty, defaultOptions) {
 		t.Fatal("nil and empty object options differ", err)
+	}
+	for _, input := range []struct {
+		Options string
+		Mode    string
+		Target  int
+	}{{`{"difficulty":"hard"}`, "hard", 5000}, {`{"target":700}`, "normal", 700}, {`{"difficulty":"easy","target":500}`, "easy", 500}} {
+		configured, err := module.Configure(1, json.RawMessage(input.Options))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var actual runemaster.Options
+		if err = json.Unmarshal(configured, &actual); err != nil || actual.Difficulty != input.Mode || actual.Target != input.Target {
+			t.Fatal("partial options changed explicit values", string(configured), err)
+		}
 	}
 	for _, target := range []int{100, 101, 499, 500, 501, 999999, 1000000} {
 		for _, mode := range []string{"easy", "normal", "hard"} {
@@ -266,6 +280,7 @@ func TestRuneMasterConfiguredHintRetryRestartAndOldSave(t *testing.T) {
 			t.Fatal(err)
 		}
 		delete(legacy, "difficulty")
+		legacy["target"] = raw(500)
 		match.Data = raw(legacy)
 		before := view(t, module, match, 0)
 		var err error

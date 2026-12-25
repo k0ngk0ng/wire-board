@@ -1,4 +1,4 @@
-import type { Effect, Unit } from "./state";
+import type { Effect, Unit, Projectile } from "./state";
 
 type Context = CanvasRenderingContext2D;
 type Sprite = HTMLImageElement;
@@ -467,6 +467,45 @@ function burst(
       y - t * 0.28,
       t * 1.4,
     );
+  }
+}
+
+export function drawProjectiles(
+  g: Context,
+  sheet: Sprite,
+  projectiles: Projectile[],
+  age: number,
+  t: number,
+  px: (x: number) => number,
+  py: (y: number) => number,
+  hd: boolean,
+) {
+  for (const projectile of projectiles) {
+    const track = projectile.track;
+    const position = inFlight(
+      track,
+      80 + Math.min(160, Math.max(0, age)),
+      px,
+      py,
+    );
+    if (!position) continue;
+    g.save();
+    tracer(
+      g,
+      sheet,
+      projectile.ammo === 22 ? "thopter" : projectile.kind,
+      px(track[0] / 256),
+      py(track[1] / 256),
+      position.x,
+      position.y,
+      t,
+      1,
+      1000 + age,
+      hd,
+      true,
+      position,
+    );
+    g.restore();
   }
 }
 

@@ -1,0 +1,419 @@
+{
+  "version": 1,
+  "provenance": {
+    "repository": "https://github.com/PinkySmile/MixRTS-StarcraftBroodwar",
+    "commit": "0da66718cbcffa7409112328d2b5cb35529a0111",
+    "format": "ordinary indexed PNG, no archive access",
+    "hotspot": [
+      63,
+      63
+    ]
+  },
+  "files": [
+    {
+      "path": ".local/starcraft/research/cursors/cursors.json",
+      "sha256": "ad6a6b937ea131bd3ba3049308632ef04143dc322b64a2bf5f6ccbd4b9a13eb5",
+      "bytes": 6717
+    },
+    {
+      "path": ".local/starcraft/research/cursors/Drag_0.png",
+      "sha256": "73873923147218c2330a0e761f487fc6845289288ea24ff5839688808349c1aa",
+      "bytes": 1229
+    },
+    {
+      "path": ".local/starcraft/research/cursors/Illegal_0.png",
+      "sha256": "69e17e68333ac3d4e50ca59bb1723caf48059effc5d820843159b6c8640c775c",
+      "bytes": 1383
+    },
+    {
+      "path": ".local/starcraft/research/cursors/Illegal_1.png",
+      "sha256": "325e792424a4f2dcb089b80a04e9b368aa447501c7f6aefa227941892862bab4",
+      "bytes": 1390
+    },
+    {
+      "path": ".local/starcraft/research/cursors/Illegal_2.png",
+      "sha256": "c320b48006d2053488c4c658d45f8d59fe0a257334fb1d58e02d406824d94c49",
+      "bytes": 1395
+    },
+    {
+      "path": ".local/starcraft/research/cursors/Illegal_3.png",
+      "sha256": "94fd0f4803edbfa34b01c0a4484f22f2d7a32be505e2a0626f317de0aef5c63c",
+      "bytes": 1397
+    },
+    {
+      "path": ".local/starcraft/research/cursors/Illegal_4.png",
+      "sha256": "66e98dd4dc7010e7d263b5df9748326d9cdf10b2f4c797017e1b67d1668f0de6",
+      "bytes": 1384
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_0.png",
+      "sha256": "6c245fb1c485f0edb0b461289f18f4b913f09104da1c77c51a150780ebceaa0f",
+      "bytes": 1469
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_1.png",
+      "sha256": "2bd402a743358f1e3ecfc21060cf302a342c232e392421e4f26c313b21661151",
+      "bytes": 1465
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_10.png",
+      "sha256": "0da46c3ed3c09136b4f566ae961363231bc40baa6beb5df0c0e70f1cc05bd536",
+      "bytes": 1475
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_11.png",
+      "sha256": "b3614de3c83880f52b0e67d8e11573a421d9c5b1b6bc44d226738fcc7dd79c92",
+      "bytes": 1478
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_12.png",
+      "sha256": "f26a7816cfedc249e42c7df82ad9e0d79f83492eaf8b99aa7102da91bdb00b0f",
+      "bytes": 1474
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_13.png",
+      "sha256": "2da3914c7ab75bf0fda51e8c4f0961549dad22840702270d98e651c67a126703",
+      "bytes": 1488
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_2.png",
+      "sha256": "6fff5ebc25b745788966515e0fdc079d3189b867acecb5f3a71a9dcff101494a",
+      "bytes": 1475
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_3.png",
+      "sha256": "4655ca048e1756ebfa7a5ae9751473ecdcfc5ec66c4df9bfe69c134303c335be",
+      "bytes": 1471
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_4.png",
+      "sha256": "3c4d2fe880d2349d61bd29d21bc69206bc10a901fac44b2bd0b1e08f13297420",
+      "bytes": 1487
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_5.png",
+      "sha256": "2859bf91a30bfbd0a5094ec9cc6fcb476ae8753d4d9bb10d746f227c9106349e",
+      "bytes": 1491
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_6.png",
+      "sha256": "82e193d42176bfa381e2fcdb54dd7f63491aac79ecbb89504ea26876b72194d5",
+      "bytes": 1497
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_7.png",
+      "sha256": "888787fbbae4989bcd579972cab8d4b8afeae22a6113e9ddbb41554a005697e4",
+      "bytes": 1471
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_8.png",
+      "sha256": "f591336354dc34fc63ec8c9e9740073afb8acc34fbd8f629fa1faa0eabaed9eb",
+      "bytes": 1473
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagG_9.png",
+      "sha256": "872d901092b00136d0320ad63fb83b0533a631aa2d7ba687905f954d788ffa01",
+      "bytes": 1479
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_0.png",
+      "sha256": "ca3ddcce1ce7c0a13b3f60b7ddf7d96e4386052016b2fbe1056e11bb3484ab4e",
+      "bytes": 1489
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_1.png",
+      "sha256": "e00b93450ed99b313264785e3be626e134fcb4127c90d23cfe7157d818e1fef1",
+      "bytes": 1483
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_10.png",
+      "sha256": "642a1fda1d13b660a1d2241d8f74da3e0f2f9db2bc338d35d25311ebf3c98c06",
+      "bytes": 1495
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_11.png",
+      "sha256": "50e41850a09aa6dd4e45fe708ab27acaa65ba7286fe48ba6d8d63486d6d71b77",
+      "bytes": 1499
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_12.png",
+      "sha256": "19f9409769cf4ae485f9cd53e13179d26a6ae55dec306499646bc9affa10ef63",
+      "bytes": 1494
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_13.png",
+      "sha256": "0925b185dca9a680790a4f5d725ebd24141edeb521730aac73af73c92f9779ce",
+      "bytes": 1503
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_2.png",
+      "sha256": "4ca6fe0483398082f52fdb72a526052d25fd142d9cde3247867b64abb92efe8e",
+      "bytes": 1498
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_3.png",
+      "sha256": "3f6cca9837ec3ac48b2e46abf794b1cac04158d2bd2fda595f86f776cb3a5a02",
+      "bytes": 1497
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_4.png",
+      "sha256": "804424f42a8669fbab25d66ffdfb61ff4dc087a523d50778d4357fa421f1a08a",
+      "bytes": 1506
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_5.png",
+      "sha256": "cd3436b283a4446337fb1d2ca72c614fe1e5fe7748f0913d81340bc3f0c025bf",
+      "bytes": 1501
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_6.png",
+      "sha256": "df2851f9966fe4d4dbdcefa90a81b2b974db055e647a73560d264795ef95012d",
+      "bytes": 1516
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_7.png",
+      "sha256": "fb6675b83646072906ab8705c4bbc9ec695d536cec19f6c986fb7f337a74c294",
+      "bytes": 1497
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_8.png",
+      "sha256": "b5cb491117c8ad1c6197dc64f98a21338f1f347229df663caf6ebd7f44237e66",
+      "bytes": 1505
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagR_9.png",
+      "sha256": "ad81175612a5014edd9a2e28f5e18b7bf85dc4d40b6c29b109a6b7f7dfd88f3c",
+      "bytes": 1495
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_0.png",
+      "sha256": "c75a05def46a26bd4093654d91bf0688591852d560c6fa093e02744d2ad8267f",
+      "bytes": 1509
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_1.png",
+      "sha256": "6a42e3ab222feb709b54a6ee1699efdef52f6ae5ee9727e4e8866524696eb34b",
+      "bytes": 1507
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_10.png",
+      "sha256": "7fa891bbf582142492d303761a6be8d14fe365aaa269561a17f5763e83b2c131",
+      "bytes": 1507
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_11.png",
+      "sha256": "9b87843d65996e527c6439e83f770819e20aa9fa0a05290b75474040e6fef91c",
+      "bytes": 1515
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_12.png",
+      "sha256": "3504a0e8169a9963f500a1314933959c7b2ceee06803bec890220c965a582a5e",
+      "bytes": 1511
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_13.png",
+      "sha256": "22711fc134708195c44e61d3ad810a821bad86af5e99592703578cbabd8ac8f0",
+      "bytes": 1520
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_2.png",
+      "sha256": "f42e36bab8217b31d3d747f87319ec7de66b7ed379a742cc94c021e2212228b3",
+      "bytes": 1528
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_3.png",
+      "sha256": "c836bdfcedc741b16cb44f86b19e8be94c489de38cee0b2450b98d50e181792e",
+      "bytes": 1517
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_4.png",
+      "sha256": "d44add3434eeed73da1285aa93783c7b3ba72719f5e6fcfe2c2aa1773066b407",
+      "bytes": 1537
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_5.png",
+      "sha256": "12535ce360dfe563771c8e1f07bc03f6f823c7c2f0320050fe831671ca1c66a9",
+      "bytes": 1524
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_6.png",
+      "sha256": "e844d715f451cc77fa545f34eac0ab3fa5759ff60c56ba72663e7a6f9597a779",
+      "bytes": 1536
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_7.png",
+      "sha256": "670baddeb72568ac4fbf27fe2f6eeaf750998155e5da1a559d7872a39f9f8b71",
+      "bytes": 1529
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_8.png",
+      "sha256": "770c55aaf09804d7853866e21068052801f1ca5d6cca12ba84f067789465b422",
+      "bytes": 1514
+    },
+    {
+      "path": ".local/starcraft/research/cursors/MagY_9.png",
+      "sha256": "c8ab9ee36552a80c8bc3b9a7eef534a89da8886a7dd63cb92f3e4f54f1ad2142",
+      "bytes": 1518
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollDL_0.png",
+      "sha256": "7eaf5ce6cc944472c08a049f2d8a25f0d234417bc0271a33937d3b0d7a03ac55",
+      "bytes": 1310
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollDL_1.png",
+      "sha256": "0580af6aa42eb46b864b24777ad8b3f9ed5c7e10bd452f4807797dc703119553",
+      "bytes": 1315
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollDR_0.png",
+      "sha256": "7231b8056d8735a1aaf1a1f3ecdf8ebe665c21df96eaf46056a4bb99c70f5610",
+      "bytes": 1308
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollDR_1.png",
+      "sha256": "2cc795c6d3c989fca5f86c17fe7fcfe7818713a8a807ae5464b75fa6877dd571",
+      "bytes": 1314
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollD_0.png",
+      "sha256": "7a504b8f1c509d75107c6a3ec429e4bb18fd93a56c7f535cf574c509f5cdb6ae",
+      "bytes": 1359
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollD_1.png",
+      "sha256": "c862b84ee30a8f1dde620830d56b33c90fdf3205be5869727cc3ec07c61207f2",
+      "bytes": 1342
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollL_0.png",
+      "sha256": "fe6b1a9fcb0f7d811af3e32cf8288b2bf1a816986bddd65149b37a774ed01e6a",
+      "bytes": 1399
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollL_1.png",
+      "sha256": "554d55928b45a3628178a4564413fa33b1f75e9c58a99c858ce88311c9765c83",
+      "bytes": 1354
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollR_0.png",
+      "sha256": "5901911dffc688b122b5c8f794684f52b24b755c22188481c454b8171ff6db3b",
+      "bytes": 1406
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollR_1.png",
+      "sha256": "c8f06e202a4a55d2bef8ca22c59f606e14ab5d0e617a4eba701aa1f21bb55e1b",
+      "bytes": 1363
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollUL_0.png",
+      "sha256": "55892a98fd1b013e519ca09d7ec635fb28268cfd12955dee0bb74af233a9f391",
+      "bytes": 1313
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollUL_1.png",
+      "sha256": "497e59bbb7ecc5db11465a4393f347d3ef1d6fc118786a632d85169a8b290332",
+      "bytes": 1317
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollUR_0.png",
+      "sha256": "1b5cc1d4475d4cde9201c0c6c9769775bac047f4e1eff2972e662c6cb637bf0b",
+      "bytes": 1316
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollUR_1.png",
+      "sha256": "9cc727bd80b53b89fe7f0ccfccdc9f2e72fa2899988da7fe9f96dd9e6e0ea07a",
+      "bytes": 1309
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollU_0.png",
+      "sha256": "4fe9f8e1542a331a4597fff63bfec0b511f4f0851d57c8116eb4cff0b02bd464",
+      "bytes": 1348
+    },
+    {
+      "path": ".local/starcraft/research/cursors/ScrollU_1.png",
+      "sha256": "ee768f967573acd17bb879ecfdf27d5df781fa24dcb3eb26d9908466d5b7f893",
+      "bytes": 1330
+    },
+    {
+      "path": ".local/starcraft/research/cursors/TargG_0.png",
+      "sha256": "49321719710a7be279307af492243128c4741e39286fed090cb0a37c2e10a2da",
+      "bytes": 1311
+    },
+    {
+      "path": ".local/starcraft/research/cursors/TargG_1.png",
+      "sha256": "1b38c32705317fb2bc5274f117b6790a3dcce86e373db2e2b40697428caa4660",
+      "bytes": 1289
+    },
+    {
+      "path": ".local/starcraft/research/cursors/TargN_0.png",
+      "sha256": "2700f4e33f4b91e174d0d7b4be875e0d0f91c301297f364d8ad4fe3698157ef4",
+      "bytes": 1329
+    },
+    {
+      "path": ".local/starcraft/research/cursors/TargR_0.png",
+      "sha256": "2c203d9965a9793206a041eea1139b7a5a6e803976c39934f87c909dd9a8c1a0",
+      "bytes": 1323
+    },
+    {
+      "path": ".local/starcraft/research/cursors/TargR_1.png",
+      "sha256": "f8f1475844c6880baf46e533a099c58d6f8ba301b776a114fcba35bef3c07419",
+      "bytes": 1299
+    },
+    {
+      "path": ".local/starcraft/research/cursors/TargY_0.png",
+      "sha256": "467951eba23dc8bc7d5b039005facc98031ab213a1484c85bde001134b739354",
+      "bytes": 1326
+    },
+    {
+      "path": ".local/starcraft/research/cursors/TargY_1.png",
+      "sha256": "52651d4994940fedde21268a2f088f1438cd5c2b9ce156b6ac5dc8382505b233",
+      "bytes": 1310
+    },
+    {
+      "path": ".local/starcraft/research/cursors/arrow_0.png",
+      "sha256": "3ce9d1efbf6d31b212460cbb74000a24ceb7f4f7c855f62d88418b8d2f37561c",
+      "bytes": 1256
+    },
+    {
+      "path": ".local/starcraft/research/cursors/arrow_1.png",
+      "sha256": "a2fb91a9cff5d76482e4c7d865042d8fef825c3254a06c111f9d4dfe4fc3cde8",
+      "bytes": 1265
+    },
+    {
+      "path": ".local/starcraft/research/cursors/arrow_2.png",
+      "sha256": "1acc8307cdf9b080bb4dca87e327fed426607f843953184f85a0682f8c79fb12",
+      "bytes": 1264
+    },
+    {
+      "path": ".local/starcraft/research/cursors/arrow_3.png",
+      "sha256": "5ea2ba375b3b95e4fdbb0eaabeefb3b94dc6f3f8f133e152f96350dec532ff34",
+      "bytes": 1256
+    },
+    {
+      "path": ".local/starcraft/research/cursors/arrow_4.png",
+      "sha256": "bff5f1d5fae447d1c31e83b38a7bcd138622171c2f15082dba8fe111d15a45df",
+      "bytes": 1246
+    },
+    {
+      "path": ".local/starcraft/research/cursors/select_0.png",
+      "sha256": "b2f918c9da3b836be0b723f4fa99b1e3337abefb47807057399dbc406ef5eb7c",
+      "bytes": 89
+    },
+    {
+      "path": ".local/starcraft/research/cursors/select_1.png",
+      "sha256": "5367f130759b8b950c02dc18ffef84f6445f2f4ffabcc1537b7039957fe7da47",
+      "bytes": 90
+    },
+    {
+      "path": ".local/starcraft/research/cursors/select_2.png",
+      "sha256": "533caeddf2e52c08ec6d67d860f40f1989fbca7636d16e6063c393abbe1d7ab8",
+      "bytes": 92
+    },
+    {
+      "path": ".local/starcraft/research/cursors/select_3.png",
+      "sha256": "26a161a858e15e3fb7ed7bab937f96b26089089636c3a9440948f769dbbb2b78",
+      "bytes": 87
+    }
+  ]
+}

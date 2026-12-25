@@ -53,6 +53,7 @@ function StoneArt({ stone, index, frame, clearing, entering, newborn, columns, r
   const haloImage = useRef<HTMLImageElement>(null);
   const previous = useRef({ column: index % columns, row: entering ? movement?.fromRow ?? -1 : Math.floor(index / columns) });
   const animation = useRef<Animation | null>(null);
+  const matchingMotion = clearing && (kind === "match" || kind === "clear");
   useLayoutEffect(() => {
     const node = element.current;
     if (!node) return;
@@ -86,6 +87,12 @@ function StoneArt({ stone, index, frame, clearing, entering, newborn, columns, r
   }, [index, columns, kind, reduced, entering, movement?.fromRow, movement?.durationMs]);
   useEffect(() => () => { animation.current?.cancel(); }, []);
   useLayoutEffect(() => {
+    if (!matchingMotion || reduced || !bodyImage.current) return;
+    const displacement = 2 * 5 * 100 / 640;
+    const motion = bodyImage.current.animate([{ transform: "translateY(0)" }, { transform: `translateY(${displacement}cqw)` }, { transform: "translateY(0)" }], { duration: 68, iterations: 10, easing: "linear" });
+    return () => motion.cancel();
+  }, [matchingMotion, reduced]);
+  useLayoutEffect(() => {
     if (!newborn || reduced) return;
     const layers = [["body", bodyImage.current], ["glyph", glyphImage.current], ["halo", haloImage.current]] as const;
     const actions: { node: HTMLImageElement; action: Animation }[] = [];
@@ -105,7 +112,7 @@ function StoneArt({ stone, index, frame, clearing, entering, newborn, columns, r
     "--rm-columns": columns,
     "--rm-rows": rows,
   } as CSSProperties;
-  const sprites = stoneSpriteIds(stone.color, stone.spirit ? stone.spiritLife : 0, stone.frozen, clearing ? frame : null);
+  const sprites = stoneSpriteIds(stone.color, stone.spirit ? stone.spiritLife : 0, stone.frozen, clearing && kind === "clear" ? frame : null);
   const sprite = mediaEntry(sprites.base);
   const halo = sprites.spirit ? `effect_${["y", "b", "g", "r", "m"][stone.color] ?? "y"}` : null;
   const overlayStyle = (id: string): CSSProperties => {
@@ -115,11 +122,11 @@ function StoneArt({ stone, index, frame, clearing, entering, newborn, columns, r
     return { width: `${width * 100 / 104}%`, height: `${height * 100 / 106}%`, left: `${(52 - width / 2) * 100 / 104}%`, top: `${(54 - height / 2) * 100 / 106}%` };
   };
   return (
-    <div ref={element} className={`rm-stone${stone.spirit ? " rm-stone-spirit" : ""}${stone.aura ? " rm-stone-aura" : ""}${clearing ? " rm-stone-clearing" : ""}${entering ? " rm-stone-entering" : ""}`} style={position} data-rune-id={stone.id}>
+    <div ref={element} className={`rm-stone${stone.spirit ? " rm-stone-spirit" : ""}${stone.aura ? " rm-stone-aura" : ""}${clearing && kind === "clear" ? " rm-stone-clearing" : ""}${entering ? " rm-stone-entering" : ""}`} style={position} data-rune-id={stone.id}>
       <img ref={bodyImage} className="rm-stone-art" src={mediaURL(sprites.base)} alt="" draggable={false} style={{ width: `${(sprite.width ?? 104) * 100 / 104}%`, height: `${(sprite.height ?? 106) * 100 / 106}%` }} />
       {halo && <img ref={haloImage} className="rm-spirit-halo" src={mediaURL(halo)} style={overlayStyle(halo)} alt="" draggable={false} />}
       {sprites.spirit && <img ref={glyphImage} style={overlayStyle(sprites.spirit)} className={`rm-spirit-glyph${stone.spiritLife === 1 ? " rm-spirit-expiring" : ""}${newborn ? " rm-spirit-newborn" : ""}`} src={mediaURL(sprites.spirit)} alt="" draggable={false} />}
-      {clearing && <>
+      {clearing && kind === "clear" && <>
         {Array.from({ length: 5 }, (_, shard) => <img key={shard} className="rm-shard" src={shardImage(stone.color, shard)} alt="" draggable={false} style={{ "--rm-shard-x": Math.round(Math.cos(shard * Math.PI * 2 / 5) * 140), "--rm-shard-y": Math.round(Math.sin(shard * Math.PI * 2 / 5) * 140) } as CSSProperties} />)}
       </>}
     </div>
@@ -590,7 +597,7 @@ export function Board(props: BoardProps<View>) {
         <div className="rm-lives" aria-label={`剩余生命 ${data.lives}`} data-runemaster-lives>
           {Array.from({ length: data.lives }, (_, index) => <img key={index} src={mediaURL("life")} alt="" draggable={false} />)}
         </div>
-        <div className={`rm-field${display.kind === "clear" ? " rm-field-clearing" : ""}${display.kind === "fall" ? " rm-field-falling" : ""}`} style={{ "--rm-fall-ms": `${display.kind === "fall" ? display.durationMs : 150}ms` } as CSSProperties}>
+        <div className={`rm-field${display.kind === "match" ? " rm-field-matching" : ""}${display.kind === "clear" ? " rm-field-clearing" : ""}${display.kind === "fall" ? " rm-field-falling" : ""}`} style={{ "--rm-fall-ms": `${display.kind === "fall" ? display.durationMs : 150}ms` } as CSSProperties}>
           <div className="rm-stones" aria-hidden="true">
             {display.board.map((stone, index) => <StoneArt key={stone.id} stone={stone} index={index} frame={clearFrame} clearing={matched.has(index)} entering={display.kind === "fall" && !previousStones.current.has(stone.id)} newborn={newborn.has(stone.id)} columns={data.columns} rows={data.rows} kind={display.kind} movement={movements.get(stone.id)} reduced={reduced.current} />)}
           </div>

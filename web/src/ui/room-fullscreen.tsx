@@ -16,65 +16,28 @@ import { restoreGameFocusOnBackground } from "./game-focus";
 import { placeFullscreenOverlay } from "./fullscreen-overlay";
 import { useFullscreenDrag } from "./fullscreen-drag";
 
-type Mode = "native" | "page" | "";
-type FullscreenDocument = Document & {
-  webkitFullscreenElement?: Element;
-  webkitExitFullscreen?: () => Promise<void> | void;
-};
-type FullscreenElement = HTMLElement & {
-  webkitRequestFullscreen?: () => Promise<void> | void;
-};
+type Mode = "page" | "";
+type FullscreenElement = HTMLElement;
 
 function useRoomFullscreen(
   scope: string | undefined,
   root: FullscreenElement | null,
 ) {
   const [mode, setMode] = useState<Mode>("");
-  const [pending, setPending] = useState(false);
-  const control = useRef({ generation: 0, wanted: false, mode: "" as Mode });
+  const pending = false;
+  const control = useRef({ wanted: false });
   const scroll = useRef({ x: 0, y: 0 });
   const trigger = useRef<HTMLElement | null>(null);
-  const doc = document as FullscreenDocument;
-  const nativeElement = () =>
-    doc.fullscreenElement ?? doc.webkitFullscreenElement;
-  const exitNative = async () => {
-    if (!root || nativeElement() !== root) return;
-    try {
-      if (doc.exitFullscreen) await doc.exitFullscreen();
-      else await doc.webkitExitFullscreen?.();
-    } catch {
-    }
-  };
   const update = (next: Mode) => {
-    control.current.mode = next;
     setMode(next);
   };
   const exit = () => {
     control.current.wanted = false;
-    control.current.generation++;
-    setPending(false);
     update("");
-    void exitNative();
   };
 
   useEffect(() => {
-    const change = () => {
-      if (root && nativeElement() === root && control.current.wanted)
-        update("native");
-      else if (control.current.mode === "native") exit();
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !control.current.wanted) return;
-      event.preventDefault();
-      exit();
-    };
-    document.addEventListener("fullscreenchange", change);
-    document.addEventListener("webkitfullscreenchange", change);
-    document.addEventListener("keydown", key, true);
     return () => {
-      document.removeEventListener("fullscreenchange", change);
-      document.removeEventListener("webkitfullscreenchange", change);
-      document.removeEventListener("keydown", key, true);
       exit();
     };
   }, [scope, root]);
@@ -128,23 +91,7 @@ function useRoomFullscreen(
     trigger.current = document.activeElement as HTMLElement | null;
     scroll.current = { x: window.scrollX, y: window.scrollY };
     control.current.wanted = true;
-    const generation = ++control.current.generation;
-    setPending(true);
     update("page");
-    try {
-      if (root.requestFullscreen) await root.requestFullscreen();
-      else if (root.webkitRequestFullscreen)
-        await root.webkitRequestFullscreen();
-      if (generation !== control.current.generation) {
-        await exitNative();
-        return;
-      }
-      update(nativeElement() === root ? "native" : "page");
-    } catch {
-      if (generation === control.current.generation) update("page");
-    } finally {
-      if (generation === control.current.generation) setPending(false);
-    }
   };
   const toggle = () => control.current.wanted ? exit() : void enter();
   return { active: !!mode, mode, pending, toggle, enter };
@@ -165,7 +112,7 @@ function FullscreenButton({
       aria-label={active ? "退出全屏" : "全屏"}
       aria-pressed={active}
       disabled={pending}
-      title={active ? "拖动调整位置，点击退出全屏（Esc）" : "全屏显示游戏"}
+      title={active ? "拖动调整位置，点击退出全屏（F11）" : "全屏显示游戏"}
       {...drag.handlers}
       onClick={event => {
         if (drag.consumeClick(event.detail)) {

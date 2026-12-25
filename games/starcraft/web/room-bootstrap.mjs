@@ -2,6 +2,9 @@ import {HostedSession} from "./hosted-session.mjs";
 import {installRuntime,suspendAudio,recoverAudio} from "./runtime.mjs";
 import {beginResidentResources,sealResidentResources,releaseResidentResources} from "../../../web/src/game-api/resident-assets.ts";
 import "./style.css";
+import {protectGameControls} from "../../../web/src/ui/game-control-guard.ts";
+
+const controls=document.querySelector(".sc-shell");controls.dataset.gameControls="";const releaseControls=protectGameControls(controls);window.addEventListener("pagehide",releaseControls,{once:true});
 
 const channel=document.body.dataset.scChannel,origin=document.body.dataset.scParentOrigin,requests=new Map();let next=0,session,connected=false,enabled=true,fullscreen=false,configuration;
 function post(type,value,id){parent.postMessage({starcraft:channel,type,value,id},origin);}

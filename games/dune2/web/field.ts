@@ -1,6 +1,7 @@
 import { foundation } from "./foundation";
 import { riftTile } from "./rift";
 import { armour } from "./armour";
+import { tower, wall, repair } from "./fortifications";
 import { TerrainDetail } from "./desert";
 import {
   cartridgeFrame,
@@ -10,6 +11,7 @@ import {
   sandDrift,
   visual,
   drawEffects,
+  drawProjectiles,
   type Visual,
 } from "./effects";
 import {
@@ -280,6 +282,7 @@ export class Battlefield {
         for (const item of data.effects) {
           if (
             item.id <= seen ||
+            item.homing ||
             data.tick - item.tick > Math.max(item.flight ?? 0, 3)
           )
             continue;
@@ -565,30 +568,15 @@ export class Battlefield {
         g.restore();
         if (u.kind === "harvester" && u.mode === "mining" && this.fx)
           scoop(g, this.fx, x, y, u.face ?? 0, t, now, this.scale > 1);
-        if (
-          u.kind === "harvester" &&
-          u.owner === state.actor &&
-          (u.mode === "unload" || u.mode === "mining") &&
-          (this.scale > 1 || sel)
-        ) {
-          const amount = (u.cargo ?? 0) / 100;
-          g.fillStyle = "#100c0b";
-          g.fillRect(x - t * 0.42, y + t * 0.48, t * 0.84, 3);
-          g.fillStyle = "#ffb044";
-          g.fillRect(
-            x - t * 0.42 + 1,
-            y + t * 0.48 + 1,
-            (t * 0.84 - 2) * amount,
-            1,
-          );
-        }
       } else {
-        if (this.scale > 1) {
+        if (this.scale > 1 && u.kind !== "wall") {
           g.fillStyle = "#23120696";
           g.fillRect(left + t * 0.07, top + t * 0.1, w, h);
         }
-        g.fillStyle = "#484328";
-        g.fillRect(left, top, w, h);
+        if (this.scale === 1 || u.kind !== "wall") {
+          g.fillStyle = "#484328";
+          g.fillRect(left, top, w, h);
+        }
         if (u.build && this.scale > 1) g.globalAlpha = 0.55;
         if (this.scale === 1) {
           if (u.build) {
@@ -634,7 +622,28 @@ export class Battlefield {
               w,
               h,
             );
-        } else
+        } else if (u.kind === "turret" || u.kind === "rocket")
+          tower(
+            g,
+            this.img,
+            v.index,
+            data.players[u.owner].color,
+            left,
+            top,
+            t,
+            compass[u.turret ?? 0],
+          );
+        else if (u.kind === "wall")
+          wall(
+            g,
+            this.img,
+            data.players[u.owner].color,
+            edges(u.x, u.y, width, height, (n) => walls.has(n)),
+            left,
+            top,
+            t,
+          );
+        else
           sprite(
             g,
             this.img,
@@ -682,6 +691,7 @@ export class Battlefield {
               refinery(g, this.fx, truck, left, top, t, now, true);
           }
         }
+        if (u.repair) repair(g, x, y, t, this.scale > 1);
       }
       if (sel && this.scale === 1 && Math.floor(frame / 11) % 2 === 0) {
         for (const dx of [0, 1])
@@ -739,8 +749,19 @@ export class Battlefield {
         { ...point, y: point.y - 0.32 },
       );
     }
-    if (this.fx)
+    if (this.fx) {
+      drawProjectiles(
+        g,
+        this.fx,
+        data.projectiles ?? [],
+        now - this.stepTime,
+        t,
+        px,
+        py,
+        this.scale > 1,
+      );
       drawEffects(g, this.fx, this.effects, now, t, px, py, this.scale > 1);
+    }
     for (const u of data.units) {
       if (
         (u.owner === state.actor && !tech[u.kind].speed) ||

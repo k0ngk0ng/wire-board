@@ -38,7 +38,7 @@
 
 ## 自定目标与难度适配
 
-房间 options 使用 `difficulty` 和 `target`。`difficulty` 为 `easy`、`normal`、`hard`，对应原包原名 Easy、Normal、Hard；中等难度原名是 Normal。`target` 接受 100 至 1000000 的任意整数，缺省字段及旧的空对象统一为 Easy、500 分。目标、难度均随房间设置与单局存档保留。原有 schema 1 未含 `difficulty` 的局面按 Easy 读取，已有目标、棋盘、精神力和机会不重置。
+房间 options 使用 `difficulty` 和 `target`。`difficulty` 为 `easy`、`normal`、`hard`，对应原包原名 Easy、Normal、Hard；中等难度原名是 Normal。`target` 接受 100 至 1000000 的任意整数。按用户要求，新建房间缺省字段及空对象统一为 Normal、5000 分，这一默认值不作为原版首关依据。目标、难度均随房间设置与单局存档保留。原有 schema 1 未含 `difficulty` 的局面按 Easy 读取，已有目标、棋盘、精神力和机会不重置。
 
 原生 `ClassicModeLayer::getModeLabelText` 的 0x235d18 至 0x235d88 与包内 `string_en.lng` 明确三档名称。`PuzzleLayer::onEnter` 的 0x26bacc、0x26bad0 在三档共用 5×7；`GD__CreateNewCell` 的 0x267af8 至 0x267b64 共用等概率五色。普通八方向交换、四连、同色多线计分及 Spirit 五次交换寿命共用同一规则，没有按难度修改色数或匹配长度。`PuzzleLayer::onEnter` 的 0x26bb58 至 0x26bb74 仅在 Hard 时将初始继续机会改为 1；Easy、Normal 保持默认 3。
 

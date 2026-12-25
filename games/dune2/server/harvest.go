@@ -395,7 +395,7 @@ func (s *State) setDown(h *Unit, at Point) {
 func (s *State) transport(plane *Unit) bool {
 	if h := s.docked(plane.ID); h != nil {
 		ref := s.unit(h.Owner, "refinery")
-		if ref == nil || plane.Goal != nil || plane.Mode == "stop" {
+		if ref == nil || plane.Goal != nil && plane.Mode != "hunt" || plane.Mode == "stop" {
 			s.setDown(h, plane.pos())
 			return true
 		}
@@ -413,17 +413,21 @@ func (s *State) transport(plane *Unit) bool {
 		h.X, h.Y, h.Face, h.Move = plane.X, plane.Y, plane.Face, plane.Move
 		return true
 	}
-	if plane.Goal != nil || plane.Mode == "stop" {
+	if plane.Goal != nil && plane.Mode != "hunt" || plane.Mode == "stop" {
 		return false
 	}
 	ref := s.unit(plane.Owner, "refinery")
 	if ref == nil {
+		if plane.Mode == "hunt" {
+			s.autopilot(plane, s.Players[plane.Owner].Home, false)
+		}
 		return true
 	}
 	for _, h := range s.Units {
 		if h.Owner != plane.Owner || h.Kind != "harvester" || h.Mode != "return" || h.Cargo == 0 || h.HP <= 0 || ref.distance(h.pos()) <= 2 {
 			continue
 		}
+		plane.Goal = nil
 		if plane.pos() != h.pos() {
 			s.walk(plane, h.pos())
 		}
@@ -436,6 +440,9 @@ func (s *State) transport(plane *Unit) bool {
 			s.effect("lift", plane.pos(), h.pos(), plane.Owner)
 		}
 		return true
+	}
+	if plane.Mode == "hunt" {
+		s.autopilot(plane, ref.aim(), false)
 	}
 	return true
 }

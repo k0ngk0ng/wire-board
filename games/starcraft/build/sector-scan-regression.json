@@ -1,0 +1,15 @@
+{
+  "scope": "Authored regression from actual isolated BGH no-winner checkpoint; draft checkpoint tag normalized and historical commands reduced to successful scan commands; objects, money, vision, random state and frame preserved",
+  "source": {
+    "bytes": 66847404,
+    "sha256": "adb7cf4224d06574a44d9b84fedf43c1568f8ea4f97a40c0763f0cb86471a950",
+    "version": "broodwar-1.16.1-input-stage-28"
+  },
+  "fixture": {
+    "path": ".local/starcraft/validation/classic-computer/sector-scan-frame60000.json",
+    "bytes": 7189499,
+    "sha256": "ae5fa442f00e57c28cd470e927aaf743a0f97d4413aac2cdc9a22e0f4562576e",
+    "mime": "application/json"
+  },
+  "worldChecksum": "c3243228"
+}

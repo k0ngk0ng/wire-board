@@ -64,7 +64,7 @@ window.creations=[];window.changes=[];window.modules={runemaster:game,quick:{...
 window.configuration={enabled:game.configureOnCreate,defaults:game.defaultOptions};
 window.renderLobby=kind=>root.render(<Lobby key={kind} kind={kind} state={{rooms:[],saves:[],availableGames:['runemaster','quick']}} busy={false} onCreate={options=>{if(window.createFailure==='false')return false;if(window.createFailure==='throw')throw Error('创建请求暂时不可用');window.creations.push({kind,options})}} onJoin={()=>{}} onWatch={()=>{}} onResumeSave={()=>{}}/>);
 function Waiting({initial,disabled}){const [value,setValue]=useState(initial);window.setExternalOptions=setValue;return <form><OptionsForm value={value} capacity={1} disabled={disabled} onChange={next=>{window.changes.push(next);setValue(next)}}/><button type='button' id='blur-target'>完成编辑</button></form>}
-window.renderWaiting=(initial={difficulty:'easy',target:500},disabled=false)=>{window.changes=[];root.render(<Waiting key={String(disabled)} initial={initial} disabled={disabled}/>)};
+window.renderWaiting=(initial=game.defaultOptions,disabled=false)=>{window.changes=[];root.render(<Waiting key={String(disabled)} initial={initial} disabled={disabled}/>)};
 window.renderLobby('runemaster');
 `);
   const stubs = new Map([
@@ -94,7 +94,7 @@ window.renderLobby('runemaster');
   await browser("open", origin);
   opened = true;
   await waitFor("Boolean(document.querySelector('.lobby-create'))");
-  check("module-opt-in-and-original-defaults", await evaluate("window.configuration.enabled===true&&window.configuration.defaults.difficulty==='easy'&&window.configuration.defaults.target===500"), {});
+  check("module-opt-in-and-requested-defaults", await evaluate("window.configuration.enabled===true&&window.configuration.defaults.difficulty==='normal'&&window.configuration.defaults.target===5000"), {});
   const difficulty = "select[aria-label='难度']";
   const target = "input[aria-label='目标分数']";
   await openConfiguration();
@@ -135,7 +135,7 @@ window.renderLobby('runemaster');
   await evaluate("window.createFailure=''");
   await browser("click", "[role=dialog] button[type=submit]");
   await waitFor("!document.querySelector('[role=dialog]')");
-  check("failed-creation-retains-options-for-successful-retry", JSON.stringify((await evaluate("window.creations")).at(-1)) === JSON.stringify({ kind: "runemaster", options: { difficulty: "easy", target: 700 } }), {});
+  check("failed-creation-retains-options-for-successful-retry", JSON.stringify((await evaluate("window.creations")).at(-1)) === JSON.stringify({ kind: "runemaster", options: { difficulty: "normal", target: 700 } }), {});
   await mountLobby("quick");
   await browser("click", ".lobby-create");
   check("other-games-keep-quick-create", !(await evaluate("Boolean(document.querySelector('[role=dialog]'))")) && (await evaluate("window.creations")).at(-1).kind === "quick" && (await evaluate("window.creations.at(-1).options===undefined")), {});
@@ -144,7 +144,7 @@ window.renderLobby('runemaster');
   await browser("fill", target, "1500");
   check("waiting-target-does-not-submit-each-keystroke", (await evaluate("window.changes")).length === 0, {});
   await browser("click", "#blur-target");
-  check("waiting-target-submits-on-blur", JSON.stringify(await evaluate("window.changes")) === JSON.stringify([{ difficulty: "easy", target: 1500 }]), {});
+  check("waiting-target-submits-on-blur", JSON.stringify(await evaluate("window.changes")) === JSON.stringify([{ difficulty: "normal", target: 1500 }]), {});
   await browser("fill", target, "2300");
   await browser("press", "Enter");
   check("waiting-target-submits-on-enter-once", (await evaluate("window.changes")).length === 2 && (await evaluate("window.changes.at(-1).target")) === 2300, {});

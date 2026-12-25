@@ -126,7 +126,7 @@ func TestCartridgeEconomy(t *testing.T) {
 }
 
 func TestSupplyAtEveryBase(t *testing.T) {
-	for _, key := range []string{"arrakis8", "arrakis17", "arrakis27", "rift"} {
+	for _, key := range []string{"arrakis8", "arrakis17", "arrakis27"} {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			m, c, _ := startBattle(t, "atreides", "harkonnen", "ordos")
@@ -170,7 +170,7 @@ func TestSupplyAtEveryBase(t *testing.T) {
 }
 
 func TestOriginalComputerMatch(t *testing.T) {
-	for _, key := range []string{"arrakis8", "arrakis17", "arrakis27", "rift"} {
+	for _, key := range []string{"arrakis8", "arrakis17", "arrakis27"} {
 		for _, n := range []int{2, 3} {
 			t.Run(fmt.Sprintf("%s/%d", key, n), func(t *testing.T) {
 				t.Parallel()

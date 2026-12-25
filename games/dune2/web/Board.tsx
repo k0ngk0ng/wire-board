@@ -38,7 +38,7 @@ export function battleAssets(room: GameRoom) {
   const base =
     editionOf(room) === "remastered" ? "/dune2/remastered/" : "/dune2/";
   const extension = editionOf(room) === "remastered" ? ".webp" : ".png";
-  const map = (room.options as Options | undefined)?.map ?? "rift";
+  const map = (room.game?.data as Partial<View> | undefined)?.map ?? (room.options as Options | undefined)?.map ?? "arrakis8";
   const ground =
     map === "rift"
       ? []
@@ -183,7 +183,11 @@ export function Board(props: BoardProps<View>) {
   const supply =
     first?.kind === "wind"
       ? " · 用电 " + player.used + " / 发电 " + player.power
-      : "";
+      : first?.kind === "harvester"
+        ? " · 载矿 " + (first.cargo ?? 0) + " / 100"
+        : first?.kind === "refinery" || first?.kind === "silo"
+          ? " · 储量 " + player.credits + " / 容量 " + player.capacity
+          : "";
   const items = choices(first, own, player);
   const preferred = first
     ? items.includes(last[first.id])
@@ -191,6 +195,8 @@ export function Board(props: BoardProps<View>) {
       : items[0]
     : undefined;
   const scroll = useRef<Point | null>(null);
+  const lastTap = useRef<{ id: number; at: number } | null>(null);
+  const vehicleAction = useRef(0);
   const pointers = useRef(new Map<number, Drag>());
   const state = useRef<Interaction>({
     selection: [],
@@ -219,10 +225,12 @@ export function Board(props: BoardProps<View>) {
     )
       return;
     p.box = true;
+    lastTap.current = null;
     state.box = p.start;
     state.pointer = null;
   }
   const open = (k: WindowName) => {
+    if (k !== "map") lastTap.current = null;
     if (k !== "map") mix.cue("menu");
     hover(0);
     setPage(k);
@@ -237,6 +245,7 @@ export function Board(props: BoardProps<View>) {
     });
   }
   function select(next: number[]) {
+    lastTap.current = null;
     selectIds(next);
     setMode("");
     hide(0);
@@ -247,6 +256,23 @@ export function Board(props: BoardProps<View>) {
     selectIds([u.id]);
     setMode("");
     open("panel");
+  }
+  function useVehicle(u: Unit, type: "deploy" | "detonate") {
+    if (!can || props.inputWindow === 0 || vehicleAction.current) return;
+    vehicleAction.current = u.id;
+    lastTap.current = null;
+    state.mark = { p: u, time: performance.now() };
+    void props.act({ type, id: u.id }).then(
+      () => {
+        vehicleAction.current = 0;
+        select([]);
+      },
+      () => {
+        vehicleAction.current = 0;
+        if (state.mark) state.mark.bad = true;
+        mix.cue("invalid");
+      },
+    );
   }
   function cancel() {
     if (page === "confirm") {
@@ -404,6 +430,21 @@ export function Board(props: BoardProps<View>) {
     }
     if (u?.owner === me) {
       if (u.dock) return;
+      const now = Math.floor(performance.now());
+      if (first?.id === u.id && selected.length === 1) {
+        if (
+          u.kind === "mcv" &&
+          lastTap.current?.id === u.id &&
+          now - lastTap.current.at <= boxHoldMs
+        ) {
+          useVehicle(u, "deploy");
+          return;
+        }
+        if (u.kind === "devastator") {
+          useVehicle(u, "detonate");
+          return;
+        }
+      }
       if (u.id === first?.id && !mobile) {
         panel(u);
         return;
@@ -412,11 +453,12 @@ export function Board(props: BoardProps<View>) {
         order("return", p);
         return;
       }
-      if (!mouse && first?.id === u.id && mobile) {
+      if (!mouse && first?.id === u.id && mobile && u.kind !== "mcv") {
         select([]);
         return;
       }
       select([u.id]);
+      if (u.kind === "mcv") lastTap.current = { id: u.id, at: now };
       if (tech[u.kind].speed) mix.cue("reporting", true);
       else mix.cue("select");
       return;
@@ -488,18 +530,22 @@ export function Board(props: BoardProps<View>) {
           row("HARVEST", "采集", () => arm("harvest")),
           row("RETURN", "返回精炼厂", () => order("return", first)),
         );
+      if (first.kind === "carryall" || first.kind === "thopter")
+        rows.push(
+          row("AUTO", first.kind === "carryall" ? "自动接送" : "自动作战", () =>
+            order("hunt", first),
+          ),
+        );
       if (first.kind === "mcv")
         rows.push(
           row("DEPLOY", "展开", () => {
-            send({ type: "deploy", id: first.id });
-            select([]);
+            useVehicle(first, "deploy");
           }),
         );
       if (first.kind === "devastator")
         rows.push(
           row("DETONATE", "自爆", () => {
-            send({ type: "detonate", id: first.id });
-            select([]);
+            useVehicle(first, "detonate");
           }),
         );
     } else {
@@ -615,6 +661,7 @@ export function Board(props: BoardProps<View>) {
     function clear() {
       if (document.hidden) mix.stop();
       scroll.current = null;
+      lastTap.current = null;
       pointers.current.clear();
       pressed.current.clear();
       state.box = null;
@@ -745,7 +792,10 @@ export function Board(props: BoardProps<View>) {
       ps = pointers.current,
       touch = e.pointerType === "touch" || e.pointerType === "pen";
     scroll.current = null;
-    if (e.button === 1 || e.button === 2) e.preventDefault();
+    if (e.button === 1 || e.button === 2 || e.altKey) {
+      lastTap.current = null;
+      e.preventDefault();
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     ps.set(e.pointerId, {
       ...q,
@@ -765,6 +815,7 @@ export function Board(props: BoardProps<View>) {
       right: e.button === 2,
     });
     if (ps.size > 1) {
+      lastTap.current = null;
       for (const p of ps.values()) p.multi = true;
       state.box = null;
       return;
@@ -815,6 +866,7 @@ export function Board(props: BoardProps<View>) {
           (p.touch ? 12 : 4) * 256
       ) {
         p.drag = true;
+        lastTap.current = null;
         if (p.box) state.box = p.start;
       }
       if (p.box && state.box) state.pointer = p.drag ? q : null;
@@ -958,11 +1010,31 @@ export function Board(props: BoardProps<View>) {
           {first && can && (
             <>
               <button
-                title={tech[first.kind].name + supply}
-                aria-label={tech[first.kind].name + " · 指令" + supply}
+                title={
+                  tech[first.kind].name +
+                  supply +
+                  (first.repair ? " · 维修中" : "")
+                }
+                aria-label={
+                  tech[first.kind].name +
+                  " · 指令" +
+                  supply +
+                  (first.repair ? " · 维修中" : "")
+                }
                 style={region(272, 48, 32, 32)}
                 onClick={() => (mobile ? open("orders") : panel(first))}
               />
+              {!mobile && first.kind !== "yard" && (
+                <button
+                  style={region(270, 124, 36, 14)}
+                  title={"出售 " + tech[first.kind].name}
+                  aria-label={"出售 " + tech[first.kind].name}
+                  onClick={() => {
+                    send({ type: "sell", id: first.id });
+                    select([]);
+                  }}
+                />
+              )}
               {(work || preferred || first.kind === "palace") && (
                 <button
                   data-power={first.kind === "palace" ? "" : undefined}
@@ -981,22 +1053,24 @@ export function Board(props: BoardProps<View>) {
       )}
       {page === "panel" && first && (
         <>
-          {["退出", "维修", "停止"].map((label, i) => (
-            <button
-              key={label}
-              {...hot(label, i)}
-              data-exit={i === 0 ? "" : undefined}
-              style={region(32 + i * 32, 48, 32, 24)}
-              aria-disabled={
-                i === 1
-                  ? first.hp === tech[first.kind].hp
-                  : i === 2
-                    ? !work
-                    : false
-              }
-              onClick={() => activate(i)}
-            />
-          ))}
+          {["退出", first.repair ? "停止维修" : "维修", "停止"].map(
+            (label, i) => (
+              <button
+                key={label}
+                {...hot(label, i)}
+                data-exit={i === 0 ? "" : undefined}
+                style={region(32 + i * 32, 48, 32, 24)}
+                aria-disabled={
+                  i === 1
+                    ? first.hp === tech[first.kind].hp && !first.repair
+                    : i === 2
+                      ? !work
+                      : false
+                }
+                onClick={() => activate(i)}
+              />
+            ),
+          )}
           {items.slice(offset, offset + 15).map((k, j) => (
             <button
               key={k}

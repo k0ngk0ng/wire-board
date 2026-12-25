@@ -34,12 +34,14 @@ export function protectGameControls(root: HTMLElement) {
   };
   root.addEventListener("selectstart", preventNative, true);
   root.addEventListener("contextmenu", preventNative, true);
+  root.addEventListener("dragstart", preventNative, true);
   root.addEventListener("pointerdown", beginControl, true);
   document.addEventListener("selectionchange", clearSelection);
   clearSelection();
   return () => {
     root.removeEventListener("selectstart", preventNative, true);
     root.removeEventListener("contextmenu", preventNative, true);
+    root.removeEventListener("dragstart", preventNative, true);
     root.removeEventListener("pointerdown", beginControl, true);
     document.removeEventListener("selectionchange", clearSelection);
   };

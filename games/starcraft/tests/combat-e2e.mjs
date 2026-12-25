@@ -16,6 +16,35 @@ function damage(game,unit,victim){return hits(game,unit).filter(event=>event.tar
 async function scenario(name,run){
  const row={name};try{await run(row);row.passed=true;}catch(error){row.passed=false;report.errors.push({name,error:error.stack});console.error(error.stack);}report.cases.push(row);console.log(JSON.stringify(row));
 }
+function retaliationScene(orderType="stop"){
+ const game=new BroodWarMatch(map,{automated:[false,false]}),defender=game.add("marine",0,origin.x,origin.y,{cooldown:10000}),bystander=target(game,"marine",1,origin.x+tileSize,origin.y),attacker=target(game,"marine",1,origin.x+3*tileSize,origin.y);
+ game.updateVisibility();
+ if(orderType!=="stop")assert(issue(game,0,orderType,{units:[defender.id],x:origin.x-3*tileSize,y:origin.y,target:orderType==="attack"?bystander.id:undefined}));
+ assert(issue(game,1,"attack",{units:[attacker.id],target:defender.id}));attacker.cooldown=0;
+ for(let frame=0;frame<30&&!hits(game,attacker).some(hit=>hit.target===defender.id);frame++)game.advance(1,false);
+ assert(hits(game,attacker).some(hit=>hit.target===defender.id));attacker.cooldown=10000;return {game,defender,bystander,attacker};
+}
+await scenario("free-attack-retaliates-against-actual-aggressor",row=>{
+ for(const order of ["stop","hold","attack-move","patrol"]){
+  const {game,defender,attacker}=retaliationScene(order),before=structuredClone(defender.order);
+  if(order==="attack-move")assert(issue(game,0,"move",{units:[defender.id],x:origin.x-5*tileSize,y:origin.y,queue:true}));
+  const orders=structuredClone(defender.orders),saved=game.checkpoint(),restored=BroodWarMatch.restore(map,saved);defender.cooldown=0;restored.get(defender.id).cooldown=0;
+  game.advance(20,false);restored.advance(20,false);const shot=game.events.find(event=>event.type==="shot"&&event.source===defender.id);
+  assert.equal(shot?.target,attacker.id,"未还击实际攻击者 "+order);assert.deepEqual(defender.order,before);assert.deepEqual(defender.orders,orders);assert.equal(game.checksum(),restored.checksum());
+ }
+ row.orders=["stop","hold","attack-move","patrol"];row.replay=true;
+});
+await scenario("explicit-attack-and-move-preserve-player-intent",row=>{
+ for(const order of ["attack","move"]){const {game,defender,bystander}=retaliationScene(order),before=structuredClone(defender.order);defender.cooldown=0;game.advance(20,false);const shots=game.events.filter(event=>event.type==="shot"&&event.source===defender.id);assert.deepEqual(defender.order,before);if(order==="attack")assert.equal(shots[0]?.target,bystander.id);else assert.equal(shots.length,0);}
+ row.orders=["attack","move"];
+});
+await scenario("retaliation-rejects-hidden-dead-allied-and-unarmed-sources",row=>{
+ for(const variation of ["hidden","dead","allied","unarmed"]){const {game,defender,attacker,bystander}=retaliationScene();if(variation==="hidden"){attacker.cloaked=true;attacker.kind="ghost";}if(variation==="dead")game.destroy(attacker);if(variation==="allied")attacker.actor=0;if(variation==="unarmed"){attacker.kind="wraith";defender.kind="firebat";}game.updateVisibility();defender.cooldown=0;game.advance(20,false);const shot=game.events.find(event=>event.type==="shot"&&event.source===defender.id);assert.equal(shot?.target,bystander.id,variation);}
+ row.variations=["hidden","dead","allied","unarmed"];
+});
+await scenario("hold-position-does-not-chase-attacker-out-of-range",row=>{
+ const {game,defender,attacker}=retaliationScene("hold");attacker.x+=8*tileSize;game.updateVisibility();const before={x:defender.x,y:defender.y};defender.cooldown=0;game.advance(20,false);assert.deepEqual({x:defender.x,y:defender.y},before);assert(!game.events.some(event=>event.type==="shot"&&event.source===defender.id&&event.target===attacker.id));row.stationary=true;
+});
 await scenario("native-bounds-projectile-motion-and-flame-pattern",async row=>{
  assert.deepEqual(catalog.marine.bounds,{left:8*fixedScale,top:9*fixedScale,right:8*fixedScale,bottom:10*fixedScale});
  assert.equal(catalog.dragoon.groundWeapon.projectile.speed,17067);assert.equal(catalog.dragoon.groundWeapon.projectile.acceleration,850);

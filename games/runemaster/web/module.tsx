@@ -20,7 +20,7 @@ export default defineGame<View, RuneMasterOptions>({
   Board,
   PlayerSummary: ({ data }) => <div className="rm-player-summary"><strong>{data.score} / {data.target}</strong><span>灵力 {data.spirit}</span></div>,
   Rules: () => <div>
-    <p>创建房间时选择 Easy、Normal 或 Hard 和 100～1,000,000 的整数目标分数，再开始单人挑战。在灵力耗尽前达到所选目标即可完成，成绩保留，不计竞技积分。</p>
+    <p>默认以中等难度 Normal、5000 分目标开始单人挑战。创建房间时可改选 Easy、Normal 或 Hard 和 100～1,000,000 的整数目标分数。在灵力耗尽前达到所选目标即可完成，成绩保留，不计竞技积分。</p>
     <p>单目标挑战均以 15 点灵力、5×7 棋盘及五色符石开始。Easy、Normal 有 3 次继续机会，Hard 有 1 次；继续重新挑战当前目标，保存续玩和再来一局沿用所选设置。</p>
     <p>与八方向任一相邻符石交换，每次消耗一点灵力。允许先移动布局。横向、纵向及两种斜向至少四颗同色符石成线即可消除。</p>
     <p>同色符石一次形成多条线可获得 Double、Triple 等奖励；下落再次消除形成 Combo。消除发光符石会恢复灵力，多重消除提高恢复量。</p>

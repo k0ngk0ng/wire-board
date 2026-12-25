@@ -15,7 +15,7 @@ const out = path.join(root, ".local/runemaster/verification", variant === "local
 const temporary = path.join(root, ".local/runemaster/browser-temp");
 const cache = path.join(root, ".local/runemaster/cache");
 const site = path.resolve(root, process.env.RUNEMASTER_WEB_DIR ?? ".local/runemaster/site");
-const session = "rune-e2e";
+const session = "rune-followup-e2e";
 const socketDirectory = path.resolve(root, process.env.RUNEMASTER_BROWSER_SOCKET_DIR ?? ".local/runemaster/s");
 const sharedGitDirectory = path.resolve(root, execFileSync("git", ["rev-parse", "--git-common-dir"], { cwd: root, encoding: "utf8" }).trim());
 const taskDirectory = path.resolve(sharedGitDirectory, "../.local/runemaster");
@@ -495,7 +495,8 @@ func main() {
       check(`${device.name}-fullscreen-hud-and-board`, fullscreenGeometry.cells.length === 35 && fullscreenGeometry.cells.every(cell => cell.x >= 0 && cell.y >= 0 && cell.right <= fullscreenGeometry.width + 1 && cell.bottom <= fullscreenGeometry.height + 1) && fullscreenGeometry.spirit && fullscreenGeometry.score, fullscreenGeometry);
       check(`${device.name}-fullscreen-background-and-centering`, Math.abs(fullscreenGeometry.game.height - fullscreenGeometry.height) <= 1 && fullscreenGeometry.background === "rgb(8, 6, 4)" && Math.abs(fullscreenGeometry.stage.centerX - fullscreenGeometry.game.centerX) <= 1 && Math.abs(fullscreenGeometry.stage.centerY - fullscreenGeometry.game.centerY) <= 1 && fullscreenGeometry.stage.x >= fullscreenGeometry.game.x && fullscreenGeometry.stage.y >= fullscreenGeometry.game.y && fullscreenGeometry.stage.right <= fullscreenGeometry.game.right + 1 && fullscreenGeometry.stage.bottom <= fullscreenGeometry.game.bottom + 1, fullscreenGeometry);
       await screen(device.name + "-fullscreen");
-      if (device.touch) await clickNamed("^退出全屏$"); else await browser("press", "Escape");
+      if (!device.touch) { await browser("press", "Escape"); check(`${device.name}-escape-preserves-fullscreen`, await evaluate("!!document.querySelector('[data-room-fullscreen]')"), {}); }
+      await clickNamed("^退出全屏$");
       await waitFor("!document.querySelector('[data-room-fullscreen]')");
       await clickNamed("^声音控制$");
       const initialMute = await evaluate("document.querySelector('[data-sound-mute]')?.getAttribute('aria-pressed')");

@@ -20,6 +20,7 @@ import {RenderLists} from "./render-lists.mjs";
 import {animationFrame,animationHeading,animationFlipped,animationOffsetX,animationOffsetY} from "../shared/animation.mjs";
 import {turretPresentation} from "../shared/turrets.mjs";
 import {ClassicSelection} from "./selection.mjs";
+import {ClassicCursor} from "./cursor.mjs";
 import spellData from "../shared/spell-data.json" with {type:"json"};
 
 const shell=document.querySelector(".sc-shell"),canvas=document.querySelector(".sc-canvas"),context=canvas.getContext("2d"),minimap=document.querySelector(".sc-minimap"),miniContext=minimap.getContext("2d");
@@ -40,7 +41,7 @@ let matchRaces=parameters.has("races")?parameters.get("races").split(","):Array.
 const matchTeams=parameters.has("teams")?parameters.get("teams").split(",").map(Number):undefined;
 const heldKeys=new Set();
 const boxHoldMs=400;
-let game,map,sprites,imageLayers,constructionMetadata,nativeConstruction,resourceMetadata,nativeResources,hud,effects,effectPalette,teamPalette,nativeEffects,nativeHud,nativeEconomy,ecology,nativeEcology,sound,manifest,selected=[],mode="select",buildMenu=null,dragMode="pan",anchor,drag,hover,buttonKey="",lastTime=0,accumulated=0,battleWidth=0,battleHeight=0,renderedFrame=0,renderedEffects=[],renderedStatuses=[],renderedSprites={},renderedMirrors={},renderedOffsets={},renderedTurrets=[],renderedBars=[],renderedCircles=[],renderedCargo=[],renderedCreep=[],renderedDamage=[],renderedConstruction=[],gesture,revision="",errors=[],feedback=[],inputAt=0,lastResponse=0,assetBytes=0,trustedTouches=0,targetFeedback=null,edgeX=0,edgeY=0,lastAnimation=0;
+let game,map,sprites,imageLayers,constructionMetadata,nativeConstruction,resourceMetadata,nativeResources,cursorMetadata,nativeCursor,hud,effects,effectPalette,teamPalette,nativeEffects,nativeHud,nativeEconomy,ecology,nativeEcology,sound,manifest,selected=[],mode="select",buildMenu=null,dragMode="pan",anchor,drag,hover,buttonKey="",lastTime=0,accumulated=0,battleWidth=0,battleHeight=0,renderedFrame=0,renderedEffects=[],renderedStatuses=[],renderedSprites={},renderedMirrors={},renderedOffsets={},renderedTurrets=[],renderedBars=[],renderedCircles=[],renderedCargo=[],renderedCreep=[],renderedDamage=[],renderedConstruction=[],gesture,revision="",errors=[],feedback=[],inputAt=0,lastResponse=0,assetBytes=0,trustedTouches=0,targetFeedback=null,edgeX=0,edgeY=0,lastAnimation=0;
 function assetURL(path){return platform.assetURL?platform.assetURL(path):"/assets/"+path+"?map="+encodeURIComponent(parameters.get("map")??"heartbreak-ridge");}
 async function fetchAsset(path){
  const response=await fetch(assetURL(path));
@@ -132,8 +133,8 @@ function hit(x,y,accept=()=>true){
   return (o.x-target.x)**2+(o.y-target.y)**2<Math.max(spec.radius,4500)**2;
  })[0];
 }
-function order(x,y,queue=false){
- const carrier=selectedUnits()[0],target=hit(x,y,object=>mode!=="load"||game.canBoard(object,carrier)),combatTarget=mode==="attack"||target&&hostile(game,actor,target.actor),units=selectedUnits().filter(o=>o.actor===actor&&(canMove(o)||combatTarget&&catalog[o.kind].damage)).map(o=>o.id),destination=world(x,y);
+function order(x,y,queue=false,minimapOrder=false){
+ const carrier=selectedUnits()[0],target=minimapOrder?null:hit(x,y,object=>mode!=="load"||game.canBoard(object,carrier)),combatTarget=mode==="attack"||target&&hostile(game,actor,target.actor),units=selectedUnits().filter(o=>o.actor===actor&&(canMove(o)||combatTarget&&catalog[o.kind].damage)).map(o=>o.id),destination=world(x,y);
  if(mode==="land"){
   const unit=selectedUnits()[0];if(unit){const target=game.snapBuild(unit.kind,destination.x,destination.y);if(send("land",{units:selected,...target,queue})){mode="select";revision="";}}draw();return;
  }
@@ -141,7 +142,7 @@ function order(x,y,queue=false){
   if(send("rally",{units:selected,...destination,target:target?.id})){mode="select";revision="";}draw();return;
  }
  if(mode==="patrol"){
-  if(send("patrol",{units,...destination,queue})){mode="select";revision="";}draw();return;
+  if(send("patrol",{units,...destination,queue})){if(!queue)mode="select";revision="";}draw();return;
  }
  if(mode==="nydus-exit"){
   const site=game.snapBuild("nydus-canal",destination.x,destination.y);if(send("nydus-exit",{units:selected,...site})){mode="select";revision="";}draw();return;
@@ -183,7 +184,7 @@ function order(x,y,queue=false){
  if(!["attack","move"].includes(mode)&&target&&(target.kind==="mineral"||catalog[target.kind].gasBuilding&&target.actor===actor)&&units.some(id=>isWorker(game.get(id).kind)))type="gather";
  else if(target&&hostile(game,actor,target.actor)||mode==="attack"&&target&&(target.actor>=0||target.neutralStructure||target.neutralUnit))type="attack";
  send(type,{units,x:destination.x,y:destination.y,target:target?.id,queue});
- mode="select";
+ if(!queue||!["move","attack"].includes(mode))mode="select";
 }
 function tap(x,y,secondary,queue,touch){
  if(secondary&&(mode!=="select"||buildMenu)){mode="select";buildMenu=null;revision="";draw();return;}
@@ -230,6 +231,7 @@ function moveDrag(p,time){
 }
 function pointerMove(event){
  const p=local(event);hover=p;
+ updateCursor(event.timeStamp,true);
  if(pointers.has(event.pointerId))pointers.set(event.pointerId,p);
  if(pointers.size>=2&&gesture){
   const a=[...pointers.values()];camera.zoom=Math.max(.35*layoutScale,Math.min(2.5*layoutScale,gesture.zoom*Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])/Math.max(1,gesture.distance)));cameraBounds();draw();return;
@@ -250,6 +252,16 @@ function pointerUp(event){
   choose(units.map(o=>o.id),anchor.shift);
  }else if(!drag&&!anchor.held)tap(p[0],p[1],anchor.button===2,anchor.shift,anchor.touch);
  anchor=null;drag=null;draw();
+}
+let cursorKey="",cursorTarget=null;
+function updateCursor(time,refresh=false){
+ if(!nativeCursor||!game)return;let name="arrow";const key=[game.frame,mode,selected.join(","),hover?.join(","),cameraRevision].join(":");
+ if(refresh||key!==cursorKey){cursorTarget=hover?hit(...hover):null;cursorKey=key;}
+ if(gesture||drag&&!anchor?.selecting)name="drag";
+ else if(edgeX||edgeY)name="scroll_"+(edgeY<0?"t":edgeY>0?"b":"")+(edgeX<0?"l":edgeX>0?"r":"");
+ else if(mode!=="select"){name="targ_"+(cursorTarget&&hostile(game,actor,cursorTarget.actor)?"r":cursorTarget?.actor<0?"y":"g");if(mode.startsWith("build:"))name="arrow";}
+ else if(cursorTarget)name="mag_"+(hostile(game,actor,cursorTarget.actor)?"r":cursorTarget.actor<0?"y":"g");
+ nativeCursor.apply(canvas,name,time);nativeCursor.apply(shell,"arrow",time);nativeCursor.apply(minimap,mode==="select"?"arrow":"targ_g",time);
 }
 function tint(name,actor,entry=sprites[name]){
  const key=name+":"+actor;if(tints[key])return tints[key];
@@ -282,6 +294,8 @@ function sprite(object){
  if(x+width/2<0||y+height/2<0||x-width/2>battleWidth||y-height/2>battleHeight)return;
  if(construction){constructionPresentations.set(object.id,construction);renderedConstruction.push({id:object.id,imageId:construction.imageId,frame:construction.frame,nativeFrame:construction.nativeFrame,stage:construction.stage,atlas:construction.atlas});}
  const nativeCircle=selected.includes(object.id)?nativeSelection.drawCircle(context,object,actor,[baseX,baseY],camera.zoom):null;if(nativeCircle)renderedCircles.push(nativeCircle);
+ const highlighted=targetFeedback?.id===object.id&&targetFeedback.until>performance.now();
+ if(highlighted){const color=hostile(game,actor,object.actor)?[220,20,20]:object.actor<0?[220,220,60]:[36,152,36],circle=nativeSelection.drawCircle(context,object,actor,[baseX,baseY],camera.zoom,color);if(circle)renderedCircles.push({...circle,target:true,color});}
  context.save();context.translate(x,y);
  if(concealed(object)&&!object.burrowed)context.globalAlpha=.45;
  if(flipped&&!isBuilding(object.kind)&&(object.actor>=0||object.neutralUnit))context.scale(-1,1);
@@ -297,9 +311,8 @@ function sprite(object){
   context.drawImage(images[cargo.image],cx,cy,cargo.width,cargo.height,left,top,cargo.width*camera.zoom,cargo.height*camera.zoom);renderedCargo.push({unit:object.id,imageId:cargo.imageId,image:cargo.image,x:left,y:top,width:cargo.width*camera.zoom,height:cargo.height*camera.zoom,pixels:cargo.width*cargo.height});
  }
  if(merging){combatEffect({weapon:object.kind+"-energy",x:object.x,y:object.y,heading:0,frameIndex:index},0,true);if(!object.summon){const trace=merging.body,age=(game.frame-(object.mergedAt??0))%Math.max(1,trace.delay),base=trace.frames.findLast(frame=>frame.at<=age)?.frame??0,before=renderedEffects.length;combatEffect({weapon:object.kind+"-body",x:object.x,y:object.y,heading,frameIndex:base+direction},0,true);if(renderedEffects.length>before)renderedStatuses.push({unit:object.id,state:"archon-body",...renderedEffects.at(-1)});}}
- const highlighted=targetFeedback?.id===object.id&&targetFeedback.until>performance.now();
- if(selected.includes(object.id)||highlighted){
-  if(!nativeCircle||highlighted){context.strokeStyle=highlighted&&object.kind==="mineral"?"#dcdc3c":"#83ec64";context.lineWidth=highlighted?2:1;const size=(catalog[object.kind].radius??catalog[object.kind].w*tileSize/2)/fixedScale*camera.zoom;context.beginPath();context.ellipse(x,y+height/5,Math.max(9,size),Math.max(4,size/3),0,0,Math.PI*2);context.stroke();}
+ if(selected.includes(object.id)){
+  if(!nativeCircle){context.strokeStyle="#83ec64";context.lineWidth=1;const size=(catalog[object.kind].radius??catalog[object.kind].w*tileSize/2)/fixedScale*camera.zoom;context.beginPath();context.ellipse(x,y+height/5,Math.max(9,size),Math.max(4,size/3),0,0,Math.PI*2);context.stroke();}
   if(selected.includes(object.id)){const bars=nativeSelection.draw(context,game,object,actor,[baseX,baseY],camera.zoom,battleHeight);if(bars)renderedBars.push(bars);}
  }
 }
@@ -508,7 +521,7 @@ shell.addEventListener("pointerdown",event=>{
 canvas.addEventListener("pointerdown",pointerDown);canvas.addEventListener("pointermove",pointerMove);canvas.addEventListener("pointerup",pointerUp);
 function releaseInput(){
  nativeHud?.releaseCommands();
- pointers.clear();heldKeys.clear();anchor=null;drag=null;gesture=null;edgeX=0;edgeY=0;hover=null;lastTime=0;lastAnimation=0;
+ miniPointer=null;pointers.clear();heldKeys.clear();anchor=null;drag=null;gesture=null;edgeX=0;edgeY=0;hover=null;lastTime=0;lastAnimation=0;
 }
 canvas.addEventListener("pointercancel",()=>{releaseInput();draw();});
 canvas.addEventListener("lostpointercapture",event=>{if(pointers.has(event.pointerId)){releaseInput();draw();}});
@@ -526,7 +539,7 @@ window.addEventListener("keydown",event=>{
  if(buttonKey==="escape"){
   if(event.repeat||event.defaultPrevented)return;
   const cancel=mode==="select"&&!buildMenu&&!help.open?commands.querySelector('[data-sc-command="cancel"]'):null;
-  if(cancel)cancel.click();else{if(platform.hosted&&mode==="select"&&!buildMenu&&!help.open)platform.exitFullscreen?.();mode="select";buildMenu=null;revision="";help.close();}
+  if(cancel)cancel.click();else{mode="select";buildMenu=null;revision="";help.close();}
   event.preventDefault();releaseInput();draw();return;
  }
  if(help.open||event.defaultPrevented||!game)return;
@@ -580,8 +593,18 @@ document.addEventListener("click",event=>{
  if(action==="automation"){if(platform.automate)platform.automate();else send("automation",{enabled:!game.players[viewActor].automated});help.close();}
  if(action==="surrender"){send("surrender");help.close();}
 });
-minimap.addEventListener("pointerdown",event=>{minimap.setPointerCapture(event.pointerId);miniPan(event);});
-minimap.addEventListener("pointermove",event=>{if(minimap.hasPointerCapture(event.pointerId))miniPan(event);});
+let miniPointer=null;
+minimap.addEventListener("pointerdown",event=>{
+ if(!game||game.winner!==null||event.button===1)return;event.preventDefault();canvas.focus({preventScroll:true});
+ if(event.button===2&&(mode!=="select"||buildMenu)){mode="select";buildMenu=null;revision="";draw();return;}
+ if(event.button===2||["attack","move","patrol","rally","unload","nuclear-strike"].includes(mode)||mode.startsWith("cast:")){
+  const box=minimap.getBoundingClientRect(),position={x:Math.max(0,Math.min(map.width*32-1,(event.clientX-box.left)/box.width*map.width*32)),y:Math.max(0,Math.min(map.height*32-1,(event.clientY-box.top)/box.height*map.height*32))};
+  order((position.x-camera.x)*camera.zoom+battleWidth/2,(position.y-camera.y)*camera.zoom+battleHeight/2,event.shiftKey,true);draw();return;
+ }
+ if(event.button!==0)return;miniPointer=event.pointerId;minimap.setPointerCapture(event.pointerId);miniPan(event);
+});
+minimap.addEventListener("pointermove",event=>{if(miniPointer===event.pointerId&&minimap.hasPointerCapture(event.pointerId))miniPan(event);});
+for(const name of ["pointerup","pointercancel","lostpointercapture"])minimap.addEventListener(name,event=>{if(miniPointer===event.pointerId)miniPointer=null;});
 function miniPan(event){const box=minimap.getBoundingClientRect();camera.x=(event.clientX-box.left)/box.width*map.width*32;camera.y=(event.clientY-box.top)/box.height*map.height*32;cameraBounds();draw();}
 window.addEventListener("blur",releaseInput);
 document.addEventListener("visibilitychange",()=>{releaseInput();accumulated=0;});
@@ -601,7 +624,7 @@ try{
   if(checksum!==files.get(name).sha256)throw Error("资源摘要不一致 "+name);
   return JSON.parse(new TextDecoder().decode(bytes));
  };
- [map,sprites,hud,effects,effectPalette,nativeEconomy,ecology,teamPalette,imageLayers,constructionMetadata,resourceMetadata]=await Promise.all([json("map.json"),json("sprites.json"),json("hud.json"),json("effects.json"),json("effect-palette.json"),json("economy.json"),json("ecology.json"),json("team-colors.json"),json("image-layers.json"),json("construction.json"),json("resource-hud.json")]);
+ [map,sprites,hud,effects,effectPalette,nativeEconomy,ecology,teamPalette,imageLayers,constructionMetadata,resourceMetadata,cursorMetadata]=await Promise.all([json("map.json"),json("sprites.json"),json("hud.json"),json("effects.json"),json("effect-palette.json"),json("economy.json"),json("ecology.json"),json("team-colors.json"),json("image-layers.json"),json("construction.json"),json("resource-hud.json"),json("cursors.json")]);
  if(imageLayers.version!==1||Object.keys(imageLayers.images).join(",")!=="235,251,254")throw Error("独立图层目录不完整");
  if(teamPalette.shades.length!==16||teamPalette.minimap.length!==16)throw Error("原版队色表无效");colors.push(...teamPalette.minimap.map(color=>"rgb("+color.join(",")+")"));
  if(manifest.enhanced&&parameters.get("art")!=="classic"){
@@ -611,6 +634,7 @@ try{
  }
  sound=await StarcraftSound.create(platform,await json("sounds.json"),fetchAsset,actor);
  await Promise.all(manifest.files.filter(f=>f.path.endsWith(".png")).map(async file=>{images[file.path]=await loadImage(file.path);loadedAsset(file.path,file.bytes);}));
+ nativeCursor=new ClassicCursor(images[cursorMetadata.image],cursorMetadata);
  nativeConstruction=new ClassicConstruction(constructionMetadata,sprites);nativeResources=new ClassicResources(document.querySelector(".sc-resources"),document.querySelector(".sc-menu-label"),images,resourceMetadata);nativeHud=await ClassicHud.create(shell,images,hud,map);nativeEffects=new ClassicEffects(images,effects,effectPalette);nativeEcology=new ClassicEcology(images,ecology);resize();
  if(platform.open){game=await platform.open(map);if(actor>=game.players.length)throw Error("观看席位未参加本局");matchRaces=game.players.map(player=>player.race);selected=actor>=0?[game.owned(actor,races[game.players[viewActor].race].base)[0]?.id].filter(Boolean):[];sound.bind(game);center();}else reset();
  if(matchRaces.length>2)document.querySelector(".sc-race-options").hidden=true;
@@ -628,7 +652,7 @@ try{
    for(let steps=0;steps<6&&accumulated>=tickMillis;steps++){game.advance(1);accumulated-=tickMillis;}
    lastTime=time;
   }
-  draw();requestAnimationFrame(animate);
+  draw();updateCursor(time);requestAnimationFrame(animate);
  }
  requestAnimationFrame(animate);
 }catch(error){loading.textContent=error.message;errors.push(error.stack);shell.dataset.scError="true";platform.error?.(error.message);}

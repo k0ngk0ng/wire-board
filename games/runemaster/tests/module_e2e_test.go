@@ -111,7 +111,7 @@ func TestRuneMasterSingleTargetContract(t *testing.T) {
 		}
 	}
 	value := view(t, module, match, 0)
-	if value.Columns != 5 || value.Rows != 7 || len(value.Board) != 35 || value.Score != 0 || value.Target != 500 || value.Spirit != 15 || value.Lives != 3 || value.Phase != "playing" || value.Session == "" || !match.Unrated {
+	if value.Columns != 5 || value.Rows != 7 || len(value.Board) != 35 || value.Score != 0 || value.Target != 5000 || value.Difficulty != "normal" || value.Spirit != 15 || value.Lives != 3 || value.Phase != "playing" || value.Session == "" || !match.Unrated {
 		t.Fatal("incorrect initial single-target state")
 	}
 	for _, stone := range value.Board {

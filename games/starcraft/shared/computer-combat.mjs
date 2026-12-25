@@ -1,4 +1,4 @@
-import {catalog,tileSize,fixedScale,squareDistance,isFlying,isHidden,canMove,attackWeapon} from "./catalog.mjs";
+import {catalog,tileSize,fixedScale,squareDistance,isFlying,isHidden,canMove,attackWeapon,clampInteger} from "./catalog.mjs";
 import {spellCatalog,spellKnown} from "./spells.mjs";
 import {sightRange,rectangleDistance} from "./abilities.mjs";
 import {allied,hostile,visionMask} from "./diplomacy.mjs";
@@ -9,6 +9,7 @@ import {terrainFree} from "./pathing.mjs";
 import {assembleComputer} from "./computer-economy.mjs";
 import {planningUnits} from "./computer-context.mjs";
 import {groundComponent,groundScoutMap} from "./computer-navigation.mjs";
+import spellData from "./spell-data.json" with {type:"json"};
 
 const priorities={marine:["stim-packs"],firebat:["stim-packs"],vulture:["spider-mines"],ghost:["lockdown"],"science-vessel":["irradiate","emp-shockwave","defensive-matrix"],battlecruiser:["yamato-gun"],medic:["restoration","healing","optical-flare"],"comsat-station":["scanner-sweep"],queen:["infestation","spawn-broodlings","ensnare","parasite"],defiler:["consume","plague","dark-swarm"],"high-templar":["psionic-storm","hallucination"],arbiter:["stasis-field","recall"],corsair:["disruption-web"],"dark-archon":["mind-control","maelstrom","feedback"]};
 function value(unit){const spec=catalog[unit.kind];return spec.minerals+2*spec.gas;}
@@ -20,10 +21,17 @@ function supportUnit(unit){const spec=catalog[unit.kind];return !spec.worker&&!s
 function safePoint(context,point,radius,predicate=()=>true){return !context.visible.some(unit=>allied(context.game,context.actor,unit.actor)&&!catalog[unit.kind].building&&predicate(unit)&&inArea(point,radius,unit));}
 function inRange(context,source,spec,point){const range=spec.weapon?.range??sightRange(context.game,source)*tileSize;return spec.global||(point.kind?rectangleDistance(source,point):squareDistance(source,point))<=range*range;}
 function statusBad(context,unit){return Boolean(unit.blind||unit.lockdownTicks||unit.irradiateTicks||unit.ensnareTicks||unit.plagueTicks||unit.maelstromTicks||unit.acidSpores?.length||unit.parasiteMask&~visionMask(context.game,context.actor));}
+function scanDestination(context,source){
+ const {game,actor}=context,map=game.map,original=()=>scoutDestination(map,game.explored[actor],actor,source,true);if(game.explored[actor].length!==map.width*map.height)return original();
+ const opponents=game.players.filter(player=>!player.defeated&&hostile(game,actor,player.actor)).sort((a,b)=>(a.actor-actor+game.players.length)%game.players.length-(b.actor-actor+game.players.length)%game.players.length);if(!opponents.length)return original();
+ const visited=game.tape.filter(command=>command.actor===actor&&command.type==="cast"&&command.kind==="scanner-sweep"&&Number.isSafeInteger(command.x)&&Number.isSafeInteger(command.y)),radius=spellData.scan.sight*tileSize;
+ const choices=[],seen=new Set();for(const [dx,dy]of [[0,0],[8,0],[0,8],[-8,0],[0,-8],[8,8],[-8,8],[8,-8],[-8,-8]])for(const player of opponents){const start=map.starts[player.actor],x=clampInteger(Math.floor(start.x/(8*tileSize))*8*tileSize+(4+dx)*tileSize,0,map.width*tileSize-1),y=clampInteger(Math.floor(start.y/(8*tileSize))*8*tileSize+(4+dy)*tileSize,0,map.height*tileSize-1),key=x+":"+y;if(seen.has(key))continue;seen.add(key);const last=visited.reduce((frame,command)=>squareDistance(command,{x,y})<=radius*radius?Math.max(frame,command.frame):frame,-1);choices.push({x,y,last,index:choices.length});}
+ choices.sort((a,b)=>a.last-b.last||a.index-b.index);return choices.length?{x:choices[0].x,y:choices[0].y}:original();
+}
 function choice(context,source,kind,enemies,friends){
  const {game,actor}=context,spec=spellCatalog[kind],nearby=sorted(source,enemies.filter(unit=>!unit.stasisTicks&&!catalog[unit.kind].invincible&&inRange(context,source,spec,unit))),units=nearby.filter(unit=>!catalog[unit.kind].building),friendly=friends.filter(unit=>unit.id!==source.id&&!catalog[unit.kind].building&&!unit.stasisTicks&&inRange(context,source,spec,unit));
  if(kind==="stim-packs")return source.stimTicks||source.hp<=20*fixedScale||!near(source,nearby,7*tileSize).some(unit=>weapon(source,unit))?null:{};
- if(kind==="scanner-sweep"){if(game.scans.some(scan=>scan.actor===actor&&scan.until>game.frame))return null;return scoutDestination(game.map,game.explored[actor],actor,source,true);}
+ if(kind==="scanner-sweep"){if(game.scans.some(scan=>scan.actor===actor&&scan.until>game.frame))return null;return scanDestination(context,source);}
  if(kind==="spider-mines"){if(!source.mines||!near(source,nearby,7*tileSize).some(unit=>!isFlying(unit)&&!catalog[unit.kind].worker)||context.own.some(unit=>unit.kind==="spider-mine"&&squareDistance(unit,source)<=(2*tileSize)**2)||!terrainFree(game.map,source.x,source.y)||game.blockedTiles()[Math.floor(source.y/tileSize)*game.map.width+Math.floor(source.x/tileSize)])return null;return {x:source.x,y:source.y};}
  if(kind==="infestation"){const target=nearby.find(unit=>unit.kind==="command-center"&&!unit.remaining&&unit.hp*2<catalog[unit.kind].hp*fixedScale&&!context.own.some(queen=>queen.infesterHost===unit.id));return target&&{target:target.id};}
  if(kind==="lockdown"){const target=units.find(unit=>catalog[unit.kind].mechanical&&!unit.lockdownTicks);return target&&{target:target.id};}

@@ -5,7 +5,7 @@ const (
 	rows            = 7
 	colors          = 5
 	initialSpirit   = 15
-	firstTarget     = 500
+	defaultTarget   = 5000
 	minimumTarget   = 100
 	maximumTarget   = 1000000
 	stormStart      = 50
