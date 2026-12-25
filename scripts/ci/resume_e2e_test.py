@@ -228,7 +228,8 @@ def plan(paths,games):return {'has_shared':False,'frontend_checks':False,'games'
             logs = {'3': rows.copy()}
             runs = [{'id': 123, 'head_sha': base, 'head_branch': 'main', 'event': 'push', 'path': '.github/workflows/build.yml', 'status': 'completed', 'conclusion': 'failure'}]
             job_runs = {'123': jobs}
-            if mode in ['newer', 'newer-commands']:
+            complete = mode.startswith('complete')
+            if mode in ['newer', 'newer-commands'] or complete:
                 write('games/starcraft/tests/room-browser-e2e.mjs', 'export const value=2;\n')
                 if mode == 'newer-commands':write('scripts/ci/scope.py', scope.replace("'original'", "'changed' if game=='starcraft' else 'original'"))
                 run('git', 'add', '.')
@@ -236,13 +237,22 @@ def plan(paths,games):return {'has_shared':False,'frontend_checks':False,'games'
                 runs.insert(0, dict(runs[0], id=124, head_sha=run('git', 'rev-parse', 'HEAD')))
                 job_runs['124'] = [dict(row, id=4 if row['id'] == 3 else row['id']) for row in jobs]
                 logs['4'] = [dict(row, passed=False) if row['name'] == 'rules' else row for row in rows]
+                if complete:
+                    job_runs['124'][-1].update(conclusion='cancelled', started_at='2026-12-25T00:00:00Z')
+                    logs['4'] = [{'name': name, 'passed': True, 'millis': 1, '_timestamp': '2026-12-25T00:00:01Z'} for name in ['assets', 'room', 'source']]
+                    if mode == 'complete-missing':logs['4'].pop()
+                    if mode == 'complete-failed':logs['4'][1]['passed'] = False
+                    if mode == 'complete-duplicate':logs['4'].append(dict(logs['4'][0]))
+                    if mode == 'complete-late':logs['4'][-1]['_timestamp'] = '2026-12-25T00:30:00.000000001Z'
+                    if mode == 'complete-boundary':logs['4'][-1]['_timestamp'] = '2026-12-25T00:30:00Z'
             if mode == 'missing':logs['3'] = rows[:1]
             if mode == 'failed':logs['3'] = [dict(row, passed=False) if row['name'] == 'rules' else row for row in rows]
             if mode == 'duplicate':logs['3'] = rows + rows[:1]
             if mode == 'typed':logs['3'] = [dict(row, passed=1) for row in rows]
             write('scripts/ci/resume.py', (ROOT / 'scripts/ci/resume.py').read_text())
             write('scripts/ci/scope.py', scope)
-            if mode != 'valid-ci-only':write('games/starcraft/tests/room-browser-e2e.mjs', 'export const value=3;\n')
+            if mode != 'valid-ci-only' and not complete:write('games/starcraft/tests/room-browser-e2e.mjs', 'export const value=3;\n')
+            if mode == 'complete-game-change':write('games/starcraft/web/Board.tsx', 'export const changed=1;\n')
             if mode == 'backend':write('games/starcraft/shared/rules.mjs', 'export const value=2;\n')
             if mode == 'rules-test':write('games/starcraft/tests/rules-e2e.mjs', 'export const value=2;\n')
             if mode == 'runner':write('games/starcraft/build/check-ci.mjs', program + '\n')
@@ -256,7 +266,7 @@ import json,os,re,sys
 from pathlib import Path
 data=json.loads(Path(os.environ['PHASE_FIXTURE']).read_text());path=sys.argv[-1]
 if path.endswith('/logs'):
- for row in data['logs'][re.search(r'/jobs/([0-9]+)/logs',path).group(1)]:print('2026-12-25T00:00:00.000Z '+json.dumps(row))
+ for row in data['logs'][re.search(r'/jobs/([0-9]+)/logs',path).group(1)]:print(row.pop('_timestamp','2026-12-25T00:00:00.000Z')+' '+json.dumps(row))
 elif '/jobs?' in path:print(json.dumps({'jobs':data['jobs'][re.search(r'/runs/([0-9]+)/jobs',path).group(1)]}))
 else:print(json.dumps({'workflow_runs':data['workflow_runs']}))
 ''')
@@ -266,9 +276,16 @@ else:print(json.dumps({'workflow_runs':data['workflow_runs']}))
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             report = json.loads((root / '.local/result.json').read_text())
             self.assertTrue(report['eligible'])
-            self.assertEqual(report['pendingGames'], ['starcraft'])
-            self.assertEqual(report['forceBackendGames'], [] if mode.startswith('valid') else ['starcraft'])
-            if mode.startswith('valid'):
+            completed = mode in ['complete', 'complete-boundary']
+            self.assertEqual(report['pendingGames'], [] if completed else ['starcraft'])
+            self.assertEqual(report['forceBackendGames'], [] if mode.startswith('valid') or complete else ['starcraft'])
+            if completed:
+                proof = report['reusedGames'][0]
+                self.assertEqual(proof['sourceRun'], 124)
+                self.assertEqual(proof['completedFrontend']['checks'], ['assets', 'room', 'source'])
+                self.assertEqual(proof['backendEvidence']['checks'], ['registration', 'rules'])
+                self.assertLessEqual(proof['completedFrontend']['elapsedNanos'], 1800000000000)
+            elif mode.startswith('valid') or complete:
                 proof = report['backendReused'][0]
                 self.assertEqual(proof['sourceSHA'], base)
                 self.assertEqual(proof['sourceRun'], 123)
@@ -280,7 +297,7 @@ else:print(json.dumps({'workflow_runs':data['workflow_runs']}))
             selected = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(selected)
             selected.ROOT = root
-            expected = [{'game': 'starcraft', 'backend': False}] if mode == 'valid-ci-only' else [] if mode == 'valid' else ['starcraft']
+            expected = [] if completed or mode in ['valid', 'complete-game-change'] else [{'game': 'starcraft', 'backend': False}] if mode == 'valid-ci-only' or complete else ['starcraft']
             self.assertEqual(selected.resume_selection(report, head, report['base'], ['starcraft']), expected)
 
     def test_completed_starcraft_backend_phase_is_reused_independently_of_failed_browser(self):
@@ -295,6 +312,14 @@ else:print(json.dumps({'workflow_runs':data['workflow_runs']}))
 
     def test_backend_sources_tests_runner_or_commands_invalidate_phase_evidence(self):
         for mode in ['backend', 'rules-test', 'runner', 'commands', 'newer-commands']:
+            with self.subTest(mode=mode):self.phase_replay(mode)
+
+    def test_completed_frontend_before_upload_cancellation_reuses_bounded_checks(self):
+        for mode in ['complete', 'complete-boundary']:
+            with self.subTest(mode=mode):self.phase_replay(mode)
+
+    def test_cancelled_frontend_never_reuses_missing_failed_duplicate_late_or_changed_inputs(self):
+        for mode in ['complete-missing', 'complete-failed', 'complete-duplicate', 'complete-late', 'complete-game-change']:
             with self.subTest(mode=mode):self.phase_replay(mode)
 
 

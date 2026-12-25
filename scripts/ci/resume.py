@@ -1,4 +1,5 @@
 import argparse
+from datetime import datetime
 import hashlib
 import importlib.util
 import json
@@ -88,7 +89,48 @@ def starcraft_backend_proof(root, paths, read_log):
     return {'checks': sorted(names), 'logSHA256': hashlib.sha256(text.encode()).hexdigest(), 'planSHA256': hashlib.sha256(json.dumps(required, sort_keys=True).encode()).hexdigest()}
 
 
-def recover(root, head, runs, jobs_for, verified_base='', backend_for=None):
+def utc_nanos(value):
+    match = re.fullmatch(r'(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?Z', value)
+    if not match:
+        raise ValueError('Expected a UTC timestamp')
+    date = datetime.fromisoformat(match[1])
+    return (date.toordinal() * 86400 + date.hour * 3600 + date.minute * 60 + date.second) * 1000000000 + int((match[2] or '').ljust(9, '0'))
+
+
+def starcraft_frontend_proof(root, paths, job, read_log):
+    if any(path.startswith('games/starcraft/') and not path.endswith('.md') for path in paths):
+        return None
+    plan = json.loads(subprocess.check_output(['node', 'games/starcraft/build/check-ci.mjs', '--plan', '--frontend-only'], cwd=root, text=True))
+    budget = plan.get('budgetMillis')
+    checks = plan.get('checks', [])
+    if type(budget) is not int or not 0 < budget <= 1800000 or not checks or not re.fullmatch(r'[a-f0-9]{64}', plan.get('identity', '')):
+        return None
+    names = {row['name'] for row in checks}
+    if len(names) != len(checks):
+        return None
+    started = utc_nanos(job['started_at'])
+    text = read_log()
+    rows, elapsed = {}, 0
+    for line in text.splitlines():
+        match = re.fullmatch(r'(\d{4}-\d{2}-\d{2}T\S+) (\{.*\})', line)
+        if not match:
+            continue
+        try:
+            row = json.loads(match[2])
+        except json.JSONDecodeError:
+            continue
+        if row.get('name') in names:
+            time = utc_nanos(match[1]) - started
+            if row['name'] in rows or row.get('passed') is not True or type(row.get('millis')) is not int or row['millis'] < 0 or time < 0 or time > budget * 1000000:
+                return None
+            rows[row['name']] = row
+            elapsed = max(elapsed, time)
+    if set(rows) != names:
+        return None
+    return {'checks': sorted(names), 'logSHA256': hashlib.sha256(text.encode()).hexdigest(), 'planSHA256': hashlib.sha256(json.dumps(checks, sort_keys=True).encode()).hexdigest(), 'elapsedNanos': elapsed, 'budgetMillis': budget}
+
+
+def recover(root, head, runs, jobs_for, verified_base='', backend_for=None, frontend_for=None):
     current = module_at(root, head)
     games = current.game_names(root)
     required_games = games
@@ -144,7 +186,7 @@ def recover(root, head, runs, jobs_for, verified_base='', backend_for=None):
                 job = candidate['named'].get('Game ' + game)
                 if game in candidate['affected'] or not job or digest != signature(candidate['module'], root, game):
                     continue
-                if job['conclusion'] in ['failure', 'timed_out']:
+                if job['conclusion'] in ['failure', 'timed_out'] or game == 'starcraft' and job['conclusion'] == 'cancelled':
                     break
                 if job['conclusion'] == 'success':
                     selected = {'game': game, 'job': job['id'], 'signatureSHA256': digest, 'sourceRun': candidate['run']['id'], 'sourceSHA': candidate['base']}
@@ -171,7 +213,23 @@ def recover(root, head, runs, jobs_for, verified_base='', backend_for=None):
                     backend_passed.add(game)
                     break
         forced = [game for game in pending if signature(current, root, game) != signature(baseline['module'], root, game) or game in backend_required and game not in backend_passed]
-        backend_reused = [row for row in backend_reused if row['game'] not in forced]
+        for game in list(pending):
+            backend = next((row for row in backend_reused if row['game'] == game), None)
+            if not frontend_for or game in forced or game in backend_required and not backend:
+                continue
+            for candidate in candidates:
+                job = candidate['named'].get('Game ' + game)
+                if game in candidate['affected'] or not job or signature(current, root, game) != signature(candidate['module'], root, game):
+                    continue
+                if job['conclusion'] == 'cancelled':
+                    proof = frontend_for(candidate, game, job)
+                    if proof:
+                        reused.append({'game': game, 'job': job['id'], 'signatureSHA256': signature(current, root, game), 'sourceRun': candidate['run']['id'], 'sourceSHA': candidate['base'], 'completedFrontend': proof, 'backendEvidence': backend})
+                        pending.remove(game)
+                    break
+                if job['conclusion'] in ['failure', 'timed_out']:
+                    break
+        backend_reused = [row for row in backend_reused if row['game'] not in forced and row['game'] in pending]
         result = {'eligible': True, 'head': head, 'base': baseline['base'], 'sourceRun': baseline['run']['id'], 'changedPaths': baseline['paths'], 'affectedGames': sorted(baseline['affected']), 'reusedGames': reused, 'pendingGames': pending, 'forceBackendGames': forced, 'frontendJob': baseline['named']['Build application assets']['id']}
         if backend_reused:
             result['backendReused'] = backend_reused
@@ -209,7 +267,16 @@ def main():
             return starcraft_backend_proof(root, candidate['paths'], read_log)
         except (subprocess.CalledProcessError, ValueError, KeyError, TypeError):
             return None
-    report = recover(root, args.head, runs, lambda run: gh(prefix + '/' + str(run) + '/jobs?per_page=100')['jobs'], args.baseline, backend_for)
+    def frontend_for(candidate, game, job):
+        if game != 'starcraft':
+            return None
+        def read_log():
+            return subprocess.check_output(['gh', 'api', '--allow-escape-sequences', 'repos/' + args.repo + '/actions/jobs/' + str(job['id']) + '/logs'], text=True)
+        try:
+            return starcraft_frontend_proof(root, candidate['paths'], job, read_log)
+        except (subprocess.CalledProcessError, ValueError, KeyError, TypeError):
+            return None
+    report = recover(root, args.head, runs, lambda run: gh(prefix + '/' + str(run) + '/jobs?per_page=100')['jobs'], args.baseline, backend_for, frontend_for)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + '\n')
     if args.github_output:
