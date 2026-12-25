@@ -1,4 +1,5 @@
 import hashlib
+import base64
 import importlib.util
 import json
 import os
@@ -6,6 +7,8 @@ from pathlib import Path
 import sys
 import tempfile
 import traceback
+import subprocess
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / '.local/starcraft/validation/publication'
@@ -86,6 +89,83 @@ def omit_cover(directory, document):
         selected['assetBytes'] -= cover['bytes']
 
 
+def historical_check():
+    revision = 'a' * 40
+    previous_identity = '3' * 64
+    previous_catalog = json.loads(json.dumps(CATALOG))
+    previous_catalog['big-game-hunters']['name'] = 'Archived Big Game Hunters'
+    original = subprocess.check_output
+    calls = []
+    response_change = {}
+
+    def source(command, **kwargs):
+        if command[0] != 'gh':
+            return original(command, **kwargs)
+        assert command[:2] == ['gh', 'api']
+        assert command[2].endswith('?ref=' + revision)
+        name = command[2].split('/contents/', 1)[1].split('?', 1)[0]
+        values = {'games/starcraft/shared/host-data.json': {**HOST, 'identity': previous_identity}, 'games/starcraft/shared/maps.json': previous_catalog}
+        raw = json.dumps(values[name]).encode()
+        calls.append(name)
+        return json.dumps({**{'type': 'file', 'path': name, 'encoding': 'base64', 'size': len(raw), 'content': base64.b64encode(raw).decode()}, **response_change}).encode()
+
+    with tempfile.TemporaryDirectory(prefix='publication-history-', dir=TMP) as temporary:
+        directory = Path(temporary)
+        value = fixture(directory)
+        value['identity'] = previous_identity
+        value['maps']['big-game-hunters']['name'] = previous_catalog['big-game-hunters']['name']
+        metadata = directory / 'starcraft-delivery.json'
+        metadata.write_text(json.dumps(value))
+        loading = directory / 'game-load-manifest.json'
+        loading.write_text(json.dumps({'sourceSHA': revision, 'assetBase': BASE, 'games': {'starcraft': []}}))
+        with patch.object(subprocess, 'check_output', side_effect=source):
+            rows = CDN.inventory(directory, BASE, verified_ancestor=revision)
+            assert len(rows) == 7 and len(calls) == 2
+            REPORT['cases'].append({'name': 'verified-history-uses-exact-prior-host-and-map-metadata', 'passed': True, 'sourceMetadataRequests': len(calls)})
+            for name, mutate in [('history-host-mismatch', lambda: value.update(identity='4' * 64)), ('history-map-mismatch', lambda: value['maps']['big-game-hunters'].update(name='Changed title'))]:
+                saved = json.loads(json.dumps(value))
+                mutate()
+                metadata.write_text(json.dumps(value))
+                try:
+                    CDN.inventory(directory, BASE, verified_ancestor=revision)
+                except ValueError:
+                    REPORT['cases'].append({'name': name, 'passed': True, 'rejected': True})
+                else:
+                    raise AssertionError(name)
+                value = saved
+                metadata.write_text(json.dumps(value))
+            for selected in ['bad', 'b' * 40]:
+                try:
+                    CDN.inventory(directory, BASE, verified_ancestor=selected)
+                except ValueError:
+                    REPORT['cases'].append({'name': 'history-rejects-wrong-source-' + selected, 'passed': True, 'rejected': True})
+                else:
+                    raise AssertionError('Unbound history accepted')
+            for name, change in [('metadata-path', {'path': 'wrong.json'}), ('metadata-kind', {'type': 'symlink'}), ('metadata-encoding', {'encoding': 'utf-8'}), ('metadata-length', {'size': 1}), ('metadata-size-limit', {'size': 1048577}), ('metadata-base64', {'content': 'invalid base64'})]:
+                response_change.update(change)
+                try:
+                    CDN.inventory(directory, BASE, verified_ancestor=revision)
+                except ValueError:
+                    REPORT['cases'].append({'name': name, 'passed': True, 'rejected': True})
+                else:
+                    raise AssertionError(name)
+                response_change.clear()
+            try:
+                CDN.inventory(directory, BASE)
+            except ValueError:
+                REPORT['cases'].append({'name': 'current-build-still-rejects-prior-host', 'passed': True, 'rejected': True})
+            else:
+                raise AssertionError('Current source binding was bypassed')
+            body = directory / 'starcraft' / (value['runtime']['bootstrap']['sha256'] + '.mjs')
+            body.write_bytes(b'changed historical runtime')
+            try:
+                CDN.inventory(directory, BASE, verified_ancestor=revision)
+            except ValueError:
+                REPORT['cases'].append({'name': 'historical-object-body-tamper-is-rejected', 'passed': True, 'rejected': True})
+            else:
+                raise AssertionError('Corrupted history accepted')
+
+
 try:
     check('fixed-starcraft-addresses-eight-seat-metadata-and-seekable-audio')
     check('missing-official-cover-even-with-consistent-byte-totals', omit_cover)
@@ -105,6 +185,7 @@ try:
     check('map-capacity-differs-from-native-starts', lambda directory, document: document['maps']['big-game-hunters'].update(slots=4))
     check('map-missing-terrain', lambda directory, document: document['maps']['big-game-hunters']['assets'].pop('terrain.png'))
     check('map-source-identity-differs', lambda directory, document: document['maps']['big-game-hunters'].update(sourceHash='e' * 64))
+    historical_check()
     REPORT['passed'] = True
 except Exception:
     REPORT['errors'].append(traceback.format_exc())

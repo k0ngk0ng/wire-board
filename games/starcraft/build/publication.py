@@ -2,6 +2,8 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import base64
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 MIME = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.flac': 'audio/flac', '.wav': 'audio/wav'}
@@ -22,7 +24,33 @@ def document(path, maximum=16777216):
     return json.loads(path.read_bytes(), object_pairs_hook=pairs)
 
 
-def starcraft_inventory(directory, origin):
+def source_document(name, revision):
+    if name not in ['host-data.json', 'maps.json']:
+        raise ValueError('Invalid StarCraft source metadata path')
+    path = 'games/starcraft/shared/' + name
+    if revision is None:
+        return document(ROOT / path)
+    if not isinstance(revision, str) or not re.fullmatch('[a-f0-9]{40}', revision):
+        raise ValueError('Invalid historical StarCraft source commit')
+    try:
+        body = subprocess.check_output(['git', '-C', str(ROOT), 'show', revision + ':' + path], stderr=subprocess.DEVNULL, timeout=30)
+    except subprocess.CalledProcessError:
+        try:
+            result = subprocess.check_output(['gh', 'api', 'repos/k0ngk0ng/wire-board/contents/' + path + '?ref=' + revision], timeout=30)
+        except subprocess.CalledProcessError as error:
+            raise ValueError('Historical StarCraft source metadata is unavailable') from error
+        value = json.loads(result, object_pairs_hook=pairs)
+        if not isinstance(value, dict) or value.get('type') != 'file' or value.get('path') != path or value.get('encoding') != 'base64' or type(value.get('size')) is not int or not 0 < value['size'] <= 1048576 or not isinstance(value.get('content'), str):
+            raise ValueError('Invalid historical StarCraft source metadata')
+        body = base64.b64decode(value['content'].replace('\n', ''), validate=True)
+        if len(body) != value['size']:
+            raise ValueError('Historical StarCraft source metadata size differs')
+    if not 0 < len(body) <= 1048576:
+        raise ValueError('Historical StarCraft source metadata exceeds limit')
+    return json.loads(body, object_pairs_hook=pairs)
+
+
+def starcraft_inventory(directory, origin, *, verified_ancestor=None):
     folder = directory / 'starcraft'
     metadata = directory / 'starcraft-delivery.json'
     if folder.is_symlink() or metadata.is_symlink():
@@ -35,8 +63,12 @@ def starcraft_inventory(directory, origin):
     if not folder.is_dir():
         raise ValueError('StarCraft object directory is missing')
     value = document(metadata)
-    host = document(ROOT / 'games/starcraft/shared/host-data.json')
-    catalog = document(ROOT / 'games/starcraft/shared/maps.json')
+    if verified_ancestor is not None:
+        loading = document(directory / 'game-load-manifest.json')
+        if not isinstance(verified_ancestor, str) or not re.fullmatch('[a-f0-9]{40}', verified_ancestor) or loading.get('sourceSHA') != verified_ancestor and loading.get('assetBase') != origin.rstrip('/') + '/bga/web/' + verified_ancestor + '/':
+            raise ValueError('Historical StarCraft artifact differs from its source commit')
+    host = source_document('host-data.json', verified_ancestor)
+    catalog = source_document('maps.json', verified_ancestor)
     if not isinstance(value, dict) or set(value) != {'version', 'identity', 'sourceZip', 'runtime', 'assets', 'assetBytes', 'maps'} or type(value['version']) is not int or value['version'] != 1 or value['identity'] != host['identity'] or value['sourceZip'] != '1b9f0bf5b719c59ec44563ba0df834bfc7087332315d7a9e67b0731268ae90dc':
         raise ValueError('Invalid StarCraft source or runtime identity')
     if not isinstance(value['runtime'], dict) or set(value['runtime']) != {'bootstrap', 'css'} or not isinstance(value['assets'], dict) or not value['assets'] or not isinstance(value['maps'], dict) or not value['maps']:

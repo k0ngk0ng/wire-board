@@ -10,4 +10,6 @@
 
 正式房间的 iframe 自行接入公共 `protectGameControls`，覆盖主画布、小地图、头像、控制台与指令图标，取消原生菜单和拖动，不停止游戏事件传播。公共全屏改用网页内全屏，ESC 交给游戏取消目标模式，退出仍可用按钮或 F11。
 
+历史交付按已验证的精确来源提交读取规则标识和地图目录，避免新规则标识阻止旧资源复用。浅克隆没有历史 Git 对象时，通过 GitHub 读取同一提交的两份源码元数据；检查路径、编码、大小及重复字段，新交付仍绑定当前源码。来源标识、地图目录及对象正文损坏分别拒绝，当前游戏规则和完整对局证明不受这项发布工具修正影响。
+
 可重复入口：`node games/starcraft/tests/input-e2e.mjs`、`node games/starcraft/tests/cursor-assets-e2e.mjs`、`node games/starcraft/tests/combat-e2e.mjs`、`node games/starcraft/tests/computer-scan-e2e.mjs`、`node games/starcraft/tests/room-browser-e2e.mjs`。本轮证据在 `.local/starcraft/validation/input-followup/` 与 `.local/starcraft/release/patch-v1.99.8/`；物理手机、完整原引擎逐帧一致和延期的千对象浏览器压力不在本轮通过声明中。

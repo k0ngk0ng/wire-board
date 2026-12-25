@@ -83,12 +83,12 @@ def validate_delivery_pins(dist,report):
   path=dist/name;prefix=name.removesuffix('-delivery.json')+'/'
   if path.exists() or key in report or any(row.get('path','').startswith(prefix) for row in report.get('files',[])):
    if path.is_symlink() or not path.is_file() or report.get(key)!=sha(path.read_bytes()):raise ValueError('Runtime delivery metadata changed or was not verified: '+name)
-def starcraft_inventory(dist,base):
+def starcraft_inventory(dist,base,*,verified_ancestor=None):
  source=Path(__file__).resolve().parents[1]/'games/starcraft/build/publication.py'
  spec=importlib.util.spec_from_file_location('starcraft_publication',source)
  module=importlib.util.module_from_spec(spec)
  spec.loader.exec_module(module)
- return module.starcraft_inventory(dist,base.split('/bga/',1)[0])
+ return module.starcraft_inventory(dist,base.split('/bga/',1)[0],verified_ancestor=verified_ancestor)
 def validate_dota_bound_row(row):
  name=Path(row.get('path','')).name;suffix='.pack.gz' if name.endswith('.pack.gz') else Path(name).suffix
  if not isinstance(row.get('sha256'),str) or not SHA256.fullmatch(row['sha256']) or type(row.get('bytes')) is not int or not 0<row['bytes']<=65*1024*1024 or row.get('wireBytes')!=row['bytes']:raise ValueError('Invalid bound DotA content identity')
@@ -328,7 +328,7 @@ def inventory(dist,base,*,verified_ancestor=None):
  if dist.is_symlink():raise ValueError('Symlink public directory')
  runtime_rows=contra_inventory(dist,base)
  dota_rows=dota_inventory(dist,base)
- starcraft_rows=starcraft_inventory(dist,base)
+ starcraft_rows=starcraft_inventory(dist,base,verified_ancestor=verified_ancestor)
  manual_gzip=manual_gzip_inventory(dist,base)
  delivery=dist/'cdn-assets-manifest.json'
  if delivery.is_symlink():raise ValueError('Symlink delivery manifest')
