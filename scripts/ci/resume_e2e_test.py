@@ -189,6 +189,114 @@ print(json.dumps({'jobs':data['jobs'][re.search(r'/runs/([0-9]+)/jobs',sys.argv[
         self.assertNotIn("steps.baseline.outputs.sha == ''", step)
         self.assertIn('--baseline', step)
 
+    def phase_replay(self, mode):
+        with tempfile.TemporaryDirectory(dir=WORK) as folder:
+            root = Path(folder)
+            def run(*args):
+                return subprocess.check_output(args, cwd=root, text=True).strip()
+            def write(name, body):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(body)
+            run('git', 'init', '-q')
+            run('git', 'config', 'user.name', 'Phase fixture')
+            run('git', 'config', 'user.email', 'ci@example.invalid')
+            write('.gitignore', '.local/\n')
+            scope = '''from pathlib import Path
+ROOT=Path(__file__).resolve().parents[2]
+def game_names(root):return ['starcraft']
+def ci_path(path):return path.startswith(('scripts/ci/','.github/workflows/'))
+def go_commands(root,game,**kwargs):return [['verify',game,'original']]
+def frontend_tests(root,game):return []
+def build_commands(root,game,index=0):return [['node','games/starcraft/build/check-ci.mjs']]
+def verification_env(game,backend,base=None):return {}
+def plan(paths,games):return {'has_shared':False,'frontend_checks':False,'games':[{'game':'starcraft','backend':any(p.startswith('games/starcraft/shared/') for p in paths)}] if any(p.startswith('games/starcraft/') for p in paths) else []}
+'''
+            write('scripts/ci/scope.py', scope)
+            write('.github/workflows/build.yml', 'name: CI\njobs:\n  frontend:\n    run: frontend\n  shared:\n    run: shared\n  games:\n    run: games\n  verify:\n    needs: [games]\n    steps:\n      - run: build\n  complete:\n    run: complete\n')
+            checks = [{'name': name, 'phase': phase, 'command': ['node', name + '.mjs']} for name, phase in [('assets', 'assets'), ('registration', 'prepare'), ('rules', 'rules'), ('room', 'browser'), ('source', 'source')]]
+            checks[3]['command'] = ['node', 'games/starcraft/tests/room-browser-e2e.mjs']
+            program = 'const checks=' + json.dumps(checks) + ';console.log(JSON.stringify({budgetMillis:1800000,identity:"' + 'a' * 64 + '",ruleVersion:"fixture",checks:process.argv.includes("--frontend-only")?checks.filter(row=>!["registration","rules"].includes(row.name)):checks}));\n'
+            write('games/starcraft/build/check-ci.mjs', program)
+            write('games/starcraft/tests/room-browser-e2e.mjs', 'export const value=1;\n')
+            write('games/starcraft/shared/rules.mjs', 'export const value=1;\n')
+            run('git', 'add', '.')
+            run('git', 'commit', '-qm', 'source')
+            base = run('git', 'rev-parse', 'HEAD')
+            jobs = [{'id': 1, 'name': 'Build application assets', 'conclusion': 'success'}, {'id': 2, 'name': 'Shared platform HTTP, persistence and race checks', 'conclusion': 'success'}, {'id': 3, 'name': 'Game starcraft', 'conclusion': 'failure'}]
+            rows = [{'name': name, 'passed': True, 'millis': 1} for name in ['registration', 'rules']]
+            logs = {'3': rows.copy()}
+            runs = [{'id': 123, 'head_sha': base, 'head_branch': 'main', 'event': 'push', 'path': '.github/workflows/build.yml', 'status': 'completed', 'conclusion': 'failure'}]
+            job_runs = {'123': jobs}
+            if mode in ['newer', 'newer-commands']:
+                write('games/starcraft/tests/room-browser-e2e.mjs', 'export const value=2;\n')
+                if mode == 'newer-commands':write('scripts/ci/scope.py', scope.replace("'original'", "'changed' if game=='starcraft' else 'original'"))
+                run('git', 'add', '.')
+                run('git', 'commit', '-qm', 'failed frontend retry')
+                runs.insert(0, dict(runs[0], id=124, head_sha=run('git', 'rev-parse', 'HEAD')))
+                job_runs['124'] = [dict(row, id=4 if row['id'] == 3 else row['id']) for row in jobs]
+                logs['4'] = [dict(row, passed=False) if row['name'] == 'rules' else row for row in rows]
+            if mode == 'missing':logs['3'] = rows[:1]
+            if mode == 'failed':logs['3'] = [dict(row, passed=False) if row['name'] == 'rules' else row for row in rows]
+            if mode == 'duplicate':logs['3'] = rows + rows[:1]
+            if mode == 'typed':logs['3'] = [dict(row, passed=1) for row in rows]
+            write('scripts/ci/resume.py', (ROOT / 'scripts/ci/resume.py').read_text())
+            write('scripts/ci/scope.py', scope)
+            if mode != 'valid-ci-only':write('games/starcraft/tests/room-browser-e2e.mjs', 'export const value=3;\n')
+            if mode == 'backend':write('games/starcraft/shared/rules.mjs', 'export const value=2;\n')
+            if mode == 'rules-test':write('games/starcraft/tests/rules-e2e.mjs', 'export const value=2;\n')
+            if mode == 'runner':write('games/starcraft/build/check-ci.mjs', program + '\n')
+            if mode == 'commands':write('scripts/ci/scope.py', scope.replace("'original'", "'changed' if game=='starcraft' else 'original'"))
+            run('git', 'add', '.')
+            run('git', 'commit', '-qm', 'frontend repair')
+            head = run('git', 'rev-parse', 'HEAD')
+            write('.local/fixture.json', json.dumps({'workflow_runs': runs, 'jobs': job_runs, 'logs': logs}))
+            write('.local/bin/gh', '''#!/usr/bin/env python3
+import json,os,re,sys
+from pathlib import Path
+data=json.loads(Path(os.environ['PHASE_FIXTURE']).read_text());path=sys.argv[-1]
+if path.endswith('/logs'):
+ for row in data['logs'][re.search(r'/jobs/([0-9]+)/logs',path).group(1)]:print('2026-12-25T00:00:00.000Z '+json.dumps(row))
+elif '/jobs?' in path:print(json.dumps({'jobs':data['jobs'][re.search(r'/runs/([0-9]+)/jobs',path).group(1)]}))
+else:print(json.dumps({'workflow_runs':data['workflow_runs']}))
+''')
+            (root / '.local/bin/gh').chmod(0o755)
+            env = dict(os.environ, PATH=str(root / '.local/bin') + os.pathsep + os.environ['PATH'], PHASE_FIXTURE=str(root / '.local/fixture.json'))
+            result = subprocess.run(['python3', '-B', 'scripts/ci/resume.py', '--repo', 'fixture/repo', '--head', head, '--out', '.local/result.json'], cwd=root, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            report = json.loads((root / '.local/result.json').read_text())
+            self.assertTrue(report['eligible'])
+            self.assertEqual(report['pendingGames'], ['starcraft'])
+            self.assertEqual(report['forceBackendGames'], [] if mode.startswith('valid') else ['starcraft'])
+            if mode.startswith('valid'):
+                proof = report['backendReused'][0]
+                self.assertEqual(proof['sourceSHA'], base)
+                self.assertEqual(proof['sourceRun'], 123)
+                self.assertEqual(proof['checks'], ['registration', 'rules'])
+                self.assertRegex(proof['logSHA256'], r'^[a-f0-9]{64}$')
+            else:self.assertEqual(report.get('backendReused', []), [])
+            import importlib.util
+            spec = importlib.util.spec_from_file_location('phase_selection', ROOT / 'scripts/ci/scope.py')
+            selected = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(selected)
+            selected.ROOT = root
+            expected = [{'game': 'starcraft', 'backend': False}] if mode == 'valid-ci-only' else [] if mode == 'valid' else ['starcraft']
+            self.assertEqual(selected.resume_selection(report, head, report['base'], ['starcraft']), expected)
+
+    def test_completed_starcraft_backend_phase_is_reused_independently_of_failed_browser(self):
+        self.phase_replay('valid')
+
+    def test_ci_only_retry_retains_frontend_scope_after_verified_backend_phase(self):
+        self.phase_replay('valid-ci-only')
+
+    def test_incomplete_failed_ambiguous_or_invalid_backend_phase_stays_required(self):
+        for mode in ['missing', 'failed', 'duplicate', 'typed', 'newer']:
+            with self.subTest(mode=mode):self.phase_replay(mode)
+
+    def test_backend_sources_tests_runner_or_commands_invalidate_phase_evidence(self):
+        for mode in ['backend', 'rules-test', 'runner', 'commands', 'newer-commands']:
+            with self.subTest(mode=mode):self.phase_replay(mode)
+
 
 if __name__ == '__main__':
     result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(ResumeE2E))

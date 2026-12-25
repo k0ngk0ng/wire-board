@@ -509,7 +509,13 @@ def resume_selection(proof, head, base, games):
     forced = proof.get('forceBackendGames', pending)
     if not isinstance(forced, list) or not set(forced).issubset(pending):
         raise ValueError('Resume backend requirements differ from pending games')
-    return [{'game': game, 'backend': False} if verified_scopes.get(game) is False and game not in forced else game for game in pending if game not in changed or game in forced]
+    backend = proof.get('backendReused', [])
+    if not isinstance(backend, list) or any(not isinstance(row, dict) or row.get('game') != 'starcraft' or row['game'] not in pending or row['game'] in forced or not re.fullmatch(r'[a-f0-9]{40}', row.get('sourceSHA', '')) or any(not re.fullmatch(r'[a-f0-9]{64}', row.get(key, '')) for key in ['logSHA256', 'planSHA256']) or any(type(row.get(key)) is not int or row[key] <= 0 for key in ['sourceRun', 'job']) or not isinstance(row.get('checks'), list) or not row['checks'] or any(not isinstance(name, str) for name in row['checks']) or len(set(row['checks'])) != len(row['checks']) for row in backend):
+        raise ValueError('Invalid resumed backend phase evidence')
+    backend_games = {row['game'] for row in backend}
+    if len(backend_games) != len(backend):
+        raise ValueError('Ambiguous resumed backend phase evidence')
+    return [{'game': game, 'backend': False} if (verified_scopes.get(game) is False or game in backend_games) and game not in forced else game for game in pending if game not in changed or game in forced]
 
 def owner(path, name, games):
     parts = path.parts
