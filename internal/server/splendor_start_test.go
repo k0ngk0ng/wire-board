@@ -40,8 +40,11 @@ func TestSplendorNonHostOpeningAndRematch(t *testing.T) {
 	a.command(current(a), "close", nil, 200)
 	a.command(current(a), "rematch", nil, 200)
 	opening = 0
-	a.command(current(a), "ready", nil, 200)
-	b.command(current(b), "ready", nil, 200)
+	for _, seat := range current(a)["seats"].([]any) {
+		if seat.(map[string]any)["ready"] != true {
+			t.Fatal("rematch lost readiness before rerolling the starter")
+		}
+	}
 	a.command(current(a), "start", nil, 200)
 	r = current(a)
 	view = r["game"].(map[string]any)

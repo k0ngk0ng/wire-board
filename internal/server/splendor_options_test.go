@@ -31,12 +31,12 @@ func TestSplendorOptionsPermissionsFreezeAndArchive(t *testing.T) {
 	change(host, options, 200)
 	for _, seat := range current(host)["seats"].([]any) {
 		p := seat.(map[string]any)
-		if p["bot"] != true && p["ready"] == true {
-			t.Fatal("human readiness not reset")
+		if p["ready"] != true {
+			t.Fatal("expansion change lost a ready player or computer")
 		}
 	}
+	guest.command(current(guest), "ready", nil, 200)
 	host.command(current(host), "start", nil, 400)
-	host.command(current(host), "ready", nil, 200)
 	guest.command(current(guest), "ready", nil, 200)
 	host.command(current(host), "start", nil, 200)
 	change(host, game.SplendorOptions{}, 400)

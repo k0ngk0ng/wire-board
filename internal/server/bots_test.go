@@ -187,8 +187,18 @@ func TestBotFinalTurnFinishesRoom(t *testing.T) {
 				t.Fatal("AI finish not reflected in room", r["status"])
 			}
 			a.command(r, "rematch", nil, 200)
+			next := current(a)
+			seats := next["seats"].([]any)
+			if next["status"] != "waiting" || len(seats) != 2 || seats[0].(map[string]any)["ready"] != true || seats[1].(map[string]any)["ready"] != true {
+				t.Fatal("rematch lost ready players")
+			}
+			a.command(next, "ready", nil, 200)
+			a.command(current(a), "start", nil, 400)
 			a.command(current(a), "ready", nil, 200)
 			a.command(current(a), "start", nil, 200)
+			if current(a)["status"] != "playing" {
+				t.Fatal("rematch failed to start")
+			}
 		})
 	}
 }

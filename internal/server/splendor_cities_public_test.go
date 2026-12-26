@@ -75,14 +75,13 @@ func TestSplendorPublicCitiesWaitingTimeoutAndRematch(t *testing.T) {
 		t.Fatal("city retained extra nobles")
 	}
 	for _, seat := range s.rooms[id].Seats {
-		if seat.Ready {
-			t.Fatal("rule change retained readiness")
+		if !seat.Ready {
+			t.Fatal("city rules lost seat readiness")
 		}
 	}
+	guest.command(current(guest), "ready", nil, 200)
 	host.command(current(host), "start", nil, 400)
-	for _, c := range []*testClient{host, guest} {
-		c.command(current(c), "ready", nil, 200)
-	}
+	guest.command(current(guest), "ready", nil, 200)
 	host.command(current(host), "start", nil, 200)
 	change(host, game.SplendorOptions{}, 400)
 	actor := s.rooms[id].Game.Turn
@@ -111,8 +110,10 @@ func TestSplendorPublicCitiesWaitingTimeoutAndRematch(t *testing.T) {
 		t.Fatal("rematch lost city recipe")
 	}
 	change(host, game.SplendorOptions{ExtraNobles: true}, 200)
-	for _, c := range clients {
-		c.command(current(c), "ready", nil, 200)
+	for _, seat := range s.rooms[id].Seats {
+		if !seat.Ready {
+			t.Fatal("rematch or base rules lost seat readiness")
+		}
 	}
 	host.command(current(host), "start", nil, 200)
 	g := s.rooms[id].Game.Splendor
