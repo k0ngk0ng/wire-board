@@ -184,7 +184,8 @@ class ResourceStoreE2E(unittest.TestCase):
         self.assertEqual(store.published_url(entry,'splendor','https://configured.example.invalid'),'https://configured.example.invalid/'+record['key'])
         self.assertEqual(store.published_url({**record,'file':'cards.webp'},'splendor','https://configured.example.invalid'),'https://configured.example.invalid/'+record['key'])
         self.assertEqual(store.published_url({'sha256':record['sha256'],'output':'games/splendor/cards.webp'},'splendor','https://configured.example.invalid'),'https://configured.example.invalid/'+record['key'])
-        for changed in [dict(entry,url=entry['url']+'?token=bad'),dict(entry,url=entry['url'].replace('/splendor/','/_common/')),dict(entry,sha256='f'*64)]:
+        self.assertEqual(store.published_url(dict(entry,url='/'+record['key']),'splendor','https://configured.example.invalid'),'https://configured.example.invalid/'+record['key'])
+        for changed in [dict(entry,url='//outside.invalid/'+record['key']),dict(entry,url='///'+record['key']),dict(entry,url=entry['url']+'?token=bad'),dict(entry,url=entry['url'].replace('/splendor/','/_common/')),dict(entry,sha256='f'*64)]:
             with self.assertRaises(ValueError):
                 store.published_url(changed,'splendor','https://configured.example.invalid')
 
@@ -266,6 +267,14 @@ class ResourceStoreE2E(unittest.TestCase):
                 self.assertTrue(store.embedded_resources(body + '\n' + prefix + encoded))
         for mime in ['image/webp', 'audio/mpeg', 'video/mp4', 'font/woff2']:
             self.assertTrue(store.embedded_resources('data:' + mime + ';base64,' + body))
+
+    def test_detects_origin_family_in_catalogs_and_escaped_code(self):
+        origins = ['https://play.private.invalid', 'https://media.private.invalid']
+        for source in ['PRIVATE.invalid', 'EXTRA.private.invalid', r'https:\/\/media\.private\.invalid', 'play.private%2Einvalid', 'media.private.invalid/bga/']:
+            self.assertTrue(store.forbidden_origins(source, origins), source)
+        for source in ['unrelated.invalid', 'notprivate.invalid', 'https://example.test']:
+            self.assertFalse(store.forbidden_origins(source, origins), source)
+        self.assertFalse(store.forbidden_origins('another.co.uk', ['https://games.co.uk']))
 
     def test_resource_and_configuration_lint_rejects_payload_and_private_origin(self):
         self.assertTrue(store.is_resource('assets/cards.webp'))

@@ -24,7 +24,7 @@ func TestBasketballBrowserLoading(t *testing.T) {
 	}
 	root, _ := filepath.Abs("../../..")
 	h := gametest.NewHTTP(t, 2, observedModule(t), "basketball")
-	h.Config.AssetsBaseURL = "https://cdn.ichenj.com"
+	h.Config.AssetsBaseURL = "https://cdn.example.test"
 	h.Start(map[string]any{"mode": "versus", "court": "court-6"})
 	h.Restart()
 	response, e := h.People[0].HTTP.Get(h.Server.URL + "/")
@@ -105,7 +105,7 @@ func basketballRuntimeFixture(t *testing.T, root string) http.Handler {
 		t.Fatal(err)
 	}
 	file := manifest["files"].(map[string]any)["basketball.wasm"].(map[string]any)
-	manifest["wasm"] = map[string]any{"sourceSHA256": manifest["sourceSHA256"], "sha256": file["sha256"], "bytes": file["bytes"], "url": fmt.Sprintf("https://cdn.ichenj.com/bga/basketball/runtime-%s/basketball.wasm", file["sha256"])}
+	manifest["wasm"] = map[string]any{"sourceSHA256": manifest["sourceSHA256"], "sha256": file["sha256"], "bytes": file["bytes"], "url": fmt.Sprintf("/bga/basketball/runtime-%s/basketball.wasm", file["sha256"])}
 	descriptor, _ := json.Marshal(manifest)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch filepath.Base(r.URL.Path) {

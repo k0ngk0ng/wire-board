@@ -63,7 +63,7 @@ python3 -B scripts/fortressblue/check-browser.py
 - 前端：9 项疯狂坦克目录/道具目录/瞄准/弹道预览/碰撞位图镜像/素材 URL 测试通过；全部
   461 项前端测试通过；构建通过；24 款游戏边界检查通过。
 - 素材：186 个原版 WebP/MP3 文件通过字节数、SHA-256、WebP/MP3 头、时长校验；本地、
-  `web/dist` 和 `https://cdn.ichenj.com/bga/v20261002-1/fortressblue/v2/` 三处字节一致。
+  `web/dist` 和 `${CDN_ORIGIN}/bga/v20261002-1/fortressblue/v2/` 三处字节一致。
 - 来源复现：官方客户端 5 个源文件 SHA-256 与 `sources.json` 一致；从原始 `.i16` 重新解码
   17 张地图、14 种坦克和 8 种道具的 267 项媒体/碰撞/出生点结果与 manifest、catalog、tanks.json、items.json
   逐字节一致（`asset-redecode.json`，0 失败）。
@@ -79,7 +79,7 @@ python3 -B scripts/fortressblue/check-browser.py
 并用键盘、鼠标瞄准、滚轮力度、空格和点击战场完成开火；同时验证原版道具图标、使用道具
 不结束回合。本地回退运行：`.local/fortressblue/browser/d7a58fb9/result.json`（61/61 通过）。
 CDN 运行：
-`CHECK_ASSETS_BASE=https://cdn.ichenj.com/bga/v20261002-1 python3 -B scripts/fortressblue/check-browser.py`，
+`CHECK_ASSETS_BASE=${CDN_ORIGIN}/bga/v20261002-1 python3 -B scripts/fortressblue/check-browser.py`，
 结果 `.local/fortressblue/browser/e8085975/result.json`（61/61 通过）。
 
 覆盖：
@@ -176,7 +176,7 @@ CDN 运行：
 - 生产检查：`/healthz` 返回 `{"ok":true}`；同源回退素材
   `/fortressblue/v2/maps/stage-1-fg.webp` 与 `/fortressblue/v2/tanks/1-idle.webp` 均返回 200。
 - 上下架设置保持原样：`fortressblue=1`、`battlecity=1`、`bubbleparty=1`、`dota=0`；其余游戏
-  设置未改动。`cdn.ichenj.com` 素材基址与 OSS 配置沿用既有 `.env`。
+  设置未改动。`${CDN_ORIGIN}` 素材基址与 OSS 配置沿用既有 `.env`。
 - 更新前在线备份：`backups/data-20261020T020910Z-2750517.tar.gz`；解包数据库
   14,512,128 字节，`PRAGMA quick_check` 为 `ok`（13 个用户、4 个房间）。保留紧邻上一份
   `backups/data-20261019T144149Z.tar.gz`，同样通过 `quick_check`；删除更早的

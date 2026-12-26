@@ -11,7 +11,7 @@ import { gameLoadManifest } from "../scripts/game-load-manifest.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const owned = path.join(root, ".local/_common/joyverse");
-const out = path.join(owned, "verification");
+const out = path.join(owned, process.argv.includes("--desktop-client") ? "desktop-client" : "verification");
 const temporary = path.join(owned, randomUUID());
 const dist = path.join(temporary, "dist");
 const serve = process.argv.includes("--serve");
@@ -247,7 +247,11 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
       });
       const checkLauncher = async (name) => {
         const launcher = page.locator(".joyverse");
-        assert.doesNotMatch(await launcher.textContent(), /下载|已安装|未安装/);
+        assert.doesNotMatch(await launcher.evaluate((element) => {
+          const view = element.cloneNode(true);
+          view.querySelector("[data-client-link]")?.remove();
+          return view.textContent;
+        }), /下载|已安装|未安装/);
         assert.deepEqual(
           await launcher
             .locator("[data-nav]")
@@ -510,6 +514,15 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           ),
         );
         await checkLauncher("guest");
+        {
+          await click("[data-client-link]");
+          await page.waitForSelector("[data-client-distribution]");
+          check("desktop packages and system notice", (await page.locator("[data-package-link]").count()) === 2 &&
+            (await page.locator("[data-client-distribution]").innerText()).includes("未验证"));
+          await capture("client-download");
+          await page.locator(".jv-header .jv-back").click();
+          await page.waitForSelector("[data-game-card]");
+        }
         await capture("guest");
         await page.fill('[aria-label="搜索游戏"]', "五子");
         await click("[data-open-login]");
@@ -556,6 +569,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           ),
         );
         await checkLauncher("store");
+        check("client link after login " + width, (await page.locator("[data-client-link]").count()) === 1);
         await capture("home");
         if (width === 1440 || width === 320) {
           await button("我的玩家页面");
@@ -918,7 +932,10 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           !(await state()).room &&
             (await page
               .locator('.game-create-options [aria-label="目标分数"]')
-              .inputValue()) === "500",
+              .inputValue()) === "5000" &&
+            (await page
+              .locator('.game-create-options [aria-label="难度"]')
+              .inputValue()) === "normal",
         );
         await button("取消");
         await page.waitForSelector(".game-create-options", { state: "hidden" });

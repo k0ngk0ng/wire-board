@@ -30,7 +30,7 @@ def guard(path, base=ROOT):
 
 def retained_release():
     guard(RELEASE)
-    return json.loads(RELEASE.read_text()) if RELEASE.exists() else {'version': 1, 'catalogs': {}}
+    return audio.read_catalog(RELEASE) if RELEASE.exists() else {'version': 1, 'catalogs': {}}
 
 
 def plan(raw, media, verification, published=None):
@@ -193,7 +193,7 @@ def main():
     if previous and any(previous.get(key) != published[key] for key in ['assetID', 'files', 'assetsBaseURL', 'objects', 'bytes']):
         raise ValueError('retained original ending publication changed')
     release['catalogs'][pin['assetID']] = published
-    write(RELEASE, release, ROOT / 'games/pal/assets')
+    write(RELEASE, audio.portable_catalog(release), ROOT / 'games/pal/assets')
     print(json.dumps({'passed': True, **{key: value for key, value in pin.items() if key != 'files'}, 'report': str(args.report.resolve().relative_to(ROOT))}))
 
 

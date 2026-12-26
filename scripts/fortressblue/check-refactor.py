@@ -531,7 +531,7 @@ try:
         executable=temp/'server';subprocess.run(['go','build','-o',str(executable),'.'],cwd=root,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
         with socket.socket() as listener:listener.bind(('127.0.0.1',0));port=listener.getsockname()[1]
         base='http://127.0.0.1:'+str(port)
-        env.update(ADDR='127.0.0.1:'+str(port),DATA_DIR=str(temp/'data'),INVITE_CODE='fortress-browser',ADMIN_USERNAME='坦克验收管理员',ADMIN_PASSWORD='fortress-browser-test-only',ADMIN_EXISTING_USERNAME='',COOKIE_SECURE='false',PUBLIC_ORIGIN=base,ASSETS_BASE_URL='https://cdn.ichenj.com/bga/v20261002-1')
+        env.update(ADDR='127.0.0.1:'+str(port),DATA_DIR=str(temp/'data'),INVITE_CODE='fortress-browser',ADMIN_USERNAME='坦克验收管理员',ADMIN_PASSWORD='fortress-browser-test-only',ADMIN_EXISTING_USERNAME='',COOKIE_SECURE='false',PUBLIC_ORIGIN=base,ASSETS_BASE_URL=os.environ['CDN_ORIGIN']+'/bga/v20261002-1')
         server=subprocess.Popen([str(executable)],cwd=root,env=env,stdout=log,stderr=subprocess.STDOUT)
         deadline=time.monotonic()+30
         while True:
@@ -590,7 +590,7 @@ try:
             assert after['dial']['local']==initial['dial']['local'],'movement rewrote relative aim'
             check('body slope changes world angle and dial while relative aim stays fixed '+str(width),before=initial,after=after)
     if args.only=='projectiles':
-        browser('network','route','https://cdn.ichenj.com/bga/v20261002-1/fortressblue/**','--abort')
+        browser('network','route',os.environ['CDN_ORIGIN']+'/bga/v20261002-1/fortressblue/**','--abort')
         for tank_id in args.tanks:
             for mode in ['primary','special']:
                 width=320 if mode=='special' and tank_id in (7,10,13,14) else 1280
@@ -640,7 +640,7 @@ try:
                 record(name,{'tank':tank_id,'mode':mode,'width':width,'shot':shot_data,'frames':brief})
                 check('native projectile '+str(tank_id)+' '+mode,arcs=count,nativeFrames=len(painted),width=width)
     if args.only=='supplies':
-        browser('network','route','https://cdn.ichenj.com/bga/v20261002-1/fortressblue/**','--abort')
+        browser('network','route',os.environ['CDN_ORIGIN']+'/bga/v20261002-1/fortressblue/**','--abort')
         start(ui=True)
         assert state()['options']['botDifficulty']=='normal'
         def harmless_fire():
@@ -716,7 +716,7 @@ try:
         # Failure cases: source lobby portraits are baked blue; selected/unselected
         # cards diverge; atlas outage regresses to blue; all media missing hides
         # identity; 320px crops cards or leaves later rows unreachable.
-        browser('network','route','https://cdn.ichenj.com/bga/v20261002-1/fortressblue/**','--abort')
+        browser('network','route',os.environ['CDN_ORIGIN']+'/bga/v20261002-1/fortressblue/**','--abort')
         for mode,width in [('desktop',1280),('mobile',320),('idle-fallback',320),('no-media',320)]:
             leave();browser('set','viewport',str(width),'1000' if width>320 else '844')
             if mode=='idle-fallback':browser('network','route','**/fortressblue/v3/**','--abort')
@@ -755,8 +755,8 @@ try:
             shot('picker-'+mode+'-selected-bottom')
             record('picker-'+mode,rows);check('all 14 selectable portraits retain color/identity '+mode,cards=rows)
     if args.only=='facing':
-        browser('network','route','https://cdn.ichenj.com/bga/v20261002-1/fortressblue/**','--abort')
-        assert api('/state')['assetsBaseURL']=='https://cdn.ichenj.com/bga/v20261002-1'
+        browser('network','route',os.environ['CDN_ORIGIN']+'/bga/v20261002-1/fortressblue/**','--abort')
+        assert api('/state')['assetsBaseURL']==os.environ['CDN_ORIGIN']+'/bga/v20261002-1'
         for tank_id in [4,*[i for i in range(1,15) if i!=4]]:
             browser('set','viewport','1280','1000');start(tank_id=tank_id);ensure_own_turn()
             wait(lambda:all(t['artReady'] for t in json.loads(measure()['canvas']['renderedTanks'])))
@@ -765,7 +765,7 @@ try:
                 time.sleep(.12);name='tank-'+str(tank_id)+('-left' if direction<0 else '-right');evidence=facing_pixels(tank_id,direction,name);shot(name);check(name+' actual native sprite direction',pixels=evidence)
         start(tank_id=4);ensure_own_turn()
         requests=js("performance.getEntriesByType('resource').map(r=>r.name)");record('direction-local-fallback-requests',requests)
-        assert any('cdn.ichenj.com' in url and 'fortressblue/v3/' in url for url in requests)
+        assert any(url.startswith(os.environ['CDN_ORIGIN']+'/') and 'fortressblue/v3/' in url for url in requests)
         assert any(url.startswith(base+'/fortressblue/v3/') for url in requests)
         wait(lambda:all(t['artReady'] for t in json.loads(measure()['canvas']['renderedTanks'])))
         if int(js('document.querySelector(".fortressblue-board").dataset.fortressblueFacing'))!=-1:browser('click','button[aria-label="切换朝向"]')

@@ -24,7 +24,7 @@ def main():
     assert len({row['url'] for row in rows}) == 538
     assert pin['objects'] == 538 and pin['logicalFiles'] == 546
     assert all(row['url'] == pin['assetsBaseURL'] + '/' + row['sha256'] + ('-gzip' if row['encoding'] else '') + Path(row['path']).suffix for row in rows)
-    assert pin['assetsBaseURL'] == 'https://cdn.ichenj.com/bga/pal'
+    assert pin['assetsBaseURL'] == module.configuration()['CDN_ORIGIN'] + '/bga/pal'
     assert next(row for row in rows if row['path'] == 'index.json')['encoding'] == 'gzip'
     assert all(not row['encoding'] for row in rows if row['requiresRange'])
     assert sum(row['bytes'] for row in rows) == 475155573

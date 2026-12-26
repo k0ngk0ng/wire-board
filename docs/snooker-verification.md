@@ -29,10 +29,10 @@ npm --prefix web run build
 npm --prefix web test
 go test -count=1 -timeout=5m ./games/snooker/...
 WIRE_BOARD_SNOOKER_HTTP_FULL=1 go test -count=1 -timeout=12m -v -run '^TestSnookerCompleteNaturalMatchesHTTP$' ./games/snooker/tests
-WIRE_BOARD_SNOOKER_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B scripts/accept_snooker.py
-WIRE_BOARD_SNOOKER_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B scripts/snooker/check-feedback.py
-WIRE_BOARD_SNOOKER_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 WIRE_BOARD_SNOOKER_HIDDEN=1 python3 -B scripts/snooker/check-feedback.py
-WIRE_BOARD_SNOOKER_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 WIRE_BOARD_SNOOKER_REDUCED=1 python3 -B scripts/snooker/check-feedback.py
+WIRE_BOARD_SNOOKER_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B scripts/accept_snooker.py
+WIRE_BOARD_SNOOKER_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B scripts/snooker/check-feedback.py
+WIRE_BOARD_SNOOKER_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 WIRE_BOARD_SNOOKER_HIDDEN=1 python3 -B scripts/snooker/check-feedback.py
+WIRE_BOARD_SNOOKER_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 WIRE_BOARD_SNOOKER_REDUCED=1 python3 -B scripts/snooker/check-feedback.py
 WIRE_BOARD_SNOOKER_CASE=concede python3 -B scripts/snooker/check-feedback.py
 WIRE_BOARD_SNOOKER_FALLBACK=1 python3 -B scripts/snooker/check-feedback.py
 python3 -B scripts/snooker/verify-assets.py --oss --dist

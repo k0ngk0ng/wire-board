@@ -57,7 +57,14 @@ def is_resource(path, source=None):
 
 
 def forbidden_origins(source, origins):
-    return [urllib.parse.urlsplit(origin).hostname for origin in origins if urllib.parse.urlsplit(origin).hostname and urllib.parse.urlsplit(origin).hostname.casefold() in source.casefold()]
+    hosts = {urllib.parse.urlsplit(origin).hostname for origin in origins} - {None}
+    for host in tuple(hosts):
+        parts = host.split('.')
+        if len(parts) > 2 and not re.fullmatch(r'[0-9.]+', host):
+            suffix = 3 if len(parts[-1]) == 2 and parts[-2] in {'com', 'org', 'co', 'net', 'gov', 'ac', 'edu'} else 2
+            hosts.add('.'.join(parts[-suffix:]))
+    text = urllib.parse.unquote(source).casefold().replace(r'\.', '.').replace(r'\u002e', '.').replace(r'\x2e', '.')
+    return sorted(host for host in hosts if host in text and re.search(r'(?<![a-z0-9-])' + re.escape(host) + r'(?![a-z0-9-])', text))
 
 
 def embedded_resources(source):
@@ -109,7 +116,8 @@ def published_url(entry, owner, origin):
         raise ValueError('Invalid configured CDN origin')
     if 'url' in entry:
         source = urllib.parse.urlsplit(entry['url'])
-        if source.scheme != 'https' or not source.netloc or source.username or source.password or source.query or source.fragment:
+        relative = entry['url'].startswith('/bga/') and not source.scheme and not source.netloc
+        if (not relative and (source.scheme != 'https' or not source.netloc)) or source.username or source.password or source.query or source.fragment:
             raise ValueError('Invalid published resource URL')
         key = source.path.lstrip('/')
     else:
@@ -410,7 +418,7 @@ def main():
             source = target.read_text(errors='replace')
             if embedded_resources(source):
                 violations.append({'path': path, 'rule': 'no-embedded-resource-payloads'})
-            for origin in forbidden_origins(source, [config['PUBLIC_ORIGIN']]):
+            for origin in forbidden_origins(source, [config['PUBLIC_ORIGIN'], config['CDN_ORIGIN']]):
                 violations.append({'path': path, 'rule': 'no-business-origin'})
     if violations:
         raise ValueError(json.dumps(violations))

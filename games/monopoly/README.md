@@ -40,7 +40,7 @@ go test -json -count=1 -timeout=2m \
   -run 'Test(NewModuleDefaultsToPublished|ProductionMonopolyDefaultsPublished|ModuleSystemEvent|ModuleLastHumanDeparture|AssetURLValidationAndCSP)' \
   ./internal/server > .local/monopoly/acceptance/final/host.jsonl
 python3 -B scripts/check_game_boundaries.py
-WIRE_BOARD_MONOPOLY_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 \
+WIRE_BOARD_MONOPOLY_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 \
   python3 -B games/monopoly/tests/accept_ui.py
 ```
 
@@ -59,7 +59,7 @@ HTTP E2E 明确区分自然开局与中局夹具。2／4／6 人完整局从每�
   --output .local/monopoly/media
 .local/monopoly/venv/bin/python -B games/monopoly/scripts/verify_assets.py \
   --bundle .local/monopoly/media \
-  --base https://cdn.ichenj.com/bga/v20261002-1 \
+  --base ${CDN_ORIGIN}/bga/v20261002-1 \
   --output .local/monopoly/acceptance/assets/cdn
 ```
 

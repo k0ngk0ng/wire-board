@@ -46,7 +46,7 @@ python3 -B scripts/chess/verify-assets.py --dist --decode
 ```sh
 . scripts/env.sh
 python3 -B scripts/ci/scope.py run --game chess --backend
-WIRE_BOARD_CHESS_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 \
+WIRE_BOARD_CHESS_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 \
   python3 -B games/chess/tests/accept_ui.py
 WIRE_BOARD_CHESS_CASE=ep \
   WIRE_BOARD_CHESS_FEN='k7/8/8/3pP3/8/8/8/4K3 w - d6 0 1' \

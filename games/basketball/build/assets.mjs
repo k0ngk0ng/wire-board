@@ -53,13 +53,13 @@ export function loadBasketballAssetPin(directory) {
   const entries = pin.entries.map(e => ({ ...e, output: "public" + e.urlPath }));
   assert(hash(encode({ sourceROM: ROM, entries })) === pin.contentSHA256, "Pinned content hash differs");
   if (pin.files) {
-    assert(new URL(pin.assetsBaseURL).pathname === "/bga", "Pinned CDN root differs");
+    assert(pin.assetsBaseURL === "/bga", "Pinned CDN root differs");
     assert(Object.keys(pin.files).length === pin.entries.length, "Pinned resource map differs");
     for (const entry of pin.entries) {
-      const record = pin.files[entry.urlPath], url = record && new URL(record.url);
-      assert(record && record.sha256 === entry.sha256 && record.bytes === entry.bytes && record.mime === entry.mime && url.origin === new URL(pin.assetsBaseURL).origin && url.pathname === "/bga/basketball/" + entry.sha256 + (record.encoding === "gzip" ? "-gzip" : "") + path.extname(entry.urlPath), "Pinned resource URL differs");
+      const record = pin.files[entry.urlPath], url = record?.url;
+      assert(record && record.sha256 === entry.sha256 && record.bytes === entry.bytes && record.mime === entry.mime && url === "/bga/basketball/" + entry.sha256 + (record.encoding === "gzip" ? "-gzip" : "") + path.extname(entry.urlPath), "Pinned resource URL differs");
     }
-  } else assert(pin.assetsBaseURL === "https://cdn.ichenj.com/bga/basketball/v1-" + pin.contentSHA256, "Pinned CDN target differs");
+  } else assert(pin.assetsBaseURL === "/bga/basketball/v1-" + pin.contentSHA256, "Pinned CDN target differs");
   return pin;
 }
 function context(directory) {
@@ -109,7 +109,7 @@ function verifiedPackage(c, input) {
   verifyBasketballPublicFiles(c.root, path.join(pkg, "public")); return pkg;
 }
 async function downloadOnce(c, entry, target, fetchImpl) {
-  const response = await fetchImpl(c.pin.files?.[entry.urlPath]?.url ?? c.pin.assetsBaseURL + entry.urlPath, { redirect: "error", signal: AbortSignal.timeout(60_000) });
+  const response = await fetchImpl(new URL(c.pin.files?.[entry.urlPath]?.url ?? c.pin.assetsBaseURL + entry.urlPath, process.env.CDN_ORIGIN).href, { redirect: "error", signal: AbortSignal.timeout(60_000) });
   if (response.status === 429 || response.status >= 500) {
     await response.body?.cancel().catch(() => {});
     const error = new Error("Temporary asset service response " + response.status);

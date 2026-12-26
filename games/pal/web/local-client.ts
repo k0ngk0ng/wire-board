@@ -11,7 +11,7 @@ function coreURL(core: string) {
   for (const catalog of Object.values(serverRelease.catalogs)) {
     const files = catalog.files as Record<string, { url: string }>;
     const file = files[`cores/${core}.wasm`];
-    if (file) return file.url;
+    if (file) return (import.meta.env.VITE_CDN_ORIGIN || "") + file.url;
   }
   if (
     import.meta.env.MODE === "pal-e2e" &&

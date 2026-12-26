@@ -101,6 +101,10 @@ async function send(worker: ServiceWorker, payload: Record<string, unknown>, sig
   });
 }
 
+export async function useDesktopResources(source:string, build:string, id:string,signal?:AbortSignal) {
+  await send(await connect(source,build), {type:"desktop",lease:"",build,id},signal);
+}
+
 export async function beginResidentResources(source: string, lease: string, build: string, resources: readonly ResidentResource[], origins: readonly string[], signal: AbortSignal, repairProgram = false) {
   const worker = await connect(source, build);
   signal.throwIfAborted();

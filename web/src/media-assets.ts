@@ -1,11 +1,24 @@
-export function mediaAssetsBase(value: string, origin: string): string {
+export function mediaAssetsBase(
+  value: string,
+  origin: string,
+  cdn = import.meta.env?.VITE_CDN_ORIGIN,
+): string {
   if (/^https:\/\/[^/]+\/bga\/?$/.test(value)) return origin + "/bga";
-  return /^https:\/\/cdn\.ichenj\.com\/bga\/web\/[a-f0-9]{40}\/?$/.test(value)
+  return cdn &&
+    value.startsWith(cdn + "/") &&
+    /^\/bga\/web\/[a-f0-9]{40}\/?$/.test(value.slice(cdn.length))
     ? origin + "/_media"
     : value;
 }
 
-export function codeMediaBase(value: string): string {
+export function codeMediaBase(
+  value: string,
+  cdn = import.meta.env?.VITE_CDN_ORIGIN,
+): string {
   if (/^https:\/\/[^/]+\/bga\/?$/.test(value)) return "/bga";
-  return /^https:\/\/cdn\.ichenj\.com\/bga\/web\/[a-f0-9]{40}\/?$/.test(value) ? "/_media" : value;
+  return cdn &&
+    value.startsWith(cdn + "/") &&
+    /^\/bga\/web\/[a-f0-9]{40}\/?$/.test(value.slice(cdn.length))
+    ? "/_media"
+    : value;
 }

@@ -207,6 +207,10 @@ export async function prepareGame(
       new URL(manifest.assetBase || location.origin, location.href).origin,
     ]),
   ];
+  if (Object.hasOwn(globalThis, "joyverseDesktop")) {
+    const {prepareLibrary} = await import("./desktop-library");
+    await prepareLibrary(room.kind,manifest.build,signal);
+  }
   await beginResidentResources(
     workerEntry,
     lease,
@@ -235,7 +239,7 @@ export async function prepareGame(
     lease,
     programCache,
   );
-  const module = await loadGame(room.kind);
+  const module = await loadGame(room.kind, true);
   signal.throwIfAborted();
   if (module.legacy) await import("../legacy/room-ui");
   const paths =

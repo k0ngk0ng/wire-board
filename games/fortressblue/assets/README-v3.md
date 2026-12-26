@@ -39,7 +39,7 @@ python3 -B scripts/fortressblue/verify-animation-assets.py
 
 ## 本地与发布状态
 
-v3 图集共约 1.2 MiB，随源码保存，确保干净检出包含本地副本。2026-10-21 已将 14 张图集上传至 `https://cdn.ichenj.com/bga/v20261002-1/fortressblue/v3/`，逐对象核对 OSS 和 CDN 的 SHA-256。前端沿用 CDN 失败后回退同源路径的加载方式。正式生产版本以 GitHub Release 记录为准。
+v3 图集共约 1.2 MiB，随源码保存，确保干净检出包含本地副本。2026-10-21 已将 14 张图集上传至 `${CDN_ORIGIN}/bga/v20261002-1/fortressblue/v3/`，逐对象核对 OSS 和 CDN 的 SHA-256。前端沿用 CDN 失败后回退同源路径的加载方式。正式生产版本以 GitHub Release 记录为准。
 
 `manifest-v3.json` 与已发布 v2 清单分开。CDN 上传使用不可变目录及禁止覆盖请求，按清单核验，不覆盖旧对象。
 

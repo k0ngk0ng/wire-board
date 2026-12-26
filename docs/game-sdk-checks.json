@@ -1,0 +1,296 @@
+{
+  "name": "乐境 SDK 兼容性验收清单",
+  "revision": 1,
+  "status": "design",
+  "onRequiredCheckMissing": "block",
+  "suites": [
+    {
+      "id": "hosted",
+      "appliesTo": "每个采用房主同步的候选游戏版本",
+      "checks": [
+        {
+          "id": "project.owner",
+          "probe": "以其他账号提交已注册 ID 或覆盖同版本不同内容",
+          "expect": "拒绝越权和版本覆盖，原发布对象不变",
+          "evidence": "registration"
+        },
+        {
+          "id": "project.layout",
+          "probe": "在工程中加入越界路径、符号链接、大小写冲突或非法文件名",
+          "expect": "指出冲突路径并拒绝打包",
+          "evidence": "pathReport"
+        },
+        {
+          "id": "project.lint",
+          "probe": "对每种源码语言运行目录、命名、注释、业务数值比较和禁用写法正负例",
+          "expect": "规则覆盖全部声明源码，正例通过且反例被拦截",
+          "evidence": "lintReport"
+        },
+        {
+          "id": "project.dependencies",
+          "probe": "删除依赖锁或引入未授权依赖、平台内部实现、其他游戏源码、安装脚本",
+          "expect": "拒绝未锁定及越界依赖，禁止执行安装钩子",
+          "evidence": "dependencyGraph"
+        },
+        {
+          "id": "project.api",
+          "probe": "分别使用支持的版本、未知接口主版本和宿主未实现的能力",
+          "expect": "受支持组合通过，其余在启动前返回缺失能力",
+          "evidence": "compatibilityMatrix"
+        },
+        {
+          "id": "project.metadata",
+          "probe": "让可选人数、默认人数、模式、控制器或玩法速查与实际入口冲突",
+          "expect": "每组合法选项能建房，非法组合被拒，必填项目完整",
+          "evidence": "optionMatrix"
+        },
+        {
+          "id": "project.scope",
+          "probe": "尝试提交未经支持的私密状态或可信裁决模式",
+          "expect": "房主重演模式不得把要求保密的状态交给房主，未支持能力拒绝接入",
+          "evidence": "capabilityReport"
+        },
+        {
+          "id": "bundle.contents",
+          "probe": "检查最终包内的程序入口、独立启动页、系统可执行文件、私有内核和密钥",
+          "expect": "只接受授权类型与受支持模块，无独立启动器或凭据",
+          "evidence": "inventory"
+        },
+        {
+          "id": "bundle.integrity",
+          "probe": "替换同大小资源、增加未登记文件、构造重复条目或超额展开包",
+          "expect": "全部对象逐项校验，篡改、重复和超过预算的内容拒绝入库",
+          "evidence": "objectDigests"
+        },
+        {
+          "id": "bundle.rebuild",
+          "probe": "在无平台源码的干净环境以固定工具链复建提交物",
+          "expect": "核对运行清单和每个运行对象摘要，不使用复建物替换提交物",
+          "evidence": "rebuildDiff"
+        },
+        {
+          "id": "bundle.license",
+          "probe": "检查封面、字体、程序依赖和媒体的来源及分发声明",
+          "expect": "缺失、冲突或许可待核实的对象不能公开分发",
+          "evidence": "licenseInventory"
+        },
+        {
+          "id": "bundle.cold",
+          "probe": "用全新客户端从目录选择这个构建时未知的游戏",
+          "expect": "目录首屏只读轻量信息，进入后原包能加载，无开发服务器依赖",
+          "evidence": "requestLog"
+        },
+        {
+          "id": "bundle.reuse",
+          "probe": "清理普通缓存、更新大厅、重启宿主，并只替换一个等长文件",
+          "expect": "未变对象网络正文为 0 B，只下载变更对象",
+          "evidence": "byteCounts"
+        },
+        {
+          "id": "bundle.seal",
+          "probe": "开局后读取图片、音频 Range 和字体，重启资源工作线程，再模拟对象缺失",
+          "expect": "封存后静态资源网络请求数为 0，缺失不能触发回源",
+          "evidence": "requestLog"
+        },
+        {
+          "id": "sandbox.session",
+          "probe": "在未授权会话、旧对局和错误席位请求宿主能力",
+          "expect": "无有效会话不能启动或调用能力，其他席位不受影响",
+          "evidence": "denials"
+        },
+        {
+          "id": "sandbox.access",
+          "probe": "验证宿主 Cookie、其他游戏数据、文件、系统命令、外部网络和导航的隔离",
+          "expect": "未授权访问均失败，宿主和其他游戏状态不变",
+          "evidence": "isolationReport"
+        },
+        {
+          "id": "sandbox.limits",
+          "probe": "在受控样例中超出 CPU 时间、内存、消息或对象数量上限",
+          "expect": "宿主限流或终止超额任务，其他房间继续运行",
+          "evidence": "resourceTrace"
+        },
+        {
+          "id": "sandbox.release",
+          "probe": "连续进入退出游戏并切换到另一款游戏",
+          "expect": "退出后不残留该局的 Worker、计时器、音频、输入或网络订阅",
+          "evidence": "lifecycleTrace"
+        },
+        {
+          "id": "room.lifecycle",
+          "probe": "按合法模式和人数走建房、加入、准备、开局、完局、再来一局和离桌",
+          "expect": "所有必测组合走完，结算和历史各写入一次",
+          "evidence": "roomTrace"
+        },
+        {
+          "id": "room.loading",
+          "probe": "慢加载、旧页面确认、错误包摘要、旁观者不就绪和开局重连",
+          "expect": "仅正确版本的真人阻塞首次开局，重连不重启全桌时钟",
+          "evidence": "barrierTrace"
+        },
+        {
+          "id": "room.input",
+          "probe": "提交越权、过期、重复、乱序和并发输入",
+          "expect": "非法消息不改变已确认状态，合法动作恰好执行一次",
+          "evidence": "actionTrace"
+        },
+        {
+          "id": "room.bots",
+          "probe": "在测试宿主运行全电脑规则对局，在认证房间运行人机混合、托管和手动接管",
+          "expect": "电脑使用合法视图和动作，接管不改变其他玩家期限，能完成对局",
+          "evidence": "seatTrace"
+        },
+        {
+          "id": "room.idle",
+          "probe": "验证无人操作期限的前一毫秒、等于期限和后一毫秒，并持续发送心跳",
+          "expect": "只由有效真人操作更新期限，达到项目规定时间关闭房间",
+          "evidence": "clockTrace"
+        },
+        {
+          "id": "room.result",
+          "probe": "提交单方胜负、冲突结果、重复确认及和局",
+          "expect": "单方或冲突结果不计分，已确认结果只结算一次，和局和电脑局遵守平台规则",
+          "evidence": "ledgerTrace"
+        },
+        {
+          "id": "host.replay",
+          "probe": "在不同设备用相同初始状态、规则时间、随机源和已确认输入重演",
+          "expect": "同一确认边界的规则摘要、进度和结果一致",
+          "evidence": "replayTrace"
+        },
+        {
+          "id": "host.authority",
+          "probe": "房主改写他人操作或重复提交上一代次确认，旁观者尝试接替",
+          "expect": "中继拒绝无权确认，不产生重复执行或非法主机",
+          "evidence": "authorityTrace"
+        },
+        {
+          "id": "host.transfer",
+          "probe": "主机切后台、断线和回归，两名真人同时申请接替",
+          "expect": "只确认一个合格主机，丢失资格的旧主机不能覆盖进度",
+          "evidence": "termTrace"
+        },
+        {
+          "id": "host.recovery",
+          "probe": "无人可接替后恢复，分别从检查点和增量日志重建",
+          "expect": "无离线补算，不丢失已确认操作，不重播历史音效",
+          "evidence": "recoveryTrace"
+        },
+        {
+          "id": "device.play",
+          "probe": "在 macOS、Windows、网页、手机和平板上执行核心动作与结算",
+          "expect": "覆盖键鼠及真触屏横竖屏、多指、取消、失焦和恢复，按能力验证手柄",
+          "evidence": "deviceReport"
+        },
+        {
+          "id": "device.performance",
+          "probe": "记录冷启动、操作响应、游戏内峰值和离桌后内存",
+          "expect": "按验收前锁定的宿主及设备预算逐项通过，缺少预算或实测则不通过",
+          "evidence": "performanceTrace"
+        },
+        {
+          "id": "publish.direct",
+          "probe": "在未修改、未重新构建的运行中平台上登记此前未知 ID，跨端打一局",
+          "expect": "仅凭已验证的内容和目录即可完成全流程，平台二进制与入口摘要不变，无重启",
+          "evidence": "integrationReceipt"
+        },
+        {
+          "id": "publish.bypass",
+          "probe": "跳过本地检查、删除必测项、复用其他摘要报告或伪造通过标记",
+          "expect": "平台独立求出必测集合，拒绝无完整可信证据的发布",
+          "evidence": "verificationReceipt"
+        },
+        {
+          "id": "publish.switch",
+          "probe": "开局后发布新版、回退、下架并重新连接旧局",
+          "expect": "原局固定原包，新局只用可用版本，下架不能创建新局，管理设置保留",
+          "evidence": "versionTrace"
+        },
+        {
+          "id": "publish.identity",
+          "probe": "对比平台复验、签名、目录激活和客户端实际加载的内容",
+          "expect": "运行清单和对象摘要一致，任何变更均使原验证失效",
+          "evidence": "contentReceipt"
+        }
+      ]
+    },
+    {
+      "id": "realtime",
+      "appliesTo": "声明或实际使用即时输入与时钟的游戏，追加到基础项",
+      "checks": [
+        {
+          "id": "realtime.input",
+          "probe": "注入短按、长按、乱序、失焦及高延迟，核对本地预测和重演",
+          "expect": "边沿不丢失，释放后不持续输入，不重复执行，输入到画面响应符合预算",
+          "evidence": "inputToPixel"
+        },
+        {
+          "id": "realtime.network",
+          "probe": "使一个客户端慢读、断流、重新连接并触发游标缺口",
+          "expect": "其他端继续推进，队列有界，按权限恢复检查点，常态不广播完整世界",
+          "evidence": "streamTrace"
+        },
+        {
+          "id": "realtime.clock",
+          "probe": "改变渲染帧率、标签页可见性和玩家控制状态",
+          "expect": "规则时间独立推进或进行合法交接，切后台不触发自动托管",
+          "evidence": "frameTrace"
+        }
+      ]
+    },
+    {
+      "id": "saves",
+      "appliesTo": "启用保存和续玩时追加",
+      "checks": [
+        {
+          "id": "saves.identity",
+          "probe": "陌生账号、旁观者和原成员分别尝试续玩，重复并发确认",
+          "expect": "只有符合名册的原账号能恢复，最多一个活跃实例",
+          "evidence": "saveTrace"
+        },
+        {
+          "id": "saves.compatibility",
+          "probe": "从仍受支持的历史存档恢复，模拟迁移或写入失败",
+          "expect": "原版本可读取，失败不覆盖原存档，冻结时钟不补算",
+          "evidence": "migrationReport"
+        }
+      ]
+    },
+    {
+      "id": "infrastructure",
+      "appliesTo": "宿主或中继版本定版前由平台验证，游戏提交引用兼容的系统验证记录",
+      "checks": [
+        {
+          "id": "relay.failover",
+          "probe": "两个中继之间切换房间，恢复旧实例并投递旧代次记录",
+          "expect": "持续只有一个写入者，合法确认无丢失、无重复",
+          "evidence": "writerTrace"
+        },
+        {
+          "id": "relay.combined",
+          "probe": "同时失去玩家主机和中继，重放未确认请求",
+          "expect": "独立恢复中继写入权及玩家主机权，结果只提交一次",
+          "evidence": "failoverTrace"
+        },
+        {
+          "id": "relay.drain",
+          "probe": "增加副本，停止旧副本接收新房并排空，监控未迁移房间",
+          "expect": "新增房间按容量分配，旧房可继续，未迁移房间时钟与队列符合预算",
+          "evidence": "capacityTrace"
+        },
+        {
+          "id": "runtime.shared",
+          "probe": "遍历全部游戏目录，切换两个不同 ID 的外部游戏",
+          "expect": "使用同一套宿主和协议，无独立安装或额外常驻运行环境，旧实例已释放",
+          "evidence": "runtimeTrace"
+        },
+        {
+          "id": "runtime.upgrade",
+          "probe": "在新宿主重跑仍支持的历史包和对局恢复场景",
+          "expect": "已声明兼容的版本可继续，破坏兼容的宿主升级被阻止",
+          "evidence": "compatibilityMatrix"
+        }
+      ]
+    }
+  ]
+}

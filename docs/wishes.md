@@ -21,7 +21,7 @@ AI 追问不改变主状态，单独记录在 `wish_questions` 中。每个许�
 - 可选，支持 PNG、JPEG、WebP、GIF，最大 5 MB；可以点「添加参考图」选择文件，也可以直接在输入框粘贴截图。
 - 按文件内容识别类型，不信任扩展名。
 - 不接收 SVG（避免在 CDN 上执行主动内容）。
-- 图片写入 OSS 不可变对象前缀，例如 `bga/wishes/20261019/<random>.png`，公开地址为 `https://cdn.ichenj.com/bga/wishes/...`。
+- 图片写入 OSS 不可变对象前缀，例如 `bga/wishes/20261019/<random>.png`，公开地址为 `${CDN_ORIGIN}/bga/wishes/...`。
 - 服务端使用 `x-oss-forbid-overwrite` 和内容 MD5，避免覆盖既有对象。
 - OSS 写入失败时不会创建许愿记录。
 
@@ -32,7 +32,7 @@ OSS_ENDPOINT=https://stoneage-assets.oss-cn-shanghai.aliyuncs.com
 OSS_BUCKET=stoneage-assets
 OSS_ACCESS_KEY_ID=...
 OSS_ACCESS_KEY_SECRET=...
-WISH_IMAGE_BASE_URL=https://cdn.ichenj.com
+WISH_IMAGE_BASE_URL=${CDN_ORIGIN}
 WISH_IMAGE_PREFIX=bga/wishes
 ```
 

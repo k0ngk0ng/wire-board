@@ -10,8 +10,8 @@ import (
 )
 
 func TestStaticMediaHistoricalAndRenamedObjectsHTTP(t *testing.T) {
-	current := "https://cdn.ichenj.com/bga/web/" + strings.Repeat("a", 40) + "/"
-	previous := "https://cdn.ichenj.com/bga/web/" + strings.Repeat("b", 40) + "/images/original.webp"
+	current := "https://cdn.example.test/bga/web/" + strings.Repeat("a", 40) + "/"
+	previous := "https://cdn.example.test/bga/web/" + strings.Repeat("b", 40) + "/images/original.webp"
 	for _, target := range []string{previous, "https://evil.invalid/image.webp", current + "../secret", current + ".secret/token", previous + "?token=bad"} {
 		manifest := map[string]any{"version": 1, "assetBase": current, "files": map[string]any{"/images/renamed.webp": map[string]any{"url": target, "bytes": 5, "sha256": strings.Repeat("c", 64), "mime": "image/webp"}}}
 		raw, _ := json.Marshal(manifest)
@@ -35,7 +35,7 @@ func TestStaticMediaHistoricalAndRenamedObjectsHTTP(t *testing.T) {
 }
 
 func TestStaticMediaCanonicalGameRouteHTTP(t *testing.T) {
-	base := "https://cdn.ichenj.com/bga/"
+	base := "https://cdn.example.test/bga/"
 	target := base + "splendor/" + strings.Repeat("a", 64) + ".webp"
 	manifest := map[string]any{"version": 1, "assetBase": base, "files": map[string]any{"/splendor/cards.webp": map[string]any{"url": target, "bytes": 5, "sha256": strings.Repeat("a", 64), "mime": "image/webp"}}}
 	raw, err := json.Marshal(manifest)
@@ -57,7 +57,7 @@ func TestStaticMediaCanonicalGameRouteHTTP(t *testing.T) {
 }
 
 func TestStaticMediaExternalRegistryHTTP(t *testing.T) {
-	base := "https://cdn.ichenj.com/bga/"
+	base := "https://cdn.example.test/bga/"
 	target := base + "splendor/" + strings.Repeat("a", 64) + ".webp"
 	manifest := map[string]any{"version": 1, "assetBase": base, "files": map[string]any{"/assets/app.js": map[string]any{"url": base + "_common/app-abcdefgh.js", "bytes": 5, "sha256": strings.Repeat("b", 64), "mime": "text/javascript"}}, "external": map[string]any{"/splendor/cards.webp": map[string]any{"url": target, "bytes": 5, "sha256": strings.Repeat("a", 64), "mime": "image/webp"}}}
 	raw, err := json.Marshal(manifest)

@@ -19,7 +19,7 @@ python3 -B scripts/battlecity/publish-assets.py --atlas-v2
 python3 -B scripts/battlecity/verify-assets.py --oss
 ```
 
-不可变前缀 `bga/v20261002-1/battlecity/v1/`，bucket `stoneage-assets`，CDN `https://cdn.ichenj.com/bga/v20261002-1`；`x-oss-forbid-overwrite` 防止覆盖既有对象。v1 为历史图集与现有声音前缀；当前图集使用下述 v2，前端优先 CDN，失败回退相同版本本地路径，最后回退 Canvas 矢量坦克/地形。
+不可变前缀 `bga/v20261002-1/battlecity/v1/`，bucket `stoneage-assets`，CDN `${CDN_ORIGIN}/bga/v20261002-1`；`x-oss-forbid-overwrite` 防止覆盖既有对象。v1 为历史图集与现有声音前缀；当前图集使用下述 v2，前端优先 CDN，失败回退相同版本本地路径，最后回退 Canvas 矢量坦克/地形。
 
 ## 授权
 

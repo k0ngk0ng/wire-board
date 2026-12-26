@@ -49,11 +49,11 @@ python3 -B scripts/weiqi/verify-assets.py --dist --decode
 ```sh
 . scripts/env.sh
 python3 -B scripts/ci/scope.py run --game weiqi --backend
-WIRE_BOARD_WEIQI_SIZE=9 WIRE_BOARD_WEIQI_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 \
+WIRE_BOARD_WEIQI_SIZE=9 WIRE_BOARD_WEIQI_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 \
   python3 -B games/weiqi/tests/accept_ui.py
 # SIZE 分别设为 13、19，完成对应棋盘验收。
 WIRE_BOARD_WEIQI_SIZE=9 WIRE_BOARD_WEIQI_SCENARIO=capture \
-  WIRE_BOARD_WEIQI_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 \
+  WIRE_BOARD_WEIQI_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 \
   python3 -B games/weiqi/tests/accept_ui.py
 ```
 

@@ -1,0 +1,31 @@
+.jv-download {
+  display: grid;
+  gap: 10px;
+}
+.jv-download .jv-row:first-child {
+  justify-content: space-between;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--joy-secondary);
+}
+.jv-download [data-desktop-game-ready] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--joy-blue);
+}
+.jv-download .jv-secondary {
+  flex: 1;
+}
+.jv-download progress {
+  border: 0;
+  width: 100%;
+  height: 4px;
+  accent-color: var(--joy-blue);
+}
+.jv-download progress::-webkit-progress-bar {
+  background: var(--joy-track);
+}
+.jv-download progress::-webkit-progress-value {
+  background: var(--joy-blue);
+}

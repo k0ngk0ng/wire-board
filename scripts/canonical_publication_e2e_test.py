@@ -50,7 +50,7 @@ class CanonicalPublicationE2E(unittest.TestCase):
             image = b'generated pixels'
             (dist / 'assets/app-abcdefgh.js').write_bytes(code)
             (dist / 'splendor/cards.webp').write_bytes(image)
-            base = 'https://cdn.ichenj.com/bga/'
+            base = cdn.configuration()['CDN_ORIGIN'] + '/bga/'
             (dist / 'index.html').write_text('<script src="' + base + 'assets/app-abcdefgh.js"></script>')
             (dist / 'game-load-manifest.json').write_text(json.dumps({'sourceSHA': 'a' * 40, 'assetBase': base, 'entry': base + 'assets/app-abcdefgh.js', 'games': {'splendor': [{'url': base + 'assets/app-abcdefgh.js', 'bytes': len(code)}]}, 'owners': {'assets/app-abcdefgh.js': '_common'}, 'external': {'/splendor/cards.webp': {'url': base + 'splendor/' + 'c' * 64 + '.webp', 'bytes': 9, 'sha256': 'c' * 64, 'mime': 'image/webp', 'encoding': ''}, '/splendor/nobles.webp': {'url': base + 'splendor/' + 'b' * 64 + '.webp', 'bytes': 7, 'sha256': 'b' * 64, 'mime': 'image/webp', 'encoding': ''}}, 'media': {'/splendor/cards.webp': len(image)}}))
             baseline = dist / 'baseline.json'
@@ -80,7 +80,7 @@ class CanonicalPublicationE2E(unittest.TestCase):
             dist = Path(name)
             (dist / 'splendor').mkdir()
             (dist / 'splendor/card.webp').write_bytes(b'generated resource')
-            manifest = {'assetBase': 'https://cdn.ichenj.com/bga/', 'sourceSHA': 'a' * 40}
+            manifest = {'assetBase': cdn.configuration()['CDN_ORIGIN'] + '/bga/', 'sourceSHA': 'a' * 40}
             (dist / 'game-load-manifest.json').write_text(json.dumps(manifest))
             (dist / 'index.html').write_text('entry')
             report = {'passed': True, 'stage': 'verified', 'cdnVerified': True, 'verificationLocation': 'local', 'files': cdn.inventory(dist, manifest['assetBase']), 'indexSHA256': cdn.sha((dist / 'index.html').read_bytes()), 'manifestSHA256': cdn.sha((dist / 'game-load-manifest.json').read_bytes())}
@@ -91,7 +91,7 @@ class CanonicalPublicationE2E(unittest.TestCase):
 
 
     def test_source_registry_identity_encoding_is_not_inferred_from_json_extension(self):
-        value = {'key': 'bga/splendor/' + 'a' * 64 + '.json', 'url': 'https://cdn.ichenj.com/bga/splendor/' + 'a' * 64 + '.json', 'bytes': 10, 'sha256': 'a' * 64, 'mime': 'application/json'}
+        value = {'key': 'bga/splendor/' + 'a' * 64 + '.json', 'url': cdn.configuration()['CDN_ORIGIN'] + '/bga/splendor/' + 'a' * 64 + '.json', 'bytes': 10, 'sha256': 'a' * 64, 'mime': 'application/json'}
         self.assertEqual(reuse.normalized(value)['encoding'], '')
 
 

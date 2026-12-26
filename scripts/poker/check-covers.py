@@ -11,7 +11,7 @@ out.mkdir(parents=True,exist_ok=True);fixture.mkdir(parents=True,exist_ok=True)
 env=dict(os.environ)
 for key,relative in {'AGENT_BROWSER_SOCKET_DIR':'.local/ab-pc','AGENT_BROWSER_PROFILE':'.local/poker-cover-redesign/profile','TMPDIR':'.local/tmp','GOTMPDIR':'.local/tmp','GOCACHE':'.local/go-build','GOMODCACHE':'.local/go-mod','npm_config_cache':'.local/npm'}.items():
  p=root/relative;p.mkdir(parents=True,exist_ok=True);env[key]=str(p)
-env.update(WIRE_BOARD_POKER_BROWSER='1',WIRE_BOARD_POKER_ASSETS='https://cdn.ichenj.com/bga/v20261002-1',AGENT_BROWSER_SESSION='pc-'+uuid.uuid4().hex[:6],AGENT_BROWSER_ARGS='--mute-audio,--disable-breakpad,--disable-crash-reporter',GOTOOLCHAIN='local')
+env.update(WIRE_BOARD_POKER_BROWSER='1',WIRE_BOARD_POKER_ASSETS=os.environ['CDN_ORIGIN']+'/bga/v20261002-1',AGENT_BROWSER_SESSION='pc-'+uuid.uuid4().hex[:6],AGENT_BROWSER_ARGS='--mute-audio,--disable-breakpad,--disable-crash-reporter',GOTOOLCHAIN='local')
 report={'passed':False,'checks':[],'assets':[]};server=None;opened=False;handle=None
 
 def b(*args):
@@ -36,7 +36,7 @@ try:
  entries=json.loads((root/'assets/poker/manifest.json').read_text())['entries']
  for e in [e for e in entries if e.get('type')=='cover']:
   assert '/v2/covers/' in e['output']
-  url='https://cdn.ichenj.com/bga/v20261002-1/'+e['output'].removeprefix('web/public/')
+  url=os.environ['CDN_ORIGIN']+'/bga/v20261002-1/'+e['output'].removeprefix('web/public/')
   with urllib.request.urlopen(url,timeout=30) as r:data=r.read();mime=r.headers.get_content_type()
   assert mime=='image/webp' and hashlib.sha256(data).hexdigest()==e['sha256'],url
   report['assets'].append({'url':url,'sha256':e['sha256']})

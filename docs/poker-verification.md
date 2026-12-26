@@ -26,8 +26,8 @@ npm --prefix web test
 go test -count=1 -timeout=5m ./games/doudizhu/... ./games/guandan/... ./games/shengji/...
 python3 -B scripts/check_game_boundaries.py
 python3 -B scripts/accept_poker.py
-WIRE_BOARD_POKER_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B scripts/accept_poker.py
-WIRE_BOARD_POKER_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B scripts/poker/check-feedback.py
+WIRE_BOARD_POKER_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B scripts/accept_poker.py
+WIRE_BOARD_POKER_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B scripts/poker/check-feedback.py
 python3 -B scripts/poker/check-hints.py
 python3 -B scripts/poker/verify_oss.py
 ```

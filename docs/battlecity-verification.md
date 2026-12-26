@@ -21,7 +21,7 @@
 - 边界：`python3 -B scripts/check_game_boundaries.py` 通过。
 - 真实浏览器（本地素材包）：30 项通过，截图和 `result.json` 在 `.local/battlecity/browser/`。
   - 默认下架、创建两步弹窗、2/4/6 座位选项、12+随机地图、等待座位、6 人 3v3 选坦克、倒计时、键盘移动/开火、原生触屏方向/开火、1280/390/320 资源可见、320 坦克尺寸、托管开/关、刷新保持 epoch/序号、结果浮层、关闭/重开、再来一局。
-- 真实浏览器（仅 CDN、构建中无本地商业媒体）：30 项通过；`data-battlecity-atlas="1"` 且 `cdn-audio-metadata` 验证 BGM 可从 `cdn.ichenj.com` 加载。CDN 的 `atlas.json` 不参与运行时（帧表在 `games/battlecity/web/atlas.ts`），避免跨域 CORS 限制。
+- 真实浏览器（仅 CDN、构建中无本地商业媒体）：30 项通过；`data-battlecity-atlas="1"` 且 `cdn-audio-metadata` 验证 BGM 可从 `${CDN_ORIGIN}` 加载。CDN 的 `atlas.json` 不参与运行时（帧表在 `games/battlecity/web/atlas.ts`），避免跨域 CORS 限制。
 - 范围检查：`python3 -B scripts/ci/scope.py run --game battlecity --backend` 与 `--game shared` 通过。
 
 ## 证据路径
@@ -37,7 +37,7 @@
 - 已完成 11 个音频键：从原 ROM 的 `$AA51/$AA7E` 声音引擎与队列快照渲染，未合成替代；映射见 `games/battlecity/assets/sources.json`。
 - 13 个对象、482,352 bytes 已上传 `bga/v20261002-1/battlecity/v1/` 并通过 CDN 回读（SHA-256/MIME）。
 - 素材契约（帧名/音频键）见 `games/battlecity/CONTRACT.md` 第 11 节。
-- 上传前缀：`https://cdn.ichenj.com/bga/v20261002-1/battlecity/v1/`；禁止覆盖已有不可变对象。
+- 上传前缀：`${CDN_ORIGIN}/bga/v20261002-1/battlecity/v1/`；禁止覆盖已有不可变对象。
 
 ## 发布与部署
 

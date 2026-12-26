@@ -20,10 +20,10 @@ export type ClassicProgress = { loaded: number; total: number; cached: number };
 const TRACKS = new Set(Object.keys(classicTrackNames));
 const VEHICLES = new Set(classicVehicles.map(vehicle => vehicle.id));
 
-export function classicResourceBase(value: string): string {
+export function classicResourceBase(value: string, cdn = import.meta.env?.VITE_CDN_ORIGIN): string {
   if (value === "/") return "";
   if (value === "/_media" || value === "/bga") return value;
-  if (!/^https:\/\/cdn\.ichenj\.com\/bga\/web\/[a-f0-9]{40}\/$/.test(value))
+  if (!cdn || !value.startsWith(cdn + "/") || !/^\/bga\/web\/[a-f0-9]{40}\/$/.test(value.slice(cdn.length)))
     throw Error("赛车资源必须使用当前构建目录");
   return value.slice(0, -1);
 }

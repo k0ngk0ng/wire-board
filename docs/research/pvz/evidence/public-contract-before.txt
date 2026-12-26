@@ -4,7 +4,7 @@ ERROR: test_actual_cdn_inventory_accepts_complete_directory (test_public_contrac
 ----------------------------------------------------------------------
 Traceback (most recent call last):
   File "/Users/jason/Sources/github.com/k0ngk0ng/wire-board/worktrees/pvz/games/pvz/build/test_public_contract.py", line 35, in test_actual_cdn_inventory_accepts_complete_directory
-    rows = module.inventory(ASSETS, "https://cdn.ichenj.com/bga/web/" + "a" * 40 + "/")
+    rows = module.inventory(ASSETS, "${CDN_ORIGIN}/bga/web/" + "a" * 40 + "/")
   File "/Users/jason/Sources/github.com/k0ngk0ng/wire-board/worktrees/pvz/scripts/cdn_delivery.py", line 114, in inventory
     if not re.fullmatch(r'[A-Za-z0-9._/-]+',rel) or any(part.startswith('.') for part in Path(rel).parts):raise ValueError('Noncanonical public asset path: '+rel)
                                                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

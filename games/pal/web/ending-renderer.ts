@@ -59,8 +59,8 @@ export class EndingRenderer {
   private url(name: string) {
     if (!this.options.publication) return `${this.base}/${name}`;
     const file = this.options.publication.files[name];
-    if (!file || !file.url.startsWith("https://cdn.ichenj.com/bga/") || /[?#\\]/.test(file.url) || file.url.includes("/../") || !Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > 16777216 || !/^[a-f0-9]{64}$/.test(file.sha256)) throw Error("仙剑结局发布记录无效");
-    return file.url;
+    if (!file || !file.url.startsWith("/bga/") || /[?#\\]/.test(file.url) || file.url.includes("/../") || !Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > 16777216 || !/^[a-f0-9]{64}$/.test(file.sha256)) throw Error("仙剑结局发布记录无效");
+    return (import.meta.env?.VITE_CDN_ORIGIN || "") + file.url;
   }
 
   private async download(name: string) {

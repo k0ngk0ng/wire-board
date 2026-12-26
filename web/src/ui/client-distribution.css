@@ -1,0 +1,70 @@
+.joyverse [data-client-link] {
+  color: var(--joy-blue);
+}
+.jv-client {
+  display: grid;
+  gap: 28px;
+  max-width: 800px;
+  margin: clamp(12px, 5vh, 64px) auto;
+}
+.jv-client-systems {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.jv-client article {
+  background: var(--joy-panel);
+  border: 1px solid var(--joy-hairline);
+  border-radius: 18px;
+  padding: 24px;
+}
+.joyverse .jv-client p {
+  color: var(--joy-secondary);
+  margin-top: 6px;
+}
+.jv-client article .jv-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 24px 0 16px;
+  text-decoration: none;
+}
+.jv-client details {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--joy-line);
+}
+.jv-client summary {
+  cursor: pointer;
+}
+.jv-client code,
+.jv-client details strong {
+  display: block;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.jv-client code {
+  overflow-wrap: anywhere;
+  color: var(--joy-subtle);
+  user-select: text;
+}
+.jv-client-notice {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.jv-client-notice svg {
+  flex: none;
+  color: var(--joy-blue);
+  align-self: flex-start;
+  margin-top: 6px;
+}
+@media (min-width: 991px) and (max-width: 1210px) {
+  .jv-header .jv-tabs:has([data-client-link]) {
+    gap: 12px;
+    flex-shrink: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}

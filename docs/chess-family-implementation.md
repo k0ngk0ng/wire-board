@@ -70,7 +70,7 @@ go test -race ./internal/gameapi ./internal/server \
 - `tests/bot_test.go` 用两档策略经 HTTP 各走完一局，另用真实电脑席位＋托管真人、原生计时和中途重启各走完一局。策略有时间预算，实际手数随运行环境变化，不把一次轨迹当成固定棋力指标；当前结果见 `.local/chess/http/`。
 - `tests/playback.test.mjs` 先于显示时间轴实现，检查易位双棋子、过路兵吃子位置、升变、结果延后、快速快照顺序、重连／跳号／减少动态效果，不修改服务端快照。
 - `tests/accept_ui.py` 先于界面实现，已通过标准开局、易位、吃过路兵与升变浏览器场景；包含桌面、390px／320px、原生鼠标／键盘／触屏、黑方己方在下、对比度、静音、刷新和 CDN 故障回退。结果在 `.local/chess/browser/result-natural.json`、`result-ep.json`、`result-promotion.json`。
-- 19 个图片／音频文件已上传 `https://cdn.ichenj.com/bga/v20261002-1/chess/v1/`，哈希与 MIME 回读通过。Chessnut Apache-2.0 与 Kenney CC0 许可、版权和来源已保留；原创封面为独立的王与马构图。生成／解码／回读证据在 `.local/chess/assets/`。
+- 19 个图片／音频文件已上传 `${CDN_ORIGIN}/bga/v20261002-1/chess/v1/`，哈希与 MIME 回读通过。Chessnut Apache-2.0 与 Kenney CC0 许可、版权和来源已保留；原创封面为独立的王与马构图。生成／解码／回读证据在 `.local/chess/assets/`。
 - 公共平台竞态、44 项公共前端检查、11 项范围选择检查、`go vet ./...` 和游戏边界检查通过。范围测试已移除旧的游戏总数常量，新增游戏后按实际目录核对全量选择；没有运行无关游戏的规则或完整对局。
 - 国际象棋专项 4 项检查全部通过，含两档原生完整对局的竞态运行；结果为 `.local/ci/chess/result-0.json`。随后补充的三个房间同时搜索 HTTP 竞态检查也通过，记录为 `.local/chess/http/concurrent-race.log`。已随 v1.14.0 发布。
 

@@ -1,0 +1,41 @@
+html[data-joyverse-desktop] .joyverse .jv-body {
+  --client-inset: clamp(20px, 2.5vw, 32px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  padding: 0 0 var(--jv-bottom, 0px);
+  overflow: hidden;
+}
+html[data-joyverse-desktop] .jv-body > .jv-header {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 8px max(var(--client-inset), calc((100% - 1400px) / 2));
+  min-height: 72px;
+  background: var(--joy-black);
+  border-bottom: 1px solid var(--joy-hairline);
+}
+html[data-joyverse-desktop] .jv-body > :is(.jv-main, .admin-page) {
+  max-width: none;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 20px max(var(--client-inset), calc((100% - 1400px) / 2)) 48px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--joy-line) transparent;
+  scrollbar-width: thin;
+}
+html[data-joyverse-desktop] :is(.topbar:not(.admin-heading), .release-header) {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background-color: var(--joy-black);
+}
+html[data-joyverse-desktop] .release-page {
+  padding-top: 0;
+}
+html[data-joyverse-desktop] .release-header {
+  margin-inline: -24px;
+  padding: 20px 24px;
+}

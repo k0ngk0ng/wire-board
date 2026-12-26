@@ -23,7 +23,7 @@ export function verifyRuntimePin(manifest, pin) {
   assert.equal(pin.bytes, file.bytes);
   assert.equal(
     pin.url,
-    "https://cdn.ichenj.com/bga/basketball/runtime-" +
+    "/bga/basketball/runtime-" +
       file.sha256 +
       "/basketball.wasm",
   );

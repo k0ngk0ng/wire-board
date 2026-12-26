@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
+  "updateKey": "MCowBQYDK2VwAyEAmWZdlzYO+tWu+ivDCncGYs7DGazM0jeqeG/X9YH+EI4=",
+  "platforms": {
+    "macos-aarch64": {
+      "bytes": 2098930,
+      "sha256": "b99da0a30021735d18ac8a93f972b27ff3c4bc440a824e5b04497c2eea291701",
+      "signature": "O8T7k1IkFixiUmkeyxzCjXHFeZfd0Ej8i1IpfKZha6KRZk/k3ZKKrZryVBDuw0YezVADoBj9MYAZDWaUrOFGBQ==",
+      "ticket": {
+        "payload": "eyJjaGFubmVsIjoic3RhYmxlIiwicGxhdGZvcm0iOiJtYWNvcy1hYXJjaDY0IiwidmVyc2lvbiI6IjEuMC4wIiwiYnl0ZXMiOjIwOTg5MzAsInNoYTI1NiI6ImI5OWRhMGEzMDAyMTczNWQxOGFjOGE5M2Y5NzJiMjdmZjNjNGJjNDQwYTgyNGU1YjA0NDk3YzJlZWEyOTE3MDEiLCJwYWNrYWdlX3NpZ25hdHVyZSI6Ik84VDdrMUlrRml4aVVta2V5eHpDalhIRmVaZmQwRWo4aTFJcGZLWmhhNktSWmsvazNaS0tyWnJ5VkJEdXcwWWV6VkFEb0JqOU1ZQVpEV2FVck9GR0JRPT0iLCJhcHBsaWNhdGlvbl9zaWduYXR1cmUiOiJQS3FpUzFKdGhvdzI1a20rRHQrZWVxWE1VV2t1S3laNVE1TmhZdnVUWFEvdU4yMUtNL0JhaHF2bFMrczFlQ2diTjJhckJzSUdwbzZIMTRmMldJcjhCZz09In0=",
+        "signature": "kZWCzlNgrqpYdm20SlkFb5CwJ3UKnKq0+v0IwmH+GDdyMERuagawiWh4z9OwPbqP+4Ah4byZ/4814/t1cXfUAA=="
+      }
+    },
+    "windows-x86_64": {
+      "bytes": 2097328,
+      "sha256": "adcd49b5b06c25b1c0eb30a4308eafa0ac30ac10189806660c84d62d9ee56467",
+      "signature": "kUJoXqGjN3xC5yqLKJfYQAF+7cNkn2S//VDeEc3ji7WCBuM0tgpRMWrkdkdM6yorPPeAwSvx/d0jj07RM/09Bg==",
+      "ticket": {
+        "payload": "eyJjaGFubmVsIjoic3RhYmxlIiwicGxhdGZvcm0iOiJ3aW5kb3dzLXg4Nl82NCIsInZlcnNpb24iOiIxLjAuMCIsImJ5dGVzIjo0MDY3ODQwLCJzaGEyNTYiOiI4MDkzZjg2OWEwMWZiZWE4ODBmMjNkNDU0NzZmNGJmNDFlMDQxMWZkN2JhMjJhMzJjNmIxYTAzMDU0Mzc3NjQ2IiwicGFja2FnZV9zaWduYXR1cmUiOiJiMUVmbitpQmdJZzQ3MjdCTThZWDN0bm9GUzl0VHFOUkcrRHVJbnA2cHBrS2RyRFpqYkRiM0U2ak9scXRBVWt5ZFBuS3hnZHl4cWl4clZib1JuNTdCQT09IiwiYXBwbGljYXRpb25fc2lnbmF0dXJlIjoiYjFFZm4raUJnSWc0NzI3Qk04WVgzdG5vRlM5dFRxTlJHK0R1SW5wNnBwa0tkckRaamJEYjNFNmpPbHF0QVVreWRQbkt4Z2R5eHFpeHJWYm9SbjU3QkE9PSJ9",
+        "signature": "/wS0hV6k8c/eP+/KnIeMJ2+Fz4B0wkUw85HxQC9BcMuMcfy58QARkhKn+ZbtswnBD9vrNYATS17YCOg11L1UAQ=="
+      }
+    }
+  }
+}

@@ -41,7 +41,7 @@ func TestPublicVersionMetadataHTTP(t *testing.T) {
 }
 
 func TestPublicVersionCDNAssetsHTTP(t *testing.T) {
-	const base = "https://cdn.ichenj.com/bga/web/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/assets/"
+	const base = "https://cdn.example.test/bga/web/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/assets/"
 	files := fstest.MapFS{"index.html": {Data: []byte(`<script type="module" src="` + base + `index-abcdefgh.js"></script><link rel="stylesheet" href="` + base + `index-abcdefgh.css"><img src="https://unrelated.example/avatar.jpg">`)}}
 	s, e := New(Config{DataDir: t.TempDir(), InviteCode: "cdn-version-test", Version: "v2"}, files)
 	if e != nil {
@@ -63,7 +63,12 @@ func TestPublicVersionCDNAssetsHTTP(t *testing.T) {
 }
 
 func TestFrontendCDNPolicyHTTP(t *testing.T) {
-	s, e := New(Config{DataDir: t.TempDir(), InviteCode: "cdn-csp-test", AssetsBaseURL: "https://images.example.test/media"}, fstest.MapFS{"index.html": {Data: []byte("page")}})
+	const base = "https://cdn.example.test/bga/"
+	manifest, err := json.Marshal(deliveredAssets{Version: 1, AssetBase: base, Files: map[string]deliveredAsset{"/index.js": {URL: base + "_common/index.js", Bytes: 1, SHA256: strings.Repeat("a", 64), MIME: "text/javascript"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, e := New(Config{DataDir: t.TempDir(), InviteCode: "cdn-csp-test", AssetsBaseURL: "https://images.example.test/media"}, fstest.MapFS{"index.html": {Data: []byte("page")}, "cdn-assets-manifest.json": {Data: manifest}})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -71,7 +76,7 @@ func TestFrontendCDNPolicyHTTP(t *testing.T) {
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	csp := w.Header().Get("Content-Security-Policy")
-	for _, part := range []string{"script-src 'self' 'wasm-unsafe-eval' https://cdn.ichenj.com;", "style-src 'self' 'unsafe-inline' https://cdn.ichenj.com;", "font-src 'self' https://cdn.ichenj.com;"} {
+	for _, part := range []string{"script-src 'self' 'wasm-unsafe-eval' https://cdn.example.test;", "style-src 'self' 'unsafe-inline' https://cdn.example.test;", "font-src 'self' https://cdn.example.test;"} {
 		if !strings.Contains(csp, part) {
 			t.Fatal(csp)
 		}
@@ -82,7 +87,7 @@ func TestFrontendCDNPolicyHTTP(t *testing.T) {
 }
 
 func TestPublicVersionCanonicalGameAssetsHTTP(t *testing.T) {
-	base := "https://cdn.ichenj.com/bga/_common/"
+	base := "https://cdn.example.test/bga/_common/"
 	files := fstest.MapFS{"index.html": {Data: []byte(`<script type="module" src="` + base + `index-abcdefgh.js"></script><link rel="stylesheet" href="` + base + `index-abcdefgh.css">`)}}
 	s, err := New(Config{DataDir: t.TempDir(), InviteCode: "canonical-version-test"}, files)
 	if err != nil {

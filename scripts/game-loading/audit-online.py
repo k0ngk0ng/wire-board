@@ -30,7 +30,7 @@ def get(url):
 version = json.loads(get(origin + '/api/version')[0])
 manifest = json.loads(get(origin + '/game-load-manifest.json')[0])
 base = manifest['assetBase']
-assert base.startswith('https://cdn.ichenj.com/bga/web/')
+assert base.startswith(configuration()['CDN_ORIGIN']+'/bga/web/')
 files = {f['url']: f for group in manifest['games'].values() for f in group}
 assert all(url.startswith(base) for url in files)
 

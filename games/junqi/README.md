@@ -52,9 +52,9 @@ python3 -B scripts/junqi/verify-assets.py --dist --decode
 ```sh
 . scripts/env.sh
 python3 -B scripts/ci/scope.py run --game junqi --backend
-WIRE_BOARD_JUNQI_PLAYERS=2 WIRE_BOARD_JUNQI_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 \
+WIRE_BOARD_JUNQI_PLAYERS=2 WIRE_BOARD_JUNQI_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 \
   python3 -B games/junqi/tests/accept_ui.py
-WIRE_BOARD_JUNQI_PLAYERS=4 WIRE_BOARD_JUNQI_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 \
+WIRE_BOARD_JUNQI_PLAYERS=4 WIRE_BOARD_JUNQI_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 \
   python3 -B games/junqi/tests/accept_ui.py
 ```
 

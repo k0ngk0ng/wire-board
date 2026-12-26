@@ -8,6 +8,7 @@ import {
   List,
 } from "lucide-react";
 import { gameModule, gameName } from "../game-api/registry";
+import { useLocalGames } from "./desktop-session";
 import { formatPlayerCounts } from "../game-api/default-players";
 import { ModuleCover } from "../game-api/host";
 import type { State } from "../types";
@@ -104,8 +105,10 @@ export function GameCatalog({
     setFeature,
   } = controls;
   const isLibrary = page === "library";
+  const local = useLocalGames(isLibrary);
   const lists: Record<string, string[]> = {
     all: available,
+    local: available.filter((id) => local.includes(id)),
     saved: available.filter((id) =>
       state.saves?.some((save) => save.kind === id),
     ),

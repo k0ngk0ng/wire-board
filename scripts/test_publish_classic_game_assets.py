@@ -32,7 +32,7 @@ class FakeOSS:
   with self.lock:self.active-=1
   if self.race:raise urllib.error.HTTPError('https://oss.test/'+path,409,'exists',{},None)
  def read_cdn(self,url):
-  path=url.removeprefix('https://cdn.ichenj.com/')
+  path=url.removeprefix(pub.CONFIG['CDN_ORIGIN'] + '/')
   return (b'bad' if self.cdn_bad else self.stored[path]),'image/png'
 
 def entry(index=0):

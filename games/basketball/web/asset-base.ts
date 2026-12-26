@@ -1,14 +1,9 @@
-import release from "../assets/release-manifest.json" with { type: "json" };
-
-
-
-
-export function resolveBasketballAssetsBase(platformBase: string): string {
+export function resolveBasketballAssetsBase(platformBase: string, cdn = import.meta.env?.VITE_CDN_ORIGIN): string {
   const base = platformBase.replace(/\/+$/, "");
   if (!base || base === "/" || base.endsWith("/_media")) return "/bga";
   try {
     const url = new URL(base);
-    if (url.origin === new URL(release.assetsBaseURL).origin && !url.username && !url.password)
+    if (url.origin === cdn && !url.username && !url.password)
       return "/bga";
   } catch {
   }

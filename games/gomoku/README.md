@@ -45,7 +45,7 @@ python3 -B scripts/gomoku/verify-assets.py --decode
 ```sh
 . scripts/env.sh
 python3 -B scripts/ci/scope.py run --game gomoku --backend
-WIRE_BOARD_GOMOKU_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 \
+WIRE_BOARD_GOMOKU_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 \
   python3 -B games/gomoku/tests/accept_ui.py
 python3 -B scripts/gomoku/verify-assets.py --dist --decode
 ```

@@ -41,7 +41,7 @@ func TestDuneBrowser(t *testing.T) {
 	case "bga":
 		assets = "https://assets.example.test/bga"
 	case "_media":
-		assets = "https://cdn.ichenj.com/bga/web/0123456789abcdef0123456789abcdef01234567"
+		assets = "https://cdn.example.test/bga/web/0123456789abcdef0123456789abcdef01234567"
 	}
 	app, err := server.New(server.Config{AssetsBaseURL: assets, DataDir: database, InviteCode: "dune2-test", AdminUsername: "沙丘验收", AdminPassword: "arrakis-test-2026", ClientLoading: true, Modules: []gameapi.Module{registered}}, os.DirFS(filepath.Join(dir, "web")))
 	if err != nil {

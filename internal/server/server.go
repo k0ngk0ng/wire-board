@@ -480,10 +480,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/account/password", s.changePassword)
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/store", s.storeCatalog)
+	mux.HandleFunc("GET /api/games/{kind}/content", s.gameContentHandler())
 	mux.HandleFunc("GET /api/saves", s.savedGames)
 	mux.HandleFunc("POST /api/saves/{id}/resume", s.withActivity("resume_saved_game", s.resumeSavedGame))
 	mux.HandleFunc("GET /api/rooms/{id}/sync", s.moduleSyncSnapshot)
 	mux.HandleFunc("GET /api/version", s.version)
+	mux.HandleFunc("GET /desktop/stable/{platform}/latest.json", s.desktopReleaseHandler())
 	mux.HandleFunc("GET /api/wishes", s.listWishes)
 	mux.HandleFunc("POST /api/wishes", s.withActivity("wish", s.createWish))
 	mux.HandleFunc("POST /api/wishes/{id}/answer", s.answerWish)
@@ -526,13 +528,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/ws", s.socket)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "接口不存在") })
 	mux.Handle("/", staticFiles(s.files))
-	codeSource := " https://cdn.ichenj.com"
+	codeSource := ""
 	if delivery, err := readDeliveredAssets(s.files); err == nil && delivery != nil {
 		parsed, _ := url.Parse(delivery.AssetBase)
-		origin := " " + parsed.Scheme + "://" + parsed.Host
-		if origin != codeSource {
-			codeSource += origin
-		}
+		codeSource = " " + parsed.Scheme + "://" + parsed.Host
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -543,15 +542,8 @@ func (s *Server) Handler() http.Handler {
 			u, _ := url.Parse(s.cfg.AssetsBaseURL)
 			assetSource = " " + u.Scheme + "://" + u.Host
 		}
-		// Built-in immutable resources keep their official origin even when a
-		// deployment has no asset override or points other games at a mirror.
-		if assetSource != " https://cdn.ichenj.com" {
-			assetSource += " https://cdn.ichenj.com"
-		}
-		for _, origin := range strings.Fields(codeSource) {
-			if !strings.Contains(assetSource, " "+origin) {
-				assetSource += " " + origin
-			}
+		if assetSource != codeSource {
+			assetSource += codeSource
 		}
 		wishSource := ""
 		if ossConfigured(s.cfg) {

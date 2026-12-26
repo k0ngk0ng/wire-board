@@ -166,7 +166,7 @@ attribution = {'game': 'racing', 'version': 1, 'sources': [
 (PUBLIC / 'attribution.json').write_text(json.dumps(attribution, ensure_ascii=False, indent=2) + '\n')
 emit('attribution', 'metadata', '.json', license_paths)
 (ASSETS / 'source-manifest.json').write_text(json.dumps({'version': 1, 'entries': list({s['path']: s for s in sources}.values())}, ensure_ascii=False, indent=2) + '\n')
-(ASSETS / 'manifest.json').write_text(json.dumps({'version': 1, 'game': 'racing', 'assetsBaseURL': 'https://cdn.ichenj.com/bga/v20261002-1', 'entries': entries}, ensure_ascii=False, indent=2) + '\n')
+(ASSETS / 'manifest.json').write_text(json.dumps({'version': 1, 'game': 'racing', 'assetsBaseURL': '/bga/v20261002-1', 'entries': entries}, ensure_ascii=False, indent=2) + '\n')
 # Stable visual artifact: downsampled sprites on a warm neutral background.
 preview = Image.new('RGB', (1152, 1600), '#e7e4d8'); preview.paste(cars, mask=cars.getchannel('A'))
 preview.resize((576, 800), Image.Resampling.LANCZOS).save(TMP / 'cars-contact.png')

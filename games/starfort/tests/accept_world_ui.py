@@ -2,7 +2,7 @@
 """Growing world real-browser E2E; failure cases precede implementation in
 world-ui-acceptance.md. No production state mutation or mocked game responses.
 Fixtures only position a real HTTP room at milestones; real actions/timers settle.
-Run: . scripts/env.sh && WIRE_BOARD_STARFORT_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B games/starfort/tests/accept_world_ui.py
+Run: . scripts/env.sh && WIRE_BOARD_STARFORT_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B games/starfort/tests/accept_world_ui.py
 Use --skip-build only after the matching production frontend build succeeds.
 Artifacts: .local/starfort-world/browser/{result.json,commands.jsonl,*.png,*.json}.
 """

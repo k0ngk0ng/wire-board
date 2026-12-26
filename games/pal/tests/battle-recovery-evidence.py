@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import tarfile
 
@@ -75,7 +76,7 @@ saved = PERFORMANCE/'battle-recovery-save/battle-save'
 saves = load(saved/'surface-result.json')
 assert saves['passed'] and len(saves['cases'])==4 and all(case['passed'] for case in saves['cases']) and saves['cases'][-1]['cash']==3
 assert audio['passed'] and [r['viewport'][0] for r in audio['cases']]==[1280,320]
-assert all(r['staleSoundNotReplayed'] and r['globalMuteAndCurrentMusicRestore'] and r['first']['source'].startswith('https://cdn.ichenj.com/bga/') for r in audio['cases'])
+assert all(r['staleSoundNotReplayed'] and r['globalMuteAndCurrentMusicRestore'] and r['first']['source'].startswith(os.environ['CDN_ORIGIN'] + '/bga/') for r in audio['cases'])
 
 source = VERIFY/'battle-recovery-source'
 stage = VERIFY/'battle-recovery-stage.json'

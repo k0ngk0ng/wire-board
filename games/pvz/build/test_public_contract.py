@@ -32,7 +32,7 @@ class PublicAssetContractTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("pvz_cdn_delivery", ROOT / "scripts/cdn_delivery.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        rows = module.inventory(ASSETS, "https://cdn.ichenj.com/bga/web/" + "a" * 40 + "/")
+        rows = module.inventory(ASSETS, module.configuration()['CDN_ORIGIN'] + "/bga/web/" + "a" * 40 + "/")
         payloads = [row for row in rows if row["path"].endswith(".pvzr")]
         self.assertEqual(len(payloads), 99)
         for row in payloads:

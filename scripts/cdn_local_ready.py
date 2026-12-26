@@ -31,7 +31,7 @@ def local_readback_proof(dist, report, source_sha, source_run):
         raise ValueError('A successful local CDN readback is required')
     manifest = json.loads((dist / 'game-load-manifest.json').read_bytes())
     base = manifest.get('assetBase', '')
-    bound = manifest.get('sourceSHA') == source_sha if base.endswith('/bga/') else base == 'https://cdn.ichenj.com/bga/web/' + source_sha + '/'
+    bound = manifest.get('sourceSHA') == source_sha if base.endswith('/bga/') else base == cdn.configuration()['CDN_ORIGIN'] + '/bga/web/' + source_sha + '/'
     if not bound or cdn.inventory(dist, base) != report.get('files'):
         raise ValueError('CDN report differs from the exact build assets')
     for name, key in [('index.html', 'indexSHA256'), ('game-load-manifest.json', 'manifestSHA256')]:

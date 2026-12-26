@@ -157,7 +157,7 @@ test("preload static programs only; lazy maps load on selection and legacy shell
     }
     const plugin = gameLoadManifest();
     plugin.configResolved({
-      base: "https://cdn.ichenj.com/bga/",
+      base: (process.env.CDN_ORIGIN || "https://cdn.example.test") + "/bga/",
     });
     plugin.writeBundle({ dir: out }, bundle);
     const manifest = JSON.parse(
@@ -165,7 +165,7 @@ test("preload static programs only; lazy maps load on selection and legacy shell
     );
     assert.equal(
       manifest.worker,
-      "https://cdn.ichenj.com/bga/assets/resident-worker-qwertyui.js",
+      (process.env.CDN_ORIGIN || "https://cdn.example.test") + "/bga/assets/resident-worker-qwertyui.js",
     );
     assert.equal(manifest.workerPath, "assets/resident-worker-qwertyui.js");
     for (const file of binaryPaths)
@@ -222,12 +222,13 @@ test("preload static programs only; lazy maps load on selection and legacy shell
         "wishes.js",
       ],
     );
-    assert.ok(manifest.entry.startsWith("https://cdn.ichenj.com/bga/"));
+    assert.deepEqual(manifest.desktop, JSON.parse(readFileSync(path.join(root,"web/src/releases/desktop.json"),"utf8")));
+    assert.ok(manifest.entry.startsWith((process.env.CDN_ORIGIN || "https://cdn.example.test") + "/bga/"));
     assert.ok(
       Object.values(manifest.games)
         .flat()
         .every(
-          (f) => f.bytes > 0 && f.url.startsWith("https://cdn.ichenj.com/bga/"),
+          (f) => f.bytes > 0 && f.url.startsWith((process.env.CDN_ORIGIN || "https://cdn.example.test") + "/bga/"),
         ),
     );
     writeFileSync(

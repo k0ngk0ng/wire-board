@@ -103,7 +103,7 @@ def load_entries(root=ROOT,manifests=MANIFESTS,dist=False):
  entries=[];bindings=[]
  for relative,game,prefix,count in manifests:
   path=root/relative;raw=path.read_bytes();manifest=json.loads(raw)
-  check(manifest.get('assetsBaseURL',CDN)==CDN,'unexpected CDN base in '+relative)
+  check(manifest.get('assetsBaseURL',CDN) in (CDN,'/bga'),'unexpected CDN base in '+relative)
   check(len(manifest['entries'])==count,'unexpected entry count in '+relative)
   generator=manifest.get('generator');expected=manifest.get('generatorSha256',manifest.get('generatorSHA256'))
   if generator and expected:check(sha((root/generator).read_bytes())==expected,'generator SHA differs: '+relative)

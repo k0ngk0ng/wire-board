@@ -18,8 +18,12 @@ export function revealGameOnEntry(element: HTMLElement) {
   const reveal = () => {
     if (finished) return;
     if (element.isConnected && !document.querySelector('[aria-modal="true"]')) {
-      const top = element.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({ top: Math.max(0, top - 8), behavior: "instant" });
+      const header = document.documentElement.hasAttribute("data-joyverse-desktop")
+        ? document.querySelector<HTMLElement>(".topbar")?.offsetHeight ?? 0
+        : 0;
+      const target = header ? element.closest(".game-layout") ?? element : element;
+      const top = target.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: Math.max(0, top - header - 8), behavior: "instant" });
     }
     cleanup();
   };

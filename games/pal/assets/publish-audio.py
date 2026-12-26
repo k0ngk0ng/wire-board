@@ -26,9 +26,17 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def read_catalog(path):
+    return json.loads(path.read_text().replace('"/bga/', '"' + configuration()['CDN_ORIGIN'] + '/bga/'))
+
+
+def portable_catalog(value):
+    return json.loads(json.dumps(value).replace('"' + configuration()['CDN_ORIGIN'] + '/bga/', '"/bga/'))
+
+
 def read_release():
     path = ROOT / 'games/pal/assets/audio-release.json'
-    return json.loads(path.read_text()) if path.exists() else {'version': 1, 'catalogs': {}}
+    return read_catalog(path) if path.exists() else {'version': 1, 'catalogs': {}}
 
 
 def identity(row):
@@ -53,7 +61,7 @@ def assign_urls(rows, published, asset_id, prefix=PREFIX):
             files = {row['path']: {**row, 'url': catalog['assetsBaseURL'] + '/' + row['path']} for row in rows}
         for path, file in (files or {}).items():
             url = file['url']
-            if not url.startswith('https://cdn.ichenj.com/bga/') or any(part in url for part in ['?', '#', '\\', '/../']):
+            if not url.startswith(configuration()['CDN_ORIGIN'] + '/bga/') or any(part in url for part in ['?', '#', '\\', '/../']):
                 raise ValueError('unsafe retained audio URL')
             if url.startswith(configuration()['CDN_ORIGIN'] + '/bga/pal/'):
                 known.append((path, file))
@@ -219,7 +227,7 @@ def main():
     release = ROOT / 'games/pal/assets/audio-release.json'
     if release.is_symlink():
         raise ValueError('audio release metadata cannot be a symlink')
-    existing = json.loads(release.read_text()) if release.exists() else {'version': 1, 'catalogs': {}}
+    existing = read_catalog(release) if release.exists() else {'version': 1, 'catalogs': {}}
     if existing.get('version') != 1 or not isinstance(existing.get('catalogs'), dict):
         raise ValueError('invalid retained audio publication metadata')
     published = {key: value for key, value in pin.items() if key not in ['reusedObjects', 'newObjects', 'uploadBytes']}
@@ -233,7 +241,7 @@ def main():
             if published['files'].get(path) != file:
                 raise ValueError('published audio URL changed for unchanged bytes')
     existing['catalogs'][pin['assetID']] = published
-    release.write_text(json.dumps(existing, indent=2) + '\n')
+    release.write_text(json.dumps(portable_catalog(existing), indent=2) + '\n')
     print(json.dumps({'passed': True, **{key: value for key, value in published.items() if key != 'files'}, 'reusedObjects': pin['reusedObjects'], 'newObjects': pin['newObjects'], 'uploadBytes': pin['uploadBytes'], 'report': str(args.report.resolve().relative_to(ROOT))}))
 
 

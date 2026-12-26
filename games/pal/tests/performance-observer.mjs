@@ -107,7 +107,7 @@ try {
   ({ sessionId } = await call("Target.attachToTarget", { targetId: target.targetId, flatten: true }));
   await call("Page.enable"); await call("Network.enable");
   if (heldResponseMS) {
-    if ((!summon&&probe!=="dense-battle-page.js") || !/^[1-9]\d{1,2}$/.test(heldResponseMS) || assetURLs.length!==(summon?2:1) || !assetURLs.every(url=>/^https:\/\/cdn\.ichenj\.com\/bga\/.+\/pal\/visual-v1\/objects\/[a-f0-9]{64}\.json$/.test(url)) || new Set(assetURLs).size!==assetURLs.length)
+    if ((!summon&&probe!=="dense-battle-page.js") || !/^[1-9]\d{1,2}$/.test(heldResponseMS) || assetURLs.length!==(summon?2:1) || !assetURLs.every(url=>process.env.CDN_ORIGIN && url.startsWith(process.env.CDN_ORIGIN+"/") && /^https:\/\/[^/]+\/bga\/.+\/pal\/visual-v1\/objects\/[a-f0-9]{64}\.json$/.test(url)) || new Set(assetURLs).size!==assetURLs.length)
       throw Error("Expected published spell metadata URLs for the delayed-response case");
     await call("Fetch.enable",{patterns:assetURLs.map(url=>({urlPattern:url,requestStage:"Response"}))});
   }

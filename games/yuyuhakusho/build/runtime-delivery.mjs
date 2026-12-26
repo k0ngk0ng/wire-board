@@ -19,7 +19,7 @@ export function verifyYuYuDelivery(root,publicRoot){
  for(const entry of resources){const raw=readFileSync(path.join(publicRoot,entry.logical_path.replace(/^\//,'')));assert.equal(raw.length,entry.gzip_bytes);assert.equal(sha(raw),entry.gzip_sha256);const decoded=gunzipSync(raw);assert.equal(decoded.length,entry.raw_json_bytes);assert.equal(sha(decoded),entry.raw_json_sha256);}
  const catalog=readFileSync(path.join(root,'games/yuyuhakusho/assets/audio-playback.json'));
  const pin=JSON.parse(readFileSync(path.join(root,'games/yuyuhakusho/assets/audio-release.json')));
- assert.equal(pin.catalogSHA256,sha(catalog));assert.equal(pin.files,143);assert.equal(pin.assetsBaseURL,'https://cdn.ichenj.com/bga/yuyuhakusho/audio-'+sha(catalog));
+ assert.equal(pin.catalogSHA256,sha(catalog));assert.equal(pin.files,143);assert.equal(pin.assetsBaseURL,'/bga/yuyuhakusho/audio-'+sha(catalog));
  return {sourceSHA256:manifest.sourceSHA256,wasmSHA256:manifest.wasm.sha256,resources:resources.length,audioCatalogSHA256:pin.catalogSHA256};
 }
 export function prepareYuYuDelivery(root){

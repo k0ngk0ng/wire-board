@@ -34,7 +34,7 @@ export class PalAudioAssets {
 
   constructor(expected: string, audio: GameAudioPort, options: { signal: AbortSignal; progress: (value: SceneLoadProgress) => void }) {
     const publication = (release as { version: number; catalogs: Record<string, Publication> }).catalogs[expected];
-    if (!publication?.cdnVerified || publication.assetID !== expected || !publication.assetsBaseURL.startsWith("https://cdn.ichenj.com/bga/")) throw Error("此存档的音频版本尚未发布");
+    if (!publication?.cdnVerified || publication.assetID !== expected || !publication.assetsBaseURL.startsWith("/bga/")) throw Error("此存档的音频版本尚未发布");
     this.publication = publication;
     this.base = publication.assetsBaseURL.replace(/\/$/, "");
     this.expected = expected;
@@ -48,8 +48,8 @@ export class PalAudioAssets {
     if (this.publication.files && !published) throw Error("仙剑音频发布记录不完整");
     if (published && (path === "index.json" ? published.sha256 !== this.expected : file && (published.sha256 !== file.sha256 || published.bytes !== file.size || published.mime !== file.mime || published.encoding !== ""))) throw Error("仙剑音频发布记录不匹配");
     const url = published?.url ?? `${this.base}/${path}`;
-    if (!url.startsWith("https://cdn.ichenj.com/bga/") || /[?#\\]/.test(url) || url.includes("/../")) throw Error("仙剑音频发布地址无效");
-    return url;
+    if (!url.startsWith("/bga/") || /[?#\\]/.test(url) || url.includes("/../")) throw Error("仙剑音频发布地址无效");
+    return (import.meta.env?.VITE_CDN_ORIGIN || "") + url;
   }
 
   private report(label = "加载原版音频") {

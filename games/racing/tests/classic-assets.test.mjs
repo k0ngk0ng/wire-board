@@ -10,9 +10,9 @@ const manifest = {version: 3, assets: paths.map(p => record(p, p))};
 test('racing resources preserve pinned build bases and local development roots',()=>{
   assert.equal(classicResourceBase('/'), '');
   assert.equal(classicResourceBase('/_media'), '/_media');
-  const base='https://cdn.ichenj.com/bga/web/'+'a'.repeat(40)+'/';
-  assert.equal(classicResourceBase(base),base.slice(0,-1));
-  for(const invalid of ['https://cdn.ichenj.com/bga/v20261002-1','https://outside.example/','../racing'])assert.throws(()=>classicResourceBase(invalid));
+  const base='https://cdn.example.test/bga/web/'+'a'.repeat(40)+'/';
+  assert.equal(classicResourceBase(base,"https://cdn.example.test"),base.slice(0,-1));
+  for(const invalid of [base.replace("cdn.example.test","cdn.example.test.invalid"),'https://cdn.example.test/bga/v20261002-1','https://outside.example/','../racing'])assert.throws(()=>classicResourceBase(invalid,"https://cdn.example.test"));
 });
 
 test('canonical publication media root loads racing through the verified redirect catalog', async () => {
@@ -37,7 +37,7 @@ test('canonical publication media root loads racing through the verified redirec
   assert.equal(progress.at(-1).loaded, file.bytes);
   assert.equal(progress.at(-1).total, file.bytes);
   for (const invalid of ['/bga-other', '/bga/../other', '//outside.example/bga', '/bga?other'])
-    assert.throws(() => classicResourceBase(invalid));
+    assert.throws(() => classicResourceBase(invalid,"https://cdn.example.test"));
 });
 
 test('selected daylight route and current cars only; duplicate cars deduplicated', () => {

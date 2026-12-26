@@ -16,7 +16,7 @@ index = json.loads(raw)
 proof = json.loads((ROOT / '.local/pal/verification/visual-export-isolation.json').read_text())
 pin, rows = publication.plan(raw, MEDIA, proof, {'version': 1, 'catalogs': {}})
 assert pin['logicalFiles'] == 3485 and len(rows) == 3485
-assert all(row['url'].startswith('https://cdn.ichenj.com/bga/') for row in rows)
+assert all(row['url'].startswith(publication.audio.configuration()['CDN_ORIGIN'] + '/bga/') for row in rows)
 release = {'version': 1, 'catalogs': {pin['assetID']: {**pin, 'cdnVerified': True}}}
 repeat, _ = publication.plan(raw, MEDIA, proof, release)
 assert repeat['files'] == pin['files'] and repeat['newObjects'] == repeat['uploadBytes'] == 0

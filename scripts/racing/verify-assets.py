@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check reproducible racing sources, atlas contract, audio and CDN fallbacks."""
+import os
 import argparse, array, concurrent.futures, hashlib, json, math, struct, subprocess, urllib.request
 from pathlib import Path
 
@@ -63,7 +64,7 @@ def check(e):
             assert seam < .035, (e['name'], 'loop discontinuity', seam)
             result['loopSeam'] = seam
     if args.oss:
-        url = m['assetsBaseURL'] + e['urlPath']
+        url = os.environ['CDN_ORIGIN'] + m['assetsBaseURL'] + e['urlPath']
         with urllib.request.urlopen(url, timeout=40) as response:
             assert sha(response.read()) == e['sha256'], url
             assert response.headers.get_content_type() == e['mime'], url

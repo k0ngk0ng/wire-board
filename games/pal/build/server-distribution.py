@@ -42,7 +42,7 @@ def sources():
 
 def retained_release():
     guard(RELEASE)
-    return json.loads(RELEASE.read_text()) if RELEASE.exists() else {'version': 1, 'catalogs': {}}
+    return audio.read_catalog(RELEASE) if RELEASE.exists() else {'version': 1, 'catalogs': {}}
 
 
 def package_files(folder):
@@ -114,7 +114,7 @@ def validate(pin):
         raise ValueError('server publication file inventory differs')
     for name, row in pin['files'].items():
         mime = 'application/json' if name == 'manifest.json' else 'application/zip' if name == 'authority.zip' else 'application/wasm'
-        if not row.get('url', '').startswith('https://cdn.ichenj.com/bga/') or re.search(r'[?#\\]|/\.\./', row['url']) or type(row.get('bytes')) is not int or not 0 < row['bytes'] <= 16777216 or not valid(row.get('sha256')) or row.get('mime') != mime or row.get('encoding') != ('' if mime == 'application/zip' else 'gzip'):
+        if not row.get('url', '').startswith(audio.configuration()['CDN_ORIGIN'] + '/bga/') or re.search(r'[?#\\]|/\.\./', row['url']) or type(row.get('bytes')) is not int or not 0 < row['bytes'] <= 16777216 or not valid(row.get('sha256')) or row.get('mime') != mime or row.get('encoding') != ('' if mime == 'application/zip' else 'gzip'):
             raise ValueError('invalid server publication object')
     if pin['files']['manifest.json']['sha256'] != pin['assetID']:
         raise ValueError('server publication manifest identity differs')

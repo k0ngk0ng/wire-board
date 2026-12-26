@@ -1,3 +1,4 @@
+const origin = process.env.CDN_ORIGIN ||= "https://cdn.example.test";
 import { createPNG } from "../test-fixtures/png.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -24,7 +25,7 @@ function fixture(t) {
   ]);
   const entries = [...files].map(([urlPath, [data, mime]]) => ({ urlPath, output: "public" + urlPath, sha256: sha(data), bytes: data.length, mime }));
   const contentSHA256 = sha(encode({ sourceROM: ROM, entries }));
-  const pin = { schema: 1, game: "basketball", sourceROM: ROM, contentSHA256, assetsBaseURL: "https://cdn.ichenj.com/bga/basketball/v1-" + contentSHA256, entries: entries.map(({ output, ...e }) => e) };
+  const pin = { schema: 1, game: "basketball", sourceROM: ROM, contentSHA256, assetsBaseURL: "/bga/basketball/v1-" + contentSHA256, entries: entries.map(({ output, ...e }) => e) };
   const pinFile = path.join(dir, "games/basketball/assets/release-manifest.json"); mkdirSync(path.dirname(pinFile), { recursive: true }); writeFileSync(pinFile, encode(pin));
   const pkg = path.join(dir, "candidate"); mkdirSync(pkg);
   writeFileSync(path.join(pkg, "package-manifest.json"), encode({ ...pin, entries, ossBucket: "stoneage-assets", ossPrefix: "bga/basketball/v1-" + contentSHA256 }));
@@ -33,7 +34,7 @@ function fixture(t) {
 }
 test("cold immutable download, verified warm cache, corrupt cache repair and failed repair", async t => {
   const f = fixture(t), calls = [];
-  const fetchImpl = async (url, options) => { calls.push(url); assert.equal(options.redirect, "error"); assert.ok(url.startsWith(f.pin.assetsBaseURL)); const [data, mime] = f.files.get(url.slice(f.pin.assetsBaseURL.length)); return new Response(data, { headers: { "Content-Type": mime, ...(mime === "application/json" ? { "Content-Encoding": "gzip", "Content-Length": "2" } : {}) } }); };
+  const fetchImpl = async (url, options) => { calls.push(url); assert.equal(options.redirect, "error"); assert.ok(url.startsWith(origin + f.pin.assetsBaseURL)); const [data, mime] = f.files.get(url.slice(origin.length + f.pin.assetsBaseURL.length)); return new Response(data, { headers: { "Content-Type": mime, ...(mime === "application/json" ? { "Content-Encoding": "gzip", "Content-Length": "2" } : {}) } }); };
   const publicRoot = await materializeBasketballAssets(f.dir, { fetchImpl });
   assert.equal(publicRoot, path.join(f.dir, ".local/basketball/cache/assets", f.pin.contentSHA256, "public"));
   assert.equal(calls.length, 3); verifyBasketballAssets(f.dir, publicRoot);
@@ -48,7 +49,7 @@ test("wrong hash/MIME/length and network failure never return a public artifact"
     const f = fixture(t);
     await assert.rejects(materializeBasketballAssets(f.dir, { fetchImpl: async url => {
       if (mode === "network") throw Error("offline");
-      const [data, mime] = f.files.get(url.slice(f.pin.assetsBaseURL.length));
+      const [data, mime] = f.files.get(url.slice(origin.length + f.pin.assetsBaseURL.length));
       return new Response(mode === "hash" ? Buffer.alloc(data.length) : mode === "length" ? Buffer.concat([data, Buffer.from("x")]) : data, { headers: { "Content-Type": mode === "mime" ? "text/html" : mime } });
     } }));
     assert.throws(() => verifyBasketballAssets(f.dir));
@@ -79,7 +80,7 @@ test("source/cache symlinks and extra files cannot enter the collector", async t
 });
 test("a changed pin does not fall back to a previous verified identity", async t => {
   const f = fixture(t); const old = await materializeBasketballAssets(f.dir, { packageDirectory: f.pkg });
-  const p = structuredClone(f.pin); p.entries[0].sha256 = "1".repeat(64); const entries = p.entries.map(e => ({ ...e, output: "public" + e.urlPath })); p.contentSHA256 = sha(encode({ sourceROM: ROM, entries })); p.assetsBaseURL = "https://cdn.ichenj.com/bga/basketball/v1-" + p.contentSHA256; writeFileSync(f.pinFile, encode(p));
+  const p = structuredClone(f.pin); p.entries[0].sha256 = "1".repeat(64); const entries = p.entries.map(e => ({ ...e, output: "public" + e.urlPath })); p.contentSHA256 = sha(encode({ sourceROM: ROM, entries })); p.assetsBaseURL = "/bga/basketball/v1-" + p.contentSHA256; writeFileSync(f.pinFile, encode(p));
   await assert.rejects(materializeBasketballAssets(f.dir, { fetchImpl: async () => new Response(null, { status: 404 }) }));
   assert.ok(existsSync(old)); assert.throws(() => verifyBasketballAssets(f.dir, old));
 });
@@ -87,7 +88,7 @@ test("music76 accepts only its exact intro-loop delivery filename", t => {
   const f = fixture(t); assert.equal(loadBasketballAssetPin(f.dir).entries[0].urlPath, "/basketball/v1/audio/music-076-intro-loop.mp3");
   for (const name of ["music-075-intro-loop.mp3", "music-076-loop.mp3", "music-076.mp3", "music-076-intro-loop.wav"]) {
     const pin = structuredClone(f.pin); pin.entries[0].urlPath = "/basketball/v1/audio/" + name;
-    const entries = pin.entries.map(e => ({ ...e, output: "public" + e.urlPath })); pin.contentSHA256 = sha(encode({ sourceROM: ROM, entries })); pin.assetsBaseURL = "https://cdn.ichenj.com/bga/basketball/v1-" + pin.contentSHA256;
+    const entries = pin.entries.map(e => ({ ...e, output: "public" + e.urlPath })); pin.contentSHA256 = sha(encode({ sourceROM: ROM, entries })); pin.assetsBaseURL = "/bga/basketball/v1-" + pin.contentSHA256;
     writeFileSync(f.pinFile, encode(pin)); assert.throws(() => loadBasketballAssetPin(f.dir), name);
   }
 });
@@ -96,7 +97,7 @@ test('application artifact rejects all basketball media, including the pinned co
   const f=fixture(t), output=await materializeBasketballAssets(f.dir,{packageDirectory:f.pkg});
   const image=createPNG();
   const digest=sha(image), localPath='/basketball/v1/cover/heroes-'+digest+'.png';
-  const cover={schema:1,game:'basketball',sha256:digest,bytes:image.length,mime:'image/png',width:1,height:1,localPath,url:'https://cdn.ichenj.com/bga/basketball/cover-'+digest+'/heroes.png'};
+  const cover={schema:1,game:'basketball',sha256:digest,bytes:image.length,mime:'image/png',width:1,height:1,localPath,url:'/bga/basketball/cover-'+digest+'/heroes.png'};
   writeFileSync(path.join(f.dir,'games/basketball/assets/cover-manifest.json'),JSON.stringify(cover));
   assert.throws(()=>verifyBasketballPublicFiles(f.dir,output,{exact:false}));
   const target=path.join(output,localPath);mkdirSync(path.dirname(target),{recursive:true});writeFileSync(target,image);
@@ -113,7 +114,7 @@ test('transient connection, interrupted body and service errors retry pinned byt
     const f=fixture(t), counts=new Map();
     const output=await materializeBasketballAssets(f.dir,{fetchImpl:async url=>{
       const n=(counts.get(url)??0)+1;counts.set(url,n);
-      const [data,mime]=f.files.get(url.slice(f.pin.assetsBaseURL.length));
+      const [data,mime]=f.files.get(url.slice(origin.length + f.pin.assetsBaseURL.length));
       if(n===1){
         if(failure==='connection')throw new TypeError('fetch failed');
         if(failure==='service')return new Response('temporary',{status:503});
@@ -127,7 +128,7 @@ test('transient connection, interrupted body and service errors retry pinned byt
 test('integrity failures do not retry or return a verified artifact',async t=>{
   const f=fixture(t),counts=new Map();
   await assert.rejects(materializeBasketballAssets(f.dir,{fetchImpl:async url=>{
-    counts.set(url,(counts.get(url)??0)+1);const [data,mime]=f.files.get(url.slice(f.pin.assetsBaseURL.length));return new Response(Buffer.alloc(data.length),{headers:{'Content-Type':mime}});
+    counts.set(url,(counts.get(url)??0)+1);const [data,mime]=f.files.get(url.slice(origin.length + f.pin.assetsBaseURL.length));return new Response(Buffer.alloc(data.length),{headers:{'Content-Type':mime}});
   }}));
   assert.ok([...counts.values()].every(n=>n===1));assert.throws(()=>verifyBasketballAssets(f.dir));
 });
@@ -140,18 +141,18 @@ test('exhausted network retries remain bounded and fail without fallback',async 
 
 test("canonical per-file publications retain the original content pin and download game content URLs", async t => {
   const f = fixture(t);
-  const files = Object.fromEntries(f.entries.map(e => [e.urlPath, {url: "https://cdn.ichenj.com/bga/basketball/" + e.sha256 + path.extname(e.urlPath), sha256:e.sha256, bytes:e.bytes, mime:e.mime}]));
-  f.pin.assetsBaseURL = "https://cdn.ichenj.com/bga";
+  const files = Object.fromEntries(f.entries.map(e => [e.urlPath, {url: "/bga/basketball/" + e.sha256 + path.extname(e.urlPath), sha256:e.sha256, bytes:e.bytes, mime:e.mime}]));
+  f.pin.assetsBaseURL = "/bga";
   f.pin.files = files;
   writeFileSync(f.pinFile, encode(f.pin));
   const calls = [];
   await materializeBasketballAssets(f.dir, {fetchImpl: async url => {
     calls.push(url);
-    const entry = f.entries.find(e => files[e.urlPath].url === url);
+    const entry = f.entries.find(e => origin + files[e.urlPath].url === url);
     assert.ok(entry, url);
     const [body, mime] = f.files.get(entry.urlPath);
     return new Response(body, {headers:{"Content-Type":mime}});
   }});
   assert.equal(calls.length, f.entries.length);
-  assert.ok(calls.every(url => url.startsWith("https://cdn.ichenj.com/bga/basketball/") && !url.includes("/v1")));
+  assert.ok(calls.every(url => url.startsWith(origin + "/bga/basketball/") && !url.includes("/v1")));
 });

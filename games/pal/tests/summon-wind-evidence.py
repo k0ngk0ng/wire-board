@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import tarfile
 
@@ -58,7 +59,7 @@ for scope in scopes:
     assert reference['start']==load(directory/'start.json')
     assert [6,14] in run['plan'] and [8,44] in run['plan']
     assert len(run['preloaded'])==4 and run['preloaded']==run['publishedEffects']
-    assert all(url.startswith('https://cdn.ichenj.com/bga/') for url in run['publishedEffects'])
+    assert all(url.startswith(os.environ['CDN_ORIGIN'] + '/bga/') for url in run['publishedEffects'])
     evidence=run['observed']
     assert evidence['nativeFireFrames']==60 and evidence['nativeFireSpanMS']==2360
     assert evidence['publicFire']==evidence['visibleFire']==list(range(16))*3

@@ -17,7 +17,7 @@ import (
 // payloads bypass CDN policy; redirects cache another release; invalid metadata
 // permits arbitrary origins or traversal. Local development still serves files.
 func TestStaticMediaCDNRedirectHTTP(t *testing.T) {
-	base := "https://cdn.ichenj.com/bga/web/" + strings.Repeat("a", 40) + "/"
+	base := "https://cdn.example.test/bga/web/" + strings.Repeat("a", 40) + "/"
 	name := "/snooker/v1/ball.webp"
 	manifest := map[string]any{"version": 1, "assetBase": base, "files": map[string]any{name: map[string]any{"url": base + strings.TrimPrefix(name, "/"), "bytes": 4, "sha256": strings.Repeat("b", 64), "mime": "image/webp"}}}
 	raw, _ := json.Marshal(manifest)
@@ -81,7 +81,7 @@ func TestStaticMediaAudioRangeAfterRedirectHTTP(t *testing.T) {
 		http.ServeContent(w, r, "tone.wav", time.Time{}, bytes.NewReader(body))
 	}))
 	defer cdn.Close()
-	base := "https://cdn.ichenj.com/bga/web/" + strings.Repeat("a", 40) + "/"
+	base := "https://cdn.example.test/bga/web/" + strings.Repeat("a", 40) + "/"
 	raw, _ := json.Marshal(deliveredAssets{Version: 1, AssetBase: base, Files: map[string]deliveredAsset{"/audio/tone.wav": {URL: base + "audio/tone.wav", Bytes: int64(len(body)), SHA256: strings.Repeat("b", 64), MIME: "audio/wav"}}})
 	app := httptest.NewServer(staticFiles(fstest.MapFS{"cdn-assets-manifest.json": {Data: raw}}))
 	defer app.Close()
@@ -89,7 +89,7 @@ func TestStaticMediaAudioRangeAfterRedirectHTTP(t *testing.T) {
 	client := app.Client()
 	original := client.Transport
 	client.Transport = mediaRoundTripper(func(r *http.Request) (*http.Response, error) {
-		if r.URL.Host == "cdn.ichenj.com" {
+		if r.URL.Host == "cdn.example.test" {
 			r = r.Clone(r.Context())
 			u := *r.URL
 			u.Scheme = target.Scheme
@@ -124,7 +124,7 @@ func TestStaticMediaDevelopmentAndUnknownPathsHTTP(t *testing.T) {
 	if response.StatusCode != 200 || string(body) != "local image" {
 		t.Fatal("development assets unavailable")
 	}
-	base := "https://cdn.ichenj.com/bga/web/" + strings.Repeat("a", 40) + "/"
+	base := "https://cdn.example.test/bga/web/" + strings.Repeat("a", 40) + "/"
 	manifest := deliveredAssets{Version: 1, AssetBase: base, Files: map[string]deliveredAsset{"/known.webp": {URL: base + "known.webp", Bytes: 3, SHA256: strings.Repeat("b", 64), MIME: "image/webp"}}}
 	raw, _ := json.Marshal(manifest)
 	app := httptest.NewServer(staticFiles(fstest.MapFS{"cdn-assets-manifest.json": {Data: raw}, "unknown.webp": {Data: []byte("unverified image")}}))

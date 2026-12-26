@@ -47,14 +47,16 @@ export function isIndependentGame(kind: string) {
 export function gameLoaded(kind: string) {
   return loaded.has(kind);
 }
-export function loadGame(kind: string): Promise<GameModule> {
+export function loadGame(kind: string, prepared = false): Promise<GameModule> {
   if (loaded.has(kind)) return Promise.resolve(modules.get(kind)!);
   if (!pending.has(kind)) {
     const loader = loaders.get(kind);
     if (!loader) return Promise.reject(new Error("未找到游戏界面"));
     pending.set(
       kind,
-      loader()
+      (Object.hasOwn(globalThis, "joyverseDesktop") && !prepared
+        ? import("./desktop-library").then(({prepareLibrary}) => prepareLibrary(kind)).then(loader)
+        : loader())
         .then(({ default: module }) => {
           module.Cover =
             catalogCover(kind) ?? module.Cover ?? modules.get(kind)?.Cover;

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Auth } from "./auth";
+import { launcherScroll } from "./desktop-session";
 import { api } from "./board-host";
 import { Launcher, type LoginAction, type StoreData } from "./launcher";
 import type { useCatalog } from "./launcher-catalog";
@@ -53,7 +54,7 @@ export function GuestStore({
     setError("");
     try {
       await api(register ? "/register" : "/login", body);
-      await authenticated({ ...intent, scroll: window.scrollY });
+      await authenticated({ ...intent, scroll: launcherScroll() });
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "暂时无法登录，请重试",

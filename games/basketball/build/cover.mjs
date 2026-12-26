@@ -51,7 +51,7 @@ export function loadCoverPin(directory) {
   requireValue(
     pin.localPath === "/basketball/v1/cover/heroes-" + pin.sha256 + ".png" &&
       pin.url ===
-        "https://cdn.ichenj.com/bga/basketball/cover-" +
+        "/bga/basketball/cover-" +
           pin.sha256 +
           "/heroes.png",
     "Invalid cover destination",
@@ -141,7 +141,7 @@ export async function materializeCover(
     let bytes;
     if (localFile) bytes = readFileSync(inside(c.root, localFile));
     else {
-      const response = await fetchImpl(c.pin.url, {
+      const response = await fetchImpl(new URL(c.pin.url, process.env.CDN_ORIGIN).href, {
         redirect: "error",
         signal: AbortSignal.timeout(30000),
       });

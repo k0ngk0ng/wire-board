@@ -34,7 +34,7 @@ try:
     base = f'http://127.0.0.1:{port}'
     data.mkdir()
     with (OUT / 'server.log').open('w') as output:
-        app = subprocess.Popen([str(OUT / 'wire-board')], cwd=ROOT, env=dict(env, ADDR=f'127.0.0.1:{port}', DATA_DIR=str(data), INVITE_CODE='runtime-package-test', ADMIN_USERNAME='构建验收', ADMIN_PASSWORD='runtime-package-test-only'), stdout=output, stderr=subprocess.STDOUT)
+        app = subprocess.Popen([str(OUT / 'wire-board')], cwd=ROOT, env=dict(env, ASSETS_BASE_URL=os.environ['CDN_ORIGIN'], ADDR=f'127.0.0.1:{port}', DATA_DIR=str(data), INVITE_CODE='runtime-package-test', ADMIN_USERNAME='构建验收', ADMIN_PASSWORD='runtime-package-test-only'), stdout=output, stderr=subprocess.STDOUT)
         for _ in range(100):
             if app.poll() is not None:
                 raise RuntimeError('Packaged server stopped')
@@ -53,7 +53,7 @@ try:
             with urlopen(base + '/basketball/v1/runtime/' + name) as response:
                 check('embedded bytes match verified build: ' + name, response.read() == (runtime / name).read_bytes())
                 policy = response.headers.get('Content-Security-Policy', '')
-                check('production CSP allows Wasm and immutable OSS: ' + name, "'wasm-unsafe-eval'" in policy and "connect-src 'self' https://cdn.ichenj.com;" in policy and "'unsafe-eval'" not in policy)
+                check('production CSP allows Wasm and immutable OSS: ' + name, "'wasm-unsafe-eval'" in policy and "connect-src 'self' "+os.environ["CDN_ORIGIN"]+";" in policy and "'unsafe-eval'" not in policy)
         for route in ['/basketball/v1/runtime/basketball.wasm', '/basketball/v1/audio/music-066-loop.mp3', '/basketball/v1/graphics/raster/manifest.json', '/basketball/v1/selection/manifest.json', '/games/basketball/engine/runtime.go', '/.local/basketball/verification/rom.nes']:
             try:
                 with urlopen(base + route, timeout=3) as response:
@@ -62,7 +62,7 @@ try:
                 status = error.code
             check('application does not serve excluded file: ' + route, status == 404)
         pin = manifest['wasm']
-        with urlopen(Request(pin['url'], headers={'Origin': public_origin}), timeout=30) as response:
+        with urlopen(Request(os.environ['CDN_ORIGIN'] + pin['url'], headers={'Origin': public_origin}), timeout=30) as response:
             content = response.read()
             check('OSS Wasm matches source-bound hash and length', hashlib.sha256(content).hexdigest() == pin['sha256'] and len(content) == pin['bytes'])
             check('OSS MIME and production CORS permit Wasm fetch', response.headers.get_content_type() == 'application/wasm' and response.headers.get('Access-Control-Allow-Origin') in ['*', public_origin])

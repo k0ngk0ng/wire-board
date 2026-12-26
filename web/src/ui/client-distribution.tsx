@@ -1,0 +1,72 @@
+import { Download, ShieldCheck } from "lucide-react";
+import release from "../releases/desktop.json";
+import "./client-distribution.css";
+
+const systems = [
+  [
+    "macos-aarch64",
+    "macOS",
+    "Apple 芯片",
+    "解压后将 Joyverse 拖入「应用程序」。",
+  ],
+  ["windows-x86_64", "Windows", "x64", "解压整个文件夹，打开 Joyverse.exe。"],
+] as const;
+
+export function ClientLink() {
+  return (
+    <a href="#client" data-client-link>
+      下载客户端
+    </a>
+  );
+}
+
+export function ClientDistribution() {
+  const origin = import.meta.env.VITE_CDN_ORIGIN || "";
+  return (
+    <section className="jv-client" data-client-distribution>
+      <div>
+        <h1>乐境桌面客户端</h1>
+        <p>正式版 {release.version} · 支持自动更新</p>
+      </div>
+      <div className="jv-client-systems">
+        {systems.map(([id, system, arch, install]) => {
+          const file = release.platforms[id];
+          return (
+            <article key={id}>
+              <h2>{system}</h2>
+              <p>
+                {arch} · ZIP · {(file.bytes / 1048576).toFixed(1)} MB
+              </p>
+              <a
+                className="jv-primary"
+                data-package-link={id}
+                href={origin + "/bga/_common/" + file.sha256 + ".zip"}
+                download={"Joyverse-" + release.version + "-" + id + ".zip"}
+              >
+                <Download aria-hidden size={18} />
+                下载 {system} 版
+              </a>
+              <p>{install}</p>
+              <details>
+                <summary>校验信息</summary>
+                <strong>SHA-256</strong>
+                <code>{file.sha256}</code>
+                <strong>Ed25519 签名</strong>
+                <code>{file.signature}</code>
+                <strong>公钥（SPKI）</strong>
+                <code>{release.packageKey}</code>
+              </details>
+            </article>
+          );
+        })}
+      </div>
+      <div className="jv-client-notice">
+        <ShieldCheck aria-hidden size={20} />
+        <p>
+          安装包由乐境项目独立签名，系统可能提示开发者未验证。请核对文件的
+          SHA-256，若不一致请勿打开。
+        </p>
+      </div>
+    </section>
+  );
+}

@@ -12,7 +12,7 @@ env=dict(os.environ);session='sn-'+uuid.uuid4().hex[:6]
 for key,rel in {'AGENT_BROWSER_SOCKET_DIR':'.local/ab-sn','AGENT_BROWSER_PROFILE':'.local/snooker/browser/'+session,'TMPDIR':'.local/tmp','GOTMPDIR':'.local/tmp','GOCACHE':'.local/go-build','GOMODCACHE':'.local/go-mod','npm_config_cache':'.local/npm'}.items():
  p=root/rel;p.mkdir(parents=True,exist_ok=True);env[key]=str(p)
 env.update(AGENT_BROWSER_SESSION=session,AGENT_BROWSER_ARGS='--mute-audio,--disable-breakpad,--disable-crash-reporter',WIRE_BOARD_SNOOKER_BROWSER='1',WIRE_BOARD_SNOOKER_CASE=case,GOTOOLCHAIN='local')
-if fallback:env['WIRE_BOARD_SNOOKER_ASSETS']='https://cdn.ichenj.com/bga/v20261002-1/missing-snooker-assets'
+if fallback:env['WIRE_BOARD_SNOOKER_ASSETS']=os.environ['CDN_ORIGIN']+'/bga/v20261002-1/missing-snooker-assets'
 report={'passed':False,'checks':[],'scope':'labelled milestone layouts; real production HTTP, physics, referee and frontend'};server=None;log=None;opened=False
 
 def browser(*args):

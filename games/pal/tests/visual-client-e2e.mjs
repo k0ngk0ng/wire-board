@@ -14,7 +14,7 @@ const raw = await fs.readFile(new URL("index.json", media));
 const assetID = createHash("sha256").update(raw).digest("hex");
 const index = JSON.parse(raw), name = Object.keys(index.files).find(name => name.startsWith("atlases/mgo/") && name.endsWith(".png"));
 const payload = await fs.readFile(new URL(name, media));
-const base = "https://cdn.ichenj.com/bga/visual-fixture/";
+const base = "/bga/visual-fixture/";
 const publication = { assetID, files: {
   "index.json": { url: base + "index.json", bytes: raw.length, sha256: assetID, mime: "application/json", encoding: "gzip" },
   [name]: { url: base + "retained-image.png", bytes: payload.length, sha256: index.files[name].sha256, mime: "image/png", encoding: "" },

@@ -18,7 +18,7 @@ retained = {'version': 1, 'catalogs': {}}
 pin, rows = publication.plan(raw, MEDIA, proof, retained)
 assert pin['logicalFiles'] == 321 and pin['audioObjects'] == 3
 assert len([row for row in rows if row['path'].endswith('.rgb.gz')]) == 314
-assert all(row['url'].startswith('https://cdn.ichenj.com/bga/') for row in rows)
+assert all(row['url'].startswith(publication.audio.configuration()['CDN_ORIGIN'] + '/bga/') for row in rows)
 release = {'version': 1, 'catalogs': {pin['assetID']: {**pin, 'cdnVerified': True}}}
 repeat, _ = publication.plan(raw, MEDIA, proof, release)
 assert repeat['newObjects'] == repeat['uploadBytes'] == 0

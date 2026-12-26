@@ -47,7 +47,7 @@
   },
   "dockerSourceBuildArguments": [
     "SOURCE_SHA",
-    "WIRE_BOARD_ASSET_BASE=https://cdn.ichenj.com/bga/web/<SOURCE_SHA>/"
+    "WIRE_BOARD_ASSET_BASE=${CDN_ORIGIN}/bga/web/<SOURCE_SHA>/"
   ],
   "hostedActionsRun": false,
   "dockerBuildRun": false,

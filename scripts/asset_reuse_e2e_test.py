@@ -20,8 +20,8 @@ import asset_reuse as reuse
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / '.local/asset-reuse'
 WORK.mkdir(parents=True, exist_ok=True)
-OLD = 'https://cdn.ichenj.com/bga/web/' + 'a' * 40 + '/'
-NEW = 'https://cdn.ichenj.com/bga/web/' + 'b' * 40 + '/'
+OLD = cdn.configuration()['CDN_ORIGIN'] + '/bga/web/' + 'a' * 40 + '/'
+NEW = cdn.configuration()['CDN_ORIGIN'] + '/bga/web/' + 'b' * 40 + '/'
 
 
 class AssetReuseE2E(unittest.TestCase):
@@ -119,7 +119,7 @@ class AssetReuseE2E(unittest.TestCase):
 
     def test_verified_candidate_cache_replays_exact_run_and_rejects_changed_bytes(self):
         sha = 'd' * 40
-        base = 'https://cdn.ichenj.com/bga/web/' + sha + '/'
+        base = cdn.configuration()['CDN_ORIGIN'] + '/bga/web/' + sha + '/'
         @contextlib.contextmanager
         def origin(url, timeout=30):
             yield BytesIO(json.dumps(self.baseline).encode())
@@ -178,7 +178,7 @@ class AssetReuseE2E(unittest.TestCase):
 
     def test_unverified_deployment_uses_only_the_verified_ancestor_artifact(self):
         sha = 'd' * 40
-        base = 'https://cdn.ichenj.com/bga/web/' + sha + '/'
+        base = cdn.configuration()['CDN_ORIGIN'] + '/bga/web/' + sha + '/'
         @contextlib.contextmanager
         def origin(url, timeout=30):
             yield BytesIO(json.dumps(self.baseline).encode())
@@ -296,7 +296,7 @@ class AssetReuseE2E(unittest.TestCase):
         lock = threading.Lock()
         for row in rows:
             if row['url'].startswith(OLD):
-                store[row['url'].removeprefix('https://cdn.ichenj.com/')] = (self.body, {'Content-Type': row['mime']})
+                store[row['url'].removeprefix(cdn.configuration()['CDN_ORIGIN'] + '/')] = (self.body, {'Content-Type': row['mime']})
 
         @contextlib.contextmanager
         def transport(request, timeout=60):

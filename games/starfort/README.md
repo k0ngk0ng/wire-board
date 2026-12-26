@@ -128,7 +128,7 @@ ID `starfort`；所有实现与测试、原创 SVG、素材制作脚本归本目
 . scripts/env.sh
 go test -count=1 -timeout=3m ./internal/gameapi ./games/starfort/tests
 npm --prefix web test -- starfort
-WIRE_BOARD_STARFORT_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B games/starfort/tests/accept_ui.py
+WIRE_BOARD_STARFORT_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B games/starfort/tests/accept_ui.py
 ```
 
 规则记录位于 `.local/starfort/rules/<测试名>/summary.json` 与 `replay.jsonl`；HTTP 记录在 `.local/starfort/http/`；浏览器结果、截图、动画绘制证据在 `.local/starfort/browser/`。浏览器使用专属测试服务与账户，明确标注的战斗／终局夹具只存在于测试二进制；生产模块拒绝 `scenario` 选项。素材制作及复验见 [素材说明](assets/README.md)，CDN 清单见 [发布记录](assets/published.json)。
@@ -147,7 +147,7 @@ WIRE_BOARD_STARFORT_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B gam
 . scripts/env.sh
 go test -count=1 -timeout=5m ./games/starfort/tests
 go test -race -count=1 -timeout=8m -run 'HTTP$' ./games/starfort/tests
-WIRE_BOARD_STARFORT_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B games/starfort/tests/accept_world_ui.py
+WIRE_BOARD_STARFORT_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B games/starfort/tests/accept_world_ui.py
 ```
 
 新增素材 [制作与验证](assets/world-v2/VALIDATION.md) 和 [OSS 发布清单](assets/world-v2/published.json) 单独维护，不覆盖既有 v1 缓存。扩展规则与 HTTP 记录在 `.local/starfort-world/rules/`、`.local/starfort-world/http/`，界面记录在 `.local/starfort-world/browser/`；最终验收索引会绑定发布提交与源码摘要。

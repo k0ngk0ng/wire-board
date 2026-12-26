@@ -18,9 +18,9 @@
 . scripts/env.sh
 npm --prefix web run build
 npm --prefix web test
-WIRE_BOARD_STARFORT_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B games/starfort/tests/accept_interaction_ui.py --skip-build
-WIRE_BOARD_STARFORT_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B games/starfort/tests/accept_world_ui.py --skip-build
-WIRE_BOARD_MONOPOLY_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B games/monopoly/tests/accept_ui.py --skip-full
+WIRE_BOARD_STARFORT_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B games/starfort/tests/accept_interaction_ui.py --skip-build
+WIRE_BOARD_STARFORT_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B games/starfort/tests/accept_world_ui.py --skip-build
+WIRE_BOARD_MONOPOLY_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B games/monopoly/tests/accept_ui.py --skip-full
 python3 -B scripts/accept_game_modules.py
 ```
 

@@ -1,4 +1,5 @@
 import { assetCacheName, mappingCacheName, normalized, mappingURL } from "./resident-keys";
+import {desktopAliases,desktopResponse} from "./desktop-store";
 type Resource = { url: string; bytes: number };
 type Contract = {
   client: string;
@@ -8,6 +9,7 @@ type Contract = {
   origins: string[];
   resources: Resource[];
   aliases: Record<string, string>;
+  desktop?: Record<string,string>;
   failed: boolean;
   repairProgram?: boolean;
   failures?: Record<string, boolean>;
@@ -226,6 +228,15 @@ async function observeResource(contract: Contract, lease: string, resource: Stor
 async function residentResponse(event: ResourceEvent): Promise<Response> {
   const source = normalized(event.request.url);
   const contract = await readContract(event.clientId);
+  if (contract?.phase === "boot" && event.request.cache === "reload") return fetch(event.request);
+  if (contract?.desktop?.[source]) {
+    const body=await desktopResponse(contract.desktop[source]);
+    if(!body)return failure();
+    const bytes=Number(body.headers.get("X-Wire-Board-Bytes"));
+    noteResource(contract,contract.lease,source,bytes,bytes,source);
+    await observeResource(contract,contract.lease,{target:source,bytes});
+    return rangeResponse(body,event.request);
+  }
   const cache = await caches.open(assetCacheName);
   const mapped = contract ? await mappedTarget(contract, source) : undefined;
   const target = mapped ?? source;
@@ -317,17 +328,25 @@ function parseResources(value: unknown): Resource[] {
 
 async function command(event: CommandEvent) {
   const value = event.data;
-  if (!record(value) || !event.source?.id || typeof value.type !== "string" || !["begin", "declare", "alias", "seal", "release"].includes(value.type) || typeof value.lease !== "string") throw Error("资源加载请求无效");
+  if (!record(value) || !event.source?.id || typeof value.type !== "string" || !["begin", "declare", "alias", "seal", "release", "desktop"].includes(value.type) || typeof value.lease !== "string") throw Error("资源加载请求无效");
   const client = event.source.id;
   let contract = await readContract(client);
   if (!contract) { contract = fresh(client); contracts.set(client, Promise.resolve(contract)); }
-  if (value.type === "begin") {
+  if (value.type === "desktop") {
+    if(typeof value.build!=="string" || typeof value.id!=="string" || contract.phase!=="boot") throw Error("游戏运行期间不能切换版本");
+    if(contract.build!==value.build)contract.aliases={};
+    contract.build=value.build;
+    contract.desktop=value.id?await desktopAliases(value.id,value.build):undefined;
+  } else if (value.type === "begin") {
     if (typeof value.build !== "string" || !Array.isArray(value.origins) || !Array.isArray(value.resources)) throw Error("资源目录无效");
     if (value.repairProgram === true && contract.phase === "playing") throw Error("对局进行中，无法修复程序");
     const resources = parseResources(value.resources);
     const origins = value.origins.map(origin => { if (typeof origin !== "string") throw Error("资源来源无效"); return new URL(origin).origin; });
     if (contract.lease && contract.lease !== value.lease) cancelLease(client, contract.lease);
-    if (contract.build !== value.build) contract.aliases = {};
+    if (contract.build !== value.build) {
+      contract.aliases = {};
+      contract.desktop = undefined;
+    }
     contract.build = value.build;
     contract.lease = value.lease;
     contract.phase = "loading";
@@ -373,8 +392,9 @@ async function command(event: CommandEvent) {
     const cache = await caches.open(assetCacheName);
     for (const file of contract.resources) {
       const source = normalized(file.url);
-      const target = await mappedTarget(contract, source) ?? source;
-      const response = await cache.match(target);
+      const key=contract.desktop?.[source];
+      const target = key ? source : await mappedTarget(contract, source) ?? source;
+      const response = key ? await desktopResponse(key) : await cache.match(target);
       if (!response) throw Error("资源尚未完整加载");
       if (Number(response.headers.get("X-Wire-Board-Bytes")) !== file.bytes) throw Error("本地资源大小不匹配");
       noteResource(contract, value.lease, source, file.bytes, file.bytes, target);
@@ -396,6 +416,7 @@ async function command(event: CommandEvent) {
     await caches.delete(observedCacheName(client, value.lease));
     if (contract.lease === value.lease) {
       contract.phase = "boot";
+      contract.desktop = undefined;
       contract.repairProgram = false;
       contract.lease = "";
       contract.resources = [];

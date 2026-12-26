@@ -60,6 +60,7 @@ export function gameLoadManifest() {
         ),
       );
       const games = {};
+      const gameVersions = {};
       for (const c of chunks) {
         const id = Object.keys(c.modules)
           .map((p) => p.match(/\/games\/([^/]+)\/web\/module\.tsx$/)?.[1])
@@ -71,6 +72,14 @@ export function gameLoadManifest() {
           const modulePath = Object.keys(c.modules).find((p) =>
             p.endsWith(`/games/${id}/web/module.tsx`),
           );
+          const release = path.resolve(path.dirname(modulePath), "../version.json");
+          const version = existsSync(release)
+            ? JSON.parse(readFileSync(release, "utf8")).version
+            : "1.0.0";
+          if (typeof version !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version) ||
+              !version.split(".").map(Number).every(Number.isSafeInteger))
+            throw Error(`游戏版本无效 ${id}`);
+          gameVersions[id] = version;
           const catalog = readFileSync(
             modulePath.replace("module.tsx", "catalog.tsx"),
             "utf8",
@@ -137,12 +146,14 @@ export function gameLoadManifest() {
         path.join(dir, "game-load-manifest.json"),
         JSON.stringify({
           build,
+          desktop: JSON.parse(readFileSync(new URL("../src/releases/desktop.json", import.meta.url), "utf8")),
           sourceSHA: process.env.GITHUB_SHA || process.env.SOURCE_SHA || execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
           entry: assetURL(base, entry.fileName),
           worker: workerPath ? assetURL(base, workerPath) : undefined,
           workerPath,
           assetBase: base,
           games,
+          gameVersions,
           media,
           home,
           owners,

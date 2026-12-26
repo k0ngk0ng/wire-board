@@ -142,7 +142,7 @@ def main():
             bounds = player.js('''(()=>{const b=document.querySelector('canvas').getBoundingClientRect();return [b.width,b.height]})()''')
             if VISUAL_CDN:
                 resources = player.js('performance.getEntriesByType("resource").map(value=>value.name).filter(name=>name.includes("/visual-v1/")||name.includes("/pal/v1/"))')
-                assert resources and all(name.startswith('https://cdn.ichenj.com/bga/') for name in resources), resources
+                assert resources and all(name.startswith(os.environ['CDN_ORIGIN'] + '/bga/') for name in resources), resources
             assert abs(bounds[0] - min(width, height * 1.6)) < 1 and abs(bounds[0] / bounds[1] - 1.6) < 0.001, bounds
             before_save = player.room()['game']['data']
             player.command('save')

@@ -47,8 +47,8 @@ python3 -B scripts/pairs/verify-assets.py
 go test -count=1 -timeout=6m ./games/pairs/...
 node scripts/pairs/verify-source.mjs
 node --experimental-strip-types --test web/tests/platform-audio.test.mjs web/tests/computer-support.test.mjs
-WIRE_BOARD_PAIRS_CASE=oss WIRE_BOARD_PAIRS_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 python3 -B scripts/pairs/accept-ui.py
-WIRE_BOARD_PAIRS_CASE=fallback WIRE_BOARD_PAIRS_ASSETS=https://cdn.ichenj.com/bga/v20261002-1/missing-pairs-assets python3 -B scripts/pairs/accept-ui.py
+WIRE_BOARD_PAIRS_CASE=oss WIRE_BOARD_PAIRS_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 python3 -B scripts/pairs/accept-ui.py
+WIRE_BOARD_PAIRS_CASE=fallback WIRE_BOARD_PAIRS_ASSETS=${CDN_ORIGIN}/bga/v20261002-1/missing-pairs-assets python3 -B scripts/pairs/accept-ui.py
 python3 -B scripts/pairs/verify-assets.py --dist --oss
 ```
 

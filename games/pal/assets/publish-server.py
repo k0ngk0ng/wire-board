@@ -84,7 +84,7 @@ def main():
         raise ValueError('retained server distribution record changed')
     release['catalogs'][pin['assetID']] = published
     release['current'] = pin['assetID']
-    write(distribution.RELEASE, release)
+    write(distribution.RELEASE, distribution.audio.portable_catalog(release))
     print(json.dumps({'passed': True, **{key: value for key, value in pin.items() if key not in ['files', 'sources']}}))
 
 

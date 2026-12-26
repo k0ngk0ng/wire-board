@@ -1,3 +1,4 @@
+const origin = process.env.CDN_ORIGIN ||= "https://cdn.example.test";
 import { createPNG } from "../../../scripts/test-fixtures/png.mjs";
 
 
@@ -38,7 +39,7 @@ function fixture(t) {
     height: 1,
     localPath: "/basketball/v1/cover/heroes-" + sha(png) + ".png",
     url:
-      "https://cdn.ichenj.com/bga/basketball/cover-" + sha(png) + "/heroes.png",
+      "/bga/basketball/cover-" + sha(png) + "/heroes.png",
   };
   const pinFile = path.join(dir, "games/basketball/assets/cover-manifest.json");
   mkdirSync(path.dirname(pinFile), { recursive: true });
@@ -51,7 +52,7 @@ test("cold cover download produces verified local fallback and warm cache reuses
   const output = await materializeCover(f.dir, {
     fetchImpl: async (url, opts) => {
       calls++;
-      assert.equal(url, f.pin.url);
+      assert.equal(url, origin + f.pin.url);
       assert.equal(opts.redirect, "error");
       return new Response(png, { headers: { "content-type": "image/png" } });
     },

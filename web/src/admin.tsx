@@ -1,4 +1,5 @@
 import { ResetPasswordField } from "./admin/password-field";
+import { scrollLauncher } from "./ui/desktop-session";
 import { WishContent } from "./admin/wish-content";
 import { GameSort } from "./admin/game-sort";
 import { reorderVisible } from "./admin/game-order";
@@ -1227,7 +1228,7 @@ export function AdminDashboard({
         onSelect={(id) => {
           setTab(id);
           if (id === "rooms") setRoomFilter("all");
-          window.scrollTo(0, 0);
+          scrollLauncher();
         }}
       >
         <div className="jv-social">

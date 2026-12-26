@@ -1,4 +1,5 @@
 import { GuestStore } from "./ui/guest-store";
+import { DesktopUpdate, useDesktopSession } from "./ui/desktop-session";
 import { useCatalog } from "./ui/launcher-catalog";
 import { FriendsPanel, useFriends, type FriendTab } from "./ui/friends";
 import { RoomCommandQueue } from "./ui/room-command-queue";
@@ -846,6 +847,13 @@ function App() {
     if (request !== previewRequest.current || !audio.enabled) return "";
     return played ? "已播放" : "无法播放，请检查站点声音权限";
   };
+  useDesktopSession(
+    !loaded || networkFailure.current || (state && !online) || (!state && error)
+      ? "unknown"
+      : state?.room || busy || passwordSaving || invitedRoom || join
+        ? "busy"
+        : "idle",
+  );
   if (!loaded)
     return (
       <div className="loading">
@@ -1775,6 +1783,7 @@ createRoot(document.getElementById("root")!).render(
     ) : (
       <>
         <App />
+        <DesktopUpdate />
         <VersionUpdateNotice />
       </>
     )}

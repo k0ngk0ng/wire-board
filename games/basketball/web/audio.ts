@@ -106,7 +106,7 @@ export class BasketballAudio {
       const files: Record<string, { url: string }> = release.files;
       const published = files[`${assetPath}/${file}`];
       if (!published) throw Error("篮球音频发布记录不完整");
-      return [published.url];
+      return [(import.meta.env?.VITE_CDN_ORIGIN || "") + published.url];
     }
     const root = (this.options.assetsBase || release.assetsBaseURL).replace(/\/+$/, "");
     return [`${root}${assetPath}/${file}`];

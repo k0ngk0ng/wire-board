@@ -78,7 +78,7 @@ Public JSON contains the runtime graphic/layout data and minimal ROM identity, w
 
 ## Immutable publisher
 
-`scripts/basketball/publish-assets.py` is read-only by default. It validates the package and prints a plan without reading credentials, opening network connections or writing remote objects. Its target uses the established `stoneage-assets` bucket, Shanghai OSS endpoint and `cdn.ichenj.com`, with a new immutable prefix:
+`scripts/basketball/publish-assets.py` is read-only by default. It validates the package and prints a plan without reading credentials, opening network connections or writing remote objects. Its target uses the established `stoneage-assets` bucket, Shanghai OSS endpoint and `${CDN_ORIGIN}`, with a new immutable prefix:
 
 ```text
 bga/basketball/v1-<full-content-SHA256>

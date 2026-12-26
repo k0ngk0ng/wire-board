@@ -51,7 +51,7 @@ python3 -B scripts/xiangqi/verify-assets.py --dist --decode
 ```sh
 . scripts/env.sh
 python3 -B scripts/ci/scope.py run --game xiangqi --backend
-WIRE_BOARD_XIANGQI_ASSETS=https://cdn.ichenj.com/bga/v20261002-1 \
+WIRE_BOARD_XIANGQI_ASSETS=${CDN_ORIGIN}/bga/v20261002-1 \
   python3 -B games/xiangqi/tests/accept_ui.py
 ```
 

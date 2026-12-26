@@ -17,7 +17,7 @@ class LocalReady(unittest.TestCase):
   spec=importlib.util.spec_from_file_location('cdn_local_ready',ROOT/'cdn_local_ready.py');self.module=importlib.util.module_from_spec(spec);spec.loader.exec_module(self.module)
   self.sha='a'*40;self.run=123
   self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.dist=Path(self.temp.name);(self.dist/'assets').mkdir();(self.dist/'assets/app.js').write_bytes(b'compiled')
-  self.manifest={'assetBase':'https://cdn.ichenj.com/bga/web/'+self.sha+'/'}
+  self.manifest={'assetBase':cdn.configuration()['CDN_ORIGIN'] + '/bga/web/'+self.sha+'/'}
   (self.dist/'game-load-manifest.json').write_text(json.dumps(self.manifest));(self.dist/'index.html').write_text('entry')
   self.report={'passed':True,'stage':'verified','cdnVerified':True,'verificationLocation':'local','files':cdn.inventory(self.dist,self.manifest['assetBase']),'indexSHA256':cdn.sha((self.dist/'index.html').read_bytes()),'manifestSHA256':cdn.sha((self.dist/'game-load-manifest.json').read_bytes())}
  def test_exact_local_inventory_is_bound_to_source_and_build(self):

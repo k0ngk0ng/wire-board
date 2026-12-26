@@ -24,9 +24,9 @@ import cdn_delivery as cdn
 WORK = ROOT / '.local/pokepath/verification/native-delivery'
 WORK.mkdir(parents=True, exist_ok=True)
 SOURCE = Path(os.environ.get('WIRE_BOARD_POKEPATH_DELIVERY_WEB', str(ROOT / '.local/pokepath/native-web'))).resolve()
-OLD = 'https://cdn.ichenj.com/bga/web/' + 'a' * 40 + '/'
-NEW = 'https://cdn.ichenj.com/bga/web/' + 'b' * 40 + '/'
-THIRD = 'https://cdn.ichenj.com/bga/web/' + 'c' * 40 + '/'
+OLD = cdn.configuration()['CDN_ORIGIN'] + '/bga/web/' + 'a' * 40 + '/'
+NEW = cdn.configuration()['CDN_ORIGIN'] + '/bga/web/' + 'b' * 40 + '/'
+THIRD = cdn.configuration()['CDN_ORIGIN'] + '/bga/web/' + 'c' * 40 + '/'
 PREFIX = 'pokepath/v1/'
 RESULTS = []
 

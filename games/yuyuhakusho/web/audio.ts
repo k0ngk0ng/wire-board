@@ -39,7 +39,7 @@ export class MatchAudio {
   private sources(clip: Clip) {
     return localAudioFixture()
       ? [assetURL(this.base, "/yuyuhakusho/audio/" + clip.file)]
-      : [audioRelease.assetsBaseURL + "/" + clip.file];
+      : [(import.meta.env?.VITE_CDN_ORIGIN || "") + audioRelease.assetsBaseURL + "/" + clip.file];
   }
   private settle() {
     const now = performance.now();

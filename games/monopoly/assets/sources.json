@@ -535,7 +535,7 @@
       }
     ],
     "uploaded": {
-      "baseURL": "https://cdn.ichenj.com/bga/v20261002-1",
+      "baseURL": "/bga/v20261002-1",
       "prefix": "monopoly/v1",
       "bucket": "stoneage-assets",
       "endpoint": "stoneage-assets.oss-cn-shanghai.aliyuncs.com",

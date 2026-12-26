@@ -41,10 +41,10 @@ try:
  bootstrap=r"""window.assetRequests=[];window.progressSamples=[];window.failCourt=!sessionStorage.getItem('basketball-load-failure-tested');
  const originalFetch=window.fetch;
  window.fetch=async(input,options)=>{
-  const url=String(input);if(!url.startsWith('https://cdn.ichenj.com/'))return originalFetch(input,options);
+  const url=String(input);if(!new URL(url, location.origin).pathname.startsWith('/bga/'))return originalFetch(input,options);
   assetRequests.push({url,at:performance.now()});
   if(window.failCourt && url.includes('/courts/6/court-')){window.failCourt=false;sessionStorage.setItem('basketball-load-failure-tested','1');return new Response('test outage',{status:503})}
-  const response=await originalFetch('/__oss/'+new URL(url).pathname.slice(1),options);
+  const response=await originalFetch('/__oss/'+new URL(url, location.origin).pathname.slice(1),options);
   if(!url.endsWith('.wasm'))return response;
   const reader=response.body.getReader();
   return new Response(new ReadableStream({async pull(c){await new Promise(r=>setTimeout(r,25));const next=await reader.read();if(next.done)c.close();else c.enqueue(next.value)},cancel(){return reader.cancel()}}),{status:response.status,headers:response.headers});

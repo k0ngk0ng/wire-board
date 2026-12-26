@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Monitor,
   Mic,
@@ -42,7 +49,11 @@ import {
   useCatalog,
 } from "./launcher-catalog";
 import { ReleaseVersionLink } from "../releases/link";
+import { ClientDistribution, ClientLink } from "./client-distribution";
 import { LauncherNavigation } from "./launcher-navigation";
+import { desktopLibraryTabs, scrollLauncher } from "./desktop-session";
+
+const DesktopDownload = lazy(() => import("./desktop-download"));
 
 const nav = [
   ["store", "商店", ShoppingBag],
@@ -144,7 +155,13 @@ export function Launcher({
   const [path, setPath] = useState(route);
   const [section, kind = ""] = path.split("/");
   const user = state.user;
-  const page = !user && section === "lobby" ? "game" : section;
+  const desktop = Object.hasOwn(globalThis, "joyverseDesktop");
+  const page =
+    desktop && section === "client"
+      ? "store"
+      : !user && section === "lobby"
+        ? "game"
+        : section;
   const account = user?.id ?? "";
   const available = state.availableGames.filter((id) => !!gameModule(id));
   const [wishlist, setWishlist] = useGameList(
@@ -162,11 +179,11 @@ export function Launcher({
       history[replace ? "replaceState" : "pushState"](null, "", "#" + next);
     setPath(next);
     catalogControls.reset();
-    window.scrollTo(0, 0);
+    scrollLauncher();
   };
   useLayoutEffect(() => {
     const action = resume?.();
-    window.scrollTo(0, action?.scroll ?? 0);
+    scrollLauncher(action?.scroll ?? 0);
     if (action && user) {
       const id = action.kind;
       if (action.type === "friends") openFriends();
@@ -267,7 +284,7 @@ export function Launcher({
     game && (
       <section className="jv-detail">
         <nav className="jv-tabs jv-detail-tabs" aria-label="游戏详情">
-          <button aria-pressed="true" onClick={() => window.scrollTo(0, 0)}>
+          <button aria-pressed="true" onClick={() => scrollLauncher()}>
             概览
           </button>
           {["dlc", "reviews", "community", "requirements"].map((id) => (
@@ -284,6 +301,11 @@ export function Launcher({
             <p>{game.description}</p>
             <div className="jv-cost">免费</div>
             {launch(kind)}
+            {desktop && (
+              <Suspense fallback={null}>
+                <DesktopDownload key={kind} kind={kind} />
+              </Suspense>
+            )}
             <div className="jv-row">
               {wishlistButton(kind)}
               <button
@@ -489,6 +511,7 @@ export function Launcher({
           empty={empty}
         />
       );
+    if (page === "client") return <ClientDistribution />;
     if (page === "settings") return renderSettings();
     if (page === "notifications") return renderNotifications();
     if (page === "cart") return renderCart();
@@ -515,6 +538,7 @@ export function Launcher({
   const tabs = isLibrary
     ? [
         ["all", "全部游戏"],
+        ...desktopLibraryTabs,
         ["favorites", "收藏"],
         ["recent", "最近游玩"],
         ["saved", "有存档"],
@@ -608,6 +632,7 @@ export function Launcher({
                   {name}
                 </button>
               ))}
+              {!isLibrary && !desktop && <ClientLink />}
               {!isLibrary && <a href="/releases">更新日志</a>}
             </nav>
           ) : (

@@ -63,7 +63,7 @@ The resulting public media paths remain `basketball/v1/graphics/...`, `basketbal
 The pure `games/basketball/web/asset-base.ts` resolver exports `resolveBasketballAssetsBase(platformBase)`:
 
 - Empty/root-only platform base retains local fallback.
-- The known default-port HTTP(S) `cdn.ichenj.com` production host selects this game's pinned CDN namespace.
+- The known default-port HTTP(S) `${CDN_ORIGIN}` production host selects this game's pinned CDN namespace.
 - Explicit local, mirror, custom-port and harness bases remain intact, apart from trailing slash normalization.
 
 It never writes to global platform configuration. Board/selection/whole-graphics-bundle fallback integration belongs to root; audio adapter wiring belongs to its worker. Those files were not edited by this task. The game remains off by default and no registry entry changed.

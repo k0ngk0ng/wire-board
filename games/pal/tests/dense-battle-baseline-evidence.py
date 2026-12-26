@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import tarfile
 
@@ -59,7 +60,7 @@ for scope in scopes:
     native_effects=[row for row in reference['frames'] if row['effects']]
     assert all(row['enemyHP']==30 for row in native_effects[:-1]) and native_effects[-1]['enemyHP']!=30
     assert native_effects[-1]['enemy']==399 and reference['frames'][-1]['cash']==3
-    assert all(row['url'].startswith('https://cdn.ichenj.com/bga/') for row in report['effectRequests'])
+    assert all(row['url'].startswith(os.environ['CDN_ORIGIN'] + '/bga/') for row in report['effectRequests'])
     wall=report['capture']['wall']
     runs[scope] = {'report':report,'fxFirstAt':effects[0]['at'],'fxLastAt':effects[-1]['at'],'pngStartedAt':wall+report['effectRequests'][1]['start'],
                    'pngEndedAt':wall+report['effectRequests'][1]['end']}

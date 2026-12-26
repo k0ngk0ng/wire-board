@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-var frontendAssetAttribute = regexp.MustCompile(`(?:src|href)=["']((?:https://cdn\.ichenj\.com/bga/(?:web/[a-f0-9]{40}/assets|[a-z_][a-z0-9_-]*)|/assets)/[^"']+\.(?:js|css))["']`)
+var frontendAssetAttribute = regexp.MustCompile(`(?:src|href)=["']((?:https://[A-Za-z0-9.-]+(?::[0-9]+)?/bga/(?:web/[a-f0-9]{40}/assets|[a-z_][a-z0-9_-]*)|/assets)/[^"']+\.(?:js|css))["']`)
 
 func (s *Server) version(w http.ResponseWriter, r *http.Request) {
 	html, err := fs.ReadFile(s.files, "index.html")

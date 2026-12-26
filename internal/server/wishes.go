@@ -113,10 +113,12 @@ func validWishURL(raw string) (*url.URL, bool) {
 
 func normalizeWishConfig(cfg *Config) error {
 	cfg.WishImageBaseURL = strings.TrimRight(strings.TrimSpace(cfg.WishImageBaseURL), "/")
-	if cfg.WishImageBaseURL == "" {
-		cfg.WishImageBaseURL = "https://cdn.ichenj.com"
+	if cfg.WishImageBaseURL == "" && cfg.AssetsBaseURL != "" {
+		if u, ok := validWishURL(cfg.AssetsBaseURL); ok {
+			cfg.WishImageBaseURL = u.Scheme + "://" + u.Host
+		}
 	}
-	if _, ok := validWishURL(cfg.WishImageBaseURL); !ok {
+	if _, ok := validWishURL(cfg.WishImageBaseURL); !ok && (cfg.WishImageBaseURL != "" || ossConfigured(*cfg)) {
 		return errors.New("WISH_IMAGE_BASE_URL 必须是 HTTP(S) 图片目录地址")
 	}
 	cfg.WishImagePrefix = strings.Trim(strings.TrimSpace(cfg.WishImagePrefix), "/")

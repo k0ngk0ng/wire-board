@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { build } from "../../../web/node_modules/esbuild/lib/main.js";
 
 const runtimeID = "a".repeat(64);
-const commitBase = `https://cdn.ichenj.com/bga/web/${"b".repeat(40)}/`;
+const commitBase = `https://cdn.example.test/bga/web/${"b".repeat(40)}/`;
 
 async function resolver(base) {
   const built = await build({
@@ -14,7 +14,7 @@ async function resolver(base) {
     define:
       base === undefined
         ? {}
-        : { "import.meta.env.BASE_URL": JSON.stringify(base) },
+        : { "import.meta.env.BASE_URL": JSON.stringify(base), "import.meta.env.VITE_CDN_ORIGIN": JSON.stringify("https://cdn.example.test") },
   });
   return (
     await import(

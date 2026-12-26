@@ -12,7 +12,7 @@ export function yuyuAudioResources(room: Pick<GameRoom, "game" | "options">, loc
   const music = playback.music as Record<string, { file: string; bytes: number }>;
   const clips = [...Object.values(playback.effects), music[id]];
   return [...new Map(clips.map(clip => [clip.file, {
-    url: localBase === undefined ? release.assetsBaseURL + "/" + clip.file : localBase.replace(/\/$/, "") + "/yuyuhakusho/audio/" + clip.file,
+    url: localBase === undefined ? (import.meta.env?.VITE_CDN_ORIGIN || "") + release.assetsBaseURL + "/" + clip.file : localBase.replace(/\/$/, "") + "/yuyuhakusho/audio/" + clip.file,
     bytes: clip.bytes,
   }])).values()];
 }

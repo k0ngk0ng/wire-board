@@ -25,7 +25,7 @@ import cdn_delivery as cdn
 class LocalReadbackPolicy(unittest.TestCase):
  def setUp(self):
   self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name);self.dist=self.root/'dist';(self.dist/'assets').mkdir(parents=True)
-  self.base='https://cdn.ichenj.com/bga/web/'+'a'*40+'/'
+  self.base=cdn.configuration()['CDN_ORIGIN'] + '/bga/web/'+'a'*40+'/'
   body=b'export const ready=true;';(self.dist/'assets/app.js').write_bytes(body);(self.dist/'index.html').write_text('entry')
   (self.dist/'game-load-manifest.json').write_text(json.dumps({'assetBase':self.base,'entry':self.base+'assets/app.js','games':{'fixture':[{'url':self.base+'assets/app.js','bytes':len(body)}]}}))
   self.report=self.root/'report.json'
@@ -51,7 +51,7 @@ class LocalReadbackPolicy(unittest.TestCase):
 class Delivery(unittest.TestCase):
  def setUp(self):
   self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.dist=Path(self.temp.name);(self.dist/'assets').mkdir();(self.dist/'assets/index-abcdefgh.js').write_bytes(b'export const ready=true;');(self.dist/'index.html').write_text('entry')
-  self.base='https://cdn.ichenj.com/bga/web/'+'a'*40+'/'
+  self.base=cdn.configuration()['CDN_ORIGIN'] + '/bga/web/'+'a'*40+'/'
   self.entry={'url':self.base+'assets/index-abcdefgh.js','bytes':24,'sha256':hashlib.sha256(b'export const ready=true;').hexdigest(),'mime':'text/javascript'}
  def test_checks_remote_bytes_mime_and_cors(self):
   body=b'export const ready=true;';headers={'Content-Type':'text/javascript','Access-Control-Allow-Origin':'*'}
@@ -230,7 +230,7 @@ class ServerPackageBoundary(unittest.TestCase):
   self.dist=self.root/'web/dist';(self.dist/'assets').mkdir(parents=True)
   (self.dist/'index.html').write_text('home');(self.dist/'game-load-manifest.json').write_text('{}')
   (self.dist/'assets/app.js').write_bytes(b'client-code')
-  self.rows=cdn.inventory(self.dist,'https://cdn.ichenj.com/bga/web/'+'a'*40+'/')
+  self.rows=cdn.inventory(self.dist,cdn.configuration()['CDN_ORIGIN'] + '/bga/web/'+'a'*40+'/')
   self.report={'passed':True,'files':self.rows,'indexSHA256':cdn.sha((self.dist/'index.html').read_bytes()),'manifestSHA256':cdn.sha((self.dist/'game-load-manifest.json').read_bytes())}
   cdn.trim(self.dist,self.report)
   self.binary=self.root/'package/wire-board';self.binary.parent.mkdir();self.binary.write_bytes(b'native-program')
@@ -586,7 +586,7 @@ class NetworkRecovery(unittest.TestCase):
   from unittest.mock import patch
   from urllib.error import HTTPError,URLError
   body=b'asset';response=io.BytesIO(b'');response.headers={'Content-Type':'application/octet-stream','Content-Length':str(len(body)),'ETag':'"'+hashlib.md5(body).hexdigest()+'"'}
-  row={'url':'https://cdn.ichenj.com/bga/asset','path':'asset','bytes':len(body),'encoding':'','sha256':cdn.sha(body),'mime':'application/octet-stream'}
+  row={'url':cdn.configuration()['CDN_ORIGIN'] + '/bga/asset','path':'asset','bytes':len(body),'encoding':'','sha256':cdn.sha(body),'mime':'application/octet-stream'}
   with tempfile.TemporaryDirectory() as temp:
    dist=Path(temp);(dist/'asset').write_bytes(body)
    with patch.object(cdn,'credentials',return_value=('test','test')),patch.object(cdn.time,'sleep'),patch.object(cdn,'urlopen',side_effect=[HTTPError('url',404,'missing',{},None),URLError(TimeoutError()),response]) as request:

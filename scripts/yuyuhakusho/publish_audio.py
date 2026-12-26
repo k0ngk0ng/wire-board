@@ -12,7 +12,7 @@ from resource_store import configuration
 
 def plan_audio(raw,media):
  catalog=json.loads(raw);digest=hashlib.sha256(raw).hexdigest()
- base='https://cdn.ichenj.com/bga/yuyuhakusho/audio-'+digest
+ base=configuration()['CDN_ORIGIN']+'/bga/yuyuhakusho/audio-'+digest
  rows=[];seen=set()
  for entry in [*catalog['music'].values(),*catalog['effects'].values()]:
   name=entry['file']
@@ -22,7 +22,7 @@ def plan_audio(raw,media):
   body=file.read_bytes()
   if len(body)!=entry['bytes']or cdn.sha(body)!=entry['sha256']:raise ValueError('Audio source differs: '+name)
   rows.append({'path':name,'url':base+'/'+name,'bytes':len(body),'sha256':entry['sha256'],'mime':'audio/flac','encoding':'','requiresRange':True,'frames':entry['frames'],'pcm_sha256':entry['pcm_sha256']})
- return {'schema':1,'catalogSHA256':digest,'assetsBaseURL':base,'files':len(rows),'bytes':sum(r['bytes']for r in rows)},sorted(rows,key=lambda r:r['path'])
+ return {'schema':1,'catalogSHA256':digest,'assetsBaseURL':base.removeprefix(configuration()['CDN_ORIGIN']),'files':len(rows),'bytes':sum(r['bytes']for r in rows)},sorted(rows,key=lambda r:r['path'])
 
 def verify_audio(row):
  def operation():

@@ -18,7 +18,7 @@ func TestPublicReleaseHistoryRoutesHTTP(t *testing.T) {
 			files := fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>Release history</title>")}}
 			if cdn {
 				body := []byte("export const release = true")
-				manifest := map[string]any{"version": 1, "assetBase": "https://cdn.ichenj.com/bga/web/" + strings.Repeat("a", 40) + "/", "files": map[string]any{"/assets/history-abcdefgh.js": map[string]any{"url": "https://cdn.ichenj.com/bga/web/" + strings.Repeat("a", 40) + "/assets/history-abcdefgh.js", "mime": "text/javascript", "bytes": len(body), "sha256": fmt.Sprintf("%x", sha256.Sum256(body))}}}
+				manifest := map[string]any{"version": 1, "assetBase": "https://cdn.example.test/bga/web/" + strings.Repeat("a", 40) + "/", "files": map[string]any{"/assets/history-abcdefgh.js": map[string]any{"url": "https://cdn.example.test/bga/web/" + strings.Repeat("a", 40) + "/assets/history-abcdefgh.js", "mime": "text/javascript", "bytes": len(body), "sha256": fmt.Sprintf("%x", sha256.Sum256(body))}}}
 				raw, err := json.Marshal(manifest)
 				if err != nil {
 					t.Fatal(err)

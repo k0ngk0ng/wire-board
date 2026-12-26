@@ -44,8 +44,8 @@ export function loadBasketballWasm(baseURL: string, onProgress: (p:LoadingProgre
     const descriptor=await fetch(new URL('build.json',base),{signal:AbortSignal.timeout(45000)});
     if(!descriptor.ok)throw Error('无法加载游戏程序版本');
     const {wasm}=await descriptor.json() as {wasm:{url:string;sha256:string;bytes:number}};
-    if(!wasm || wasm.url !== `https://cdn.ichenj.com/bga/basketball/runtime-${wasm.sha256}/basketball.wasm` || !/^[a-f0-9]{64}$/.test(wasm.sha256) || !Number.isSafeInteger(wasm.bytes) || wasm.bytes<=0)throw Error('游戏程序版本无效');
-    const bytes=await fetchLoadingBytes(wasm.url,p=>report({percent:p.total ? Math.min(90,p.loaded/p.total*90) : 0,label:'下载游戏程序'}),wasm);
+    if(!wasm || wasm.url !== `/bga/basketball/runtime-${wasm.sha256}/basketball.wasm` || !/^[a-f0-9]{64}$/.test(wasm.sha256) || !Number.isSafeInteger(wasm.bytes) || wasm.bytes<=0)throw Error('游戏程序版本无效');
+    const bytes=await fetchLoadingBytes((import.meta.env?.VITE_CDN_ORIGIN || "") + wasm.url,p=>report({percent:p.total ? Math.min(90,p.loaded/p.total*90) : 0,label:'下载游戏程序'}),wasm);
     report({percent:95,label:'初始化游戏程序'});
     const module=await WebAssembly.instantiate(bytes,go.importObject);
     let failure: unknown;
