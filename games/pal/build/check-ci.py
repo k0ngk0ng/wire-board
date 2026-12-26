@@ -125,6 +125,10 @@ def main():
     if args.plan:
         print(json.dumps(specification,indent=2))
         return
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        subprocess.run(['node','--test','games/pal/tests/clean-proof.mjs'], cwd=ROOT, check=True)
+        subprocess.run(['node','games/pal/build/clean-proof.mjs','verify'], cwd=ROOT, check=True)
+        return
     required_path = LOCAL / 'native' / 'rules.wasm'
     if any(path.exists() for path in [PROOF,required_path,NATIVE_OUTPUT,PRODUCTION_OUTPUT,PUBLISHED_OUTPUT,LOCAL/'authority-prepared']):
         parser.error('use a clean checkout so PAL CI does not overwrite local cores or evidence')

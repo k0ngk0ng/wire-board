@@ -33,24 +33,25 @@ func TestBasketballHTTPVisualPreparation(t *testing.T) {
 	if !reflect.DeepEqual(chars, []any{float64(0), float64(1), float64(1), float64(0)}) {
 		t.Fatal("wrong character swap", chars)
 	}
-	for _, seat := range r["seats"].([]any) {
-		if seat.(map[string]any)["ready"] == true {
-			t.Fatal("old ready retained")
-		}
-	}
+	assertPreparationReadiness(t, a.Room(), true, true)
+	b.Command("ready", nil, 200)
+	assertPreparationReadiness(t, a.Room(), true, false)
 	act(a, map[string]any{"type": "court", "court": "court-4"}, 200)
 	act(a, map[string]any{"type": "court", "court": "court-3"}, 200)
 	act(a, map[string]any{"type": "court", "court": "court-0"}, 200)
 	act(a, map[string]any{"type": "court", "court": "court-5"}, 200)
 	act(a, map[string]any{"type": "court", "court": "court-6"}, 200)
 	act(a, map[string]any{"type": "court", "court": "court-8"}, 400)
+	assertPreparationReadiness(t, a.Room(), true, false)
 	h.Restart()
 	r = a.Room()
 	if r["options"].(map[string]any)["court"] != "court-6" || !reflect.DeepEqual(chars, r["options"].(map[string]any)["characters"]) {
 		t.Fatal("restart lost selections")
 	}
-	a.Command("ready", nil, 200)
+	assertPreparationReadiness(t, r, true, false)
+	a.Command("start", nil, 400)
 	b.Command("ready", nil, 200)
+	assertPreparationReadiness(t, a.Room(), true, true)
 	a.Command("start", nil, 200)
 	v := view(t, a)
 	if v.Runtime.Config.Match.Court != 6 || v.Runtime.Config.Match.Characters != ([4]uint8{0, 1, 1, 0}) || v.Runtime.Config.Match.ControllerAssignments != ([4]int8{0, -1, 2, -1}) {
@@ -94,18 +95,13 @@ func TestBasketballHTTPCompleteOriginalSelection(t *testing.T) {
 	choose(a, map[string]any{"type": "court", "court": "court-7"}, 200)
 	choose(a, map[string]any{"type": "character", "actor": 0, "character": 3}, 200)
 	choose(b, map[string]any{"type": "character", "actor": 2, "character": 2}, 200)
-	for _, seat := range a.Room()["seats"].([]any) {
-		if seat.(map[string]any)["ready"] == true {
-			t.Fatal("changed selections retained readiness")
-		}
-	}
+	assertPreparationReadiness(t, a.Room(), true, true)
 	want := a.Room()["options"]
 	h.Restart()
 	if !reflect.DeepEqual(want, a.Room()["options"]) {
 		t.Fatal("restore lost full original choices")
 	}
-	a.Command("ready", nil, 200)
-	b.Command("ready", nil, 200)
+	assertPreparationReadiness(t, a.Room(), true, true)
 	a.Command("start", nil, 200)
 	v := view(t, a)
 	if v.Runtime.Config.Match.Court != 7 || v.Runtime.Config.Match.Teams != ([2]uint8{7, 6}) || v.Runtime.Config.Match.Characters != ([4]uint8{3, 1, 2, 1}) || v.Runtime.Config.Match.ControllerAssignments != ([4]int8{0, -1, 2, -1}) {
@@ -119,4 +115,18 @@ func TestBasketballHTTPCompleteOriginalSelection(t *testing.T) {
 		}
 	}
 	h.Record("original eighth court, distinct teams and characters2/3; permissions/readiness; persistence; unchanged controller mapping; no versus equipment")
+}
+
+func assertPreparationReadiness(t *testing.T, room map[string]any, first, second bool) {
+	t.Helper()
+	seats := room["seats"].([]any)
+	if len(seats) != 2 {
+		t.Fatal("expected two basketball seats")
+	}
+	for index, want := range []bool{first, second} {
+		seat := seats[index].(map[string]any)
+		if seat["ready"] != want {
+			t.Fatalf("seat %d ready = %v, expected %v", index, seat["ready"], want)
+		}
+	}
 }

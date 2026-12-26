@@ -332,7 +332,7 @@
       "sources": [
         {
           "path": "scripts/racing/prepare-assets.py",
-          "sha256": "143cb80b4bd1e951847381ed643750bb2c282f4d6338d97de836eea506411d3b"
+          "sha256": "8349e4c5c819fb7f2cea672305dcd9bf901c7a72b75800267064fdd98168743e"
         },
         {
           "path": "games/racing/assets/source/audio/countdown-master.wav",
@@ -356,7 +356,7 @@
       "sources": [
         {
           "path": "scripts/racing/prepare-assets.py",
-          "sha256": "143cb80b4bd1e951847381ed643750bb2c282f4d6338d97de836eea506411d3b"
+          "sha256": "8349e4c5c819fb7f2cea672305dcd9bf901c7a72b75800267064fdd98168743e"
         },
         {
           "path": "games/racing/assets/source/audio/start-master.wav",
@@ -380,7 +380,7 @@
       "sources": [
         {
           "path": "scripts/racing/prepare-assets.py",
-          "sha256": "143cb80b4bd1e951847381ed643750bb2c282f4d6338d97de836eea506411d3b"
+          "sha256": "8349e4c5c819fb7f2cea672305dcd9bf901c7a72b75800267064fdd98168743e"
         },
         {
           "path": "games/racing/assets/source/audio/lap-master.wav",
@@ -404,7 +404,7 @@
       "sources": [
         {
           "path": "scripts/racing/prepare-assets.py",
-          "sha256": "143cb80b4bd1e951847381ed643750bb2c282f4d6338d97de836eea506411d3b"
+          "sha256": "8349e4c5c819fb7f2cea672305dcd9bf901c7a72b75800267064fdd98168743e"
         },
         {
           "path": "games/racing/assets/source/audio/finish-master.wav",
