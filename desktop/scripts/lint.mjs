@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const report = join(root, ".local/_common/desktop-client/reports");
 await mkdir(report, { recursive: true });
 const allowed =
-  /^(?:desktop\/(?:src\/[a-z][a-z0-9_]*\.rs|src\/[a-z][a-z0-9-]*\.(?:js|html)|tests\/[a-z][a-z0-9_]*\.(?:go|rs)|(?:tests|scripts)\/[a-z][a-z0-9-]*\.(?:mjs|js))|web\/src\/(?:main\.tsx|ui\/(?:(?:desktop-[a-z-]+|client-distribution|web-links)\.(?:tsx|css)|launcher\.tsx|guest-store\.tsx)|game-api\/(?:desktop-[a-z-]+|registry|load-assets|resident-assets|resident-worker)\.ts)|sdk\/(?:example\/)?[a-z][a-z0-9-]*\.(?:mjs|ts)|internal\/server\/(?:game_content|desktop_release)\.go|web\/scripts\/game-load-manifest\.mjs)$/;
+  /^(?:desktop\/(?:src\/[a-z][a-z0-9_]*\.rs|src\/[a-z][a-z0-9-]*\.(?:js|html)|tests\/[a-z][a-z0-9_]*\.(?:go|rs)|(?:tests|scripts)\/[a-z][a-z0-9-]*\.(?:mjs|js))|web\/src\/(?:main\.tsx|ui\/(?:(?:desktop-[a-z-]+|client-distribution|web-links)\.(?:tsx|css)|launcher(?:-catalog)?\.tsx|guest-store\.tsx)|game-api\/(?:desktop-[a-z-]+|library-(?:session|transfers)|registry|load-assets|resident-assets|resident-worker)\.ts)|sdk\/(?:example\/)?[a-z][a-z0-9-]*\.(?:mjs|ts)|internal\/server\/(?:game_content|desktop_release|library(?:_test)?)\.go|web\/scripts\/game-load-manifest\.mjs)$/;
 
 const studioFiles =
   /^(?:sdk\/studio\/(?:Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*\.mjs|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z]+)*)\.go|cmd\/studio-builder\/main\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
@@ -21,6 +21,8 @@ function check(file, source) {
   let paths = studio
     ? source.replace(/\.local\/_common\/studio\b/g, "studio")
     : source;
+  if (file === "desktop/tests/library.mjs")
+    paths = paths.replace(/\.local\/_common\/library(?=\/)/g, "library");
   if (file === "sdk/studio/build/build.mjs") {
     paths = paths.replace(
       /\/tmp\/(?:source|board\.js|rules\.wasm|go-cache)(?=["'\/])/g,
@@ -158,6 +160,11 @@ inputs.push(
   "web/src/ui/desktop-download.css",
   "web/src/ui/desktop-frame.css",
   "web/src/ui/launcher.tsx",
+  "web/src/ui/launcher-catalog.tsx",
+  "web/src/game-api/library-session.ts",
+  "web/src/game-api/library-transfers.ts",
+  "internal/server/library.go",
+  "internal/server/library_test.go",
   "web/src/ui/guest-store.tsx",
   "web/src/game-api/desktop-store.ts",
   "web/src/game-api/desktop-library.ts",

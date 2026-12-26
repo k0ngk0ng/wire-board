@@ -128,6 +128,8 @@ export async function desktopAliases(id: string, build: string) {
       file.path,
       "/bga" + file.path,
       "/_media" + file.path,
+      new URL("/bga" + file.path, target.origin).href,
+      new URL(file.path, target.origin).href,
       target.href,
     ]) {
       const url = new URL(name, location.origin).href;

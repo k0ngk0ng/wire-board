@@ -168,19 +168,20 @@ test("Joyverse follows the shared UI checks and uses a dedicated workspace", () 
   );
 });
 
-test("web launchers keep game installation out of the browser", () => {
+test("web launchers use the shared versioned game library", () => {
   for (const file of ["launcher.tsx", "launcher-catalog.tsx"]) {
     const inspect = (source) => inspectRoomUiFile("web/src/ui/" + file, source);
     assert.deepEqual(inspect('<button data-enter-game={id}>进入游戏</button>'), []);
     assert.deepEqual(inspect('const previous = "downloads";'), []);
+    assert.deepEqual(inspect('const label = "已下载";'),[]);
+    assert.deepEqual(inspect('<button data-purchase-game={id}>免费购买</button>'),[]);
     for (const source of [
       '<button data-download-game={id}>下载</button>',
-      'const label = "已下载";',
       'const jobs = useDownloads(user, available);',
       'downloadProgram(kind, true);',
       'const key = "joyverse.queue." + user;',
     ])
-      assert.ok(inspect(source).includes("no-launcher-downloads"), source);
+      assert.ok(inspect(source).includes("no-legacy-downloads"), source);
   }
 });
 

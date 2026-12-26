@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Download, Pause, RefreshCw, Trash2 } from "lucide-react";
+import {
+  enqueueDownload,
+  pauseTransfer,
+  useLibraryTransfers,
+} from "../game-api/library-transfers";
+import { clearLibrary } from "../game-api/library-session";
+import { Check, Download, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
 import {
   contentFor,
+  startInstalledGame,
   downloadGame,
   inventory,
-  type DownloadProgress,
 } from "../game-api/desktop-library";
 import {
   forgetGame,
@@ -20,24 +26,44 @@ function size(bytes: number) {
   return bytes + " B";
 }
 
-export default function DesktopDownload({ kind }: { kind: string }) {
+export default function DesktopDownload({
+  kind,
+  user,
+  onLaunch,
+  auto = false,
+}: {
+  kind: string;
+  user?: string;
+  onLaunch?: () => void;
+  auto?: boolean;
+}) {
+  const [starting, launching] = useState(false);
+  const resumed = useRef(false);
   const [content, setContent] = useState<GameContent>();
   const [local, setLocal] = useState<GameContent>();
   const [remaining, setRemaining] = useState<number>();
   const [failure, setFailure] = useState("");
-  const [progress, setProgress] = useState<DownloadProgress>();
+  const transfer = useLibraryTransfers().find(
+    (entry) => entry.kind === kind && entry.user === (user ?? ""),
+  );
+  const progress =
+    transfer?.state === "running" || transfer?.state === "queued"
+      ? transfer
+      : undefined;
+  const paused = transfer?.state === "paused";
   const [confirm, setConfirm] = useState(false);
-  const [paused, setPaused] = useState(false);
   const [revision, refresh] = useState(0);
   const action = useRef<AbortController | undefined>(undefined);
   const ready =
-    !!local && content?.revision === local.revision && remaining === 0;
+    !!local &&
+    content?.revision === local.revision &&
+    content.version === local.version &&
+    remaining === 0;
 
   useEffect(() => {
     const abort = new AbortController();
     const { signal } = abort;
     setRemaining(undefined);
-    setFailure("");
     void (async () => {
       const [manifest, stored] = await Promise.all([
         contentFor(kind, signal),
@@ -58,6 +84,16 @@ export default function DesktopDownload({ kind }: { kind: string }) {
         setLocal(manifest);
       }
       setRemaining(result.bytes);
+      if (auto && stored && user && result.bytes === 0 && !resumed.current) {
+        resumed.current = true;
+        try {
+          await startInstalledGame(kind, user, signal);
+          onLaunch?.();
+        } catch (e) {
+          resumed.current = false;
+          if (!signal.aborted) setFailure((e as Error).message);
+        }
+      }
     })().catch(() => {
       if (!signal.aborted) setFailure("无法读取游戏版本");
     });
@@ -65,44 +101,37 @@ export default function DesktopDownload({ kind }: { kind: string }) {
       abort.abort();
       action.current?.abort();
     };
-  }, [kind, revision]);
+  }, [kind, revision, transfer?.state]);
 
-  const start = async () => {
-    if (!content || remaining === undefined || action.current) return;
-    const abort = (action.current = new AbortController());
-    setProgress({ total: remaining, loaded: 0 });
-    setPaused(false);
+  const launch = async () => {
+    if (!user || !onLaunch || action.current) return;
+    const control = new AbortController();
+    action.current = control;
+    launching(true);
     setFailure("");
     try {
-      const estimate = await navigator.storage.estimate();
-      if (
-        estimate.quota !== undefined &&
-        estimate.usage !== undefined &&
-        remaining > estimate.quota - estimate.usage
-      )
-        throw new DOMException("空间不足", "QuotaExceededError");
-      await downloadGame(content, abort.signal, setProgress);
-      setLocal(content);
-      setRemaining(0);
-    } catch (error) {
-      if (abort.signal.aborted) {
-        setPaused(true);
-        refresh((value) => value + 1);
-      } else
-        setFailure(
-          error instanceof DOMException && error.name === "QuotaExceededError"
-            ? "本地空间不足"
-            : "下载未完成，请重试",
-        );
+      await startInstalledGame(kind, user, control.signal);
+      onLaunch();
+    } catch (e) {
+      if (!control.signal.aborted) {
+        setFailure((e as Error).message);
+        setRemaining(undefined);
+        refresh((x) => x + 1);
+      }
     } finally {
+      launching(false);
       action.current = undefined;
-      setProgress(undefined);
     }
   };
-
+  const start = () => {
+    if (!content || remaining === undefined || progress) return;
+    setFailure("");
+    enqueueDownload(content, user ?? "", remaining, downloadGame);
+  };
   const remove = async () => {
     try {
       await forgetGame(kind);
+      clearLibrary(kind);
       setLocal(undefined);
       refresh((value) => value + 1);
     } catch {
@@ -113,7 +142,11 @@ export default function DesktopDownload({ kind }: { kind: string }) {
   };
 
   return (
-    <section className="jv-download" aria-label="本地游戏内容">
+    <section
+      className="jv-download"
+      data-library-game={onLaunch ? kind : undefined}
+      aria-label="本地游戏内容"
+    >
       <div className="jv-row">
         {content && (
           <span data-game-version title={content.version}>
@@ -122,6 +155,7 @@ export default function DesktopDownload({ kind }: { kind: string }) {
         )}
         {progress ? (
           <span>
+            {progress.state === "queued" ? "排队中 · " : ""}
             {size(progress.loaded)} / {size(progress.total)}
           </span>
         ) : ready ? (
@@ -142,7 +176,9 @@ export default function DesktopDownload({ kind }: { kind: string }) {
           aria-label="游戏下载进度"
         />
       )}
-      {failure && <small role="alert">{failure}</small>}
+      {(failure || transfer?.error) && (
+        <small role="alert">{failure || transfer?.error}</small>
+      )}
       <div className="jv-row">
         {confirm ? (
           <>
@@ -154,10 +190,7 @@ export default function DesktopDownload({ kind }: { kind: string }) {
             </button>
           </>
         ) : progress ? (
-          <button
-            className="jv-secondary"
-            onClick={() => action.current?.abort()}
-          >
+          <button className="jv-secondary" onClick={() => pauseTransfer(kind)}>
             <Pause />
             暂停
           </button>
@@ -170,15 +203,31 @@ export default function DesktopDownload({ kind }: { kind: string }) {
           </button>
         ) : ready ? (
           <>
+            {onLaunch && (
+              <button
+                data-enter-game={kind}
+                className="jv-primary"
+                disabled={starting}
+                onClick={() => void launch()}
+              >
+                <Play />
+                {starting ? "正在核验" : "开始游戏"}
+              </button>
+            )}
             <button
               className="jv-secondary"
-              onClick={() => refresh((value) => value + 1)}
+              disabled={starting}
+              onClick={() => {
+                setFailure("");
+                refresh((value) => value + 1);
+              }}
             >
               <RefreshCw />
               验证文件
             </button>
             <button
               className="jv-icon"
+              disabled={starting}
               aria-label="清理本地文件"
               title="清理本地文件"
               onClick={() => setConfirm(true)}
@@ -188,7 +237,7 @@ export default function DesktopDownload({ kind }: { kind: string }) {
           </>
         ) : (
           <button
-            className="jv-secondary"
+            className={onLaunch ? "jv-primary" : "jv-secondary"}
             data-desktop-game-download={kind}
             disabled={remaining === undefined}
             onClick={() => void start()}
@@ -196,7 +245,7 @@ export default function DesktopDownload({ kind }: { kind: string }) {
             <Download />
             {paused
               ? "继续下载"
-              : failure
+              : failure || transfer?.error
                 ? "重试下载"
                 : local
                   ? local.revision === content?.revision

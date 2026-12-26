@@ -1,3 +1,4 @@
+import { requiresLibrary } from "./library-session";
 import { useEffect, useRef, useState } from "react";
 import type { BoardProps, GameClock, GameRoom } from "./module";
 import { objectKey } from "../../../sdk/game-version";
@@ -38,6 +39,7 @@ async function readPublication(
   };
   let blob = await readObject(objectKey(file)).catch(() => undefined);
   if (!blob || !(await valid(blob))) {
+    if (requiresLibrary()) throw Error("请在游戏库修复或更新游戏");
     const res = await fetch(path, {
       signal,
       redirect: "error",

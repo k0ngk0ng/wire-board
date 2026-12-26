@@ -13,7 +13,7 @@ import { NetworkSignal } from "../ui/network-signal";
 import { cooperativeRatingNotice } from "../ui/cooperative-rating";
 import { GameMobilePlayNotice } from "../ui/game-mobile-play-notice";
 import { NavigationController } from "../controllers/NavigationController";
-import { formatPlayerCounts, gameDefaultPlayers } from "./default-players";
+import { playerModeLabel, gameDefaultPlayers } from "./default-players";
 
 export function GameBoard({
   room,
@@ -272,12 +272,12 @@ export function ModuleWaiting({
         <h2>{module.name}</h2>
         <p>{module.description}</p>
         <span className="tag">
-          {formatPlayerCounts(module)} 人 ·{" "}
+          {playerModeLabel(module)}{module.maxPlayers>1&&<> ·{" "}
           {module.supportsBots
             ? "支持电脑与托管"
             : module.minPlayers === 1
               ? "单人或好友同玩"
-              : "好友对局"}
+              : "好友对局"}</>}
         </span>
       </div>
       <div className="waiting-seats">

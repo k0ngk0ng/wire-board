@@ -160,7 +160,7 @@ func (index *contentIndex) game(files fs.FS, assets *deliveredAssets, id string)
 	return content, nil
 }
 
-func (s *Server) gameContentHandler() http.HandlerFunc {
+func (s *Server) contentSource() func(string) (gameContent, error) {
 	open := sync.OnceValues(func() (func(string) (gameContent, error), error) {
 		raw, err := fs.ReadFile(s.files, "game-load-manifest.json")
 		if err != nil {
@@ -180,10 +180,36 @@ func (s *Server) gameContentHandler() http.HandlerFunc {
 			return get.(func() (gameContent, error))()
 		}, nil
 	})
+	return func(id string) (gameContent, error) {
+		get, err := open()
+		if err != nil {
+			return gameContent{}, err
+		}
+		return get(id)
+	}
+}
+func (s *Server) gameContentHandler() http.HandlerFunc {
+	get := s.contentSource()
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("kind")
 		s.mu.Lock()
 		allowed := s.gameNames[id] != "" && !s.hiddenGames[id]
+		if allowed && s.library != nil {
+			user, ok := s.needUser(w, r)
+			if !ok {
+				s.mu.Unlock()
+				return
+			}
+			if !s.library.owned[user.ID][id] {
+				room := s.watching(user.ID)
+				role := s.role(user.ID)
+				if room == nil || room.Kind != id || (role != "admin" && role != "superadmin") {
+					s.mu.Unlock()
+					fail(w, 403, "请先在商店免费购买该游戏")
+					return
+				}
+			}
+		}
 		if allowed && s.workshop != nil {
 			if version, found := s.studioContent(id); found {
 				s.mu.Unlock()
@@ -196,15 +222,15 @@ func (s *Server) gameContentHandler() http.HandlerFunc {
 			fail(w, 404, "游戏未上架")
 			return
 		}
-		get, err := open()
-		if err != nil {
-			fail(w, 503, badGameContent.Error())
-			return
-		}
 		content, err := get(id)
 		if err != nil {
 			fail(w, 503, badGameContent.Error())
 			return
+		}
+		if s.library != nil {
+			s.mu.Lock()
+			s.library.revisions[id] = content.Revision
+			s.mu.Unlock()
 		}
 		respond(w, 200, content)
 	}

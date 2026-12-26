@@ -121,3 +121,28 @@ pub fn digest_ok(input: impl Read, data: &Manifest) -> Result<bool> {
 pub fn can_activate(state: &str, staged: bool) -> bool {
     staged && state == "idle"
 }
+
+#[derive(Default)]
+pub struct MatchDisplay {
+    requested: bool,
+    restore: bool,
+}
+
+impl MatchDisplay {
+    pub fn game(&mut self, requested: bool, active: bool) -> Option<bool> {
+        if self.requested == requested {
+            return None;
+        }
+        self.requested = requested;
+        if requested {
+            self.restore = !active;
+            self.restore.then_some(true)
+        } else {
+            (std::mem::take(&mut self.restore) && active).then_some(false)
+        }
+    }
+
+    pub fn manual(&mut self) {
+        self.restore = false;
+    }
+}

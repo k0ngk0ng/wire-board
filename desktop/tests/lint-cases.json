@@ -57,5 +57,13 @@
   ["sdk/studio/demo/local.go", "package demo\nimport \"os/exec\"\nfunc launch(){exec.Command(\"sh\", \"-c\", x)}", false],
   ["sdk/studio/demo/portal.html", "<form method=\"post\" action=\"/bootstrap\"></form>", true],
   ["sdk/studio/demo/portal.html", "<script src=\"//host\"></script>", false],
-  ["internal/studio/builder.go", "package studio\nimport \"os/exec\"\nfunc run(){exec.CommandContext(ctx,\"docker\",\"run\")}", true]
+  ["internal/studio/builder.go", "package studio\nimport \"os/exec\"\nfunc run(){exec.CommandContext(ctx,\"docker\",\"run\")}", true],
+  ["desktop/tests/library.mjs", "const out=\".local/_common/library/results\"", true],
+  ["desktop/tests/library.mjs", "const out=\".local/_common/library-extra\"", false],
+  ["web/src/game-api/library-session.ts", "function activateLibrary() {}", true],
+  ["web/src/game-api/library-session.ts", "function activate_library() {}", false],
+  ["internal/server/library.go", "package server\nfunc purchaseGame() {}", true],
+  ["internal/server/library.go", "package server\nfunc purchase_game() {}", false],
+  ["internal/server/library_test.go", "package server\nimport \"os/exec\"", false],
+  ["web/src/ui/launcher-catalog.tsx", "new Function()", false]
 ]

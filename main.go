@@ -64,7 +64,7 @@ func run() error {
 	app, err := server.New(server.Config{
 		StudioURL: os.Getenv("STUDIO_URL"), StudioToken: os.Getenv("STUDIO_TOKEN"),
 		TrustedProxies: os.Getenv("TRUSTED_PROXIES"),
-		ClientLoading:  true, Modules: registry.Modules, DataDir: dir, InviteCode: os.Getenv("INVITE_CODE"),
+		RequireLibrary: true, ClientLoading: true, Modules: registry.Modules, DataDir: dir, InviteCode: os.Getenv("INVITE_CODE"),
 		Origin: os.Getenv("PUBLIC_ORIGIN"), AssetsBaseURL: os.Getenv("ASSETS_BASE_URL"),
 		SecureCookie:  os.Getenv("COOKIE_SECURE") == "true",
 		AdminUsername: os.Getenv("ADMIN_USERNAME"), AdminPassword: os.Getenv("ADMIN_PASSWORD"),

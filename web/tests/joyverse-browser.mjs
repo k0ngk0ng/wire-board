@@ -256,7 +256,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           await launcher
             .locator("[data-nav]")
             .evaluateAll((nodes) => nodes.map((item) => item.dataset.nav)),
-          ["store", "library", "community", "settings"],
+          ["store", "library", "sdk", "community", "settings"],
         );
         check(
           name + " has no game download controls " + width,
@@ -516,19 +516,22 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         await checkLauncher("guest");
         {
           assert.equal(await page.locator("[data-update-link]").count(), 0);
+          check("studio in main navigation "+width,await page.locator(".jv-side nav [data-sdk-link]").count()===1);
+          check("store has no utility tabs "+width,await page.locator(".jv-tabs [data-client-link],.jv-tabs [data-sdk-link],.jv-tabs a[href='/releases']").count()===0);
           await click("[data-sdk-link]");
           await page.waitForSelector("[data-sdk-distribution]");
           check("graphical SDK available " + width,(await page.locator("[data-studio-home]").count())===1 &&
             (await page.locator("[data-import-project]").count())===1 &&
             !(await page.locator("[data-sdk-distribution]").innerText()).includes("node --test"));
           await capture("sdk-download");
-          await click(".jv-header .jv-back");
+          await click('[data-nav="store"]');
+          if(width<=990)await click("[data-utility-toggle]");
           await click("[data-client-link]");
           await page.waitForSelector("[data-client-distribution]");
           check("desktop packages and system notice", (await page.locator("[data-package-link]").count()) === 2 &&
             (await page.locator("[data-client-distribution]").innerText()).includes("未验证"));
           await capture("client-download");
-          await page.locator(".jv-header .jv-back").click();
+          await click('[data-nav="store"]');
           await page.waitForSelector("[data-game-card]");
         }
         await capture("guest");

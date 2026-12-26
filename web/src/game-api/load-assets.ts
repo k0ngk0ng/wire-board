@@ -1,3 +1,4 @@
+import {requiresLibrary} from "./library-session";
 import { VerifiedAssetCache } from "./load-cache";
 import workerEntry from "./resident-worker.ts?worker&url";
 import {
@@ -207,7 +208,7 @@ export async function prepareGame(
       new URL(manifest.assetBase || location.origin, location.href).origin,
     ]),
   ];
-  if (!isPublication(room.kind) && Object.hasOwn(globalThis, "joyverseDesktop")) {
+  if (!isPublication(room.kind) && (requiresLibrary()||Object.hasOwn(globalThis, "joyverseDesktop"))) {
     const {prepareLibrary} = await import("./desktop-library");
     await prepareLibrary(room.kind,manifest.build,signal);
   }

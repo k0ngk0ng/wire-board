@@ -24,6 +24,15 @@
         version: window.joyverseDesktop?.version,
         session: document.documentElement.dataset.joyverseSession,
         serviceWorker: !!navigator.serviceWorker?.controller,
+        display: window.joyverseDesktop?.windowState,
+        viewport: [
+          innerWidth,
+          innerHeight,
+          outerWidth,
+          outerHeight,
+          screen.width,
+          screen.height,
+        ],
         ...extra,
       }),
     });
@@ -87,6 +96,62 @@
   try {
     const { stage, player, updates, idleOnly, library, peer, invitation } =
       await report("launch");
+    const switchToLibrary = async () => {
+      await wait(
+        "核对游戏库",
+        () =>
+          find('[data-purchase-game="gomoku"]') ||
+          find('[data-view-library="gomoku"]') ||
+          find('[data-library-game="gomoku"]'),
+      );
+      if (find('[data-purchase-game="gomoku"]'))
+        await click('[data-purchase-game="gomoku"]');
+      else if (find('[data-view-library="gomoku"]'))
+        await click('[data-view-library="gomoku"]');
+      await wait("打开游戏库", () => find('[data-library-game="gomoku"]'));
+    };
+    const installAndLaunch = async () => {
+      await switchToLibrary();
+      await wait(
+        "核对版本",
+        () =>
+          find('[data-desktop-game-download="gomoku"]:not(:disabled)') ||
+          find('[data-enter-game="gomoku"]'),
+      );
+      if (!find('[data-enter-game="gomoku"]'))
+        await click('[data-desktop-game-download="gomoku"]');
+      await wait("已保存游戏", () =>
+        find('[data-desktop-game-ready="gomoku"]'),
+      );
+      await report("preloaded");
+      await click('[data-enter-game="gomoku"]');
+    };
+    const fullscreen = async (expected) => {
+      const size = await wait(expected ? "覆盖显示器" : "恢复普通窗口", () => {
+        const info = window.joyverseDesktop.windowState;
+        return info &&
+          info.active === expected &&
+          (!expected ||
+            (info.width === info.screenWidth &&
+              info.height === info.screenHeight)) &&
+          info.menu
+          ? info
+          : null;
+      });
+      if (find("[data-fullscreen-enter],[data-fullscreen-toggle]"))
+        throw Error("客户端仍有页面全屏按钮");
+      await report(expected ? "display-full" : "display-window", {
+        display: size,
+      });
+    };
+    const toggle = () =>
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "F11",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
     const cells = () =>
       [...document.querySelectorAll("[data-gomoku-cell]")]
         .filter((node) => node.querySelector(".gomoku-stone"))
@@ -117,6 +182,7 @@
         location.assign("/?room=" + invitation);
         return;
       }
+      await installAndLaunch();
       await wait("加入 Mac 房间", () => find(".waiting-layout"));
       await button("我准备好了");
       await wait("轮到 Windows", () => find(".turn-card.mine"));
@@ -153,6 +219,7 @@
     ) {
       await wait("登录恢复", () => connections && find(".jv-profile"));
       if (location.hash !== "#game/gomoku") location.hash = "#game/gomoku";
+      await switchToLibrary();
       if (stage === "bump") {
         await wait(
           "版本号更新且可直接复用",
@@ -191,6 +258,7 @@
           find('[data-desktop-game-ready="gomoku"]'),
         );
         await report("updated", {
+          content: await (await fetch("/api/games/gomoku/content")).json(),
           versionLabel: find("[data-game-version]").textContent,
         });
         return;
@@ -202,13 +270,15 @@
           versionLabel: find("[data-game-version]").textContent,
         });
         for (const name of await caches.keys()) await caches.delete(name);
-        await report("cleared");
+        await report("cleared", {
+          content: await (await fetch("/api/games/gomoku/content")).json(),
+        });
         return;
       }
       await wait("已下载游戏仍在本地", () =>
         find('[data-desktop-game-ready="gomoku"]'),
       );
-      await button("进入游戏");
+      await click('[data-enter-game="gomoku"]');
       await click(".lobby-create");
       await wait("等待房间", () => find(".waiting-layout"));
       await wait(
@@ -280,7 +350,9 @@
         await wait("launcher", () => find(".joyverse"));
         await wait("游戏封面", () => find("[data-game-card]"));
         await checkHeader();
-        if (find("[data-client-link], [data-sdk-link]"))
+        if (!find('[data-nav="sdk"]') || !window.joyverseDesktop.openStudio)
+          throw Error("缺少独立工作室主入口");
+        if (find("[data-client-link],a[data-sdk-link],[data-sdk-distribution]"))
           throw Error("客户端重复展示分发入口");
         await report("store");
         if (updates && !idleOnly) {
@@ -330,14 +402,7 @@
         return;
       }
       await wait("connected", () => connections && find(".jv-profile"));
-      if (updates) {
-        await click('[data-desktop-game-download="gomoku"]');
-        await wait("已保存游戏", () =>
-          find('[data-desktop-game-ready="gomoku"]'),
-        );
-        await report("preloaded");
-      }
-      await button("进入游戏");
+      await installAndLaunch();
       await click(".lobby-create");
       if (peer) {
         await wait("等待入座", () => find(".waiting-layout"));
@@ -366,21 +431,14 @@
         () => document.documentElement.dataset.joyverseSession === "busy",
       );
       if (find("[data-desktop-update]")) throw Error("对局中显示安装提示");
-      if (!find("[data-room-fullscreen]")) {
-        await delay(500);
-        const statusTop = Math.round(
-          find(".turn-card").getBoundingClientRect().top,
-        );
-        const headerBottom = Math.round(
-          find(".topbar").getBoundingClientRect().bottom,
-        );
-        if (statusTop < headerBottom)
-          throw Error("顶栏遮挡回合提示 " + statusTop + " / " + headerBottom);
-        await report("room-header", { statusTop, headerBottom });
-      }
-      if (!find("[data-room-fullscreen]"))
-        await click("[data-fullscreen-enter]");
-      await wait("full screen", () => find("[data-room-fullscreen]"));
+      await fullscreen(true);
+      await wait("自动全屏布局", () => find("[data-room-fullscreen]"));
+      await delay(550);
+      toggle();
+      await fullscreen(false);
+      await delay(600);
+      toggle();
+      await fullscreen(true);
       await report("fullscreen");
       await wait("your turn", () => find(".turn-card.mine"));
       const index = [112, 111, 113, 97, 127].find((n) =>
@@ -404,11 +462,11 @@
       });
       return;
     }
-    if (find("[data-room-fullscreen]"))
-      await click("[data-room-fullscreen] [data-fullscreen-toggle]");
+    await fullscreen(true);
     await button("认输");
     await button("确认认输");
     await wait("result", () => find(".match-result-modal"));
+    await fullscreen(false);
     await report("finished", await resultView());
     if (updates) {
       await wait(

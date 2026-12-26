@@ -220,12 +220,10 @@ try {
     await step("checked");
   }
   if (library) {
-    await step("cleared");
+    const content = (await step("cleared")).content;
     await capture("downloaded");
     await close();
-    const content = await (
-      await fetch(site + "/api/games/gomoku/content")
-    ).json();
+    assert.ok(content.files.length > 0);
     assert.equal(
       await contentRevision(content.gameId, content.files),
       content.revision,
@@ -255,18 +253,17 @@ try {
     const updated = Buffer.from(previous);
     updated[updated.length - 1] ^= 1;
     await writeFile(join(db, "new-place.wav"), updated);
-    const changed = await (
-      await fetch(site + "/api/games/gomoku/content")
-    ).json();
+    const before = report.requests.length;
+    await stage("delta");
+    await start();
+    const install = await step("updated");
+    const changed = install.content;
     assert.equal(
       await contentRevision(changed.gameId, [...changed.files].reverse()),
       changed.revision,
     );
     assert.notEqual(changed.version, content.version);
-    const before = report.requests.length;
-    await stage("delta");
-    await start();
-    const install = await step("updated");
+
     const downloads = report.requests.slice(before).filter((p) => own.has(p));
     assert.deepEqual(downloads, ["/gomoku/v1/audio/place.wav"]);
     assert.ok(install.versionLabel.includes(changed.revision.slice(0, 12)));
@@ -317,6 +314,18 @@ try {
         out,
       );
     const played = await step("played");
+    const nativeRounds = report.sessions.filter(
+      (s) => s.step === "display-full",
+    );
+    assert.ok(nativeRounds.length >= 2);
+    assert.ok(
+      nativeRounds.every(
+        (row) =>
+          row.display.active &&
+          row.display.width === row.display.screenWidth &&
+          row.display.height === row.display.screenHeight,
+      ),
+    );
     if (cross) {
       const second = await step("windows-played");
       assert.equal(played.room, second.room);

@@ -120,6 +120,9 @@ func (s *Server) resumeSavedGame(w http.ResponseWriter, req *http.Request) {
 	if !decode(w, req, &body) {
 		return
 	}
+	if !s.allowLaunch(w, req, u.ID, room.Kind) {
+		return
+	}
 	occupied := s.current(u.ID)
 	if occupied != nil && occupied != room || s.watching(u.ID) != nil {
 		fail(w, 409, "请先离开当前房间")

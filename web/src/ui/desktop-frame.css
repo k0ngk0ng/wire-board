@@ -6,6 +6,9 @@ html[data-joyverse-desktop] .joyverse .jv-body {
   padding: 0 0 var(--jv-bottom, 0px);
   overflow: hidden;
 }
+html[data-joyverse-desktop] .joyverse .jv-body:has(> .jv-transfer-status) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
 html[data-joyverse-desktop] .jv-body > .jv-header {
   width: 100%;
   max-width: none;

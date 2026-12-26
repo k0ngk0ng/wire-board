@@ -94,7 +94,7 @@ function useRoomFullscreen(
     update("page");
   };
   const toggle = () => control.current.wanted ? exit() : void enter();
-  return { active: !!mode, mode, pending, toggle, enter };
+  return { active: !!mode, mode, pending, toggle, enter, exit };
 }
 
 function FullscreenButton({
@@ -163,11 +163,22 @@ export function GameFullscreen({
   const statusRoot = useRef<HTMLDivElement>(null);
   const autoStarted = useRef("");
   const overlay = toolbarOverlay !== false;
-  const fullscreen = useRoomFullscreen(enabled || preserveWhileLoading || autoEnter ? scope : undefined, root);
+  const native=Object.hasOwn(globalThis,"joyverseDesktop");
+  const fullscreen = useRoomFullscreen(native||enabled || preserveWhileLoading || autoEnter ? scope : undefined, root);
+  useEffect(()=>{
+    if(!native||!root)return;
+    const sync=()=>{
+     if(document.documentElement.hasAttribute("data-desktop-fullscreen"))void fullscreen.enter();
+     else fullscreen.exit();
+    };
+    window.addEventListener("joyverse-display",sync);
+    sync();
+    return ()=>window.removeEventListener("joyverse-display",sync);
+  },[native,scope,root]);
   const drag = useFullscreenDrag(root, toolbar, fullscreen.active && overlay, scope);
   useEffect(() => () => { autoStarted.current = ""; }, [root, scope]);
   useEffect(() => {
-    if (!autoEnter || !root || autoStarted.current === scope) return;
+    if (native||!autoEnter || !root || autoStarted.current === scope) return;
     autoStarted.current = scope;
     void fullscreen.enter();
   }, [autoEnter, root, scope]);
@@ -286,7 +297,7 @@ export function GameFullscreen({
       data-fullscreen-toolbar-overlay={overlay || undefined}
       data-fullscreen-toolbar-owned={toolbarOverlay === true || undefined}
       onKeyDown={(event) => {
-        if (event.key !== "F11" || (!enabled && !fullscreen.active)) return;
+        if (native||event.key !== "F11" || (!enabled && !fullscreen.active)) return;
         event.preventDefault();
         if (!event.repeat && !fullscreen.pending) void fullscreen.toggle();
       }}
@@ -305,7 +316,7 @@ export function GameFullscreen({
             {toolbarActions && (
               <div className="game-fullscreen-actions">{toolbarActions}</div>
             )}
-            <FullscreenButton {...fullscreen} drag={drag} />
+            {!native&&<FullscreenButton {...fullscreen} drag={drag} />}
           </div>
         )}
         <div

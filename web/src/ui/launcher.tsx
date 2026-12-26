@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   Monitor,
+  CodeXml,
   Mic,
   LockKeyhole,
   SlidersHorizontal,
@@ -51,6 +52,8 @@ import {
 import { ReleaseVersionLink } from "../releases/link";
 import { WebLinks } from "./web-links";
 import { LauncherNavigation } from "./launcher-navigation";
+import { useLibraryTransfers } from "../game-api/library-transfers";
+import { useLibraryLaunch, clearLibrary } from "../game-api/library-session";
 import { desktopLibraryTabs, scrollLauncher } from "./desktop-session";
 
 const Studio = lazy(() => import("../studio/site"));
@@ -58,12 +61,14 @@ const WebDistribution = lazy(() => import("./client-distribution"));
 const DesktopUpdates = lazy(() => import("./desktop-updates"));
 const DesktopDownload = lazy(() => import("./desktop-download"));
 
-const nav = [
-  ["store", "商店", ShoppingBag],
-  ["library", "游戏库", LayoutGrid],
-  ["community", "社区", Users],
-  ["settings", "设置", Settings],
-] as const;
+const nav = (studio: boolean) =>
+  [
+    ["store", "商店", ShoppingBag],
+    ["library", "游戏库", LayoutGrid],
+    ...(studio ? [["sdk", "游戏工作室", CodeXml, "工作室"] as const] : []),
+    ["community", "社区", Users],
+    ["settings", "设置", Settings],
+  ] as const;
 const upcoming: Record<string, string> = {
   community: "社区",
   coming: "即将推出",
@@ -83,7 +88,10 @@ const route = () =>
   location.hash === "#downloads"
     ? "library"
     : location.hash.slice(1) || "store";
-export type StoreData = Pick<State, "availableGames" | "version" | "saves"> & {
+export type StoreData = Pick<
+  State,
+  "availableGames" | "version" | "saves" | "library"
+> & {
   rooms?: State["rooms"];
   user?: User;
 };
@@ -97,6 +105,8 @@ export type LoginAction = {
     | "friends"
     | "wishlist"
     | "cart"
+    | "purchase"
+    | "library"
     | "lobby";
   kind?: string;
   scroll?: number;
@@ -157,14 +167,34 @@ export function Launcher({
   const [section, kind = ""] = path.split("/");
   const user = state.user;
   const desktop = Object.hasOwn(globalThis, "joyverseDesktop");
+  const libraryMode = Array.isArray(state.library);
+  const launchState = useLibraryLaunch();
+  const openStudio = (
+    window as Window & { joyverseDesktop?: { openStudio?: () => void } }
+  ).joyverseDesktop?.openStudio;
+  const [purchased, addPurchased] = useState<string[]>([]);
+  const owned = (id: string) =>
+    !!(state.library?.includes(id) || purchased.includes(id));
+  const [buying, setBuying] = useState(false);
+  const [problem, warn] = useState("");
+  const canEnter = launchState?.user === user?.id && launchState?.kind === kind;
   const page =
-    (desktop && ["client", "sdk"].includes(section)) ||
-    (!desktop && section === "updates")
-      ? "store"
-      : !user && section === "lobby"
-        ? "game"
-        : section;
+    libraryMode &&
+    kind &&
+    (section === "library" || (section === "lobby" && !canEnter))
+      ? user && owned(kind)
+        ? "owned"
+        : "game"
+      : (desktop && ["client", "sdk"].includes(section)) ||
+          (!desktop && section === "updates")
+        ? "store"
+        : !user && section === "lobby"
+          ? "game"
+          : section;
   const account = user?.id ?? "";
+  const transfer = useLibraryTransfers().find(
+    (row) => row.user === account && row.state === "running",
+  );
   const available = state.availableGames.filter((id) => !!gameModule(id));
   const [wishlist, setWishlist] = useGameList(
     account && "joyverse.wishlist." + account,
@@ -188,6 +218,7 @@ export function Launcher({
     scrollLauncher(action?.scroll ?? 0);
     if (action && user) {
       const id = action.kind;
+      if (action.type === "library") go("library");
       if (action.type === "friends") openFriends();
       if (action.type === "profile") profile(account);
       if (action.type === "leaderboard") leaderboard();
@@ -195,13 +226,27 @@ export function Launcher({
       if (action.type === "wishes") wishes();
       if (id && available.includes(id)) {
         if (action.type === "lobby") go("lobby/" + id);
+        if (action.type === "purchase") void buy([id]);
         if (action.type === "wishlist")
           setWishlist((items) => (items.includes(id) ? items : [id, ...items]));
         if (action.type === "cart")
           setCart((items) => (items.includes(id) ? items : [...items, id]));
       }
     }
-    const onHistory = () => go(route(), true);
+    const onHistory = () => {
+      if (desktop && route() === "installed") {
+        go("library", true);
+        setFilter("local");
+        return;
+      }
+      if (desktop && route() === "controllers") {
+        go("settings", true);
+        controls();
+        return;
+      }
+      go(route(), true);
+    };
+    if (desktop && ["installed", "controllers"].includes(route())) onHistory();
     window.addEventListener("hashchange", onHistory);
     return () => window.removeEventListener("hashchange", onHistory);
   }, []);
@@ -229,7 +274,54 @@ export function Launcher({
       window.removeEventListener("focus", load);
     };
   }, [account]);
-  const inCart = available.filter((id) => cart.includes(id));
+  const inCart = available.filter(
+    (id) => cart.includes(id) && (!libraryMode || !owned(id)),
+  );
+  const buy = async (ids: string[]) => {
+    if (!user) {
+      login?.({ type: "purchase", kind: ids[0] });
+      return;
+    }
+    if (buying || !ids.length) return;
+    setBuying(true);
+    warn("");
+    try {
+      const result = await api("/library/purchase", { games: ids });
+      addPurchased(result.library);
+      setCart((items) => items.filter((id) => !ids.includes(id)));
+      go(ids.length === 1 ? "library/" + ids[0] : "library");
+    } catch (e) {
+      warn((e as Error).message);
+    } finally {
+      setBuying(false);
+    }
+  };
+  const purchaseButton = (id: string) =>
+    owned(id) ? (
+      <button
+        className="jv-primary"
+        data-view-library={id}
+        onClick={() => go("library/" + id)}
+      >
+        <LayoutGrid />
+        在游戏库中查看
+      </button>
+    ) : (
+      <button
+        className="jv-primary"
+        data-purchase-game={id}
+        disabled={buying}
+        onClick={() => void buy([id])}
+      >
+        <ShoppingBag />
+        {buying ? "正在入库" : "免费购买"}
+      </button>
+    );
+  useEffect(() => {
+    if (libraryMode && page !== "lobby" && launchState && page !== "owned")
+      clearLibrary();
+  }, [page, libraryMode]);
+
   const online = friends.filter(
     (friend) => friend.relationship === "friends" && friend.online,
   );
@@ -284,72 +376,99 @@ export function Launcher({
   );
   const renderDetail = () =>
     game && (
-      <section className="jv-detail">
-        <nav className="jv-tabs jv-detail-tabs" aria-label="游戏详情">
-          <button aria-pressed="true" onClick={() => scrollLauncher()}>
-            概览
-          </button>
-          {["dlc", "reviews", "community", "requirements"].map((id) => (
-            <button key={id} onClick={() => go(id + "/" + kind)}>
-              {upcoming[id]}
+      <section className="jv-detail" data-owned={page === "owned"}>
+        {page !== "owned" && (
+          <nav className="jv-tabs jv-detail-tabs" aria-label="游戏详情">
+            <button aria-pressed="true" onClick={() => scrollLauncher()}>
+              概览
             </button>
-          ))}
-        </nav>
+            {["dlc", "reviews", "community", "requirements"].map((id) => (
+              <button key={id} onClick={() => go(id + "/" + kind)}>
+                {upcoming[id]}
+              </button>
+            ))}
+          </nav>
+        )}
         <div className="jv-detail-layout">
           <Art kind={kind} />
           <div className="jv-detail-info">
             <Details kind={kind} />
             <h1>{gameName(kind)}</h1>
             <p>{game.description}</p>
-            <div className="jv-cost">免费</div>
-            {launch(kind)}
-            {desktop && !isPublication(kind) && (
+            {page !== "owned" && (
+              <div className="jv-cost">
+                {libraryMode && owned(kind) ? "已入库" : "免费"}
+              </div>
+            )}
+            {libraryMode ? (
+              page === "owned" ? (
+                <Suspense fallback={<span role="status">正在读取游戏库…</span>}>
+                  <DesktopDownload
+                    key={kind}
+                    kind={kind}
+                    user={account}
+                    onLaunch={() => go("lobby/" + kind)}
+                  />
+                </Suspense>
+              ) : (
+                purchaseButton(kind)
+              )
+            ) : (
+              launch(kind)
+            )}
+            {!libraryMode && desktop && !isPublication(kind) && (
               <Suspense fallback={null}>
                 <DesktopDownload key={kind} kind={kind} />
               </Suspense>
             )}
             <div className="jv-row">
               {wishlistButton(kind)}
-              <button
-                className="jv-secondary"
-                aria-label={cart.includes(kind) ? "查看购物车" : "加入购物车"}
-                title={cart.includes(kind) ? "查看购物车" : "加入购物车"}
-                onClick={() =>
-                  !user
-                    ? login?.({ type: "cart", kind })
-                    : cart.includes(kind)
-                      ? go("cart")
-                      : setCart((items) => [...items, kind])
-                }
-              >
-                {cart.includes(kind) ? <Check /> : <ShoppingCart />}
-              </button>
+              {!owned(kind) && (
+                <button
+                  className="jv-secondary"
+                  aria-label={cart.includes(kind) ? "查看购物车" : "加入购物车"}
+                  title={cart.includes(kind) ? "查看购物车" : "加入购物车"}
+                  onClick={() =>
+                    !user
+                      ? login?.({ type: "cart", kind })
+                      : cart.includes(kind)
+                        ? go("cart")
+                        : setCart((items) => [...items, kind])
+                  }
+                >
+                  {cart.includes(kind) ? <Check /> : <ShoppingCart />}
+                </button>
+              )}
             </div>
           </div>
         </div>
-        <div className="jv-more">
-          <h2>更多游戏</h2>
-          <div className="jv-grid">
-            {available
-              .filter((id) => id !== kind)
-              .sort(
-                (a, b) =>
-                  Number(categoryName(b) === categoryName(kind)) -
-                  Number(categoryName(a) === categoryName(kind)),
-              )
-              .slice(0, 4)
-              .map((id) => (
-                <button
-                  className="jv-card"
-                  key={id}
-                  onClick={() => go("game/" + id)}
-                >
-                  <Art kind={id} />
-                  <strong>{gameName(id)}</strong>
-                </button>
-              ))}
+        {(page !== "owned" || available.filter(owned).length > 1) && (
+          <div className="jv-more">
+            <h2>{page === "owned" ? "库中其他游戏" : "更多游戏"}</h2>
+            <div className="jv-grid">
+              {available
+                .filter((id) => id !== kind && (page !== "owned" || owned(id)))
+                .sort(
+                  (a, b) =>
+                    Number(categoryName(b) === categoryName(kind)) -
+                    Number(categoryName(a) === categoryName(kind)),
+                )
+                .slice(0, 4)
+                .map((id) => (
+                  <button
+                    className="jv-card"
+                    key={id}
+                    onClick={() =>
+                      go((page === "owned" ? "library/" : "game/") + id)
+                    }
+                  >
+                    <Art kind={id} />
+                    <strong>{gameName(id)}</strong>
+                  </button>
+                ))}
+            </div>
           </div>
-        </div>
+        )}
       </section>
     );
   const renderSettings = () => (
@@ -473,7 +592,7 @@ export function Launcher({
             <div className="jv-item" key={id}>
               <Art kind={id} />
               <strong className="jv-grow">{gameName(id)}</strong>
-              {launch(id)}
+              {libraryMode ? purchaseButton(id) : launch(id)}
               <button
                 className="jv-icon"
                 aria-label={"移除" + gameName(id)}
@@ -486,6 +605,17 @@ export function Launcher({
             </div>
           ))}
           <strong>共 {inCart.length} 款 · 免费</strong>
+          {libraryMode && (
+            <button
+              className="jv-primary"
+              data-purchase-cart
+              disabled={buying}
+              onClick={() => void buy(inCart)}
+            >
+              <ShoppingBag />
+              全部免费购买
+            </button>
+          )}
         </>
       )}
     </section>
@@ -512,8 +642,12 @@ export function Launcher({
       return (
         <GameCatalog
           page={page}
-          state={state}
-          available={available}
+          state={
+            libraryMode ? { ...state, library: available.filter(owned) } : state
+          }
+          available={
+            libraryMode && isLibrary ? available.filter(owned) : available
+          }
           recent={recent}
           wishlist={wishlist}
           controls={catalogControls}
@@ -522,7 +656,12 @@ export function Launcher({
           empty={empty}
         />
       );
-    if (!desktop && page === "sdk")return <Suspense fallback={null}><Studio art={Art} user={user?.name} login={()=>login?.()}/></Suspense>;
+    if (!desktop && page === "sdk")
+      return (
+        <Suspense fallback={null}>
+          <Studio art={Art} user={user?.name} login={() => login?.()} />
+        </Suspense>
+      );
     if (!desktop && page === "client")
       return (
         <Suspense fallback={null}>
@@ -539,7 +678,7 @@ export function Launcher({
     if (page === "notifications") return renderNotifications();
     if (page === "cart") return renderCart();
     if (page === "lobby" && game) return lobby(kind);
-    if (page === "game" && game) return renderDetail();
+    if ((page === "game" || page === "owned") && game) return renderDetail();
     const title = Object.hasOwn(upcoming, page) ? upcoming[page] : "";
     const fromSettings = title && page !== "community" && page !== "coming";
     const destination = game
@@ -561,7 +700,7 @@ export function Launcher({
   const tabs = isLibrary
     ? [
         ["all", "全部游戏"],
-        ...desktopLibraryTabs,
+        ...(libraryMode ? [["local", "已下载"]] : desktopLibraryTabs),
         ["favorites", "收藏"],
         ["recent", "最近游玩"],
         ["saved", "有存档"],
@@ -576,14 +715,22 @@ export function Launcher({
     <div className="joyverse">
       <LauncherNavigation
         label="主导航"
-        items={nav}
+        items={nav(!desktop || !!openStudio)}
         active={
-          isStore ||
-          ["game", "lobby", "cart", "wishlist", "coming"].includes(page)
-            ? "store"
-            : page
+          libraryMode && ["owned", "lobby"].includes(page)
+            ? "library"
+            : isStore ||
+                ["game", "lobby", "cart", "wishlist", "coming"].includes(page)
+              ? "store"
+              : page
         }
-        onSelect={go}
+        onSelect={(id) =>
+          desktop && id === "sdk"
+            ? openStudio?.()
+            : id === "library" && libraryMode && !user
+              ? login?.({ type: "library" })
+              : go(id)
+        }
         onHome={() => go("store")}
       >
         <div className="jv-side-extra">
@@ -601,7 +748,12 @@ export function Launcher({
           {recent
             .filter((id) => available.includes(id))
             .map((id) => (
-              <button key={id} onClick={() => go("game/" + id)}>
+              <button
+                key={id}
+                onClick={() =>
+                  go((libraryMode && owned(id) ? "library/" : "game/") + id)
+                }
+              >
                 <Art kind={id} />
                 {gameName(id)}
               </button>
@@ -626,6 +778,7 @@ export function Launcher({
               {friend.name}
             </button>
           ))}
+          <WebLinks desktop={desktop} />
           <div>
             {network}
             <ReleaseVersionLink version={state.version} />
@@ -655,20 +808,26 @@ export function Launcher({
                   {name}
                 </button>
               ))}
-              {!isLibrary &&
-                (desktop ? (
-                  <a href="#updates" data-update-link>
-                    客户端更新
-                  </a>
-                ) : (
-                  <WebLinks />
-                ))}
-              {!isLibrary && <a href="/releases">更新日志</a>}
             </nav>
-          ) : (
-            <button className="jv-back" onClick={() => go("store")}>
+          ) : page === "sdk" ? null : (
+            <button
+              className="jv-back"
+              onClick={() =>
+                go(
+                  libraryMode && page === "lobby"
+                    ? "library/" + kind
+                    : page === "owned"
+                      ? "library"
+                      : "store",
+                )
+              }
+            >
               <ChevronLeft />
-              商店
+              {libraryMode && page === "lobby"
+                ? "返回游戏"
+                : page === "owned"
+                  ? "游戏库"
+                  : "商店"}
             </button>
           )}
           <div className="jv-spacer" />
@@ -685,6 +844,7 @@ export function Launcher({
             </label>
           )}
           <div className="jv-tools">
+            <WebLinks compact desktop={desktop} />
             {!user ? (
               <button
                 className="jv-primary jv-login"
@@ -742,7 +902,31 @@ export function Launcher({
             )}
           </div>
         </header>
-        <main className="jv-main">{renderPage()}</main>
+        {libraryMode &&
+          transfer &&
+          !(page === "owned" && kind === transfer.kind) && (
+            <button
+              className="jv-transfer-status"
+              data-transfer={transfer.kind}
+              onClick={() => go("library/" + transfer.kind)}
+            >
+              <HardDrive size={16} />
+              <strong>{gameName(transfer.kind)}</strong>
+              <progress
+                value={transfer.loaded}
+                max={Math.max(1, transfer.total)}
+              />
+              下载中{" "}
+              {Math.floor(
+                (transfer.loaded * 100) / Math.max(1, transfer.total),
+              )}
+              %
+            </button>
+          )}
+        <main className="jv-main">
+          {problem && <p role="alert">{problem}</p>}
+          {renderPage()}
+        </main>
       </div>
     </div>
   );

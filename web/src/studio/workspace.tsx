@@ -70,6 +70,16 @@ const labels: Record<Status, string> = {
   failed: "未通过",
   rejected: "已退回",
 };
+const projectNote = (item: Template) => {
+  if (!item.limitation) return "";
+  if (item.source === "conquest")
+    return "原工程的自动对局测试用时较长，当前无法完成验证。";
+  if (item.source === "snooker")
+    return "原工程的电脑玩家思考时间过长，当前无法完成验证。";
+  if (item.source === "starfort")
+    return "这款游戏需要在浏览器里保存数据，工作室暂不支持此功能。";
+  return "这款游戏需要实时联机，暂时不能在工作室里试运行。";
+};
 const size = (n: number) =>
   n < 1048576 ? Math.ceil(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB";
 const fmt = (s: string) => s.split("/").at(-1);
@@ -426,8 +436,8 @@ export default function Studio({
                 : 3;
       return order(a) - order(b) || a.localeCompare(b);
     });
-  const limitation =
-    list.find((item) => item.source === project?.spec.source)?.limitation ?? "";
+  const original = list.find((item) => item.source === project?.spec.source);
+  const limitation = original ? projectNote(original) : "";
   const prompt = project
     ? promptFor(project, goal, diagnostic, intent, limitation)
     : "";
@@ -609,10 +619,14 @@ export default function Studio({
                 </button>
                 <div className="st-info">
                   <h3>{row.title}</h3>
-                  <p className={row.limitation ? "st-warning" : ""}>
-                    {row.limitation ||
-                      (online ? "支持隔离验证与提交" : "可编辑完整工程")}
-                  </p>
+                  {row.limitation ? (
+                    <details className="st-limits">
+                      <summary>仅支持编辑</summary>
+                      <p>{projectNote(row)}</p>
+                    </details>
+                  ) : (
+                    <p>{online ? "可验证并提交" : "支持本机验收"}</p>
+                  )}
                   <p>
                     {row.files} 个文件 · {row.assets} 份素材 · {size(row.bytes)}
                   </p>

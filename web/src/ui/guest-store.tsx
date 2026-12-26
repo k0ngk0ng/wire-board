@@ -29,10 +29,10 @@ export function GuestStore({
     const load = async () => {
       const request = ++revision;
       try {
-        const { availableGames, version, studioGames } = await api("/store");
+        const { availableGames, version, studioGames,libraryRequired } = await api("/store");
         if (live && revision === request) {
           registerPublications(studioGames);
-          setCatalog({ availableGames, version });
+          setCatalog({ availableGames, version, ...(libraryRequired?{library:[]}:{} ) });
           setFailed(false);
         }
       } catch {

@@ -45,3 +45,11 @@ export function formatPlayerCounts(module: PlayerCapacity): string {
   }
   return min === max ? String(min) : `${min}～${max}`;
 }
+
+export function playerModeLabel(module:PlayerCapacity):string{
+ const label=formatPlayerCounts(module);
+ if(label==="1")return "单机游戏";
+ if(label.startsWith("1～"))return "支持单人 · 最多 "+label.slice(2)+" 人";
+ if(label.startsWith("1 / "))return "支持单人 · "+label.slice(4)+" 人";
+ return label+" 人";
+}

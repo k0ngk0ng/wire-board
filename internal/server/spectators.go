@@ -66,6 +66,9 @@ func (s *Server) watchWithAuthority(w http.ResponseWriter, r *http.Request, admi
 		}
 		next.Spectators = append(next.Spectators[:index], next.Spectators[index+1:]...)
 	} else {
+		if !administrative && !s.allowLaunch(w, r, u.ID, room.Kind) {
+			return
+		}
 		if !administrative && room.SavedAt > 0 && seatIndex(room, u.ID) < 0 {
 			fail(w, 403, "续档房间仅限原参与玩家进入")
 			return

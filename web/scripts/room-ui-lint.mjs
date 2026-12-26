@@ -207,8 +207,8 @@ export function inspectRoomUiFile(file, source) {
   const visit = (node) => {
     if (launcher && (
       (ts.isIdentifier(node) && /^(?:useDownloads|downloadProgram|programAvailable|data-download-game|data-download-row)$/.test(node.text)) ||
-      ((ts.isStringLiteralLike(node) || ts.isJsxText(node)) && /下载|[已未]安装|joyverse\.(?:queue|downloads)\./.test(node.text))
-    )) issues.push("no-launcher-downloads");
+      ((ts.isStringLiteralLike(node) || ts.isJsxText(node)) && /joyverse\.(?:queue|downloads)\./.test(node.text))
+    )) issues.push("no-legacy-downloads");
     if (
       [
         "web/tests/joyverse-browser.mjs",
@@ -384,7 +384,7 @@ export function lintRoomUi() {
     passed: results.every((file) => !file.issues.length) && !contract.length,
     paletteStyles: [...paletteStyles],
     scope:
-      "Joyverse web launcher without installation controls, palette and registered shared settlement, save controls, focus recovery, icon tools, compact waiting CSS, touch chat avoidance and controller UI fixtures. Main room-actions and FC/MD focus markers checked as contracts",
+      "Joyverse launcher with account library and verified game downloads, palette and registered shared settlement, save controls, focus recovery, icon tools, compact waiting CSS, touch chat avoidance and controller UI fixtures. Main room-actions and FC/MD focus markers checked as contracts",
     languages: Object.keys(languages),
     files: results,
     contractFiles,

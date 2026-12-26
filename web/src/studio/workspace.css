@@ -567,3 +567,18 @@
 .st-create input {
   padding: 6px 8px;
 }
+
+.st-limits summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--joy-secondary);
+  margin-top: 5px;
+  min-height: 20px;
+}
+.st-limits summary:hover {
+  color: var(--joy-text);
+}
+.st-limits p {
+  line-height: 1.6;
+  margin: 6px 0 10px;
+}

@@ -1,5 +1,7 @@
 import { GuestStore } from "./ui/guest-store";
 import { DesktopUpdate, useDesktopSession } from "./ui/desktop-session";
+import {useDesktopGameDisplay} from "./ui/desktop-session";
+import {configureLibrary,useLibraryLaunch} from "./game-api/library-session";
 import { useCatalog } from "./ui/launcher-catalog";
 import { FriendsPanel, useFriends, type FriendTab } from "./ui/friends";
 import { RoomCommandQueue } from "./ui/room-command-queue";
@@ -119,6 +121,7 @@ import { AssetsContext, Modal, api } from "./ui/board-host";
 import { Launcher, type LoginAction } from "./ui/launcher";
 import "./ui/platform.css";
 
+const LibraryRecovery=React.lazy(()=>import("./ui/desktop-download"));
 const ReleaseHistory = React.lazy(() => import("./releases"));
 const AdminDashboard = React.lazy(() =>
   import("./admin").then(({ AdminDashboard }) => ({ default: AdminDashboard })),
@@ -163,6 +166,7 @@ function App() {
     window.scrollTo(0, 0);
   };
   const [state, setState] = useState<State>();
+  const libraryLaunch=useLibraryLaunch();
   const [actionScopes] = useState(() => new ActionScopes());
   const actionState = useRef<State | undefined>(undefined);
   const waitingCommands = useMemo(
@@ -354,6 +358,7 @@ function App() {
     }
   }, [state?.room?.id, state?.room?.status]);
   acceptState.current = (incoming: State, source) => {
+    configureLibrary(incoming.library?incoming.user.id:undefined);
     registerPublications(incoming.studioGames);
     const data =
       source !== "initial" && streamInputs.connected
@@ -406,6 +411,7 @@ function App() {
       if ((e as { status: number }).status === 401) {
         syncActionScope(undefined);
         previousRoom.current = undefined;
+        configureLibrary();
         setState(undefined);
       } else reportError(e);
     } finally {
@@ -725,7 +731,7 @@ function App() {
       }
       return;
     }
-    if (invitationAttempt.current === invitedRoom) return;
+    if (invitationAttempt.current === invitedRoom || (invitationAttempt.current==="pending:"+invitedRoom&&!libraryLaunch)) return;
     invitationAttempt.current = invitedRoom;
     const target = state.rooms.find((r) => r.id === invitedRoom);
     if (!target || !["waiting", "playing"].includes(target.status)) {
@@ -736,6 +742,14 @@ function App() {
     if (target.status === "waiting" && target.seats.length >= target.capacity) {
       setNotice("邀请的房间已满，暂时无法入座；开局后可以观战。");
       clearInvitation();
+      return;
+    }
+    if(state.library&& (libraryLaunch?.kind!==target.kind||libraryLaunch.user!==state.user.id)){
+      const destination=state.library.includes(target.kind)?"library/":"game/";
+      const pending="pending:"+target.id;
+      invitationAttempt.current=pending;
+      if(location.hash!==("#"+destination+target.kind))location.hash=destination+target.kind;
+      setNotice("收到房间邀请，启动游戏后将继续进入房间。");
       return;
     }
     const mode = target.status === "playing" ? "watch" : "join";
@@ -768,7 +782,7 @@ function App() {
       }
       clearInvitation();
     });
-  }, [state, invitedRoom, busy, join]);
+  }, [state, invitedRoom, busy, join,libraryLaunch]);
   const roomCommand = (type: string, extra: Record<string, unknown> = {}) => {
     const visible = state?.room;
     const user = state?.user;
@@ -849,6 +863,7 @@ function App() {
     if (request !== previewRequest.current || !audio.enabled) return "";
     return played ? "已播放" : "无法播放，请检查站点声音权限";
   };
+  useDesktopGameDisplay(!!state?.room&&state.room.status==="playing"&&!state.room.spectating&&!!state.gameConfigs?.[state.room.kind]?.autoFullscreen);
   useDesktopSession(
     !loaded || networkFailure.current || (state && !online) || (!state && error)
       ? "unknown"
@@ -983,6 +998,21 @@ function App() {
       </button>
     </div>
   );
+  if(room&&state.library&&(libraryLaunch?.user!==state.user.id||libraryLaunch.kind!==room.kind)){
+   const available=state.library.includes(room.kind)||(canAdmin&&room.spectating);
+   return <div className="joyverse"><main className="jv-main jv-recovery">
+    <h1>{gameName(room.kind)}</h1>
+    {available?<React.Suspense fallback={<p role="status">正在核对本机文件…</p>}>
+     <LibraryRecovery kind={room.kind} key={room.kind} user={state.user.id} auto onLaunch={()=>{}}/>
+    </React.Suspense>:<p>请先离开房间，在商店免费购买这款游戏。</p>}
+    {error&&<p role="alert">{error}</p>}
+    <button className="jv-secondary" disabled={busy} onClick={()=>void run(async()=>{
+     if(room.spectating)await api("/rooms/"+room.id+"/watch",{leave:true});
+     else await command(room,"leave");
+     location.hash=available?"library/"+room.kind:"game/"+room.kind
+    })}>{room.spectating?"退出观战":"离开房间"}</button>
+   </main></div>
+  }
   return (
     <ProfileContext.Provider value={setProfileID}>
       <AssetsContext.Provider value={mediaBase}>
@@ -1174,7 +1204,7 @@ function App() {
                     name="tools"
                   >
                     <div className="room-tools">
-                      {room.game &&
+                      {!Object.hasOwn(globalThis,"joyverseDesktop") && room.game &&
                         (room.status === "playing" ||
                           room.status === "finished") && (
                           <RoomToolButton

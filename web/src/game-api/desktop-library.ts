@@ -12,6 +12,11 @@ import {
   type GameFile,
 } from "./desktop-store";
 import { useDesktopResources } from "./resident-assets";
+import {
+  activeLibrary,
+  requiresLibrary,
+  activateLibrary,
+} from "./library-session";
 import worker from "./resident-worker.ts?worker&url";
 
 export type DownloadProgress = { loaded: number; total: number };
@@ -72,14 +77,39 @@ async function valid(file: GameFile, body: Blob | undefined) {
   );
 }
 
+async function parallel(
+  files: GameFile[],
+  signal: AbortSignal | undefined,
+  action: (file: GameFile, signal: AbortSignal) => Promise<void>,
+) {
+  const abort = new AbortController();
+  const shared = signal
+    ? AbortSignal.any([abort.signal, signal])
+    : abort.signal;
+  let cursor = 0;
+  const task = async () => {
+    while (cursor < files.length) {
+      shared.throwIfAborted();
+      const file = files[cursor++];
+      await action(file, shared);
+    }
+  };
+  const work = Array.from({ length: Math.min(files.length, 6) }, task);
+  try {
+    await Promise.all(work);
+  } catch (e) {
+    abort.abort();
+    await Promise.allSettled(work);
+    throw e;
+  }
+}
 export async function inventory(content: GameContent, signal?: AbortSignal) {
   const available: GameFile[] = [];
   const unique = planGameUpdate([], content.files);
-  for (const file of unique.missing) {
-    signal?.throwIfAborted();
+  await parallel(unique.missing, signal, async (file) => {
     if (await valid(file, await readObject(objectKey(file))))
       available.push(file);
-  }
+  });
   return planGameUpdate(available, content.files);
 }
 
@@ -91,7 +121,7 @@ async function transfer(
   const { missing, bytes } = await inventory(content, signal);
   let loaded = 0;
   report({ loaded, total: bytes });
-  for (const file of missing) {
+  await parallel(missing, signal, async (file, signal) => {
     signal.throwIfAborted();
     const response = await fetch(file.url, {
       signal,
@@ -101,7 +131,12 @@ async function transfer(
     });
     if (response.status !== 200) throw Error("下载失败，请重试");
     const type = response.headers.get("Content-Type")?.split(";")[0].trim();
-    if (type !== file.mime) throw Error("游戏资源格式不匹配");
+    if (
+      type !== file.mime &&
+      !(type === "application/javascript" && file.mime === "text/javascript") &&
+      !(type === "audio/x-wav" && file.mime === "audio/wav")
+    )
+      throw Error("游戏资源格式不匹配");
     const reader = response.body?.getReader();
     if (!reader) throw Error("未收到游戏文件");
     const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -110,18 +145,18 @@ async function transfer(
       const next = await reader.read();
       if (next.done) break;
       count += next.value.byteLength;
+      loaded += next.value.byteLength;
       if (count > file.bytes) {
         await reader.cancel();
         throw Error("游戏文件大小不符");
       }
       chunks.push(new Uint8Array(next.value));
-      report({ loaded: loaded + count, total: bytes });
+      report({ loaded, total: bytes });
     }
     const body = new Blob(chunks, { type: file.mime });
     if (!(await valid(file, body))) throw Error("游戏内容校验失败");
     await storeObject(file, body);
-    loaded += file.bytes;
-  }
+  });
   signal.throwIfAborted();
   const previous = await installedGame(content.gameId);
   if (
@@ -148,11 +183,48 @@ export function downloadGame(
   return pending;
 }
 
+export async function startInstalledGame(
+  id: string,
+  user: string,
+  signal: AbortSignal,
+) {
+  const [release, local] = await Promise.all([
+    contentFor(id, signal),
+    installedGame(id),
+  ]);
+  if (
+    !local ||
+    local.revision !== release.revision ||
+    local.version !== release.version
+  )
+    throw Error("请先下载或更新游戏");
+  if ((await inventory(release, signal)).bytes) throw Error("本地内容需要修复");
+  signal.throwIfAborted();
+  await storeGame(release);
+  await useDesktopResources(worker, release.build, id, signal, true);
+  signal.throwIfAborted();
+  activateLibrary(id, release.revision, release.build, user);
+}
+
 export async function prepareLibrary(
   id: string,
   build?: string,
   signal?: AbortSignal,
 ) {
+  if (requiresLibrary()) {
+    const active = activeLibrary();
+    const stored = await installedGame(id);
+    if (
+      active?.kind !== id ||
+      !stored ||
+      stored.revision !== active.revision ||
+      stored.build !== active.build ||
+      (build && build !== active.build)
+    )
+      throw Error("请从游戏库重新验证并启动");
+    await useDesktopResources(worker, active.build, id, signal, true);
+    return;
+  }
   if (!(await installedGame(id))) return;
   const content = await contentFor(id, signal);
   if (build && content.build !== build) throw Error("游戏版本已更新，请刷新");

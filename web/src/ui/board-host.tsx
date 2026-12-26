@@ -1,10 +1,11 @@
 import { X } from "lucide-react";
+import {libraryHeader} from "../game-api/library-session";
 import React, { createContext, useEffect, useRef } from "react";
 export const AssetsContext = createContext("");
 export async function api(path: string, body?: unknown) {
   const res = await fetch("/api" + path, {
     method: body ? "POST" : "GET",
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers: body ? { "Content-Type": "application/json", ...libraryHeader(path) } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json();

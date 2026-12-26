@@ -58,6 +58,7 @@ export async function prepareSite() {
         transformIndexHtml: {
           order: "post",
           handler() {
+            if (process.env.JOYVERSE_LIBRARY_TEST === "1") return [];
             return [
               {
                 tag: "script",

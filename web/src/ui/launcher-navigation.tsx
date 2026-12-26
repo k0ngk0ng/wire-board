@@ -40,6 +40,7 @@ export function LauncherNavigation({
           <button
             key={id}
             data-nav={id}
+            data-sdk-link={id === "sdk" ? "" : undefined}
             data-short-name={shortName}
             aria-label={name}
             aria-current={active === id ? "page" : undefined}

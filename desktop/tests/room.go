@@ -54,11 +54,14 @@ func main() {
 		panic(err)
 	}
 	defer listener.Close()
+	module := gomoku.Module()
+	module.DefaultAutoFullscreen = true
 	app, err := server.New(server.Config{
-		ClientLoading: true,
-		Modules:       []gameapi.Module{gomoku.Module()},
-		DataDir:       os.Args[1],
-		InviteCode:    "desktop-only",
+		ClientLoading:  true,
+		RequireLibrary: true,
+		Modules:        []gameapi.Module{module},
+		DataDir:        os.Args[1],
+		InviteCode:     "desktop-only",
 	}, testFiles{os.DirFS(os.Args[2]), filepath.Join(os.Args[1], "new-place.wav")})
 	if err != nil {
 		panic(err)

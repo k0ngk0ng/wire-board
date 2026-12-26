@@ -11,17 +11,21 @@ export const desktopLibraryTabs = desktop ? [["local", "已下载"]] : [];
 export function useLocalGames(enabled: boolean) {
   const [ids, setIDs] = useState<string[]>([]);
   useEffect(() => {
-    if (!enabled || !desktop) return;
+    if (!enabled) return;
     let active = true;
-    void import("../game-api/desktop-store")
-      .then(({ installedGames }) => installedGames())
-      .then((games) => {
-        if (active) setIDs(games.map((game) => game.gameId));
-      })
-      .catch(() => {
-        if (active) setIDs([]);
-      });
+    const refresh = () =>
+      void import("../game-api/desktop-store")
+        .then(({ installedGames }) => installedGames())
+        .then((games) => {
+          if (active) setIDs(games.map((game) => game.gameId));
+        })
+        .catch(() => {
+          if (active) setIDs([]);
+        });
+    refresh();
+    window.addEventListener("joyverse-library", refresh);
     return () => {
+      window.removeEventListener("joyverse-library", refresh);
       active = false;
     };
   }, [enabled]);
@@ -42,6 +46,15 @@ export function scrollLauncher(top = 0) {
       .querySelector<HTMLElement>(".jv-body > :is(.jv-main, .admin-page)")
       ?.scrollTo(0, top);
   } else window.scrollTo(0, top);
+}
+
+export function useDesktopGameDisplay(automatic: boolean) {
+  useLayoutEffect(() => {
+    if (!desktop) return;
+    const root = document.documentElement;
+    root.toggleAttribute("data-auto-desktop-fullscreen", automatic);
+    return () => root.removeAttribute("data-auto-desktop-fullscreen");
+  }, [automatic]);
 }
 
 export function useDesktopSession(session: Session) {

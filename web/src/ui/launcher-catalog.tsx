@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { gameModule, gameName } from "../game-api/registry";
 import { useLocalGames } from "./desktop-session";
-import { formatPlayerCounts } from "../game-api/default-players";
+import { playerModeLabel } from "../game-api/default-players";
 import { ModuleCover } from "../game-api/host";
 import type { State } from "../types";
 import { categories, matchesCategory } from "./game-category";
@@ -29,7 +29,7 @@ export function Details({ kind }: { kind: string }) {
   return (
     <span className="jv-details">
       {categoryName(kind)}
-      <span>{formatPlayerCounts(gameModule(kind)!)} 人</span>
+      <span>{playerModeLabel(gameModule(kind)!)}</span>
     </span>
   );
 }
@@ -69,7 +69,7 @@ export function useCatalog() {
 
 type CatalogProps = {
   page: string;
-  state: Pick<State, "saves">;
+  state: Pick<State, "saves" | "library">;
   available: string[];
   recent: string[];
   wishlist: string[];
@@ -153,14 +153,24 @@ export function GameCatalog({
           className="jv-card"
           data-game-card={id}
           key={id}
-          onClick={() => go("game/" + id)}
+          onClick={() =>
+            go((isLibrary && state.library ? "library/" : "game/") + id)
+          }
         >
           <Art kind={id} />
           <span className="jv-card-info">
             <strong>{gameName(id)}</strong>
             <Details kind={id} />
           </span>
-          <span className="jv-price">免费</span>
+          <span className="jv-price">
+            {state.library?.includes(id)
+              ? isLibrary
+                ? local.includes(id)
+                  ? "已下载"
+                  : "待下载"
+                : "已入库"
+              : "免费"}
+          </span>
           {wishlist.includes(id) && (
             <Heart
               aria-label="已收藏"
@@ -328,7 +338,9 @@ export function GameCatalog({
               ? "没有匹配的游戏"
               : page === "wishlist"
                 ? "愿望单还是空的"
-                : "暂无游戏",
+                : isLibrary && state.library && filter === "all"
+                  ? "游戏库还是空的，到商店免费购买游戏吧"
+                  : "暂无游戏",
             !!term ||
               category !== "all" ||
               filter !== "all" ||

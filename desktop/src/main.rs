@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 mod config;
+mod menu;
 mod updates;
 
 #[cfg(all(feature = "preview", target_os = "macos"))]
@@ -66,6 +67,8 @@ enum Signal {
     Loaded,
     Start,
     Status(String),
+    Menu(String),
+    Display(bool),
     Check,
     Progress(u64),
     Checked(Result<bool>),
@@ -118,6 +121,12 @@ fn run(config: Arc<Config>, lock: File) -> Result<()> {
         .with_inner_size(LogicalSize::new(1220, 780))
         .with_min_inner_size(LogicalSize::new(800, 540))
         .build(&event_loop)?;
+    let mut menu = menu::SystemMenu::install(
+        &window,
+        event_loop.create_proxy(),
+        &config.version.to_string(),
+    )?;
+    let mut fullscreen = joyverse::MatchDisplay::default();
     let site = config.site.clone();
     let origin = site.origin().ascii_serialization();
     let mut secret = [0; 24];
@@ -165,6 +174,15 @@ fn run(config: Arc<Config>, lock: File) -> Result<()> {
                 "busy" | "idle" | "unknown" => {
                     let _ = messages.send_event(Signal::Status(command.to_string()));
                 }
+                "game-fullscreen" | "game-window" => {
+                    let _ = messages.send_event(Signal::Display(command == "game-fullscreen"));
+                }
+                "open-studio" => {
+                    let _ = messages.send_event(Signal::Menu(String::from("studio")));
+                }
+                "toggle-fullscreen" => {
+                    let _ = messages.send_event(Signal::Menu(String::from("toggle")));
+                }
                 "check" => {
                     let _ = messages.send_event(Signal::Check);
                 }
@@ -205,7 +223,66 @@ fn run(config: Arc<Config>, lock: File) -> Result<()> {
     event_loop.run(move |event, _, control| {
         let _keep_alive = (&lock, &context);
         let now = Instant::now();
+        let reload = matches!(event, Event::UserEvent(Signal::Loaded));
+        let refresh = reload
+            || matches!(
+                event,
+                Event::WindowEvent {
+                    event: WindowEvent::Resized(_)
+                        | WindowEvent::Focused(_)
+                        | WindowEvent::ScaleFactorChanged { .. },
+                    ..
+                } | Event::UserEvent(Signal::Status(_) | Signal::Menu(_) | Signal::Display(_))
+            );
         match event {
+            Event::UserEvent(Signal::Display(active)) => {
+                if let Some(target) = fullscreen.game(active, window.fullscreen().is_some()) {
+                    menu.set_fullscreen(&window, target);
+                }
+            }
+            Event::UserEvent(Signal::Menu(action)) => match action.as_str() {
+                "toggle" => {
+                    fullscreen.manual();
+                    menu.set_fullscreen(&window, window.fullscreen().is_none());
+                }
+                "minimize" => window.set_minimized(true),
+                "maximize" if window.fullscreen().is_none() => {
+                    window.set_maximized(!window.is_maximized())
+                }
+                "quit" => quit = true,
+                "studio" if state == "idle" => {
+                    if let Ok(url) = config.site.join("/#sdk") {
+                        #[cfg(target_os = "macos")]
+                        let _ = Command::new("/usr/bin/open").arg(url.as_str()).spawn();
+                        #[cfg(target_os = "windows")]
+                        let _ = Command::new("rundll32.exe")
+                            .args(["url.dll,FileProtocolHandler", url.as_str()])
+                            .spawn();
+                    }
+                }
+                "store" | "library" | "local" | "settings" | "controls" | "updates"
+                | "releases"
+                    if state == "idle" =>
+                {
+                    let destination = match action.as_str() {
+                        "store" => "/#store",
+                        "library" => "/#library",
+                        "local" => "/#installed",
+                        "settings" => "/#settings",
+                        "controls" => "/#controllers",
+                        "updates" => "/#updates",
+                        _ => "/releases",
+                    };
+                    if action == "updates" && next.is_some() && !staged {
+                        next = Some(now);
+                        wake = now
+                    }
+                    if let Ok(url) = config.site.join(destination) {
+                        let _ = webview.load_url(url.as_str());
+                    }
+                }
+                _ => {}
+            },
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
@@ -255,6 +332,9 @@ fn run(config: Arc<Config>, lock: File) -> Result<()> {
                 next = Some(now + Duration::from_secs(if PREVIEW { 3 } else { 1800 }));
             }
             _ => {}
+        }
+        if refresh || now >= wake {
+            menu.refresh(&window, &webview, state == "idle", reload);
         }
         if now >= wake {
             wake = now + Duration::from_millis(if PREVIEW { 250 } else { 1000 });

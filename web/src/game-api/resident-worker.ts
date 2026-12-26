@@ -10,6 +10,7 @@ type Contract = {
   resources: Resource[];
   aliases: Record<string, string>;
   desktop?: Record<string,string>;
+  localOnly?:boolean;
   failed: boolean;
   repairProgram?: boolean;
   failures?: Record<string, boolean>;
@@ -251,7 +252,7 @@ async function residentResponse(event: ResourceEvent): Promise<Response> {
     return rangeResponse(retained, event.request);
   }
   if (!contract && (await scope.clients.get(event.clientId))?.type === "window") return fetch(event.request);
-  if (!contract || contract.phase === "playing") return failure();
+  if (!contract || contract.phase === "playing" || (contract.phase === "loading" && contract.localOnly)) return failure();
   if (mapped && !(contract.phase === "loading" && contract.repairProgram && requirements.get(contract)?.has(source))) return failure();
   if (contract.origins.length && !contract.origins.includes(new URL(source).origin)) return failure();
   const lease = contract.lease;
@@ -337,12 +338,14 @@ async function command(event: CommandEvent) {
     if(contract.build!==value.build)contract.aliases={};
     contract.build=value.build;
     contract.desktop=value.id?await desktopAliases(value.id,value.build):undefined;
+    contract.localOnly=value.localOnly===true;
   } else if (value.type === "begin") {
     if (typeof value.build !== "string" || !Array.isArray(value.origins) || !Array.isArray(value.resources)) throw Error("资源目录无效");
     if (value.repairProgram === true && contract.phase === "playing") throw Error("对局进行中，无法修复程序");
     const resources = parseResources(value.resources);
     const origins = value.origins.map(origin => { if (typeof origin !== "string") throw Error("资源来源无效"); return new URL(origin).origin; });
     if (contract.lease && contract.lease !== value.lease) cancelLease(client, contract.lease);
+    if(contract.localOnly && contract.build!==value.build)throw Error("版本已变化，请返回游戏库");
     if (contract.build !== value.build) {
       contract.aliases = {};
       contract.desktop = undefined;
@@ -416,6 +419,7 @@ async function command(event: CommandEvent) {
     await caches.delete(observedCacheName(client, value.lease));
     if (contract.lease === value.lease) {
       contract.phase = "boot";
+      contract.localOnly = false;
       contract.desktop = undefined;
       contract.repairProgram = false;
       contract.lease = "";

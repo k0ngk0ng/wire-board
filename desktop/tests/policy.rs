@@ -149,3 +149,18 @@ fn body_and_safe_exit() {
     assert!(!can_activate("idle", false));
     assert!(can_activate("idle", true));
 }
+
+#[test]
+fn native_match_fullscreen_tracks_ownership_of_the_transition() {
+    let mut mode = joyverse::MatchDisplay::default();
+    assert_eq!(mode.game(false, false), None);
+    assert_eq!(mode.game(true, false), Some(true));
+    assert_eq!(mode.game(true, true), None);
+    assert_eq!(mode.game(false, true), Some(false));
+    assert_eq!(mode.game(true, true), None);
+    assert_eq!(mode.game(false, true), None);
+    assert_eq!(mode.game(true, false), Some(true));
+    mode.manual();
+    assert_eq!(mode.game(true, false), None);
+    assert_eq!(mode.game(false, true), None);
+}

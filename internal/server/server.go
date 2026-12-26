@@ -33,6 +33,7 @@ type Config struct {
 	StudioURL, StudioToken string
 	// Enabled by the production entrypoint; embedders may retain the pre-barrier protocol.
 	ClientLoading  bool
+	RequireLibrary bool
 	TrustedProxies string
 
 	Modules                                             []gameapi.Module
@@ -152,6 +153,7 @@ type bucket struct {
 	Count int
 }
 type Server struct {
+	library             *gameLibrary
 	workshop            *workshop
 	moduleMu            sync.RWMutex
 	sessionSQLReads     atomic.Int64
@@ -372,6 +374,10 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 			return nil, e
 		}
 	}
+	if e = s.initLibrary(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	s.expireIdleRooms(time.Now())
 	ctx, cancel := context.WithCancel(context.Background())
 	if err := s.initializeOfflineRooms(time.Now()); err != nil {
@@ -496,6 +502,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/state", s.state)
 	s.studioRoutes(mux)
 	mux.HandleFunc("GET /api/store", s.storeCatalog)
+	if s.library != nil {
+		mux.HandleFunc("POST /api/library/purchase", s.purchase)
+	}
 	mux.HandleFunc("GET /api/games/{kind}/content", s.gameContentHandler())
 	mux.HandleFunc("GET /api/saves", s.savedGames)
 	mux.HandleFunc("POST /api/saves/{id}/resume", s.withActivity("resume_saved_game", s.resumeSavedGame))
@@ -906,6 +915,9 @@ func (s *Server) statePayload(r *http.Request, cursor *streamConnectionCursor) (
 		}
 	}
 	out := map[string]any{"serverInstance": s.instance, "user": map[string]any{"id": u.ID, "name": u.Name, "role": s.role(u.ID), "passwordChangeAllowed": s.passwordChangeAllowed(u)}, "availableGames": s.availableGames(), "rooms": rooms, "serverNow": time.Now().UnixMilli(), "assetsBaseURL": s.cfg.AssetsBaseURL, "version": s.cfg.Version, "railMaps": game.RailMapList()}
+	if s.library != nil {
+		out["library"] = s.ownedGames(u.ID)
+	}
 	out["modules"] = s.cfg.Modules
 	if items := s.studioCatalog(); len(items) > 0 {
 		out["studioGames"] = items
@@ -1041,6 +1053,9 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.hiddenGames[req.Kind] {
 		fail(w, 403, "该桌游已下架，暂时不能创建牌桌")
+		return
+	}
+	if !s.allowLaunch(w, r, u.ID, req.Kind) {
 		return
 	}
 	if req.CatanTwoScenario != "" && (req.Kind != "catan" || req.Capacity != 2 || req.CatanScenario != "") {
@@ -1285,6 +1300,12 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 	if _, independent := s.modules[room.Kind]; !independent && len(req.RawAction) > 0 {
 		if err := json.Unmarshal(req.RawAction, &req.Action); err != nil {
 			fail(w, 400, "无效游戏行动")
+			return
+		}
+	}
+	switch req.Type {
+	case "join", "ready", "start", "rematch", "restart":
+		if !s.allowLaunch(w, r, u.ID, room.Kind) {
 			return
 		}
 	}

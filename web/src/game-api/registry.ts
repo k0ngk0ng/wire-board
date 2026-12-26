@@ -1,3 +1,4 @@
+import {requiresLibrary} from "./library-session";
 import { LegacyCover } from "../legacy/cover";
 import { createElement, useSyncExternalStore } from "react";
 import type { GameModule } from "./module";
@@ -97,7 +98,7 @@ export function loadGame(kind: string, prepared = false): Promise<GameModule> {
     if (!loader) return Promise.reject(new Error("未找到游戏界面"));
     pending.set(
       kind,
-      (Object.hasOwn(globalThis, "joyverseDesktop") && !prepared
+      ((requiresLibrary()||Object.hasOwn(globalThis, "joyverseDesktop")) && !prepared
         ? import("./desktop-library")
             .then(({ prepareLibrary }) => prepareLibrary(kind))
             .then(loader)
