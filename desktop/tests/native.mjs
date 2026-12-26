@@ -200,7 +200,8 @@ try {
   });
   await wait("site", () => site);
   await stage("guest");
-  if (updates) report.update = await offer("0.1.1", "0.1.1");
+  if (updates && !idleOnly) await offer("0.1.0", "0.1.0");
+  if (idleOnly) report.update = await offer("0.1.1", "0.1.1");
   if (windows) {
     remote = windowsDriver(site, key, app, out, signer);
     await remote.prepare();
@@ -211,6 +212,13 @@ try {
   assert.ok((await step("scrolled")).scroll > 0);
   await capture("header");
   await stage("captured");
+  if (updates && !idleOnly) {
+    await step("current");
+    await capture("updates");
+    report.update = await offer("0.1.1", "0.1.1");
+    await stage("manual");
+    await step("checked");
+  }
   if (library) {
     await step("cleared");
     await capture("downloaded");

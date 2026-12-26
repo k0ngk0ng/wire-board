@@ -1,9 +1,24 @@
 (() => {
   if (window.top !== window || location.origin !== __SITE__) return;
-  Object.defineProperty(window, "joyverseDesktop", {
-    value: Object.freeze({ version: "__VERSION__", platform: "__PLATFORM__" }),
-  });
   const send = (value) => window.ipc.postMessage("__TOKEN__" + value);
+  let update = Object.freeze({ phase: "idle", percent: 0 });
+  window.addEventListener("joyverse-update-state", ({ detail }) => {
+    if (detail?.phase)
+      update = Object.freeze({ phase: detail.phase, percent: detail.percent });
+  });
+  Object.defineProperty(window, "joyverseDesktop", {
+    value: Object.freeze({
+      version: "__VERSION__",
+      platform: "__PLATFORM__",
+      get update() {
+        return update;
+      },
+      checkForUpdates() {
+        if (document.documentElement.dataset.joyverseSession === "idle")
+          send("check");
+      },
+    }),
+  });
   const sync = () => {
     const state = document.documentElement?.dataset.joyverseSession;
     if (state) send(state);

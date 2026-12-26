@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const report = join(root, ".local/_common/desktop-client/reports");
 await mkdir(report, { recursive: true });
 const allowed =
-  /^(?:desktop\/(?:src\/[a-z][a-z0-9_]*\.rs|src\/[a-z][a-z0-9-]*\.(?:js|html)|tests\/[a-z][a-z0-9_]*\.(?:go|rs)|(?:tests|scripts)\/[a-z][a-z0-9-]*\.(?:mjs|js))|web\/src\/(?:main\.tsx|ui\/(?:(?:desktop-[a-z-]+|client-distribution)\.(?:tsx|css)|launcher\.tsx|guest-store\.tsx)|game-api\/(?:desktop-[a-z-]+|registry|load-assets|resident-assets|resident-worker)\.ts)|sdk\/[a-z][a-z0-9-]*\.(?:mjs|ts)|internal\/server\/(?:game_content|desktop_release)\.go|web\/scripts\/game-load-manifest\.mjs)$/;
+  /^(?:desktop\/(?:src\/[a-z][a-z0-9_]*\.rs|src\/[a-z][a-z0-9-]*\.(?:js|html)|tests\/[a-z][a-z0-9_]*\.(?:go|rs)|(?:tests|scripts)\/[a-z][a-z0-9-]*\.(?:mjs|js))|web\/src\/(?:main\.tsx|ui\/(?:(?:desktop-[a-z-]+|client-distribution|web-links)\.(?:tsx|css)|launcher\.tsx|guest-store\.tsx)|game-api\/(?:desktop-[a-z-]+|registry|load-assets|resident-assets|resident-worker)\.ts)|sdk\/(?:example\/)?[a-z][a-z0-9-]*\.(?:mjs|ts)|internal\/server\/(?:game_content|desktop_release)\.go|web\/scripts\/game-load-manifest\.mjs)$/;
 
 function check(file, source) {
   const issues = new Set();
@@ -97,6 +97,9 @@ const inputs = (await readdir(join(root, "desktop"), { recursive: true }))
 inputs.push(
   "web/src/main.tsx",
   "web/src/ui/desktop-session.tsx",
+  "web/src/ui/desktop-updates.tsx",
+  "web/src/ui/desktop-updates.css",
+  "web/src/ui/web-links.tsx",
   "web/src/ui/desktop-download.tsx",
   "web/src/ui/desktop-download.css",
   "web/src/ui/desktop-frame.css",
@@ -113,7 +116,7 @@ inputs.push(
   "web/src/ui/client-distribution.tsx",
   "web/src/ui/client-distribution.css",
   "web/scripts/game-load-manifest.mjs",
-  ...(await readdir(join(root, "sdk")))
+  ...(await readdir(join(root, "sdk"), { recursive: true }))
     .filter((name) => /\.(?:mjs|ts|tsx|js)$/.test(name))
     .map((name) => "sdk/" + name),
 );

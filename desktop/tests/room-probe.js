@@ -280,7 +280,36 @@
         await wait("launcher", () => find(".joyverse"));
         await wait("游戏封面", () => find("[data-game-card]"));
         await checkHeader();
+        if (find("[data-client-link], [data-sdk-link]"))
+          throw Error("客户端重复展示分发入口");
         await report("store");
+        if (updates && !idleOnly) {
+          await click("[data-update-link]");
+          await wait("已是最新版本", () =>
+            find('[data-update-phase="current"]'),
+          );
+          if (
+            !find("[data-client-version]")?.textContent.includes(
+              window.joyverseDesktop.version,
+            )
+          )
+            throw Error("版本未显示");
+          const states = [];
+          window.addEventListener("joyverse-update-state", (event) =>
+            states.push(event.detail.phase),
+          );
+          await report("current");
+          await wait(
+            "新版本已发布",
+            async () => (await report("check-stage")).stage === "manual",
+          );
+          await click("[data-check-client]");
+          await wait("手动更新就绪", () => find('[data-update-phase="ready"]'));
+          for (const phase of ["checking", "downloading", "ready"])
+            if (!states.includes(phase)) throw Error("缺少状态 " + phase);
+          await report("checked", { states });
+          await click(".jv-header .jv-back");
+        }
         if (updates) {
           await wait("自动下载完成", () => find("[data-desktop-update]"));
           await report("prepared");

@@ -515,6 +515,14 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         );
         await checkLauncher("guest");
         {
+          assert.equal(await page.locator("[data-update-link]").count(), 0);
+          await click("[data-sdk-link]");
+          await page.waitForSelector("[data-sdk-distribution]");
+          check("standalone SDK available " + width, (await page.locator("[data-sdk-archive]").count()) === 1 &&
+            /[a-f0-9]{64}\.zip$/.test(await page.locator("[data-sdk-archive]").getAttribute("href")) &&
+            (await page.locator("[data-sdk-distribution]").innerText()).includes("Node.js"));
+          await capture("sdk-download");
+          await click(".jv-header .jv-back");
           await click("[data-client-link]");
           await page.waitForSelector("[data-client-distribution]");
           check("desktop packages and system notice", (await page.locator("[data-package-link]").count()) === 2 &&
@@ -569,6 +577,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           ),
         );
         await checkLauncher("store");
+        assert.equal(await page.locator("[data-sdk-link]").count(), 1);
         check("client link after login " + width, (await page.locator("[data-client-link]").count()) === 1);
         await capture("home");
         if (width === 1440 || width === 320) {
@@ -869,6 +878,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
         await checkLauncher("notifications");
         await click('[data-nav="settings"]');
         await checkLauncher("settings");
+        assert.equal(await page.locator("[data-check-client], [data-update-link]").count(), 0);
         await capture("settings");
         await click("[data-sound-trigger]");
         await page.waitForSelector("[data-sound-panel]");

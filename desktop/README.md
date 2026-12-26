@@ -1,6 +1,6 @@
 # 乐境桌面客户端
 
-正式版 1.0.0 面向 Apple Silicon Mac 和 Windows x64。Rust 程序用 Tao 管理窗口，用 Wry 调用 WKWebView 或 WebView2。游戏在平台提供的同一运行环境中打开。普通玩家不需要安装开发工具、Docker 或每款游戏的浏览器内核。
+正式版 1.0.1 面向 Apple Silicon Mac 和 Windows x64。Rust 程序用 Tao 管理窗口，用 Wry 调用 WKWebView 或 WebView2。游戏在平台提供的同一运行环境中打开。普通玩家不需要安装开发工具、Docker 或每款游戏的浏览器内核。
 
 ## 安装与运行
 
@@ -34,7 +34,7 @@ node desktop/scripts/inspect.mjs
 在受保护的签名环境中保留首次发布使用的密钥对。`.local/_common/desktop-release/` 下的 `manifest.pem` 和 `application.pem` 对应清单与应用。`JOYVERSE_PUBLIC_KEY` 和 `JOYVERSE_SIGNER` 分别为两个公钥的原始 32 字节十六进制编码。私钥不得提交或随包分发。
 
 ```sh
-export JOYVERSE_VERSION=1.0.0
+export JOYVERSE_VERSION=1.0.1
 node desktop/scripts/package.mjs --project
 node desktop/scripts/package.mjs --project --windows
 node desktop/scripts/sign.mjs
@@ -43,7 +43,13 @@ node desktop/tests/distribution.mjs
 
 核对 `web/src/releases/desktop.json` 的签名和版本，将两份 ZIP 和 Windows 更新用的 EXE 分别发布到配置的 CDN。路径为 `/bga/_common/<SHA-256>.zip` 和 `/bga/_common/<SHA-256>.bin`。回读摘要、大小和 MIME 一致后，再发布包含签名清单的网站。官网和启动器使用同一份不可变元数据。
 
+## SDK 独立分发
+
+SDK 预览版在网站「游戏 SDK」页面分发，与两种直装包分开签名和校验。使用 `JOYVERSE_SDK_VERSION=0.1.0 node desktop/scripts/package-sdk.mjs` 生成仅包含开发工具、规则示例、测试和许可的 ZIP。用 `node desktop/tests/sdk-archive.mjs` 在独立目录验签、检查内容和运行示例。归档按摘要上传到同一个公共资源命名空间，回读通过后再发布 `web/src/releases/sdk.json`。
+
 ## 自动更新
+
+在桌面端商店点击「客户端更新」，或登录后从「设置」进入。1.0.1 及以上版本提供版本号、手动检查、下载进度、失败重试和重启操作。手动和定时检查复用同一个原生任务。网页端只显示安装包和 SDK 的下载入口。
 
 启动后在空闲时检查，常规检查间隔为 30 分钟。主进程读取 `/desktop/<渠道>/<平台>/latest.json`，先验签，再校验渠道、平台、严格递增的版本和大小。更新文件使用正文 SHA-256 命名。先准备并验证更新对象，再发布清单。不要把私钥、测试配置或未发布的候选包放入公开清单。
 
@@ -70,8 +76,8 @@ node desktop/tests/sdk.mjs
 node desktop/tests/submission.mjs
 go test -count=1 -json ./desktop/tests > "$work/reports/content-http.jsonl"
 node web/node_modules/typescript/bin/tsc -p web --noEmit
-cargo test --manifest-path desktop/Cargo.toml --features preview --locked
-cargo clippy --manifest-path desktop/Cargo.toml --features preview --locked --all-targets -- -D warnings
+cargo test --manifest-path desktop/Cargo.toml --features preview,project --locked
+cargo clippy --manifest-path desktop/Cargo.toml --features preview,project --locked --all-targets -- -D warnings
 for version in 0.1.0 0.1.1
 do
   JOYVERSE_VERSION="$version" node desktop/scripts/package.mjs --preview --project

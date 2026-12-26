@@ -1,6 +1,15 @@
-# 乐境游戏 SDK 版本检查
+# 乐境游戏开发 SDK 0.1.0 预览版
 
-这是桌面 SDK 的版本与内容差量检查部分。玩家可以把本目录复制到独立项目，用自己的编辑器或 AI 调用。需要支持 TypeScript 类型剥离的 Node.js 版本，验收使用 Node.js 24。当前工具不提交、签名或上架游戏，完整方案见[通用容器和开发 SDK](../docs/game-sdk-plan.md)。
+这个版本提供游戏版本检查器、内容清单、差量计算、双人取石规则示例和规则测试。使用 Node.js 24，在解压后的根目录运行。无需安装依赖，不要求平台源码、平台账号或 AI 密钥。可直接将下列命令交给自己的 AI 运行。
+
+```sh
+node --test sdk/example/test.mjs
+node sdk/versions.mjs sdk/example/game.json
+```
+
+两人轮流取 1 或 2 颗石子，取完最后一颗者胜。测试验证越权操作、非法数量、结算、终局保护和原状态不被改写。复制 `sdk/example` 开始自己的项目，修改 `gameId` 和规则。测试只在自己信任的项目中执行。版本检查器只读取清单和文件，不执行游戏代码。
+
+当前提供本地开发和检查工具，尚未包含联机测试宿主、在线提交、平台复验或自动上架。版本检查通过只代表列出的检查通过。
 
 ## 游戏声明
 
@@ -37,4 +46,4 @@ node sdk/versions.mjs game.json last-release.json
 
 `revision` 绑定游戏 ID，以及按路径排序的逻辑文件名、SHA-256、字节数、MIME 和编码。客户端与 SDK 共用 [game-version.ts](game-version.ts)。相同内容改名可以复用正文。输出的 `missing` 列出相对上一版本缺少的对象，`bytes` 是它们去重后的正文大小，实际网络传输量还取决于 HTTP 压缩和本机现存文件。
 
-独立工程验收入口为 `node desktop/tests/submission.mjs`，在临时目录内复制 SDK、创建样例工程并实际调用命令行。结果位于 `.local/_common/desktop-client/reports/sdk-submit.json`。
+运行文件禁止路径穿越、符号链接、大小写同名、独立网页入口和原生安装程序。检查器会逐项核对文件长度、内容摘要和兼容声明。可将成功结果中的 `release` 单独保存，用作下一次本地比较的基线。

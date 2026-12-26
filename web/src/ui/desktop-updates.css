@@ -1,0 +1,36 @@
+.jv-updates {
+  display: grid;
+  gap: 20px;
+  max-width: 640px;
+  margin: 48px auto;
+}
+.jv-updates article {
+  padding: 24px;
+  background: var(--joy-panel);
+  border: 1px solid var(--joy-hairline);
+  border-radius: 18px;
+}
+.joyverse .jv-updates p {
+  margin-top: 6px;
+  color: var(--joy-secondary);
+}
+.jv-updates [role="status"] {
+  margin: 24px 0 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--joy-line);
+}
+.jv-updates progress {
+  display: block;
+  height: 6px;
+  margin-top: 14px;
+  width: 100%;
+  accent-color: var(--joy-blue);
+}
+.jv-updates button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.jv-updates button:disabled {
+  background: var(--joy-raised);
+}

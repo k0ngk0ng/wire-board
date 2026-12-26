@@ -1,6 +1,6 @@
 # 乐境（JOYVERSE）桌面客户端方案
 
-正式版 1.0.0 采用 Rust、Tao 和 Wry，复用两端系统 WebView。官网首版提供 Apple 芯片 Mac 和 Windows x64 的项目独立签名 ZIP。更新通过原生程序验签和回滚。以下选型对比与系统证书分发是规划记录，实际安装、签名和复跑方式见[客户端说明](../desktop/README.md)。
+正式版 1.0.1 采用 Rust、Tao 和 Wry，复用两端系统 WebView。官网首版提供 Apple 芯片 Mac 和 Windows x64 的项目独立签名 ZIP。更新通过原生程序验签和回滚。以下选型对比与系统证书分发是规划记录，实际安装、签名和复跑方式见[客户端说明](../desktop/README.md)。
 
 评审稿 · 2026 年 12 月 26 日 · 初始代码基线 `f3bb1b0c`
 

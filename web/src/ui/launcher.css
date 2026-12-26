@@ -1469,3 +1469,13 @@
     display: none;
   }
 }
+
+.joyverse .jv-header :is([data-client-link], [data-update-link]) {
+  color: var(--joy-blue);
+}
+.jv-header .jv-tabs:has([data-client-link]) {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}

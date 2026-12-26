@@ -1,24 +1,24 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
   "updateKey": "MCowBQYDK2VwAyEAmWZdlzYO+tWu+ivDCncGYs7DGazM0jeqeG/X9YH+EI4=",
   "platforms": {
     "macos-aarch64": {
-      "bytes": 2098930,
-      "sha256": "b99da0a30021735d18ac8a93f972b27ff3c4bc440a824e5b04497c2eea291701",
-      "signature": "O8T7k1IkFixiUmkeyxzCjXHFeZfd0Ej8i1IpfKZha6KRZk/k3ZKKrZryVBDuw0YezVADoBj9MYAZDWaUrOFGBQ==",
+      "bytes": 2106151,
+      "sha256": "9f0a3d8e8fb30435b50b00175fa659d8cfc77df4002358432ce6cd779c8b7109",
+      "signature": "q2O70DvW9PON5ljTLXz7XDddN1/fvFZEvHwy5Z9cFXvhAZDTmxrX+IbQRNoEtZraIaEiQxzilSnDI9AUGxaHBg==",
       "ticket": {
-        "payload": "eyJjaGFubmVsIjoic3RhYmxlIiwicGxhdGZvcm0iOiJtYWNvcy1hYXJjaDY0IiwidmVyc2lvbiI6IjEuMC4wIiwiYnl0ZXMiOjIwOTg5MzAsInNoYTI1NiI6ImI5OWRhMGEzMDAyMTczNWQxOGFjOGE5M2Y5NzJiMjdmZjNjNGJjNDQwYTgyNGU1YjA0NDk3YzJlZWEyOTE3MDEiLCJwYWNrYWdlX3NpZ25hdHVyZSI6Ik84VDdrMUlrRml4aVVta2V5eHpDalhIRmVaZmQwRWo4aTFJcGZLWmhhNktSWmsvazNaS0tyWnJ5VkJEdXcwWWV6VkFEb0JqOU1ZQVpEV2FVck9GR0JRPT0iLCJhcHBsaWNhdGlvbl9zaWduYXR1cmUiOiJQS3FpUzFKdGhvdzI1a20rRHQrZWVxWE1VV2t1S3laNVE1TmhZdnVUWFEvdU4yMUtNL0JhaHF2bFMrczFlQ2diTjJhckJzSUdwbzZIMTRmMldJcjhCZz09In0=",
-        "signature": "kZWCzlNgrqpYdm20SlkFb5CwJ3UKnKq0+v0IwmH+GDdyMERuagawiWh4z9OwPbqP+4Ah4byZ/4814/t1cXfUAA=="
+        "payload": "eyJjaGFubmVsIjoic3RhYmxlIiwicGxhdGZvcm0iOiJtYWNvcy1hYXJjaDY0IiwidmVyc2lvbiI6IjEuMC4xIiwiYnl0ZXMiOjIxMDYxNTEsInNoYTI1NiI6IjlmMGEzZDhlOGZiMzA0MzViNTBiMDAxNzVmYTY1OWQ4Y2ZjNzdkZjQwMDIzNTg0MzJjZTZjZDc3OWM4YjcxMDkiLCJwYWNrYWdlX3NpZ25hdHVyZSI6InEyTzcwRHZXOVBPTjVsalRMWHo3WERkZE4xL2Z2RlpFdkh3eTVaOWNGWHZoQVpEVG14clgrSWJRUk5vRXRacmFJYUVpUXh6aWxTbkRJOUFVR3hhSEJnPT0iLCJhcHBsaWNhdGlvbl9zaWduYXR1cmUiOiJWNzJZcmxLYzR3eFV5QWdUMkx2VUxoQW9LRlJhWjcvUXp1bEpGcU9yWEFKL3crN1RMaS9SaEptZTh4Nks0QkFKL3U2NnpTM3FXVXZQRjRHV2ZuRk1BUT09In0=",
+        "signature": "oDwChrLx//v94mNmJEBJsNLMlt3K+5g4BJvUwFn0FeqRtr17lOyyUsm0GMk/GgJLIHyvO5jTOEjsZfdqkIloBQ=="
       }
     },
     "windows-x86_64": {
-      "bytes": 2097328,
-      "sha256": "adcd49b5b06c25b1c0eb30a4308eafa0ac30ac10189806660c84d62d9ee56467",
-      "signature": "kUJoXqGjN3xC5yqLKJfYQAF+7cNkn2S//VDeEc3ji7WCBuM0tgpRMWrkdkdM6yorPPeAwSvx/d0jj07RM/09Bg==",
+      "bytes": 2105978,
+      "sha256": "6f9db7b977ea93961b7b036e30c1b40f9396fbdc79539794fd5fc7cc2e7f3c12",
+      "signature": "mGfZvb90VotkE/Od5x/dEz5/7Womcnh3NpiDgK5Xj4ns4wn6vQ0QxXQcjgNImbG+BFx8uc47jmysBTh6BnxQCQ==",
       "ticket": {
-        "payload": "eyJjaGFubmVsIjoic3RhYmxlIiwicGxhdGZvcm0iOiJ3aW5kb3dzLXg4Nl82NCIsInZlcnNpb24iOiIxLjAuMCIsImJ5dGVzIjo0MDY3ODQwLCJzaGEyNTYiOiI4MDkzZjg2OWEwMWZiZWE4ODBmMjNkNDU0NzZmNGJmNDFlMDQxMWZkN2JhMjJhMzJjNmIxYTAzMDU0Mzc3NjQ2IiwicGFja2FnZV9zaWduYXR1cmUiOiJiMUVmbitpQmdJZzQ3MjdCTThZWDN0bm9GUzl0VHFOUkcrRHVJbnA2cHBrS2RyRFpqYkRiM0U2ak9scXRBVWt5ZFBuS3hnZHl4cWl4clZib1JuNTdCQT09IiwiYXBwbGljYXRpb25fc2lnbmF0dXJlIjoiYjFFZm4raUJnSWc0NzI3Qk04WVgzdG5vRlM5dFRxTlJHK0R1SW5wNnBwa0tkckRaamJEYjNFNmpPbHF0QVVreWRQbkt4Z2R5eHFpeHJWYm9SbjU3QkE9PSJ9",
-        "signature": "/wS0hV6k8c/eP+/KnIeMJ2+Fz4B0wkUw85HxQC9BcMuMcfy58QARkhKn+ZbtswnBD9vrNYATS17YCOg11L1UAQ=="
+        "payload": "eyJjaGFubmVsIjoic3RhYmxlIiwicGxhdGZvcm0iOiJ3aW5kb3dzLXg4Nl82NCIsInZlcnNpb24iOiIxLjAuMSIsImJ5dGVzIjo0MDkzNDQwLCJzaGEyNTYiOiI0MjlmNWI3ZmFjMmYzMTcxY2U5MDZmYmQ4NDFlMzgxYTJhMWEyYzcwNmRlYWQ3ZWRlZTY3MjAwZGNlZmMzNjFkIiwicGFja2FnZV9zaWduYXR1cmUiOiJVK09pTE44ODlIQnZ3Nzl3MXRGdXFPV1JZbnlReThKdGV3amdkQjA5NEx4ZUE3UEVxWnUvL24veWRIcE9DRnJ0T3Z0d2MwMEkrZjdGUGIzWFluY01CZz09IiwiYXBwbGljYXRpb25fc2lnbmF0dXJlIjoiVStPaUxOODg5SEJ2dzc5dzF0RnVxT1dSWW55UXk4SnRld2pnZEIwOTRMeGVBN1BFcVp1Ly9uL3lkSHBPQ0ZydE92dHdjMDBJK2Y3RlBiM1hZbmNNQmc9PSJ9",
+        "signature": "XSbxqmsRmLx585mThWB5csCJrddbOO5iMruJX7l5UydNGveF/akxZbHQEWx4ZX7COnUv8DW0viqVIRnzZm0HCg=="
       }
     }
   }

@@ -138,28 +138,29 @@ fn prepare(config: &Config, data: &Manifest) -> Result<PathBuf> {
     Ok(binary)
 }
 
-fn download(config: &Config, idle: &AtomicBool) -> Result<bool> {
+fn download(config: &Config, idle: &AtomicBool, progress: impl Fn(u64)) -> Result<bool> {
     let client = Client::builder()
         .redirect(Policy::none())
         .connect_timeout(Duration::from_secs(8))
         .timeout(Duration::from_secs(180))
         .build()?;
     let response = client.get(config.endpoint("latest.json")?).send()?;
-    if response.status().as_u16() == 204 || response.status().as_u16() == 404 {
+    if response.status().as_u16() == 204 {
         return Ok(false);
     }
     ensure!(response.status().as_u16() == 200, "更新服务暂不可用");
     let mut raw = Vec::new();
     response.take(16385).read_to_end(&mut raw)?;
-    let Ok(data) = decode(&raw, &config.key, config.channel, &config.version) else {
+    let Some(data) = joyverse::inspect_release(&raw, &config.key, config.channel, &config.version)?
+    else {
         return Ok(false);
     };
-    if read_ticket(config, "failed").is_ok_and(|failed| failed.sha256 == data.sha256) {
-        return Ok(false);
-    }
-    if !idle.load(Ordering::Acquire) {
-        return Ok(false);
-    }
+    ensure!(
+        !read_ticket(config, "failed").is_ok_and(|failed| failed.sha256 == data.sha256),
+        "上次升级未成功"
+    );
+    ensure!(idle.load(Ordering::Acquire), "客户端繁忙");
+    progress(0);
     let dest = package(config, &data);
     if !dest.is_file() || !digest_ok(File::open(&dest)?, &data)? {
         let scratch = config.updates().join("download.part");
@@ -173,10 +174,9 @@ fn download(config: &Config, idle: &AtomicBool) -> Result<bool> {
         let mut file = File::create(&scratch)?;
         let mut block = [0; 65536];
         let mut bytes = 0u64;
+        let mut percent = 0;
         loop {
-            if !idle.load(Ordering::Acquire) {
-                return Ok(false);
-            }
+            ensure!(idle.load(Ordering::Acquire), "客户端繁忙");
             let n = source.read(&mut block)?;
             if n == 0 {
                 break;
@@ -184,6 +184,11 @@ fn download(config: &Config, idle: &AtomicBool) -> Result<bool> {
             bytes += n as u64;
             ensure!(bytes <= data.bytes, "超出更新包大小");
             file.write_all(&block[..n])?;
+            let value = bytes * 100 / data.bytes;
+            if value != percent {
+                percent = value;
+                progress(percent);
+            }
         }
         file.sync_all()?;
         drop(file);
@@ -198,12 +203,13 @@ fn download(config: &Config, idle: &AtomicBool) -> Result<bool> {
 pub fn check(
     config: Arc<Config>,
     idle: Arc<AtomicBool>,
-    callback: impl FnOnce(bool) + Send + 'static,
+    progress: impl Fn(u64) + Send + 'static,
+    callback: impl FnOnce(Result<bool>) + Send + 'static,
 ) {
     thread::spawn(move || {
-        let result = download(&config, &idle);
+        let result = download(&config, &idle, progress);
         let _ = fs::remove_file(config.updates().join("download.part"));
-        callback(result.unwrap_or(false));
+        callback(result);
     });
 }
 

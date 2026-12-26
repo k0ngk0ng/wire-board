@@ -75,6 +75,15 @@ pub fn decode(
     channel: &str,
     current: &Version,
 ) -> Result<Manifest> {
+    inspect_release(raw, key, channel, current)?.ok_or_else(|| anyhow::anyhow!("没有更新版本"))
+}
+
+pub fn inspect_release(
+    raw: &[u8],
+    key: &VerifyingKey,
+    channel: &str,
+    current: &Version,
+) -> Result<Option<Manifest>> {
     ensure!(raw.len() <= 16384, "更新清单过大");
     let ticket: Ticket = serde_json::from_slice(raw)?;
     let payload = STANDARD.decode(ticket.payload)?;
@@ -88,8 +97,8 @@ pub fn decode(
         "更新目标不匹配"
     );
     ensure!(
-        data.version.pre.is_empty() && data.version.build.is_empty() && data.version > *current,
-        "没有更新版本"
+        data.version.pre.is_empty() && data.version.build.is_empty(),
+        "版本格式无效"
     );
     ensure!((1..=536870912).contains(&data.bytes), "更新包大小无效");
     ensure!(
@@ -100,7 +109,7 @@ pub fn decode(
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
         "更新摘要无效"
     );
-    Ok(data)
+    Ok((data.version > *current).then_some(data))
 }
 
 pub fn digest_ok(input: impl Read, data: &Manifest) -> Result<bool> {

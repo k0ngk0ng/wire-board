@@ -52,6 +52,21 @@ fn accepts(raw: &[u8]) -> bool {
 }
 
 #[test]
+fn current_release_needs_a_valid_signature_and_target() {
+    let key = SigningKey::from_bytes(&[19; 32]).verifying_key();
+    let current = sample();
+    let bytes = ticket(&current);
+    assert!(
+        joyverse::inspect_release(&bytes, &key, "stable", &current.version)
+            .unwrap()
+            .is_none()
+    );
+    assert!(joyverse::inspect_release(&bytes, &key, "preview", &current.version).is_err());
+    assert!(joyverse::inspect_release(b"{}", &key, "stable", &current.version).is_err());
+    assert!(decode(&bytes, &key, "stable", &current.version).is_err());
+}
+
+#[test]
 fn bind_origins() {
     let site = config_url("https://lobby.example", false).unwrap();
     assert!(navigation(&site, "https://lobby.example/?room=123#store"));

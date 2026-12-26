@@ -49,10 +49,12 @@ import {
   useCatalog,
 } from "./launcher-catalog";
 import { ReleaseVersionLink } from "../releases/link";
-import { ClientDistribution, ClientLink } from "./client-distribution";
+import { WebLinks } from "./web-links";
 import { LauncherNavigation } from "./launcher-navigation";
 import { desktopLibraryTabs, scrollLauncher } from "./desktop-session";
 
+const WebDistribution = lazy(() => import("./client-distribution"));
+const DesktopUpdates = lazy(() => import("./desktop-updates"));
 const DesktopDownload = lazy(() => import("./desktop-download"));
 
 const nav = [
@@ -65,8 +67,6 @@ const upcoming: Record<string, string> = {
   community: "社区",
   coming: "即将推出",
   reviews: "玩家评价",
-  storage: "存储管理",
-  updates: "自动更新",
   voice: "语音聊天",
   privacy: "隐私设置",
   dlc: "扩展内容",
@@ -157,7 +157,8 @@ export function Launcher({
   const user = state.user;
   const desktop = Object.hasOwn(globalThis, "joyverseDesktop");
   const page =
-    desktop && section === "client"
+    (desktop && ["client", "sdk"].includes(section)) ||
+    (!desktop && section === "updates")
       ? "store"
       : !user && section === "lobby"
         ? "game"
@@ -400,11 +401,18 @@ export function Launcher({
         <ChevronRight />
       </button>
       <h2>系统与网络</h2>
-      <button onClick={() => go("storage")}>
-        <HardDrive />
-        存储管理
-        <ChevronRight />
-      </button>
+      {desktop && (
+        <button
+          onClick={() => {
+            go("library");
+            setFilter("local");
+          }}
+        >
+          <HardDrive />
+          本地游戏
+          <ChevronRight />
+        </button>
+      )}
       <button onClick={() => go("startup")}>
         <Radio />
         启动设置
@@ -415,11 +423,13 @@ export function Launcher({
         网络设置{network}
         <ChevronRight />
       </button>
-      <button onClick={() => go("updates")}>
-        <Settings />
-        自动更新
-        <ChevronRight />
-      </button>
+      {desktop && (
+        <button onClick={() => go("updates")}>
+          <Settings />
+          客户端更新
+          <ChevronRight />
+        </button>
+      )}
       <h2>社交</h2>
       <button onClick={() => go("alerts")}>
         <Bell />
@@ -511,7 +521,18 @@ export function Launcher({
           empty={empty}
         />
       );
-    if (page === "client") return <ClientDistribution />;
+    if (!desktop && (page === "client" || page === "sdk"))
+      return (
+        <Suspense fallback={null}>
+          <WebDistribution page={page} />
+        </Suspense>
+      );
+    if (desktop && page === "updates")
+      return (
+        <Suspense fallback={null}>
+          <DesktopUpdates />
+        </Suspense>
+      );
     if (page === "settings") return renderSettings();
     if (page === "notifications") return renderNotifications();
     if (page === "cart") return renderCart();
@@ -632,7 +653,14 @@ export function Launcher({
                   {name}
                 </button>
               ))}
-              {!isLibrary && !desktop && <ClientLink />}
+              {!isLibrary &&
+                (desktop ? (
+                  <a href="#updates" data-update-link>
+                    客户端更新
+                  </a>
+                ) : (
+                  <WebLinks />
+                ))}
               {!isLibrary && <a href="/releases">更新日志</a>}
             </nav>
           ) : (

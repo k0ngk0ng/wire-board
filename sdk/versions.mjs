@@ -30,6 +30,13 @@ async function measure(root, file) {
       .some((p) => !p || p.startsWith("."))
   )
     invalid("OBJECT_PATH", path);
+  if (
+    /\.(?:html?|exe|dmg|pkg|msi|bat|cmd|ps1|dll|app|sh|node)$/i.test(path) ||
+    ["text/html", "application/xhtml+xml"].includes(
+      String(file.mime).toLowerCase(),
+    )
+  )
+    invalid("OBJECT_TYPE", path);
   const local = join(root, path.slice(1));
   if ((await realpath(local)) !== local || !(await lstat(local)).isFile())
     invalid("OBJECT_PATH", path);
@@ -75,6 +82,13 @@ async function run() {
     readableSaves: spec.readableSaves,
     files: [],
   };
+  const names = new Set();
+  for (const file of spec.files) {
+    const name = file?.path;
+    if (typeof name !== "string" || names.has(name.toLowerCase()))
+      invalid("OBJECT_PATH", name);
+    names.add(name.toLowerCase());
+  }
   for (const file of spec.files) release.files.push(await measure(root, file));
   release.revision = await contentRevision(release.gameId, release.files);
   const action = checkSubmission(previous, release);

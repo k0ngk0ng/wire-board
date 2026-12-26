@@ -66,8 +66,17 @@ enum Signal {
     Loaded,
     Start,
     Status(String),
-    Checked(bool),
+    Check,
+    Progress(u64),
+    Checked(Result<bool>),
     Quit(bool),
+}
+
+fn update_state(webview: &wry::WebView, phase: &str, percent: u64) {
+    let state = serde_json::json!({"phase":phase,"percent":percent});
+    let _ = webview.evaluate_script(&format!(
+        "window.dispatchEvent(new CustomEvent('joyverse-update-state',{{detail:{state}}}))"
+    ));
 }
 
 fn main() -> Result<()> {
@@ -156,6 +165,9 @@ fn run(config: Arc<Config>, lock: File) -> Result<()> {
                 "busy" | "idle" | "unknown" => {
                     let _ = messages.send_event(Signal::Status(command.to_string()));
                 }
+                "check" => {
+                    let _ = messages.send_event(Signal::Check);
+                }
                 "restart" => {
                     let _ = messages.send_event(Signal::Quit(true));
                 }
@@ -187,6 +199,8 @@ fn run(config: Arc<Config>, lock: File) -> Result<()> {
     let mut restart = false;
     let mut quit = false;
     let mut was_ready = false;
+    let mut phase = if staged { "ready" } else { "idle" };
+    let mut percent = 0;
     let mut offline = false;
     event_loop.run(move |event, _, control| {
         let _keep_alive = (&lock, &context);
@@ -209,6 +223,7 @@ fn run(config: Arc<Config>, lock: File) -> Result<()> {
                 }
             }
             Event::UserEvent(Signal::Loaded) => {
+                update_state(&webview, phase, percent);
                 let _ = webview.evaluate_script("window.dispatchEvent(new Event('joyverse-sync'))");
             }
             Event::UserEvent(Signal::Status(value)) => {
@@ -217,8 +232,26 @@ fn run(config: Arc<Config>, lock: File) -> Result<()> {
                 state = value;
                 idle.store(state == "idle", Ordering::Release);
             }
+            Event::UserEvent(Signal::Check) if state == "idle" && next.is_some() && !staged => {
+                next = Some(now);
+                wake = now;
+            }
+            Event::UserEvent(Signal::Progress(value)) => {
+                phase = "downloading";
+                percent = value;
+                update_state(&webview, phase, percent);
+            }
             Event::UserEvent(Signal::Checked(result)) => {
-                staged |= result;
+                phase = match result {
+                    Ok(true) => {
+                        staged = true;
+                        "ready"
+                    }
+                    Ok(false) => "current",
+                    Err(_) if state != "idle" => "paused",
+                    Err(_) => "failed",
+                };
+                update_state(&webview, phase, percent);
                 next = Some(now + Duration::from_secs(if PREVIEW { 3 } else { 1800 }));
             }
             _ => {}
@@ -253,9 +286,20 @@ fn run(config: Arc<Config>, lock: File) -> Result<()> {
             if next.is_some_and(|t| t <= now) && state == "idle" && !staged {
                 next = None;
                 let reply = proxy.clone();
-                updates::check(config.clone(), idle.clone(), move |ready| {
-                    let _ = reply.send_event(Signal::Checked(ready));
-                });
+                let monitor = proxy.clone();
+                phase = "checking";
+                percent = 0;
+                update_state(&webview, phase, percent);
+                updates::check(
+                    config.clone(),
+                    idle.clone(),
+                    move |value| {
+                        let _ = monitor.send_event(Signal::Progress(value));
+                    },
+                    move |ready| {
+                        let _ = reply.send_event(Signal::Checked(ready));
+                    },
+                );
             }
             if staged && !was_ready && state == "idle" {
                 was_ready = true;

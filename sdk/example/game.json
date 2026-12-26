@@ -1,0 +1,15 @@
+{
+  "gameId": "stonepick",
+  "version": "1.0.0",
+  "api": 1,
+  "protocol": 1,
+  "saveSchema": 0,
+  "readableSaves": [],
+  "files": [
+    {
+      "path": "/rules.mjs",
+      "mime": "text/javascript",
+      "encoding": "gzip"
+    }
+  ]
+}

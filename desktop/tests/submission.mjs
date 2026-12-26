@@ -79,6 +79,16 @@ try {
     files: [{ ...spec.files[0], path: "/../board.js" }],
   });
   execute(["game.json", "candidate.json"], "OBJECT_PATH");
+  await publish({
+    ...spec,
+    files: [spec.files[0], { ...spec.files[0], path: "/Board.js" }],
+  });
+  execute(["game.json"], "OBJECT_PATH");
+  await publish({
+    ...spec,
+    files: [{ path: "/index.html", mime: "text/html" }],
+  });
+  execute(["game.json"], "OBJECT_TYPE");
   await symlink("board.js", join(tmp, "link.js"));
   await publish({
     ...spec,

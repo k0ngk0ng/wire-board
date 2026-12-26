@@ -1,4 +1,4 @@
-.joyverse [data-client-link] {
+.joyverse .jv-sdk-link {
   color: var(--joy-blue);
 }
 .jv-client {
@@ -67,4 +67,15 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+}
+
+.jv-client pre {
+  background: var(--joy-panel);
+  padding: 16px;
+  border-radius: 12px;
+  white-space: pre-wrap;
+  min-width: 0;
+}
+.jv-client > * {
+  min-width: 0;
 }
