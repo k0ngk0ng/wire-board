@@ -21,14 +21,16 @@ const address = (await once(lines, "line"))[0];
 assert.match(address, /^127\.0\.0\.1:\d+$/);
 const origin = "http://" + address;
 const requests = [];
+const blockedUpdates = [];
 lines.on("line", (line) => {
   if (line.startsWith("get ")) requests.push(line.slice(4));
+  if (line.startsWith("blocked ")) blockedUpdates.push(line.slice(8));
 });
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.JOYVERSE_CHROME,
 });
-const report = { checks: [], passed: false };
+const report = { checks: [], blockedUpdates, passed: false };
 const shot = async (p, name) =>
   p.screenshot({ path: join(out, name + ".png") });
 const check = (name, value) => {
@@ -70,7 +72,11 @@ const button = (p, name) =>
   p.getByRole("button", { name, exact: true }).click();
 const assets = () =>
   requests.filter(
-    (url) => url.startsWith("/gomoku/") || url.includes("/assets/module-"),
+    (url) =>
+      url.startsWith("/gomoku/") ||
+      url.includes("/assets/module-") ||
+      url.includes("/assets/resident-worker-") ||
+      url === "/asset-cache-worker.js",
   );
 const shop = async (p) => {
   await p.goto(origin + "/#game/gomoku");
@@ -156,6 +162,12 @@ try {
     "verified file exists",
     assets().some((x) => x.includes("stone-black")),
   );
+  check(
+    "local resource service active before first launch",
+    await page.evaluate(
+      () => navigator.serviceWorker.controller?.state === "activated",
+    ),
+  );
   await shot(page, "installed");
   await page.locator("[data-nav=library]").click();
   await page.locator("[data-game-card=gomoku]").waitFor();
@@ -236,6 +248,10 @@ try {
   await page.evaluate(async () => {
     for (const k of await caches.keys()) await caches.delete(k);
   });
+  const network = await page.context().newCDPSession(page);
+  await network.send("Network.enable");
+  await network.send("Network.clearBrowserCache");
+  await network.send("Network.setCacheDisabled", { cacheDisabled: true });
   const opened = assets().length;
   await page.locator("[data-enter-game=gomoku]").click();
   await page.locator(".lobby-create").click();
@@ -271,11 +287,21 @@ try {
     "no game downloads from lobby through play",
     report.afterLaunch.length === 0,
   );
+  await network.send("Network.setCacheDisabled", { cacheDisabled: false });
+  await network.detach();
+  await writeFile(join(data, "block-worker-update"), "1");
   await page.reload();
   await page
     .locator('[data-gomoku-cell="112"] .gomoku-stone')
     .waitFor({ timeout: 30000 });
   check("same device reconnect local", assets().length === opened);
+  check(
+    "reconnect keeps active local service without worker download",
+    await page.evaluate(
+      () => navigator.serviceWorker.controller?.state === "activated",
+    ),
+  );
+  await rm(join(data, "block-worker-update"));
   const shopper = await fresh("购物玩家");
   await shopper.goto(origin + "/#game/gomoku");
   await button(shopper, "加入购物车");

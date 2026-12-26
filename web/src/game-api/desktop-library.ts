@@ -11,7 +11,7 @@ import {
   type GameContent,
   type GameFile,
 } from "./desktop-store";
-import { useDesktopResources } from "./resident-assets";
+import { connectResidentWorker, useDesktopResources } from "./resident-assets";
 import {
   activeLibrary,
   requiresLibrary,
@@ -113,6 +113,15 @@ export async function inventory(content: GameContent, signal?: AbortSignal) {
   return planGameUpdate(available, content.files);
 }
 
+export async function prepareLibraryService(
+  content: GameContent,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  await connectResidentWorker(worker, content.build);
+  signal.throwIfAborted();
+}
+
 async function transfer(
   content: GameContent,
   signal: AbortSignal,
@@ -157,7 +166,7 @@ async function transfer(
     if (!(await valid(file, body))) throw Error("游戏内容校验失败");
     await storeObject(file, body);
   });
-  signal.throwIfAborted();
+  await prepareLibraryService(content, signal);
   const previous = await installedGame(content.gameId);
   if (
     !previous ||

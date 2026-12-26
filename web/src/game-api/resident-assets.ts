@@ -56,7 +56,7 @@ function controlled(script: string): Promise<ServiceWorker> {
   });
 }
 
-function connect(source: string, build: string): Promise<ServiceWorker> {
+export function connectResidentWorker(source: string, build: string): Promise<ServiceWorker> {
   if (!("serviceWorker" in navigator) || !("caches" in globalThis)) return Promise.reject(Error("当前浏览器无法保存本地游戏资源"));
   const base = document.baseURI;
   const published = new URL(source, base);
@@ -102,11 +102,11 @@ async function send(worker: ServiceWorker, payload: Record<string, unknown>, sig
 }
 
 export async function useDesktopResources(source:string, build:string, id:string,signal?:AbortSignal,localOnly=false) {
-  await send(await connect(source,build), {type:"desktop",lease:"",build,id,localOnly},signal);
+  await send(await connectResidentWorker(source,build), {type:"desktop",lease:"",build,id,localOnly},signal);
 }
 
 export async function beginResidentResources(source: string, lease: string, build: string, resources: readonly ResidentResource[], origins: readonly string[], signal: AbortSignal, repairProgram = false) {
-  const worker = await connect(source, build);
+  const worker = await connectResidentWorker(source, build);
   signal.throwIfAborted();
   await send(worker, { type: "begin", lease, build, resources, origins, repairProgram }, signal);
 }

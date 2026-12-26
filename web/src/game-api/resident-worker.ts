@@ -229,7 +229,8 @@ async function observeResource(contract: Contract, lease: string, resource: Stor
 async function residentResponse(event: ResourceEvent): Promise<Response> {
   const source = normalized(event.request.url);
   const contract = await readContract(event.clientId);
-  if (contract?.phase === "boot" && event.request.cache === "reload") return fetch(event.request);
+  const transfer = event.request.destination === "" && event.request.credentials === "omit" && event.request.redirect === "error";
+  if (contract?.phase === "boot" && event.request.cache === "reload" && (!contract.localOnly || transfer)) return fetch(event.request);
   if (contract?.desktop?.[source]) {
     const body=await desktopResponse(contract.desktop[source]);
     if(!body)return failure();

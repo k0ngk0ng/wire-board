@@ -94,6 +94,13 @@ func main() {
 	mux.Handle("/desktop/", http.StripPrefix("/desktop/", http.FileServer(http.Dir(filepath.Join(os.Args[1], "updates")))))
 	fmt.Println(listener.Addr().String())
 	if err := http.Serve(listener, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Service-Worker") == "script" && strings.HasPrefix(r.URL.Path, "/assets/resident-worker-") {
+			if _, err := os.Stat(filepath.Join(os.Args[1], "block-worker-update")); err == nil {
+				fmt.Println("blocked", r.URL.Path)
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+		}
 		if r.Method == "GET" && r.URL.Path != "/api/ws" {
 			fmt.Println("get", r.URL.Path)
 			if !strings.HasPrefix(r.URL.Path, "/api/") {

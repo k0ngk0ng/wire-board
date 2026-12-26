@@ -8,6 +8,7 @@ import { clearLibrary } from "../game-api/library-session";
 import { Check, Download, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
 import {
   contentFor,
+  prepareLibraryService,
   startInstalledGame,
   downloadGame,
   inventory,
@@ -74,6 +75,8 @@ export default function DesktopDownload({
       setLocal(stored);
       const result = await inventory(manifest, signal);
       signal.throwIfAborted();
+      if (stored && !result.bytes && onLaunch)
+        await prepareLibraryService(manifest, signal);
       if (
         stored &&
         !result.bytes &&
