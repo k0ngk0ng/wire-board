@@ -179,7 +179,11 @@ def recover(root, head, runs, jobs_for, verified_base='', backend_for=None, fron
     verified_platform = verified_plan is not None and not verified_plan['has_shared'] and not shared_results
     if candidates and (platform or verified_platform):
         reused, pending = [], []
+        signed_sources = {row['game'] for row in verified_plan['games'] if row['game'] == 'pal' and row['backend']} if verified_plan is not None else {'pal'}
         for game in required_games:
+            if game in signed_sources:
+                pending.append(game)
+                continue
             digest = signature(current, root, game)
             selected = None
             for candidate in candidates:
@@ -212,7 +216,7 @@ def recover(root, head, runs, jobs_for, verified_base='', backend_for=None, fron
                 if job['conclusion'] == 'success':
                     backend_passed.add(game)
                     break
-        forced = [game for game in pending if signature(current, root, game) != signature(baseline['module'], root, game) or game in backend_required and game not in backend_passed]
+        forced = [game for game in pending if game in signed_sources or signature(current, root, game) != signature(baseline['module'], root, game) or game in backend_required and game not in backend_passed]
         for game in list(pending):
             backend = next((row for row in backend_reused if row['game'] == game), None)
             if not frontend_for or game in forced or game in backend_required and not backend:

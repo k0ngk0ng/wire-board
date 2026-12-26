@@ -23,4 +23,4 @@ git push origin refs/notes/pal-clean
 git push origin main
 ```
 
-GitHub 对实际检出的提交读取 `refs/notes/pal-clean`。核对签名、完整用例名称、耗时上限、原始清单、规则包、发布版本和运行器身份。一旦缺少记录或不匹配，构建即失败。原始数据缺失时先从授权的本地资源库恢复，不自动下载。完整日志仅保存在本机 `.local/pal/verification/clean/<提交>/ci`。
+GitHub 对实际检出的提交读取 `refs/notes/pal-clean`。核对签名、完整用例名称、耗时上限、原始清单、规则包、发布版本和运行器身份。一旦缺少记录或不匹配，构建即失败。重试时若本轮仍需要仙剑原始资源验收，必须核验当前提交的签名，不能直接沿用祖先提交的签名。只涉及前端的改动仍可按输入复用。原始数据缺失时先从授权的本地资源库恢复，不自动下载。完整日志仅保存在本机 `.local/pal/verification/clean/<提交>/ci`。

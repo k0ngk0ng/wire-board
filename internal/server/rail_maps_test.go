@@ -29,14 +29,22 @@ func TestRailMapRoomSelectionPermissionsAndPersistence(t *testing.T) {
 	if room["railMap"] != "switzerland" || room["capacity"] != float64(3) {
 		t.Fatal("map limits", room)
 	}
-	for _, seat := range room["seats"].([]any) {
-		if seat.(map[string]any)["ready"] == true {
-			t.Fatal("map switch did not reset readiness")
+	checkReady := func(wantGuest bool) {
+		t.Helper()
+		seats := current(host)["seats"].([]any)
+		if len(seats) != 2 || seats[0].(map[string]any)["ready"] != true || seats[1].(map[string]any)["ready"] != wantGuest {
+			t.Fatal("map switch changed seat readiness", seats)
 		}
 	}
-	host.command(room, "start", nil, 400)
-	host.command(current(host), "ready", nil, 200)
+	checkReady(true)
 	guest.command(current(guest), "ready", nil, 200)
+	change(host, "india", 200)
+	checkReady(false)
+	change(host, "switzerland", 200)
+	checkReady(false)
+	host.command(current(host), "start", nil, 400)
+	guest.command(current(guest), "ready", nil, 200)
+	checkReady(true)
 	host.command(current(host), "start", nil, 200)
 	room = current(host)
 	rail := room["game"].(map[string]any)["rail"].(map[string]any)

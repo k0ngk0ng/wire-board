@@ -134,6 +134,44 @@ print(json.dumps({'jobs':data['jobs'][re.search(r'/runs/([0-9]+)/jobs',sys.argv[
                 self.assertEqual(report['pendingGames'], ['catan', 'rail'] if all_pending else ['catan'])
                 self.assertEqual([r['game'] for r in report['reusedGames']], [] if all_pending else ['rail'])
 
+    def test_signed_pal_source_proof_is_bound_to_one_commit(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('resume_ci', ROOT / 'scripts/ci/resume.py')
+        resume = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(resume)
+        for backend in [True, False]:
+            with tempfile.TemporaryDirectory(dir=WORK) as folder:
+                root = Path(folder)
+                def run(*args):
+                    return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
+                run('init','-q')
+                run('config','user.name','CI fixture')
+                run('config','user.email','ci@example.invalid')
+                for path in ['scripts/ci/scope.py','.github/workflows/build.yml']:
+                    (root/path).parent.mkdir(parents=True,exist_ok=True)
+                    shutil.copyfile(ROOT/path,root/path)
+                (root/'games/pal').mkdir(parents=True)
+                run('add','.')
+                run('commit','-qm','baseline')
+                baseline = run('rev-parse','HEAD')
+                file = 'games/pal/build/check-ci.py' if backend else 'games/pal/web/demo.ts'
+                (root/file).parent.mkdir(parents=True)
+                (root/file).write_text('value = 1')
+                run('add','.')
+                run('commit','-qm','verified PAL')
+                previous = run('rev-parse','HEAD')
+                (root/'rules.md').write_text('docs only')
+                run('add','rules.md')
+                run('commit','-qm','follow-up')
+                head = run('rev-parse','HEAD')
+                candidate = {'head_sha':previous,'head_branch':'main','event':'push','path':'.github/workflows/build.yml','status':'completed','conclusion':'failure','id':42}
+                jobs = [{'id':1,'name':'Build application assets','conclusion':'success'},{'id':2,'name':'Game pal','conclusion':'success'}]
+                receipt = resume.recover(root,head,[candidate],lambda _:jobs,baseline)
+                self.assertTrue(receipt['eligible'])
+                self.assertEqual(receipt['pendingGames'], ['pal'] if backend else [])
+                self.assertEqual(receipt['forceBackendGames'], ['pal'] if backend else [])
+                self.assertEqual([v['game'] for v in receipt['reusedGames']], [] if backend else ['pal'])
+
     def test_reuses_only_successful_games_with_identical_inputs(self):
         self.replay()
 
