@@ -57,9 +57,10 @@ func (s *Server) scheduleRealtimeFrames(ctx context.Context, now time.Time, cade
 		}
 		s.deadlineFrames[room.ID] = true
 		s.deadlineWG.Add(1)
+		module := s.modules[room.Kind]
 		go func() {
 			defer gate.Unlock()
-			s.runDeadlineFrame(ctx, room.ID, room, detached, s.modules[room.Kind])
+			s.runDeadlineFrame(ctx, room.ID, room, detached, module)
 		}()
 	}
 }

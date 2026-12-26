@@ -62,6 +62,7 @@ func run() error {
 		return err
 	}
 	app, err := server.New(server.Config{
+		StudioURL: os.Getenv("STUDIO_URL"), StudioToken: os.Getenv("STUDIO_TOKEN"),
 		TrustedProxies: os.Getenv("TRUSTED_PROXIES"),
 		ClientLoading:  true, Modules: registry.Modules, DataDir: dir, InviteCode: os.Getenv("INVITE_CODE"),
 		Origin: os.Getenv("PUBLIC_ORIGIN"), AssetsBaseURL: os.Getenv("ASSETS_BASE_URL"),

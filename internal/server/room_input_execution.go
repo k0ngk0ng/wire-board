@@ -81,7 +81,7 @@ func (s *Server) realtimeInputAttempt(roomID string, jobs []*queuedRealtimeInput
 		}
 		s.mu.Unlock()
 		next, record, status, err := s.prepareRealtimeInput(candidate, user, job.input, time.Now(), job.receivedAt)
-		deferred := err == nil && deferredRealtimeInput(s.modules[candidate.Kind], candidate, next, job.input.Action)
+		deferred := err == nil && deferredRealtimeInput(s.moduleSnapshot(candidate.Kind), candidate, next, job.input.Action)
 		s.mu.Lock()
 		if !validBase() {
 			return nil, false

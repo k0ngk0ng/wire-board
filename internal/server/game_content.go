@@ -184,6 +184,13 @@ func (s *Server) gameContentHandler() http.HandlerFunc {
 		id := r.PathValue("kind")
 		s.mu.Lock()
 		allowed := s.gameNames[id] != "" && !s.hiddenGames[id]
+		if allowed && s.workshop != nil {
+			if version, found := s.studioContent(id); found {
+				s.mu.Unlock()
+				respond(w, 200, version)
+				return
+			}
+		}
 		s.mu.Unlock()
 		if !allowed {
 			fail(w, 404, "游戏未上架")

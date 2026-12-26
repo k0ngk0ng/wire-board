@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { registerPublications } from "../game-api/registry";
 import { Auth } from "./auth";
 import { launcherScroll } from "./desktop-session";
 import { api } from "./board-host";
@@ -28,8 +29,9 @@ export function GuestStore({
     const load = async () => {
       const request = ++revision;
       try {
-        const { availableGames, version } = await api("/store");
+        const { availableGames, version, studioGames } = await api("/store");
         if (live && revision === request) {
+          registerPublications(studioGames);
           setCatalog({ availableGames, version });
           setFailed(false);
         }

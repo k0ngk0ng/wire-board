@@ -146,7 +146,7 @@ func (s *Server) streamGame(r *http.Request) (any, bool) {
 }
 
 func (s *Server) stateModuleView(room *Room, viewer int, cursor *streamConnectionCursor) (map[string]any, error) {
-	module := s.modules[room.Kind]
+	module := s.moduleSnapshot(room.Kind)
 	if cursor == nil {
 		return s.moduleView(room, viewer)
 	}

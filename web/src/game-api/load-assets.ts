@@ -6,7 +6,7 @@ import {
   declareResidentResources,
 } from "./resident-assets";
 import { residentResourcePlan } from "./resident-resource-plan";
-import { loadGame } from "./registry";
+import { loadGame, isPublication } from "./registry";
 import type { GameRoom } from "./module";
 type File = { url: string; bytes: number };
 export type LoadProgress = {
@@ -191,7 +191,7 @@ export async function prepareGame(
   )
     throw Error("页面版本已更新，请刷新后加载");
   retainedManifest = manifest;
-  const programs = manifest.games[room.kind];
+  const programs = isPublication(room.kind) ? [] : manifest.games[room.kind];
   if (!programs) throw Error("未找到游戏资源清单");
   const files = [
     ...new Map(
@@ -207,7 +207,7 @@ export async function prepareGame(
       new URL(manifest.assetBase || location.origin, location.href).origin,
     ]),
   ];
-  if (Object.hasOwn(globalThis, "joyverseDesktop")) {
+  if (!isPublication(room.kind) && Object.hasOwn(globalThis, "joyverseDesktop")) {
     const {prepareLibrary} = await import("./desktop-library");
     await prepareLibrary(room.kind,manifest.build,signal);
   }

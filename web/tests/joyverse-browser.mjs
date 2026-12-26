@@ -518,9 +518,9 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
           assert.equal(await page.locator("[data-update-link]").count(), 0);
           await click("[data-sdk-link]");
           await page.waitForSelector("[data-sdk-distribution]");
-          check("standalone SDK available " + width, (await page.locator("[data-sdk-archive]").count()) === 1 &&
-            /[a-f0-9]{64}\.zip$/.test(await page.locator("[data-sdk-archive]").getAttribute("href")) &&
-            (await page.locator("[data-sdk-distribution]").innerText()).includes("Node.js"));
+          check("graphical SDK available " + width,(await page.locator("[data-studio-home]").count())===1 &&
+            (await page.locator("[data-import-project]").count())===1 &&
+            !(await page.locator("[data-sdk-distribution]").innerText()).includes("node --test"));
           await capture("sdk-download");
           await click(".jv-header .jv-back");
           await click("[data-client-link]");

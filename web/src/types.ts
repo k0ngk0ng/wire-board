@@ -135,6 +135,7 @@ export type State = {
   network?: import("./network-quality").NetworkInfo;
   networkAt?: number;
   availableGames: string[];
+  studioGames?: import('./game-api/studio-frame').PublishedGame[];
   railMaps: RailMapSpec[];
   user: User;
   rooms: Room[];

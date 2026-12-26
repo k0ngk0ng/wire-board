@@ -240,7 +240,7 @@ func (s *Server) applyModule(r *Room, actor, version int, action json.RawMessage
 }
 
 func (s *Server) applyModuleContext(r *Room, ctx gameapi.Context, action json.RawMessage) error {
-	return applyModuleRules(r, s.modules[r.Kind], ctx, action)
+	return applyModuleRules(r, s.moduleSnapshot(r.Kind), ctx, action)
 }
 
 func applyModuleRules(r *Room, module gameapi.Module, ctx gameapi.Context, action json.RawMessage) error {
@@ -268,7 +268,7 @@ func applyModuleRules(r *Room, module gameapi.Module, ctx gameapi.Context, actio
 func (s *Server) moduleView(r *Room, viewer int) (map[string]any, error) {
 	// View callbacks receive a detached snapshot, just like action callbacks.
 	match := cloneModuleMatch(*r.Module)
-	data, err := s.modules[r.Kind].View(match, viewer)
+	data, err := s.moduleSnapshot(r.Kind).View(match, viewer)
 	if err != nil {
 		return nil, err
 	}

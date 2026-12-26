@@ -1,4 +1,5 @@
 import { readFile, readdir, mkdir, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import ts from "../../web/node_modules/typescript/lib/typescript.js";
@@ -9,18 +10,53 @@ await mkdir(report, { recursive: true });
 const allowed =
   /^(?:desktop\/(?:src\/[a-z][a-z0-9_]*\.rs|src\/[a-z][a-z0-9-]*\.(?:js|html)|tests\/[a-z][a-z0-9_]*\.(?:go|rs)|(?:tests|scripts)\/[a-z][a-z0-9-]*\.(?:mjs|js))|web\/src\/(?:main\.tsx|ui\/(?:(?:desktop-[a-z-]+|client-distribution|web-links)\.(?:tsx|css)|launcher\.tsx|guest-store\.tsx)|game-api\/(?:desktop-[a-z-]+|registry|load-assets|resident-assets|resident-worker)\.ts)|sdk\/(?:example\/)?[a-z][a-z0-9-]*\.(?:mjs|ts)|internal\/server\/(?:game_content|desktop_release)\.go|web\/scripts\/game-load-manifest\.mjs)$/;
 
+const studioFiles =
+  /^(?:sdk\/studio\/(?:Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*\.mjs|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z]+)*)\.go|cmd\/studio-builder\/main\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
+
 function check(file, source) {
   const issues = new Set();
   const add = (key) => issues.add(key);
-  if (!allowed.test(file)) add("directory");
+  const studio = studioFiles.test(file);
+  if (!allowed.test(file) && !studio) add("directory");
+  let paths = studio
+    ? source.replace(/\.local\/_common\/studio\b/g, "studio")
+    : source;
+  if (file === "sdk/studio/build/build.mjs") {
+    paths = paths.replace(
+      /\/tmp\/(?:source|board\.js|rules\.wasm|go-cache)(?=["'\/])/g,
+      "",
+    );
+  }
   if (
     /["'\x60]\/tmp\/|\.local\/(?!_common\/desktop-(?:client|release)\b|gomoku\/verification\/desktop-client|go-mod|go-build|business\.json)/.test(
-      source,
+      paths,
     )
   )
     add("workspace");
-  if (file.endsWith(".rs") || file.endsWith(".go")) {
-    const clean = source.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+  if (file.endsWith(".py")) {
+    const check = spawnSync(
+      "python3",
+      ["-B", join(root, "sdk/studio/lint.py")],
+      { input: source, encoding: "utf8" },
+    );
+    if (check.status !== 0) add("python-rules");
+  } else if (file.endsWith("Dockerfile")) {
+    const images = source.split("\n").filter((row) => row.startsWith("FROM "));
+    if (
+      !images.length ||
+      images.some(
+        (row) => !/^FROM [^ ]+@sha256:[a-f0-9]{64}(?: AS [a-z]+)?$/.test(row),
+      ) ||
+      !/^USER 10001:10001$/m.test(source) ||
+      /^(?:ADD|VOLUME|USER root|#)/m.test(source)
+    )
+      add("pinned-builder");
+  } else if (
+    file.endsWith(".rs") ||
+    file.endsWith(".go") ||
+    file.endsWith(".go.in")
+  ) {
+    const clean = source.replace(/"(?:[^"\\]|\\.)*"|\x60[^\x60]*\x60/g, '""');
     if (/\/\/|\/\*/.test(clean)) add("comments");
     if (file.endsWith(".rs")) {
       if (
@@ -37,8 +73,26 @@ function check(file, source) {
         add("host-permission");
     } else {
       if (/\b(?:func|var|type)\s+\w*_\w+/.test(clean)) add("go-name");
-      if (/"(?:os\/exec|unsafe|plugin)"/.test(source))
+      const local = file === "sdk/studio/demo/local.go";
+      const compiler = file === "internal/studio/builder.go";
+      if (
+        /^\s*(?:import\s+)?(?:[\w.]+\s+)?"(?:unsafe|plugin)"/m.test(source) ||
+        (!local && !compiler && /"os\/exec"/.test(source))
+      )
         add("fixture-permission");
+      if (local || compiler) {
+        const rest = source.replace(
+          /\bexec\.CommandContext\(\w+,\s*"docker",/g,
+          "",
+        );
+        const filtered = local
+          ? rest.replace(
+              /\bexec\.Command\("(?:\/usr\/bin\/open|rundll32\.exe)",/g,
+              "",
+            )
+          : rest;
+        if (/\bexec\.Command/.test(filtered)) add("fixture-permission");
+      }
     }
   } else if (file.endsWith(".css")) {
     if (/\/\*|@import|!important|url\(|\.[a-z-]*[A-Z_]/.test(source))
@@ -116,7 +170,28 @@ inputs.push(
   "web/src/ui/client-distribution.tsx",
   "web/src/ui/client-distribution.css",
   "web/scripts/game-load-manifest.mjs",
+  "web/src/game-api/studio-frame.tsx",
+  ...(await readdir(join(root, "internal/server")))
+    .filter((f) => /^studio.*\.go$/.test(f))
+    .map((f) => "internal/server/" + f),
+  ...(
+    await Promise.all(
+      [
+        "cmd/studio-builder",
+        "internal/studio",
+        "web/src/studio",
+        "sdk/studio",
+      ].map(async (dir) =>
+        (await readdir(join(root, dir), { recursive: true }))
+          .filter((f) =>
+            /(?:\.(?:go|go\.in|tsx?|mjs|css|py|html)$|Dockerfile$)/.test(f),
+          )
+          .map((f) => dir + "/" + f.replaceAll("\\", "/")),
+      ),
+    )
+  ).flat(),
   ...(await readdir(join(root, "sdk"), { recursive: true }))
+    .filter((name) => !name.replaceAll("\\", "/").startsWith("studio/"))
     .filter((name) => /\.(?:mjs|ts|tsx|js)$/.test(name))
     .map((name) => "sdk/" + name),
 );

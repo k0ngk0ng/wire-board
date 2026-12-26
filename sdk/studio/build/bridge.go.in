@@ -1,0 +1,65 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	game "github.com/k0ngk0ng/wire-board/games/SOURCE_ID/server"
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+	"os"
+)
+
+type request struct {
+	Op      string
+	Context gameapi.Context
+	Match   gameapi.Match
+	Action  json.RawMessage
+	Actor   int
+	Prepare gameapi.PreparationContext
+}
+
+func run(q request) (any, error) {
+	m := game.Module()
+	if err := m.Validate(); err != nil {
+		return nil, err
+	}
+	switch q.Op {
+	case "meta":
+		if m.Realtime || m.RatingPolicy != "" || m.SupportsSave || m.SupportsCheckpoint || m.Prepare != nil || m.ReconcileSeats != nil || m.StreamView != nil || m.OnAutomationChange != nil || m.BotAction == nil || m.Reclaim == nil {
+			return nil, fmt.Errorf("当前宿主仅接受具备电脑和接管能力的非即时对战，暂不接收自定义准备、存档或计分接口")
+		}
+		return map[string]any{"module": m, "timer": m.OnTimer != nil, "precise": m.PreciseTimers, "restore": m.Restore != nil, "reclaim": m.ReclaimOnCancel, "stale": m.AcceptStale != nil}, nil
+	case "configure":
+		return m.Configure(q.Context.Players, q.Action)
+	case "start":
+		return m.Start(q.Context, q.Action)
+	case "view":
+		return m.View(q.Match, q.Actor)
+	case "apply":
+		return m.Apply(q.Context, q.Match, q.Action)
+	case "bot":
+		return m.BotAction(q.Context, q.Match)
+	case "reclaim":
+		return m.Reclaim(q.Context, q.Match)
+	case "restore":
+		return m.Restore(q.Context, q.Match)
+	case "timer":
+		return m.OnTimer(q.Context, q.Match)
+	case "stale":
+		return m.AcceptStale(q.Context, q.Match, q.Action), nil
+	}
+	return nil, fmt.Errorf("未登记的操作")
+}
+func main() {
+	var q request
+	if err := json.NewDecoder(os.Stdin).Decode(&q); err != nil {
+		panic(err)
+	}
+	data, err := run(q)
+	message := ""
+	if err != nil {
+		message = err.Error()
+	}
+	if err = json.NewEncoder(os.Stdout).Encode(map[string]any{"data": data, "error": message}); err != nil {
+		panic(err)
+	}
+}

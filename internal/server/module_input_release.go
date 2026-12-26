@@ -14,8 +14,8 @@ func (s *Server) moduleInputReleaseAllowed(r *Room, actor, version int, action j
 			allowed = false
 		}
 	}()
-	m, ok := s.modules[r.Kind]
-	if !ok || !m.Realtime || (m.IsInputRelease == nil && m.IsHostControl == nil) || r.Module == nil || r.Status != "playing" || r.Loading != nil || r.Module.Result != nil || actor < 0 || actor >= len(r.Seats) {
+	m := s.moduleSnapshot(r.Kind)
+	if !m.Realtime || (m.IsInputRelease == nil && m.IsHostControl == nil) || r.Module == nil || r.Status != "playing" || r.Loading != nil || r.Module.Result != nil || actor < 0 || actor >= len(r.Seats) {
 		return false
 	}
 	seat := r.Seats[actor]

@@ -1,0 +1,258 @@
+package studio
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"go/parser"
+	"go/token"
+	"io"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+const MaxArchive = 24 << 20
+const MaxOutput = 48 << 20
+const Format = "joyverse-go-react-1"
+
+type Artwork struct {
+	Digest  string `json:"sha256"`
+	Bytes   int    `json:"bytes"`
+	License string `json:"license"`
+}
+type Spec struct {
+	Artwork     map[string]Artwork `json:"artwork,omitempty"`
+	ID          string             `json:"id"`
+	Source      string             `json:"source"`
+	Title       string             `json:"title"`
+	Version     string             `json:"version"`
+	API         int                `json:"api"`
+	Protocol    int                `json:"protocol"`
+	License     string             `json:"license"`
+	Description string             `json:"description"`
+	Guide       string             `json:"guide"`
+	Players     []int              `json:"players"`
+	Options     json.RawMessage    `json:"options"`
+}
+type Template struct {
+	Spec
+	Limitation string `json:"limitation"`
+	Digest     string `json:"digest"`
+	Assets     int    `json:"assets"`
+	Files      int    `json:"files"`
+	Bytes      int    `json:"bytes"`
+}
+type Project struct {
+	Meta   Spec
+	Digest string
+	Files  map[string][]byte
+}
+
+func (m Spec) Kind() string  { return "ugc_" + m.ID }
+func Digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+
+var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
+var hashPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
+var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$`)
+var filePattern = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$`)
+var devicePattern = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)`)
+var secretPattern = regexp.MustCompile(`(?i)(-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:^|/)(?:secrets?|credentials|node_modules|vendor)(?:/|$)|^//go:(?:linkname|generate))`)
+var suffixPattern = regexp.MustCompile(`\.(?:go|ts|tsx|js|mjs|md|py|css|txt|json|geojson|png|webp|jpe?g|wav|ogg|mp3|svg|gz)$`)
+
+func ValidDigest(v string) bool { return hashPattern.MatchString(v) }
+func Newer(old, next string) bool {
+	if !versionPattern.MatchString(next) || !versionPattern.MatchString(old) {
+		return false
+	}
+	a, b := strings.Split(old, "."), strings.Split(next, ".")
+	for i := range a {
+		if a[i] != b[i] {
+			x, _ := strconv.Atoi(a[i])
+			y, _ := strconv.Atoi(b[i])
+			return y > x
+		}
+	}
+	return false
+}
+func strict(raw []byte, dst any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	var scan func(int) error
+	scan = func(depth int) error {
+		if depth > 32 {
+			return fmt.Errorf("层级过深")
+		}
+		t, e := dec.Token()
+		if e != nil {
+			return e
+		}
+		if t != json.Delim('{') && t != json.Delim('[') {
+			return nil
+		}
+		keys := map[string]bool{}
+		for dec.More() {
+			if t == json.Delim('{') {
+				k, e := dec.Token()
+				if e != nil {
+					return e
+				}
+				name := strings.ToLower(k.(string))
+				if keys[name] {
+					return fmt.Errorf("重复字段 %s", name)
+				}
+				keys[name] = true
+			}
+			if e = scan(depth + 1); e != nil {
+				return e
+			}
+		}
+		_, e = dec.Token()
+		return e
+	}
+	if !utf8.Valid(raw) || !json.Valid(raw) {
+		return fmt.Errorf("JSON 无效")
+	}
+	if e := scan(0); e != nil {
+		return e
+	}
+	dec = json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	return dec.Decode(dst)
+}
+func validSpec(m Spec) bool {
+	if !idPattern.MatchString(m.ID) || !idPattern.MatchString(m.Source) || !versionPattern.MatchString(m.Version) || m.API != 1 || m.Protocol != 1 || m.License != "MITNC-1.0" || len(m.Players) == 0 || len(m.Options) == 0 || m.Options[0] != '{' || len(m.Options) > 8192 {
+		return false
+	}
+	for text, limit := range map[string]int{m.Title: 32, m.Description: 220, m.Guide: 1500} {
+		if strings.TrimSpace(text) == "" || utf8.RuneCountInString(text) > limit {
+			return false
+		}
+	}
+	if utf8.RuneCountInString(m.Title) > 32 || utf8.RuneCountInString(m.Description) > 220 {
+		return false
+	}
+	prev := 0
+	for _, n := range m.Players {
+		if n <= prev || n > 8 {
+			return false
+		}
+		prev = n
+	}
+	return true
+}
+func readSource(name string, raw []byte, id string) error {
+	if !utf8.Valid(raw) || bytes.Contains(raw, []byte{0}) || bytes.Contains(raw, []byte("PRIVATE KEY-----")) {
+		return fmt.Errorf("project.layout %s 不是有效文本或包含受限信息", name)
+	}
+	if !strings.HasSuffix(name, ".go") {
+		return nil
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), name, raw, parser.ParseComments)
+	if err != nil {
+		return fmt.Errorf("project.lint %w", err)
+	}
+	for _, c := range f.Comments {
+		for _, line := range c.List {
+			if secretPattern.MatchString(line.Text) {
+				return fmt.Errorf("project.lint %s 不支持编译器指令", name)
+			}
+		}
+	}
+	if !strings.Contains(name, "/server/") && !strings.Contains(name, "/engine/") && !strings.Contains(name, "/maps/") {
+		return nil
+	}
+	for _, im := range f.Imports {
+		key, e := strconv.Unquote(im.Path.Value)
+		if key == "github.com/k0ngk0ng/wire-board/internal/gameapi" || strings.HasPrefix(key, "github.com/k0ngk0ng/wire-board/games/"+id+"/") || key == "github.com/corentings/chess/v2" || strings.HasPrefix(key, "golang.org/x/text/") {
+			continue
+		}
+		top, _, _ := strings.Cut(key, "/")
+		if e != nil || strings.ContainsAny(key, ".\\:") || strings.Contains(key, "//") || top == "net" || top == "syscall" || top == "plugin" || top == "unsafe" || top == "os" && (key != "os" || !strings.HasSuffix(name, "_test.go")) || top == "runtime" && key != "runtime" || top == "C" {
+			return fmt.Errorf("project.dependencies %s 未授权导入 %s", name, key)
+		}
+	}
+	return nil
+}
+func ReadProject(raw []byte) (*Project, error) {
+	if len(raw) == 0 || len(raw) > MaxArchive {
+		return nil, fmt.Errorf("bundle.contents ZIP 大小超限")
+	}
+	z, e := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if e != nil || len(z.File) > 1200 {
+		return nil, fmt.Errorf("bundle.contents ZIP 目录无效")
+	}
+	files := map[string][]byte{}
+	seen := map[string]bool{}
+	total := 0
+	for _, entry := range z.File {
+		name := entry.Name
+		if entry.FileInfo().IsDir() {
+			name = strings.TrimSuffix(name, "/")
+		}
+		for _, part := range strings.Split(name, "/") {
+			if !filePattern.MatchString(part) || strings.HasSuffix(part, ".") || devicePattern.MatchString(part) {
+				return nil, fmt.Errorf("project.layout 路径不合法 %q", name)
+			}
+		}
+		lower := strings.ToLower(name)
+		if seen[lower] || len(name) > 224 || secretPattern.MatchString(name) {
+			return nil, fmt.Errorf("project.layout 重复或受限的路径 %q", name)
+		}
+		seen[lower] = true
+		if entry.FileInfo().IsDir() {
+			continue
+		}
+		if !entry.Mode().IsRegular() || entry.UncompressedSize64 > 8<<20 || name != "LICENSE" && !suffixPattern.MatchString(name) {
+			return nil, fmt.Errorf("bundle.contents 文件类型或大小不合法 %s", name)
+		}
+		limit := 8 << 20
+		switch path.Ext(name) {
+		case ".go", ".ts", ".tsx", ".mjs", ".js", ".css":
+			limit = 1 << 20
+		}
+		if int(entry.UncompressedSize64) > limit || total+int(entry.UncompressedSize64) > 48<<20 {
+			return nil, fmt.Errorf("bundle.contents 超出文件限制 %s", name)
+		}
+		input, err := entry.Open()
+		if err != nil {
+			return nil, err
+		}
+		data, err := io.ReadAll(io.LimitReader(input, int64(limit+1)))
+		input.Close()
+		if err != nil || len(data) != int(entry.UncompressedSize64) {
+			return nil, fmt.Errorf("bundle.integrity %s 校验失败", name)
+		}
+		total += len(data)
+		files[name] = data
+	}
+	var spec Spec
+	if len(files["studio.json"]) > 32768 || strict(files["studio.json"], &spec) != nil || !validSpec(spec) {
+		return nil, fmt.Errorf("project.api studio.json 请检查标识、版本、许可、人数和接口声明")
+	}
+	root := "games/" + spec.Source + "/"
+	for _, name := range []string{"LICENSE", root + "web/catalog.tsx", root + "web/module.tsx", root + "server/module.go"} {
+		if len(files[name]) == 0 {
+			return nil, fmt.Errorf("bundle.contents 缺少 %s", name)
+		}
+	}
+	for name, data := range files {
+		if !strings.HasPrefix(name, root) && !strings.HasPrefix(name, "internal/gameapi/") && name != "web/src/game-api/module.ts" && name != "studio.json" && name != "LICENSE" && name != "docs/THIRD_PARTY.md" && name != "rules/"+spec.Source+".md" {
+			return nil, fmt.Errorf("project.layout 非本工程文件 %s", name)
+		}
+		if name == "studio.json" || name == "LICENSE" || name == "docs/THIRD_PARTY.md" {
+			continue
+		}
+		switch path.Ext(name) {
+		case ".go", ".tsx", ".ts", ".mjs", ".js", ".css", ".md", ".py", ".json", ".txt":
+			if e := readSource(name, data, spec.Source); e != nil {
+				return nil, e
+			}
+		}
+	}
+	return &Project{spec, Digest(raw), files}, nil
+}

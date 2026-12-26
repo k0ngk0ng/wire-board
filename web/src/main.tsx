@@ -91,6 +91,7 @@ import {
   gameName,
   isIndependentGame,
   useGameRegistry,
+  registerPublications,
 } from "./game-api/registry";
 import {
   LegacyPlayers,
@@ -353,6 +354,7 @@ function App() {
     }
   }, [state?.room?.id, state?.room?.status]);
   acceptState.current = (incoming: State, source) => {
+    registerPublications(incoming.studioGames);
     const data =
       source !== "initial" && streamInputs.connected
         ? prepareStreamState(

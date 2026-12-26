@@ -1,0 +1,255 @@
+{
+  "kit": {
+    "version": "0.2.0",
+    "sha256": "97f87c30203fa5d0d62b63dfd5b18edff907b8e8a6fbc046002053534af1c0e4",
+    "bytes": 12340992,
+    "catalog": "5ef0dab466947a9cb6e9fe6d1e2ec5e2bff75cb14a36cbaf44cf6b80de77fac8",
+    "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
+    "signature": "+hHGz5F/OKkU7QdTF7XMB/Jy+SZAg3kbAUApzDzzu8Da7kn3phPsghtjy/nbMEhfuk0YiLrJkuY0tkLrp5L7Bg=="
+  },
+  "templates": [
+    {
+      "id": "gomoku",
+      "source": "gomoku",
+      "title": "五子棋",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2
+      ],
+      "options": {},
+      "description": "轮流落子，先连成五子获胜。",
+      "guide": "轮流落子，先连成五子获胜。",
+      "license": "MITNC-1.0",
+      "limitation": "",
+      "assets": 9,
+      "files": 34,
+      "bytes": 508514,
+      "digest": "c790612655f5203065bac472037d8d1ba806bfb3676f49eadfd09c41ec7a46b3",
+      "signature": "k/QRqnHgVO3mqpuGxZbRNUqX6S4L5PNrHWQXX3B+U2DiSiL5ZnC1NbOYnXLjJiCK8x9JdRa+tut2OzPCmpSbBw=="
+    },
+    {
+      "id": "nineball",
+      "source": "nineball",
+      "title": "九球对决",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2
+      ],
+      "options": {},
+      "description": "先碰最小号码球，合法击入九号球获胜。",
+      "guide": "先碰最小号码球，合法击入九号球获胜。",
+      "license": "MITNC-1.0",
+      "limitation": "",
+      "assets": 33,
+      "files": 62,
+      "bytes": 610686,
+      "digest": "6cbf5fc87901eb1a873f1e683eee65080ad1658c2c7b450f48823aacd6d175af",
+      "signature": "7VNsHEOeiazxhBdQkKmp+EgWk/HbzNDehW5U+jpMh0JRJeavWPSf2Tb0/bxKn9kfWJUd83WrXkpyir3GzC2FDA=="
+    },
+    {
+      "id": "xiangqi",
+      "source": "xiangqi",
+      "title": "中国象棋",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2
+      ],
+      "options": {},
+      "description": "红方先行，将死对方获胜。",
+      "guide": "红方先行，将死对方获胜。",
+      "license": "MITNC-1.0",
+      "limitation": "",
+      "assets": 22,
+      "files": 53,
+      "bytes": 535365,
+      "digest": "b45d3cab1e192776fabf37c503d98ee094d45333de1fa7fe004946be92cd0ee0",
+      "signature": "MAizTOCSg6MdnRybLfuuI7g17snX6EObiH8E2W54TTwKBe4m80FCeLwCv4d1SLC+iXShEUar7UY8c7fQRGFaBw=="
+    },
+    {
+      "id": "weiqi",
+      "source": "weiqi",
+      "title": "围棋",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2
+      ],
+      "options": {},
+      "description": "交替落子，按面积计分。",
+      "guide": "交替落子，按面积计分。",
+      "license": "MITNC-1.0",
+      "limitation": "",
+      "assets": 10,
+      "files": 39,
+      "bytes": 531658,
+      "digest": "bc0f82421f8c4ef491e601673b9a2a044c89abfc60a7530db050cdf07f50318e",
+      "signature": "QAFYIon2AFCPybMBRruYJyjF9ufuPZVr0o8gPVe397YRD2Pg5EDu5AXLFTvIL6lmNyz9nQF9hk2u8vAw9IRLDQ=="
+    },
+    {
+      "id": "chess",
+      "source": "chess",
+      "title": "国际象棋",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2
+      ],
+      "options": {},
+      "description": "白方先行，将死对方获胜。",
+      "guide": "白方先行，将死对方获胜。",
+      "license": "MITNC-1.0",
+      "limitation": "",
+      "assets": 32,
+      "files": 64,
+      "bytes": 459422,
+      "digest": "da64061382a7451b4b3e7c834b28a856cafd2e4bbc6c2554a6adb0c6eee64477",
+      "signature": "wIpteB+9VqMzt2teL94Bv98MJtRouwSmNy/5jfUMnULEo8+0vV/oiBRq6cZPlpVtXrBv5QYbqKXmxYynA8qGBw=="
+    },
+    {
+      "id": "junqi",
+      "source": "junqi",
+      "title": "军棋",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2,
+        4
+      ],
+      "options": {},
+      "description": "布阵后轮流行动，夺取军旗。",
+      "guide": "布阵后轮流行动，夺取军旗。",
+      "license": "MITNC-1.0",
+      "limitation": "",
+      "assets": 64,
+      "files": 98,
+      "bytes": 668015,
+      "digest": "9fb6d54486a1e469dce51cd3fe069c130d71b6335b2ded5e292e05333911d5cc",
+      "signature": "ciUusR2fxjsgx39mffLJ5LHMyEpD9ZRWRJBkTLT7dhX5om/T6OMd+dYrmS4llJqEwNT8ltp4kZ44SuRjF5/7Dw=="
+    },
+    {
+      "id": "conquest",
+      "source": "conquest",
+      "title": "征服时代",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "options": {},
+      "description": "调配军队，在地图上争夺领地。",
+      "guide": "调配军队，在地图上争夺领地。",
+      "license": "MITNC-1.0",
+      "limitation": "原版整局测试超出构建预算",
+      "assets": 5,
+      "files": 104,
+      "bytes": 1109309,
+      "digest": "13e1bd02336c21ee4daa1a342d5ece3b8793c0d6f8347aaaa45dd94916890ae6",
+      "signature": "ZTVWu7guImQvyE08lgJE/pOWOpL/m5fVrDd4XeHGW3G/a+jalvnrL8+GkrP4wX6f+fgQX0nlfj5nWBoUdzPYDQ=="
+    },
+    {
+      "id": "starfort",
+      "source": "starfort",
+      "title": "星垒",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "options": {},
+      "description": "布置防御塔，守住阵地。",
+      "guide": "布置防御塔，守住阵地。",
+      "license": "MITNC-1.0",
+      "limitation": "原版依赖浏览器存储，需调整后再验证",
+      "assets": 189,
+      "files": 370,
+      "bytes": 3776194,
+      "digest": "84041a22f1bf6802eca44639c30c433d90651ebd45eb7a6939dca5ce0d714951",
+      "signature": "Paenqm7AETV3GxFcZlQraHAxO52TWgvyzjbbv5BuwACAm5HIh+OPdyt87iyJfuAg4O8Zro/VT2vOyx1dd4IpBw=="
+    },
+    {
+      "id": "snooker",
+      "source": "snooker",
+      "title": "斯诺克",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2,
+        4
+      ],
+      "options": {},
+      "description": "按顺序击球，争取更高分数。",
+      "guide": "按顺序击球，争取更高分数。",
+      "license": "MITNC-1.0",
+      "limitation": "原版电脑决策超出沙箱预算",
+      "assets": 54,
+      "files": 119,
+      "bytes": 635156,
+      "digest": "e215f06f9f39716155dbf2f33ef88dfecaff0f66a4e4a7e2f7686fa8de53f69a",
+      "signature": "dzoV7fSkLQizgkkyGAFWvMpHSehUTfDOuSX7e+PBaAptqf7VhglZ0e2ztjqfC+TtLlbXGspPWqxcQF8rNkzQBw=="
+    },
+    {
+      "id": "tabletennis",
+      "source": "tabletennis",
+      "title": "乒乓球",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2,
+        4
+      ],
+      "options": {},
+      "description": "移动球拍，在回合中抢分。",
+      "guide": "移动球拍，在回合中抢分。",
+      "license": "MITNC-1.0",
+      "limitation": "即时同步接口尚未开放",
+      "assets": 5,
+      "files": 61,
+      "bytes": 371127,
+      "digest": "c7c88a1f6e78910e1c8f709191cba806687c45534f28c272edce7ea695fc6160",
+      "signature": "f1X7YSdbl8FGz2RhhYFhBg+QSVjeh9abPfOsUL0tPGxkSIBU0L+Ql7LW8QW6449uV51zU6hYX4Q39ArZFf0uCQ=="
+    },
+    {
+      "id": "football",
+      "source": "football",
+      "title": "绿茵足球",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2
+      ],
+      "options": {},
+      "description": "控制球队，在比赛结束前取得更多进球。",
+      "guide": "控制球队，在比赛结束前取得更多进球。",
+      "license": "MITNC-1.0",
+      "limitation": "即时同步接口尚未开放",
+      "assets": 1,
+      "files": 45,
+      "bytes": 392969,
+      "digest": "28ae53b21ab2f06e2cd23a5b6c7728026463d2da99be3bfe01ce6680105ff3b0",
+      "signature": "utPzkV399XKqMEHnv/+PtXCt30aYbqYXf0A229iEuC2EOx2FcOPxf9DgzkTpIwxEg/+qnGr/SAxkbPD3kG14AQ=="
+    }
+  ]
+}

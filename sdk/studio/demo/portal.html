@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  {{if .Busy}}<meta http-equiv="refresh" content="2" />{{end}}
+  <title>乐境工作室 · 本机验收</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #121212;
+      color: white;
+      font:
+        15px/1.7 system-ui,
+        sans-serif;
+    }
+    main {
+      width: min(720px, 91vw);
+      margin: 14vh auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #333;
+    }
+    strong {
+      letter-spacing: 0.12em;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 38px);
+      margin: 28px 0 16px;
+    }
+    p {
+      color: #bbb;
+      max-width: 590px;
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      background: #292929;
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+      padding: 10px 18px;
+    }
+    button:hover {
+      background: #333;
+    }
+    button.primary {
+      background: #00a0d0;
+      color: #071114;
+      font-weight: 650;
+    }
+    section {
+      padding: 24px;
+      background: #191919;
+      border-radius: 20px;
+      margin-top: 28px;
+    }
+    section p {
+      margin: 0 0 22px;
+    }
+    footer {
+      font-size: 13px;
+      margin-top: 25px;
+      color: #999;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    nav {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+  </style>
+  <main>
+    <header>
+      <strong>JOYVERSE　/　乐境工作室</strong>
+      <form action="/shutdown" method="post">
+        <button data-stop>结束验收</button>
+      </form>
+    </header>
+    {{if .Ready}}
+    <h1>本机验收环境已就绪</h1>
+    <p>
+      先用作者身份创建或导入工程。验证并提交后，回到此页切换审核员，在「提交与审核」里试运行、退回或上架。切换身份前请关闭上一个工作室标签页。
+    </p>
+    <section>
+      <form method="post" action="/identity" target="_blank">
+        <nav>
+          <button
+            data-role="creator"
+            name="role"
+            value="creator"
+            class="primary"
+          >
+            以作者身份打开</button
+          ><button data-role="reviewer" name="role" value="reviewer">
+            以审核员身份打开
+          </button>
+        </nav>
+      </form>
+    </section>
+    {{else if .Busy}}
+    <h1>正在准备隔离构建环境</h1>
+    <p>
+      正在检查 Docker 并准备 Go、React
+      和浏览器工具链。首次准备可能需要几分钟。完成后此页会自动更新。
+    </p>
+    {{else}}
+    <h1>在本机体验完整审核流程</h1>
+    <p>
+      现有游戏可以直接在工作室里修改、验证、提交和审核。这里的作品只在本机可见。
+    </p>
+    <section>
+      <p>
+        启动前请打开 OrbStack 或 Docker
+        Desktop。首次准备需要联网获取构建镜像和依赖，占用数 GB
+        磁盘空间。游戏代码只在断网沙箱中编译。
+      </p>
+      {{if .Problem}}
+      <pre role="alert">{{.Problem}}</pre>
+      {{end}}
+      <form action="/bootstrap" method="post">
+        <button class="primary" data-build>启动隔离验证</button>
+      </form>
+    </section>
+    {{end}}
+    <footer>
+      这是临时验收环境。结束前请导出
+      ZIP。退出或闲置一小时后，验收账号、记录和本次构建镜像会清理。
+    </footer>
+  </main>
+</html>

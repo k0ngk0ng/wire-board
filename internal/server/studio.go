@@ -1,0 +1,587 @@
+package server
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+	"github.com/k0ngk0ng/wire-board/internal/studio"
+	"io"
+	"net/http"
+	"sync"
+	"time"
+)
+
+const studioUploadLimit = studio.MaxArchive
+
+type workshop struct {
+	previewMu sync.Mutex
+	previews  map[string]*playSession
+	client    studio.Remote
+	slots     map[string]*studio.Slot
+	gate      sync.Mutex
+}
+type submission struct {
+	Digest   string          `json:"digest"`
+	Project  string          `json:"project"`
+	Title    string          `json:"title"`
+	Version  string          `json:"version"`
+	Author   string          `json:"author"`
+	Owner    string          `json:"-"`
+	Status   string          `json:"status"`
+	Report   json.RawMessage `json:"report"`
+	Reason   string          `json:"reason"`
+	Identity string          `json:"identity"`
+}
+
+func (s *Server) initStudio() error {
+	client := studio.Remote{URL: s.cfg.StudioURL, Token: s.cfg.StudioToken}
+	if !client.Enabled() && (client.URL != "" || client.Token != "") {
+		return errors.New("工作室服务配置不完整")
+	}
+	s.workshop = &workshop{previews: map[string]*playSession{}, client: client, slots: map[string]*studio.Slot{}}
+	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS studio_builds(hash TEXT PRIMARY KEY, project TEXT NOT NULL, version TEXT NOT NULL, title TEXT NOT NULL, owner TEXT NOT NULL, status TEXT NOT NULL, identity TEXT NOT NULL, report BLOB NOT NULL, reason TEXT NOT NULL DEFAULT '',source BLOB NOT NULL, compiled BLOB NOT NULL, created INTEGER NOT NULL, UNIQUE(project,version)); CREATE INDEX IF NOT EXISTS studio_history ON studio_builds(owner,status);`)
+	if err != nil {
+		return err
+	}
+	rows, err := s.db.Query("SELECT hash,identity,source,compiled,owner,report FROM studio_builds WHERE status='published' ORDER BY rowid")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var digest, identity, owner string
+		var source, compiled, proof []byte
+		if err = rows.Scan(&digest, &identity, &source, &compiled, &owner, &proof); err != nil {
+			return err
+		}
+		p, out, e := studioArtifact(source, compiled, digest, identity)
+		if e != nil {
+			return e
+		}
+		if !s.validStudioProof(p, out, proof, owner, true) {
+			return errors.New("publish.identity 已发布的工作室工程凭证无效")
+		}
+		runtime, e := loadPublication(context.Background(), p, out)
+		if e != nil {
+			return e
+		}
+		if e = s.acceptRuntime(runtime); e != nil {
+			runtime.Close()
+			return e
+		}
+		s.installRuntime(runtime)
+	}
+	return rows.Err()
+}
+func studioArtifact(source, compiled []byte, hash, identity string) (*studio.Project, studio.Output, error) {
+	p, err := studio.ReadProject(source)
+	var out studio.Output
+	if err != nil || p.Digest != hash || json.Unmarshal(compiled, &out) != nil || out.Digest != hash || out.Identity() != identity {
+		return nil, out, errors.New("发布内容校验失败")
+	}
+	return p, out, nil
+}
+func loadPublication(ctx context.Context, p *studio.Project, out studio.Output) (*studio.Runtime, error) {
+	frame, err := studio.Payload(p, out)
+	if err != nil {
+		return nil, err
+	}
+	runtime, err := studio.Load(ctx, p.Meta, out)
+	if err == nil {
+		runtime.FrameHash = studio.Digest(frame)
+		runtime.FrameSize = len(frame)
+	}
+	return runtime, err
+}
+func (s *Server) acceptRuntime(r *studio.Runtime) error {
+	id := r.Meta.Kind()
+	slot := s.workshop.slots[id]
+	if slot == nil && s.gameNames[id] != "" {
+		return errors.New("project.owner 内置标识冲突")
+	}
+	if slot != nil && !slot.Accepts(r) {
+		return errors.New("publish.switch 不兼容的席位或接口变更，请新建作品")
+	}
+	return nil
+}
+func (s *Server) moduleSnapshot(id string) gameapi.Module {
+	s.moduleMu.RLock()
+	defer s.moduleMu.RUnlock()
+	return s.modules[id]
+}
+func (s *Server) installRuntime(r *studio.Runtime) {
+	id := r.Meta.Kind()
+	slot := s.workshop.slots[id]
+	if slot == nil {
+		slot = &studio.Slot{}
+		s.workshop.slots[id] = slot
+		s.gameKinds = append(s.gameKinds, id)
+		if s.gameConfigs != nil {
+			s.gameConfigs[id] = gameBaseConfig{}
+		}
+	}
+	slot.Activate(r)
+	m := slot.Module()
+	s.moduleMu.Lock()
+	s.modules[id] = m
+	s.moduleMu.Unlock()
+	s.gameNames[id] = r.Meta.Title
+	for i, v := range s.cfg.Modules {
+		if v.ID == id {
+			s.cfg.Modules[i] = m
+			return
+		}
+	}
+	s.cfg.Modules = append(s.cfg.Modules, m)
+}
+func (s *Server) studioContent(id string) (gameContent, bool) {
+	slot := s.workshop.slots[id]
+	if slot == nil {
+		return gameContent{}, false
+	}
+	r := slot.Current()
+	path := fmt.Sprintf("/studio-games/%s/%s/%d/game.json", r.Code, r.FrameHash, r.FrameSize)
+	file := gameContentFile{URL: path, Path: path, Bytes: int64(r.FrameSize), MIME: "application/json", SHA256: r.FrameHash, Owned: true}
+	rev := studio.Digest([]byte(fmt.Sprintf("%s\n%s\x00%s\x00%d\x00%s\x00\n", id, path, file.SHA256, file.Bytes, file.MIME)))
+	return gameContent{GameID: id, Version: r.Meta.Version + "+" + rev[:12], Revision: rev, API: 1, Build: r.Code, Files: []gameContentFile{file}}, true
+}
+func (s *Server) studioCatalog() []map[string]any {
+	var items []map[string]any
+	for _, id := range s.gameKinds {
+		if slot := s.workshop.slots[id]; slot != nil && !s.hiddenGames[id] {
+			current := slot.Current()
+			items = append(items, map[string]any{"kind": id, "meta": current.Meta, "digest": current.Code})
+		}
+	}
+	return items
+}
+func (s *Server) studioRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/studio/templates", s.studioTemplates)
+	mux.HandleFunc("GET /api/studio/templates/{id}", s.studioTemplates)
+	mux.HandleFunc("GET /api/studio/entries", s.studioEntries)
+	mux.HandleFunc("GET /api/studio/source/{hash}", s.studioSource)
+	mux.HandleFunc("GET /api/studio/frame/{hash}", s.studioFrame)
+	mux.HandleFunc("GET /api/studio/shell/{hash}", s.studioFrame)
+	mux.HandleFunc("GET /studio-games/{hash}/{content}/{size}/game.json", s.studioFrame)
+	mux.HandleFunc("POST /api/studio/try/{hash}", s.studioTry)
+	mux.HandleFunc("POST /api/studio/check", s.studioBuild)
+	mux.HandleFunc("POST /api/studio/submit/{hash}", s.studioBuild)
+	mux.HandleFunc("POST /api/studio/review/{hash}", s.studioReview)
+}
+func (s *Server) studioTemplates(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	list, err := s.workshop.client.Catalog(ctx)
+	if err != nil {
+		if r.PathValue("id") != "" {
+			http.NotFound(w, r)
+			return
+		}
+		s.mu.Lock()
+		games := s.availableGames()
+		s.mu.Unlock()
+		respond(w, http.StatusOK, map[string]any{"templates": []studio.Template{}, "host": studio.Format, "available": games, "online": false})
+		return
+	}
+	s.mu.Lock()
+	items := []studio.Template{}
+	for _, row := range list {
+		if s.gameNames[row.Source] != "" && !s.hiddenGames[row.Source] {
+			items = append(items, row)
+		}
+	}
+	s.mu.Unlock()
+	id := r.PathValue("id")
+	if id == "" || id == "kit.zip" {
+		body := map[string]any{"templates": items, "host": studio.Format, "online": true}
+		if len(list) > 0 && len(items) == len(list) {
+			if kit, err := s.workshop.client.Kit(ctx); err == nil {
+				if id == "kit.zip" {
+					raw, e := s.workshop.client.Download(r.Context(), kit)
+					if e != nil {
+						fail(w, 502, e.Error())
+						return
+					}
+					w.Header().Set("Content-Type", "application/zip")
+					w.Header().Set("Content-Disposition", `attachment; filename="Joyverse-Studio-`+kit.Version+`.zip"`)
+					w.Write(raw)
+					return
+				}
+				body["kit"] = kit
+			}
+		}
+		if id == "kit.zip" {
+			fail(w, 404, "便携工作室尚未发布")
+			return
+		}
+		respond(w, 200, body)
+		return
+	}
+	for _, item := range items {
+		if item.Source != id {
+			continue
+		}
+		raw, err := s.workshop.client.Source(r.Context(), item)
+		if err != nil {
+			fail(w, 502, "完整工程不可用")
+			return
+		}
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+id+`.zip"`)
+		w.Header().Set("X-Content-SHA256", item.Digest)
+		w.Write(raw)
+		return
+	}
+	fail(w, 404, "此工程未开放下载")
+}
+func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.needUser(w, r)
+	if !ok {
+		return
+	}
+	role := s.role(u.ID)
+	review := role == "admin" || role == "superadmin"
+	rows, e := s.db.Query(`SELECT hash,project,title,version,users.name,owner,status,report,reason,identity FROM studio_builds JOIN users ON owner=users.id WHERE owner=? OR (? AND status='pending') ORDER BY studio_builds.rowid DESC LIMIT 100`, u.ID, review)
+	if e != nil {
+		fail(w, 500, "无法读取作品")
+		return
+	}
+	defer rows.Close()
+	items := []submission{}
+	for rows.Next() {
+		var row submission
+		var report []byte
+		if rows.Scan(&row.Digest, &row.Project, &row.Title, &row.Version, &row.Author, &row.Owner, &row.Status, &report, &row.Reason, &row.Identity) != nil {
+			fail(w, 500, "作品记录不完整")
+			return
+		}
+		row.Report = report
+		items = append(items, row)
+	}
+	if rows.Err() != nil {
+		fail(w, 500, "读取作品失败")
+		return
+	}
+	respond(w, 200, map[string]any{"items": items, "reviewer": review, "user": u.Name})
+}
+func (s *Server) studioSource(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.needUser(w, r)
+	if !ok {
+		return
+	}
+	var owner string
+	var body []byte
+	err := s.db.QueryRow("SELECT owner,source FROM studio_builds WHERE hash=?", r.PathValue("hash")).Scan(&owner, &body)
+	if err != nil {
+		fail(w, 404, "作品不存在")
+		return
+	}
+	if owner != u.ID {
+		if _, ok = s.needAdmin(w, r); !ok {
+			return
+		}
+	}
+	if studio.Digest(body) != r.PathValue("hash") {
+		fail(w, 500, "源码包校验失败")
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="project.zip"`)
+	w.Write(body)
+}
+func (s *Server) studioFrame(w http.ResponseWriter, r *http.Request) {
+	hash := r.PathValue("hash")
+	if !studio.ValidDigest(hash) {
+		http.NotFound(w, r)
+		return
+	}
+	var status, author, identity string
+	var raw, compiled []byte
+	if s.db.QueryRow("SELECT owner,status,identity,source,compiled FROM studio_builds WHERE hash=?", hash).Scan(&author, &status, &identity, &raw, &compiled) != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if status != "published" && r.PathValue("content") != "" {
+		http.NotFound(w, r)
+		return
+	}
+	if status != "published" {
+		u, e := s.user(r)
+		if e != nil || u.ID != author && (s.role(u.ID) != "admin" && s.role(u.ID) != "superadmin") {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	p, output, err := studioArtifact(raw, compiled, hash, identity)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	if content := r.PathValue("content"); content != "" {
+		payload, e := studio.Payload(p, output)
+		if e != nil || content != studio.Digest(payload) || r.PathValue("size") != fmt.Sprint(len(payload)) {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Write(payload)
+		return
+	}
+	var html []byte
+	var policy string
+	if r.Pattern == "GET /api/studio/shell/{hash}" {
+		if status != "published" {
+			http.NotFound(w, r)
+			return
+		}
+		html, policy, err = studio.Shell(nil, output)
+	} else {
+		html, policy, err = studio.Frame(p, output)
+	}
+	if err != nil {
+		fail(w, 500, "画面加载失败")
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Security-Policy", policy)
+	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(html)
+}
+func (s *Server) studioHistory(id string) (string, string, error) {
+	var author, version string
+	e := s.db.QueryRow(`SELECT owner,version FROM studio_builds WHERE project=? AND status IN ('pending','published') ORDER BY rowid DESC LIMIT 1`, id).Scan(&author, &version)
+	if errors.Is(e, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	return author, version, e
+}
+func (s *Server) studioBuild(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.needUser(w, r)
+	if !ok {
+		return
+	}
+	if !s.workshop.client.Enabled() {
+		fail(w, 503, "未连接隔离构建节点")
+		return
+	}
+	raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, studio.MaxArchive))
+	if e != nil {
+		fail(w, 413, "工程文件过大")
+		return
+	}
+	p, e := studio.ReadProject(raw)
+	if e != nil {
+		fail(w, 400, e.Error())
+		return
+	}
+	hash := r.PathValue("hash")
+	submit := hash != ""
+	if submit && hash != p.Digest {
+		fail(w, 409, "bundle.integrity 请重新验证已更改的工程")
+		return
+	}
+	if !s.workshop.gate.TryLock() {
+		fail(w, 429, "隔离验证正在运行，请稍后再试")
+		return
+	}
+	defer s.workshop.gate.Unlock()
+	var prior, status, author, bind string
+	var previousProof []byte
+	err := s.db.QueryRow("SELECT hash,status,owner,identity,report FROM studio_builds WHERE project=? AND version=?", p.Meta.ID, p.Meta.Version).Scan(&prior, &status, &author, &bind, &previousProof)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		fail(w, 500, "读取历史失败")
+		return
+	}
+	if prior != "" && author != u.ID {
+		fail(w, 403, "project.owner 该版本属于其他作者")
+		return
+	}
+	if prior != "" && status != "checked" {
+		if prior != p.Digest || status == "rejected" {
+			fail(w, 409, "project.owner 本版本已封存，请提高版本号")
+			return
+		}
+		respond(w, 200, map[string]any{"status": status, "digest": prior, "identity": bind, "report": json.RawMessage(previousProof)})
+		return
+	}
+	if submit && (prior != hash || status != "checked") {
+		fail(w, 409, "publish.bypass 缺少平台验证记录")
+		return
+	}
+	owner, version, e := s.studioHistory(p.Meta.ID)
+	if e != nil {
+		fail(w, 500, "无法核对作者")
+		return
+	}
+	if owner != "" && owner != u.ID {
+		fail(w, 403, "project.owner 作品标识已被占用")
+		return
+	}
+	if version != "" && !studio.Newer(version, p.Meta.Version) {
+		fail(w, 409, "project.owner 版本必须递增")
+		return
+	}
+	s.mu.Lock()
+	sourceOK := s.gameNames[p.Meta.Source] != "" && !s.hiddenGames[p.Meta.Source]
+	s.mu.Unlock()
+	if !sourceOK {
+		fail(w, 404, "原工程未开放")
+		return
+	}
+	if !submit {
+		var count int
+		if s.db.QueryRow("SELECT count(*) FROM studio_builds WHERE owner=? AND status IN ('checked','pending')", u.ID).Scan(&count) != nil || count >= 15 && prior == "" {
+			fail(w, 429, "待处理的作品过多")
+			return
+		}
+	}
+	build, e := s.workshop.client.Verify(r.Context(), raw)
+	if e != nil {
+		fail(w, 422, e.Error())
+		return
+	}
+	identity := build.Output.Identity()
+	if submit && (identity != bind || !s.validStudioProof(p, build.Output, previousProof, u.ID, false)) {
+		fail(w, 409, "bundle.rebuild 相同源码的构建结果已变化，请重新验证")
+		return
+	}
+	runtime, e := studio.Load(r.Context(), p.Meta, build.Output)
+	if e != nil {
+		fail(w, 422, e.Error())
+		return
+	}
+	defer runtime.Close()
+	s.mu.Lock()
+	e = s.acceptRuntime(runtime)
+	s.mu.Unlock()
+	if e != nil {
+		fail(w, 409, e.Error())
+		return
+	}
+	if e = s.checkStudioRoom(r.Context(), runtime); e != nil {
+		fail(w, 422, "room.lifecycle "+e.Error())
+		return
+	}
+	reportBytes := s.studioProof(p, build.Output, build.Probe.Moves, u.ID, submit)
+	if !s.validStudioProof(p, build.Output, reportBytes, u.ID, submit) {
+		fail(w, 422, "publish.identity 验收未完成")
+		return
+	}
+	if submit {
+		status = "pending"
+		result, err := s.db.Exec(`UPDATE studio_builds SET status='pending',report=? WHERE hash=? AND owner=? AND identity=? AND status='checked'`, reportBytes, p.Digest, u.ID, identity)
+		if err != nil {
+			fail(w, 500, "提交失败")
+			return
+		}
+		if n, _ := result.RowsAffected(); n != 1 {
+			fail(w, 409, "验证状态已更改")
+			return
+		}
+	} else {
+		status = "checked"
+		blob, _ := json.Marshal(build.Output)
+		_, err = s.db.Exec(`INSERT INTO studio_builds(hash,project,version,title,owner,status,identity,report,source,compiled,created) VALUES(?,?,?,?,?,'checked',?,?,?,?,?) ON CONFLICT(project,version) DO UPDATE SET hash=excluded.hash,title=excluded.title,identity=excluded.identity,report=excluded.report,source=excluded.source,compiled=excluded.compiled,created=excluded.created WHERE studio_builds.status='checked' AND studio_builds.owner=excluded.owner`, p.Digest, p.Meta.ID, p.Meta.Version, p.Meta.Title, u.ID, identity, reportBytes, raw, blob, time.Now().Unix())
+		if err != nil {
+			fail(w, 500, "无法封存验收结果")
+			return
+		}
+	}
+	respond(w, 200, map[string]any{"digest": p.Digest, "status": status, "identity": identity, "report": json.RawMessage(reportBytes)})
+}
+func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.needAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Digest  string `json:"digest"`
+		Approve bool   `json:"approve"`
+		Reason  string `json:"reason"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Digest != r.PathValue("hash") || !studio.ValidDigest(req.Digest) {
+		fail(w, 409, "审核版本不匹配")
+		return
+	}
+	if len(req.Reason) > 800 || !req.Approve && req.Reason == "" {
+		fail(w, 400, "请填写审核意见")
+		return
+	}
+	if !s.workshop.gate.TryLock() {
+		fail(w, 429, "构建正在进行，请稍后重试")
+		return
+	}
+	defer s.workshop.gate.Unlock()
+	var owner, status, identity string
+	var raw, compiled, proof []byte
+	err := s.db.QueryRow("SELECT owner,status,identity,source,compiled,report FROM studio_builds WHERE hash=?", req.Digest).Scan(&owner, &status, &identity, &raw, &compiled, &proof)
+	if err != nil || status != "pending" {
+		fail(w, 409, "该版本不在待审核队列中")
+		return
+	}
+	if owner == actor.ID {
+		fail(w, 403, "不能审核自己的作品")
+		return
+	}
+	p, out, e := studioArtifact(raw, compiled, req.Digest, identity)
+	if e != nil || !s.validStudioProof(p, out, proof, owner, true) {
+		fail(w, 409, "publish.identity 验证结果失效")
+		return
+	}
+	var runtime *studio.Runtime
+	target := "rejected"
+	if req.Approve {
+		author, version, e := s.studioHistory(p.Meta.ID)
+		if e != nil || author != owner || version != p.Meta.Version {
+			fail(w, 409, "已存在较新版本")
+			return
+		}
+		runtime, err = loadPublication(r.Context(), p, out)
+		if err != nil {
+			fail(w, 422, err.Error())
+			return
+		}
+		target = "published"
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if runtime != nil {
+		if e = s.acceptRuntime(runtime); e != nil {
+			runtime.Close()
+			fail(w, 409, e.Error())
+			return
+		}
+	}
+	err = s.adminCommit(actor, "studio_"+target, p.Meta.Kind(), fmt.Sprintf("%s %s", p.Meta.Title, req.Digest), nil, func(tx *sql.Tx) error {
+		if _, e := tx.Exec("UPDATE studio_builds SET status=?,reason=? WHERE hash=?", target, req.Reason, req.Digest); e != nil {
+			return e
+		}
+		if runtime != nil {
+			_, e := tx.Exec("INSERT OR IGNORE INTO game_settings(kind,enabled) VALUES(?,1)", p.Meta.Kind())
+			return e
+		}
+		return nil
+	}, s.clientIP(r))
+	if err != nil {
+		if runtime != nil {
+			runtime.Close()
+		}
+		fail(w, 500, "保存审核结果失败")
+		return
+	}
+	if runtime != nil {
+		s.installRuntime(runtime)
+		s.broadcast()
+	}
+	respond(w, 200, map[string]any{"status": target, "kind": p.Meta.Kind(), "digest": p.Digest})
+}

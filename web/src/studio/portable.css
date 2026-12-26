@@ -1,0 +1,21 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button {
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+.joyverse .studio {
+  padding: clamp(16px, 4vw, 60px);
+  max-width: 1600px;
+  margin: auto;
+}
+.st-row .jv-art img {
+  max-width: 100%;
+}

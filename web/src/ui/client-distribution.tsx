@@ -1,6 +1,5 @@
 import { Download, ShieldCheck } from "lucide-react";
 import release from "../releases/desktop.json";
-import sdk from "../releases/sdk.json";
 import "./client-distribution.css";
 
 const systems = [
@@ -35,45 +34,7 @@ function Integrity({
   );
 }
 
-export default function Distribution({ page }: { page: "sdk" | "client" }) {
-  if (page === "sdk")
-    return (
-      <section className="jv-client" data-sdk-distribution>
-        <div>
-          <h1>乐境游戏开发 SDK</h1>
-          <p>预览版 {sdk.version} · Node.js 24 · macOS 和 Windows</p>
-        </div>
-        <article>
-          <h2>版本与兼容性检查工具</h2>
-          <p>
-            用自己的编辑器或 AI
-            修改双人取石示例，测试规则，检查游戏版本、文件变更和存档兼容声明。无需安装依赖。
-          </p>
-          <a
-            className="jv-primary"
-            data-sdk-archive
-            href={origin + "/bga/_common/" + sdk.sha256 + ".zip"}
-            download={"Joyverse-SDK-" + sdk.version + ".zip"}
-          >
-            <Download aria-hidden size={18} />
-            下载开发 SDK · ZIP
-          </a>
-          <Integrity file={sdk} publicKey={sdk.packageKey} />
-        </article>
-        <div>
-          <h2>运行示例</h2>
-          <p>在解压目录打开终端，依次运行以下命令。</p>
-          <pre>
-            <code>
-              {
-                "node --test sdk/example/test.mjs\nnode sdk/versions.mjs sdk/example/game.json"
-              }
-            </code>
-          </pre>
-          <p>预览版只做本地检查，暂不支持联机测试、在线提交或上架。</p>
-        </div>
-      </section>
-    );
+export default function Distribution() {
   return (
     <section className="jv-client" data-client-distribution>
       <div>
@@ -112,7 +73,7 @@ export default function Distribution({ page }: { page: "sdk" | "client" }) {
         </p>
       </div>
       <a href="#sdk" className="jv-sdk-link">
-        下载游戏开发 SDK
+        打开游戏工作室
       </a>
     </section>
   );

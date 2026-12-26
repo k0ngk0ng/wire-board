@@ -30,6 +30,7 @@ import (
 )
 
 type Config struct {
+	StudioURL, StudioToken string
 	// Enabled by the production entrypoint; embedders may retain the pre-barrier protocol.
 	ClientLoading  bool
 	TrustedProxies string
@@ -151,6 +152,8 @@ type bucket struct {
 	Count int
 }
 type Server struct {
+	workshop            *workshop
+	moduleMu            sync.RWMutex
 	sessionSQLReads     atomic.Int64
 	authSessions        *verifiedSessions
 	instance            string
@@ -242,6 +245,10 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 		return nil, e
 	}
 	if e = s.initModules(); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if e = s.initStudio(); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -393,6 +400,14 @@ func (s *Server) Close() error {
 	if err != nil {
 		log.Printf("save realtime checkpoints on shutdown: %v", err)
 	}
+	s.workshop.previewMu.Lock()
+	for _, preview := range s.workshop.previews {
+		preview.runtime.Close()
+	}
+	s.workshop.previewMu.Unlock()
+	for _, slot := range s.workshop.slots {
+		slot.Close()
+	}
 	return errors.Join(err, s.db.Close())
 }
 
@@ -479,6 +494,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/account/password", s.changePassword)
 	mux.HandleFunc("GET /api/state", s.state)
+	s.studioRoutes(mux)
 	mux.HandleFunc("GET /api/store", s.storeCatalog)
 	mux.HandleFunc("GET /api/games/{kind}/content", s.gameContentHandler())
 	mux.HandleFunc("GET /api/saves", s.savedGames)
@@ -560,6 +576,9 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			limit := int64(32768)
+			if r.Method == "POST" && (r.URL.Path == "/api/studio/check" || strings.HasPrefix(r.URL.Path, "/api/studio/submit/")) {
+				limit = studioUploadLimit
+			}
 			if r.Method == "POST" && r.URL.Path == "/api/wishes" {
 				limit = wishBodyLimit
 			}
@@ -888,6 +907,9 @@ func (s *Server) statePayload(r *http.Request, cursor *streamConnectionCursor) (
 	}
 	out := map[string]any{"serverInstance": s.instance, "user": map[string]any{"id": u.ID, "name": u.Name, "role": s.role(u.ID), "passwordChangeAllowed": s.passwordChangeAllowed(u)}, "availableGames": s.availableGames(), "rooms": rooms, "serverNow": time.Now().UnixMilli(), "assetsBaseURL": s.cfg.AssetsBaseURL, "version": s.cfg.Version, "railMaps": game.RailMapList()}
 	out["modules"] = s.cfg.Modules
+	if items := s.studioCatalog(); len(items) > 0 {
+		out["studioGames"] = items
+	}
 	out["gameConfigs"] = s.gameConfigs
 	out["saves"] = s.savedGamesFor(u.ID)
 	out["network"] = s.networkFor(u.ID)

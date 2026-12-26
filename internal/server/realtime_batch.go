@@ -157,7 +157,7 @@ func (s *Server) prepareRealtimeInput(room *Room, user User, input streamInput, 
 			err = fmt.Errorf("实时操作处理失败")
 		}
 	}()
-	module := s.modules[room.Kind]
+	module := s.moduleSnapshot(room.Kind)
 	if room.idleExpired(now) {
 		return nil, nil, 409, fmt.Errorf("房间已过期，请重新同步")
 	}

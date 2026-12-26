@@ -1,6 +1,7 @@
 import { LegacyCover } from "../legacy/cover";
 import { createElement, useSyncExternalStore } from "react";
 import type { GameModule } from "./module";
+import { StudioBoard, type PublishedGame } from "./studio-frame";
 import { catalogCover } from "./catalog-cover";
 const catalogs = import.meta.glob<{ default: Omit<GameModule, "Board"> }>(
   "../../../games/*/web/catalog.tsx",
@@ -30,6 +31,48 @@ for (const [path, entry] of Object.entries(catalogs)) {
   });
   loaders.set(meta.id, runtimes[path.replace("catalog.tsx", "module.tsx")]);
 }
+const publications = new Map<string, string>();
+export function registerPublications(items: PublishedGame[] = []) {
+  let changed = false;
+  for (const { kind, digest, meta } of items) {
+    if (
+      !/^ugc_[a-z][a-z0-9_]+$/.test(kind) ||
+      kind !== "ugc_" + meta.id ||
+      !Array.isArray(meta.players) ||
+      !meta.players.length ||
+      publications.get(kind) === digest
+    )
+      continue;
+    if (modules.has(kind) && !publications.has(kind)) continue;
+    const Cover = catalogCover(meta.source);
+    modules.set(kind, {
+      id: kind,
+      name: meta.title,
+      description: meta.description,
+      category: modules.get(meta.source)?.category ?? "board",
+      minPlayers: meta.players[0],
+      maxPlayers: meta.players.at(-1)!,
+      playerCounts: meta.players,
+      defaultOptions: meta.options,
+      requiresFullTable: true,
+      supportsBots: true,
+      asyncBoard: true,
+      Board: StudioBoard,
+      Cover,
+      Rules: () => createElement("p", null, meta.guide),
+    });
+    loaded.add(kind);
+    publications.set(kind, digest);
+    changed = true;
+  }
+  if (changed) {
+    revision++;
+    listeners.forEach((fn) => fn());
+  }
+}
+export function isPublication(kind: string) {
+  return publications.has(kind);
+}
 export function gameModule(kind: string) {
   return modules.get(kind);
 }
@@ -55,8 +98,11 @@ export function loadGame(kind: string, prepared = false): Promise<GameModule> {
     pending.set(
       kind,
       (Object.hasOwn(globalThis, "joyverseDesktop") && !prepared
-        ? import("./desktop-library").then(({prepareLibrary}) => prepareLibrary(kind)).then(loader)
-        : loader())
+        ? import("./desktop-library")
+            .then(({ prepareLibrary }) => prepareLibrary(kind))
+            .then(loader)
+        : loader()
+      )
         .then(({ default: module }) => {
           module.Cover =
             catalogCover(kind) ?? module.Cover ?? modules.get(kind)?.Cover;

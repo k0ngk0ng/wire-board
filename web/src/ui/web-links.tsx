@@ -5,7 +5,7 @@ export function WebLinks() {
         下载客户端
       </a>
       <a href="#sdk" data-sdk-link>
-        游戏 SDK
+        游戏工作室
       </a>
     </>
   );

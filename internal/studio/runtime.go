@@ -1,0 +1,281 @@
+package studio
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+	exit "github.com/tetratelabs/wazero/sys"
+	"slices"
+	"time"
+)
+
+type Runtime struct {
+	Module    gameapi.Module
+	Meta      Spec
+	Code      string
+	FrameHash string
+	FrameSize int
+	box       wazero.Runtime
+	compiled  wazero.CompiledModule
+}
+type call struct {
+	Op      string
+	Context gameapi.Context
+	Match   gameapi.Match
+	Action  json.RawMessage
+	Actor   int
+}
+type ProbeResult struct {
+	Players     int             `json:"players"`
+	Moves       int             `json:"moves"`
+	Source      string          `json:"source"`
+	Room        map[string]any  `json:"room"`
+	Min         int             `json:"min"`
+	Max         int             `json:"max"`
+	FirstAction json.RawMessage `json:"firstAction"`
+}
+
+func (r *Runtime) Close() { _ = r.box.Close(context.Background()) }
+func (r *Runtime) invoke(q call, target any) error {
+	data, err := json.Marshal(q)
+	if err != nil || len(data) > 2<<20 {
+		return fmt.Errorf("sandbox.limits 规则输入不合法")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	out := &limitedBuffer{max: 2 << 20}
+	cfg := wazero.NewModuleConfig().WithName("").WithRandSource(rand.Reader).WithStdin(bytes.NewReader(data)).WithStdout(out)
+	mod, err := r.box.InstantiateModule(ctx, r.compiled, cfg)
+	if mod != nil {
+		defer mod.Close(ctx)
+	}
+	if err != nil {
+		var status *exit.ExitError
+		if !errors.As(err, &status) || status.ExitCode() != 0 {
+			return fmt.Errorf("sandbox.limits %s 规则执行失败或超时", q.Op)
+		}
+	}
+	var reply struct {
+		Data  json.RawMessage
+		Error string
+	}
+	if out.Len() > 2<<20 || json.Unmarshal(out.Bytes(), &reply) != nil {
+		return fmt.Errorf("project.api %s 未返回合法结果", q.Op)
+	}
+	if reply.Error != "" {
+		if len(reply.Error) > 512 {
+			return errors.New("规则返回异常")
+		}
+		return errors.New(reply.Error)
+	}
+	if q.Op == "bot" && string(reply.Data) == "null" {
+		return nil
+	}
+	if len(reply.Data) == 0 || string(reply.Data) == "null" || json.Unmarshal(reply.Data, target) != nil {
+		return fmt.Errorf("project.api %s 结果无效", q.Op)
+	}
+	return nil
+}
+func Load(ctx context.Context, m Spec, o Output) (*Runtime, error) {
+	if len(o.Program) == 0 || len(o.Program) > 16<<20 || !ValidDigest(o.Digest) || !validSpec(m) {
+		return nil, fmt.Errorf("bundle.contents 运行包不完整")
+	}
+	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(1024)
+	box := wazero.NewRuntimeWithConfig(ctx, cfg)
+	r := &Runtime{Meta: m, Code: o.Digest, box: box}
+	fail := func(err error) (*Runtime, error) { r.Close(); return nil, err }
+	if _, err := wasi_snapshot_preview1.Instantiate(ctx, box); err != nil {
+		return fail(err)
+	}
+	compiled, err := box.CompileModule(ctx, o.Program)
+	if err != nil {
+		return fail(fmt.Errorf("bundle.rebuild 规则程序加载失败"))
+	}
+	r.compiled = compiled
+	var info struct {
+		Module                                  gameapi.Module
+		Timer, Precise, Restore, Reclaim, Stale bool
+	}
+	if err = r.invoke(call{Op: "meta"}, &info); err != nil {
+		return fail(err)
+	}
+	module := info.Module
+	if module.ID != m.Source || module.MinPlayers != m.Players[0] || module.MaxPlayers != m.Players[len(m.Players)-1] || module.Realtime || module.SupportsSave || module.SupportsCheckpoint || module.RatingPolicy != "" || module.MaxPlayers > 8 || module.Name == "" {
+		return fail(fmt.Errorf("project.metadata Go 模块标识、人数或能力与清单不一致"))
+	}
+	module.ID = m.Kind()
+	module.Name = m.Title
+	module.PreciseTimers = info.Precise
+	module.ReclaimOnCancel = info.Reclaim
+	module.Configure = func(players int, raw json.RawMessage) (json.RawMessage, error) {
+		if !slices.Contains(m.Players, players) {
+			return nil, errors.New("不支持该席位数")
+		}
+		if len(raw) == 0 || string(raw) == "null" || string(raw) == "{}" {
+			raw = m.Options
+		}
+		var v json.RawMessage
+		err := r.invoke(call{Op: "configure", Context: gameapi.Context{Players: players}, Action: raw}, &v)
+		return v, err
+	}
+	transition := func(op string, c gameapi.Context, last gameapi.Match, action json.RawMessage) (gameapi.Match, error) {
+		q := call{Op: op, Context: c, Match: last, Action: action}
+		var v gameapi.Match
+		if err := r.invoke(q, &v); err != nil {
+			return last, err
+		}
+		v.Unrated = true
+		if v.Result != nil {
+			v.Result.Unrated = true
+		}
+		if err := module.ValidateMatch(v, c.Players); err != nil {
+			return last, err
+		}
+		return v, nil
+	}
+	module.Start = func(c gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
+		return transition("start", c, gameapi.Match{}, raw)
+	}
+	module.Apply = func(c gameapi.Context, last gameapi.Match, raw json.RawMessage) (gameapi.Match, error) {
+		if !slices.Contains(last.Actors, c.Actor) || last.Result != nil {
+			return last, errors.New("当前席位不能操作")
+		}
+		return transition("apply", c, last, raw)
+	}
+	module.View = func(last gameapi.Match, seat int) (any, error) {
+		var v json.RawMessage
+		err := r.invoke(call{Op: "view", Match: last, Actor: seat}, &v)
+		return v, err
+	}
+	module.BotAction = func(c gameapi.Context, last gameapi.Match) (json.RawMessage, error) {
+		var v json.RawMessage
+		err := r.invoke(call{Op: "bot", Context: c, Match: last}, &v)
+		return v, err
+	}
+	module.Reclaim = func(c gameapi.Context, last gameapi.Match) (gameapi.Match, error) {
+		return transition("reclaim", c, last, nil)
+	}
+	if info.Timer {
+		module.OnTimer = func(c gameapi.Context, last gameapi.Match) (gameapi.Match, error) {
+			return transition("timer", c, last, nil)
+		}
+	}
+	if info.Restore {
+		module.Restore = func(c gameapi.Context, last gameapi.Match) (gameapi.Match, error) {
+			return transition("restore", c, last, nil)
+		}
+	}
+	if info.Stale {
+		module.AcceptStale = func(c gameapi.Context, last gameapi.Match, action json.RawMessage) bool {
+			var ok bool
+			return r.invoke(call{Op: "stale", Context: c, Match: last, Action: action}, &ok) == nil && ok
+		}
+	}
+	if err = module.Validate(); err != nil {
+		return fail(err)
+	}
+	r.Module = module
+	return r, nil
+}
+func decisionSeats(m gameapi.Match) []int {
+	if len(m.Attention) > 0 {
+		return m.Attention
+	}
+	return m.Actors
+}
+func Probe(ctx context.Context, r *Runtime) (ProbeResult, error) {
+	m := r.Module
+	result := ProbeResult{Source: r.Meta.Source, Min: m.MinPlayers, Max: m.MaxPlayers}
+	for _, n := range r.Meta.Players {
+		opts, err := m.Configure(n, r.Meta.Options)
+		if err != nil {
+			return result, fmt.Errorf("project.metadata %d 人配置错误 %w", n, err)
+		}
+		c := gameapi.Context{Players: n, Now: time.UnixMilli(1800000000000), Automated: make([]bool, n), Actor: -1, Version: 1, RequestedVersion: 1}
+		last, err := m.Start(c, opts)
+		if err != nil || last.Result != nil || len(last.Actors) == 0 {
+			return result, fmt.Errorf("room.loading 无法开局 %v", err)
+		}
+		seats := make([]map[string]any, n)
+		for k := range seats {
+			seats[k] = map[string]any{"id": fmt.Sprint(k + 1), "name": fmt.Sprintf("玩家 %d", k+1), "ready": true}
+		}
+		c.Actor = decisionSeats(last)[0]
+		for i := -1; i < n; i++ {
+			view, err := m.View(last, i)
+			if err != nil {
+				return result, fmt.Errorf("room.lifecycle 视图错误 %w", err)
+			}
+			if i == c.Actor && result.Room == nil {
+				result.Players = n
+				result.Room = map[string]any{"id": "sample", "name": "测试房间", "host": "1", "capacity": n, "kind": r.Meta.Kind(), "options": opts, "you": i, "seats": seats, "version": 1, "status": "playing", "game": map[string]any{"data": view, "actors": last.Actors, "finished": false, "winners": []int{}, "log": last.Log}}
+			}
+		}
+		if _, err = m.Apply(c, last, json.RawMessage(`{"type":"invalid-studio-action"}`)); err == nil {
+			return result, errors.New("room.input 接受了未知操作")
+		}
+		if _, err = m.Reclaim(c, last); err != nil {
+			return result, fmt.Errorf("room.bots 交还控制失败 %w", err)
+		}
+		for turn := 0; last.Result == nil && turn < 768; turn++ {
+			if ctx.Err() != nil {
+				return result, ctx.Err()
+			}
+			if len(last.Actors) == 0 {
+				if m.OnTimer == nil || last.SystemDeadline <= 0 {
+					return result, errors.New("room.bots 没有可行动席位")
+				}
+				c.Actor = -1
+				c.Now = time.UnixMilli(last.SystemDeadline)
+				last, err = m.OnTimer(c, last)
+			} else {
+				seats := decisionSeats(last)
+				c.Actor = seats[turn%len(seats)]
+				c.Now = c.Now.Add(time.Millisecond * 220)
+				act, e := m.BotAction(c, last)
+				if e != nil {
+					return result, fmt.Errorf("room.bots 电脑无法决策 %w", e)
+				}
+				if len(act) == 0 {
+					return result, fmt.Errorf("room.bots 席位 %d 没有合法操作", c.Actor)
+				}
+				if result.FirstAction == nil {
+					result.FirstAction = act
+				}
+				next, e := m.Apply(c, last, act)
+				if e != nil {
+					return result, fmt.Errorf("room.bots 第 %d 步不是合法操作 %w", turn+1, e)
+				}
+				replay, e := m.Apply(c, last, act)
+				a, _ := json.Marshal(next)
+				b, _ := json.Marshal(replay)
+				if e != nil || !bytes.Equal(a, b) {
+					return result, fmt.Errorf("host.replay 第 %d 步重演不一致", turn+1)
+				}
+				if bytes.Equal(next.Data, last.Data) && next.Result == nil {
+					return result, errors.New("room.bots 空操作不能推进对局")
+				}
+				last = next
+			}
+			if err != nil {
+				return result, err
+			}
+			c.Version++
+			c.RequestedVersion = c.Version
+			result.Moves++
+		}
+		if last.Result == nil || len(last.Result.Ranks) != n {
+			return result, errors.New("room.result 未在预算内产生合法结算")
+		}
+		if _, err = m.View(last, -1); err != nil {
+			return result, errors.New("room.result 终局观战失败")
+		}
+	}
+	return result, nil
+}

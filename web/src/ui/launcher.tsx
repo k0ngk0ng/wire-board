@@ -36,7 +36,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import { gameModule, gameName } from "../game-api/registry";
+import { gameModule, gameName, isPublication } from "../game-api/registry";
 import type { State, User } from "../types";
 import { api } from "./board-host";
 import { Brand } from "./brand";
@@ -53,6 +53,7 @@ import { WebLinks } from "./web-links";
 import { LauncherNavigation } from "./launcher-navigation";
 import { desktopLibraryTabs, scrollLauncher } from "./desktop-session";
 
+const Studio = lazy(() => import("../studio/site"));
 const WebDistribution = lazy(() => import("./client-distribution"));
 const DesktopUpdates = lazy(() => import("./desktop-updates"));
 const DesktopDownload = lazy(() => import("./desktop-download"));
@@ -302,7 +303,7 @@ export function Launcher({
             <p>{game.description}</p>
             <div className="jv-cost">免费</div>
             {launch(kind)}
-            {desktop && (
+            {desktop && !isPublication(kind) && (
               <Suspense fallback={null}>
                 <DesktopDownload key={kind} kind={kind} />
               </Suspense>
@@ -521,10 +522,11 @@ export function Launcher({
           empty={empty}
         />
       );
-    if (!desktop && (page === "client" || page === "sdk"))
+    if (!desktop && page === "sdk")return <Suspense fallback={null}><Studio art={Art} user={user?.name} login={()=>login?.()}/></Suspense>;
+    if (!desktop && page === "client")
       return (
         <Suspense fallback={null}>
-          <WebDistribution page={page} />
+          <WebDistribution />
         </Suspense>
       );
     if (desktop && page === "updates")
