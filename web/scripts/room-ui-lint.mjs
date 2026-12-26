@@ -21,6 +21,7 @@ const files = [
   "web/src/ui/theme.css",
   "web/src/ui/auth.tsx",
   "web/src/ui/friends.tsx",
+  "web/src/ui/friends-panel.tsx",
   "web/src/ui/profile-details.tsx",
   "web/src/ui/friends.css",
   "web/src/ui/guest-store.tsx",

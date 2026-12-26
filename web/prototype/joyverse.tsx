@@ -12,8 +12,8 @@ import { Brand, setBrandIcon } from "../src/ui/brand";
 import { Launcher, type LoginAction } from "../src/ui/launcher";
 import { useCatalog } from "../src/ui/launcher-catalog";
 import { Lobby } from "../src/ui/game-lobby";
+import FriendsPanel from "../src/ui/friends-panel";
 import {
-  FriendsPanel,
   type Friend,
   type FriendTab,
   useFriends,

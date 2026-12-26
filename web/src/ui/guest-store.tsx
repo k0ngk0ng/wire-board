@@ -1,10 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { registerPublications } from "../game-api/registry";
-import { Auth } from "./auth";
 import { launcherScroll } from "./desktop-session";
 import { api } from "./board-host";
 import { Launcher, type LoginAction, type StoreData } from "./launcher";
 import type { useCatalog } from "./launcher-catalog";
+
+const Auth = lazy(() =>
+  import("./auth").then(({ Auth }) => ({ default: Auth })),
+);
 
 export function GuestStore({
   invited,
@@ -29,10 +32,15 @@ export function GuestStore({
     const load = async () => {
       const request = ++revision;
       try {
-        const { availableGames, version, studioGames,libraryRequired } = await api("/store");
+        const { availableGames, version, studioGames, libraryRequired } =
+          await api("/store");
         if (live && revision === request) {
           registerPublications(studioGames);
-          setCatalog({ availableGames, version, ...(libraryRequired?{library:[]}:{} ) });
+          setCatalog({
+            availableGames,
+            version,
+            ...(libraryRequired ? { library: [] } : {}),
+          });
           setFailed(false);
         }
       } catch {
@@ -103,13 +111,15 @@ export function GuestStore({
         lobby={() => null}
       />
       {intent && (
-        <Auth
-          busy={busy}
-          invited={invited}
-          error={error}
-          onClose={() => setIntent(undefined)}
-          submit={submit}
-        />
+        <Suspense fallback={<div role="status">正在打开登录窗口…</div>}>
+          <Auth
+            busy={busy}
+            invited={invited}
+            error={error}
+            onClose={() => setIntent(undefined)}
+            submit={submit}
+          />
+        </Suspense>
       )}
     </>
   );

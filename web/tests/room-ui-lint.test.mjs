@@ -144,6 +144,7 @@ test("Joyverse follows the shared UI checks and uses a dedicated workspace", () 
   for (const name of [
     "launcher.tsx",
     "friends.tsx",
+    "friends-panel.tsx",
     "friends.css",
     "guest-store.tsx",
     "launcher.css",

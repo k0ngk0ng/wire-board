@@ -3,7 +3,7 @@ import { DesktopUpdate, useDesktopSession } from "./ui/desktop-session";
 import {useDesktopGameDisplay} from "./ui/desktop-session";
 import {configureLibrary,useLibraryLaunch} from "./game-api/library-session";
 import { useCatalog } from "./ui/launcher-catalog";
-import { FriendsPanel, useFriends, type FriendTab } from "./ui/friends";
+import { useFriends, type FriendTab } from "./ui/friends";
 import { RoomCommandQueue } from "./ui/room-command-queue";
 import { CompactRoomPanel } from "./ui/compact-room-panel";
 import { PasswordForm } from "./account/PasswordForm";
@@ -122,6 +122,7 @@ import { Launcher, type LoginAction } from "./ui/launcher";
 import "./ui/platform.css";
 
 const LibraryRecovery=React.lazy(()=>import("./ui/desktop-download"));
+const FriendsPanel = React.lazy(()=>import("./ui/friends-panel"));
 const ReleaseHistory = React.lazy(() => import("./releases"));
 const AdminDashboard = React.lazy(() =>
   import("./admin").then(({ AdminDashboard }) => ({ default: AdminDashboard })),
@@ -1649,6 +1650,7 @@ function App() {
             )}
             {friendsTab && (
               <GameFeedback>
+                <React.Suspense fallback={<p role="status">正在打开好友列表…</p>}>
                 <FriendsPanel
                   key={state.user.id}
                   initial={friendsTab}
@@ -1659,6 +1661,7 @@ function App() {
                   onClose={() => setFriendsTab(undefined)}
                   onProfile={setProfileID}
                 />
+                </React.Suspense>
               </GameFeedback>
             )}
             {profileID && (

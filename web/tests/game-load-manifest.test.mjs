@@ -59,6 +59,7 @@ test("preload static programs only; lazy maps load on selection and legacy shell
             "assets/profile.js",
             "assets/admin.js",
             "assets/wishes.js",
+            "assets/friends.js",
           ],
         ),
         isEntry: true,
@@ -73,6 +74,7 @@ test("preload static programs only; lazy maps load on selection and legacy shell
       ),
       "assets/profile.css": { type: "asset", fileName: "assets/profile.css" },
       "assets/admin.js": chunk("assets/admin.js", ["/web/src/admin.tsx"]),
+      "assets/friends.js": chunk("assets/friends.js", ["/web/src/ui/friends-panel.tsx"]),
       "assets/wishes.js": chunk("assets/wishes.js", ["/web/src/wishes.tsx"]),
       "assets/settings.js": chunk(
         "assets/settings.js",
@@ -183,13 +185,14 @@ test("preload static programs only; lazy maps load on selection and legacy shell
     assert.equal(manifest.owners["assets/controller.woff2"], "_common");
     assert.ok(
       !manifest.home.files.some((f) =>
-        /settings|profile|admin|wishes/.test(f.url),
+        /settings|profile|admin|wishes|friends/.test(f.url),
       ),
     );
     const modernURLs = manifest.games.modern.map((f) => path.basename(f.url));
     assert.deepEqual(modernURLs.sort(), [
       "admin.js",
       "controller.woff2",
+      "friends.js",
       "modern-cover.png",
       "modern.css",
       "modern.js",
@@ -208,6 +211,7 @@ test("preload static programs only; lazy maps load on selection and legacy shell
       [
         "admin.js",
         "controller.woff2",
+        "friends.js",
         "legacy-static.js",
         "legacy.js",
         "overlay.css",

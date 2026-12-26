@@ -160,7 +160,7 @@ if err:=http.Serve(listener,app.Handler());err!=nil{panic(err)}
     check(
       "store excludes optional panels",
       !bundled.home.modules.some((name) =>
-        /\/src\/(?:admin|wishes|ui\/profile-details)\.tsx$/.test(name),
+        /\/src\/(?:admin|wishes|ui\/(?:auth|friends-panel|profile-details))\.tsx$/.test(name),
       ),
     );
     process.env.TMPDIR = temporary;

@@ -56,7 +56,7 @@ export function gameLoadManifest() {
       };
       const roomTools = chunks.filter((chunk) =>
         Object.keys(chunk.modules).some((module) =>
-          /\/web\/src\/(?:controllers\/Settings|ui\/profile-details|admin|wishes)\.tsx$/.test(module),
+          /\/web\/src\/(?:controllers\/Settings|ui\/(?:profile-details|friends-panel)|admin|wishes)\.tsx$/.test(module),
         ),
       );
       const games = {};

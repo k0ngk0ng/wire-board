@@ -498,9 +498,6 @@
     display: none;
   }
 }
-.studio .st-warning {
-  color: #e5b677;
-}
 .st-kit {
   margin-bottom: 18px;
   color: var(--joy-secondary);
@@ -581,4 +578,9 @@
 .st-limits p {
   line-height: 1.6;
   margin: 6px 0 10px;
+}
+
+.studio :is(input, textarea)::placeholder {
+  color: var(--joy-secondary);
+  opacity: 1;
 }
