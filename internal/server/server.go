@@ -407,6 +407,9 @@ func (s *Server) Close() error {
 		log.Printf("save realtime checkpoints on shutdown: %v", err)
 	}
 	s.workshop.previewMu.Lock()
+	for code := range s.workshop.tests {
+		s.workshop.endTest(code)
+	}
 	for _, preview := range s.workshop.previews {
 		preview.runtime.Close()
 	}

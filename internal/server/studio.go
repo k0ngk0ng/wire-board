@@ -19,11 +19,13 @@ const studioUploadLimit = studio.MaxArchive
 type workshop struct {
 	previewMu sync.Mutex
 	previews  map[string]*playSession
+	tests     map[string]*studioTest
 	client    studio.Remote
 	slots     map[string]*studio.Slot
 	gate      sync.Mutex
 }
 type submission struct {
+	Active   bool            `json:"active"`
 	Digest   string          `json:"digest"`
 	Project  string          `json:"project"`
 	Title    string          `json:"title"`
@@ -41,12 +43,14 @@ func (s *Server) initStudio() error {
 	if !client.Enabled() && (client.URL != "" || client.Token != "") {
 		return errors.New("工作室服务配置不完整")
 	}
-	s.workshop = &workshop{previews: map[string]*playSession{}, client: client, slots: map[string]*studio.Slot{}}
-	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS studio_builds(hash TEXT PRIMARY KEY, project TEXT NOT NULL, version TEXT NOT NULL, title TEXT NOT NULL, owner TEXT NOT NULL, status TEXT NOT NULL, identity TEXT NOT NULL, report BLOB NOT NULL, reason TEXT NOT NULL DEFAULT '',source BLOB NOT NULL, compiled BLOB NOT NULL, created INTEGER NOT NULL, UNIQUE(project,version)); CREATE INDEX IF NOT EXISTS studio_history ON studio_builds(owner,status);`)
+	s.workshop = &workshop{tests: map[string]*studioTest{}, previews: map[string]*playSession{}, client: client, slots: map[string]*studio.Slot{}}
+	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS studio_builds(hash TEXT PRIMARY KEY, project TEXT NOT NULL, version TEXT NOT NULL, title TEXT NOT NULL, owner TEXT NOT NULL, status TEXT NOT NULL, identity TEXT NOT NULL, report BLOB NOT NULL, reason TEXT NOT NULL DEFAULT '',source BLOB NOT NULL, compiled BLOB NOT NULL, created INTEGER NOT NULL, UNIQUE(project,version)); CREATE INDEX IF NOT EXISTS studio_history ON studio_builds(owner,status);
+CREATE TABLE IF NOT EXISTS studio_active(project TEXT PRIMARY KEY, hash TEXT NOT NULL REFERENCES studio_builds(hash));
+INSERT OR IGNORE INTO studio_active(project,hash) SELECT project,hash FROM studio_builds WHERE status='published' ORDER BY rowid DESC;`)
 	if err != nil {
 		return err
 	}
-	rows, err := s.db.Query("SELECT hash,identity,source,compiled,owner,report FROM studio_builds WHERE status='published' ORDER BY rowid")
+	rows, err := s.db.Query("SELECT hash,identity,source,compiled,owner,report FROM studio_builds WHERE status='published' ORDER BY hash IN (SELECT hash FROM studio_active),rowid")
 	if err != nil {
 		return err
 	}
@@ -153,12 +157,17 @@ func (s *Server) studioCatalog() []map[string]any {
 	for _, id := range s.gameKinds {
 		if slot := s.workshop.slots[id]; slot != nil && !s.hiddenGames[id] {
 			current := slot.Current()
-			items = append(items, map[string]any{"kind": id, "meta": current.Meta, "digest": current.Code})
+			meta := current.Meta
+			meta.Brief = ""
+			items = append(items, map[string]any{"kind": id, "meta": meta, "digest": current.Code})
 		}
 	}
 	return items
 }
 func (s *Server) studioRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/studio/playtest", s.studioPlaytest)
+	mux.HandleFunc("POST /api/studio/activate/{hash}", s.studioActivate)
+	mux.HandleFunc("GET /api/studio/cover/{hash}", s.studioCover)
 	mux.HandleFunc("GET /api/studio/templates", s.studioTemplates)
 	mux.HandleFunc("GET /api/studio/templates/{id}", s.studioTemplates)
 	mux.HandleFunc("GET /api/studio/entries", s.studioEntries)
@@ -189,7 +198,7 @@ func (s *Server) studioTemplates(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	items := []studio.Template{}
 	for _, row := range list {
-		if s.gameNames[row.Source] != "" && !s.hiddenGames[row.Source] {
+		if studio.Starter(row.Source) || s.gameNames[row.Source] != "" && !s.hiddenGames[row.Source] {
 			items = append(items, row)
 		}
 	}
@@ -244,7 +253,7 @@ func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
 	}
 	role := s.role(u.ID)
 	review := role == "admin" || role == "superadmin"
-	rows, e := s.db.Query(`SELECT hash,project,title,version,users.name,owner,status,report,reason,identity FROM studio_builds JOIN users ON owner=users.id WHERE owner=? OR (? AND status='pending') ORDER BY studio_builds.rowid DESC LIMIT 100`, u.ID, review)
+	rows, e := s.db.Query(`SELECT hash,project,title,version,users.name,owner,status,report,reason,identity,hash IN (SELECT hash FROM studio_active) FROM studio_builds JOIN users ON owner=users.id WHERE owner=? OR (? AND status='pending') ORDER BY studio_builds.rowid DESC LIMIT 100`, u.ID, review)
 	if e != nil {
 		fail(w, 500, "无法读取作品")
 		return
@@ -254,7 +263,7 @@ func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var row submission
 		var report []byte
-		if rows.Scan(&row.Digest, &row.Project, &row.Title, &row.Version, &row.Author, &row.Owner, &row.Status, &report, &row.Reason, &row.Identity) != nil {
+		if rows.Scan(&row.Digest, &row.Project, &row.Title, &row.Version, &row.Author, &row.Owner, &row.Status, &report, &row.Reason, &row.Identity, &row.Active) != nil {
 			fail(w, 500, "作品记录不完整")
 			return
 		}
@@ -310,7 +319,7 @@ func (s *Server) studioFrame(w http.ResponseWriter, r *http.Request) {
 	}
 	if status != "published" {
 		u, e := s.user(r)
-		if e != nil || u.ID != author && (s.role(u.ID) != "admin" && s.role(u.ID) != "superadmin") {
+		if e != nil || u.ID != author && s.role(u.ID) != "admin" && s.role(u.ID) != "superadmin" && !s.testMember(hash, u.ID) {
 			http.NotFound(w, r)
 			return
 		}
@@ -429,7 +438,7 @@ func (s *Server) studioBuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	sourceOK := s.gameNames[p.Meta.Source] != "" && !s.hiddenGames[p.Meta.Source]
+	sourceOK := studio.Starter(p.Meta.Source) || s.gameNames[p.Meta.Source] != "" && !s.hiddenGames[p.Meta.Source]
 	s.mu.Unlock()
 	if !sourceOK {
 		fail(w, 404, "原工程未开放")
@@ -493,6 +502,9 @@ func (s *Server) studioBuild(w http.ResponseWriter, r *http.Request) {
 			fail(w, 500, "无法封存验收结果")
 			return
 		}
+	}
+	if prior != "" && prior != p.Digest {
+		s.closeTests(prior)
 	}
 	respond(w, 200, map[string]any{"digest": p.Digest, "status": status, "identity": identity, "report": json.RawMessage(reportBytes)})
 }
@@ -567,6 +579,9 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 			return e
 		}
 		if runtime != nil {
+			if err := setStudioVersion(tx, p); err != nil {
+				return err
+			}
 			_, e := tx.Exec("INSERT OR IGNORE INTO game_settings(kind,enabled) VALUES(?,1)", p.Meta.Kind())
 			return e
 		}
@@ -582,6 +597,9 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 	if runtime != nil {
 		s.installRuntime(runtime)
 		s.broadcast()
+	}
+	if target == "rejected" {
+		s.closeTests(p.Digest)
 	}
 	respond(w, 200, map[string]any{"status": target, "kind": p.Meta.Kind(), "digest": p.Digest})
 }

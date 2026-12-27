@@ -151,6 +151,18 @@ extension Studio {
       guard example != nil else { return }
       if checkState["created"] == nil {
         checkState = ["created": true, "templates": templates.count, "platform": "macos"]
+        checkState["openWith"] = destinations().map { $0.name }
+        checkState["toolsSafe"] = testDestinations()
+        showCenter {
+          self.shot("center")
+          self.checkState["center"] = self.center != nil
+          self.testSettings?()
+
+        }
+        return
+      } else if checkState["edited"] == nil {
+        checkState["savedSettings"] = title == "工作室验收"
+
         goal.string = "在棋盘上显示上一步的落点，并增加边界测试。"
         editor.string = saved + "\n"
         textDidChange(Notification(name: NSText.didChangeNotification))

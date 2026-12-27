@@ -27,6 +27,11 @@ func (s *Slot) Accepts(r *Runtime) bool {
 	a, b := old.Module, r.Module
 	return old.Meta.Source == r.Meta.Source && slices.Equal(old.Meta.Players, r.Meta.Players) && a.PreciseTimers == b.PreciseTimers && (a.OnTimer == nil) == (b.OnTimer == nil) && (a.AcceptStale == nil) == (b.AcceptStale == nil) && a.ReclaimOnCancel == b.ReclaimOnCancel
 }
+func (s *Slot) Version(digest string) *Runtime {
+	v, _ := s.versions.Load(digest)
+	r, _ := v.(*Runtime)
+	return r
+}
 func (s *Slot) Activate(r *Runtime) {
 	s.versions.Store(r.Code, r)
 	s.active.Store(r)

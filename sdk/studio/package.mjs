@@ -8,7 +8,7 @@ import {
   strToU8,
 } from "../../web/node_modules/fflate/esm/index.mjs";
 
-const version = "0.2.1";
+const version = "0.4.0";
 const official = process.argv.includes("--release");
 const site = official ? process.env.PUBLIC_ORIGIN : "";
 if (official) {
@@ -33,7 +33,9 @@ for (const row of templates) {
   const file =
     "games/" + row.source + "/assets/public/game-covers/" + row.source + ".png";
   const cover = unzipSync(bytes, { filter: (f) => f.name === file })[file];
-  covers[row.source] = Buffer.from(cover).toString("base64");
+  if (cover) covers[row.source] = Buffer.from(cover).toString("base64");
+  else if (!["blank", "turnbased", "realtime"].includes(row.source))
+    throw Error("缺少游戏封面");
   archives[row.source] = bytes.toString("base64");
 }
 const studio = await build({
@@ -47,7 +49,10 @@ const studio = await build({
   target: "es2022",
   jsx: "automatic",
   outfile: "studio.js",
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    "import.meta.env.DEV": "false",
+  },
 });
 const style = studio.outputFiles.find((f) => f.path.endsWith(".css")).text;
 const js = studio.outputFiles.find((f) => f.path.endsWith(".js")).text;

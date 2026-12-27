@@ -35,6 +35,7 @@ try {
   for (const [from, to] of [
     ["/input/games", "games"],
     ["/kit/internal", "internal"],
+    ["/kit/sdk", "sdk"],
     ["/kit/web", "web"],
     ["/kit/web/node_modules", "node_modules"],
   ])
@@ -123,6 +124,7 @@ try {
         dir + "/" + game + "/",
         dir + "/node_modules/",
         dir + "/web/src/",
+        dir + "/sdk/",
         dir + "/web/node_modules/",
         "/kit/web/node_modules/",
       ].some((prefix) => key.startsWith(prefix))

@@ -21,7 +21,30 @@ GAMES = {
 }
 
 
+STARTERS = {
+    'blank': ('空白工程', [2], '双方依次确认以检查席位和结算接口，演示以和局结束。'),
+    'turnbased': ('回合制工程', [2], '从 7 颗石子开始，轮流取 1 或 2 颗，取完最后一颗者获胜。'),
+    'realtime': ('即时游戏工程', [2], '用方向键或触屏移动，先到达终点者获胜。'),
+}
+
+
+def starter_files(source):
+    base = ROOT / 'sdk/studio/starters'
+    folder = base / source
+    prefix = 'games/' + source + '/'
+    return {
+        'AGENTS.md': (base/'AGENTS.md').read_bytes(),
+        'CLAUDE.md': (base/'CLAUDE.md').read_bytes(),
+        'rules/'+source+'.md': (folder/'rules.md').read_bytes(),
+        prefix+'server/module.go': (folder/'server/module.go.in').read_bytes(),
+        prefix+'server/module_test.go': (base/'harness_test.go.in').read_bytes(),
+        prefix+'web/catalog.tsx': (folder/'web/catalog.tsx').read_bytes(),
+        prefix+'web/module.tsx': (folder/'web/module.tsx').read_bytes(),
+    }
+
+
 LIMITATIONS = {
+    'realtime': '即时同步接口尚未开放',
     'football': '即时同步接口尚未开放',
     'tabletennis': '即时同步接口尚未开放',
     'starfort': '原版依赖浏览器存储，需调整后再验证',
@@ -36,14 +59,16 @@ def build(destination):
     destination.mkdir(parents=True, exist_ok=True)
     index = json.loads((ROOT/'assets/resources.json').read_text())['files']
     catalog = []
-    for source, (title, players, guide) in GAMES.items():
+    for source, (title, players, guide) in (GAMES | STARTERS).items():
         prefix = 'games/' + source + '/'
-        paths = subprocess.check_output(['git', 'ls-files', '-z', prefix, 'rules/'+source+'.md'], cwd=ROOT).decode().split('\0')[:-1]
+        paths = [] if source in STARTERS else subprocess.check_output(['git', 'ls-files', '-z', prefix, 'rules/'+source+'.md'], cwd=ROOT).decode().split('\0')[:-1]
         paths += ['LICENSE','docs/THIRD_PARTY.md','web/src/game-api/module.ts']
         paths += [file.relative_to(ROOT).as_posix() for file in (ROOT/'internal/gameapi').glob('*.go') if not file.name.endswith('_test.go')]
         paths += [name for name in index if name.startswith(prefix)]
         spec = {'id': source, 'source':source, 'title': title, 'version':'1.0.0', 'api':1, 'protocol':1, 'players':players, 'options':{}, 'description':guide,'guide':guide,'license':'MITNC-1.0'}
         files = {'studio.json':(json.dumps(spec,ensure_ascii=False,indent=2)+'\n').encode()}
+        if source in STARTERS:
+            files.update(starter_files(source))
         assets = 0
         for name in sorted(set(paths)):
             path = ROOT/name
@@ -56,7 +81,7 @@ def build(destination):
                     raise ValueError('素材摘要不一致 '+name)
                 assets += 1
             files[name]=data
-        for required in ['web/module.tsx','web/catalog.tsx','server/module.go','assets/public/game-covers/'+source+'.png']:
+        for required in ['web/module.tsx','web/catalog.tsx','server/module.go'] + ([] if source in STARTERS else ['assets/public/game-covers/'+source+'.png']):
             if prefix+required not in files:
                 raise ValueError('缺少文件 '+prefix+required)
         target = destination/(source+'.zip')

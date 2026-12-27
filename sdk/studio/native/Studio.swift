@@ -16,6 +16,11 @@ import UniformTypeIdentifiers
   var dir = "", file = "", stamp = "", saved = "", title = "", source = ""
   var updating = false, busy = false, dirty = false
   var preview: Preview?
+  var center: Surface?
+  var centerChanged: (() -> Bool)?
+  #if STUDIO_TEST
+    var testSettings: (() -> Void)?
+  #endif
   var example: URL?
   var checkState: Record = [:]
   static func main() {
@@ -58,7 +63,9 @@ import UniformTypeIdentifiers
   }
   func applicationWillTerminate(_ notification: Notification) { engine.close() }
   func applicationDidBecomeActive(_ note: Notification) {
-    if !dir.isEmpty && !busy && !dirty && preview == nil && example == nil { refresh() }
+    if center == nil && !dir.isEmpty && !busy && !dirty && preview == nil && example == nil {
+      refresh()
+    }
   }
   func menus() {
     let bar = NSMenu()
@@ -74,7 +81,9 @@ import UniformTypeIdentifiers
     menu(
       "工程",
       [
-        ("从模板创建", "n", #selector(home)), ("打开工程…", "o", #selector(open)),
+        ("新建空白工程…", "n", #selector(blank)), ("我的游戏", "", #selector(home)),
+        ("项目中心", "j", #selector(openCenter)), ("打开方式…", "O", #selector(openWith)),
+        ("打开工程…", "o", #selector(open)),
         ("导入工程包…", "i", #selector(importZip)), ("新建源码文件…", "N", #selector(newSource)),
         ("添加图片…", "", #selector(image)), ("保存文件", "s", #selector(save)),
         ("重新载入", "r", #selector(refresh)), ("在访达中显示", "", #selector(folder)),
@@ -110,7 +119,7 @@ import UniformTypeIdentifiers
     a.runModal()
   }
   func discard() -> Bool {
-    if !dirty { return true }
+    if !dirty && centerChanged?() != true { return true }
     let a = NSAlert()
     a.messageText = "当前文件尚未保存"
     a.informativeText = "继续将丢弃本次编辑。"
@@ -135,7 +144,9 @@ import UniformTypeIdentifiers
           self.failTest(error)
           return
         }
-        if self.dir.isEmpty || ["save", "open", "import", "create"].contains(op) {
+        if self.center != nil || self.dir.isEmpty
+          || ["save", "open", "import", "create", "restore"].contains(op)
+        {
           self.alert(error)
         } else {
           self.say(error)
@@ -146,6 +157,8 @@ import UniformTypeIdentifiers
     }
   }
   func reset() {
+    center = nil
+    centerChanged = nil
     for parent in [header, side, body, inspector, root] {
       for v in parent.subviews { v.removeFromSuperview() }
     }
@@ -175,16 +188,22 @@ import UniformTypeIdentifiers
     side.button("  导入 ZIP", "square.and.arrow.down", 17, 152, 186) { [weak self] in
       self?.importZip()
     }
-    side.label("最近打开", 22, 221, 160, 13, dim, true)
+    side.label("我的游戏", 22, 221, 160, 13, dim, true)
     for (i, p) in recent().prefix(7).enumerated() {
       let b = side.button(
-        URL(fileURLWithPath: p).lastPathComponent, "", 17, 253 + CGFloat(i * 42), 186
+        projectName(p), "", 17, 253 + CGFloat(i * 42), 186
       ) { [weak self] in self?.enter("open", ["dir": p]) }
       b.toolTip = p
       b.cell?.lineBreakMode = .byTruncatingMiddle
     }
-    header.label("从模板创建", 26, 16, 330, 22, ink, true)
-    header.label("选择游戏，在本机创建可交给 AI 编辑的工程。", 26, 50, 570, 13, dim)
+    header.label("新建游戏", 26, 20, 148, 22, ink, true)
+    header.button("  空白工程", "doc.badge.plus", 172, 16, 138, true) { [weak self] in self?.blank() }
+    header.button("  回合制工程", "arrow.triangle.2.circlepath", 322, 16, 155) { [weak self] in
+      self?.create("turnbased")
+    }
+    header.button("  即时游戏 · 仅编辑", "timer", 489, 16, 192) { [weak self] in self?.create("realtime") }
+    header.label("空白工程保留 AI 协作说明、平台接口和测试骨架。", 26, 62, 680, 13, dim)
+    header.label("从现有游戏创建", 26, 98, 340, 16, ink, true)
     gallery.documentView = grid
     gallery.drawsBackground = false
     gallery.hasVerticalScroller = true
@@ -192,6 +211,12 @@ import UniformTypeIdentifiers
     body.addSubview(gallery)
     place()
   }
+  var games: [Record] {
+    templates.filter {
+      !["blank", "turnbased", "realtime"].contains($0["source"] as? String ?? "")
+    }
+  }
+  @objc func blank() { create("blank") }
   func tiles(_ width: CGFloat) {
     for v in grid.subviews { v.removeFromSuperview() }
     let columns = width > 1060 ? 4 : 3
@@ -200,8 +225,8 @@ import UniformTypeIdentifiers
     let h = photo + 67
     grid.frame = NSRect(
       x: 0, y: 0, width: width - 1,
-      height: CGFloat((templates.count + columns - 1) / columns) * (h + 16) + 22)
-    for (i, t) in templates.enumerated() {
+      height: CGFloat((games.count + columns - 1) / columns) * (h + 16) + 22)
+    for (i, t) in games.enumerated() {
       guard let id = t["source"] as? String, let name = t["title"] as? String else { continue }
       let card = grid.add(
         Surface(), 26 + CGFloat(i % columns) * (w + 16), 6 + CGFloat(i / columns) * (h + 16), w, h)
@@ -225,16 +250,17 @@ import UniformTypeIdentifiers
   func place() {
     let w = root.bounds.width
     let h = root.bounds.height
+    center?.frame = root.bounds
     if dir.isEmpty {
       inspector.isHidden = true
       side.frame = NSRect(x: 0, y: 0, width: 220, height: h)
-      header.frame = NSRect(x: 220, y: 0, width: w - 220, height: 86)
-      body.frame = NSRect(x: 220, y: 86, width: w - 220, height: h - 86)
+      header.frame = NSRect(x: 220, y: 0, width: w - 220, height: 135)
+      body.frame = NSRect(x: 220, y: 135, width: w - 220, height: h - 135)
       gallery.frame = body.bounds
       let width = gallery.contentSize.width
       if width > 400
         && (grid.subviews.isEmpty || abs(grid.frame.width - width) > 2
-          || grid.subviews.count != templates.count)
+          || grid.subviews.count != games.count)
       {
         tiles(width)
       }
@@ -253,6 +279,21 @@ import UniformTypeIdentifiers
     contents.frame = NSRect(x: 0, y: 42, width: middle, height: h - 100)
     location.frame.size.width = middle - 32
     console.frame = NSRect(x: 14, y: 370, width: right - 28, height: max(136, h - 445))
+  }
+  func projectName(_ path: String) -> String {
+    let folder = URL(fileURLWithPath: path)
+    let url = folder.appendingPathComponent("studio.json")
+    if let properties = try? url.resourceValues(forKeys: [
+      .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey,
+    ]), properties.isRegularFile == true, properties.isSymbolicLink != true,
+      (properties.fileSize ?? 32769) <= 32768,
+      let data = try? Data(contentsOf: url),
+      let spec = try? JSONSerialization.jsonObject(with: data) as? Record,
+      let name = spec["title"] as? String, let version = spec["version"] as? String
+    {
+      return name + " · " + version
+    }
+    return folder.lastPathComponent
   }
   func recent() -> [String] { UserDefaults.standard.stringArray(forKey: "studio.recent") ?? [] }
   func enter(_ op: String, _ fields: Record) {
@@ -283,6 +324,7 @@ import UniformTypeIdentifiers
     return p.runModal() == NSApplication.ModalResponse.OK ? p.url?.path : nil
   }
   func create(_ id: String) {
+    if busy || center != nil { return }
     if let dest = chooseDirectory("在这里创建工程") { enter("create", ["source": id, "dir": dest]) }
   }
   @objc func open() { if let dest = chooseDirectory("打开工程") { enter("open", ["dir": dest]) } }

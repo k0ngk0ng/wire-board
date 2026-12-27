@@ -55,8 +55,9 @@ def prepare():
         raw=(ROOT/'.local/_common/studio/catalog'/(source+'.zip')).read_bytes()
         if digest(raw)!=row['digest']:raise ValueError(source)
         (templates/(source+'.zip')).write_bytes(raw)
-        with zipfile.ZipFile(templates/(source+'.zip')) as archive:
-            (templates/(source+'.png')).write_bytes(archive.read('games/'+source+'/assets/public/game-covers/'+source+'.png'))
+        if source not in ('blank','turnbased','realtime'):
+            with zipfile.ZipFile(templates/(source+'.zip')) as archive:
+                (templates/(source+'.png')).write_bytes(archive.read('games/'+source+'/assets/public/game-covers/'+source+'.png'))
         unsigned.append(dict(source=source,title=row['title'],digest=row['digest'],files=row['files'],limited=bool(row.get('limitation'))))
     (SHARED/'templates.json').write_text(json.dumps(unsigned,ensure_ascii=False))
     for system,arch,area in [('darwin','arm64','mac'),('windows','amd64','windows')]:

@@ -1,0 +1,192 @@
+.st-starters,
+.st-settings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.st-starters article {
+  min-width: 0;
+}
+.studio .st-starters button {
+  display: flex;
+  width: 100%;
+  padding: 18px;
+  min-height: 96px;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  gap: 14px;
+  background: var(--joy-panel);
+  border: 1px solid var(--joy-line);
+  border-radius: 14px;
+  color: var(--joy-text);
+}
+.st-starters button:hover {
+  background: var(--joy-raised);
+  border-color: var(--joy-secondary);
+}
+.st-starters strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 5px;
+}
+.st-starters button > svg {
+  margin-left: auto;
+}
+.st-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--joy-track);
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  color: var(--joy-text);
+}
+.st-starters article:first-child .st-mark {
+  background: var(--joy-blue);
+  color: var(--joy-bg);
+}
+.studio .st-mark svg {
+  width: 24px;
+  height: 24px;
+}
+.st-center-tabs,
+.st-join,
+.st-cover-picker,
+.st-center strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.st-center-tabs,
+.st-join {
+  margin-bottom: 16px;
+}
+.st-join input {
+  flex: 1 1 210px;
+}
+.studio .st-center {
+  background: var(--joy-bg);
+  color: var(--joy-text);
+  width: min(680px, calc(100% - 24px));
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: clamp(14px, 3vw, 26px);
+  border-radius: 18px;
+  border: 1px solid var(--joy-line);
+  margin: auto;
+  overscroll-behavior: contain;
+}
+.st-center::backdrop {
+  background: rgb(0 0 0 / 72%);
+}
+.st-center .st-head {
+  margin-bottom: 14px;
+}
+.st-center .st-row {
+  background: var(--joy-panel);
+  overflow-wrap: anywhere;
+  gap: 14px;
+}
+.st-center .st-row svg {
+  color: var(--joy-blue);
+}
+.st-center .st-row span {
+  color: var(--joy-subtle);
+}
+.st-center [role="alert"] {
+  color: var(--joy-text);
+  padding-top: 12px;
+}
+.st-settings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+.st-settings label:not(.jv-secondary) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--joy-secondary);
+  font-size: 13px;
+}
+.st-settings textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.st-settings :is(.st-cover-picker, .st-wide) {
+  grid-column: 1/-1;
+}
+.st-cover-picker {
+  gap: 14px;
+}
+.st-cover-picker > img {
+  width: 96px;
+  height: 57px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.st-cover-picker > label:not(.jv-secondary) {
+  flex: 1;
+}
+.studio :is(.st-settings, .st-center-tabs) select {
+  min-width: 0;
+  border-radius: 9px;
+  background: var(--joy-panel);
+  color: var(--joy-text);
+  border: 1px solid var(--joy-line);
+  padding: 10px;
+  font: inherit;
+}
+.st-cover-picker > .jv-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  align-self: end;
+}
+.studio .st-preview code {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+@media (max-width: 1100px) {
+  .st-starters {
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .studio .st-starters button {
+    min-height: 78px;
+    padding: 12px;
+  }
+  .st-starters {
+    gap: 10px;
+  }
+  .st-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .st-settings .st-cover-picker label:not(.jv-secondary) {
+    flex-basis: 55%;
+  }
+  .st-center-tabs {
+    gap: 5px;
+  }
+  .st-center-tabs .jv-secondary {
+    padding: 0 9px;
+  }
+  .studio button,
+  .studio .st-add,
+  .studio .st-files button,
+  .studio .st-file-actions .st-add {
+    min-height: 44px;
+  }
+  .st-nav {
+    flex-wrap: wrap;
+    gap: 2px 16px;
+  }
+  .studio .st-center input,
+  .studio .st-center textarea {
+    font-size: 16px;
+  }
+}

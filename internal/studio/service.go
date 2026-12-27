@@ -256,7 +256,7 @@ func compareProject(original, p *Project) error {
 		if _, ok := p.Files[name]; !ok {
 			return fmt.Errorf("bundle.contents 缺少原工程文件 %s", name)
 		}
-		if strings.HasPrefix(name, "internal/") || strings.HasPrefix(name, "web/") || strings.HasSuffix(name, "/web/Cover.tsx") || strings.HasSuffix(name, "/assets/art.ts") || name == "LICENSE" || name == "docs/THIRD_PARTY.md" || strings.Contains(name, "/licenses/") || strings.Contains(name, "/tests/") || strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/assets/public/") {
+		if Guidance(p.Meta.Source, name) || strings.HasPrefix(name, "internal/") || strings.HasPrefix(name, "web/") || strings.HasSuffix(name, "/web/Cover.tsx") || strings.HasSuffix(name, "/assets/art.ts") || name == "LICENSE" || name == "docs/THIRD_PARTY.md" || strings.Contains(name, "/licenses/") || strings.Contains(name, "/tests/") || strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/assets/public/") {
 			if !bytes.Equal(base, p.Files[name]) {
 				return fmt.Errorf("bundle.license 原始许可、验收夹具或登记素材已改变 %s", name)
 			}

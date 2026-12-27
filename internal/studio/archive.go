@@ -27,6 +27,8 @@ type Artwork struct {
 	License string `json:"license"`
 }
 type Spec struct {
+	Brief       string             `json:"brief,omitempty"`
+	Cover       string             `json:"cover,omitempty"`
 	Artwork     map[string]Artwork `json:"artwork,omitempty"`
 	ID          string             `json:"id"`
 	Source      string             `json:"source"`
@@ -124,7 +126,25 @@ func strict(raw []byte, dst any) error {
 	dec.DisallowUnknownFields()
 	return dec.Decode(dst)
 }
+func Starter(id string) bool { return id == "blank" || id == "turnbased" || id == "realtime" }
+func Guidance(source, name string) bool {
+	return Starter(source) && (name == "AGENTS.md" || name == "CLAUDE.md" || name == "rules/"+source+".md")
+}
+func CheckSpec(m Spec) error {
+	if !validSpec(m) {
+		return fmt.Errorf("请检查作品 ID、三段版本号、递增人数、封面和必填内容")
+	}
+	return nil
+}
 func validSpec(m Spec) bool {
+	if utf8.RuneCountInString(m.Brief) > 4000 {
+		return false
+	}
+	if m.Cover != "" {
+		if _, ok := m.Artwork[m.Cover]; !ok {
+			return false
+		}
+	}
 	if !idPattern.MatchString(m.ID) || !idPattern.MatchString(m.Source) || !versionPattern.MatchString(m.Version) || m.API != 1 || m.Protocol != 1 || m.License != "MITNC-1.0" || len(m.Players) == 0 || len(m.Options) == 0 || m.Options[0] != '{' || len(m.Options) > 8192 {
 		return false
 	}
@@ -241,7 +261,7 @@ func ReadProject(raw []byte) (*Project, error) {
 		}
 	}
 	for name, data := range files {
-		if !strings.HasPrefix(name, root) && !strings.HasPrefix(name, "internal/gameapi/") && name != "web/src/game-api/module.ts" && name != "studio.json" && name != "LICENSE" && name != "docs/THIRD_PARTY.md" && name != "rules/"+spec.Source+".md" {
+		if !Guidance(spec.Source, name) && !strings.HasPrefix(name, root) && !strings.HasPrefix(name, "internal/gameapi/") && name != "web/src/game-api/module.ts" && name != "studio.json" && name != "LICENSE" && name != "docs/THIRD_PARTY.md" && name != "rules/"+spec.Source+".md" {
 			return nil, fmt.Errorf("project.layout 非本工程文件 %s", name)
 		}
 		if name == "studio.json" || name == "LICENSE" || name == "docs/THIRD_PARTY.md" {

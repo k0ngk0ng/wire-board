@@ -1,11 +1,11 @@
 {
   "kit": {
-    "version": "0.2.1",
-    "sha256": "7086f6d18e136936a6422963079d5d70ca2be2b19c1bbf8eb1dfdea6d9bf5b09",
-    "bytes": 12341489,
-    "catalog": "5ef0dab466947a9cb6e9fe6d1e2ec5e2bff75cb14a36cbaf44cf6b80de77fac8",
+    "version": "0.4.0",
+    "sha256": "18f7029461245d7ba839bea444cfc53327dd7094e24c8b62b2d5ef333332a0ca",
+    "bytes": 12429996,
+    "catalog": "2227b3cebd3c4c965183225c7e93c870486f3da6388be976a5918e777eb79e8a",
     "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
-    "signature": "SkSpCChnSwE7Qt+bkjDe+jI9EBNYUu5iUiApZLrsZFpgbH5K0407opzyXkG1ionjlBrLu9FKoIZnPsAVgivuDA=="
+    "signature": "hqoQUV8sffihUpe04O/JDnrEdGHctNFmeH+I/qZNssyDx1J2ysw6+q9WLyH51+BRkc3RK2gIv/3O1CYX4JL0Aw=="
   },
   "templates": [
     {
@@ -250,6 +250,69 @@
       "bytes": 392969,
       "digest": "28ae53b21ab2f06e2cd23a5b6c7728026463d2da99be3bfe01ce6680105ff3b0",
       "signature": "utPzkV399XKqMEHnv/+PtXCt30aYbqYXf0A229iEuC2EOx2FcOPxf9DgzkTpIwxEg/+qnGr/SAxkbPD3kG14AQ=="
+    },
+    {
+      "id": "blank",
+      "source": "blank",
+      "title": "空白工程",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2
+      ],
+      "options": {},
+      "description": "双方依次确认以检查席位和结算接口，演示以和局结束。",
+      "guide": "双方依次确认以检查席位和结算接口，演示以和局结束。",
+      "license": "MITNC-1.0",
+      "limitation": "",
+      "assets": 0,
+      "files": 15,
+      "bytes": 27331,
+      "digest": "680ad8d99744fa134bbca47aab517634e2834f324c1f2ba7edcb0263300effb0",
+      "signature": "CJ/OxCmXofW7r2t83L4nBmp/Uc7Sdcvumgyxt7HDT7dV9yHPRLIaq8O7Ls5SUi9ajd8/ZVN8ie6jMT6LlO9+AQ=="
+    },
+    {
+      "id": "turnbased",
+      "source": "turnbased",
+      "title": "回合制工程",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2
+      ],
+      "options": {},
+      "description": "从 7 颗石子开始，轮流取 1 或 2 颗，取完最后一颗者获胜。",
+      "guide": "从 7 颗石子开始，轮流取 1 或 2 颗，取完最后一颗者获胜。",
+      "license": "MITNC-1.0",
+      "limitation": "",
+      "assets": 0,
+      "files": 15,
+      "bytes": 27476,
+      "digest": "f3cc03cd8cbc6800963f4672754e3759d5d1cf23f56f5ce0436dda3b8038cc30",
+      "signature": "DDjC7TDqPCGKBHLS+4pRSfvYzUUtnQYZnnjc5dimsPIycoRA6yHfAem/uvp7bMEcMMz2Dm6rYyRgZ9PK3bteDw=="
+    },
+    {
+      "id": "realtime",
+      "source": "realtime",
+      "title": "即时游戏工程",
+      "version": "1.0.0",
+      "api": 1,
+      "protocol": 1,
+      "players": [
+        2
+      ],
+      "options": {},
+      "description": "用方向键或触屏移动，先到达终点者获胜。",
+      "guide": "用方向键或触屏移动，先到达终点者获胜。",
+      "license": "MITNC-1.0",
+      "limitation": "即时同步接口尚未开放",
+      "assets": 0,
+      "files": 15,
+      "bytes": 27778,
+      "digest": "8489fcbd21227c754dde38e93a53b19ec8f13793b4eec0daa59ac2e8e4c87d5b",
+      "signature": "lM3PHwn8GUm6Z6G92JeTJ5Yzh8Vwe0arNkUNIInaZINE5GrfnaS78hjpP14xSgsywPbvXLWKbPTRKO4tq+rKDg=="
     }
   ]
 }

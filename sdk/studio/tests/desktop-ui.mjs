@@ -12,8 +12,14 @@ assert.ok(
     report.board,
 );
 assert.equal(report.version, 2);
-assert.equal(report.templates, 11);
-for (const name of ["editor", "game"]) {
+assert.equal(report.templates, 14);
+assert.equal(report.center, true);
+assert.equal(report.savedSettings, true);
+assert.ok(
+  report.openWith.includes(platform === "macos" ? "Finder" : "文件资源管理器"),
+);
+assert.ok(report.toolsSafe);
+for (const name of ["home", "center", "editor", "game"]) {
   const data = await readFile(join(folder, name + ".png"));
   assert.equal(data.toString("ascii", 1, 4), "PNG");
   assert.ok(data.readUInt32BE(16) >= 850 && data.readUInt32BE(20) >= 550);

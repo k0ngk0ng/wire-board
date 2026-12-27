@@ -52,7 +52,9 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error") console.log(m.text().slice(0, 250));
   });
-  await page.setContent("<body></body>");
+  const shell = join(temp, "preview.html");
+  await writeFile(shell, "<!doctype html><body></body>");
+  await page.goto(pathToFileURL(shell).href);
   await page.evaluate(() => {
     window.events = [];
     window.webkit = {
@@ -75,6 +77,10 @@ try {
     "rgb(246, 245, 239)",
   );
   assert.match(await cell.getAttribute("aria-label"), /本机落点/);
+  assert.match(
+    await frame.locator("svg image").first().getAttribute("href"),
+    /^data:image\/webp/,
+  );
   await cell.click();
   await frame.locator("[data-gomoku-confirm]").click();
   const data = await (

@@ -13,9 +13,10 @@ ENV GOPROXY=off GOSUMDB=off GOPATH=/kit/gopath GOCACHE=/kit/cache
 COPY internal/gameapi internal/gameapi
 RUN GOOS=wasip1 GOARCH=wasm go build ./internal/gameapi encoding/json crypto/sha256 context fmt io os github.com/corentings/chess/v2 && go build ./internal/gameapi testing fmt encoding/json crypto/sha256 context os && chmod -R a+rX /kit/cache
 COPY web/src web/src
+COPY sdk/game-version.ts sdk/game-version.ts
 COPY web/tsconfig.json web/
 COPY sdk/studio/build/ tool/
-RUN chmod -R a+rX /kit/tool /kit/internal /kit/web/src && chmod a+r /kit/go.* /kit/web/*.json
+RUN chmod -R a+rX /kit/tool /kit/internal /kit/sdk /kit/web/src && chmod a+r /kit/go.* /kit/web/*.json
 ENV HOME=/tmp GOCACHE=/tmp/go-cache TMPDIR=/tmp
 USER 10001:10001
 ENTRYPOINT ["node","/kit/tool/build.mjs"]

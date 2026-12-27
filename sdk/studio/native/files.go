@@ -53,7 +53,7 @@ func addFile(root *os.Root, s *snapshot, q request) (response, error) {
 		}
 		s.meta.Artwork[file] = studio.Artwork{License: q.License, Digest: key, Bytes: len(data)}
 	} else {
-		if !sourcePath.MatchString(q.Path) || strings.HasSuffix(file, "_test.go") || !editable(file) {
+		if !sourcePath.MatchString(q.Path) || !editable(file) {
 			return nil, fmt.Errorf("请使用 server/name.go 或 web/Name.tsx、web/name.css 等路径")
 		}
 		if strings.HasSuffix(file, ".go") {

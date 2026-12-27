@@ -1,0 +1,63 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+)
+
+type state struct {
+	Position [2]int `json:"position"`
+	Step     int    `json:"step"`
+}
+type input struct {
+	Type  string `json:"type"`
+	Step  int    `json:"step"`
+	Count int    `json:"count"`
+}
+
+func Module() gameapi.Module {
+	return gameapi.Module{ID: "realtime", Name: "即时移动", MinPlayers: 2, MaxPlayers: 2, Realtime: true,
+		Configure: configure, Start: start, Apply: apply, View: view, BotAction: bot, Reclaim: reclaim}
+}
+func configure(n int, _ json.RawMessage) (json.RawMessage, error) {
+	if n != 2 {
+		return nil, errors.New("需要两名玩家")
+	}
+	return json.RawMessage("{}"), nil
+}
+func start(c gameapi.Context, _ json.RawMessage) (gameapi.Match, error) {
+	data, _ := json.Marshal(state{})
+	return gameapi.Match{Schema: 1, Data: data, Actors: []int{0, 1}}, nil
+}
+func apply(c gameapi.Context, m gameapi.Match, raw json.RawMessage) (gameapi.Match, error) {
+	var s state
+	var a input
+	if m.Result != nil || json.Unmarshal(m.Data, &s) != nil || json.Unmarshal(raw, &a) != nil || a.Type != "move" || a.Step != s.Step || c.Actor < 0 || c.Actor > 1 || (a.Count != 1 && a.Count != -1) {
+		return m, errors.New("操作无效")
+	}
+	s.Step++
+	s.Position[c.Actor] = min(100, max(0, s.Position[c.Actor]+a.Count))
+	m.Data, _ = json.Marshal(s)
+
+	if s.Position[c.Actor] >= 100 {
+		m.Actors = nil
+		ranks := []int{2, 2}
+		ranks[c.Actor] = 1
+		m.Result = &gameapi.Result{Ranks: ranks, Winners: []int{c.Actor}}
+	}
+	return m, nil
+}
+func view(m gameapi.Match, seat int) (any, error) {
+	var s state
+	err := json.Unmarshal(m.Data, &s)
+	return s, err
+}
+func bot(c gameapi.Context, m gameapi.Match) (json.RawMessage, error) {
+	var s state
+	if err := json.Unmarshal(m.Data, &s); err != nil {
+		return nil, err
+	}
+	return json.Marshal(input{Type: "move", Step: s.Step, Count: 1})
+}
+func reclaim(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) { return m, nil }

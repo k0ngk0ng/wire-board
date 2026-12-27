@@ -10,6 +10,13 @@ import {
 const folder = process.env.STUDIO_CATALOG;
 const registry = JSON.parse(readFileSync("assets/resources.json")).files;
 const catalog = JSON.parse(readFileSync(folder + "/catalog.json"));
+const starters = new Set(["blank", "turnbased", "realtime"]);
+assert.equal(catalog.length, 14);
+for (const source of starters) {
+  const row = catalog.find((row) => row.source === source);
+  assert.ok(row);
+  assert.equal(!!row.limitation, source === "realtime");
+}
 const hash = (b) => createHash("sha256").update(b).digest("hex");
 for (const row of catalog) {
   const bytes = readFileSync(folder + "/" + row.source + ".zip");
@@ -35,8 +42,41 @@ for (const row of catalog) {
     assert.ok(
       !name.split("/").includes(".local") && !name.includes("secrets/"),
     );
-    if (name !== "studio.json")
-      assert.equal(hash(files[name]), hash(readFileSync(name)), name);
+    if (name === "studio.json") continue;
+    let path = name;
+    if (starters.has(row.source)) {
+      if (name.startsWith(prefix)) {
+        path =
+          "sdk/studio/starters/" +
+          row.source +
+          "/" +
+          name.slice(prefix.length) +
+          (name.endsWith(".go") ? ".in" : "");
+        if (name.endsWith("module_test.go"))
+          path = "sdk/studio/starters/harness_test.go.in";
+      }
+      if (name === "rules/" + row.source + ".md")
+        path = "sdk/studio/starters/" + row.source + "/rules.md";
+      if (name === "AGENTS.md" || name === "CLAUDE.md")
+        path = "sdk/studio/starters/" + name;
+    }
+    assert.equal(hash(files[name]), hash(readFileSync(path)), name);
+  }
+  if (starters.has(row.source)) {
+    for (const key of [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "rules/" + row.source + ".md",
+      prefix + "server/module_test.go",
+    ])
+      assert.ok(files[key]);
+    assert.match(strFromU8(files["AGENTS.md"]), /先写测试/);
+    assert.equal(
+      Object.keys(files).some(
+        (name) => name.startsWith("games/") && !name.startsWith(prefix),
+      ),
+      false,
+    );
   }
   const media = Object.keys(registry).filter((n) => n.startsWith(prefix));
   for (const name of media)

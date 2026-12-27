@@ -49,7 +49,7 @@ try {
     /便携|完整版/,
   );
   const templates = await page.locator("[data-template]").count();
-  assert.equal(templates, 11);
+  assert.equal(templates, 14);
   const archive = page.waitForEvent("download");
   await page.locator('[data-template="gomoku"] [data-download]').click();
   const project = await readFile(await (await archive).path());
@@ -88,10 +88,55 @@ try {
   await page.locator('[data-studio="export"]').click();
   const output = await readFile(await (await exported).path());
   assert.notEqual(hash(project), hash(output));
-  await page.getByRole("button", { name: "本机草稿" }).click();
+  await page.getByRole("button", { name: "我的游戏" }).click();
   await page.getByText("本机测试", { exact: true }).waitFor({ timeout: 5000 });
   await page.getByRole("button", { name: "打开", exact: true }).click();
   assert.ok((await input.inputValue()).includes("新玩法"));
+  await page.getByRole("button", { name: "新建游戏", exact: true }).click();
+  await page.locator('[data-template="blank"] button').first().click();
+  await page.locator('[data-studio="settings"]').click();
+  await page
+    .locator('[data-spec="brief"]')
+    .fill("只实现选定玩法，非法动作不得推进回合。");
+  await page
+    .locator('[data-spec="guide"]')
+    .fill("双方依次操作，先完成目标者获胜。");
+  await page.locator('[data-spec="description"]').fill("双人对战");
+  await page.locator('[data-studio="save-settings"]').click();
+  await page.locator('[data-studio="prompt"]').click();
+  assert.match(
+    await page.locator("[data-prompt]").inputValue(),
+    /非法动作不得推进回合/,
+  );
+  await page.locator('[data-studio="back-editor"]').click();
+  await page.locator('[data-studio="versions"]').click();
+  await page.locator('[data-studio="snapshot"]').click();
+  await page.locator('[data-studio="restore"]').first().waitFor();
+  await page.locator('[data-studio="restore"]').first().click();
+  await page.locator('[data-file="AGENTS.md"]').click();
+  assert.match(await input.inputValue(), /先写测试/);
+  await page.locator('[data-studio="settings"]').click();
+  assert.match(
+    await page.locator('[data-spec="brief"]').inputValue(),
+    /非法动作不得推进回合/,
+  );
+  await page.screenshot({ path: join(evidence, "blank.png") });
+  for (const [width, height] of [
+    [320, 720],
+    [390, 844],
+    [844, 390],
+    [820, 1180],
+    [1180, 820],
+  ]) {
+    await page.setViewportSize({ width, height });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: join(evidence, "config-" + width + ".png") });
+  }
   assert.equal(requests.length, 0);
   const result = {
     os: process.platform,

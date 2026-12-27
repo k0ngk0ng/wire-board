@@ -166,7 +166,10 @@ func newProject(q request, e *engine) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir, err := os.MkdirTemp(q.Dir, p.Meta.ID+"-")
+	return writeProject(q.Dir, p)
+}
+func writeProject(parent string, p *studio.Project) (string, error) {
+	dir, err := os.MkdirTemp(parent, p.Meta.ID+"-")
 	if err != nil {
 		return "", err
 	}
@@ -176,8 +179,10 @@ func newProject(q request, e *engine) (string, error) {
 			os.RemoveAll(dir)
 		}
 	}()
-	p.Files["AGENTS.md"] = []byte(instructions(p.Meta))
-	p.Files["CLAUDE.md"] = []byte("先阅读并遵守 AGENTS.md。仅操作当前工作室工程。\n")
+	if !studio.Starter(p.Meta.Source) {
+		p.Files["AGENTS.md"] = []byte(instructions(p.Meta))
+		p.Files["CLAUDE.md"] = []byte("先阅读并遵守 AGENTS.md。仅操作当前工作室工程。\n")
+	}
 	for name, body := range p.Files {
 		target := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
@@ -195,11 +200,11 @@ func random() []byte { b := make([]byte, 4); rand.Read(b); return b }
 var codeFile = regexp.MustCompile(`^games/[a-z][a-z0-9_]*/(web/([A-Za-z0-9_-]+/)*[A-Za-z][\w-]*\.(ts|tsx|css)|server/([A-Za-z0-9_-]+/)*[A-Za-z][\w]*\.go)$`)
 
 func editable(name string) bool {
-	return name == "studio.json" || codeFile.MatchString(name) && !strings.HasSuffix(name, "/web/Cover.tsx") && !strings.HasSuffix(name, "_test.go")
+	return name == "studio.json" || codeFile.MatchString(name) && !strings.HasSuffix(name, "/web/Cover.tsx")
 }
 func ignored(name string) bool {
 	switch strings.Split(name, "/")[0] {
-	case ".git", ".idea", ".vscode", ".cursor", ".claude", "AGENTS.md", "CLAUDE.md", "AI_TASK.md":
+	case ".git", ".idea", ".vscode", ".cursor", ".claude", ".studio-versions", "AI_TASK.md":
 		return true
 	}
 	return filepath.Base(name) == ".DS_Store"
@@ -213,12 +218,21 @@ type snapshot struct {
 
 func scan(root *os.Root) (*snapshot, error) {
 	s := &snapshot{files: map[string][]byte{}}
+	meta, err := root.Lstat("studio.json")
+	if err != nil || !meta.Mode().IsRegular() || meta.Size() > 1<<20 {
+		return nil, fmt.Errorf("studio.json 必须是工程内的普通文件")
+	}
+	cfg, err := root.ReadFile("studio.json")
+	if err != nil {
+		return nil, err
+	}
+	json.Unmarshal(cfg, &s.meta)
 	size, count := 0, 0
-	err := fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || name == "." {
 			return err
 		}
-		if ignored(name) {
+		if ignored(name) || (name == "AGENTS.md" || name == "CLAUDE.md") && !studio.Starter(s.meta.Source) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -246,7 +260,7 @@ func scan(root *os.Root) (*snapshot, error) {
 		}
 		s.files[name] = raw
 		s.names = append(s.names, name)
-		if editable(name) {
+		if editable(name) && !strings.HasSuffix(name, "_test.go") {
 			s.edits = append(s.edits, name)
 		}
 		return nil
@@ -257,7 +271,9 @@ func scan(root *os.Root) (*snapshot, error) {
 	if _, ok := s.files["studio.json"]; !ok {
 		return nil, fmt.Errorf("请选择包含 studio.json 的工程文件夹")
 	}
-	json.Unmarshal(s.files["studio.json"], &s.meta)
+	if !bytes.Equal(cfg, s.files["studio.json"]) {
+		return nil, fmt.Errorf("工程已变化，请重新载入")
+	}
 	return s, nil
 }
 func (s *snapshot) pack() ([]byte, error) {
@@ -349,6 +365,14 @@ func (e *engine) handle(q request) (response, error) {
 	if err != nil {
 		return nil, err
 	}
+	base, baseErr := e.original(s.meta.Source)
+	if base != nil {
+		for _, name := range s.names {
+			if _, fixed := base.Files[name]; !fixed && editable(name) && strings.HasSuffix(name, "_test.go") {
+				s.edits = append(s.edits, name)
+			}
+		}
+	}
 	if q.Op == "read" {
 		b, found := s.files[q.Path]
 		if !found {
@@ -359,13 +383,12 @@ func (e *engine) handle(q request) (response, error) {
 		if binary {
 			text = fmt.Sprintf("二进制素材 · %d 字节\nSHA-256 %s", len(b), studio.Digest(b))
 		}
-		return response{"text": text, "key": studio.Digest(b), "editable": editable(q.Path) && !binary}, nil
+		return response{"text": text, "key": studio.Digest(b), "editable": slices.Contains(s.edits, q.Path) && !binary}, nil
 	}
 	if q.Op == "save" {
 		e.clear()
 		return save(r, s, q)
 	}
-	base, baseErr := e.original(s.meta.Source)
 	for _, name := range s.names {
 		if base == nil || !bytes.Equal(s.files[name], base.Files[name]) {
 			s.changed = append(s.changed, name)
@@ -373,6 +396,14 @@ func (e *engine) handle(q request) (response, error) {
 	}
 	if q.Op == "open" {
 		return response{"root": q.Dir, "name": s.meta.Title, "files": s.names, "editable": s.edits, "changed": s.changed, "source": s.meta.Source, "id": s.meta.ID, "version": s.meta.Version}, nil
+	}
+	switch q.Op {
+	case "overview":
+		return e.overview(r, s, base)
+	case "configure":
+		return e.configure(r, s, q)
+	case "restore":
+		return e.restore(r, s, q)
 	}
 	if q.Op == "prompt" {
 		text := prompt(q, s, e.problem)
@@ -396,6 +427,12 @@ func (e *engine) handle(q request) (response, error) {
 	if err = studio.CheckProject(base, p); err != nil {
 		return nil, err
 	}
+	if q.Op == "snapshot" {
+		if e.verified != p.Digest {
+			return nil, fmt.Errorf("请先通过本机检查")
+		}
+		return saveVersion(r, p, data)
+	}
 	if q.Op == "export" {
 		if e.verified != p.Digest {
 			return nil, fmt.Errorf("工程未检查或已被修改，请重新检查")
@@ -410,6 +447,9 @@ func (e *engine) handle(q request) (response, error) {
 	}
 	if q.Op != "check" && q.Op != "play" {
 		return nil, fmt.Errorf("未知请求")
+	}
+	if p.Meta.Source == "realtime" {
+		return nil, fmt.Errorf("即时游戏工程仅供编辑，宿主尚未开放即时同步")
 	}
 	e.stop()
 	if p.Digest != e.verified {

@@ -4,12 +4,38 @@ typealias Record = [String: Any]
 let base = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources")
 let ink = NSColor(white: 0.93, alpha: 1)
 let dim = NSColor(white: 0.65, alpha: 1)
-let blue = NSColor(srgbRed: 0, green: 0.69, blue: 0.9, alpha: 1)
+let blue = NSColor(srgbRed: 0, green: 160 / 255, blue: 208 / 255, alpha: 1)
 func gray(_ n: CGFloat) -> NSColor { NSColor(white: n / 255, alpha: 1) }
 func json(_ data: Any) -> String {
   guard let raw = try? JSONSerialization.data(withJSONObject: data) else { return "{}" }
   return String(decoding: raw, as: UTF8.self)
 }
+#if STUDIO_TEST
+  extension Studio {
+    func testDestinations() -> Bool {
+      do {
+        guard let example = example else { return false }
+        let test = example.appendingPathComponent("测试 文件 '$(echo x)'")
+        try FileManager.default.createDirectory(at: test, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: test) }
+        let tool = URL(fileURLWithPath: "/bin/pwd")
+        let url = try launchFile(tool, test.path)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let child = Process()
+        let pipe = Pipe()
+        child.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        child.arguments = ["sh", url.path]
+        child.standardOutput = pipe
+        try child.run()
+        child.waitUntilExit()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        return !canRun(URL(fileURLWithPath: dir + "/codex")) && child.terminationStatus == 0
+          && String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines) == test.path
+          && !FileManager.default.fileExists(atPath: url.path)
+      } catch { return false }
+    }
+  }
+#endif
 final class Engine {
   let process = Process(), input = Pipe(), output = Pipe()
   private let queue = DispatchQueue(label: "studio.worker")

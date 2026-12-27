@@ -1,0 +1,48 @@
+package server
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+)
+
+func TestStarterContract(t *testing.T) {
+	m := Module()
+	if err := m.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if m.BotAction == nil || m.Reclaim == nil {
+		t.Fatal("缺少电脑或手动接管接口")
+	}
+	c := gameapi.Context{Actor: -1, Players: m.MinPlayers, Automated: make([]bool, m.MinPlayers), Version: 1, RequestedVersion: 1, Now: time.UnixMilli(1800000000000)}
+	options, err := m.Configure(c.Players, json.RawMessage("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	last, err := m.Start(c, options)
+	if err != nil || last.Validate(c.Players) != nil || len(last.Actors) == 0 {
+		t.Fatal("开局失败", err)
+	}
+	for i := -1; i < c.Players; i++ {
+		if _, err := m.View(last, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.Actor = last.Actors[0]
+	if _, err = m.Apply(c, last, json.RawMessage(`{"type":"invalid-studio-action"}`)); err == nil {
+		t.Fatal("未知操作必须被拒绝")
+	}
+	act, err := m.BotAction(c, last)
+	if err != nil || !json.Valid(act) {
+		t.Fatal("电脑未给出合法动作", err)
+	}
+	next, err := m.Apply(c, last, act)
+	if err != nil || next.Validate(c.Players) != nil {
+		t.Fatal("操作后状态无效", err)
+	}
+	if _, err = m.Reclaim(c, last); err != nil {
+		t.Fatal(err)
+	}
+}

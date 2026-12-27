@@ -35,7 +35,8 @@ try {
     report.push(row);
     console.log(JSON.stringify(row));
   }
-  assert.equal(report.length, 11);
+  assert.equal(report.length, 14);
+  assert.equal(report.filter((x) => x.checked).length, 8);
   assert.ok(report.every((x) => x.created && (x.limited || x.checked)));
 } finally {
   proc.stdin.end();

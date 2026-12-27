@@ -12,7 +12,18 @@ Element.prototype.setAttribute = function (name, value) {
   attr.call(
     this,
     name,
-    name === "src" || name === "poster" ? local(value) : value,
+    name === "src" || name === "poster" || name === "href"
+      ? local(value)
+      : value,
+  );
+};
+const attrNS = Element.prototype.setAttributeNS;
+Element.prototype.setAttributeNS = function (ns, name, value) {
+  attrNS.call(
+    this,
+    ns,
+    name,
+    name === "xlink:href" || name === "href" ? local(value) : value,
   );
 };
 const image = Object.getOwnPropertyDescriptor(
@@ -82,6 +93,28 @@ const audio = new Proxy(
     },
   },
 );
+let reported = -1;
+function Mounted() {
+  React.useLayoutEffect(() => {
+    const board = document.getElementById("board");
+    if (reported === current || !board?.firstElementChild) return;
+    const version = current;
+    reported = version;
+    void Promise.all(
+      Array.from(board.querySelectorAll("img"))
+        .filter((img) => img.src)
+        .map((img) => img.decode()),
+    ).then(
+      () => {
+        if (current === version) pass({ type: "drawn" });
+      },
+      (reason) => {
+        if (current === version) notify(reason);
+      },
+    );
+  });
+  return null;
+}
 const Board = game.Board;
 const Rules = game.Rules;
 let current = 0;
@@ -111,10 +144,10 @@ if (window !== parent) {
       onLoadError: notify,
     };
     root.render(
-      data.rules && Rules ? <Rules {...props} /> : <Board {...props} />,
-    );
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => pass({ type: "drawn" })),
+      <>
+        {data.rules && Rules ? <Rules {...props} /> : <Board {...props} />}
+        <Mounted />
+      </>,
     );
   });
   pass({

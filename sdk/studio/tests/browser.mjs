@@ -149,13 +149,11 @@ try {
   );
   const editor = await login(user);
   await editor.goto(base + "/#sdk");
-  await editor
-    .locator("[data-import-project]")
-    .setInputFiles({
-      name: "五子棋 测试工程.zip",
-      mimeType: "application/zip",
-      buffer: zip,
-    });
+  await editor.locator("[data-import-project]").setInputFiles({
+    name: "五子棋 测试工程.zip",
+    mimeType: "application/zip",
+    buffer: zip,
+  });
   await editor.locator('[data-spec="id"]').fill(id);
   await editor.locator('[data-spec="title"]').fill("青岚连珠");
   await control(editor, "new-file");
@@ -195,6 +193,12 @@ try {
   await editor
     .locator('[data-file$="/studio/mark.png"]')
     .waitFor({ timeout: 6000 });
+  await control(editor, "settings");
+  await editor.locator('[data-spec="brief"]').fill("仅作者可见的设计目标");
+  await editor
+    .locator('[data-spec="cover"]')
+    .selectOption({ label: "mark.png" });
+  await control(editor, "save-settings");
   await editor.locator('[data-file="games/gomoku/server/module.go"]').click();
   const source = editor.locator("[data-code]");
   const go = await source.inputValue();
@@ -265,6 +269,41 @@ try {
     "pinned evidence",
     (await editor.locator(".st-proof").textContent()).includes("host.replay"),
   );
+  await control(editor, "release");
+  check(
+    "checklist bound to verified version",
+    (await editor.locator("[data-checklist]").innerText()).includes("验证通过"),
+  );
+  await shot(editor, "checklist");
+  await control(editor, "close-panel");
+  await control(editor, "invite");
+  const code = await editor.locator("[data-invite-code]").innerText();
+  const tester = await login("内测" + suffix);
+  await tester.goto(base + "/#sdk");
+  await control(tester, "join-test");
+  await tester.locator("[data-playtest-code]").fill(code);
+  await control(tester, "join-confirm");
+  await editor.locator('[data-playtest-count="2"]').waitFor();
+  for (const x of [112, 113]) {
+    const player = await Promise.race(
+      [editor, tester].map(async (page) => {
+        await page.locator("[data-my-turn=true]").waitFor({ timeout: 12000 });
+        return page;
+      }),
+    );
+    const frame = player.frameLocator("iframe[data-studio-frame]");
+    await frame.locator('[data-gomoku-cell="' + x + '"]').click();
+    await frame.locator("[data-gomoku-confirm]").click();
+    for (const page of [editor, tester])
+      await page
+        .frameLocator("iframe[data-studio-frame]")
+        .locator('[data-gomoku-cell="' + x + '"] .gomoku-stone')
+        .waitFor({ timeout: 10000 });
+  }
+  await shot(tester, "tester");
+  await control(editor, "end-test");
+  await tester.locator('[role="alert"]').filter({ hasText: "结束" }).waitFor();
+  await tester.close();
   await control(editor, "prompt");
   check(
     "prompt identifies edits",
@@ -349,10 +388,27 @@ try {
   await editor
     .locator('[data-digest="' + report.digest + '"][data-status="published"]')
     .waitFor({ timeout: 20000 });
+  await editor.getByRole("button", { name: "我的游戏", exact: true }).click();
+  await editor
+    .locator('[data-project-history="' + id + '"]')
+    .first()
+    .click();
+  await editor
+    .locator('[data-digest="' + report.digest + '"]')
+    .getByText("当前正式版", { exact: true })
+    .waitFor();
+  await shot(editor, "history");
   const api = editor.context().request;
   const src = await api.get(base + "/api/studio/source/" + report.digest);
   check("artifact bytes unchanged", (await src.body()).equals(verified));
   const kind = "ugc_" + id;
+  const storefront = await api.get(base + "/api/store");
+  check(
+    "brief not disclosed",
+    !(await storefront.text()).includes("仅作者可见"),
+  );
+  const cover = await api.get(base + "/api/studio/cover/" + report.digest);
+  check("published image", cover.ok() && (await cover.body()).equals(sample));
   await guest.setViewportSize({ width: 1440, height: 900 });
   await guest.goto(base + "/#store");
   await guest.reload();

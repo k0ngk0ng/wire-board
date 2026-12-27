@@ -19,7 +19,8 @@
   white-space: nowrap;
 }
 .studio button:disabled {
-  opacity: 0.48;
+  color: var(--joy-secondary);
+  background: var(--joy-track);
   cursor: default;
 }
 .studio :is(button, input, textarea, pre, code) {

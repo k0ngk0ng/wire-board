@@ -23,7 +23,14 @@ const child = spawn(bin, [], {
   stdio: ["pipe", "pipe", "inherit"],
 });
 const lines = createInterface({ input: child.stdout });
-const report = { os: process.platform, checks: [], passed: false };
+const report = {
+  os: process.platform,
+  coreSha256: createHash("sha256")
+    .update(await readFile(bin))
+    .digest("hex"),
+  checks: [],
+  passed: false,
+};
 const expect = (name, ok) => {
   assert.ok(ok, name);
   report.checks.push(name);
@@ -42,7 +49,122 @@ const call = async (data, fail = false) => {
 };
 try {
   const list = await call({ op: "list" });
-  expect("11 authenticated local games", list.templates.length === 11);
+  expect("11 games and three original starters", list.templates.length === 14);
+  for (const source of ["blank", "turnbased", "realtime"]) {
+    const entry = await call({ op: "create", dir: temp, source });
+    const send = (op, extra = {}, fail = false) =>
+      call({ op, dir: entry.root, ...extra }, fail);
+    const { spec, key } = await send("overview");
+    expect(
+      source + " independent source",
+      spec.source === source &&
+        entry.files.includes("games/" + source + "/server/module.go") &&
+        !entry.files.some((f) => f.startsWith("games/gomoku/")),
+    );
+    if (source === "realtime") {
+      await send("check", {}, true);
+      await send("play", {}, true);
+      continue;
+    }
+    const settings = {
+      title: "新作品",
+      id: "project_" + source,
+      players: [2],
+      version: "1.2.0",
+      description: "创作测试",
+      guide: "选择动作，完成对战。",
+      cover: "",
+      brief: "只实现本轮目标，保留电脑接管",
+    };
+    const configure = (changes, fail = false) =>
+      send(
+        "configure",
+        { base: key, body: JSON.stringify({ ...settings, ...changes }) },
+        fail,
+      );
+    for (const invalid of [
+      { players: [2, 2] },
+      { id: "_" },
+      { cover: "../bad.png" },
+      { version: "01.2" },
+      { guide: "" },
+    ])
+      await configure(invalid, true);
+    await configure({});
+    expect(
+      "project brief in AI task",
+      (await send("prompt", { goal: "补齐测试" })).text.includes(
+        settings.brief,
+      ),
+    );
+    const harness = join(
+      entry.root,
+      "games",
+      source,
+      "server",
+      "module_test.go",
+    );
+    const text = await readFile(harness, "utf8");
+    await writeFile(harness, text + "\n");
+    await send("check", {}, true);
+    await writeFile(harness, text);
+    await configure({ title: "旧编辑器" }, true);
+    const edited = await send("overview");
+    expect(
+      "settings and stale write",
+      edited.spec.title === settings.title &&
+        edited.spec.version === settings.version &&
+        !edited.checked,
+    );
+    const customTest = await send("add", { path: "server/rules_test.go" });
+    const testFile = await send("read", { path: customTest.path });
+    expect(
+      "author tests remain editable",
+      testFile.editable &&
+        !(
+          await send("read", {
+            path: "games/" + source + "/server/module_test.go",
+          })
+        ).editable,
+    );
+    await send("snapshot", {}, true);
+    const check = await send("check");
+    await send("snapshot");
+    const saved = await send("overview");
+    expect(
+      source + " pinned version",
+      saved.checked &&
+        saved.history.length === 1 &&
+        saved.history[0].digest === check.digest &&
+        check.moves > 0,
+    );
+    await send("configure", {
+      base: saved.key,
+      body: JSON.stringify({ ...settings, title: "继续编辑" }),
+    });
+    await send("snapshot", {}, true);
+    await send("check");
+    await send("snapshot", {}, true);
+    await send("restore", { path: "../studio.json", archive: temp }, true);
+    const recovered = await send("restore", {
+      path: check.digest,
+      archive: temp,
+    });
+    const restored = await call({ op: "overview", dir: recovered.root });
+    expect(
+      "harness and instructions restored",
+      restored.spec.brief === settings.brief &&
+        recovered.files.includes("AGENTS.md") &&
+        recovered.files.includes("CLAUDE.md") &&
+        recovered.files.includes("games/" + source + "/server/module_test.go"),
+    );
+    expect(
+      "recovery preserves working files",
+      recovered.root !== entry.root &&
+        recovered.name === settings.title &&
+        (await send("overview")).spec.title === "继续编辑",
+    );
+  }
   const source = "gomoku";
   const open = await call({ op: "create", source, dir: temp });
   const dir = open.root;
@@ -94,6 +216,15 @@ try {
   const asset = await invoke("image", { archive: png, license: "MITNC-1.0" });
   const manifest = JSON.parse(
     (await invoke("read", { path: "studio.json" })).text,
+  );
+  const info = await invoke("overview");
+  await invoke("configure", {
+    base: info.key,
+    body: JSON.stringify({ ...manifest, cover: asset.path }),
+  });
+  expect(
+    "licensed custom cover",
+    (await invoke("overview")).spec.cover === asset.path,
   );
   expect(
     "image has a verified license record",

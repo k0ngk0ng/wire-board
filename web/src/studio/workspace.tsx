@@ -58,8 +58,17 @@ import {
   type Template,
 } from "./project";
 import "./workspace.css";
+import { Center, StarterMark, starters, type Panel } from "./center";
+import { Playtest, type Trial } from "./playtest";
 
-type Page = "library" | "local" | "editor" | "prompt" | "records" | "preview";
+type Page =
+  | "library"
+  | "local"
+  | "editor"
+  | "prompt"
+  | "records"
+  | "preview"
+  | "playtest";
 const labels: Record<Status, string> = {
   editing: "待验证",
   checking: "隔离验证中",
@@ -133,6 +142,24 @@ export default function Studio({
   release?: Release;
 }) {
   const [page, go] = useState<Page>("library");
+  const [panel, setPanel] = useState<Panel>();
+  const [trial, setTrial] = useState<Trial>();
+  const [joining, setJoining] = useState(false);
+  const [code, setCode] = useState("");
+  const [sizeChoice, setSizeChoice] = useState(0);
+  const enterTest = (digest?: string) =>
+    void perform("正在连接内测房间", async () => {
+      const current = await response<Trial>(
+        "playtest",
+        digest
+          ? { mode: "create", digest, players: sizeChoice }
+          : { mode: "join", code: code.trim() },
+      );
+      setTrial(current);
+      setJoining(false);
+      setCode("");
+      go("playtest");
+    });
   const [list, setList] = useState<Template[]>(portable?.templates ?? []);
   const [online, setOnline] = useState(false);
   const [staticRelease, setStaticRelease] = useState<Release>();
@@ -143,6 +170,20 @@ export default function Studio({
   const [diagnostic, diagnose] = useState("");
   const [local, setLocal] = useState<Project[]>([]);
   const [records, setRecords] = useState<Entry[]>([]);
+  const [recordID, setRecordID] = useState("");
+  const visibleRecords = records.filter(
+    (row) => !recordID || row.project === recordID,
+  );
+  const remoteOnly = online
+    ? records.filter(
+        (r, i) =>
+          r.author === user &&
+          !local.some((p) => p.spec.id === r.project) &&
+          records.findIndex(
+            (v) => v.project === r.project && v.author === user,
+          ) === i,
+      )
+    : [];
   const [project, setProject] = useState<Project>();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -178,6 +219,8 @@ export default function Studio({
     save("正在保存");
   };
   const select = (p: Project) => {
+    setSizeChoice(0);
+    setPanel(undefined);
     update(p);
     create(false);
     rename("");
@@ -207,8 +250,9 @@ export default function Studio({
     }>("templates");
     setOnline(data.online);
     if (!data.online && release) {
-      const permitted = release.templates.filter((row) =>
-        data.available?.includes(row.source),
+      const permitted = release.templates.filter(
+        (row) =>
+          starters.has(row.source) || data.available?.includes(row.source),
       );
       setList(permitted);
       setKit(
@@ -259,12 +303,16 @@ export default function Studio({
     return () => clearTimeout(timer);
   }, [project]);
   useEffect(() => {
+    if (page === "local" && online && user)
+      void response<{ items: Entry[] }>("entries")
+        .then((r) => setRecords(r.items))
+        .catch((e) => showError(e.message));
     if (page === "local")
       void drafts("list")
         .then((rows) => setLocal(rows.sort((a, b) => b.updated - a.updated)))
         .catch((e) => showError(e.message));
-  }, [page]);
-  const showRecords = () =>
+  }, [page, online, user]);
+  const viewHistory = (id: string) =>
     void perform("正在读取记录", async () => {
       if (!user) {
         login();
@@ -273,10 +321,12 @@ export default function Studio({
       const rows = await response<{ items: Entry[]; reviewer: boolean }>(
         "entries",
       );
+      setRecordID(id);
       admin(rows.reviewer);
       setRecords(rows.items);
       go("records");
     });
+  const showRecords = () => viewHistory("");
   const catalog = (row: Template, onlyDownload: boolean) =>
     void perform("核对 " + row.title + " 工程", async () => {
       const bytes = portable
@@ -297,7 +347,9 @@ export default function Studio({
         editSpec(p, {
           ...p.spec,
           id: p.spec.source + "_" + crypto.randomUUID().slice(0, 6),
-          title: p.spec.title + " · 创作版",
+          title: starters.has(p.spec.source)
+            ? "未命名游戏"
+            : p.spec.title + " · 创作版",
         }),
       );
     });
@@ -307,6 +359,7 @@ export default function Studio({
       login();
       return;
     }
+    setSizeChoice(0);
     const token = active.current;
     const previous = proof;
     showError("");
@@ -403,6 +456,7 @@ export default function Studio({
     });
   const navigation = (target: Page) => {
     if (page === "preview") back();
+    setPanel(undefined);
     if (target === "records") {
       showRecords();
       return;
@@ -604,7 +658,7 @@ export default function Studio({
           <button
             data-studio="import"
             className="jv-primary"
-            disabled={busy}
+            disabled={busy || page === "playtest"}
             onClick={() => input.current?.click()}
           >
             <FolderUp />
@@ -612,48 +666,124 @@ export default function Studio({
           </button>
         </div>
       </div>
-      <nav className="st-nav">
-        <button
-          disabled={busy}
-          onClick={() => navigation("library")}
-          aria-pressed={page === "library"}
-        >
-          <BookOpen />
-          公开工程
-        </button>
-        <button
-          disabled={busy}
-          onClick={() => navigation("local")}
-          aria-pressed={page === "local"}
-        >
-          <HardDrive />
-          本机草稿
-        </button>
-        {project && (
+      {page !== "playtest" && (
+        <nav className="st-nav">
           <button
             disabled={busy}
-            onClick={() => navigation("editor")}
-            aria-pressed={["editor", "prompt", "preview"].includes(page)}
+            onClick={() => navigation("library")}
+            aria-pressed={page === "library"}
           >
-            <CodeXml />
-            编辑器
+            <BookOpen />
+            新建游戏
           </button>
-        )}
-        {online && (
           <button
-            data-studio="records"
             disabled={busy}
-            onClick={() => navigation("records")}
-            aria-pressed={page === "records"}
+            onClick={() => navigation("local")}
+            aria-pressed={page === "local"}
           >
-            <History />
-            提交与审核
+            <HardDrive />
+            我的游戏
           </button>
-        )}
-      </nav>
+          {project && (
+            <button
+              disabled={busy}
+              onClick={() => navigation("editor")}
+              aria-pressed={["editor", "prompt", "preview"].includes(page)}
+            >
+              <CodeXml />
+              编辑器
+            </button>
+          )}
+          {online && (
+            <button
+              data-studio="records"
+              disabled={busy}
+              onClick={() => navigation("records")}
+              aria-pressed={page === "records"}
+            >
+              <History />
+              提交与审核
+            </button>
+          )}
+          {online && (
+            <button
+              data-studio="join-test"
+              disabled={busy}
+              onClick={() => (user ? setJoining(!joining) : login())}
+            >
+              <Gamepad2 />
+              加入内测
+            </button>
+          )}
+        </nav>
+      )}
+      {joining && page !== "playtest" && (
+        <form
+          className="st-join"
+          onSubmit={(e) => {
+            e.preventDefault();
+            enterTest();
+          }}
+        >
+          <input
+            data-playtest-code
+            aria-label="内测邀请码"
+            placeholder="输入作者提供的内测邀请码"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            maxLength={24}
+          />
+          <button
+            className="jv-primary"
+            data-studio="join-confirm"
+            disabled={busy || !code.trim()}
+          >
+            加入
+          </button>
+          <button
+            className="jv-secondary"
+            type="button"
+            onClick={() => setJoining(false)}
+          >
+            取消
+          </button>
+        </form>
+      )}
+      {page === "playtest" && trial && (
+        <Playtest
+          initial={trial}
+          exit={(message) => {
+            setTrial(undefined);
+            go(project ? "editor" : "library");
+            showError(message);
+          }}
+        />
+      )}
       {page !== "editor" && alert}
       {page === "library" && (
         <div data-studio-home>
+          <div className="st-starters">
+            {list
+              .filter((row) => starters.has(row.source))
+              .map((row) => (
+                <article data-template={row.source} key={row.source}>
+                  <button disabled={busy} onClick={() => catalog(row, false)}>
+                    <StarterMark source={row.source} />
+                    <span>
+                      <strong>{row.title}</strong>
+                      <small>
+                        {row.source === "blank"
+                          ? "平台接口、AI 说明与测试骨架"
+                          : row.source === "turnbased"
+                            ? "可试运行 · 双人取石示例"
+                            : "仅供编辑 · 即时同步尚未开放"}
+                      </small>
+                    </span>
+                    <ArrowRight />
+                  </button>
+                </article>
+              ))}
+          </div>
           <div className="st-toolbar">
             <div>
               <h2>从现有游戏开始</h2>
@@ -680,49 +810,52 @@ export default function Studio({
             </p>
           )}
           <div className="st-grid">
-            {filter.map((row) => (
-              <article key={row.source} data-template={row.source}>
-                <button
-                  className="st-cover"
-                  disabled={busy}
-                  onClick={() => catalog(row, false)}
-                >
-                  <Art kind={row.source} />
-                </button>
-                <div className="st-info">
-                  <h3>{row.title}</h3>
-                  {row.limitation ? (
-                    <details className="st-limits">
-                      <summary>仅支持编辑</summary>
-                      <p>{projectNote(row)}</p>
-                    </details>
-                  ) : (
-                    <p>{online ? "可验证并提交" : "支持本机验收"}</p>
-                  )}
-                  <p>
-                    {row.files} 个文件 · {row.assets} 份素材 · {size(row.bytes)}
-                  </p>
-                  <div className="st-actions">
-                    <button
-                      disabled={busy}
-                      className="jv-secondary"
-                      onClick={() => catalog(row, false)}
-                    >
-                      创建副本 <ArrowRight />
-                    </button>
-                    <button
-                      disabled={busy}
-                      data-download
-                      title="下载完整工程"
-                      aria-label={"下载" + row.title + "完整工程"}
-                      onClick={() => catalog(row, true)}
-                    >
-                      <Download />
-                    </button>
+            {filter
+              .filter((row) => !starters.has(row.source))
+              .map((row) => (
+                <article key={row.source} data-template={row.source}>
+                  <button
+                    className="st-cover"
+                    disabled={busy}
+                    onClick={() => catalog(row, false)}
+                  >
+                    <Art kind={row.source} />
+                  </button>
+                  <div className="st-info">
+                    <h3>{row.title}</h3>
+                    {row.limitation ? (
+                      <details className="st-limits">
+                        <summary>仅支持编辑</summary>
+                        <p>{projectNote(row)}</p>
+                      </details>
+                    ) : (
+                      <p>{online ? "可验证并提交" : "支持本机验收"}</p>
+                    )}
+                    <p>
+                      {row.files} 个文件 · {row.assets} 份素材 ·{" "}
+                      {size(row.bytes)}
+                    </p>
+                    <div className="st-actions">
+                      <button
+                        disabled={busy}
+                        className="jv-secondary"
+                        onClick={() => catalog(row, false)}
+                      >
+                        创建副本 <ArrowRight />
+                      </button>
+                      <button
+                        disabled={busy}
+                        data-download
+                        title="下载完整工程"
+                        aria-label={"下载" + row.title + "完整工程"}
+                        onClick={() => catalog(row, true)}
+                      >
+                        <Download />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              ))}
           </div>
           {!filter.length && !busy && (
             <div className="st-empty">
@@ -743,23 +876,70 @@ export default function Studio({
       )}
       {page === "local" && (
         <div>
-          <h2>本机草稿</h2>
-          {!local.length && (
+          <div className="st-toolbar">
+            <h2>我的游戏</h2>
+            <button
+              className="jv-primary"
+              onClick={() => navigation("library")}
+            >
+              新建游戏
+            </button>
+          </div>
+          {!local.length && !remoteOnly.length && (
             <div className="st-empty">
               <FolderOpen />
               <p>创建副本或导入 ZIP 后，编辑内容将保留在当前设备。</p>
             </div>
           )}
+          {remoteOnly.map((item) => (
+            <div className="st-row" key={item.digest}>
+              <History />
+              <div>
+                <h3>{item.title}</h3>
+                <p>
+                  {item.project} · {item.version} · {labels[item.status]}
+                </p>
+              </div>
+              <button
+                className="jv-secondary"
+                data-project-history={item.project}
+                onClick={() => viewHistory(item.project)}
+              >
+                平台版本
+              </button>
+            </div>
+          ))}
           {local.map((item) => (
             <div key={item.key} className="st-row">
-              <Art kind={item.spec.source} />
+              {starters.has(item.spec.source) ? (
+                <StarterMark source={item.spec.source} />
+              ) : (
+                <Art kind={item.spec.source} />
+              )}
               <div>
                 <h3>{item.spec.title}</h3>
                 <p>
                   {item.spec.version} ·{" "}
-                  {new Date(item.updated).toLocaleString()}
+                  {new Date(item.updated).toLocaleString()} · {item.spec.id} ·
+                  本机草稿
                 </p>
               </div>
+              {online &&
+                records
+                  .filter(
+                    (r) => r.project === item.spec.id && r.author === user,
+                  )
+                  .slice(0, 1)
+                  .map((r) => (
+                    <button
+                      className="jv-secondary"
+                      key={r.digest}
+                      data-project-history={r.project}
+                      onClick={() => viewHistory(r.project)}
+                    >
+                      平台 {r.version} · {labels[r.status]}
+                    </button>
+                  ))}
               <button className="jv-secondary" onClick={() => select(item)}>
                 打开
               </button>
@@ -808,6 +988,79 @@ export default function Studio({
               </button>
             </div>
           </div>
+          <div className="st-center-tabs">
+            {(["settings", "versions", "release"] as const).map((name) => (
+              <button
+                key={name}
+                className="jv-secondary"
+                data-studio={name}
+                disabled={busy}
+                onClick={() => setPanel(name)}
+              >
+                {
+                  {
+                    settings: "基本配置",
+                    versions: "版本管理",
+                    release: "发布清单",
+                  }[name]
+                }
+              </button>
+            ))}
+            {proof && online && project.spec.players.some((n) => n >= 2) && (
+              <>
+                {project.spec.players.filter((n) => n >= 2).length > 1 && (
+                  <select
+                    aria-label="内测人数"
+                    value={
+                      sizeChoice || project.spec.players.find((n) => n >= 2)
+                    }
+                    onChange={(e) => setSizeChoice(Number(e.target.value))}
+                  >
+                    {project.spec.players
+                      .filter((n) => n >= 2)
+                      .map((n) => (
+                        <option key={n} value={n}>
+                          {n} 人
+                        </option>
+                      ))}
+                  </select>
+                )}
+                <button
+                  className="jv-secondary"
+                  disabled={busy}
+                  data-studio="invite"
+                  onClick={() => enterTest(proof.digest)}
+                >
+                  <Gamepad2 />
+                  邀请内测
+                </button>
+              </>
+            )}
+          </div>
+          {panel && (
+            <Center
+              project={project}
+              panel={panel}
+              online={online}
+              proof={proof}
+              history={() => {
+                setPanel(undefined);
+                viewHistory(project.spec.id);
+              }}
+              state={labels[status]}
+              limitation={limitation}
+              close={() => setPanel(undefined)}
+              update={(p) => {
+                update(p);
+                setPanel(undefined);
+              }}
+              restore={select}
+              inspect={async () => {
+                setPanel(undefined);
+                await verify();
+              }}
+            />
+          )}
           <div className="st-split">
             <aside className="st-files" data-creating={creating}>
               <div className="st-file-actions">
@@ -952,6 +1205,12 @@ export default function Studio({
                           selected.endsWith("_test.go") &&
                           project.changed?.includes(selected)
                         )) ||
+                      ([
+                        "AGENTS.md",
+                        "CLAUDE.md",
+                        "rules/" + project.spec.source + ".md",
+                      ].includes(selected) &&
+                        starters.has(project.spec.source)) ||
                       busy
                     }
                     spellCheck={false}
@@ -1207,19 +1466,24 @@ export default function Studio({
       {page === "records" && (
         <div>
           <div className="st-toolbar">
-            <h2>{isAdmin ? "审核工作台" : "我的提交"}</h2>
-            <button onClick={showRecords}>
+            <h2>{recordID || (isAdmin ? "审核工作台" : "版本与审核")}</h2>
+            {recordID && (
+              <button className="jv-secondary" onClick={showRecords}>
+                全部记录
+              </button>
+            )}
+            <button onClick={() => viewHistory(recordID)}>
               <RefreshCcw />
               刷新
             </button>
           </div>
-          {!records.length && (
+          {!visibleRecords.length && (
             <div className="st-empty">
               <Archive />
               <p>暂无记录</p>
             </div>
           )}
-          {records.map((item) => (
+          {visibleRecords.map((item) => (
             <article
               key={item.digest}
               className="st-entry"
@@ -1235,7 +1499,62 @@ export default function Studio({
                     {item.author} · {item.project} · {item.digest.slice(0, 12)}
                   </p>
                 </div>
-                <span>{labels[item.status]}</span>
+                <span>{item.active ? "当前正式版" : labels[item.status]}</span>
+                {item.status === "published" &&
+                  !item.active &&
+                  item.author === user && (
+                    <button
+                      className="jv-secondary"
+                      data-studio="activate"
+                      disabled={busy}
+                      onClick={() => {
+                        const current = records.find(
+                          (r) => r.project === item.project && r.active,
+                        );
+                        if (
+                          !current ||
+                          !confirm(
+                            "将 " +
+                              item.title +
+                              " 的正式版从 " +
+                              current.version +
+                              " 切换到 " +
+                              item.version +
+                              "？已开始的对局不受影响。",
+                          )
+                        )
+                          return;
+                        void perform("切换正式版", async () => {
+                          await response("activate/" + item.digest, {
+                            current: current.digest,
+                          });
+                          const r = await response<{ items: Entry[] }>(
+                            "entries",
+                          );
+                          setRecords(r.items);
+                        });
+                      }}
+                    >
+                      切换为正式版
+                    </button>
+                  )}
+                {item.author === user && (
+                  <button
+                    className="jv-secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      void perform("打开历史版本", async () =>
+                        select(
+                          unpack(
+                            await binary("source/" + item.digest, item.digest),
+                          ),
+                        ),
+                      )
+                    }
+                  >
+                    打开副本
+                  </button>
+                )}
                 <button
                   className="jv-secondary"
                   disabled={busy}

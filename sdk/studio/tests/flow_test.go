@@ -151,6 +151,54 @@ func TestStudioDirect(t *testing.T) {
 	if check["digest"] != hash || check["status"] != "checked" {
 		t.Fatal(check)
 	}
+	author.api("studio/activate/"+hash, record{"current": hash}, 409)
+	other.api("studio/playtest", record{"mode": "create", "digest": hash}, 403)
+	guest.api("studio/playtest", record{"mode": "create", "digest": hash}, 401)
+	invite := author.api("studio/playtest", record{"mode": "create", "digest": hash}, 200)
+	code := invite["code"].(string)
+	if len(code) < 16 || invite["digest"] != hash {
+		t.Fatal("missing private invite")
+	}
+	client := func(who caller, mode string, status int, values ...record) record {
+		data := record{"mode": mode, "code": code}
+		if len(values) > 0 {
+			for k, v := range values[0] {
+				data[k] = v
+			}
+		}
+		return who.api("studio/playtest", data, status)
+	}
+	other.api("studio/playtest", record{"mode": "join", "code": "bad"}, 404)
+	client(other, "state", 403)
+	other.send("studio/frame/"+hash, nil, 404)
+	client(other, "join", 200)
+	client(other, "join", 200)
+	client(admin, "join", 409)
+	client(other, "stop", 403)
+	other.send("studio/source/"+hash, nil, 403)
+	other.send("studio/frame/"+hash, nil, 200)
+	state := func(c caller) record { return client(c, "state", 200)["room"].(record) }
+	if state(author)["you"] == state(other)["you"] {
+		t.Fatal("shared seat")
+	}
+	for i := 0; i < 2; i++ {
+		a, b := author, other
+		if !state(a)["game"].(record)["data"].(record)["canPlace"].(bool) {
+			a, b = b, a
+		}
+		current := state(a)
+		view := current["game"].(record)["data"].(record)
+		act := record{"version": current["version"], "action": record{"type": "place", "x": 7 + i, "y": 7, "round": view["round"], "ply": view["ply"]}}
+		client(b, "action", 409, act)
+		client(a, "action", 200, act)
+		client(a, "action", 409, act)
+		if state(b)["version"] != float64(i+2) {
+			t.Fatal("action not shared")
+		}
+	}
+	client(author, "stop", 200)
+	client(other, "state", 404)
+	other.send("studio/frame/"+hash, nil, 404)
 	author.api("studio/submit/"+hash, base, 409)
 	other.api("studio/submit/"+hash, raw, 403)
 	other.send("studio/source/"+hash, nil, 403)
@@ -245,6 +293,29 @@ func TestStudioDirect(t *testing.T) {
 	if !bytes.Contains(guest.send("store", nil, 200), []byte(updated)) {
 		t.Fatal("new version not active")
 	}
+	switchVersion := func(who caller, to, from string, status int) {
+		who.api("studio/activate/"+to, record{"current": from}, status)
+	}
+	switchVersion(other, hash, updated, 403)
+	switchVersion(author, hash, hash, 409)
+	switchVersion(author, hash, updated, 200)
+	if !bytes.Contains(guest.send("store", nil, 200), []byte(hash)) {
+		t.Fatal("rollback failed")
+	}
+	ts.Close()
+	app.Close()
+	start()
+	active := guest.api("games/ugc_cloudfive/content", nil, 200)
+	if active["build"] != hash || roomState(author)["digest"] != hash || roomState(author)["view"].(record)["ply"] != float64(1) {
+		t.Fatal("rollback not durable", active)
+	}
+	if !bytes.Contains(author.send("studio/entries", nil, 200), []byte(`"active":true`)) {
+		t.Fatal("no live version")
+	}
+	switchVersion(author, updated, hash, 200)
+	if roomState(author)["digest"] != hash || guest.api("games/ugc_cloudfive/content", nil, 200)["build"] != updated {
+		t.Fatal("rollback replaced old game")
+	}
 	t.Log("raw ZIP", hash, "upgraded", updated, "old game retained, previously running server accepted new game without a restart")
 }
 
@@ -288,8 +359,8 @@ func TestPublicTemplatesOnHost(t *testing.T) {
 			passed++
 		}
 	}
-	if passed < 6 {
-		t.Fatalf("expected six complete projects, got %d", passed)
+	if passed < 8 {
+		t.Fatalf("expected six complete projects and two starters, got %d", passed)
 	}
 }
 

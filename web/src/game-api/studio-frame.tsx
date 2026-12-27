@@ -63,6 +63,7 @@ export type PublishedGame = {
     source: string;
     title: string;
     description: string;
+    cover?: string;
     version: string;
     players: number[];
     guide: string;

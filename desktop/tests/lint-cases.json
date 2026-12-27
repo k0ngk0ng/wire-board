@@ -1,4 +1,12 @@
 [
+  ["sdk/studio/native/OpenWith.swift", "let bins = [\".local/bin\"]", true],
+  ["sdk/studio/native/OpenWith.swift", "let bins = [\".local/bin/hooks\"]", false],
+  ["sdk/studio/native/OpenWith.cs", "Process.Start(\"cmd.exe\");", false],
+  ["sdk/studio/starters/blank/server/module.go.in", "func Module() {}", true],
+  ["sdk/studio/starters/turnbased/server/module.go.in", "func bad_name() {}", false],
+  ["sdk/studio/starters/realtime/web/module.tsx", "export const Board = () => null", true],
+  ["sdk/studio/starters/blank/web/extra.tsx", "export const Board = () => null", false],
+  ["sdk/studio/starters/blank/server/module.go.in", "import \"os/exec\"", false],
   ["desktop/tests/installers.mjs", "const path='.local/_common/studio/native/output/stable'", true],
   ["desktop/scripts/installers.mjs", "const path='.local/_common/studio/native/output/test'", false],
   ["desktop/scripts/installers.mjs", "const path='.local/_common/studio/native/output/stable-alt'", false],

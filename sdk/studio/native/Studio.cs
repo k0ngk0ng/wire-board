@@ -12,13 +12,13 @@ using Data = System.Collections.Generic.Dictionary<string, object>;
 
 namespace Joyverse
 {
-sealed class Studio : Form
+sealed partial class Studio : Form
 {
     public static Color Gray(int n)
     {
         return Color.FromArgb(n, n, n);
     }
-    static readonly Color Blue = Color.FromArgb(0, 175, 229);
+    static readonly Color Blue = Color.FromArgb(0, 160, 208);
     readonly Engine engine = new Engine();
     readonly Panel root = new Panel { Dock = DockStyle.Fill };
     readonly List<string> recent = new List<string>();
@@ -151,7 +151,10 @@ sealed class Studio : Form
         Controls.Add(root);
         var menu = new MenuStrip { BackColor = Gray(19), ForeColor = Gray(235), Font = FontOf(10, false) };
         var project = MenuGroup(menu, "工程");
-        Item(project, "从模板创建", Keys.Control | Keys.N, delegate { Home(); });
+        Item(project, "新建空白工程…", Keys.Control | Keys.N, delegate { CreateStarter("blank"); });
+        Item(project, "我的游戏", Keys.None, delegate { Home(); });
+        Item(project, "项目中心", Keys.Control | Keys.J, async delegate { await ShowCenter(); });
+        Item(project, "打开方式…", Keys.Control | Keys.Shift | Keys.O, async delegate { await OpenWith(); });
         Item(project, "打开工程…", Keys.Control | Keys.O, delegate { OpenFolder(); });
         Item(project, "导入工程包…", Keys.Control | Keys.I, delegate { Import(); });
         Item(project, "新建源码文件…", Keys.Control | Keys.Shift | Keys.N, delegate { NewSource(); });
@@ -202,7 +205,7 @@ sealed class Studio : Form
         };
         Activated += async delegate
         {
-            if (!dialog && !busy && !dirty && Trial == null && preview == null && dir != "" && editor != null)
+            if (!dialog && !busy && !dirty && Trial == null && center == null && preview == null && dir != "" && editor != null)
                 await RefreshFiles();
         };
         FormClosing += (sender, e) =>
@@ -247,7 +250,7 @@ sealed class Studio : Form
             Log(e.Message);
             if (Trial != null)
                 throw;
-            if (dir == "" || op == "save" || op == "open" || op == "import" || op == "create")
+            if (center != null || dir == "" || op == "restore" || op == "save" || op == "open" || op == "import" || op == "create")
                 MessageBox.Show(this, e.Message, "乐境工作室");
             return null;
         }
@@ -259,13 +262,13 @@ sealed class Studio : Form
     }
     bool Discard()
     {
-        return !dirty || MessageBox.Show(this, "当前文件尚未保存。丢弃本次编辑吗？", "乐境工作室",
+        return !dirty && !centerDirty || MessageBox.Show(this, "当前文件尚未保存。丢弃本次编辑吗？", "乐境工作室",
                                          MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                                          MessageBoxDefaultButton.Button2) == DialogResult.Yes;
     }
     void Home()
     {
-        if (busy || !Discard() || templates == null)
+        if (busy || center != null || !Discard() || templates == null)
             return;
         if (preview != null)
             preview.Close();
@@ -286,19 +289,22 @@ sealed class Studio : Form
                                       Padding = new Padding(20, 0, 0, 20), BackColor = Gray(18) };
         home.Controls.Add(cards);
         var head = PanelIn(home, DockStyle.Top, 1, 98, 18);
-        Label(head, "从模板创建", 25, 18, 480, 17, true);
-        Label(head, "选择游戏，在本机创建可交给 AI 编辑的工程。", 28, 58, 585, 10, false).ForeColor = Gray(178);
+        Label(head, "新建游戏", 25, 18, 140, 17, true);
+        Button(head,"空白工程",165,16,145,true,delegate{CreateStarter("blank");});
+        Button(head,"回合制工程",326,16,151,false,delegate{CreateStarter("turnbased");});
+        Button(head,"即时游戏 · 仅编辑",493,16,192,false,delegate{CreateStarter("realtime");});
+        Label(head, "空白工程保留 AI 协作说明、平台接口和测试骨架。", 28, 58, 585, 10, false).ForeColor = Gray(178);
         var side = PanelIn(home, DockStyle.Left, 220, 1, 10);
         Label(side, "乐境工作室", 18, 23, 188, 16, true);
         Label(side, "JOYVERSE   /   STUDIO", 21, 64, 190, 9, true).ForeColor = Blue;
         Button(side, "打开工程", 17, 110, 186, true, delegate { OpenFolder(); });
         Button(side, "导入 ZIP", 17, 158, 186, false, delegate { Import(); });
-        Label(side, "最近打开", 19, 228, 175, 10, true).ForeColor = Gray(168);
+        Label(side, "我的游戏", 19, 228, 175, 10, true).ForeColor = Gray(168);
         int y = 263;
         foreach (string p in recent.Take(7))
         {
             string folder = p;
-            Button(side, Path.GetFileName(folder), 17, y, 186, false,
+            Button(side, RecentTitle(folder), 17, y, 186, false,
                    async delegate { await OpenProject("open", new Data { { "dir", folder } }); });
             y += 45;
         }
@@ -306,6 +312,7 @@ sealed class Studio : Form
         {
             var tile = new Panel { BackColor = Gray(31), Margin = new Padding(8), Cursor = Cursors.Hand };
             string id = (string)row["source"];
+            if (id=="blank"||id=="turnbased"||id=="realtime") {tile.Dispose();continue;}
             var pic =
                 new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Cursor = Cursors.Hand,
                                  Image = Image.FromFile(Path.Combine(Engine.Root, "templates", id + ".png")) };
@@ -402,6 +409,7 @@ sealed class Studio : Form
             return;
         if (preview != null)
             preview.Close();
+        CloseCenter();
         dir = (string)result["root"];
         dirty = false;
         file = "";
@@ -433,7 +441,7 @@ sealed class Studio : Form
             {
                 if (app.ShowDialog(this) == DialogResult.OK)
                     Process.Start(
-                        new ProcessStartInfo(app.FileName, "\"" + dir + "\"") { UseShellExecute = false });
+                        new ProcessStartInfo(app.FileName, "\"" + dir + "\"") { UseShellExecute = false, WorkingDirectory=dir });
             }
         }
         catch (Exception e)
@@ -462,9 +470,8 @@ sealed class Studio : Form
         Button(bar, "工程", 14, 12, 80, false, delegate { Home(); });
         Button(bar, "保存", 106, 12, 80, false, async delegate { await Save(); });
         Button(bar, "重新载入", 198, 12, 104, false, async delegate { await RefreshFiles(); });
-        Button(bar, "打开文件夹", 314, 12, 125, false, delegate {
-            Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"), "\"" + dir + "\"") { UseShellExecute = false });
-        });
+        Button(bar, "打开方式  ▾", 314, 12, 125, false, async delegate { await OpenWith(); });
+        Button(bar, "项目中心", 810, 12, 124, false, async delegate { await ShowCenter(); });
         Button(bar, "▶  试运行", 462, 12, 112, true, delegate { Play(); });
         Button(bar, "检查", 586, 12, 90, false, delegate { Verify(); });
         Button(bar, "导出 ZIP", 688, 12, 110, false, delegate { Export(); });
@@ -542,7 +549,7 @@ sealed class Studio : Form
         Label(right, "这次希望 AI 做什么？", 15, 99, 224, 10, false).ForeColor = Gray(176);
         goal = Field(right, 129, 100, false);
         Button(right, "复制 AI 任务", 15, 241, 236, true, delegate { TaskPrompt(); });
-        Button(right, "用其他编辑器打开", 15, 289, 236, false, delegate { External(); });
+        Button(right, "用其他应用打开…", 15, 289, 236, false, async delegate { if(await Save())External(); });
         Label(right, "输出", 15, 354, 90, 11, true);
         indicator = Label(right, "", 142, 354, 110, 10, true);
         indicator.TextAlign = ContentAlignment.TopRight;
@@ -665,7 +672,7 @@ sealed class Studio : Form
     }
     async Task RefreshFiles()
     {
-        if (busy || dir == "" || !Discard())
+        if (busy || center != null || dir == "" || !Discard())
             return;
         var result = await Run("open", null);
         if (result != null)
@@ -673,7 +680,7 @@ sealed class Studio : Form
     }
     async Task<bool> Save()
     {
-        if (busy || dir == "")
+        if (busy || center != null || dir == "")
             return false;
         if (!dirty)
             return true;
@@ -860,6 +867,16 @@ sealed class Studio : Form
             Shot("home");
             await OpenProject("create", new Data { { "source", "gomoku" }, { "dir", Trial } });
             test["created"] = File.Exists(Path.Combine(dir, "AGENTS.md"));
+            test["openWith"] = Destinations().Select(item => item.Name).ToArray();
+            test["toolsSafe"] = TestDestinations();
+            await ShowCenter();
+            await Task.Delay(400);
+            Shot("center");
+            test["center"] = center != null;
+            centerTitle.Text="工作室验收";
+            await saveSettings();
+            test["savedSettings"]=ProjectTitle=="工作室验收" && center==null;
+
             goal.Text = "在棋盘上显示上一步的落点，并增加边界测试。";
             editor.AppendText("\n");
             test["edited"] = await Save();

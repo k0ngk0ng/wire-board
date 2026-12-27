@@ -111,6 +111,10 @@ try {
     }
     const point = frame.locator('[data-gomoku-cell="112"]');
     if (request.source === "gomoku") {
+      assert.match(
+        await frame.locator("svg image").first().getAttribute("href"),
+        /^data:image\/webp/,
+      );
       for (const target of [point, frame.locator("[data-gomoku-confirm]")]) {
         await target[touch ? "tap" : "click"]({ timeout: 3800 });
       }

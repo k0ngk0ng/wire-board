@@ -39,7 +39,7 @@ assert.ok(
     mac.digest === win.digest,
 );
 const release = {
-  version: "0.3.0",
+  version: "0.4.0",
   catalog: published.kit.catalog,
   platforms: {},
 };
@@ -48,6 +48,9 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
   const ui = await report((isMac ? "macos" : "windows") + "/ui.json");
   assert.ok(
     ui.board &&
+      ui.center &&
+      ui.savedSettings &&
+      ui.toolsSafe &&
       ui.created &&
       ui.edited &&
       ui.external &&
@@ -67,6 +70,10 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
   assert.equal(bytes.length, meta.bytes);
   const files = unzipSync(bytes);
   const prefix = isMac ? "Joyverse Studio.app/Contents/" : "Joyverse Studio/";
+  assert.equal(
+    hash(files[prefix + "Resources/studio-core" + (isMac ? "" : ".exe")]),
+    (isMac ? mac : win).coreSha256,
+  );
   const program = Buffer.from(
     files[prefix + (isMac ? "MacOS/Studio" : "Studio.exe")],
   );

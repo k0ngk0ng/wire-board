@@ -7,10 +7,13 @@ extension Studio {
     header.button("  工程", "square.grid.2x2", 14, 12, 94) { [weak self] in self?.home() }
     header.button("  保存", "square.and.arrow.down", 120, 12, 90) { [weak self] in self?.save() }
     header.button("  重新载入", "arrow.clockwise", 222, 12, 114) { [weak self] in self?.refresh() }
-    header.button("  在访达中显示", "folder", 348, 12, 138) { [weak self] in self?.folder() }
+    header.button("  打开方式 ▾", "arrow.up.right.square", 348, 12, 138) { [weak self] in
+      self?.openWith()
+    }
     header.button("  试运行", "play.fill", 506, 12, 108, true) { [weak self] in self?.play() }
     header.button("  检查", "checkmark.shield", 626, 12, 92) { [weak self] in self?.check() }
     header.button("  导出 ZIP", "shippingbox", 730, 12, 120) { [weak self] in self?.exportZip() }
+    header.button("项目中心", "slider.horizontal.3", 858, 12, 103) { [weak self] in self?.openCenter() }
     heading = side.label("工程", 17, 13, 127, 16, ink, true)
     side.button("", "doc.badge.plus", 148, 6, 33) { [weak self] in self?.newSource() }.toolTip =
       "新建源码文件"
@@ -54,7 +57,7 @@ extension Studio {
     inspector.label("这次希望 AI 做什么？", 16, 89, 242, 12, dim)
     inspector.text(goal, 14, 112, 242, 100)
     inspector.button("  复制 AI 任务", "doc.on.doc", 14, 226, 242, true) { [weak self] in self?.task() }
-    inspector.button("  用其他编辑器打开", "arrow.up.right.square", 14, 271, 242) { [weak self] in
+    inspector.button("  用其他应用打开…", "arrow.up.right.square", 14, 271, 242) { [weak self] in
       self?.external()
     }
     inspector.label("输出", 16, 336, 145, 14, ink, true)
@@ -151,10 +154,10 @@ extension Studio {
     store.endEditing()
   }
   @objc func refresh() {
-    if !dir.isEmpty && !busy && discard() { run("open") { self.display($0) } }
+    if center == nil && !dir.isEmpty && !busy && discard() { run("open") { self.display($0) } }
   }
   func afterSave(_ done: @escaping () -> Void) {
-    if busy || dir.isEmpty { return }
+    if busy || dir.isEmpty || center != nil { return }
     if !dirty {
       done()
       return

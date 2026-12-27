@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 def stage(context):
-    for item in ['go.mod','go.sum','LICENSE','web/package.json','web/package-lock.json','web/tsconfig.json','sdk/studio/Dockerfile','internal/gameapi','web/src','sdk/studio/build']:
+    for item in ['go.mod','go.sum','LICENSE','web/package.json','web/package-lock.json','web/tsconfig.json','sdk/game-version.ts','sdk/studio/Dockerfile','internal/gameapi','web/src','sdk/studio/build']:
         source = ROOT / item
         target = context / item
         target.parent.mkdir(parents=True, exist_ok=True)

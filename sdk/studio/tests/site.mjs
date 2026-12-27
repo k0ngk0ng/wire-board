@@ -13,6 +13,7 @@ await build({
   logLevel: "error",
   define: {
     "import.meta.env.PROD": "false",
+    "import.meta.env.DEV": "true",
     "import.meta.env.VITE_CDN_ORIGIN": '""',
   },
   esbuild: { jsx: "automatic" },

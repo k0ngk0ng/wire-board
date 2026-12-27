@@ -45,7 +45,7 @@ export function registerPublications(items: PublishedGame[] = []) {
     )
       continue;
     if (modules.has(kind) && !publications.has(kind)) continue;
-    const Cover = catalogCover(meta.source);
+    const Cover = meta.cover ? ()=>createElement("img",{src:"/api/studio/cover/"+digest,alt:meta.title}) : catalogCover(meta.source);
     modules.set(kind, {
       id: kind,
       name: meta.title,

@@ -31,7 +31,7 @@ const systems = ["macos-aarch64", "windows-x86_64"];
 assert.deepEqual(Object.keys(apps.platforms).sort(), systems);
 assert.equal(apps.catalog, kit.catalog);
 assert.equal(kit.packageKey, trusted);
-assert.equal(release.templates.length, 11);
+assert.equal(release.templates.length, 14);
 const objects = new Map();
 for (const item of [
   kit,
@@ -239,7 +239,7 @@ if (process.env.STUDIO_SITE) {
       if (width === 390)
         await page.screenshot({ path: join(out, "mobile.png") });
     }
-    assert.equal(await page.locator("[data-template]").count(), 11);
+    assert.equal(await page.locator("[data-template]").count(), 14);
     assert.equal(await page.locator('[data-studio="records"]').count(), 0);
     await page.screenshot({ path: join(out, "download.png") });
     for (const platform of systems) {
@@ -279,7 +279,7 @@ if (process.env.STUDIO_SITE) {
     );
     await page.reload();
     await page.locator('[data-template="gomoku"]').waitFor();
-    assert.equal(await page.locator("[data-template]").count(), 1);
+    assert.deepEqual((await page.locator("[data-template]").evaluateAll(nodes=>nodes.map(n=>n.dataset.template))).sort(),["blank","gomoku","realtime","turnbased"]);
     assert.equal(await page.locator('[data-studio="portable"]').count(), 0);
     assert.equal(await page.locator('[data-studio="download"]').count(), 0);
     report.site = true;
