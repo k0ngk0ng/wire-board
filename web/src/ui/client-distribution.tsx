@@ -73,7 +73,7 @@ export default function Distribution() {
         </p>
       </div>
       <a href="#sdk" className="jv-sdk-link">
-        打开游戏工作室
+        打开工作室
       </a>
     </section>
   );

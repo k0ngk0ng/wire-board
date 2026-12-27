@@ -8,7 +8,7 @@ import {
   strToU8,
 } from "../../web/node_modules/fflate/esm/index.mjs";
 
-const version = "0.2.0";
+const version = "0.2.1";
 const official = process.argv.includes("--release");
 const site = official ? process.env.PUBLIC_ORIGIN : "";
 if (official) {
@@ -65,7 +65,7 @@ const policy =
 const html =
   '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="' +
   policy +
-  '"><title>乐境游戏工作室</title><style>' +
+  '"><title>乐境工作室</title><style>' +
   style +
   '</style></head><body class="joyverse"><main id="app"></main><script type="application/json" id="library">' +
   data +

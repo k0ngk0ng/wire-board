@@ -214,7 +214,7 @@ func (s *Server) studioTemplates(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if id == "kit.zip" {
-			fail(w, 404, "便携工作室尚未发布")
+			fail(w, 404, "工作室下载包尚未发布")
 			return
 		}
 		respond(w, 200, body)

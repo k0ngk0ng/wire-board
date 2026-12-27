@@ -77,8 +77,29 @@ if (process.env.STUDIO_SITE) {
         body: broken ? body.subarray(1) : body,
       });
     });
-    await page.goto(base + "/#sdk");
+    await page.goto(base + "/#client");
+    const link = page.locator('a.jv-sdk-link[href="#sdk"]');
+    assert.equal(await link.innerText(), "打开工作室");
+    await link.click();
     await page.locator('[data-template="gomoku"]').waitFor({ timeout: 14000 });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 960 });
+      const nav = page.locator('[data-nav="sdk"]');
+      assert.equal(await nav.innerText(), "工作室");
+      assert.equal(await nav.getAttribute("aria-label"), "工作室");
+      assert.equal(await page.locator(".st-head h1").innerText(), "工作室");
+      assert.equal(
+        await page.locator('[data-studio="portable"]').innerText(),
+        "下载工作室",
+      );
+      assert.match(await page.locator(".st-kit summary").innerText(), /免安装/);
+      assert.doesNotMatch(
+        await page.locator(".studio").textContent(),
+        /便携|完整版/,
+      );
+      if (width === 390)
+        await page.screenshot({ path: join(out, "mobile.png") });
+    }
     assert.equal(await page.locator("[data-template]").count(), 11);
     assert.equal(await page.locator('[data-studio="records"]').count(), 0);
     await page.screenshot({ path: join(out, "download.png") });

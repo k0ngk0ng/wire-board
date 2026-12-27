@@ -38,6 +38,16 @@ try {
   });
   await page.goto(pathToFileURL(join(base, "Studio.html")).href);
   await page.locator('[data-template="gomoku"]').waitFor({ timeout: 8000 });
+  assert.equal(await page.title(), "乐境工作室");
+  assert.equal(await page.locator(".st-head h1").innerText(), "工作室");
+  assert.equal(
+    await page.locator(".st-version").innerText(),
+    "v" + kit.version,
+  );
+  assert.doesNotMatch(
+    await page.locator(".studio").textContent(),
+    /便携|完整版/,
+  );
   const templates = await page.locator("[data-template]").count();
   assert.equal(templates, 11);
   const archive = page.waitForEvent("download");
@@ -50,13 +60,11 @@ try {
     hash(project),
     catalog.find((item) => item.source === "gomoku").digest,
   );
-  await page
-    .locator("[data-import-project]")
-    .setInputFiles({
-      name: "开发 工程.zip",
-      mimeType: "application/zip",
-      buffer: project,
-    });
+  await page.locator("[data-import-project]").setInputFiles({
+    name: "开发 工程.zip",
+    mimeType: "application/zip",
+    buffer: project,
+  });
   await page.locator('[data-spec="title"]').fill("本机测试");
   await page.locator('[data-spec="id"]').fill("test_desktop");
   await page.locator('[data-file="games/gomoku/web/Board.tsx"]').click();

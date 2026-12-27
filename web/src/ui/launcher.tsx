@@ -65,7 +65,7 @@ const nav = (studio: boolean) =>
   [
     ["store", "商店", ShoppingBag],
     ["library", "游戏库", LayoutGrid],
-    ...(studio ? [["sdk", "游戏工作室", CodeXml, "工作室"] as const] : []),
+    ...(studio ? [["sdk", "工作室", CodeXml] as const] : []),
     ["community", "社区", Users],
     ["settings", "设置", Settings],
   ] as const;

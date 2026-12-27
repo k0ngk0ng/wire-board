@@ -30,7 +30,7 @@ func (r Remote) Kit(ctx context.Context) (Kit, error) {
 	var meta Kit
 	data, e := r.request(ctx, "/kit.json", nil, 1024)
 	if e != nil || json.Unmarshal(data, &meta) != nil || !meta.valid() {
-		return Kit{}, errors.New("便携工作室未发布")
+		return Kit{}, errors.New("工作室下载包尚未发布")
 	}
 	return meta, nil
 }

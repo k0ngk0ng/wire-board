@@ -495,9 +495,9 @@ export default function Studio({
       />
       <div className="st-head">
         <div>
-          <h1>游戏工作室</h1>
+          <h1>工作室</h1>
           <span className="st-version">
-            {portable ? "便携版 " + portable.version : "SDK · Go + React"}
+            {portable ? "v" + portable.version : "游戏开发 · Go + React"}
           </span>
         </div>
         <div className="st-actions">
@@ -509,7 +509,7 @@ export default function Studio({
               onClick={getKit}
             >
               <Download />
-              下载便携版
+              下载工作室
             </button>
           )}
           <button
@@ -588,10 +588,11 @@ export default function Studio({
           {kit && (
             <details className="st-kit">
               <summary>
-                Windows 与 macOS · 便携版 {kit.version} · ZIP {size(kit.bytes)}
+                Windows 与 macOS · 免安装 · v{kit.version} · ZIP{" "}
+                {size(kit.bytes)}
               </summary>
               <p>
-                解压后双击 Studio.html，在 Edge、Chrome 或 Safari 中离线编辑。
+                解压后双击 Studio.html，即可在浏览器中离线编辑。
                 {online
                   ? "登录后可在平台验证并提交。"
                   : "在线验证与提交暂未开放。"}

@@ -1,11 +1,11 @@
 {
   "kit": {
-    "version": "0.2.0",
-    "sha256": "97f87c30203fa5d0d62b63dfd5b18edff907b8e8a6fbc046002053534af1c0e4",
-    "bytes": 12340992,
+    "version": "0.2.1",
+    "sha256": "7086f6d18e136936a6422963079d5d70ca2be2b19c1bbf8eb1dfdea6d9bf5b09",
+    "bytes": 12341489,
     "catalog": "5ef0dab466947a9cb6e9fe6d1e2ec5e2bff75cb14a36cbaf44cf6b80de77fac8",
     "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
-    "signature": "+hHGz5F/OKkU7QdTF7XMB/Jy+SZAg3kbAUApzDzzu8Da7kn3phPsghtjy/nbMEhfuk0YiLrJkuY0tkLrp5L7Bg=="
+    "signature": "SkSpCChnSwE7Qt+bkjDe+jI9EBNYUu5iUiApZLrsZFpgbH5K0407opzyXkG1ionjlBrLu9FKoIZnPsAVgivuDA=="
   },
   "templates": [
     {
