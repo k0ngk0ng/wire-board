@@ -47,6 +47,23 @@ node desktop/tests/distribution.mjs
 
 核对 `web/src/releases/desktop.json` 的签名和版本，将两份 ZIP 和 Windows 更新用的 EXE 分别发布到配置的 CDN。路径为 `/bga/_common/<SHA-256>.zip` 和 `/bga/_common/<SHA-256>.bin`。回读摘要、大小和 MIME 一致后，再发布包含签名清单的网站。官网和启动器使用同一份不可变元数据。
 
+## Mac 官网安装盘
+
+官网为乐境和工作室分别提供 Apple 芯片 Mac 的 DMG。打开安装盘，将左侧应用拖入右侧的「应用程序」文件夹。安装盘沿用项目独立签名，系统可能提示开发者未验证。保留安全浏览与系统保护，遇到拦截时记录版本、文件名和具体警告。
+
+在 Mac 上用已经签名的正式 ZIP 生成候选。安装盘发布与自动更新分开，更新继续使用原有 ZIP 和独立签名的更新清单。从仓库根目录运行以下命令。
+
+```sh
+export work="$PWD/.local/_common/desktop-client"
+mkdir -p "$work/tmp" "$work/tools/dmg"
+export TMPDIR="$work/tmp/"
+python3 -B -m pip --isolated --disable-pip-version-check install --no-cache-dir --only-binary=:all: --require-hashes --no-compile --target "$work/tools/dmg" -r desktop/scripts/dmg-requirements.txt
+PYTHONPATH="$work/tools/dmg" node desktop/scripts/installers.mjs
+node desktop/tests/installers.mjs
+```
+
+候选文件位于 `build/installer-candidates`。验收覆盖镜像、项目签名、只读挂载、实际复制和应用内容逐字节比较。上传前核对原 ZIP 的版本和摘要，按安装盘摘要发布到配置的 CDN，类型为 `application/x-apple-diskimage`，使用清单中的文件名作为附件名。用正式 Chrome 验收实际保存并比对字节。测试通过后将同一批次的 `installers.json` 复制到 `web/src/releases/mac-installers.json`，执行 `node sdk/studio/tests/distribution.mjs`。不要在回读后重新生成已验收的文件。
+
 ## SDK 独立分发
 
 SDK 预览版在网站「游戏 SDK」页面分发，与两种直装包分开签名和校验。使用 `JOYVERSE_SDK_VERSION=0.1.0 node desktop/scripts/package-sdk.mjs` 生成仅包含开发工具、规则示例、测试和许可的 ZIP。用 `node desktop/tests/sdk-archive.mjs` 在独立目录验签、检查内容和运行示例。归档按摘要上传到同一个公共资源命名空间，回读通过后再发布 `web/src/releases/sdk.json`。

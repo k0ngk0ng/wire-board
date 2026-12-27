@@ -23,6 +23,11 @@ function check(file, source) {
     : source;
   if (file === "desktop/tests/library.mjs")
     paths = paths.replace(/\.local\/_common\/library(?=\/)/g, "library");
+  if (/^desktop\/(?:scripts|tests)\/installers\.mjs$/.test(file))
+    paths = paths.replace(
+      /\.local\/_common\/studio\/native\/output\/stable(?=["'])/g,
+      "studio",
+    );
   if (file === "sdk/studio/build/build.mjs") {
     paths = paths.replace(
       /\/tmp\/(?:source|board\.js|rules\.wasm|go-cache)(?=["'\/])/g,

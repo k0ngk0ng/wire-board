@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -9,7 +9,7 @@ import {
 } from "../../../web/node_modules/fflate/esm/index.mjs";
 
 const root = resolve(".local/_common/studio/release");
-const out = join(root, "distribution");
+const out = resolve(".local/_common/desktop-client/reports/mac-dmg/site");
 await mkdir(out, { recursive: true });
 const release = JSON.parse(await readFile("web/src/releases/studio.json"));
 const trusted = JSON.parse(
@@ -23,6 +23,10 @@ const key = createPublicKey({
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 const kit = release.kit;
 const apps = JSON.parse(await readFile("web/src/releases/studio-apps.json"));
+const player = JSON.parse(await readFile("web/src/releases/desktop.json"));
+const installers = JSON.parse(
+  await readFile("web/src/releases/mac-installers.json"),
+);
 const systems = ["macos-aarch64", "windows-x86_64"];
 assert.deepEqual(Object.keys(apps.platforms).sort(), systems);
 assert.equal(apps.catalog, kit.catalog);
@@ -94,17 +98,52 @@ const report = {
   version: apps.version,
   platforms: apps.platforms,
 };
+const disks = new Map();
+assert.equal(installers.packageKey, trusted);
+for (const [kind, source] of [
+  ["player", player],
+  ["studio", apps],
+]) {
+  const item = installers.apps[kind];
+  assert.equal(item.version, source.version);
+  assert.equal(item.platform, "macos-aarch64");
+  assert.equal(item.source, source.platforms[item.platform].sha256);
+  const product = kind === "player" ? "Joyverse" : "Joyverse-Studio";
+  assert.equal(
+    item.file,
+    product + "-" + source.version + "-macos-aarch64.dmg",
+  );
+  const raw = await readFile(
+    join(".local/_common/desktop-client/build/installer-candidates", item.file),
+  );
+  assert.equal(raw.length, item.bytes);
+  assert.equal(hash(raw), item.sha256);
+  assert.ok(verify(null, raw, key, Buffer.from(item.signature, "base64")));
+  assert.ok(
+    !verify(null, raw.subarray(1), key, Buffer.from(item.signature, "base64")),
+  );
+  disks.set("/bga/_common/" + item.sha256 + ".dmg", { item, raw });
+}
+report.macInstallers = disks.size;
 if (process.env.STUDIO_SITE) {
   const base = process.env.STUDIO_SITE;
   assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
   const { chromium } = await import(
     pathToFileURL(process.env.JOYVERSE_PLAYWRIGHT)
   );
+  const fixtures = resolve(".local/_common/studio/tmp/site/_common");
+  await mkdir(fixtures, { recursive: true });
   const browser = await chromium.launch({
     executablePath: process.env.JOYVERSE_CHROME,
     headless: true,
   });
+  const temporary = [];
   try {
+    for (const { item, raw } of disks.values()) {
+      const path = join(fixtures, item.sha256 + ".dmg");
+      await writeFile(path, raw, { flag: "wx" });
+      temporary.push(path);
+    }
     const page = await browser.newPage({
       viewport: { width: 1440, height: 960 },
     });
@@ -120,6 +159,43 @@ if (process.env.STUDIO_SITE) {
       });
     });
     await page.goto(base + "/#client");
+    await page.locator("[data-client-distribution]").waitFor();
+    await page.screenshot({ path: join(out, "player.png") });
+    const mac = page.locator('[data-package-link="macos-aarch64"]');
+    const verifyLink = async (element, item) => {
+      const href = await element.getAttribute("href");
+      assert.equal(
+        new URL(href, base).pathname,
+        "/bga/_common/" + item.sha256 + ".dmg",
+      );
+      assert.equal(await element.getAttribute("download"), item.file);
+      assert.ok(
+        (
+          await element.locator("xpath=ancestor::article").textContent()
+        ).includes(item.sha256),
+      );
+    };
+    await verifyLink(mac, installers.apps.player);
+    assert.match(
+      await mac.locator("xpath=ancestor::article").innerText(),
+      /DMG/,
+    );
+    const windows = player.platforms["windows-x86_64"];
+    assert.ok(
+      (
+        await page
+          .locator('[data-package-link="windows-x86_64"]')
+          .getAttribute("href")
+      ).endsWith(windows.sha256 + ".zip"),
+    );
+    const playerSave = page.waitForEvent("download", { timeout: 20000 });
+    await mac.click();
+    const clientDisk = await playerSave;
+    assert.equal(clientDisk.suggestedFilename(), installers.apps.player.file);
+    assert.equal(
+      hash(await readFile(await clientDisk.path())),
+      installers.apps.player.sha256,
+    );
     const link = page.locator('a.jv-sdk-link[href="#sdk"]');
     assert.equal(await link.innerText(), "打开工作室");
     await link.click();
@@ -137,6 +213,14 @@ if (process.env.STUDIO_SITE) {
       assert.equal(await page.locator('[data-studio="portable"]').count(), 0);
       await page.locator('[data-studio="download"]').click();
       await page.locator("dialog[open] [data-studio-os]").first().waitFor();
+      const studioMac = page.locator('[data-studio-os="macos-aarch64"]');
+      await verifyLink(studioMac, installers.apps.studio);
+      assert.match(await studioMac.innerText(), /DMG/);
+      assert.ok(
+        await page
+          .locator("dialog[open]")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth),
+      );
       assert.equal(
         await page.locator("dialog[open] [data-studio-os]").count(),
         2,
@@ -163,13 +247,16 @@ if (process.env.STUDIO_SITE) {
       const saving = page.waitForEvent("download", { timeout: 20000 });
       await page.locator('[data-studio-os="' + platform + '"]').click();
       const file = await saving;
+      const isMac = platform === "macos-aarch64";
       assert.equal(
         file.suggestedFilename(),
-        "Joyverse-Studio-" + apps.version + "-" + platform + ".zip",
+        isMac
+          ? installers.apps.studio.file
+          : "Joyverse-Studio-" + apps.version + "-" + platform + ".zip",
       );
       assert.equal(
         hash(await readFile(await file.path())),
-        apps.platforms[platform].sha256,
+        isMac ? installers.apps.studio.sha256 : apps.platforms[platform].sha256,
       );
     }
     broken = true;
@@ -198,6 +285,7 @@ if (process.env.STUDIO_SITE) {
     report.site = true;
   } finally {
     await browser.close();
+    for (const path of temporary) await rm(path, { force: true });
   }
 }
 await writeFile(

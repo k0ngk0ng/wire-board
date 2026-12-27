@@ -1,4 +1,7 @@
 [
+  ["desktop/tests/installers.mjs", "const path='.local/_common/studio/native/output/stable'", true],
+  ["desktop/scripts/installers.mjs", "const path='.local/_common/studio/native/output/test'", false],
+  ["desktop/scripts/installers.mjs", "const path='.local/_common/studio/native/output/stable-alt'", false],
   ["sdk/studio/native/Studio.swift", "final class Studio { func openFolder() {} }", true],
   ["sdk/studio/native/studio.swift", "final class Studio {}", false],
   ["sdk/studio/native/Editor.swift", "func open_file() {}", false],

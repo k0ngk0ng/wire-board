@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import archive from "../releases/studio.json";
 import apps from "../releases/studio-apps.json";
+import installers from "../releases/mac-installers.json";
 import { checksum, type Kit, type Template } from "./project";
 import Studio from "./workspace";
 
@@ -35,9 +36,23 @@ async function get(item: Kit | Template) {
   return body;
 }
 
+const mac = installers.apps.studio;
 const release = {
   ...archive,
-  apps,
+  apps: {
+    version: apps.version,
+    platforms: {
+      "macos-aarch64": {
+        ...mac,
+        href:
+          (import.meta.env.VITE_CDN_ORIGIN || "") +
+          "/bga/_common/" +
+          mac.sha256 +
+          ".dmg",
+      },
+      "windows-x86_64": apps.platforms["windows-x86_64"],
+    },
+  },
   get,
   distributed: !!import.meta.env.VITE_CDN_ORIGIN,
 };

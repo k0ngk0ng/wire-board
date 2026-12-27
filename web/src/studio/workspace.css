@@ -8,7 +8,8 @@
   height: 17px;
   flex: none;
 }
-.studio button {
+.studio button,
+.studio .st-install a.jv-primary {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -606,8 +607,9 @@
   margin: 10px 0;
   line-height: 1.65;
 }
-.st-install .st-head button {
+.st-install .st-head :is(button, a.jv-primary) {
   min-height: 44px;
+  text-decoration: none;
 }
 .studio .st-offline {
   margin: 0 0 18px;

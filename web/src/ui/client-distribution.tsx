@@ -1,5 +1,6 @@
 import { Download, ShieldCheck } from "lucide-react";
 import release from "../releases/desktop.json";
+import installers from "../releases/mac-installers.json";
 import "./client-distribution.css";
 
 const systems = [
@@ -7,7 +8,7 @@ const systems = [
     "macos-aarch64",
     "macOS",
     "Apple 芯片",
-    "解压后将 Joyverse 拖入「应用程序」。",
+    "打开 DMG，将 Joyverse 拖入「应用程序」。",
   ],
   ["windows-x86_64", "Windows", "x64", "解压整个文件夹，打开 Joyverse.exe。"],
 ] as const;
@@ -43,18 +44,25 @@ export default function Distribution() {
       </div>
       <div className="jv-client-systems">
         {systems.map(([id, system, arch, install]) => {
-          const file = release.platforms[id];
+          const mac = id === "macos-aarch64";
+          const file = mac ? installers.apps.player : release.platforms[id];
+          const format = mac ? "dmg" : "zip";
           return (
             <article key={id}>
               <h2>{system}</h2>
               <p>
-                {arch} · ZIP · {(file.bytes / 1048576).toFixed(1)} MB
+                {arch} · {format.toUpperCase()} ·{" "}
+                {(file.bytes / 1048576).toFixed(1)} MB
               </p>
               <a
                 className="jv-primary"
                 data-package-link={id}
-                href={origin + "/bga/_common/" + file.sha256 + ".zip"}
-                download={"Joyverse-" + release.version + "-" + id + ".zip"}
+                href={origin + "/bga/_common/" + file.sha256 + "." + format}
+                download={
+                  mac
+                    ? installers.apps.player.file
+                    : "Joyverse-" + release.version + "-" + id + ".zip"
+                }
               >
                 <Download aria-hidden size={18} />
                 下载 {system} 版

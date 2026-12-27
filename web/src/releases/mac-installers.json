@@ -1,0 +1,23 @@
+{
+  "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
+  "apps": {
+    "player": {
+      "file": "Joyverse-1.0.2-macos-aarch64.dmg",
+      "version": "1.0.2",
+      "platform": "macos-aarch64",
+      "source": "b2b71aca8bd4d369525b3a7ba91f9b27db6717ea56c3f97927f909b602f82b9d",
+      "bytes": 3292160,
+      "sha256": "31dc0fe4b6f150867590a698c2a61648b54a71f2ec46449f304d04dcb0948f70",
+      "signature": "M3A/Q9VJ6FQOrHqRmSSmFa1ksoh5pOP5Q7zklgTgOiRUY54tgonqeNNG97RCJbvuitnoTY8U9ULyJ7x2UhxoCw=="
+    },
+    "studio": {
+      "file": "Joyverse-Studio-0.3.0-macos-aarch64.dmg",
+      "version": "0.3.0",
+      "platform": "macos-aarch64",
+      "source": "d04c6601d62cc9e0809dbe8e05b99d2f2e1138963cd8211c9288ef46cd43642a",
+      "bytes": 36134912,
+      "sha256": "b6538d25fc28799a10db4a1c42647dda39713f943a5ad9462e5a11e184c1d30c",
+      "signature": "ftvZiwRJ9p2Jt2HaWU+vpCDC5FPGPHYFPOQNkm50sC8UJ/47CUyC8EnY2Kr0UKNThqwEKRXbKYfnFIJLPN8SDw=="
+    }
+  }
+}

@@ -43,7 +43,10 @@ export type Release = {
   distributed: boolean;
   apps: {
     version: string;
-    platforms: Record<"macos-aarch64" | "windows-x86_64", Kit>;
+    platforms: {
+      "macos-aarch64": Kit & { file: string; href: string };
+      "windows-x86_64": Kit;
+    };
   };
   kit: Kit;
   templates: Template[];

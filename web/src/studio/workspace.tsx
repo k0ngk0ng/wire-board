@@ -230,8 +230,9 @@ export default function Studio({
     setList(data.templates);
     setKit(matches ? release?.kit : data.kit);
   };
-  const getApp = (id: keyof Release["apps"]["platforms"]) => {
+  const getWindowsApp = () => {
     if (!staticRelease) return;
+    const id = "windows-x86_64";
     const system = staticRelease.apps.platforms[id];
     installers.current?.close();
     void perform("正在下载并校验工作室", async () => {
@@ -522,19 +523,34 @@ export default function Studio({
                   <strong>
                     {mac ? "macOS · Apple 芯片" : "Windows · x64"}
                   </strong>
-                  <button
-                    className="jv-primary"
-                    data-studio-os={id}
-                    disabled={busy}
-                    onClick={() => getApp(id)}
-                  >
-                    <Download />
-                    ZIP · {size(app.bytes)}
-                  </button>
+                  {mac ? (
+                    <a
+                      className="jv-primary"
+                      data-studio-os={id}
+                      href={staticRelease.apps.platforms["macos-aarch64"].href}
+                      download={
+                        staticRelease.apps.platforms["macos-aarch64"].file
+                      }
+                      onClick={() => installers.current?.close()}
+                    >
+                      <Download />
+                      DMG · {size(app.bytes)}
+                    </a>
+                  ) : (
+                    <button
+                      className="jv-primary"
+                      data-studio-os={id}
+                      disabled={busy}
+                      onClick={getWindowsApp}
+                    >
+                      <Download />
+                      ZIP · {size(app.bytes)}
+                    </button>
+                  )}
                 </div>
                 <p>
                   {mac
-                    ? "macOS 13 及以上。解压后将 Joyverse Studio 拖入「应用程序」。"
+                    ? "macOS 13 及以上。打开 DMG，将 Joyverse Studio 拖入「应用程序」。"
                     : "解压整个文件夹，双击 Studio.exe。试运行游戏需要系统 WebView2。"}
                 </p>
                 <details className="st-kit">
