@@ -1,0 +1,22 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+const [folder, platform] = process.argv.slice(2);
+const report = JSON.parse(await readFile(join(folder, "ui.json"), "utf8"));
+assert.equal(report.platform, platform);
+assert.ok(
+  report.created &&
+    report.edited &&
+    report.prompt &&
+    report.external &&
+    report.board,
+);
+assert.equal(report.version, 2);
+assert.equal(report.templates, 11);
+for (const name of ["editor", "game"]) {
+  const data = await readFile(join(folder, name + ".png"));
+  assert.equal(data.toString("ascii", 1, 4), "PNG");
+  assert.ok(data.readUInt32BE(16) >= 850 && data.readUInt32BE(20) >= 550);
+  assert.ok(data.length > 16000);
+}
+console.log(JSON.stringify(report));

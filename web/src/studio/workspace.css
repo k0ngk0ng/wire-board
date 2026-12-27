@@ -584,3 +584,31 @@
   color: var(--joy-secondary);
   opacity: 1;
 }
+.studio .st-install {
+  width: min(490px, calc(100% - 28px));
+  max-height: 90dvh;
+  padding: 22px;
+  margin: auto;
+  border-radius: 16px;
+  color: var(--joy-text);
+  background: var(--joy-panel);
+  border: 1px solid var(--joy-line);
+}
+.st-install::backdrop {
+  background: rgb(0 0 0 / 72%);
+}
+.st-install article {
+  margin: 18px 0;
+  border-top: 1px solid var(--joy-line);
+  padding-top: 17px;
+}
+.studio .st-install p {
+  margin: 10px 0;
+  line-height: 1.65;
+}
+.st-install .st-head button {
+  min-height: 44px;
+}
+.studio .st-offline {
+  margin: 0 0 18px;
+}

@@ -11,7 +11,7 @@ const allowed =
   /^(?:desktop\/(?:src\/[a-z][a-z0-9_]*\.rs|src\/[a-z][a-z0-9-]*\.(?:js|html)|tests\/[a-z][a-z0-9_]*\.(?:go|rs)|(?:tests|scripts)\/[a-z][a-z0-9-]*\.(?:mjs|js))|web\/src\/(?:main\.tsx|ui\/(?:(?:desktop-[a-z-]+|client-distribution|web-links)\.(?:tsx|css)|launcher(?:-catalog)?\.tsx|guest-store\.tsx)|game-api\/(?:desktop-[a-z-]+|library-(?:session|transfers)|registry|load-assets|resident-assets|resident-worker)\.ts)|sdk\/(?:example\/)?[a-z][a-z0-9-]*\.(?:mjs|ts)|internal\/server\/(?:game_content|desktop_release|library(?:_test)?)\.go|web\/scripts\/game-load-manifest\.mjs)$/;
 
 const studioFiles =
-  /^(?:sdk\/studio\/(?:Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*\.mjs|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z]+)*)\.go|cmd\/studio-builder\/main\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
+  /^(?:sdk\/studio\/(?:native\/(?:[A-Z][a-zA-Z0-9]*\.(?:cs|swift)|[a-z][a-z0-9_]*\.(?:go|py)|[a-z][a-z0-9-]*\.m?js)|Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*\.mjs|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z]+)*)\.go|cmd\/studio-builder\/main\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
 
 function check(file, source) {
   const issues = new Set();
@@ -35,7 +35,38 @@ function check(file, source) {
     )
   )
     add("workspace");
-  if (file.endsWith(".py")) {
+  if (file.endsWith(".swift") || file.endsWith(".cs")) {
+    const clean = source.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+    if (/\/\/|\/\*/.test(clean)) add("comments");
+    if (
+      /\b(?:class|struct|enum|protocol)\s+[a-z_]|\b(?:class|struct|enum|protocol)\s+\w*_\w+/.test(
+        clean,
+      )
+    )
+      add("type-name");
+    if (file.endsWith(".swift")) {
+      if (/\bfunc\s+[A-Z_]|\b(?:func|var|let)\s+\w*_\w+/.test(clean))
+        add("swift-name");
+      if (!file.endsWith("/Controls.swift") && /\bProcess\s*\(/.test(clean))
+        add("studio-process");
+    } else if (
+      /\b(?:void|Task|Data|Color|bool|string|int)\s+(?:[a-z_]\w*|\w*_\w+)\s*\(/.test(
+        clean,
+      )
+    )
+      add("cs-name");
+    if (
+      !/\/Preview\.(swift|cs)$/.test(file) &&
+      /\b(?:WebView2|WKWebView|WebBrowser)\b/.test(clean)
+    )
+      add("studio-window");
+    if (
+      /AddHostObjectToScript|UseShellExecute\s*=\s*true|cmd\.exe|powershell\.exe|\/bin\/(?:ba|z)?sh|launchPath\s*=/.test(
+        source,
+      )
+    )
+      add("studio-process");
+  } else if (file.endsWith(".py")) {
     const check = spawnSync(
       "python3",
       ["-B", join(root, "sdk/studio/lint.py")],
@@ -77,9 +108,22 @@ function check(file, source) {
       if (/\b(?:func|var|type)\s+\w*_\w+/.test(clean)) add("go-name");
       const local = file === "sdk/studio/demo/local.go";
       const compiler = file === "internal/studio/builder.go";
+      const tools =
+        /^sdk\/studio\/native\/(?:compile|child_(?:linux|darwin|windows))\.go$/.test(
+          file,
+        );
+      if (tools) {
+        const calls = file.endsWith("/compile.go")
+          ? source.replace(
+              /\bexec\.CommandContext\(ctx, filepath\.Join\(e\.root, name\), args\.\.\.\)/g,
+              "",
+            )
+          : source;
+        if (/\bexec\.Command/.test(calls)) add("studio-tool");
+      }
       if (
         /^\s*(?:import\s+)?(?:[\w.]+\s+)?"(?:unsafe|plugin)"/m.test(source) ||
-        (!local && !compiler && /"os\/exec"/.test(source))
+        (!local && !compiler && !tools && /"os\/exec"/.test(source))
       )
         add("fixture-permission");
       if (local || compiler) {
@@ -103,6 +147,13 @@ function check(file, source) {
     if (/<script|<!--|\son\w+=|<iframe|javascript:/i.test(source))
       add("offline-page");
   } else {
+    if (
+      file === "sdk/studio/native/stage.js" &&
+      /\b(?:fetch|WebSocket|XMLHttpRequest|open|localStorage|eval)\b/.test(
+        source,
+      )
+    )
+      add("studio-preview");
     const tree = ts.createSourceFile(
       file,
       source,
@@ -191,7 +242,9 @@ inputs.push(
       ].map(async (dir) =>
         (await readdir(join(root, dir), { recursive: true }))
           .filter((f) =>
-            /(?:\.(?:go|go\.in|tsx?|mjs|css|py|html)$|Dockerfile$)/.test(f),
+            /(?:\.(?:go|go\.in|tsx?|mjs|js|css|py|cs|swift|html)$|Dockerfile$)/.test(
+              f,
+            ),
           )
           .map((f) => dir + "/" + f.replaceAll("\\", "/")),
       ),

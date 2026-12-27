@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { once } from "node:events";
+import { createHash } from "node:crypto";
+import { join, resolve } from "node:path";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  writeFile,
+  rm,
+  symlink,
+} from "node:fs/promises";
+
+const bin = resolve(process.argv[2]),
+  out = resolve(process.argv[3]);
+await mkdir(out, { recursive: true });
+const temp = await mkdtemp(join(out, "乐境 创作 "));
+const child = spawn(bin, [], {
+  cwd: temp,
+  windowsHide: true,
+  stdio: ["pipe", "pipe", "inherit"],
+});
+const lines = createInterface({ input: child.stdout });
+const report = { os: process.platform, checks: [], passed: false };
+const expect = (name, ok) => {
+  assert.ok(ok, name);
+  report.checks.push(name);
+};
+const call = async (data, fail = false) => {
+  const line = once(lines, "line");
+  child.stdin.write(JSON.stringify(data) + "\n");
+  const [value] = await line;
+  const res = JSON.parse(value);
+  assert.equal(
+    res.ok,
+    !fail,
+    data.op + " " + (res.error || "unexpected success"),
+  );
+  return res;
+};
+try {
+  const list = await call({ op: "list" });
+  expect("11 authenticated local games", list.templates.length === 11);
+  const source = "gomoku";
+  const open = await call({ op: "create", source, dir: temp });
+  const dir = open.root;
+  const invoke = (op, extra = {}, fail = false) =>
+    call({ op, dir, ...extra }, fail);
+  const board = "games/gomoku/web/Board.tsx",
+    server = "games/gomoku/server/module.go";
+  expect(
+    "full folder project",
+    open.files.includes(board) &&
+      open.files.includes(server) &&
+      open.files.includes("internal/gameapi/module.go"),
+  );
+  expect(
+    "AI instructions",
+    (await readFile(join(dir, "AGENTS.md"), "utf8")).includes("studio.json"),
+  );
+  const original = await invoke("read", { path: board });
+  await invoke("read", { path: "../studio.json" }, true);
+  await invoke(
+    "save",
+    { path: "internal/gameapi/module.go", body: "bad", base: original.key },
+    true,
+  );
+  const goal = "让棋盘显示坐标";
+  const prompt = await invoke("prompt", {
+    path: board,
+    goal: goal + " sk-1234567890abcdef1234567890",
+  });
+  expect(
+    "AI goal and no credential",
+    prompt.text.includes(goal) &&
+      prompt.text.includes(server) &&
+      !prompt.text.includes("1234567890abcdef"),
+  );
+  expect(
+    "AI can run local validation",
+    prompt.text.includes("--check") && prompt.text.includes(dir),
+  );
+  await invoke("add", { path: "../outside.go" }, true);
+  await invoke("add", { path: "web/Board.tsx" }, true);
+  const added = await invoke("add", { path: "web/Badge.tsx" });
+  expect(
+    "new source is available on disk",
+    added.path === "games/gomoku/web/Badge.tsx",
+  );
+  const png = join(dir, "games/gomoku/assets/public/game-covers/gomoku.png");
+  await invoke("image", { archive: png }, true);
+  const asset = await invoke("image", { archive: png, license: "MITNC-1.0" });
+  const manifest = JSON.parse(
+    (await invoke("read", { path: "studio.json" })).text,
+  );
+  expect(
+    "image has a verified license record",
+    manifest.artwork[asset.path].sha256 ===
+      createHash("sha256")
+        .update(await readFile(png))
+        .digest("hex"),
+  );
+  const src = (await invoke("read", { path: server })).text;
+  const external = original.text.replaceAll("空点", "外部落点");
+  await writeFile(join(dir, board), external);
+  const conflict = await invoke(
+    "save",
+    { path: board, body: "discard", base: original.key },
+    true,
+  );
+  expect(
+    "external changes survive stale save",
+    conflict.error.includes("冲突") &&
+      (await invoke("read", { path: board })).text === external,
+  );
+  const changed = await invoke("open");
+  expect("external change detected", changed.changed.includes(board));
+  await writeFile(join(dir, board), external + "\nconst broken = ;");
+  await invoke("check", {}, true);
+  await writeFile(join(dir, board), external);
+  await writeFile(join(dir, server), src + "\nvar invalid int = true");
+  await invoke("check", {}, true);
+  await writeFile(join(dir, server), src.replaceAll("无禁手规则", "本机规则"));
+  if (process.platform !== "win32") {
+    await symlink(join(dir, server), join(dir, "games/gomoku/web/temp.ts"));
+    await invoke("check", {}, true);
+    await rm(join(dir, "games/gomoku/web/temp.ts"));
+  }
+  const spec = JSON.parse((await invoke("read", { path: "studio.json" })).text);
+  spec.id = "test_local";
+  spec.title = "原生开发测试";
+  await writeFile(
+    join(dir, "studio.json"),
+    JSON.stringify(spec, null, 2) + "\n",
+  );
+  await invoke("export", { archive: join(temp, "bad.zip") }, true);
+  const play = await invoke("play");
+  expect(
+    "play current Go and React sources",
+    play.room.version === 1 && play.frame.length > 5000,
+  );
+  const step = await invoke("bot", { version: 1 });
+  expect("WASI rule action changes the turn", step.room.version === 2);
+  await invoke("bot", { version: 1 }, true);
+  const checked = await invoke("check");
+  expect(
+    "rules finish a complete match",
+    checked.moves > 0 && checked.digest.length === 64,
+  );
+  const archive = join(temp, "创作 工程.zip");
+  await invoke("play");
+  await invoke("stop");
+  await invoke("export", { archive });
+  const body = await readFile(archive);
+  report.digest = createHash("sha256").update(body).digest("hex");
+  expect("verified original bytes", checked.digest === report.digest);
+  await invoke("export", { archive }, true);
+  const second = await call({ op: "import", dir: temp, archive });
+  expect(
+    "reimport in a separate folder",
+    second.root !== dir && second.files.includes(board),
+  );
+  await writeFile(join(dir, board), original.text);
+  await invoke("export", { archive: join(temp, "stale.zip") }, true);
+  await writeFile(join(dir, ".env"), "PRIVATE");
+  await invoke("check", {}, true);
+  report.passed = true;
+} finally {
+  const closed =
+    child.exitCode === null ? once(child, "exit") : Promise.resolve();
+  child.stdin.end();
+  lines.close();
+  await closed;
+  await rm(temp, { recursive: true, force: true, maxRetries: 6 });
+  await writeFile(
+    join(out, "desktop.json"),
+    JSON.stringify(report, null, 2) + "\n",
+  );
+  console.log(JSON.stringify(report));
+}

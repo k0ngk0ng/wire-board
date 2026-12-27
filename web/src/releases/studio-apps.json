@@ -1,0 +1,18 @@
+{
+  "version": "0.3.0",
+  "catalog": "5ef0dab466947a9cb6e9fe6d1e2ec5e2bff75cb14a36cbaf44cf6b80de77fac8",
+  "platforms": {
+    "macos-aarch64": {
+      "version": "0.3.0",
+      "bytes": 34755178,
+      "sha256": "d04c6601d62cc9e0809dbe8e05b99d2f2e1138963cd8211c9288ef46cd43642a",
+      "signature": "n0pp/GdX0zKawpZ0hkcf0oIRfmWY5xCT5unqLBhIC74sJgKvvlDecYncgKyhN7lbM8qCB4tQIFyI73naD/72Cg=="
+    },
+    "windows-x86_64": {
+      "version": "0.3.0",
+      "bytes": 36282717,
+      "sha256": "22429fa06f9abe99f4ee6ff6919fe85bceba8902cfa1e326419f9d3084e34f04",
+      "signature": "OQrd+24W4t+5ql0g7T950dmx5l4GuREKgcYc5CVrdnBCmPL8pHdgRfkuR9RQKgcNi4Pv7KcAEeomFbIHF2UxBg=="
+    }
+  }
+}

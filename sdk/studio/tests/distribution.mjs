@@ -22,10 +22,18 @@ const key = createPublicKey({
 });
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 const kit = release.kit;
+const apps = JSON.parse(await readFile("web/src/releases/studio-apps.json"));
+const systems = ["macos-aarch64", "windows-x86_64"];
+assert.deepEqual(Object.keys(apps.platforms).sort(), systems);
+assert.equal(apps.catalog, kit.catalog);
 assert.equal(kit.packageKey, trusted);
 assert.equal(release.templates.length, 11);
 const objects = new Map();
-for (const item of [kit, ...release.templates]) {
+for (const item of [
+  kit,
+  ...release.templates,
+  ...Object.values(apps.platforms),
+]) {
   const digest = item.sha256 ?? item.digest;
   const body = await readFile(join(root, "objects", digest + ".zip"));
   assert.equal(body.length, item.bytes);
@@ -35,6 +43,41 @@ for (const item of [kit, ...release.templates]) {
     !verify(null, body.subarray(1), key, Buffer.from(item.signature, "base64")),
   );
   objects.set("/bga/_common/" + digest + ".zip", body);
+}
+for (const system of systems) {
+  const app = apps.platforms[system];
+  const files = unzipSync(objects.get("/bga/_common/" + app.sha256 + ".zip"));
+  const mac = system === "macos-aarch64";
+  const prefix = mac ? "Joyverse Studio.app/Contents/" : "Joyverse Studio/";
+  const resources = prefix + "Resources/";
+  assert.equal(app.version, apps.version);
+  assert.ok(
+    !Object.keys(files).some((path) =>
+      /\.html?$|\.url$|\.webloc$|\.pem$/i.test(path),
+    ),
+  );
+  assert.ok(
+    Object.keys(files).every(
+      (path) => !path.startsWith("/") && !path.includes(".."),
+    ),
+  );
+  const binary = files[prefix + (mac ? "MacOS/Studio" : "Studio.exe")];
+  assert.equal(
+    Buffer.from(binary.subarray(0, mac ? 4 : 2)).toString("hex"),
+    mac ? "cffaedfe" : "4d5a",
+  );
+  for (const name of ["studio-core", "compile", "link"])
+    assert.ok(
+      files[resources + name + (mac ? "" : ".exe")].length > 1024 * 1024,
+    );
+  assert.ok(
+    files[resources + "LICENSE"] && files[resources + "THIRD_PARTY.md"],
+  );
+  for (const row of release.templates)
+    assert.equal(
+      hash(files[resources + "templates/" + row.source + ".zip"]),
+      row.digest,
+    );
 }
 const zip = unzipSync(objects.get("/bga/_common/" + kit.sha256 + ".zip"));
 const entry = strFromU8(zip["Studio.html"]);
@@ -48,9 +91,8 @@ for (const row of release.templates)
   );
 const report = {
   signedArchives: objects.size,
-  version: kit.version,
-  bytes: kit.bytes,
-  sha256: kit.sha256,
+  version: apps.version,
+  platforms: apps.platforms,
 };
 if (process.env.STUDIO_SITE) {
   const base = process.env.STUDIO_SITE;
@@ -89,10 +131,23 @@ if (process.env.STUDIO_SITE) {
       assert.equal(await nav.getAttribute("aria-label"), "工作室");
       assert.equal(await page.locator(".st-head h1").innerText(), "工作室");
       assert.equal(
-        await page.locator('[data-studio="portable"]').innerText(),
+        await page.locator('[data-studio="download"]').innerText(),
         "下载工作室",
       );
-      assert.match(await page.locator(".st-kit summary").innerText(), /免安装/);
+      assert.equal(await page.locator('[data-studio="portable"]').count(), 0);
+      await page.locator('[data-studio="download"]').click();
+      await page.locator("dialog[open] [data-studio-os]").first().waitFor();
+      assert.equal(
+        await page.locator("dialog[open] [data-studio-os]").count(),
+        2,
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.screenshot({ path: join(out, "platforms-" + width + ".png") });
+      await page.keyboard.press("Escape");
       assert.doesNotMatch(
         await page.locator(".studio").textContent(),
         /便携|完整版/,
@@ -103,9 +158,20 @@ if (process.env.STUDIO_SITE) {
     assert.equal(await page.locator("[data-template]").count(), 11);
     assert.equal(await page.locator('[data-studio="records"]').count(), 0);
     await page.screenshot({ path: join(out, "download.png") });
-    const saving = page.waitForEvent("download", { timeout: 10000 });
-    await page.locator('[data-studio="portable"]').click();
-    assert.equal(hash(await readFile(await (await saving).path())), kit.sha256);
+    for (const platform of systems) {
+      await page.locator('[data-studio="download"]').click();
+      const saving = page.waitForEvent("download", { timeout: 20000 });
+      await page.locator('[data-studio-os="' + platform + '"]').click();
+      const file = await saving;
+      assert.equal(
+        file.suggestedFilename(),
+        "Joyverse-Studio-" + apps.version + "-" + platform + ".zip",
+      );
+      assert.equal(
+        hash(await readFile(await file.path())),
+        apps.platforms[platform].sha256,
+      );
+    }
     broken = true;
     await page.locator('[data-template="gomoku"] [data-download]').click();
     await page
@@ -128,6 +194,7 @@ if (process.env.STUDIO_SITE) {
     await page.locator('[data-template="gomoku"]').waitFor();
     assert.equal(await page.locator("[data-template]").count(), 1);
     assert.equal(await page.locator('[data-studio="portable"]').count(), 0);
+    assert.equal(await page.locator('[data-studio="download"]').count(), 0);
     report.site = true;
   } finally {
     await browser.close();

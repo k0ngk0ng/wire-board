@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import {
+  createPrivateKey,
+  createPublicKey,
+  sign,
+  createHash,
+} from "node:crypto";
+import { join, resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { unzipSync } from "../../../web/node_modules/fflate/esm/index.mjs";
+
+const root = resolve(".local/_common/studio");
+const objects = join(root, "release/objects");
+await mkdir(objects, { recursive: true });
+const hash = (b) => createHash("sha256").update(b).digest("hex");
+const key = createPrivateKey(
+  await readFile(".local/_common/desktop-release/application.pem"),
+);
+const published = JSON.parse(await readFile("web/src/releases/studio.json"));
+const trusted = JSON.parse(
+  await readFile("web/src/releases/desktop.json"),
+).packageKey;
+assert.equal(
+  createPublicKey(key)
+    .export({ type: "spki", format: "der" })
+    .toString("base64"),
+  trusted,
+);
+assert.equal(published.kit.packageKey, trusted);
+const report = async (name) =>
+  JSON.parse(await readFile(join(root, "native/results", name)));
+const mac = await report("stable/macos/desktop.json");
+const win = await report("stable/windows/desktop.json");
+assert.ok(
+  mac.passed &&
+    win.passed &&
+    mac.os === "darwin" &&
+    win.os === "win32" &&
+    mac.digest === win.digest,
+);
+const release = {
+  version: "0.3.0",
+  catalog: published.kit.catalog,
+  platforms: {},
+};
+for (const platform of ["macos-aarch64", "windows-x86_64"]) {
+  const isMac = platform === "macos-aarch64";
+  const ui = await report((isMac ? "macos" : "windows") + "/ui.json");
+  assert.ok(
+    ui.board &&
+      ui.created &&
+      ui.edited &&
+      ui.external &&
+      ui.prompt &&
+      ui.version === 2,
+  );
+  const folder = join(root, "native/output/stable", platform);
+  const meta = JSON.parse(await readFile(join(folder, "package.json")));
+  assert.equal(meta.version, release.version);
+  assert.equal(meta.platform, platform);
+  assert.equal(
+    meta.file,
+    "Joyverse-Studio-" + release.version + "-" + platform + ".zip",
+  );
+  const bytes = await readFile(join(folder, meta.file));
+  assert.equal(hash(bytes), meta.sha256);
+  assert.equal(bytes.length, meta.bytes);
+  const files = unzipSync(bytes);
+  const prefix = isMac ? "Joyverse Studio.app/Contents/" : "Joyverse Studio/";
+  const program = Buffer.from(
+    files[prefix + (isMac ? "MacOS/Studio" : "Studio.exe")],
+  );
+  assert.equal(
+    program.subarray(0, isMac ? 4 : 2).toString("hex"),
+    isMac ? "cffaedfe" : "4d5a",
+  );
+  for (const encoding of ["utf8", "utf16le"])
+    assert.equal(
+      program.includes(Buffer.from("STUDIO_CHECK_DIR", encoding)),
+      false,
+    );
+  assert.ok(
+    Object.keys(files).every(
+      (name) =>
+        name.startsWith(prefix) &&
+        !name.includes("..") &&
+        !/\.(html?|pem|url|webloc|key|pdb)$/i.test(name),
+    ),
+  );
+  for (const template of published.templates)
+    assert.equal(
+      hash(files[prefix + "Resources/templates/" + template.source + ".zip"]),
+      template.digest,
+    );
+  const item = {
+    version: release.version,
+    bytes: bytes.length,
+    sha256: meta.sha256,
+    signature: sign(null, bytes, key).toString("base64"),
+  };
+  release.platforms[platform] = item;
+  const path = join(objects, item.sha256 + ".zip");
+  try {
+    await writeFile(path, bytes, { flag: "wx" });
+  } catch (e) {
+    if (e.code !== "EEXIST") throw e;
+    assert.equal(hash(await readFile(path)), item.sha256);
+  }
+}
+await writeFile(
+  "web/src/releases/studio-apps.json",
+  JSON.stringify(release, null, 2) + "\n",
+);
+console.log("signed", release.version, Object.keys(release.platforms));

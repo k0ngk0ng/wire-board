@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import archive from "../releases/studio.json";
+import apps from "../releases/studio-apps.json";
 import { checksum, type Kit, type Template } from "./project";
 import Studio from "./workspace";
 
@@ -36,6 +37,7 @@ async function get(item: Kit | Template) {
 
 const release = {
   ...archive,
+  apps,
   get,
   distributed: !!import.meta.env.VITE_CDN_ORIGIN,
 };

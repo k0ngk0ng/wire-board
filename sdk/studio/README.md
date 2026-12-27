@@ -1,10 +1,19 @@
-# 乐境工作室 0.2.1
+# 乐境工作室 0.3.0
 
-## 玩家创作
+## 在电脑上开发游戏
+
+在「工作室」选择「下载工作室」，按系统下载 ZIP。macOS 13 及以上的 Apple 芯片电脑解压后将 `Joyverse Studio.app` 拖到应用程序目录。Windows x64 请完整解压，保持文件夹结构，双击 `Studio.exe`。工作室使用项目独立签名，系统可能提示未验证的开发者。游戏预览使用系统 WebKit 或 WebView2。
+
+1. 选一个模板，再选保存位置。工作室创建独立的工程文件夹，包含 Go 规则、React 界面、测试、平台类型、素材和许可。以前在网页或旧工具中保存的草稿，先在原处导出 ZIP，再用「导入 ZIP」打开。
+2. 在文件列表打开 `studio.json` 编辑标题、作品 ID、版本和人数。修改已有作品时保留作品 ID，提交过的版本需要递增版本号。原游戏的 source 和模块标识保留。
+3. 直接编辑源码，或点「用其他编辑器打开」选择自己的开发工具。内置编辑器支持新建文件和添加图片。AI 可以直接读写同一文件夹。切回工作室或点「重新载入」查看外部修改。保存发生冲突时，先把自己的修改复制出来，再重新载入并合并。
+4. 在「AI 协作」中写下目标，选实现需求、解决问题或补充测试，点「复制 AI 任务」。把任务粘贴给你自己的 AI。工作室不会自动发送源码或读取模型密钥。任务包含本机路径、改动和诊断，请先核对。工程中的 `AGENTS.md` 和 `CLAUDE.md` 为 AI 提供约束，导出时会排除这些辅助文件。
+5. 点「试运行」打开独立的游戏窗口。轮流操作各席位，也可以点「电脑走一步」。修改并保存后再次点击试运行即可重建。点「检查」会核验原工程、许可、目录和来源，编译 Go 规则、打包 React 界面，运行受限的 WebAssembly 规则和整局电脑对战。
+6. 本机检查通过后点「导出 ZIP」。工作室重新计算摘要，拒绝导出已变化的工程。保留本地文件夹以继续开发。平台复验还会检查类型、运行原项目测试、验证多设备渲染并独立构建。当前未开放在线提交。
+
+## 网页工程与审核
 
 在平台的「工作室」里选一款工程，点「创建副本」。要交给自己的 AI 或外部编辑器，可以下载完整工程。工程保留游戏的 Go、React、测试、素材和许可，附有只读的宿主类型定义。作品名称、作品 ID、版本、人数和默认选项都保存在 `studio.json`。修改同一作品时保留作品 ID，并在上次提交后提高版本号。
-
-在 Windows 或 macOS 上点击「下载工作室」，无需安装。解压 ZIP 后双击 `Studio.html`，即可在浏览器里离线创建副本、改代码、添加图片、写提示词、保存草稿和导出工程。草稿保存在当前浏览器。换设备前请先导出 ZIP。
 
 「AI 提示词」提供实现需求、修复错误和补充测试三种任务。输入本次目标后，工作室会加入当前工程的接口、改动路径和最近一次验证诊断，供你复制到自己的 AI。工作室不会替你发送内容或索取模型密钥。复制前请检查自己的输入，自动脱敏只能识别常见凭据格式。
 
@@ -37,7 +46,7 @@
 
 ## 平台接入
 
-平台只配置 `STUDIO_URL` 和 `STUDIO_TOKEN`。构建节点通过 `cmd/studio-builder` 独立启动，读取 `STUDIO_BUILD_ADDR`、`STUDIO_TOKEN`、`STUDIO_CATALOG`、`STUDIO_WORK` 和 `STUDIO_IMAGE`。构建节点需要独立的 Docker 环境，平台主容器不需要 Docker 套接字。节点默认仅绑定回环地址，跨主机须通过受控网络和 HTTPS 接入。使用不可变的 `sha256:…` 镜像 ID，并关闭公开的构建管理端口。正式便携包通过 `node sdk/studio/package.mjs --release` 构建，平台地址使用发布环境的 `PUBLIC_ORIGIN`。本机预览包没有正式站点地址。签名环境用 `node sdk/studio/sign.mjs` 签署正式便携包和全部模板，签名公钥须与桌面安装包一致。`web/src/releases/studio.json` 仅保存签名和元数据，归档由发布流程放入 CDN 的 `_common` 命名空间。`node sdk/studio/tests/distribution.mjs` 会核验原始字节、签名和工程对应关系。设置 `STUDIO_DISTRIBUTION_TEST=1` 运行隔离服务并将其回环地址填入 `STUDIO_SITE`，可复验无构建节点时的下载、下架过滤和损坏文件拒绝流程。
+平台只配置 `STUDIO_URL` 和 `STUDIO_TOKEN`。构建节点通过 `cmd/studio-builder` 独立启动，读取 `STUDIO_BUILD_ADDR`、`STUDIO_TOKEN`、`STUDIO_CATALOG`、`STUDIO_WORK` 和 `STUDIO_IMAGE`。构建节点需要独立的 Docker 环境，平台主容器不需要 Docker 套接字。节点默认仅绑定回环地址，跨主机须通过受控网络和 HTTPS 接入。使用不可变的 `sha256:…` 镜像 ID，并关闭公开的构建管理端口。历史网页副本通过 `node sdk/studio/package.mjs --release` 构建，平台地址使用发布环境的 `PUBLIC_ORIGIN`。本机预览包没有正式站点地址。签名环境用 `node sdk/studio/sign.mjs` 签署网页副本和全部模板，签名公钥须与桌面安装包一致。`web/src/releases/studio.json` 仅保存签名和元数据，归档由发布流程放入 CDN 的 `_common` 命名空间。`node sdk/studio/tests/distribution.mjs` 会核验原始字节、签名和工程对应关系。设置 `STUDIO_DISTRIBUTION_TEST=1` 运行隔离服务并将其回环地址填入 `STUDIO_SITE`，可复验无构建节点时的下载、下架过滤和损坏文件拒绝流程。
 
 平台保留 ZIP、构建产物及验收凭据。复验绑定原包、产物、作者、宿主、镜像和检查项。审核后加载已验证的版本，旧局保持原版本。凭据中的消息认证码使用服务密钥，已上架的数据需要保留对应密钥。轮换前需先在隔离环境完成迁移和复验，避免旧记录校验失败。外部上线前还需独立构建节点、正式发行签名与部署验收。
 
@@ -65,6 +74,15 @@ go test -race -count=1 -run 'TestReviewBinding|TestStudioConcurrentPublication' 
 python3 -B sdk/studio/local.py darwin windows
 ```
 
-`sdk/studio/tests/browser.mjs` 使用 `STUDIO_SITE` 指向本机的隔离平台。`sdk/studio/demo` 在 `STUDIO_TEST_IMAGE`、随机 `STUDIO_INVITE` 和随机 `STUDIO_REVIEW_PASSWORD` 就绪时启动该平台，输出回环地址。浏览器测试与平台使用相同的临时测试配置。`JOYVERSE_PLAYWRIGHT` 指向本机 Playwright Core 的 `index.mjs`，`JOYVERSE_CHROME` 指向测试用 Chromium 或 Edge。`tests/portable.mjs` 接收两个路径，分别是含便携包、解压文件和 `kit.json` 的目录，以及证据输出目录。
+`sdk/studio/tests/browser.mjs` 使用 `STUDIO_SITE` 指向本机的隔离平台。`sdk/studio/demo` 在 `STUDIO_TEST_IMAGE`、随机 `STUDIO_INVITE` 和随机 `STUDIO_REVIEW_PASSWORD` 就绪时启动该平台，输出回环地址。浏览器测试与平台使用相同的临时测试配置。`JOYVERSE_PLAYWRIGHT` 指向本机 Playwright Core 的 `index.mjs`，`JOYVERSE_CHROME` 指向测试用 Chromium 或 Edge。`tests/portable.mjs` 接收两个路径，分别是含历史网页副本、解压文件和 `kit.json` 的目录，以及证据输出目录。
 
 验收程序的自动化模式使用 `STUDIO_LAUNCH_TEST=1`，不设置 `STUDIO_TEST_IMAGE`。将本次生成的临时入口写入 `$LAB/tmp/local-url`，再运行 `node sdk/studio/tests/launcher.mjs`。该入口只供本次本机测试使用，结束后删除。`tests/windows.mjs` 用于验证没有 Docker 的 Windows 环境能阻止验证并正常退出。复验完成后关闭测试服务，清理本次临时文件、容器及临时镜像，保留验收报告。
+
+
+## 桌面应用构建与验收
+
+发布人员在装有 Xcode 开发工具、Go、Node.js、Windows 资源编译器的 Apple 芯片 Mac 上准备正式工程目录、前端依赖及本地缓存。在仓库根目录加载 `scripts/env.sh` 后执行 `python3 -B sdk/studio/native/package.py --test`，再执行 `python3 -B sdk/studio/native/package.py --prepared` 生成正式包。构建器校验固定工具摘要，所有下载与暂存位于工作区。桌面工具独立模块位于 `sdk/studio/native`。使用 `node desktop/scripts/lint.mjs` 核验命名、路径和禁止操作。
+
+两台机器分别用测试构建启动应用，环境变量 `STUDIO_CHECK_DIR` 指向专属的空测试目录。用 `node sdk/studio/tests/desktop-ui.mjs <记录目录> macos` 或末尾参数 `windows` 核对结果。正式包解压后，分别运行 `node sdk/studio/tests/desktop.mjs <studio-core 路径> <结果目录>`。在具备本地 Chromium 和 Playwright 的环境用相同参数运行 `desktop-stage.mjs` 核对修改后的界面、落子和断网状态，运行 `desktop-matrix.mjs` 核对模板。记录存放在 `.local/_common/studio/native/results`。正式应用不编入界面测试入口。
+
+两端验证通过后，使用 `node sdk/studio/native/sign.mjs` 生成两个应用的独立签名和 `web/src/releases/studio-apps.json`。平台地址和资源域继续使用发布环境变量。签名应用、工程包和网页版本分别管理。执行本仓库的分发验证和发布检查后方可上线。

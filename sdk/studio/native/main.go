@@ -1,0 +1,458 @@
+package main
+
+import (
+	"archive/zip"
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/k0ngk0ng/wire-board/internal/studio"
+)
+
+type request struct {
+	Op, Dir, Source, Archive, Path, Goal, Body, Base, Intent, License string
+	Action                                                            json.RawMessage
+	Version                                                           int
+}
+type response map[string]any
+type template struct {
+	Source  string `json:"source"`
+	Title   string `json:"title"`
+	Digest  string `json:"digest"`
+	Files   int    `json:"files"`
+	Limited bool   `json:"limited"`
+}
+type engine struct {
+	root                     string
+	catalog                  []template
+	verified, problem, owner string
+	game                     *session
+}
+
+var trust string
+
+func main() {
+	exe, err := os.Executable()
+	if err != nil {
+		panic(err)
+	}
+	e := engine{root: filepath.Dir(exe)}
+	raw, err := os.ReadFile(filepath.Join(e.root, "templates.json"))
+	if err != nil || studio.Digest(raw) != trust || json.Unmarshal(raw, &e.catalog) != nil {
+		fmt.Fprintln(os.Stderr, "工作室工程目录校验失败")
+		os.Exit(2)
+	}
+	if len(os.Args) == 3 && os.Args[1] == "--check" {
+		msg := e.process(request{Op: "check", Dir: os.Args[2]})
+		json.NewEncoder(os.Stdout).Encode(msg)
+		if msg["ok"] != true {
+			os.Exit(1)
+		}
+		return
+	}
+	input := bufio.NewScanner(os.Stdin)
+	input.Buffer(make([]byte, 65536), 8<<20)
+	output := json.NewEncoder(os.Stdout)
+	for input.Scan() {
+		var q request
+		if json.Unmarshal(input.Bytes(), &q) != nil {
+			output.Encode(response{"ok": false, "error": "无效请求"})
+			continue
+		}
+		if output.Encode(e.process(q)) != nil {
+			break
+		}
+	}
+}
+func (e *engine) process(q request) (out response) {
+	defer func() {
+		if recover() != nil {
+			out = response{"ok": false, "error": "工作室未能处理该工程"}
+		}
+	}()
+	if e.owner != q.Dir && q.Op != "list" {
+		e.clear()
+		e.owner = q.Dir
+		e.problem = ""
+	}
+	msg, err := e.handle(q)
+	if err != nil {
+		if q.Op == "check" || q.Op == "play" {
+			e.problem = err.Error()
+			e.verified = ""
+		}
+		return response{"ok": false, "error": err.Error()}
+	}
+	msg["ok"] = true
+	return msg
+}
+func (e *engine) clear() {
+	e.verified = ""
+	e.stop()
+}
+func (e *engine) stop() {
+	if e.game != nil {
+		e.game.runtime.Close()
+		e.game = nil
+	}
+}
+func (e *engine) original(id string) (*studio.Project, error) {
+	for _, row := range e.catalog {
+		if row.Source == id {
+			data, err := os.ReadFile(filepath.Join(e.root, "templates", id+".zip"))
+			if err != nil || studio.Digest(data) != row.Digest {
+				return nil, fmt.Errorf("模板校验失败 %s", id)
+			}
+			return studio.ReadProject(data)
+		}
+	}
+	return nil, fmt.Errorf("studio.json 缺少有效的 source")
+}
+func exclusive(file string, data []byte) error {
+	f, err := os.OpenFile(file, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+	if err != nil {
+		return fmt.Errorf("无法新建文件，请选择未占用的名称 %w", err)
+	}
+	_, err = f.Write(data)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(file)
+	}
+	return err
+}
+func newProject(q request, e *engine) (string, error) {
+	var p *studio.Project
+	var err error
+	if q.Op == "import" {
+		f, openErr := os.Open(q.Archive)
+		if openErr != nil {
+			return "", openErr
+		}
+		defer f.Close()
+		raw, readErr := io.ReadAll(io.LimitReader(f, studio.MaxArchive+1))
+		if readErr != nil {
+			return "", readErr
+		}
+		p, err = studio.ReadProject(raw)
+		if err == nil {
+			base, loadErr := e.original(p.Meta.Source)
+			if loadErr != nil {
+				return "", loadErr
+			}
+			err = studio.CheckProject(base, p)
+		}
+	} else {
+		p, err = e.original(q.Source)
+		if err == nil {
+			p.Meta.ID = fmt.Sprintf("my_%s_%x", p.Meta.Source, random())
+			cfg, _ := json.MarshalIndent(p.Meta, "", "  ")
+			p.Files["studio.json"] = append(cfg, '\n')
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp(q.Dir, p.Meta.ID+"-")
+	if err != nil {
+		return "", err
+	}
+	complete := false
+	defer func() {
+		if !complete {
+			os.RemoveAll(dir)
+		}
+	}()
+	p.Files["AGENTS.md"] = []byte(instructions(p.Meta))
+	p.Files["CLAUDE.md"] = []byte("先阅读并遵守 AGENTS.md。仅操作当前工作室工程。\n")
+	for name, body := range p.Files {
+		target := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
+			return "", err
+		}
+		if err := exclusive(target, body); err != nil {
+			return "", err
+		}
+	}
+	complete = true
+	return dir, nil
+}
+func random() []byte { b := make([]byte, 4); rand.Read(b); return b }
+
+var codeFile = regexp.MustCompile(`^games/[a-z][a-z0-9_]*/(web/([A-Za-z0-9_-]+/)*[A-Za-z][\w-]*\.(ts|tsx|css)|server/([A-Za-z0-9_-]+/)*[A-Za-z][\w]*\.go)$`)
+
+func editable(name string) bool {
+	return name == "studio.json" || codeFile.MatchString(name) && !strings.HasSuffix(name, "/web/Cover.tsx") && !strings.HasSuffix(name, "_test.go")
+}
+func ignored(name string) bool {
+	switch strings.Split(name, "/")[0] {
+	case ".git", ".idea", ".vscode", ".cursor", ".claude", "AGENTS.md", "CLAUDE.md", "AI_TASK.md":
+		return true
+	}
+	return filepath.Base(name) == ".DS_Store"
+}
+
+type snapshot struct {
+	files                 map[string][]byte
+	names, edits, changed []string
+	meta                  studio.Spec
+}
+
+func scan(root *os.Root) (*snapshot, error) {
+	s := &snapshot{files: map[string][]byte{}}
+	size, count := 0, 0
+	err := fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || name == "." {
+			return err
+		}
+		if ignored(name) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		count++
+		if count > 1800 || len(name) > 224 || strings.ContainsAny(name, "\n\r\\:") || strings.HasPrefix(name, ".") || strings.Contains(name, "/.") || d.Type()&os.ModeSymlink != 0 {
+			return fmt.Errorf("project.layout 请移除链接或非工程文件 %s", name)
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if !d.Type().IsRegular() || len(s.names) >= 1200 {
+			return fmt.Errorf("bundle.contents 不支持 %s", name)
+		}
+		file, err := root.Open(filepath.FromSlash(name))
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		raw, err := io.ReadAll(io.LimitReader(file, (8<<20)+1))
+		size += len(raw)
+		if err != nil || len(raw) > 8<<20 || size > studio.MaxOutput {
+			return fmt.Errorf("bundle.contents 文件过大 %s", name)
+		}
+		s.files[name] = raw
+		s.names = append(s.names, name)
+		if editable(name) {
+			s.edits = append(s.edits, name)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := s.files["studio.json"]; !ok {
+		return nil, fmt.Errorf("请选择包含 studio.json 的工程文件夹")
+	}
+	json.Unmarshal(s.files["studio.json"], &s.meta)
+	return s, nil
+}
+func (s *snapshot) pack() ([]byte, error) {
+	var data bytes.Buffer
+	archive := zip.NewWriter(&data)
+	for _, name := range s.names {
+		entry, err := archive.Create(name)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = entry.Write(s.files[name]); err != nil {
+			return nil, err
+		}
+	}
+	if err := archive.Close(); err != nil {
+		return nil, err
+	}
+	if data.Len() > studio.MaxArchive {
+		return nil, fmt.Errorf("bundle.contents ZIP 超过 24 MB")
+	}
+	return data.Bytes(), nil
+}
+func save(r *os.Root, s *snapshot, q request) (response, error) {
+	if !slices.Contains(s.edits, q.Path) || q.Base == "" || len(q.Body) > 1<<20 || strings.ContainsRune(q.Body, 0) {
+		return nil, fmt.Errorf("文件受保护、格式错误或超过 1 MB")
+	}
+	name := filepath.FromSlash(q.Path)
+	temp := filepath.Join(filepath.Dir(name), fmt.Sprintf(".studio-%x", random()))
+	f, err := r.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Remove(temp)
+	_, err = f.WriteString(q.Body)
+	if err == nil {
+		err = f.Sync()
+	}
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		return nil, err
+	}
+	old, err := r.ReadFile(name)
+	if err != nil || studio.Digest(old) != q.Base {
+		return nil, fmt.Errorf("保存冲突，外部工具已修改此文件。请保留编辑内容并重新载入")
+	}
+	if err = r.Rename(temp, name); err != nil {
+		return nil, err
+	}
+	return response{"key": studio.Digest([]byte(q.Body))}, nil
+}
+func (e *engine) handle(q request) (response, error) {
+	switch q.Op {
+	case "list":
+		return response{"templates": e.catalog}, nil
+	case "stop":
+		e.stop()
+		return response{}, nil
+	case "action", "bot":
+		if e.game == nil {
+			return nil, fmt.Errorf("请重新试运行")
+		}
+		return e.game.step(q)
+	}
+	if !filepath.IsAbs(q.Dir) {
+		return nil, fmt.Errorf("请选择工程目录")
+	}
+	if q.Op == "create" || q.Op == "import" {
+		dir, err := newProject(q, e)
+		if err != nil {
+			return nil, err
+		}
+		e.clear()
+		e.owner = dir
+		e.problem = ""
+		q.Op = "open"
+		q.Dir = dir
+	}
+	r, err := os.OpenRoot(q.Dir)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	if _, err = r.Lstat("studio.json"); err != nil {
+		return nil, fmt.Errorf("请选择包含 studio.json 的工程文件夹")
+	}
+	s, err := scan(r)
+	if err != nil {
+		return nil, err
+	}
+	if q.Op == "read" {
+		b, found := s.files[q.Path]
+		if !found {
+			return nil, fmt.Errorf("文件不存在")
+		}
+		text := string(b)
+		binary := !utf8.Valid(b) || bytes.ContainsRune(b, 0) || len(b) > 1<<20
+		if binary {
+			text = fmt.Sprintf("二进制素材 · %d 字节\nSHA-256 %s", len(b), studio.Digest(b))
+		}
+		return response{"text": text, "key": studio.Digest(b), "editable": editable(q.Path) && !binary}, nil
+	}
+	if q.Op == "save" {
+		e.clear()
+		return save(r, s, q)
+	}
+	base, baseErr := e.original(s.meta.Source)
+	for _, name := range s.names {
+		if base == nil || !bytes.Equal(s.files[name], base.Files[name]) {
+			s.changed = append(s.changed, name)
+		}
+	}
+	if q.Op == "open" {
+		return response{"root": q.Dir, "name": s.meta.Title, "files": s.names, "editable": s.edits, "changed": s.changed, "source": s.meta.Source, "id": s.meta.ID, "version": s.meta.Version}, nil
+	}
+	if q.Op == "prompt" {
+		text := prompt(q, s, e.problem)
+		return response{"text": text}, nil
+	}
+	if baseErr != nil {
+		return nil, baseErr
+	}
+	if q.Op == "add" || q.Op == "image" {
+		e.clear()
+		return addFile(r, s, q)
+	}
+	data, err := s.pack()
+	if err != nil {
+		return nil, err
+	}
+	p, err := studio.ReadProject(data)
+	if err != nil {
+		return nil, err
+	}
+	if err = studio.CheckProject(base, p); err != nil {
+		return nil, err
+	}
+	if q.Op == "export" {
+		if e.verified != p.Digest {
+			return nil, fmt.Errorf("工程未检查或已被修改，请重新检查")
+		}
+		if !filepath.IsAbs(q.Archive) || !strings.HasSuffix(strings.ToLower(q.Archive), ".zip") {
+			return nil, fmt.Errorf("请选择 ZIP 路径")
+		}
+		if err = exclusive(q.Archive, data); err != nil {
+			return nil, err
+		}
+		return response{"digest": p.Digest}, nil
+	}
+	if q.Op != "check" && q.Op != "play" {
+		return nil, fmt.Errorf("未知请求")
+	}
+	e.stop()
+	if p.Digest != e.verified {
+		e.verified = ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
+	defer cancel()
+	out, err := e.compile(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	rt, err := studio.Load(ctx, p.Meta, out)
+	if err != nil {
+		return nil, err
+	}
+	if q.Op == "check" {
+		defer rt.Close()
+		result, err := studio.Probe(ctx, rt)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := studio.Payload(p, out); err != nil {
+			return nil, err
+		}
+		e.verified = p.Digest
+		e.problem = ""
+		return response{"digest": p.Digest, "moves": result.Moves}, nil
+	}
+	game, err := start(rt)
+	if err != nil {
+		rt.Close()
+		return nil, err
+	}
+	e.game = game
+	res, err := game.view()
+	if err != nil {
+		return nil, err
+	}
+	frame, _, err := studio.Frame(p, out)
+	if err != nil {
+		return nil, err
+	}
+	res["frame"] = string(frame)
+	res["source"] = p.Meta.Source
+	return res, nil
+}

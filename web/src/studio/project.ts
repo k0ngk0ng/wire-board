@@ -41,6 +41,10 @@ export type Kit = {
 };
 export type Release = {
   distributed: boolean;
+  apps: {
+    version: string;
+    platforms: Record<"macos-aarch64" | "windows-x86_64", Kit>;
+  };
   kit: Kit;
   templates: Template[];
   get: (row: Template | Kit) => Promise<Uint8Array>;

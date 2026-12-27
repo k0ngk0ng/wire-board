@@ -137,6 +137,7 @@ export default function Studio({
   const [online, setOnline] = useState(false);
   const [staticRelease, setStaticRelease] = useState<Release>();
   const [kit, setKit] = useState<Kit>();
+  const installers = useRef<HTMLDialogElement>(null);
   const [intent, choose] = useState<Intent>("develop");
   const [result, evidence] = useState<Record<string, unknown>>();
   const [diagnostic, diagnose] = useState("");
@@ -229,16 +230,14 @@ export default function Studio({
     setList(data.templates);
     setKit(matches ? release?.kit : data.kit);
   };
-  const getKit = () => {
-    if (kit)
-      void perform("正在下载工作室", async () =>
-        download(
-          "Joyverse-Studio-" + kit.version + ".zip",
-          staticRelease
-            ? await staticRelease.get(kit)
-            : await binary("templates/kit.zip", kit.sha256),
-        ),
-      );
+  const getApp = (id: keyof Release["apps"]["platforms"]) => {
+    if (!staticRelease) return;
+    const system = staticRelease.apps.platforms[id];
+    installers.current?.close();
+    void perform("正在下载并校验工作室", async () => {
+      const bytes = await staticRelease.get(system);
+      download("Joyverse-Studio-" + system.version + "-" + id + ".zip", bytes);
+    });
   };
   const transfer = () => {
     if (!project || !portable) return;
@@ -493,6 +492,63 @@ export default function Studio({
             });
         }}
       />
+      {kit && staticRelease && (
+        <dialog
+          ref={installers}
+          className="st-install"
+          aria-labelledby="st-install-title"
+        >
+          <div className="st-head">
+            <h2 id="st-install-title">下载工作室</h2>
+            <button
+              type="button"
+              className="jv-secondary"
+              onClick={() => installers.current?.close()}
+              aria-label="关闭下载窗口"
+            >
+              <X />
+            </button>
+          </div>
+          <p>
+            v{staticRelease.apps.version} · 用自己的 AI
+            编辑本地工程，在工作室里检查、试运行和打包。
+          </p>
+          {(["macos-aarch64", "windows-x86_64"] as const).map((id) => {
+            const mac = id === "macos-aarch64";
+            const app = staticRelease.apps.platforms[id];
+            return (
+              <article key={id}>
+                <div className="st-head">
+                  <strong>
+                    {mac ? "macOS · Apple 芯片" : "Windows · x64"}
+                  </strong>
+                  <button
+                    className="jv-primary"
+                    data-studio-os={id}
+                    disabled={busy}
+                    onClick={() => getApp(id)}
+                  >
+                    <Download />
+                    ZIP · {size(app.bytes)}
+                  </button>
+                </div>
+                <p>
+                  {mac
+                    ? "macOS 13 及以上。解压后将 Joyverse Studio 拖入「应用程序」。"
+                    : "解压整个文件夹，双击 Studio.exe。试运行游戏需要系统 WebView2。"}
+                </p>
+                <details className="st-kit">
+                  <summary>校验信息</summary>
+                  <code>SHA-256 {app.sha256}</code>
+                  <code>Ed25519 {app.signature}</code>
+                  <code>SPKI {kit.packageKey}</code>
+                </details>
+              </article>
+            );
+          })}
+          <p>应用使用项目独立签名，系统可能提示开发者未验证。</p>
+        </dialog>
+      )}
       <div className="st-head">
         <div>
           <h1>工作室</h1>
@@ -501,15 +557,32 @@ export default function Studio({
           </span>
         </div>
         <div className="st-actions">
-          {kit && (
+          {kit && staticRelease && (
+            <button
+              data-studio="download"
+              className="jv-secondary"
+              disabled={busy}
+              onClick={() => installers.current?.showModal()}
+            >
+              <Download />
+              下载工作室
+            </button>
+          )}
+          {import.meta.env.DEV && kit && !staticRelease && (
             <button
               data-studio="portable"
               className="jv-secondary"
               disabled={busy}
-              onClick={getKit}
+              onClick={() =>
+                void perform("正在导出网页副本", async () =>
+                  download(
+                    "Studio-Web.zip",
+                    await binary("templates/kit.zip", kit.sha256),
+                  ),
+                )
+              }
             >
-              <Download />
-              下载工作室
+              导出网页副本
             </button>
           )}
           <button
@@ -585,28 +658,10 @@ export default function Studio({
               />
             </label>
           </div>
-          {kit && (
-            <details className="st-kit">
-              <summary>
-                Windows 与 macOS · 免安装 · v{kit.version} · ZIP{" "}
-                {size(kit.bytes)}
-              </summary>
-              <p>
-                解压后双击 Studio.html，即可在浏览器中离线编辑。
-                {online
-                  ? "登录后可在平台验证并提交。"
-                  : "在线验证与提交暂未开放。"}
-              </p>
-              <code>SHA-256 {kit.sha256}</code>
-              {kit.signature && (
-                <>
-                  <p>项目签名 Ed25519</p>
-                  <code>{kit.signature}</code>
-                  <p>公钥 SPKI</p>
-                  <code>{kit.packageKey}</code>
-                </>
-              )}
-            </details>
+          {!portable && !online && (
+            <p className="st-offline">
+              在线验证与提交暂未开放。可在桌面工作室本机检查和试运行。
+            </p>
           )}
           <div className="st-grid">
             {filter.map((row) => (

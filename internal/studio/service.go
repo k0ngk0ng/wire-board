@@ -211,7 +211,7 @@ func Worker(d Docker, catalogDir, token string) http.Handler {
 			http.Error(w, err.Error(), 422)
 			return
 		}
-		if err = compareProject(original, project); err != nil {
+		if err = CheckProject(original, project); err != nil {
 			http.Error(w, err.Error(), 422)
 			return
 		}
@@ -232,6 +232,12 @@ func Worker(d Docker, catalogDir, token string) http.Handler {
 		}
 		mux.ServeHTTP(w, r)
 	})
+}
+func CheckProject(original, p *Project) error {
+	if original.Meta.Source != p.Meta.Source {
+		return fmt.Errorf("project.metadata 工程来源与模板不一致")
+	}
+	return compareProject(original, p)
 }
 func compareProject(original, p *Project) error {
 	prefix := "games/" + p.Meta.Source + "/assets/public/" + p.Meta.Source + "/studio/"
