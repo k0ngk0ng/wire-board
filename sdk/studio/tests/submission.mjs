@@ -133,14 +133,7 @@ try {
     welcome: { title: "云端棋局", brief: "检查轮流取子与结算。" },
   });
   dir = project.root;
-  const cover = join(temp, "cover.png");
-  await writeFile(
-    cover,
-    Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2Z+IAAAAASUVORK5CYII=",
-      "base64",
-    ),
-  );
+  const cover = resolve(bin, "..", "templates", "gomoku.png");
   await call("image", {
     archive: cover,
     intent: "cover",

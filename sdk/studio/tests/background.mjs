@@ -44,14 +44,7 @@ try {
     join(dir, newFile.path),
     "import test from 'node:test'\nimport assert from 'node:assert/strict'\ntest('start',()=>assert.equal(1,1))\n",
   );
-  const photo = join(temp, "cover.png");
-  await writeFile(
-    photo,
-    Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2Z+IAAAAASUVORK5CYII=",
-      "base64",
-    ),
-  );
+  const photo = resolve(binary, "..", "templates", "gomoku.png");
   const asset = await a("image", {
     dir,
     archive: photo,
