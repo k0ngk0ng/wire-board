@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   writeFile,
   rm,
@@ -50,6 +51,64 @@ const call = async (data, fail = false) => {
 try {
   const list = await call({ op: "list" });
   expect("11 games and three original starters", list.templates.length === 14);
+  const title = "星河对弈",
+    brief =
+      "两人轮流占领星点，先连成一线者获胜。\n先补齐越界和重复落子的测试。";
+  const guided = (fields = {}, fail = false) =>
+    call(
+      {
+        op: "create",
+        source: "blank",
+        dir: temp,
+        welcome: { title, brief },
+        ...fields,
+      },
+      fail,
+    );
+  for (const welcome of [
+    { title: "  " },
+    { title: "乐".repeat(33) },
+    { title, brief: "境".repeat(4001) },
+  ]) {
+    await guided({ welcome }, true);
+  }
+  await guided({ source: "missing" }, true);
+  await guided({ dir: join(temp, "不存在的位置") }, true);
+  expect(
+    "invalid onboarding never writes partial projects",
+    (await readdir(temp)).length === 0,
+  );
+  for (const source of ["blank", "turnbased", "realtime", "gomoku"]) {
+    const row = await guided({
+      source,
+      welcome: { title: "  " + title + " ", brief },
+    });
+    const meta = JSON.parse(
+      await readFile(join(row.root, "studio.json"), "utf8"),
+    );
+    expect(
+      "guided " + source + " keeps source, title and brief",
+      row.name === title &&
+        meta.title === title &&
+        meta.brief === brief &&
+        meta.source === source &&
+        meta.id.startsWith("my_" + source + "_"),
+    );
+    const reopened = await call({ op: "open", dir: row.root });
+    const task = await call({
+      op: "prompt",
+      dir: row.root,
+      goal: "先读任务书",
+    });
+    expect(
+      "guided " + source + " can reopen with AI instructions",
+      reopened.name === title &&
+        task.text.includes(brief) &&
+        (await readFile(join(row.root, "AGENTS.md"), "utf8")).includes(
+          "studio.json",
+        ),
+    );
+  }
   for (const source of ["blank", "turnbased", "realtime"]) {
     const entry = await call({ op: "create", dir: temp, source });
     const send = (op, extra = {}, fail = false) =>

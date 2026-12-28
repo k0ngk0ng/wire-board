@@ -153,6 +153,7 @@ sealed partial class Studio : Form
         var project = MenuGroup(menu, "工程");
         Item(project, "新建空白工程…", Keys.Control | Keys.N, delegate { CreateStarter("blank"); });
         Item(project, "我的游戏", Keys.None, delegate { Home(); });
+        Item(project,"入门向导",Keys.None,delegate{ShowWelcome();});
         Item(project, "项目中心", Keys.Control | Keys.J, async delegate { await ShowCenter(); });
         Item(project, "打开方式…", Keys.Control | Keys.Shift | Keys.O, async delegate { await OpenWith(); });
         Item(project, "打开工程…", Keys.Control | Keys.O, delegate { OpenFolder(); });
@@ -198,6 +199,7 @@ sealed partial class Studio : Form
             if (Trial == null && File.Exists(settings))
                 recent.AddRange(File.ReadAllLines(settings).Take(7));
             Home();
+            BeginWelcome();
 #if STUDIO_TEST
             if (Trial != null)
                 await Exercise();
@@ -299,8 +301,9 @@ sealed partial class Studio : Form
         Label(side, "JOYVERSE   /   STUDIO", 21, 64, 190, 9, true).ForeColor = Blue;
         Button(side, "打开工程", 17, 110, 186, true, delegate { OpenFolder(); });
         Button(side, "导入 ZIP", 17, 158, 186, false, delegate { Import(); });
-        Label(side, "我的游戏", 19, 228, 175, 10, true).ForeColor = Gray(168);
-        int y = 263;
+        guideButton=Button(side,"入门向导",17,206,186,false,delegate{ShowWelcome();});
+        Label(side, "我的游戏", 19, 266, 175, 10, true).ForeColor = Gray(168);
+        int y = 301;
         foreach (string p in recent.Take(7))
         {
             string folder = p;
@@ -409,6 +412,8 @@ sealed partial class Studio : Form
             return;
         if (preview != null)
             preview.Close();
+        var tool=welcome!=null&&op=="create"?welcome.SelectedTool:null;
+        FinishWelcome();
         CloseCenter();
         dir = (string)result["root"];
         dirty = false;
@@ -428,6 +433,7 @@ sealed partial class Studio : Form
         }
         Workbench();
         await Display(result);
+        if(tool!=null) LaunchDestination(tool);
     }
     void External()
     {
@@ -864,6 +870,63 @@ sealed partial class Studio : Form
         try
         {
             await Task.Delay(500);
+            var scenario=Environment.GetEnvironmentVariable("STUDIO_WELCOME_CASE")??"new";
+            if(scenario!="new")
+            {
+                if((welcome!=null)!=(scenario=="skip"))throw new IOException("自动启动条件错误");
+                if(welcome==null)guideButton.PerformClick();
+                if(welcome==null)throw new IOException("无法重开向导");
+                welcome.SkipButton.PerformClick();
+                if(welcome!=null||!WelcomeDone()||dir!="")throw new IOException("跳过时写入工程或没有记住偏好");
+                File.WriteAllText(Path.Combine(Trial,scenario+".json"),Engine.Json.Serialize(new Data{{"passed",true},{"platform","windows"}}));
+                Close();
+                return;
+            }
+            var guide=welcome;
+            test["firstRun"]=guide!=null&&!WelcomeDone()&&guide.Step==0&&guide.Source=="blank";
+            Shot("welcome");
+            guide.Choose(3);
+            bool limited=guide.Source=="realtime" && guide.Limited;
+            guide.Choose(2);
+            bool existing=guide.Source=="gomoku";
+            guide.Choose(1);
+            test["templateChoice"]=limited&&existing&&guide.Source=="turnbased";
+            guide.Choose(0);
+            guide.Next.PerformClick();
+            guide.NameField.Text="  ";
+            guide.Next.PerformClick();
+            bool invalid=guide.Step==1&&!WelcomeDone();
+            guide.NameField.Text="星河对弈";
+            guide.Brief.Text="两人轮流占领星点，先连成一线者获胜。\r\n先补齐越界和重复落子的测试。";
+            guide.Next.PerformClick();
+            test["validations"]=invalid&&guide.Step==1&&!WelcomeDone();
+            string parent=Path.Combine(Trial,"我的游戏 Projects");
+            Directory.CreateDirectory(parent);
+            guide.SelectFolder(parent);
+            guide.Back.PerformClick();
+            guide.Next.PerformClick();
+            test["back"]=guide.NameField.Text=="星河对弈"&&guide.Brief.Text.Contains("重复落子")&&guide.Folder==parent&&!WelcomeDone();
+            await Task.Delay(250);
+            Shot("details");
+            guide.Next.PerformClick();
+            if(guide.Step!=2||WelcomeDone()||guide.SelectedTool!=null)throw new IOException("向导提前完成");
+            await Task.Delay(250);
+            Shot("tools");
+            var tools=guide.Controls.Find("welcomeTools",true).Single();
+            tools.Controls.OfType<Button>().Single(b=>b.Text=="文件资源管理器").PerformClick();
+            if(guide.SelectedTool==null || guide.Next.Text!="创建并打开"||testExternalLaunch)throw new IOException("工具选择错误");
+            tools=guide.Controls.Find("welcomeTools",true).Single();
+            tools.Controls.OfType<Button>().Single(b=>b.Text=="工作室编辑器").PerformClick();
+            test["toolSelection"]=guide.SelectedTool==null;
+            guide.Next.PerformClick();
+            for(int i=0;i<180 && (busy||dir==""||editor==null);i++)await Task.Delay(80);
+            var meta=Engine.Json.Deserialize<Data>(File.ReadAllText(Path.Combine(dir,"studio.json")));
+            test["blankProject"]=welcome==null && WelcomeDone() && ProjectTitle=="星河对弈" && ((string)meta["brief"]).Contains("重复落子") && File.Exists(Path.Combine(dir,"AGENTS.md")) && File.Exists(Path.Combine(dir,"games","blank","server","module_test.go"));
+            test["localOnly"]=!testExternalLaunch;
+            await Task.Delay(300);
+            Shot("blank");
+            Home();
+            await Task.Delay(300);
             Shot("home");
             await OpenProject("create", new Data { { "source", "gomoku" }, { "dir", Trial } });
             test["created"] = File.Exists(Path.Combine(dir, "AGENTS.md"));

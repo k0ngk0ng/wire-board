@@ -19,7 +19,33 @@ assert.ok(
   report.openWith.includes(platform === "macos" ? "Finder" : "文件资源管理器"),
 );
 assert.ok(report.toolsSafe);
-for (const name of ["home", "center", "editor", "game"]) {
+for (const name of [
+  "firstRun",
+  "back",
+  "validations",
+  "blankProject",
+  "localOnly",
+  "templateChoice",
+  "toolSelection",
+])
+  assert.equal(report[name], true, name);
+for (const name of ["skip", "afterSkip", "afterCreate", "upgrade"]) {
+  const result = JSON.parse(
+    await readFile(join(folder, name + ".json"), "utf8"),
+  );
+  assert.equal(result.passed, true, name);
+  assert.equal(result.platform, platform);
+}
+for (const name of [
+  "welcome",
+  "details",
+  "tools",
+  "blank",
+  "home",
+  "center",
+  "editor",
+  "game",
+]) {
   const data = await readFile(join(folder, name + ".png"));
   assert.equal(data.toString("ascii", 1, 4), "PNG");
   assert.ok(data.readUInt32BE(16) >= 850 && data.readUInt32BE(20) >= 550);

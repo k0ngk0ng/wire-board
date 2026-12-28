@@ -1,18 +1,18 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "catalog": "2227b3cebd3c4c965183225c7e93c870486f3da6388be976a5918e777eb79e8a",
   "platforms": {
     "macos-aarch64": {
-      "version": "0.4.0",
-      "bytes": 34893830,
-      "sha256": "f577ed43cc3dccea7eef5f2d8f9a75c5aa83196985cbfb6036af00a4af7760e8",
-      "signature": "FP6L6rWfEfsxJAuGvgqfRG3hfRxSjxbn7eQf8T5Ld//LhoIFoT6peJ1AWnqZK2laqBIN/hrbb8BXStqoE3mKBQ=="
+      "version": "0.5.0",
+      "bytes": 34918158,
+      "sha256": "ab4ee99a96d54f55bcdeb7defe02e345e13299f31639096f0f23bb48152a8206",
+      "signature": "lrff5+MP9aXfSDE9f6clHssF7GG/JmezNlUdr0HIhaOgVcqKuFrD1wkB1bRU7Gh74Fafm6Q5YSjCFc3kewxODQ=="
     },
     "windows-x86_64": {
-      "version": "0.4.0",
-      "bytes": 36389443,
-      "sha256": "39b6fe48775bedf03833dd18f56384fe76c037e5cc7c69c3401d7360865c551e",
-      "signature": "SLkkCcimg3keugJbyDrMMEhzHhXeCpyYtPUjZNhteYxs8JkCM58367B6KcUp4yy+3keMsUv3Gcz2AYols/mZBA=="
+      "version": "0.5.0",
+      "bytes": 36394610,
+      "sha256": "f57444080196b9c4985bc313a51e0370faa11a4d4e968c9c2f5fb62108e29adb",
+      "signature": "JvRbndDn0e1sKaZb+MODXqYH0jw/cyerarKoIfyXBa4G5YVVnxU5b9xEmm8xgNfGBx7D3tpRltwNSInkPSUoDg=="
     }
   }
 }

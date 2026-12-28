@@ -11,7 +11,7 @@ import zipfile
 from toolchain import ENV, ROOT, LAB, SHARED, digest, prepare
 
 SRC=ROOT/'sdk/studio/native'
-VERSION="0.4.0"
+VERSION="0.5.0"
 TEMP=LAB/'tmp'
 OUT=LAB/'output'
 NUGET="https://api.nuget.org/v3-flatcontainer/"

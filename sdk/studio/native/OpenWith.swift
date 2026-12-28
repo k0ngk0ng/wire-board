@@ -74,6 +74,7 @@ extension Studio {
     return items
   }
   func inProject(_ url: URL) -> Bool {
+    if dir.isEmpty { return false }
     let project = URL(fileURLWithPath: dir).resolvingSymlinksInPath().standardizedFileURL.path
     let path = url.resolvingSymlinksInPath().standardizedFileURL.path
     return path == project || path.hasPrefix(project + "/")
@@ -130,6 +131,12 @@ extension Studio {
     if let item = sender.representedObject as? Destination { launch(item) }
   }
   func launch(_ item: Destination) {
+    #if STUDIO_TEST
+      if example != nil {
+        testExternalLaunch = true
+        return
+      }
+    #endif
     let workspace = NSWorkspace.shared
     var url = URL(fileURLWithPath: dir, isDirectory: true)
     var app = item.app

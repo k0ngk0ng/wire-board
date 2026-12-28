@@ -16,6 +16,11 @@ import UniformTypeIdentifiers
   var dir = "", file = "", stamp = "", saved = "", title = "", source = ""
   var updating = false, busy = false, dirty = false
   var preview: Preview?
+  var welcome: Welcome?
+  var guideButton: Control?
+  #if STUDIO_TEST
+    var testExternalLaunch = false
+  #endif
   var center: Surface?
   var centerChanged: (() -> Bool)?
   #if STUDIO_TEST
@@ -54,6 +59,7 @@ import UniformTypeIdentifiers
       self.templates = result["templates"] as? [Record] ?? []
       self.home()
       self.tryExample()
+      self.beginWelcome()
     }
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -77,7 +83,12 @@ import UniformTypeIdentifiers
         if title != "编辑" || text == "查找" { item.target = self }
       }
     }
-    menu("工作室", [("关于乐境工作室", "", #selector(about)), ("退出工作室", "q", #selector(quit))])
+    menu(
+      "工作室",
+      [
+        ("入门向导", "", #selector(showWelcome)), ("关于乐境工作室", "", #selector(about)),
+        ("退出工作室", "q", #selector(quit)),
+      ])
     menu(
       "工程",
       [
@@ -169,7 +180,7 @@ import UniformTypeIdentifiers
     header.fill(gray(14))
   }
   @objc func home() {
-    if busy || !discard() { return }
+    if busy || welcome != nil || !discard() { return }
     preview?.window.close()
     preview = nil
     dirty = false
@@ -188,10 +199,13 @@ import UniformTypeIdentifiers
     side.button("  导入 ZIP", "square.and.arrow.down", 17, 152, 186) { [weak self] in
       self?.importZip()
     }
-    side.label("我的游戏", 22, 221, 160, 13, dim, true)
+    guideButton = side.button("  入门向导", "sparkles", 17, 196, 186) { [weak self] in
+      self?.showWelcome()
+    }
+    side.label("我的游戏", 22, 259, 160, 13, dim, true)
     for (i, p) in recent().prefix(7).enumerated() {
       let b = side.button(
-        projectName(p), "", 17, 253 + CGFloat(i * 42), 186
+        projectName(p), "", 17, 291 + CGFloat(i * 42), 186
       ) { [weak self] in self?.enter("open", ["dir": p]) }
       b.toolTip = p
       b.cell?.lineBreakMode = .byTruncatingMiddle
@@ -250,6 +264,7 @@ import UniformTypeIdentifiers
   func place() {
     let w = root.bounds.width
     let h = root.bounds.height
+    welcome?.frame = root.bounds
     center?.frame = root.bounds
     if dir.isEmpty {
       inspector.isHidden = true
@@ -299,6 +314,8 @@ import UniformTypeIdentifiers
   func enter(_ op: String, _ fields: Record) {
     if busy || !discard() { return }
     run(op, fields) { r in
+      let tool = op == "create" ? self.welcome?.selectedTool : nil
+      self.finishWelcome()
       self.preview?.window.close()
       self.preview = nil
       self.dir = r["root"] as! String
@@ -309,6 +326,7 @@ import UniformTypeIdentifiers
       self.say("")
       self.workbench()
       self.display(r)
+      if let tool = tool { self.launch(tool) }
       if self.example == nil {
         let list = ([self.dir] + self.recent().filter { $0 != self.dir })
         UserDefaults.standard.set(Array(list.prefix(8)), forKey: "studio.recent")
@@ -324,7 +342,7 @@ import UniformTypeIdentifiers
     return p.runModal() == NSApplication.ModalResponse.OK ? p.url?.path : nil
   }
   func create(_ id: String) {
-    if busy || center != nil { return }
+    if busy || center != nil || welcome != nil { return }
     if let dest = chooseDirectory("在这里创建工程") { enter("create", ["source": id, "dir": dest]) }
   }
   @objc func open() { if let dest = chooseDirectory("打开工程") { enter("open", ["dir": dest]) } }

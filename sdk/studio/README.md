@@ -1,5 +1,11 @@
 # 乐境工作室
 
+## 首次打开工作室
+
+首次运行桌面版时，选择空白工程、回合制示例、现有游戏或仅供编辑的即时游戏框架。输入游戏名称，选择保存位置，需要时填写给 AI 的任务书。工作室会在所选位置创建独立的子目录，保留平台接口、模板测试和协作说明。最后选择用工作室编辑，或明确选择本机已有的开发工具后点「创建并打开」。不会自动发送任务或启动 AI 会话。
+
+也可直接打开工程文件夹、导入 ZIP 或跳过向导。已有最近工程、已完成或跳过的用户再次启动会进入首页。要再次使用向导，点首页左侧的「入门向导」。
+
 ## 在电脑上开发游戏
 
 在「工作室」选择「下载工作室」。macOS 13 及以上的 Apple 芯片电脑打开 DMG，将 `Joyverse Studio.app` 拖入「应用程序」。Windows x64 请完整解压 ZIP，保持文件夹结构，双击 `Studio.exe`。工作室使用项目独立签名，系统可能提示未验证的开发者。游戏预览使用系统 WebKit 或 WebView2。
@@ -88,5 +94,7 @@ python3 -B sdk/studio/local.py darwin windows
 发布人员在装有 Xcode 开发工具、Go、Node.js、Windows 资源编译器的 Apple 芯片 Mac 上准备正式工程目录、前端依赖及本地缓存。在仓库根目录加载 `scripts/env.sh` 后执行 `python3 -B sdk/studio/native/package.py --test`，再执行 `python3 -B sdk/studio/native/package.py --prepared` 生成正式包。构建器校验固定工具摘要，所有下载与暂存位于工作区。桌面工具独立模块位于 `sdk/studio/native`。使用 `node desktop/scripts/lint.mjs` 核验命名、路径和禁止操作。
 
 两台机器分别用测试构建启动应用，环境变量 `STUDIO_CHECK_DIR` 指向专属的空测试目录。用 `node sdk/studio/tests/desktop-ui.mjs <记录目录> macos` 或末尾参数 `windows` 核对结果。正式包解压后，分别运行 `node sdk/studio/tests/desktop.mjs <studio-core 路径> <结果目录>`。在具备本地 Chromium 和 Playwright 的环境用相同参数运行 `desktop-stage.mjs` 核对修改后的界面、落子和断网状态，运行 `desktop-matrix.mjs` 核对模板。记录存放在 `.local/_common/studio/native/results`。正式应用不编入界面测试入口。
+
+向导验收用同一个测试构建分五次启动。设置环境变量 `STUDIO_WELCOME_CASE`。第一次为 `new`，在空测试目录创建工程、验证任务书并截取三步界面。第二次为 `afterCreate`，复用第一次目录。第三、四次为 `skip` 和 `afterSkip`，使用另一个预先创建的空目录并复用。第五次为 `upgrade`，另建独立目录模拟已有最近工程的用户。每次用 `STUDIO_CHECK_DIR` 指定对应目录。汇总各目录的顶层 JSON 和 PNG 到当前系统的验收目录，再执行 `desktop-ui.mjs`。两端都用测试偏好记录，验证默认不会启动外部工具。
 
 两端验证通过后，使用 `node sdk/studio/native/sign.mjs` 生成两个应用的独立签名和 `web/src/releases/studio-apps.json`。平台地址和资源域继续使用发布环境变量。签名应用、工程包和网页版本分别管理。执行本仓库的分发验证和发布检查后方可上线。

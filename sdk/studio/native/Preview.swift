@@ -138,8 +138,7 @@ extension Studio {
       guard let path = ProcessInfo.processInfo.environment["STUDIO_CHECK_DIR"] else { return }
       example = URL(fileURLWithPath: path, isDirectory: true)
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-        self.shot("home")
-        self.enter("create", ["dir": path, "source": "gomoku"])
+        self.exerciseWelcome(path)
       }
       DispatchQueue.main.asyncAfter(deadline: .now() + 45) {
         self.failTest("界面测试超时 \(self.checkState)")
@@ -149,8 +148,27 @@ extension Studio {
   func exercise() {
     #if STUDIO_TEST
       guard example != nil else { return }
+      if source == "blank" && checkState["blankProject"] == nil {
+        let path = URL(fileURLWithPath: dir)
+        let data = try? Data(contentsOf: path.appendingPathComponent("studio.json"))
+        let spec = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? Record }
+        checkState["blankProject"] =
+          welcome == nil && welcomeDone && title == "星河对弈"
+          && (spec?["brief"] as? String)?.contains("重复落子") == true && all.contains("AGENTS.md")
+          && all.contains("games/blank/server/module_test.go")
+        checkState["localOnly"] = !testExternalLaunch
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+          self.shot("blank")
+          self.home()
+          self.shot("home")
+          self.enter("create", ["dir": self.example!.path, "source": "gomoku"])
+        }
+        return
+      }
       if checkState["created"] == nil {
-        checkState = ["created": true, "templates": templates.count, "platform": "macos"]
+        checkState["created"] = true
+        checkState["platform"] = "macos"
+        checkState["templates"] = templates.count
         checkState["openWith"] = destinations().map { $0.name }
         checkState["toolsSafe"] = testDestinations()
         showCenter {
@@ -220,9 +238,96 @@ extension Studio {
     #endif
   }
   #if STUDIO_TEST
+    func exerciseWelcome(_ path: String) {
+      let scenario = ProcessInfo.processInfo.environment["STUDIO_WELCOME_CASE"] ?? "new"
+      if scenario != "new" {
+        let expected = scenario == "skip"
+        guard (welcome != nil) == expected else {
+          failTest("自动启动条件错误")
+          return
+        }
+        if !expected { guideButton?.performClick(nil) }
+        guard let guide = welcome else {
+          failTest("无法重开向导")
+          return
+        }
+        guide.skip.performClick(nil)
+        guard welcome == nil, welcomeDone, dir.isEmpty else {
+          failTest("跳过时写入工程或没有记住偏好")
+          return
+        }
+        try? Data(json(["passed": true, "platform": "macos"]).utf8).write(
+          to: URL(fileURLWithPath: path).appendingPathComponent(scenario + ".json"))
+        engine.close()
+        exit(0)
+      }
+      guard let guide = welcome else {
+        failTest("缺少向导")
+        return
+      }
+      checkState["firstRun"] = !welcomeDone && guide.step == 0 && guide.source == "blank"
+      shot("welcome")
+      guide.choose(3)
+      let editOnly = guide.source == "realtime" && guide.limited
+      guide.choose(2)
+      let existing = games.contains { ($0["source"] as? String) == guide.source }
+      guide.choose(1)
+      checkState["templateChoice"] = editOnly && existing && guide.source == "turnbased"
+      guide.choose(0)
+      guide.next.performClick(nil)
+      guide.nameField.stringValue = "  "
+      guide.next.performClick(nil)
+      let invalid = guide.step == 1 && !welcomeDone
+      guide.nameField.stringValue = "星河对弈"
+      guide.brief.string = "两人轮流占领星点，先连成一线者获胜。\n先补齐越界和重复落子的测试。"
+      guide.next.performClick(nil)
+      checkState["validations"] = invalid && guide.step == 1 && !welcomeDone
+      let parent = URL(fileURLWithPath: path).appendingPathComponent("我的游戏 Projects")
+      do {
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+      } catch {
+        failTest(error.localizedDescription)
+        return
+      }
+      guide.selectFolder(parent.path)
+      guide.back.performClick(nil)
+      guide.next.performClick(nil)
+      checkState["back"] =
+        guide.nameField.stringValue == "星河对弈" && guide.brief.string.contains("重复落子")
+        && guide.folder == parent.path && !welcomeDone
+      self.shot("details")
+      guide.next.performClick(nil)
+      guard guide.step == 2 && !welcomeDone && guide.selectedTool == nil else {
+        failTest("向导提前完成")
+        return
+      }
+      self.shot("tools")
+      let toolButtons = {
+        guide.page.subviews.compactMap { ($0 as? NSScrollView)?.documentView }.first?.subviews
+          .compactMap { $0 as? Control } ?? []
+      }
+      guard toolButtons().count >= 2 else {
+        failTest("未检测到 Finder")
+        return
+      }
+      toolButtons()[1].performClick(nil)
+      guard guide.selectedTool?.name == "Finder", guide.next.title == "创建并打开", !testExternalLaunch
+      else {
+        failTest("工具选择错误")
+        return
+      }
+      toolButtons()[0].performClick(nil)
+      guard guide.selectedTool == nil else {
+        failTest("未返回工作室编辑器")
+        return
+      }
+      self.checkState["toolSelection"] = true
+      guide.next.performClick(nil)
+    }
     func shot(_ name: String) {
       guard let img = root.bitmapImageRepForCachingDisplay(in: root.bounds), let dest = example
       else { return }
+      root.layoutSubtreeIfNeeded()
       root.cacheDisplay(in: root.bounds, to: img)
       try? img.representation(using: .png, properties: [:])?.write(
         to: dest.appendingPathComponent(name + ".png"))

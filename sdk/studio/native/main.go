@@ -21,7 +21,13 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/studio"
 )
 
+type initialProject struct {
+	Title string `json:"title"`
+	Brief string `json:"brief"`
+}
+
 type request struct {
+	Welcome                                                           *initialProject `json:"welcome,omitempty"`
 	Op, Dir, Source, Archive, Path, Goal, Body, Base, Intent, License string
 	Action                                                            json.RawMessage
 	Version                                                           int
@@ -159,7 +165,17 @@ func newProject(q request, e *engine) (string, error) {
 		p, err = e.original(q.Source)
 		if err == nil {
 			p.Meta.ID = fmt.Sprintf("my_%s_%x", p.Meta.Source, random())
-			cfg, _ := json.MarshalIndent(p.Meta, "", "  ")
+			if q.Welcome != nil {
+				p.Meta.Title = strings.TrimSpace(q.Welcome.Title)
+				p.Meta.Brief = q.Welcome.Brief
+				if err := studio.CheckSpec(p.Meta); err != nil {
+					return "", err
+				}
+			}
+			cfg, err := json.MarshalIndent(p.Meta, "", "  ")
+			if err != nil || len(cfg) >= 32768 {
+				return "", fmt.Errorf("工程清单过大，请缩短任务书")
+			}
 			p.Files["studio.json"] = append(cfg, '\n')
 		}
 	}

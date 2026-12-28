@@ -34,7 +34,7 @@ sealed partial class Studio
     {
         if(!Path.IsPathRooted(file)||!File.Exists(file))return false;
         var path=Path.GetFullPath(file);
-        if(path.StartsWith(Path.GetFullPath(dir).TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))return false;
+        if(!String.IsNullOrEmpty(dir)&&path.StartsWith(Path.GetFullPath(dir).TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))return false;
         var parent=Directory.GetParent(path);
         while(parent!=null)
         {
@@ -94,6 +94,17 @@ sealed partial class Studio
         }
         return paths;
     }
+    void LaunchDestination(Destination choice)
+    {
+#if STUDIO_TEST
+        if(Trial!=null){testExternalLaunch=true;return;}
+#endif
+        try
+        {
+            if(!Installed(choice.Program))throw new IOException("应用已移动，请重新选择。");
+            Process.Start(choice.StartInfo(dir));
+        }catch(Exception ex){Log(ex.Message);}
+    }
     async Task OpenWith()
     {
         if(!await Save())return;
@@ -101,12 +112,7 @@ sealed partial class Studio
         foreach(var item in Destinations())
         {
             var choice=item;
-            menu.Items.Add(choice.Name,null,delegate{
-                try{
-                    if(!Installed(choice.Program))throw new IOException("应用已移动，请重新选择。");
-                    Process.Start(choice.StartInfo(dir));
-                }catch(Exception ex){Log(ex.Message);}
-            });
+            menu.Items.Add(choice.Name,null,delegate{LaunchDestination(choice);});
         }
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("其他应用…",null,delegate{External();});
