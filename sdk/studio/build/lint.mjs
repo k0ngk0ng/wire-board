@@ -23,6 +23,7 @@ const blocked = new Set([
   "dangerouslySetInnerHTML",
 ]);
 export function lintProject(folder) {
+  const tests = [];
   for (const file of readdirSync(folder + "/web", { recursive: true })) {
     if (!/\.(?:tsx?|jsx?|mjs|css)$/.test(file)) continue;
     const text = readFileSync(folder + "/web/" + file, "utf8");
@@ -31,7 +32,11 @@ export function lintProject(folder) {
         "project.lint web/" + file + ":" + String(line + 1) + " 不支持 " + name,
       );
     };
-    if (!/^[A-Za-z][A-Za-z0-9-]*\.(?:tsx?|css)$/.test(basename(file)))
+    const test = /^[A-Za-z][A-Za-z0-9_-]*\.(?:test|spec)\.tsx?$/.test(
+      basename(file),
+    );
+    if (test) tests.push(file);
+    if (!test && !/^[A-Za-z][A-Za-z0-9_-]*\.(?:tsx?|css)$/.test(basename(file)))
       fail("文件命名或类型");
     if (file.endsWith(".css")) {
       if (/@import|url\(\s*["']?(?:https?:|\/\/)/i.test(text))
@@ -74,6 +79,10 @@ export function lintProject(folder) {
         node.moduleSpecifier
       ) {
         const name = node.moduleSpecifier.text;
+        if (test && /^(?:node:test|node:assert(?:\/strict)?)$/.test(name))
+          return;
+        if (!test && /\.(?:test|spec)(?:\.tsx?)?$/.test(name))
+          fail("运行代码不可引用测试");
         if (!/^(?:\.\.?\/|react$|react-dom$|three$|lucide-react$)/.test(name))
           fail(name, line);
       }
@@ -81,4 +90,5 @@ export function lintProject(folder) {
     };
     visit(tree);
   }
+  return tests.sort();
 }

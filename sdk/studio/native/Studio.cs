@@ -186,6 +186,7 @@ sealed partial class Studio : Form
         Item(develop, "本机检查", Keys.Control | Keys.B, delegate { Verify(); });
         Item(develop, "试运行", Keys.F5, delegate { Play(); });
         Item(develop, "提交审核…", Keys.None, async delegate { await OpenReview(); });
+        Item(develop,"查看提交进度",Keys.None,delegate{ShowTransfer();});
         MainMenuStrip = menu;
         Controls.Add(menu);
         Shown += async delegate
@@ -213,11 +214,13 @@ sealed partial class Studio : Form
         };
         FormClosing += (sender, e) =>
         {
+            if(submission!=null && submission.Working){ShowTransfer();e.Cancel=true;return;}
             if (busy || !Discard())
                 e.Cancel = true;
         };
         FormClosed += delegate
         {
+            if(reviewEngine!=null)reviewEngine.Dispose();
             engine.Dispose();
         };
     }
@@ -277,7 +280,7 @@ sealed partial class Studio : Form
             preview.Close();
         dir = file = "";
         dirty = false;
-        Text = "乐境工作室";
+        UpdateCaption();
         if (home != null)
             home.Dispose();
         if (desk != null)
@@ -308,7 +311,8 @@ sealed partial class Studio : Form
         foreach (string p in recent.Take(7))
         {
             string folder = p;
-            Button(side, RecentTitle(folder), 17, y, 186, false,
+            ProjectActions(side,folder,y);
+            Button(side, RecentTitle(folder), 17, y, 148, false,
                    async delegate { await OpenProject("open", new Data { { "dir", folder } }); });
             y += 45;
         }
@@ -597,7 +601,7 @@ sealed partial class Studio : Form
     async Task Display(Data data)
     {
         ProjectTitle = (string)data["name"];
-        Text = ProjectTitle + " — 乐境工作室";
+        UpdateCaption();
         heading.Text = ProjectTitle;
         source = (string)data["source"];
         var edit = (System.Collections.IEnumerable)data["editable"] ?? new object[0];
@@ -866,18 +870,39 @@ sealed partial class Studio : Form
             image.Save(Path.Combine(Trial, name + ".png"));
         }
     }
+    public bool Switched(string path){return dir!=path&&source=="blank";}
+    public async Task SwitchGame(){Home();await OpenProject("create",new Data{{"dir",Trial},{"source","blank"}});}
     async Task Exercise()
     {
         try
         {
             await Task.Delay(500);
             var scenario=Environment.GetEnvironmentVariable("STUDIO_WELCOME_CASE")??"new";
+            if(scenario=="trash")
+            {
+                if(welcome!=null)welcome.SkipButton.PerformClick();
+                await OpenProject("create",new Data{{"dir",Trial},{"source","blank"}});
+                var folder=dir;
+                Home();
+                if(!CanRecycle(folder)||CanRecycle(Trial))throw new IOException("目标判断失败");
+                recent.Add(folder);
+                Forget(folder);
+                if(recent.Contains(folder)||!Directory.Exists(folder))throw new IOException("移除误删");
+                recent.Add(folder);
+                var marker=Guid.NewGuid().ToString("N");
+                File.WriteAllText(Path.Combine(folder,marker),marker);
+                File.WriteAllText(Path.Combine(Trial,"target.json"),Engine.Json.Serialize(new Data{{"path",folder},{"marker",marker}}));
+                Recycle(folder);
+                if(Directory.Exists(folder)||recent.Contains(folder))throw new IOException("未移到回收站");
+                File.WriteAllText(Path.Combine(Trial,"removed.json"),Engine.Json.Serialize(new Data{{"removed",true},{"safe",true}}));
+                Close();
+                return;
+            }
             if(scenario=="review")
             {
                 if (welcome!=null)welcome.SkipButton.PerformClick();
                 await OpenProject("create", new Data { { "source", "turnbased" }, { "dir", Trial } });
                 await OpenReview();
-                Close();
                 return;
             }
             if(scenario!="new")

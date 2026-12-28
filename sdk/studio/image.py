@@ -1,6 +1,7 @@
 import shutil
 import subprocess
 import tempfile
+from urllib.request import urlopen
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -13,6 +14,8 @@ def stage(context):
             shutil.copytree(source, target, ignore=shutil.ignore_patterns('*.png','*.webp','*.woff*','*.gz'))
         else:
             shutil.copyfile(source,target)
+    with urlopen('https://registry.npmjs.org/@types/node/-/node-24.10.1.tgz',timeout=45) as response:
+        (context/'sdk/studio/build/node-types.tgz').write_bytes(response.read(1<<20))
 
 
 if __name__ == "__main__":

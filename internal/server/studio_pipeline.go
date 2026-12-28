@@ -215,6 +215,9 @@ func (s *Server) queueStudio(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "无法读取版本")
 		return
 	}
+	if !s.authorizeStudio(w, u.ID, p, true) {
+		return
+	}
 	owner, previous, err := s.studioHistory(meta.ID)
 	if err != nil {
 		fail(w, 500, "无法核对作者")

@@ -148,6 +148,41 @@ extension Studio {
   func exercise() {
     #if STUDIO_TEST
       guard example != nil else { return }
+      if ProcessInfo.processInfo.environment["STUDIO_WELCOME_CASE"] == "trash",
+        let example = example
+      {
+        let folder = dir
+        home()
+        do {
+          guard canRecycle(folder), !canRecycle(example.path) else {
+            failTest("目标判断失败")
+            return
+          }
+          testRecent = [folder]
+          forget(folder)
+          guard recent().isEmpty, FileManager.default.fileExists(atPath: folder) else {
+            failTest("移除误删")
+            return
+          }
+          testRecent = [folder]
+          let destination = try recycle(folder)
+          guard !FileManager.default.fileExists(atPath: folder), recent().isEmpty else {
+            failTest("未移入废纸篓")
+            return
+          }
+          try Data(destination.path.utf8).write(to: example.appendingPathComponent("recovery"))
+          try FileManager.default.moveItem(at: destination, to: URL(fileURLWithPath: folder))
+          guard FileManager.default.fileExists(atPath: folder + "/studio.json") else {
+            failTest("未恢复")
+            return
+          }
+          try Data(json(["removed": true, "restored": true, "safe": true]).utf8).write(
+            to: example.appendingPathComponent("trash.json"))
+          engine.close()
+          exit(0)
+        } catch { failTest(error.localizedDescription) }
+        return
+      }
       if reviewTrial {
         if checkState["reviewStarted"] == nil {
           checkState["reviewStarted"] = true
@@ -247,6 +282,11 @@ extension Studio {
   #if STUDIO_TEST
     func exerciseWelcome(_ path: String) {
       let scenario = ProcessInfo.processInfo.environment["STUDIO_WELCOME_CASE"] ?? "new"
+      if scenario == "trash" {
+        welcome?.skip.performClick(nil)
+        enter("create", ["dir": path, "source": "blank"])
+        return
+      }
       if reviewTrial {
         welcome?.skip.performClick(nil)
         enter("create", ["dir": path, "source": "turnbased"])

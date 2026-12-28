@@ -133,6 +133,19 @@ try {
     welcome: { title: "云端棋局", brief: "检查轮流取子与结算。" },
   });
   dir = project.root;
+  const cover = join(temp, "cover.png");
+  await writeFile(
+    cover,
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2Z+IAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  );
+  await call("image", {
+    archive: cover,
+    intent: "cover",
+    license: "MITNC-1.0",
+  });
   const file = join(dir, "studio.json"),
     original = await readFile(file, "utf8");
   const local = await call("review");
@@ -151,7 +164,8 @@ try {
   const first = await call("review");
   expect(
     "project and account confirmed",
-    first.user === name &&
+    first.relationship === "new" &&
+      first.user === name &&
       first.canSubmit &&
       first.version === project.version &&
       first.id === project.id,

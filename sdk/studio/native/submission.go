@@ -173,12 +173,12 @@ func (s *platformSession) availability(base *studio.Project) (string, error) {
 	return "平台尚未开放这个工程来源", nil
 }
 
-func (e *engine) review(p, base *studio.Project) (response, error) {
+func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 	s := &e.platform
 	var list struct {
-		User  string
-		Jobs  []struct{ Version, Digest, Status, Reason string }
-		Items []struct {
+		User, Relationship string
+		Jobs               []struct{ Version, Digest, Status, Reason string }
+		Items              []struct {
 			Project, Author, Version, Status, Digest, Reason string
 			Active                                           bool
 		}
@@ -257,6 +257,16 @@ func (e *engine) review(p, base *studio.Project) (response, error) {
 		}
 	}
 	history = append(recent, history...)
+	relation := list.Relationship
+	needsCover := studio.CheckCover(p) != nil
+	if relation == "taken" {
+		note = "此 ID 已有作者。请另存为新作后提交"
+		locked = true
+	}
+	if !locked && s.user != "" && needsCover {
+		note = "请选择一张有分发授权的封面"
+		locked = true
+	}
 	if !locked {
 		unavailable, err := s.availability(base)
 		if err != nil {
@@ -277,13 +287,16 @@ func (e *engine) review(p, base *studio.Project) (response, error) {
 			note = "待提交"
 		}
 	}
-	return response{"user": s.user, "title": p.Meta.Title, "id": p.Meta.ID, "version": p.Meta.Version, "digest": p.Digest, "status": status, "message": note, "canSubmit": !locked && s.user != "", "history": strings.Join(history, "\n\n"), "pipeline": s.pipeline}, nil
+	return response{"relationship": relation, "needsCover": needsCover, "artCount": len(p.Meta.Artwork), "zipBytes": size, "files": len(p.Files), "cover": p.Meta.Cover, "user": s.user, "title": p.Meta.Title, "id": p.Meta.ID, "version": p.Meta.Version, "digest": p.Digest, "status": status, "message": note, "canSubmit": !locked && s.user != "", "history": strings.Join(history, "\n\n"), "pipeline": s.pipeline}, nil
 }
 
 func (e *engine) upload(q request, p, base *studio.Project, data []byte) (response, error) {
 	s := &e.platform
 	if s.user == "" {
 		return nil, errors.New("请先登录乐境账号")
+	}
+	if err := studio.CheckCover(p); err != nil {
+		return nil, err
 	}
 	if q.Base != p.Digest || e.verified != p.Digest {
 		return nil, errors.New("工程已变化或尚未检查，请刷新并重新确认版本")

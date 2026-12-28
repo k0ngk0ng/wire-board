@@ -189,7 +189,8 @@ func decisionSeats(m gameapi.Match) []int {
 	}
 	return m.Actors
 }
-func Probe(ctx context.Context, r *Runtime) (ProbeResult, error) {
+func Probe(ctx context.Context, r *Runtime) (ProbeResult, error) { return ProbeProgress(ctx, r, nil) }
+func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (ProbeResult, error) {
 	m := r.Module
 	result := ProbeResult{Source: r.Meta.Source, Min: m.MinPlayers, Max: m.MaxPlayers}
 	for _, n := range r.Meta.Players {
@@ -224,6 +225,9 @@ func Probe(ctx context.Context, r *Runtime) (ProbeResult, error) {
 			return result, fmt.Errorf("room.bots 交还控制失败 %w", err)
 		}
 		for turn := 0; last.Result == nil && turn < 768; turn++ {
+			if progress != nil {
+				progress(n, turn+1)
+			}
 			if ctx.Err() != nil {
 				return result, ctx.Err()
 			}

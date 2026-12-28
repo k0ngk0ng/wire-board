@@ -26,7 +26,7 @@ sealed class Engine : IDisposable
         config.WorkingDirectory = Root;
         core = Process.Start(config);
     }
-    public Task<Data> Send(Data request)
+    public Task<Data> Send(Data request,IProgress<Data> progress=null)
     {
         string text = Json.Serialize(request);
         return Task.Run(() =>
@@ -34,10 +34,15 @@ sealed class Engine : IDisposable
                             byte[] bytes = Encoding.UTF8.GetBytes(text + "\n");
                             core.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
                             core.StandardInput.BaseStream.Flush();
+                            var decoder=new JavaScriptSerializer{MaxJsonLength=100663296,RecursionLimit=100};
+                            while(true){
                             string result = core.StandardOutput.ReadLine();
                             if (result == null)
                                 throw new IOException("请重新启动工作室");
-                            return Json.Deserialize<Data>(result);
+                            var message=decoder.Deserialize<Data>(result);
+                            if(!message.ContainsKey("progress"))return message;
+                            if(progress!=null)progress.Report((Data)message["progress"]);
+                            }
                         });
     }
     public void Dispose()

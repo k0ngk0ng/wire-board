@@ -1,9 +1,12 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -16,6 +19,41 @@ import (
 
 	"github.com/k0ngk0ng/wire-board/internal/studio"
 )
+
+func pipelineFixture(t *testing.T, base []byte, version, test string) []byte {
+	t.Helper()
+	p, err := studio.ReadProject(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var picture bytes.Buffer
+	if png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 4, 4))) != nil {
+		t.Fatal("cover")
+	}
+	file := "games/turnbased/assets/public/turnbased/studio/show.png"
+	p.Meta.Version = version
+	p.Meta.Cover = file
+	p.Meta.Artwork = map[string]studio.Artwork{file: {License: "MITNC-1.0", Bytes: picture.Len(), Digest: studio.Digest(picture.Bytes())}}
+	p.Files[file] = picture.Bytes()
+	p.Files["studio.json"], _ = json.Marshal(p.Meta)
+	p.Files["games/turnbased/web/score.ts"] = []byte("export const score=7")
+	p.Files["games/turnbased/web/boss-notice.test.ts"] = []byte("import test from 'node:test';import assert from 'node:assert/strict';import {score} from './score.ts';test('score',()=>assert.equal(score," + test + "))")
+	var raw bytes.Buffer
+	z := zip.NewWriter(&raw)
+	for k, v := range p.Files {
+		f, err := z.Create(k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.Write(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if z.Close() != nil {
+		t.Fatal("ZIP")
+	}
+	return raw.Bytes()
+}
 
 func TestStudioPipeline(t *testing.T) {
 	image := os.Getenv("STUDIO_TEST_IMAGE")
@@ -68,6 +106,8 @@ func TestStudioPipeline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	original := source
+	source = pipelineFixture(t, original, "1.0.0", "7")
 	hash := studio.Digest(source)
 	post := "studio/queue/" + hash
 	token := cfg.StudioActions
@@ -81,6 +121,7 @@ func TestStudioPipeline(t *testing.T) {
 		t.Fatal("no desktop pipeline")
 	}
 	api(user, "studio/queue/"+strings.Repeat("b", 64), source, "", 409)
+	api(user, "studio/queue/"+studio.Digest(original), original, "", 400)
 	api(user, "studio/check", source, "", 503)
 	for range 2 {
 		if !bytes.Contains(api(user, post, source, "", 202), []byte("queued")) {
@@ -102,7 +143,7 @@ func TestStudioPipeline(t *testing.T) {
 	const claim = "studio/ci/claim"
 	api(other, claim, struct{}{}, "", 404)
 	var ticket pipelineTicket
-	if json.Unmarshal(api(other, claim, struct{}{}, token, 200), &ticket) != nil || !bytes.Equal(source, ticket.Source) || !bytes.Equal(source, ticket.Template) {
+	if json.Unmarshal(api(other, claim, struct{}{}, token, 200), &ticket) != nil || !bytes.Equal(source, ticket.Source) || !bytes.Equal(original, ticket.Template) {
 		t.Fatal("wrong source")
 	}
 	api(other, claim, struct{}{}, token, 204)
@@ -129,6 +170,10 @@ func TestStudioPipeline(t *testing.T) {
 	docker := studio.Docker{Image: image, Work: t.TempDir()}
 	ran, err := RunStudioJob(context.Background(), host.URL, token, docker)
 	if err != nil || !ran {
+		var diagnostic string
+		if app.db.QueryRow("SELECT reason FROM studio_jobs WHERE hash=?", hash).Scan(&diagnostic) == nil {
+			t.Log(diagnostic)
+		}
 		t.Fatal("isolated verification failed", err)
 	}
 	api(other, result, invalid, token, 409)
@@ -158,6 +203,16 @@ func TestStudioPipeline(t *testing.T) {
 	start()
 	if slot := app.workshop.slots["ugc_turnbased"]; slot == nil || slot.Current().Code != hash {
 		t.Fatal("active version not loaded")
+	}
+	if !bytes.Contains(api(user, history, nil, "", 200), []byte(`"relationship":"owner"`)) || !bytes.Contains(api(other, history, nil, "", 200), []byte(`"relationship":"taken"`)) {
+		t.Fatal("ownership")
+	}
+	next := pipelineFixture(t, original, "1.0.1", "8")
+	api(other, "studio/queue/"+studio.Digest(next), next, "", 403)
+	api(user, "studio/queue/"+studio.Digest(next), next, "", 202)
+	ran, err = RunStudioJob(context.Background(), host.URL, token, docker)
+	if !ran || err == nil || !bytes.Contains(api(user, history, nil, "", 200), []byte("failed")) {
+		t.Fatal("failing assertion bypassed")
 	}
 	if !bytes.Contains(api(user, history, nil, "", 200), []byte("published")) {
 		t.Fatal("publication missing on restart")

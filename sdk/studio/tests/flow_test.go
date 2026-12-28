@@ -69,6 +69,20 @@ func changed(t *testing.T, raw []byte, id, version string, patches ...string) []
 	}
 	buffer := new(bytes.Buffer)
 	w := zip.NewWriter(buffer)
+	cover := "games/gomoku/assets/public/gomoku/studio/thumb.png"
+	var picture []byte
+	for _, f := range z.File {
+		if strings.HasSuffix(f.Name, "/game-covers/gomoku.png") {
+			reader, _ := f.Open()
+			picture, _ = io.ReadAll(reader)
+			reader.Close()
+		}
+	}
+	if len(picture) == 0 {
+		t.Fatal("cover missing")
+	}
+	coverWriter, _ := w.Create(cover)
+	coverWriter.Write(picture)
 	for _, f := range z.File {
 		r, _ := f.Open()
 		v, _ := io.ReadAll(r)
@@ -78,6 +92,8 @@ func changed(t *testing.T, raw []byte, id, version string, patches ...string) []
 			var m studio.Spec
 			json.Unmarshal(v, &m)
 			m.ID = id
+			m.Cover = cover
+			m.Artwork = map[string]studio.Artwork{cover: {Bytes: len(picture), Digest: studio.Digest(picture), License: "MITNC-1.0"}}
 			m.Title = "云上连珠"
 			m.Version = version
 			v, _ = json.Marshal(m)

@@ -39,7 +39,7 @@ assert.ok(
     mac.digest === win.digest,
 );
 const release = {
-  version: "0.6.0",
+  version: "0.7.0",
   catalog: published.kit.catalog,
   platforms: {},
 };
@@ -51,6 +51,9 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
   assert.equal(queue.status, "queued");
   assert.equal(queue.platform, os);
   assert.equal(queue.loggedOut, true);
+  assert.ok(queue.switched && queue.cover && queue.stages >= 5);
+  const trash = await report(os + "/trash.json");
+  assert.ok(trash.removed && trash.restored && trash.safe);
   assert.equal(queue.doubleSubmit, false);
   assert.match(queue.digest, /^[0-9a-f]{64}$/);
   for (const name of ["skip", "afterSkip", "afterCreate", "upgrade"]) {

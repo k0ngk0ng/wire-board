@@ -1,4 +1,10 @@
 [
+  ["sdk/studio/native/Projects.swift","try manager.trashItem(at: url, resultingItemURL: &dest)",true],
+  ["sdk/studio/native/Projects.swift","try manager.removeItem(at: folder)",false],
+  ["sdk/studio/native/Projects.cs","Directory.Delete(path, true);",false],
+  ["sdk/studio/native/Projects.cs","void Recycle(string folder) {}",true],
+  ["sdk/studio/native/Review.cs","sheet.ShowDialog(this);",false],
+  ["sdk/studio/native/Review.swift","main.beginSheet(panel)",false],
   ["sdk/studio/native/submission.go", "func validOrigin() {}", true],
   ["sdk/studio/native/submission.go", "http.Get(os.Getenv(\"STUDIO_URL\"))", false],
   ["sdk/studio/native/submission.go", "InsecureSkipVerify: true", false],

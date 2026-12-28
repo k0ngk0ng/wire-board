@@ -152,6 +152,7 @@ func (e *engine) rules(ctx context.Context, p *studio.Project) ([]byte, error) {
 	return os.ReadFile(filepath.Join(dir, "rules.wasm"))
 }
 
+var nodeImport = regexp.MustCompile(`["'](node:[^"']+)["']`)
 var blocked = regexp.MustCompile(`\b(fetch|WebSocket|XMLHttpRequest|localStorage|sessionStorage|indexedDB|importScripts|eval|SharedWorker|EventSource|postMessage|sendBeacon|serviceWorker|Worker)\s*[.(\[]`)
 var externalCSS = regexp.MustCompile(`(?i)@import|url\(\s*["']?(https?:|//)`)
 
@@ -181,6 +182,18 @@ func (e *engine) board(p *studio.Project) ([]byte, []byte, error) {
 	for file, data := range p.Files {
 		if !strings.HasPrefix(file, prefix) {
 			continue
+		}
+		if strings.HasPrefix(file, prefix+"web/") && (strings.HasSuffix(file, ".ts") || strings.HasSuffix(file, ".tsx") || strings.HasSuffix(file, ".css")) {
+			if !codeFile.MatchString(file) {
+				return nil, nil, fmt.Errorf("project.lint %s 文件命名或类型错误", file)
+			}
+			test := regexp.MustCompile(`\.(test|spec)\.tsx?$`).MatchString(file)
+			for _, match := range nodeImport.FindAllSubmatch(data, -1) {
+				mod := string(match[1])
+				if !test || !(mod == "node:test" || mod == "node:assert" || mod == "node:assert/strict") {
+					return nil, nil, fmt.Errorf("project.lint %s 不支持 %s", file, mod)
+				}
+			}
 		}
 		switch path.Ext(file) {
 		case ".ts", ".tsx":
@@ -251,10 +264,12 @@ func (e *engine) board(p *studio.Project) ([]byte, []byte, error) {
 func (e *engine) compile(ctx context.Context, p *studio.Project) (studio.Output, error) {
 	out := studio.Output{Digest: p.Digest, Toolchain: trust}
 	var err error
+	e.step(1, "正在编译界面")
 	out.Board, out.Style, err = e.board(p)
 	if err != nil {
 		return out, err
 	}
+	e.step(2, "正在编译 Go 规则")
 	out.Program, err = e.rules(ctx, p)
 	return out, err
 }

@@ -71,7 +71,7 @@ extension Studio {
     source = obj["source"] as? String ?? ""
     title = obj["name"] as? String ?? ""
     if title.isEmpty { title = "工作室工程" }
-    main.title = title + " — 乐境工作室"
+    updateTitle()
     heading.stringValue = title
     let names = obj["files"] as? [String] ?? []
     let editable = obj["editable"] as? [String] ?? []

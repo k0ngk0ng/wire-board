@@ -1,3 +1,6 @@
+import AppKit
+import UniformTypeIdentifiers
+
 #if STUDIO_TEST
   import AppKit
 
@@ -25,25 +28,45 @@
             self.app.failTest("未退出")
             return
           }
-          let report: Record = ["status": self.testStatus, "platform": "macos", "loggedOut": true,
-            "digest": self.testReceipt!, "doubleSubmit": self.send.isEnabled]
+          let report: Record = [
+            "switched": self.app.dir != self.folder && self.app.source == "blank",
+            "stages": self.observed.count, "cover": self.coverVerified, "status": self.testStatus,
+            "platform": "macos", "loggedOut": true,
+            "digest": self.testReceipt!, "doubleSubmit": self.send.isEnabled,
+          ]
           try? Data(json(report).utf8).write(to: path.appendingPathComponent("review.json"))
+          self.app.reviewEngine?.close()
           self.app.engine.close()
           exit(0)
         } else if (result["user"] as? String ?? "").isEmpty {
           capture("login")
           self.name.stringValue = ProcessInfo.processInfo.environment["STUDIO_TEST_AUTHOR"] ?? ""
-          self.password.stringValue = ProcessInfo.processInfo.environment["STUDIO_TEST_PASSWORD"] ?? ""
+          self.password.stringValue =
+            ProcessInfo.processInfo.environment["STUDIO_TEST_PASSWORD"] ?? ""
           self.account.performClick(nil)
-        } else if let status = result["status"] as? String, ["queued", "pending"].contains(status), !self.send.isEnabled {
+        } else if let status = result["status"] as? String, ["queued", "pending"].contains(status),
+          !self.send.isEnabled
+        {
           self.testStatus = status
           capture("pending")
           self.testReceipt = result["digest"] as? String
           self.account.performClick(nil)
+        } else if (result["needsCover"] as? Bool) == true {
+          guard !self.send.isEnabled,
+            let file = ProcessInfo.processInfo.environment["STUDIO_TEST_COVER"]
+          else {
+            self.app.failTest("封面未拦截")
+            return
+          }
+          self.setCover(file)
         } else if self.send.isEnabled {
+          self.coverVerified =
+            (result["artCount"] as? Int) == 1 && (result["relationship"] as? String) == "new"
           capture("confirm")
           self.send.performClick(nil)
           self.send.performClick(nil)
+          self.app.home()
+          self.app.enter("create", ["dir": path.path, "source": "blank"])
         } else {
           self.app.failTest("无法提交")
         }
@@ -52,110 +75,218 @@
   }
 #endif
 
-import AppKit
-
 extension Studio {
+  func updateTitle() {
+    var caption = title.isEmpty ? "乐境工作室" : title + " — 乐境工作室"
+    if !taskTitle.isEmpty { caption += "    ·    " + taskTitle }
+    main.title = caption
+  }
+  func allowQuit() -> Bool {
+    if let job = submission, job.working {
+      job.front()
+      return false
+    }
+    return true
+  }
+  @objc func showTransfer() {
+    if let job = submission { job.front() } else { alert("当前没有提交任务。请在工程中打开「提交审核」。") }
+  }
   @objc func openReview() {
-    guard !busy, !dir.isEmpty, main.attachedSheet == nil else { return }
+    if let job = submission, job.working || job.folder == dir || dir.isEmpty {
+      job.front()
+      if !job.working { job.refresh() }
+      return
+    }
+    guard !busy, !dir.isEmpty else { return }
     if centerChanged?() == true {
-      alert("请先保存项目配置，再提交审核。")
+      alert("请先保存项目配置")
       return
     }
     let show = {
-      self.preview?.window.close()
-      self.preview = nil
-      let review = Review(self)
-      self.busy = true
-      self.main.beginSheet(review.window) { _ in
-        self.busy = false
-        if self.center != nil {
-          self.run("overview") { self.renderCenter($0) }
+      self.submission?.dismiss()
+      if self.reviewEngine == nil {
+        let engine = Engine()
+        do {
+          try engine.launch()
+          self.reviewEngine = engine
+        } catch {
+          self.alert("无法启动提交任务")
+          return
         }
-        withExtendedLifetime(review) {}
       }
-      review.refresh()
+      let panel = Review(self)
+      self.submission = panel
+      panel.front()
+      panel.refresh()
     }
-    if center != nil { show() } else { afterSave(show) }
+    if center != nil {
+      closeCenter()
+      show()
+    } else {
+      afterSave(show)
+    }
   }
 }
 
-final class Review {
+final class Review: NSObject, NSWindowDelegate {
   unowned let app: Studio
-  let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 610, height: 498),
-    styleMask: [.titled], backing: .buffered, defer: false)
-  let view = Surface(), name = NSTextField(), password = NSSecureTextField()
-  let history = NSTextView()
-  var title: NSTextField!, details: NSTextField!, state: NSTextField!, author: NSTextField!
-  var account: Control!, send: Control!, reload: Control!, closeButton: Control!
-  var user = "", digest = ""
-  var hint: NSTextField!, actionHint: NSTextField!
-  var working = false
+  let folder: String, project: String
+  let window = NSWindow(
+    contentRect: NSRect(x: 0, y: 0, width: 628, height: 552),
+    styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+  let view = Surface(), name = NSTextField(), password = NSSecureTextField(), history = NSTextView()
+  let bar = NSProgressIndicator()
+  var title: NSTextField!, details: NSTextField!, state: NSTextField!, author: NSTextField!,
+    summary: NSTextField!, hint: NSTextField!, actionHint: NSTextField!
+  var account: Control!, send: Control!, reload: Control!, back: Control!, cover: Control!,
+    copyGame: Control!
+  var user = "", digest = "", phase = ""
+  var working = false, submitting = false
+  var timer: Timer?
+  var started = Date()
   #if STUDIO_TEST
+    var observed = Set<Int>(), coverVerified = false
     var testReceipt: String?
     var testStatus = ""
   #endif
   init(_ studio: Studio) {
     app = studio
+    folder = studio.dir
+    project = studio.title
+    super.init()
+    window.isReleasedWhenClosed = false
+    window.delegate = self
     window.contentView = view
-    window.title = "提交审核"
+    window.title = "提交审核 · " + project
+    window.center()
     view.fill(gray(23))
-    title = view.label(app.title, 26, 22, 554, 21, ink, true)
-    details = view.label("", 26, 60, 558, 13, dim)
+    title = view.label(project, 26, 18, 574, 21, ink, true)
+    details = view.label("", 26, 54, 576, 13, dim)
     details.isSelectable = true
-    for (i,field) in [name,password].enumerated() {
-      view.add(field, CGFloat(26 + 218 * i), 104, 207, 30)
+    for (i, field) in [name, password].enumerated() {
+      view.add(field, CGFloat(26 + 218 * i), 89, 207, 30)
       field.bezelStyle = .roundedBezel
       field.placeholderString = i == 0 ? "乐境账号" : "密码"
       field.setAccessibilityLabel(field.placeholderString)
     }
-    author = view.label("", 26, 108, 422, 14, ink, true)
-    account = view.button("登录", "", 462, 101, 122) { [weak self] in self?.sign() }
-    state = view.label("", 26, 159, 552, 15, ink, true)
-    view.label("审核记录", 26, 211, 240, 14, dim, true)
-    reload = view.button(" 刷新", "arrow.clockwise", 489, 203, 95) { [weak self] in self?.refresh() }
-    view.text(history, 26, 248, 558, 122, false)
-    hint = view.label("确认后将上传完整工程，包括源码、素材和 AI 任务书。", 26, 388, 558, 13, dim)
-    actionHint = view.label("本机检查和平台复验全部通过后，自动提交给审核员。", 26, 409, 558, 13, dim)
-    closeButton = view.button("返回开发", "", 26, 444, 110) { [weak self] in
-      guard let self = self, !self.working else { return }
-      self.password.stringValue = ""
-      self.app.main.endSheet(self.window)
-    }
-    closeButton.keyEquivalent = "\u{1b}"
-    send = view.button(" 确认并提交审核", "paperplane.fill", 390, 444, 194, true) { [weak self] in
+    author = view.label("", 26, 94, 426, 14, ink, true)
+    account = view.button("登录", "", 474, 86, 128) { [weak self] in self?.sign() }
+    summary = view.label("", 26, 148, 428, 13, dim)
+    cover = view.button(" 选择封面", "photo", 474, 139, 128) { [weak self] in self?.chooseCover() }
+    copyGame = view.button("另存为新作", "doc.on.doc", 474, 139, 128) { [weak self] in self?.fork() }
+    state = view.label("", 26, 191, 576, 15, ink, true)
+    view.add(bar, 26, 219, 576, 16)
+    bar.style = .bar
+    bar.minValue = 0
+    bar.maxValue = 7
+    bar.isIndeterminate = false
+    bar.isHidden = true
+    view.label("审核记录", 26, 261, 223, 14, dim, true)
+    reload = view.button(" 刷新", "arrow.clockwise", 507, 251, 95) { [weak self] in self?.refresh() }
+    view.text(history, 26, 296, 576, 132, false)
+    hint = view.label("将上传完整工程，包括源码、素材和 AI 任务书。", 26, 442, 575, 13, dim)
+    actionHint = view.label("GitHub 托管运行器临时处理原包，隔离复验通过后进入人工审核。", 26, 464, 575, 13, dim)
+    back = view.button("返回开发", "", 26, 498, 126) { [weak self] in self?.dismiss() }
+    back.keyEquivalent = "\u{1b}"
+    send = view.button(" 确认并提交审核", "paperplane.fill", 399, 498, 203, true) { [weak self] in
       self?.submit()
     }
-    send.isEnabled = false
+    cover.isHidden = true
+    copyGame.isHidden = true
     fields()
+  }
+  func front() {
+    if window.isMiniaturized { window.deminiaturize(nil) }
+    window.makeKeyAndOrderFront(nil)
+  }
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    dismiss()
+    return false
+  }
+  func dismiss() {
+    password.stringValue = ""
+    window.orderOut(nil)
+    if !working {
+      app.submission = nil
+      app.taskTitle = ""
+      app.updateTitle()
+    }
+    app.main.makeKeyAndOrderFront(nil)
+  }
+  func text(_ button: Control, _ value: String) {
+    button.attributedTitle = NSAttributedString(
+      string: value, attributes: [.font: button.font!, .foregroundColor: ink])
   }
   func fields() {
     author.stringValue = "已登录   " + user
     author.isHidden = user.isEmpty
     name.isHidden = !user.isEmpty
     password.isHidden = !user.isEmpty
-    account.attributedTitle = NSAttributedString(string: user.isEmpty ? "登录" : "退出账号",
-      attributes: [.font: account.font!, .foregroundColor: ink])
+    text(account, user.isEmpty ? "登录" : "退出账号")
   }
-  func lock(_ value: Bool) {
-    working = value
-    for item in [account, reload, closeButton] { item?.isEnabled = !value }
-    name.isEnabled = !value
-    password.isEnabled = !value
+  func lock(_ active: Bool) {
+    working = active
+    for item in [account, reload, cover, copyGame] { item?.isEnabled = !active }
+    name.isEnabled = !active
+    password.isEnabled = !active
     send.isEnabled = false
     send.isHidden = true
+    hint.isHidden = true
+    actionHint.isHidden = true
+    text(back, active ? "后台运行" : "返回开发")
   }
-  func request(_ op: String, _ label: String, _ fields: Record = [:], _ done: @escaping (Record) -> Void) {
-    lock(true)
+  func tick() {
+    state.stringValue =
+      phase + "   ·   " + String(max(0, Int(Date().timeIntervalSince(started)))) + " 秒"
+  }
+  func step(_ info: Record) {
+    guard submitting, let completed = info["completed"] as? Int,
+      let label = info["label"] as? String
+    else { return }
+    phase = label
+    bar.doubleValue = Double(completed)
+    app.taskTitle = project + " · " + label
+    app.updateTitle()
+    tick()
+    #if STUDIO_TEST
+      if app.reviewTrial, let path = app.example {
+        observed.insert(completed)
+        if completed == 3, let img = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+          view.cacheDisplay(in: view.bounds, to: img)
+          try? img.representation(using: .png, properties: [:])?.write(
+            to: path.appendingPathComponent("review-progress.png"))
+        }
+      }
+    #endif
+  }
+  func finish(_ label: String, failed: Bool = false) {
+    timer?.invalidate()
+    timer = nil
     state.stringValue = label
-    var data = fields
+    if submitting {
+      app.taskTitle = project + " · " + label
+      app.updateTitle()
+      if !failed { bar.doubleValue = 7 }
+      submitting = false
+    } else {
+      bar.isHidden = true
+    }
+    lock(false)
+  }
+  func request(
+    _ op: String, _ label: String, _ values: Record = [:], _ done: @escaping (Record) -> Void
+  ) {
+    lock(true)
+    phase = label
+    if submitting { tick() } else { state.stringValue = label }
+    var data = values
     data["op"] = op
-    data["dir"] = app.dir
-    app.engine.call(data) { result in
+    data["dir"] = folder
+    app.reviewEngine?.call(data, progress: { [weak self] in self?.step($0) }) { result in
       if let message = result["error"] as? String {
-        self.lock(false)
-        self.state.stringValue = "未完成 · 请检查后刷新"
+        self.finish("未完成，请查看详情", failed: true)
         self.history.string = message
-        self.app.say(message)
+        if self.app.dir == self.folder { self.app.say(message) }
         if self.app.example != nil { self.app.failTest(message) }
         return
       }
@@ -166,26 +297,70 @@ final class Review {
     request("review", "正在读取审核记录…") { result in
       self.user = result["user"] as? String ?? ""
       self.digest = result["digest"] as? String ?? ""
-      self.title.stringValue = (result["title"] as? String ?? "") + "   v" + (result["version"] as? String ?? "")
-      self.details.stringValue = (result["id"] as? String ?? "") + "    ·    SHA-256   " + self.digest.prefix(16)
+      let relation = result["relationship"] as? String ?? ""
+      let mode =
+        relation == "owner"
+        ? "更新作品" : relation == "taken" ? "其他作者的作品" : relation == "new" ? "发布新作" : "提交审核"
+      self.title.stringValue =
+        mode + "    " + (result["title"] as? String ?? "") + "   v"
+        + (result["version"] as? String ?? "")
+      self.details.stringValue =
+        (result["id"] as? String ?? "") + "    ·    SHA-256   " + self.digest.prefix(16)
       self.details.toolTip = self.digest
       self.fields()
-      self.state.stringValue = result["message"] as? String ?? ""
+      let needs = result["needsCover"] as? Bool == true
+      let size = ((result["zipBytes"] as? Int ?? 0) + 1023) / 1024
+      self.summary.stringValue =
+        (needs ? "缺少封面" : "封面已登记") + "    ·    图片 " + String(result["artCount"] as? Int ?? 0)
+        + " 张    ·    原包 " + String(size) + " KB / 24 MB"
+      self.summary.toolTip = result["cover"] as? String
       let text = result["history"] as? String ?? ""
       self.history.string = text.isEmpty ? (self.user.isEmpty ? "登录后可查看此作品的审核记录" : "暂无提交记录") : text
       self.history.scrollToBeginningOfDocument(nil)
-      self.lock(false)
-      self.send.isEnabled = result["canSubmit"] as? Bool == true
-      self.send.isHidden = !self.send.isEnabled
-      self.hint.isHidden = !self.send.isEnabled
-      self.actionHint.isHidden = !self.send.isEnabled
-      self.actionHint.stringValue = result["pipeline"] as? Bool == true
-        ? "GitHub 托管运行器将临时处理原包，隔离复验通过后自动进入人工审核。"
-        : "本机检查和平台复验全部通过后，自动提交给审核员。"
+      self.finish(result["message"] as? String ?? "")
+      let allowed = result["canSubmit"] as? Bool == true
+      self.cover.isHidden = relation == "taken" || (!allowed && !needs)
+      self.copyGame.isHidden = relation != "taken"
+      self.send.isEnabled = allowed
+      self.send.isHidden = !allowed
+      self.hint.isHidden = !allowed
+      self.actionHint.isHidden = !allowed
       if self.user.isEmpty { self.window.makeFirstResponder(self.name) }
       #if STUDIO_TEST
         self.exerciseReview(result)
       #endif
+    }
+  }
+  func chooseCover() {
+    guard app.dir == folder, !app.dirty, !app.busy, app.center == nil else {
+      app.alert("请回到此工程并保存改动")
+      return
+    }
+    let picker = NSOpenPanel()
+    picker.allowedContentTypes = [.png, .jpeg, .webP]
+    picker.message = "请选择有权按 MITNC-1.0 分发的 PNG、JPEG 或 WebP 图片，最大 8 MB。"
+    picker.prompt = "确认授权并设为封面"
+    if picker.runModal() == .OK, let url = picker.url { setCover(url.path) }
+  }
+  func setCover(_ path: String) {
+    request(
+      "image", "正在登记封面…",
+      ["intent": "cover", "archive": path, "license": "MITNC-1.0", "base": digest]
+    ) { _ in
+      if self.app.example == nil && self.app.dir == self.folder && !self.app.dirty {
+        self.app.refresh()
+      }
+      self.refresh()
+    }
+  }
+  func fork() {
+    guard !app.busy, !app.dirty, app.center == nil,
+      let destination = app.chooseDirectory("为新作选择保存位置")
+    else { return }
+    request("fork", "正在创建独立副本…", ["archive": destination, "base": digest]) { data in
+      self.finish("已创建新作")
+      self.dismiss()
+      if let folder = data["root"] as? String { self.app.enter("open", ["dir": folder]) }
     }
   }
   func sign() {
@@ -197,24 +372,29 @@ final class Review {
       self.user = result["user"] as? String ?? ""
       self.fields()
       self.history.string = ""
-      if let warning = result["warning"] as? String { self.app.say(warning) }
       self.refresh()
     }
   }
   func submit() {
     guard !working, send.isEnabled else { return }
+    if app.dir == folder && (app.dirty || app.centerChanged?() == true) {
+      app.alert("请先保存当前改动并刷新")
+      return
+    }
+    started = Date()
+    submitting = true
+    bar.doubleValue = 0
+    bar.isHidden = false
+    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick()
+    }
     let data: Record = ["base": digest]
-    request("check", "正在本机编译并测试对局…") { _ in
+    request("check", "核对工程…", ["base": digest, "progress": true]) { _ in
       self.request("verifyOnline", "正在上传已检查的原包…", data) { verified in
         guard (verified["status"] as? String) == "checked" else {
-          self.app.say("平台已接收原包，可稍后刷新审核记录。\nSHA-256\n" + self.digest)
           self.refresh()
           return
         }
-        self.request("submit", "正在核对构建结果并提交审核…", data) { receipt in
-          self.app.say("平台已接收此版本，请在提交审核窗口查看进度。\nSHA-256\n" + self.digest)
-          self.refresh()
-        }
+        self.request("submit", "正在核对构建结果并提交审核…", data) { _ in self.refresh() }
       }
     }
   }

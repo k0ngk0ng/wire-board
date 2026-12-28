@@ -27,6 +27,7 @@ type initialProject struct {
 }
 
 type request struct {
+	Progress                                                          bool
 	Name, Password                                                    string
 	Welcome                                                           *initialProject `json:"welcome,omitempty"`
 	Op, Dir, Source, Archive, Path, Goal, Body, Base, Intent, License string
@@ -42,6 +43,7 @@ type template struct {
 	Limited bool   `json:"limited"`
 }
 type engine struct {
+	report                   func(int, string)
 	platform                 platformSession
 	root                     string
 	catalog                  []template
@@ -79,9 +81,20 @@ func main() {
 			output.Encode(response{"ok": false, "error": "无效请求"})
 			continue
 		}
+		e.report = nil
+		if q.Progress && q.Op == "check" {
+			e.report = func(count int, label string) {
+				output.Encode(response{"progress": response{"completed": count, "total": 6, "label": label}})
+			}
+		}
 		if output.Encode(e.process(q)) != nil {
 			break
 		}
+	}
+}
+func (e *engine) step(count int, label string) {
+	if e.report != nil {
+		e.report(count, label)
 	}
 }
 func (e *engine) process(q request) (out response) {
@@ -220,7 +233,7 @@ func writeProject(parent string, p *studio.Project) (string, error) {
 }
 func random() []byte { b := make([]byte, 4); rand.Read(b); return b }
 
-var codeFile = regexp.MustCompile(`^games/[a-z][a-z0-9_]*/(web/([A-Za-z0-9_-]+/)*[A-Za-z][\w-]*\.(ts|tsx|css)|server/([A-Za-z0-9_-]+/)*[A-Za-z][\w]*\.go)$`)
+var codeFile = regexp.MustCompile(`^games/[a-z][a-z0-9_]*/(web/([A-Za-z0-9_-]+/)*[A-Za-z][\w-]*\.((test|spec)\.tsx?|tsx?|css)|server/([A-Za-z0-9_-]+/)*[A-Za-z][\w]*\.go)$`)
 
 func editable(name string) bool {
 	return name == "studio.json" || codeFile.MatchString(name) && !strings.HasSuffix(name, "/web/Cover.tsx")
@@ -350,6 +363,9 @@ func save(r *os.Root, s *snapshot, q request) (response, error) {
 	return response{"key": studio.Digest([]byte(q.Body))}, nil
 }
 func (e *engine) handle(q request) (response, error) {
+	if q.Op == "check" {
+		e.step(0, "正在核对工程文件、素材和许可")
+	}
 	switch q.Op {
 	case "login", "logout":
 		return e.account(q)
@@ -453,8 +469,24 @@ func (e *engine) handle(q request) (response, error) {
 		return nil, err
 	}
 	switch q.Op {
+	case "fork":
+		if p.Digest != q.Base || !filepath.IsAbs(q.Archive) {
+			return nil, fmt.Errorf("请刷新原工程并选择新作保存位置")
+		}
+		p.Meta.ID = fmt.Sprintf("my_%s_%x", p.Meta.Source, random())
+		p.Meta.Version = "1.0.0"
+		cfg, err := json.MarshalIndent(p.Meta, "", "  ")
+		if err != nil {
+			return nil, err
+		}
+		p.Files["studio.json"] = append(cfg, '\n')
+		dir, err := writeProject(q.Archive, p)
+		if err != nil {
+			return nil, err
+		}
+		return e.handle(request{Op: "open", Dir: dir})
 	case "review":
-		return e.review(p, base)
+		return e.review(p, base, len(data))
 	case "verifyOnline", "submit":
 		return e.upload(q, p, base, data)
 	}
@@ -480,6 +512,14 @@ func (e *engine) handle(q request) (response, error) {
 		return nil, fmt.Errorf("未知请求")
 	}
 	e.platform.resetProof()
+	if q.Op == "check" && q.Base != "" {
+		if p.Digest != q.Base {
+			return nil, fmt.Errorf("工程已变化，请刷新并确认新摘要")
+		}
+		if err = studio.CheckCover(p); err != nil {
+			return nil, err
+		}
+	}
 	if p.Meta.Source == "realtime" {
 		return nil, fmt.Errorf("即时游戏工程仅供编辑，宿主尚未开放即时同步")
 	}
@@ -493,19 +533,27 @@ func (e *engine) handle(q request) (response, error) {
 	if err != nil {
 		return nil, err
 	}
+	e.step(3, "正在加载受限的规则环境")
 	rt, err := studio.Load(ctx, p.Meta, out)
 	if err != nil {
 		return nil, err
 	}
 	if q.Op == "check" {
 		defer rt.Close()
-		result, err := studio.Probe(ctx, rt)
+		e.step(4, "正在测试电脑对局")
+		result, err := studio.ProbeProgress(ctx, rt, func(n, turn int) {
+			if turn == 1 || turn%10 == 0 {
+				e.step(4, fmt.Sprintf("正在测试 %d 人对局 · 第 %d 步", n, turn))
+			}
+		})
 		if err != nil {
 			return nil, err
 		}
+		e.step(5, "正在核对运行包和素材")
 		if _, err := studio.Payload(p, out); err != nil {
 			return nil, err
 		}
+		e.step(6, "本机检查通过")
 		e.verified = p.Digest
 		e.problem = ""
 		return response{"digest": p.Digest, "moves": result.Moves}, nil

@@ -13,7 +13,7 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/studio"
 )
 
-var sourcePath = regexp.MustCompile(`^(server/[a-z][a-z_0-9]*\.go|web/[A-Za-z][a-zA-Z0-9_-]*\.(tsx?|css))$`)
+var sourcePath = regexp.MustCompile(`^(server/[a-z][a-z_0-9]*\.go|web/[A-Za-z][a-zA-Z0-9_-]*\.((test|spec)\.tsx?|tsx?|css))$`)
 
 func addFile(root *os.Root, s *snapshot, q request) (response, error) {
 	prefix := "games/" + s.meta.Source + "/"
@@ -26,6 +26,9 @@ func addFile(root *os.Root, s *snapshot, q request) (response, error) {
 		raw, err := s.pack()
 		if err != nil {
 			return nil, err
+		}
+		if q.Base != "" && q.Base != studio.Digest(raw) {
+			return nil, fmt.Errorf("工程已变化，请刷新后再选择封面")
 		}
 		if _, err = studio.ReadProject(raw); err != nil {
 			return nil, err
@@ -52,6 +55,24 @@ func addFile(root *os.Root, s *snapshot, q request) (response, error) {
 			s.meta.Artwork = map[string]studio.Artwork{}
 		}
 		s.meta.Artwork[file] = studio.Artwork{License: q.License, Digest: key, Bytes: len(data)}
+		if q.Intent == "cover" {
+			s.meta.Cover = file
+			if err = studio.CheckCover(&studio.Project{Meta: s.meta, Files: map[string][]byte{file: data}}); err != nil {
+				return nil, err
+			}
+		}
+		if prior, found := s.files[file]; found && studio.Digest(prior) == key {
+			if q.Intent == "cover" {
+				cfg, err := json.MarshalIndent(s.meta, "", "  ")
+				if err != nil {
+					return nil, err
+				}
+				if _, err = save(root, s, request{Path: "studio.json", Body: string(cfg) + "\n", Base: studio.Digest(s.files["studio.json"])}); err != nil {
+					return nil, err
+				}
+			}
+			return response{"path": file, "reused": true}, nil
+		}
 	} else {
 		if !sourcePath.MatchString(q.Path) || !editable(file) {
 			return nil, fmt.Errorf("请使用 server/name.go 或 web/Name.tsx、web/name.css 等路径")

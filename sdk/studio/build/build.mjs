@@ -18,9 +18,9 @@ const spec = JSON.parse(readFileSync("/input/studio.json"));
 const source = spec.source;
 if (!/^[a-z][a-z0-9_]{1,30}$/.test(source)) throw Error("project.layout");
 const game = "games/" + source;
-const run = (command, args, env = {}) =>
+const run = (command, args, env = {}, cwd = dir) =>
   execFileSync(command, args, {
-    cwd: dir,
+    cwd,
     env: { ...process.env, ...env },
     encoding: "utf8",
     timeout: 55000,
@@ -28,7 +28,9 @@ const run = (command, args, env = {}) =>
     stdio: ["ignore", "pipe", "pipe"],
   });
 try {
-  lintProject("/input/" + game);
+  const tests = lintProject("/input/" + game).map(
+    (name) => dir + "/" + game + "/web/" + name,
+  );
   mkdirSync(dir, { recursive: true });
   for (const f of ["go.mod", "go.sum"])
     copyFileSync(base + "/" + f, dir + "/" + f);
@@ -76,6 +78,7 @@ try {
       "/kit/web/node_modules/vite/client.d.ts",
     ],
   };
+  tsconfig.exclude = tests;
   delete tsconfig.compilerOptions.types;
   writeFileSync(dir + "/tsconfig.json", JSON.stringify(tsconfig));
   run("node", [
@@ -86,6 +89,31 @@ try {
     "-p",
     dir,
   ]);
+  if (tests.length) {
+    const check = {
+      ...tsconfig,
+      include: [],
+      exclude: [],
+      files: [...tests, "/kit/web/node_modules/vite/client.d.ts"],
+      compilerOptions: {
+        ...tsconfig.compilerOptions,
+        typeRoots: [
+          ...tsconfig.compilerOptions.typeRoots,
+          "/kit/test/node_modules/@types",
+        ],
+        types: ["node"],
+      },
+    };
+    writeFileSync(dir + "/tests.json", JSON.stringify(check));
+    run("node", [
+      "/kit/web/node_modules/typescript/bin/tsc",
+      "--noEmit",
+      "--pretty",
+      "false",
+      "-p",
+      dir + "/tests.json",
+    ]);
+  }
   const entry = readFileSync("/kit/tool/frame.tsx", "utf8").replaceAll(
     "SOURCE_ID",
     source,
@@ -119,6 +147,8 @@ try {
   for (const f of Object.keys(output.metafile.inputs)) {
     if (f === "<stdin>" || f === "<define:import.meta.env>") continue;
     const key = join(base, f);
+    if (/\.(?:test|spec)\.tsx?$/.test(key))
+      throw Error("project.lint 游戏入口不可引用测试");
     if (
       ![
         dir + "/" + game + "/",
@@ -143,6 +173,44 @@ try {
   cpSync("/input/games", dir + "/games", { recursive: true });
   mkdirSync(dir + "/.local", { recursive: true });
   run("go", ["test", "-count=1", "-timeout=30s", "./" + game + "/server"]);
+  if (tests.length) {
+    const suite = buildSync({
+      entryPoints: tests,
+      outdir: dir + "/.local",
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      target: "node24",
+      jsx: "automatic",
+      preserveSymlinks: true,
+      write: false,
+      metafile: true,
+      logLevel: "silent",
+    });
+    const cases = [];
+    for (const output of suite.outputFiles) {
+      if (!output.path.endsWith(".js"))
+        throw Error("project.lint 测试仅支持 TypeScript 模块");
+      const path = join(dir,".local","case-"+cases.length+".cjs");
+      writeFileSync(path, output.contents);
+      cases.push(path.slice(path.lastIndexOf("/") + 1));
+    }
+    if (cases.length !== tests.length)
+      throw Error("project.lint 未运行全部测试");
+    run(
+      "node",
+      [
+        "--permission",
+        "--allow-fs-read=" + dir + "/.local",
+        "--test",
+        "--test-isolation=none",
+        "--test-timeout=10000",
+        ...cases,
+      ],
+      {},
+      dir + "/.local",
+    );
+  }
   process.stdout.write(JSON.stringify({ program, board, style }));
 } catch (e) {
   const reason = [e.stdout, e.stderr, e.message]

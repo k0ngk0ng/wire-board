@@ -3,6 +3,12 @@ import UniformTypeIdentifiers
 
 @main final class Studio: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextViewDelegate {
   let engine = Engine()
+  var reviewEngine: Engine?
+  var submission: Review?
+  var taskTitle = ""
+  #if STUDIO_TEST
+    var testRecent: [String] = []
+  #endif
   var main: NSWindow!
   let root = Surface(), side = Surface(), body = Surface(), inspector = Surface(),
     header = Surface()
@@ -42,7 +48,7 @@ import UniformTypeIdentifiers
       styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false
     )
     main.minSize = NSSize(width: 970, height: 650)
-    main.title = "乐境工作室"
+    updateTitle()
     main.delegate = self
     main.contentView = root
     root.fill(gray(19))
@@ -63,11 +69,14 @@ import UniformTypeIdentifiers
     }
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-  func windowShouldClose(_ sender: NSWindow) -> Bool { !busy && discard() }
+  func windowShouldClose(_ sender: NSWindow) -> Bool { !busy && allowQuit() && discard() }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    (busy || !discard()) ? .terminateCancel : .terminateNow
+    (busy || !allowQuit() || !discard()) ? .terminateCancel : .terminateNow
   }
-  func applicationWillTerminate(_ notification: Notification) { engine.close() }
+  func applicationWillTerminate(_ notification: Notification) {
+    reviewEngine?.close()
+    engine.close()
+  }
   func applicationDidBecomeActive(_ note: Notification) {
     if center == nil && !dir.isEmpty && !busy && !dirty && preview == nil && example == nil {
       refresh()
@@ -113,6 +122,7 @@ import UniformTypeIdentifiers
       [
         ("复制 AI 任务", "k", #selector(task)), ("本机检查", "b", #selector(check)),
         ("试运行", "p", #selector(play)), ("提交审核…", "", #selector(openReview)),
+        ("查看提交进度", "", #selector(showTransfer)),
       ])
     NSApp.mainMenu = bar
   }
@@ -188,7 +198,7 @@ import UniformTypeIdentifiers
     dir = ""
     file = ""
     title = ""
-    main.title = "乐境工作室"
+    updateTitle()
     editor.string = ""
     goal.string = ""
     output.string = ""
@@ -205,8 +215,9 @@ import UniformTypeIdentifiers
     side.label("我的游戏", 22, 259, 160, 13, dim, true)
     for (i, p) in recent().prefix(7).enumerated() {
       let b = side.button(
-        projectName(p), "", 17, 291 + CGFloat(i * 42), 186
+        projectName(p), "", 17, 291 + CGFloat(i * 42), 149
       ) { [weak self] in self?.enter("open", ["dir": p]) }
+      projectActions(p, 291 + CGFloat(i * 42))
       b.toolTip = p
       b.cell?.lineBreakMode = .byTruncatingMiddle
     }
@@ -310,7 +321,12 @@ import UniformTypeIdentifiers
     }
     return folder.lastPathComponent
   }
-  func recent() -> [String] { UserDefaults.standard.stringArray(forKey: "studio.recent") ?? [] }
+  func recent() -> [String] {
+    #if STUDIO_TEST
+      if example != nil { return testRecent }
+    #endif
+    return UserDefaults.standard.stringArray(forKey: "studio.recent") ?? []
+  }
   func enter(_ op: String, _ fields: Record) {
     if busy || !discard() { return }
     run(op, fields) { r in

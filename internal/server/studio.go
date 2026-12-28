@@ -291,12 +291,17 @@ func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "读取作品失败")
 		return
 	}
+	relation, err := s.studioRelationship(u.ID, project)
+	if err != nil {
+		fail(w, 500, "无法核对作品归属")
+		return
+	}
 	jobs, err := s.pipelineHistory(u.ID, project)
 	if err != nil {
 		fail(w, 500, "读取队列失败")
 		return
 	}
-	respond(w, 200, map[string]any{"items": items, "reviewer": review, "user": u.Name, "jobs": jobs})
+	respond(w, 200, map[string]any{"items": items, "reviewer": review, "user": u.Name, "jobs": jobs, "relationship": relation})
 }
 func (s *Server) studioSource(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.needUser(w, r)
@@ -440,6 +445,9 @@ func (s *Server) studioBuild(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		respond(w, 200, map[string]any{"status": status, "digest": prior, "identity": bind, "report": json.RawMessage(previousProof)})
+		return
+	}
+	if !s.authorizeStudio(w, u.ID, p, submit) {
 		return
 	}
 	if submit && (prior != hash || status != "checked") {

@@ -50,23 +50,36 @@ final class Engine {
     try? input.fileHandleForWriting.close()
     if process.isRunning { process.terminate() }
   }
-  func call(_ payload: Record, _ done: @escaping (Record) -> Void) {
+  func call(
+    _ payload: Record, progress: ((Record) -> Void)? = nil, _ done: @escaping (Record) -> Void
+  ) {
     queue.async {
       var answer: Record = ["error": "工作室服务异常，请重新启动"]
       do {
         if self.process.isRunning {
           try self.input.fileHandleForWriting.write(contentsOf: Data((json(payload) + "\n").utf8))
-          while !self.pending.contains(10) {
-            let part = self.output.fileHandleForReading.availableData
-            if part.isEmpty || self.pending.count > 96 << 20 {
+          while true {
+            while !self.pending.contains(10) {
+              let part = self.output.fileHandleForReading.availableData
+              if part.isEmpty || self.pending.count + part.count > 96 << 20 {
+                throw CocoaError(.fileReadCorruptFile)
+              }
+              self.pending.append(part)
+            }
+            guard let end = self.pending.firstIndex(of: 10) else {
               throw CocoaError(.fileReadCorruptFile)
             }
-            self.pending.append(part)
-          }
-          if let end = self.pending.firstIndex(of: 10) {
             let line = self.pending[..<end]
             self.pending.removeSubrange(...end)
-            if let obj = try JSONSerialization.jsonObject(with: line) as? Record { answer = obj }
+            guard let obj = try JSONSerialization.jsonObject(with: line) as? Record else {
+              throw CocoaError(.fileReadCorruptFile)
+            }
+            if let step = obj["progress"] as? Record {
+              DispatchQueue.main.async { progress?(step) }
+              continue
+            }
+            answer = obj
+            break
           }
         }
       } catch { answer = ["error": error.localizedDescription] }

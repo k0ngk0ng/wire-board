@@ -18,16 +18,40 @@ function check(file, source) {
   const add = (key) => issues.add(key);
   const studio = studioFiles.test(file);
   if (!allowed.test(file) && !studio) add("directory");
-  if (file.startsWith("sdk/studio/native/") && /\bSTUDIO_TOKEN\b|InsecureSkipVerify|\bSTUDIO_URL\b/.test(source))
+  if (
+    file.startsWith("sdk/studio/native/") &&
+    /\bSTUDIO_TOKEN\b|InsecureSkipVerify|\bSTUDIO_URL\b/.test(source)
+  )
     add("studio-endpoint");
-  if (file === "sdk/studio/native/submission.go" && /\bos\.(?:Getenv|LookupEnv|WriteFile)|\bhttp\.(?:Get|Post)\(/.test(source))
+  if (
+    file === "sdk/studio/native/submission.go" &&
+    /\bos\.(?:Getenv|LookupEnv|WriteFile)|\bhttp\.(?:Get|Post)\(/.test(source)
+  )
     add("studio-endpoint");
-  if (/^sdk\/studio\/native\/Review\.(swift|cs)$/.test(file) && /UserDefaults|File\.WriteAllText\([^;]*\bpassword\b|Console\.Write|\bprint\(|NSLog\(|Process\.Start\(/i.test(source))
+  if (
+    /^sdk\/studio\/native\/Review\.(swift|cs)$/.test(file) &&
+    /UserDefaults|File\.WriteAllText\([^;]*\bpassword\b|Console\.Write|\bprint\(|NSLog\(|Process\.Start\(/i.test(
+      source,
+    )
+  )
     add("studio-credentials");
+  if (
+    /^sdk\/studio\/native\/Review\.(swift|cs)$/.test(file) &&
+    /\.beginSheet\(|\.ShowDialog\(this\)/.test(source)
+  )
+    add("review-modal");
+  if (
+    /^sdk\/studio\/native\/Projects\.(swift|cs)$/.test(file) &&
+    /\.removeItem\(|\b(?:File|Directory)\.Delete\(|DeletePermanently/.test(
+      source,
+    )
+  )
+    add("permanent-delete");
   let paths = studio
     ? source.replace(/\.local\/_common\/studio\b/g, "studio")
     : source;
-  if(file==="sdk/studio/native/OpenWith.swift")paths=paths.replace(/"\.local\/bin"/g,'"tool-bin"');
+  if (file === "sdk/studio/native/OpenWith.swift")
+    paths = paths.replace(/"\.local\/bin"/g, '"tool-bin"');
   if (file === "desktop/tests/library.mjs")
     paths = paths.replace(/\.local\/_common\/library(?=\/)/g, "library");
   if (/^desktop\/(?:scripts|tests)\/installers\.mjs$/.test(file))
