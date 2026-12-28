@@ -30,7 +30,8 @@ import (
 )
 
 type Config struct {
-	StudioURL, StudioToken string
+	StudioURL, StudioToken                       string
+	StudioActions, StudioCatalog, StudioDispatch string
 	// Enabled by the production entrypoint; embedders may retain the pre-barrier protocol.
 	ClientLoading  bool
 	RequireLibrary bool
@@ -588,8 +589,11 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			limit := int64(32768)
-			if r.Method == "POST" && (r.URL.Path == "/api/studio/check" || strings.HasPrefix(r.URL.Path, "/api/studio/submit/")) {
+			if r.Method == "POST" && (r.URL.Path == "/api/studio/check" || strings.HasPrefix(r.URL.Path, "/api/studio/submit/") || strings.HasPrefix(r.URL.Path, "/api/studio/queue/")) {
 				limit = studioUploadLimit
+			}
+			if r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/api/studio/ci/result/") {
+				limit = studioUploadLimit * 2
 			}
 			if r.Method == "POST" && r.URL.Path == "/api/wishes" {
 				limit = wishBodyLimit

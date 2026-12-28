@@ -27,6 +27,7 @@ type initialProject struct {
 }
 
 type request struct {
+	Name, Password                                                    string
 	Welcome                                                           *initialProject `json:"welcome,omitempty"`
 	Op, Dir, Source, Archive, Path, Goal, Body, Base, Intent, License string
 	Action                                                            json.RawMessage
@@ -41,6 +42,7 @@ type template struct {
 	Limited bool   `json:"limited"`
 }
 type engine struct {
+	platform                 platformSession
 	root                     string
 	catalog                  []template
 	verified, problem, owner string
@@ -95,6 +97,10 @@ func (e *engine) process(q request) (out response) {
 	}
 	msg, err := e.handle(q)
 	if err != nil {
+		if q.Op == "verifyOnline" || q.Op == "submit" {
+			e.platform.resetProof()
+			e.problem = err.Error()
+		}
 		if q.Op == "check" || q.Op == "play" {
 			e.problem = err.Error()
 			e.verified = ""
@@ -105,6 +111,7 @@ func (e *engine) process(q request) (out response) {
 	return msg
 }
 func (e *engine) clear() {
+	e.platform.resetProof()
 	e.verified = ""
 	e.stop()
 }
@@ -344,6 +351,8 @@ func save(r *os.Root, s *snapshot, q request) (response, error) {
 }
 func (e *engine) handle(q request) (response, error) {
 	switch q.Op {
+	case "login", "logout":
+		return e.account(q)
 	case "list":
 		return response{"templates": e.catalog}, nil
 	case "stop":
@@ -443,6 +452,12 @@ func (e *engine) handle(q request) (response, error) {
 	if err = studio.CheckProject(base, p); err != nil {
 		return nil, err
 	}
+	switch q.Op {
+	case "review":
+		return e.review(p, base)
+	case "verifyOnline", "submit":
+		return e.upload(q, p, base, data)
+	}
 	if q.Op == "snapshot" {
 		if e.verified != p.Digest {
 			return nil, fmt.Errorf("请先通过本机检查")
@@ -464,6 +479,7 @@ func (e *engine) handle(q request) (response, error) {
 	if q.Op != "check" && q.Op != "play" {
 		return nil, fmt.Errorf("未知请求")
 	}
+	e.platform.resetProof()
 	if p.Meta.Source == "realtime" {
 		return nil, fmt.Errorf("即时游戏工程仅供编辑，宿主尚未开放即时同步")
 	}

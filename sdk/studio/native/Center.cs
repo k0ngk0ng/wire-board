@@ -124,8 +124,8 @@ sealed partial class Studio
         bool ok=(bool)info["checked"];
         bool supported=source!="realtime";
         string issue=(string)info["issue"];
-        string[] labels={"工程与许可","编译与电脑对局","导出工程包","平台复验与上架"};
-        string[] values={issue==""?"完整":"需修正",supported?(ok?"本机通过":"待检查"):"仅供编辑",ok?"可导出":"待检查","网页工作室"};
+        string[] labels={"工程与许可","编译与电脑对局","导出工程包"};
+        string[] values={issue==""?"完整":"需修正",supported?(ok?"本机通过":"待检查"):"仅供编辑",ok?"可导出":"待检查"};
         for(int i=0;i<labels.Length;i++)
         {
             Label(right,labels[i],18,50+34*i,190,10,false);
@@ -134,11 +134,12 @@ sealed partial class Studio
             status.ForeColor=Gray(180);
         }
         if(issue=="")issue=(string)info["diagnostic"];
-        var message=Label(right,issue!=""?issue:(supported?"导出 ZIP 后可在网页工作室导入。":"宿主尚未开放即时同步。"),18,198,326,9,false);
+        var message=Label(right,issue!=""?issue:(supported?"提交时自动检查。ZIP 可用于备份或迁移。":"宿主尚未开放即时同步。"),18,152,326,9,false);
         message.ForeColor=Gray(180);
-        Button(right,"试运行",18,232,96,false,delegate{if(Discard()){CloseCenter();Play();}}).Enabled=supported;
-        Button(right,"检查",123,232,96,!ok,delegate{if(Discard()){CloseCenter();Verify();}}).Enabled=supported;
-        Button(right,"导出 ZIP",228,232,119,ok,delegate{if(Discard()){CloseCenter();Export();}}).Enabled=ok;
+        Button(right,"试运行",18,182,96,false,delegate{if(Discard()){CloseCenter();Play();}}).Enabled=supported;
+        Button(right,"检查",123,182,96,!ok,delegate{if(Discard()){CloseCenter();Verify();}}).Enabled=supported;
+        Button(right,"导出 ZIP",228,182,119,ok,delegate{if(Discard()){CloseCenter();Export();}}).Enabled=ok;
+        Button(right,"提交审核与查看进度",18,230,329,true,async delegate{await OpenReview();}).Enabled=supported&&((string)info["issue"]=="");
         Label(right,"本机版本",18,300,245,12,true);
         var history=((System.Collections.IEnumerable)info["history"]).Cast<Data>().ToArray();
         var versions=Selector(right,18,342,329,history.Select(item=>item["version"]+"   ·   "+((string)item["digest"]).Substring(0,12)).ToArray());

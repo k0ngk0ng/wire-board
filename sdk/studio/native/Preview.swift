@@ -140,7 +140,7 @@ extension Studio {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
         self.exerciseWelcome(path)
       }
-      DispatchQueue.main.asyncAfter(deadline: .now() + 45) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + (self.reviewTrial ? 600 : 45)) {
         self.failTest("界面测试超时 \(self.checkState)")
       }
     #endif
@@ -148,6 +148,13 @@ extension Studio {
   func exercise() {
     #if STUDIO_TEST
       guard example != nil else { return }
+      if reviewTrial {
+        if checkState["reviewStarted"] == nil {
+          checkState["reviewStarted"] = true
+          openReview()
+        }
+        return
+      }
       if source == "blank" && checkState["blankProject"] == nil {
         let path = URL(fileURLWithPath: dir)
         let data = try? Data(contentsOf: path.appendingPathComponent("studio.json"))
@@ -240,6 +247,11 @@ extension Studio {
   #if STUDIO_TEST
     func exerciseWelcome(_ path: String) {
       let scenario = ProcessInfo.processInfo.environment["STUDIO_WELCOME_CASE"] ?? "new"
+      if reviewTrial {
+        welcome?.skip.performClick(nil)
+        enter("create", ["dir": path, "source": "turnbased"])
+        return
+      }
       if scenario != "new" {
         let expected = scenario == "skip"
         guard (welcome != nil) == expected else {

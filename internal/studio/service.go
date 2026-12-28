@@ -217,7 +217,7 @@ func Worker(d Docker, catalogDir, token string) http.Handler {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 260*time.Second)
 		defer cancel()
-		result, err := d.verify(ctx, project, body)
+		result, err := d.Verify(ctx, project, body)
 		if err != nil {
 			http.Error(w, err.Error(), 422)
 			return
@@ -283,7 +283,7 @@ func compareProject(original, p *Project) error {
 	}
 	return nil
 }
-func (d Docker) verify(ctx context.Context, p *Project, raw []byte) (Build, error) {
+func (d Docker) Verify(ctx context.Context, p *Project, raw []byte) (Build, error) {
 	var result Build
 	out, err := d.Compile(ctx, raw)
 	if err != nil {

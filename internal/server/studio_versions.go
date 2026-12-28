@@ -42,14 +42,29 @@ func (s *Server) studioActivate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	slot := s.workshop.slots[p.Meta.Kind()]
+	s.mu.Unlock()
 	if slot == nil || slot.Current().Code != req.Current || req.Current == hash {
 		fail(w, 409, "当前版本已变化，请刷新")
 		return
 	}
 	target := slot.Version(hash)
-	if target == nil || !slot.Accepts(target) {
+	cold := target == nil
+	if cold {
+		target, err = loadPublication(r.Context(), p, out)
+		if err != nil {
+			fail(w, 409, "历史版本加载失败")
+			return
+		}
+		defer func() {
+			if cold {
+				target.Close()
+			}
+		}()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !slot.Accepts(target) {
 		fail(w, 409, "目标版本与当前宿主不兼容")
 		return
 	}
@@ -60,6 +75,7 @@ func (s *Server) studioActivate(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "切换版本失败")
 		return
 	}
+	cold = false
 	s.installRuntime(target)
 	s.broadcast()
 	respond(w, 200, map[string]any{"active": true, "digest": hash})

@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -11,7 +12,7 @@ import zipfile
 from toolchain import ENV, ROOT, LAB, SHARED, digest, prepare
 
 SRC=ROOT/'sdk/studio/native'
-VERSION="0.5.0"
+VERSION="0.6.0"
 TEMP=LAB/'tmp'
 OUT=LAB/'output'
 NUGET="https://api.nuget.org/v3-flatcontainer/"
@@ -40,21 +41,32 @@ def dependencies():
     run('unzip','-oq',TEMP/'roslyn.zip','tasks/netcore/bincore/*','-d',TEMP/'roslyn')
     run('unzip','-oq',TEMP/'framework.zip','build/.NETFramework/v4.8/*.dll','-d',TEMP/'framework')
 
-def core(resources,mac):
+def platform_origin(testing):
+    if testing:
+        origin=os.environ.get('STUDIO_TEST_ORIGIN','')
+        if origin and not re.fullmatch(r'http://127\.0\.0\.1:[1-9][0-9]{0,4}',origin):
+            raise ValueError('测试平台仅允许本机回环地址')
+        return origin
+    origin=os.environ.get('PUBLIC_ORIGIN','').removesuffix('/')
+    if not re.fullmatch(r'https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?',origin):
+        raise ValueError('正式包需要配置 HTTPS PUBLIC_ORIGIN')
+    return origin
+
+def core(resources,mac,testing):
     system,arch,area,suffix=('darwin','arm64','mac','') if mac else ('windows','amd64','windows','.exe')
     shutil.copytree(SHARED,resources)
     for name in ['compile','link']:
         shutil.copy2(LAB/'tools'/area/(name+suffix),resources/(name+suffix))
     shutil.copyfile(SRC/'stage.js',resources/'stage.js')
     trust=digest((resources/'templates.json').read_bytes())
-    run('go','build','-buildvcs=false','-trimpath','-mod=readonly','-ldflags','-s -w -X main.trust='+trust,'-o',resources/('studio-core'+suffix),'.',GOOS=system,GOARCH=arch)
+    run('go','build','-buildvcs=false','-trimpath','-mod=readonly','-ldflags','-s -w -X main.trust='+trust+' -X main.platformOrigin='+platform_origin(testing),'-o',resources/('studio-core'+suffix),'.',GOOS=system,GOARCH=arch)
     for file in resources.iterdir():
         if file.is_file():file.chmod(0o755 if file.name in ['link'+suffix,'compile'+suffix,'studio-core'+suffix] else 0o644)
 
 def macos(dest,testing):
     contents=dest/'Contents'
     resources=contents/'Resources'
-    core(resources,True)
+    core(resources,True,testing)
     binary=contents/'MacOS/Studio'
     binary.parent.mkdir(parents=True,exist_ok=True)
     flags=['-D','STUDIO_TEST'] if testing else []
@@ -69,7 +81,7 @@ def macos(dest,testing):
 
 def windows(dest,testing):
     dependencies()
-    core(dest/'Resources',False)
+    core(dest/'Resources',False,testing)
     with zipfile.ZipFile(TEMP/'webview.zip') as z:
         for item in ['lib/net462/Microsoft.Web.WebView2.Core.dll','lib/net462/Microsoft.Web.WebView2.WinForms.dll','runtimes/win-x64/native/WebView2Loader.dll','NOTICE.txt','LICENSE.txt']:
             name=Path(item).name if '/' in item else 'WEBVIEW2-'+item

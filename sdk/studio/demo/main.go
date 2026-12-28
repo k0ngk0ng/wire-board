@@ -58,7 +58,14 @@ func main() {
 		}
 	}()
 	defer worker.Close()
-	app, err := server.New(server.Config{Version: "studio-dev", DataDir: filepath.Join(base, "tmp", "demo-store"), Modules: games.Modules(), InviteCode: os.Getenv("STUDIO_INVITE"), AdminUsername: "Inspector", AdminPassword: os.Getenv("STUDIO_REVIEW_PASSWORD"), ClientLoading: true, StudioURL: "http://" + listener.Addr().String(), StudioToken: secret}, os.DirFS(filepath.Join(base, "tmp/site")))
+	cfg := server.Config{Version: "studio-dev", DataDir: filepath.Join(base, "tmp", "demo-store"), Modules: games.Modules(), InviteCode: os.Getenv("STUDIO_INVITE"), AdminUsername: "Inspector", AdminPassword: os.Getenv("STUDIO_REVIEW_PASSWORD"), ClientLoading: true, StudioURL: "http://" + listener.Addr().String(), StudioToken: secret}
+	if key := os.Getenv("STUDIO_ACTIONS_TOKEN"); key != "" {
+		cfg.StudioURL = ""
+		cfg.StudioActions = key
+		cfg.StudioCatalog = filepath.Join(base, "catalog")
+		cfg.DataDir = filepath.Join(base, "tmp", "queue-store")
+	}
+	app, err := server.New(cfg, os.DirFS(filepath.Join(base, "tmp/site")))
 	if err != nil {
 		log.Fatal(err)
 	}

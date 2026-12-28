@@ -185,6 +185,7 @@ sealed partial class Studio : Form
         Item(develop, "复制 AI 任务", Keys.Control | Keys.K, delegate { TaskPrompt(); });
         Item(develop, "本机检查", Keys.Control | Keys.B, delegate { Verify(); });
         Item(develop, "试运行", Keys.F5, delegate { Play(); });
+        Item(develop, "提交审核…", Keys.None, async delegate { await OpenReview(); });
         MainMenuStrip = menu;
         Controls.Add(menu);
         Shown += async delegate
@@ -480,7 +481,7 @@ sealed partial class Studio : Form
         Button(bar, "项目中心", 810, 12, 124, false, async delegate { await ShowCenter(); });
         Button(bar, "▶  试运行", 462, 12, 112, true, delegate { Play(); });
         Button(bar, "检查", 586, 12, 90, false, delegate { Verify(); });
-        Button(bar, "导出 ZIP", 688, 12, 110, false, delegate { Export(); });
+        Button(bar, "提交审核", 688, 12, 110, false, async delegate { await OpenReview(); });
         heading = Label(left, "工程", 15, 16, 89, 12, true);
         Button(left, "新建", 108, 10, 58, false, delegate { NewSource(); });
         Button(left, "图片", 171, 10, 58, false, delegate { ImageFile(); });
@@ -818,7 +819,7 @@ sealed partial class Studio : Form
         var r = await Run("check", null);
         if (r != null)
             Log("本机检查通过\n\n电脑对局完成 " + r["moves"] +
-                " 步。\n可导出已检查的工程包，提交后仍需平台复验。\n\nSHA-256\n" + r["digest"]);
+                " 步。\n点击「提交审核」，即可在工作室完成平台复验与送审。\n\nSHA-256\n" + r["digest"]);
     }
     async void Export()
     {
@@ -871,6 +872,14 @@ sealed partial class Studio : Form
         {
             await Task.Delay(500);
             var scenario=Environment.GetEnvironmentVariable("STUDIO_WELCOME_CASE")??"new";
+            if(scenario=="review")
+            {
+                if (welcome!=null)welcome.SkipButton.PerformClick();
+                await OpenProject("create", new Data { { "source", "turnbased" }, { "dir", Trial } });
+                await OpenReview();
+                Close();
+                return;
+            }
             if(scenario!="new")
             {
                 if((welcome!=null)!=(scenario=="skip"))throw new IOException("自动启动条件错误");

@@ -17,6 +17,7 @@ import (
 const studioUploadLimit = studio.MaxArchive
 
 type workshop struct {
+	templates map[string]studio.Template
 	previewMu sync.Mutex
 	previews  map[string]*playSession
 	tests     map[string]*studioTest
@@ -40,17 +41,20 @@ type submission struct {
 
 func (s *Server) initStudio() error {
 	client := studio.Remote{URL: s.cfg.StudioURL, Token: s.cfg.StudioToken}
-	if !client.Enabled() && (client.URL != "" || client.Token != "") {
+	if !client.Enabled() && (client.URL != "" || client.Token != "" && s.cfg.StudioActions == "") {
 		return errors.New("工作室服务配置不完整")
 	}
 	s.workshop = &workshop{tests: map[string]*studioTest{}, previews: map[string]*playSession{}, client: client, slots: map[string]*studio.Slot{}}
+	if err := s.initPipeline(); err != nil {
+		return err
+	}
 	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS studio_builds(hash TEXT PRIMARY KEY, project TEXT NOT NULL, version TEXT NOT NULL, title TEXT NOT NULL, owner TEXT NOT NULL, status TEXT NOT NULL, identity TEXT NOT NULL, report BLOB NOT NULL, reason TEXT NOT NULL DEFAULT '',source BLOB NOT NULL, compiled BLOB NOT NULL, created INTEGER NOT NULL, UNIQUE(project,version)); CREATE INDEX IF NOT EXISTS studio_history ON studio_builds(owner,status);
 CREATE TABLE IF NOT EXISTS studio_active(project TEXT PRIMARY KEY, hash TEXT NOT NULL REFERENCES studio_builds(hash));
 INSERT OR IGNORE INTO studio_active(project,hash) SELECT project,hash FROM studio_builds WHERE status='published' ORDER BY rowid DESC;`)
 	if err != nil {
 		return err
 	}
-	rows, err := s.db.Query("SELECT hash,identity,source,compiled,owner,report FROM studio_builds WHERE status='published' ORDER BY hash IN (SELECT hash FROM studio_active),rowid")
+	rows, err := s.db.Query("SELECT hash,identity,source,compiled,owner,report FROM studio_builds WHERE status='published' AND (hash IN (SELECT hash FROM studio_active) OR hash IN (SELECT json_extract(snapshot,'$.module.data.digest') FROM rooms WHERE json_valid(snapshot) AND json_extract(snapshot,'$.kind') GLOB 'ugc_*')) ORDER BY hash IN (SELECT hash FROM studio_active),rowid")
 	if err != nil {
 		return err
 	}
@@ -165,6 +169,7 @@ func (s *Server) studioCatalog() []map[string]any {
 	return items
 }
 func (s *Server) studioRoutes(mux *http.ServeMux) {
+	s.pipelineRoutes(mux)
 	mux.HandleFunc("POST /api/studio/playtest", s.studioPlaytest)
 	mux.HandleFunc("POST /api/studio/activate/{hash}", s.studioActivate)
 	mux.HandleFunc("GET /api/studio/cover/{hash}", s.studioCover)
@@ -192,7 +197,18 @@ func (s *Server) studioTemplates(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		games := s.availableGames()
 		s.mu.Unlock()
-		respond(w, http.StatusOK, map[string]any{"templates": []studio.Template{}, "host": studio.Format, "available": games, "online": false})
+		body := map[string]any{"templates": []studio.Template{}, "host": studio.Format, "available": games, "online": false}
+		if len(s.workshop.templates) > 0 {
+			list := []studio.Template{}
+			for id, item := range s.workshop.templates {
+				if s.pipelineAllowed(id) {
+					list = append(list, item)
+				}
+			}
+			body["templates"] = list
+			body["pipeline"] = "github"
+		}
+		respond(w, http.StatusOK, body)
 		return
 	}
 	s.mu.Lock()
@@ -253,7 +269,8 @@ func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
 	}
 	role := s.role(u.ID)
 	review := role == "admin" || role == "superadmin"
-	rows, e := s.db.Query(`SELECT hash,project,title,version,users.name,owner,status,report,reason,identity,hash IN (SELECT hash FROM studio_active) FROM studio_builds JOIN users ON owner=users.id WHERE owner=? OR (? AND status='pending') ORDER BY studio_builds.rowid DESC LIMIT 100`, u.ID, review)
+	project := r.URL.Query().Get("project")
+	rows, e := s.db.Query(`SELECT hash,project,title,version,users.name,owner,status,report,reason,identity,hash IN (SELECT hash FROM studio_active) FROM studio_builds JOIN users ON owner=users.id WHERE (?='' OR project=?) AND (owner=? OR (? AND status='pending')) ORDER BY studio_builds.rowid DESC LIMIT 100`, project, project, u.ID, review && project == "")
 	if e != nil {
 		fail(w, 500, "无法读取作品")
 		return
@@ -274,7 +291,12 @@ func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "读取作品失败")
 		return
 	}
-	respond(w, 200, map[string]any{"items": items, "reviewer": review, "user": u.Name})
+	jobs, err := s.pipelineHistory(u.ID, project)
+	if err != nil {
+		fail(w, 500, "读取队列失败")
+		return
+	}
+	respond(w, 200, map[string]any{"items": items, "reviewer": review, "user": u.Name, "jobs": jobs})
 }
 func (s *Server) studioSource(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.needUser(w, r)

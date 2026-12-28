@@ -1,4 +1,13 @@
 [
+  ["sdk/studio/native/submission.go", "func validOrigin() {}", true],
+  ["sdk/studio/native/submission.go", "http.Get(os.Getenv(\"STUDIO_URL\"))", false],
+  ["sdk/studio/native/submission.go", "InsecureSkipVerify: true", false],
+  ["sdk/studio/native/Review.swift", "let field = NSSecureTextField()", true],
+  ["sdk/studio/native/Review.swift", "UserDefaults.standard.set(password, forKey: key)", false],
+  ["sdk/studio/native/Review.cs", "var box = new TextBox { UseSystemPasswordChar = true };", true],
+  ["sdk/studio/native/Review.cs", "File.WriteAllText(name, password);", false],
+  ["sdk/studio/native/package.py", "url = os.getenv(\"PUBLIC_ORIGIN\")", true],
+  ["sdk/studio/native/package.py", "key = os.environ[\"STUDIO_TOKEN\"]", false],
   ["sdk/studio/native/OpenWith.swift", "let bins = [\".local/bin\"]", true],
   ["sdk/studio/native/OpenWith.swift", "let bins = [\".local/bin/hooks\"]", false],
   ["sdk/studio/native/OpenWith.cs", "Process.Start(\"cmd.exe\");", false],

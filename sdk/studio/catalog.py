@@ -53,13 +53,13 @@ LIMITATIONS = {
 }
 
 
-def build(destination):
+def build(destination,starters=False):
     if not destination.is_relative_to(ROOT / '.local/_common/studio'):
         raise ValueError('工作目录不合法')
     destination.mkdir(parents=True, exist_ok=True)
     index = json.loads((ROOT/'assets/resources.json').read_text())['files']
     catalog = []
-    for source, (title, players, guide) in (GAMES | STARTERS).items():
+    for source, (title, players, guide) in (STARTERS if starters else GAMES | STARTERS).items():
         prefix = 'games/' + source + '/'
         paths = [] if source in STARTERS else subprocess.check_output(['git', 'ls-files', '-z', prefix, 'rules/'+source+'.md'], cwd=ROOT).decode().split('\0')[:-1]
         paths += ['LICENSE','docs/THIRD_PARTY.md','web/src/game-api/module.ts']
@@ -98,4 +98,6 @@ def build(destination):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--output',type=Path,default=ROOT/'.local/_common/studio/catalog')
-    build(parser.parse_args().output.resolve())
+    parser.add_argument('--starters',action='store_true')
+    args=parser.parse_args()
+    build(args.output.resolve(),args.starters)

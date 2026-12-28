@@ -204,6 +204,15 @@ func TestStudioDirect(t *testing.T) {
 	other.send("studio/source/"+hash, nil, 403)
 	guest.send("studio/frame/"+hash, nil, 404)
 	author.api("studio/submit/"+hash, raw, 200)
+	for _, check := range []struct {
+		person caller
+		path   string
+		count  int
+	}{{admin, "studio/entries", 1}, {admin, "studio/entries?project=cloudfive", 0}, {author, "studio/entries?project=other", 0}, {author, "studio/entries?project=cloudfive", 1}} {
+		if len(check.person.api(check.path, nil, 200)["items"].([]any)) != check.count {
+			t.Fatal("author history scope", check.path)
+		}
+	}
 	if !bytes.Equal(admin.send("studio/source/"+hash, nil, 200), raw) {
 		t.Fatal("modified during upload")
 	}
@@ -311,6 +320,9 @@ func TestStudioDirect(t *testing.T) {
 	}
 	if !bytes.Contains(author.send("studio/entries", nil, 200), []byte(`"active":true`)) {
 		t.Fatal("no live version")
+	}
+	if !bytes.Contains(author.send("studio/entries?project=cloudfive", nil, 200), []byte(updated)) {
+		t.Fatal("cold version missing from history")
 	}
 	switchVersion(author, updated, hash, 200)
 	if roomState(author)["digest"] != hash || guest.api("games/ugc_cloudfive/content", nil, 200)["build"] != updated {

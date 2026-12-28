@@ -18,6 +18,12 @@ function check(file, source) {
   const add = (key) => issues.add(key);
   const studio = studioFiles.test(file);
   if (!allowed.test(file) && !studio) add("directory");
+  if (file.startsWith("sdk/studio/native/") && /\bSTUDIO_TOKEN\b|InsecureSkipVerify|\bSTUDIO_URL\b/.test(source))
+    add("studio-endpoint");
+  if (file === "sdk/studio/native/submission.go" && /\bos\.(?:Getenv|LookupEnv|WriteFile)|\bhttp\.(?:Get|Post)\(/.test(source))
+    add("studio-endpoint");
+  if (/^sdk\/studio\/native\/Review\.(swift|cs)$/.test(file) && /UserDefaults|File\.WriteAllText\([^;]*\bpassword\b|Console\.Write|\bprint\(|NSLog\(|Process\.Start\(/i.test(source))
+    add("studio-credentials");
   let paths = studio
     ? source.replace(/\.local\/_common\/studio\b/g, "studio")
     : source;

@@ -12,7 +12,7 @@ extension Studio {
     }
     header.button("  试运行", "play.fill", 506, 12, 108, true) { [weak self] in self?.play() }
     header.button("  检查", "checkmark.shield", 626, 12, 92) { [weak self] in self?.check() }
-    header.button("  导出 ZIP", "shippingbox", 730, 12, 120) { [weak self] in self?.exportZip() }
+    header.button("  提交审核", "paperplane", 730, 12, 120) { [weak self] in self?.openReview() }
     header.button("项目中心", "slider.horizontal.3", 858, 12, 103) { [weak self] in self?.openCenter() }
     heading = side.label("工程", 17, 13, 127, 16, ink, true)
     side.button("", "doc.badge.plus", 148, 6, 33) { [weak self] in self?.newSource() }.toolTip =
@@ -237,7 +237,7 @@ extension Studio {
       self.run("check") { r in
         let steps = r["moves"] as? Int ?? 0
         self.say(
-          "本机检查通过\n\n电脑对局完成 \(steps) 步。\n可导出已检查的工程包，提交后仍需平台复验。\n\nSHA-256\n"
+          "本机检查通过\n\n电脑对局完成 \(steps) 步。\n点击「提交审核」，即可在工作室完成平台复验与送审。\n\nSHA-256\n"
             + (r["digest"] as? String ?? ""))
       }
     }

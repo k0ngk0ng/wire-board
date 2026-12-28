@@ -161,6 +161,7 @@ export default function Studio({
       go("playtest");
     });
   const [list, setList] = useState<Template[]>(portable?.templates ?? []);
+  const [pipeline, setPipeline] = useState(false);
   const [online, setOnline] = useState(false);
   const [staticRelease, setStaticRelease] = useState<Release>();
   const [kit, setKit] = useState<Kit>();
@@ -245,10 +246,12 @@ export default function Studio({
     const data = await response<{
       templates: Template[];
       kit?: Kit;
+      pipeline?: string;
       online: boolean;
       available?: string[];
     }>("templates");
     setOnline(data.online);
+    setPipeline(data.pipeline === "github");
     if (!data.online && release) {
       const permitted = release.templates.filter(
         (row) =>
@@ -303,7 +306,7 @@ export default function Studio({
     return () => clearTimeout(timer);
   }, [project]);
   useEffect(() => {
-    if (page === "local" && online && user)
+    if (page === "local" && (online || pipeline) && user)
       void response<{ items: Entry[] }>("entries")
         .then((r) => setRecords(r.items))
         .catch((e) => showError(e.message));
@@ -311,7 +314,7 @@ export default function Studio({
       void drafts("list")
         .then((rows) => setLocal(rows.sort((a, b) => b.updated - a.updated)))
         .catch((e) => showError(e.message));
-  }, [page, online, user]);
+  }, [page, online, pipeline, user]);
   const viewHistory = (id: string) =>
     void perform("正在读取记录", async () => {
       if (!user) {
@@ -694,7 +697,7 @@ export default function Studio({
               编辑器
             </button>
           )}
-          {online && (
+          {(online || pipeline) && (
             <button
               data-studio="records"
               disabled={busy}
@@ -806,7 +809,9 @@ export default function Studio({
           </div>
           {!portable && !online && (
             <p className="st-offline">
-              在线验证与提交暂未开放。可在桌面工作室本机检查和试运行。
+              {pipeline
+                ? "在桌面工作室点击「提交审核」。平台复验通过后，可在这里查看审核记录。"
+                : "在线验证与提交暂未开放。可在桌面工作室本机检查和试运行。"}
             </p>
           )}
           <div className="st-grid">
@@ -829,7 +834,13 @@ export default function Studio({
                         <p>{projectNote(row)}</p>
                       </details>
                     ) : (
-                      <p>{online ? "可验证并提交" : "支持本机验收"}</p>
+                      <p>
+                        {online
+                          ? "可验证并提交"
+                          : pipeline
+                            ? "支持桌面提交"
+                            : "支持本机验收"}
+                      </p>
                     )}
                     <p>
                       {row.files} 个文件 · {row.assets} 份素材 ·{" "}
@@ -1258,7 +1269,9 @@ export default function Studio({
                   {limitation ||
                     (portable
                       ? "导出 ZIP 后可在工作室中继续开发。"
-                      : "在线验证与提交暂未开放，请先导出 ZIP。")}
+                      : pipeline
+                        ? "将网页草稿导入桌面工作室，在工程中点击「提交审核」。"
+                        : "在线验证与提交暂未开放，请先导出 ZIP。")}
                 </p>
               </div>
               {portable?.site && (

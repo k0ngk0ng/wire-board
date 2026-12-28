@@ -39,7 +39,7 @@ assert.ok(
     mac.digest === win.digest,
 );
 const release = {
-  version: "0.5.0",
+  version: "0.6.0",
   catalog: published.kit.catalog,
   platforms: {},
 };
@@ -47,6 +47,12 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
   const isMac = platform === "macos-aarch64";
   const ui = await report((isMac ? "macos" : "windows") + "/ui.json");
   const os = isMac ? "macos" : "windows";
+  const queue = await report(os + "/review.json");
+  assert.equal(queue.status, "queued");
+  assert.equal(queue.platform, os);
+  assert.equal(queue.loggedOut, true);
+  assert.equal(queue.doubleSubmit, false);
+  assert.match(queue.digest, /^[0-9a-f]{64}$/);
   for (const name of ["skip", "afterSkip", "afterCreate", "upgrade"]) {
     const check = await report(os + "/" + name + ".json");
     assert.ok(check.passed && check.platform === os);
@@ -93,7 +99,12 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
     program.subarray(0, isMac ? 4 : 2).toString("hex"),
     isMac ? "cffaedfe" : "4d5a",
   );
-  for (const marker of ["STUDIO_CHECK_DIR", "STUDIO_WELCOME_CASE"])
+  for (const marker of [
+    "STUDIO_CHECK_DIR",
+    "STUDIO_WELCOME_CASE",
+    "STUDIO_TEST_AUTHOR",
+    "STUDIO_TEST_PASSWORD",
+  ])
     for (const encoding of ["utf8", "utf16le"])
       assert.equal(program.includes(Buffer.from(marker, encoding)), false);
   assert.ok(

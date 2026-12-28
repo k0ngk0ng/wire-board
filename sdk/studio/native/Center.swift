@@ -120,7 +120,7 @@ extension Studio {
     let rows = [
       ("工程与许可", issue.isEmpty ? "完整" : "需修正"),
       ("编译与电脑对局", supported ? (checked ? "本机通过" : "待检查") : "仅供编辑"),
-      ("导出工程包", checked ? "可导出" : "待检查"), ("平台复验与上架", "网页工作室"),
+      ("导出工程包", checked ? "可导出" : "待检查"),
     ]
     for (i, row) in rows.enumerated() {
       let y = CGFloat(58 + 34 * i)
@@ -129,24 +129,27 @@ extension Studio {
     }
     let message = issue.isEmpty ? (info["diagnostic"] as? String ?? "") : issue
     let status = right.label(
-      message.isEmpty ? (supported ? "保存配置后再检查，导出的 ZIP 可在网页导入。" : "宿主尚未开放即时同步。") : message, 20, 197,
+      message.isEmpty ? (supported ? "提交时自动检查。ZIP 可用于备份或迁移。" : "宿主尚未开放即时同步。") : message, 20, 155,
       316, 12, dim)
     status.toolTip = status.stringValue
-    right.button("试运行", "play.fill", 20, 232, 96) { [weak self] in
+    right.button("试运行", "play.fill", 20, 185, 96) { [weak self] in
       guard self?.discard() == true else { return }
       self?.closeCenter()
       self?.play()
     }.isEnabled = supported
-    right.button("检查", "checkmark.shield", 124, 232, 91, !checked) { [weak self] in
+    right.button("检查", "checkmark.shield", 124, 185, 91, !checked) { [weak self] in
       guard self?.discard() == true else { return }
       self?.closeCenter()
       self?.check()
     }.isEnabled = supported
-    right.button("导出 ZIP", "shippingbox", 223, 232, 115, checked) { [weak self] in
+    right.button("导出 ZIP", "shippingbox", 223, 185, 115, checked) { [weak self] in
       guard self?.discard() == true else { return }
       self?.closeCenter()
       self?.exportZip()
     }.isEnabled = checked
+    right.button("  提交审核与查看进度", "paperplane", 20, 232, 318, true) { [weak self] in
+      self?.openReview()
+    }.isEnabled = supported && issue.isEmpty
     right.label("本机版本", 20, 302, 150, 17, ink, true)
     let history = info["history"] as? [Record] ?? []
     let versions = right.add(NSPopUpButton(), 20, 347, 318, 32)

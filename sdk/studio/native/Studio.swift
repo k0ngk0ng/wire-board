@@ -112,7 +112,7 @@ import UniformTypeIdentifiers
       "开发",
       [
         ("复制 AI 任务", "k", #selector(task)), ("本机检查", "b", #selector(check)),
-        ("试运行", "p", #selector(play)),
+        ("试运行", "p", #selector(play)), ("提交审核…", "", #selector(openReview)),
       ])
     NSApp.mainMenu = bar
   }
