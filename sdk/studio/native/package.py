@@ -12,7 +12,7 @@ import zipfile
 from toolchain import ENV, ROOT, LAB, SHARED, digest, prepare
 
 SRC=ROOT/'sdk/studio/native'
-VERSION=os.environ.get("STUDIO_TRIAL_VERSION","0.9.0") if "--test" in sys.argv else "0.9.0"
+VERSION=os.environ.get("STUDIO_TRIAL_VERSION","0.9.1") if "--test" in sys.argv else "0.9.1"
 if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+",VERSION):raise ValueError("版本号错误")
 TEMP=LAB/'tmp'
 OUT=LAB/'output'

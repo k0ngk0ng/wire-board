@@ -216,6 +216,7 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 	note := ""
 	locked := false
 	var history []string
+	var hold reviewState
 	for _, row := range list.Items {
 		if row.Author != s.user || row.Project != p.Meta.ID {
 			continue
@@ -223,6 +224,9 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 		label := map[string]string{"checked": "已复验，未提交", "pending": "待审核", "rejected": "已退回", "published": "已批准"}[row.Status]
 		if label == "" || !studio.ValidDigest(row.Digest) {
 			return nil, errors.New("审核记录不完整，请刷新")
+		}
+		if row.Status == "pending" && !hold.waiting() {
+			hold = reviewState{Project: p.Meta.ID, Title: p.Meta.Title, Digest: row.Digest, Version: row.Version, Status: row.Status}
 		}
 		if row.Active {
 			label = "已上架 · 当前版本"
@@ -265,6 +269,7 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 		}
 		recent = append(recent, line)
 		if job.Status != "failed" {
+			hold = reviewState{Project: p.Meta.ID, Title: p.Meta.Title, Digest: job.Digest, Version: job.Version, Status: job.Status}
 			locked = true
 			status = job.Status
 			note = "v" + job.Version + " " + label + " · 可关闭工作室，稍后刷新查看结果"
@@ -277,6 +282,14 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 		}
 	}
 	history = append(recent, history...)
+	if hold.waiting() {
+		locked = true
+		status = hold.Status
+		note = hold.label()
+		s.remember(hold)
+	} else if s.user != "" && list.Relationship == "owner" {
+		s.remember(reviewState{Project: p.Meta.ID})
+	}
 	relation := list.Relationship
 	s.approvedProject = ""
 	if list.Published && relation == "owner" {
@@ -312,7 +325,11 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 			note = "待提交"
 		}
 	}
-	return response{"coverMode": mode, "relationship": relation, "needsCover": needsCover, "artCount": len(p.Meta.Artwork), "zipBytes": size, "files": len(p.Files), "cover": p.Meta.Cover, "user": s.user, "title": p.Meta.Title, "id": p.Meta.ID, "version": p.Meta.Version, "digest": p.Digest, "status": status, "message": note, "canSubmit": !locked && s.user != "", "history": strings.Join(history, "\n\n"), "pipeline": s.pipeline}, nil
+	out := response{"coverMode": mode, "relationship": relation, "needsCover": needsCover, "artCount": len(p.Meta.Artwork), "zipBytes": size, "files": len(p.Files), "cover": p.Meta.Cover, "user": s.user, "title": p.Meta.Title, "id": p.Meta.ID, "version": p.Meta.Version, "digest": p.Digest, "status": status, "message": note, "canSubmit": !locked && s.user != "", "history": strings.Join(history, "\n\n"), "pipeline": s.pipeline}
+	if hold.waiting() {
+		hold.describe(out)
+	}
+	return out, nil
 }
 
 func (e *engine) upload(q request, p, base *studio.Project, data []byte) (response, error) {

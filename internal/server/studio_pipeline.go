@@ -62,6 +62,16 @@ func (s *Server) initPipeline() error {
  attempts INTEGER NOT NULL DEFAULT 0,lease TEXT NOT NULL DEFAULT '',expires INTEGER NOT NULL DEFAULT 0);
  CREATE UNIQUE INDEX IF NOT EXISTS studio_ongoing ON studio_jobs(project) WHERE state IN ('queued','running');
  CREATE INDEX IF NOT EXISTS studio_by_user ON studio_jobs(owner,created);`)
+	if err != nil {
+		return err
+	}
+	var found bool
+	if err = s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('studio_jobs') WHERE name='title')").Scan(&found); err != nil {
+		return err
+	}
+	if !found {
+		_, err = s.db.Exec("ALTER TABLE studio_jobs ADD COLUMN title TEXT NOT NULL DEFAULT ''")
+	}
 	return err
 }
 
@@ -215,7 +225,7 @@ func (s *Server) queueStudio(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "无法读取版本")
 		return
 	}
-	if !s.authorizeStudio(w, u.ID, p, true) {
+	if !s.authorizeStudio(w, u.ID, p, true) || s.studioAwaitingReview(w, meta.ID) {
 		return
 	}
 	owner, previous, err := s.studioHistory(meta.ID)
@@ -237,7 +247,7 @@ func (s *Server) queueStudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := randomID(16)
-	created, err := s.db.Exec("INSERT INTO studio_jobs(id,hash,owner,project,version,state,source,created) VALUES(?,?,?,?,?,'queued',?,?) ON CONFLICT(hash) DO UPDATE SET id=excluded.id,state='queued',created=excluded.created,attempts=0,reason='',source=excluded.source WHERE state='failed' AND owner=excluded.owner", id, hash, u.ID, meta.ID, meta.Version, body, now)
+	created, err := s.db.Exec("INSERT INTO studio_jobs(id,hash,owner,project,version,state,source,created,title) VALUES(?,?,?,?,?,'queued',?,?,?) ON CONFLICT(hash) DO UPDATE SET id=excluded.id,title=excluded.title,state='queued',created=excluded.created,attempts=0,reason='',source=excluded.source WHERE state='failed' AND owner=excluded.owner", id, hash, u.ID, meta.ID, meta.Version, body, now, meta.Title)
 	if err != nil {
 		fail(w, 409, "无法封存提交")
 		return

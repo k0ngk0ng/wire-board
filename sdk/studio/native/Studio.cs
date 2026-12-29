@@ -191,6 +191,7 @@ sealed partial class Studio : Form
         var guideMenu=MenuGroup(menu,"工程文件");
         Item(guideMenu,"返回创作向导",Keys.None,delegate{ShowGuide();});
         Item(guideMenu,"我的游戏与工程文件…",Keys.None,async delegate{await OpenFiles();});
+        Item(guideMenu,"审核进度",Keys.None,delegate{ShowTransfer();});
         var help=MenuGroup(menu,"帮助");
         updateItem=new ToolStripMenuItem("检查更新…",null,delegate{ShowUpdates();});
         help.DropDownItems.Add(updateItem);
@@ -268,6 +269,11 @@ sealed partial class Studio : Form
         try
         {
             Data result = await engine.Send(request);
+            if(result.ContainsKey("waiting")&&(bool)result["waiting"]&&result.ContainsKey("root")){
+                busy=false;
+                ShowWaiting((string)result["root"],result);
+                return null;
+            }
             if (!(bool)result["ok"])
                 throw new IOException((string)result["error"]);
             return result;

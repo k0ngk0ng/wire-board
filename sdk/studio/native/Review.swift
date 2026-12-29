@@ -131,11 +131,8 @@ extension Studio {
     }
     return true
   }
-  @objc func showTransfer() {
-    if let job = submission { job.front() } else { alert("当前没有提交任务。请在工程中打开「提交审核」。") }
-  }
   @objc func openReview() {
-    if let job = submission, job.working || job.folder == dir || dir.isEmpty {
+    if let job = submission, job.working || (!job.board && job.folder == dir) || dir.isEmpty {
       job.front()
       if !job.working { job.refresh() }
       return
@@ -151,16 +148,7 @@ extension Studio {
     }
     let show = {
       self.submission?.dismiss()
-      if self.reviewEngine == nil {
-        let engine = Engine()
-        do {
-          try engine.launch()
-          self.reviewEngine = engine
-        } catch {
-          self.alert("无法启动提交任务")
-          return
-        }
-      }
+      guard self.connectReview() != nil else { return }
       let panel = Review(self)
       self.submission = panel
       panel.front()
@@ -190,6 +178,7 @@ final class Review: NSObject, NSWindowDelegate {
     copyGame: Control!
   var user = "", digest = "", phase = ""
   var working = false, submitting = false, signingIn = false
+  var board = false, pollID = UUID()
   var timer: Timer?
   var started = Date()
   #if STUDIO_TEST
@@ -254,6 +243,7 @@ final class Review: NSObject, NSWindowDelegate {
     return false
   }
   func dismiss() {
+    if !working { pollID = UUID() }
     password.stringValue = ""
     window.orderOut(nil)
     if !working {
@@ -363,7 +353,17 @@ final class Review: NSObject, NSWindowDelegate {
       if let message = result["error"] as? String {
         self.finish(self.user.isEmpty ? message : "未完成，请查看详情", failed: true)
         self.history.string = message
-        if self.app.dir == self.folder { self.app.say(message) }
+        if self.board {
+          self.summary.stringValue = "刷新失败，可稍后重试。"
+          if result["user"] as? String == "" {
+            self.user = ""
+            self.signingIn = false
+            self.fields()
+          }
+          self.text(self.back, "回到工作室")
+        } else if self.app.dir == self.folder {
+          self.app.say(message)
+        }
         if self.app.example != nil { self.app.failTest(message) }
         return
       }
@@ -371,8 +371,16 @@ final class Review: NSObject, NSWindowDelegate {
     }
   }
   func refresh() {
+    if board {
+      progress()
+      return
+    }
     request("review", "正在读取审核记录…") { result in
       self.user = result["user"] as? String ?? ""
+      if result["waiting"] as? Bool == true {
+        self.accepted(result)
+        return
+      }
       self.digest = result["digest"] as? String ?? ""
       let relation = result["relationship"] as? String ?? ""
       let mode =
@@ -479,11 +487,17 @@ final class Review: NSObject, NSWindowDelegate {
     let data: Record = ["base": digest]
     request("check", "核对工程…", ["base": digest, "progress": true]) { _ in
       self.request("verifyOnline", "正在上传已检查的原包…", data) { verified in
+        if verified["waiting"] as? Bool == true {
+          self.accepted(verified)
+          return
+        }
         guard (verified["status"] as? String) == "checked" else {
           self.refresh()
           return
         }
-        self.request("submit", "正在核对构建结果并提交审核…", data) { _ in self.refresh() }
+        self.request("submit", "正在核对构建结果并提交审核…", data) { receipt in
+          if receipt["waiting"] as? Bool == true { self.accepted(receipt) } else { self.refresh() }
+        }
       }
     }
   }

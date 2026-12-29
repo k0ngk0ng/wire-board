@@ -93,17 +93,10 @@ sealed partial class Studio
     public void ShowReviewMessage(string path,string message){if(path==dir)Log(message);}
     public async Task UpdateCover(string path){if(simple==null&&CanUpdate(path)&&Trial==null)await RefreshFiles();}
     public async Task OpenCopy(string path){await OpenProject("open",new Data{{"dir",path}});}
-    void ShowTransfer()
-    {
-        if(submission==null){MessageBox.Show(this,"当前没有提交任务。请在工程中打开「提交审核」。");return;}
-        submission.Show();
-        submission.WindowState=FormWindowState.Normal;
-        submission.Activate();
-    }
     async Task OpenReview()
     {
-        if(submission!=null && (submission.Working||submission.Folder==dir||dir=="")){
-            ShowTransfer();
+        if(submission!=null && (submission.Working||(!submission.Board&&submission.Folder==dir)||dir=="")){
+            PresentSubmission();
             if(!submission.Working)await submission.LoadReview();
             return;
         }
@@ -272,9 +265,11 @@ sealed partial class Review : Form
         if(submitting)Tick();else state.Text=label;
         data["op"]=op;
         data["dir"]=folder;
+        bool resultUserExpired=false;
         try
         {
             var result=await engine.Send(data,new Progress<Data>(Stage));
+            resultUserExpired=result.ContainsKey("user")&&(string)result["user"]=="";
             if(!(bool)result["ok"])throw new IOException((string)result["error"]);
             return result;
         }
@@ -282,16 +277,19 @@ sealed partial class Review : Form
         {
             Finish(user==""?error.Message:"未完成，请查看详情",true);
             history.Text=error.Message;
-            app.ShowReviewMessage(folder,error.Message);
+            if(Board){summary.Text="刷新失败，可稍后重试。";back.Text="回到工作室";if(resultUserExpired){user="";signingIn=false;Fields();}}
+            else app.ShowReviewMessage(folder,error.Message);
             if(app.Trial!=null)throw;
             return null;
         }
     }
     public async Task LoadReview()
     {
+        if(Board){await ShowBoard();return;}
         var result=await Request("review","正在读取审核记录…",new Data());
         if(result==null)return;
         user=(string)result["user"];
+        if(result.ContainsKey("waiting")&&(bool)result["waiting"]){await Accepted(result);return;}
         digest=(string)result["digest"];
         string relation=(string)result["relationship"];
         var mode=relation=="owner"?"更新作品":relation=="taken"?"其他作者的作品":relation=="new"?"发布新作":"提交审核";
@@ -374,8 +372,10 @@ sealed partial class Review : Form
         if(verified==null)return;
         if((string)verified["status"]=="checked")
         {
-            if(await Request("submit","正在核对构建结果并提交审核…",new Data{{"base",digest}})==null)return;
+            verified=await Request("submit","正在核对构建结果并提交审核…",new Data{{"base",digest}});
+            if(verified==null)return;
         }
+        if(verified.ContainsKey("waiting")&&(bool)verified["waiting"]){await Accepted(verified);return;}
         await LoadReview();
     }
 }

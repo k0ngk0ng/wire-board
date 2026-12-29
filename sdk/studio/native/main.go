@@ -131,6 +131,17 @@ func (e *engine) process(q request) (out response) {
 		result["ok"] = true
 		return result
 	}
+	if q.Op == "progress" {
+		info, err := e.platform.progress(q.ID)
+		if err != nil {
+			return response{"ok": false, "user": e.platform.user, "error": err.Error()}
+		}
+		info["ok"] = true
+		return info
+	}
+	if info, blocked := reviewGate(q); blocked {
+		return info
+	}
 	if q.Op == "checkStatus" || q.Op == "cancelCheck" {
 		return e.inspectionStatus(q)
 	}
@@ -540,7 +551,17 @@ func (e *engine) handle(q request) (response, error) {
 	case "review":
 		return e.review(p, base, len(data))
 	case "verifyOnline", "submit":
-		return e.upload(q, p, base, data)
+		receipt, err := e.upload(q, p, base, data)
+		if err == nil {
+			status, _ := receipt["status"].(string)
+			row := reviewState{Project: p.Meta.ID, Title: p.Meta.Title, Digest: p.Digest, Version: p.Meta.Version, Status: status}
+			if row.waiting() || status == "published" {
+				e.platform.remember(row)
+				row.describe(receipt)
+				receipt["user"] = e.platform.user
+			}
+		}
+		return receipt, err
 	}
 	if q.Op == "snapshot" {
 		if e.verified != p.Digest {

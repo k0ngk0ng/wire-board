@@ -123,7 +123,7 @@ import UniformTypeIdentifiers
       [
         ("关于乐境工作室", "", #selector(about)), ("检查更新…", "", #selector(showUpdates)),
         ("入门向导", "", #selector(showWelcome)),
-        ("查看提交进度", "", #selector(showTransfer)), ("退出工作室", "q", #selector(quit)),
+        ("审核进度", "", #selector(showTransfer)), ("退出工作室", "q", #selector(quit)),
       ])
     menu(
       "工程",
@@ -150,7 +150,7 @@ import UniformTypeIdentifiers
         ("显示或收起 AI 协作", "i", #selector(toggleAI)), ("复制 AI 任务", "k", #selector(task)),
         ("本机检查", "b", #selector(check)),
         ("试运行", "p", #selector(play)), ("提交审核…", "", #selector(openReview)),
-        ("查看提交进度", "", #selector(showTransfer)),
+        ("审核进度", "", #selector(showTransfer)),
       ])
     menu("工程", [("返回创作向导", "", #selector(showGuide)), ("我的游戏与工程文件…", "", #selector(openFiles))])
     NSApp.mainMenu = bar
@@ -197,6 +197,10 @@ import UniformTypeIdentifiers
     if payload["dir"] == nil { payload["dir"] = dir }
     engine.call(payload) { r in
       self.busy = false
+      if r["waiting"] as? Bool == true, let folder = r["root"] as? String {
+        self.showWaiting(folder, r)
+        return
+      }
       if let error = r["error"] as? String {
         if self.example != nil {
           self.failTest(error)

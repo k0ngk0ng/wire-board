@@ -104,6 +104,7 @@ async function api(path, body, cookie = "", code = 200) {
 }
 const child = spawn(resolve(bin), [], {
   cwd: temp,
+  env: { ...process.env, STUDIO_CHECK_DIR: temp },
   stdio: ["pipe", "pipe", "inherit"],
 });
 const lines = createInterface({ input: child.stdout });
@@ -215,6 +216,74 @@ try {
     "lost receipt recovers one pending version",
     queued.status === "pending" && !queued.canSubmit && submitted === 1,
   );
+  const beforeProgress = uploads;
+  const waiting = await call("progress", { dir: "", id: project.id });
+  expect(
+    "direct progress without a folder",
+    waiting.waiting &&
+      waiting.status === "pending" &&
+      waiting.digest === proof.base &&
+      waiting.history.includes("等待审核") &&
+      uploads === beforeProgress,
+  );
+  const blocked = await call("open", {}, true);
+  expect(
+    "pending game stays read only",
+    blocked.waiting && blocked.id === project.id,
+  );
+  for (const op of [
+    "startCheck",
+    "play",
+    "prompt",
+    "check",
+    "save",
+    "configure",
+    "add",
+    "image",
+  ])
+    expect("blocks " + op, (await call(op, {}, true)).waiting);
+  const other = await call("create", { dir: temp, source: "blank" });
+  expect(
+    "another project works while pending",
+    !!other.root && !(await call("open", { dir: other.root })).waiting,
+  );
+  expect(
+    "changed version stays locked",
+    await (async () => {
+      await writeFile(
+        file,
+        JSON.stringify({ ...JSON.parse(original), version: "1.8.0" }),
+      );
+      const r = await call("open", {}, true);
+      await writeFile(file, original);
+      return r.waiting;
+    })(),
+  );
+  const loginCount = uploads;
+  await call("logout");
+  expect(
+    "logout hides progress",
+    !(await call("progress", { dir: "" })).history,
+  );
+  expect(
+    "local submission lock survives logout",
+    (await call("open", {}, true)).waiting,
+  );
+  await call("login", { name: "Inspector", password: admin });
+  expect(
+    "reviewer status view filters other authors",
+    !(await call("progress", { dir: "" })).history.includes(project.title),
+  );
+  expect(
+    "unrelated login cannot release project",
+    (await call("open", {}, true)).waiting,
+  );
+  await call("logout");
+  await call("login", { name, password });
+  expect(
+    "recover previous submission without checking",
+    (await call("progress", { dir: "" })).count === 1 && uploads === loginCount,
+  );
   const source = Buffer.from(
     await (
       await api("studio/source/" + proof.base, null, inspector)
@@ -227,6 +296,14 @@ try {
     review,
     { digest: proof.base, approve: false, reason: "请改进提示" },
     inspector,
+  );
+  const returned = await call("progress", { dir: "", id: project.id });
+  expect(
+    "rejection releases project",
+    !returned.waiting &&
+      returned.status === "rejected" &&
+      returned.history.includes("请改进提示") &&
+      (await call("open")).id === project.id,
   );
   const denied = await call("review");
   expect(
@@ -260,6 +337,13 @@ try {
     "studio/review/" + revision.base,
     { digest: revision.base, approve: true },
     inspector,
+  );
+  const finished = await call("progress", { dir: "", id: project.id });
+  expect(
+    "approval releases project",
+    !finished.waiting &&
+      finished.status === "published" &&
+      (await call("open")).id === project.id,
   );
   const live = await call("review");
   expect(

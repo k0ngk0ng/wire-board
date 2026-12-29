@@ -55,6 +55,7 @@ sealed partial class Studio
     {
         if (busy || checkId != "" || simple == null)
             return;
+        if(simple.WaitingId!=""){ShowTransfer();return;}
         string folder = dir;
         var old = simple;
         simple = null;
@@ -177,6 +178,7 @@ sealed partial class Studio
         }
         void ScreenTitle(string heading, int step)
         {
+            stepNumber=step;
             InProgress = step != 0;
             canvas.SuspendLayout();
             foreach (Control item in new Control[] { name, request, list, tools })
@@ -206,6 +208,7 @@ sealed partial class Studio
                 return;
             if (app.preview != null)
                 app.preview.Close();
+            waitToken++;WaitingId="";refreshing=false;
             handoffId++;
             app.dir = app.ProjectTitle = app.source = "";
             app.UpdateCaption();
@@ -237,8 +240,7 @@ sealed partial class Studio
                     };
                 }
             }
-            if (app.submission != null && app.submission.Working)
-                ActionButton("查看提交进度", 38, 470, 170, false, delegate { app.ShowTransfer(); });
+            progressButton=ActionButton(app.submission!=null&&app.submission.Working?"查看提交进度":"审核进度",639,20,165,false,delegate{app.ShowTransfer();});
         }
         void PickMode(bool edit)
         {
@@ -247,7 +249,7 @@ sealed partial class Studio
             modifying = edit;
             locked = false;
             catalog = edit && app.recent.Count == 0;
-            target = edit && !catalog ? app.recent.FirstOrDefault() ?? "" : lastFolder;
+            target = edit && !catalog ? "" : lastFolder;
             BuildList();
             EditPage();
         }
@@ -265,7 +267,7 @@ sealed partial class Studio
             if (Blocked)
                 return;
             catalog = value;
-            target = value ? lastFolder : app.recent.FirstOrDefault() ?? "";
+            target = value ? lastFolder : "";
             BuildList();
             EditPage();
         }
@@ -283,7 +285,7 @@ sealed partial class Studio
             {
                 foreach (var p in app.recent)
                     list.Items.Add(app.RecentTitle(p));
-                if (app.recent.Count == 0 || (!String.IsNullOrEmpty(target) && !app.recent.Contains(target)))
+                if (String.IsNullOrEmpty(target) || !app.recent.Contains(target))
                 {
                     list.Items.Add(target == "" ? "选择本地游戏" : app.RecentTitle(target));
                     list.SelectedIndex = list.Items.Count - 1;
@@ -295,6 +297,7 @@ sealed partial class Studio
         }
         void UpdatePath()
         {
+            CheckSelected();
             if (location == null || location.IsDisposed)
                 return;
             bool create = !locked && (!modifying || catalog);

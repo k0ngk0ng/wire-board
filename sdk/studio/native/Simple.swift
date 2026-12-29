@@ -23,7 +23,7 @@ extension Studio {
       }
     }
     bar.items.first?.submenu?.item(withTitle: "入门向导")?.isHidden = visible
-    bar.items.first?.submenu?.item(withTitle: "查看提交进度")?.isHidden = !visible
+    bar.items.first?.submenu?.item(withTitle: "审核进度")?.isHidden = !visible
   }
   @objc func showGuide() {
     guard !busy, welcome == nil, simple == nil, inspectionID.isEmpty, !templates.isEmpty else {
@@ -48,6 +48,10 @@ extension Studio {
   }
   @objc func openFiles() {
     guard !busy, inspectionID.isEmpty, let page = simple else { return }
+    if !page.waitingID.isEmpty {
+      showTransfer()
+      return
+    }
     let folder = dir
     page.handoffID = UUID()
     page.removeFromSuperview()
@@ -68,6 +72,8 @@ final class Simple: Surface {
   var modifying = false, catalog = false, locked = false, limited = false, passed = false
   var handoffID = UUID()
   var choices: [Destination] = []
+  var waitingID = "", waitToken = UUID(), refreshing = false
+  var progressButton: Control?
   var stage = 0
   var meter = NSProgressIndicator()
   #if STUDIO_TEST
@@ -94,6 +100,7 @@ final class Simple: Surface {
   var blocked: Bool { app.busy || !app.inspectionID.isEmpty }
   func base(_ heading: String, _ number: Int) {
     stage = number
+    progressButton = nil
     for v in canvas.subviews { v.removeFromSuperview() }
     canvas.label("乐境工作室", 38, 26, 190, 15, blue, true)
     if number > 0 {
@@ -121,6 +128,9 @@ final class Simple: Surface {
     app.title = ""
     app.source = ""
     app.updateTitle()
+    waitingID = ""
+    waitToken = UUID()
+    refreshing = false
     target = ""
     name.stringValue = ""
     request.string = ""
@@ -150,16 +160,16 @@ final class Simple: Surface {
       button.layer?.backgroundColor = NSColor.clear.cgColor
       button.setAccessibilityLabel(title)
     }
-    if app.submission?.working == true {
-      canvas.button("查看提交进度", "", 38, 469, 152) { [weak self] in self?.app.showTransfer() }
-    }
+    progressButton = canvas.button(
+      app.submission?.working == true ? " 查看提交进度" : " 审核进度", "clock", 639, 21, 165
+    ) { [weak self] in self?.app.showTransfer() }
   }
   func pick(_ edit: Bool) {
     guard !blocked else { return }
     modifying = edit
     locked = false
     catalog = edit && app.recent().isEmpty
-    target = edit && !catalog ? app.recent().first ?? "" : lastFolder
+    target = edit && !catalog ? "" : lastFolder
     buildList()
     editPage()
   }
@@ -174,7 +184,7 @@ final class Simple: Surface {
   func useCatalog(_ value: Bool) {
     guard !blocked else { return }
     catalog = value
-    target = value ? lastFolder : app.recent().first ?? ""
+    target = value ? lastFolder : ""
     buildList()
     editPage()
   }
@@ -192,7 +202,7 @@ final class Simple: Surface {
       for (index, p) in paths.enumerated() {
         list.addItem(withTitle: String(index + 1) + "    " + app.projectName(p))
       }
-      if paths.isEmpty || (!target.isEmpty && !paths.contains(target)) {
+      if target.isEmpty || !paths.contains(target) {
         list.addItem(withTitle: target.isEmpty ? "选择本地游戏" : app.projectName(target))
         list.selectItem(at: paths.count)
       } else if let ix = paths.firstIndex(of: target) {
@@ -213,6 +223,7 @@ final class Simple: Surface {
       ? (creating ? "首次创建时选择保存位置" : "请选择游戏所在的文件夹") : (creating ? "保存到  " : "位置  ") + target
     whereLabel.stringValue = folder
     whereLabel.toolTip = target
+    checkSelected()
     if catalog, app.games.indices.contains(list.indexOfSelectedItem) {
       let row = app.games[list.indexOfSelectedItem]
       notice(

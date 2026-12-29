@@ -78,10 +78,10 @@ async function run(step, version, state) {
   await pause(450);
 }
 try {
-  await run("interrupted", "0.8.3", "failed");
-  await run("invalid", "0.8.3", "failed");
-  await run("download", "0.8.3", "ready");
-  await run("failboot", "0.8.3", "ready");
+  await run("interrupted", "0.9.0", "failed");
+  await run("invalid", "0.9.0", "failed");
+  await run("download", "0.9.0", "ready");
+  await run("failboot", "0.9.0", "ready");
   await run("activate", meta.version, "current");
   await run("reopen", meta.version, "current");
   assert.equal(

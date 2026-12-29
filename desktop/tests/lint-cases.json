@@ -1,4 +1,12 @@
 [
+  ["sdk/studio/native/progress.go", "func reviewStatus() {}", true],
+  ["sdk/studio/native/progress.go", "func review_status() {}", false],
+  ["sdk/studio/native/progress.go", "import \"os/exec\"", false],
+  ["sdk/studio/native/Progress.swift", "func showProgress() {}", true],
+  ["sdk/studio/native/Progress.swift", "func Show_progress() {}", false],
+  ["sdk/studio/native/Progress.cs", "void ShowProgress() {}", true],
+  ["sdk/studio/native/Progress.cs", "void show_progress() {}", false],
+  ["internal/server/studio_progress.go", "func studio_progress() {}", false],
   ["sdk/studio/native/Simple.swift", "func openProject() {}", true],
   ["sdk/studio/native/Simple.swift", "func Open_project() {}", false],
   ["sdk/studio/native/Simple.cs", "void OpenProject() {}", true],

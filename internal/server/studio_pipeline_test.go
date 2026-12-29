@@ -117,6 +117,7 @@ func TestStudioPipeline(t *testing.T) {
 	post := "studio/queue/" + hash
 	token := cfg.StudioActions
 	api(user, post, source, "", 401)
+	api(user, "studio/progress", nil, "", 401)
 	api(user, "studio/ci/ready", nil, "bad", 404)
 	api(user, "studio/ci/ready", nil, token, 204)
 	for client, name := range map[*http.Client]string{user: "Owner", other: "Visitor"} {
@@ -134,13 +135,37 @@ func TestStudioPipeline(t *testing.T) {
 		}
 	}
 	api(other, post, source, "", 403)
+	progress := func(want string) {
+		t.Helper()
+		b := api(user, "studio/progress", nil, "", 200)
+		var result struct {
+			User  string
+			Items []struct{ Project, Status, Title, Version, Digest string }
+		}
+		if json.Unmarshal(b, &result) != nil || result.User != "Owner" || len(result.Items) < 1 || result.Items[0].Status != want || result.Items[0].Project != "turnbased" || result.Items[0].Title == "" || result.Items[0].Version == "" || len(result.Items[0].Digest) != 64 {
+			t.Fatal("invalid progress", want, string(b))
+		}
+		for _, key := range []string{"source", "report", "compiled", "lease", "owner", "identity"} {
+			if bytes.Contains(b, []byte(`"`+key+`":`)) {
+				t.Fatal("sensitive fields", key)
+			}
+		}
+		if bytes.Contains(api(other, "studio/progress", nil, "", 200), []byte(hash)) {
+			t.Fatal("private record leaked")
+		}
+	}
+	progress("queued")
 	history := "studio/entries?project=turnbased"
 	if bytes.Contains(api(other, history, nil, "", 200), []byte(hash)) {
 		t.Fatal("private queue exposed")
 	}
+	if _, err := app.db.Exec("ALTER TABLE studio_jobs DROP COLUMN title"); err != nil {
+		t.Fatal(err)
+	}
 	host.Close()
 	app.Close()
 	start()
+	progress("queued")
 	if !bytes.Contains(api(user, history, nil, "", 200), []byte("queued")) {
 		t.Fatal("queue lost on restart")
 	}
@@ -155,6 +180,7 @@ func TestStudioPipeline(t *testing.T) {
 	if !bytes.Contains(api(user, history, nil, "", 200), []byte("running")) {
 		t.Fatal("missing running status")
 	}
+	progress("running")
 	result := "studio/ci/result/" + ticket.ID
 	invalid := pipelineResult{Lease: ticket.Lease, Digest: hash}
 	api(other, result, invalid, "", 404)
@@ -186,6 +212,10 @@ func TestStudioPipeline(t *testing.T) {
 	if !bytes.Contains(api(user, history, nil, "", 200), []byte("pending")) {
 		t.Fatal("result never queued for review")
 	}
+	progress("pending")
+	blocked := pipelineFixture(t, original, "1.1.0", "7")
+	api(user, "studio/queue/"+studio.Digest(blocked), blocked, "", 409)
+	api(user, post, source, "", 200)
 	api(other, "studio/source/"+hash, nil, "", 403)
 	if !bytes.Equal(api(user, "studio/source/"+hash, nil, "", 200), source) {
 		t.Fatal("changed archive")
@@ -194,6 +224,7 @@ func TestStudioPipeline(t *testing.T) {
 	decision := map[string]any{"digest": hash, "approve": true}
 	api(user, "studio/review/"+hash, decision, "", 403)
 	api(admin, "studio/review/"+hash, decision, "", 200)
+	progress("published")
 	if !bytes.Contains(api(other, "store", nil, "", 200), []byte("ugc_turnbased")) {
 		t.Fatal("approved game not activated")
 	}
@@ -222,6 +253,7 @@ func TestStudioPipeline(t *testing.T) {
 	if !bytes.Contains(api(user, history, nil, "", 200), []byte("published")) {
 		t.Fatal("publication missing on restart")
 	}
+	progress("failed")
 	firstPicture := api(other, "studio/cover/"+hash, nil, "", 200)
 	update := pipelineFixture(t, original, "1.0.2", "7")
 	revision := studio.Digest(update)

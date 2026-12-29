@@ -199,6 +199,7 @@ func (s *Server) studioRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/studio/templates", s.studioTemplates)
 	mux.HandleFunc("GET /api/studio/templates/{id}", s.studioTemplates)
 	mux.HandleFunc("GET /api/studio/entries", s.studioEntries)
+	mux.HandleFunc("GET /api/studio/progress", s.studioProgress)
 	mux.HandleFunc("GET /api/studio/source/{hash}", s.studioSource)
 	mux.HandleFunc("GET /api/studio/frame/{hash}", s.studioFrame)
 	mux.HandleFunc("GET /api/studio/shell/{hash}", s.studioFrame)
@@ -470,7 +471,7 @@ func (s *Server) studioBuild(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"status": status, "digest": prior, "identity": bind, "report": json.RawMessage(previousProof)})
 		return
 	}
-	if !s.authorizeStudio(w, u.ID, p, submit) {
+	if !s.authorizeStudio(w, u.ID, p, submit) || s.studioAwaitingReview(w, p.Meta.ID) {
 		return
 	}
 	if submit && (prior != hash || status != "checked") {
