@@ -34,7 +34,12 @@ func pipelineFixture(t *testing.T, base []byte, version, test string) []byte {
 	p.Meta.Version = version
 	p.Meta.Cover = file
 	p.Meta.Artwork = map[string]studio.Artwork{file: {License: "MITNC-1.0", Bytes: picture.Len(), Digest: studio.Digest(picture.Bytes())}}
-	p.Files[file] = picture.Bytes()
+	if version == "1.0.2" {
+		p.Meta.Cover = ""
+		p.Meta.Artwork = nil
+	} else {
+		p.Files[file] = picture.Bytes()
+	}
 	p.Files["studio.json"], _ = json.Marshal(p.Meta)
 	p.Files["games/turnbased/web/score.ts"] = []byte("export const score=7")
 	p.Files["games/turnbased/web/boss-notice.test.ts"] = []byte("import test from 'node:test';import assert from 'node:assert/strict';import {score} from './score.ts';test('score',()=>assert.equal(score," + test + "))")
@@ -217,4 +222,34 @@ func TestStudioPipeline(t *testing.T) {
 	if !bytes.Contains(api(user, history, nil, "", 200), []byte("published")) {
 		t.Fatal("publication missing on restart")
 	}
+	firstPicture := api(other, "studio/cover/"+hash, nil, "", 200)
+	update := pipelineFixture(t, original, "1.0.2", "7")
+	revision := studio.Digest(update)
+	api(other, "studio/queue/"+revision, update, "", 403)
+	api(user, "studio/queue/"+revision, update, "", 202)
+	ran, err = RunStudioJob(context.Background(), host.URL, token, docker)
+	if !ran || err != nil {
+		t.Fatal("update without new artwork", err)
+	}
+	api(admin, "studio/review/"+revision, map[string]any{"digest": revision, "approve": true}, "", 200)
+	if !bytes.Equal(update, api(user, "studio/source/"+revision, nil, "", 200)) {
+		t.Fatal("source changed during inheritance")
+	}
+	for range 2 {
+		if !bytes.Equal(api(other, "studio/cover/"+revision, nil, "", 200), firstPicture) {
+			t.Fatal("cover not retained")
+		}
+		if !bytes.Contains(api(other, "store", nil, "", 200), []byte(revision)) {
+			t.Fatal("cover version not active")
+		}
+		host.Close()
+		app.Close()
+		start()
+	}
+	api(user, "studio/activate/"+hash, map[string]string{"current": revision}, "", 200)
+	api(user, "studio/activate/"+revision, map[string]string{"current": hash}, "", 200)
+	if !bytes.Equal(api(other, "studio/cover/"+revision, nil, "", 200), firstPicture) {
+		t.Fatal("rollback broke cover")
+	}
+
 }

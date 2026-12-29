@@ -31,7 +31,7 @@ const systems = ["macos-aarch64", "windows-x86_64"];
 assert.deepEqual(Object.keys(apps.platforms).sort(), systems);
 assert.equal(apps.catalog, kit.catalog);
 assert.equal(kit.packageKey, trusted);
-assert.equal(release.templates.length, 14);
+assert.equal(release.templates.length, 43);
 const objects = new Map();
 for (const item of [
   kit,
@@ -144,6 +144,11 @@ if (process.env.STUDIO_SITE) {
       await writeFile(path, raw, { flag: "wx" });
       temporary.push(path);
     }
+    for (const [name, raw] of objects) {
+      const path = join(fixtures, name.split("/").at(-1));
+      await writeFile(path, raw, { flag: "wx" });
+      temporary.push(path);
+    }
     const page = await browser.newPage({
       viewport: { width: 1440, height: 960 },
     });
@@ -152,10 +157,11 @@ if (process.env.STUDIO_SITE) {
       const url = new URL(route.request().url());
       const body = objects.get(url.pathname);
       assert.ok(body);
+      if (!broken) return route.continue();
       return route.fulfill({
         status: 200,
         contentType: "application/zip",
-        body: broken ? body.subarray(1) : body,
+        body: body.subarray(1),
       });
     });
     await page.goto(base + "/#client");
@@ -200,6 +206,36 @@ if (process.env.STUDIO_SITE) {
     assert.equal(await link.innerText(), "打开工作室");
     await link.click();
     await page.locator('[data-template="gomoku"]').waitFor({ timeout: 14000 });
+    const visible = () =>
+      page
+        .locator("[data-template]")
+        .evaluateAll((nodes) => nodes.map((n) => n.dataset.template).sort());
+    const original = await (
+      await page.request.get(base + "/api/studio/templates")
+    ).json();
+    const starters = ["blank", "turnbased", "realtime"];
+    const registered = release.templates
+      .map((t) => t.source)
+      .filter((id) => !starters.includes(id))
+      .sort();
+    assert.equal(original.online, false);
+    assert.deepEqual(
+      registered.filter((id) => !original.available.includes(id)),
+      ["contra", "pal", "redalert"],
+    );
+    assert.deepEqual(
+      await visible(),
+      [...original.available, ...starters].sort(),
+    );
+    assert.equal(await page.locator('[data-studio="download"]').count(), 0);
+    report.localRegistered = original.available.length;
+    await page.route("**/api/studio/templates", (r) =>
+      r.fulfill({ json: { ...original, available: registered } }),
+    );
+    await page.reload();
+    await page.locator('[data-template="redalert"]').waitFor();
+    assert.deepEqual(await visible(), [...registered, ...starters].sort());
+    report.completeRegistered = registered.length;
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 960 });
       const nav = page.locator('[data-nav="sdk"]');
@@ -239,7 +275,7 @@ if (process.env.STUDIO_SITE) {
       if (width === 390)
         await page.screenshot({ path: join(out, "mobile.png") });
     }
-    assert.equal(await page.locator("[data-template]").count(), 14);
+    assert.equal(await page.locator("[data-template]").count(), 43);
     assert.equal(await page.locator('[data-studio="records"]').count(), 0);
     await page.screenshot({ path: join(out, "download.png") });
     for (const platform of systems) {
@@ -279,7 +315,12 @@ if (process.env.STUDIO_SITE) {
     );
     await page.reload();
     await page.locator('[data-template="gomoku"]').waitFor();
-    assert.deepEqual((await page.locator("[data-template]").evaluateAll(nodes=>nodes.map(n=>n.dataset.template))).sort(),["blank","gomoku","realtime","turnbased"]);
+    assert.deepEqual(await visible(), [
+      "blank",
+      "gomoku",
+      "realtime",
+      "turnbased",
+    ]);
     assert.equal(await page.locator('[data-studio="portable"]').count(), 0);
     assert.equal(await page.locator('[data-studio="download"]').count(), 0);
     report.site = true;

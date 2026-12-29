@@ -64,10 +64,13 @@ extension Studio {
       "players", "支持人数（用逗号分隔）", 288, 118,
       (spec["players"] as? [Int] ?? []).map(String.init).joined(separator: ", "))
     left.label("游戏封面", 20, 185, 100, 12, dim)
+    let defaultCover = info["coverMode"] as? String == "template" ? "沿用模板封面" : "默认封面"
     let covers = [""] + ((spec["artwork"] as? Record)?.keys.sorted() ?? [])
     let menu = left.add(NSPopUpButton(), 20, 205, 398, 30)
     menu.addItems(
-      withTitles: covers.map { $0.isEmpty ? "默认封面" : URL(fileURLWithPath: $0).lastPathComponent })
+      withTitles: covers.map {
+        $0.isEmpty ? defaultCover : URL(fileURLWithPath: $0).lastPathComponent
+      })
     menu.selectItem(at: covers.firstIndex(of: spec["cover"] as? String ?? "") ?? 0)
     left.label("已登记图片", 437, 211, 98, 12, dim)
     func area(_ key: String, _ label: String, _ y: CGFloat, _ h: CGFloat) -> NSTextView {
@@ -116,11 +119,12 @@ extension Studio {
     right.label("测试与发布", 20, 18, 240, 17, ink, true)
     let checked = info["checked"] as? Bool == true
     let issue = info["issue"] as? String ?? ""
-    let supported = source != "realtime"
+    let only = info["sourceOnly"] as? Bool == true
+    let supported = source != "realtime" && !only
     let rows = [
-      ("工程与许可", issue.isEmpty ? "完整" : "需修正"),
+      ("工程与许可", issue.isEmpty ? (only ? "源码工程" : "完整") : "需修正"),
       ("编译与电脑对局", supported ? (checked ? "本机通过" : "待检查") : "仅供编辑"),
-      ("导出工程包", checked ? "可导出" : "待检查"),
+      ("导出工程包", checked || only ? "可导出" : "待检查"),
     ]
     for (i, row) in rows.enumerated() {
       let y = CGFloat(58 + 34 * i)
@@ -129,7 +133,9 @@ extension Studio {
     }
     let message = issue.isEmpty ? (info["diagnostic"] as? String ?? "") : issue
     let status = right.label(
-      message.isEmpty ? (supported ? "提交时自动检查。ZIP 可用于备份或迁移。" : "宿主尚未开放即时同步。") : message, 20, 155,
+      message.isEmpty
+        ? (supported ? "提交时自动检查。ZIP 可用于备份或迁移。" : (info["limitation"] as? String ?? "仅供编辑"))
+        : message, 20, 155,
       316, 12, dim)
     status.toolTip = status.stringValue
     right.button("试运行", "play.fill", 20, 185, 96) { [weak self] in
@@ -146,7 +152,7 @@ extension Studio {
       guard self?.discard() == true else { return }
       self?.closeCenter()
       self?.exportZip()
-    }.isEnabled = checked
+    }.isEnabled = checked || only
     right.button("  提交审核与查看进度", "paperplane", 20, 232, 318, true) { [weak self] in
       self?.openReview()
     }.isEnabled = supported && issue.isEmpty

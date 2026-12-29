@@ -49,7 +49,19 @@ try {
     /便携|完整版/,
   );
   const templates = await page.locator("[data-template]").count();
-  assert.equal(templates, 14);
+  assert.equal(templates, 43);
+  const oldGame = page.locator('[data-template="catan"]');
+  assert.match(await oldGame.innerText(), /源码工程/);
+  assert.match(
+    await oldGame.locator("[data-download]").getAttribute("aria-label"),
+    /源码工程/,
+  );
+  await oldGame.locator(".st-cover").click();
+  await page.locator('[data-file="games/catan/web/module.tsx"]').click();
+  assert.ok((await page.locator("[data-code]").inputValue()).length > 0);
+  assert.equal(await page.locator('[data-studio="submit"]').count(), 0);
+  await page.reload();
+  await page.locator('[data-template="gomoku"]').waitFor();
   const archive = page.waitForEvent("download");
   await page.locator('[data-template="gomoku"] [data-download]').click();
   const project = await readFile(await (await archive).path());

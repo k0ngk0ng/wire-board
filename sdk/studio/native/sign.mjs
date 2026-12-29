@@ -39,7 +39,7 @@ assert.ok(
     mac.digest === win.digest,
 );
 const release = {
-  version: "0.7.0",
+  version: "0.8.0",
   catalog: published.kit.catalog,
   platforms: {},
 };
@@ -47,6 +47,15 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
   const isMac = platform === "macos-aarch64";
   const ui = await report((isMac ? "macos" : "windows") + "/ui.json");
   const os = isMac ? "macos" : "windows";
+  const workbench = await report("stable/" + os + "/workbench.json");
+  assert.ok(
+    workbench.passed &&
+      workbench.cancel &&
+      workbench.retry &&
+      workbench.changed,
+  );
+  assert.equal(workbench.templates.length, published.templates.length);
+  assert.ok(ui.changedOnly && ui.toggleAI && ui.normalCheck && ui.fileGroups);
   const queue = await report(os + "/review.json");
   assert.equal(queue.status, "queued");
   assert.equal(queue.platform, os);

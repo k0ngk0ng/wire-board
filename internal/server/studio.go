@@ -17,6 +17,7 @@ import (
 const studioUploadLimit = studio.MaxArchive
 
 type workshop struct {
+	coverRefs map[string]string
 	templates map[string]studio.Template
 	previewMu sync.Mutex
 	previews  map[string]*playSession
@@ -44,14 +45,33 @@ func (s *Server) initStudio() error {
 	if !client.Enabled() && (client.URL != "" || client.Token != "" && s.cfg.StudioActions == "") {
 		return errors.New("工作室服务配置不完整")
 	}
-	s.workshop = &workshop{tests: map[string]*studioTest{}, previews: map[string]*playSession{}, client: client, slots: map[string]*studio.Slot{}}
+	s.workshop = &workshop{coverRefs: map[string]string{}, tests: map[string]*studioTest{}, previews: map[string]*playSession{}, client: client, slots: map[string]*studio.Slot{}}
 	if err := s.initPipeline(); err != nil {
 		return err
 	}
 	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS studio_builds(hash TEXT PRIMARY KEY, project TEXT NOT NULL, version TEXT NOT NULL, title TEXT NOT NULL, owner TEXT NOT NULL, status TEXT NOT NULL, identity TEXT NOT NULL, report BLOB NOT NULL, reason TEXT NOT NULL DEFAULT '',source BLOB NOT NULL, compiled BLOB NOT NULL, created INTEGER NOT NULL, UNIQUE(project,version)); CREATE INDEX IF NOT EXISTS studio_history ON studio_builds(owner,status);
 CREATE TABLE IF NOT EXISTS studio_active(project TEXT PRIMARY KEY, hash TEXT NOT NULL REFERENCES studio_builds(hash));
+CREATE TABLE IF NOT EXISTS studio_cover_refs(hash TEXT PRIMARY KEY REFERENCES studio_builds(hash), original TEXT NOT NULL REFERENCES studio_builds(hash));
 INSERT OR IGNORE INTO studio_active(project,hash) SELECT project,hash FROM studio_builds WHERE status='published' ORDER BY rowid DESC;`)
 	if err != nil {
+		return err
+	}
+	refs, err := s.db.Query("SELECT hash,original FROM studio_cover_refs")
+	if err != nil {
+		return err
+	}
+	for refs.Next() {
+		var hash, original string
+		if err := refs.Scan(&hash, &original); err != nil {
+			refs.Close()
+			return err
+		}
+		s.workshop.coverRefs[hash] = original
+	}
+	if err := refs.Close(); err != nil {
+		return err
+	}
+	if err := refs.Err(); err != nil {
 		return err
 	}
 	rows, err := s.db.Query("SELECT hash,identity,source,compiled,owner,report FROM studio_builds WHERE status='published' AND (hash IN (SELECT hash FROM studio_active) OR hash IN (SELECT json_extract(snapshot,'$.module.data.digest') FROM rooms WHERE json_valid(snapshot) AND json_extract(snapshot,'$.kind') GLOB 'ugc_*')) ORDER BY hash IN (SELECT hash FROM studio_active),rowid")
@@ -163,7 +183,7 @@ func (s *Server) studioCatalog() []map[string]any {
 			current := slot.Current()
 			meta := current.Meta
 			meta.Brief = ""
-			items = append(items, map[string]any{"kind": id, "meta": meta, "digest": current.Code})
+			items = append(items, map[string]any{"kind": id, "meta": meta, "digest": current.Code, "coverDigest": s.workshop.coverRefs[current.Code]})
 		}
 	}
 	return items
@@ -301,7 +321,7 @@ func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "读取队列失败")
 		return
 	}
-	respond(w, 200, map[string]any{"items": items, "reviewer": review, "user": u.Name, "jobs": jobs, "relationship": relation})
+	respond(w, 200, map[string]any{"items": items, "reviewer": review, "user": u.Name, "jobs": jobs, "relationship": relation, "published": relation == "owner" && s.activeArtwork(u.ID, project) != ""})
 }
 func (s *Server) studioSource(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.needUser(w, r)
@@ -604,11 +624,20 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	inherited := ""
+	if runtime != nil && p.Meta.Cover == "" {
+		inherited = s.activeArtwork(owner, p.Meta.ID)
+	}
 	err = s.adminCommit(actor, "studio_"+target, p.Meta.Kind(), fmt.Sprintf("%s %s", p.Meta.Title, req.Digest), nil, func(tx *sql.Tx) error {
 		if _, e := tx.Exec("UPDATE studio_builds SET status=?,reason=? WHERE hash=?", target, req.Reason, req.Digest); e != nil {
 			return e
 		}
 		if runtime != nil {
+			if inherited != "" {
+				if _, err := tx.Exec("INSERT INTO studio_cover_refs(hash,original) VALUES(?,?)", p.Digest, inherited); err != nil {
+					return err
+				}
+			}
 			if err := setStudioVersion(tx, p); err != nil {
 				return err
 			}
@@ -625,6 +654,9 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if runtime != nil {
+		if inherited != "" {
+			s.workshop.coverRefs[p.Digest] = inherited
+		}
 		s.installRuntime(runtime)
 		s.broadcast()
 	}

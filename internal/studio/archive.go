@@ -27,6 +27,7 @@ type Artwork struct {
 	License string `json:"license"`
 }
 type Spec struct {
+	SourceOnly  bool               `json:"sourceOnly,omitempty"`
 	Brief       string             `json:"brief,omitempty"`
 	Cover       string             `json:"cover,omitempty"`
 	Artwork     map[string]Artwork `json:"artwork,omitempty"`
@@ -65,6 +66,7 @@ var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8
 var filePattern = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$`)
 var devicePattern = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)`)
 var secretPattern = regexp.MustCompile(`(?i)(-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:^|/)(?:secrets?|credentials|node_modules|vendor)(?:/|$)|^//go:(?:linkname|generate))`)
+var editSuffix = regexp.MustCompile(`(\.(c|h|cpp|csv)|/(LICENSE|NOTICE)\.(upstream|SDLPAL))$`)
 var suffixPattern = regexp.MustCompile(`\.(?:go|ts|tsx|js|mjs|md|py|css|txt|json|geojson|png|webp|jpe?g|wav|ogg|mp3|svg|gz)$`)
 
 func ValidDigest(v string) bool { return hashPattern.MatchString(v) }
@@ -158,7 +160,7 @@ func validSpec(m Spec) bool {
 	}
 	prev := 0
 	for _, n := range m.Players {
-		if n <= prev || n > 8 {
+		if n <= prev || n > 10 || n > 8 && !m.SourceOnly {
 			return false
 		}
 		prev = n
@@ -198,7 +200,9 @@ func readSource(name string, raw []byte, id string) error {
 	}
 	return nil
 }
-func ReadProject(raw []byte) (*Project, error) {
+func ReadProject(raw []byte) (*Project, error)   { return readArchive(raw, false) }
+func ReadWorkspace(raw []byte) (*Project, error) { return readArchive(raw, true) }
+func readArchive(raw []byte, editing bool) (*Project, error) {
 	if len(raw) == 0 || len(raw) > MaxArchive {
 		return nil, fmt.Errorf("bundle.contents ZIP 大小超限")
 	}
@@ -227,7 +231,7 @@ func ReadProject(raw []byte) (*Project, error) {
 		if entry.FileInfo().IsDir() {
 			continue
 		}
-		if !entry.Mode().IsRegular() || entry.UncompressedSize64 > 8<<20 || name != "LICENSE" && !suffixPattern.MatchString(name) {
+		if !entry.Mode().IsRegular() || entry.UncompressedSize64 > 8<<20 || name != "LICENSE" && !suffixPattern.MatchString(name) && !(editing && editSuffix.MatchString(name)) {
 			return nil, fmt.Errorf("bundle.contents 文件类型或大小不合法 %s", name)
 		}
 		limit := 8 << 20
@@ -255,7 +259,16 @@ func ReadProject(raw []byte) (*Project, error) {
 		return nil, fmt.Errorf("project.api studio.json 请检查标识、版本、许可、人数和接口声明")
 	}
 	root := "games/" + spec.Source + "/"
-	for _, name := range []string{"LICENSE", root + "web/catalog.tsx", root + "web/module.tsx", root + "server/module.go"} {
+	required := []string{"LICENSE", root + "web/catalog.tsx", root + "web/module.tsx"}
+	if spec.SourceOnly {
+		if !editing {
+			return nil, fmt.Errorf("project.scope 此工程只有源码，不能作为运行包提交")
+		}
+		required = append(required, root+"assets/studio-assets.json")
+	} else {
+		required = append(required, root+"server/module.go")
+	}
+	for _, name := range required {
 		if len(files[name]) == 0 {
 			return nil, fmt.Errorf("bundle.contents 缺少 %s", name)
 		}
@@ -264,11 +277,20 @@ func ReadProject(raw []byte) (*Project, error) {
 		if !Guidance(spec.Source, name) && !strings.HasPrefix(name, root) && !strings.HasPrefix(name, "internal/gameapi/") && name != "web/src/game-api/module.ts" && name != "studio.json" && name != "LICENSE" && name != "docs/THIRD_PARTY.md" && name != "rules/"+spec.Source+".md" {
 			return nil, fmt.Errorf("project.layout 非本工程文件 %s", name)
 		}
+		if editSuffix.MatchString(name) && !spec.SourceOnly {
+			return nil, fmt.Errorf("project.scope 仅源码工程支持 %s", name)
+		}
 		if name == "studio.json" || name == "LICENSE" || name == "docs/THIRD_PARTY.md" {
 			continue
 		}
 		switch path.Ext(name) {
-		case ".go", ".tsx", ".ts", ".mjs", ".js", ".css", ".md", ".py", ".json", ".txt":
+		case ".go", ".tsx", ".ts", ".mjs", ".js", ".css", ".md", ".py", ".json", ".txt", ".c", ".cpp", ".h", ".csv", ".upstream", ".SDLPAL":
+			if spec.SourceOnly {
+				if !utf8.Valid(data) || bytes.Contains(data, []byte{0}) || bytes.Contains(data, []byte("PRIVATE KEY-----")) {
+					return nil, fmt.Errorf("project.layout %s 文本无效", name)
+				}
+				continue
+			}
 			if e := readSource(name, data, spec.Source); e != nil {
 				return nil, e
 			}

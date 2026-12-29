@@ -8,13 +8,25 @@ import (
 	"net/http"
 )
 
+func CoverFile(p *Project) string {
+	if p.Meta.Cover != "" {
+		return p.Meta.Cover
+	}
+	path := "games/" + p.Meta.Source + "/assets/public/game-covers/" + p.Meta.Source + ".png"
+	if !Starter(p.Meta.Source) && len(p.Files[path]) > 0 {
+		return path
+	}
+	return ""
+}
+
 func CheckCover(p *Project) error {
-	if p.Meta.Cover == "" {
+	path := CoverFile(p)
+	if path == "" {
 		return errors.New("project.cover 请先选择已获授权的封面")
 	}
-	file := p.Files[p.Meta.Cover]
+	file := p.Files[path]
 	art, ok := p.Meta.Artwork[p.Meta.Cover]
-	if !ok || art.License != "MITNC-1.0" || art.Bytes != len(file) || art.Digest != Digest(file) {
+	if p.Meta.Cover != "" && (!ok || art.License != "MITNC-1.0" || art.Bytes != len(file) || art.Digest != Digest(file)) {
 		return errors.New("project.cover 封面登记、摘要或授权不匹配")
 	}
 	switch http.DetectContentType(file) {

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import {
   unzipSync,
@@ -11,7 +11,14 @@ const folder = process.env.STUDIO_CATALOG;
 const registry = JSON.parse(readFileSync("assets/resources.json")).files;
 const catalog = JSON.parse(readFileSync(folder + "/catalog.json"));
 const starters = new Set(["blank", "turnbased", "realtime"]);
-assert.equal(catalog.length, 14);
+const registered = readdirSync("games").filter((id) =>
+  existsSync("games/" + id + "/web/catalog.tsx"),
+);
+assert.equal(registered.length, 40);
+assert.deepEqual(
+  catalog.map((t) => t.source).sort(),
+  [...registered, ...starters].sort(),
+);
 for (const source of starters) {
   const row = catalog.find((row) => row.source === source);
   assert.ok(row);
@@ -27,7 +34,12 @@ for (const row of catalog) {
   assert.ok(
     files[prefix + "web/module.tsx"] &&
       files[prefix + "web/catalog.tsx"] &&
-      files[prefix + "server/module.go"],
+      (row.sourceOnly
+        ? Object.keys(files).some(
+            (path) =>
+              path.startsWith(prefix + "server/") && path.endsWith(".go"),
+          )
+        : files[prefix + "server/module.go"]),
   );
   assert.ok(files["LICENSE"] && files["docs/THIRD_PARTY.md"]);
   assert.ok(
@@ -43,7 +55,23 @@ for (const row of catalog) {
       !name.split("/").includes(".local") && !name.includes("secrets/"),
     );
     if (name === "studio.json") continue;
+    if (name === prefix + "assets/studio-assets.json") {
+      assert.ok(row.sourceOnly);
+      const index = JSON.parse(strFromU8(files[name]));
+      assert.equal(index.source, row.source);
+      for (const entry of index.omitted)
+        assert.ok(!files[entry.name] && entry.sha256.length === 64);
+      continue;
+    }
     let path = name;
+    if (name.startsWith(prefix + "assets/licenses/poker/"))
+      path = "web/public/poker/licenses/" + name.split("/").at(-1);
+    if (name.startsWith(prefix + "assets/public/poker/"))
+      path = "web/public/" + name.slice((prefix + "assets/public/").length);
+    if (name.startsWith(prefix + "shared/poker/"))
+      path = "web/src/poker/" + name.split("/").at(-1);
+    if (name === prefix + "assets/poker-license.md")
+      path = "assets/poker/README.md";
     if (starters.has(row.source)) {
       if (name.startsWith(prefix)) {
         path =
@@ -79,14 +107,51 @@ for (const row of catalog) {
     );
   }
   const media = Object.keys(registry).filter((n) => n.startsWith(prefix));
-  for (const name of media)
-    assert.equal(hash(files[name]), registry[name].sha256);
-  assert.equal(row.assets, media.length);
+  if (row.sourceOnly) {
+    assert.ok(row.limitation);
+    const described = JSON.parse(
+      strFromU8(files[prefix + "assets/studio-assets.json"]),
+    );
+    for (const n of media)
+      assert.ok(
+        files[n] ||
+          described.omitted.some(
+            (i) => i.name === n && i.sha256 === registry[n].sha256,
+          ),
+      );
+    assert.ok(
+      Object.keys(files).some(
+        (n) => n.endsWith("_test.go") || n.includes("/tests/"),
+      ),
+      row.source,
+    );
+  } else {
+    for (const name of media)
+      assert.equal(hash(files[name]), registry[name].sha256);
+    if (["doudizhu", "guandan", "shengji"].includes(row.source)) {
+      const poker = Object.keys(registry).filter((k) =>
+        k.startsWith("web/public/poker/"),
+      );
+      for (const n of poker)
+        assert.equal(
+          hash(
+            files[
+              prefix +
+                (n.includes("/licenses/")
+                  ? "assets/licenses/poker/" + n.split("/").at(-1)
+                  : "assets/public/" + n.slice("web/public/".length))
+            ],
+          ),
+          registry[n].sha256,
+        );
+      assert.equal(row.assets, media.length + poker.length);
+    } else assert.equal(row.assets, media.length);
+  }
 }
 for (const id of ["gomoku", "nineball", "xiangqi"])
   assert.ok(catalog.find((x) => x.source === id));
 for (const id of ["fortressblue", "pal", "cs16"])
-  assert.ok(!catalog.find((x) => x.source === id));
+  assert.ok(catalog.find((x) => x.source === id).sourceOnly);
 console.log("validated archives", catalog.length);
 for (const origin of [
   "",

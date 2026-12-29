@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import zipfile
@@ -53,23 +54,98 @@ LIMITATIONS = {
 }
 
 
+POKER = {'doudizhu','guandan','shengji'}
+FULL = set(GAMES) | POKER | {'tetris'}
+LEGACY = {'splendor','carcassonne','catan','rail','sanguosha'}
+LIMITATIONS.update({
+    'tetris':'本作依赖即时同步接口。',
+    'guandan':'原规则在同一操作重演时返回不同状态，需固定发牌随机源后再复验。',
+    'shengji':'原规则在同一操作重演时返回不同状态，需固定发牌随机源后再复验。',
+    'twinbow':'原版支持十人，当前创作宿主最多支持八人。',
+    'pairs':'原工程含单独授权的音效与图标。',
+    'monopoly':'原工程依赖外部棋盘与音乐素材。',
+    'fortressblue':'原工程依赖专属回合适配和独立素材。',
+    'pal':'原版素材与原生运行库不随源码分发。',
+    'redalert':'原版资源及原生引擎需单独准备。',
+    'starcraft':'原版数据和即时同步需专属运行环境。',
+    'battlecity':'原版地图与图集需单独授权和即时同步。'
+})
+
+def registered_games():
+    games=dict(GAMES)
+    for file in sorted((ROOT/'games').glob('*/web/catalog.tsx')):
+        game=file.parent.parent.name
+        if game in games:continue
+        entry=file.read_text()
+        if game=='starcraft':entry=(file.parent/'room-catalog.mjs').read_text()
+        def field(name):
+            match=re.search(r'\b'+name+r'\s*:\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([0-9]+))',entry)
+            if not match:raise ValueError('目录缺少 '+game+' '+name)
+            return next(x for x in match.groups() if x is not None)
+        counts=re.search(r'playerCounts:\s*(\[[0-9,\s]+\])',entry)
+        players=json.loads(counts.group(1)) if counts else list(range(int(field("minPlayers")),int(field("maxPlayers"))+1))
+        games[game]=(field('name'),players,field('description'))
+    return games
+
+def source_files(source,paths,index):
+    prefix='games/'+source+'/'
+    cover=prefix+'assets/public/game-covers/'+source+'.png'
+    keep=[]
+    omitted=[]
+    for name in sorted(set(paths)):
+        path=ROOT/name
+        relative=name.removeprefix(prefix)
+        if name in index:
+            if name==cover and source!='starcraft':keep.append(name)
+            else:omitted.append(dict(name=name,bytes=index[name]['bytes'],sha256=index[name]['sha256']))
+            continue
+        if relative.split('/')[0] in {'verification','research','build','cmd','node_modules'}:continue
+        if not name.startswith(prefix) or relative in {'README.md','controls.json','CONTRACT.md'} or path.suffix in {'.css','.go','.tsx','.ts','.js','.mjs','.h','.c','.cpp'} or path.name.startswith(('LICENSE','NOTICE')) or (relative.startswith(('server/','engine/','maps/','data/')) and path.suffix in {'.json','.csv'}):
+            if path.is_symlink() or not path.resolve().is_relative_to(ROOT):raise ValueError('无效的源码位置')
+            if path.stat().st_size<=1<<20 and (path.suffix or name=='LICENSE') and (path.suffix not in {'.json','.csv'} or not name.startswith(prefix) or relative=='controls.json' or source in LEGACY) and re.fullmatch(r'[a-zA-Z0-9_./-]+',name):
+                keep.append(name)
+            else:omitted.append(dict(name=name,bytes=path.stat().st_size,sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
+    issue=LIMITATIONS.get(source)
+    if not issue:
+        issue='本作使用旧房间协议，需迁移到通用宿主。' if source in LEGACY else '原版资源或专用运行接口需单独准备。'
+    manifest=dict(source=source,reason=issue,omitted=omitted)
+    return keep,manifest
+
 def build(destination,starters=False):
+
     if not destination.is_relative_to(ROOT / '.local/_common/studio'):
         raise ValueError('工作目录不合法')
     destination.mkdir(parents=True, exist_ok=True)
     index = json.loads((ROOT/'assets/resources.json').read_text())['files']
     catalog = []
-    for source, (title, players, guide) in (STARTERS if starters else GAMES | STARTERS).items():
+    for source, (title, players, guide) in (STARTERS if starters else registered_games() | STARTERS).items():
         prefix = 'games/' + source + '/'
         paths = [] if source in STARTERS else subprocess.check_output(['git', 'ls-files', '-z', prefix, 'rules/'+source+'.md'], cwd=ROOT).decode().split('\0')[:-1]
         paths += ['LICENSE','docs/THIRD_PARTY.md','web/src/game-api/module.ts']
         paths += [file.relative_to(ROOT).as_posix() for file in (ROOT/'internal/gameapi').glob('*.go') if not file.name.endswith('_test.go')]
         paths += [name for name in index if name.startswith(prefix)]
+        reference=source not in FULL and source not in STARTERS
+        if reference:
+            paths,inventory=source_files(source,paths,index)
         spec = {'id': source, 'source':source, 'title': title, 'version':'1.0.0', 'api':1, 'protocol':1, 'players':players, 'options':{}, 'description':guide,'guide':guide,'license':'MITNC-1.0'}
+        if reference:spec['sourceOnly']=True
         files = {'studio.json':(json.dumps(spec,ensure_ascii=False,indent=2)+'\n').encode()}
         if source in STARTERS:
             files.update(starter_files(source))
+        if reference:
+            files[prefix+'assets/studio-assets.json']=(json.dumps(inventory,ensure_ascii=False,indent=2)+'\n').encode()
         assets = 0
+        if source in POKER:
+            for name,record in sorted(index.items()):
+                if not name.startswith("web/public/poker/"):continue
+                data=(ROOT/name).read_bytes()
+                if len(data)!=record['bytes'] or hashlib.sha256(data).hexdigest()!=record['sha256']:raise ValueError('共享牌面损坏')
+                target='assets/licenses/poker/'+name.split('/')[-1] if '/licenses/' in name else 'assets/public/'+name.removeprefix('web/public/')
+                files[prefix+target]=data
+                assets+=1
+            for shared in sorted((ROOT/'web/src/poker').glob('*')):
+                if shared.is_file():files[prefix+'shared/poker/'+shared.name]=shared.read_bytes()
+            files[prefix+'assets/poker-license.md']=(ROOT/'assets/poker/README.md').read_bytes()
         for name in sorted(set(paths)):
             path = ROOT/name
             if path.is_symlink() or not path.resolve().is_relative_to(ROOT) or any(part.startswith('.') or part=='secrets' for part in Path(name).parts):
@@ -81,7 +157,11 @@ def build(destination,starters=False):
                     raise ValueError('素材摘要不一致 '+name)
                 assets += 1
             files[name]=data
-        for required in ['web/module.tsx','web/catalog.tsx','server/module.go'] + ([] if source in STARTERS else ['assets/public/game-covers/'+source+'.png']):
+        required_files=['web/module.tsx','web/catalog.tsx']
+        if not reference: required_files.append('server/module.go')
+        if not reference and source not in STARTERS:required_files.append('assets/public/game-covers/'+source+'.png')
+        if not any(name.startswith(prefix+'server/') and name.endswith('.go') for name in files):raise ValueError('缺少规则源码 '+source)
+        for required in required_files:
             if prefix+required not in files:
                 raise ValueError('缺少文件 '+prefix+required)
         target = destination/(source+'.zip')
@@ -90,7 +170,7 @@ def build(destination,starters=False):
             for path, data in files.items():
                 archive.writestr(zipfile.ZipInfo(path, (1980,1,1,0,0,0)), data, compress_type=zipfile.ZIP_DEFLATED,compresslevel=6)
         temporary.replace(target)
-        catalog.append({**spec,'limitation':LIMITATIONS.get(source,''),'assets':assets,'files':len(files),'bytes':target.stat().st_size,'digest':hashlib.sha256(target.read_bytes()).hexdigest()})
+        catalog.append({**spec,'limitation':inventory['reason'] if reference else LIMITATIONS.get(source,''),'assets':assets,'files':len(files),'bytes':target.stat().st_size,'digest':hashlib.sha256(target.read_bytes()).hexdigest()})
     (destination/'catalog.json').write_text(json.dumps(catalog,ensure_ascii=False,indent=2)+'\n')
     print(json.dumps({'templates':len(catalog),'files':sum(item['files'] for item in catalog),'assets':sum(item['assets'] for item in catalog)}))
 

@@ -35,8 +35,19 @@ try {
     report.push(row);
     console.log(JSON.stringify(row));
   }
-  assert.equal(report.length, 14);
-  assert.equal(report.filter((x) => x.checked).length, 8);
+  assert.equal(report.length, 43);
+  assert.ok(report.filter((x) => x.checked).length >= 8);
+  for (const id of [
+    "gomoku",
+    "junqi",
+    "nineball",
+    "chess",
+    "xiangqi",
+    "weiqi",
+    "turnbased",
+    "blank",
+  ])
+    assert.ok(report.find((row) => row.source === id)?.checked, id);
   assert.ok(report.every((x) => x.created && (x.limited || x.checked)));
 } finally {
   proc.stdin.end();

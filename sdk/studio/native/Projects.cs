@@ -43,7 +43,7 @@ sealed partial class Studio
         actions.Items.Add("从列表移除",null,delegate{Forget(folder);});
         actions.Items.Add("移到回收站…",null,delegate{
             if(!CanRecycle(folder)){
-                MessageBox.Show(this,"工程不存在、路径不安全或正在提交。可以仅从列表移除。");
+                MessageBox.Show(this,"工程不存在、路径不安全或正在检查、提交。可以仅从列表移除。");
                 return;
             }
             if(MessageBox.Show(this,folder+"\n\n整个本地文件夹及其快照将被移到回收站，线上作品不受影响。",
@@ -83,6 +83,7 @@ sealed partial class Studio
             }
             var spec=new FileInfo(Path.Combine(folder,"studio.json"));
             if(!spec.Exists||(spec.Attributes&FileAttributes.ReparsePoint)!=0)return false;
+            if(checkDir!=""&&((checkDir+"\\").StartsWith(folder+"\\",StringComparison.OrdinalIgnoreCase)||(folder+"\\").StartsWith(checkDir+"\\",StringComparison.OrdinalIgnoreCase)))return false;
             if(submission!=null&&submission.Working){
                 var from=submission.Folder+"\\";
                 var to=folder+"\\";

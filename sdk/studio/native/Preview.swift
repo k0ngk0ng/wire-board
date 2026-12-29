@@ -241,8 +241,30 @@ extension Studio {
       } else if checkState["external"] == nil {
         checkState["external"] = saved.hasSuffix("\n\n\n")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+          guard let bench = self.workspace else {
+            self.failTest("未显示编辑器")
+            return
+          }
+          self.checkState["fileGroups"] = bench.groups.count >= 4 && bench.gutter.lines.count > 4
+          let size = self.main.contentView!.bounds.size
+          bench.showConsole(false)
+          bench.showAI(true)
           self.shot("editor")
-          self.task()
+          bench.showAI(false)
+          self.checkState["toggleAI"] = self.inspector.isHidden && self.goal.string.contains("边界测试")
+          self.main.setContentSize(NSSize(width: 970, height: 650))
+          bench.showChanged(true)
+          self.checkState["changedOnly"] =
+            self.files.entries.filter { !$0.hasPrefix("#") }.count == bench.changed.count
+            && bench.changed.contains(self.file)
+          self.shot("compact")
+          self.main.setContentSize(size)
+          bench.showChanged(false)
+          self.testInspected = {
+            self.checkState["normalCheck"] = true
+            self.task()
+          }
+          self.check()
         }
       }
     #endif

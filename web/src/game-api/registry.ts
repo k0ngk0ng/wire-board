@@ -35,7 +35,7 @@ for (const [path, entry] of Object.entries(catalogs)) {
 const publications = new Map<string, string>();
 export function registerPublications(items: PublishedGame[] = []) {
   let changed = false;
-  for (const { kind, digest, meta } of items) {
+  for (const { kind, digest, meta, coverDigest } of items) {
     if (
       !/^ugc_[a-z][a-z0-9_]+$/.test(kind) ||
       kind !== "ugc_" + meta.id ||
@@ -45,7 +45,8 @@ export function registerPublications(items: PublishedGame[] = []) {
     )
       continue;
     if (modules.has(kind) && !publications.has(kind)) continue;
-    const Cover = meta.cover ? ()=>createElement("img",{src:"/api/studio/cover/"+digest,alt:meta.title}) : catalogCover(meta.source);
+    const image = coverDigest && /^[a-f0-9]{64}$/.test(coverDigest) ? coverDigest : meta.cover ? digest : "";
+    const Cover = image ? ()=>createElement("img",{src:"/api/studio/cover/"+image,alt:meta.title}) : catalogCover(meta.source);
     modules.set(kind, {
       id: kind,
       name: meta.title,

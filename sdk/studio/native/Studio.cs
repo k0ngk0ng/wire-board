@@ -182,6 +182,7 @@ sealed partial class Studio : Form
                 search.Focus();
         });
         var develop = MenuGroup(menu, "开发");
+        Item(develop,"显示或收起 AI 协作",Keys.Control | Keys.Shift | Keys.I,delegate{if(dir!=""&&desk!=null)ShowAI(!assistantPane.Visible);});
         Item(develop, "复制 AI 任务", Keys.Control | Keys.K, delegate { TaskPrompt(); });
         Item(develop, "本机检查", Keys.Control | Keys.B, delegate { Verify(); });
         Item(develop, "试运行", Keys.F5, delegate { Play(); });
@@ -215,6 +216,7 @@ sealed partial class Studio : Form
         FormClosing += (sender, e) =>
         {
             if(submission!=null && submission.Working){ShowTransfer();e.Cancel=true;return;}
+            if(checkId!=""&&MessageBox.Show(this,"关闭会停止正在进行的本机检查。继续退出吗？","本机检查",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){e.Cancel=true;return;}
             if (busy || !Discard())
                 e.Cancel = true;
         };
@@ -226,8 +228,10 @@ sealed partial class Studio : Form
     }
     public void Log(string message)
     {
-        if (output != null)
+        if (output != null && !output.IsDisposed)
         {
+            outputTitle.Text="输出";
+            ShowConsole(true);
             output.Text = message.Replace("\r", "").Replace("\n", "\r\n");
             output.SelectionStart = 0;
             output.ScrollToCaret();
@@ -299,7 +303,7 @@ sealed partial class Studio : Form
         Button(head,"空白工程",165,16,145,true,delegate{CreateStarter("blank");});
         Button(head,"回合制工程",326,16,151,false,delegate{CreateStarter("turnbased");});
         Button(head,"即时游戏 · 仅编辑",493,16,192,false,delegate{CreateStarter("realtime");});
-        Label(head, "空白工程保留 AI 协作说明、平台接口和测试骨架。", 28, 58, 585, 10, false).ForeColor = Gray(178);
+        Label(head, "从现有游戏创建    "+(templates.Length-3), 28, 63, 308, 11, true).ForeColor = Gray(178);
         var side = PanelIn(home, DockStyle.Left, 220, 1, 10);
         Label(side, "乐境工作室", 18, 23, 188, 16, true);
         Label(side, "JOYVERSE   /   STUDIO", 21, 64, 190, 9, true).ForeColor = Blue;
@@ -323,14 +327,14 @@ sealed partial class Studio : Form
             if (id=="blank"||id=="turnbased"||id=="realtime") {tile.Dispose();continue;}
             var pic =
                 new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Cursor = Cursors.Hand,
-                                 Image = Image.FromFile(Path.Combine(Engine.Root, "templates", id + ".png")) };
+                                 Image = TemplateArt(id,(string)row["title"]) };
             pic.Disposed += delegate
             {
                 pic.Image.Dispose();
             };
             tile.Controls.Add(pic);
             var title = Label(tile, (string)row["title"], 14, 0, 190, 12, true);
-            var note = Label(tile, (bool)row["limited"] ? "仅供编辑" : "可试运行", 14, 0, 130, 9, false);
+            var note = Label(tile, (bool)row["sourceOnly"] ? "源码工程" : (bool)row["limited"] ? "可编辑" : "可试运行", 14, 0, 130, 9, false);
             note.ForeColor = Gray(180);
             EventHandler choose = async delegate
             {
@@ -351,8 +355,22 @@ sealed partial class Studio : Form
                 note.Top = pic.Height + 40;
                 add.Location = new Point(tile.Width - 50, pic.Height + 17);
             };
+            tile.Tag=row["title"]+" "+id;
+            help.SetToolTip(note,(string)row["limitation"]);
             cards.Controls.Add(tile);
         }
+        var lookup=new TextBox{Top=60,Width=212,ForeColor=Gray(233),BackColor=Gray(35),BorderStyle=BorderStyle.FixedSingle,AccessibleName="搜索游戏"};
+        var searchLabel=Label(head,"搜索游戏",0,63,80,10,false);
+        searchLabel.ForeColor=Gray(174);
+        head.Controls.Add(lookup);
+        Action position=delegate{lookup.Left=head.Width-239;searchLabel.Left=lookup.Left-78;};
+        head.Resize+=delegate{position();};
+        position();
+        lookup.TextChanged+=delegate{
+            cards.SuspendLayout();
+            foreach(Control tile in cards.Controls)tile.Visible=((string)tile.Tag).IndexOf(lookup.Text,StringComparison.OrdinalIgnoreCase)>=0;
+            cards.ResumeLayout();
+        };
         cards.Resize += delegate
         {
             ResizeTiles();
@@ -364,7 +382,7 @@ sealed partial class Studio : Form
         int count = cards.Width > 1120 ? 4 : 3;
         int w = Math.Max(180, (cards.Width - 65) / count - 16);
         foreach (Control card in cards.Controls)
-            card.Size = new Size(w, w / 2 + 74);
+            card.Size = new Size(w, w * 285 / 480 + 74);
     }
     string Pick(string caption)
     {
@@ -464,111 +482,6 @@ sealed partial class Studio : Form
             dialog = false;
         }
     }
-    void Workbench()
-    {
-        if (home != null)
-        {
-            home.Dispose();
-            home = null;
-        }
-        if (desk != null)
-            desk.Dispose();
-        desk = PanelIn(root, DockStyle.Fill, 1, 1, 20);
-        var center = PanelIn(desk, DockStyle.Fill, 1, 1, 21);
-        var right = PanelIn(desk, DockStyle.Right, 266, 1, 27);
-        var left = PanelIn(desk, DockStyle.Left, 240, 1, 12);
-        var bar = PanelIn(desk, DockStyle.Top, 1, 62, 15);
-        Button(bar, "工程", 14, 12, 80, false, delegate { Home(); });
-        Button(bar, "保存", 106, 12, 80, false, async delegate { await Save(); });
-        Button(bar, "重新载入", 198, 12, 104, false, async delegate { await RefreshFiles(); });
-        Button(bar, "打开方式  ▾", 314, 12, 125, false, async delegate { await OpenWith(); });
-        Button(bar, "项目中心", 810, 12, 124, false, async delegate { await ShowCenter(); });
-        Button(bar, "▶  试运行", 462, 12, 112, true, delegate { Play(); });
-        Button(bar, "检查", 586, 12, 90, false, delegate { Verify(); });
-        Button(bar, "提交审核", 688, 12, 110, false, async delegate { await OpenReview(); });
-        heading = Label(left, "工程", 15, 16, 89, 12, true);
-        Button(left, "新建", 108, 10, 58, false, delegate { NewSource(); });
-        Button(left, "图片", 171, 10, 58, false, delegate { ImageFile(); });
-        Label(left, "文件", 14, 59, 46, 10, false);
-        search = new TextBox { Left = 59,
-                               Top = 55,
-                               Width = 164,
-                               BackColor = Gray(33),
-                               BorderStyle = BorderStyle.FixedSingle,
-                               ForeColor = Color.White };
-        search.TextChanged += delegate
-        {
-            Filter();
-        };
-        left.Controls.Add(search);
-        files = new ListBox { BackColor = Gray(12),
-                              ForeColor = Gray(220),
-                              IntegralHeight = false,
-                              BorderStyle = BorderStyle.None,
-                              Font = new Font("Consolas", 10),
-                              HorizontalScrollbar = true,
-                              ItemHeight = 27 };
-        left.Controls.Add(files);
-        files.SetBounds(14, 99, left.Width - 18, left.Height - 111);
-        files.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        files.DisplayMember = "Caption";
-        files.SelectedIndexChanged += async delegate
-        {
-            if (updating || files.SelectedIndex < 0)
-                return;
-            string next = ((Entry)files.SelectedItem).Name;
-            if (next == file)
-                return;
-            if (busy || !Discard())
-            {
-                SelectFile();
-                return;
-            }
-            await Read(next);
-        };
-        pathLabel = Label(center, "", 15, 12, 410, 10, true);
-        editor = new RichTextBox { Font = new Font("Consolas", 11),
-                                   ForeColor = Gray(232),
-                                   BackColor = Gray(21),
-                                   BorderStyle = BorderStyle.None,
-                                   AcceptsTab = true,
-                                   WordWrap = false,
-                                   DetectUrls = false,
-                                   MaxLength = 1048576 };
-        center.Controls.Add(editor);
-        editor.SetBounds(14, 51, center.Width - 20, center.Height - 62);
-        editor.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        editor.TextChanged += delegate
-        {
-            if (!updating)
-            {
-                dirty = editor.Text != saved;
-                ShowFile();
-            }
-        };
-        Label(right, "AI 协作", 15, 16, 213, 12, true);
-        intent = new ComboBox { Left = 15,
-                                Top = 52,
-                                Width = 236,
-                                DropDownStyle = ComboBoxStyle.DropDownList,
-                                FlatStyle = FlatStyle.Flat,
-                                BackColor = Gray(44),
-                                ForeColor = Gray(235) };
-        intent.Items.AddRange(new string[] { "实现需求", "解决问题", "补充测试" });
-        intent.SelectedIndex = 0;
-        right.Controls.Add(intent);
-        Label(right, "这次希望 AI 做什么？", 15, 99, 224, 10, false).ForeColor = Gray(176);
-        goal = Field(right, 129, 100, false);
-        Button(right, "复制 AI 任务", 15, 241, 236, true, delegate { TaskPrompt(); });
-        Button(right, "用其他应用打开…", 15, 289, 236, false, async delegate { if(await Save())External(); });
-        Label(right, "输出", 15, 354, 90, 11, true);
-        indicator = Label(right, "", 142, 354, 110, 10, true);
-        indicator.TextAlign = ContentAlignment.TopRight;
-        indicator.ForeColor = Blue;
-        output = Field(right, 389, Math.Max(125, right.Height - 407), true);
-        output.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        Log("AI 可直接修改此目录。切回工作室时会重新读取已保存的文件。");
-    }
     TextBox Field(Control parent, int top, int height, bool read)
     {
         var box = new TextBox { Left = 15,
@@ -584,20 +497,6 @@ sealed partial class Studio : Form
         parent.Controls.Add(box);
         return box;
     }
-    sealed class Entry
-    {
-        public string Name { get; set; }
-        public string Caption
-        {
-            get {
-                return Regex.Replace(Name, "^games/[^/]+/", "");
-            }
-        }
-        public override string ToString()
-        {
-            return Caption;
-        }
-    }
     async Task Display(Data data)
     {
         ProjectTitle = (string)data["name"];
@@ -609,25 +508,23 @@ sealed partial class Studio : Form
                     .Concat(((System.Collections.IEnumerable)data["files"]).Cast<string>())
                     .Distinct()
                     .ToArray();
-        indicator.Text =
-            "改动 " + ((System.Collections.ICollection)data["changed"] ?? new object[0]).Count + " 项";
-        Filter();
-        string start = "games/" + source + "/server/module.go";
-        await Read(names.Contains(file) ? file : names.Contains(start) ? start : "studio.json");
-    }
-    void Filter()
-    {
-        if (files == null || names == null)
-            return;
-        updating = true;
-        files.BeginUpdate();
-        files.Items.Clear();
-        foreach (string name in names)
-            if (name.IndexOf(search.Text, StringComparison.OrdinalIgnoreCase) >= 0)
-                files.Items.Add(new Entry { Name = name });
-        files.EndUpdate();
-        updating = false;
-        SelectFile();
+        changed=new HashSet<string>(((System.Collections.IEnumerable)data["changed"]).Cast<string>());
+        groups=((System.Collections.IEnumerable)data["groups"]).Cast<Data>().ToArray();
+        sourceOnly=(bool)data["sourceOnly"];
+        versionLabel.Text="v"+data["version"]+(sourceOnly?"    ·    源码工程":"");
+        string limitation=(string)data["limitation"];
+        if(limitation!=""){
+            output.Text=limitation;
+            indicator.Text=sourceOnly?"源码工程 · 查看输出":"原版有限制 · 查看输出";
+            help.SetToolTip(indicator,limitation);
+        }
+        previewGame.Enabled=submitGame.Enabled=!sourceOnly&&source!="realtime";
+        checkFiles.Enabled=previewGame.Enabled && checkId=="";
+        filterChanges.Text="改动 "+changed.Count;
+        SetChanged(filterEdits);
+        string start="games/"+source+"/server/module.go";
+        string fallback=names.FirstOrDefault(path=>path.StartsWith("games/"+source+"/server/")&&path.EndsWith(".go"))??"studio.json";
+        await Read(names.Contains(file)?file:names.Contains(start)?start:fallback);
     }
     void SelectFile()
     {
@@ -676,10 +573,6 @@ sealed partial class Studio : Form
         }
         SelectFile();
         ShowFile();
-    }
-    void ShowFile()
-    {
-        pathLabel.Text = (dirty ? "●  " : "") + file + (editor.ReadOnly ? "   只读" : "");
     }
     async Task RefreshFiles()
     {
@@ -813,18 +706,7 @@ sealed partial class Studio : Form
         preview.Show(this);
         Log("已在独立窗口试运行当前工程。修改后再次点击试运行即可重新构建。");
     }
-    async void Verify()
-    {
-        if (!await Save())
-            return;
-        if (preview != null)
-            preview.Close();
-        Log("正在编译规则和界面，测试电脑对局…");
-        var r = await Run("check", null);
-        if (r != null)
-            Log("本机检查通过\n\n电脑对局完成 " + r["moves"] +
-                " 步。\n点击「提交审核」，即可在工作室完成平台复验与送审。\n\nSHA-256\n" + r["digest"]);
-    }
+    async void Verify(){await Inspect();}
     async void Export()
     {
         if (!await Save())
@@ -981,9 +863,24 @@ sealed partial class Studio : Form
             File.AppendAllText(current, "\n\n", utf8);
             await RefreshFiles();
             test["external"] = editor.Text.EndsWith("\n\n\n");
-            test["prompt"] = await CopyTask();
-            await Task.Delay(500);
+            ShowConsole(false);
+            ShowAI(true);
+            test["fileGroups"]=groups.Length>=4 && editor.Lines.Length>4;
+            await Task.Delay(150);
             Shot("editor");
+            Size previousSize=Size;
+            ShowAI(false);
+            test["toggleAI"]=!assistantPane.Visible && goal.Text.Contains("边界测试");
+            Size=MinimumSize;
+            SetChanged(true);
+            test["changedOnly"]=files.Items.Cast<Entry>().Count(row=>!row.IsGroup)==changed.Count && changed.Contains(file);
+            await Task.Delay(200);
+            Shot("compact");
+            SetChanged(false);
+            Size=previousSize;
+            test["normalCheck"]=await Inspect();
+            test["prompt"]=await CopyTask();
+            await Task.Delay(200);
             Play();
         }
         catch (Exception e)

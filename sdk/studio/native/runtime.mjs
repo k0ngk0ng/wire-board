@@ -15,6 +15,8 @@ const names = [
   "three",
   "web/src/game-api/module",
   "web/src/ui/board-host",
+  "web/src/poker/ui",
+  "web/src/poker/loading",
   "web/src/ui/map-controls",
   "web/src/ui/paired-seats",
   "web/src/ui/published-image",

@@ -90,11 +90,13 @@ function issue(p: Project) {
       (n, i) =>
         !Number.isInteger(n) ||
         n < 1 ||
-        n > 8 ||
+        n > (m.sourceOnly ? 10 : 8) ||
         (i > 0 && n <= m.players[i - 1]),
     )
   )
-    return "请按从小到大填写 1 至 8 的人数，不可重复";
+    return (
+      "请按从小到大填写 1 至 " + (m.sourceOnly ? 10 : 8) + " 的人数，不可重复"
+    );
   if (m.cover && (!m.artwork?.[m.cover] || !p.files[m.cover]))
     return "请选择工程中登记过的图片";
   return "";
@@ -134,7 +136,15 @@ export function Center({
   const [pending, setPending] = useState(false);
   const [thumb, setThumb] = useState("");
   const spec = draft.spec;
-  const picture = spec.cover ? draft.files[spec.cover] : undefined;
+  const templateCover =
+    draft.files[
+      "games/" +
+        spec.source +
+        "/assets/public/game-covers/" +
+        spec.source +
+        ".png"
+    ];
+  const picture = spec.cover ? draft.files[spec.cover] : templateCover;
   useEffect(() => {
     if (!picture) {
       setThumb("");
@@ -250,7 +260,9 @@ export function Center({
                 value={spec.cover ?? ""}
                 onChange={(e) => change("cover", e.target.value)}
               >
-                <option value="">默认封面</option>
+                <option value="">
+                  {templateCover ? "沿用模板封面" : "默认封面"}
+                </option>
                 {Object.keys(spec.artwork ?? {}).map((path) => (
                   <option key={path} value={path}>
                     {path.split("/").at(-1)}

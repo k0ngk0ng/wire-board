@@ -1,4 +1,13 @@
 [
+  ["sdk/studio/native/Workspace.swift","func layoutEditor() {}",true],
+  ["sdk/studio/native/Workspace.swift","func Layout_editor() {}",false],
+  ["sdk/studio/native/Workspace.cs","void ArrangeEditor() {}",true],
+  ["sdk/studio/native/Workspace.cs","void arrange_editor() {}",false],
+  ["sdk/studio/native/checks.go","func beginInspection() {}",true],
+  ["sdk/studio/native/checks.go","func begin_check() {}",false],
+  ["sdk/studio/native/checks.go","import \"os/exec\"",false],
+  ["sdk/studio/catalog.py","def add_source(name): pass",true],
+  ["sdk/studio/catalog.py","def addSource(name): pass",false],
   ["sdk/studio/native/Projects.swift","try manager.trashItem(at: url, resultingItemURL: &dest)",true],
   ["sdk/studio/native/Projects.swift","try manager.removeItem(at: folder)",false],
   ["sdk/studio/native/Projects.cs","Directory.Delete(path, true);",false],

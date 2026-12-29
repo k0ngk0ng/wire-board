@@ -93,7 +93,7 @@ sealed partial class Studio
         Label(left,"游戏封面 · 已登记图片",18,161,500,9,false).ForeColor=Gray(180);
         var covers=new List<string>{""};
         if(spec.ContainsKey("artwork"))covers.AddRange(((Data)spec["artwork"]).Keys.OrderBy(k=>k));
-        var choices=Selector(left,18,182,514,covers.Select(k=>k==""?"默认封面":Path.GetFileName(k)).ToArray());
+        var choices=Selector(left,18,182,514,covers.Select(k=>k==""?((string)info["coverMode"]=="template"?"沿用模板封面":"默认封面"):Path.GetFileName(k)).ToArray());
         choices.SelectedIndex=spec.ContainsKey("cover")?Math.Max(0,covers.IndexOf((string)spec["cover"])):0;
         var description=Field(left,"作品介绍",(string)spec["description"],18,220,514,43);
         var guide=Field(left,"玩法速查",(string)spec["guide"],18,293,514,48);
@@ -122,10 +122,10 @@ sealed partial class Studio
         Button(left,"保存配置",382,477,150,true,async delegate{await saveSettings();});
         Label(right,"测试与发布",18,12,230,12,true);
         bool ok=(bool)info["checked"];
-        bool supported=source!="realtime";
+        bool supported=source!="realtime"&&!sourceOnly;
         string issue=(string)info["issue"];
         string[] labels={"工程与许可","编译与电脑对局","导出工程包"};
-        string[] values={issue==""?"完整":"需修正",supported?(ok?"本机通过":"待检查"):"仅供编辑",ok?"可导出":"待检查"};
+        string[] values={issue==""?(sourceOnly?"源码工程":"完整"):"需修正",supported?(ok?"本机通过":"待检查"):"仅供编辑",(ok||sourceOnly)?"可导出":"待检查"};
         for(int i=0;i<labels.Length;i++)
         {
             Label(right,labels[i],18,50+34*i,190,10,false);
@@ -134,11 +134,11 @@ sealed partial class Studio
             status.ForeColor=Gray(180);
         }
         if(issue=="")issue=(string)info["diagnostic"];
-        var message=Label(right,issue!=""?issue:(supported?"提交时自动检查。ZIP 可用于备份或迁移。":"宿主尚未开放即时同步。"),18,152,326,9,false);
+        var message=Label(right,issue!=""?issue:(supported?"提交时自动检查。ZIP 可用于备份或迁移。":(string)info["limitation"]),18,152,326,9,false);
         message.ForeColor=Gray(180);
         Button(right,"试运行",18,182,96,false,delegate{if(Discard()){CloseCenter();Play();}}).Enabled=supported;
         Button(right,"检查",123,182,96,!ok,delegate{if(Discard()){CloseCenter();Verify();}}).Enabled=supported;
-        Button(right,"导出 ZIP",228,182,119,ok,delegate{if(Discard()){CloseCenter();Export();}}).Enabled=ok;
+        Button(right,"导出 ZIP",228,182,119,ok,delegate{if(Discard()){CloseCenter();Export();}}).Enabled=ok||sourceOnly;
         Button(right,"提交审核与查看进度",18,230,329,true,async delegate{await OpenReview();}).Enabled=supported&&((string)info["issue"]=="");
         Label(right,"本机版本",18,300,245,12,true);
         var history=((System.Collections.IEnumerable)info["history"]).Cast<Data>().ToArray();

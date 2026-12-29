@@ -24,7 +24,13 @@ func TestCatalogProjects(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		if _, e := ReadProject(raw); e != nil {
+		project, e := ReadWorkspace(raw)
+		if e == nil && project.Meta.SourceOnly {
+			if _, err := ReadProject(raw); err == nil {
+				t.Fatal("source project admitted to runtime")
+			}
+		}
+		if e != nil {
 			t.Errorf("%s: %v", filepath.Base(name), e)
 		}
 	}

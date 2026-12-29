@@ -195,7 +195,7 @@ sealed partial class Studio
             }
             string cover=Step>0 && choice==2?Source:new[]{"gomoku","chess","nineball"}[Step];
             var art=new PictureBox{Left=0,Top=378,Width=310,Height=184,SizeMode=PictureBoxSizeMode.Zoom,
-                Image=Image.FromFile(Path.Combine(Engine.Root,"templates",cover+".png"))};
+                Image=TemplateArt(cover,(string)Current["title"])};
             art.Disposed+=delegate{art.Image.Dispose();};
             rail.Controls.Add(art);
             Label(page,new[]{"创建你的第一款游戏","给游戏起个名字","用什么打开工程？"}[Step],36,28,540,19,true);

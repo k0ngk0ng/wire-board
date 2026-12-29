@@ -31,6 +31,7 @@ sealed class Engine : IDisposable
         string text = Json.Serialize(request);
         return Task.Run(() =>
                         {
+                            lock(core){
                             byte[] bytes = Encoding.UTF8.GetBytes(text + "\n");
                             core.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
                             core.StandardInput.BaseStream.Flush();
@@ -42,6 +43,7 @@ sealed class Engine : IDisposable
                             var message=decoder.Deserialize<Data>(result);
                             if(!message.ContainsKey("progress"))return message;
                             if(progress!=null)progress.Report((Data)message["progress"]);
+                            }
                             }
                         });
     }

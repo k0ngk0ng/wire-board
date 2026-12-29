@@ -180,7 +180,7 @@ func (e *engine) board(p *studio.Project) ([]byte, []byte, error) {
 	prefix := "games/" + p.Meta.Source + "/"
 	files := map[string]string{"frame.tsx": strings.ReplaceAll(string(frame), "SOURCE_ID", p.Meta.Source)}
 	for file, data := range p.Files {
-		if !strings.HasPrefix(file, prefix) {
+		if !strings.HasPrefix(file, prefix) || strings.HasPrefix(file, prefix+"shared/poker/") {
 			continue
 		}
 		if strings.HasPrefix(file, prefix+"web/") && (strings.HasSuffix(file, ".ts") || strings.HasSuffix(file, ".tsx") || strings.HasSuffix(file, ".css")) {

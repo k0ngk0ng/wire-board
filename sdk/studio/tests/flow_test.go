@@ -81,8 +81,10 @@ func changed(t *testing.T, raw []byte, id, version string, patches ...string) []
 	if len(picture) == 0 {
 		t.Fatal("cover missing")
 	}
-	coverWriter, _ := w.Create(cover)
-	coverWriter.Write(picture)
+	if version != "1.0.0" {
+		coverWriter, _ := w.Create(cover)
+		coverWriter.Write(picture)
+	}
 	for _, f := range z.File {
 		r, _ := f.Open()
 		v, _ := io.ReadAll(r)
@@ -92,8 +94,10 @@ func changed(t *testing.T, raw []byte, id, version string, patches ...string) []
 			var m studio.Spec
 			json.Unmarshal(v, &m)
 			m.ID = id
-			m.Cover = cover
-			m.Artwork = map[string]studio.Artwork{cover: {Bytes: len(picture), Digest: studio.Digest(picture), License: "MITNC-1.0"}}
+			if version != "1.0.0" {
+				m.Cover = cover
+				m.Artwork = map[string]studio.Artwork{cover: {Bytes: len(picture), Digest: studio.Digest(picture), License: "MITNC-1.0"}}
+			}
 			m.Title = "云上连珠"
 			m.Version = version
 			v, _ = json.Marshal(m)
@@ -239,6 +243,10 @@ func TestStudioDirect(t *testing.T) {
 	if !bytes.Contains(guest.send("store", nil, 200), []byte("ugc_cloudfive")) {
 		t.Fatal("not visible")
 	}
+	cover := guest.send("studio/cover/"+hash, nil, 200)
+	if !bytes.HasPrefix(cover, []byte{137, 80, 78, 71}) {
+		t.Fatal("missing original template cover")
+	}
 	frameBytes := guest.send("studio/frame/"+hash, nil, 200)
 	if !bytes.Equal(frameBytes, guest.send("studio/frame/"+hash, nil, 200)) || !bytes.Contains(frameBytes, []byte("Content-Security-Policy")) {
 		t.Fatal("not isolated")
@@ -347,6 +355,30 @@ func TestStudioDirect(t *testing.T) {
 	t.Log("raw ZIP", hash, "upgraded", updated, "old game retained, previously running server accepted new game without a restart")
 }
 
+func authorCopy(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	p, err := studio.ReadProject(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Meta.ID = "author_" + p.Meta.Source
+	p.Files["studio.json"], _ = json.Marshal(p.Meta)
+	var data bytes.Buffer
+	zw := zip.NewWriter(&data)
+	for name, b := range p.Files {
+		f, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.Write(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return data.Bytes()
+}
 func TestPublicTemplatesOnHost(t *testing.T) {
 	if os.Getenv("STUDIO_HOST_MATRIX") != "yes" {
 		t.Skip("requires isolated full catalog")
@@ -376,7 +408,7 @@ func TestPublicTemplatesOnHost(t *testing.T) {
 		if t.Run(id, func(t *testing.T) {
 			c := author
 			c.t = t
-			raw := c.send("studio/templates/"+id, nil, 200)
+			raw := authorCopy(t, c.send("studio/templates/"+id, nil, 200))
 			proof := c.api("studio/check", raw, 200)
 			r := proof["report"].(record)
 			if proof["status"] != "checked" || r["sha256"] != studio.Digest(raw) || len(r["checks"].([]any)) < 13 {

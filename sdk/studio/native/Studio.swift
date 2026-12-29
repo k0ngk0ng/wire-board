@@ -3,6 +3,14 @@ import UniformTypeIdentifiers
 
 @main final class Studio: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextViewDelegate {
   let engine = Engine()
+  var workspace: Workspace?
+  var inspectionID = "", inspectionDir = "", inspectionTitle = ""
+  var cancelling = false
+  let gallerySearch = NSSearchField()
+  var galleryCount = NSTextField()
+  #if STUDIO_TEST
+    var testInspected: (() -> Void)?
+  #endif
   var reviewEngine: Engine?
   var submission: Review?
   var taskTitle = ""
@@ -120,7 +128,8 @@ import UniformTypeIdentifiers
     menu(
       "开发",
       [
-        ("复制 AI 任务", "k", #selector(task)), ("本机检查", "b", #selector(check)),
+        ("显示或收起 AI 协作", "i", #selector(toggleAI)), ("复制 AI 任务", "k", #selector(task)),
+        ("本机检查", "b", #selector(check)),
         ("试运行", "p", #selector(play)), ("提交审核…", "", #selector(openReview)),
         ("查看提交进度", "", #selector(showTransfer)),
       ])
@@ -149,6 +158,10 @@ import UniformTypeIdentifiers
     return a.runModal() == .alertSecondButtonReturn
   }
   func say(_ s: String) {
+    if !s.isEmpty, !dir.isEmpty {
+      workspace?.result.stringValue = "输出"
+      workspace?.showConsole(true)
+    }
     output.string = s
     output.scrollRangeToVisible(NSRange(location: 0, length: 0))
   }
@@ -178,6 +191,7 @@ import UniformTypeIdentifiers
     }
   }
   func reset() {
+    workspace = nil
     center = nil
     centerChanged = nil
     for parent in [header, side, body, inspector, root] {
@@ -228,7 +242,13 @@ import UniformTypeIdentifiers
     }
     header.button("  即时游戏 · 仅编辑", "timer", 489, 16, 192) { [weak self] in self?.create("realtime") }
     header.label("空白工程保留 AI 协作说明、平台接口和测试骨架。", 26, 62, 680, 13, dim)
-    header.label("从现有游戏创建", 26, 98, 340, 16, ink, true)
+    galleryCount = header.label("从现有游戏创建    " + String(games.count), 26, 98, 341, 16, ink, true)
+    gallerySearch.stringValue = ""
+    gallerySearch.placeholderString = "搜索游戏"
+    gallerySearch.sendsSearchStringImmediately = true
+    gallerySearch.target = self
+    gallerySearch.action = #selector(searchGames)
+    header.add(gallerySearch, 410, 91, 262, 30)
     gallery.documentView = grid
     gallery.drawsBackground = false
     gallery.hasVerticalScroller = true
@@ -237,16 +257,23 @@ import UniformTypeIdentifiers
     place()
   }
   var games: [Record] {
-    templates.filter {
+    let query = gallerySearch.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    return templates.filter {
       !["blank", "turnbased", "realtime"].contains($0["source"] as? String ?? "")
+        && (query.isEmpty
+          || (($0["title"] as? String ?? "") + " " + ($0["source"] as? String ?? ""))
+            .localizedCaseInsensitiveContains(query))
     }
   }
   @objc func blank() { create("blank") }
+  @objc func searchGames() { tiles(gallery.contentSize.width) }
   func tiles(_ width: CGFloat) {
+    galleryCount.stringValue = "从现有游戏创建    " + String(games.count)
+    if grid.subviews.count > 0 { gallery.contentView.scroll(to: .zero) }
     for v in grid.subviews { v.removeFromSuperview() }
     let columns = width > 1060 ? 4 : 3
     let w = floor((width - 52 - CGFloat(columns - 1) * 16) / CGFloat(columns))
-    let photo = floor(w * 0.50)
+    let photo = floor(w * 285 / 480)
     let h = photo + 67
     grid.frame = NSRect(
       x: 0, y: 0, width: width - 1,
@@ -258,9 +285,19 @@ import UniformTypeIdentifiers
       card.fill(gray(31), 10)
       let art = card.add(NSImageView(), 0, 0, w, photo)
       art.image = NSImage(contentsOf: base.appendingPathComponent("templates/" + id + ".png"))
-      art.imageScaling = .scaleAxesIndependently
+      art.imageScaling = .scaleProportionallyUpOrDown
+      if art.image == nil {
+        let symbol = card.add(NSImageView(), 0, 0, w, photo)
+        symbol.image = NSImage(
+          systemSymbolName: "gamecontroller.fill", accessibilityDescription: nil)?
+          .withSymbolConfiguration(.init(pointSize: 54, weight: .light))
+        symbol.contentTintColor = blue
+      }
       card.label(name, 15, photo + 10, w - 75, 16, ink, true)
-      card.label(t["limited"] as? Bool == true ? "仅供编辑" : "可试运行", 15, photo + 37, w - 68, 12, dim)
+      card.label(
+        t["sourceOnly"] as? Bool == true
+          ? "源码工程" : (t["limited"] as? Bool == true ? "可编辑" : "可试运行"), 15, photo + 37, w - 68, 12,
+        dim)
       let action: () -> Void = { [weak self] in self?.create(id) }
       card.button("", "plus", w - 48, photo + 15, 34, false, action).toolTip = "从" + name + "创建"
       let cover = card.add(Control(), 0, 0, w, photo)
@@ -282,6 +319,7 @@ import UniformTypeIdentifiers
       side.frame = NSRect(x: 0, y: 0, width: 220, height: h)
       header.frame = NSRect(x: 220, y: 0, width: w - 220, height: 135)
       body.frame = NSRect(x: 220, y: 135, width: w - 220, height: h - 135)
+      gallerySearch.frame.origin.x = w - 509
       gallery.frame = body.bounds
       let width = gallery.contentSize.width
       if width > 400
@@ -292,19 +330,7 @@ import UniformTypeIdentifiers
       }
       return
     }
-    guard contents != nil else { return }
-    let left: CGFloat = 230
-    let right: CGFloat = 270
-    let middle = w - left - right
-    header.frame = NSRect(x: 0, y: 0, width: w, height: 58)
-    side.frame = NSRect(x: 0, y: 58, width: left, height: h - 58)
-    body.frame = NSRect(x: left, y: 58, width: middle, height: h - 58)
-    inspector.isHidden = false
-    inspector.frame = NSRect(x: w - right, y: 58, width: right, height: h - 58)
-    list.frame = NSRect(x: 6, y: 87, width: left - 12, height: h - 205)
-    contents.frame = NSRect(x: 0, y: 42, width: middle, height: h - 100)
-    location.frame.size.width = middle - 32
-    console.frame = NSRect(x: 14, y: 370, width: right - 28, height: max(136, h - 445))
+    workspace?.layout(w, h)
   }
   func projectName(_ path: String) -> String {
     let folder = URL(fileURLWithPath: path)

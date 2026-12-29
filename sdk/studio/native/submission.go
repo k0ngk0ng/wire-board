@@ -18,6 +18,7 @@ import (
 var platformOrigin string
 
 type platformSession struct {
+	approvedProject  string
 	pipeline         bool
 	client           *http.Client
 	user             string
@@ -173,9 +174,28 @@ func (s *platformSession) availability(base *studio.Project) (string, error) {
 	return "平台尚未开放这个工程来源", nil
 }
 
+func (s *platformSession) coverMode(p *studio.Project) string {
+	if p.Meta.Cover == "" && s.user != "" && s.approvedProject == p.Meta.ID {
+		return "published"
+	}
+	if studio.CheckCover(p) != nil {
+		return "required"
+	}
+	if p.Meta.Cover == "" {
+		return "template"
+	}
+	return "custom"
+}
+func (s *platformSession) checkCover(p *studio.Project) error {
+	if s.coverMode(p) == "published" {
+		return nil
+	}
+	return studio.CheckCover(p)
+}
 func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 	s := &e.platform
 	var list struct {
+		Published          bool
 		User, Relationship string
 		Jobs               []struct{ Version, Digest, Status, Reason string }
 		Items              []struct {
@@ -258,7 +278,12 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 	}
 	history = append(recent, history...)
 	relation := list.Relationship
-	needsCover := studio.CheckCover(p) != nil
+	s.approvedProject = ""
+	if list.Published && relation == "owner" {
+		s.approvedProject = p.Meta.ID
+	}
+	mode := s.coverMode(p)
+	needsCover := mode == "required"
 	if relation == "taken" {
 		note = "此 ID 已有作者。请另存为新作后提交"
 		locked = true
@@ -287,7 +312,7 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 			note = "待提交"
 		}
 	}
-	return response{"relationship": relation, "needsCover": needsCover, "artCount": len(p.Meta.Artwork), "zipBytes": size, "files": len(p.Files), "cover": p.Meta.Cover, "user": s.user, "title": p.Meta.Title, "id": p.Meta.ID, "version": p.Meta.Version, "digest": p.Digest, "status": status, "message": note, "canSubmit": !locked && s.user != "", "history": strings.Join(history, "\n\n"), "pipeline": s.pipeline}, nil
+	return response{"coverMode": mode, "relationship": relation, "needsCover": needsCover, "artCount": len(p.Meta.Artwork), "zipBytes": size, "files": len(p.Files), "cover": p.Meta.Cover, "user": s.user, "title": p.Meta.Title, "id": p.Meta.ID, "version": p.Meta.Version, "digest": p.Digest, "status": status, "message": note, "canSubmit": !locked && s.user != "", "history": strings.Join(history, "\n\n"), "pipeline": s.pipeline}, nil
 }
 
 func (e *engine) upload(q request, p, base *studio.Project, data []byte) (response, error) {
@@ -295,7 +320,7 @@ func (e *engine) upload(q request, p, base *studio.Project, data []byte) (respon
 	if s.user == "" {
 		return nil, errors.New("请先登录乐境账号")
 	}
-	if err := studio.CheckCover(p); err != nil {
+	if err := s.checkCover(p); err != nil {
 		return nil, err
 	}
 	if q.Base != p.Digest || e.verified != p.Digest {

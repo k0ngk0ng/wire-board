@@ -93,6 +93,7 @@ sealed partial class Studio
             return;
         }
         if(dialog||busy||dir=="")return;
+        if(sourceOnly){ShowConsole(true);return;}
         if(centerDirty){MessageBox.Show(this,"请先保存项目配置");return;}
         if(center==null&&!await Save())return;
         if(center!=null)CloseCenter();
@@ -271,7 +272,8 @@ sealed partial class Review : Form
         details.Text=result["id"]+"    ·    SHA-256   "+digest.Substring(0,16);
         Fields();
         bool needs=(bool)result["needsCover"];
-        summary.Text=(needs?"缺少封面":"封面已登记")+"    ·    图片 "+result["artCount"]+" 张    ·    原包 "+(((int)result["zipBytes"]+1023)/1024)+" KB / 24 MB";
+        string coverMode=(string)result["coverMode"];
+        summary.Text=(needs?"缺少封面":coverMode=="template"?"沿用模板封面":coverMode=="published"?"沿用已上架封面":"封面已登记")+"    ·    图片 "+result["artCount"]+" 张    ·    原包 "+(((int)result["zipBytes"]+1023)/1024)+" KB / 24 MB";
         string text=(string)result["history"];
         history.Text=text==""?(user==""?"登录后可查看此作品的审核记录":"暂无提交记录"):text.Replace("\n","\r\n");
         Finish((string)result["message"]);

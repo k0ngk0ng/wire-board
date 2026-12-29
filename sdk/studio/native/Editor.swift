@@ -4,68 +4,13 @@ import UniformTypeIdentifiers
 extension Studio {
   func workbench() {
     reset()
-    header.button("  工程", "square.grid.2x2", 14, 12, 94) { [weak self] in self?.home() }
-    header.button("  保存", "square.and.arrow.down", 120, 12, 90) { [weak self] in self?.save() }
-    header.button("  重新载入", "arrow.clockwise", 222, 12, 114) { [weak self] in self?.refresh() }
-    header.button("  打开方式 ▾", "arrow.up.right.square", 348, 12, 138) { [weak self] in
-      self?.openWith()
-    }
-    header.button("  试运行", "play.fill", 506, 12, 108, true) { [weak self] in self?.play() }
-    header.button("  检查", "checkmark.shield", 626, 12, 92) { [weak self] in self?.check() }
-    header.button("  提交审核", "paperplane", 730, 12, 120) { [weak self] in self?.openReview() }
-    header.button("项目中心", "slider.horizontal.3", 858, 12, 103) { [weak self] in self?.openCenter() }
-    heading = side.label("工程", 17, 13, 127, 16, ink, true)
-    side.button("", "doc.badge.plus", 148, 6, 33) { [weak self] in self?.newSource() }.toolTip =
-      "新建源码文件"
-    side.button("", "photo", 185, 6, 33) { [weak self] in self?.image() }.toolTip = "添加图片"
-    search.placeholderString = "查找文件"
-    search.stringValue = ""
-    search.target = self
-    search.action = #selector(filter)
-    side.add(search, 13, 46, 204, 28)
-    if table.tableColumns.isEmpty {
-      let c = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("files"))
-      c.width = 205
-      table.addTableColumn(c)
-    }
-    table.delegate = files
-    table.dataSource = files
-    table.rowHeight = 24
-    table.headerView = nil
-    table.style = .sourceList
-    table.backgroundColor = gray(12)
-    table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
-    list = side.add(NSScrollView(), 7, 88, 215, 440)
-    list.hasVerticalScroller = true
-    list.documentView = table
-    list.drawsBackground = false
-    files.onSelect = { [weak self] p in
-      guard let s = self, !s.updating, p != s.file else { return }
-      if s.busy || !s.discard() {
-        s.selectFile()
-        return
-      }
-      s.read(p)
-    }
-    location = body.label("", 16, 12, 380, 13, ink, true)
-    contents = body.text(editor, 0, 42, 500, 480, true, true)
-    editor.delegate = self
-    inspector.label("AI 协作", 16, 15, 225, 16, ink, true)
-    mode.removeAllItems()
-    mode.addItems(withTitles: ["实现需求", "解决问题", "补充测试"])
-    inspector.add(mode, 13, 46, 244, 29)
-    inspector.label("这次希望 AI 做什么？", 16, 89, 242, 12, dim)
-    inspector.text(goal, 14, 112, 242, 100)
-    inspector.button("  复制 AI 任务", "doc.on.doc", 14, 226, 242, true) { [weak self] in self?.task() }
-    inspector.button("  用其他应用打开…", "arrow.up.right.square", 14, 271, 242) { [weak self] in
-      self?.external()
-    }
-    inspector.label("输出", 16, 336, 145, 14, ink, true)
-    indicator = inspector.label("", 142, 338, 108, 12, blue)
-    indicator.alignment = .right
-    console = inspector.text(output, 14, 370, 242, 150, false)
-    say("AI 可直接修改此目录。切回工作室时会重新读取已保存的文件。")
+    workspace = Workspace(self)
+    output.string = ""
     place()
+  }
+  @objc func toggleAI() { workspace?.showAI(!(workspace?.ai ?? false)) }
+  func textViewDidChangeSelection(_ notification: Notification) {
+    if notification.object as? NSTextView === editor { workspace?.select() }
   }
   func display(_ obj: Record) {
     source = obj["source"] as? String ?? ""
@@ -76,16 +21,41 @@ extension Studio {
     let names = obj["files"] as? [String] ?? []
     let editable = obj["editable"] as? [String] ?? []
     all = editable + names.filter { !editable.contains($0) }
-    indicator.stringValue = "改动 \((obj["changed"] as? [String])?.count ?? 0) 项"
+    workspace?.update(obj)
     filter()
     let first = "games/" + source + "/server/module.go"
-    let target = names.contains(file) ? file : (names.contains(first) ? first : "studio.json")
+    let other = editable.first {
+      $0.hasPrefix("games/" + source + "/server/") && $0.hasSuffix(".go")
+    }
+    let target =
+      names.contains(file) ? file : (names.contains(first) ? first : other ?? "studio.json")
     read(target)
   }
   @objc func filter() {
     updating = true
-    let query = search.stringValue
-    files.entries = all.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
+    if let bench = workspace {
+      let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+      files.entries = []
+      files.headers = [:]
+      for section in bench.groups {
+        guard let names = section["files"] as? [String], let key = section["key"] as? String,
+          let label = section["title"] as? String
+        else { continue }
+        let options = names.filter {
+          (bench.scope.selectedSegment == 0 || bench.changed.contains($0))
+            && (query.isEmpty || $0.localizedCaseInsensitiveContains(query))
+        }
+        if options.isEmpty { continue }
+        let folded =
+          bench.collapsed.contains(key) && query.isEmpty && bench.scope.selectedSegment == 0
+        files.headers["#" + key] = (label, options.count, folded)
+        files.entries.append("#" + key)
+        if !folded { files.entries.append(contentsOf: options) }
+      }
+      bench.empty.stringValue =
+        bench.scope.selectedSegment == 1 && query.isEmpty ? "暂无改动" : "没有匹配的文件"
+      bench.empty.isHidden = !files.entries.isEmpty
+    }
     table.reloadData()
     updating = false
     selectFile()
@@ -114,6 +84,7 @@ extension Studio {
         self.editor.scrollToBeginningOfDocument(nil)
         self.dirty = false
         self.tint()
+        self.workspace?.gutter.load(self.editor)
       }
       self.selectFile()
       self.pathLabel()
@@ -121,10 +92,27 @@ extension Studio {
     }
   }
   func pathLabel() {
-    location.stringValue = (dirty ? "●  " : "") + file + (editor.isEditable ? "" : "     只读")
+    let short = file.replacingOccurrences(
+      of: "^games/[^/]+/", with: "", options: .regularExpression)
+    location.stringValue =
+      (dirty ? "●  " : "") + short.components(separatedBy: "/").joined(separator: "   /   ")
+    location.toolTip = file
+    workspace?.assistantFile.stringValue = short
+    workspace?.lang.stringValue =
+      [
+        "go": "Go", "tsx": "TSX", "ts": "TypeScript", "css": "CSS", "json": "JSON",
+        "md": "Markdown",
+      ][(file as NSString).pathExtension] ?? (file as NSString).pathExtension.uppercased()
+    workspace?.save.isEnabled = editor.isEditable
+    workspace?.save.alphaValue = editor.isEditable ? 1 : 0.5
+    workspace?.select()
+    if inspectionID.isEmpty && workspace?.previewOnly == false {
+      workspace?.notice.stringValue = dirty ? "尚未保存" : editor.isEditable ? "已保存" : "只读"
+    }
     main.isDocumentEdited = dirty
   }
   func textDidChange(_ note: Notification) {
+    workspace?.gutter.load(editor)
     dirty = editor.string != saved
     pathLabel()
     if !editor.hasMarkedText() { tint() }
@@ -227,18 +215,6 @@ extension Studio {
           self.checkState["prompt"] = text.contains("server/module.go")
           self.play()
         }
-      }
-    }
-  }
-  @objc func check() {
-    afterSave {
-      self.preview?.window.close()
-      self.say("正在编译规则和界面，测试电脑对局…")
-      self.run("check") { r in
-        let steps = r["moves"] as? Int ?? 0
-        self.say(
-          "本机检查通过\n\n电脑对局完成 \(steps) 步。\n点击「提交审核」，即可在工作室完成平台复验与送审。\n\nSHA-256\n"
-            + (r["digest"] as? String ?? ""))
       }
     }
   }

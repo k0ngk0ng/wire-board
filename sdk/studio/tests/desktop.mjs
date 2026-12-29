@@ -50,7 +50,7 @@ const call = async (data, fail = false) => {
 };
 try {
   const list = await call({ op: "list" });
-  expect("11 games and three original starters", list.templates.length === 14);
+  expect("40 games and three original starters", list.templates.length === 43);
   const title = "星河对弈",
     brief =
       "两人轮流占领星点，先连成一线者获胜。\n先补齐越界和重复落子的测试。";

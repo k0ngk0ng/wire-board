@@ -82,6 +82,15 @@ extension Studio {
     main.title = caption
   }
   func allowQuit() -> Bool {
+    if !inspectionID.isEmpty {
+      let ask = NSAlert()
+      ask.messageText = "本机检查正在进行"
+      ask.informativeText = "关闭工作室将停止这次检查。"
+      ask.addButton(withTitle: "继续检查")
+      ask.addButton(withTitle: "停止并退出")
+      if ask.runModal() != .alertSecondButtonReturn { return false }
+      stopInspection()
+    }
     if let job = submission, job.working {
       job.front()
       return false
@@ -98,6 +107,10 @@ extension Studio {
       return
     }
     guard !busy, !dir.isEmpty else { return }
+    if workspace?.previewOnly == true {
+      workspace?.showConsole(true)
+      return
+    }
     if centerChanged?() == true {
       alert("请先保存项目配置")
       return
@@ -311,7 +324,10 @@ final class Review: NSObject, NSWindowDelegate {
       let needs = result["needsCover"] as? Bool == true
       let size = ((result["zipBytes"] as? Int ?? 0) + 1023) / 1024
       self.summary.stringValue =
-        (needs ? "缺少封面" : "封面已登记") + "    ·    图片 " + String(result["artCount"] as? Int ?? 0)
+        (needs
+          ? "缺少封面"
+          : (["template": "沿用模板封面", "published": "沿用已上架封面"][result["coverMode"] as? String ?? ""]
+            ?? "封面已登记")) + "    ·    图片 " + String(result["artCount"] as? Int ?? 0)
         + " 张    ·    原包 " + String(size) + " KB / 24 MB"
       self.summary.toolTip = result["cover"] as? String
       let text = result["history"] as? String ?? ""

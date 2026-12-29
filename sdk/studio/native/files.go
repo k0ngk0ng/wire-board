@@ -30,7 +30,7 @@ func addFile(root *os.Root, s *snapshot, q request) (response, error) {
 		if q.Base != "" && q.Base != studio.Digest(raw) {
 			return nil, fmt.Errorf("工程已变化，请刷新后再选择封面")
 		}
-		if _, err = studio.ReadProject(raw); err != nil {
+		if _, err = studio.ReadWorkspace(raw); err != nil {
 			return nil, err
 		}
 		input, err := os.Open(q.Archive)
@@ -78,7 +78,16 @@ func addFile(root *os.Root, s *snapshot, q request) (response, error) {
 			return nil, fmt.Errorf("请使用 server/name.go 或 web/Name.tsx、web/name.css 等路径")
 		}
 		if strings.HasSuffix(file, ".go") {
-			matches := regexp.MustCompile(`(?m)^package\s+(\w+)`).FindSubmatch(s.files[prefix+"server/module.go"])
+			source := s.files[prefix+"server/module.go"]
+			if len(source) == 0 && s.meta.SourceOnly {
+				for _, path := range s.names {
+					if strings.HasPrefix(path, prefix+"server/") && strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
+						source = s.files[path]
+						break
+					}
+				}
+			}
+			matches := regexp.MustCompile(`(?m)^package\s+(\w+)`).FindSubmatch(source)
 			if len(matches) != 2 {
 				return nil, fmt.Errorf("请先修复 module.go 的包声明")
 			}

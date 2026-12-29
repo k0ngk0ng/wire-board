@@ -1,6 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 export type Spec = {
+  sourceOnly?: boolean;
   brief?: string;
   cover?: string;
   artwork?: Record<
@@ -194,11 +195,20 @@ export function addSource(p: Project, name: string) {
     Object.keys(p.files).some((key) => key.toLowerCase() === file.toLowerCase())
   )
     throw Error("该文件名已存在");
-  const pkg = go
-    ? strFromU8(p.files[prefix + "server/module.go"]).match(
-        /^package\s+(\w+)/m,
-      )?.[1]
-    : undefined;
+  const moduleFile =
+    p.files[prefix + "server/module.go"] ??
+    p.files[
+      Object.keys(p.files).find(
+        (n) =>
+          n.startsWith(prefix + "server/") &&
+          n.endsWith(".go") &&
+          !n.endsWith("_test.go"),
+      ) ?? ""
+    ];
+  const pkg =
+    go && moduleFile
+      ? strFromU8(moduleFile).match(/^package\s+(\w+)/m)?.[1]
+      : undefined;
   const body = go
     ? "package " + (pkg || p.spec.source) + "\n\n"
     : base.endsWith(".css")
@@ -310,13 +320,19 @@ export function promptFor(
         p.selected +
         "\n已修改文件 " +
         (p.changed?.join("、") || "尚无本机修改"),
-      "从 " +
-        root +
-        "server/module.go 和 " +
-        root +
-        "web/module.tsx 开始。保留 Module.ID 和 catalog.id 为 " +
-        source +
-        "，发布标识使用 studio.json 的 id。提交过的版本请递增版本号。",
+      p.spec.sourceOnly
+        ? "这是源码工程。从 " +
+          root +
+          "server 和 web 目录开始，阅读 " +
+          root +
+          "assets/studio-assets.json，保留许可并明确未随包分发的素材与未验证项。"
+        : "从 " +
+          root +
+          "server/module.go 和 " +
+          root +
+          "web/module.tsx 开始。保留 Module.ID 和 catalog.id 为 " +
+          source +
+          "，发布标识使用 studio.json 的 id。提交过的版本请递增版本号。",
       "先阅读随包的 internal/gameapi/module.go 和 web/src/game-api/module.ts。Go 遵循 gameapi.Module。覆盖 Configure、Start、Apply、View、BotAction 和 Reclaim，检查所有声明席位数、未知行动、重复输入、断线恢复、观战隐私、电脑接管、确定性重演和终局排名。React 遵循 BoardProps，通过 act 提交行动，保持玩法速查和错误反馈，验证桌面及触屏横竖屏。",
       "只在现有工程内工作。保留原测试、许可、署名和已登记素材，禁止新增外部依赖、读取浏览器存储、联网、执行系统命令或修改平台和报告。新增 Go 文件放在 server，界面文件放在 web。",
       limitation ? "原工程限制为 " + limitation : "",

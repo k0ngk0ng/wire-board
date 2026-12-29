@@ -116,7 +116,7 @@ func (e *engine) restore(root *os.Root, s *snapshot, q request) (response, error
 		if err != nil || studio.Digest(raw) != q.Path {
 			return nil, fmt.Errorf("版本快照已损坏")
 		}
-		p, err := studio.ReadProject(raw)
+		p, err := studio.ReadWorkspace(raw)
 		if err != nil || p.Meta.ID != v.ID || p.Meta.Version != v.Version || p.Meta.Source != s.meta.Source {
 			return nil, fmt.Errorf("快照来源不一致")
 		}
@@ -147,7 +147,7 @@ func (e *engine) overview(r *os.Root, s *snapshot, base *studio.Project) (respon
 	var issue string
 	if data, err := s.pack(); err != nil {
 		issue = err.Error()
-	} else if p, err := studio.ReadProject(data); err != nil {
+	} else if p, err := studio.ReadWorkspace(data); err != nil {
 		issue = err.Error()
 	} else if base == nil {
 		issue = "原工程未开放"
@@ -156,7 +156,9 @@ func (e *engine) overview(r *os.Root, s *snapshot, base *studio.Project) (respon
 	} else {
 		hash = p.Digest
 	}
-	return response{"key": studio.Digest(s.files["studio.json"]), "spec": s.meta, "history": rows, "checked": hash != "" && e.verified == hash, "digest": hash, "issue": issue, "diagnostic": e.problem}, nil
+	row := e.originRow(s.meta.Source)
+	mode := e.platform.coverMode(&studio.Project{Meta: s.meta, Files: s.files})
+	return response{"sourceOnly": row.SourceOnly, "limitation": row.Limitation, "coverMode": mode, "key": studio.Digest(s.files["studio.json"]), "spec": s.meta, "history": rows, "checked": hash != "" && e.verified == hash, "digest": hash, "issue": issue, "diagnostic": e.problem}, nil
 }
 func (e *engine) configure(r *os.Root, s *snapshot, q request) (response, error) {
 	var spec studio.Spec

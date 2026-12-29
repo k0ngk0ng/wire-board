@@ -12,7 +12,7 @@ assert.ok(
     report.board,
 );
 assert.equal(report.version, 2);
-assert.equal(report.templates, 14);
+assert.equal(report.templates, 43);
 assert.equal(report.center, true);
 assert.equal(report.savedSettings, true);
 assert.ok(
@@ -20,6 +20,10 @@ assert.ok(
 );
 assert.ok(report.toolsSafe);
 for (const name of [
+  "fileGroups",
+  "toggleAI",
+  "changedOnly",
+  "normalCheck",
   "firstRun",
   "back",
   "validations",
@@ -44,6 +48,8 @@ for (const name of [
   "home",
   "center",
   "editor",
+  "compact",
+  "checking",
   "game",
 ]) {
   const data = await readFile(join(folder, name + ".png"));

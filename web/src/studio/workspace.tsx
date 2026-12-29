@@ -87,7 +87,7 @@ const projectNote = (item: Template) => {
     return "原工程的电脑玩家思考时间过长，当前无法完成验证。";
   if (item.source === "starfort")
     return "这款游戏需要在浏览器里保存数据，工作室暂不支持此功能。";
-  return "这款游戏需要实时联机，暂时不能在工作室里试运行。";
+  return item.limitation;
 };
 const size = (n: number) =>
   n < 1048576 ? Math.ceil(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB";
@@ -101,6 +101,8 @@ const editable = (n: string) =>
   !n.endsWith("/web/Cover.tsx") &&
   !n.endsWith("/assets/art.ts") &&
   !n.includes("/assets/public/") &&
+  !n.endsWith("/assets/studio-assets.json") &&
+  !n.includes("/shared/poker/") &&
   n !== "LICENSE" &&
   !n.startsWith("docs/") &&
   !n.includes("/licenses/") &&
@@ -357,7 +359,7 @@ export default function Studio({
       );
     });
   const verify = async (submit = false) => {
-    if (!project || busy || !online) return;
+    if (!project || busy || !online || project.spec.sourceOnly) return;
     if (!user) {
       login();
       return;
@@ -830,7 +832,9 @@ export default function Studio({
                     <h3>{row.title}</h3>
                     {row.limitation ? (
                       <details className="st-limits">
-                        <summary>仅支持编辑</summary>
+                        <summary>
+                          {row.sourceOnly ? "源码工程" : "原版需适配"}
+                        </summary>
                         <p>{projectNote(row)}</p>
                       </details>
                     ) : (
@@ -857,8 +861,12 @@ export default function Studio({
                       <button
                         disabled={busy}
                         data-download
-                        title="下载完整工程"
-                        aria-label={"下载" + row.title + "完整工程"}
+                        title={row.sourceOnly ? "下载源码工程" : "下载完整工程"}
+                        aria-label={
+                          "下载" +
+                          row.title +
+                          (row.sourceOnly ? "源码工程" : "完整工程")
+                        }
                         onClick={() => catalog(row, true)}
                       >
                         <Download />
@@ -1052,7 +1060,7 @@ export default function Studio({
             <Center
               project={project}
               panel={panel}
-              online={online}
+              online={online && !project.spec.sourceOnly}
               proof={proof}
               history={() => {
                 setPanel(undefined);
@@ -1261,10 +1269,10 @@ export default function Studio({
                 ))}
             </div>
           </div>
-          {!online ? (
+          {!online || project.spec.sourceOnly ? (
             <div className="st-gate">
               <div>
-                <h3>本机编辑</h3>
+                <h3>{project.spec.sourceOnly ? "源码工程" : "本机编辑"}</h3>
                 <p>
                   {limitation ||
                     (portable

@@ -84,18 +84,18 @@ func (s *Server) studioActivate(w http.ResponseWriter, r *http.Request) {
 func (s *Server) studioCover(w http.ResponseWriter, r *http.Request) {
 	hash := r.PathValue("hash")
 	var raw []byte
-	if !studio.ValidDigest(hash) || s.db.QueryRow("SELECT source FROM studio_builds WHERE hash=? AND status='published'", hash).Scan(&raw) != nil {
+	if !studio.ValidDigest(hash) || s.db.QueryRow("SELECT b.source,b.hash FROM studio_builds a LEFT JOIN studio_cover_refs c ON a.hash=c.hash JOIN studio_builds b ON b.hash=COALESCE(c.original,a.hash) AND a.owner=b.owner AND a.project=b.project WHERE a.hash=? AND a.status='published' AND b.status='published'", hash).Scan(&raw, &hash) != nil {
 		http.NotFound(w, r)
 		return
 	}
 	p, err := studio.ReadProject(raw)
-	if err != nil || p.Digest != hash || p.Meta.Cover == "" {
+	if err != nil || p.Digest != hash || studio.CheckCover(p) != nil {
 		http.NotFound(w, r)
 		return
 	}
-	image := p.Files[p.Meta.Cover]
+	image := p.Files[studio.CoverFile(p)]
 	kind := http.DetectContentType(image)
-	if (kind != "image/png" && kind != "image/jpeg" && kind != "image/webp") || studio.Digest(image) != p.Meta.Artwork[p.Meta.Cover].Digest {
+	if kind != "image/png" && kind != "image/jpeg" && kind != "image/webp" {
 		http.NotFound(w, r)
 		return
 	}

@@ -138,7 +138,11 @@ class Surface: NSView {
       string: name, attributes: [.foregroundColor: primary ? gray(12) : ink, .font: b.font!])
     if !icon.isEmpty {
       b.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
-      b.imagePosition = .imageLeading
+      b.imagePosition = name.isEmpty ? .imageOnly : .imageLeading
+      b.imageScaling = .scaleProportionallyDown
+      if name.isEmpty {
+        b.image = b.image?.withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
+      }
       b.imageHugsTitle = true
     }
     b.target = b
@@ -185,24 +189,94 @@ class Surface: NSView {
   }
 }
 final class Files: NSObject, NSTableViewDelegate, NSTableViewDataSource {
+  weak var app: Studio?
+  var source = ""
   var entries: [String] = []
-  var onSelect: ((String) -> Void)?
+  var changed = Set<String>()
+  var headers: [String: (String, Int, Bool)] = [:]
+  func attach(_ app: Studio) {
+    self.app = app
+    let table = app.table
+    if table.tableColumns.isEmpty {
+      let c = NSTableColumn(identifier: .init("files"))
+      c.width = 220
+      table.addTableColumn(c)
+    }
+    table.delegate = self
+    table.dataSource = self
+    table.rowHeight = 26
+    table.headerView = nil
+    table.style = .plain
+    table.intercellSpacing = NSSize(width: 0, height: 1)
+    table.backgroundColor = gray(19)
+    table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
+    app.list = app.side.add(NSScrollView(), 6, 118, 229, 425)
+    app.list.hasVerticalScroller = true
+    app.list.autohidesScrollers = true
+    app.list.drawsBackground = false
+    app.list.documentView = table
+  }
   func numberOfRows(in tableView: NSTableView) -> Int { entries.count }
+  func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+    guard let app = app, let bench = app.workspace, entries.indices.contains(row) else {
+      return false
+    }
+    let name = entries[row]
+    if name.hasPrefix("#") {
+      let key = String(name.dropFirst())
+      if bench.collapsed.contains(key) {
+        bench.collapsed.remove(key)
+      } else {
+        bench.collapsed.insert(key)
+      }
+      DispatchQueue.main.async { [weak app] in app?.filter() }
+      return false
+    }
+    return true
+  }
   func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
     let name = entries[row]
-    let label = NSTextField(
-      labelWithString: name.replacingOccurrences(
-        of: "^games/[^/]+/", with: "", options: .regularExpression))
-    label.font = .monospacedSystemFont(ofSize: 11.5, weight: .medium)
-    label.textColor =
-      (name == "studio.json" || name.contains("/server/") || name.contains("/web/")) ? ink : dim
-    label.toolTip = name
-    label.lineBreakMode = .byTruncatingMiddle
-    return label
+    let line = Surface()
+    let w = column?.width ?? 216
+    line.frame = NSRect(x: 0, y: 0, width: w, height: 26)
+    if let header = headers[name] {
+      let chevron = line.add(NSImageView(), 10, 7, 12, 12)
+      chevron.image = NSImage(
+        systemSymbolName: header.2 ? "chevron.right" : "chevron.down",
+        accessibilityDescription: header.2 ? "展开" : "收起")
+      chevron.contentTintColor = dim
+      line.label(header.0, 30, 4, w - 90, 12.5, ink, true)
+      line.label(String(header.1), w - 50, 6, 40, 11, dim).alignment = .right
+    } else {
+      var short = name.replacingOccurrences(
+        of: "^games/[^/]+/", with: "", options: .regularExpression)
+      short = short.replacingOccurrences(
+        of: "^(server|web|tests|assets)/", with: "", options: .regularExpression)
+      let ext = (name as NSString).pathExtension
+      let types = [
+        "go": "Go", "tsx": "TS", "ts": "TS", "css": "#", "json": "{}", "png": "▧", "webp": "▧",
+        "md": "M",
+      ]
+      let icon = line.label(
+        types[ext] ?? "·", 19, 6, 27, 11,
+        ext == "go" ? blue : ext.hasPrefix("ts") ? NSColor.systemMint : dim, true)
+      icon.alignment = .center
+      let text = line.label(short, 50, 4, w - 72, 12.5, ink)
+      text.toolTip = name
+      if changed.contains(name) { line.label("●", w - 18, 6, 14, 10, blue) }
+    }
+    return line
   }
   func tableViewSelectionDidChange(_ note: Notification) {
-    guard let table = note.object as? NSTableView, entries.indices.contains(table.selectedRow)
-    else { return }
-    onSelect?(entries[table.selectedRow])
+    guard let app = app, !app.updating, entries.indices.contains(app.table.selectedRow) else {
+      return
+    }
+    let name = entries[app.table.selectedRow]
+    guard !name.hasPrefix("#"), name != app.file else { return }
+    if app.busy || !app.discard() {
+      app.selectFile()
+      return
+    }
+    app.read(name)
   }
 }

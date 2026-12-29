@@ -16,6 +16,8 @@ import (
 	"time"
 )
 
+const maxKit = 96 << 20
+
 type Kit struct {
 	Version string `json:"version"`
 	Bytes   int    `json:"bytes"`
@@ -24,7 +26,7 @@ type Kit struct {
 }
 
 func (k Kit) valid() bool {
-	return versionPattern.MatchString(k.Version) && ValidDigest(k.SHA256) && ValidDigest(k.Catalog) && k.Bytes > 0 && k.Bytes <= MaxArchive
+	return versionPattern.MatchString(k.Version) && ValidDigest(k.SHA256) && ValidDigest(k.Catalog) && k.Bytes > 0 && k.Bytes <= maxKit
 }
 func (r Remote) Kit(ctx context.Context) (Kit, error) {
 	var meta Kit
@@ -35,7 +37,7 @@ func (r Remote) Kit(ctx context.Context) (Kit, error) {
 	return meta, nil
 }
 func (r Remote) Download(ctx context.Context, kit Kit) ([]byte, error) {
-	data, e := r.request(ctx, "/kit.zip", nil, MaxArchive)
+	data, e := r.request(ctx, "/kit.zip", nil, maxKit)
 	if e != nil || !kit.valid() || Digest(data) != kit.SHA256 || len(data) != kit.Bytes {
 		return nil, errors.New("工作室下载校验失败")
 	}
@@ -234,7 +236,7 @@ func Worker(d Docker, catalogDir, token string) http.Handler {
 	})
 }
 func CheckProject(original, p *Project) error {
-	if original.Meta.Source != p.Meta.Source {
+	if original.Meta.Source != p.Meta.Source || original.Meta.SourceOnly != p.Meta.SourceOnly {
 		return fmt.Errorf("project.metadata 工程来源与模板不一致")
 	}
 	return compareProject(original, p)
@@ -256,7 +258,7 @@ func compareProject(original, p *Project) error {
 		if _, ok := p.Files[name]; !ok {
 			return fmt.Errorf("bundle.contents 缺少原工程文件 %s", name)
 		}
-		if Guidance(p.Meta.Source, name) || strings.HasPrefix(name, "internal/") || strings.HasPrefix(name, "web/") || strings.HasSuffix(name, "/web/Cover.tsx") || strings.HasSuffix(name, "/assets/art.ts") || name == "LICENSE" || name == "docs/THIRD_PARTY.md" || strings.Contains(name, "/licenses/") || strings.Contains(name, "/tests/") || strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/assets/public/") {
+		if strings.HasSuffix(name, "/assets/studio-assets.json") || strings.Contains(name, "/shared/poker/") || Guidance(p.Meta.Source, name) || strings.HasPrefix(name, "internal/") || strings.HasPrefix(name, "web/") || strings.HasSuffix(name, "/web/Cover.tsx") || strings.HasSuffix(name, "/assets/art.ts") || name == "LICENSE" || name == "docs/THIRD_PARTY.md" || strings.Contains(name, "/licenses/") || strings.Contains(name, "/tests/") || strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/assets/public/") {
 			if !bytes.Equal(base, p.Files[name]) {
 				return fmt.Errorf("bundle.license 原始许可、验收夹具或登记素材已改变 %s", name)
 			}

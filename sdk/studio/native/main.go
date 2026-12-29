@@ -27,6 +27,7 @@ type initialProject struct {
 }
 
 type request struct {
+	ID                                                                string
 	Progress                                                          bool
 	Name, Password                                                    string
 	Welcome                                                           *initialProject `json:"welcome,omitempty"`
@@ -36,13 +37,17 @@ type request struct {
 }
 type response map[string]any
 type template struct {
-	Source  string `json:"source"`
-	Title   string `json:"title"`
-	Digest  string `json:"digest"`
-	Files   int    `json:"files"`
-	Limited bool   `json:"limited"`
+	SourceOnly bool   `json:"sourceOnly"`
+	Limitation string `json:"limitation"`
+	Source     string `json:"source"`
+	Title      string `json:"title"`
+	Digest     string `json:"digest"`
+	Files      int    `json:"files"`
+	Limited    bool   `json:"limited"`
 }
 type engine struct {
+	inspection               *inspection
+	parent                   context.Context
 	report                   func(int, string)
 	platform                 platformSession
 	root                     string
@@ -103,6 +108,9 @@ func (e *engine) process(q request) (out response) {
 			out = response{"ok": false, "error": "工作室未能处理该工程"}
 		}
 	}()
+	if q.Op == "checkStatus" || q.Op == "cancelCheck" {
+		return e.inspectionStatus(q)
+	}
 	if e.owner != q.Dir && q.Op != "list" {
 		e.clear()
 		e.owner = q.Dir
@@ -134,6 +142,14 @@ func (e *engine) stop() {
 		e.game = nil
 	}
 }
+func (e *engine) originRow(id string) template {
+	for _, row := range e.catalog {
+		if row.Source == id {
+			return row
+		}
+	}
+	return template{}
+}
 func (e *engine) original(id string) (*studio.Project, error) {
 	for _, row := range e.catalog {
 		if row.Source == id {
@@ -141,7 +157,14 @@ func (e *engine) original(id string) (*studio.Project, error) {
 			if err != nil || studio.Digest(data) != row.Digest {
 				return nil, fmt.Errorf("模板校验失败 %s", id)
 			}
-			return studio.ReadProject(data)
+			origin, err := studio.ReadWorkspace(data)
+			if err != nil {
+				return nil, err
+			}
+			if origin.Meta.Source != id || origin.Meta.SourceOnly != row.SourceOnly {
+				return nil, fmt.Errorf("模板来源或模式不一致")
+			}
+			return origin, nil
 		}
 	}
 	return nil, fmt.Errorf("studio.json 缺少有效的 source")
@@ -173,7 +196,7 @@ func newProject(q request, e *engine) (string, error) {
 		if readErr != nil {
 			return "", readErr
 		}
-		p, err = studio.ReadProject(raw)
+		p, err = studio.ReadWorkspace(raw)
 		if err == nil {
 			base, loadErr := e.original(p.Meta.Source)
 			if loadErr != nil {
@@ -369,6 +392,8 @@ func (e *engine) handle(q request) (response, error) {
 	switch q.Op {
 	case "login", "logout":
 		return e.account(q)
+	case "startCheck":
+		return e.beginInspection(q.Dir)
 	case "list":
 		return response{"templates": e.catalog}, nil
 	case "stop":
@@ -409,7 +434,7 @@ func (e *engine) handle(q request) (response, error) {
 	base, baseErr := e.original(s.meta.Source)
 	if base != nil {
 		for _, name := range s.names {
-			if _, fixed := base.Files[name]; !fixed && editable(name) && strings.HasSuffix(name, "_test.go") {
+			if _, fixed := base.Files[name]; !fixed && editable(name) && strings.HasSuffix(name, "_test.go") || fixed && editableModule(name, s.meta.Source) && !slices.Contains(s.edits, name) {
 				s.edits = append(s.edits, name)
 			}
 		}
@@ -436,7 +461,8 @@ func (e *engine) handle(q request) (response, error) {
 		}
 	}
 	if q.Op == "open" {
-		return response{"root": q.Dir, "name": s.meta.Title, "files": s.names, "editable": s.edits, "changed": s.changed, "source": s.meta.Source, "id": s.meta.ID, "version": s.meta.Version}, nil
+		row := e.originRow(s.meta.Source)
+		return response{"groups": projectGroups(s.names, s.meta.Source), "limitation": row.Limitation, "sourceOnly": row.SourceOnly, "root": q.Dir, "name": s.meta.Title, "files": s.names, "editable": s.edits, "changed": s.changed, "source": s.meta.Source, "id": s.meta.ID, "version": s.meta.Version}, nil
 	}
 	switch q.Op {
 	case "overview":
@@ -461,12 +487,15 @@ func (e *engine) handle(q request) (response, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, err := studio.ReadProject(data)
+	p, err := studio.ReadWorkspace(data)
 	if err != nil {
 		return nil, err
 	}
 	if err = studio.CheckProject(base, p); err != nil {
 		return nil, err
+	}
+	if base.Meta.SourceOnly && q.Op != "export" && q.Op != "fork" {
+		return nil, fmt.Errorf("源码工程可编辑和导出。%s", e.originRow(s.meta.Source).Limitation)
 	}
 	switch q.Op {
 	case "fork":
@@ -497,7 +526,7 @@ func (e *engine) handle(q request) (response, error) {
 		return saveVersion(r, p, data)
 	}
 	if q.Op == "export" {
-		if e.verified != p.Digest {
+		if !base.Meta.SourceOnly && e.verified != p.Digest {
 			return nil, fmt.Errorf("工程未检查或已被修改，请重新检查")
 		}
 		if !filepath.IsAbs(q.Archive) || !strings.HasSuffix(strings.ToLower(q.Archive), ".zip") {
@@ -516,7 +545,7 @@ func (e *engine) handle(q request) (response, error) {
 		if p.Digest != q.Base {
 			return nil, fmt.Errorf("工程已变化，请刷新并确认新摘要")
 		}
-		if err = studio.CheckCover(p); err != nil {
+		if err = e.platform.checkCover(p); err != nil {
 			return nil, err
 		}
 	}
@@ -527,7 +556,11 @@ func (e *engine) handle(q request) (response, error) {
 	if p.Digest != e.verified {
 		e.verified = ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
+	parent := e.parent
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, 100*time.Second)
 	defer cancel()
 	out, err := e.compile(ctx, p)
 	if err != nil {

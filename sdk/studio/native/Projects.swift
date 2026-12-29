@@ -44,6 +44,12 @@ extension Studio {
         .isRegularFileKey, .isSymbolicLinkKey,
       ])).map({ $0.isRegularFile == true && $0.isSymbolicLink != true }) == true
     else { return false }
+    if !inspectionDir.isEmpty {
+      let task =
+        URL(fileURLWithPath: inspectionDir).resolvingSymlinksInPath().path.lowercased() + "/"
+      let target = real.path.lowercased() + "/"
+      if task.hasPrefix(target) || target.hasPrefix(task) { return false }
+    }
     if let job = submission, job.working {
       let source = URL(fileURLWithPath: job.folder).resolvingSymlinksInPath().path.lowercased()
       let dest = real.path.lowercased()
@@ -67,7 +73,7 @@ extension Studio {
   @objc func trashRecent(_ sender: NSMenuItem) {
     guard let path = sender.representedObject as? String else { return }
     guard canRecycle(path) else {
-      alert("工程不存在、路径不安全或正在提交。可以仅从列表移除。")
+      alert("工程不存在、路径不安全或正在检查、提交。可以仅从列表移除。")
       return
     }
     let confirm = NSAlert()
