@@ -41,7 +41,7 @@ test("actual Contra module delegates runtime media to its staged loader", async 
               : undefined,
           );
           b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
-            contents: `import game from ${JSON.stringify(modulePath)};export async function loadGame(){return game}`,
+            contents: `import game from ${JSON.stringify(modulePath)};export function isPublication(){return false} export async function loadGame(){return game}`,
             resolveDir: process.cwd(),
           }));
         },

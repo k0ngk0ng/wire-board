@@ -1,11 +1,11 @@
 {
   "kit": {
-    "version": "0.5.1",
-    "sha256": "122b95212d32dd2ba8e9c58b933a3fa734df5965c5d2a8d934d49745b3e40a30",
-    "bytes": 67490207,
-    "catalog": "70ce5efccefbbde261d9e893cb797939dfad2d071e01b9cce7f271bd562a93be",
+    "version": "0.5.2",
+    "sha256": "a2481b528c684b82ac78d832c5c3c06f903fc5c629b2d6409244ef0697d42bee",
+    "bytes": 67490203,
+    "catalog": "6179b6c9fcf0d79d801653445a1e9d7fa24d4d932e4ac1a6248bdf33a9346535",
     "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
-    "signature": "7aokzPU4flTwjtKuDZ2rZrCZ0Nbrk6M1/soudLUtBJZc01zbQn5DObr4E1fmLX5oTIsvlBEEvWHDL0Bx7Vp7BQ=="
+    "signature": "UGqEKyfh+kmu2SCBJs9X8PmDWuDifm/HCJXO+4pv0wIY6XnQu+ALla8OVy3IfUR6iNo5wmk4vdTjkvkpwoGOAw=="
   },
   "templates": [
     {
@@ -393,9 +393,9 @@
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
       "files": 405,
-      "bytes": 995081,
-      "digest": "3be911c80a1bab9725bf67286f35389b8d50a8393849d741fac43454e2cab8c5",
-      "signature": "sDk7WfFmYB6I7hzxRFGw11kYK9ODXWOIIevL0+LW6nXk8OySnnNis+unskZhlEsl8H2fpd0vKGWvLtMY+S4FDA=="
+      "bytes": 995097,
+      "digest": "6ec60f3d783f15e36883f969565a43ccd6edb3858845b87698012dfffac4c50e",
+      "signature": "WXOWagb7GPlmvTWeEi6c/Q6I1ATiE2cyQ428HGq4EUnjyFGycnV6OQvW1zZiI5W1IgPzXoslExQWFz3lTkacCw=="
     },
     {
       "id": "cs16",
