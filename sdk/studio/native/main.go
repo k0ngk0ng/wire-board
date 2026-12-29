@@ -54,6 +54,7 @@ type engine struct {
 	catalog                  []template
 	verified, problem, owner string
 	game                     *session
+	preview                  previewRecords
 }
 
 var trust string
@@ -591,7 +592,7 @@ func (e *engine) handle(q request) (response, error) {
 		e.problem = ""
 		return response{"digest": p.Digest, "moves": result.Moves}, nil
 	}
-	game, err := start(rt)
+	game, err := e.startPreview(q.Dir, rt)
 	if err != nil {
 		rt.Close()
 		return nil, err

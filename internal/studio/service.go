@@ -254,7 +254,12 @@ func compareProject(original, p *Project) error {
 			return fmt.Errorf("bundle.integrity 图片类型不匹配 %s", name)
 		}
 	}
+	_, hasStorageAPI := p.Files["internal/gameapi/player_data.go"]
+	legacyAPI := !hasStorageAPI && Digest(p.Files["internal/gameapi/module.go"]) == "35cc6a3cd1106cdb92f08eb7f1b2540f81240258307a71e5ae7877aedbd8faee"
 	for name, base := range original.Files {
+		if legacyAPI && (name == "internal/gameapi/module.go" || name == "internal/gameapi/player_data.go") {
+			continue
+		}
 		if _, ok := p.Files[name]; !ok {
 			return fmt.Errorf("bundle.contents 缺少原工程文件 %s", name)
 		}

@@ -24,6 +24,7 @@ type BotSearch struct {
 }
 
 type Context struct {
+	PlayerData PlayerData `json:"playerData,omitempty"`
 	// Automated is detached host-derived seat metadata, not client input. The
 	// platform supplies exactly Players entries: true for an active bot or
 	// autoplay seat. Modules may define nil semantics for direct engine callers.
@@ -74,6 +75,7 @@ type Match struct {
 	CheckpointKey string          `json:"checkpointKey,omitempty"`
 	Schema        int             `json:"schema"`
 	Data          json.RawMessage `json:"data"`
+	PlayerWrites  []PlayerWrite   `json:"playerWrites,omitempty"`
 	Actors        []int           `json:"actors"`
 	TimeoutActors []int           `json:"timeoutActors"`
 	Deadline      int64           `json:"deadline"`
@@ -124,6 +126,7 @@ type StreamViewResult struct {
 }
 
 type Module struct {
+	PlayerSlots           map[string]int                             `json:"playerSlots,omitempty"`
 	PauseWhenOffline      bool                                       `json:"-"`
 	OnAutomationChange    func(Context, Match) (Match, error)        `json:"-"`
 	DefaultAutoFullscreen bool                                       `json:"defaultAutoFullscreen,omitempty"`
@@ -221,6 +224,9 @@ type Module struct {
 }
 
 func (m Module) Validate() error {
+	if err := ValidatePlayerSlots(m.PlayerSlots); err != nil {
+		return err
+	}
 	if err := m.validateOfflinePolicy(); err != nil {
 		return err
 	}

@@ -43,6 +43,10 @@ type ProbeResult struct {
 
 func (r *Runtime) Close() { _ = r.box.Close(context.Background()) }
 func (r *Runtime) invoke(q call, target any) error {
+	q.Match.PlayerWrites = nil
+	if q.Op != "start" {
+		q.Context.PlayerData = nil
+	}
 	data, err := json.Marshal(q)
 	if err != nil || len(data) > 2<<20 {
 		return fmt.Errorf("sandbox.limits 规则输入不合法")
@@ -98,11 +102,23 @@ func Load(ctx context.Context, m Spec, o Output) (*Runtime, error) {
 		return fail(fmt.Errorf("bundle.rebuild 规则程序加载失败"))
 	}
 	r.compiled = compiled
+	return bindModule(r)
+}
+func validatePlayerTransition(op string, slots map[string]int, writes []gameapi.PlayerWrite, players int) error {
+	if len(writes) != 0 && op != "apply" && op != "timer" {
+		return errors.New("只能在 Apply 或 OnTimer 中写入玩家记录")
+	}
+	return gameapi.ValidatePlayerWrites(slots, writes, players)
+}
+
+func bindModule(r *Runtime) (*Runtime, error) {
+	m := r.Meta
+	fail := func(err error) (*Runtime, error) { r.Close(); return nil, err }
 	var info struct {
 		Module                                  gameapi.Module
 		Timer, Precise, Restore, Reclaim, Stale bool
 	}
-	if err = r.invoke(call{Op: "meta"}, &info); err != nil {
+	if err := r.invoke(call{Op: "meta"}, &info); err != nil {
 		return fail(err)
 	}
 	module := info.Module
@@ -130,6 +146,9 @@ func Load(ctx context.Context, m Spec, o Output) (*Runtime, error) {
 		if err := r.invoke(q, &v); err != nil {
 			return last, err
 		}
+		if err := validatePlayerTransition(op, module.PlayerSlots, v.PlayerWrites, c.Players); err != nil {
+			return last, err
+		}
 		v.Unrated = true
 		if v.Result != nil {
 			v.Result.Unrated = true
@@ -140,6 +159,9 @@ func Load(ctx context.Context, m Spec, o Output) (*Runtime, error) {
 		return v, nil
 	}
 	module.Start = func(c gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
+		if len(module.PlayerSlots) > 0 && len(c.PlayerData) == 0 {
+			c.PlayerData = make(gameapi.PlayerData, c.Players)
+		}
 		return transition("start", c, gameapi.Match{}, raw)
 	}
 	module.Apply = func(c gameapi.Context, last gameapi.Match, raw json.RawMessage) (gameapi.Match, error) {
@@ -177,7 +199,7 @@ func Load(ctx context.Context, m Spec, o Output) (*Runtime, error) {
 			return r.invoke(call{Op: "stale", Context: c, Match: last, Action: action}, &ok) == nil && ok
 		}
 	}
-	if err = module.Validate(); err != nil {
+	if err := module.Validate(); err != nil {
 		return fail(err)
 	}
 	r.Module = module
@@ -199,6 +221,8 @@ func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (Pr
 			return result, fmt.Errorf("project.metadata %d 人配置错误 %w", n, err)
 		}
 		c := gameapi.Context{Players: n, Now: time.UnixMilli(1800000000000), Automated: make([]bool, n), Actor: -1, Version: 1, RequestedVersion: 1}
+		start := c
+		var records gameapi.PlayerData
 		last, err := m.Start(c, opts)
 		if err != nil || last.Result != nil || len(last.Actors) == 0 {
 			return result, fmt.Errorf("room.loading 无法开局 %v", err)
@@ -270,6 +294,11 @@ func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (Pr
 			if err != nil {
 				return result, err
 			}
+			records, err = records.Apply(m.PlayerSlots, last.PlayerWrites, n)
+			if err != nil {
+				return result, fmt.Errorf("room.storage 无法保存玩家记录 %w", err)
+			}
+			last.PlayerWrites = nil
 			c.Version++
 			c.RequestedVersion = c.Version
 			result.Moves++
@@ -279,6 +308,14 @@ func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (Pr
 		}
 		if _, err = m.View(last, -1); err != nil {
 			return result, errors.New("room.result 终局观战失败")
+		}
+		if len(records) > 0 {
+			start.PlayerData = records
+			start.Now = c.Now
+			next, err := m.Start(start, opts)
+			if err != nil || next.Result != nil || len(next.Actors) == 0 {
+				return result, fmt.Errorf("room.storage 无法使用上局记录开局 %v", err)
+			}
 		}
 	}
 	return result, nil

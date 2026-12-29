@@ -155,6 +155,9 @@ func (s *Server) reconcileSeats(previous, next *Room) error {
 }
 
 func (r *Room) setModule(match gameapi.Match, module gameapi.Module) error {
+	if len(match.PlayerWrites) != 0 {
+		return errors.New("只能在游戏行动或计时器中写入玩家记录")
+	}
 	if err := module.ValidateMatch(match, len(r.Seats)); err != nil {
 		return err
 	}
@@ -210,7 +213,12 @@ func (s *Server) startModule(r *Room, actor int, now time.Time, participantOptio
 	if !json.Valid(options) || string(options) == "null" {
 		return errors.New("无效游戏设置")
 	}
-	match, err := m.Start(moduleContext(r, actor, r.Version, now), options)
+	ctx := moduleContext(r, actor, r.Version, now)
+	ctx.PlayerData, err = s.loadPlayerData(r, m.PlayerSlots)
+	if err != nil {
+		return err
+	}
+	match, err := m.Start(ctx, options)
 	if err != nil {
 		return err
 	}
@@ -260,6 +268,9 @@ func applyModuleRules(r *Room, module gameapi.Module, ctx gameapi.Context, actio
 		match.SystemDeadline = r.Module.SystemDeadline
 	}
 	if err = module.ValidateMatch(match, len(r.Seats)); err != nil {
+		return err
+	}
+	if err = r.stagePlayerWrites(&match); err != nil {
 		return err
 	}
 	return setModuleResult(r, module, match)
@@ -352,6 +363,9 @@ func (s *Server) runModuleTimer(room *Room, now time.Time) error {
 	if err = m.ValidateMatch(match, len(next.Seats)); err != nil {
 		return err
 	}
+	if err = next.stagePlayerWrites(&match); err != nil {
+		return err
+	}
 	if err = s.setModule(&next, match); err != nil {
 		return err
 	}
@@ -372,7 +386,7 @@ func (s *Server) runModuleTimer(room *Room, now time.Time) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err = tx.Exec("UPDATE rooms SET snapshot=? WHERE id=?", snapshot, next.ID); err != nil {
+	if err = updateRoomSnapshot(tx, &next, snapshot); err != nil {
 		return err
 	}
 	if err = archiveGame(tx, &next); err != nil {
@@ -492,7 +506,7 @@ func (s *Server) persistModuleBotEvent(next *Room, actor int, event any, now tim
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec("UPDATE rooms SET snapshot=? WHERE id=?", snapshot, next.ID)
+	err = updateRoomSnapshot(tx, next, snapshot)
 	if err == nil {
 		err = archiveGame(tx, next)
 	}

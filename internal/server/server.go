@@ -61,6 +61,8 @@ type Seat struct {
 	Left            bool `json:"left"`
 }
 type Room struct {
+	PlayerStorage       *playerStorage `json:"playerStorage,omitempty"`
+	playerWrites        []pendingPlayerWrite
 	SupportsCheckpoint  bool                 `json:"supportsCheckpoint,omitempty"`
 	Checkpoint          *SavedCheckpoint     `json:"checkpoint,omitempty"`
 	SupportsSave        bool                 `json:"supportsSave,omitempty"`
@@ -2168,6 +2170,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		}
 		next.Game = nil
 		next.Module = nil
+		next.PlayerStorage = nil
 		next.RatingPolicy, next.RatingStarted, next.RatingUnratedReason = "", false, ""
 		next.TurnDeadline = 0
 		active := []Seat{}
@@ -2249,7 +2252,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		if len(next.Seats) == 0 {
 			_, e = tx.Exec("DELETE FROM rooms WHERE id=?", next.ID)
 		} else {
-			_, e = tx.Exec("UPDATE rooms SET snapshot=? WHERE id=?", snapshot, next.ID)
+			e = updateRoomSnapshot(tx, &next, snapshot)
 		}
 		if e == nil {
 			e = archiveGame(tx, room)
@@ -2265,6 +2268,10 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		} else {
 			_ = tx.Rollback()
 		}
+	}
+	if errors.Is(e, errPlayerDataConflict) {
+		fail(w, http.StatusConflict, e.Error())
+		return
 	}
 	if e != nil {
 		log.Printf("save action: %v", e)

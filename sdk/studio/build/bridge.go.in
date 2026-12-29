@@ -25,7 +25,7 @@ func run(q request) (any, error) {
 	switch q.Op {
 	case "meta":
 		if m.Realtime || m.RatingPolicy != "" || m.SupportsSave || m.SupportsCheckpoint || m.Prepare != nil || m.ReconcileSeats != nil || m.StreamView != nil || m.OnAutomationChange != nil || m.BotAction == nil || m.Reclaim == nil {
-			return nil, fmt.Errorf("当前宿主仅接受具备电脑和接管能力的非即时对战，暂不接收自定义准备、存档或计分接口")
+			return nil, fmt.Errorf("当前宿主仅接受具备电脑和接管能力的非即时对战，暂不接收自定义准备、整局保存退出、手动读档或计分接口")
 		}
 		return map[string]any{"module": m, "timer": m.OnTimer != nil, "precise": m.PreciseTimers, "restore": m.Restore != nil, "reclaim": m.ReclaimOnCancel, "stale": m.AcceptStale != nil}, nil
 	case "configure":

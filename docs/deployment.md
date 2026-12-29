@@ -14,6 +14,12 @@ CDN 回读在本地进行，GitHub Actions 仅上传不可变资源并构建候�
 
 邀请码配置和用户来源保存在数据卷并随 SQLite 备份。启用此管理能力的版本存储代次为 22，避免回退到只读取环境变量、忽略停用配置的旧镜像；恢复遵循兼容镜像与原卷保留规则。
 
+## Studio 玩家记录
+
+服务启动时在 `DATA_DIR/wire-board.db` 中创建 `studio_player_data` 表。Compose 将 `board-data` 卷挂到 `/data`。记录按 `game_id`（`ugc_<作品 ID>`）、`user_id` 和 `slot` 区分，随 SQLite 一致性备份保存，无需配置 OSS。
+
+支持玩家云存储的镜像使用存储代次 27。旧镜像不识别房间内的存档格式和修订信息，不能回退后继续写入原卷。发布时同步更新 Studio 模板、规则工具链和平台复验环境，已开局的房间保留原游戏包。
+
 ## Caddy HTTPS 反向代理
 
 ```caddy

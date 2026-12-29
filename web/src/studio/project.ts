@@ -334,6 +334,7 @@ export function promptFor(
           source +
           "，发布标识使用 studio.json 的 id。提交过的版本请递增版本号。",
       "先阅读随包的 internal/gameapi/module.go 和 web/src/game-api/module.ts。Go 遵循 gameapi.Module。覆盖 Configure、Start、Apply、View、BotAction 和 Reclaim，检查所有声明席位数、未知行动、重复输入、断线恢复、观战隐私、电脑接管、确定性重演和终局排名。React 遵循 BoardProps，通过 act 提交行动，保持玩法速查和错误反馈，验证桌面及触屏横竖屏。",
+      "需要跨局记录时，使用 Go 的 Module.PlayerSlots，开局用 c.PlayerData.Load 读取，Apply 或 OnTimer 用 m.SavePlayerData 或 m.DeletePlayerData 写入。只在 View 中返回本人可见数据，不能信任客户端传入的账号、分数或存档。",
       "只在现有工程内工作。保留原测试、许可、署名和已登记素材，禁止新增外部依赖、读取浏览器存储、联网、执行系统命令或修改平台和报告。新增 Go 文件放在 server，界面文件放在 web。",
       limitation ? "原工程限制为 " + limitation : "",
       p.spec.artwork

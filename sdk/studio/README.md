@@ -49,6 +49,41 @@
 
 以下是使用独立构建节点的网页兼容流程。未开放时可以继续下载、编辑和导出。服务可用时，在平台工作室里导入 ZIP，登录后点「验证工程」。验证会把原包传给隔离构建服务。失败时可下载报告，修复后重验。通过后可以试运行，轮流操作各席位或让电脑走一步。点击「提交审核」后，平台使用同一 ZIP 独立复验。审核员可查看验收依据、下载原包、试运行、退回或批准。批准后的作品可直接创建房间。修改代码或素材会撤销当前编辑器中的通过状态。
 
+## 玩家云存储
+
+需要在下次开局读取个人最高分、装备或关卡进度时，在工程的 `games/<source>/server/module.go` 中接入玩家云存储。平台根据作品 ID、正式房间中的真人账号和槽名定位记录。同一账号换设备、换座位或更新作品后仍能读取。另存为新作品会使用独立记录。
+
+[取石示例](starters/turnbased/server/module.go.in) 在每局结束时累计个人完成局数。接口定义见 [player_data.go](../../internal/gameapi/player_data.go)。
+
+1. 在 `gameapi.Module` 中声明 `PlayerSlots: map[string]int{"played": 1}`。`played` 是槽名，`1` 是记录格式版本。
+2. 在 `Start` 中逐席读取记录。把本局需要的数值放进 `Match.Data`，供之后的规则回调使用。首次读取返回版本 `0` 且不改变目标变量。读取旧格式时按返回的版本校验或转换，失败时返回错误。
+3. 在 `Apply` 或 `OnTimer` 中根据服务端规则计算新值，调用 `m.SavePlayerData`，返回更新后的 `m`。需要清除时调用 `m.DeletePlayerData(seat, "played")`。同一动作对每个席位的每个槽最多提交一次变更。
+4. 在 `View` 中按席位返回本人可见数据。旁观席位为 `-1`。不要把私有记录放入 `Match.Log`、`Result.Details` 或公共视图。前端只通过 `act` 提交操作，不指定账号或直接覆盖记录。
+
+```go
+func loadPlayed(c gameapi.Context, seat int) (int, error) {
+    var played int
+    _, err := c.PlayerData.Load(seat, "played", &played)
+    return played, err
+}
+
+func savePlayed(m *gameapi.Match, seat, played int) error {
+    return m.SavePlayerData(seat, "played", played)
+}
+```
+
+| 项目 | 约束 |
+| --- | --- |
+| 存档槽 | 每个作品的每位玩家最多保留 8 个槽，未清除的旧槽也计入。槽名匹配 `^[a-z][a-z0-9_]{0,31}$` |
+| 格式版本 | 1～65535 的整数。写入时使用本局开局时声明的版本。记录格式高于声明版本时拒绝开局并保留原记录 |
+| 数据 | 每槽最多 16 KiB 的 UTF-8 JSON，不能用 `null` 清除记录 |
+| 账号 | 忽略对电脑及已离席玩家的写入。真人托管沿用原账号 |
+| 生效时间 | 平台提交房间动作时一并写入。重试同一动作不会重复累计。修订冲突返回 HTTP 409，重新开局读取最新进度 |
+
+桌面工作室在同一进程内连续试运行同一目录和作品 ID 时，按模拟席位在内存中保留记录。试运行其他工程或退出工作室后清空。网页预览和邀请内测每局从空记录开始。所有试运行和复验均与正式数据隔离。
+
+正式服在服务器的 SQLite 表 `studio_player_data` 保存已提交的记录。关闭房间不会清除这些记录。要保留本局完整局面、时钟和原玩家名册，需要单独的整局续玩能力。当前 Studio 不开放 `SupportsSave` 和 `SupportsCheckpoint`。
+
 ## 工程范围
 
 在「从现有游戏创建」搜索游戏，选择保存位置即可创建独立副本。工作室 0.8.0 收录 40 款游戏，另有空白、回合制和即时游戏 3 个新建模板。网页按平台的游戏可见性过滤。
@@ -65,7 +100,7 @@
 | 星垒 | 原界面使用浏览器存储，隔离窗口禁止该接口 |
 | 征服时代、斯诺克 | 当前原版分别超出构建测试和电脑决策的时间预算 |
 
-宿主第 1 版接受支持电脑玩家、交还控制和可重演规则的非即时对战，按非计分场次运行。自定义准备、存档、即时帧同步及自定义计分等能力会被拒绝。Go 规则在服务器的受限 WebAssembly 实例中运行。尚未实施房主设备计算的即时同步方案。多尺寸验收使用 Chromium 的桌面、手机横竖屏、平板视口和触摸模拟。五子棋另有真实点击、确认和双人房间操作测试。其他工程的画面检查只覆盖页面加载、界面控件和图像，电脑对战覆盖规则和结算。人工审核仍需检查玩法、来源、授权和内容。
+宿主第 1 版接受支持电脑玩家、交还控制和可重演规则的非即时对战，按非计分场次运行。可使用玩家云存储。宿主会拒绝自定义准备、整局保存退出与手动读档、即时帧同步及自定义计分。Go 规则在服务器的受限 WebAssembly 实例中运行。尚未实施房主设备计算的即时同步方案。多尺寸验收使用 Chromium 的桌面、手机横竖屏、平板视口和触摸模拟。五子棋另有真实点击、确认和双人房间操作测试。其他工程的画面检查只覆盖页面加载、界面控件和图像，电脑对战覆盖规则和结算。人工审核仍需检查玩法、来源、授权和内容。
 
 新增文件放在本游戏的 `server` 或 `web` 目录。图片放在 `games/<source>/assets/public/<source>/studio/` 下并在工程清单中登记授权、字节数和 SHA-256。图片添加按钮会完成登记。保留已有素材、许可、测试夹具和平台接口。ZIP 上限 24 MiB，解压后合计上限 48 MiB，每个文件上限 8 MiB，源码上限 1 MiB。导出的外层文件夹如需重新压缩，请将 `studio.json` 放在 ZIP 根目录。
 
@@ -105,7 +140,9 @@ python3 -B sdk/studio/image.py
 export STUDIO_TEST_IMAGE="$(docker inspect --format '{{.Id}}' joyverse-studio-compiler:1)"
 export STUDIO_HOST_MATRIX=yes
 go test -count=1 -timeout=15m -v ./internal/studio ./sdk/studio/tests
-go test -race -count=1 -run 'TestReviewBinding|TestStudioConcurrentPublication' ./internal/server
+go test -race -count=1 -run 'TestReviewBinding|TestStudioConcurrentPublication|TestStudioPlayerData' ./internal/server
+go test -count=1 -run '^TestPlayerSlotsContract$' ./internal/gameapi
+(cd sdk/studio/native && go test -count=1 -run '^TestPlayerDataPreview$' .)
 python3 -B sdk/studio/local.py darwin windows
 ```
 

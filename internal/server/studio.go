@@ -46,6 +46,9 @@ func (s *Server) initStudio() error {
 		return errors.New("工作室服务配置不完整")
 	}
 	s.workshop = &workshop{coverRefs: map[string]string{}, tests: map[string]*studioTest{}, previews: map[string]*playSession{}, client: client, slots: map[string]*studio.Slot{}}
+	if err := s.initPlayerData(); err != nil {
+		return err
+	}
 	if err := s.initPipeline(); err != nil {
 		return err
 	}

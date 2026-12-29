@@ -11,7 +11,7 @@ const allowed =
   /^(?:desktop\/(?:src\/[a-z][a-z0-9_]*\.rs|src\/[a-z][a-z0-9-]*\.(?:js|html)|tests\/[a-z][a-z0-9_]*\.(?:go|rs)|(?:tests|scripts)\/[a-z][a-z0-9-]*\.(?:mjs|js))|web\/src\/(?:main\.tsx|ui\/(?:(?:desktop-[a-z-]+|client-distribution|web-links)\.(?:tsx|css)|launcher(?:-catalog)?\.tsx|guest-store\.tsx)|game-api\/(?:desktop-[a-z-]+|library-(?:session|transfers)|registry|load-assets|resident-assets|resident-worker)\.ts)|sdk\/(?:example\/)?[a-z][a-z0-9-]*\.(?:mjs|ts)|internal\/server\/(?:game_content|desktop_release|library(?:_test)?)\.go|web\/scripts\/game-load-manifest\.mjs)$/;
 
 const studioFiles =
-  /^(?:sdk\/studio\/(?:starters\/(?:harness_test\.go\.in|(?:blank|turnbased|realtime)\/(?:server\/module\.go\.in|web\/(?:module|catalog)\.tsx))|native\/(?:[A-Z][a-zA-Z0-9]*\.(?:cs|swift)|[a-z][a-z0-9_]*\.(?:go|py)|[a-z][a-z0-9-]*\.m?js)|Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*\.mjs|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z]+)*)\.go|cmd\/studio-builder\/main\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
+  /^(?:sdk\/studio\/(?:starters\/(?:harness_test\.go\.in|(?:blank|turnbased|realtime)\/(?:server\/module\.go\.in|web\/(?:module|catalog)\.tsx))|native\/(?:[A-Z][a-zA-Z0-9]*\.(?:cs|swift)|[a-z][a-z0-9_]*\.(?:go|py)|[a-z][a-z0-9-]*\.m?js)|Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*\.mjs|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:gameapi\/player_data(?:_test)?|studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z]+)*|server\/studio_player_data_e2e_test)\.go|cmd\/studio-builder\/main\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
 
 function check(file, source) {
   const issues = new Set();
@@ -142,7 +142,20 @@ function check(file, source) {
         add("host-permission");
     } else {
       if (/\b(?:func|var|type)\s+\w*_\w+/.test(clean)) add("go-name");
+      if (
+        file === "internal/gameapi/player_data.go" &&
+        /^\s*(?:import\s+)?(?:[\w.]+\s+)?"(?:database|os|net|syscall)(?:\/|")/m.test(source)
+      )
+        add("storage-io");
       const local = file === "sdk/studio/demo/local.go";
+      const starterTest =
+        file === "internal/server/studio_player_data_e2e_test.go";
+      if (starterTest && /"os\/exec"/.test(source)) {
+        const build =
+          'exec.Command("go", "build", "-overlay", filepath.Join(dir, "overlay.json"), "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", path, "./sdk/studio/starters/turnbased")';
+        if (!source.includes(build) || /\bexec\./.test(source.replace(build, "")))
+          add("fixture-permission");
+      }
       const compiler = file === "internal/studio/builder.go";
       const tools =
         /^sdk\/studio\/native\/(?:compile|child_(?:linux|darwin|windows))\.go$/.test(
@@ -159,7 +172,7 @@ function check(file, source) {
       }
       if (
         /^\s*(?:import\s+)?(?:[\w.]+\s+)?"(?:unsafe|plugin)"/m.test(source) ||
-        (!local && !compiler && !tools && /"os\/exec"/.test(source))
+        (!local && !compiler && !tools && !starterTest && /"os\/exec"/.test(source))
       )
         add("fixture-permission");
       if (local || compiler) {
@@ -250,6 +263,8 @@ inputs.push(
   "web/src/ui/launcher-catalog.tsx",
   "web/src/game-api/library-session.ts",
   "web/src/game-api/library-transfers.ts",
+  "internal/gameapi/player_data.go",
+  "internal/gameapi/player_data_test.go",
   "internal/server/library.go",
   "internal/server/library_test.go",
   "web/src/ui/guest-store.tsx",
