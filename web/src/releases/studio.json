@@ -1,11 +1,11 @@
 {
   "kit": {
-    "version": "0.5.0",
-    "sha256": "3c5d1858b9b095032a6ea4c06e8e80ab0a992597ec4b8447575afa4d12bc09a5",
-    "bytes": 67416550,
-    "catalog": "901849c6dfb97e7ba95476633fc3b3d449b91d7eeceb546411e05ec7e5dbe089",
+    "version": "0.5.1",
+    "sha256": "122b95212d32dd2ba8e9c58b933a3fa734df5965c5d2a8d934d49745b3e40a30",
+    "bytes": 67490207,
+    "catalog": "70ce5efccefbbde261d9e893cb797939dfad2d071e01b9cce7f271bd562a93be",
     "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
-    "signature": "MrLF0rcCc2IhSceqp08/vT6tX9Njup8yZvMOqWOJjp9MUPlzRnYiaahcA8Pb10lthLfLVQcfeZmRN9ERsHTcAA=="
+    "signature": "7aokzPU4flTwjtKuDZ2rZrCZ0Nbrk6M1/soudLUtBJZc01zbQn5DObr4E1fmLX5oTIsvlBEEvWHDL0Bx7Vp7BQ=="
   },
   "templates": [
     {
@@ -24,10 +24,10 @@
       "license": "MITNC-1.0",
       "limitation": "",
       "assets": 9,
-      "files": 34,
-      "bytes": 508514,
-      "digest": "c790612655f5203065bac472037d8d1ba806bfb3676f49eadfd09c41ec7a46b3",
-      "signature": "k/QRqnHgVO3mqpuGxZbRNUqX6S4L5PNrHWQXX3B+U2DiSiL5ZnC1NbOYnXLjJiCK8x9JdRa+tut2OzPCmpSbBw=="
+      "files": 35,
+      "bytes": 510288,
+      "digest": "bb9afd6c7d65ff95068cba6d24a2c996eec27e7fc3493ef0abacf1b47234093f",
+      "signature": "ALrLS5aS/h47EK46/ha+TE8xbB7AswsQdpZbS74qG/aEJ2QjVJFhp+EDqIvcHnOaqLl1WLAO+W9E3ES3STEIDQ=="
     },
     {
       "id": "nineball",
@@ -45,10 +45,10 @@
       "license": "MITNC-1.0",
       "limitation": "",
       "assets": 33,
-      "files": 62,
-      "bytes": 610686,
-      "digest": "6cbf5fc87901eb1a873f1e683eee65080ad1658c2c7b450f48823aacd6d175af",
-      "signature": "7VNsHEOeiazxhBdQkKmp+EgWk/HbzNDehW5U+jpMh0JRJeavWPSf2Tb0/bxKn9kfWJUd83WrXkpyir3GzC2FDA=="
+      "files": 63,
+      "bytes": 612460,
+      "digest": "680ee7cb6314208c59c65666b7c6d3710351bda2486072aa0fac7b9d257889e3",
+      "signature": "1/3a8KFgQPSKpkXoGJAXGyLizih9k72/M2Y2S3WWA4u5F21eemaRRP1jUuqwAYpJxM6SZ37FoB2D+bX0YlJPBQ=="
     },
     {
       "id": "xiangqi",
@@ -66,10 +66,10 @@
       "license": "MITNC-1.0",
       "limitation": "",
       "assets": 22,
-      "files": 53,
-      "bytes": 535365,
-      "digest": "b45d3cab1e192776fabf37c503d98ee094d45333de1fa7fe004946be92cd0ee0",
-      "signature": "MAizTOCSg6MdnRybLfuuI7g17snX6EObiH8E2W54TTwKBe4m80FCeLwCv4d1SLC+iXShEUar7UY8c7fQRGFaBw=="
+      "files": 54,
+      "bytes": 537139,
+      "digest": "da2cba87a3f1f3161b3f936749d008ac4dd7fde104e7f7758e2530be0117448f",
+      "signature": "n2iKHbnKKeDw31EOv4Mp55SVMJ8qWOxkLPHWuPDR9/xNWKRTawHw5po14BdYn8zZaLrsrYvc9zW5mUQL/t0dCQ=="
     },
     {
       "id": "weiqi",
@@ -87,10 +87,10 @@
       "license": "MITNC-1.0",
       "limitation": "",
       "assets": 10,
-      "files": 39,
-      "bytes": 531658,
-      "digest": "bc0f82421f8c4ef491e601673b9a2a044c89abfc60a7530db050cdf07f50318e",
-      "signature": "QAFYIon2AFCPybMBRruYJyjF9ufuPZVr0o8gPVe397YRD2Pg5EDu5AXLFTvIL6lmNyz9nQF9hk2u8vAw9IRLDQ=="
+      "files": 40,
+      "bytes": 533432,
+      "digest": "31d35f55077a981dcfd74bb1dec9bcd9ba4431635b14def6ad24d75f53b6379d",
+      "signature": "uhcZYzhH3FIoJkoiwrawEi/pTMz4JA1/zlFqcZKXUvBYK0bMKhkHSglYgfFuGLcQPmqqNczBI/EGsstxqCLCBw=="
     },
     {
       "id": "chess",
@@ -108,10 +108,10 @@
       "license": "MITNC-1.0",
       "limitation": "",
       "assets": 32,
-      "files": 64,
-      "bytes": 459422,
-      "digest": "da64061382a7451b4b3e7c834b28a856cafd2e4bbc6c2554a6adb0c6eee64477",
-      "signature": "wIpteB+9VqMzt2teL94Bv98MJtRouwSmNy/5jfUMnULEo8+0vV/oiBRq6cZPlpVtXrBv5QYbqKXmxYynA8qGBw=="
+      "files": 65,
+      "bytes": 461196,
+      "digest": "f956080ab0d7b9b8e539e52e80fef7e32b9d3a9bed5d19c8cd21894a738817f6",
+      "signature": "9+muCJtMEAP2pSkR7tm6UGdiCSz3s84DFcQib9ZLnu8jJEuaZZCPNOsHtWeHPvv7lUZz6SMWpvbbVm85eWnmDw=="
     },
     {
       "id": "junqi",
@@ -130,10 +130,10 @@
       "license": "MITNC-1.0",
       "limitation": "",
       "assets": 64,
-      "files": 98,
-      "bytes": 668015,
-      "digest": "9fb6d54486a1e469dce51cd3fe069c130d71b6335b2ded5e292e05333911d5cc",
-      "signature": "ciUusR2fxjsgx39mffLJ5LHMyEpD9ZRWRJBkTLT7dhX5om/T6OMd+dYrmS4llJqEwNT8ltp4kZ44SuRjF5/7Dw=="
+      "files": 99,
+      "bytes": 669789,
+      "digest": "e6833407c4190ba298f7dad8aa4354944ff286361ccdf6b2bb40d8070ed363bd",
+      "signature": "9/G3eS5RGHueP9OkqCd7YMLjHOrcJN3nVcBsThhx8uMNMmdCHPcQlv4FWbNiE3c5+Y9SwZ0P4PjE2T/JmAiECA=="
     },
     {
       "id": "conquest",
@@ -157,10 +157,10 @@
       "license": "MITNC-1.0",
       "limitation": "原版整局测试超出构建预算",
       "assets": 5,
-      "files": 104,
-      "bytes": 1109309,
-      "digest": "13e1bd02336c21ee4daa1a342d5ece3b8793c0d6f8347aaaa45dd94916890ae6",
-      "signature": "ZTVWu7guImQvyE08lgJE/pOWOpL/m5fVrDd4XeHGW3G/a+jalvnrL8+GkrP4wX6f+fgQX0nlfj5nWBoUdzPYDQ=="
+      "files": 105,
+      "bytes": 1111083,
+      "digest": "c76d4fc0985525fd11e234aa3bd27a1e66f5900ad72f127762d3d8b94f7867a7",
+      "signature": "MgH3n2nljmG6NiAQ6rlc0ZZzSwN6/IBtSNnfQAea/9Gk5wxb4ws6yfK8Vy4WJc078yM6EfZqJ1B/NMCe43RECw=="
     },
     {
       "id": "starfort",
@@ -181,10 +181,10 @@
       "license": "MITNC-1.0",
       "limitation": "原版依赖浏览器存储，需调整后再验证",
       "assets": 189,
-      "files": 370,
-      "bytes": 3776194,
-      "digest": "84041a22f1bf6802eca44639c30c433d90651ebd45eb7a6939dca5ce0d714951",
-      "signature": "Paenqm7AETV3GxFcZlQraHAxO52TWgvyzjbbv5BuwACAm5HIh+OPdyt87iyJfuAg4O8Zro/VT2vOyx1dd4IpBw=="
+      "files": 371,
+      "bytes": 3777968,
+      "digest": "5fd8316f2dc3a0b132358552189ec17637a38d3e213787f56f72e51692eb340e",
+      "signature": "aomWXMXWcGhzZpyqdVMwD17HPUNA5kacQ8BW3bpuw6RNhhrI4Lr1PbM0hkYhyZg9YaxES2HnDlSMxPWksMD9Dg=="
     },
     {
       "id": "snooker",
@@ -203,10 +203,10 @@
       "license": "MITNC-1.0",
       "limitation": "原版电脑决策超出沙箱预算",
       "assets": 54,
-      "files": 119,
-      "bytes": 635156,
-      "digest": "e215f06f9f39716155dbf2f33ef88dfecaff0f66a4e4a7e2f7686fa8de53f69a",
-      "signature": "dzoV7fSkLQizgkkyGAFWvMpHSehUTfDOuSX7e+PBaAptqf7VhglZ0e2ztjqfC+TtLlbXGspPWqxcQF8rNkzQBw=="
+      "files": 120,
+      "bytes": 636930,
+      "digest": "b3933ea91bfab931f2b4a357080d03506a3e04a6ee8a1f8b02843cb3c00c5c70",
+      "signature": "npwr3IGdkcN01WToWS3uIP8syg2S73MXfPkNOxUsuOKvrE7UpBnrZsuU1Z8gC+l/ki35+0j1qNFdMEkpgKkMCQ=="
     },
     {
       "id": "tabletennis",
@@ -225,10 +225,10 @@
       "license": "MITNC-1.0",
       "limitation": "即时同步接口尚未开放",
       "assets": 5,
-      "files": 61,
-      "bytes": 371127,
-      "digest": "c7c88a1f6e78910e1c8f709191cba806687c45534f28c272edce7ea695fc6160",
-      "signature": "f1X7YSdbl8FGz2RhhYFhBg+QSVjeh9abPfOsUL0tPGxkSIBU0L+Ql7LW8QW6449uV51zU6hYX4Q39ArZFf0uCQ=="
+      "files": 62,
+      "bytes": 372901,
+      "digest": "402cff45951f164fa48a2248c98a9500b36e38c8fcb2534fd50c79c8d0652633",
+      "signature": "0yt0Dwy9pRXqKd3ro0MCW5cIaut8RUYLD9/vbtLGRrLjEClYnIjVkbZ6mEFWJipIMUurRsifA0SIcSk1jYCYBQ=="
     },
     {
       "id": "football",
@@ -246,10 +246,10 @@
       "license": "MITNC-1.0",
       "limitation": "即时同步接口尚未开放",
       "assets": 1,
-      "files": 45,
-      "bytes": 392969,
-      "digest": "28ae53b21ab2f06e2cd23a5b6c7728026463d2da99be3bfe01ce6680105ff3b0",
-      "signature": "utPzkV399XKqMEHnv/+PtXCt30aYbqYXf0A229iEuC2EOx2FcOPxf9DgzkTpIwxEg/+qnGr/SAxkbPD3kG14AQ=="
+      "files": 46,
+      "bytes": 394743,
+      "digest": "b600d7a4721858440b9a031adaae7c220b8999accb38fe3b616d1925558f7529",
+      "signature": "ESQVhkVOESwSq7ZSDhF8WzXKQd5oHUd67XfjxQqZEapkg2BRi8i19TE9HfGljrb7GWbqVJeJB2IV3KAkVXzDCw=="
     },
     {
       "id": "basketball",
@@ -269,10 +269,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 535,
-      "bytes": 1152098,
-      "digest": "8d09933d3821b1be54b9c0261d84486071f69d792af55f7830b29119048bbd0a",
-      "signature": "SnTN5RJf9g3KV5rKOetaM20P4XRUBG2lfzSWejOvWXfN73jzqwUaIcDBmDeLRrwnmvI/LgtgiC+xRH929OVcCQ=="
+      "files": 536,
+      "bytes": 1153872,
+      "digest": "db44e47f6358ffde3cd2c88812c7e8a0a2d8ee34003778a818a3fb8d4aa98f36",
+      "signature": "o8s16+BB/GcHct6YOHlxU2RbUdQubjI2WsP4S3lZJRTtvC5TADSBfMpSfn9F2QDZt4p6D4tEUkMzJ2VCDM/zDQ=="
     },
     {
       "id": "battlecity",
@@ -293,10 +293,10 @@
       "sourceOnly": true,
       "limitation": "原版地图与图集需单独授权和即时同步。",
       "assets": 1,
-      "files": 45,
-      "bytes": 352666,
-      "digest": "d148573224399b771a223763989b9de143d0c3c4cc40a185879838036b3f07c2",
-      "signature": "0KEoas7Pl58LMj7Scp1AC35fy9lGmD0lGABO8R71rEybl7KbIT54nkB7jb/Vq84oJoh5vyPrj4/Rp463j9vRCw=="
+      "files": 46,
+      "bytes": 354440,
+      "digest": "d1243495d8908915926cfa4e7042caab628a2c47e8816b7130149b2ca68f6057",
+      "signature": "Wi45xON1qUDP5hBi/UPVOc5nc1A4OXhAC5a4iersbrRHyLOKylz2KcjnBqPLk1XEYKPoOjXCuOyChD54cdu6Ag=="
     },
     {
       "id": "bubbleparty",
@@ -318,10 +318,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 93,
-      "bytes": 459511,
-      "digest": "1ca2eb0ffeb26d7871654ca05415223483fec9a0001b8749c70d480b4203bc72",
-      "signature": "+w7BoG4GkAVw8d4CNHKgYqITSRed3XvPFLnWPrkF0tw9aSLOJYEkihGrTl8BUEEcFcTGpeXgsM4+de96GagUCA=="
+      "files": 94,
+      "bytes": 461285,
+      "digest": "8bc8aa7229c3c149c440eadd94287b7c5a58a4cc0dbe1f7e154734d6765c1064",
+      "signature": "j3A+Fn/gfEB6yWtY62XN8cQNghPvIFhP+7vOrl47IjcBILXw5tvM3B4DB/aT71pKeItsdkc0Jxal/f1shfXTBw=="
     },
     {
       "id": "carcassonne",
@@ -343,10 +343,10 @@
       "sourceOnly": true,
       "limitation": "本作使用旧房间协议，需迁移到通用宿主。",
       "assets": 1,
-      "files": 23,
-      "bytes": 301382,
-      "digest": "c3515d8c592f4948bb7897544998abcbba55dda20c23184df5bfe1e884c3ddb1",
-      "signature": "THV3wAEKvK4Ri2oE7nDM0znczhk3kz9s5qHrzSUBE5bn3khx0fmeQXi18j4fB6YRvo2pxrGENGL23kZH8cztBQ=="
+      "files": 24,
+      "bytes": 303156,
+      "digest": "4e47af5ab9f0f1bf151bf12409e8607bd14bac9f883dc1362b5d2fce1be5eb91",
+      "signature": "UCJMghGbjKQ5qngIX+G+FZ5BzSp0zJXF5saF4nJchvoHjMNARIKzPoLmCfd+acJrjfyuMKmdm83NlMAir2DpAw=="
     },
     {
       "id": "catan",
@@ -369,10 +369,10 @@
       "sourceOnly": true,
       "limitation": "本作使用旧房间协议，需迁移到通用宿主。",
       "assets": 1,
-      "files": 737,
-      "bytes": 2121341,
-      "digest": "e9784983448891efc3c801fa50e05d0af3a981fb0c04b8b7fb96dd9d99f7f5b0",
-      "signature": "BDZniMP9sl41hwmGMiqTsiQv76NrNTuNHsaVQMpJ3CLcD5KIb+RWq5MGzIOrXMghvvAXR/OPii4p5kJOmnBxDg=="
+      "files": 738,
+      "bytes": 2123115,
+      "digest": "40d4298b64c56fc3047515da7c01cac20d4976061bede42a41b1785f554bd9fc",
+      "signature": "73wAs/ob9sBNurN9UYaNw1ogCs9H+0Li2mr45rNtyH8IJxogauWsZX+MfBcxBSzSAAFAWPtTPy5yzae32qHtBw=="
     },
     {
       "id": "contra",
@@ -392,10 +392,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 404,
-      "bytes": 993307,
-      "digest": "0adefef8c81d08413aff3be8d9aa6a856798d6a54c2aaea1efef787b24b4d0f6",
-      "signature": "9J+IBSoJCXy2M0N6s0RsVArerRdWtIPW54TNhxexk+1jKGhMLj1UJi6Pn7bmCcdj3ZjKONsvq5nr4dQXKCCYAw=="
+      "files": 405,
+      "bytes": 995081,
+      "digest": "3be911c80a1bab9725bf67286f35389b8d50a8393849d741fac43454e2cab8c5",
+      "signature": "sDk7WfFmYB6I7hzxRFGw11kYK9ODXWOIIevL0+LW6nXk8OySnnNis+unskZhlEsl8H2fpd0vKGWvLtMY+S4FDA=="
     },
     {
       "id": "cs16",
@@ -422,10 +422,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 235,
-      "bytes": 813356,
-      "digest": "dd48e795c9b6d4c8c0c85f1a389355b7c94841976f8fb96b405a89c2140db012",
-      "signature": "qiS0uLJrc2hvqElJJf2wp19EvR+Y0I14p0AHSXQqa0ozoxJQkdbxQjxAbqC67fQKG9QniJXnQRm18D9fnbVDAA=="
+      "files": 236,
+      "bytes": 815130,
+      "digest": "d22edac4620e38d1bb518a3e3c46ff03420881cde5225d381065306893667c1f",
+      "signature": "vCXhjYRdB/fF0V7y630RM/Gb2425uhMFq62o5vdb67PR7BTgwLS3BfD2W5/qMxxkP+6I8pLg9dSLqf96cxqKDA=="
     },
     {
       "id": "dota",
@@ -452,10 +452,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 886,
-      "bytes": 3340393,
-      "digest": "0e7a787421557f8e5e4f18df99366e56058d50ec2d0ada5cdd796d879759d60f",
-      "signature": "DAxfPPGfhi8+HQBrda92U0PgY2vq9bMlwoyvGB0jx8ZKB8XiXDhp9k0tSerBtlDk3e/uVs5nyLc5SldNjpEXDA=="
+      "files": 887,
+      "bytes": 3342167,
+      "digest": "469b0bd6125afea132a620af03b059c91499ef0bf0871847af8ac5b7474359f9",
+      "signature": "D1wg+Lq7ib2VAPHGtDFESZl6AJ6FJ7qO5I1lYeMvjNELj1fQVgF0QCvnNEMZnnEer0Vg8fqq3b9kh1eIH2mkAA=="
     },
     {
       "id": "doudizhu",
@@ -473,10 +473,10 @@
       "license": "MITNC-1.0",
       "limitation": "",
       "assets": 570,
-      "files": 615,
-      "bytes": 9628670,
-      "digest": "940ae85169b642261100312c62995de6a2a2b7d8d09d31be8bd08b69b616871b",
-      "signature": "61nIavj3Ahori42PDG0l3sAqjWmEbCDnMyBaVLgYz7zOvgw0+wZVwXDLx9Cy8yIb/bV9n6nGmcn3m11BGHf7Dg=="
+      "files": 616,
+      "bytes": 9630444,
+      "digest": "6e6977204ca7e6e5805da0bf88293b7c7ce570ce9fa38f9adc1a3ff15ceb5efb",
+      "signature": "HEAA570H9F5g/tem4Mz9OdfdDkof1e3ClUofjPgviDP8FBFyd/Xi4r/NRZfqR3QMl7SNQUb6+iPgLloPCsafDA=="
     },
     {
       "id": "dune2",
@@ -496,10 +496,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 0,
-      "files": 81,
-      "bytes": 239524,
-      "digest": "9ee930c9d5ad5e7ad8d787e37728fa44c3f621d903d03fc21012bdfb8e0c19bf",
-      "signature": "1v7aDdkicdQgPXkCe+dC4Qsq7m4e4LhEuqKBL85LE2dJqPKfuWEGo/QvdoJ/N8TqU6sEguVuqHTXbDvYonZ6AQ=="
+      "files": 82,
+      "bytes": 241298,
+      "digest": "7b95be9be7d094300bbfae7a777b248cc535572dc6a80f185a51f79a97f910f0",
+      "signature": "8LL92gaJIam05hDMHYxFKeOQDkxu3hga86mU0ZTWH8Sa8n8z7NzUj92Tcpl1rdIW/+DVnLSgp+oQ1WaiGyS1Aw=="
     },
     {
       "id": "fortressblue",
@@ -521,10 +521,10 @@
       "sourceOnly": true,
       "limitation": "原工程依赖专属回合适配和独立素材。",
       "assets": 1,
-      "files": 71,
-      "bytes": 398611,
-      "digest": "57b6ee64dd7fc8d50c237e69c35b76a8bc70249cb9d96bd8d27dcda8221fd6b4",
-      "signature": "AmLu+JUVYq6F/atYqe7uJfPZIlBm5MXp4vyfxJRuUgDj+JyiFsP6AUrTjVBqWjSsLI/2K0vQJpZO1+xqH+y3DQ=="
+      "files": 72,
+      "bytes": 400385,
+      "digest": "173973c0572919d1d505cc596afbd24ceb3d3477c736419b86c4f7eaa4d1684f",
+      "signature": "X9FAIVJkDL2ijoWOwPcXVxo4+wGr7HDSp6asLSUQlOQhaiVv4i/bzbEOhESR4X2nTqcQtF1p0W/kwR2ZTBH5Aw=="
     },
     {
       "id": "guandan",
@@ -542,10 +542,10 @@
       "license": "MITNC-1.0",
       "limitation": "原规则在同一操作重演时返回不同状态，需固定发牌随机源后再复验。",
       "assets": 570,
-      "files": 610,
-      "bytes": 9574253,
-      "digest": "8439ca8743c88e416273b8677693a8241d9f5429808d136aa59f80b715af82b2",
-      "signature": "GhIqLFypz7TJNU9ZK8WdyQ/TLGFaQoW4lXdXpdSUE5pkODQBQbHhQWSfyCeut6OwCddISEymjodJWkhJ2NuLCg=="
+      "files": 611,
+      "bytes": 9576027,
+      "digest": "570d4fdb8fd59fb8056f1d47ac6daa27d42962dfcada5a3dcc7fbfbe274be93e",
+      "signature": "5eqOwpc/cFiOr0HTmWhn5yzJi4tjTpOWbpZbMFDCt1pAYXpkiERHtla3r6W84XLVEeIf4fQfoiUcS/Od9jdyAQ=="
     },
     {
       "id": "hotlinemiami",
@@ -566,10 +566,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 78,
-      "bytes": 380010,
-      "digest": "d71b9ced7c69b42c9262e9d30a6f81aacc20c80567808965f1f4777a25ae8280",
-      "signature": "mvy+I+VHBJFRJQbl7Qkr8MuNSiVTuKe+ZN1Vn8dDjmfTbx0eu8/Q0dKqLdyGFXzEiR92f4DG8WEDz0fOeKo+BQ=="
+      "files": 79,
+      "bytes": 381784,
+      "digest": "a40acc0102da23da25b286753f6c9f9df21239708b21a0b611fdd01ed905229e",
+      "signature": "yxeEUxMe5acGMrVxeLqYcIiW8aHD7peW0NlW9l0rwfeidtkLIDcVdwRI1brKdE00h26NcBcYt6hS/Bs4467kCg=="
     },
     {
       "id": "monopoly",
@@ -592,10 +592,10 @@
       "sourceOnly": true,
       "limitation": "原工程依赖外部棋盘与音乐素材。",
       "assets": 1,
-      "files": 46,
-      "bytes": 336266,
-      "digest": "ab3a7c97bd0fcae5715be421843dc81f8f0326e816f7ec47bd893d7bd5888059",
-      "signature": "ulpGuM8fdX65ZJXh1y3DDZz8WwhEsnl6prcnEcRNeFE9qJDkPV6amok6Qa31hGH/k/YZuY2Pw1sOApWu1DavAQ=="
+      "files": 47,
+      "bytes": 338040,
+      "digest": "22a081c5312c6b1a4ce20aa7bbd9941c346a41f3f17888820308f778b85b0169",
+      "signature": "VxtiuRrQGZViaImRfbS2AzXhgPuWnwlSdINMllKks6iZW19RmtAlIJhzKY3pb61XIB/JsUoXuF/D4iRaOapSDA=="
     },
     {
       "id": "pairs",
@@ -619,10 +619,10 @@
       "sourceOnly": true,
       "limitation": "原工程含单独授权的音效与图标。",
       "assets": 1,
-      "files": 29,
-      "bytes": 248869,
-      "digest": "46d07b651f2d8848c89b646fdd6b67fb919ff029e8f6ea3c5a46359f6a48854c",
-      "signature": "5folPH9jjyHAfV5YcGUrqUwQkyqu4m0556S919tO7GAy/8FlNRKmItLolgrld+PaqxYjvL/LuoCBOdjMMhCHCw=="
+      "files": 30,
+      "bytes": 250643,
+      "digest": "4eac0ee410d32962bfb11ba098a629b935b5f6c2ee701d021c37af8dda3ab524",
+      "signature": "cUPX8+DuyveOAI0F0xEYQVJNS3hAb3x/bbdkGHmyr3bjinZ9MGzQNXzJlhPk47yzXQAIaYyWV6/G/nZF0T6lAQ=="
     },
     {
       "id": "pal",
@@ -641,10 +641,10 @@
       "sourceOnly": true,
       "limitation": "原版素材与原生运行库不随源码分发。",
       "assets": 1,
-      "files": 370,
-      "bytes": 1210879,
-      "digest": "b30880fe97a2a6e60014015ff5a228a611a06924d4f73576625da9e6da5cbd24",
-      "signature": "29jq88vsRIfcQ/pSVISnlo4j10cVL/mUE6px4lRn4D1n7AiS9cP6IyQ9gK1wtOR+wUB5NXUKOUma6W8L9OpGDA=="
+      "files": 371,
+      "bytes": 1212653,
+      "digest": "a38444de8087d082072ef23a5fd8e798cba3f98bf7c8b0c23efb42fc3acedb13",
+      "signature": "y6r9ATna2Z8JnczdgBN2vqUreR+UfRtnFMddX2yVw7JF9UGOnKH329YA+WCUKVkfBcj6C4q/QiqB5+8r9YtJBw=="
     },
     {
       "id": "pokepath",
@@ -666,10 +666,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 281,
-      "bytes": 1170044,
-      "digest": "a5877739702baac5b77bea84cb6599f85543027d15648276ddda70a85bee7c69",
-      "signature": "BgH03aZts0V1unHuNDIQ0UM+tut6fLLf+fpAsrW/B2o+aZx/yRx19JfvECvxQReadG9TE0smGVmqKjnJfa2YBw=="
+      "files": 282,
+      "bytes": 1171818,
+      "digest": "479574f3586c46821e42e51fc1f2799cfe25c8d002602f6df561717831277c1a",
+      "signature": "Y3twTWyQerVXDauRXPuNbBsnoz/yfqjSw2yh3PL6WWn1w8L30TqQH4wookhNp7Ko5YyQx7qvk2dsPg5dsoHHBg=="
     },
     {
       "id": "pvz",
@@ -689,10 +689,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 80,
-      "bytes": 499956,
-      "digest": "36e8bf159a22d9a10f7cebfbe1b0b98dbb146040557166cf4d5ff14531d2b7e4",
-      "signature": "2dcfFclqYGV/lS7Dr6qWLYAkSJJV4QJGnn4LBTje0fZjqZB5bA8+AcJ1rTA0wsJ6AKQ50cfvLV7SdtYVVvxTBQ=="
+      "files": 81,
+      "bytes": 501730,
+      "digest": "e356e89c0d9c74cb7babc9c3195dd1d1c95c3bb52f66e94a3382fd7b215da3f8",
+      "signature": "9EQt6HvS7lYB4ES59GOsF3ZMMEe6KAfYB+ZOs2OmGdaQl/ngXcR3hVxCW59+/wJTZDySAIFkERAOMOX2QMBaAg=="
     },
     {
       "id": "racing",
@@ -717,10 +717,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 168,
-      "bytes": 628581,
-      "digest": "4da4738b00278cd6c8a889b513a5673b94e5792fdd7b4b752560c5787c375cdf",
-      "signature": "4rzRfpoP5lXg8RKw+Q3xEfJoau9MQ2etn8Ee+xE87wPsKNTmVtNaB7XfYyIVsnLR8V23XBz55OKqlJsA/1HSAA=="
+      "files": 169,
+      "bytes": 630355,
+      "digest": "f9656e77b55a8491b166604b4997e67840e9a9822cc084143378002d0eef5a53",
+      "signature": "AW/qJgGxUgb4AA8tLtuEaDuAZCN7hnFhIuqMZpFTWqiddWUwmtUBCtoz/DshGtBctyeJOVPDMWdLhA1prvQ1AQ=="
     },
     {
       "id": "rail",
@@ -742,10 +742,10 @@
       "sourceOnly": true,
       "limitation": "本作使用旧房间协议，需迁移到通用宿主。",
       "assets": 1,
-      "files": 40,
-      "bytes": 350401,
-      "digest": "ee3533954c882fb3c97c398827edc78a7872d301f4d89f8631656fccca602889",
-      "signature": "yZ221rtQJJS47Cm+PcDvq7a61fRZcHhPMnlJ2oW+ok8bisWZVM8wSN0k8iCiy/TT0d1FSGK1rIOGcTALpXWnBg=="
+      "files": 41,
+      "bytes": 352175,
+      "digest": "5ef3c4fbd7cfdda9137aff5ab6d8441e9b30cbf8c953b19d080942c988c370dc",
+      "signature": "d0HOqYgGwGXJofwOHJpY6ucgxBqFaVM9O603oHenwJJpJO34zTDxtuHGET8rlNxju9fpP0plMAhVU0MK7L+nCw=="
     },
     {
       "id": "redalert",
@@ -770,10 +770,10 @@
       "sourceOnly": true,
       "limitation": "原版资源及原生引擎需单独准备。",
       "assets": 0,
-      "files": 94,
-      "bytes": 230470,
-      "digest": "472cb3fefb91cfc069e04c4f5378a64f06d02c4b4b2b5286ef0c8f1f92a105b1",
-      "signature": "0FQmg62txueLguqUjdtul/l00q7g4dzSqEpKMRKjCTKHyzMRM6DhocO2UPyaoWPdudNhYrGujtbkF0yvLfWPCA=="
+      "files": 95,
+      "bytes": 232244,
+      "digest": "259c359861f9f251ea9d7dbe6fd6a6854cc62a475d73326db9ffca431ac9cc1c",
+      "signature": "rnjSz5VQSqFEUT58hSPJiNDF+2EVW+sCB06KL77R+jsQfnc+J3iTHaLpkiXRFTu40F+QPeh3y1hS8NYVkPT9Cw=="
     },
     {
       "id": "runemaster",
@@ -792,10 +792,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 0,
-      "files": 58,
-      "bytes": 174304,
-      "digest": "b8f6c4dcd4d72d5ba0af89570cf8bdc56cff4d1e0cdae7e4fb2eeb217640b475",
-      "signature": "/i6vy1E5KrV+L+fbvVxcCT83+zm7s0fwNBVOaGrDh5z7CIvPzMfRtRL/2omAt1P6zsynlFu9FktxJ/61WvPzCw=="
+      "files": 59,
+      "bytes": 176078,
+      "digest": "384371aca84ff7bf724c3a424df2d3b065a0bf35c38d3e78e9faeeb5890146e0",
+      "signature": "q44nCpfh90mwpDGRgaIZkqggWsSPpVnRWv5hhtPvmfOnV1myKGXZi9f9JtaWe4iRhoH4DghN/1b9RLU++E6xBg=="
     },
     {
       "id": "sanguosha",
@@ -818,10 +818,10 @@
       "sourceOnly": true,
       "limitation": "本作使用旧房间协议，需迁移到通用宿主。",
       "assets": 1,
-      "files": 102,
-      "bytes": 521689,
-      "digest": "17d65842ebc2218df218f3df1623fc76b66b103a1ebd21bbe5f67131abb707a5",
-      "signature": "LVy3I1qw9t/pimc8Ojc8hVeVHDfnnuXUoI1Mdd0S1+LOKgAzkVy9lgTTJUir5gvs7Q6fa3lOS4Z6puE3jHsYAQ=="
+      "files": 103,
+      "bytes": 523463,
+      "digest": "4a52d4a88c1c9050928e5d12f833d82723b760b12394d5196579c244200565f5",
+      "signature": "Nmo+pE6m0QU5LsZkq63QDIRGoKT1dReaw18GfGRZoaCozKVyekSS/iQmk3mJsbP8Boj7eBphKOr5yQ3kXpE9Cw=="
     },
     {
       "id": "shengji",
@@ -839,10 +839,10 @@
       "license": "MITNC-1.0",
       "limitation": "原规则在同一操作重演时返回不同状态，需固定发牌随机源后再复验。",
       "assets": 570,
-      "files": 605,
-      "bytes": 9620493,
-      "digest": "29fb2ce2fc52f4e2a03d1e3fdd74dd71174789aa8292b60226bf6c950d443690",
-      "signature": "mHzzrr+AO5KYFSR+kyzOIic7JW4mQjZ3qy8jlLyYENtBvUqaOACxMw3hE8OIeOeYAfmStyRjoVqzHF3jCzWIDQ=="
+      "files": 606,
+      "bytes": 9622267,
+      "digest": "e021ae2a9dd8a36074bb443e3c0b16c9ef14b0d46cfda67099d84c576ee27791",
+      "signature": "HElVmVC1nrO+0BKuamnP4ChhW4iDnJ/H+6V3ipn0h3CNPOve6gBr+u9G+BhMpIBUQ/nEcOhYsjQfwkKhl4AfAA=="
     },
     {
       "id": "splendor",
@@ -863,10 +863,10 @@
       "sourceOnly": true,
       "limitation": "本作使用旧房间协议，需迁移到通用宿主。",
       "assets": 1,
-      "files": 76,
-      "bytes": 359200,
-      "digest": "9db9484098061b02ca9875b6dd17f19684343a5598acd30b060aec51f25fbd76",
-      "signature": "Nfh9yx+BKvwWQmMhuHSsfvhYvgndyHh27FjropbrR79qYX9i8ZgSFMbGHIJs0O96B4c99jgnxoGemjlgGZo/BQ=="
+      "files": 77,
+      "bytes": 360974,
+      "digest": "271d94b6dbfaf6cbb7da9e84a69935115fc7d7b922774e0ee67957bd6e9cc351",
+      "signature": "W2p8xy9Si2wJEB0XQwUEd+fHUoIVX6DV9CAWV7Dbp1Is+T/wKunJg4jPkuAQOdO1Dn4qyi2xFXu5BrPMJo6UCA=="
     },
     {
       "id": "starcraft",
@@ -891,10 +891,10 @@
       "sourceOnly": true,
       "limitation": "原版数据和即时同步需专属运行环境。",
       "assets": 0,
-      "files": 201,
-      "bytes": 752561,
-      "digest": "c1a6dbb84874852d9f04dc9472405806cfd14358323dab7dbbc77069aa774a45",
-      "signature": "2IedBnR3ymltal3HTFc7SVOfZk+yq6S7Iwr/0ff8XNvhBFHjIMNk/BWkxtkbnc6glKZ5RTf58xdzNAetvVhEBw=="
+      "files": 202,
+      "bytes": 754335,
+      "digest": "6a8ae92ada85dc940006b8eb2bd70fa3049abe809fcdfca6e8e3d45d15c73d86",
+      "signature": "zjq5rQEVOmMg5TKtaifz9IBVku/J1wHrzp9w4GgihdhRyHG4UAzROaipqmxUfDJ/pRCpESxdIf58+oiiwBiQCg=="
     },
     {
       "id": "tetris",
@@ -915,10 +915,10 @@
       "license": "MITNC-1.0",
       "limitation": "本作依赖即时同步接口。",
       "assets": 10,
-      "files": 53,
-      "bytes": 480686,
-      "digest": "8c2a10df13f1de44db1a9940814dd7d184c3ce6f8c24bff0c33e85fdac88971a",
-      "signature": "Qyk+9y4mM4cnr3IZtMtOw5dtQOhcYpyrxhQ/lQ6hoAVPy5fOsl2rPmFZLRRM63+GIuukuu21l6/iJL4tdtaHAw=="
+      "files": 54,
+      "bytes": 482460,
+      "digest": "4095b7bb8c3ae32caacd4433763de99a241a14053a356c6dc0d90f9b19a98d5e",
+      "signature": "TKFvH2ugaVIX90ZegkbfGA9kWbsteUDgfG7kD6WyHlzHYHcR5TjKP63DdsCuCCQApcHxzOfSeoZU9zfs5b1ZAg=="
     },
     {
       "id": "twinbow",
@@ -945,10 +945,10 @@
       "sourceOnly": true,
       "limitation": "原版支持十人，当前创作宿主最多支持八人。",
       "assets": 1,
-      "files": 30,
-      "bytes": 322537,
-      "digest": "63018c3cc5b7966cf80ffe5512e3029573bdc7910e245b44fccfa5ac8cfb03ca",
-      "signature": "7phqCMbp/yDdQXf65rZEHTsYNLMlQT4ZV5wruI2DyUs2KVkmsTY8Itb3w3By7I7SDrFFfRAc0OyaWZo56UUlCA=="
+      "files": 31,
+      "bytes": 324311,
+      "digest": "9374bda23a2b54e003b9ac8973b1166433fdfa6559dbbf2ac95651b6837517fe",
+      "signature": "YUH/o4gg12w32TIsPc9a7yC5waEv8ODWmhYsygXFqbfaxlbyx7hVcrbGm2iWZWJZjP9lfrtcGKRYIQaSVS+sAQ=="
     },
     {
       "id": "yuyuhakusho",
@@ -969,10 +969,10 @@
       "sourceOnly": true,
       "limitation": "原版资源或专用运行接口需单独准备。",
       "assets": 1,
-      "files": 600,
-      "bytes": 1746283,
-      "digest": "7288e8a4d598767d2270114e4c27c761d5ee7dd3109ff54931aef8eb4e40545a",
-      "signature": "szVL6cpUxTEBJSr0Ks2fjZo/oXVG4J2RpOugZ5DNt8DlxbIf7fQ8qXDU68psS1GIZKPCG1rcOkkFSruS2DwnAQ=="
+      "files": 601,
+      "bytes": 1748057,
+      "digest": "f79218d9ddf00b8c4b6dd6be5b3569e2469693e258ca9eac7597794c8248cc92",
+      "signature": "9dxh1FGe0+kgJRO7wiI4DLsx1ZvHw4jnSbNj2w14KXcBqTKPr1kF7jOGrYjJvJ22a4VAnszO+2UzHwR+K7yHDQ=="
     },
     {
       "id": "blank",
@@ -990,10 +990,10 @@
       "license": "MITNC-1.0",
       "limitation": "",
       "assets": 0,
-      "files": 15,
-      "bytes": 27331,
-      "digest": "680ad8d99744fa134bbca47aab517634e2834f324c1f2ba7edcb0263300effb0",
-      "signature": "CJ/OxCmXofW7r2t83L4nBmp/Uc7Sdcvumgyxt7HDT7dV9yHPRLIaq8O7Ls5SUi9ajd8/ZVN8ie6jMT6LlO9+AQ=="
+      "files": 16,
+      "bytes": 29105,
+      "digest": "0fcfad76c016058cec0fe613db2ba8bd95eb5fae16c480d2773b131a4776e2ba",
+      "signature": "voPLY72+C1EbcUvmY/kIratIDUtE3Zid+N0CLeffAPQ1JtDBEiJuAuBDVnfcZZA47aLxBwo7BoPF4Xwu2kB/Dw=="
     },
     {
       "id": "turnbased",
@@ -1011,10 +1011,10 @@
       "license": "MITNC-1.0",
       "limitation": "",
       "assets": 0,
-      "files": 15,
-      "bytes": 27476,
-      "digest": "f3cc03cd8cbc6800963f4672754e3759d5d1cf23f56f5ce0436dda3b8038cc30",
-      "signature": "DDjC7TDqPCGKBHLS+4pRSfvYzUUtnQYZnnjc5dimsPIycoRA6yHfAem/uvp7bMEcMMz2Dm6rYyRgZ9PK3bteDw=="
+      "files": 16,
+      "bytes": 29422,
+      "digest": "67f1be55762cc9e988b4dd11e70d01db3bc68b8f9889d7f3b215a065e032593e",
+      "signature": "yQF6W25fYLHm7DfWtI4Jz5w2e22zT1hya0lhbWQfjsamVItwPsnCcUrfsZZhllE/iTqou2XmSVCk5Lu3YIE+Cg=="
     },
     {
       "id": "realtime",
@@ -1032,10 +1032,10 @@
       "license": "MITNC-1.0",
       "limitation": "即时同步接口尚未开放",
       "assets": 0,
-      "files": 15,
-      "bytes": 27778,
-      "digest": "8489fcbd21227c754dde38e93a53b19ec8f13793b4eec0daa59ac2e8e4c87d5b",
-      "signature": "lM3PHwn8GUm6Z6G92JeTJ5Yzh8Vwe0arNkUNIInaZINE5GrfnaS78hjpP14xSgsywPbvXLWKbPTRKO4tq+rKDg=="
+      "files": 16,
+      "bytes": 29552,
+      "digest": "c02f16e8a17f230a43fc661941069b2964830549b5083a1f875b0d435f71fa19",
+      "signature": "+/2MNQ5L9D6l0XORmG4fbejnJPzSAZo2dZ81WE1JdjnpawaUdVeyeVLoTMde5KXbjpDGutlkQp1Yyn/+ohaXDA=="
     }
   ]
 }

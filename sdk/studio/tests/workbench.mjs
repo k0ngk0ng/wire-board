@@ -28,6 +28,7 @@ try {
     const { source } = row;
     const created = await call("create", { dir: tmp, source });
     const dir = created.root;
+    assert.ok(created.files.includes("internal/gameapi/player_data.go"));
     assert.ok(
       created.editable.includes("games/" + source + "/web/module.tsx"),
       source,
@@ -120,7 +121,29 @@ try {
     base: prior.key,
   });
   assert.equal((await call("overview", { dir })).checked, false);
+  const completed = [];
+  for (const expected of [0, 1]) {
+    let { room } = await call("play", { dir });
+    assert.equal(room.game.data.played, expected);
+    for (const [step, count] of [2, 2, 2, 1].entries()) {
+      const response = await call("action", {
+        dir,
+        version: room.version,
+        action: { type: "take", step, count },
+      });
+      room = response.room;
+    }
+    assert.equal(room.status, "finished");
+    assert.equal(room.game.data.played, expected + 1);
+    completed.push(room.game.data.played);
+    await call("stop", { dir });
+  }
+  const separate = await call("create", { source: "turnbased", dir: tmp });
+  const other = await call("play", { dir: separate.root });
+  assert.equal(other.room.game.data.played, 0);
+  await call("stop", { dir: separate.root });
   const report = {
+    storage: { completed, secondProject: other.room.game.data.played },
     passed: true,
     platform: process.platform,
     templates: tested,

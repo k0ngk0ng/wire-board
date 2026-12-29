@@ -39,7 +39,7 @@ assert.ok(
     mac.digest === win.digest,
 );
 const release = {
-  version: "0.8.0",
+  version: "0.8.1",
   catalog: published.kit.catalog,
   platforms: {},
 };
@@ -54,6 +54,7 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
       workbench.retry &&
       workbench.changed,
   );
+  assert.deepEqual(workbench.storage, { completed: [1, 2], secondProject: 0 });
   assert.equal(workbench.templates.length, published.templates.length);
   assert.ok(ui.changedOnly && ui.toggleAI && ui.normalCheck && ui.fileGroups);
   const queue = await report(os + "/review.json");

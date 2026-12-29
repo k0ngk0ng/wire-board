@@ -8,7 +8,7 @@ import {
   strToU8,
 } from "../../web/node_modules/fflate/esm/index.mjs";
 
-const version = "0.5.0";
+const version = "0.5.1";
 const official = process.argv.includes("--release");
 const site = official ? process.env.PUBLIC_ORIGIN : "";
 if (official) {

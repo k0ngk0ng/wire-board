@@ -43,7 +43,9 @@ for (const row of catalog) {
   );
   assert.ok(files["LICENSE"] && files["docs/THIRD_PARTY.md"]);
   assert.ok(
-    files["internal/gameapi/module.go"] && files["web/src/game-api/module.ts"],
+    files["internal/gameapi/module.go"] &&
+      files["internal/gameapi/player_data.go"] &&
+      files["web/src/game-api/module.ts"],
   );
   const spec = JSON.parse(strFromU8(files["studio.json"]));
   assert.equal(spec.source, row.source);
