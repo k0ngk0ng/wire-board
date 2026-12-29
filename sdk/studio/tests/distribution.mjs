@@ -55,6 +55,62 @@ for (const system of systems) {
   const prefix = mac ? "Joyverse Studio.app/Contents/" : "Joyverse Studio/";
   const resources = prefix + "Resources/";
   assert.equal(app.version, apps.version);
+  const encoded = Buffer.from(app.ticket.payload, "base64");
+  const verifier = createPublicKey({
+    key: Buffer.from(player.updateKey, "base64"),
+    type: "spki",
+    format: "der",
+  });
+  assert.ok(!verifier.equals(key));
+  assert.ok(
+    verify(
+      null,
+      encoded,
+      verifier,
+      Buffer.from(app.ticket.signature, "base64"),
+    ),
+  );
+  assert.ok(
+    !verify(null, encoded, key, Buffer.from(app.ticket.signature, "base64")),
+  );
+  const update = JSON.parse(encoded);
+  assert.deepEqual(
+    [
+      update.product,
+      update.version,
+      update.channel,
+      update.platform,
+      update.sha256,
+      update.bytes,
+      update.package_signature,
+    ],
+    [
+      "studio",
+      apps.version,
+      "stable",
+      system,
+      app.sha256,
+      app.bytes,
+      app.signature,
+    ],
+  );
+  const program = files[prefix + (mac ? "MacOS/Studio" : "Studio.exe")];
+  assert.ok(
+    verify(
+      null,
+      program,
+      key,
+      Buffer.from(update.application_signature, "base64"),
+    ),
+  );
+  assert.ok(
+    !verify(
+      null,
+      program.subarray(1),
+      key,
+      Buffer.from(update.application_signature, "base64"),
+    ),
+  );
   assert.ok(
     !Object.keys(files).some((path) =>
       /\.html?$|\.url$|\.webloc$|\.pem$/i.test(path),

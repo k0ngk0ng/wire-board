@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 @main final class Studio: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextViewDelegate {
   let engine = Engine()
+  lazy var updates = StudioUpdates(self)
   var workspace: Workspace?
   var inspectionID = "", inspectionDir = "", inspectionTitle = ""
   var cancelling = false
@@ -31,6 +32,7 @@ import UniformTypeIdentifiers
   var updating = false, busy = false, dirty = false
   var preview: Preview?
   var welcome: Welcome?
+  var simple: Simple?
   var guideButton: Control?
   #if STUDIO_TEST
     var testExternalLaunch = false
@@ -62,18 +64,31 @@ import UniformTypeIdentifiers
     root.fill(gray(19))
     main.center()
     menus()
-    main.makeKeyAndOrderFront(nil)
-    NSApp.activate(ignoringOtherApps: true)
     do { try engine.launch() } catch {
       alert(error.localizedDescription)
       return
     }
     root.resize = { [weak self] in self?.place() }
-    run("list") { result in
-      self.templates = result["templates"] as? [Record] ?? []
-      self.home()
-      self.tryExample()
-      self.beginWelcome()
+    engine.call(["op": "updateStart"]) { result in
+      if result["launched"] as? Bool == true {
+        self.engine.close()
+        exit(0)
+      }
+      if result["ok"] as? Bool != true
+        && ProcessInfo.processInfo.environment["JOYVERSE_STUDIO_HANDOFF"] != nil
+      {
+        self.engine.close()
+        exit(2)
+      }
+      self.main.makeKeyAndOrderFront(nil)
+      NSApp.activate(ignoringOtherApps: true)
+      self.run("list") { result in
+        self.templates = result["templates"] as? [Record] ?? []
+        self.home()
+        self.tryExample()
+        self.beginStudio()
+        self.updates.begin()
+      }
     }
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -82,11 +97,14 @@ import UniformTypeIdentifiers
     (busy || !allowQuit() || !discard()) ? .terminateCancel : .terminateNow
   }
   func applicationWillTerminate(_ notification: Notification) {
+    updates.stop()
     reviewEngine?.close()
     engine.close()
   }
   func applicationDidBecomeActive(_ note: Notification) {
-    if center == nil && !dir.isEmpty && !busy && !dirty && preview == nil && example == nil {
+    if simple == nil && center == nil && !dir.isEmpty && !busy && !dirty && preview == nil
+      && example == nil
+    {
       refresh()
     }
   }
@@ -103,8 +121,9 @@ import UniformTypeIdentifiers
     menu(
       "工作室",
       [
-        ("入门向导", "", #selector(showWelcome)), ("关于乐境工作室", "", #selector(about)),
-        ("退出工作室", "q", #selector(quit)),
+        ("关于乐境工作室", "", #selector(about)), ("检查更新…", "", #selector(showUpdates)),
+        ("入门向导", "", #selector(showWelcome)),
+        ("查看提交进度", "", #selector(showTransfer)), ("退出工作室", "q", #selector(quit)),
       ])
     menu(
       "工程",
@@ -133,6 +152,7 @@ import UniformTypeIdentifiers
         ("试运行", "p", #selector(play)), ("提交审核…", "", #selector(openReview)),
         ("查看提交进度", "", #selector(showTransfer)),
       ])
+    menu("工程", [("返回创作向导", "", #selector(showGuide)), ("我的游戏与工程文件…", "", #selector(openFiles))])
     NSApp.mainMenu = bar
   }
   @objc func about() { NSApp.orderFrontStandardAboutPanel(nil) }
@@ -158,6 +178,10 @@ import UniformTypeIdentifiers
     return a.runModal() == .alertSecondButtonReturn
   }
   func say(_ s: String) {
+    if let simple = simple {
+      if !s.isEmpty { simple.notice(s) }
+      return
+    }
     if !s.isEmpty, !dir.isEmpty {
       workspace?.result.stringValue = "输出"
       workspace?.showConsole(true)
@@ -205,6 +229,10 @@ import UniformTypeIdentifiers
   }
   @objc func home() {
     if busy || welcome != nil || !discard() { return }
+    if simple != nil {
+      simple?.start()
+      return
+    }
     preview?.window.close()
     preview = nil
     dirty = false
@@ -235,6 +263,7 @@ import UniformTypeIdentifiers
       b.toolTip = p
       b.cell?.lineBreakMode = .byTruncatingMiddle
     }
+    header.button("  创作向导", "sparkles", 697, 16, 112) { [weak self] in self?.showGuide() }
     header.label("新建游戏", 26, 20, 148, 22, ink, true)
     header.button("  空白工程", "doc.badge.plus", 172, 16, 138, true) { [weak self] in self?.blank() }
     header.button("  回合制工程", "arrow.triangle.2.circlepath", 322, 16, 155) { [weak self] in
@@ -312,6 +341,10 @@ import UniformTypeIdentifiers
   func place() {
     let w = root.bounds.width
     let h = root.bounds.height
+    if let page = simple {
+      page.frame = root.bounds
+      return
+    }
     welcome?.frame = root.bounds
     center?.frame = root.bounds
     if dir.isEmpty {
@@ -366,6 +399,10 @@ import UniformTypeIdentifiers
       self.goal.string = ""
       self.editor.string = ""
       self.say("")
+      if let flow = self.simple {
+        flow.existing(self.dir)
+        return
+      }
       self.workbench()
       self.display(r)
       if let tool = tool { self.launch(tool) }

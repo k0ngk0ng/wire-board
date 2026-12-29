@@ -1,18 +1,26 @@
 {
-  "version": "0.8.2",
+  "version": "0.9.0",
   "catalog": "6179b6c9fcf0d79d801653445a1e9d7fa24d4d932e4ac1a6248bdf33a9346535",
   "platforms": {
     "macos-aarch64": {
-      "version": "0.8.2",
-      "bytes": 89121902,
-      "sha256": "214ce1e72e9554bcdd3c9a1534830dba53e72044e51985320dd0ff796cc6b26c",
-      "signature": "34k00CBWR2ETBL4H3xha5j/Af5jXk4vRBZNIRmTvqoVeOJ3x2cfF4EVi6k7tAD5qCMtzRMTuZeDD6CyyXescCg=="
+      "ticket": {
+        "payload": "eyJwcm9kdWN0Ijoic3R1ZGlvIiwiY2hhbm5lbCI6InN0YWJsZSIsInBsYXRmb3JtIjoibWFjb3MtYWFyY2g2NCIsInZlcnNpb24iOiIwLjkuMCIsImJ5dGVzIjo4OTE4OTc0MSwic2hhMjU2IjoiYjVmZWNhNTQ4ZWViZTM4N2Y1NjFlM2VkMTNmZDljYTlmZGIzMjM5NWM5N2E2Y2UwOTZhMzFkMTc3M2I2MDFmNyIsInBhY2thZ2Vfc2lnbmF0dXJlIjoidU5pS0F0dDBpUWlzNFp0RHU2bG5wZG9pTTBuT0VrT3lYMWFVV1pTRkFZOFdZM0V1ajRFTzlKdEJlQXN4QjZQL3ozSmFlQzlBT2NHd3JDRG1XZll0Qnc9PSIsImFwcGxpY2F0aW9uX3NpZ25hdHVyZSI6ImVYK2ZtV2RRd0VlcEtPL2MxRXI5UU9rdDlFWDJyRklvQU5KbE5RTGF4OVZhZVlzOURBUjFpRTNOZHV1YmExbk56VG4xUUt0NHRxemdJRUcvcnZDV0JnPT0ifQ==",
+        "signature": "CQMuAJCEqCL28Q9qvPjV50Ng1EKfjFDVBI14mCRLTdFV1LCKPUiYeA1G/YdzzGbVLP5gqF7Qmn0vmfBzRlZsBw=="
+      },
+      "version": "0.9.0",
+      "bytes": 89189741,
+      "sha256": "b5feca548eebe387f561e3ed13fd9ca9fdb32395c97a6ce096a31d1773b601f7",
+      "signature": "uNiKAtt0iQis4ZtDu6lnpdoiM0nOEkOyX1aUWZSFAY8WY3Euj4EO9JtBeAsxB6P/z3JaeC9AOcGwrCDmWfYtBw=="
     },
     "windows-x86_64": {
-      "version": "0.8.2",
-      "bytes": 90650057,
-      "sha256": "82bfaee34c3b8607cdefaf03e5b3b427e70d146a868ca892032625424b2d817c",
-      "signature": "oUMqr3gJoybXfJLGOHb5gANElo1Cfq2dTizNFzag8ANXGpUnUocD9DaKgi0KkfgWvs70RBlnDDKmrYT84vtRDg=="
+      "ticket": {
+        "payload": "eyJwcm9kdWN0Ijoic3R1ZGlvIiwiY2hhbm5lbCI6InN0YWJsZSIsInBsYXRmb3JtIjoid2luZG93cy14ODZfNjQiLCJ2ZXJzaW9uIjoiMC45LjAiLCJieXRlcyI6OTA2ODE0OTIsInNoYTI1NiI6ImU5ODcyNTQyN2IxOWE3MWNmMjQ1YTYxNDQ1NGQzNjY2NDFkYmNmNmVjNjg1Yjc5YWViZjNhMzNjYTczN2I4MmQiLCJwYWNrYWdlX3NpZ25hdHVyZSI6IjdpQlBOSXFRLy93S25UNlg5d3V3ZjZieTliZlNXZ1VZaDI4ak5BYnBaT3FoVVkxc3EwTnFhYVY0cUU0REYycWlEV3FncnZnTmloTzlSemIxL1dXTERnPT0iLCJhcHBsaWNhdGlvbl9zaWduYXR1cmUiOiJtRWxiazlOTWFnMGZnUTdtK0VZa0JrbmFTYmlTR2VCNTdIcmlUYnNaeHhJSEVWNXJiZGs3SGFSV1BGanozWU1KYWcxY1RBZFpERm1id3VkVDQ2WGJEQT09In0=",
+        "signature": "1RysYC3nX3nNg8pOJOfZzCkOEPNpZwhhv7wA2bCVWFUlFamcf2fNhEKhxj96JSr9/KfNAj/udCoqF5g0L/7TDA=="
+      },
+      "version": "0.9.0",
+      "bytes": 90681492,
+      "sha256": "e98725427b19a71cf245a614454d366641dbcf6ec685b79aebf3a33ca737b82d",
+      "signature": "7iBPNIqQ//wKnT6X9wuwf6by9bfSWgUYh28jNAbpZOqhUY1sq0NqaaV4qE4DF2qiDWqgrvgNihO9Rzb1/WWLDg=="
     }
   }
 }

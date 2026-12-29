@@ -12,6 +12,39 @@ import UniformTypeIdentifiers
 
   extension Review {
     func exerciseReview(_ result: Record) {
+      if let path = app.example,
+        ProcessInfo.processInfo.environment["STUDIO_WELCOME_CASE"] == "login"
+      {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+          guard self.name.currentEditor() == nil, self.password.currentEditor() == nil,
+            self.send.isHidden, self.summary.stringValue.contains("沿用模板封面"), self.user.isEmpty,
+            let img = self.view.bitmapImageRepForCachingDisplay(in: self.view.bounds)
+          else {
+            self.app.failTest("审核页自动聚焦或信息不完整")
+            return
+          }
+          self.view.cacheDisplay(in: self.view.bounds, to: img)
+          try? img.representation(using: .png, properties: [:])?.write(
+            to: path.appendingPathComponent("login.png"))
+          if self.app.checkState["loginFocus"] == nil {
+            self.app.checkState["loginFocus"] = false
+            self.refresh()
+            return
+          }
+          self.account.performClick(nil)
+          guard !self.name.isHidden, !self.password.isHidden else {
+            self.app.failTest("无法登录")
+            return
+          }
+          try? Data(
+            json(["passed": true, "focus": false, "refreshed": true, "submitted": false]).utf8
+          ).write(to: path.appendingPathComponent("login.json"))
+          self.app.reviewEngine?.close()
+          self.app.engine.close()
+          exit(0)
+        }
+        return
+      }
       guard app.reviewTrial, let path = app.example else { return }
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
         guard let img = self.view.bitmapImageRepForCachingDisplay(in: self.view.bounds) else {
@@ -40,6 +73,7 @@ import UniformTypeIdentifiers
           exit(0)
         } else if (result["user"] as? String ?? "").isEmpty {
           capture("login")
+          if self.name.isHidden { self.account.performClick(nil) }
           self.name.stringValue = ProcessInfo.processInfo.environment["STUDIO_TEST_AUTHOR"] ?? ""
           self.password.stringValue =
             ProcessInfo.processInfo.environment["STUDIO_TEST_PASSWORD"] ?? ""
@@ -149,12 +183,13 @@ final class Review: NSObject, NSWindowDelegate {
     styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
   let view = Surface(), name = NSTextField(), password = NSSecureTextField(), history = NSTextView()
   let bar = NSProgressIndicator()
+  var historyTitle: NSTextField!
   var title: NSTextField!, details: NSTextField!, state: NSTextField!, author: NSTextField!,
     summary: NSTextField!, hint: NSTextField!, actionHint: NSTextField!
   var account: Control!, send: Control!, reload: Control!, back: Control!, cover: Control!,
     copyGame: Control!
   var user = "", digest = "", phase = ""
-  var working = false, submitting = false
+  var working = false, submitting = false, signingIn = false
   var timer: Timer?
   var started = Date()
   #if STUDIO_TEST
@@ -194,7 +229,7 @@ final class Review: NSObject, NSWindowDelegate {
     bar.maxValue = 7
     bar.isIndeterminate = false
     bar.isHidden = true
-    view.label("审核记录", 26, 261, 223, 14, dim, true)
+    historyTitle = view.label("审核记录", 26, 261, 223, 14, dim, true)
     reload = view.button(" 刷新", "arrow.clockwise", 507, 251, 95) { [weak self] in self?.refresh() }
     view.text(history, 26, 296, 576, 132, false)
     hint = view.label("将上传完整工程，包括源码、素材和 AI 任务书。", 26, 442, 575, 13, dim)
@@ -206,7 +241,9 @@ final class Review: NSObject, NSWindowDelegate {
     }
     cover.isHidden = true
     copyGame.isHidden = true
+    lock(false)
     fields()
+    window.center()
   }
   func front() {
     if window.isMiniaturized { window.deminiaturize(nil) }
@@ -231,11 +268,38 @@ final class Review: NSObject, NSWindowDelegate {
       string: value, attributes: [.font: button.font!, .foregroundColor: ink])
   }
   func fields() {
+    let guest = user.isEmpty
+    let form = guest && signingIn
+    if !form { window.makeFirstResponder(nil) }
+    name.isHidden = !form
+    password.isHidden = !form
     author.stringValue = "已登录   " + user
-    author.isHidden = user.isEmpty
-    name.isHidden = !user.isEmpty
-    password.isHidden = !user.isEmpty
-    text(account, user.isEmpty ? "登录" : "退出账号")
+    author.isHidden = guest
+    details.isHidden = guest
+    historyTitle.isHidden = guest
+    history.enclosingScrollView?.isHidden = guest
+    reload.isHidden = guest
+    let height: CGFloat = guest ? (form ? 306 : 238) : 552
+    if view.frame.height != height { window.setContentSize(NSSize(width: 628, height: height)) }
+    summary.frame.origin.y = guest ? 67 : 148
+    state.frame.origin.y = guest ? 115 : 191
+    name.frame.origin.y = 178
+    password.frame.origin.y = 178
+    back.frame.origin.y = height - 54
+    account.frame =
+      guest
+      ? NSRect(x: 436, y: height - 54, width: 166, height: 36)
+      : NSRect(x: 474, y: 86, width: 128, height: 36)
+    text(account, guest ? (form ? "登录" : "登录乐境账号…") : "退出账号")
+    account.layer?.backgroundColor = (guest ? blue : gray(42)).cgColor
+    if guest {
+      account.attributedTitle = NSAttributedString(
+        string: form ? "登录" : "登录乐境账号…",
+        attributes: [.foregroundColor: gray(12), .font: account.font!])
+      cover.isHidden = true
+      copyGame.isHidden = true
+    }
+    window.defaultButtonCell = form ? account.cell as? NSButtonCell : nil
   }
   func lock(_ active: Bool) {
     working = active
@@ -297,7 +361,7 @@ final class Review: NSObject, NSWindowDelegate {
     data["dir"] = folder
     app.reviewEngine?.call(data, progress: { [weak self] in self?.step($0) }) { result in
       if let message = result["error"] as? String {
-        self.finish("未完成，请查看详情", failed: true)
+        self.finish(self.user.isEmpty ? message : "未完成，请查看详情", failed: true)
         self.history.string = message
         if self.app.dir == self.folder { self.app.say(message) }
         if self.app.example != nil { self.app.failTest(message) }
@@ -323,25 +387,28 @@ final class Review: NSObject, NSWindowDelegate {
       self.fields()
       let needs = result["needsCover"] as? Bool == true
       let size = ((result["zipBytes"] as? Int ?? 0) + 1023) / 1024
-      self.summary.stringValue =
-        (needs
-          ? "缺少封面"
-          : (["template": "沿用模板封面", "published": "沿用已上架封面"][result["coverMode"] as? String ?? ""]
-            ?? "封面已登记")) + "    ·    图片 " + String(result["artCount"] as? Int ?? 0)
-        + " 张    ·    原包 " + String(size) + " KB / 24 MB"
+      let coverName =
+        needs
+        ? "还需添加封面"
+        : (["template": "沿用模板封面", "published": "沿用已上架封面"][result["coverMode"] as? String ?? ""]
+          ?? "已选择封面")
+      let amount = result["artCount"] as? Int ?? 0
+      let images = amount > 0 ? "    ·    新增图片 " + String(amount) + " 张" : ""
+      let total =
+        size < 1024 ? String(size) + " KB" : String(format: "%.1f MB", Double(size) / 1024)
+      self.summary.stringValue = coverName + images + "    ·    工程大小 " + total
       self.summary.toolTip = result["cover"] as? String
       let text = result["history"] as? String ?? ""
       self.history.string = text.isEmpty ? (self.user.isEmpty ? "登录后可查看此作品的审核记录" : "暂无提交记录") : text
       self.history.scrollToBeginningOfDocument(nil)
       self.finish(result["message"] as? String ?? "")
       let allowed = result["canSubmit"] as? Bool == true
-      self.cover.isHidden = relation == "taken" || (!allowed && !needs)
+      self.cover.isHidden = self.user.isEmpty || relation == "taken" || (!allowed && !needs)
       self.copyGame.isHidden = relation != "taken"
       self.send.isEnabled = allowed
       self.send.isHidden = !allowed
       self.hint.isHidden = !allowed
       self.actionHint.isHidden = !allowed
-      if self.user.isEmpty { self.window.makeFirstResponder(self.name) }
       #if STUDIO_TEST
         self.exerciseReview(result)
       #endif
@@ -382,10 +449,16 @@ final class Review: NSObject, NSWindowDelegate {
   func sign() {
     guard !working else { return }
     let login = user.isEmpty
+    if login && !signingIn {
+      signingIn = true
+      fields()
+      return
+    }
     let data: Record = login ? ["name": name.stringValue, "password": password.stringValue] : [:]
     password.stringValue = ""
     request(login ? "login" : "logout", login ? "正在登录…" : "正在退出…", data) { result in
       self.user = result["user"] as? String ?? ""
+      self.signingIn = false
       self.fields()
       self.history.string = ""
       self.refresh()

@@ -11,13 +11,13 @@
       "signature": "M3A/Q9VJ6FQOrHqRmSSmFa1ksoh5pOP5Q7zklgTgOiRUY54tgonqeNNG97RCJbvuitnoTY8U9ULyJ7x2UhxoCw=="
     },
     "studio": {
-      "file": "Joyverse-Studio-0.8.2-macos-aarch64.dmg",
-      "version": "0.8.2",
+      "file": "Joyverse-Studio-0.9.0-macos-aarch64.dmg",
+      "version": "0.9.0",
       "platform": "macos-aarch64",
-      "source": "214ce1e72e9554bcdd3c9a1534830dba53e72044e51985320dd0ff796cc6b26c",
-      "bytes": 90502656,
-      "sha256": "56761cbce5a29e4217b3dea8f8bc74ab20b8623c065e6bcac47a2f49c2345d32",
-      "signature": "RQLAhL8qBOo/8lZLpz9JE7baR4QgVMPp+7nKx2kC6oVLq+W76SUB+WAI64NfLYegJ8Z1on87RfNc4W6+s+Q2Bw=="
+      "source": "b5feca548eebe387f561e3ed13fd9ca9fdb32395c97a6ce096a31d1773b601f7",
+      "bytes": 90571776,
+      "sha256": "c28a4abd7ef16d953b5b1d4efc1e53a4e70b1f160b85c50dc283fb7cd7d521a0",
+      "signature": "l7FWDKF5ew/wks6fupmpdAai/oBk4GuMsw/d5lEad+MiM+xD+RgssEgVo0b+tVmfIu+XMyws25XbtFkm9NCWAg=="
     }
   }
 }

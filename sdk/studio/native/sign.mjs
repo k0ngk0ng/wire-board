@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { studioTicket } from "./ticket.mjs";
 import {
   createPrivateKey,
   createPublicKey,
@@ -16,6 +17,10 @@ const hash = (b) => createHash("sha256").update(b).digest("hex");
 const key = createPrivateKey(
   await readFile(".local/_common/desktop-release/application.pem"),
 );
+const verifier = createPrivateKey(
+  await readFile(".local/_common/desktop-release/manifest.pem"),
+);
+const keys = JSON.parse(await readFile("web/src/releases/desktop.json"));
 const published = JSON.parse(await readFile("web/src/releases/studio.json"));
 const trusted = JSON.parse(
   await readFile("web/src/releases/desktop.json"),
@@ -39,7 +44,7 @@ assert.ok(
     mac.digest === win.digest,
 );
 const release = {
-  version: "0.8.2",
+  version: "0.9.0",
   catalog: published.kit.catalog,
   platforms: {},
 };
@@ -133,7 +138,16 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
       hash(files[prefix + "Resources/templates/" + template.source + ".zip"]),
       template.digest,
     );
+  const updates = await report(os + "/updates.json");
+  assert.ok(
+    updates.passed &&
+      updates.platform === platform &&
+      updates.stages.length === 6 &&
+      updates.stages.at(-1).version === release.version,
+  );
+  assert.ok((await report(os + "/login.json")).passed);
   const item = {
+    ticket: studioTicket(bytes, release.version, platform, key, verifier, keys),
     version: release.version,
     bytes: bytes.length,
     sha256: meta.sha256,

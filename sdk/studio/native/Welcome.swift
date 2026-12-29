@@ -18,7 +18,7 @@ extension Studio {
     if !welcomeDone && !returning { showWelcome() }
   }
   @objc func showWelcome() {
-    guard !busy, welcome == nil, center == nil, !templates.isEmpty else { return }
+    guard simple == nil, !busy, welcome == nil, center == nil, !templates.isEmpty else { return }
     if !dir.isEmpty { home() }
     guard dir.isEmpty else { return }
     let guide = Welcome(self)

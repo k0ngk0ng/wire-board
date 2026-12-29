@@ -292,7 +292,7 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 		note = "请选择一张有分发授权的封面"
 		locked = true
 	}
-	if !locked {
+	if !locked && s.user != "" {
 		unavailable, err := s.availability(base)
 		if err != nil {
 			if len(history) == 0 {
@@ -307,7 +307,7 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 	}
 	if note == "" {
 		if s.user == "" {
-			note = "登录乐境账号，查看审核记录或提交当前版本"
+			note = "登录后可查看审核记录。确认提交前不会上传。"
 		} else {
 			note = "待提交"
 		}

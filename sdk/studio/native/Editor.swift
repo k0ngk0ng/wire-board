@@ -142,6 +142,7 @@ extension Studio {
     store.endEditing()
   }
   @objc func refresh() {
+    if simple != nil { return }
     if center == nil && !dir.isEmpty && !busy && discard() { run("open") { self.display($0) } }
   }
   func afterSave(_ done: @escaping () -> Void) {

@@ -146,6 +146,7 @@ export function gameLoadManifest() {
         path.join(dir, "game-load-manifest.json"),
         JSON.stringify({
           build,
+          studio: JSON.parse(readFileSync(new URL("../src/releases/studio-apps.json", import.meta.url), "utf8")),
           desktop: JSON.parse(readFileSync(new URL("../src/releases/desktop.json", import.meta.url), "utf8")),
           sourceSHA: process.env.GITHUB_SHA || process.env.SOURCE_SHA || execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
           entry: assetURL(base, entry.fileName),

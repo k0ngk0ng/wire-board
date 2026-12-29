@@ -188,10 +188,24 @@ sealed partial class Studio : Form
         Item(develop, "试运行", Keys.F5, delegate { Play(); });
         Item(develop, "提交审核…", Keys.None, async delegate { await OpenReview(); });
         Item(develop,"查看提交进度",Keys.None,delegate{ShowTransfer();});
+        var guideMenu=MenuGroup(menu,"工程文件");
+        Item(guideMenu,"返回创作向导",Keys.None,delegate{ShowGuide();});
+        Item(guideMenu,"我的游戏与工程文件…",Keys.None,async delegate{await OpenFiles();});
+        var help=MenuGroup(menu,"帮助");
+        updateItem=new ToolStripMenuItem("检查更新…",null,delegate{ShowUpdates();});
+        help.DropDownItems.Add(updateItem);
         MainMenuStrip = menu;
         Controls.Add(menu);
+        Opacity=0;
         Shown += async delegate
         {
+            var started = await engine.Send(new Data{{"op","updateStart"}});
+            if(started.ContainsKey("launched")&&(bool)started["launched"]){
+                Close();
+                return;
+            }
+            if(!(bool)started["ok"]&&Environment.GetEnvironmentVariable("JOYVERSE_STUDIO_HANDOFF")!=null){Close();return;}
+            Opacity=1;
             var response = await Run("list", null);
             if (response == null)
             {
@@ -202,7 +216,8 @@ sealed partial class Studio : Form
             if (Trial == null && File.Exists(settings))
                 recent.AddRange(File.ReadAllLines(settings).Take(7));
             Home();
-            BeginWelcome();
+            BeginStudio();
+            BeginUpdates();
 #if STUDIO_TEST
             if (Trial != null)
                 await Exercise();
@@ -210,7 +225,7 @@ sealed partial class Studio : Form
         };
         Activated += async delegate
         {
-            if (!dialog && !busy && !dirty && Trial == null && center == null && preview == null && dir != "" && editor != null)
+            if (simple==null && !dialog && !busy && !dirty && Trial == null && center == null && preview == null && dir != "" && editor != null)
                 await RefreshFiles();
         };
         FormClosing += (sender, e) =>
@@ -222,12 +237,14 @@ sealed partial class Studio : Form
         };
         FormClosed += delegate
         {
+            StopUpdates();
             if(reviewEngine!=null)reviewEngine.Dispose();
             engine.Dispose();
         };
     }
     public void Log(string message)
     {
+        if(simple!=null){simple.Notice(message);return;}
         if (output != null && !output.IsDisposed)
         {
             outputTitle.Text="输出";
@@ -303,6 +320,7 @@ sealed partial class Studio : Form
         Button(head,"空白工程",165,16,145,true,delegate{CreateStarter("blank");});
         Button(head,"回合制工程",326,16,151,false,delegate{CreateStarter("turnbased");});
         Button(head,"即时游戏 · 仅编辑",493,16,192,false,delegate{CreateStarter("realtime");});
+        Button(head,"创作向导",695,16,108,false,delegate{ShowGuide();});
         Label(head, "从现有游戏创建    "+(templates.Length-3), 28, 63, 308, 11, true).ForeColor = Gray(178);
         var side = PanelIn(home, DockStyle.Left, 220, 1, 10);
         Label(side, "乐境工作室", 18, 23, 188, 16, true);
@@ -454,6 +472,7 @@ sealed partial class Studio : Form
             {
             }
         }
+        if(simple!=null){simple.Existing(dir);return;}
         Workbench();
         await Display(result);
         if(tool!=null) LaunchDestination(tool);
@@ -778,6 +797,14 @@ sealed partial class Studio : Form
                 if(Directory.Exists(folder)||recent.Contains(folder))throw new IOException("未移到回收站");
                 File.WriteAllText(Path.Combine(Trial,"removed.json"),Engine.Json.Serialize(new Data{{"removed",true},{"safe",true}}));
                 Close();
+                return;
+            }
+            if(scenario=="simple"){await simple.RunTrial();return;}
+            if(scenario=="update")return;
+            if(scenario=="login"){
+                if(welcome!=null)welcome.SkipButton.PerformClick();
+                await OpenProject("create",new Data{{"source","starfort"},{"dir",Trial}});
+                await OpenReview();
                 return;
             }
             if(scenario=="review")

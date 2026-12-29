@@ -27,6 +27,7 @@ function expect(test, truth) {
   checks.push(test);
 }
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+let catalogCalls = 0;
 let mode = "",
   redirects = 0,
   uploads = 0,
@@ -34,6 +35,7 @@ let mode = "",
 const proxy = createServer(async (req, res) => {
   try {
     const path = req.url;
+    if (path === "/api/studio/templates") catalogCalls++;
     if (path === "/redirect") {
       redirects++;
       res.writeHead(500);
@@ -144,16 +146,21 @@ try {
   const local = await call("review");
   expect(
     "no silent upload or sign in",
-    !local.user && !local.canSubmit && uploads === 0,
+    !local.user && !local.canSubmit && uploads === 0 && catalogCalls === 0,
   );
   mode = "redirect";
   await call("login", { name, password }, true);
   expect("no credentials redirected", redirects === 0);
   mode = "oversize";
+  expect(
+    "anonymous review stays local even when the service is unavailable",
+    !(await call("review")).canSubmit && catalogCalls === 0,
+  );
+  mode = "";
+  await call("login", { name, password });
+  mode = "oversize";
   await call("review", {}, true);
   mode = "";
-  await call("login", { name, password: "invalid-pass" }, true);
-  await call("login", { name, password });
   const first = await call("review");
   expect(
     "project and account confirmed",

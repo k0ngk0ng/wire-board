@@ -15,6 +15,20 @@ sealed partial class Review
     bool coverVerified;
     async Task ExerciseReview(Data result)
     {
+        if(app.Trial!=null && Environment.GetEnvironmentVariable("STUDIO_WELCOME_CASE")=="login"){
+            await Task.Delay(300);
+            if(name.Focused||password.Focused||send.Visible||!summary.Text.Contains("沿用模板封面"))throw new IOException("unexpected login focus");
+            using(var image=new Bitmap(view.Width,view.Height)){
+                view.DrawToBitmap(image,view.ClientRectangle);
+                image.Save(Path.Combine(app.Trial,"login.png"),System.Drawing.Imaging.ImageFormat.Png);
+            }
+            account.PerformClick();
+            if(!name.Visible||!password.Visible)throw new IOException("login unavailable");
+            File.WriteAllText(Path.Combine(app.Trial,"login.json"),Engine.Json.Serialize(new Data{{"passed",true},{"focus",false},{"submitted",false}}));
+            Close();
+            app.Close();
+            return;
+        }
         if(app.Trial==null||Environment.GetEnvironmentVariable("STUDIO_WELCOME_CASE")!="review")return;
         await Task.Delay(300);
         bool signedIn=(string)result["user"]!="";
@@ -35,6 +49,7 @@ sealed partial class Review
         }
         if(!signedIn)
         {
+            if(!name.Visible)account.PerformClick();
             name.Text=Environment.GetEnvironmentVariable("STUDIO_TEST_AUTHOR");
             password.Text=Environment.GetEnvironmentVariable("STUDIO_TEST_PASSWORD");
             account.PerformClick();
@@ -76,7 +91,7 @@ sealed partial class Studio
     public void TaskStatus(string message){taskTitle=message;UpdateCaption();}
     public bool CanUpdate(string path){return !busy && !dirty && center==null && path==dir;}
     public void ShowReviewMessage(string path,string message){if(path==dir)Log(message);}
-    public async Task UpdateCover(string path){if(CanUpdate(path)&&Trial==null)await RefreshFiles();}
+    public async Task UpdateCover(string path){if(simple==null&&CanUpdate(path)&&Trial==null)await RefreshFiles();}
     public async Task OpenCopy(string path){await OpenProject("open",new Data{{"dir",path}});}
     void ShowTransfer()
     {
@@ -115,10 +130,11 @@ sealed partial class Review : Form
     readonly TextBox name,password,history;
     readonly Label title,details,state,author,hint,actionHint;
     readonly Button account,send,reload,back;
-    bool working,submitting;
+    bool working,submitting,signingIn;
     readonly ProgressBar bar;
     readonly Timer timer;
-    readonly Label summary;
+    readonly Label summary,historyTitle;
+    readonly List<Label> captions=new List<Label>();
     readonly Button cover,copyGame;
     string phase;
     DateTime started;
@@ -158,7 +174,8 @@ sealed partial class Review : Form
         view.Controls.Add(bar);
         timer=new Timer{Interval=1000};
         timer.Tick+=delegate{Tick();};
-        Studio.Label(view,"审核记录",26,275,240,10,true).ForeColor=Studio.Gray(180);
+        historyTitle=Studio.Label(view,"审核记录",26,275,240,10,true);
+        historyTitle.ForeColor=Studio.Gray(180);
         reload=Studio.Button(view,"刷新",489,267,95,false,async delegate{await LoadReview();});
         history=new TextBox{Left=26,Top=317,Width=558,Height=122,Multiline=true,ReadOnly=true,
             ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.FixedSingle,BackColor=Studio.Gray(35),
@@ -169,7 +186,7 @@ sealed partial class Review : Form
         hint.ForeColor=actionHint.ForeColor=Studio.Gray(180);
         back=Studio.Button(view,"返回开发",26,523,128,false,delegate{Close();});
         send=Studio.Button(view,"确认并提交审核",390,523,194,true,async delegate{await Submit();});
-        send.Enabled=false;
+        send.Visible=send.Enabled=hint.Visible=actionHint.Visible=false;
         CancelButton=back;
         Fields();
         FormClosing+=(sender,args)=>{if(working){args.Cancel=true;Hide();app.Activate();}};
@@ -178,21 +195,31 @@ sealed partial class Review : Form
     }
     TextBox Entry(int x,string caption)
     {
-        Studio.Label(view,caption,x,84,199,9,false).ForeColor=Studio.Gray(180);
-        var field=new TextBox{Left=x,Top=105,Width=207,BorderStyle=BorderStyle.FixedSingle,
+        var captionLabel=Studio.Label(view,caption,x,168,199,9,false);captionLabel.ForeColor=Studio.Gray(180);captions.Add(captionLabel);
+        var field=new TextBox{Left=x,Top=190,Width=207,BorderStyle=BorderStyle.FixedSingle,
             AccessibleName=caption,BackColor=Studio.Gray(38),ForeColor=Color.White};
         view.Controls.Add(field);
         return field;
     }
     void Fields()
     {
-        bool login=user=="";
+        bool guest=user=="",form=guest&&signingIn;
         author.Text="已登录   "+user;
-        author.Visible=!login;
-        name.Visible=password.Visible=login;
-        foreach(Control c in view.Controls)if(c is Label&&c.Top==84)c.Visible=login;
-        account.Text=login?"登录":"退出账号";
-        AcceptButton=login?account:null;
+        author.Visible=!guest;
+        name.Visible=password.Visible=form;
+        foreach(var caption in captions)caption.Visible=form;
+        details.Visible=historyTitle.Visible=history.Visible=reload.Visible=!guest;
+        int height=guest?(form?310:245):577;
+        ClientSize=new Size(610,height);
+        state.Top=guest?118:205;
+        summary.Top=guest?68:158;
+        back.Top=height-54;
+        account.SetBounds(guest?414:462,guest?height-54:101,guest?170:122,36);
+        account.Text=guest?(form?"登录":"登录乐境账号…"):"退出账号";
+        account.BackColor=guest?Color.FromArgb(0,160,208):Studio.Gray(41);
+        account.ForeColor=Studio.Gray(guest?10:240);
+        AcceptButton=form?account:null;
+        if(!form)ActiveControl=null;
     }
     void LockControls(bool value)
     {
@@ -253,7 +280,7 @@ sealed partial class Review : Form
         }
         catch(Exception error)
         {
-            Finish("未完成，请查看详情",true);
+            Finish(user==""?error.Message:"未完成，请查看详情",true);
             history.Text=error.Message;
             app.ShowReviewMessage(folder,error.Message);
             if(app.Trial!=null)throw;
@@ -273,16 +300,19 @@ sealed partial class Review : Form
         Fields();
         bool needs=(bool)result["needsCover"];
         string coverMode=(string)result["coverMode"];
-        summary.Text=(needs?"缺少封面":coverMode=="template"?"沿用模板封面":coverMode=="published"?"沿用已上架封面":"封面已登记")+"    ·    图片 "+result["artCount"]+" 张    ·    原包 "+(((int)result["zipBytes"]+1023)/1024)+" KB / 24 MB";
+        string coverName=needs?"还需添加封面":coverMode=="template"?"沿用模板封面":coverMode=="published"?"沿用已上架封面":"已选择封面";
+        int size=((int)result["zipBytes"]+1023)/1024;
+        string total=size<1024?size+" KB":(size/1024m).ToString("0.0")+" MB";
+        summary.Text=coverName+((int)result["artCount"]>0?"    ·    新增图片 "+result["artCount"]+" 张":"")+"    ·    工程大小 "+total;
         string text=(string)result["history"];
         history.Text=text==""?(user==""?"登录后可查看此作品的审核记录":"暂无提交记录"):text.Replace("\n","\r\n");
         Finish((string)result["message"]);
         send.Visible=send.Enabled=(bool)result["canSubmit"];
         copyGame.Visible=relation=="taken";
-        cover.Visible=relation!="taken"&&(send.Enabled||needs);
+        cover.Visible=user!=""&&relation!="taken"&&(send.Enabled||needs);
         hint.Visible=actionHint.Visible=send.Enabled;
         actionHint.Text=(bool)result["pipeline"]?"GitHub 托管运行器临时处理原包，隔离复验通过后进入人工审核。":"本机检查和平台复验全部通过后，自动提交给审核员。";
-        if(user=="")name.Focus();
+
 #if STUDIO_TEST
         await ExerciseReview(result);
 #endif
@@ -319,11 +349,13 @@ sealed partial class Review : Form
     {
         if(working)return;
         bool login=user=="";
+        if(login&&!signingIn){signingIn=true;Fields();return;}
         var fields=login?new Data{{"name",name.Text},{"password",password.Text}}:new Data();
         password.Clear();
         var result=await Request(login?"login":"logout",login?"正在登录…":"正在退出…",fields);
         if(result==null)return;
         user=login?(string)result["user"]:"";
+        signingIn=false;
         Fields();
         history.Clear();
         await LoadReview();

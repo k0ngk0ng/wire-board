@@ -147,7 +147,8 @@ extension Studio {
   }
   func exercise() {
     #if STUDIO_TEST
-      guard example != nil else { return }
+      guard example != nil, ProcessInfo.processInfo.environment["STUDIO_WELCOME_CASE"] != "simple"
+      else { return }
       if ProcessInfo.processInfo.environment["STUDIO_WELCOME_CASE"] == "trash",
         let example = example
       {
@@ -183,7 +184,7 @@ extension Studio {
         } catch { failTest(error.localizedDescription) }
         return
       }
-      if reviewTrial {
+      if reviewTrial || ProcessInfo.processInfo.environment["STUDIO_WELCOME_CASE"] == "login" {
         if checkState["reviewStarted"] == nil {
           checkState["reviewStarted"] = true
           openReview()
@@ -304,6 +305,16 @@ extension Studio {
   #if STUDIO_TEST
     func exerciseWelcome(_ path: String) {
       let scenario = ProcessInfo.processInfo.environment["STUDIO_WELCOME_CASE"] ?? "new"
+      if scenario == "simple" {
+        simple?.runTrial()
+        return
+      }
+      if scenario == "update" { return }
+      if scenario == "login" {
+        welcome?.skip.performClick(nil)
+        enter("create", ["dir": path, "source": "starfort"])
+        return
+      }
       if scenario == "trash" {
         welcome?.skip.performClick(nil)
         enter("create", ["dir": path, "source": "blank"])

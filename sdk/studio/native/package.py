@@ -12,7 +12,8 @@ import zipfile
 from toolchain import ENV, ROOT, LAB, SHARED, digest, prepare
 
 SRC=ROOT/'sdk/studio/native'
-VERSION="0.8.2"
+VERSION=os.environ.get("STUDIO_TRIAL_VERSION","0.9.0") if "--test" in sys.argv else "0.9.0"
+if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+",VERSION):raise ValueError("版本号错误")
 TEMP=LAB/'tmp'
 OUT=LAB/'output'
 NUGET="https://api.nuget.org/v3-flatcontainer/"
@@ -59,7 +60,16 @@ def core(resources,mac,testing):
         shutil.copy2(LAB/'tools'/area/(name+suffix),resources/(name+suffix))
     shutil.copyfile(SRC/'stage.js',resources/'stage.js')
     trust=digest((resources/'templates.json').read_bytes())
-    run('go','build','-buildvcs=false','-trimpath','-mod=readonly','-ldflags','-s -w -X main.trust='+trust+' -X main.platformOrigin='+platform_origin(testing),'-o',resources/('studio-core'+suffix),'.',GOOS=system,GOARCH=arch)
+    origin=platform_origin(testing)
+    cdn=origin if testing else os.environ.get("CDN_ORIGIN","").removesuffix("/")
+    if not testing and not re.fullmatch(r'https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?',cdn):raise ValueError('缺少资源服务配置')
+    keys=json.loads((ROOT/'web/src/releases/desktop.json').read_bytes())
+    if testing:
+        keys=json.loads((TEMP/'trial-public.json').read_bytes()) if (TEMP/'trial-public.json').is_file() else keys
+    if keys['packageKey']==keys['updateKey'] or not all(re.fullmatch(r'[a-zA-Z0-9+/]{59}=',keys[name]) for name in ['packageKey','updateKey']):raise ValueError('更新公钥配置错误')
+    values=dict(trust=trust,studioVersion=VERSION,platformOrigin=origin,assetOrigin=cdn,updatePublic=keys['updateKey'],packagePublic=keys['packageKey'],updateTrial='yes' if testing else 'no')
+    flags='-s -w '+ ' '.join('-X main.'+key+'='+value for key,value in values.items())
+    run('go','build','-buildvcs=false','-trimpath','-mod=readonly','-ldflags',flags,'-o',resources/('studio-core'+suffix),'.',GOOS=system,GOARCH=arch)
     for file in resources.iterdir():
         if file.is_file():file.chmod(0o755 if file.name in ['link'+suffix,'compile'+suffix,'studio-core'+suffix] else 0o644)
 
@@ -87,7 +97,7 @@ def windows(dest,testing):
             name=Path(item).name if '/' in item else 'WEBVIEW2-'+item
             (dest/name).write_bytes(z.read(item))
     folder=TEMP/'framework/build/.NETFramework/v4.8'
-    refs=[folder/(key+'.dll') for key in ['mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.Web.Extensions']]
+    refs=[folder/(key+'.dll') for key in ['mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.Web.Extensions','UIAutomationClient','UIAutomationTypes','WindowsBase']]
     refs.extend(sorted(dest.glob('Microsoft.Web.WebView2.*.dll')))
     args=['-reference:'+str(f) for f in refs]
     if testing:args.append('-define:STUDIO_TEST')

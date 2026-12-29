@@ -66,6 +66,7 @@ sealed partial class Studio
         foreach(string preset in new[]{programs,Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)})
         {
             add("Visual Studio Code",Path.Combine(preset,"Microsoft VS Code","Code.exe"),"{folder}");
+            foreach(string title in new[]{"Windsurf","Trae","Qoder","Kiro"})add(title,Path.Combine(preset,title,title+".exe"),"\"{folder}\"");
             add("Cursor",Path.Combine(preset,"cursor","Cursor.exe"),"{folder}");
             add("Zed",Path.Combine(preset,"Zed","Zed.exe"),"{folder}");
             add("Codex",Path.Combine(preset,"Codex","Codex.exe"),"{folder}");
@@ -79,6 +80,7 @@ sealed partial class Studio
             add("Claude Code",Path.Combine(bin,"claude.exe"),"");
             foreach(string name in new[]{"deepseek-harness","deepseek","deepseek-cli","deepseek-code","deepseek-tui"})
                 add("DeepSeek Harness",Path.Combine(bin,name+".exe"),"");
+            add("Gemini CLI",Path.Combine(bin,"gemini.exe"),"");
             add("OpenCode",Path.Combine(bin,"opencode.exe"),"");
             add("WezTerm",Path.Combine(bin,"wezterm-gui.exe"),"start --cwd {folder}");
         }

@@ -19,6 +19,8 @@ extension Studio {
       ("Codex", "Codex", "com.openai.codex"),
       ("Claude Code", "Claude Code", "com.anthropic.claudecode"),
       ("DeepSeek Harness", "DeepSeek Harness", ""),
+      ("Windsurf", "Windsurf", "com.exafunction.windsurf"),
+      ("Trae", "Trae", ""), ("Qoder", "Qoder", ""), ("Kiro", "Kiro", ""),
       ("Visual Studio Code", "Visual Studio Code", "com.microsoft.VSCode"),
       ("Cursor", "Cursor", "com.todesktop.230313mzl4w4u92"), ("Zed", "Zed", "dev.zed.Zed"),
       ("iTerm2", "iTerm", "com.googlecode.iterm2"), ("终端", "Terminal", "com.apple.Terminal"),
@@ -57,7 +59,7 @@ extension Studio {
       (
         "DeepSeek Harness",
         ["deepseek-harness", "deepseek", "deepseek-code", "deepseek-tui", "deepseek-cli"]
-      ), ("OpenCode", ["opencode"]),
+      ), ("OpenCode", ["opencode"]), ("Gemini CLI", ["gemini"]),
     ] {
       let candidates = names.flatMap { file in bins.map { $0.appendingPathComponent(file) } }
       if let url = candidates.first(where: { canRun($0) }) {

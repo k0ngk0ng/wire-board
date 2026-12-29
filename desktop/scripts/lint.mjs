@@ -17,12 +17,33 @@ function check(file, source) {
   const issues = new Set();
   const add = (key) => issues.add(key);
   const studio = studioFiles.test(file);
+  if (
+    /^sdk\/studio\/native\/(?:Handoff|Simple)\.(?:swift|cs)$/.test(file) &&
+    /SendKeys|SendInput|keybd_event|CGEvent|\.post\(tap:|AXUIElementPerformAction|AXIsProcessTrustedWithOptions/.test(
+      source,
+    )
+  )
+    add("targeted-draft");
   if (!allowed.test(file) && !studio) add("directory");
   if (
     file.startsWith("sdk/studio/native/") &&
     /\bSTUDIO_TOKEN\b|InsecureSkipVerify|\bSTUDIO_URL\b/.test(source)
   )
     add("studio-endpoint");
+  if (
+    /^sdk\/studio\/native\/Review\.(swift|cs)$/.test(file) &&
+    /(?:makeFirstResponder\((?:self\.)?(?:name|password)\)|(?:name|password)\.Focus\(\))/.test(
+      source,
+    )
+  )
+    add("login-focus");
+  if (
+    file === "sdk/studio/native/updates.go" &&
+    /http\.(?:Get|Post)\(|(?:TLSClientConfig|InsecureSkipVerify)|\.OpenURL\(/.test(
+      source,
+    )
+  )
+    add("update-source");
   if (
     file === "sdk/studio/native/submission.go" &&
     /\bos\.(?:Getenv|LookupEnv|WriteFile)|\bhttp\.(?:Get|Post)\(/.test(source)
@@ -144,7 +165,9 @@ function check(file, source) {
       if (/\b(?:func|var|type)\s+\w*_\w+/.test(clean)) add("go-name");
       if (
         file === "internal/gameapi/player_data.go" &&
-        /^\s*(?:import\s+)?(?:[\w.]+\s+)?"(?:database|os|net|syscall)(?:\/|")/m.test(source)
+        /^\s*(?:import\s+)?(?:[\w.]+\s+)?"(?:database|os|net|syscall)(?:\/|")/m.test(
+          source,
+        )
       )
         add("storage-io");
       const local = file === "sdk/studio/demo/local.go";
@@ -153,8 +176,21 @@ function check(file, source) {
       if (starterTest && /"os\/exec"/.test(source)) {
         const build =
           'exec.Command("go", "build", "-overlay", filepath.Join(dir, "overlay.json"), "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", path, "./sdk/studio/starters/turnbased")';
-        if (!source.includes(build) || /\bexec\./.test(source.replace(build, "")))
+        if (
+          !source.includes(build) ||
+          /\bexec\./.test(source.replace(build, ""))
+        )
           add("fixture-permission");
+      }
+      const updateLaunch = file === "sdk/studio/native/update_launch.go";
+      if (updateLaunch) {
+        const calls = source
+          .replace("child := exec.Command(path)", "")
+          .replace(
+            'exec.Command("/usr/bin/codesign", "--verify", "--deep", "--strict", bundle)',
+            "",
+          );
+        if (/\bexec\./.test(calls)) add("update-launch");
       }
       const compiler = file === "internal/studio/builder.go";
       const tools =
@@ -172,7 +208,12 @@ function check(file, source) {
       }
       if (
         /^\s*(?:import\s+)?(?:[\w.]+\s+)?"(?:unsafe|plugin)"/m.test(source) ||
-        (!local && !compiler && !tools && !starterTest && /"os\/exec"/.test(source))
+        (!local &&
+          !compiler &&
+          !tools &&
+          !updateLaunch &&
+          !starterTest &&
+          /"os\/exec"/.test(source))
       )
         add("fixture-permission");
       if (local || compiler) {

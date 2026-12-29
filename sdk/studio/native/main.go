@@ -88,9 +88,13 @@ func main() {
 			continue
 		}
 		e.report = nil
-		if q.Progress && q.Op == "check" {
+		if q.Progress && (q.Op == "check" || q.Op == "updateCheck") {
+			total := 6
+			if q.Op == "updateCheck" {
+				total = 100
+			}
 			e.report = func(count int, label string) {
-				output.Encode(response{"progress": response{"completed": count, "total": 6, "label": label}})
+				output.Encode(response{"progress": response{"completed": count, "total": total, "label": label}})
 			}
 		}
 		if output.Encode(e.process(q)) != nil {
@@ -109,6 +113,24 @@ func (e *engine) process(q request) (out response) {
 			out = response{"ok": false, "error": "工作室未能处理该工程"}
 		}
 	}()
+	if q.Op == "updateStart" || q.Op == "updateRestart" || q.Op == "updateCheck" {
+		f, err := installedFeed()
+		var result response
+		if err == nil {
+			if q.Op == "updateStart" {
+				result, err = f.start()
+			} else if q.Op == "updateRestart" {
+				result = response{"launched": f.activate(f.launch)}
+			} else {
+				result, err = f.check(e.report)
+			}
+		}
+		if err != nil {
+			return response{"ok": false, "error": err.Error()}
+		}
+		result["ok"] = true
+		return result
+	}
 	if q.Op == "checkStatus" || q.Op == "cancelCheck" {
 		return e.inspectionStatus(q)
 	}
