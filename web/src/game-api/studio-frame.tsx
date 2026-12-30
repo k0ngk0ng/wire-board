@@ -56,6 +56,7 @@ async function readPublication(
 }
 
 export type PublishedGame = {
+  original?: boolean;
   coverDigest?: string;
   kind: string;
   digest: string;

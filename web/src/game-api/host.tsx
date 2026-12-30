@@ -7,7 +7,7 @@ import type { Act, Room } from "../types";
 import "./host.css";
 import type { GameAudioPort, GameClock, GameControllerBindings, PlayerGroup, SeatRenderer } from "./module";
 import { PlayerName } from "../profiles";
-import { gameModule, gameName } from "./registry";
+import { boardModule, gameModule, gameName } from "./registry";
 import { GameViewportFit } from "./viewport-fit";
 import { NetworkSignal } from "../ui/network-signal";
 import { cooperativeRatingNotice } from "../ui/cooperative-rating";
@@ -44,7 +44,7 @@ export function GameBoard({
   >;
 }) {
   const [controllerBindings, setControllerBindings] = useState<GameControllerBindings>();
-  const module = gameModule(room.kind);
+  const module = boardModule(room);
   if (!module) return <p role="alert">尚未安装此游戏的界面：{room.kind}</p>;
   const Board = module.Board;
   const board = (

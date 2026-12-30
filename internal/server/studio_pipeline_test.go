@@ -20,7 +20,7 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/studio"
 )
 
-func pipelineFixture(t *testing.T, base []byte, version, test string) []byte {
+func pipelineFixture(t *testing.T, base []byte, version, test string, identity ...string) []byte {
 	t.Helper()
 	p, err := studio.ReadProject(base)
 	if err != nil {
@@ -32,6 +32,9 @@ func pipelineFixture(t *testing.T, base []byte, version, test string) []byte {
 	}
 	file := "games/turnbased/assets/public/turnbased/studio/show.png"
 	p.Meta.Version = version
+	if len(identity) == 2 {
+		p.Meta.ID, p.Meta.Title = identity[0], identity[1]
+	}
 	p.Meta.Cover = file
 	p.Meta.Artwork = map[string]studio.Artwork{file: {License: "MITNC-1.0", Bytes: picture.Len(), Digest: studio.Digest(picture.Bytes())}}
 	if version == "1.0.2" {
@@ -129,12 +132,27 @@ func TestStudioPipeline(t *testing.T) {
 	api(user, "studio/queue/"+strings.Repeat("b", 64), source, "", 409)
 	api(user, "studio/queue/"+studio.Digest(original), original, "", 400)
 	api(user, "studio/check", source, "", 503)
+	conflict := func(id, title string, status int) {
+		t.Helper()
+		copy := pipelineFixture(t, original, "1.0.0", "7", id, title)
+		api(other, "studio/queue/"+studio.Digest(copy), copy, "", status)
+	}
+	for _, title := range []string{"三国杀", "三 国　杀", "三\u200b国杀"} {
+		conflict("borrowed", title, 409)
+	}
+	conflict("sanguosha", "独立发布", 403)
+	conflict("ugc_turnbased", "独立发布", 403)
+	copy, err := studio.ReadProject(source)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for range 2 {
 		if !bytes.Contains(api(user, post, source, "", 202), []byte("queued")) {
 			t.Fatal("queue receipt")
 		}
 	}
 	api(other, post, source, "", 403)
+	conflict("another", copy.Meta.Title, 409)
 	progress := func(want string) {
 		t.Helper()
 		b := api(user, "studio/progress", nil, "", 200)
@@ -223,7 +241,33 @@ func TestStudioPipeline(t *testing.T) {
 	api(admin, "login", map[string]string{"name": cfg.AdminUsername, "password": cfg.AdminPassword}, "", 200)
 	decision := map[string]any{"digest": hash, "approve": true}
 	api(user, "studio/review/"+hash, decision, "", 403)
-	api(admin, "studio/review/"+hash, decision, "", 200)
+	conflict("another", copy.Meta.Title, 409)
+	storageExec(t, app, "UPDATE user_controls SET role='admin' WHERE user_id IN (SELECT id FROM users WHERE name IN ('Owner','Visitor'))")
+	checkPermission := func(client *http.Client, want bool) {
+		t.Helper()
+		var response struct {
+			Items []struct {
+				CanReview *bool
+				Digest    string
+			}
+		}
+		if json.Unmarshal(api(client, "studio/entries", nil, "", 200), &response) != nil || len(response.Items) != 1 || response.Items[0].Digest != hash || response.Items[0].CanReview == nil || *response.Items[0].CanReview != want {
+			t.Fatal("review rights")
+		}
+	}
+	checkPermission(user, false)
+	checkPermission(other, true)
+	checkPermission(admin, true)
+	api(user, "studio/review/"+hash, decision, "", 403)
+	api(user, "studio/review/"+hash, map[string]any{"digest": hash, "approve": false, "reason": "退回"}, "", 403)
+	storageExec(t, app, "UPDATE user_controls SET role='player' WHERE role='admin'")
+	api(other, "studio/review/"+hash, decision, "", 403)
+	storageExec(t, app, "UPDATE user_controls SET role='admin' WHERE user_id=(SELECT id FROM users WHERE name='Visitor')")
+	api(other, "studio/review/"+hash, decision, "", 200)
+	storageExec(t, app, "UPDATE user_controls SET role='player' WHERE role='admin'")
+	api(admin, "studio/review/"+hash, decision, "", 409)
+	conflict("another", copy.Meta.Title, 409)
+	conflict("ugc_turnbased", "独立发布", 403)
 	progress("published")
 	if !bytes.Contains(api(other, "store", nil, "", 200), []byte("ugc_turnbased")) {
 		t.Fatal("approved game not activated")

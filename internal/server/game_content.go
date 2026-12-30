@@ -212,7 +212,19 @@ func (s *Server) gameContentHandler() http.HandlerFunc {
 		}
 		if allowed && s.workshop != nil {
 			if version, found := s.studioContent(id); found {
+				legacy := s.lockedContent(&version)
 				s.mu.Unlock()
+				if legacy {
+					original, err := get(id)
+					if err != nil {
+						fail(w, 503, badGameContent.Error())
+						return
+					}
+					for _, file := range original.Files {
+						file.Owned = false
+						version.Files = append(version.Files, file)
+					}
+				}
 				respond(w, 200, version)
 				return
 			}

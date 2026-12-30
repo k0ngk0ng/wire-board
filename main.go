@@ -63,7 +63,8 @@ func run() error {
 	}
 	app, err := server.New(server.Config{
 		StudioActions: os.Getenv("STUDIO_ACTIONS_TOKEN"), StudioCatalog: os.Getenv("STUDIO_CATALOG"), StudioDispatch: os.Getenv("STUDIO_DISPATCH_TOKEN"),
-		StudioURL: os.Getenv("STUDIO_URL"), StudioToken: os.Getenv("STUDIO_TOKEN"),
+		StudioOriginals: os.Getenv("STUDIO_ORIGINALS"),
+		StudioURL:       os.Getenv("STUDIO_URL"), StudioToken: os.Getenv("STUDIO_TOKEN"),
 		TrustedProxies: os.Getenv("TRUSTED_PROXIES"),
 		RequireLibrary: true, ClientLoading: true, Modules: registry.Modules, DataDir: dir, InviteCode: os.Getenv("INVITE_CODE"),
 		Origin: os.Getenv("PUBLIC_ORIGIN"), AssetsBaseURL: os.Getenv("ASSETS_BASE_URL"),

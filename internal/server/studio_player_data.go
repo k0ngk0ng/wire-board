@@ -12,6 +12,7 @@ import (
 var errPlayerDataConflict = errors.New("玩家记录已更新，请重新开局读取最新进度")
 
 type playerStorage struct {
+	GameID    string              `json:"gameId,omitempty"`
 	Slots     map[string]int      `json:"slots"`
 	Revisions []map[string]string `json:"revisions"`
 }
@@ -40,10 +41,14 @@ func (s *Server) loadPlayerData(r *Room, slots map[string]int) (gameapi.PlayerDa
 	if len(slots) == 0 {
 		return nil, nil
 	}
-	if !strings.HasPrefix(r.Kind, "ugc_") {
+	gameID := r.Kind
+	if slot := s.workshop.slots[r.Kind]; slot != nil {
+		gameID = slot.Current().Meta.Kind()
+	}
+	if !strings.HasPrefix(gameID, "ugc_") {
 		return nil, errors.New("玩家记录仅供工作室游戏使用")
 	}
-	storage := &playerStorage{Slots: maps.Clone(slots), Revisions: make([]map[string]string, len(r.Seats))}
+	storage := &playerStorage{GameID: gameID, Slots: maps.Clone(slots), Revisions: make([]map[string]string, len(r.Seats))}
 	data := make(gameapi.PlayerData, len(r.Seats))
 	for i, seat := range r.Seats {
 		if seat.Bot || seat.Left {
@@ -51,7 +56,7 @@ func (s *Server) loadPlayerData(r *Room, slots map[string]int) (gameapi.PlayerDa
 		}
 		data[i] = map[string]gameapi.PlayerRecord{}
 		storage.Revisions[i] = map[string]string{}
-		rows, err := s.db.Query("SELECT slot,schema_version,revision,data FROM studio_player_data WHERE game_id=? AND user_id=?", r.Kind, seat.ID)
+		rows, err := s.db.Query("SELECT slot,schema_version,revision,data FROM studio_player_data WHERE game_id=? AND user_id=?", gameID, seat.ID)
 		if err != nil {
 			return nil, errors.New("无法读取玩家记录")
 		}
@@ -85,12 +90,19 @@ func (s *Server) loadPlayerData(r *Room, slots map[string]int) (gameapi.PlayerDa
 	return data, nil
 }
 
+func (r *Room) storageGame() string {
+	if r.PlayerStorage != nil && r.PlayerStorage.GameID != "" {
+		return r.PlayerStorage.GameID
+	}
+	return r.Kind
+}
+
 func (r *Room) stagePlayerWrites(match *gameapi.Match) error {
 	if len(match.PlayerWrites) == 0 {
 		return nil
 	}
 	p := r.PlayerStorage
-	if p == nil || len(p.Revisions) != len(r.Seats) || !strings.HasPrefix(r.Kind, "ugc_") {
+	if p == nil || len(p.Revisions) != len(r.Seats) || !strings.HasPrefix(r.storageGame(), "ugc_") {
 		return errors.New("当前对局未启用玩家记录")
 	}
 	if err := gameapi.ValidatePlayerWrites(p.Slots, match.PlayerWrites, len(r.Seats)); err != nil {
@@ -137,7 +149,7 @@ func updateRoomSnapshot(tx *sql.Tx, r *Room, snapshot []byte) error {
 		switch {
 		case w.Delete && w.previous == "":
 			var exists bool
-			if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM studio_player_data WHERE game_id=? AND user_id=? AND slot=?)", r.Kind, user, w.Slot).Scan(&exists); err != nil {
+			if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM studio_player_data WHERE game_id=? AND user_id=? AND slot=?)", r.storageGame(), user, w.Slot).Scan(&exists); err != nil {
 				return err
 			}
 			if exists {
@@ -145,12 +157,12 @@ func updateRoomSnapshot(tx *sql.Tx, r *Room, snapshot []byte) error {
 			}
 			continue
 		case w.Delete:
-			result, err = tx.Exec("DELETE FROM studio_player_data WHERE game_id=? AND user_id=? AND slot=? AND revision=?", r.Kind, user, w.Slot, w.previous)
+			result, err = tx.Exec("DELETE FROM studio_player_data WHERE game_id=? AND user_id=? AND slot=? AND revision=?", r.storageGame(), user, w.Slot, w.previous)
 		case w.previous == "":
-			result, err = tx.Exec("INSERT INTO studio_player_data(game_id,user_id,slot,schema_version,revision,data,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(game_id,user_id,slot) DO NOTHING", r.Kind, user, w.Slot, schema, revision, []byte(w.Data), r.Updated)
+			result, err = tx.Exec("INSERT INTO studio_player_data(game_id,user_id,slot,schema_version,revision,data,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(game_id,user_id,slot) DO NOTHING", r.storageGame(), user, w.Slot, schema, revision, []byte(w.Data), r.Updated)
 			added[user] = true
 		default:
-			result, err = tx.Exec("UPDATE studio_player_data SET schema_version=?,revision=?,data=?,updated_at=? WHERE game_id=? AND user_id=? AND slot=? AND revision=?", schema, revision, []byte(w.Data), r.Updated, r.Kind, user, w.Slot, w.previous)
+			result, err = tx.Exec("UPDATE studio_player_data SET schema_version=?,revision=?,data=?,updated_at=? WHERE game_id=? AND user_id=? AND slot=? AND revision=?", schema, revision, []byte(w.Data), r.Updated, r.storageGame(), user, w.Slot, w.previous)
 		}
 		if err != nil {
 			return err
@@ -161,7 +173,7 @@ func updateRoomSnapshot(tx *sql.Tx, r *Room, snapshot []byte) error {
 	}
 	for user := range added {
 		var count int
-		if err := tx.QueryRow("SELECT count(*) FROM studio_player_data WHERE game_id=? AND user_id=?", r.Kind, user).Scan(&count); err != nil {
+		if err := tx.QueryRow("SELECT count(*) FROM studio_player_data WHERE game_id=? AND user_id=?", r.storageGame(), user).Scan(&count); err != nil {
 			return err
 		}
 		if count > gameapi.MaxPlayerSlots {

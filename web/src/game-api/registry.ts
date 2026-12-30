@@ -1,7 +1,7 @@
-import {requiresLibrary} from "./library-session";
+import { requiresLibrary } from "./library-session";
 import { LegacyCover } from "../legacy/cover";
 import { createElement, useSyncExternalStore } from "react";
-import type { GameModule } from "./module";
+import type { GameModule, GameRoom } from "./module";
 import { StudioBoard, type PublishedGame } from "./studio-frame";
 import { catalogCover } from "./catalog-cover";
 const catalogs = import.meta.glob<{ default: Omit<GameModule, "Board"> }>(
@@ -33,20 +33,46 @@ for (const [path, entry] of Object.entries(catalogs)) {
   loaders.set(meta.id, runtimes[path.replace("catalog.tsx", "module.tsx")]);
 }
 const publications = new Map<string, string>();
+const originals = new Map<string, GameModule>();
+const earlier = new Map<string, Promise<GameModule>>();
 export function registerPublications(items: PublishedGame[] = []) {
   let changed = false;
-  for (const { kind, digest, meta, coverDigest } of items) {
+  for (const { kind, digest, meta, coverDigest, original } of items) {
+    const builtin = originals.get(kind) ?? modules.get(kind);
+    const bound =
+      original === true &&
+      kind === meta.source &&
+      loaders.has(kind) &&
+      builtin?.name === meta.title &&
+      builtin.minPlayers === meta.players?.[0] &&
+      builtin.maxPlayers === meta.players?.at(-1);
     if (
-      !/^ugc_[a-z][a-z0-9_]+$/.test(kind) ||
-      kind !== "ugc_" + meta.id ||
+      (!bound &&
+        (!/^ugc_[a-z][a-z0-9_]+$/.test(kind) || kind !== "ugc_" + meta.id)) ||
+      !/^[a-f0-9]{64}$/.test(digest) ||
       !Array.isArray(meta.players) ||
       !meta.players.length ||
       publications.get(kind) === digest
     )
       continue;
-    if (modules.has(kind) && !publications.has(kind)) continue;
-    const image = coverDigest && /^[a-f0-9]{64}$/.test(coverDigest) ? coverDigest : meta.cover ? digest : "";
-    const Cover = image ? ()=>createElement("img",{src:"/api/studio/cover/"+image,alt:meta.title}) : catalogCover(meta.source);
+    if (!bound && (original || loaders.has(kind))) continue;
+    if (bound && builtin) {
+      originals.set(kind, builtin);
+      retiredNames["ugc_" + meta.id] = builtin.name;
+    }
+    const image =
+      coverDigest && /^[a-f0-9]{64}$/.test(coverDigest)
+        ? coverDigest
+        : meta.cover
+          ? digest
+          : "";
+    const Cover = image
+      ? () =>
+          createElement("img", {
+            src: "/api/studio/cover/" + image,
+            alt: meta.title,
+          })
+      : catalogCover(meta.source);
     modules.set(kind, {
       id: kind,
       name: meta.title,
@@ -60,7 +86,7 @@ export function registerPublications(items: PublishedGame[] = []) {
       supportsBots: true,
       asyncBoard: true,
       Board: StudioBoard,
-      Cover,
+      Cover: bound ? builtin?.Cover : Cover,
       Rules: () => createElement("p", null, meta.guide),
     });
     loaded.add(kind);
@@ -74,6 +100,35 @@ export function registerPublications(items: PublishedGame[] = []) {
 }
 export function isPublication(kind: string) {
   return publications.has(kind);
+}
+export function originalRoom(room: GameRoom) {
+  return (
+    originals.has(room.kind) &&
+    !!room.game &&
+    !Object.hasOwn(room.game.data ?? {}, "digest")
+  );
+}
+export function boardModule(room: GameRoom) {
+  return originalRoom(room) ? originals.get(room.kind) : modules.get(room.kind);
+}
+export async function loadBoard(room: GameRoom) {
+  const kind = room.kind;
+  if (!originalRoom(room)) return loadGame(kind, true);
+  if (!earlier.has(kind)) {
+    earlier.set(
+      kind,
+      loaders.get(kind)!()
+        .then(({ default: module }) => {
+          originals.set(kind, module);
+          return module;
+        })
+        .catch((error) => {
+          earlier.delete(kind);
+          throw error;
+        }),
+    );
+  }
+  return earlier.get(kind)!;
 }
 export function gameModule(kind: string) {
   return modules.get(kind);
@@ -99,7 +154,8 @@ export function loadGame(kind: string, prepared = false): Promise<GameModule> {
     if (!loader) return Promise.reject(new Error("未找到游戏界面"));
     pending.set(
       kind,
-      ((requiresLibrary()||Object.hasOwn(globalThis, "joyverseDesktop")) && !prepared
+      ((requiresLibrary() || Object.hasOwn(globalThis, "joyverseDesktop")) &&
+      !prepared
         ? import("./desktop-library")
             .then(({ prepareLibrary }) => prepareLibrary(kind))
             .then(loader)

@@ -42,7 +42,7 @@ func (s *Server) studioActivate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	slot := s.workshop.slots[p.Meta.Kind()]
+	slot := s.workshop.slots[s.studioKind(p.Meta)]
 	s.mu.Unlock()
 	if slot == nil || slot.Current().Code != req.Current || req.Current == hash {
 		fail(w, 409, "当前版本已变化，请刷新")
@@ -64,11 +64,15 @@ func (s *Server) studioActivate(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !slot.Accepts(target) {
+	if err = s.checkStudioTitle(p.Meta); err != nil {
+		fail(w, 409, err.Error())
+		return
+	}
+	if err = s.acceptRuntime(target); err != nil {
 		fail(w, 409, "目标版本与当前宿主不兼容")
 		return
 	}
-	err = s.adminCommit(u, "studio_switch", p.Meta.Kind(), fmt.Sprintf("%s → %s", req.Current, hash), nil, func(tx *sql.Tx) error {
+	err = s.adminCommit(u, "studio_switch", s.studioKind(p.Meta), fmt.Sprintf("%s → %s", req.Current, hash), nil, func(tx *sql.Tx) error {
 		return setStudioVersion(tx, p)
 	}, s.clientIP(r))
 	if err != nil {

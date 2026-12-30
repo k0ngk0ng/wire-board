@@ -88,6 +88,7 @@ export type Receipt = {
   };
 };
 export type Entry = Receipt & {
+  canReview: boolean;
   active?: boolean;
   author: string;
   project: string;

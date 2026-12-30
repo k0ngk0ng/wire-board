@@ -25,6 +25,7 @@ function check(file, source) {
   )
     add("targeted-draft");
   if (!allowed.test(file) && !studio) add("directory");
+  if (file === "web/src/studio/workspace.tsx" && /item\.status\s*===\s*"pending"\s*&&\s*item\.author/.test(source)) add("review-permission");
   if (
     file.startsWith("sdk/studio/native/") &&
     /\bSTUDIO_TOKEN\b|InsecureSkipVerify|\bSTUDIO_URL\b/.test(source)
@@ -182,6 +183,11 @@ function check(file, source) {
         )
           add("fixture-permission");
       }
+      const publicationTest = file === "internal/server/studio_publication_test.go";
+      if (publicationTest && /"os\/exec"/.test(source)) {
+        const browser = 'exec.Command("node", "../../sdk/studio/tests/publication.mjs", ts.URL, phase)';
+        if (!source.includes(browser) || /\bexec\./.test(source.replace(browser, ""))) add("fixture-permission");
+      }
       const updateLaunch = file === "sdk/studio/native/update_launch.go";
       if (updateLaunch) {
         const calls = source
@@ -213,6 +219,7 @@ function check(file, source) {
           !tools &&
           !updateLaunch &&
           !starterTest &&
+          !publicationTest &&
           /"os\/exec"/.test(source))
       )
         add("fixture-permission");

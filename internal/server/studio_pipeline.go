@@ -362,6 +362,12 @@ func (s *Server) pipelineFinish(w http.ResponseWriter, r *http.Request) {
 	if !s.pipelineAllowed(p.Meta.Source) {
 		result.Reason = "原工程已停止开放"
 	}
+	s.mu.Lock()
+	conflict := s.checkStudioTitle(p.Meta)
+	s.mu.Unlock()
+	if conflict != nil {
+		result.Reason = conflict.Error()
+	}
 	if result.Reason != "" {
 		reason := []rune(result.Reason)
 		_, err = s.db.Exec("UPDATE studio_jobs SET state='failed',source=NULL,lease='',reason=? WHERE id=?", string(reason[:min(len(reason), 3000)]), id)

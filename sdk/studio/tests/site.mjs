@@ -43,5 +43,10 @@ for (const [name, item] of Object.entries(covers)) {
   const path = "games/" + name + "/assets/public" + item.path;
   await cp(path, join(dir, item.path));
 }
+if (process.env.STUDIO_PUBLICATION_FIXTURE) {
+  await cp("games/starfort/assets/public/starfort", join(dir, "starfort"), {
+    recursive: true,
+  });
+}
 await cp("web/public/_common", join(dir, "_common"), { recursive: true });
 console.log("Built isolated studio site");

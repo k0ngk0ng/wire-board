@@ -1,4 +1,9 @@
 [
+  ["internal/server/studio_originals.go", "package server\nfunc publicKind() {}", true],
+  ["internal/server/studio_Originals.go", "package server", false],
+  ["internal/server/studio_publication_test.go", "package server\nimport \"os/exec\"\nfunc test() {exec.Command(\"sh\")}", false],
+  ["web/src/studio/workspace.tsx", "item.status === \"pending\" && item.author !== user", false],
+  ["web/src/studio/workspace.tsx", "item.status === \"pending\" && item.canReview", true],
   ["sdk/studio/native/progress.go", "func reviewStatus() {}", true],
   ["sdk/studio/native/progress.go", "func review_status() {}", false],
   ["sdk/studio/native/progress.go", "import \"os/exec\"", false],

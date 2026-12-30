@@ -1,4 +1,4 @@
-import {requiresLibrary} from "./library-session";
+import { activeLibrary, requiresLibrary } from "./library-session";
 import { VerifiedAssetCache } from "./load-cache";
 import workerEntry from "./resident-worker.ts?worker&url";
 import {
@@ -7,7 +7,7 @@ import {
   declareResidentResources,
 } from "./resident-assets";
 import { residentResourcePlan } from "./resident-resource-plan";
-import { loadGame, isPublication } from "./registry";
+import { loadBoard, isPublication, originalRoom } from "./registry";
 import type { GameRoom } from "./module";
 type File = { url: string; bytes: number };
 export type LoadProgress = {
@@ -192,14 +192,15 @@ export async function prepareGame(
   )
     throw Error("页面版本已更新，请刷新后加载");
   retainedManifest = manifest;
-  const programs = isPublication(room.kind) ? [] : manifest.games[room.kind];
+  const published = isPublication(room.kind);
+  const bundled = published && !originalRoom(room);
+  const programs = bundled ? [] : manifest.games[room.kind];
   if (!programs) throw Error("未找到游戏资源清单");
   const files = [
     ...new Map(
-      [...programs, ...(manifest.home?.files ?? [])].map((file) => [
-        file.url,
-        file,
-      ]),
+      [...programs, ...(bundled ? [] : (manifest.home?.files ?? []))].map(
+        (file) => [file.url, file],
+      ),
     ).values(),
   ];
   const origins = [
@@ -208,20 +209,36 @@ export async function prepareGame(
       new URL(manifest.assetBase || location.origin, location.href).origin,
     ]),
   ];
-  if (!isPublication(room.kind) && (requiresLibrary()||Object.hasOwn(globalThis, "joyverseDesktop"))) {
-    const {prepareLibrary} = await import("./desktop-library");
-    await prepareLibrary(room.kind,manifest.build,signal);
+  let build = manifest.build;
+  if (
+    requiresLibrary() ||
+    (Object.hasOwn(globalThis, "joyverseDesktop") && !published)
+  ) {
+    const { prepareLibrary } = await import("./desktop-library");
+    if (published) {
+      const launch = activeLibrary();
+      if (launch?.kind !== room.kind) throw Error("请从游戏库重新启动游戏");
+      build = launch.build;
+    }
+    await prepareLibrary(
+      room.kind,
+      build,
+      signal,
+      bundled ? room.game?.data : undefined,
+    );
   }
   await beginResidentResources(
     workerEntry,
     lease,
-    manifest.build,
+    build,
     residentFiles(files, ""),
     origins,
     signal,
     repairProgram,
   );
-  const programCache = repairProgram ? new VerifiedAssetCache() : verifiedAssets;
+  const programCache = repairProgram
+    ? new VerifiedAssetCache()
+    : verifiedAssets;
   const warmCode = files.every((file) =>
     programCache.has(file, manifest.build, ""),
   );
@@ -240,7 +257,7 @@ export async function prepareGame(
     lease,
     programCache,
   );
-  const module = await loadGame(room.kind, true);
+  const module = await loadBoard(room);
   signal.throwIfAborted();
   if (module.legacy) await import("../legacy/room-ui");
   const paths =
@@ -253,12 +270,14 @@ export async function prepareGame(
     manifest.media,
     assets,
   );
-  const media = residentResourcePlan(
-    room.kind,
-    manifest.media,
-    paths,
-    additional ?? (module.resources ? [] : undefined),
-  );
+  const media = bundled
+    ? []
+    : residentResourcePlan(
+        room.kind,
+        manifest.media,
+        paths,
+        additional ?? (module.resources ? [] : undefined),
+      );
   await declareResidentResources(lease, residentFiles(media, assets), signal);
   const warmMedia = media.every((file) =>
     verifiedAssets.has(file, manifest.build, assets),

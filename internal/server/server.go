@@ -30,7 +30,7 @@ import (
 )
 
 type Config struct {
-	StudioURL, StudioToken                       string
+	StudioURL, StudioToken, StudioOriginals      string
 	StudioActions, StudioCatalog, StudioDispatch string
 	// Enabled by the production entrypoint; embedders may retain the pre-barrier protocol.
 	ClientLoading  bool
@@ -253,6 +253,7 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 		db.Close()
 		return nil, e
 	}
+	s.cfg.Modules = slices.Clone(cfg.Modules)
 	if e = s.initStudio(); e != nil {
 		db.Close()
 		return nil, e
@@ -289,7 +290,13 @@ func New(cfg Config, files fs.FS) (*Server, error) {
 		if legacyDota || r.Kind == "stoneage" || r.Kind == "spf2t" || r.Kind == "escape" {
 			continue
 		}
+		moved, bindErr := s.restoreOriginalRoom(&r)
+		if bindErr != nil {
+			db.Close()
+			return nil, bindErr
+		}
 		moduleMigrated, loadingErr := s.restoreClientLoading(&r)
+		moduleMigrated = moduleMigrated || moved
 		if loadingErr != nil {
 			db.Close()
 			return nil, loadingErr
@@ -2071,7 +2078,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if next.Module != nil {
-			module := s.modules[next.Kind]
+			module := s.controlModule(&next)
 			if slices.Contains(next.Module.Eliminated, idx) {
 				err = errors.New("已出局的玩家无需托管")
 				break

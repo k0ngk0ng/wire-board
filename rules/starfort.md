@@ -11,6 +11,10 @@
 
 - 当前调整的数据见 [完整数据](../games/starfort/DATA.md)，实现前失败场景与计算口径见 [调整说明](../games/starfort/REBALANCE.md)、[成长修订](../games/starfort/GROWTH.md)、[天气与商人修订](../games/starfort/WEATHER.md)、[天气负面效果与补给修订](../games/starfort/WEATHER_V2.md)、[专精与全战场天气修订](../games/starfort/WEATHER_V3.md)、[地质效果与防守奖励](../games/starfort/GEOLOGY.md)、[自然灾害、任务与专精修订](../games/starfort/REVISION.md) 、[生命、逐路奖励与灾害调整](../games/starfort/LATEST.md) 和 [公共事件与任务欠款修订](../games/starfort/PUBLIC_EVENTS.md)。新局使用独立平衡规则版本；旧局不得隐式切换地图、任务或技能。
 
+## 原版更新
+
+《星垒》的唯一平台编号为 `starfort`。已批准的工作室 1.0.2 通过原作绑定成为该入口的更新，继续使用原封面和入库权益。内置旧局继续走原规则与界面，工作室新局及历史版本按各自的原包摘要恢复。后续更新沿用已绑定工程，不得通过重新下载模板创建同名游戏。
+
 ## 技能悬停说明
 
 - 技能说明不得通过撑高塔操作面板来移动鼠标命中的图标。说明层放在游戏浮层根节点内，独立定位并限制在可视区域；普通页面和全屏都保持稳定。

@@ -10,6 +10,7 @@ import (
 )
 
 type Slot struct {
+	Original *gameapi.Module
 	versions sync.Map
 	active   atomic.Pointer[Runtime]
 }
@@ -39,9 +40,24 @@ func (s *Slot) Activate(r *Runtime) {
 func (s *Slot) Close() {
 	s.versions.Range(func(_, value any) bool { value.(*Runtime).Close(); return true })
 }
+func MatchDigest(m gameapi.Match) string {
+	var p struct {
+		Digest string `json:"digest"`
+	}
+	if json.Unmarshal(m.Data, &p) != nil {
+		return ""
+	}
+	return p.Digest
+}
 func (s *Slot) resolve(m gameapi.Match) (*Runtime, gameapi.Match, error) {
 	var p pinned
-	if json.Unmarshal(m.Data, &p) == nil && len(p.State) > 0 {
+	if json.Unmarshal(m.Data, &p) == nil {
+		if p.Digest == "" && len(p.State) == 0 && s.Original != nil {
+			return &Runtime{Module: *s.Original}, m, nil
+		}
+		if len(p.State) == 0 {
+			return nil, m, errors.New("对局缺少版本状态")
+		}
 		if v, ok := s.versions.Load(p.Digest); ok {
 			m.Data = p.State
 			return v.(*Runtime), m, nil
@@ -50,7 +66,7 @@ func (s *Slot) resolve(m gameapi.Match) (*Runtime, gameapi.Match, error) {
 	return nil, m, errors.New("对局锁定的游戏版本不可用")
 }
 func pin(r *Runtime, m gameapi.Match, err error) (gameapi.Match, error) {
-	if err != nil {
+	if err != nil || r.Code == "" {
 		return m, err
 	}
 	m.Data, err = json.Marshal(pinned{r.Code, m.Data})
@@ -58,6 +74,11 @@ func pin(r *Runtime, m gameapi.Match, err error) (gameapi.Match, error) {
 }
 func (s *Slot) Module() gameapi.Module {
 	m := s.Current().Module
+	if s.Original != nil {
+		m.ID = s.Original.ID
+		m.Controls = s.Original.Controls
+		m.DefaultAutoFullscreen = s.Original.DefaultAutoFullscreen
+	}
 	m.Configure = func(n int, data json.RawMessage) (json.RawMessage, error) {
 		return s.Current().Module.Configure(n, data)
 	}
@@ -80,6 +101,9 @@ func (s *Slot) Module() gameapi.Module {
 			return nil, err
 		}
 		view, err := r.Module.View(v, seat)
+		if r.Code == "" {
+			return view, err
+		}
 		return map[string]any{"digest": r.Code, "version": r.Meta.Version, "view": view, "frameHash": r.FrameHash, "frameSize": r.FrameSize}, err
 	}
 	m.BotAction = func(c gameapi.Context, last gameapi.Match) (json.RawMessage, error) {

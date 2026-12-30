@@ -44,6 +44,9 @@ func (s *Server) initLibrary() error {
 			}
 		}
 	}
+	if err = copyStudioPurchases(tx, s.workshop.originals); err != nil {
+		return err
+	}
 	library := &gameLibrary{owned: map[string]map[string]bool{}, revisions: map[string]string{}}
 	rows, err := tx.Query("SELECT user_id,kind FROM library_games")
 	if err != nil {

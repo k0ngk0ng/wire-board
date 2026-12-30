@@ -3,8 +3,13 @@ package server
 import (
 	"database/sql"
 	"errors"
-	"github.com/k0ngk0ng/wire-board/internal/studio"
 	"net/http"
+	"strings"
+	"unicode"
+
+	"github.com/k0ngk0ng/wire-board/internal/studio"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/unicode/norm"
 )
 
 func (s *Server) studioRelationship(actor, project string) (string, error) {
@@ -23,6 +28,9 @@ func (s *Server) studioRelationship(actor, project string) (string, error) {
 		err = s.db.QueryRow("SELECT owner FROM studio_jobs WHERE project=? AND state IN ('queued','running')", project).Scan(&owner)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
+		if strings.HasPrefix(project, "ugc_") {
+			return "taken", nil
+		}
 		return "new", nil
 	}
 	if err != nil {
@@ -52,6 +60,13 @@ func (s *Server) authorizeStudio(w http.ResponseWriter, actor string, p *studio.
 		fail(w, 403, "project.owner 只有作者能更新原作，请另存为新作")
 		return false
 	}
+	s.mu.Lock()
+	err = s.checkStudioTitle(p.Meta)
+	s.mu.Unlock()
+	if err != nil {
+		fail(w, 409, err.Error())
+		return false
+	}
 	if publish && (p.Meta.Cover != "" || s.activeArtwork(actor, p.Meta.ID) == "") {
 		if err := studio.CheckCover(p); err != nil {
 			fail(w, 400, err.Error())
@@ -59,4 +74,65 @@ func (s *Server) authorizeStudio(w http.ResponseWriter, actor string, p *studio.
 		}
 	}
 	return true
+}
+
+func canReviewStudio(role, actor, owner string) bool {
+	return actor != "" && owner != "" && (role == "superadmin" || role == "admin" && actor != owner)
+}
+
+func studioTitle(title string) string {
+	folded := cases.Fold().String(norm.NFKC.String(title))
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Variation_Selector) {
+			return -1
+		}
+		return r
+	}, folded)
+}
+
+func (s *Server) studioKind(m studio.Spec) string {
+	if id := s.workshop.originals[m.Kind()]; id != "" {
+		return id
+	}
+	return m.Kind()
+}
+
+func (s *Server) checkStudioTitle(m studio.Spec) error {
+	id := s.studioKind(m)
+	name := studioTitle(m.Title)
+	if name == "" {
+		return errors.New("project.title 请填写有效游戏名称")
+	}
+	if original, ok := s.workshop.builtins[id]; ok && (m.Source != id || original.Name != m.Title) {
+		return errors.New("project.owner 原作更新必须沿用游戏来源和名称")
+	}
+	taken := errors.New("project.title 已有同名游戏。更新请打开原作者的工程，新作请修改游戏名称")
+	for key, title := range s.gameNames {
+		if key != id && studioTitle(title) == name {
+			return taken
+		}
+	}
+	query := "SELECT title FROM studio_builds WHERE status='pending' AND project<>?1"
+	if len(s.workshop.templates) > 0 {
+		query += " UNION ALL SELECT title FROM studio_jobs WHERE state IN ('queued','running') AND project<>?1"
+	}
+	rows, err := s.db.Query(query, m.ID)
+	unavailable := errors.New("无法核对游戏名称，请稍后重试")
+	if err != nil {
+		return unavailable
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var title string
+		if rows.Scan(&title) != nil {
+			return unavailable
+		}
+		if studioTitle(title) == name {
+			return taken
+		}
+	}
+	if rows.Err() != nil {
+		return unavailable
+	}
+	return nil
 }

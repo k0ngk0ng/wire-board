@@ -44,7 +44,13 @@
 
 正式服务使用独立的 `STUDIO_TOKEN` 签署平台凭据，另用至少 32 字节的随机 `STUDIO_ACTIONS_TOKEN` 认证临时运行器。后者单独配置到同名仓库密钥。`STUDIO_CATALOG` 指向已核对发布摘要的只读模板目录，不配置 `STUDIO_URL`。正式机不运行构建容器，不持有 Docker 套接字。队列保存在平台数据库。可选的 `STUDIO_DISPATCH_TOKEN` 只用于触发本仓库的 `studio-verify.yml`。未配置或触发失败时由 GitHub 定时领取。计划每五分钟检查一次，实际启动时间由 GitHub 决定。
 
-运行器从仓库变量 `PUBLIC_ORIGIN` 获取平台地址。空队列跳过准备环境。只有受信任的 main 工作流领取任务，领取票据限时、单次使用，并绑定原包。两个独立构建分别验证测试、设备、回放和真实房间，构建结果相同才回传。平台核对摘要和票据，在同一事务中保存产物、签发验收凭据和转交审核。管理员从网页工作室「提交与审核」查看依据并批准或退回，禁止自审。服务启动只加载正式版和现有房间锁定版本，回滚时才加载其他历史版本。
+运行器从仓库变量 `PUBLIC_ORIGIN` 获取平台地址。空队列跳过准备环境。只有受信任的 main 工作流领取任务，领取票据限时、单次使用，并绑定原包。两个独立构建分别验证测试、设备、回放和真实房间，构建结果相同才回传。平台核对摘要和票据，在同一事务中保存产物、签发验收凭据和转交审核。管理员从网页工作室「提交与审核」查看依据并批准或退回，普通管理员只能审核别人的作品，永久管理员可审核自己的待审版本。服务启动只加载正式版和现有房间锁定版本，回滚时才加载其他历史版本。
+
+更新已上架作品时用原作者账号打开原工程，保留作品 ID 并递增版本号。重新从模板创建的工程会获得新 ID，须改用独立名称。受托接续内置游戏的工程沿用原版入口和封面。平台会拦截同名副本，审核不会按标题猜测更新目标。
+
+部署方首次接续已上架的永久管理员作品时，在私有配置中将 `STUDIO_ORIGINALS` 设为 `原游戏编号=已批准原包的完整SHA256`，多个条目以逗号分隔。先在隔离环境验证新旧局。服务验证当前版本并持久登记后，后续同工程版本走正常审核，无需调整配置。首次接续仅支持接口、人数和计时等能力兼容的独立模块。
+
+私有兼容验收使用临时目录中的 `original.zip`、`compiled.json` 和 `identity`，分别为封存原包、已复验产物及其身份摘要。构建隔离站点前设置 `STUDIO_PUBLICATION_FIXTURE` 指向该目录以准备旧局资源，配置隔离的 `STUDIO_CATALOG`、`JOYVERSE_CHROME` 和 `JOYVERSE_PLAYWRIGHT`。先运行 `node sdk/studio/tests/site.mjs`，再运行 `go test ./internal/server -run '^TestStudioPublication$' -count=1 -v`。仅使用本机临时数据库，报告位于 `.local/_common/studio/results/publication/`。
 
 复跑验收时，在 GitHub Actions 选择 Studio isolated verification，手动运行时选中 exercise。该模式使用临时数据库和内置示例。桌面端测试构建可把 `STUDIO_TEST_ORIGIN` 指向指定的 IPv4 回环测试端口。使用 `node sdk/studio/tests/submission.mjs <核心> <记录目录> <隔离平台地址>` 验证直连及故障处理。测试构建的 `STUDIO_WELCOME_CASE=review` 使用专用测试目录、隔离测试作者和密码。两端分别运行 `review-ui.mjs <记录目录> macos|windows queued`。退出工作室后使用隔离运行器处理队列，按两个摘要记录 `closed-studio.json`，再用 `approval.mjs <记录目录>` 验证审核工作台和商店。
 

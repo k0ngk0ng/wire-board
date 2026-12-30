@@ -17,6 +17,8 @@ import (
 const studioUploadLimit = studio.MaxArchive
 
 type workshop struct {
+	originals map[string]string
+	builtins  map[string]gameapi.Module
 	coverRefs map[string]string
 	templates map[string]studio.Template
 	previewMu sync.Mutex
@@ -27,17 +29,18 @@ type workshop struct {
 	gate      sync.Mutex
 }
 type submission struct {
-	Active   bool            `json:"active"`
-	Digest   string          `json:"digest"`
-	Project  string          `json:"project"`
-	Title    string          `json:"title"`
-	Version  string          `json:"version"`
-	Author   string          `json:"author"`
-	Owner    string          `json:"-"`
-	Status   string          `json:"status"`
-	Report   json.RawMessage `json:"report"`
-	Reason   string          `json:"reason"`
-	Identity string          `json:"identity"`
+	CanReview bool            `json:"canReview"`
+	Active    bool            `json:"active"`
+	Digest    string          `json:"digest"`
+	Project   string          `json:"project"`
+	Title     string          `json:"title"`
+	Version   string          `json:"version"`
+	Author    string          `json:"author"`
+	Owner     string          `json:"-"`
+	Status    string          `json:"status"`
+	Report    json.RawMessage `json:"report"`
+	Reason    string          `json:"reason"`
+	Identity  string          `json:"identity"`
 }
 
 func (s *Server) initStudio() error {
@@ -59,6 +62,10 @@ INSERT OR IGNORE INTO studio_active(project,hash) SELECT project,hash FROM studi
 	if err != nil {
 		return err
 	}
+	additions, err := s.studioOriginals()
+	if err != nil {
+		return err
+	}
 	refs, err := s.db.Query("SELECT hash,original FROM studio_cover_refs")
 	if err != nil {
 		return err
@@ -77,7 +84,7 @@ INSERT OR IGNORE INTO studio_active(project,hash) SELECT project,hash FROM studi
 	if err := refs.Err(); err != nil {
 		return err
 	}
-	rows, err := s.db.Query("SELECT hash,identity,source,compiled,owner,report FROM studio_builds WHERE status='published' AND (hash IN (SELECT hash FROM studio_active) OR hash IN (SELECT json_extract(snapshot,'$.module.data.digest') FROM rooms WHERE json_valid(snapshot) AND json_extract(snapshot,'$.kind') GLOB 'ugc_*')) ORDER BY hash IN (SELECT hash FROM studio_active),rowid")
+	rows, err := s.db.Query("SELECT hash,identity,source,compiled,owner,report FROM studio_builds WHERE status='published' AND (hash IN (SELECT hash FROM studio_active) OR hash IN (SELECT json_extract(snapshot,'$.module.data.digest') FROM rooms WHERE json_valid(snapshot) AND json_extract(snapshot,'$.module.data.digest') IS NOT NULL)) ORDER BY hash IN (SELECT hash FROM studio_active),rowid")
 	if err != nil {
 		return err
 	}
@@ -105,7 +112,10 @@ INSERT OR IGNORE INTO studio_active(project,hash) SELECT project,hash FROM studi
 		}
 		s.installRuntime(runtime)
 	}
-	return rows.Err()
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	return s.saveOriginals(additions)
 }
 func studioArtifact(source, compiled []byte, hash, identity string) (*studio.Project, studio.Output, error) {
 	p, err := studio.ReadProject(source)
@@ -128,9 +138,13 @@ func loadPublication(ctx context.Context, p *studio.Project, out studio.Output) 
 	return runtime, err
 }
 func (s *Server) acceptRuntime(r *studio.Runtime) error {
-	id := r.Meta.Kind()
+	id := s.studioKind(r.Meta)
 	slot := s.workshop.slots[id]
-	if slot == nil && s.gameNames[id] != "" {
+	if builtin, ok := s.workshop.builtins[id]; ok {
+		if !compatibleOriginal(r, builtin) {
+			return errors.New("publish.switch 原作接口不兼容")
+		}
+	} else if slot == nil && s.gameNames[id] != "" {
 		return errors.New("project.owner 内置标识冲突")
 	}
 	if slot != nil && !slot.Accepts(r) {
@@ -144,14 +158,18 @@ func (s *Server) moduleSnapshot(id string) gameapi.Module {
 	return s.modules[id]
 }
 func (s *Server) installRuntime(r *studio.Runtime) {
-	id := r.Meta.Kind()
+	id := s.studioKind(r.Meta)
 	slot := s.workshop.slots[id]
 	if slot == nil {
 		slot = &studio.Slot{}
 		s.workshop.slots[id] = slot
-		s.gameKinds = append(s.gameKinds, id)
-		if s.gameConfigs != nil {
-			s.gameConfigs[id] = gameBaseConfig{}
+		if builtin, ok := s.workshop.builtins[id]; ok {
+			slot.Original = &builtin
+		} else {
+			s.gameKinds = append(s.gameKinds, id)
+			if s.gameConfigs != nil {
+				s.gameConfigs[id] = gameBaseConfig{}
+			}
 		}
 	}
 	slot.Activate(r)
@@ -168,14 +186,20 @@ func (s *Server) installRuntime(r *studio.Runtime) {
 	}
 	s.cfg.Modules = append(s.cfg.Modules, m)
 }
+func studioFrameFile(r *studio.Runtime) gameContentFile {
+	path := fmt.Sprintf("/studio-games/%s/%s/%d/game.json", r.Code, r.FrameHash, r.FrameSize)
+	return gameContentFile{URL: path, Path: path, Bytes: int64(r.FrameSize), MIME: "application/json", SHA256: r.FrameHash}
+}
+
 func (s *Server) studioContent(id string) (gameContent, bool) {
 	slot := s.workshop.slots[id]
 	if slot == nil {
 		return gameContent{}, false
 	}
 	r := slot.Current()
-	path := fmt.Sprintf("/studio-games/%s/%s/%d/game.json", r.Code, r.FrameHash, r.FrameSize)
-	file := gameContentFile{URL: path, Path: path, Bytes: int64(r.FrameSize), MIME: "application/json", SHA256: r.FrameHash, Owned: true}
+	file := studioFrameFile(r)
+	file.Owned = true
+	path := file.Path
 	rev := studio.Digest([]byte(fmt.Sprintf("%s\n%s\x00%s\x00%d\x00%s\x00\n", id, path, file.SHA256, file.Bytes, file.MIME)))
 	return gameContent{GameID: id, Version: r.Meta.Version + "+" + rev[:12], Revision: rev, API: 1, Build: r.Code, Files: []gameContentFile{file}}, true
 }
@@ -186,7 +210,7 @@ func (s *Server) studioCatalog() []map[string]any {
 			current := slot.Current()
 			meta := current.Meta
 			meta.Brief = ""
-			items = append(items, map[string]any{"kind": id, "meta": meta, "digest": current.Code, "coverDigest": s.workshop.coverRefs[current.Code]})
+			items = append(items, map[string]any{"kind": id, "original": slot.Original != nil, "meta": meta, "digest": current.Code, "coverDigest": s.workshop.coverRefs[current.Code]})
 		}
 	}
 	return items
@@ -308,6 +332,7 @@ func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
 			fail(w, 500, "作品记录不完整")
 			return
 		}
+		row.CanReview = row.Status == "pending" && canReviewStudio(role, u.ID, row.Owner)
 		row.Report = report
 		items = append(items, row)
 	}
@@ -595,7 +620,7 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "该版本不在待审核队列中")
 		return
 	}
-	if owner == actor.ID {
+	if !canReviewStudio(s.role(actor.ID), actor.ID, owner) {
 		fail(w, 403, "不能审核自己的作品")
 		return
 	}
@@ -621,7 +646,19 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !canReviewStudio(s.role(actor.ID), actor.ID, owner) {
+		if runtime != nil {
+			runtime.Close()
+		}
+		fail(w, 403, "审核权限已更改")
+		return
+	}
 	if runtime != nil {
+		if e = s.checkStudioTitle(p.Meta); e != nil {
+			runtime.Close()
+			fail(w, 409, e.Error())
+			return
+		}
 		if e = s.acceptRuntime(runtime); e != nil {
 			runtime.Close()
 			fail(w, 409, e.Error())
@@ -632,7 +669,7 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 	if runtime != nil && p.Meta.Cover == "" {
 		inherited = s.activeArtwork(owner, p.Meta.ID)
 	}
-	err = s.adminCommit(actor, "studio_"+target, p.Meta.Kind(), fmt.Sprintf("%s %s", p.Meta.Title, req.Digest), nil, func(tx *sql.Tx) error {
+	err = s.adminCommit(actor, "studio_"+target, s.studioKind(p.Meta), fmt.Sprintf("%s %s", p.Meta.Title, req.Digest), nil, func(tx *sql.Tx) error {
 		if _, e := tx.Exec("UPDATE studio_builds SET status=?,reason=? WHERE hash=?", target, req.Reason, req.Digest); e != nil {
 			return e
 		}
@@ -645,7 +682,7 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 			if err := setStudioVersion(tx, p); err != nil {
 				return err
 			}
-			_, e := tx.Exec("INSERT OR IGNORE INTO game_settings(kind,enabled) VALUES(?,1)", p.Meta.Kind())
+			_, e := tx.Exec("INSERT OR IGNORE INTO game_settings(kind,enabled) VALUES(?,1)", s.studioKind(p.Meta))
 			return e
 		}
 		return nil
@@ -667,5 +704,5 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 	if target == "rejected" {
 		s.closeTests(p.Digest)
 	}
-	respond(w, 200, map[string]any{"status": target, "kind": p.Meta.Kind(), "digest": p.Digest})
+	respond(w, 200, map[string]any{"status": target, "kind": s.studioKind(p.Meta), "digest": p.Digest})
 }

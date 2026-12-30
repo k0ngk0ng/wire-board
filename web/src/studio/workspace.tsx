@@ -1621,7 +1621,7 @@ export default function Studio({
                   </div>
                 </details>
               )}
-              {isAdmin && item.status === "pending" && item.author !== user && (
+              {isAdmin && item.status === "pending" && item.canReview && (
                 <div className="st-review">
                   <input
                     placeholder="审核意见"

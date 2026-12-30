@@ -219,6 +219,7 @@ export async function prepareLibrary(
   id: string,
   build?: string,
   signal?: AbortSignal,
+  publication?: unknown,
 ) {
   if (requiresLibrary()) {
     const active = activeLibrary();
@@ -231,6 +232,30 @@ export async function prepareLibrary(
       (build && build !== active.build)
     )
       throw Error("请从游戏库重新验证并启动");
+    if (publication !== undefined) {
+      const { digest, frameHash, frameSize } = publication as {
+        digest: string;
+        frameHash: string;
+        frameSize: number;
+      };
+      const path =
+        "/studio-games/" +
+        digest +
+        "/" +
+        frameHash +
+        "/" +
+        frameSize +
+        "/game.json";
+      if (
+        !stored.files.some(
+          (file) =>
+            file.path === path &&
+            file.sha256 === frameHash &&
+            file.bytes === frameSize,
+        )
+      )
+        throw Error("本局需要的版本未安装，请回游戏库更新");
+    }
     await useDesktopResources(worker, active.build, id, signal, true);
     return;
   }
