@@ -11,7 +11,7 @@ import type { Room } from "../types";
 import type { BoardProps } from "./module";
 import { createPortal } from "react-dom";
 import { api } from "../ui/board-host";
-import { boardModule, gameName } from "./registry";
+import { gameModule, gameName } from "./registry";
 import { ModuleCover } from "./host";
 import { prepareGame, type LoadProgress } from "./load-assets";
 import "./loading.css";
@@ -95,7 +95,7 @@ export function GameLoading({
         setProgress((previous) => ({
           ...previous,
           percent:
-            bytes || boardModule(latest.current)?.assetLoading === "board"
+            bytes || gameModule(latest.current.kind, latest.current)?.assetLoading === "board"
               ? 35 + Math.min(100, Math.max(0, percent)) * 0.64
               : 90 + Math.min(100, Math.max(0, percent)) * 0.09,
           label,
@@ -204,7 +204,7 @@ export function GameLoading({
       complete.current = () => {};
     };
   }, [identity, attempt, assets]);
-  const asyncBoard = boardModule(room)?.asyncBoard;
+  const asyncBoard = gameModule(room.kind, room)?.asyncBoard;
   useEffect(() => {
     if (mounted && !asyncBoard) onReady();
   }, [mounted, asyncBoard, onReady, identity]);
@@ -227,7 +227,7 @@ export function GameLoading({
     if (
       !blocked &&
       host.current &&
-      entryAutoScrollAllowed(boardModule(room))
+      entryAutoScrollAllowed(gameModule(room.kind, room))
     ) {
       const surface =
         host.current.querySelector<HTMLElement>(".game-main") ?? host.current;

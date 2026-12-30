@@ -108,9 +108,6 @@ export function originalRoom(room: GameRoom) {
     !Object.hasOwn(room.game.data ?? {}, "digest")
   );
 }
-export function boardModule(room: GameRoom) {
-  return originalRoom(room) ? originals.get(room.kind) : modules.get(room.kind);
-}
 export async function loadBoard(room: GameRoom) {
   const kind = room.kind;
   if (!originalRoom(room)) return loadGame(kind, true);
@@ -130,7 +127,8 @@ export async function loadBoard(room: GameRoom) {
   }
   return earlier.get(kind)!;
 }
-export function gameModule(kind: string) {
+export function gameModule(kind: string, room?: GameRoom) {
+  if (room?.kind === kind && originalRoom(room)) return originals.get(kind);
   return modules.get(kind);
 }
 const retiredNames: Record<string, string> = {
