@@ -155,6 +155,10 @@ func TestStudioDirect(t *testing.T) {
 	admin := person("Inspector")
 	base := guest.send("studio/templates/gomoku", nil, 200)
 	guest.send("studio/templates/pal", nil, 404)
+	duplicate := authorCopy(t, base, "五子棋")
+	if result := author.api("studio/check", duplicate, 409); !strings.Contains(fmt.Sprint(result), "project.title") {
+		t.Fatal("duplicate was not blocked by name", result)
+	}
 	raw := changed(t, base, "cloudfive", "1.0.0")
 	hash := studio.Digest(raw)
 	guest.api("studio/check", raw, 401)
@@ -355,13 +359,14 @@ func TestStudioDirect(t *testing.T) {
 	t.Log("raw ZIP", hash, "upgraded", updated, "old game retained, previously running server accepted new game without a restart")
 }
 
-func authorCopy(t *testing.T, raw []byte) []byte {
+func authorCopy(t *testing.T, raw []byte, title string) []byte {
 	t.Helper()
 	p, err := studio.ReadProject(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	p.Meta.ID = "author_" + p.Meta.Source
+	p.Meta.Title = title
 	p.Files["studio.json"], _ = json.Marshal(p.Meta)
 	var data bytes.Buffer
 	zw := zip.NewWriter(&data)
@@ -408,7 +413,7 @@ func TestPublicTemplatesOnHost(t *testing.T) {
 		if t.Run(id, func(t *testing.T) {
 			c := author
 			c.t = t
-			raw := authorCopy(t, c.send("studio/templates/"+id, nil, 200))
+			raw := authorCopy(t, c.send("studio/templates/"+id, nil, 200), "验收作品 "+id)
 			proof := c.api("studio/check", raw, 200)
 			r := proof["report"].(record)
 			if proof["status"] != "checked" || r["sha256"] != studio.Digest(raw) || len(r["checks"].([]any)) < 13 {
