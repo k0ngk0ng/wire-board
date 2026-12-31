@@ -2,9 +2,48 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+
+function coverTemporaryPrefix(workspace, platform = process.platform) {
+  const prefix = (platform === "linux" ? posix.join : join)(
+    workspace,
+    ".local/_common/c-",
+  );
+  if (platform === "linux") {
+    const socket = posix.join(
+      prefix + "123456",
+      "com.google.Chrome.123456/SingletonSocket",
+    );
+    assert.ok(
+      Buffer.byteLength(socket) + 1 <= 108,
+      "The workspace path exceeds Chrome socket capacity",
+    );
+  }
+  return prefix;
+}
+
+test("Chrome socket fits the Linux workspace path", () => {
+  const workspace = "/home/runner/work/wire-board/wire-board";
+  const socket = posix.join(
+    coverTemporaryPrefix(workspace, "linux") + "123456",
+    "com.google.Chrome.123456/SingletonSocket",
+  );
+  assert.ok(Buffer.byteLength(socket) + 1 <= 108);
+  assert.ok(socket.startsWith(workspace + "/"));
+});
+
+test("Chrome socket accepts its last byte and rejects an overlong workspace", () => {
+  const workspace = "/home/runner/work/wire-board/wire-board";
+  const socket = posix.join(
+    coverTemporaryPrefix(workspace, "linux") + "123456",
+    "com.google.Chrome.123456/SingletonSocket",
+  );
+  const boundary = workspace + "x".repeat(108 - Buffer.byteLength(socket) - 1);
+  assert.doesNotThrow(() => coverTemporaryPrefix(boundary, "linux"));
+  assert.throws(() => coverTemporaryPrefix(boundary + "x", "linux"), /socket/);
+});
 
 test(
   "published covers fit real platform views with a generated PNG",
@@ -19,7 +58,9 @@ test(
     assert.ok(chrome, "A real Chrome executable is required");
     const base = join(root, ".local/_common/studio/cover-ci");
     await mkdir(base, { recursive: true });
-    const temporary = await mkdtemp(join(base, "tmp-"));
+    const prefix = coverTemporaryPrefix(root);
+    await mkdir(dirname(prefix), { recursive: true });
+    const temporary = await mkdtemp(prefix);
     const output = join(base, "evidence");
     try {
       const run = spawnSync(
