@@ -84,7 +84,7 @@ jobs:
           GOTELEMETRY: 'off'
           GOENV: 'off'
           STUDIO_NATIVE_SOURCE: ${{ github.sha }}
-        run: node sdk/studio/tests/native-release.mjs .local/_common/studio/native-ci/input .local/_common/studio/native-ci/results
+        run: node sdk/studio/tests/native-release.mjs .local/_common/studio/native-ci/input .local/_common/studio/native-ci/results/checks
       - name: Retain native verification results
         if: always()
         uses: actions/upload-artifact@v4

@@ -119,6 +119,7 @@ class NativeCandidatesTests(unittest.TestCase):
 
     def test_workflow_scopes_draft_read_access_and_bounded_execution(self):
         source = (ROOT / '.github/workflows/studio-native-verify.yml').read_text()
+        self.assertIn('run: node sdk/studio/tests/native-release.mjs .local/_common/studio/native-ci/input .local/_common/studio/native-ci/results/checks\n', source)
         self.assertEqual(MODULE.workflow_errors(source), [])
         for fragment in ['pull_request:', 'self-hosted', 'contents: write', 'secrets.SIGNING_KEY', 'continue-on-error: true', 'timeout-minutes: 60', 'CDN_ORIGIN', 'path: .local/_common/studio/native-ci/input', 'GH_TOKEN: value', 'GITHUB_TOKEN: value', '${{ github.token }}']:
             self.assertTrue(MODULE.workflow_errors(source + '\n' + fragment), fragment)
