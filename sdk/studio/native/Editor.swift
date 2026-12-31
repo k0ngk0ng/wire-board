@@ -183,14 +183,47 @@ extension Studio {
       }
     }
   }
+  func artworkTerms() -> Record? {
+    let ask = NSAlert()
+    ask.messageText = "图片许可"
+    ask.informativeText = "请确认可以随工程分发这张图片。"
+    ask.addButton(withTitle: "按 MITNC-1.0 分发")
+    ask.addButton(withTitle: "保留原权利声明")
+    ask.addButton(withTitle: "取消")
+    switch ask.runModal() {
+    case .alertFirstButtonReturn: return ["license": "MITNC-1.0"]
+    case .alertSecondButtonReturn: break
+    default: return nil
+    }
+    let attribution = NSAlert()
+    attribution.messageText = "登记原图"
+    attribution.informativeText = "保留原权利人的声明，工程代码许可不适用于该图片。"
+    let source = NSTextField(frame: NSRect(x: 0, y: 108, width: 380, height: 26))
+    source.placeholderString = "图片来源（最多 512 字）"
+    let notice = NSTextField(frame: NSRect(x: 0, y: 0, width: 380, height: 94))
+    notice.placeholderString = "原权利声明（最多 1500 字）"
+    notice.cell?.wraps = true
+    let form = NSView(frame: NSRect(x: 0, y: 0, width: 380, height: 134))
+    form.addSubview(source)
+    form.addSubview(notice)
+    attribution.accessoryView = form
+    attribution.addButton(withTitle: "确认登记")
+    attribution.addButton(withTitle: "取消")
+    guard attribution.runModal() == .alertFirstButtonReturn else { return nil }
+    return [
+      "license": "LicenseRef-User-Provided", "artworkSource": source.stringValue,
+      "artworkNotice": notice.stringValue,
+    ]
+  }
+
   @objc func image() {
     afterSave {
       let p = NSOpenPanel()
       p.allowedContentTypes = [.png, .jpeg, .webP]
       p.prompt = "添加图片"
-      p.message = "仅添加你有权随工程按 MITNC-1.0 分发的图片。"
-      if p.runModal() == NSApplication.ModalResponse.OK, let url = p.url {
-        self.run("image", ["archive": url.path, "license": "MITNC-1.0"]) { r in
+      if p.runModal() == NSApplication.ModalResponse.OK, let url = p.url, var fields = self.artworkTerms() {
+        fields["archive"] = url.path
+        self.run("image", fields) { r in
           self.say("图片已登记到 studio.json\n" + (r["path"] as? String ?? ""))
           self.refresh()
         }

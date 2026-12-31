@@ -167,7 +167,7 @@ func (s *Server) queueStudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	meta := p.Meta
-	if meta.Source == "realtime" || !s.pipelineAllowed(meta.Source) {
+	if !s.pipelineAllowed(meta.Source) {
 		fail(w, 403, "工程来源暂未开放")
 		return
 	}

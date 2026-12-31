@@ -1,5 +1,17 @@
 import AppKit
 
+#if STUDIO_TEST
+  func writeTrialFile(_ value: Data, to destination: URL) throws {
+    let file = destination.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+    try value.write(to: file, options: .withoutOverwriting)
+    if rename(file.path, destination.path) != 0 {
+      let error = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+      try? FileManager.default.removeItem(at: file)
+      throw error
+    }
+  }
+#endif
+
 extension Studio {
   var welcomeDone: Bool {
     if let example = example {
@@ -34,14 +46,15 @@ extension Studio {
     welcome = nil
     for view in root.subviews { view.isHidden = false }
     place()
-    if let example = example {
-      do {
-        try Data("1".utf8).write(
-          to: example.appendingPathComponent("welcome.done"), options: .atomic)
-      } catch { failTest(error.localizedDescription) }
-    } else {
-      UserDefaults.standard.set(true, forKey: "studio.welcome.done")
-    }
+    #if STUDIO_TEST
+      if let example = example {
+        do {
+          try writeTrialFile(Data("1".utf8), to: example.appendingPathComponent("welcome.done"))
+        } catch { failTest(error.localizedDescription) }
+        return
+      }
+    #endif
+    UserDefaults.standard.set(true, forKey: "studio.welcome.done")
   }
 }
 
@@ -213,7 +226,7 @@ final class Welcome: Surface {
       ("空白工程", "保留平台接口、测试骨架和 AI 指引，自己定义玩法。", "doc.badge.plus"),
       ("回合制示例", "从双人取石开始，试试轮流操作和电脑对战。", "arrow.triangle.2.circlepath"),
       ("从现有游戏改编", "选择一款游戏，复制完整的规则、界面和素材。", "square.grid.2x2"),
-      ("即时游戏框架", "仅供编辑，暂不支持试运行和提交。", "timer"),
+      ("即时游戏框架", "方向键或触屏移动，和电脑竞速。", "timer"),
     ]
     for (i, t) in tiles.enumerated() {
       option(t.0, t.1, t.2, 94 + CGFloat(i * 80), choice == i) { [weak self] in self?.choose(i) }

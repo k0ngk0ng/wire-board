@@ -14,6 +14,8 @@ const names = [
   "lucide-react",
   "three",
   "web/src/game-api/module",
+  "web/src/audio",
+  "web/src/audio-spatial",
   "web/src/ui/board-host",
   "web/src/poker/ui",
   "web/src/poker/loading",
@@ -21,6 +23,7 @@ const names = [
   "web/src/ui/paired-seats",
   "web/src/ui/published-image",
   "web/src/ui/game-overlay-root",
+  "web/src/controllers/FCController",
   "web/src/controllers/gamepad",
   "web/src/controllers/input",
   "web/src/controllers/use-controller-cancel",
@@ -58,7 +61,12 @@ const result = await build({
   legalComments: "none",
   write: false,
   outfile: "platform.js",
-  loader: { ".woff2": "empty", ".png": "empty", ".woff": "empty" },
+  loader: {
+    ".svg": "dataurl",
+    ".woff2": "empty",
+    ".png": "empty",
+    ".woff": "empty",
+  },
 });
 for (const file of result.outputFiles)
   await writeFile(

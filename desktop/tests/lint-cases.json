@@ -1,4 +1,12 @@
 [
+  ["internal/studio/runtime_realtime_test.go", "import \"os/exec\"\nexec.Command(\"go\", \"build\", \"-overlay\", file, \"-buildvcs=false\", \"-trimpath\", \"-ldflags=-s -w\", \"-o\", path, \"./sdk/studio/starters/realtime\")", true],
+  ["internal/server/studio_realtime_flow_test.go", "import \"os/exec\"\n*exec.Cmd\nexec.CommandContext(t.Context(), \"go\", \"test\", \"-count=1\", \"./games/realtime/server\")\nexec.CommandContext(t.Context(), \"go\", \"build\", \"-buildvcs=false\", \"-trimpath\", \"-ldflags=-s -w\", \"-o\", \"rules.wasm\", \"main.go\")\nexec.CommandContext(t.Context(), \"node\", helper, \"build\")\nexec.CommandContext(t.Context(), \"node\", helper, \"render\")", true],
+  ["internal/studio/runtime_realtime_test.go", "import \"os/exec\"\nexec.Command(\"go\", \"build\", \"-overlay\", file, \"-buildvcs=false\", \"-trimpath\", \"-ldflags=-s -w\", \"-o\", path, \"./sdk/studio/starters/realtime\")\nexec.Command(\"sh\")", false],
+  ["internal/server/studio_realtime_flow_test.go", "import \"os/exec\"\n*exec.Cmd\nexec.CommandContext(t.Context(), \"go\", \"test\", \"-count=1\", \"./games/realtime/server\")\nexec.CommandContext(t.Context(), \"go\", \"build\", \"-buildvcs=false\", \"-trimpath\", \"-ldflags=-s -w\", \"-o\", \"rules.wasm\", \"main.go\")\nexec.CommandContext(t.Context(), \"node\", helper, \"build\")\nexec.CommandContext(t.Context(), \"node\", helper, \"render\")\nexec.Command(\"sh\")", false],
+  ["internal/studio/testdata/realtime.go", "package server", true],
+  ["internal/server/testdata/studio_realtime.go", "package server", true],
+  ["internal/server/testdata/studio_bypass.go", "package server", false],
+  ["internal/studio/testdata/realtime.go", "import \"os/exec\"", false],
   ["internal/server/studio_originals.go", "package server\nfunc publicKind() {}", true],
   ["internal/server/studio_Originals.go", "package server", false],
   ["internal/server/studio_publication_test.go", "package server\nimport \"os/exec\"\nfunc test() {exec.Command(\"sh\")}", false],

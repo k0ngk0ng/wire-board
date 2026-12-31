@@ -9,20 +9,24 @@ import (
 	"fmt"
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/experimental"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 	exit "github.com/tetratelabs/wazero/sys"
 	"slices"
+	"sync"
 	"time"
 )
 
 type Runtime struct {
-	Module    gameapi.Module
-	Meta      Spec
-	Code      string
-	FrameHash string
-	FrameSize int
-	box       wazero.Runtime
-	compiled  wazero.CompiledModule
+	Module     gameapi.Module
+	Meta       Spec
+	Code       string
+	FrameHash  string
+	FrameSize  int
+	applyInput bool
+	memory     sync.Pool
+	box        wazero.Runtime
+	compiled   wazero.CompiledModule
 }
 type call struct {
 	Op      string
@@ -30,8 +34,13 @@ type call struct {
 	Match   gameapi.Match
 	Action  json.RawMessage
 	Actor   int
+	Prepare *gameapi.PreparationContext `json:",omitempty"`
+	Seats   *gameapi.SeatChange         `json:",omitempty"`
+	Options json.RawMessage             `json:",omitempty"`
 }
 type ProbeResult struct {
+	Realtime    bool            `json:"realtime"`
+	Preparation bool            `json:"preparation"`
 	Players     int             `json:"players"`
 	Moves       int             `json:"moves"`
 	Source      string          `json:"source"`
@@ -53,6 +62,15 @@ func (r *Runtime) invoke(q call, target any) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
+	if r.Meta.Source == "realtime" {
+		memory := r.takeMemory()
+		ctx = experimental.WithMemoryAllocator(ctx, memory)
+		defer func() {
+			if ctx.Err() == nil {
+				r.returnMemory(memory)
+			}
+		}()
+	}
 	out := &limitedBuffer{max: 2 << 20}
 	cfg := wazero.NewModuleConfig().WithName("").WithRandSource(rand.Reader).WithStdin(bytes.NewReader(data)).WithStdout(out)
 	mod, err := r.box.InstantiateModule(ctx, r.compiled, cfg)
@@ -101,6 +119,14 @@ func Load(ctx context.Context, m Spec, o Output) (*Runtime, error) {
 	if err != nil {
 		return fail(fmt.Errorf("bundle.rebuild 规则程序加载失败"))
 	}
+	if m.Source == "realtime" && len(compiled.ImportedMemories()) == 0 {
+		if prepared := compactStudioData(o.Program); prepared != nil {
+			if replacement, e := box.CompileModule(ctx, prepared); e == nil {
+				_ = compiled.Close(ctx)
+				compiled = replacement
+			}
+		}
+	}
 	r.compiled = compiled
 	return bindModule(r)
 }
@@ -111,22 +137,49 @@ func validatePlayerTransition(op string, slots map[string]int, writes []gameapi.
 	return gameapi.ValidatePlayerWrites(slots, writes, players)
 }
 
+func acceptedTransition(module gameapi.Module, op string, c gameapi.Context, last, v gameapi.Match) (gameapi.Match, error) {
+	if err := validatePlayerTransition(op, module.PlayerSlots, v.PlayerWrites, c.Players); err != nil {
+		return last, err
+	}
+	v.Unrated = true
+	if v.Result != nil {
+		v.Result.Unrated = true
+	}
+	if err := module.ValidateMatch(v, c.Players); err != nil {
+		return last, err
+	}
+	return v, nil
+}
+
 func bindModule(r *Runtime) (*Runtime, error) {
 	m := r.Meta
 	fail := func(err error) (*Runtime, error) { r.Close(); return nil, err }
 	var info struct {
-		Module                                  gameapi.Module
-		Timer, Precise, Restore, Reclaim, Stale bool
+		ControllerLayout                                        string
+		Module                                                  gameapi.Module
+		Timer, Precise, Restore, Reclaim, Stale                 bool
+		Realtime, Prepare, Seats, Automation, Input, ApplyInput bool
 	}
 	if err := r.invoke(call{Op: "meta"}, &info); err != nil {
 		return fail(err)
 	}
 	module := info.Module
-	if module.ID != m.Source || module.MinPlayers != m.Players[0] || module.MaxPlayers != m.Players[len(m.Players)-1] || module.Realtime || module.SupportsSave || module.SupportsCheckpoint || module.RatingPolicy != "" || module.MaxPlayers > 8 || module.Name == "" {
+	if module.ID != m.Source || module.MinPlayers != m.Players[0] || module.MaxPlayers != m.Players[len(m.Players)-1] || module.SupportsSave || module.SupportsCheckpoint || module.RatingPolicy != "" || module.MaxPlayers > 8 || module.Name == "" {
 		return fail(fmt.Errorf("project.metadata Go 模块标识、人数或能力与清单不一致"))
+	}
+	if info.Realtime != (m.Source == "realtime") || info.Realtime && !info.Timer || !info.Realtime && (info.Prepare || info.Seats || info.Automation || info.Input) {
+		return fail(fmt.Errorf("project.metadata 即时工程必须声明 Realtime 并通过 OnTimer 推进"))
+	}
+	if layout := info.ControllerLayout; layout != "" {
+		if !info.Realtime || layout != "classic-2" && layout != "md-6" {
+			return fail(fmt.Errorf("project.controller 控制器预设无效"))
+		}
+		module.Controls = &gameapi.ControllerDefinition{Layout: layout}
 	}
 	module.ID = m.Kind()
 	module.Name = m.Title
+	module.Realtime = info.Realtime
+	r.applyInput = info.Realtime && info.Input && info.ApplyInput
 	module.PreciseTimers = info.Precise
 	module.ReclaimOnCancel = info.Reclaim
 	module.Configure = func(players int, raw json.RawMessage) (json.RawMessage, error) {
@@ -146,17 +199,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 		if err := r.invoke(q, &v); err != nil {
 			return last, err
 		}
-		if err := validatePlayerTransition(op, module.PlayerSlots, v.PlayerWrites, c.Players); err != nil {
-			return last, err
-		}
-		v.Unrated = true
-		if v.Result != nil {
-			v.Result.Unrated = true
-		}
-		if err := module.ValidateMatch(v, c.Players); err != nil {
-			return last, err
-		}
-		return v, nil
+		return acceptedTransition(module, op, c, last, v)
 	}
 	module.Start = func(c gameapi.Context, raw json.RawMessage) (gameapi.Match, error) {
 		if len(module.PlayerSlots) > 0 && len(c.PlayerData) == 0 {
@@ -176,12 +219,40 @@ func bindModule(r *Runtime) (*Runtime, error) {
 		return v, err
 	}
 	module.BotAction = func(c gameapi.Context, last gameapi.Match) (json.RawMessage, error) {
+		if module.Realtime && c.Actor >= 0 && c.Actor < len(c.Automated) && c.Automated[c.Actor] {
+			return nil, nil
+		}
 		var v json.RawMessage
 		err := r.invoke(call{Op: "bot", Context: c, Match: last}, &v)
 		return v, err
 	}
 	module.Reclaim = func(c gameapi.Context, last gameapi.Match) (gameapi.Match, error) {
 		return transition("reclaim", c, last, nil)
+	}
+	if info.Prepare {
+		module.Prepare = func(c gameapi.PreparationContext, raw, action json.RawMessage) (json.RawMessage, error) {
+			var v json.RawMessage
+			err := r.invoke(call{Op: "prepare", Prepare: &c, Options: raw, Action: action}, &v)
+			return v, err
+		}
+	}
+	if info.Seats {
+		module.ReconcileSeats = func(change gameapi.SeatChange, old, next json.RawMessage) (json.RawMessage, error) {
+			var v json.RawMessage
+			err := r.invoke(call{Op: "seats", Seats: &change, Options: old, Action: next}, &v)
+			return v, err
+		}
+	}
+	if info.Automation {
+		module.OnAutomationChange = func(c gameapi.Context, last gameapi.Match) (gameapi.Match, error) {
+			return transition("automation", c, last, nil)
+		}
+	}
+	if info.Input {
+		module.IsPlayerInput = func(c gameapi.Context, last gameapi.Match, action json.RawMessage) bool {
+			var ok bool
+			return r.invoke(call{Op: "input", Context: c, Match: last, Action: action}, &ok) == nil && ok
+		}
 	}
 	if info.Timer {
 		module.OnTimer = func(c gameapi.Context, last gameapi.Match) (gameapi.Match, error) {
@@ -214,7 +285,7 @@ func decisionSeats(m gameapi.Match) []int {
 func Probe(ctx context.Context, r *Runtime) (ProbeResult, error) { return ProbeProgress(ctx, r, nil) }
 func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (ProbeResult, error) {
 	m := r.Module
-	result := ProbeResult{Source: r.Meta.Source, Min: m.MinPlayers, Max: m.MaxPlayers}
+	result := ProbeResult{Source: r.Meta.Source, Min: m.MinPlayers, Max: m.MaxPlayers, Realtime: m.Realtime, Preparation: m.Prepare != nil}
 	for _, n := range r.Meta.Players {
 		opts, err := m.Configure(n, r.Meta.Options)
 		if err != nil {
@@ -224,7 +295,7 @@ func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (Pr
 		start := c
 		var records gameapi.PlayerData
 		last, err := m.Start(c, opts)
-		if err != nil || last.Result != nil || len(last.Actors) == 0 {
+		if err != nil || last.Result != nil || len(last.Actors) == 0 || m.Realtime && last.SystemDeadline <= c.Now.UnixMilli() {
 			return result, fmt.Errorf("room.loading 无法开局 %v", err)
 		}
 		seats := make([]map[string]any, n)
@@ -248,6 +319,27 @@ func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (Pr
 		if _, err = m.Reclaim(c, last); err != nil {
 			return result, fmt.Errorf("room.bots 交还控制失败 %w", err)
 		}
+		if m.Realtime {
+			sample, e := m.BotAction(c, last)
+			if e != nil || len(sample) == 0 {
+				return result, fmt.Errorf("room.input 即时工程缺少合法输入样例 %v", e)
+			}
+			if _, e = m.Apply(c, last, sample); e != nil {
+				return result, fmt.Errorf("room.input 输入样例无效 %w", e)
+			}
+			if result.FirstAction == nil {
+				result.FirstAction = sample
+			}
+			c.Actor = -1
+			c.Automated = make([]bool, n)
+			for i := range c.Automated {
+				c.Automated[i] = true
+			}
+			last, err = m.Start(c, opts)
+			if err != nil || last.Result != nil || last.SystemDeadline <= c.Now.UnixMilli() {
+				return result, fmt.Errorf("room.loading 即时电脑对局没有有效计时器 %v", err)
+			}
+		}
 		for turn := 0; last.Result == nil && turn < 768; turn++ {
 			if progress != nil {
 				progress(n, turn+1)
@@ -255,7 +347,23 @@ func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (Pr
 			if ctx.Err() != nil {
 				return result, ctx.Err()
 			}
-			if len(last.Actors) == 0 {
+			if m.Realtime {
+				if last.SystemDeadline <= c.Now.UnixMilli() {
+					return result, errors.New("room.clock 即时计时器未推进")
+				}
+				c.Now = time.UnixMilli(max(last.SystemDeadline, c.Now.UnixMilli()+200))
+				next, e := m.OnTimer(c, last)
+				if e != nil {
+					return result, fmt.Errorf("room.clock 第 %d 次计时失败 %w", turn+1, e)
+				}
+				replay, e := m.OnTimer(c, last)
+				a, _ := json.Marshal(next)
+				b, _ := json.Marshal(replay)
+				if e != nil || !bytes.Equal(a, b) {
+					return result, fmt.Errorf("host.replay 第 %d 次计时重演不一致", turn+1)
+				}
+				last = next
+			} else if len(last.Actors) == 0 {
 				if m.OnTimer == nil || last.SystemDeadline <= 0 {
 					return result, errors.New("room.bots 没有可行动席位")
 				}

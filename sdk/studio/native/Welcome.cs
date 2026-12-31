@@ -228,7 +228,7 @@ sealed partial class Studio
             Option(0,"空白工程","保留平台接口、测试骨架和 AI 指引，自己定义玩法。");
             Option(1,"回合制示例","从双人取石开始，试试轮流操作和电脑对战。");
             Option(2,"从现有游戏改编","选择一款游戏，复制完整的规则、界面和素材。");
-            Option(3,"即时游戏框架","仅供编辑，暂不支持试运行和提交。");
+            Option(3,"即时游戏框架","方向键或触屏移动，和电脑竞速。");
             Label(page,"已有工程？",36,431,92,10,false).ForeColor=Gray(180);
             Button(page,"打开文件夹",126,424,141,false,delegate{app.OpenFolder();});
             Button(page,"导入 ZIP",279,424,130,false,delegate{app.Import();});

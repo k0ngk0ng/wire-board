@@ -59,6 +59,9 @@ func (s *Server) newTest(r *http.Request, owner, hash string, count int) (*studi
 	if err != nil || status == "rejected" || !s.validStudioProof(p, out, report, owner, status != "checked") {
 		return nil, errors.New("需要重新验证当前版本")
 	}
+	if p.Meta.Source == "realtime" {
+		return nil, errors.New(studioRealtimePreview)
+	}
 	if count == 0 {
 		count = p.Meta.Players[0]
 	}

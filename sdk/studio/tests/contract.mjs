@@ -22,7 +22,7 @@ assert.deepEqual(
 for (const source of starters) {
   const row = catalog.find((row) => row.source === source);
   assert.ok(row);
-  assert.equal(!!row.limitation, source === "realtime");
+  assert.equal(row.limitation, "");
 }
 const hash = (b) => createHash("sha256").update(b).digest("hex");
 for (const row of catalog) {

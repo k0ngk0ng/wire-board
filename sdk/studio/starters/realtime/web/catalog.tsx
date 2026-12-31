@@ -6,5 +6,6 @@ export default {
   minPlayers: 2,
   maxPlayers: 2,
   supportsBots: true,
+  realtime: true,
   requiresFullTable: true,
 } as const;

@@ -31,6 +31,24 @@ scope = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scope)
 
 class ScopeTests(unittest.TestCase):
+    def test_studio_edits_check_native_module_without_game_fanout(self):
+        for path in ['sdk/studio/native/Preview.cs', 'sdk/studio/native/session.go', 'sdk/studio/starters/realtime/server/module.go.in', 'sdk/studio/build/bridge.go.in', 'sdk/studio/tests/native-release.mjs', 'sdk/studio/catalog.py']:
+            result = self.plan(path)
+            self.assertEqual(result['games'], [], path)
+            self.assertIn('studio', result['quick_components'], path)
+            self.assertTrue(result['quick_go'], path)
+            self.assertTrue(result['quick_node_deps'], path)
+            self.assertTrue(result['build_required'], path)
+        commands = scope.quick_commands(ROOT, ['studio'])
+        self.assertIn(['go', '-C', 'sdk/studio/native', 'test', '-mod=readonly', '-count=1', '-timeout=5m', '.'], commands)
+        self.assertIn(['go', '-C', 'sdk/studio/native', 'vet', '-mod=readonly', '.'], commands)
+        self.assertIn(['node', 'desktop/scripts/lint.mjs'], commands)
+        self.assertFalse(any('./games/' in str(command) for command in commands))
+
+    def test_native_candidate_rules_run_in_ci_tool_checks(self):
+        commands = scope.quick_commands(ROOT, ['ci'])
+        self.assertIn(['python3', '-B', 'scripts/ci/native_candidates_e2e_test.py'], commands)
+
     def test_starcraft_shared_rules_select_complete_game_verification(self):
         for path in ['games/starcraft/shared/match.mjs', 'games/starcraft/shared/unit-data.json', 'games/starcraft/build/compile_classic_maps.py', 'games/starcraft/build/classic-map-inputs.json', 'games/starcraft_registration_test.go']:
             self.assertEqual(self.plan(path)['games'], [{'game': 'starcraft', 'backend': True}], path)

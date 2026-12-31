@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 )
@@ -26,7 +27,16 @@ func (s *Slot) Accepts(r *Runtime) bool {
 		return true
 	}
 	a, b := old.Module, r.Module
-	return old.Meta.Source == r.Meta.Source && slices.Equal(old.Meta.Players, r.Meta.Players) && a.PreciseTimers == b.PreciseTimers && (a.OnTimer == nil) == (b.OnTimer == nil) && (a.AcceptStale == nil) == (b.AcceptStale == nil) && a.ReclaimOnCancel == b.ReclaimOnCancel
+	if (a.Controls == nil) != (b.Controls == nil) || a.Controls != nil && a.Controls.Layout != b.Controls.Layout {
+		return false
+	}
+	return old.Meta.Source == r.Meta.Source && slices.Equal(old.Meta.Players, r.Meta.Players) &&
+		a.PreciseTimers == b.PreciseTimers && (a.OnTimer == nil) == (b.OnTimer == nil) &&
+		(a.AcceptStale == nil) == (b.AcceptStale == nil) && a.ReclaimOnCancel == b.ReclaimOnCancel &&
+		a.Realtime == b.Realtime && (a.Prepare == nil) == (b.Prepare == nil) &&
+		(a.ReconcileSeats == nil) == (b.ReconcileSeats == nil) &&
+		(a.OnAutomationChange == nil) == (b.OnAutomationChange == nil) &&
+		(a.IsPlayerInput == nil) == (b.IsPlayerInput == nil)
 }
 func (s *Slot) Version(digest string) *Runtime {
 	v, _ := s.versions.Load(digest)
@@ -82,6 +92,16 @@ func (s *Slot) Module() gameapi.Module {
 	m.Configure = func(n int, data json.RawMessage) (json.RawMessage, error) {
 		return s.Current().Module.Configure(n, data)
 	}
+	if m.Prepare != nil {
+		m.Prepare = func(c gameapi.PreparationContext, o, a json.RawMessage) (json.RawMessage, error) {
+			return s.Current().Module.Prepare(c, o, a)
+		}
+	}
+	if m.ReconcileSeats != nil {
+		m.ReconcileSeats = func(c gameapi.SeatChange, old, next json.RawMessage) (json.RawMessage, error) {
+			return s.Current().Module.ReconcileSeats(c, old, next)
+		}
+	}
 	m.Start = func(c gameapi.Context, opts json.RawMessage) (gameapi.Match, error) {
 		r := s.Current()
 		state, err := r.Module.Start(c, opts)
@@ -105,6 +125,21 @@ func (s *Slot) Module() gameapi.Module {
 			return view, err
 		}
 		return map[string]any{"digest": r.Code, "version": r.Meta.Version, "view": view, "frameHash": r.FrameHash, "frameSize": r.FrameSize}, err
+	}
+	if m.Realtime {
+		m.SyncSnapshot = m.View
+		m.StreamView = func(last gameapi.Match, seat int, previous string) (gameapi.StreamViewResult, error) {
+			raw, err := json.Marshal(last)
+			if err != nil {
+				return gameapi.StreamViewResult{}, err
+			}
+			cursor := strconv.Itoa(seat) + ":" + Digest(raw)
+			if cursor == previous {
+				return gameapi.StreamViewResult{Unchanged: true}, nil
+			}
+			view, err := m.View(last, seat)
+			return gameapi.StreamViewResult{Data: view, Cursor: cursor}, err
+		}
 	}
 	m.BotAction = func(c gameapi.Context, last gameapi.Match) (json.RawMessage, error) {
 		r, v, err := s.resolve(last)
@@ -148,5 +183,60 @@ func (s *Slot) Module() gameapi.Module {
 			return err == nil && r.Module.AcceptStale(c, v, a)
 		}
 	}
+	if m.IsPlayerInput != nil {
+		m.IsPlayerInput = func(c gameapi.Context, last gameapi.Match, a json.RawMessage) bool {
+			r, v, err := s.resolve(last)
+			return err == nil && r.Module.IsPlayerInput(c, v, a)
+		}
+	}
+	if m.OnAutomationChange != nil {
+		m.OnAutomationChange = func(c gameapi.Context, last gameapi.Match) (gameapi.Match, error) {
+			r, v, err := s.resolve(last)
+			if err != nil {
+				return last, err
+			}
+			next, err := r.Module.OnAutomationChange(c, v)
+			return pin(r, next, err)
+		}
+	}
 	return m
+}
+
+func (s *Slot) ApplyInput(c gameapi.Context, last gameapi.Match, raw json.RawMessage) (gameapi.Match, bool, error) {
+	r, v, err := s.resolve(last)
+	if err != nil {
+		return last, false, err
+	}
+	if !slices.Contains(v.Actors, c.Actor) || v.Result != nil {
+		return last, false, errors.New("当前席位不能操作")
+	}
+	var next gameapi.Match
+	var active bool
+	if r.applyInput {
+		var result struct {
+			Match gameapi.Match
+			Input *bool
+		}
+		if err = r.invoke(call{Op: "applyInput", Context: c, Match: v, Action: raw}, &result); err != nil {
+			return last, false, err
+		}
+		if result.Input == nil {
+			return last, false, errors.New("即时操作缺少分类")
+		}
+		next, err = acceptedTransition(r.Module, "apply", c, v, result.Match)
+		active = *result.Input
+	} else {
+		next, err = r.Module.Apply(c, v, raw)
+		if err == nil {
+			active = r.Module.IsPlayerInput == nil || r.Module.IsPlayerInput(c, v, raw)
+		}
+	}
+	if err != nil {
+		return last, false, err
+	}
+	next, err = pin(r, next, nil)
+	if err != nil {
+		return last, false, err
+	}
+	return next, active, nil
 }

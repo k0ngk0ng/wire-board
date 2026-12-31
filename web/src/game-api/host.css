@@ -1,8 +1,5 @@
 @import "../ui/theme.css";
-/* Independent modules use the same room/player/turn surfaces as existing games. */
 .turn-clock-placeholder {
-  /* Playback can temporarily remove the deadline. Keep its layout slot so
-     the board below does not jump between active and neutral turn states. */
   visibility: hidden;
   pointer-events: none;
 }
@@ -107,6 +104,19 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
+}
+.game-viewport-fit[data-fit-active]:not([data-fit-fullscreen]):has(
+    iframe[data-studio-realtime]
+  ) {
+  --studio-play-minimum: min(70dvh, 256px);
+  min-height: var(--studio-play-minimum);
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 540px) {
+  .game-viewport-fit[data-fit-active]:not([data-fit-fullscreen]):has(
+      iframe[data-studio-realtime]
+    ) {
+    --studio-play-minimum: min(78dvh, calc(100vw + 128px));
+  }
 }
 .game-viewport-fit[data-fit-active] {
   height: var(--game-viewport-height);

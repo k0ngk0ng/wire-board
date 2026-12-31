@@ -145,7 +145,12 @@ export function NavigationController({
       .then((settings: ControllerSettingsData) => {
         const model = settings.models.find((m) => m.id === modelID),
           saved = settings.profiles[modelID];
-        if (!alive || model?.layout !== "navigation" || !saved) return;
+        if (!alive || !model || !saved) return;
+        if (model.layout === "classic-2" || model.layout === "md-6") {
+          apply(saved);
+          return;
+        }
+        if (model.layout !== "navigation") return;
         for (const key of Object.values(model.defaults.keyboard))
           defaultKeys.add(key);
         for (const keys of Object.values(model.defaults.keyboardAlt ?? {}))

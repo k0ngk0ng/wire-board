@@ -273,7 +273,7 @@ import UniformTypeIdentifiers
     header.button("  回合制工程", "arrow.triangle.2.circlepath", 322, 16, 155) { [weak self] in
       self?.create("turnbased")
     }
-    header.button("  即时游戏 · 仅编辑", "timer", 489, 16, 192) { [weak self] in self?.create("realtime") }
+    header.button("  即时游戏", "timer", 489, 16, 192) { [weak self] in self?.create("realtime") }
     header.label("空白工程保留 AI 协作说明、平台接口和测试骨架。", 26, 62, 680, 13, dim)
     galleryCount = header.label("从现有游戏创建    " + String(games.count), 26, 98, 341, 16, ink, true)
     gallerySearch.stringValue = ""

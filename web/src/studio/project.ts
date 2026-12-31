@@ -79,6 +79,7 @@ export type Receipt = {
   identity: string;
   status: Status;
   report?: {
+    realtime?: boolean;
     checks: string[];
     files: number;
     moves: number;

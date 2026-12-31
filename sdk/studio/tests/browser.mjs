@@ -71,6 +71,12 @@ try {
     "public template list",
     (await guest.locator("[data-template]").count()) >= 2,
   );
+  check(
+    "realtime preview is routed to Studio desktop",
+    (await guest.locator('[data-template="realtime"]').innerText()).includes(
+      "桌面工作室",
+    ),
+  );
   await shot(guest, "library");
   const download = guest.waitForEvent("download");
   await guest.locator('[data-template="gomoku"] [data-download]').click();

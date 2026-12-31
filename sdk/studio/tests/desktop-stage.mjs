@@ -110,6 +110,137 @@ try {
       action: data.action,
     }),
   );
+  const rt = await ask({ op: "create", dir: temp, source: "realtime" });
+  const opened = await ask({ op: "play", dir: rt.root });
+  assert.equal(opened.realtime, true);
+  assert.equal(opened.room.seats[1].bot, true);
+  await page.evaluate((snapshot) => {
+    window.events = [];
+    window.render(snapshot);
+  }, opened);
+  const right = frame.getByRole("button", { name: "向右" });
+  await right.waitFor({ timeout: 5000 });
+  const nextRequest = async (type) => {
+    await page.waitForFunction(
+      (kind) => window.events.find((x) => x.type === kind),
+      type,
+      { timeout: 3000 },
+    );
+    return page.evaluate((kind) => {
+      const idx = window.events.findIndex((x) => x.type === kind);
+      return window.events.splice(idx, 1)[0];
+    }, type);
+  };
+  const timer = await nextRequest("timer");
+  assert.equal(timer.version, 1);
+  const frameHandle = page.frames()[1];
+  await frameHandle.evaluate(() => {
+    window.applied = [];
+    addEventListener("message", ({ data }) => {
+      if (data?.type === "ack") window.applied.push(data);
+    });
+  });
+  await right.click();
+  await page.waitForTimeout(300);
+  assert.equal(
+    await page.evaluate(
+      () =>
+        window.events.filter((x) => ["timer", "action"].includes(x.type))
+          .length,
+    ),
+    0,
+  );
+  const advanced = await ask({
+    op: "timer",
+    dir: rt.root,
+    version: timer.version,
+  });
+  assert.ok(advanced.room.game.data.position[1] > 0);
+  await page.evaluate((snapshot) => window.render(snapshot), advanced);
+  const input = await nextRequest("action");
+  assert.equal(input.version, advanced.room.version);
+  const moved = await ask({
+    op: "action",
+    dir: rt.root,
+    version: input.version,
+    action: input.action,
+  });
+  assert.equal(moved.room.game.data.position[0], 1);
+  await page.evaluate((snapshot) => window.render(snapshot), moved);
+  await frameHandle.waitForFunction(
+    () => window.applied.length === 1,
+    undefined,
+    { timeout: 3000 },
+  );
+  const [accepted] = await frameHandle.evaluate(() => window.applied);
+  assert.equal(accepted.ok, true);
+  assert.ok(Number.isSafeInteger(accepted.request));
+  assert.equal(input.request, accepted.request);
+  assert.equal(page.frames()[1], frameHandle);
+  const submitPrior = (request, version) =>
+    frameHandle.evaluate(
+      ([request, version]) => {
+        parent.postMessage(
+          {
+            type: "action",
+            request,
+            version,
+            action: { type: "move", step: 1, count: -1 },
+          },
+          "*",
+        );
+      },
+      [request, version],
+    );
+  const rendered = await nextRequest("timer");
+  const refreshed = await ask({
+    op: "timer",
+    dir: rt.root,
+    version: rendered.version,
+  });
+  assert.ok(refreshed.room.version > moved.room.version);
+  await page.evaluate(
+    ([current, next]) => {
+      window.render(current);
+      window.render({ ...next, timerMs: 2000 });
+    },
+    [moved, refreshed],
+  );
+  await submitPrior(1001, moved.room.version);
+  const lastInput = await nextRequest("action");
+  assert.equal(lastInput.request, 1001);
+  assert.equal(lastInput.version, refreshed.room.version);
+  const released = await ask({
+    op: "action",
+    dir: rt.root,
+    version: lastInput.version,
+    action: lastInput.action,
+  });
+  assert.equal(released.room.game.data.position[0], 0);
+  await page.evaluate(
+    (snapshot) => window.render({ ...snapshot, timerMs: 2000 }),
+    released,
+  );
+  await page.waitForTimeout(240);
+  await submitPrior(1002, moved.room.version);
+  await frameHandle.waitForFunction(
+    () => window.applied.some((item) => item.request === 1002 && !item.ok),
+    undefined,
+    { timeout: 1000 },
+  );
+  assert.equal(
+    await page.evaluate(
+      () => window.events.filter((x) => x.type === "action").length,
+    ),
+    0,
+  );
+
+  assert.equal(net.length, 0);
+  await page.screenshot({ path: join(out, "realtime.png") });
+  await writeFile(
+    join(out, "realtime.json"),
+    JSON.stringify({ passed: true, timer, input, room: moved.room }),
+  );
 } finally {
   await browser.close();
   proc.stdin.end();

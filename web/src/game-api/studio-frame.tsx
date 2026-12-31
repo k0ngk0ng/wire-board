@@ -1,6 +1,13 @@
 import { requiresLibrary } from "./library-session";
-import { useEffect, useRef, useState } from "react";
-import type { BoardProps, GameClock, GameRoom } from "./module";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { gamepadKey, readGamepads } from "../controllers/gamepad";
+import type { ControllerProfile } from "../controllers/input";
+import type {
+  BoardProps,
+  GameClock,
+  GameRoom,
+  PreparationProps,
+} from "./module";
 import { objectKey } from "../../../sdk/game-version";
 import { readObject, storeObject } from "./desktop-store";
 
@@ -57,6 +64,10 @@ async function readPublication(
 
 export type PublishedGame = {
   original?: boolean;
+  realtime?: boolean;
+  preparation?: boolean;
+  frameHash?: string;
+  frameSize?: number;
   coverDigest?: string;
   kind: string;
   digest: string;
@@ -81,19 +92,101 @@ type FrameProps = {
   busy: boolean;
   sound: boolean;
   clock: GameClock;
-  act: BoardProps["act"];
+  act?: BoardProps["act"];
+  preparation?: Pick<PreparationProps, "host" | "options" | "prepare">;
+  realtime?: boolean;
+  inputWindow?: number;
+  controllerBindings?: BoardProps["controllerBindings"];
   onReady?: BoardProps["onReady"];
   onLoadError?: BoardProps["onLoadError"];
 };
 
+type StudioBindings = NonNullable<BoardProps["controllerBindings"]> &
+  Partial<Pick<ControllerProfile, "turboHz" | "gamepadDevice" | "gamepads">>;
+
+function visibleBindings(
+  profile: StudioBindings | undefined,
+  realtime: boolean,
+) {
+  if (!profile) return undefined;
+  const { keyboard, keyboardAlt, gamepads, gamepadDevice, turboHz } = profile;
+  const bindings: StudioBindings = { keyboard, keyboardAlt };
+  if (!realtime) return bindings;
+  if (turboHz !== undefined) bindings.turboHz = turboHz;
+  if (!gamepads && !gamepadDevice) return bindings;
+  if (gamepadDevice) bindings.gamepadDevice = "none";
+  if (gamepadDevice === "none") return bindings;
+  for (const pad of readGamepads().pads) {
+    const key = gamepadKey(pad);
+    if (gamepadDevice && key !== gamepadDevice) continue;
+    if (gamepadDevice) bindings.gamepadDevice = key;
+    if (gamepads?.[key]) (bindings.gamepads ??= {})[key] = gamepads[key];
+  }
+  return bindings;
+}
+
 export function StudioFrame(props: FrameProps) {
   const node = useRef<HTMLIFrameElement>(null);
-  const latest = useRef(props);
-  latest.current = props;
+  const [deviceChange, updateDevices] = useState(0);
+  const physical =
+    !!props.realtime && !props.preparation && !!props.controllerBindings;
+  useEffect(() => {
+    if (!physical) return;
+    const changed = () => updateDevices((n) => n + 1);
+    window.addEventListener("gamepadconnected", changed);
+    window.addEventListener("gamepaddisconnected", changed);
+    return () => {
+      window.removeEventListener("gamepadconnected", changed);
+      window.removeEventListener("gamepaddisconnected", changed);
+    };
+  }, [physical]);
+  const profile = useMemo(
+    () => visibleBindings(props.controllerBindings, physical),
+    [props.controllerBindings, physical, deviceChange],
+  );
+  const latest = useRef({ ...props, controllerBindings: profile });
+  latest.current = { ...props, controllerBindings: profile };
   const [error, show] = useState("");
   const ready = useRef(false);
+  const [height, setHeight] = useState(320);
+  const versions = useRef(new Map<number, number>());
+  const activeSeat = useRef("");
+  const canPlay = (p: FrameProps) => {
+    const { room } = p;
+    const seat = room.seats[room.you];
+    return (
+      !!seat &&
+      !room.spectating &&
+      !seat.left &&
+      !seat.autoPlay &&
+      !p.busy &&
+      room.status === "playing" &&
+      !room.game?.finished &&
+      !room.game?.paused &&
+      !room.loading
+    );
+  };
+  const windowSize = (p: FrameProps) => {
+    if (!canPlay(p)) return 0;
+    if (!p.realtime) return 1;
+    const n = p.inputWindow ?? 0;
+    return Number.isSafeInteger(n) ? Math.max(0, Math.min(n, 8)) : 0;
+  };
+  const identity = (room: GameRoom) =>
+    JSON.stringify([room.id, room.matchId, room.you, room.seats[room.you]?.id]);
   const sync = () => {
-    const { room, busy, sound, clock } = latest.current;
+    const current = latest.current;
+    const { room, busy, sound, clock, preparation, controllerBindings } =
+      current;
+    const inputWindow = windowSize(current);
+    const actor = identity(room);
+    const known = versions.current;
+    if (activeSeat.current !== actor || !inputWindow) known.clear();
+    activeSeat.current = actor;
+    if (current.realtime && inputWindow) {
+      known.set(room.version, Math.round(performance.now()));
+      if (known.size > 8) known.delete(known.keys().next().value!);
+    }
     const {
       kind,
       capacity,
@@ -123,14 +216,32 @@ export function StudioFrame(props: FrameProps) {
       capacity,
       you,
       status,
-      options,
-      game,
+      options: preparation?.options ?? options,
+      game: preparation ? undefined : game,
       turnDeadline,
       version,
       spectating,
     };
     node.current?.contentWindow?.postMessage(
-      { type: "room", room: view, busy, sound, clock },
+      {
+        type: "room",
+        room: view,
+        busy,
+        sound,
+        clock,
+        inputWindow,
+        preparation: !!preparation,
+        host: !!preparation?.host && host === you && you >= 0 && !spectating,
+        feedback: !!current.realtime && !preparation,
+        controllerBindings:
+          !preparation &&
+          !spectating &&
+          you >= 0 &&
+          seats[you] &&
+          !seats[you].left
+            ? controllerBindings
+            : undefined,
+      },
       "*",
     );
   };
@@ -138,6 +249,8 @@ export function StudioFrame(props: FrameProps) {
     const frame = node.current;
     if (!frame || !/^[a-f0-9]{64}$/.test(props.digest)) return;
     let submitted = -1;
+    let pending = 0;
+    let drawn = false;
     let connecting = false;
     const controller = new AbortController();
     const fail = (reason: string) => {
@@ -181,7 +294,7 @@ export function StudioFrame(props: FrameProps) {
           });
         return;
       }
-      if (data.type === "ready") {
+      if (data.type === "ready" && !ready.current) {
         ready.current = true;
         sync();
         return;
@@ -192,40 +305,90 @@ export function StudioFrame(props: FrameProps) {
         return;
       }
       if (!ready.current) return;
+      const current = latest.current;
+      const { room, preparation, realtime } = current;
       if (data.type === "drawn") {
-        clearTimeout(timer);
-        latest.current.onReady?.();
+        if (!drawn) {
+          drawn = true;
+          clearTimeout(timer);
+          current.onReady?.();
+        }
         return;
       }
-      const current = latest.current;
       if (
-        data.type !== "action" ||
-        current.room.spectating ||
-        current.room.you < 0 ||
-        current.busy ||
-        data.version !== current.room.version ||
-        submitted === data.version
-      )
+        preparation &&
+        data.type === "height" &&
+        Number.isSafeInteger(data.height)
+      ) {
+        setHeight(Math.max(260, Math.min(800, data.height)));
         return;
+      }
+      if (data.type !== "action" && data.type !== "prepare") return;
+      const streaming = realtime && !preparation;
+      const acknowledge = (ok: boolean) => {
+        if (
+          streaming &&
+          Number.isSafeInteger(data.request) &&
+          !controller.signal.aborted
+        ) {
+          frame.contentWindow?.postMessage(
+            { type: "ack", request: data.request, ok },
+            "*",
+          );
+        }
+      };
+      const seat = room.seats[room.you];
+      const at = versions.current.get(data.version);
+      const acceptedVersion =
+        data.version === room.version ||
+        (streaming &&
+          activeSeat.current === identity(room) &&
+          at !== undefined &&
+          Math.round(performance.now()) - at < 200);
+      if (
+        !drawn ||
+        room.spectating ||
+        !seat ||
+        seat.left ||
+        current.busy ||
+        !acceptedVersion ||
+        (preparation
+          ? data.type !== "prepare" || room.status !== "waiting"
+          : data.type !== "action" ||
+            !current.act ||
+            pending >= windowSize(current)) ||
+        (!streaming && submitted === data.version)
+      ) {
+        acknowledge(false);
+        return;
+      }
       try {
         if (
           !data.action ||
           typeof data.action !== "object" ||
           Array.isArray(data.action) ||
           JSON.stringify(data.action).length > 16000
-        )
+        ) {
+          acknowledge(false);
           return;
-        submitted = data.version;
-        void current
-          .act(data.action)
-          .catch(() => {
-            submitted = -1;
-          })
+        }
+        if (!streaming) submitted = data.version;
+        const request = preparation
+          ? Promise.resolve(preparation.prepare(data.action))
+          : current.act!(data.action);
+        pending++;
+        void request
+          .then(
+            () => acknowledge(true),
+            () => acknowledge(false),
+          )
           .finally(() => {
-            if (latest.current.room.version === data.version) submitted = -1;
+            pending--;
+            if (submitted === data.version) submitted = -1;
           });
       } catch {
         submitted = -1;
+        acknowledge(false);
       }
     };
     window.addEventListener("message", receive);
@@ -236,25 +399,63 @@ export function StudioFrame(props: FrameProps) {
       controller.abort();
       clearTimeout(timer);
       ready.current = false;
+      versions.current.clear();
       window.removeEventListener("message", receive);
     };
   }, [props.digest, props.frameHash, props.frameSize]);
   useEffect(() => {
     if (ready.current) sync();
-  }, [props.room, props.busy, props.sound, props.clock]);
+  }, [
+    props.room,
+    props.busy,
+    props.sound,
+    props.clock,
+    props.inputWindow,
+    profile,
+    props.preparation,
+  ]);
+  useEffect(() => {
+    if (
+      !props.realtime ||
+      props.preparation ||
+      !canPlay(props) ||
+      !props.inputWindow
+    )
+      return;
+    if (document.activeElement === document.body)
+      node.current?.focus({ preventScroll: true });
+  }, [
+    props.realtime,
+    !!props.preparation,
+    !!props.inputWindow,
+    canPlay(props),
+  ]);
   return (
     <>
       {error && <p role="alert">{error}</p>}
       <iframe
         ref={node}
         data-studio-frame
-        title="游戏运行窗口"
+        data-game-focus={(props.realtime && !props.preparation) || undefined}
+        data-studio-realtime={
+          (props.realtime && !props.preparation) || undefined
+        }
+        title={props.preparation ? "游戏准备选项" : "游戏运行窗口"}
+        allow={props.realtime && !props.preparation ? "gamepad *" : undefined}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         style={{
           width: "100%",
-          height: "min(82dvh,940px)",
-          minHeight: "320px",
+          height: props.preparation
+            ? height
+            : props.realtime
+              ? "var(--game-viewport-height, 82dvh)"
+              : "min(82dvh,940px)",
+          minHeight: props.preparation
+            ? 0
+            : props.realtime
+              ? "var(--studio-play-minimum, 0px)"
+              : "320px",
           border: 0,
           display: "block",
         }}
@@ -263,7 +464,28 @@ export function StudioFrame(props: FrameProps) {
   );
 }
 
-export function StudioBoard(props: BoardProps) {
+export function studioPreparation(publication: PublishedGame) {
+  return function StudioPreparation(props: PreparationProps) {
+    return (
+      <StudioFrame
+        digest={publication.digest}
+        frameHash={publication.frameHash}
+        frameSize={publication.frameSize}
+        room={props.room}
+        preparation={props}
+        busy={props.busy}
+        sound={false}
+        clock={{ serverNow: Date.now(), receivedAt: performance.now() }}
+      />
+    );
+  };
+}
+
+export function StudioRealtimeBoard(props: BoardProps) {
+  return <StudioBoard {...props} realtime />;
+}
+
+export function StudioBoard(props: BoardProps & { realtime?: boolean }) {
   const data = props.room.game?.data as
     | { digest: string; view: unknown; frameHash: string; frameSize: number }
     | undefined;

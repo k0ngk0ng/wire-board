@@ -14,6 +14,9 @@ sealed class Preview : Form
     readonly Studio studio;
     readonly WebView2 board = new WebView2();
     readonly Label message;
+    readonly bool realtime;
+    readonly Button startGame;
+    bool sound;
     readonly Data first;
     int version;
     public Preview(Studio s, Data initial)
@@ -29,8 +32,21 @@ sealed class Preview : Form
         ForeColor = Color.White;
         Icon = s.Icon;
         Panel bar = new Panel { Height = 54, Dock = DockStyle.Top };
-        Studio.Button(bar, "电脑走一步", 12, 9, 124, true, async delegate { await Bot(); });
-        message = Studio.Label(bar, "正在加载游戏…", 159, 16, 772, 11, false);
+        realtime = first.ContainsKey("realtime") && (bool)first["realtime"];
+        if (!realtime)
+            Studio.Button(bar, "电脑走一步", 12, 9, 124, true, async delegate { await Bot(); });
+        else if ((bool)first["preparation"])
+            startGame = Studio.Button(bar, "开始对局", 12, 9, 124, true, async delegate {
+                if (board.CoreWebView2 != null)
+                    await board.CoreWebView2.ExecuteScriptAsync("window.beginMatch()");
+            });
+        Studio.Button(bar, "开启声音", 150, 9, 104, false, async (sender, e) => {
+            if (board.CoreWebView2 == null) return;
+            sound = !sound;
+            ((Button)sender).Text = sound ? "静音" : "开启声音";
+            await board.CoreWebView2.ExecuteScriptAsync(sound ? "window.previewSound(true)" : "window.previewSound(false)");
+        });
+        message = Studio.Label(bar, "正在加载游戏…", 270, 16, 400, 11, false);
         board.Dock = DockStyle.Fill;
         Controls.Add(board);
         Controls.Add(bar);
@@ -96,9 +112,12 @@ sealed class Preview : Form
             return;
         Data room = (Data)result["room"];
         version = Convert.ToInt32(room["version"]);
-        message.Text = (string)room["status"] == "finished"
-                           ? "对局结束"
-                           : "第 " + version + " 手    玩家 " + (Convert.ToInt32(room["you"]) + 1);
+        string phase = (string)room["status"];
+        if (startGame != null) startGame.Visible = phase == "waiting";
+        message.Text = phase == "finished" ? "对局结束"
+                     : phase == "waiting" ? "对局准备"
+                     : realtime ? "试运行中"
+                     : "第 " + version + " 手    玩家 " + (Convert.ToInt32(room["you"]) + 1);
         board.CoreWebView2.PostWebMessageAsJson(Engine.Json.Serialize(result));
     }
     async Task Bot()
@@ -123,9 +142,18 @@ sealed class Preview : Form
                 Problem((string)data["message"]);
                 break;
             case "action":
-                if (Convert.ToInt32(data["version"]) == version)
-                    Draw(await studio.Run("action",
-                                          new Data { { "version", version }, { "action", data["action"] } }));
+            case "prepare":
+            case "timer":
+            case "begin":
+                if (Convert.ToInt32(data["version"]) != version) return;
+                var request = new Data { { "op", data["type"] }, { "version", version } };
+                if (data.ContainsKey("action")) request["action"] = data["action"];
+                var answer = await studio.PreviewRequest(this, request);
+                if (IsDisposed || answer == null) return;
+                if (!(bool)answer["ok"]) {
+                    message.Text = (string)answer["error"];
+                    await board.CoreWebView2.ExecuteScriptAsync("window.previewFailed()");
+                } else Draw(answer);
                 break;
 #if STUDIO_TEST
             case "drawn":

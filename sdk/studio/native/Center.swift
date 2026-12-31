@@ -65,7 +65,10 @@ extension Studio {
       (spec["players"] as? [Int] ?? []).map(String.init).joined(separator: ", "))
     left.label("游戏封面", 20, 185, 100, 12, dim)
     let defaultCover = info["coverMode"] as? String == "template" ? "沿用模板封面" : "默认封面"
-    let covers = [""] + ((spec["artwork"] as? Record)?.keys.sorted() ?? [])
+    let pictures = (spec["artwork"] as? Record)?.keys.filter {
+      ["png", "jpg", "jpeg", "webp"].contains(URL(fileURLWithPath: $0).pathExtension.lowercased())
+    } ?? []
+    let covers = [""] + pictures.sorted()
     let menu = left.add(NSPopUpButton(), 20, 205, 398, 30)
     menu.addItems(
       withTitles: covers.map {
@@ -120,7 +123,7 @@ extension Studio {
     let checked = info["checked"] as? Bool == true
     let issue = info["issue"] as? String ?? ""
     let only = info["sourceOnly"] as? Bool == true
-    let supported = source != "realtime" && !only
+    let supported = !only
     let rows = [
       ("工程与许可", issue.isEmpty ? (only ? "源码工程" : "完整") : "需修正"),
       ("编译与电脑对局", supported ? (checked ? "本机通过" : "待检查") : "仅供编辑"),

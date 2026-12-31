@@ -20,12 +20,29 @@ import (
 const MaxArchive = 24 << 20
 const MaxOutput = 48 << 20
 const Format = "joyverse-go-react-1"
+const LocalArtworkLicense = "LicenseRef-Local-Only"
+const ProvidedArtworkLicense = "LicenseRef-User-Provided"
 
 type Artwork struct {
 	Digest  string `json:"sha256"`
 	Bytes   int    `json:"bytes"`
 	License string `json:"license"`
+	Source  string `json:"source,omitempty"`
+	Notice  string `json:"notice,omitempty"`
 }
+
+func (a Artwork) validLicense(local bool) bool {
+	switch a.License {
+	case "MITNC-1.0":
+		return true
+	case LocalArtworkLicense:
+		return local
+	case ProvidedArtworkLicense:
+		return strings.TrimSpace(a.Source) != "" && strings.TrimSpace(a.Notice) != "" && utf8.RuneCountInString(a.Source) <= 512 && utf8.RuneCountInString(a.Notice) <= 1500
+	}
+	return false
+}
+
 type Spec struct {
 	SourceOnly  bool               `json:"sourceOnly,omitempty"`
 	Brief       string             `json:"brief,omitempty"`
@@ -57,7 +74,18 @@ type Project struct {
 	Files  map[string][]byte
 }
 
-func (m Spec) Kind() string  { return "ugc_" + m.ID }
+func (m Spec) Kind() string { return "ugc_" + m.ID }
+func (m Spec) CheckDistribution() error {
+	for _, art := range m.Artwork {
+		if art.License == LocalArtworkLicense {
+			return fmt.Errorf("bundle.license 工程包含仅限本机使用的素材，不能上传或送审")
+		}
+		if !art.validLicense(false) {
+			return fmt.Errorf("bundle.license 请登记素材来源与原权利声明")
+		}
+	}
+	return nil
+}
 func Digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`)
@@ -67,7 +95,7 @@ var filePattern = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$`)
 var devicePattern = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)`)
 var secretPattern = regexp.MustCompile(`(?i)(-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:^|/)(?:secrets?|credentials|node_modules|vendor)(?:/|$)|^//go:(?:linkname|generate))`)
 var editSuffix = regexp.MustCompile(`(\.(c|h|cpp|csv)|/(LICENSE|NOTICE)\.(upstream|SDLPAL))$`)
-var suffixPattern = regexp.MustCompile(`\.(?:go|ts|tsx|js|mjs|md|py|css|txt|json|geojson|png|webp|jpe?g|wav|ogg|mp3|svg|gz)$`)
+var suffixPattern = regexp.MustCompile(`\.(?:go|ts|tsx|js|mjs|md|py|css|txt|json|geojson|png|webp|jpe?g|wav|flac|ogg|mp3|svg|gz)$`)
 
 func ValidDigest(v string) bool { return hashPattern.MatchString(v) }
 func Newer(old, next string) bool {
@@ -257,6 +285,11 @@ func readArchive(raw []byte, editing bool) (*Project, error) {
 	var spec Spec
 	if len(files["studio.json"]) > 32768 || strict(files["studio.json"], &spec) != nil || !validSpec(spec) {
 		return nil, fmt.Errorf("project.api studio.json 请检查标识、版本、许可、人数和接口声明")
+	}
+	if !editing {
+		if err := spec.CheckDistribution(); err != nil {
+			return nil, err
+		}
 	}
 	root := "games/" + spec.Source + "/"
 	required := []string{"LICENSE", root + "web/catalog.tsx", root + "web/module.tsx"}

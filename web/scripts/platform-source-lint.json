@@ -36,6 +36,9 @@
     "web/src/game-api/loading.tsx",
     "web/tests/resident-rematch-browser.mjs",
     "web/src/game-api/registry.ts",
+    "web/tests/studio-realtime-browser.mjs",
+    "web/src/game-api/studio-frame.tsx",
+    "web/src/game-api/host.css",
     "web/tests/retired-games.test.mjs",
     "web/tests/splendor-take-browser.mjs",
     "internal/server/game_config.go",
@@ -75,7 +78,9 @@
     "web/src/admin/invite-codes.tsx",
     "web/src/admin/invite-codes.css",
     "web/tests/admin-invites-browser.test.mjs",
-    "web/tests/fixtures/admin-invites.tsx"
+    "web/tests/fixtures/admin-invites.tsx",
+    "scripts/ci/native_candidates.py",
+    "scripts/ci/native_candidates_e2e_test.py"
   ],
   "patterns": [
     {
@@ -96,6 +101,7 @@
     "internal/server/controller_models.go",
     "web/src/controllers/input.ts",
     "web/src/controllers/Settings.tsx",
+    "web/src/controllers/NavigationController.tsx",
     "scripts/platform-admin/check-browser.py",
     "internal/server/game_order.go",
     "internal/server/admin.go",

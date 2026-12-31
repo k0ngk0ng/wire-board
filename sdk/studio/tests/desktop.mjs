@@ -121,9 +121,30 @@ try {
         !entry.files.some((f) => f.startsWith("games/gomoku/")),
     );
     if (source === "realtime") {
-      await send("check", {}, true);
-      await send("play", {}, true);
-      continue;
+      const checked = await send("check");
+      const play = await send("play");
+      assert.ok(checked.moves > 0 && play.realtime);
+      assert.equal(play.room.status, "playing");
+      assert.equal(play.room.you, 0);
+      assert.equal(play.room.seats[1].bot, true);
+      await send("timer", { version: 0 }, true);
+      const advanced = await send("action", {
+        version: play.room.version,
+        action: { type: "move", count: 1, step: play.room.game.data.step },
+      });
+      await send("action", { version: play.room.version, action: {} }, true);
+      assert.equal(advanced.room.game.data.position[0], 1);
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      const timer = await send("timer", { version: advanced.room.version });
+      assert.ok(timer.room.game.data.position[1] > 0);
+      assert.equal(timer.room.you, 0);
+      await send("prepare", { version: timer.room.version, action: {} }, true);
+      await send("stop");
+      await send("timer", { version: timer.room.version }, true);
+      expect(
+        "realtime checks, actions, timer, controlled seats and stop",
+        true,
+      );
     }
     const settings = {
       title: "新作品",
@@ -272,6 +293,35 @@ try {
   );
   const png = join(dir, "games/gomoku/assets/public/game-covers/gomoku.png");
   await invoke("image", { archive: png }, true);
+  const supplied = {
+    archive: join(bin, "..", "templates", "junqi.png"),
+    license: "LicenseRef-User-Provided",
+    artworkSource: "fixture:junqi template",
+    artworkNotice: "原图保留原权利声明",
+  };
+  for (const invalid of [
+    { artworkSource: "" },
+    { artworkNotice: " " },
+    { artworkNotice: "声".repeat(1501) },
+    { artworkSource: "x".repeat(513) },
+  ])
+    await invoke("image", { ...supplied, ...invalid }, true);
+  const originalImage = await invoke("image", supplied);
+  const record = (await invoke("overview")).spec.artwork[originalImage.path];
+  assert.equal(record.source, supplied.artworkSource);
+  assert.equal(record.notice, supplied.artworkNotice);
+  assert.equal(record.license, supplied.license);
+  const review = await invoke("review");
+  assert.ok(
+    review.artworkNotices.includes(record.source) &&
+      review.artworkNotices.includes(record.notice),
+  );
+  await invoke(
+    "image",
+    { archive: supplied.archive, license: "MITNC-1.0", intent: "cover" },
+    true,
+  );
+  expect("original artwork attribution preserved", true);
   const asset = await invoke("image", { archive: png, license: "MITNC-1.0" });
   const manifest = JSON.parse(
     (await invoke("read", { path: "studio.json" })).text,

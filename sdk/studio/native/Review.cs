@@ -301,10 +301,11 @@ sealed partial class Review : Form
         string coverName=needs?"还需添加封面":coverMode=="template"?"沿用模板封面":coverMode=="published"?"沿用已上架封面":"已选择封面";
         int size=((int)result["zipBytes"]+1023)/1024;
         string total=size<1024?size+" KB":(size/1024m).ToString("0.0")+" MB";
-        summary.Text=coverName+((int)result["artCount"]>0?"    ·    新增图片 "+result["artCount"]+" 张":"")+"    ·    工程大小 "+total;
+        summary.Text=coverName+((int)result["artCount"]>0?"    ·    登记素材 "+result["artCount"]+" 项":"")+"    ·    工程大小 "+total;
         string text=(string)result["history"];
         history.Text=text==""?(user==""?"登录后可查看此作品的审核记录":"暂无提交记录"):text.Replace("\n","\r\n");
         Finish((string)result["message"]);
+        if(result.ContainsKey("artworkNotices"))history.Text=((string)result["artworkNotices"]).Replace("\n","\r\n")+"\r\n\r\n"+history.Text;
         send.Visible=send.Enabled=(bool)result["canSubmit"];
         copyGame.Visible=relation=="taken";
         cover.Visible=user!=""&&relation!="taken"&&(send.Enabled||needs);
@@ -320,13 +321,16 @@ sealed partial class Review : Form
         if(!app.CanUpdate(folder)){MessageBox.Show(this,"请回到此工程并保存改动");return;}
         using(var picker=new OpenFileDialog{Title="选择封面 · 最大 8 MB",Filter="图片|*.jpg;*.jpeg;*.png;*.webp"}){
             if(picker.ShowDialog()!=DialogResult.OK)return;
-            if(MessageBox.Show(this,"确认有权随工程按 MITNC-1.0 分发这张图片？","设为封面",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-            await SetCover(picker.FileName);
+            var fields=Studio.ArtworkTerms(this);
+            if(fields!=null)await SetCover(picker.FileName,fields);
         }
     }
-    async Task SetCover(string file)
+    async Task SetCover(string file,Data fields=null)
     {
-        var data=new Data{{"archive",file},{"license","MITNC-1.0"},{"intent","cover"},{"base",digest}};
+        var data=fields??new Data{{"license","MITNC-1.0"}};
+        data["archive"]=file;
+        data["intent"]="cover";
+        data["base"]=digest;
         if(await Request("image","正在登记封面…",data)==null)return;
         await app.UpdateCover(folder);
         await LoadReview();

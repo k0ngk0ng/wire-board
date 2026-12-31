@@ -49,7 +49,7 @@ function Board({
         {room.status === "finished"
           ? "对局结束"
           : ready
-            ? "轮到你操作"
+            ? "比赛中"
             : "等待其他玩家"}
       </p>
       {[-1, 1].map((n) => (

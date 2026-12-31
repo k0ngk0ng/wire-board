@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+	"github.com/k0ngk0ng/wire-board/internal/studio"
 )
 
 type queuedRealtimeInput struct {
@@ -21,8 +22,9 @@ type queuedRealtimeInput struct {
 }
 type realtimeReceivedKey struct{}
 type realtimeInputQueue struct {
-	pending     []*queuedRealtimeInput
-	outstanding int
+	pending        []*queuedRealtimeInput
+	outstanding    int
+	resumeDeadline func()
 }
 
 // A short per-room collection window orders concurrent inputs in memory.
@@ -80,12 +82,19 @@ func (s *Server) runRealtimeInputQueue(roomID string, queue *realtimeInputQueue)
 		s.commitRealtimeInputs(roomID, jobs)
 		s.inputMu.Lock()
 		queue.outstanding -= len(jobs)
-		if len(queue.pending) == 0 {
+		resume := queue.resumeDeadline
+		queue.resumeDeadline = nil
+		idle := len(queue.pending) == 0
+		if idle {
 			delete(s.inputQueues, roomID)
-			s.inputMu.Unlock()
-			return
 		}
 		s.inputMu.Unlock()
+		if resume != nil {
+			resume()
+		}
+		if idle {
+			return
+		}
 	}
 }
 
@@ -148,7 +157,7 @@ func (s *Server) persistRealtimeInputBatch(before, after *Room, snapshot []byte,
 // Shares the ordinary module Apply/ValidateMatch path. Rechecking ownership and
 // stale-version permission at commit time prevents queued controls surviving a
 // takeover, departure, close or rematch. A failed callback owns only its clone.
-func (s *Server) prepareRealtimeInput(room *Room, user User, input streamInput, now, receivedAt time.Time) (next *Room, record []byte, status int, err error) {
+func (s *Server) prepareRealtimeInput(room *Room, slot *studio.Slot, user User, input streamInput, now, receivedAt time.Time) (next *Room, record []byte, status int, err error) {
 	status = 400
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -191,13 +200,26 @@ func (s *Server) prepareRealtimeInput(room *Room, user User, input streamInput, 
 	}
 	ctx := moduleContext(next, actor, input.Version, now)
 	ctx.InputReceivedAt = next.gameNow(receivedAt)
-	if err = s.applyModuleContext(next, ctx, input.Action); err != nil {
+	manual := !room.Seats[actor].computerControlled()
+	combined := manual && slot != nil && module.IsPlayerInput != nil
+	var active bool
+	if combined {
+		module.Apply = func(c gameapi.Context, v gameapi.Match, a json.RawMessage) (gameapi.Match, error) {
+			result, classified, e := slot.ApplyInput(c, v, a)
+			active = classified
+			return result, e
+		}
+	}
+	if err = applyModuleRules(next, module, ctx, input.Action); err != nil {
 		return nil, nil, 400, err
 	}
 	next.Version++
 	next.BotAt = now.Add(900 * time.Millisecond).UnixMilli()
 	next.Updated = now.Unix()
-	if !room.Seats[actor].computerControlled() && (module.IsPlayerInput == nil || module.IsPlayerInput(ctx, cloneModuleMatch(*room.Module), slices.Clone(input.Action))) {
+	if !combined && manual {
+		active = module.IsPlayerInput == nil || module.IsPlayerInput(ctx, cloneModuleMatch(*room.Module), slices.Clone(input.Action))
+	}
+	if active {
 		next.recordPlayerActivity(now)
 	}
 	return next, record, 200, nil

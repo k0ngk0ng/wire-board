@@ -11,6 +11,9 @@ final class Preview: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNavig
   var status = NSTextField()
   var initial: Record = [:]
   var version = 0
+  var startButton: Control?
+  var sound = false
+  var realtime = false
   init(_ app: Studio) { self.app = app }
   func start(_ data: Record) {
     initial = data
@@ -20,8 +23,26 @@ final class Preview: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNavig
     window.contentView = root
     window.minSize = NSSize(width: 680, height: 520)
     root.fill(gray(17))
-    root.button("  电脑走一步", "forward.end.fill", 14, 9, 140, true) { [weak self] in self?.bot() }
-    status = root.label("正在加载棋盘…", 170, 17, 475, 14)
+    realtime = data["realtime"] as? Bool == true
+    if realtime {
+      if data["preparation"] as? Bool == true {
+        startButton = root.button("  开始对局", "play.fill", 14, 9, 140, true) { [weak self] in
+          self?.view.evaluateJavaScript("window.beginMatch()")
+        }
+      }
+    } else {
+      root.button("  电脑走一步", "forward.end.fill", 14, 9, 140, true) { [weak self] in self?.bot() }
+    }
+    let mute = root.button("", "speaker.slash.fill", 168, 9, 42) {}
+    mute.toolTip = "开启声音"
+    mute.clicked = { [weak self, weak mute] in
+      guard let self = self else { return }
+      self.sound.toggle()
+      mute?.image = NSImage(systemSymbolName: self.sound ? "speaker.wave.2.fill" : "speaker.slash.fill", accessibilityDescription: nil)
+      mute?.toolTip = self.sound ? "静音" : "开启声音"
+      self.view.evaluateJavaScript("window.previewSound(\(self.sound))")
+    }
+    status = root.label("正在加载游戏…", 226, 17, 399, 14)
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
     config.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -86,14 +107,21 @@ final class Preview: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNavig
   }
   func windowWillClose(_ note: Notification) {
     view.configuration.userContentController.removeScriptMessageHandler(forName: "studio")
-    if app.preview === self { app.preview = nil }
+    if app.preview === self {
+      app.preview = nil
+      app.engine.call(["op": "stop", "dir": app.dir]) { _ in }
+    }
   }
   func update(_ r: Record) {
     guard let room = r["room"] as? Record, let n = room["version"] as? Int else { return }
     version = n
-    status.stringValue =
-      room["status"] as? String == "finished"
-      ? "对局结束" : "第 \(n) 手    玩家 \((room["you"] as? Int ?? 0)+1)"
+    let phase = room["status"] as? String
+    startButton?.isHidden = phase != "waiting"
+    switch phase {
+    case "finished": status.stringValue = "对局结束"
+    case "waiting": status.stringValue = "对局准备"
+    default: status.stringValue = realtime ? "试运行中" : "第 \(n) 手    玩家 \((room["you"] as? Int ?? 0)+1)"
+    }
     view.evaluateJavaScript("window.render(" + json(r) + ")") { _, err in
       if let err = err { self.status.stringValue = err.localizedDescription }
     }
@@ -121,9 +149,17 @@ final class Preview: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNavig
       update(initial)
       initial = [:]
 
-    case "action":
-      if let action = obj["action"], obj["version"] as? Int == version {
-        app.run("action", ["action": action, "version": version]) { [weak self] in self?.update($0)
+    case "action", "prepare", "timer", "begin":
+      guard let op = obj["type"] as? String, obj["version"] as? Int == version else { return }
+      var request: Record = ["dir": app.dir, "op": op, "version": version]
+      request["action"] = obj["action"]
+      app.engine.call(request) { [weak self] answer in
+        guard let self = self, self.app.preview === self else { return }
+        if let error = answer["error"] as? String {
+          self.status.stringValue = error
+          self.view.evaluateJavaScript("window.previewFailed()")
+        } else {
+          self.update(answer)
         }
       }
     case "error": status.stringValue = obj["message"] as? String ?? "渲染失败"
@@ -236,7 +272,9 @@ extension Studio {
             return
           }
           self.checkState["edited"] = true
-          try? (current + "\n\n").write(to: url, atomically: true, encoding: .utf8)
+          do {
+            try writeTrialFile(Data((current + "\n\n").utf8), to: url)
+          } catch { self.failTest(error.localizedDescription) }
           self.refresh()
         }
       } else if checkState["external"] == nil {
@@ -353,11 +391,11 @@ extension Studio {
       checkState["firstRun"] = !welcomeDone && guide.step == 0 && guide.source == "blank"
       shot("welcome")
       guide.choose(3)
-      let editOnly = guide.source == "realtime" && guide.limited
+      let realtime = guide.source == "realtime" && !guide.limited
       guide.choose(2)
       let existing = games.contains { ($0["source"] as? String) == guide.source }
       guide.choose(1)
-      checkState["templateChoice"] = editOnly && existing && guide.source == "turnbased"
+      checkState["templateChoice"] = realtime && existing && guide.source == "turnbased"
       guide.choose(0)
       guide.next.performClick(nil)
       guide.nameField.stringValue = "  "

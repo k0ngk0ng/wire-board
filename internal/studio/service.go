@@ -236,6 +236,12 @@ func Worker(d Docker, catalogDir, token string) http.Handler {
 	})
 }
 func CheckProject(original, p *Project) error {
+	if err := p.Meta.CheckDistribution(); err != nil {
+		return err
+	}
+	return CheckWorkspace(original, p)
+}
+func CheckWorkspace(original, p *Project) error {
 	if original.Meta.Source != p.Meta.Source || original.Meta.SourceOnly != p.Meta.SourceOnly {
 		return fmt.Errorf("project.metadata 工程来源与模板不一致")
 	}
@@ -246,12 +252,11 @@ func compareProject(original, p *Project) error {
 	for name, entry := range p.Meta.Artwork {
 		data, exists := p.Files[name]
 		_, originalPath := original.Files[name]
-		if !exists || originalPath || !strings.HasPrefix(name, prefix) || strings.Contains(strings.TrimPrefix(name, prefix), "/") || entry.License != "MITNC-1.0" || entry.Bytes != len(data) || len(data) == 0 || entry.Digest != Digest(data) {
+		if !exists || originalPath || !strings.HasPrefix(name, prefix) || strings.Contains(strings.TrimPrefix(name, prefix), "/") || !entry.validLicense(true) || entry.Bytes != len(data) || len(data) == 0 || entry.Digest != Digest(data) {
 			return fmt.Errorf("bundle.license 图片路径、授权或摘要不匹配 %s", name)
 		}
-		mime := map[string]string{".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}[filepath.Ext(name)]
-		if mime == "" || http.DetectContentType(data) != mime {
-			return fmt.Errorf("bundle.integrity 图片类型不匹配 %s", name)
+		if artworkMIME(name, data) == "" {
+			return fmt.Errorf("bundle.integrity 素材类型不匹配 %s", name)
 		}
 	}
 	_, hasStorageAPI := p.Files["internal/gameapi/player_data.go"]

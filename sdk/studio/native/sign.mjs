@@ -4,6 +4,7 @@ import {
   createPrivateKey,
   createPublicKey,
   sign,
+  verify,
   createHash,
 } from "node:crypto";
 import { join, resolve } from "node:path";
@@ -44,7 +45,7 @@ assert.ok(
     mac.digest === win.digest,
 );
 const release = {
-  version: "0.9.1",
+  version: "0.10.0",
   catalog: published.kit.catalog,
   platforms: {},
 };
@@ -52,6 +53,45 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
   const isMac = platform === "macos-aarch64";
   const ui = await report((isMac ? "macos" : "windows") + "/ui.json");
   const os = isMac ? "macos" : "windows";
+  const proof = await report(os + "/report.json");
+  assert.ok(proof.passed && proof.platform === platform);
+  assert.match(proof.revision, /^[0-9a-f]{40}$/);
+  assert.equal(proof.revision, process.env.STUDIO_NATIVE_SOURCE);
+  const declaration = await readFile(
+    join(
+      root,
+      "native/output/candidates",
+      proof.revision,
+      platform,
+      "identity.json",
+    ),
+  );
+  assert.equal(hash(declaration), proof.identity);
+  const signature = await readFile(
+    join(
+      root,
+      "native/output/candidates",
+      proof.revision,
+      platform,
+      "identity.sig",
+    ),
+    "utf8",
+  );
+  assert.ok(
+    verify(
+      null,
+      declaration,
+      createPublicKey(key),
+      Buffer.from(signature, "base64"),
+    ),
+  );
+  const candidate = JSON.parse(declaration);
+  assert.equal(candidate.revision, proof.revision);
+  assert.equal(candidate.version, release.version);
+  assert.equal(candidate.catalog, release.catalog);
+  assert.equal(candidate.platform, platform);
+  assert.equal(candidate.files["stable.zip"].sha256, proof.stable);
+  assert.equal(candidate.files["trial.zip"].sha256, proof.trial);
   const workbench = await report("stable/" + os + "/workbench.json");
   assert.ok(
     workbench.passed &&
@@ -104,6 +144,7 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
   );
   const bytes = await readFile(join(folder, meta.file));
   assert.equal(hash(bytes), meta.sha256);
+  assert.equal(meta.sha256, proof.stable);
   assert.equal(bytes.length, meta.bytes);
   const files = unzipSync(bytes);
   const prefix = isMac ? "Joyverse Studio.app/Contents/" : "Joyverse Studio/";
@@ -142,6 +183,8 @@ for (const platform of ["macos-aarch64", "windows-x86_64"]) {
   const updates = await report(os + "/updates.json");
   assert.ok(
     updates.passed &&
+      updates.sha256 === proof.trial &&
+      updates.stages[0].version === candidate.previous &&
       updates.platform === platform &&
       updates.stages.length === 6 &&
       updates.stages.at(-1).version === release.version,

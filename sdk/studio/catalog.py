@@ -45,7 +45,6 @@ def starter_files(source):
 
 
 LIMITATIONS = {
-    'realtime': '即时同步接口尚未开放',
     'football': '即时同步接口尚未开放',
     'tabletennis': '即时同步接口尚未开放',
     'starfort': '原版依赖浏览器存储，需调整后再验证',

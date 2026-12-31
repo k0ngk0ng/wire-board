@@ -16,7 +16,9 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 	"github.com/k0ngk0ng/wire-board/internal/studio"
 )
 
@@ -30,7 +32,8 @@ func pipelineFixture(t *testing.T, base []byte, version, test string, identity .
 	if png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 4, 4))) != nil {
 		t.Fatal("cover")
 	}
-	file := "games/turnbased/assets/public/turnbased/studio/show.png"
+	prefix := "games/" + p.Meta.Source
+	file := prefix + "/assets/public/" + p.Meta.Source + "/studio/show.png"
 	p.Meta.Version = version
 	if len(identity) == 2 {
 		p.Meta.ID, p.Meta.Title = identity[0], identity[1]
@@ -44,8 +47,8 @@ func pipelineFixture(t *testing.T, base []byte, version, test string, identity .
 		p.Files[file] = picture.Bytes()
 	}
 	p.Files["studio.json"], _ = json.Marshal(p.Meta)
-	p.Files["games/turnbased/web/score.ts"] = []byte("export const score=7")
-	p.Files["games/turnbased/web/boss-notice.test.ts"] = []byte("import test from 'node:test';import assert from 'node:assert/strict';import {score} from './score.ts';test('score',()=>assert.equal(score," + test + "))")
+	p.Files[prefix+"/web/score.ts"] = []byte("export const score=7")
+	p.Files[prefix+"/web/boss-notice.test.ts"] = []byte("import test from 'node:test';import assert from 'node:assert/strict';import {score} from './score.ts';test('score',()=>assert.equal(score," + test + "))")
 	var raw bytes.Buffer
 	z := zip.NewWriter(&raw)
 	for k, v := range p.Files {
@@ -61,6 +64,118 @@ func pipelineFixture(t *testing.T, base []byte, version, test string, identity .
 		t.Fatal("ZIP")
 	}
 	return raw.Bytes()
+}
+
+func TestStudioRealtimeQueue(t *testing.T) {
+	spec := studio.Spec{ID: "realtime", Source: "realtime", Title: "即时测试", Version: "1.0.0", API: 1, Protocol: 1, License: "MITNC-1.0", Description: "即时", Guide: "按方向键移动", Players: []int{2}, Options: json.RawMessage("{}")}
+	data, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	for name, body := range map[string]string{"studio.json": string(data), "LICENSE": "license", "games/realtime/server/module.go": "package server", "games/realtime/web/module.tsx": "export default {}", "games/realtime/web/catalog.tsx": "export default {}"} {
+		f, e := z.Create(name)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if _, e = io.WriteString(f, body); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if err = z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	catalog, err := json.Marshal([]studio.Template{{Spec: spec, Digest: studio.Digest(buf.Bytes()), Bytes: buf.Len()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, data := range map[string][]byte{"catalog.json": catalog, "realtime.zip": buf.Bytes()} {
+		if err = os.WriteFile(filepath.Join(dir, file), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := Config{StudioCatalog: dir, DataDir: t.TempDir(), InviteCode: "test-invite", StudioToken: strings.Repeat("p", 48), StudioActions: strings.Repeat("w", 48)}
+	app, err := New(cfg, fstest.MapFS{"index.html": {Data: []byte("studio")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	server := httptest.NewServer(app.Handler())
+	defer server.Close()
+	c := newClient(t, server.URL)
+	c.register("实时作者")
+	post := func(raw []byte, want int) {
+		t.Helper()
+		resp, e := c.client.Post(server.URL+"/api/studio/queue/"+studio.Digest(raw), "application/zip", bytes.NewReader(raw))
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer resp.Body.Close()
+		body, e := io.ReadAll(resp.Body)
+		if e != nil || resp.StatusCode != want {
+			t.Fatalf("%d %s %v", resp.StatusCode, body, e)
+		}
+	}
+	post(buf.Bytes(), 400)
+	packageData := pipelineFixture(t, buf.Bytes(), "1.0.0", "7", "realtime_sample", "测试实时工程")
+	post(packageData, 202)
+	post(packageData, 202)
+	var count int
+	if err = app.db.QueryRow("SELECT COUNT(*) FROM studio_jobs WHERE state='queued' AND hash=?", studio.Digest(packageData)).Scan(&count); err != nil || count != 1 {
+		t.Fatal(count, err)
+	}
+}
+
+func TestStudioRealtimeRoomClock(t *testing.T) {
+	app := &Server{cfg: Config{DataDir: t.TempDir()}}
+	for _, failure := range []string{"", "deadline", "timer"} {
+		m := realtimeFixture(true, time.Second, 0, failure)
+		rt := &studio.Runtime{Meta: studio.Spec{Players: []int{4}, Options: json.RawMessage("{}")}, Code: studio.Digest([]byte("isolated-realtime")), Module: m}
+		err := app.checkStudioRoom(t.Context(), rt)
+		if (err == nil) != (failure == "") {
+			t.Errorf("clock %q: %v", failure, err)
+		}
+	}
+}
+
+func TestStudioRealtimeActivity(t *testing.T) {
+	m := realtimeFixture(true, time.Second, 0, "")
+	count := 0
+	m.IsPlayerInput = func(c gameapi.Context, last gameapi.Match, a json.RawMessage) bool {
+		count++
+		return c.Actor == 0 && bytes.Contains(last.Data, []byte(`"inputs":[0,0,0,0]`)) && string(a) == `{"drive":1}`
+	}
+	m.AcceptStale = func(_ gameapi.Context, _ gameapi.Match, a json.RawMessage) bool { return string(a) == `{"drive":1}` }
+	s := &studio.Slot{}
+	s.Activate(&studio.Runtime{Code: studio.Digest([]byte("legacy")), Module: m})
+	f := newRealtimeTable(t, s.Module(), false)
+	room := f.s.rooms[f.id]
+	now := time.Now()
+	room.recordPlayerActivity(now.Add(-time.Minute))
+	room.Version++
+	before := room.LastActiveMS
+	for _, tc := range []struct {
+		raw                       string
+		delta, status, classified int
+		active                    bool
+	}{
+		{`{"drive":2}`, -1, 409, 0, false},
+		{`{"drive":2}`, 0, 400, 0, false},
+		{`{"drive":1,"idle":true}`, 0, 200, 1, false},
+		{`{"drive":1}`, -1, 200, 2, true},
+		{`{"drive":1}`, 0, 200, 3, true},
+	} {
+		msg := streamInput{Nonce: randomID(12), Action: json.RawMessage(tc.raw), Version: room.Version + tc.delta}
+		next, _, status, e := f.s.prepareRealtimeInput(room, s, User{ID: room.Seats[0].ID}, msg, now, now)
+		if status != tc.status || (e == nil) != (status == 200) || count != tc.classified || room.LastActiveMS != before {
+			t.Fatal(tc, status, e, count)
+		}
+		if next != nil && (next.LastActiveMS == now.UnixMilli()) != tc.active {
+			t.Fatal(tc, next.LastActiveMS)
+		}
+	}
 }
 
 func TestStudioPipeline(t *testing.T) {

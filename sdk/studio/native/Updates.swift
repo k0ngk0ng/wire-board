@@ -178,8 +178,9 @@ final class StudioUpdates {
         try? image.representation(using: .png, properties: [:])?.write(
           to: path.appendingPathComponent("updates-" + version + ".png"))
       }
-      try? Data(json(row).utf8).write(
-        to: path.appendingPathComponent("update.json"), options: .atomic)
+      do {
+        try writeTrialFile(Data(json(row).utf8), to: path.appendingPathComponent("update.json"))
+      } catch { app.failTest(error.localizedDescription) }
       stop()
       app.engine.close()
       exit(0)

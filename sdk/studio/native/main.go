@@ -32,6 +32,7 @@ type request struct {
 	Name, Password                                                    string
 	Welcome                                                           *initialProject `json:"welcome,omitempty"`
 	Op, Dir, Source, Archive, Path, Goal, Body, Base, Intent, License string
+	ArtworkSource, ArtworkNotice                                      string
 	Action                                                            json.RawMessage
 	Version                                                           int
 }
@@ -236,7 +237,7 @@ func newProject(q request, e *engine) (string, error) {
 			if loadErr != nil {
 				return "", loadErr
 			}
-			err = studio.CheckProject(base, p)
+			err = studio.CheckWorkspace(base, p)
 		}
 	} else {
 		p, err = e.original(q.Source)
@@ -433,7 +434,7 @@ func (e *engine) handle(q request) (response, error) {
 	case "stop":
 		e.stop()
 		return response{}, nil
-	case "action", "bot":
+	case "action", "bot", "prepare", "begin", "timer":
 		if e.game == nil {
 			return nil, fmt.Errorf("请重新试运行")
 		}
@@ -525,7 +526,7 @@ func (e *engine) handle(q request) (response, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = studio.CheckProject(base, p); err != nil {
+	if err = studio.CheckWorkspace(base, p); err != nil {
 		return nil, err
 	}
 	if base.Meta.SourceOnly && q.Op != "export" && q.Op != "fork" {
@@ -592,9 +593,6 @@ func (e *engine) handle(q request) (response, error) {
 		if err = e.platform.checkCover(p); err != nil {
 			return nil, err
 		}
-	}
-	if p.Meta.Source == "realtime" {
-		return nil, fmt.Errorf("即时游戏工程仅供编辑，宿主尚未开放即时同步")
 	}
 	e.stop()
 	if p.Digest != e.verified {

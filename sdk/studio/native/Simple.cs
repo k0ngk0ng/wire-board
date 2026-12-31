@@ -416,7 +416,7 @@ sealed partial class Studio
             app.ProjectTitle = (string)row["name"];
             app.source = (string)row["source"];
             app.UpdateCaption();
-            limited = (bool)row["sourceOnly"] || app.source == "realtime";
+            limited = (bool)row["sourceOnly"];
             locked = true;
             app.recent.Remove(target);
             app.recent.Insert(0, target);

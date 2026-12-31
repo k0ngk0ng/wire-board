@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/k0ngk0ng/wire-board/internal/studio"
 	"log"
 	"time"
 )
@@ -79,8 +80,12 @@ func (s *Server) realtimeInputAttempt(roomID string, jobs []*queuedRealtimeInput
 			answers[index] = prior
 			continue
 		}
+		var slot *studio.Slot
+		if s.workshop != nil {
+			slot = s.workshop.slots[candidate.Kind]
+		}
 		s.mu.Unlock()
-		next, record, status, err := s.prepareRealtimeInput(candidate, user, job.input, time.Now(), job.receivedAt)
+		next, record, status, err := s.prepareRealtimeInput(candidate, slot, user, job.input, time.Now(), job.receivedAt)
 		deferred := err == nil && deferredRealtimeInput(s.moduleSnapshot(candidate.Kind), candidate, next, job.input.Action)
 		s.mu.Lock()
 		if !validBase() {

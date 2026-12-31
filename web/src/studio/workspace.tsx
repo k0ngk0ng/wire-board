@@ -495,6 +495,9 @@ export default function Studio({
                 : 3;
       return order(a) - order(b) || a.localeCompare(b);
     });
+  const realtime = project?.spec.source === "realtime";
+  const canInvite =
+    !realtime && online && project?.spec.players.some((n) => n >= 2);
   const original = list.find((item) => item.source === project?.spec.source);
   const limitation = original ? projectNote(original) : "";
   const prompt = project
@@ -781,7 +784,7 @@ export default function Studio({
                           ? "平台接口、AI 说明与测试骨架"
                           : row.source === "turnbased"
                             ? "可试运行 · 双人取石示例"
-                            : "仅供编辑 · 即时同步尚未开放"}
+                            : "即时对战 · 在桌面工作室试运行"}
                       </small>
                     </span>
                     <ArrowRight />
@@ -1025,7 +1028,7 @@ export default function Studio({
                 }
               </button>
             ))}
-            {proof && online && project.spec.players.some((n) => n >= 2) && (
+            {proof && canInvite && (
               <>
                 {project.spec.players.filter((n) => n >= 2).length > 1 && (
                   <select
@@ -1332,7 +1335,8 @@ export default function Studio({
                     报告
                   </button>
                 )}
-                {proof && (
+                {proof && realtime && <span>请在桌面工作室试运行</span>}
+                {proof && !realtime && (
                   <button
                     className="jv-secondary"
                     disabled={busy}
@@ -1591,17 +1595,21 @@ export default function Studio({
                   <Download />
                   原包
                 </button>
-                <button
-                  className="jv-secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    openEntry(item);
-                    void start(item.digest);
-                  }}
-                >
-                  <Play />
-                  试运行
-                </button>
+                {item.report?.realtime ? (
+                  <span>请在桌面工作室试运行</span>
+                ) : (
+                  <button
+                    className="jv-secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      openEntry(item);
+                      void start(item.digest);
+                    }}
+                  >
+                    <Play />
+                    试运行
+                  </button>
+                )}
               </div>
               {item.reason && <p>{item.reason}</p>}
               {item.report && (

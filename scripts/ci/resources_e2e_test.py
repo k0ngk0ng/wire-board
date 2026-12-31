@@ -230,6 +230,24 @@ class ResourceTrafficE2E(unittest.TestCase):
             if scope == 'shared':
                 self.assertIn('internal/server/testdata/input.bin', names)
 
+    def test_shared_studio_compiler_restores_only_its_fc_controller_asset(self):
+        fc = 'web/src/controllers/assets/fc-controller.svg'
+        md = 'web/src/controllers/assets/md-controller.svg'
+        self.add_resource(fc, b'<svg width="240" height="120"></svg>')
+        self.add_resource(md, b'<svg width="300" height="150"></svg>')
+        (self.root / 'assets/resources.json').write_text(json.dumps({'version': 1, 'files': self.files}))
+        result, shared = self.invoke('plan', scope='shared')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(fc, shared['files'])
+        self.assertNotIn(md, shared['files'])
+        self.assertNotIn('games/splendor/assets/public/splendor/card.webp', shared['files'])
+        self.assertEqual({name for name in shared['files'] if name.startswith('web/')}, {fc})
+        result, server = self.invoke('plan', scope='server')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(fc, server['files'])
+        self.assertNotIn(md, server['files'])
+        self.assertEqual(self.requests, [])
+
     def test_starcraft_frontend_restores_runtime_without_game_test_inputs(self):
         runtime = 'games/starcraft/assets/runtime/maps/terrain.png'
         fixture = 'games/starcraft/assets/test-inputs/reference/maps/big-game-hunters.chk'

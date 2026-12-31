@@ -92,7 +92,7 @@ sealed partial class Studio
         var playerBox=Field(left,"支持人数（用逗号分隔）",String.Join(", ",((System.Collections.IEnumerable)spec["players"]).Cast<object>().Select(n=>n.ToString())),282,104,250,28);
         Label(left,"游戏封面 · 已登记图片",18,161,500,9,false).ForeColor=Gray(180);
         var covers=new List<string>{""};
-        if(spec.ContainsKey("artwork"))covers.AddRange(((Data)spec["artwork"]).Keys.OrderBy(k=>k));
+        if(spec.ContainsKey("artwork"))covers.AddRange(((Data)spec["artwork"]).Keys.Where(k=>new[]{".png",".jpg",".jpeg",".webp"}.Contains(Path.GetExtension(k).ToLowerInvariant())).OrderBy(k=>k));
         var choices=Selector(left,18,182,514,covers.Select(k=>k==""?((string)info["coverMode"]=="template"?"沿用模板封面":"默认封面"):Path.GetFileName(k)).ToArray());
         choices.SelectedIndex=spec.ContainsKey("cover")?Math.Max(0,covers.IndexOf((string)spec["cover"])):0;
         var description=Field(left,"作品介绍",(string)spec["description"],18,220,514,43);
@@ -122,7 +122,7 @@ sealed partial class Studio
         Button(left,"保存配置",382,477,150,true,async delegate{await saveSettings();});
         Label(right,"测试与发布",18,12,230,12,true);
         bool ok=(bool)info["checked"];
-        bool supported=source!="realtime"&&!sourceOnly;
+        bool supported=!sourceOnly;
         string issue=(string)info["issue"];
         string[] labels={"工程与许可","编译与电脑对局","导出工程包"};
         string[] values={issue==""?(sourceOnly?"源码工程":"完整"):"需修正",supported?(ok?"本机通过":"待检查"):"仅供编辑",(ok||sourceOnly)?"可导出":"待检查"};

@@ -255,6 +255,12 @@ sealed partial class Studio : Form
             output.ScrollToCaret();
         }
     }
+    internal async Task<Data> PreviewRequest(Preview from, Data request)
+    {
+        if (preview != from) return null;
+        request["dir"] = dir;
+        return await engine.Send(request);
+    }
     public async Task<Data> Run(string op, Data request)
     {
         if (busy)
@@ -325,7 +331,7 @@ sealed partial class Studio : Form
         Label(head, "新建游戏", 25, 18, 140, 17, true);
         Button(head,"空白工程",165,16,145,true,delegate{CreateStarter("blank");});
         Button(head,"回合制工程",326,16,151,false,delegate{CreateStarter("turnbased");});
-        Button(head,"即时游戏 · 仅编辑",493,16,192,false,delegate{CreateStarter("realtime");});
+        Button(head,"即时游戏",493,16,192,false,delegate{CreateStarter("realtime");});
         Button(head,"创作向导",695,16,108,false,delegate{ShowGuide();});
         Label(head, "从现有游戏创建    "+(templates.Length-3), 28, 63, 308, 11, true).ForeColor = Gray(178);
         var side = PanelIn(home, DockStyle.Left, 220, 1, 10);
@@ -543,7 +549,7 @@ sealed partial class Studio : Form
             indicator.Text=sourceOnly?"源码工程 · 查看输出":"原版有限制 · 查看输出";
             help.SetToolTip(indicator,limitation);
         }
-        previewGame.Enabled=submitGame.Enabled=!sourceOnly&&source!="realtime";
+        previewGame.Enabled=submitGame.Enabled=!sourceOnly;
         checkFiles.Enabled=previewGame.Enabled && checkId=="";
         filterChanges.Text="改动 "+changed.Count;
         SetChanged(filterEdits);
@@ -687,6 +693,33 @@ sealed partial class Studio : Form
             dialog = false;
         }
     }
+    internal static Data ArtworkTerms(IWin32Window owner)
+    {
+        using (var form = new Form { Text = "图片许可", StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            ClientSize = new Size(480, 302), BackColor = Gray(19), ForeColor = Gray(240) })
+        {
+            Label(form, "请确认可以随工程分发这张图片。", 18, 18, 448, 10, false);
+            var terms = new ComboBox { Left = 18, Top = 51, Width = 444, DropDownStyle = ComboBoxStyle.DropDownList };
+            terms.Items.AddRange(new object[] { "按 MITNC-1.0 分发", "保留原权利声明" });
+            form.Controls.Add(terms);
+            Label(form, "图片来源（最多 512 字）", 18, 88, 440, 10, false);
+            var origin = new TextBox { Left = 18, Top = 115, Width = 444 };
+            form.Controls.Add(origin);
+            Label(form, "原权利声明（最多 1500 字）", 18, 148, 440, 10, false);
+            var notice = new TextBox { Left = 18, Top = 175, Width = 444, Height = 65,
+                Multiline = true, ScrollBars = ScrollBars.Vertical };
+            form.Controls.Add(notice);
+            terms.SelectedIndexChanged += delegate { origin.Enabled = notice.Enabled = terms.SelectedIndex == 1; };
+            terms.SelectedIndex = 0;
+            Button(form, "取消", 212, 252, 113, false, delegate { form.DialogResult = DialogResult.Cancel; });
+            Button(form, "确认登记", 338, 252, 124, true, delegate { form.DialogResult = DialogResult.OK; });
+            if (form.ShowDialog(owner) != DialogResult.OK) return null;
+            if (terms.SelectedIndex == 0) return new Data { { "license", "MITNC-1.0" } };
+            return new Data { { "license", "LicenseRef-User-Provided" }, { "artworkSource", origin.Text },
+                              { "artworkNotice", notice.Text } };
+        }
+    }
     async void ImageFile()
     {
         if (!await Save())
@@ -694,13 +727,15 @@ sealed partial class Studio : Form
         dialog = true;
         try
         {
-            using (var picker = new OpenFileDialog { Title = "选择有权按 MITNC-1.0 分发的图片",
+            using (var picker = new OpenFileDialog { Title = "选择图片",
                                                      Filter = "图片|*.png;*.jpg;*.jpeg;*.webp" })
             {
                 if (picker.ShowDialog(this) != DialogResult.OK)
                     return;
-                var result =
-                    await Run("image", new Data { { "archive", picker.FileName }, { "license", "MITNC-1.0" } });
+                var data = ArtworkTerms(this);
+                if (data == null) return;
+                data["archive"] = picker.FileName;
+                var result = await Run("image", data);
                 if (result != null)
                 {
                     Log("图片已登记到 studio.json\n" + result["path"]);
@@ -724,9 +759,11 @@ sealed partial class Studio : Form
         if (result == null)
             return;
         preview = new Preview(this, result);
-        preview.FormClosed += delegate
+        preview.FormClosed += async delegate
         {
             preview = null;
+            try { await engine.Send(new Data { { "op", "stop" }, { "dir", dir } }); }
+            catch (Exception e) { if (!IsDisposed) Log(e.Message); }
         };
         preview.Show(this);
         Log("已在独立窗口试运行当前工程。修改后再次点击试运行即可重新构建。");
@@ -835,11 +872,11 @@ sealed partial class Studio : Form
             test["firstRun"]=guide!=null&&!WelcomeDone()&&guide.Step==0&&guide.Source=="blank";
             Shot("welcome");
             guide.Choose(3);
-            bool limited=guide.Source=="realtime" && guide.Limited;
+            bool realtime=guide.Source=="realtime" && !guide.Limited;
             guide.Choose(2);
             bool existing=guide.Source=="gomoku";
             guide.Choose(1);
-            test["templateChoice"]=limited&&existing&&guide.Source=="turnbased";
+            test["templateChoice"]=realtime&&existing&&guide.Source=="turnbased";
             guide.Choose(0);
             guide.Next.PerformClick();
             guide.NameField.Text="  ";

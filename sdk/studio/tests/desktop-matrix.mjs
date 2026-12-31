@@ -36,7 +36,7 @@ try {
     console.log(JSON.stringify(row));
   }
   assert.equal(report.length, 43);
-  assert.ok(report.filter((x) => x.checked).length >= 8);
+  assert.ok(report.filter((x) => x.checked).length >= 9);
   for (const id of [
     "gomoku",
     "junqi",
@@ -45,6 +45,7 @@ try {
     "xiangqi",
     "weiqi",
     "turnbased",
+    "realtime",
     "blank",
   ])
     assert.ok(report.find((row) => row.source === id)?.checked, id);

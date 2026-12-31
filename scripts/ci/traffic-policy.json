@@ -18,6 +18,9 @@
     "games/pal/native/upstream/fontglyph*.h",
     "games/pal/native/upstream/ascii.h"
   ],
+  "sharedInputs": [
+    "web/src/controllers/assets/fc-controller.svg"
+  ],
   "pythonFiles": [
     "scripts/ci/resources.py",
     "scripts/ci/resources_e2e_test.py",

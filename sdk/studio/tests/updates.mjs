@@ -9,6 +9,8 @@ import { setTimeout as pause } from "node:timers/promises";
 const [launcher, folder, zip, ticket] = process.argv
   .slice(2)
   .map((p) => resolve(p));
+const previous = process.argv[6] ?? "0.9.0";
+assert.match(previous, /^\d+\.\d+\.\d+$/);
 const os = process.platform === "darwin" ? "macos-aarch64" : "windows-x86_64";
 const raw = await readFile(zip);
 const info = JSON.parse(await readFile(ticket));
@@ -78,10 +80,10 @@ async function run(step, version, state) {
   await pause(450);
 }
 try {
-  await run("interrupted", "0.9.0", "failed");
-  await run("invalid", "0.9.0", "failed");
-  await run("download", "0.9.0", "ready");
-  await run("failboot", "0.9.0", "ready");
+  await run("interrupted", previous, "failed");
+  await run("invalid", previous, "failed");
+  await run("download", previous, "ready");
+  await run("failboot", previous, "ready");
   await run("activate", meta.version, "current");
   await run("reopen", meta.version, "current");
   assert.equal(

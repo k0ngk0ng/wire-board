@@ -26,19 +26,36 @@ try {
       attempts.push("network");
       return route.abort();
     });
-    await page.setContent(
-      '<style>body{margin:0}iframe{width:100%;height:100%;border:0;position:fixed}</style><iframe sandbox="allow-scripts"></iframe>',
+    const host = "http://127.0.0.1/studio-check";
+    await page.route(
+      host,
+      (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}iframe{width:100%;height:100%;border:0;position:fixed}</style><iframe sandbox="allow-scripts"></iframe>',
+        }),
+      { times: 1 },
     );
+    await page.goto(host);
     await page.evaluate(
-      ({ html, room }) => {
+      ({ html, room, preparation, realtime }) => {
         const frame = document.querySelector("iframe");
+        if (realtime) frame.allow = "gamepad *";
         window.probe = { drawn: false, error: "", ready: false, actions: [] };
         addEventListener("message", (e) => {
-          if (e.source !== frame.contentWindow) return;
+          if (e.source !== frame.contentWindow || e.origin !== "null") return;
           if (e.data?.type === "ready") {
             window.probe.ready = e.data.module;
             frame.contentWindow.postMessage(
-              { type: "room", room, clock: { serverNow: Date.now() } },
+              {
+                type: "room",
+                room: preparation
+                  ? { ...room, status: "waiting", game: undefined, you: 0 }
+                  : room,
+                preparation,
+                host: preparation,
+                clock: { serverNow: Date.now() },
+              },
               "*",
             );
           }
@@ -50,7 +67,12 @@ try {
         });
         frame.srcdoc = html;
       },
-      { html, room: request.room },
+      {
+        html,
+        room: request.room,
+        preparation: !!request.preparation,
+        realtime: !!request.realtime,
+      },
     );
     await page.waitForFunction(
       () => window.probe.drawn || window.probe.error,
@@ -66,11 +88,34 @@ try {
         ready.id === request.source &&
         ready.catalog === request.source &&
         ready.min === request.min &&
-        ready.max === request.max,
-      "project.metadata 入口、人数、玩法速查或电脑能力不匹配",
+        ready.max === request.max &&
+        !!ready.realtime === !!request.realtime &&
+        (!request.realtime || !!ready.preparation === !!request.preparation),
+      "project.metadata 入口、人数、玩法速查、电脑或即时房间能力不匹配",
     );
     const frame = page.frames()[1];
     const board = frame.locator("#board");
+    if (request.preparation) {
+      assert.ok(
+        await board.locator("button,input,select,canvas,[role=button]").count(),
+        "room.prepare 缺少准备操作界面",
+      );
+      await page.evaluate((room) => {
+        window.probe.drawn = false;
+        document
+          .querySelector("iframe")
+          .contentWindow.postMessage(
+            { type: "room", room, clock: { serverNow: Date.now() } },
+            "*",
+          );
+      }, request.room);
+      await page.waitForFunction(
+        () => window.probe.drawn || window.probe.error,
+        null,
+        { timeout: 5000 },
+      );
+      assert.equal(await page.evaluate(() => window.probe.error), "");
+    }
     await board
       .locator(":scope > *")
       .first()

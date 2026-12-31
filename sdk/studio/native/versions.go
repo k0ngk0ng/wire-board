@@ -124,7 +124,7 @@ func (e *engine) restore(root *os.Root, s *snapshot, q request) (response, error
 		if err != nil {
 			return nil, err
 		}
-		if err = studio.CheckProject(original, p); err != nil {
+		if err = studio.CheckWorkspace(original, p); err != nil {
 			return nil, err
 		}
 		dir, err := writeProject(q.Archive, p)
@@ -151,7 +151,7 @@ func (e *engine) overview(r *os.Root, s *snapshot, base *studio.Project) (respon
 		issue = err.Error()
 	} else if base == nil {
 		issue = "原工程未开放"
-	} else if err = studio.CheckProject(base, p); err != nil {
+	} else if err = studio.CheckWorkspace(base, p); err != nil {
 		issue = err.Error()
 	} else {
 		hash = p.Digest

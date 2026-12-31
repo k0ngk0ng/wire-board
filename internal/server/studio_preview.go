@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+const studioRealtimePreview = "即时游戏请在桌面工作室试运行，网页预览和邀请内测暂不支持即时对局"
+
 type playSession struct {
 	runtime *studio.Runtime
 	hash    string
@@ -67,6 +69,10 @@ func (s *Server) studioTry(w http.ResponseWriter, r *http.Request) {
 		p, out, e := studioArtifact(raw, blob, hash, identity)
 		if e != nil {
 			fail(w, 409, e.Error())
+			return
+		}
+		if p.Meta.Source == "realtime" {
+			fail(w, 422, studioRealtimePreview)
 			return
 		}
 		runtime, e := studio.Load(r.Context(), p.Meta, out)

@@ -2,7 +2,12 @@ import { requiresLibrary } from "./library-session";
 import { LegacyCover } from "../legacy/cover";
 import { createElement, useSyncExternalStore } from "react";
 import type { GameModule, GameRoom } from "./module";
-import { StudioBoard, type PublishedGame } from "./studio-frame";
+import {
+  StudioBoard,
+  StudioRealtimeBoard,
+  studioPreparation,
+  type PublishedGame,
+} from "./studio-frame";
 import { catalogCover } from "./catalog-cover";
 const catalogs = import.meta.glob<{ default: Omit<GameModule, "Board"> }>(
   "../../../games/*/web/catalog.tsx",
@@ -37,7 +42,9 @@ const originals = new Map<string, GameModule>();
 const earlier = new Map<string, Promise<GameModule>>();
 export function registerPublications(items: PublishedGame[] = []) {
   let changed = false;
-  for (const { kind, digest, meta, coverDigest, original } of items) {
+  for (const publication of items) {
+    const { kind, digest, meta, coverDigest, original } = publication;
+    const realtime = publication.realtime === true;
     const builtin = originals.get(kind) ?? modules.get(kind);
     const bound =
       original === true &&
@@ -77,7 +84,9 @@ export function registerPublications(items: PublishedGame[] = []) {
       id: kind,
       name: meta.title,
       description: meta.description,
-      category: modules.get(meta.source)?.category ?? "board",
+      category: realtime
+        ? "realtime"
+        : (modules.get(meta.source)?.category ?? "board"),
       minPlayers: meta.players[0],
       maxPlayers: meta.players.at(-1)!,
       playerCounts: meta.players,
@@ -85,7 +94,15 @@ export function registerPublications(items: PublishedGame[] = []) {
       requiresFullTable: true,
       supportsBots: true,
       asyncBoard: true,
-      Board: StudioBoard,
+      realtime,
+      streamInputOnly: realtime,
+      viewportFit: realtime,
+      playerLayout: realtime ? { density: "compact" } : undefined,
+      Board: realtime ? StudioRealtimeBoard : StudioBoard,
+      Preparation:
+        publication.preparation === true
+          ? studioPreparation(publication)
+          : undefined,
       Cover: bound ? builtin?.Cover : Cover,
       Rules: () => createElement("p", null, meta.guide),
     });

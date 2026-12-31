@@ -58,10 +58,14 @@ type session struct {
 	match      gameapi.Match
 	opts       json.RawMessage
 	version, n int
+	waiting    bool
 }
 
 func (e *engine) startPreview(dir string, rt *studio.Runtime) (*session, error) {
 	n := rt.Meta.Players[0]
+	if rt.Module.Realtime {
+		n = rt.Meta.Players[len(rt.Meta.Players)-1]
+	}
 	opts, err := rt.Module.Configure(n, rt.Meta.Options)
 	if err != nil {
 		return nil, err
@@ -69,17 +73,77 @@ func (e *engine) startPreview(dir string, rt *studio.Runtime) (*session, error) 
 	if e.preview.dir != dir || e.preview.id != rt.Meta.ID {
 		e.preview = previewRecords{dir: dir, id: rt.Meta.ID}
 	}
-	data, err := e.preview.data.ForStart(rt.Module.PlayerSlots, n)
-	if err != nil {
-		return nil, err
+	s := &session{runtime: rt, opts: opts, version: 1, n: n, records: &e.preview, waiting: rt.Module.Realtime && rt.Module.Prepare != nil}
+	if !s.waiting {
+		if err := s.begin(); err != nil {
+			return nil, err
+		}
 	}
-	state, err := rt.Module.Start(gameapi.Context{PlayerData: data, Players: n, Actor: 0, Automated: make([]bool, n), Version: 1, RequestedVersion: 1, Now: time.Now()}, opts)
-	if err != nil {
-		return nil, err
-	}
-	return &session{runtime: rt, match: state, opts: opts, version: 1, n: n, records: &e.preview}, nil
+	return s, nil
 }
+
+func (s *session) bots() []bool {
+	bots := make([]bool, s.n)
+	if s.runtime.Module.Realtime {
+		for i := 1; i < len(bots); i++ {
+			bots[i] = true
+		}
+	}
+	return bots
+}
+
+func (s *session) context(actor int) gameapi.Context {
+	return gameapi.Context{Players: s.n, Actor: actor, Automated: s.bots(), Version: s.version, RequestedVersion: s.version, Now: time.Now()}
+}
+
+func (s *session) begin() error {
+	m := s.runtime.Module
+	data, err := s.records.data.ForStart(m.PlayerSlots, s.n)
+	if err != nil {
+		return err
+	}
+	c := s.context(-1)
+	c.PlayerData = data
+	state, err := m.Start(c, s.opts)
+	if err != nil {
+		return err
+	}
+	s.match = state
+	s.waiting = false
+	return nil
+}
+
+func (s *session) setup(q request) (response, error) {
+	switch q.Op {
+	case "begin":
+		if err := s.begin(); err != nil {
+			return nil, err
+		}
+	case "prepare":
+		if len(q.Action) == 0 || len(q.Action) > 65536 {
+			return nil, fmt.Errorf("准备操作格式错误")
+		}
+		m := s.runtime.Module
+		options, err := m.Prepare(gameapi.PreparationContext{Actor: 0, Host: true, Capacity: s.n, Bots: s.bots()}, s.opts, q.Action)
+		if err != nil {
+			return nil, err
+		}
+		options, err = m.Configure(s.n, options)
+		if err != nil {
+			return nil, err
+		}
+		s.opts = options
+	default:
+		return nil, fmt.Errorf("等待开局")
+	}
+	s.version++
+	return s.view()
+}
+
 func (s *session) actor() int {
+	if s.runtime.Module.Realtime {
+		return 0
+	}
 	if len(s.match.Attention) > 0 {
 		return s.match.Attention[0]
 	}
@@ -88,16 +152,42 @@ func (s *session) actor() int {
 	}
 	return 0
 }
+
 func (s *session) step(q request) (response, error) {
 	if q.Version != s.version || s.match.Result != nil {
 		return nil, fmt.Errorf("对局已变化")
+	}
+	if s.waiting {
+		return s.setup(q)
+	}
+	m := s.runtime.Module
+	switch q.Op {
+	case "timer":
+		if !m.Realtime || m.OnTimer == nil || s.match.SystemDeadline == 0 {
+			return nil, fmt.Errorf("对局没有活动计时器")
+		}
+		c := s.context(-1)
+		if c.Now.UnixMilli() < s.match.SystemDeadline {
+			return s.view()
+		}
+		next, err := m.OnTimer(c, s.match)
+		if err != nil {
+			return nil, err
+		}
+		return s.advance(c, next)
+	case "begin", "prepare":
+		return nil, fmt.Errorf("对局已经开始")
+	case "bot":
+		if m.Realtime {
+			return nil, fmt.Errorf("即时对局的电脑由规则时钟驱动")
+		}
 	}
 	a := s.actor()
 	if !slices.Contains(s.match.Actors, a) {
 		return nil, fmt.Errorf("当前席位无法操作")
 	}
-	m := s.runtime.Module
-	c := gameapi.Context{Players: s.n, Actor: a, Automated: make([]bool, s.n), Version: s.version, RequestedVersion: s.version, Now: time.Now()}
+	c := s.context(a)
+	c.InputReceivedAt = c.Now
 	var err error
 	if q.Op == "bot" {
 		q.Action, err = m.BotAction(c, s.match)
@@ -112,12 +202,17 @@ func (s *session) step(q request) (response, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.advance(c, next)
+}
+
+func (s *session) advance(c gameapi.Context, next gameapi.Match) (response, error) {
+	m := s.runtime.Module
 	records, err := s.records.data.Apply(m.PlayerSlots, next.PlayerWrites, s.n)
 	if err != nil {
 		return nil, err
 	}
 	next.PlayerWrites = nil
-	if len(next.Actors) == 0 && next.Result == nil && next.SystemDeadline > 0 && m.OnTimer != nil {
+	if !m.Realtime && len(next.Actors) == 0 && next.Result == nil && next.SystemDeadline > 0 && m.OnTimer != nil {
 		c.Now = time.UnixMilli(next.SystemDeadline)
 		c.Actor = -1
 		next, err = m.OnTimer(c, next)
@@ -135,22 +230,35 @@ func (s *session) step(q request) (response, error) {
 	s.match = next
 	return s.view()
 }
+
 func (s *session) view() (response, error) {
 	a := s.actor()
 	m := s.runtime.Module
+	seats := make([]response, s.n)
+	for i, bot := range s.bots() {
+		name := fmt.Sprintf("玩家 %d", i+1)
+		if bot {
+			name = fmt.Sprintf("电脑 %d", i)
+		}
+		seats[i] = response{"id": fmt.Sprint(i + 1), "name": name, "ready": true, "bot": bot}
+	}
+	room := response{"id": "local", "host": "1", "name": s.runtime.Meta.Title, "kind": m.ID, "seats": seats, "capacity": s.n, "version": s.version, "status": "waiting", "you": a, "options": s.opts}
+	out := response{"room": room, "realtime": m.Realtime, "preparation": s.waiting}
+	if s.waiting {
+		return out, nil
+	}
 	data, err := m.View(s.match, a)
 	if err != nil {
 		return nil, err
 	}
-	seats := make([]response, s.n)
-	for i := range seats {
-		seats[i] = response{"id": fmt.Sprint(i + 1), "name": fmt.Sprintf("玩家 %d", i+1), "ready": true}
-	}
 	winners := []int{}
-	status := "playing"
+	room["status"] = "playing"
 	if s.match.Result != nil {
-		status = "finished"
+		room["status"] = "finished"
 		winners = s.match.Result.Winners
+	} else if m.Realtime && s.match.SystemDeadline > 0 {
+		out["timerMs"] = max(int64(0), s.match.SystemDeadline-time.Now().UnixMilli())
 	}
-	return response{"room": response{"id": "local", "host": "1", "name": s.runtime.Meta.Title, "kind": m.ID, "seats": seats, "capacity": s.n, "version": s.version, "status": status, "you": a, "options": s.opts, "game": response{"data": data, "actors": s.match.Actors, "finished": s.match.Result != nil, "winners": winners, "log": s.match.Log}}}, nil
+	room["game"] = response{"data": data, "actors": s.match.Actors, "finished": s.match.Result != nil, "winners": winners, "log": s.match.Log}
+	return out, nil
 }

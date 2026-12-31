@@ -43,7 +43,16 @@ export function GameBoard({
     "onReady" | "onLoadProgress" | "onLoadError" | "loadSizes"
   >;
 }) {
-  const [controllerBindings, setControllerBindings] = useState<GameControllerBindings>();
+  const userId = room.seats[room.you]?.id ?? "";
+  const [stored, setStored] = useState<{
+    userId: string;
+    gameId: string;
+    profile: GameControllerBindings;
+  }>();
+  const controllerBindings =
+    stored?.gameId === room.kind && stored.userId === userId
+      ? stored.profile
+      : undefined;
   const module = gameModule(room.kind, room);
   if (!module) return <p role="alert">尚未安装此游戏的界面：{room.kind}</p>;
   const Board = module.Board;
@@ -75,8 +84,10 @@ export function GameBoard({
     <>
       <NavigationController
         gameId={room.kind}
-        onProfileChange={setControllerBindings}
-        userId={room.seats[room.you]?.id ?? ""}
+        onProfileChange={(profile) =>
+          setStored(profile ? { gameId: room.kind, userId, profile } : undefined)
+        }
+        userId={userId}
         enabled={
           !busy &&
           !room.spectating &&

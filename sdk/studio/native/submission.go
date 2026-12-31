@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -145,9 +146,6 @@ func (e *engine) account(q request) (response, error) {
 }
 
 func (s *platformSession) availability(base *studio.Project) (string, error) {
-	if base.Meta.Source == "realtime" {
-		return "即时同步尚未开放，当前工程仅可编辑", nil
-	}
 	var catalog struct {
 		Host, Pipeline string
 		Online         bool
@@ -193,6 +191,9 @@ func (s *platformSession) checkCover(p *studio.Project) error {
 	return studio.CheckCover(p)
 }
 func (e *engine) review(p, base *studio.Project, size int) (response, error) {
+	if err := p.Meta.CheckDistribution(); err != nil {
+		return nil, err
+	}
 	s := &e.platform
 	var list struct {
 		Published          bool
@@ -326,6 +327,16 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 		}
 	}
 	out := response{"coverMode": mode, "relationship": relation, "needsCover": needsCover, "artCount": len(p.Meta.Artwork), "zipBytes": size, "files": len(p.Files), "cover": p.Meta.Cover, "user": s.user, "title": p.Meta.Title, "id": p.Meta.ID, "version": p.Meta.Version, "digest": p.Digest, "status": status, "message": note, "canSubmit": !locked && s.user != "", "history": strings.Join(history, "\n\n"), "pipeline": s.pipeline}
+	var notices []string
+	for _, art := range p.Meta.Artwork {
+		if art.License == studio.ProvidedArtworkLicense {
+			notices = append(notices, art.Source+"\n"+art.Notice)
+		}
+	}
+	if len(notices) > 0 {
+		slices.Sort(notices)
+		out["artworkNotices"] = "素材来源与原权利声明\n" + strings.Join(slices.Compact(notices), "\n\n")
+	}
 	if hold.waiting() {
 		hold.describe(out)
 	}
@@ -333,6 +344,9 @@ func (e *engine) review(p, base *studio.Project, size int) (response, error) {
 }
 
 func (e *engine) upload(q request, p, base *studio.Project, data []byte) (response, error) {
+	if err := p.Meta.CheckDistribution(); err != nil {
+		return nil, err
+	}
 	s := &e.platform
 	if s.user == "" {
 		return nil, errors.New("请先登录乐境账号")

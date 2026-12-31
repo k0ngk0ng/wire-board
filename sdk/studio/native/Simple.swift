@@ -329,7 +329,7 @@ final class Simple: Surface {
       self.app.title = row["name"] as! String
       self.app.source = row["source"] as! String
       self.app.updateTitle()
-      self.limited = (row["sourceOnly"] as? Bool) == true || self.app.source == "realtime"
+      self.limited = (row["sourceOnly"] as? Bool) == true
       self.locked = true
       if self.app.example == nil {
         let recent = [self.target] + self.app.recent().filter { $0 != self.target }

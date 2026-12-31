@@ -194,7 +194,14 @@ export function Center({
   const checked = !!proof?.report && proof.digest === proof.report.sha256;
   const checks = [
     ["作品配置", problem || spec.title + " · " + spec.version, !problem],
-    ["宿主兼容性", limitation || "非即时对战 · 接口 v" + spec.api, !limitation],
+    [
+      "宿主兼容性",
+      limitation ||
+        (spec.source === "realtime"
+          ? "即时对战 · 接口 v"
+          : "非即时对战 · 接口 v") + spec.api,
+      !limitation,
+    ],
     [
       "平台验证",
       checked
@@ -442,7 +449,7 @@ export function Center({
           {online && !checked && (
             <button
               className="jv-primary"
-              disabled={!!problem || project.spec.source === "realtime"}
+              disabled={!!problem}
               onClick={() => void inspect()}
             >
               验证工程

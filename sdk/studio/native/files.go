@@ -20,8 +20,12 @@ func addFile(root *os.Root, s *snapshot, q request) (response, error) {
 	file := prefix + q.Path
 	var data []byte
 	if q.Op == "image" {
-		if q.License != "MITNC-1.0" {
-			return nil, fmt.Errorf("请确认拥有图片的分发授权")
+		art := studio.Artwork{License: q.License, Source: strings.TrimSpace(q.ArtworkSource), Notice: strings.TrimSpace(q.ArtworkNotice)}
+		if err := (studio.Spec{Artwork: map[string]studio.Artwork{"image": art}}).CheckDistribution(); err != nil {
+			return nil, err
+		}
+		if art.License != studio.ProvidedArtworkLicense && (art.Source != "" || art.Notice != "") {
+			return nil, fmt.Errorf("请确认图片许可和原权利声明")
 		}
 		raw, err := s.pack()
 		if err != nil {
@@ -54,7 +58,11 @@ func addFile(root *os.Root, s *snapshot, q request) (response, error) {
 		if s.meta.Artwork == nil {
 			s.meta.Artwork = map[string]studio.Artwork{}
 		}
-		s.meta.Artwork[file] = studio.Artwork{License: q.License, Digest: key, Bytes: len(data)}
+		art.Digest, art.Bytes = key, len(data)
+		if previous, ok := s.meta.Artwork[file]; ok && previous != art {
+			return nil, fmt.Errorf("已登记的图片来源或许可不同，请先核对原记录")
+		}
+		s.meta.Artwork[file] = art
 		if q.Intent == "cover" {
 			s.meta.Cover = file
 			if err = studio.CheckCover(&studio.Project{Meta: s.meta, Files: map[string][]byte{file: data}}); err != nil {

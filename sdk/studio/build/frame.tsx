@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import game from "./games/SOURCE_ID/web/module";
 import catalog from "./games/SOURCE_ID/web/catalog";
 import "./web/src/ui/theme.css";
+import { GameAudio } from "./web/src/audio";
+import type { TransientOptions } from "./web/src/audio-spatial";
 
 const root = createRoot(document.getElementById("board")!);
 const files = JSON.parse(document.getElementById("files")!.textContent!);
@@ -58,34 +60,247 @@ const notify = (reason: unknown) =>
   pass({ type: "error", message: String(reason).slice(0, 200) });
 window.addEventListener("error", (event) => notify(event.message));
 window.addEventListener("unhandledrejection", (event) => notify(event.reason));
-const tracks = new Map<string, HTMLAudioElement>();
 let muted = true;
-const play = async (sources: string[], key?: string) => {
-  if (muted) return false;
-  const path = sources.find((p) => files[p]);
-  if (!path) return false;
-  const item = new Audio(files[path]);
-  if (key) {
-    tracks.get(key)?.pause();
-    tracks.set(key, item);
-  }
-  try {
-    await item.play();
-    return true;
-  } catch {
+let paused = false;
+let disposed = false;
+const assets = new Map<string, string>();
+const played = new Set<string>();
+const active = new Map<string, string>();
+type Music = NonNullable<Parameters<typeof channel.music>[1]>;
+type Track = NonNullable<Parameters<typeof channel.track>[2]>;
+let currentMusic:
+  | { signature: string; finite: boolean; starting?: Promise<boolean> }
+  | undefined;
+const engine = new GameAudio(() => {
+  const media = new Audio();
+  media.addEventListener("ended", () => {
+    if (
+      media.hasAttribute("data-platform-music") &&
+      media.ended &&
+      currentMusic?.finite
+    ) {
+      currentMusic = undefined;
+      active.delete("music");
+    }
+  });
+  return media;
+});
+const channel = engine.channel("studio");
+engine.setEnabled(false);
+function validWave(bytes: Uint8Array, short: boolean) {
+  if (bytes.length <= 44) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const word = (at: number) => view.getUint16(at, true);
+  const number = (at: number) => view.getUint32(at, true);
+  const rate = number(24),
+    channels = word(22),
+    bits = word(34),
+    stride = (channels * bits) / 8;
+  return (
+    view.getUint32(0) === 0x52494646 &&
+    view.getUint32(8) === 0x57415645 &&
+    view.getUint32(12) === 0x666d7420 &&
+    view.getUint32(36) === 0x64617461 &&
+    number(4) === bytes.length - 8 &&
+    number(16) === 16 &&
+    word(20) === 1 &&
+    [1, 2].includes(channels) &&
+    [8, 16].includes(bits) &&
+    rate >= 8000 &&
+    rate <= 96000 &&
+    number(28) === rate * stride &&
+    word(32) === stride &&
+    number(40) === bytes.length - 44 &&
+    number(40) % stride === 0 &&
+    (!short || number(40) <= 5 * rate * stride)
+  );
+}
+function validFlac(bytes: Uint8Array) {
+  if (bytes.length < 46) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (
+    view.getUint32(0) !== 0x664c6143 ||
+    (view.getUint32(4) & 0x7fffffff) !== 34 ||
+    view.getUint16(8) < 16 ||
+    view.getUint16(8) > view.getUint16(10)
+  )
     return false;
+  const rate = view.getUint32(18) >>> 12;
+  const channels = ((bytes[20] >>> 1) & 7) + 1;
+  const bits = ((view.getUint16(20) >>> 4) & 31) + 1;
+  const samples = (bytes[21] & 15) * 4294967296 + view.getUint32(22);
+  if (
+    rate < 8000 ||
+    rate > 96000 ||
+    channels > 2 ||
+    bits < 4 ||
+    bits > 32 ||
+    !samples
+  )
+    return false;
+  let offset = 4;
+  for (let n = 0; n < 1024 && offset + 4 <= bytes.length; n++) {
+    const flags = bytes[offset];
+    if ((flags & 127) === 127 || (n && !(flags & 127))) return false;
+    offset += 4 + (view.getUint32(offset) & 0xffffff);
+    if (flags & 128)
+      return (
+        offset + 4 <= bytes.length &&
+        bytes[offset] === 0xff &&
+        (bytes[offset + 1] & 0xfe) === 0xf8
+      );
   }
-};
+  return false;
+}
+function source(name: string, transient = false) {
+  if (disposed || typeof name !== "string") return;
+  const inline = transient && name.startsWith("data:audio/wav;base64,");
+  if (
+    !inline &&
+    (name.length > 1024 ||
+      !name.startsWith("/") ||
+      name.startsWith("//") ||
+      name.includes("..") ||
+      !Object.hasOwn(files, name))
+  )
+    return;
+  if (!inline && !transient && assets.has(name)) return assets.get(name);
+  const url = inline ? name : files[name];
+  if (typeof url !== "string" || url.length > (transient ? 2800000 : 11184864))
+    return;
+  const header = /^data:audio\/(wav|flac|mpeg|ogg);base64,/i.exec(url);
+  if (!header) return;
+  const type = header[1].toLowerCase();
+  try {
+    const encoded = url.slice(header[0].length);
+    if (!/^[0-9a-z+/]+={0,2}$/i.test(encoded)) return;
+    const raw = atob(encoded);
+    if (!raw.length || raw.length > (transient ? 2097152 : 8388608)) return;
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
+    if (type === "wav" && !validWave(bytes, transient)) return;
+    if (type === "flac" && !validFlac(bytes)) return;
+    if (transient) return url;
+    const localURL = URL.createObjectURL(
+      new Blob([bytes], { type: "audio/" + type }),
+    );
+    assets.set(name, localURL);
+    return localURL;
+  } catch {
+    return;
+  }
+}
+function sources(names: readonly string[], short = false): string[] {
+  return !Array.isArray(names) || names.length > 8
+    ? []
+    : names
+        .map((name) => source(name, short))
+        .filter((src): src is string => !!src);
+}
+function available() {
+  return !disposed && !muted && !paused && !document.hidden;
+}
+function admit(lane: string, id?: string) {
+  if (id === undefined) {
+    if (!available()) return false;
+    active.delete(lane);
+    return true;
+  }
+  if (typeof id !== "string" || !id.trim() || id.length > 256) return false;
+  const signature = JSON.stringify([lane, id]);
+  if (active.get(lane) === signature) return available();
+  if (played.has(signature)) return false;
+  if (played.size >= 256) played.delete(played.values().next().value!);
+  played.add(signature);
+  if (!available()) return false;
+  if (!active.has(lane) && active.size >= 96) return false;
+  active.set(lane, signature);
+  return true;
+}
+async function music(names: readonly string[], options: Music = {}) {
+  if (
+    !options ||
+    (options.volume !== undefined && !Number.isFinite(options.volume))
+  )
+    return false;
+  const clips = sources(names);
+  if (!clips.length) return false;
+  const signature = JSON.stringify([
+    clips,
+    options.loop ?? true,
+    options.loopStartSeconds ?? 0,
+    options.playbackID,
+  ]);
+  if (
+    options.playbackID !== undefined &&
+    currentMusic &&
+    active.get("music") === JSON.stringify(["music", options.playbackID]) &&
+    currentMusic.signature !== signature
+  )
+    return false;
+  if (!admit("music", options.playbackID)) return false;
+  if (currentMusic?.signature === signature && currentMusic.starting)
+    return currentMusic.starting;
+  const song = {
+    signature,
+    finite: options.loop === false,
+    starting: channel.music(clips, options),
+  };
+  currentMusic = song;
+  const ok = await song.starting;
+  if (currentMusic !== song) return false;
+  currentMusic.starting = undefined;
+  if (!ok) {
+    currentMusic = undefined;
+    active.delete("music");
+  }
+  return ok;
+}
+function track(key: string, names: readonly string[], options: Track = {}) {
+  if (!options || typeof key !== "string" || !key || key.length > 128)
+    return Promise.resolve(false);
+  const clips = sources(names);
+  if (!clips.length || !admit("track:" + key, options.playbackID))
+    return Promise.resolve(false);
+  return channel.track(key, clips, options);
+}
+function stop() {
+  active.clear();
+  currentMusic = undefined;
+  channel.stop();
+}
 const audio = new Proxy(
   {
-    play,
-    playWithFallback: play,
-    prepare: async (s: string[]) => s.some((p) => !!files[p]),
-    track: (k: string, s: string[]) => play(s, k),
-    stop: () => {
-      for (const track of tracks.values()) track.pause();
-      tracks.clear();
+    music,
+    track,
+    play: (paths: readonly string[], options?: { volume?: number }) =>
+      channel.play(sources(paths), options),
+    transient: (
+      key: string,
+      paths: readonly string[],
+      options: TransientOptions,
+    ) => channel.transient(key, sources(paths, true), options),
+    playWithFallback: (paths: readonly string[]) =>
+      channel.playWithFallback(sources(paths)),
+    prepare: (paths: readonly string[], options?: { signal?: AbortSignal }) =>
+      channel.prepare(sources(paths), options),
+    stopMusic: () => {
+      active.delete("music");
+      currentMusic = undefined;
+      channel.stopMusic();
     },
+    stopTrack: (key: string) => {
+      active.delete("track:" + key);
+      channel.stopTrack(key);
+    },
+    muteTrack: channel.muteTrack,
+    pauseTrack: channel.pauseTrack,
+    resumeTrack: channel.resumeTrack,
+    seekTrack: channel.seekTrack,
+    restoreTrack: channel.restoreTrack,
+    pause: channel.pause,
+    resume: () => (paused ? Promise.resolve(false) : channel.resume()),
+    stop,
   },
   {
     get(target, key) {
@@ -93,44 +308,165 @@ const audio = new Proxy(
     },
   },
 );
-let reported = -1;
-function Mounted() {
+function syncSound(enabled: boolean, freeze: boolean) {
+  if (muted === enabled) {
+    muted = !enabled;
+    if (muted) stop();
+    engine.setEnabled(enabled);
+    paused = false;
+  }
+  if (muted || paused === freeze) return;
+  paused = freeze;
+  if (paused) channel.pause();
+  else void channel.resume();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stop();
+});
+window.addEventListener("pagehide", () => {
+  stop();
+  engine.dispose();
+  for (const value of assets.values()) URL.revokeObjectURL(value);
+  assets.clear();
+  disposed = true;
+});
+const Board = game.Board;
+const Rules = game.Rules;
+const Preparation =
+  game.Preparation ??
+  (typeof game.WaitingSeats === "function" ? game.WaitingSeats : undefined);
+let current = 0;
+let reports = false;
+let serial = 0;
+let inputWindow = 0;
+const pending = new Map<number, (accepted: boolean) => void>();
+function act(action: unknown): Promise<void> {
+  if (!reports) {
+    pass({ type: "action", version: current, action });
+    return Promise.resolve();
+  }
+  const request = ++serial;
+  const work = new Promise<void>((resolve, reject) => {
+    if (pending.size >= inputWindow) {
+      reject(Error("输入未就绪"));
+      return;
+    }
+    const timer = setTimeout(() => pending.get(request)?.(false), 3000);
+    pending.set(request, (accepted) => {
+      clearTimeout(timer);
+      pending.delete(request);
+      if (accepted) resolve();
+      else reject(Error("操作未确认"));
+    });
+    pass({ type: "action", version: current, request, action });
+  });
+  void work.catch(() => {});
+  return work;
+}
+const prepare = (action: unknown) =>
+  pass({ type: "prepare", version: current, action });
+const renderSeat = (seat: number, choices: React.ReactNode) => (
+  <React.Fragment key={seat}>{choices}</React.Fragment>
+);
+const board = document.getElementById("board")!;
+let phase = "";
+let reported = false;
+function ready() {
+  if (reported) return;
+  reported = true;
+  pass({ type: "drawn" });
+}
+function Mounted({ mode }: { mode: string }) {
   React.useLayoutEffect(() => {
-    const board = document.getElementById("board");
-    if (reported === current || !board?.firstElementChild) return;
-    const version = current;
-    reported = version;
+    const preparing = mode === "prepare";
+    board.style.minHeight = preparing ? "0" : "100vh";
+    if (preparing) {
+      const observer = new ResizeObserver(() =>
+        pass({
+          type: "height",
+          height: Math.ceil(board.getBoundingClientRect().height),
+        }),
+      );
+      observer.observe(board);
+      return () => observer.disconnect();
+    }
+    if (mode === "board" && game.realtime) window.focus();
+  }, [mode]);
+  React.useLayoutEffect(() => {
+    if (
+      reported ||
+      !board.firstElementChild ||
+      (mode === "board" && game.asyncBoard)
+    )
+      return;
+    let active = true;
     void Promise.all(
       Array.from(board.querySelectorAll("img"))
         .filter((img) => img.src)
         .map((img) => img.decode()),
     ).then(
       () => {
-        if (current === version) pass({ type: "drawn" });
+        if (active) ready();
       },
       (reason) => {
-        if (current === version) notify(reason);
+        if (active) notify(reason);
       },
     );
+    return () => {
+      active = false;
+    };
   });
   return null;
 }
-const Board = game.Board;
-const Rules = game.Rules;
-let current = 0;
-const act = async (action: unknown) => {
-  pass({ type: "action", version: current, action });
-};
 if (window !== parent) {
   window.addEventListener("message", ({ source, data }) => {
-    if (source !== parent || data?.type !== "room" || !data.room) return;
+    if (source !== parent) return;
+    if (data?.type === "ack") {
+      pending.get(data.request)?.(data.ok === true);
+      return;
+    }
+    if (data?.type !== "room" || !data.room) return;
+    const mode =
+      data.rules && Rules ? "rules" : data.preparation ? "prepare" : "board";
+    if (phase !== mode) {
+      phase = mode;
+      reported = false;
+      for (const finish of pending.values()) finish(false);
+    }
     current = data.room.version;
-    muted = !data.sound;
-    if (muted) audio.stop();
+    syncSound(
+      !!data.sound && mode === "board",
+      !!data.room.game?.paused || !!data.clock?.paused,
+    );
+    reports = !!data.feedback;
+    inputWindow = data.inputWindow ?? (data.busy ? 0 : 8);
+    if (mode === "prepare") {
+      if (!Preparation) {
+        notify("游戏缺少准备界面");
+        return;
+      }
+      root.render(
+        <>
+          <Preparation
+            room={data.room}
+            busy={!!data.busy}
+            options={data.room.options ?? {}}
+            prepare={prepare}
+            host={!!data.host}
+            assets=""
+            renderSeat={game.Preparation ? undefined : renderSeat}
+          />
+          <Mounted mode={mode} />
+        </>,
+      );
+      return;
+    }
     const props = {
       room: data.room,
       data: data.room.game?.data,
       act,
+      inputWindow,
+      controllerBindings: data.controllerBindings,
       busy: !!data.busy,
       command: async () => {
         throw Error("不支持此操作");
@@ -140,13 +476,13 @@ if (window !== parent) {
       audioEnabled: !muted,
       audio,
       clock: { ...data.clock, receivedAt: performance.now() },
-      onReady: () => pass({ type: "drawn" }),
+      onReady: ready,
       onLoadError: notify,
     };
     root.render(
       <>
         {data.rules && Rules ? <Rules {...props} /> : <Board {...props} />}
-        <Mounted />
+        <Mounted mode={mode} />
       </>,
     );
   });
@@ -161,6 +497,8 @@ if (window !== parent) {
       hasBoard: !!Board,
       hasRules: !!Rules,
       bots: !!game.supportsBots,
+      realtime: !!game.realtime,
+      preparation: !!Preparation,
     },
   });
 }

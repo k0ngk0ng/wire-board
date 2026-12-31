@@ -1,0 +1,94 @@
+name: Studio native verification
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_tag:
+        description: Unpublished studio-check-commit draft tag
+        type: string
+        required: true
+      candidate_release_id:
+        description: Numeric ID of the unpublished candidate draft
+        type: string
+        required: true
+      manifest_sha256:
+        description: SHA-256 of candidate-manifest.json
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: studio-native-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    name: Native Studio ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-aarch64
+            os: macos-15
+          - platform: windows-x86_64
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      GOCACHE: ${{ github.workspace }}/.local/_common/studio/native-ci/cache/go
+      GOPATH: ${{ github.workspace }}/.local/_common/studio/native-ci/cache/gopath
+      GOMODCACHE: ${{ github.workspace }}/.local/_common/studio/native-ci/cache/modules
+      NPM_CONFIG_CACHE: ${{ github.workspace }}/.local/_common/studio/native-ci/cache/npm
+      GOTELEMETRY: 'off'
+      GOENV: 'off'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify runner platform and source
+        env:
+          NATIVE_PLATFORM: ${{ matrix.platform }}
+        run: |
+          node -e 'const a=process.env.NATIVE_PLATFORM;const ok=a==="macos-aarch64"?process.platform==="darwin"&&process.arch==="arm64":process.platform==="win32"&&process.arch==="x64";if(!ok)throw Error("Native execution requires the matching runner architecture");console.log(process.platform,process.arch)'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p .local/_common/studio/native-ci/results .local/_common/studio/native-ci/tmp "$GOCACHE" "$GOPATH" "$GOMODCACHE" "$NPM_CONFIG_CACHE"
+      - name: Check candidate draft and content identities
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE_TAG: ${{ inputs.candidate_tag }}
+          CANDIDATE_RELEASE_ID: ${{ inputs.candidate_release_id }}
+          MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+          NATIVE_PLATFORM: ${{ matrix.platform }}
+        run: |
+          python3 -B scripts/ci/native_candidates.py --tag "$CANDIDATE_TAG" --release-id "$CANDIDATE_RELEASE_ID" --source "$GITHUB_SHA" --manifest-sha "$MANIFEST_SHA256" --platform "$NATIVE_PLATFORM" --out .local/_common/studio/native-ci/input
+      - name: Prepare trusted test dependencies
+        run: |
+          npm --prefix web ci --ignore-scripts --no-audit --no-fund
+          go mod download
+      - name: Run the exact candidate in the native operating system
+        env:
+          TMPDIR: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
+          TEMP: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
+          TMP: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
+          GOTELEMETRY: 'off'
+          GOENV: 'off'
+          STUDIO_NATIVE_SOURCE: ${{ github.sha }}
+        run: node sdk/studio/tests/native-release.mjs .local/_common/studio/native-ci/input .local/_common/studio/native-ci/results
+      - name: Retain native verification results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-native-${{ matrix.platform }}-${{ github.sha }}
+          path: .local/_common/studio/native-ci/results
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

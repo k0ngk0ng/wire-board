@@ -313,7 +313,7 @@ sealed partial class Studio
             return false;
         }finally{
             checkId=checkDir="";
-            if(!checkFiles.IsDisposed){checkFiles.Enabled=!sourceOnly&&source!="realtime";ArrangeFooter();}
+            if(!checkFiles.IsDisposed){checkFiles.Enabled=!sourceOnly;ArrangeFooter();}
         }
     }
 }

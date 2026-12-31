@@ -83,7 +83,7 @@ try {
     }
     if (["starfort", "gomoku"].includes(source))
       assert.equal(info.coverMode, "template");
-    if (["blank", "turnbased"].includes(source))
+    if (["blank", "turnbased", "realtime"].includes(source))
       assert.equal(info.coverMode, "required");
     tested.push({
       source,

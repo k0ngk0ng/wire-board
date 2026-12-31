@@ -45,23 +45,53 @@ func (s *Server) scheduleRealtimeFrames(ctx context.Context, now time.Time, cade
 		if len(s.deadlineFrames) >= deadlineWorkerLimit {
 			break
 		}
-		gate := s.roomExecution(room.ID)
-		if !gate.TryLock() {
-			continue
+		s.dispatchRealtimeFrame(ctx, room)
+	}
+}
+
+func (s *Server) dispatchRealtimeFrame(ctx context.Context, room *Room) {
+	gate := s.roomExecution(room.ID)
+	if !gate.TryLock() {
+		s.deferStudioDeadline(ctx, room)
+		return
+	}
+	detached, err := cloneBotRoom(room)
+	if err != nil {
+		gate.Unlock()
+		log.Printf("detach realtime frame room %s: %v", room.ID, err)
+		return
+	}
+	s.deadlineFrames[room.ID] = true
+	s.deadlineWG.Add(1)
+	module := s.modules[room.Kind]
+	go func() {
+		defer gate.Unlock()
+		s.runDeadlineFrame(ctx, room.ID, room, detached, module)
+	}()
+}
+
+func (s *Server) deferStudioDeadline(ctx context.Context, room *Room) {
+	if s.workshop == nil || s.workshop.slots[room.Kind] == nil {
+		return
+	}
+	id, kind, match := room.ID, room.Kind, room.MatchID
+	setup, version := room.SetupVersion, room.Version
+	slot := s.workshop.slots[kind]
+	s.inputMu.Lock()
+	defer s.inputMu.Unlock()
+	if queue := s.inputQueues[id]; queue != nil {
+		queue.resumeDeadline = func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			current := s.rooms[id]
+			if ctx.Err() != nil || len(s.deadlineFrames) >= deadlineWorkerLimit || s.deadlineFrames[id] || current == nil || current.Kind != kind || s.workshop.slots[kind] != slot || current.MatchID != match || current.SetupVersion != setup || current.Version < version {
+				return
+			}
+			now := time.Now()
+			if realtimeFrameDue(current, s.modules[kind], now) && !current.idleExpired(now) {
+				s.dispatchRealtimeFrame(ctx, current)
+			}
 		}
-		detached, err := cloneBotRoom(room)
-		if err != nil {
-			gate.Unlock()
-			log.Printf("detach realtime frame room %s: %v", room.ID, err)
-			continue
-		}
-		s.deadlineFrames[room.ID] = true
-		s.deadlineWG.Add(1)
-		module := s.modules[room.Kind]
-		go func() {
-			defer gate.Unlock()
-			s.runDeadlineFrame(ctx, room.ID, room, detached, module)
-		}()
 	}
 }
 

@@ -26,7 +26,7 @@ func CheckCover(p *Project) error {
 	}
 	file := p.Files[path]
 	art, ok := p.Meta.Artwork[p.Meta.Cover]
-	if p.Meta.Cover != "" && (!ok || art.License != "MITNC-1.0" || art.Bytes != len(file) || art.Digest != Digest(file)) {
+	if p.Meta.Cover != "" && (!ok || !art.validLicense(false) || art.Bytes != len(file) || art.Digest != Digest(file)) {
 		return errors.New("project.cover 封面登记、摘要或授权不匹配")
 	}
 	switch http.DetectContentType(file) {

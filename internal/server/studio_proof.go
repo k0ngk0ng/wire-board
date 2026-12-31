@@ -21,10 +21,11 @@ type studioResult struct {
 	Checks    []string `json:"checks"`
 	Submitted bool     `json:"submitted"`
 	Signature string   `json:"signature"`
+	Realtime  bool     `json:"realtime,omitempty"`
 }
 
 func (s *Server) studioProof(p *studio.Project, out studio.Output, moves int, owner string, submitted bool) []byte {
-	result := studioResult{Host: studio.Format, Revision: 1, Seats: p.Meta.Players, Moves: moves, Files: len(p.Files), Digest: p.Digest, Identity: out.Identity(), Toolchain: out.Toolchain, Submitted: submitted,
+	result := studioResult{Host: studio.Format, Revision: 1, Seats: p.Meta.Players, Moves: moves, Files: len(p.Files), Digest: p.Digest, Identity: out.Identity(), Toolchain: out.Toolchain, Submitted: submitted, Realtime: p.Meta.Source == "realtime",
 		Checks: []string{"project.layout", "project.api", "project.lint", "bundle.integrity", "build.go", "build.react", "sandbox.limits", "device.play", "host.replay", "room.bots", "room.loading", "room.lifecycle", "room.result"}}
 	if submitted {
 		result.Checks = append(result.Checks, "bundle.rebuild")

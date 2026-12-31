@@ -88,6 +88,7 @@ def resource_plan(root, scope, game):
         selected.update(name for name in files if any(fnmatch.fnmatchcase(name, pattern) for pattern in POLICY['serverInputs']))
     elif scope == 'shared':
         selected.update(name for name in files if not name.startswith(('games/', 'docs/', 'web/')))
+        selected.update(name for name in files if name in POLICY['sharedInputs'])
     result = {name: files[name] for name in sorted(selected)}
     if scope == 'frontend':
         manifest = root / 'games/fortressblue/assets/manifest.json'

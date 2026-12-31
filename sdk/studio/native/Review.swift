@@ -401,13 +401,16 @@ final class Review: NSObject, NSWindowDelegate {
         : (["template": "沿用模板封面", "published": "沿用已上架封面"][result["coverMode"] as? String ?? ""]
           ?? "已选择封面")
       let amount = result["artCount"] as? Int ?? 0
-      let images = amount > 0 ? "    ·    新增图片 " + String(amount) + " 张" : ""
+      let images = amount > 0 ? "    ·    登记素材 " + String(amount) + " 项" : ""
       let total =
         size < 1024 ? String(size) + " KB" : String(format: "%.1f MB", Double(size) / 1024)
       self.summary.stringValue = coverName + images + "    ·    工程大小 " + total
       self.summary.toolTip = result["cover"] as? String
       let text = result["history"] as? String ?? ""
       self.history.string = text.isEmpty ? (self.user.isEmpty ? "登录后可查看此作品的审核记录" : "暂无提交记录") : text
+      if let notice = result["artworkNotices"] as? String {
+        self.history.string = notice + "\n\n" + self.history.string
+      }
       self.history.scrollToBeginningOfDocument(nil)
       self.finish(result["message"] as? String ?? "")
       let allowed = result["canSubmit"] as? Bool == true
@@ -429,15 +432,18 @@ final class Review: NSObject, NSWindowDelegate {
     }
     let picker = NSOpenPanel()
     picker.allowedContentTypes = [.png, .jpeg, .webP]
-    picker.message = "请选择有权按 MITNC-1.0 分发的 PNG、JPEG 或 WebP 图片，最大 8 MB。"
-    picker.prompt = "确认授权并设为封面"
-    if picker.runModal() == .OK, let url = picker.url { setCover(url.path) }
+    picker.message = "PNG、JPEG 或 WebP 图片，最大 8 MB。"
+    picker.prompt = "选择封面"
+    if picker.runModal() == .OK, let url = picker.url, let fields = app.artworkTerms() {
+      setCover(url.path, terms: fields)
+    }
   }
-  func setCover(_ path: String) {
-    request(
-      "image", "正在登记封面…",
-      ["intent": "cover", "archive": path, "license": "MITNC-1.0", "base": digest]
-    ) { _ in
+  func setCover(_ path: String, terms: Record = ["license": "MITNC-1.0"]) {
+    var fields = terms
+    fields["intent"] = "cover"
+    fields["archive"] = path
+    fields["base"] = digest
+    request("image", "正在登记封面…", fields) { _ in
       if self.app.example == nil && self.app.dir == self.folder && !self.app.dirty {
         self.app.refresh()
       }

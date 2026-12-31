@@ -85,6 +85,10 @@ func (s *Server) checkStudioRoom(ctx context.Context, runtime *studio.Runtime) e
 		return err
 	}
 	defer host.Close()
+	if module.Realtime {
+		host.cancel()
+		<-host.done
+	}
 	for _, players := range runtime.Meta.Players {
 		room := &validationRoom{ctx: ctx, handler: host.Handler(), cookies: make([]*http.Cookie, players+1)}
 		for seat := range room.cookies {
@@ -161,6 +165,22 @@ func (s *Server) checkStudioRoom(ctx context.Context, runtime *studio.Runtime) e
 		if current.Version != before || current.Module == nil {
 			host.mu.Unlock()
 			return errors.New("重复输入改变对局")
+		}
+		if module.Realtime && current.Module.Result == nil {
+			due := time.UnixMilli(current.Module.SystemDeadline + current.ClockOffsetMS)
+			if !realtimeFrameDue(current, module, due) {
+				host.mu.Unlock()
+				return errors.New("即时对局缺少有效时钟")
+			}
+			if e = host.runRealtimeModuleFrame(current, due); e != nil {
+				host.mu.Unlock()
+				return fmt.Errorf("即时对局推进失败 %w", e)
+			}
+			current = host.rooms[id]
+			if current.Version != before+1 || current.Module == nil || current.Module.Result == nil && current.Module.SystemDeadline <= 0 {
+				host.mu.Unlock()
+				return errors.New("即时对局未推进到下一帧")
+			}
 		}
 		for who := -1; who < players; who++ {
 			if _, e = host.moduleView(current, who); e != nil {

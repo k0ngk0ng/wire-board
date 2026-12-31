@@ -24,6 +24,8 @@ func navigationController() *gameapi.ControllerDefinition {
 	}}
 }
 func (s *Server) controllerModels() []controllerModel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	models := controllerModels()
 	for _, kind := range s.gameKinds {
 		spec := s.modules[kind].Controls

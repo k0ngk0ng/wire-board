@@ -124,6 +124,7 @@ try {
     write: false,
     bundle: true,
     platform: "browser",
+    loader: { ".svg": "dataurl" },
     target: "es2022",
     format: "iife",
     jsx: "automatic",
@@ -191,7 +192,7 @@ try {
     for (const output of suite.outputFiles) {
       if (!output.path.endsWith(".js"))
         throw Error("project.lint 测试仅支持 TypeScript 模块");
-      const path = join(dir,".local","case-"+cases.length+".cjs");
+      const path = join(dir, ".local", "case-" + cases.length + ".cjs");
       writeFileSync(path, output.contents);
       cases.push(path.slice(path.lastIndexOf("/") + 1));
     }

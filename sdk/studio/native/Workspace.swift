@@ -260,7 +260,7 @@ final class Workspace {
     scope.setLabel("改动 \(changed.count)", forSegment: 1)
     app.files.changed = changed
     app.files.source = app.source
-    play.isEnabled = !previewOnly && app.source != "realtime"
+    play.isEnabled = !previewOnly
     check.isEnabled = play.isEnabled
     review.isEnabled = play.isEnabled
     for button in [play, check, review] {
@@ -292,7 +292,7 @@ extension Studio {
       return
     }
     afterSave {
-      guard self.workspace?.previewOnly != true, self.source != "realtime" else {
+      guard self.workspace?.previewOnly != true else {
         self.say(
           self.templates.first { ($0["source"] as? String) == self.source }?["limitation"]
             as? String ?? "仅供源码编辑")
@@ -357,7 +357,7 @@ extension Studio {
       self.inspectionDir = ""
       let passed = data["passed"] as? Bool == true
       if let bench = self.workspace {
-        bench.check.isEnabled = !bench.previewOnly && self.source != "realtime"
+        bench.check.isEnabled = !bench.previewOnly
         bench.cancel.isEnabled = true
         if here {
           let moves = data["moves"] as? Int ?? 0

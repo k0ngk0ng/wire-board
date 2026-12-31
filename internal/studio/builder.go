@@ -164,7 +164,7 @@ func Payload(project *Project, o Output) ([]byte, error) {
 	}
 	assets := map[string]string{}
 	root := "games/" + project.Meta.Source + "/assets/public"
-	formats := map[string]string{".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".json": "application/json"}
+	formats := map[string]string{".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac", ".json": "application/json"}
 	for name, data := range project.Files {
 		if !strings.HasPrefix(name, root+"/") {
 			continue
@@ -175,6 +175,9 @@ func Payload(project *Project, o Output) ([]byte, error) {
 		}
 		if mime == "application/json" && !json.Valid(data) || strings.HasPrefix(mime, "image/") && http.DetectContentType(data) != mime {
 			return nil, fmt.Errorf("bundle.integrity 素材格式不匹配 %s", name)
+		}
+		if (mime == "audio/wav" || mime == "audio/flac") && artworkMIME(name, data) != mime {
+			return nil, fmt.Errorf("bundle.integrity 无损声音格式不匹配 %s", name)
 		}
 		assets[strings.TrimPrefix(name, root)] = "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
 	}

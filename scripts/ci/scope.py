@@ -456,6 +456,8 @@ def plan(paths, games, manual='', legacy_sources=None, contra_campaigns=False, v
         elif path.startswith('cmd/'):
             components.add('ci')
             shared = True
+        elif path.startswith(('sdk/studio/native/', 'sdk/studio/starters/', 'sdk/studio/build/', 'sdk/studio/tests/')) or path == 'sdk/studio/catalog.py':
+            components.add('studio')
         elif cover_path(path, games) or path.startswith(('web/src/', 'web/tests/')) or path in {'scripts/check-release-history.py', 'assets/resources.json'} or path in FRONTEND_POLICY_FILES or path in SHARED_UI_ACCEPTANCE_FILES:
             frontend_checks = True
         elif path in ('scripts/update.sh', 'scripts/test_update.py', 'compose.yaml', 'Dockerfile', '.env.example'):
@@ -473,8 +475,8 @@ def plan(paths, games, manual='', legacy_sources=None, contra_campaigns=False, v
     return {'games': rows, 'matrix': {'include': matrix}, 'has_games': bool(rows),
             'has_shared': shared, 'has_quick': bool(components),
             'quick_components': sorted(components),
-            'quick_go': bool(components.intersection(FAST_COMPONENTS) or 'ci' in components or frontend_checks),
-            'quick_node_deps': bool(components.intersection({'frontend', 'typescript'})),
+            'quick_go': bool(components.intersection(FAST_COMPONENTS) or components.intersection({'ci', 'studio'}) or frontend_checks),
+            'quick_node_deps': bool(components.intersection({'frontend', 'typescript', 'studio'})),
             'frontend_checks': frontend_checks, 'build_required': build_required,
             'validation': validation,
             'contra_campaign_requested': bool(contra_campaigns),
@@ -621,6 +623,7 @@ def quick_commands(root, components):
                 ['python3', '-B', 'scripts/ci/publication_traffic_e2e_test.py'],
                 ['python3', '-B', 'scripts/ci/traffic_lint_e2e_test.py'],
                 ['python3', '-B', 'scripts/ci/test_scope.py'],
+                ['python3', '-B', 'scripts/ci/native_candidates_e2e_test.py'],
                 ['python3', '-B', 'scripts/ci/partition_e2e_test.py'],
                 ['python3', '-B', 'scripts/ci/catan_suite_e2e_test.py'],
                 ['python3', '-B', 'scripts/ci/game_suites_e2e_test.py'],
@@ -637,6 +640,15 @@ def quick_commands(root, components):
                 ['python3', '-B', 'scripts/test_cdn_manual_gzip.py'],
                 ['python3', '-B', 'scripts/ci/cdn_concurrency_e2e_test.py'],
             ]
+        elif component == 'studio':
+            commands += [
+                ['go', '-C', 'sdk/studio/native', 'test', '-mod=readonly', '-count=1', '-timeout=5m', '.'],
+                ['go', '-C', 'sdk/studio/native', 'vet', '-mod=readonly', '.'],
+                ['node', 'desktop/scripts/lint.mjs'],
+                ['node', 'sdk/studio/tests/pipeline.mjs'],
+            ]
+            if 'ci' not in components:
+                commands.append(['python3', '-B', 'scripts/ci/native_candidates_e2e_test.py'])
         elif component == 'deployment':
             commands += [['bash', '-n', 'scripts/update.sh'], ['python3', '-B', 'scripts/test_update.py']]
         elif component == 'frontend':

@@ -210,7 +210,11 @@ func (s *Server) studioCatalog() []map[string]any {
 			current := slot.Current()
 			meta := current.Meta
 			meta.Brief = ""
-			items = append(items, map[string]any{"kind": id, "original": slot.Original != nil, "meta": meta, "digest": current.Code, "coverDigest": s.workshop.coverRefs[current.Code]})
+			items = append(items, map[string]any{
+				"kind": id, "original": slot.Original != nil, "meta": meta, "digest": current.Code,
+				"coverDigest": s.workshop.coverRefs[current.Code], "frameHash": current.FrameHash, "frameSize": current.FrameSize,
+				"realtime": current.Module.Realtime, "preparation": current.Module.Prepare != nil,
+			})
 		}
 	}
 	return items

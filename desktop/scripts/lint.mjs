@@ -13,10 +13,31 @@ const allowed =
 const studioFiles =
   /^(?:sdk\/studio\/(?:starters\/(?:harness_test\.go\.in|(?:blank|turnbased|realtime)\/(?:server\/module\.go\.in|web\/(?:module|catalog)\.tsx))|native\/(?:[A-Z][a-zA-Z0-9]*\.(?:cs|swift)|[a-z][a-z0-9_]*\.(?:go|py)|[a-z][a-z0-9-]*\.m?js)|Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*\.mjs|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:gameapi\/player_data(?:_test)?|studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z]+)*|server\/studio_player_data_e2e_test)\.go|cmd\/studio-builder\/main\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
 
+const realtimeGuest = "internal/studio/testdata/realtime.go";
+const realtimeFlowGuest = "internal/server/testdata/studio_realtime.go";
+const fixtureCommands = new Map([
+  ["internal/server/studio_player_data_e2e_test.go", [
+    'exec.Command("go", "build", "-overlay", filepath.Join(dir, "overlay.json"), "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", path, "./sdk/studio/starters/turnbased")',
+  ]],
+  ["internal/server/studio_publication_test.go", [
+    'exec.Command("node", "../../sdk/studio/tests/publication.mjs", ts.URL, phase)',
+  ]],
+  ["internal/studio/runtime_realtime_test.go", [
+    'exec.Command("go", "build", "-overlay", file, "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", path, "./sdk/studio/starters/realtime")',
+  ]],
+  ["internal/server/studio_realtime_flow_test.go", [
+    '*exec.Cmd',
+    'exec.CommandContext(t.Context(), "go", "test", "-count=1", "./games/realtime/server")',
+    'exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", "rules.wasm", "main.go")',
+    'exec.CommandContext(t.Context(), "node", helper, "build")',
+    'exec.CommandContext(t.Context(), "node", helper, "render")',
+  ]],
+]);
+
 function check(file, source) {
   const issues = new Set();
   const add = (key) => issues.add(key);
-  const studio = studioFiles.test(file);
+  const studio = studioFiles.test(file) || file === realtimeGuest || file === realtimeFlowGuest;
   if (
     /^sdk\/studio\/native\/(?:Handoff|Simple)\.(?:swift|cs)$/.test(file) &&
     /SendKeys|SendInput|keybd_event|CGEvent|\.post\(tap:|AXUIElementPerformAction|AXIsProcessTrustedWithOptions/.test(
@@ -172,21 +193,14 @@ function check(file, source) {
       )
         add("storage-io");
       const local = file === "sdk/studio/demo/local.go";
-      const starterTest =
-        file === "internal/server/studio_player_data_e2e_test.go";
-      if (starterTest && /"os\/exec"/.test(source)) {
-        const build =
-          'exec.Command("go", "build", "-overlay", filepath.Join(dir, "overlay.json"), "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", path, "./sdk/studio/starters/turnbased")';
-        if (
-          !source.includes(build) ||
-          /\bexec\./.test(source.replace(build, ""))
-        )
-          add("fixture-permission");
-      }
-      const publicationTest = file === "internal/server/studio_publication_test.go";
-      if (publicationTest && /"os\/exec"/.test(source)) {
-        const browser = 'exec.Command("node", "../../sdk/studio/tests/publication.mjs", ts.URL, phase)';
-        if (!source.includes(browser) || /\bexec\./.test(source.replace(browser, ""))) add("fixture-permission");
+      const fixture = fixtureCommands.get(file);
+      if (fixture && /"os\/exec"/.test(source)) {
+        let rest = source;
+        for (const call of fixture) {
+          if (!rest.includes(call)) add("fixture-permission");
+          rest = rest.replace(call, "");
+        }
+        if (/\bexec\./.test(rest)) add("fixture-permission");
       }
       const updateLaunch = file === "sdk/studio/native/update_launch.go";
       if (updateLaunch) {
@@ -218,8 +232,7 @@ function check(file, source) {
           !compiler &&
           !tools &&
           !updateLaunch &&
-          !starterTest &&
-          !publicationTest &&
+          !fixture &&
           /"os\/exec"/.test(source))
       )
         add("fixture-permission");
@@ -313,6 +326,7 @@ inputs.push(
   "web/src/game-api/library-transfers.ts",
   "internal/gameapi/player_data.go",
   "internal/gameapi/player_data_test.go",
+  realtimeFlowGuest,
   "internal/server/library.go",
   "internal/server/library_test.go",
   "web/src/ui/guest-store.tsx",
