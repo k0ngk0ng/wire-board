@@ -21,6 +21,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
+    permissions:
+      contents: write
     name: Native Studio ${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -69,7 +71,7 @@ jobs:
           MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
           NATIVE_PLATFORM: ${{ matrix.platform }}
         run: |
-          python3 -B scripts/ci/native_candidates.py --tag "$CANDIDATE_TAG" --release-id "$CANDIDATE_RELEASE_ID" --source "$GITHUB_SHA" --manifest-sha "$MANIFEST_SHA256" --platform "$NATIVE_PLATFORM" --out .local/_common/studio/native-ci/input
+          python3 -B scripts/ci/native_candidates.py --tag "$CANDIDATE_TAG" --release-id "$CANDIDATE_RELEASE_ID" --source "$GITHUB_SHA" --manifest-sha "$MANIFEST_SHA256" --platform "$NATIVE_PLATFORM" --out .local/_common/studio/native-ci/input --report .local/_common/studio/native-ci/results/candidate.json
       - name: Prepare trusted test dependencies
         run: |
           npm --prefix web ci --ignore-scripts --no-audit --no-fund

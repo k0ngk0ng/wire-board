@@ -5,9 +5,10 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,11 +117,72 @@ class NativeCandidatesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 MODULE.verify_files(folder, document, 'windows-x86_64')
 
-    def test_workflow_keeps_native_jobs_read_only_and_bounded(self):
+    def test_workflow_scopes_draft_read_access_and_bounded_execution(self):
         source = (ROOT / '.github/workflows/studio-native-verify.yml').read_text()
         self.assertEqual(MODULE.workflow_errors(source), [])
-        for fragment in ['pull_request:', 'self-hosted', 'contents: write', 'secrets.SIGNING_KEY', 'continue-on-error: true', 'timeout-minutes: 60', 'CDN_ORIGIN', 'path: .local/_common/studio/native-ci/input']:
+        for fragment in ['pull_request:', 'self-hosted', 'contents: write', 'secrets.SIGNING_KEY', 'continue-on-error: true', 'timeout-minutes: 60', 'CDN_ORIGIN', 'path: .local/_common/studio/native-ci/input', 'GH_TOKEN: value', 'GITHUB_TOKEN: value', '${{ github.token }}']:
             self.assertTrue(MODULE.workflow_errors(source + '\n' + fragment), fragment)
+        self.assertTrue(MODULE.workflow_errors(source.replace('  contents: read', '  contents: write')))
+        self.assertTrue(MODULE.workflow_errors(source.replace('    permissions:\n      contents: write\n', '')))
+        self.assertTrue(MODULE.workflow_errors(source.replace('      - name: Prepare trusted test dependencies\n', '      - name: Prepare trusted test dependencies\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n')))
+        self.assertTrue(MODULE.workflow_errors(source.replace('          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n', '')))
+        self.assertTrue(MODULE.workflow_errors(source.replace(' --report .local/_common/studio/native-ci/results/candidate.json', '')))
+
+    def test_github_api_diagnostics_keep_status_and_discard_credentials(self):
+        result = subprocess.CompletedProcess(['gh'], 1, b'', b'gh: Not Found (HTTP 404) Authorization: Bearer private-token')
+        with patch.object(MODULE.subprocess, 'run', return_value=result) as request:
+            with self.assertRaisesRegex(ValueError, r'HTTP 404') as failure:
+                MODULE.github_json('repos/k0ngk0ng/wire-board/releases/123')
+        self.assertNotIn('private-token', str(failure.exception))
+        self.assertNotIn('Authorization', str(failure.exception))
+        self.assertEqual(request.call_args.args[0], ['gh', 'api', 'repos/k0ngk0ng/wire-board/releases/123'])
+        self.assertFalse(request.call_args.kwargs['check'])
+
+    def test_asset_download_uses_only_the_read_endpoint(self):
+        base = Path(os.environ.get('STUDIO_NATIVE_CI_TEST_DIR', ROOT / '.local/_common/studio/native-ci/tests'))
+        base.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=base) as name:
+            process = MagicMock()
+            process.stdout = io.BytesIO(b'x')
+            process.wait.return_value = 0
+            process.poll.return_value = 0
+            with patch.object(MODULE.subprocess, 'Popen', return_value=process) as request:
+                MODULE.github_asset({'id': 123, 'size': 1}, 'identity.sig', Path(name), 1)
+            self.assertEqual(request.call_args.args[0], ['gh', 'api', 'repos/k0ngk0ng/wire-board/releases/assets/123', '-H', 'Accept: application/octet-stream'])
+            self.assertEqual((Path(name) / 'identity.sig').read_bytes(), b'x')
+
+    def test_candidate_failure_always_leaves_a_sanitized_report(self):
+        base = Path(os.environ.get('STUDIO_NATIVE_CI_TEST_DIR', ROOT / '.local/_common/studio/native-ci/tests'))
+        base.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=base) as name:
+            folder = Path(name)
+            report = folder / 'results/candidate.json'
+            args = ['--tag', self.tag, '--release-id', '123', '--source', self.sha, '--manifest-sha', 'b' * 64, '--platform', 'windows-x86_64', '--out', str(folder / 'input'), '--report', str(report)]
+            result = subprocess.CompletedProcess(['gh'], 1, b'', b'gh: Not Found (HTTP 404) Bearer private-token')
+            with patch.object(MODULE.Path, 'cwd', return_value=folder), patch.dict(os.environ, {'GITHUB_SHA': self.sha, 'GITHUB_REPOSITORY': 'k0ngk0ng/wire-board'}), patch.object(MODULE.subprocess, 'run', return_value=result), patch('sys.stdout', new_callable=io.StringIO) as output:
+                self.assertEqual(MODULE.main(args), 1)
+            document = json.loads(report.read_text())
+            self.assertFalse(document['passed'])
+            self.assertEqual(document['platform'], 'windows-x86_64')
+            self.assertEqual(document['sourceSHA'], self.sha)
+            self.assertIn('HTTP 404', document['error'])
+            self.assertNotIn('private-token', report.read_text() + output.getvalue())
+            with patch.object(MODULE.Path, 'cwd', return_value=folder), patch.object(MODULE, 'download', side_effect=ValueError('private-token')), patch('sys.stdout', new_callable=io.StringIO) as output:
+                self.assertEqual(MODULE.main(args), 1)
+            self.assertNotIn('private-token', report.read_text() + output.getvalue())
+
+    def test_candidate_report_rejects_symlink_paths(self):
+        base = Path(os.environ.get('STUDIO_NATIVE_CI_TEST_DIR', ROOT / '.local/_common/studio/native-ci/tests'))
+        base.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=base) as name:
+            folder = Path(name)
+            (folder / 'real').mkdir()
+            (folder / 'linked').symlink_to(folder / 'real', target_is_directory=True)
+            args = ['--tag', self.tag, '--release-id', '123', '--source', self.sha, '--manifest-sha', 'b' * 64, '--platform', 'windows-x86_64', '--out', str(folder / 'input'), '--report', str(folder / 'linked/candidate.json')]
+            with patch.object(MODULE.Path, 'cwd', return_value=folder), patch.object(MODULE, 'download', return_value={}) as download, patch('sys.stdout', new_callable=io.StringIO):
+                self.assertEqual(MODULE.main(args), 1)
+            download.assert_not_called()
+            self.assertFalse((folder / 'real/candidate.json').exists())
 
 
 if __name__ == '__main__':

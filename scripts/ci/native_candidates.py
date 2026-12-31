@@ -14,6 +14,12 @@ FILES = {'stable.zip', 'before.zip', 'trial.zip', 'ticket.json', 'identity.json'
 REPOSITORY = 'k0ngk0ng/wire-board'
 
 
+class CandidateAPIError(ValueError):
+    def __init__(self, status):
+        self.status = status
+        super().__init__('GitHub candidate API failed' + (' (HTTP ' + status + ')' if status else ''))
+
+
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
@@ -92,16 +98,24 @@ def verify_files(folder, document, platform):
 
 def workflow_errors(source):
     errors = []
-    for item in ['workflow_dispatch:', 'contents: read', 'persist-credentials: false', 'windows-latest', 'macos-15', 'timeout-minutes: 30', 'native_candidates.py', 'native-release.mjs', 'github.sha', 'candidate-manifest.json']:
+    for item in ['workflow_dispatch:', 'contents: read', 'persist-credentials: false', 'windows-latest', 'macos-15', 'timeout-minutes: 30', 'native_candidates.py', 'native-release.mjs', 'github.sha', 'candidate-manifest.json', '--report .local/_common/studio/native-ci/results/candidate.json']:
         if item not in source:
             errors.append('Missing ' + item)
-    if re.search(r'pull_request:|self-hosted|contents:\s*write|secrets\.(?!GITHUB_TOKEN\b)|continue-on-error|timeout-minutes:\s*(?:[4-9][0-9]|[1-9][0-9]{2,})|CDN_ORIGIN|OSS_ACCESS_KEY|path:\s*\.local/_common/studio/native-ci/input', source):
+    if re.search(r'pull_request:|self-hosted|secrets\.(?!GITHUB_TOKEN\b)|github\.token|continue-on-error|timeout-minutes:\s*(?:[4-9][0-9]|[1-9][0-9]{2,})|CDN_ORIGIN|OSS_ACCESS_KEY|path:\s*\.local/_common/studio/native-ci/input', source):
         errors.append('Unsafe native workflow')
+    if not re.search(r'(?m)^permissions:\n  contents: read\n', source) or not re.search(r'(?m)^  verify:\n    permissions:\n      contents: write\n', source) or source.count('permissions:') != 2 or re.findall(r'(?m)^\s*contents:\s*(\w+)\s*$', source) != ['read', 'write']:
+        errors.append('Draft access must be scoped to the native verification job')
+    token_steps = [step for step in re.split(r'(?m)(?=^      - )', source) if re.search(r'\b(?:GH_TOKEN|GITHUB_TOKEN)\b', step)]
+    if len(token_steps) != 1 or not token_steps[0].startswith('      - name: Check candidate draft and content identities\n') or token_steps[0].count('GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}') != 1 or source.count('GH_TOKEN') != 1 or source.count('GITHUB_TOKEN') != 1:
+        errors.append('Only candidate download may receive the GitHub token')
     return errors
 
 
 def github_json(path):
-    result = subprocess.run(['gh', 'api', path], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    result = subprocess.run(['gh', 'api', path], check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode != 0:
+        status = re.search(rb'\bHTTP ([1-5][0-9]{2})\b', result.stderr)
+        raise CandidateAPIError(status.group(1).decode('ascii') if status else None)
     return json.loads(result.stdout)
 
 
@@ -168,10 +182,24 @@ def download(args):
         github_asset(assets[entry['asset']], name, folder, entry['bytes'])
     verify_files(folder, document, args.platform)
     (folder / 'candidate-source.json').write_text(json.dumps({'sourceSHA': document['sourceSHA'], 'version': document['version'], 'platform': args.platform, 'manifestSHA256': digest(raw), 'release': release['id'], 'tag': args.tag}, indent=2) + '\n')
-    print(json.dumps({'passed': True, 'platform': args.platform, 'sourceSHA': document['sourceSHA'], 'version': document['version']}))
+    return {'passed': True, 'platform': args.platform, 'sourceSHA': document['sourceSHA'], 'version': document['version']}
 
 
-def main():
+def report_path(value):
+    path = Path(value).absolute()
+    root = Path.cwd().resolve()
+    if not path.is_relative_to(root) or not path.resolve().is_relative_to(root):
+        raise ValueError('Report must remain inside the workspace')
+    current = root
+    for part in path.relative_to(root).parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError('Report path cannot contain symbolic links')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('--tag', required=True)
     parser.add_argument('--release-id', required=True)
@@ -179,9 +207,21 @@ def main():
     parser.add_argument('--manifest-sha', required=True)
     parser.add_argument('--platform', choices=PLATFORMS, required=True)
     parser.add_argument('--out', required=True)
-    args = parser.parse_args()
-    download(args)
+    parser.add_argument('--report', required=True)
+    args = parser.parse_args(argv)
+    report = None
+    try:
+        report = report_path(args.report)
+        result = download(args)
+    except Exception as error:
+        message = str(error) if isinstance(error, CandidateAPIError) else 'Candidate validation failed (' + type(error).__name__ + ')'
+        result = {'passed': False, 'platform': args.platform, 'sourceSHA': args.source, 'error': message}
+    raw = json.dumps(result, indent=2) + '\n'
+    if report is not None:
+        report.write_text(raw)
+    print(raw, end='')
+    return 0 if result.get('passed') is True else 1
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
