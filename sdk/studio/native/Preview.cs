@@ -91,6 +91,10 @@ sealed class Preview : Form
                         e.Response = env.CreateWebResourceResponse(null, 403, "Blocked", "");
                 };
                 web.WebMessageReceived += Receive;
+#if STUDIO_TEST
+                if (studio.Trial != null)
+                    web.FrameCreated += (sender, e) => trialFrame = e.Frame;
+#endif
                 board.NavigateToString("<!doctype html><html><body><script>" +
                                        File.ReadAllText(Path.Combine(Engine.Root, "stage.js")) +
                                        "</script></body></html>");
@@ -112,6 +116,10 @@ sealed class Preview : Form
             return;
         Data room = (Data)result["room"];
         version = Convert.ToInt32(room["version"]);
+#if STUDIO_TEST
+        if (studio.Trial != null)
+            trialRoom = room;
+#endif
         string phase = (string)room["status"];
         if (startGame != null) startGame.Visible = phase == "waiting";
         message.Text = phase == "finished" ? "对局结束"
@@ -125,6 +133,72 @@ sealed class Preview : Form
         if (version > 0)
             Draw(await studio.Run("bot", new Data { { "version", version } }));
     }
+#if STUDIO_TEST
+    CoreWebView2Frame trialFrame;
+    Data trialRoom;
+    const string BoardStateScript = @"(() => {
+        const cells = document.querySelectorAll('[data-gomoku-cell]');
+        if (cells.length !== 225 || cells[0].getBoundingClientRect().width < 1) return -2;
+        const stones = document.querySelectorAll('[data-gomoku-cell] .gomoku-stone');
+        if (!stones.length) return -1;
+        const stone = stones[0];
+        if (stones.length !== 1 || !stone.matches('.colour-1.last')) return -2;
+        const rect = stone.getBoundingClientRect();
+        if (!stone.checkVisibility({opacityProperty:true,visibilityProperty:true}) ||
+            rect.width < 1 || rect.height < 1 || rect.right <= 0 || rect.bottom <= 0 ||
+            rect.left >= innerWidth || rect.top >= innerHeight) return -2;
+        return Number(stone.closest('[data-gomoku-cell]').dataset.gomokuCell);
+    })()";
+    async Task WaitForBoard(int expected)
+    {
+        for (int attempt = 0; attempt < 150; attempt++)
+        {
+            if (trialFrame != null && await trialFrame.ExecuteScriptAsync(BoardStateScript) == expected.ToString())
+                return;
+            await Task.Delay(100);
+        }
+        throw new IOException("预览棋盘与本局落子不一致");
+    }
+    Data CheckPosition(int ply, out int position)
+    {
+        var state = (Data)((Data)trialRoom["game"])["data"];
+        var cells = (System.Collections.IList)state["board"];
+        if (version != ply + 1 || (int)state["ply"] != ply || cells.Count != 225)
+            throw new IOException("电脑落子版本错误");
+        position = -1;
+        if (ply == 1)
+        {
+            var last = (Data)state["last"];
+            int x = (int)last["x"], y = (int)last["y"];
+            if ((int)last["id"] != 1 || (int)last["seat"] != (int)state["black"] ||
+                x < 0 || x >= 15 || y < 0 || y >= 15)
+                throw new IOException("电脑第一手无效");
+            position = y * 15 + x;
+        }
+        for (int i = 0; i < cells.Count; i++)
+            if ((int)cells[i] != (i == position ? 1 : 0))
+                throw new IOException("棋盘与落子记录不一致");
+        return state;
+    }
+    async Task CheckFirstMove()
+    {
+        studio.Capturing = true;
+        int position;
+        var before = CheckPosition(0, out position);
+        await WaitForBoard(position);
+        await Bot();
+        var after = CheckPosition(1, out position);
+        if ((string)before["round"] != (string)after["round"])
+            throw new IOException("电脑落子后局号变化");
+        await WaitForBoard(position);
+        await Task.Delay(800);
+        await WaitForBoard(position);
+        using (var image = File.Create(Path.Combine(studio.Trial, "game.png")))
+            await board.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, image);
+        if (version != 2) throw new IOException("截图时棋盘已变化");
+        studio.Finish(version);
+    }
+#endif
     async void Receive(object sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         try
@@ -157,28 +231,22 @@ sealed class Preview : Form
                 break;
 #if STUDIO_TEST
             case "drawn":
-                if (studio.Trial == null || Convert.ToInt32(data["version"]) != version)
-                    return;
-                if (version == 1)
-                {
-                    await Bot();
-                    return;
-                }
-                if (version == 2 && !studio.Capturing)
-                {
-                    studio.Capturing = true;
-                    await Task.Delay(800);
-                    using (var image = File.Create(Path.Combine(studio.Trial, "game.png")))
-                        await board.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,
-                                                                     image);
-                    studio.Finish(version);
-                }
+                if (studio.Trial != null && !studio.Capturing && version == 1 &&
+                    Convert.ToInt32(data["version"]) == version)
+                    await CheckFirstMove();
                 break;
 #endif
             }
         }
         catch (Exception ex)
         {
+#if STUDIO_TEST
+            if (studio.Trial != null)
+            {
+                File.WriteAllText(Path.Combine(studio.Trial, "error.txt"), ex.GetType().Name);
+                Environment.Exit(2);
+            }
+#endif
             Problem(ex.Message);
         }
     }
