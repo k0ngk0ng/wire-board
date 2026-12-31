@@ -76,6 +76,47 @@ jobs:
         run: |
           npm --prefix web ci --ignore-scripts --no-audit --no-fund
           go mod download
+      - name: Check Windows WebView2 Runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = Join-Path $PWD '.local/_common/studio/native-ci'
+          $results = Join-Path $base 'results'
+          $temp = Join-Path $base 'tmp'
+          New-Item -ItemType Directory -Force -Path $results,$temp | Out-Null
+          $setup = Join-Path $temp 'MicrosoftEdgeWebview2Setup.exe'
+          function Get-WebViewRuntimeVersion {
+            $client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+            foreach ($path in "HKLM:\SOFTWARE\WOW6432Node\$client","HKCU:\Software\$client") {
+              $value = Get-ItemPropertyValue -LiteralPath $path -Name pv -ErrorAction SilentlyContinue
+              if ($value -match '^\d+\.\d+\.\d+\.\d+$' -and ($value -as [version]) -gt [version]'0.0.0.0') {
+                return $value
+              }
+            }
+          }
+          $check = [ordered]@{ before = $null; after = $null; signature = $null; exitCode = $null; passed = $false }
+          try {
+            $check.before = Get-WebViewRuntimeVersion
+            if (!$check.before) {
+              Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup -TimeoutSec 90
+              $signature = Get-AuthenticodeSignature -LiteralPath $setup
+              $check.signature = [string]$signature.Status
+              if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '^CN=Microsoft Corporation,\s*O=Microsoft Corporation,') {
+                throw 'Invalid Microsoft WebView2 setup signature'
+              }
+              $process = Start-Process -FilePath $setup -ArgumentList '/silent','/install' -PassThru -Wait
+              $check.exitCode = $process.ExitCode
+              if ($process.ExitCode -ne 0) { throw 'WebView2 setup failed' }
+            }
+            $check.after = Get-WebViewRuntimeVersion
+            if (!$check.after) { throw 'WebView2 Runtime is unavailable' }
+            $check.passed = $true
+          } finally {
+            $check | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $results 'webview2.json') -Encoding utf8
+            $check | ConvertTo-Json -Compress
+            if (Test-Path -LiteralPath $setup) { Remove-Item -LiteralPath $setup }
+          }
       - name: Run the exact candidate in the native operating system
         env:
           TMPDIR: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
