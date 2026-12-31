@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { join, resolve } from "node:path";
 import { mkdir, mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
@@ -10,6 +11,7 @@ const proc = spawn(binary, [], {
   cwd: tmp,
   stdio: ["pipe", "pipe", "inherit"],
 });
+const closed = once(proc, "close");
 const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
 const call = async (op, fields = {}, ok = true) => {
   proc.stdin.write(JSON.stringify({ op, ...fields }) + "\n");
@@ -20,6 +22,7 @@ const call = async (op, fields = {}, ok = true) => {
   return data;
 };
 const tested = [];
+let report;
 try {
   const { templates } = await call("list");
   assert.equal(templates.length, 43);
@@ -142,7 +145,7 @@ try {
   const other = await call("play", { dir: separate.root });
   assert.equal(other.room.game.data.played, 0);
   await call("stop", { dir: separate.root });
-  const report = {
+  report = {
     storage: { completed, secondProject: other.room.game.data.played },
     passed: true,
     platform: process.platform,
@@ -151,17 +154,25 @@ try {
     retry: true,
     changed: true,
   };
-  await writeFile(
-    join(output, "workbench.json"),
-    JSON.stringify(report, null, 2) + "\n",
-  );
-  console.log(
-    "passed",
-    tested.length,
-    "source projects",
-    tested.filter((t) => t.sourceOnly).length,
-  );
 } finally {
   proc.stdin.end();
-  await rm(tmp, { recursive: true, force: true });
+  const [code, signal] = await closed;
+  await rm(tmp, {
+    recursive: true,
+    force: true,
+    maxRetries: 6,
+    retryDelay: 250,
+  });
+  assert.equal(signal, null);
+  assert.equal(code, 0);
 }
+await writeFile(
+  join(output, "workbench.json"),
+  JSON.stringify(report, null, 2) + "\n",
+);
+console.log(
+  "passed",
+  tested.length,
+  "source projects",
+  tested.filter((t) => t.sourceOnly).length,
+);

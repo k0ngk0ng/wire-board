@@ -23,6 +23,7 @@ const child = spawn(bin, [], {
   windowsHide: true,
   stdio: ["pipe", "pipe", "inherit"],
 });
+const closed = once(child, "close");
 const lines = createInterface({ input: child.stdout });
 const report = {
   os: process.platform,
@@ -408,12 +409,17 @@ try {
   await invoke("check", {}, true);
   report.passed = true;
 } finally {
-  const closed =
-    child.exitCode === null ? once(child, "exit") : Promise.resolve();
   child.stdin.end();
   lines.close();
-  await closed;
-  await rm(temp, { recursive: true, force: true, maxRetries: 6 });
+  const [code, signal] = await closed;
+  await rm(temp, {
+    recursive: true,
+    force: true,
+    maxRetries: 6,
+    retryDelay: 250,
+  });
+  assert.equal(signal, null);
+  assert.equal(code, 0);
   await writeFile(
     join(out, "desktop.json"),
     JSON.stringify(report, null, 2) + "\n",
