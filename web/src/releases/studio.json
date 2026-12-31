@@ -1,11 +1,11 @@
 {
   "kit": {
-    "version": "0.5.3",
-    "sha256": "c5d00145c6a020c9d29eaf8989c1204910de18a1301104e5facc2930b12f2181",
-    "bytes": 67491787,
-    "catalog": "8c501a8d33839ee2e80e551002dc11554ebd3d55b1ea6b69248ed315cddefe5f",
+    "version": "0.5.2",
+    "sha256": "a2481b528c684b82ac78d832c5c3c06f903fc5c629b2d6409244ef0697d42bee",
+    "bytes": 67490203,
+    "catalog": "6179b6c9fcf0d79d801653445a1e9d7fa24d4d932e4ac1a6248bdf33a9346535",
     "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
-    "signature": "xxgQ3Oy1DzQ/+EEfz7YUQoBZr8mfn8ff0j3MVZPweNQNq9xnf+pwgA2nzaBj3FLm3rd+/SINgGKPG+rP7kMuBg=="
+    "signature": "UGqEKyfh+kmu2SCBJs9X8PmDWuDifm/HCJXO+4pv0wIY6XnQu+ALla8OVy3IfUR6iNo5wmk4vdTjkvkpwoGOAw=="
   },
   "templates": [
     {
@@ -182,9 +182,9 @@
       "limitation": "原版依赖浏览器存储，需调整后再验证",
       "assets": 189,
       "files": 371,
-      "bytes": 3778173,
-      "digest": "7ff9dab250de5bfa30908f086046f9d56e21b1cee86a2b9c933ef237bc85e0b7",
-      "signature": "btzC1SQUHLcHslk1rWUtMZ6DhaZNBjctH8k8/FUVxzebeI6p7L0EfeHfV6VjD3I9aL6Vs1ZuowU9vO4mNXXaCw=="
+      "bytes": 3777968,
+      "digest": "5fd8316f2dc3a0b132358552189ec17637a38d3e213787f56f72e51692eb340e",
+      "signature": "aomWXMXWcGhzZpyqdVMwD17HPUNA5kacQ8BW3bpuw6RNhhrI4Lr1PbM0hkYhyZg9YaxES2HnDlSMxPWksMD9Dg=="
     },
     {
       "id": "snooker",
@@ -1030,12 +1030,12 @@
       "description": "用方向键或触屏移动，先到达终点者获胜。",
       "guide": "用方向键或触屏移动，先到达终点者获胜。",
       "license": "MITNC-1.0",
-      "limitation": "",
+      "limitation": "即时同步接口尚未开放",
       "assets": 0,
       "files": 16,
-      "bytes": 30056,
-      "digest": "110da0697a5237203a157e5fa64995fca43c5565b5dadf52ced0aae7a8237d39",
-      "signature": "4JqyAMX8evoCpbD0tEP7ClNJ+pirgEgRlQjxpkbGl1Dl6Phqmy7vfkH76RYMvRJ++u3/6sl7dUxyiWFFzm9VCg=="
+      "bytes": 29552,
+      "digest": "c02f16e8a17f230a43fc661941069b2964830549b5083a1f875b0d435f71fa19",
+      "signature": "+/2MNQ5L9D6l0XORmG4fbejnJPzSAZo2dZ81WE1JdjnpawaUdVeyeVLoTMde5KXbjpDGutlkQp1Yyn/+ohaXDA=="
     }
   ]
 }
