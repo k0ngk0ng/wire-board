@@ -170,7 +170,11 @@ function fitControls(root: HTMLElement) {
   const rightSpace = Math.floor(
     bounds.right - image.left - (image.width + imageWidth) / 2,
   );
-  const columns = root.dataset.controllerLayout === "md" ? 3 : 2;
+  const columns =
+    root.dataset.controllerLayout === "md" ||
+    root.querySelector("[data-controller-combo]")
+      ? 3
+      : 2;
   if (
     width <= height ||
     leftSpace < 152 ||
@@ -407,7 +411,14 @@ export function useControllerPointers({
             "[data-controller-button],[data-controller-combo]",
           );
         const button = target?.dataset.controllerButton;
-        if (owned.face) buttons = contactButtons(root, contact);
+        if (
+          owned.face &&
+          target?.dataset.controllerCombo &&
+          root.contains(target) &&
+          !target.matches(":disabled,[aria-disabled=true]")
+        )
+          buttons = logicalButtons(target);
+        else if (owned.face) buttons = contactButtons(root, contact);
         if (
           !buttons.length &&
           target &&

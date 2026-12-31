@@ -23,6 +23,22 @@ func navigationController() *gameapi.ControllerDefinition {
 		{ID: "nextGroup", Label: "下一组操作", Keys: []string{"PageDown"}, Gamepad: []gameapi.ControllerPhysicalBinding{button(5)}},
 	}}
 }
+func enableFCCombo(model *controllerModel) {
+	model.Buttons = append(model.Buttons, controllerButton{ID: "ab", Label: "A+B"})
+	model.Defaults.Keyboard["ab"] = "KeyL"
+	model.StandardGamepad = map[string][]controllerGamepadBinding{}
+	for name, index := range map[string]int{"b": 0, "a": 1, "turboB": 2, "turboA": 3, "ab": 4, "select": 8, "start": 9, "up": 12, "down": 13, "left": 14, "right": 15} {
+		model.StandardGamepad[name] = []controllerGamepadBinding{{Type: "button", Index: &index}}
+	}
+	for name, index := range map[string]int{"up": 1, "down": 1, "left": 0, "right": 0} {
+		direction := 1
+		if name == "left" || name == "up" {
+			direction = -1
+		}
+		model.StandardGamepad[name] = append(model.StandardGamepad[name], controllerGamepadBinding{Type: "axis", Index: &index, Direction: direction})
+	}
+}
+
 func (s *Server) controllerModels() []controllerModel {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -49,6 +65,9 @@ func (s *Server) controllerModels() []controllerModel {
 					model.StandardGamepad = base.StandardGamepad
 					model.TurboTargets = base.TurboTargets
 				}
+			}
+			if spec.Layout == "classic-2" && len(spec.Actions) == 1 && spec.Actions[0].ID == "ab" {
+				enableFCCombo(&model)
 			}
 		} else {
 			model.Defaults = controllerProfile{Keyboard: map[string]string{}, KeyboardAlt: map[string][]string{}, TurboHz: 10}

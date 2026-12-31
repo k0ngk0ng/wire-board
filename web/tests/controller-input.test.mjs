@@ -132,3 +132,26 @@ test("a release and fresh turbo press between samples restarts its phase", () =>
   input.press("KeyU", 75);
   assert.ok(input.sample(75).has("b"));
 });
+
+test("opt-in FC A+B emits both original keys without changing other held sources", () => {
+  const p = profile();
+  p.keyboard.ab = "KeyL";
+  p.keyboardAlt = { ab: ["KeyV"] };
+  const input = new KeyboardController(p);
+  const read = (time) => [...input.sample(time)].sort();
+  input.press("KeyK", 0);
+  input.press("KeyL", 5);
+  input.press("KeyD", 6);
+  assert.deepEqual(read(10), ["a", "b", "right"]);
+  input.press("KeyV", 11);
+  input.release("KeyL");
+  assert.deepEqual(read(100), ["a", "b", "right"]);
+  input.release("KeyV");
+  assert.deepEqual(read(110), ["a", "right"]);
+  input.configure(profile());
+  input.press("KeyL", 120);
+  assert.deepEqual(read(130), []);
+  const other = new KeyboardController({ ...p, keyboard: { ab: "KeyL" } });
+  other.press("KeyL", 1);
+  assert.deepEqual([...other.sample(2)], ["ab"]);
+});

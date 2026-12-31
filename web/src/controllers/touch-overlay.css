@@ -197,6 +197,7 @@
     :is(
       .fc-a,
       .fc-b,
+      .fc-ab,
       .fc-turboA,
       .fc-turboB,
       .md-a,
@@ -218,6 +219,7 @@
     :is(
       .fc-a,
       .fc-b,
+      .fc-ab,
       .fc-turboA,
       .fc-turboB,
       .md-a,
@@ -263,6 +265,35 @@
   }
   .touch-controller-stage .touch-controller-overlay :is(.md-b, .fc-b) {
     --control-neon: #ffb84f;
+  }
+  .touch-controller-overlay:has(.fc-ab) {
+    --control-size: clamp(
+      44px,
+      calc(
+        (
+            100cqw - var(--control-pad-size) - var(--control-safe-left) -
+              var(--control-safe-right) - 3 * var(--control-gap)
+          ) /
+          3
+      ),
+      clamp(52px, 7.5cqw, 96px)
+    );
+  }
+  .touch-controller-stage .touch-controller-overlay .fc-ab {
+    --control-neon: #7bd88f;
+    right: calc(
+      var(--control-safe-right) + 2 * (var(--control-size) + var(--control-gap))
+    );
+    font-size: clamp(13px, 1.75cqw, 21px);
+  }
+  @container touch-play (max-width: 309px) {
+    .touch-controller-stage .touch-controller-overlay .fc-ab {
+      right: var(--control-safe-right);
+      bottom: calc(
+        var(--control-main-bottom) + 2 *
+          (var(--control-size) + var(--control-gap))
+      );
+    }
   }
   .touch-controller-stage .touch-controller-overlay .md-c {
     --control-neon: #7bd88f;

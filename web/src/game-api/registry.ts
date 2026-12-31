@@ -8,7 +8,7 @@ import {
   studioPreparation,
   type PublishedGame,
 } from "./studio-frame";
-import { catalogCover } from "./catalog-cover";
+import { catalogCover, CoverImage } from "./catalog-cover";
 const catalogs = import.meta.glob<{ default: Omit<GameModule, "Board"> }>(
   "../../../games/*/web/catalog.tsx",
   { eager: true },
@@ -75,9 +75,10 @@ export function registerPublications(items: PublishedGame[] = []) {
           : "";
     const Cover = image
       ? () =>
-          createElement("img", {
+          createElement(CoverImage, {
             src: "/api/studio/cover/" + image,
             alt: meta.title,
+            fit: "contain",
           })
       : catalogCover(meta.source);
     modules.set(kind, {

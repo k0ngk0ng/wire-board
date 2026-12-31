@@ -1,4 +1,5 @@
 import {
+  expandFCCombo,
   sampleLogicalControllerButton,
   type ControllerProfile,
   type ControllerOptions,
@@ -115,6 +116,13 @@ export function defaultGamepadProfile(
     l: 4,
     r: 5,
   };
+  if (
+    !four &&
+    logical.includes("ab") &&
+    logical.includes("turboA") &&
+    logical.includes("turboB")
+  )
+    buttons.ab = 4;
   for (const name of logical)
     if (buttons[name] !== undefined)
       bindings[name] = [{ type: "button", index: buttons[name] }];
@@ -318,7 +326,9 @@ export class GamepadSampler {
         );
       }
     }
-    const merged = mergeLogicalButtons(output);
+    const merged = mergeLogicalButtons(
+      expandFCCombo(output, this.profile, this.levels),
+    );
     for (const key of this.levels.keys())
       if (!merged.has(key)) this.levels.delete(key);
     return merged;

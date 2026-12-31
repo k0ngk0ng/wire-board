@@ -64,7 +64,11 @@ func Module() gameapi.Module {
 			if c.Actor != -1 || c.Now.UnixMilli() < m.SystemDeadline || !c.Automated[3] {
 				return m, errors.New("time")
 			}
-			if m.Schema == 4 {
+			turns := 5
+			if string(m.Data) == `{"long":true}` {
+				turns = 1500
+			}
+			if m.Schema+1 == turns {
 				m.Result = &gameapi.Result{Winners: []int{0}, Ranks: []int{1, 2, 3, 4}}
 				m.SystemDeadline = 0
 				m.Actors = nil

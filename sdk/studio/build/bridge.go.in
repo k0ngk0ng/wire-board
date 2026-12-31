@@ -7,6 +7,7 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 	"io"
 	"os"
+	"reflect"
 	"slices"
 )
 
@@ -35,15 +36,17 @@ func run(q request) (any, error) {
 			return nil, fmt.Errorf("只有即时工程可使用自定义准备和托管通知")
 		}
 		layout := ""
+		comboAB := false
 		if m.Realtime && m.Controls != nil {
 			layout = m.Controls.Layout
-			if layout != "classic-2" && layout != "md-6" || m.Controls.LegacyProfile != "" || len(m.Controls.Actions) != 0 {
-				return nil, fmt.Errorf("project.controller 即时游戏只支持平台 FC 或 MD 预设，不能指定旧配置或附加动作")
+			comboAB = layout == "classic-2" && reflect.DeepEqual(m.Controls.Actions, []gameapi.ControllerAction{{ID: "ab"}})
+			if layout != "classic-2" && layout != "md-6" || m.Controls.LegacyProfile != "" || len(m.Controls.Actions) != 0 && !comboAB {
+				return nil, fmt.Errorf("project.controller 即时游戏只支持 FC 或 MD 预设，仅 FC 可声明 A+B，不能引用旧配置或附加其他动作")
 			}
 		}
 		return map[string]any{
-			"controllerLayout": layout,
-			"applyInput":       m.Realtime && m.IsPlayerInput != nil, "module": m, "timer": m.OnTimer != nil, "precise": m.PreciseTimers, "restore": m.Restore != nil,
+			"controllerLayout": layout, "comboAB": comboAB,
+			"applyInput": m.Realtime && m.IsPlayerInput != nil, "module": m, "timer": m.OnTimer != nil, "precise": m.PreciseTimers, "restore": m.Restore != nil,
 			"reclaim": m.ReclaimOnCancel, "stale": m.AcceptStale != nil, "realtime": m.Realtime,
 			"prepare": m.Prepare != nil, "seats": m.ReconcileSeats != nil,
 			"automation": m.OnAutomationChange != nil, "input": m.IsPlayerInput != nil,

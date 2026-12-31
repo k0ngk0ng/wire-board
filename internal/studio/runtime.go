@@ -156,6 +156,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 	fail := func(err error) (*Runtime, error) { r.Close(); return nil, err }
 	var info struct {
 		ControllerLayout                                        string
+		ComboAB                                                 bool
 		Module                                                  gameapi.Module
 		Timer, Precise, Restore, Reclaim, Stale                 bool
 		Realtime, Prepare, Seats, Automation, Input, ApplyInput bool
@@ -175,6 +176,12 @@ func bindModule(r *Runtime) (*Runtime, error) {
 			return fail(fmt.Errorf("project.controller 控制器预设无效"))
 		}
 		module.Controls = &gameapi.ControllerDefinition{Layout: layout}
+	}
+	if info.ComboAB {
+		if info.ControllerLayout != "classic-2" {
+			return fail(fmt.Errorf("project.controller A+B 需要 FC 预设"))
+		}
+		module.Controls.Actions = []gameapi.ControllerAction{{ID: "ab"}}
 	}
 	module.ID = m.Kind()
 	module.Name = m.Title
@@ -283,8 +290,15 @@ func decisionSeats(m gameapi.Match) []int {
 	return m.Actors
 }
 func Probe(ctx context.Context, r *Runtime) (ProbeResult, error) { return ProbeProgress(ctx, r, nil) }
+func ProbeTurnLimit(realtime bool) int {
+	if realtime {
+		return 4096
+	}
+	return 768
+}
 func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (ProbeResult, error) {
 	m := r.Module
+	limit := ProbeTurnLimit(m.Realtime)
 	result := ProbeResult{Source: r.Meta.Source, Min: m.MinPlayers, Max: m.MaxPlayers, Realtime: m.Realtime, Preparation: m.Prepare != nil}
 	for _, n := range r.Meta.Players {
 		opts, err := m.Configure(n, r.Meta.Options)
@@ -340,7 +354,7 @@ func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (Pr
 				return result, fmt.Errorf("room.loading 即时电脑对局没有有效计时器 %v", err)
 			}
 		}
-		for turn := 0; last.Result == nil && turn < 768; turn++ {
+		for turn := 0; last.Result == nil && turn < limit; turn++ {
 			if progress != nil {
 				progress(n, turn+1)
 			}

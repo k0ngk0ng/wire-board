@@ -210,6 +210,23 @@ func TestRealtimeStudioWASI(t *testing.T) {
 	if !slices.Equal(proof.Room["game"].(map[string]any)["actors"].([]int), []int{0, 1, 2, 3}) {
 		t.Fatal(proof)
 	}
+	t.Run("long-match", func(t *testing.T) {
+		rt.Meta.Options = json.RawMessage(`{"long":true}`)
+		timed, cancel := context.WithTimeout(t.Context(), 100*time.Second)
+		defer cancel()
+		started := time.Now()
+		turns := 0
+		proof, err := ProbeProgress(timed, rt, func(n, turn int) {
+			turns++
+			if n != 4 || turn != turns {
+				t.Fatalf("unexpected progress %d players at %d, want %d", n, turn, turns)
+			}
+		})
+		t.Logf("WASI players=%d moves=%d progress=%d simulatedMS=%d elapsed=%s", proof.Players, proof.Moves, turns, proof.Moves*200, time.Since(started))
+		if err != nil || proof.Moves != 1500 || turns != 1500 || proof.Players != 4 || !proof.Realtime || !proof.Preparation || !bytes.Equal(proof.FirstAction, act) {
+			t.Fatal("long realtime probe", proof, err)
+		}
+	})
 }
 
 func TestStudioClassifiedInput(t *testing.T) {

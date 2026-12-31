@@ -47,3 +47,30 @@ func TestStudioRealtimeControllerDeclaration(t *testing.T) {
 		}
 	}
 }
+
+func TestStudioFCComboDeclaration(t *testing.T) {
+	spec := Spec{ID: "fc_arena", Source: "realtime", Title: "热身", Version: "1.1.0", API: 1, Protocol: 1, License: "MITNC-1.0", Description: "测试", Guide: "测试", Players: []int{4}, Options: json.RawMessage("{}")}
+	for _, tc := range []struct {
+		declaration string
+		accept      bool
+	}{
+		{`{Layout:"classic-2",Actions:[]gameapi.ControllerAction{{ID:"ab"}}}`, true},
+		{`{Layout:"classic-2",Actions:[]gameapi.ControllerAction{{ID:"ab"},{ID:"ab"}}}`, false},
+		{`{Layout:"classic-2",Actions:[]gameapi.ControllerAction{{ID:"ab",Keys:[]string{"KeyX"}}}}`, false},
+		{`{Layout:"md-6",Actions:[]gameapi.ControllerAction{{ID:"ab"}}}`, false},
+	} {
+		code := buildRealtimeGuestSource(t, "&gameapi.ControllerDefinition"+tc.declaration)
+		rt, err := Load(context.Background(), spec, Output{Program: code, Digest: Digest(code)})
+		if err != nil {
+			if tc.accept {
+				t.Fatalf("%s: %v", tc.declaration, err)
+			}
+			continue
+		}
+		rt.Close()
+		c := rt.Module.Controls
+		if !tc.accept || c == nil || c.Layout != "classic-2" || len(c.Actions) != 1 || c.Actions[0].ID != "ab" {
+			t.Fatalf("%s: %+v", tc.declaration, c)
+		}
+	}
+}

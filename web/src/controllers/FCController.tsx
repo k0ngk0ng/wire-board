@@ -29,6 +29,7 @@ const labels: Record<string, string> = {
   a: "A",
   turboB: "Turbo B",
   turboA: "Turbo A",
+  ab: "A+B",
 };
 const playLabels: Record<string, string> = {
   up: "↑",
@@ -41,6 +42,7 @@ const playLabels: Record<string, string> = {
   a: "A",
   turboB: "Turbo B",
   turboA: "Turbo A",
+  ab: "A+B",
 };
 
 export function FCController({
@@ -59,17 +61,21 @@ export function FCController({
     const waiting = recording === button;
     const keyboard =
       bindingLabels?.[button] ?? keyLabel(profile.keyboard[button] ?? "");
-    const pressed = active.has(button) || !!activeButtons?.has(button);
+    const combo = button === "ab";
+    const pressed = combo
+      ? (active.has("a") && active.has("b")) || !!activeButtons?.has("ab")
+      : active.has(button) || !!activeButtons?.has(button);
     return (
       <button
         key={button}
         type="button"
         data-controller-button={button}
+        data-controller-combo={combo && mode === "play" ? "a b" : undefined}
         className={`fc-control fc-${button}${pressed ? " is-pressed" : ""}${waiting ? " recording" : ""}${mode === "configure" ? " controller-key" : ""}`}
         aria-label={
           mode === "configure" ? `修改 ${labels[button]} 按键` : labels[button]
         }
-        aria-pressed={mode === "play" ? active.has(button) : undefined}
+        aria-pressed={mode === "play" ? pressed : undefined}
         disabled={disabled}
         title={
           mode === "configure"
@@ -78,7 +84,9 @@ export function FCController({
         }
         onClick={mode === "configure" ? () => onRemap?.(button) : undefined}
         onPointerDown={
-          !dpad && mode === "play" ? (e) => down(e, [button]) : undefined
+          !dpad && mode === "play"
+            ? (e) => down(e, combo ? ["a", "b"] : [button])
+            : undefined
         }
         onPointerUp={
           !dpad && mode === "play" ? (e) => end(e, false) : undefined
@@ -89,7 +97,10 @@ export function FCController({
         onLostPointerCapture={!dpad && mode === "play" ? lost : undefined}
       >
         {mode === "configure" ? (
-          <kbd>{waiting ? "…" : keyboard}</kbd>
+          <>
+            {combo && <span>{labels.ab}</span>}
+            <kbd>{waiting ? "…" : keyboard}</kbd>
+          </>
         ) : (
           <span
             className={`fc-play-name${dpad ? " fc-play-direction" : " fc-logical-sr-only"}`}
@@ -156,6 +167,7 @@ export function FCController({
         {["select", "start", "b", "a", "turboB", "turboA"].map((b) =>
           control(b),
         )}
+        {Object.hasOwn(profile.keyboard, "ab") && control("ab")}
         {mode === "play" && (
           <span
             className="controller-action-zone"

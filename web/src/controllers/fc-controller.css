@@ -184,3 +184,26 @@
   white-space: nowrap;
   border: 0;
 }
+
+.fc-controller.fc-configure .fc-ab {
+  left: 40%;
+  top: min(17%, calc(54% - 44px));
+  width: 23%;
+  height: 22%;
+  min-height: 44px;
+  gap: 6%;
+  border: 2px solid #f7e4ac;
+  background: #651222;
+  border-radius: 999px;
+  box-shadow: inset 0 2px 0 #ffffff28, 0 2px 0 #281419;
+  font:
+    800 clamp(10px, 1.55vw, 16px)/1 Arial,
+    sans-serif;
+}
+.fc-controller.fc-configure .fc-ab.is-pressed {
+  background: #8a3d13;
+  box-shadow: inset 0 0 0 2px #ffe9a6;
+}
+.fc-controller.fc-configure .fc-ab.recording {
+  background: #174e43;
+}

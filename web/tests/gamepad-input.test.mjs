@@ -241,3 +241,32 @@ test('continuous axes and triggers preserve values without changing digital butt
   sample(sampler,[],30);assert.equal(sampler.values.size,0);
   sample(sampler,[p],40);assert.equal(sampler.values.size,0,'reconnect held fire remains disarmed');
 });
+
+test("only declared FC chords use the left bumper and keep manual A/B active", () => {
+  const device = pad();
+  const config = profile();
+  config.keyboard.ab = "KeyL";
+  const sampler = new GamepadSampler(config);
+  assert.deepEqual(sample(sampler, [device], 0), []);
+  device.buttons[4] = 1;
+  assert.deepEqual(sample(sampler, [device], 1), ["a", "b"]);
+  device.buttons[1] = 1;
+  device.buttons[4] = 0;
+  assert.deepEqual(sample(sampler, [device], 2), ["a"]);
+  device.buttons[1] = 0;
+  assert.deepEqual(sample(sampler, [device], 3), []);
+  config.gamepads = {
+    [gamepadKey(device)]: {
+      deadzone: 0.25,
+      bindings: { ab: [{ type: "button", index: 5 }] },
+    },
+  };
+  const custom = new GamepadSampler(config);
+  assert.deepEqual(sample(custom, [device], 4), []);
+  device.buttons[4] = 1;
+  assert.deepEqual(sample(custom, [device], 5), []);
+  device.buttons[5] = 1;
+  assert.deepEqual(sample(custom, [device], 6), ["a", "b"]);
+  assert.deepEqual(sample(custom, [], 7), []);
+  assert.deepEqual(sample(custom, [device], 8), []);
+});

@@ -145,8 +145,29 @@ export class KeyboardController {
       );
       if (active) buttons.add(active);
     }
-    return buttons;
+    return expandFCCombo(buttons, this.profile);
   }
+}
+
+export function expandFCCombo(
+  buttons: Set<string>,
+  profile: ControllerProfile,
+  values?: Map<string, number>,
+) {
+  if (!buttons.has("ab")) return buttons;
+  if (
+    !["a", "b", "turboA", "turboB", "ab"].every((key) =>
+      Object.hasOwn(profile.keyboard, key),
+    )
+  )
+    return buttons;
+  buttons.delete("ab");
+  for (const key of ["a", "b"]) {
+    buttons.add(key);
+    values?.set(key, 1);
+  }
+  values?.delete("ab");
+  return buttons;
 }
 
 export function keyLabel(code: string): string {

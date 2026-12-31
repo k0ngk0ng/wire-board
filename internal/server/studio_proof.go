@@ -41,7 +41,8 @@ func (s *Server) studioProof(p *studio.Project, out studio.Output, moves int, ow
 
 func (s *Server) validStudioProof(p *studio.Project, out studio.Output, raw []byte, owner string, submitted bool) bool {
 	var report studioResult
-	if len(s.cfg.StudioToken) < 32 || owner == "" || !studio.PinnedImage(out.Toolchain) || json.Unmarshal(raw, &report) != nil || report.Moves < 1 || report.Moves > 768*len(p.Meta.Players) {
+	limit := studio.ProbeTurnLimit(p.Meta.Source == "realtime") * len(p.Meta.Players)
+	if len(s.cfg.StudioToken) < 32 || owner == "" || !studio.PinnedImage(out.Toolchain) || json.Unmarshal(raw, &report) != nil || report.Moves < 1 || report.Moves > limit {
 		return false
 	}
 	return hmac.Equal(raw, s.studioProof(p, out, report.Moves, owner, submitted))

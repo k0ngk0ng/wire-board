@@ -37,6 +37,7 @@
     "web/tests/resident-rematch-browser.mjs",
     "web/src/game-api/registry.ts",
     "web/tests/studio-realtime-browser.mjs",
+    "web/tests/studio-cover-browser.mjs",
     "web/src/game-api/studio-frame.tsx",
     "web/src/game-api/host.css",
     "web/tests/retired-games.test.mjs",
@@ -80,7 +81,8 @@
     "web/tests/admin-invites-browser.test.mjs",
     "web/tests/fixtures/admin-invites.tsx",
     "scripts/ci/native_candidates.py",
-    "scripts/ci/native_candidates_e2e_test.py"
+    "scripts/ci/native_candidates_e2e_test.py",
+    "web/tests/studio-cover.test.mjs"
   ],
   "patterns": [
     {
@@ -153,7 +155,11 @@
     "scripts/platform-admin/check-room-history.py",
     "web/src/ui/platform.css",
     "web/src/ui/room-fullscreen.tsx",
-    "web/src/ui/room-fullscreen.css"
+    "web/src/ui/room-fullscreen.css",
+    "web/src/controllers/gamepad.ts",
+    "web/src/controllers/fc-controller.css",
+    "web/tests/controller-input.test.mjs",
+    "web/tests/gamepad-input.test.mjs"
   ],
   "compositionImports": {
     "web/vite.config.ts": [

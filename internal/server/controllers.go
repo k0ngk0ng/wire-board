@@ -184,6 +184,13 @@ revision INTEGER NOT NULL, PRIMARY KEY(user_id, model));`)
 // Only missing actions identify an older model. Existing empty bindings remain
 // intentional. This changes the decoded response, never the stored profile.
 func normalizeStoredControllerProfile(model controllerModel, p controllerProfile) (controllerProfile, error) {
+	if _, enabled := model.Defaults.Keyboard["ab"]; !enabled && model.Layout == "classic-2" && model.GameID != "" {
+		delete(p.Keyboard, "ab")
+		delete(p.KeyboardAlt, "ab")
+		for _, pad := range p.Gamepads {
+			delete(pad.Bindings, "ab")
+		}
+	}
 	if len(p.Keyboard) == 0 && len(model.Buttons) > 0 {
 		return p, validateControllerProfile(model, p)
 	}
