@@ -10,6 +10,8 @@ import re
 import shutil
 import subprocess
 import sys
+from threading import Lock
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 POKER = ('doudizhu', 'guandan', 'shengji')
@@ -799,6 +801,44 @@ def collect_cs16_artifacts(output):
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, destination)
 
+def run_shared_commands(commands, output, env, shard, manifest, destination):
+    checks = [{'index': index, 'status': 'pending', 'log': f'{shard}-{index}.log'} for index in range(len(commands))]
+    manifest.update(workers=2, checks=checks)
+    lock = Lock()
+    def save():
+        temporary = destination.with_suffix('.json.tmp')
+        temporary.write_text(json.dumps(manifest, indent=2) + '\n')
+        temporary.replace(destination)
+    def execute(index):
+        row = checks[index]
+        command = commands[index]
+        with lock:
+            row.update(status='running', startedNS=time.monotonic_ns())
+            save()
+        code, error_type = 127, None
+        try:
+            print('RUN', ' '.join(command), flush=True)
+            with (output / row['log']).open('w') as log:
+                code = subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=False).returncode
+        except Exception as error:
+            error_type = type(error).__name__
+        with lock:
+            row.update(status='passed' if code == 0 else 'failed', exit=code, finishedNS=time.monotonic_ns())
+            row['durationNS'] = row['finishedNS'] - row['startedNS']
+            if error_type is not None:
+                row['errorType'] = error_type
+            save()
+        return code
+    save()
+    ordered = sorted(range(len(commands)), key=lambda index: commands[index][-1] != './internal/server')
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(execute, index) for index in ordered]
+        for future in as_completed(futures):
+            future.result()
+    failed = next((row for row in checks if row['status'] != 'passed'), None)
+    if failed is not None:
+        raise subprocess.CalledProcessError(failed['exit'], commands[failed['index']])
+
 def run(args):
     if args.game == 'starcraft':
         command = ['node', 'games/starcraft/build/check-ci.mjs']
@@ -848,10 +888,13 @@ def run(args):
     destination = output/f'result-{args.shard}.json'
     destination.write_text(json.dumps(manifest, indent=2) + '\n')
     try:
-        for i, command in enumerate(commands):
-            print('RUN', ' '.join(command), flush=True)
-            with (output/f'{args.shard}-{i}.log').open('w') as log:
-                subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+        if args.game == 'shared':
+            run_shared_commands(commands, output, env, args.shard, manifest, destination)
+        else:
+            for i, command in enumerate(commands):
+                print('RUN', ' '.join(command), flush=True)
+                with (output/f'{args.shard}-{i}.log').open('w') as log:
+                    subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
     finally:
         if args.game == 'cs16': collect_cs16_artifacts(output)
     manifest['passed'] = True

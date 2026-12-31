@@ -20,6 +20,7 @@ import json
 import os
 import shlex
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,6 +32,77 @@ scope = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scope)
 
 class ScopeTests(unittest.TestCase):
+    def shared_processes(self, root, failed=None):
+        program = 'import sys,time; print(sys.argv[-1],flush=True); time.sleep(int(sys.argv[1])/1000); sys.exit(int(sys.argv[2]))'
+        packages = ['.', './games', './internal/gameapi', './internal/nettest', './internal/production', './internal/server', './internal/studio']
+        return [[sys.executable, '-B', '-c', program, '240' if i == 5 else '80', '7' if i == failed else '0', package] for i, package in enumerate(packages)]
+
+    def run_shared_fixture(self, root, commands):
+        with patch.object(scope, 'ROOT', root), patch.object(scope, 'go_commands', return_value=commands), patch.object(scope, 'build_commands', return_value=[]):
+            scope.run(SimpleNamespace(game='shared', backend=False, shard=0, count=1))
+
+    def test_shared_packages_start_server_in_first_two_bounded_workers(self):
+        parent = ROOT / '.local/_common/ci-scope'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as folder:
+            root = Path(folder)
+            commands = self.shared_processes(root)
+            self.run_shared_fixture(root, commands)
+            output = root / '.local/ci/shared'
+            report = json.loads((output / 'result-0.json').read_text())
+            self.assertTrue(report['passed'])
+            self.assertEqual(report['workers'], 2)
+            self.assertEqual(report['commands'], commands)
+            self.assertEqual(len(report['checks']), 7)
+            ordered = sorted(report['checks'], key=lambda row: row['startedNS'])
+            self.assertIn(5, [row['index'] for row in ordered[:2]])
+            events = sorted([(row['startedNS'], 1) for row in report['checks']] + [(row['finishedNS'], -1) for row in report['checks']])
+            active, maximum = 0, 0
+            for _, change in events:
+                active += change
+                maximum = max(maximum, active)
+            self.assertEqual(maximum, 2)
+            self.assertEqual(active, 0)
+            for i, row in enumerate(report['checks']):
+                self.assertEqual((row['index'], row['status'], row['exit']), (i, 'passed', 0))
+                self.assertEqual(row['durationNS'], row['finishedNS'] - row['startedNS'])
+                self.assertGreater(row['durationNS'], 0)
+                self.assertEqual((output / f'0-{i}.log').read_text().strip(), commands[i][-1])
+        shared = (ROOT / '.github/workflows/build.yml').read_text().split('  shared:', 1)[1].split('  games:', 1)[0]
+        self.assertIn('timeout-minutes: 25', shared)
+
+    def test_shared_failed_process_keeps_all_required_results(self):
+        parent = ROOT / '.local/_common/ci-scope'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as folder:
+            root = Path(folder)
+            commands = self.shared_processes(root, failed=2)
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.run_shared_fixture(root, commands)
+            output = root / '.local/ci/shared'
+            report = json.loads((output / 'result-0.json').read_text())
+            self.assertFalse(report['passed'])
+            self.assertEqual(report['commands'], commands)
+            self.assertEqual(len(report['checks']), 7)
+            self.assertEqual([(row['index'], row['exit']) for row in report['checks'] if row['status'] == 'failed'], [(2, 7)])
+            self.assertEqual(sum(row['status'] == 'passed' for row in report['checks']), 6)
+            self.assertTrue(all((output / f'0-{i}.log').is_file() for i in range(7)))
+
+    def test_shared_launch_error_keeps_report_and_other_checks(self):
+        parent = ROOT / '.local/_common/ci-scope'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as folder:
+            root = Path(folder)
+            commands = self.shared_processes(root)
+            commands[1] = [str(root / 'missing-executable')]
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.run_shared_fixture(root, commands)
+            report = json.loads((root / '.local/ci/shared/result-0.json').read_text())
+            self.assertFalse(report['passed'])
+            self.assertEqual(len(report['checks']), 7)
+            self.assertEqual((report['checks'][1]['status'], report['checks'][1]['exit'], report['checks'][1]['errorType']), ('failed', 127, 'FileNotFoundError'))
+            self.assertEqual(sum(row['status'] == 'passed' for row in report['checks']), 6)
+
     def test_studio_edits_check_native_module_without_game_fanout(self):
         for path in ['sdk/studio/native/Preview.cs', 'sdk/studio/native/session.go', 'sdk/studio/starters/realtime/server/module.go.in', 'sdk/studio/build/bridge.go.in', 'sdk/studio/tests/native-release.mjs', 'sdk/studio/catalog.py']:
             result = self.plan(path)
