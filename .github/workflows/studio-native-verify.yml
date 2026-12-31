@@ -30,8 +30,10 @@ jobs:
         include:
           - platform: macos-aarch64
             os: macos-15
+            native_shell: bash
           - platform: windows-x86_64
             os: windows-latest
+            native_shell: "node sdk/studio/tests/windows-observer.mjs {0}"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -117,78 +119,8 @@ jobs:
             $check | ConvertTo-Json -Compress
             if (Test-Path -LiteralPath $setup) { Remove-Item -LiteralPath $setup }
           }
-      - name: Observe Windows first-run milestones
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $base = Join-Path $PWD '.local/_common/studio/native-ci'
-          $temp = Join-Path $base 'tmp'
-          New-Item -ItemType Directory -Force -Path $temp,(Join-Path $base 'results') | Out-Null
-          $script = Join-Path $temp 'observe.ps1'
-          @'
-          using namespace System.Windows.Automation
-          $ErrorActionPreference = 'Stop'
-          $results = Join-Path (Split-Path $PSScriptRoot) 'results'
-          $report = Join-Path $results 'first-run.jsonl'
-          $timer = [Diagnostics.Stopwatch]::StartNew()
-          $known = @('started.txt','welcome.png','details.png','tools.png','welcome.done','blank.png','home.png','center.png','editor.png','compact.png','checking.png','preview','game.png','ui.json','error.txt')
-          function Get-PreviewStage($appId) {
-            try {
-              Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-              $own = [PropertyCondition]::new([AutomationElement]::ProcessIdProperty,$appId)
-              $title = [PropertyCondition]::new([AutomationElement]::NameProperty,'试运行 · 工作室验收')
-              $window = [AutomationElement]::RootElement.FindFirst([TreeScope]::Children,[AndCondition]::new($own,$title))
-              if (!$window) { return 'no-window' }
-              $label = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty,[ControlType]::Text)
-              foreach ($item in $window.FindAll([TreeScope]::Descendants,$label)) {
-                if ($item.Current.BoundingRectangle.Top -gt ($window.Current.BoundingRectangle.Top + 96)) { continue }
-                switch -Regex ($item.Current.Name) {
-                  '^正在加载游戏' { return 'loading' }
-                  '^第 1 手' { return 'move-one' }
-                  '^第 2 手' { return 'move-two' }
-                  '游戏入口和工程声明不一致' { return 'entry-mismatch' }
-                  'WebView2|HRESULT|0x80' { return 'browser-error' }
-                  'undefined|syntax|script|module|failed to' { return 'script-error' }
-                }
-              }
-              return 'other'
-            } catch { return 'unavailable' }
-          }
-          function Test-DirectDirectory($path) {
-            return (Test-Path -LiteralPath $path -PathType Container) -and !((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)
-          }
-          $previous = ''
-          $found = $false
-          while ($timer.Elapsed.TotalSeconds -lt 1200) {
-            $current = $false
-            foreach ($dir in Get-ChildItem -LiteralPath $PSScriptRoot -Directory -Filter 'studio-??????') {
-              $ui = Join-Path $dir.FullName 'ui-new'
-              if (!(Test-DirectDirectory $dir.FullName) -or !(Test-DirectDirectory $ui)) { continue }
-              $current = $found = $true
-              $markers = @($known | Where-Object { Test-Path -LiteralPath (Join-Path $ui $_) })
-              $studio = [IO.Path]::GetFullPath((Join-Path $dir.FullName 'trial/Joyverse Studio/Studio.exe'))
-              $app = Get-Process -Name Studio -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $studio } | Select-Object -First 1
-              $webview = $false
-              $stage = 'idle'
-              if ($app -and $markers -contains 'preview') {
-                $webview = [bool](Get-CimInstance -ClassName Win32_Process -Filter "Name='msedgewebview2.exe' AND ParentProcessId=$($app.Id)" -Property ProcessId -ErrorAction SilentlyContinue)
-                $stage = Get-PreviewStage $app.Id
-              }
-              $snapshot = [ordered]@{ markers = $markers; app = [bool]$app; webview = $webview; preview = $stage }
-              $state = $snapshot | ConvertTo-Json -Compress
-              if ($previous -ne $state) {
-                $snapshot.elapsed = [int]$timer.Elapsed.TotalSeconds
-                $snapshot | ConvertTo-Json -Compress | Add-Content -LiteralPath $report -Encoding utf8
-                $previous = $state
-              }
-              if ($markers -contains 'ui.json') { return }
-            }
-            if ($found -and !$current) { return }
-            Start-Sleep -Milliseconds 750
-          }
-          '@ | Set-Content -LiteralPath $script -Encoding utf8BOM
-          Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-NonInteractive','-File',('"' + $script + '"') -WindowStyle Hidden -RedirectStandardOutput "$temp/observer.out" -RedirectStandardError "$temp/observer.err"
       - name: Run the exact candidate in the native operating system
+        shell: ${{ matrix.native_shell }}
         env:
           TMPDIR: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
           TEMP: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
