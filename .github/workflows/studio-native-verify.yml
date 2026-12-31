@@ -30,10 +30,8 @@ jobs:
         include:
           - platform: macos-aarch64
             os: macos-15
-            native_shell: bash
           - platform: windows-x86_64
             os: windows-latest
-            native_shell: "node sdk/studio/tests/windows-observer.mjs {0}"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -120,7 +118,18 @@ jobs:
             if (Test-Path -LiteralPath $setup) { Remove-Item -LiteralPath $setup }
           }
       - name: Run the exact candidate in the native operating system
-        shell: ${{ matrix.native_shell }}
+        if: runner.os == 'macOS'
+        env:
+          TMPDIR: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
+          TEMP: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
+          TMP: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
+          GOTELEMETRY: 'off'
+          GOENV: 'off'
+          STUDIO_NATIVE_SOURCE: ${{ github.sha }}
+        run: node sdk/studio/tests/native-release.mjs .local/_common/studio/native-ci/input .local/_common/studio/native-ci/results/checks
+      - name: Run the exact Windows candidate and record first-run milestones
+        if: runner.os == 'Windows'
+        shell: node sdk/studio/tests/windows-observer.mjs {0}
         env:
           TMPDIR: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
           TEMP: ${{ github.workspace }}/.local/_common/studio/native-ci/tmp
