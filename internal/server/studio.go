@@ -84,15 +84,29 @@ INSERT OR IGNORE INTO studio_active(project,hash) SELECT project,hash FROM studi
 	if err := refs.Err(); err != nil {
 		return err
 	}
-	rows, err := s.db.Query("SELECT hash,identity,source,compiled,owner,report FROM studio_builds WHERE status='published' AND (hash IN (SELECT hash FROM studio_active) OR hash IN (SELECT json_extract(snapshot,'$.module.data.digest') FROM rooms WHERE json_valid(snapshot) AND json_extract(snapshot,'$.module.data.digest') IS NOT NULL)) ORDER BY hash IN (SELECT hash FROM studio_active),rowid")
+	rows, err := s.db.Query("SELECT hash FROM studio_builds WHERE status='published' AND (hash IN (SELECT hash FROM studio_active) OR hash IN (SELECT json_extract(snapshot,'$.module.data.digest') FROM rooms WHERE json_valid(snapshot) AND json_extract(snapshot,'$.module.data.digest') IS NOT NULL)) ORDER BY hash IN (SELECT hash FROM studio_active),rowid")
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	var hashes []string
 	for rows.Next() {
-		var digest, identity, owner string
+		var digest string
+		if err = rows.Scan(&digest); err != nil {
+			rows.Close()
+			return err
+		}
+		hashes = append(hashes, digest)
+	}
+	if err = rows.Close(); err != nil {
+		return err
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	for _, digest := range hashes {
+		var identity, owner string
 		var source, compiled, proof []byte
-		if err = rows.Scan(&digest, &identity, &source, &compiled, &owner, &proof); err != nil {
+		if err = s.db.QueryRow("SELECT identity,source,compiled,owner,report FROM studio_builds WHERE hash=?", digest).Scan(&identity, &source, &compiled, &owner, &proof); err != nil {
 			return err
 		}
 		p, out, e := studioArtifact(source, compiled, digest, identity)
@@ -111,9 +125,6 @@ INSERT OR IGNORE INTO studio_active(project,hash) SELECT project,hash FROM studi
 			return e
 		}
 		s.installRuntime(runtime)
-	}
-	if err = rows.Err(); err != nil {
-		return err
 	}
 	return s.saveOriginals(additions)
 }

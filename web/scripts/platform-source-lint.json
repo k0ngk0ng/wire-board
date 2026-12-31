@@ -82,7 +82,8 @@
     "web/tests/fixtures/admin-invites.tsx",
     "scripts/ci/native_candidates.py",
     "scripts/ci/native_candidates_e2e_test.py",
-    "web/tests/studio-cover.test.mjs"
+    "web/tests/studio-cover.test.mjs",
+    "internal/server/studio_startup_test.go"
   ],
   "patterns": [
     {
