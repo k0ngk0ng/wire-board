@@ -4,11 +4,69 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"runtime"
 	"sync"
 	"testing"
 
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+	"github.com/tetratelabs/wazero"
 )
+
+func TestRealtimeReusableMemorySurvivesGarbageCollection(t *testing.T) {
+	r := &Runtime{}
+	a := r.takeMemory()
+	first := a.Allocate(1, 16384).Reallocate(16384)
+	first[0], first[16383] = 17, 29
+	address := &first[0]
+	r.returnMemory(a)
+	runtime.GC()
+	runtime.GC()
+	b := r.takeMemory()
+	next := b.Allocate(1, 16384).Reallocate(16384)
+	if &next[0] != address || !bytes.Equal(next, make([]byte, len(next))) {
+		t.Fatal("garbage collection discarded the bounded reusable guest memory or retained private data")
+	}
+	r.returnMemory(b)
+}
+
+func TestRealtimeReusableMemoryHasAFixedRetentionBound(t *testing.T) {
+	r := &Runtime{}
+	var active []*guestMemory
+	addresses := map[*byte]bool{}
+	for range 8 {
+		block := r.takeMemory()
+		data := block.Allocate(1, 16384).Reallocate(16384)
+		addresses[&data[0]] = true
+		active = append(active, block)
+	}
+	for _, block := range active {
+		r.returnMemory(block)
+	}
+	reused := 0
+	for range 8 {
+		block := r.takeMemory()
+		data := block.Allocate(1, 16384).Reallocate(16384)
+		if addresses[&data[0]] {
+			reused++
+		}
+	}
+	if reused != 4 {
+		t.Fatal("guest memory retention must remain bounded to four reusable blocks", reused)
+	}
+}
+
+func TestRealtimeReusableMemoryCannotReturnAfterRuntimeClose(t *testing.T) {
+	r := &Runtime{box: wazero.NewRuntime(t.Context())}
+	active := r.takeMemory()
+	data := active.Allocate(1, 16384).Reallocate(16384)
+	data[0] = 31
+	r.Close()
+	r.returnMemory(active)
+	fresh := r.takeMemory().Allocate(1, 16384).Reallocate(16384)
+	if &fresh[0] == &data[0] || data[0] != 0 {
+		t.Fatal("runtime close retained returned memory or failed to erase private data")
+	}
+}
 
 func TestRealtimeLinearMemoryOwnership(t *testing.T) {
 	r := &Runtime{}

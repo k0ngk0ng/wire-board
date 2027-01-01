@@ -3,6 +3,7 @@ package studio
 import "github.com/tetratelabs/wazero/experimental"
 
 const reusableHeapBytes = 10 << 20
+const reusableHeapBlocks = 4
 
 type guestMemory struct {
 	data  []byte
@@ -10,7 +11,12 @@ type guestMemory struct {
 }
 
 func (r *Runtime) takeMemory() *guestMemory {
-	if block, ok := r.memory.Get().(*guestMemory); ok {
+	r.memoryMu.Lock()
+	defer r.memoryMu.Unlock()
+	if n := len(r.memory); n > 0 {
+		block := r.memory[n-1]
+		r.memory[n-1] = nil
+		r.memory = r.memory[:n-1]
 		return block
 	}
 	return &guestMemory{}
@@ -23,7 +29,11 @@ func (r *Runtime) returnMemory(block *guestMemory) {
 	clear(block.data[:cap(block.data)])
 	block.data = block.data[:0]
 	block.limit = 0
-	r.memory.Put(block)
+	r.memoryMu.Lock()
+	if !r.memoryClosed && len(r.memory) < reusableHeapBlocks {
+		r.memory = append(r.memory, block)
+	}
+	r.memoryMu.Unlock()
 }
 
 func (b *guestMemory) Allocate(_ uint64, limit uint64) experimental.LinearMemory {

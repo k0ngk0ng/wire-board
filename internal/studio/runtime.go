@@ -25,7 +25,9 @@ type Runtime struct {
 	FrameSize          int
 	applyInput         bool
 	atomicInputVersion int
-	memory             sync.Pool
+	memoryMu           sync.Mutex
+	memory             []*guestMemory
+	memoryClosed       bool
 	box                wazero.Runtime
 	compiled           wazero.CompiledModule
 }
@@ -54,7 +56,13 @@ type ProbeResult struct {
 	Sync        any             `json:"sync,omitempty"`
 }
 
-func (r *Runtime) Close() { _ = r.box.Close(context.Background()) }
+func (r *Runtime) Close() {
+	r.memoryMu.Lock()
+	r.memoryClosed = true
+	r.memory = nil
+	r.memoryMu.Unlock()
+	_ = r.box.Close(context.Background())
+}
 func (r *Runtime) invoke(q call, target any) error {
 	q.Match.PlayerWrites = nil
 	if q.Op != "start" {
