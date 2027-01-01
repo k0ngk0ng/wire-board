@@ -1,0 +1,28 @@
+# 断连诊断失败场景
+
+先执行轻量 Node 行为测试，再修改可信入口和诊断过滤器。不启动 Go、Chrome、Docker 或 CI。
+
+| 场景 | 必须观察的结果 |
+| --- | --- |
+| 尚未连接、打开、远端关闭 | getter 分别保留真实打开和关闭次数；旧快照不变，关闭码仅为合法整数 |
+| JSON 或已知消息处理异常 | 关闭发生后记录 message 和已知消息类型枚举；不记录原始错误、消息正文、URL 或 close reason 文本 |
+| WebSocket onerror | 记录 onerror，后续 close 不误标为 remote-close |
+| 重连、旧连接迟到 close、卸载 | 保留原重试参数；旧连接和卸载不冒充当前连接关闭 |
+| 连续多次断连 | 元数据固定大小，只保留计数和最近一次关闭；getter 快照不可修改 |
+| readiness 各失败来源 | 在失败确定后读取两分支现有 HTTP probe；不重试原生输入，不改变失败码与原始错误 |
+| 非法或缺少字段 | 过滤非法整数和非白名单枚举；未知不填默认值 |
+| 诊断前后快照 | producer 与 host 都保留实际变化，原先快照不被后来事件覆盖 |
+| 最大阶段和失败材料 | 保留 2950 字节诊断及 3200 字节 stderr 硬预算；通过报告不增加字段 |
+
+复跑使用 `node --test sdk/studio/tests/fluency-socket-diagnostics.test.mjs sdk/studio/tests/fluency-pair-readiness.test.mjs sdk/studio/tests/fluency-host-diagnostics.test.mjs`。
+
+
+## 元数据与结果
+
+可信 getter 的 socket 保存饱和计数 opened／closed，以及最近一次已观察到的 close：整数 atMS、合法整数 code、reason 枚举 message／onerror／remote-close，message 分支额外保留已知 packet 类型。快照逐次冻结，无历史数组。atMS 为该页面 performance.now 的整数毫秒；runner 转为相对本轮 epoch 的整数微秒。
+
+remote-close 仅表示入口没有为这次关闭记录主动 close 原因，不能进一步证明是服务器、代理或网络首先断开。任意异常正文、close reason 文本、URL、Cookie、token 均不进入新字段。host 再次独立过滤枚举和整数；紧凑键只影响失败诊断编码，不改变逻辑字段。
+
+readiness 失败确定后，trial 使用现有 pairProbe 分别读取 actual／control 的当前 HTTP 状态，再生成失败快照；不重新执行输入，不增加准备重试。probe 未知、失败或超时仍沿用原结构。
+
+本轮先记录旧实现的 17 项真实断言失败，再实现；另对新增 socket 叠加六阶段最大材料先记录预算截断失败，再压缩既有键名。最终 129 项 Node 行为测试通过，入口 TypeScript 语义检查和六个源码文件的 SDK lint 通过。最大六阶段含关闭原因材料为 2935 字节诊断／2979 字节 stderr；现有 2950／3200 限额保留。只做轻量 Node 验证，没有执行 Go、Chrome、Docker 或 CI。结果位于仓库任务证据目录 sdk-socket-diagnostics。

@@ -30,6 +30,15 @@ const inputs = new StreamInputs();
 const audio = new GameAudio();
 audio.setEnabled(false);
 const channel = audio.channel("studio-fluency");
+type SocketPacket = "state" | "game" | "network" | "ack" | "unknown";
+let socketDiagnostic: {
+  opened: number;
+  closed: number;
+  atMS?: number;
+  code?: number;
+  reason?: "message" | "onerror" | "remote-close";
+  packet?: SocketPacket;
+} = { opened: 0, closed: 0 };
 let diagnostic = {
   connected: false,
   inputWindow: 0,
@@ -44,6 +53,7 @@ Object.defineProperty(window, "studioFluency", {
   get: () =>
     Object.freeze({
       ...diagnostic,
+      socket: Object.freeze({ ...socketDiagnostic }),
       received: Object.freeze(
         received.map((value) => Object.freeze({ ...value })),
       ),
@@ -135,13 +145,20 @@ function FluencyEntry() {
       );
       socket = connection;
       let baseline: StreamDataBaseline | undefined;
+      let closeReason: "message" | "onerror" | undefined;
+      let failedPacket: SocketPacket | undefined;
       connection.onopen = () => {
         retry = 250;
+        if (!stopped && socket === connection)
+          socketDiagnostic = { ...socketDiagnostic, opened: Math.min(2147483647, socketDiagnostic.opened + 1) };
       };
       connection.onmessage = (event) => {
         if (stopped || socket !== connection) return;
+        let packetKind: SocketPacket = "unknown";
         try {
           const packet = JSON.parse(event.data) as Packet;
+          if (["state", "game", "network", "ack"].includes(packet?.type))
+            packetKind = packet.type;
           const at = performance.now();
           if (packet.type === "state") {
             if (!inputs.connected) inputs.attach(connection);
@@ -199,18 +216,31 @@ function FluencyEntry() {
             );
           }
         } catch (reason) {
+          closeReason ??= "message";
+          failedPacket ??= packetKind;
           fail(reason);
           connection.close();
         }
       };
-      connection.onclose = () => {
+      connection.onclose = (event) => {
         if (stopped || socket !== connection) return;
+        socketDiagnostic = {
+          opened: socketDiagnostic.opened,
+          closed: Math.min(2147483647, socketDiagnostic.closed + 1),
+          atMS: Math.round(performance.now()),
+          ...(Number.isSafeInteger(event.code) && event.code >= 0 && event.code <= 4999 ? { code: event.code } : {}),
+          reason: closeReason ?? "remote-close",
+          ...(closeReason === "message" ? { packet: failedPacket ?? "unknown" } : {}),
+        };
         inputs.close();
         setConnected(false);
         timer = setTimeout(connect, retry);
         retry = Math.min(2000, retry * 2);
       };
-      connection.onerror = () => connection.close();
+      connection.onerror = () => {
+        closeReason ??= "onerror";
+        connection.close();
+      };
     };
     connect();
     return () => {

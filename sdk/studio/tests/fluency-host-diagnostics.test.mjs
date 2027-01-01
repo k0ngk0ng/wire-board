@@ -70,7 +70,7 @@ function execute(stderr, succeeded = false, inherited = {}) {
 }
 
 function messages(stderr) {
-  const aliases = { t: "atUS", s: "sampledAtUS", q: "queueAtUS", w: "inputWindow", u: "transportTouchActive", ss: "syncStarted", sc: "syncCompleted", sf: "syncFailed", sp: "pendingSync", i: "inFlight", c: "controls", d: "disabled", p: "present", cp: "clockPaused", ci: "canInput", f: "focused", v: "visibility", cr: "counter", cn: "connected", l: "loading", m: "mobile", b: "browser", a: "active", ne: "native", st: "spectating", re: "repeat", co: "composing", pr: "prevented", r: "ready", z: "status", ks: "keys", ps: "pointers" };
+  const aliases = { gp: "gamePaused", ap: "autoPlay", rl: "role", px: "proxy", rt: "rttMS", jt: "jitterMS", ct: "cpuRate", yo: "you", wd: "world", se: "seat", rs: "reason", sk: "socket", op: "opened", cl: "closed", cd: "code", pk: "packet", t: "atUS", s: "sampledAtUS", q: "queueAtUS", w: "inputWindow", u: "transportTouchActive", ss: "syncStarted", sc: "syncCompleted", sf: "syncFailed", sp: "pendingSync", i: "inFlight", c: "controls", d: "disabled", p: "present", cp: "clockPaused", ci: "canInput", f: "focused", v: "visibility", cr: "counter", cn: "connected", l: "loading", m: "mobile", b: "browser", a: "active", ne: "native", st: "spectating", re: "repeat", co: "composing", pr: "prevented", r: "ready", z: "status", ks: "keys", ps: "pointers" };
   const expand = value => {
     if (Array.isArray(value)) return value.map(expand);
     if (!value || typeof value !== "object") return value;
@@ -379,7 +379,7 @@ test("actual Node and observer stage shapes retain both native snapshots within 
         active: "CANVAS",
         controls: [{ present: true, disabled: false }, { present: true, disabled: counter && stage === "capture-start" }],
         host: { atUS: atUS - 1200, queueAtUS: atUS + 33, inputWindow: 8, clockPaused: false, gamePaused: false, canInput: true, you: 0, autoPlay: false, spectating: false, status: "playing", pendingSync: 0, syncStarted: 1, syncCompleted: 1, syncFailed: 0, inFlight: 0 },
-        top: { atUS: atUS - 50, ready: true, connected: true, inputWindow: 8, loading: false },
+        top: { atUS: atUS - 50, ready: true, connected: true, inputWindow: 8, loading: false, socket: { opened: 1, closed: stage === "failure" && !counter ? 1 : 0, ...(stage === "failure" && !counter ? { atUS: atUS - 100, code: 1006, reason: "remote-close" } : {}) } },
         role: { seat: 0, counter, mobile: false },
         proxy: { rttMS: 0, jitterMS: 0, cpuRate: 1 },
         world: 900 + index,
@@ -511,4 +511,49 @@ test("longest ready failure metadata preserves both nine-digit snapshots within 
   const diagnosticBytes = Buffer.byteLength(state.stderr.split("\n").filter(line => line.startsWith(prefix)).map(line => line + "\n").join(""));
   assert.ok(diagnosticBytes <= 2950);
   context.diagnostic(JSON.stringify({ fixture: "single-ready-failure-nine-digit", diagnosticBytes, stderrBytes: Buffer.byteLength(state.stderr) }));
+});
+
+
+test("host preserves only socket close integers and known enums across real snapshots", () => {
+  const state = execute(nonce => {
+    const before = sample(nonce, "ready"), after = sample(nonce, "failure");
+    before.actual.top = { socket: { opened: 1, closed: 0 } };
+    after.actual.top = { socket: { opened: 2, closed: 1, atUS: 470000000, code: 1006, reason: "message", packet: "game", secret: "credential-bait", url: "https://credential-bait.invalid" } };
+    return diagnostic(before) + diagnostic(after);
+  });
+  safeOutput(state);
+  const rows = messages(state.stderr);
+  assert.deepEqual(rows[0].actual.top.socket, { opened: 1, closed: 0 });
+  assert.deepEqual(rows[1].actual.top.socket, { opened: 2, closed: 1, atUS: 470000000, code: 1006, reason: "message", packet: "game" });
+});
+
+for (const socket of [
+  { opened: -1, closed: 1.5, atUS: -1, code: 5000, reason: "credential-bait", packet: "credential-bait" },
+  { opened: "1", closed: "0", atUS: "12", code: "1006", reason: "https://credential-bait.invalid", packet: {} },
+]) {
+  test("host socket whitelist rejects malformed metadata " + typeof socket.code, () => {
+    const state = execute(nonce => diagnostic({ ...sample(nonce, "failure"), actual: { top: { socket } } }));
+    safeOutput(state);
+    assert.deepEqual(messages(state.stderr)[0].actual.top.socket, {});
+  });
+}
+
+test("readiness socket causes and both HTTP probes fit the unchanged hard diagnostic budgets", context => {
+  const state = execute(nonce => {
+    const row = sample(nonce, "failure");
+    Object.assign(row, { kind: "fluency.ready", readyCode: "disabled-after-two-RAF", readySide: "actual", source: "b".repeat(64), identity: "c".repeat(64), index: 0, negative: false });
+    for (const [index, side] of ["actual", "control"].entries()) Object.assign(row[side], {
+      top: { atUS: 470000000 + index, connected: false, ready: true, loading: false, inputWindow: 0, socket: { opened: 12 + index, closed: 11 + index, atUS: 469999000 + index, code: 1006, reason: "remote-close" } },
+      probe: { atUS: 470000003 + index, roundTripUS: 12000, serverNowMS: 1798797600000, clockOffsetMS: 1234567, version: 12345, frame: 34567, paused: false, loading: false, roomMatches: true },
+    });
+    return diagnostic(row);
+  });
+  safeOutput(state);
+  const rows = messages(state.stderr);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].actual.top.socket.reason, "remote-close");
+  assert.equal(rows[0].control.probe.roomMatches, true);
+  const diagnosticBytes = Buffer.byteLength(state.stderr.split("\n").filter(line => line.startsWith(prefix)).map(line => line + "\n").join(""));
+  assert.ok(diagnosticBytes <= 2950);
+  context.diagnostic(JSON.stringify({ fixture: "readiness-disconnect-with-paired-probes", diagnosticBytes, stderrBytes: Buffer.byteLength(state.stderr) }));
 });

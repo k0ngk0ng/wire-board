@@ -24,7 +24,17 @@ function snapshot(value) {
     out.host = fields(value.host, ["ready", "busy", "clockPaused", "gamePaused", "loading", "canInput", "spectating", "autoPlay", "bot", "left"], ["atUS", "queueAtUS", "inputWindow", "you", "pendingSync", "syncStarted", "syncCompleted", "syncFailed", "inFlight"]);
     if (["initial", "waiting", "playing", "finished", "closed"].includes(value.host.status)) out.host.status = value.host.status;
   }
-  if (value.top && typeof value.top === "object") out.top = fields(value.top, ["ready", "busy", "paused", "connected", "loading"], ["atUS", "inputWindow"]);
+  if (value.top && typeof value.top === "object") {
+    out.top = fields(value.top, ["ready", "busy", "paused", "connected", "loading"], ["atUS", "inputWindow"]);
+    const socket = value.top.socket;
+    if (socket && typeof socket === "object" && !Array.isArray(socket)) {
+      out.top.socket = fields(socket, [], ["atUS"]);
+      for (const key of ["opened", "closed"]) if (integer(socket[key], 2147483647)) out.top.socket[key] = socket[key];
+      if (integer(socket.code, 4999)) out.top.socket.code = socket.code;
+      if (["message", "onerror", "remote-close"].includes(socket.reason)) out.top.socket.reason = socket.reason;
+      if (socket.reason === "message" && ["state", "game", "network", "ack", "unknown"].includes(socket.packet)) out.top.socket.packet = socket.packet;
+    }
+  }
   if (value.role && typeof value.role === "object") out.role = fields(value.role, ["counter", "mobile"], ["seat"]);
   if (value.proxy && typeof value.proxy === "object") out.proxy = fields(value.proxy, [], ["rttMS", "jitterMS", "cpuRate"]);
   if (value.probe && typeof value.probe === "object") out.probe = fields(value.probe, ["failed", "timedOut", "loading", "paused", "roomMatches"], ["atUS", "roundTripUS", "serverNowMS", "clockOffsetMS", "version", "frame"]);
@@ -52,7 +62,7 @@ function difference(value, before) {
   if (unset.length) out.unset = unset;
   return out;
 }
-const diagnosticKeys = { atUS: "t", sampledAtUS: "s", queueAtUS: "q", inputWindow: "w", transportTouchActive: "u", syncStarted: "ss", syncCompleted: "sc", syncFailed: "sf", pendingSync: "sp", inFlight: "i", controls: "c", disabled: "d", present: "p", clockPaused: "cp", canInput: "ci", focused: "f", visibility: "v", counter: "cr", connected: "cn", loading: "l", mobile: "m", browser: "b", active: "a", native: "ne", spectating: "st", repeat: "re", composing: "co", prevented: "pr", ready: "r", status: "z", keys: "ks", pointers: "ps" };
+const diagnosticKeys = { gamePaused: "gp", autoPlay: "ap", role: "rl", proxy: "px", rttMS: "rt", jitterMS: "jt", cpuRate: "ct", you: "yo", world: "wd", seat: "se", reason: "rs", socket: "sk", opened: "op", closed: "cl", code: "cd", packet: "pk", atUS: "t", sampledAtUS: "s", queueAtUS: "q", inputWindow: "w", transportTouchActive: "u", syncStarted: "ss", syncCompleted: "sc", syncFailed: "sf", pendingSync: "sp", inFlight: "i", controls: "c", disabled: "d", present: "p", clockPaused: "cp", canInput: "ci", focused: "f", visibility: "v", counter: "cr", connected: "cn", loading: "l", mobile: "m", browser: "b", active: "a", native: "ne", spectating: "st", repeat: "re", composing: "co", prevented: "pr", ready: "r", status: "z", keys: "ks", pointers: "ps" };
 function compactValue(value) {
   if (Array.isArray(value)) return value.map(compactValue);
   if (!value || typeof value !== "object") return value;

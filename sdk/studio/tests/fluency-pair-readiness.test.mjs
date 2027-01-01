@@ -396,7 +396,7 @@ function readyTrialReplay(code, side, raised, environment = readyEnvironment(), 
   const onceStart = source.indexOf("async function trialOnce(");
   const trialStart = source.indexOf("async function trial(", onceStart);
   const end = source.indexOf("async function setup(", trialStart);
-  const rows = [], created = [], disposed = [], retries = [];
+  const rows = [], created = [], disposed = [], retries = [], probes = [];
   let deleted = 0;
   const recordDiagnostic = (stage, trail, actual, control) => {
     const row = { stage, actual, control };
@@ -433,13 +433,13 @@ function readyTrialReplay(code, side, raised, environment = readyEnvironment(), 
     pairPermit,
     pairClock: () => nowUS,
     pairInitialization: reason => initializationFailure(reason),
-    async pairProbe() {},
+    async pairProbe(item) { probes.push(item.fixtureSide); item.pairProbe = { frame: item.fixtureSide === "actual" ? 48 : 49, paused: false }; },
     async dispose(item) { disposed.push(item.fixtureSide); },
     async sleep() {},
     console: { log(value) { retries.push(value); } },
   };
   const trial = runInNewContext(source.slice(gestureStart, gestureEnd) + source.slice(onceStart, trialStart) + source.slice(trialStart, end) + ";trial;", realm);
-  return { invoke: () => trial("fixture-room", "normal", 0, 0), rows, created, disposed, retries, deleted: () => deleted, environment, diagnosticFailures: realm.diagnosticFailures };
+  return { invoke: () => trial("fixture-room", "normal", 0, 0), rows, created, disposed, retries, probes, deleted: () => deleted, environment, diagnosticFailures: realm.diagnosticFailures };
 }
 
 for (const code of Object.keys(readyMessages)) {
@@ -454,6 +454,8 @@ for (const code of Object.keys(readyMessages)) {
       assert.deepEqual(replay.disposed.sort(), ["actual", "control"]);
       assert.equal(replay.deleted(), 1);
       assert.deepEqual(replay.retries, []);
+      assert.deepEqual(replay.probes.sort(), ["actual", "control"]);
+      assert.ok(replay.created.every(runtime => runtime.item.pairProbe?.paused === false));
       assert.ok(replay.created.every(runtime => runtime.counts.down === 0));
       const failures = replay.rows.filter(row => row.stage === "failure");
       assert.equal(failures.length, 1);

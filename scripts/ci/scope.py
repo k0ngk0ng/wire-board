@@ -663,6 +663,7 @@ def quick_commands(root, components):
                 ['node', '--test', 'sdk/studio/tests/fluency-pair-readiness.test.mjs'],
                 ['node', '--test', 'sdk/studio/tests/fluency-stage-diagnostics.test.mjs'],
                 ['node', '--test', 'sdk/studio/tests/fluency-host-diagnostics.test.mjs'],
+                ['node', '--test', 'sdk/studio/tests/fluency-socket-diagnostics.test.mjs'],
                 ['node', '--test', 'sdk/studio/tests/chrome-release.test.mjs'],
             ]
             if 'ci' not in components:

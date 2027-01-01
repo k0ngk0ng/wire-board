@@ -69,6 +69,15 @@ async function diagnosticSnapshot(item, supplied) {
       if (value) {
         for (const key of ["ready", "busy", "paused", "connected", "loading"]) if (typeof value[key] === "boolean") out[key] = value[key];
         if (Number.isSafeInteger(value.inputWindow)) out.inputWindow = value.inputWindow;
+        const socket = value.socket;
+        if (socket && typeof socket === "object" && !Array.isArray(socket)) {
+          out.socket = {};
+          for (const key of ["opened", "closed"]) if (Number.isSafeInteger(socket[key]) && socket[key] >= 0 && socket[key] <= 2147483647) out.socket[key] = socket[key];
+          if (Number.isSafeInteger(socket.atMS) && socket.atMS >= 0) out.socket.atUS = Math.round((performance.timeOrigin + socket.atMS - epoch) * 1000);
+          if (Number.isSafeInteger(socket.code) && socket.code >= 0 && socket.code <= 4999) out.socket.code = socket.code;
+          if (["message", "onerror", "remote-close"].includes(socket.reason)) out.socket.reason = socket.reason;
+          if (socket.reason === "message" && ["state", "game", "network", "ack", "unknown"].includes(socket.packet)) out.socket.packet = socket.packet;
+        }
       }
       return out;
     }, epochMS),
@@ -543,6 +552,7 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
         if (readiness) inputReadyFailures.set(error, readiness);
       }
     }
+    if (readiness) await Promise.allSettled([pairProbe(actual), pairProbe(counter)]);
     if (error?.pairInitialization === true && !nativeAttempted) {
       await Promise.allSettled([actual && inspect(actual, "globalThis.__studioFluencyCapture.stop()"), counter && inspect(counter, "globalThis.__studioFluencyCapture.stop()")]);
       await Promise.allSettled([pairProbe(actual), pairProbe(counter)]);

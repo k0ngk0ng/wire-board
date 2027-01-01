@@ -48,11 +48,11 @@ class ScopeTests(unittest.TestCase):
 
     def test_studio_isolated_acceptance_contracts_run_without_real_browser_or_queue(self):
         commands = scope.quick_commands(ROOT, ['studio'])
-        for file in ['fluency-fixtures.test.mjs', 'fluency-peer-lifecycle.test.mjs', 'fluency-stage-diagnostics.test.mjs', 'fluency-host-diagnostics.test.mjs', 'fluency-pair-readiness.test.mjs']:
+        for file in ['fluency-fixtures.test.mjs', 'fluency-peer-lifecycle.test.mjs', 'fluency-stage-diagnostics.test.mjs', 'fluency-host-diagnostics.test.mjs', 'fluency-pair-readiness.test.mjs', 'fluency-socket-diagnostics.test.mjs']:
             self.assertIn(['node', '--test', 'sdk/studio/tests/' + file], commands)
         self.assertNotIn(['node', 'sdk/studio/tests/fluency-fixtures.mjs'], commands)
         self.assertFalse(any('TestStudioFluencyRunnerE2E' in ' '.join(command) for command in commands))
-        for path in ['sdk/studio/tests/fluency-fixtures.mjs', 'sdk/studio/tests/fluency-fixtures.test.mjs', 'sdk/studio/tests/fluency-peer-lifecycle.test.mjs', 'sdk/studio/tests/fluency-stage-diagnostics.test.mjs', 'sdk/studio/tests/fluency-host-diagnostics.test.mjs', 'sdk/studio/tests/fluency-pair-readiness.test.mjs']:
+        for path in ['sdk/studio/tests/fluency-fixtures.mjs', 'sdk/studio/tests/fluency-fixtures.test.mjs', 'sdk/studio/tests/fluency-peer-lifecycle.test.mjs', 'sdk/studio/tests/fluency-stage-diagnostics.test.mjs', 'sdk/studio/tests/fluency-host-diagnostics.test.mjs', 'sdk/studio/tests/fluency-pair-readiness.test.mjs', 'sdk/studio/tests/fluency-socket-diagnostics.test.mjs']:
             result = self.plan(path)
             self.assertEqual(result['games'], [], path)
             self.assertIn('studio', result['quick_components'], path)
