@@ -19,6 +19,7 @@ type ruleSession struct {
 	Pending   []queuedInput
 	Stamp     queuedInput
 	NeedSync  bool
+	SyncCode  int
 }
 type clientRequest struct {
 	Op         string       `json:"op"`
@@ -46,6 +47,7 @@ type clientReply struct {
 	Frame    int         `json:"frame"`
 	Revision int         `json:"revision"`
 	NeedSync bool        `json:"needSync"`
+	SyncCode int         `json:"syncCode,omitempty"`
 }
 
 var sessions = struct {
@@ -67,7 +69,7 @@ func (s *ruleSession) reply(id int) clientReply {
 	if w.Winner >= 0 {
 		winners = []int{w.Winner}
 	}
-	return clientReply{Session: id, View: displayView{Epoch: w.Epoch, Position: w.Position, Buttons: w.Buttons, Applied: w.Applied, Frame: w.Frame, CanInput: !s.NeedSync && w.Winner == -1, Finished: w.Winner != -1, Winners: winners}, Frame: w.Frame, Revision: s.Confirmed.Frame, NeedSync: s.NeedSync}
+	return clientReply{Session: id, View: displayView{Epoch: w.Epoch, Position: w.Position, Buttons: w.Buttons, Applied: w.Applied, Frame: w.Frame, CanInput: !s.NeedSync && w.Winner == -1, Finished: w.Winner != -1, Winners: winners}, Frame: w.Frame, Revision: s.Confirmed.Frame, NeedSync: s.NeedSync, SyncCode: s.SyncCode}
 }
 func (s *ruleSession) advance(target int) error {
 	target = min(target, s.Confirmed.Frame+12)
@@ -90,6 +92,7 @@ func (s *ruleSession) advance(target int) error {
 }
 func (s *ruleSession) confirm(v networkView) {
 	if v.Epoch != s.Confirmed.Epoch {
+		s.SyncCode = 1
 		s.NeedSync = true
 		return
 	}
@@ -102,6 +105,7 @@ func (s *ruleSession) confirm(v networkView) {
 	w := s.Confirmed
 	if v.Frame > w.Frame {
 		if v.Sync.Gap || v.Sync.From > w.Frame+1 || len(v.Sync.Events) > historyLimit {
+			s.SyncCode = 2
 			s.NeedSync = true
 			return
 		}
@@ -112,12 +116,29 @@ func (s *ruleSession) confirm(v networkView) {
 			var err error
 			w, err = stepWorld(w, event)
 			if err != nil {
+				s.SyncCode = 3
 				s.NeedSync = true
 				return
 			}
 		}
 	}
-	if w.Frame != v.Frame || v.Sync.Frame != v.Frame || v.Revision != v.Frame || digest(w) != v.Sync.Digest || v.Applied != w.Applied[s.Seat] || v.Finished != (w.Winner != -1) {
+	if w.Frame != v.Frame || v.Sync.Frame != v.Frame || v.Revision != v.Frame {
+		s.SyncCode = 4
+		s.NeedSync = true
+		return
+	}
+	if digest(w) != v.Sync.Digest {
+		s.SyncCode = 5
+		s.NeedSync = true
+		return
+	}
+	if v.Applied != w.Applied[s.Seat] {
+		s.SyncCode = 6
+		s.NeedSync = true
+		return
+	}
+	if v.Finished != (w.Winner != -1) {
+		s.SyncCode = 7
 		s.NeedSync = true
 		return
 	}
@@ -142,6 +163,7 @@ func (s *ruleSession) confirm(v networkView) {
 	s.Pending = pending
 	s.Predicted = w
 	if err := s.advance(target); err != nil {
+		s.SyncCode = 8
 		s.NeedSync = true
 	}
 }

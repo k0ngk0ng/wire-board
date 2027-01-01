@@ -149,7 +149,13 @@ function observer(config) {
   const rows = { frames: [], world: [], events: [], alerts: [], messages: [], error: "", active: false, trial: false, armed: false, swallow: false, worldFrame: -1, pending: [], bytes: new Map(), sources: new Map(), host: {}, keys: new Set(), pointers: new Map(), observations: [], nativeDiagnostic: undefined };
   const region = (canvas, value) => [Math.floor(canvas.width * value.x / 10000), Math.floor(canvas.height * value.y / 10000), Math.max(1, Math.floor(canvas.width * value.width / 10000)), Math.max(1, Math.floor(canvas.height * value.height / 10000))];
   const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+  const authorSync = () => {
+    const raw = document.querySelector(config.canvas)?.getAttribute?.("data-studio-sync-code");
+    const code = Number(raw);
+    return typeof raw === "string" && /^[1-9][0-9]?$/.test(raw) && Number.isSafeInteger(code) && code <= 15 ? { authorSyncCode: code } : {};
+  };
   const diagnostic = () => ({
+    ...authorSync(),
     atUS: clock(), visibility: document.visibilityState, hidden: document.hidden, focused: document.hasFocus(), active: document.activeElement?.tagName,
     controls: config.inputSelectors.map(selector => {
       const node = document.querySelector(selector);

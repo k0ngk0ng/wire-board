@@ -18,6 +18,7 @@ const keyCode = value => typeof value === "string" && /^(Arrow(Left|Right|Up|Dow
 function snapshot(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const out = fields(value, ["hidden", "focused", "transportTouchActive"], ["atUS", "sampledAtUS", "world", "browser"]);
+  if (integer(value.authorSyncCode, 15) && value.authorSyncCode > 0) out.authorSyncCode = value.authorSyncCode;
   if (["visible", "hidden", "prerender"].includes(value.visibility)) out.visibility = value.visibility;
   if (tags.includes(value.active)) out.active = value.active;
   if (Array.isArray(value.controls)) out.controls = value.controls.slice(0, 8).map(control => fields(control, ["present", "disabled", "ariaDisabled"]));
@@ -63,7 +64,7 @@ function difference(value, before) {
   if (unset.length) out.unset = unset;
   return out;
 }
-const diagnosticKeys = { hidden: "hd", left: "lf", host: "h", top: "tp", kind: "k", trusted: "tr", target: "tg", gamePaused: "gp", autoPlay: "ap", role: "rl", proxy: "px", rttMS: "rt", jitterMS: "jt", cpuRate: "ct", you: "yo", world: "wd", seat: "se", reason: "rs", socket: "sk", opened: "op", closed: "cl", code: "cd", packet: "pk", atUS: "t", sampledAtUS: "s", queueAtUS: "q", inputWindow: "w", transportTouchActive: "u", syncStarted: "ss", syncCompleted: "sc", syncFailed: "sf", pendingSync: "sp", inFlight: "i", controls: "c", disabled: "d", present: "p", clockPaused: "cp", canInput: "ci", focused: "f", visibility: "v", counter: "cr", connected: "cn", loading: "l", mobile: "m", browser: "b", active: "a", native: "ne", spectating: "st", repeat: "re", composing: "co", prevented: "pr", ready: "r", status: "z", keys: "ks", pointers: "ps" };
+const diagnosticKeys = { authorSyncCode: "j", probe: "pb", failed: "fl", timedOut: "to", roundTripUS: "rr", serverNowMS: "sn", clockOffsetMS: "of", version: "ve", frame: "fr", roomMatches: "rm", paused: "pa", hidden: "H", left: "lf", host: "h", top: "tp", kind: "k", trusted: "tr", target: "tg", gamePaused: "gp", autoPlay: "A", role: "O", proxy: "X", rttMS: "rt", jitterMS: "jt", cpuRate: "ct", you: "yo", world: "wd", seat: "se", reason: "rs", socket: "sk", opened: "op", closed: "cl", code: "cd", packet: "pk", atUS: "t", sampledAtUS: "s", queueAtUS: "q", inputWindow: "w", transportTouchActive: "u", syncStarted: "S", syncCompleted: "C", syncFailed: "F", pendingSync: "P", inFlight: "i", controls: "c", disabled: "d", present: "p", clockPaused: "Q", canInput: "ci", focused: "f", visibility: "v", counter: "R", connected: "cn", loading: "l", mobile: "m", browser: "b", active: "a", native: "ne", spectating: "st", repeat: "re", composing: "co", prevented: "pr", ready: "r", status: "z", keys: "ks", pointers: "ps" };
 function compactValue(value) {
   if (Array.isArray(value)) return value.map(compactValue);
   if (!value || typeof value !== "object") return value;

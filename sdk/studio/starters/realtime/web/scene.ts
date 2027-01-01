@@ -36,6 +36,7 @@ export type ClientFrame = {
   frame: number;
   revision: number;
   needSync: boolean;
+  syncCode?: number;
 };
 
 type Input = { type: "input"; epoch: string; sequence: number; buttons: number; frame: number };
@@ -81,11 +82,20 @@ export class RealtimeScene {
   private receivedMS = 0;
   private tickMS = 0;
   private retryAtMS = 0;
+  private lastSyncCode = 0;
 
   constructor(options: Options) {
     if (!Number.isSafeInteger(options.seat) || options.seat < -1 || options.seat > 1)
       throw Error("同步席位无效");
     this.options = options;
+  }
+
+  get syncCode() {
+    return this.lastSyncCode;
+  }
+
+  private ruleSyncCode(reply: ClientFrame, fallback: number) {
+    return Number.isSafeInteger(reply.syncCode) && reply.syncCode! >= 1 && reply.syncCode! <= 8 ? reply.syncCode! : fallback;
   }
 
   get view() {
@@ -130,10 +140,10 @@ export class RealtimeScene {
       if (!view || view.epoch !== this.options.epoch || !snapshot.data.checkpoint || !Number.isSafeInteger(snapshot.version))
         throw Error("同步检查点与当前比赛不一致");
       const reply = this.options.rules.request<ClientFrame>({ op: "restore", checkpoint: snapshot.data.checkpoint, seat: this.options.seat, sequence: this.allocated, ...(this.current ? { session: this.current.session } : {}) });
-      if (reply.needSync) throw Error("无法安装同步检查点");
+      if (reply.needSync) { this.lastSyncCode = this.ruleSyncCode(reply, 13); throw Error("无法安装同步检查点"); }
       this.install(reply);
       const confirmed = this.options.rules.request<ClientFrame>({ op: "confirm", session: reply.session, view });
-      if (confirmed.needSync) throw Error("检查点与确认序号不一致");
+      if (confirmed.needSync) { this.lastSyncCode = this.ruleSyncCode(confirmed, 13); throw Error("检查点与确认序号不一致"); }
       this.install(confirmed);
       this.authority = view;
       this.version = snapshot.version;
@@ -143,7 +153,7 @@ export class RealtimeScene {
       for (const update of updates) {
         if (update.version <= this.version) continue;
         const next = this.options.rules.request<ClientFrame>({ op: "confirm", session: this.current!.session, view: update.view });
-        if (next.needSync) throw Error("检查点缺少后续操作");
+        if (next.needSync) { this.lastSyncCode = this.ruleSyncCode(next, 13); throw Error("检查点缺少后续操作"); }
         this.install(next);
         this.authority = update.view;
         this.version = update.version;
@@ -183,9 +193,10 @@ export class RealtimeScene {
     if (!prior || update.version > prior.version) this.updates.push(update);
   }
 
-  private recover(now: number, key = this.acceptedKey) {
+  private recover(now: number, key = this.acceptedKey, code = 0) {
     if (this.waiting || this.closed || now < this.retryAtMS || this.recoverKey === key) return;
     this.recoverKey = key;
+    if (code) this.lastSyncCode = code;
     void this.initialize(now);
   }
 
@@ -209,7 +220,7 @@ export class RealtimeScene {
       const reply = this.options.rules.request<ClientFrame>({ op: "confirm", session: this.current!.session, view });
       if (reply.needSync) {
         this.buffer({ view, version, now });
-        this.recover(now, keyFor(view));
+        this.recover(now, keyFor(view), this.ruleSyncCode(reply, 13));
         return;
       }
       this.install(reply);
@@ -222,7 +233,7 @@ export class RealtimeScene {
       if (view.frame > target) this.anchorFrame += view.frame - target;
     } catch (error) {
       this.options.onError?.(error);
-      this.recover(now, keyFor(view));
+      this.recover(now, keyFor(view), 13);
     }
   }
 
@@ -240,7 +251,7 @@ export class RealtimeScene {
       void this.options.send(input).catch(() => {
         if (this.closed || generation !== this.generation) return;
         this.held = 0;
-        this.recover(now, this.acceptedKey + ":input");
+        this.recover(now, this.acceptedKey + ":input", 9);
       }).finally(() => {
         if (generation === this.generation) this.inFlight--;
       });
@@ -254,20 +265,23 @@ export class RealtimeScene {
     const frame = Math.min(this.authority.frame + 24, Math.max(this.current.frame + 1, this.target(now) + 1));
     if (frame <= this.current.frame) return;
     const input: Input = { type: "input", epoch: this.options.epoch, sequence: ++this.allocated, buttons, frame };
+    let code = 10;
     try {
       this.options.rules.request({ op: "sample", session: this.current.session, sequence: input.sequence, buttons, frame });
-      this.install(this.options.rules.request<ClientFrame>({ op: "advance", session: this.current.session, frame }));
+      const reply = this.options.rules.request<ClientFrame>({ op: "advance", session: this.current.session, frame });
+      code = this.ruleSyncCode(reply, 10);
+      this.install(reply);
       this.held = buttons;
       this.renewedMS = now;
       if (this.queue.length >= 16) {
-        this.recover(now, this.acceptedKey + ":queue");
+        this.recover(now, this.acceptedKey + ":queue", 12);
         return;
       }
       this.queue.push(input);
       this.flush(now);
     } catch (error) {
       this.options.onError?.(error);
-      this.recover(now, this.acceptedKey + ":rules");
+      this.recover(now, this.acceptedKey + ":rules", code);
     }
   }
 
@@ -287,7 +301,7 @@ export class RealtimeScene {
     }
     if (!this.ready || !this.current || !this.authority || this.options.seat < 0) return this.view;
     if (now - this.tickMS > 250 && this.tickMS !== this.anchorMS) {
-      this.recover(now, this.acceptedKey + ":gap");
+      this.recover(now, this.acceptedKey + ":gap", 11);
       return this.view;
     }
     this.tickMS = now;
@@ -298,14 +312,18 @@ export class RealtimeScene {
     }
     if (!this.predicting) return this.view;
     const frame = Math.min(this.authority.frame + 12, this.target(now));
+    let code = 14;
     try {
-      if (frame > this.current.frame && !this.current.view.finished)
-        this.install(this.options.rules.request<ClientFrame>({ op: "advance", session: this.current.session, frame }));
+      if (frame > this.current.frame && !this.current.view.finished) {
+        const reply = this.options.rules.request<ClientFrame>({ op: "advance", session: this.current.session, frame });
+        code = this.ruleSyncCode(reply, 14);
+        this.install(reply);
+      }
       if (this.held && now - this.renewedMS >= 500) this.input(this.held, now, true);
       this.flush(now);
     } catch (error) {
       this.options.onError?.(error);
-      this.recover(now, this.acceptedKey + ":rules");
+      this.recover(now, this.acceptedKey + ":rules", code);
     }
     return this.view;
   }

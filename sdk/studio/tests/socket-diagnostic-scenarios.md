@@ -51,3 +51,9 @@ readiness 失败确定后，trial 使用现有 pairProbe 分别读取 actual／c
 失败诊断无损编码将嵌套hidden/left记为hd/lf，既有controlBase、compact、delta编码标志记为cb:1、cm:1、dt:1；逻辑快照逐字段回放保持一致。六阶段最大材料含五个1e15整数与64MiB容量为2935B诊断／2979B stderr，原2950／3200预算不变。
 
 实际先记录4项Runtime接口行为红和2项Node功能红；目标Go5项通过，Node166项通过，7个相关源码文件lint和diff检查通过。Go独占窗9.841秒，finally已释放并清理临时目录。未运行Chrome、CI或完整WASI套，不宣称已解释原生0.8秒停顿。
+
+## 作者规则恢复诊断
+
+`authorSyncCode` 只读自画布的隐藏 `data-studio-sync-code` 非零整数属性，是作者规则自报的辅助原因，不是可信宿主 kernel、平台判断或通过证明。范围为 1–15；缺失、零、字符串伪值、超界和原始错误文本均不透传。1/2/3/4/5/6/7/8 分别表示 epoch、历史 gap、重放 step、frame/revision、digest、applied、finished、确认后 advance；9/10/11/12/13/14 分别表示发送拒绝、输入规则异常、RAF gap、输入队列满、确认规则异常、逐帧规则异常，15 保留。原因在恢复开始前保存，成功恢复不抹除；正常新会话为零且不生成属性。原有规则判据、默认 12 帧、队列、重试、采样、超时和 45/35 门槛不变。
+
+离线回归须保留完整六阶段、双端状态与可信 kernel 的最大 fixture，逻辑字段解码后逐项相等；内部 nested wire 别名仅压缩长度，2950 字节诊断和 3200 字节 stderr 硬预算不变。

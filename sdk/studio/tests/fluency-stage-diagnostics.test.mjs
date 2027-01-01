@@ -353,3 +353,27 @@ test("missing or noninteger author progress remains unknown without nested or ca
     assert.equal(peek.host.canInput, true);
   }
 });
+
+for (const raw of ["1","8","9","10","11","15"]) {
+  test("observer reads author DOM recovery integer " + raw, () => {
+    const runtime=setup();
+    const canvas=runtime.document.querySelector("canvas");
+    canvas.getAttribute=name=>name==="data-studio-sync-code"?raw:null;
+    const value=plain(runtime.capture.diagnostic());
+    assert.equal(value.authorSyncCode,Number(raw));
+    assert.ok(!Object.hasOwn(value,"kernel"));
+  });
+}
+for (const raw of [undefined,null,"0","-1","1.5","16","01","private-error",{}]) {
+  test("observer omits invalid or absent author DOM recovery integer " + String(raw), () => {
+    const runtime=setup();
+    runtime.document.querySelector("canvas").getAttribute=()=>raw;
+    assert.ok(!Object.hasOwn(plain(runtime.capture.diagnostic()),"authorSyncCode"));
+  });
+}
+
+test("starter exposes author recovery code only as a nonvisible canvas attribute", () => {
+  const module=readFileSync(new URL("../starters/realtime/web/module.tsx",import.meta.url),"utf8");
+  assert.match(module,/data-studio-sync-code=\{sceneRef\.current\?\.syncCode \|\| undefined\}/);
+  assert.equal((module.match(/data-studio-sync-code/g)??[]).length,1);
+});

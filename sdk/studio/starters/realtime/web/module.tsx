@@ -151,6 +151,7 @@ function Board(props: BoardProps<NetworkView>) {
       <Rules />
       <canvas
         ref={canvas}
+        data-studio-sync-code={sceneRef.current?.syncCode || undefined}
         width={512}
         height={200}
         tabIndex={0}

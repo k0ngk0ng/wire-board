@@ -430,3 +430,47 @@ for (const elapsed of [249, 250, 251]) {
     assert.equal(state.scene.ready, elapsed <= 250);
   });
 }
+
+for (const code of [1,2,3,4,5,6,7,8]) {
+  test(`author rule recovery code ${code} persists across snapshot recovery`, async () => {
+    const state = setup();
+    assert.equal(state.scene.syncCode, 0);
+    await state.scene.initialize(1000);
+    const request = state.rules.request.bind(state.rules);
+    state.rules.request = <T>(command: Readonly<Record<string, unknown>>): T => command.op === "confirm" ? { ...state.rules.frame, needSync: true, syncCode: code } as T : request<T>(command);
+    state.scene.update(network(1), 2, 1001);
+    assert.equal(state.scene.syncCode, code);
+    await settle();
+    assert.equal(state.scene.syncCode, code);
+    const descriptor = Object.getOwnPropertyDescriptor(RealtimeScene.prototype, "syncCode");
+    assert.equal(descriptor?.set, undefined);
+    state.scene.dispose();
+  });
+}
+
+test("send rejection records the author ACK rejection code without leaking errors", async () => {
+  const state = recoveringScene();
+  await state.scene.initialize(1000);
+  state.scene.input(1,1001);
+  state.pending[0].reject(Error("private rejected payload"));
+  await settle();
+  assert.equal(state.scene.syncCode,9);
+  assert.equal(state.loads,2);
+  state.scene.dispose();
+});
+
+test("input rule exceptions and long RAF gaps retain distinct author codes", async () => {
+  const state = setup();
+  await state.scene.initialize(1000);
+  const request = state.rules.request.bind(state.rules);
+  state.rules.request = <T>(command: Readonly<Record<string, unknown>>): T => {if(command.op === "sample") throw Error("private rule exception");return request<T>(command);};
+  state.scene.input(1,1001);
+  assert.equal(state.scene.syncCode,10);
+  const gap = setup();
+  await gap.scene.initialize(1000);
+  gap.scene.tick(1017,true);
+  gap.scene.tick(1300,true);
+  assert.equal(gap.scene.syncCode,11);
+  state.scene.dispose();
+  gap.scene.dispose();
+});

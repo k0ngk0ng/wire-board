@@ -70,7 +70,7 @@ function execute(stderr, succeeded = false, inherited = {}) {
 }
 
 function messages(stderr) {
-  const aliases = { hd: "hidden", lf: "left", h: "host", tp: "top", k: "kind", tr: "trusted", tg: "target", gp: "gamePaused", ap: "autoPlay", rl: "role", px: "proxy", rt: "rttMS", jt: "jitterMS", ct: "cpuRate", yo: "you", wd: "world", se: "seat", rs: "reason", sk: "socket", op: "opened", cl: "closed", cd: "code", pk: "packet", t: "atUS", s: "sampledAtUS", q: "queueAtUS", w: "inputWindow", u: "transportTouchActive", ss: "syncStarted", sc: "syncCompleted", sf: "syncFailed", sp: "pendingSync", i: "inFlight", c: "controls", d: "disabled", p: "present", cp: "clockPaused", ci: "canInput", f: "focused", v: "visibility", cr: "counter", cn: "connected", l: "loading", m: "mobile", b: "browser", a: "active", ne: "native", st: "spectating", re: "repeat", co: "composing", pr: "prevented", r: "ready", z: "status", ks: "keys", ps: "pointers" };
+  const aliases = { H: "hidden", R: "counter", O: "role", X: "proxy", A: "autoPlay", Q: "clockPaused", S: "syncStarted", C: "syncCompleted", F: "syncFailed", P: "pendingSync", j: "authorSyncCode", pb: "probe", fl: "failed", to: "timedOut", rr: "roundTripUS", sn: "serverNowMS", of: "clockOffsetMS", ve: "version", fr: "frame", rm: "roomMatches", pa: "paused", hd: "hidden", lf: "left", h: "host", tp: "top", k: "kind", tr: "trusted", tg: "target", gp: "gamePaused", ap: "autoPlay", rl: "role", px: "proxy", rt: "rttMS", jt: "jitterMS", ct: "cpuRate", yo: "you", wd: "world", se: "seat", rs: "reason", sk: "socket", op: "opened", cl: "closed", cd: "code", pk: "packet", t: "atUS", s: "sampledAtUS", q: "queueAtUS", w: "inputWindow", u: "transportTouchActive", ss: "syncStarted", sc: "syncCompleted", sf: "syncFailed", sp: "pendingSync", i: "inFlight", c: "controls", d: "disabled", p: "present", cp: "clockPaused", ci: "canInput", f: "focused", v: "visibility", cr: "counter", cn: "connected", l: "loading", m: "mobile", b: "browser", a: "active", ne: "native", st: "spectating", re: "repeat", co: "composing", pr: "prevented", r: "ready", z: "status", ks: "keys", ps: "pointers" };
   const expand = value => {
     if (Array.isArray(value)) return value.map(expand);
     if (!value || typeof value !== "object") return value;
@@ -375,6 +375,7 @@ test("actual Node and observer stage shapes retain both native snapshots within 
       const atUS = 470000000 + index * 20000 + (counter ? 413 : 0);
       const value = {
         atUS,
+        authorSyncCode: stage === "failure" ? counter ? 14 : 15 : counter ? 9 : 1,
         sampledAtUS: atUS + 34,
         visibility: "visible",
         hidden: false,
@@ -637,3 +638,19 @@ test("runtime kernel alone cannot invent a failure or change a successful report
   assert.equal(succeeded.stdout, report);
   assert.equal(succeeded.stderr, "");
 });
+
+for (const code of [1,8,9,10,11,15]) {
+  test("host passes bounded author-reported recovery integer " + code, () => {
+    const state=execute(nonce=>diagnostic({...sample(nonce,"failure"),actual:{authorSyncCode:code,kernel:[1],error:"private-rule-error"}}));
+    const row=messages(state.stderr)[0];
+    assert.equal(row.actual.authorSyncCode,code);
+    assert.ok(!Object.hasOwn(row.actual,"kernel"));
+    assert.ok(!state.stderr.includes("private-rule-error"));
+  });
+}
+for(const code of [0,-1,16,1.5,"1",{},null]) {
+ test("host rejects invalid author recovery integer " + String(code),()=>{
+  const state=execute(nonce=>diagnostic({...sample(nonce,"failure"),actual:{authorSyncCode:code}}));
+  assert.ok(!Object.hasOwn(messages(state.stderr)[0].actual,"authorSyncCode"));
+ });
+}
