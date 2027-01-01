@@ -8,6 +8,10 @@
 
 新增文件检查完整源码。已有 `native/main.go`、`native/session.go`、`native/stage.js`、`catalog.py` 和 `contract.mjs` 的代码约束检查新增行，目录与文件命名始终检查。新增行基准默认 `HEAD^`，可通过 `SOURCE_POLICY_BASE` 指定受信比较基准，测试结果记录实际覆盖模式与源摘要。
 
+CI 快检提供完整 Git 历史，并将调度计划核定的最后已验证祖先传给 `SOURCE_POLICY_BASE`，覆盖该祖先之后仍未验证的提交，不能只检查当前提交的父节点。缺少比较对象时继续拒绝，不用 `HEAD` 或空差异跳过检查。测试用真实浅克隆复现父提交缺失，核对补齐受信对象后可检查全部新增行；命名、目录、注释、动态执行与工作区的原有正负例保持。
+
+两份流畅度诊断测试按普通 JavaScript 源码逐项登记，不开放整份测试的配置豁免。仅 host 诊断测试的非写入断言可包含固定的 `/kit/fluency-host` 字面量；同文件写入该路径、其他路径及 stage 诊断测试中的同一字面量仍拒绝，保留对应正负例。
+
 ```sh
 node sdk/studio/tests/source-policy.test.mjs
 node sdk/studio/tests/preview-source-policy.mjs

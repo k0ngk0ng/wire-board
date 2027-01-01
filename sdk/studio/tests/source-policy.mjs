@@ -72,6 +72,8 @@ const scope = new Map([
   ["sdk/studio/tests/realtime-guidance.mjs", { language: "javascript" }],
   ["sdk/studio/tests/chrome-release.mjs", { language: "javascript" }],
   ["sdk/studio/tests/chrome-release.test.mjs", { language: "javascript", policy: true }],
+  ["sdk/studio/tests/fluency-stage-diagnostics.test.mjs", { language: "javascript" }],
+  ["sdk/studio/tests/fluency-host-diagnostics.test.mjs", { language: "javascript" }],
   [
     "sdk/studio/starters/realtime/server/module.go.in",
     { language: "go", package: "server" },
@@ -198,8 +200,10 @@ function pathIssues(item, value, configuration = false, output = false) {
   const descriptor = scope.get(item.file);
   if (
     !output &&
-    item.file === "sdk/studio/tests/browser-build.mjs" &&
-    value === "/kit/web/node_modules/typescript/lib/typescript.js"
+    ((item.file === "sdk/studio/tests/browser-build.mjs" &&
+      value === "/kit/web/node_modules/typescript/lib/typescript.js") ||
+      (item.file === "sdk/studio/tests/fluency-host-diagnostics.test.mjs" &&
+        value === "/kit/fluency-host"))
   )
     return issues;
   if (!configuration) {

@@ -112,6 +112,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         if: needs.plan.outputs.quick_go == 'true'
         with:
@@ -146,6 +148,8 @@ jobs:
           name: verification-plan
           path: .local/ci
       - name: Run only selected component checks
+        env:
+          SOURCE_POLICY_BASE: ${{ needs.plan.outputs.verified_ancestor }}
         run: python3 -B scripts/ci/scope.py run --game quick --plan .local/ci/plan.json
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { runInNewContext } from "node:vm";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspectSources, discoverSources } from "./source-policy.mjs";
@@ -9,6 +11,56 @@ const task =
   process.env.KAKUTOU_LATENCY_ROOT ?? join(root, ".local/kakutou/latency");
 assert.ok(resolve(task).endsWith("/.local/kakutou/latency"));
 mkdirSync(join(task, "evidence"), { recursive: true });
+mkdirSync(join(task, "tmp"), { recursive: true });
+const historyArea = mkdtempSync(join(task, "tmp/source-policy-git-"));
+const policySource = readFileSync(new URL("./source-policy.mjs", import.meta.url), "utf8");
+const historyReader = policySource.slice(policySource.indexOf("function addedLines(file) {"), policySource.indexOf("export function discoverSources()"));
+const historyFile = "sdk/studio/native/stage.js";
+const git = (directory, args) => {
+  const result = spawnSync("git", ["-c", "user.name=SourcePolicyFixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: directory, encoding: "utf8" });
+  assert.equal(result.status, 0, "source-policy Git fixture command failed");
+  return result.stdout.trim();
+};
+const changedLines = (directory, base) => {
+  const addedLines = runInNewContext(historyReader + ";addedLines;", { spawnSync, root: directory, process: { env: base === undefined ? {} : { SOURCE_POLICY_BASE: base } } });
+  return Array.from(addedLines(historyFile));
+};
+let historyCases = 0;
+try {
+  const origin = join(historyArea, "origin");
+  const shallow = join(historyArea, "shallow");
+  mkdirSync(join(origin, "sdk/studio/native"), { recursive: true });
+  git(origin, ["init", "--quiet", "--initial-branch=main"]);
+  writeFileSync(join(origin, historyFile), "const stageReady = true;\nconst stableValue = 1;\n");
+  git(origin, ["add", "."]);
+  git(origin, ["commit", "--quiet", "-m", "verified baseline"]);
+  const verified = git(origin, ["rev-parse", "HEAD"]);
+  writeFileSync(join(origin, historyFile), "const stageReady = true;\nconst wrong_name = 1;\n");
+  git(origin, ["commit", "--quiet", "-am", "unverified change"]);
+  writeFileSync(join(origin, historyFile), "const stageReady = true;\nconst wrong_name = 1;\nconst addedValue = 2;\n");
+  git(origin, ["commit", "--quiet", "-am", "next change"]);
+  git(historyArea, ["clone", "--quiet", "--no-local", "--depth=1", origin, shallow]);
+  assert.equal(git(shallow, ["rev-parse", "--is-shallow-repository"]), "true");
+  assert.throws(() => changedLines(shallow), /bad revision|bad object|ambiguous argument|unknown revision/);
+  historyCases++;
+  assert.throws(() => changedLines(shallow, verified), /bad revision|bad object|ambiguous argument|unknown revision/);
+  historyCases++;
+  git(shallow, ["fetch", "--quiet", "--no-tags", "--depth=1", "origin", verified]);
+  assert.deepEqual(changedLines(shallow, verified), [2, 3]);
+  historyCases++;
+  assert.deepEqual(changedLines(origin), [3]);
+  historyCases++;
+} finally {
+  rmSync(historyArea, { recursive: true, force: true });
+}
+const workflow = readFileSync(join(root, ".github/workflows/build.yml"), "utf8");
+const quickWorkflow = workflow.slice(workflow.indexOf("  quick:\n"), workflow.indexOf("  frontend:\n"));
+assert.match(quickWorkflow, /actions\/checkout@v4\s+with:\s+fetch-depth: 0/);
+assert.match(quickWorkflow, /SOURCE_POLICY_BASE: \$\{\{ needs\.plan\.outputs\.verified_ancestor \}\}/);
+if (process.argv.includes("--git-history-only")) {
+  process.stdout.write(JSON.stringify({ passed: true, historyCases, trustedQuickBase: true }) + "\n");
+  process.exit(0);
+}
 const cases = [
   [
     "sdk/studio/tests/browser-build.mjs",
@@ -176,6 +228,29 @@ const cases = [
     false,
     "source-location",
   ],
+  [
+    "sdk/studio/tests/fluency-host-diagnostics.test.mjs",
+    'const command = "/kit/fluency-host";\n',
+    true,
+  ],
+  [
+    "sdk/studio/tests/fluency-host-diagnostics.test.mjs",
+    'writeFileSync("/kit/fluency-host", "x");\n',
+    false,
+    "host-output-directory",
+  ],
+  [
+    "sdk/studio/tests/fluency-host-diagnostics.test.mjs",
+    'const command = "/kit/other";\n',
+    false,
+    "host-output-directory",
+  ],
+  [
+    "sdk/studio/tests/fluency-stage-diagnostics.test.mjs",
+    'const command = "/kit/fluency-host";\n',
+    false,
+    "host-output-directory",
+  ],
 ];
 const rows = inspectSources(cases.map(([file, source]) => ({ file, source })));
 for (const [index, row] of rows.entries()) {
@@ -191,6 +266,7 @@ assert.deepEqual(
 );
 const result = {
   passed: true,
+  historyCases,
   cases: rows.map((row, index) => ({
     ...row,
     expectedPass: cases[index][2],
@@ -209,6 +285,7 @@ process.stdout.write(
   JSON.stringify({
     passed: true,
     cases: cases.length,
+    historyCases,
     sources: production.length,
   }) + "\n",
 );

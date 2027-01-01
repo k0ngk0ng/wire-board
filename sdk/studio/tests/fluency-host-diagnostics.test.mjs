@@ -1,0 +1,268 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { runInNewContext } from "node:vm";
+
+const source = readFileSync(new URL("../build/fluency-host.mjs", import.meta.url), "utf8").replace(/^import[^\n]*\n/gm, "");
+const prefix = "studio.fluency.diagnostic ";
+const report = " \n{\"revision\":1,\"cases\":[]}\noriginal report \u2603\n";
+
+function sample(nonce, stage = "native") {
+  return {
+    nonce,
+    revision: 1,
+    stage,
+    scenario: "normal",
+    seat: 0,
+    trial: "a".repeat(64),
+    actual: {
+      atUS: 120,
+      visibility: "hidden",
+      hidden: true,
+      focused: false,
+      controls: [{ present: true, disabled: true, secret: "credential-bait" }],
+      host: { inputWindow: 0, clockPaused: false, secret: "credential-bait" },
+      pointers: [],
+      secret: "credential-bait",
+      url: "https://credential-bait.invalid",
+      html: "<password>credential-bait</password>",
+    },
+    control: { atUS: 121, visibility: "visible", focused: true },
+    secret: "credential-bait",
+    url: "https://credential-bait.invalid",
+    html: "<password>credential-bait</password>",
+  };
+}
+
+function diagnostic(value) {
+  return prefix + JSON.stringify(value) + "\n";
+}
+
+function execute(stderr, succeeded = false) {
+  const state = { stdout: "", stderr: "", exitCode: 0, calls: [], entropy: [] };
+  const process = {
+    env: { STUDIO_FLUENCY_DIAGNOSTIC_NONCE: "author-chosen-nonce", KEEP_VALUE: "unchanged" },
+    stdout: { write(value) { state.stdout += Buffer.isBuffer(value) ? value.toString("utf8") : String(value); } },
+    stderr: { write(value) { state.stderr += Buffer.isBuffer(value) ? value.toString("utf8") : String(value); } },
+    get exitCode() { return state.exitCode; },
+    set exitCode(value) { state.exitCode = value; },
+  };
+  runInNewContext(source, {
+    Buffer,
+    process,
+    randomBytes(size) {
+      state.entropy.push(size);
+      return randomBytes(size);
+    },
+    execFileSync(command, args, options) {
+      state.calls.push({ command, args: [...args], options, nonce: options.env.STUDIO_FLUENCY_DIAGNOSTIC_NONCE });
+      if (succeeded) return report;
+      const error = new Error("credential-bait in untrusted error message");
+      error.status = 1;
+      error.stdout = Buffer.from(report);
+      error.stderr = Buffer.from(typeof stderr === "function" ? stderr(options.env.STUDIO_FLUENCY_DIAGNOSTIC_NONCE) : stderr);
+      throw error;
+    },
+  });
+  return state;
+}
+
+function messages(stderr) {
+  return stderr.split("\n").filter(line => line.startsWith(prefix)).map(line => JSON.parse(line.slice(prefix.length)));
+}
+
+function safeOutput(state) {
+  assert.equal(state.stdout, report);
+  assert.equal(state.exitCode, 1);
+  assert.match(state.stderr, /isolated browser helper failed/);
+  assert.ok(Buffer.byteLength(state.stderr) <= 3200);
+  for (const secret of ["credential-bait", "https://", "<password>", "author-chosen-nonce", state.calls[0]?.nonce]) {
+    if (secret) assert.ok(!state.stderr.includes(secret), "untrusted or private material reached stderr");
+  }
+}
+
+test("failed host keeps the exact report and exposes only nonce-bound whitelisted diagnostics", () => {
+  const state = execute(nonce => diagnostic(sample(nonce)));
+  safeOutput(state);
+  assert.equal(state.calls.length, 1);
+  assert.match(state.calls[0].nonce, /^[a-f0-9]{32}$/);
+  assert.notEqual(state.calls[0].nonce, "author-chosen-nonce");
+  assert.deepEqual(state.entropy, [16]);
+  const rows = messages(state.stderr);
+  assert.equal(rows.length, 1);
+  const row = rows[0];
+  assert.equal(row.revision, 1);
+  assert.equal(row.stage, "native");
+  assert.equal(row.scenario, "normal");
+  assert.equal(row.seat, 0);
+  assert.equal(row.trial, "a".repeat(64));
+  assert.equal(row.actual.atUS, 120);
+  assert.equal(row.actual.visibility, "hidden");
+  assert.equal(row.actual.hidden, true);
+  assert.equal(row.actual.focused, false);
+  assert.deepEqual(row.actual.controls, [{ present: true, disabled: true }]);
+  assert.deepEqual(row.actual.host, { inputWindow: 0, clockPaused: false });
+  assert.deepEqual(row.actual.pointers, []);
+  assert.deepEqual(row.control, { atUS: 121, visibility: "visible", focused: true });
+  assert.deepEqual(Object.keys(row).sort(), ["actual", "control", "revision", "scenario", "seat", "stage", "trial"]);
+  assert.deepEqual(Object.keys(row.actual).sort(), ["atUS", "controls", "focused", "hidden", "host", "pointers", "visibility"]);
+});
+
+test("host subprocess parameters, pipes, encoding and output limits remain fixed", () => {
+  const state = execute("");
+  const call = state.calls[0];
+  assert.equal(call.command, "/kit/fluency-host");
+  assert.deepEqual(call.args, ["--fluency-host"]);
+  assert.deepEqual([...call.options.stdio], ["ignore", "pipe", "pipe"]);
+  assert.equal(call.options.encoding, "utf8");
+  assert.equal(call.options.maxBuffer, 8 << 20);
+  assert.notEqual(call.options.shell, true);
+  assert.equal(call.options.env.KEEP_VALUE, "unchanged");
+  assert.match(call.nonce, /^[a-f0-9]{32}$/);
+});
+
+test("successful host preserves stdout and emits no diagnostics", () => {
+  const state = execute(nonce => diagnostic(sample(nonce)), true);
+  assert.equal(state.stdout, report);
+  assert.equal(state.stderr, "");
+  assert.equal(state.exitCode, 0);
+  assert.equal(state.calls.length, 1);
+});
+
+for (const stage of ["ready", "capture-start", "aligned-before-native", "native", "stop", "failure"]) {
+  test("authenticated stage is accepted: " + stage, () => {
+    const state = execute(nonce => diagnostic(sample(nonce, stage)));
+    safeOutput(state);
+    assert.equal(messages(state.stderr)[0]?.stage, stage);
+  });
+}
+
+for (const variant of ["wrong-nonce", "no-nonce", "unknown-stage", "malformed-json", "author-console"]) {
+  test("untrusted stderr is discarded: " + variant, () => {
+    const state = execute(nonce => {
+      const value = sample(nonce);
+      if (variant === "wrong-nonce") value.nonce = (nonce?.[0] === "a" ? "b" : "a") + "b".repeat(31);
+      if (variant === "no-nonce") delete value.nonce;
+      if (variant === "unknown-stage") value.stage = "credential-bait";
+      if (variant === "malformed-json") return prefix + "{credential-bait malformed JSON}\n";
+      if (variant === "author-console") return "credential-bait author console\n" + JSON.stringify(value) + "\n";
+      return diagnostic(value);
+    });
+    safeOutput(state);
+    assert.deepEqual(messages(state.stderr), []);
+  });
+}
+
+test("absent snapshot fields remain absent and explicit false remains real", () => {
+  const state = execute(nonce => {
+    const value = sample(nonce);
+    value.actual = { atUS: 120, controls: [{ present: false, secret: "credential-bait" }], host: { clockPaused: false, secret: "credential-bait" }, secret: "credential-bait" };
+    value.control = { atUS: 121 };
+    return diagnostic(value);
+  });
+  safeOutput(state);
+  const row = messages(state.stderr)[0];
+  assert.ok(row);
+  assert.deepEqual(row.actual.controls, [{ present: false }]);
+  assert.deepEqual(row.actual.host, { clockPaused: false });
+  for (const field of ["visibility", "hidden", "focused", "pointers", "secret"]) assert.ok(!Object.hasOwn(row.actual, field));
+  assert.ok(!Object.hasOwn(row.actual.controls[0], "disabled"));
+  assert.ok(!Object.hasOwn(row.actual.host, "inputWindow"));
+  assert.ok(!Object.hasOwn(row.control, "focused"));
+});
+
+test("large stderr and repeated stages remain bounded without forwarding raw author output", () => {
+  const state = execute(nonce => {
+    const stages = ["ready", "capture-start", "aligned-before-native", "native", "stop", "failure"];
+    const rows = ["credential-bait".repeat(8192) + "\n"];
+    for (let index = 0; index < 96; index++) rows.push(diagnostic(sample(nonce, stages[index % stages.length])));
+    return rows.join("");
+  });
+  safeOutput(state);
+  assert.ok(messages(state.stderr).length > 0);
+});
+
+test("six complete stages fit the diagnostic budget and reconstruct native and final snapshots", () => {
+  const stages = ["ready", "capture-start", "aligned-before-native", "native", "stop", "failure"];
+  const expected = [];
+  const state = execute(nonce => stages.map((stage, index) => {
+    const atUS = 10000 + index * 100;
+    const inputWindow = index >= 4 ? 0 : 1;
+    const snapshot = counter => ({
+      atUS,
+      visibility: "visible",
+      hidden: false,
+      focused: true,
+      active: "CANVAS",
+      controls: [{ present: true, disabled: false }, { present: true, disabled: false }],
+      host: { atUS, inputWindow, clockPaused: false, gamePaused: false, canInput: inputWindow === 1, you: 0, autoPlay: false, spectating: false, status: "playing" },
+      top: { atUS, ready: true, connected: true, inputWindow, loading: false },
+      role: { seat: 0, counter, mobile: false },
+      proxy: { rttMS: 0, jitterMS: 0, cpuRate: 1 },
+      pointers: [],
+      keys: !counter && stage === "native" ? ["ArrowRight"] : [],
+    });
+    const row = { nonce, revision: 1, stage, scenario: "normal", seat: 0, trial: "a".repeat(64), source: "b".repeat(64), identity: "c".repeat(64), actual: snapshot(false), control: snapshot(true) };
+    expected.push(row);
+    return diagnostic(row);
+  }).join(""));
+  safeOutput(state);
+  const rows = messages(state.stderr);
+  assert.deepEqual(rows.map(row => row.stage), stages);
+  assert.equal(rows.length, 6);
+  assert.ok(rows.every(row => row.truncated !== true));
+  const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  const restore = (before, patch) => {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) return clone(patch);
+    const value = before && typeof before === "object" && !Array.isArray(before) ? clone(before) : {};
+    for (const key of patch.unset ?? []) delete value[key];
+    for (const [key, item] of Object.entries(patch)) {
+      if (key === "unset" || key === "delta") continue;
+      value[key] = item && typeof item === "object" && !Array.isArray(item) ? restore(value[key], item) : clone(item);
+    }
+    return value;
+  };
+  let previous;
+  const rebuilt = [];
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index];
+    const current = row.delta === true ? restore(previous, row) : restore(undefined, row);
+    for (const field of ["trial", "source", "identity"]) assert.equal(current[field], expected[index][field]);
+    assert.deepEqual(current.actual, expected[index].actual);
+    assert.deepEqual(current.control, expected[index].control);
+    rebuilt.push(current);
+    previous = current;
+  }
+  assert.deepEqual(rebuilt[3].actual.keys, ["ArrowRight"]);
+  assert.deepEqual(rebuilt[4].actual.keys, []);
+  assert.deepEqual(rebuilt.at(-1).actual.host, expected.at(-1).actual.host);
+  assert.deepEqual(rebuilt.at(-1).control.top, expected.at(-1).control.top);
+});
+
+test("DOM and native target tags use a small allowlist and reject arbitrary uppercase secrets", () => {
+  const state = execute(nonce => {
+    const value = sample(nonce);
+    value.error = "credential-bait";
+    value.token = "credential-bait";
+    value.actual.active = "PASSWORDSECRET";
+    value.actual.visibility = "credential-bait";
+    value.actual.host.status = "credential-bait";
+    value.actual.native = { atUS: 120, kind: "keyboard", trusted: true, code: "credential-bait", target: "PASSWORDSECRET", error: "credential-bait", token: "credential-bait", html: "<password>credential-bait</password>" };
+    value.control.active = "BUTTON";
+    value.control.native = { atUS: 121, kind: "keyboard", trusted: true, code: "ArrowRight", target: "CANVAS" };
+    return diagnostic(value);
+  });
+  safeOutput(state);
+  assert.ok(!state.stderr.includes("PASSWORDSECRET"));
+  const row = messages(state.stderr)[0];
+  assert.ok(row);
+  assert.ok(!Object.hasOwn(row.actual, "active"));
+  assert.ok(!Object.hasOwn(row.actual, "visibility"));
+  assert.ok(!Object.hasOwn(row.actual.host, "status"));
+  assert.ok(!Object.hasOwn(row.actual.native, "code"));
+  assert.ok(!Object.hasOwn(row.actual.native, "target"));
+  assert.equal(row.control.active, "BUTTON");
+  assert.equal(row.control.native.target, "CANVAS");
+  assert.equal(row.control.native.code, "ArrowRight");
+});

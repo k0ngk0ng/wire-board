@@ -115,6 +115,8 @@
     "sdk/studio/tests/fluency-entry.mjs",
     "sdk/studio/tests/fluency-fixtures.test.mjs",
     "sdk/studio/tests/fluency-peer-lifecycle.test.mjs",
+    "sdk/studio/tests/fluency-stage-diagnostics.test.mjs",
+    "sdk/studio/tests/fluency-host-diagnostics.test.mjs",
     "cmd/studio-builder/fluency.go",
     "cmd/studio-builder/fluency_test.go",
     "sdk/studio/build/fluency-host.mjs",
@@ -138,7 +140,10 @@
     "sdk/studio/native/editable_test.go",
     "sdk/studio/native/preview_projection_test.go",
     "sdk/studio/tests/migration-ui.mjs",
-    "sdk/studio/native/test_workspace_test.go"
+    "sdk/studio/native/test_workspace_test.go",
+    "web/src/legacy/cover.tsx",
+    "web/src/legacy/cover-fallback.tsx",
+    "web/tests/legacy-cover-loading.test.mjs"
   ],
   "patterns": [
     {
@@ -246,6 +251,10 @@
   "compositionImports": {
     "web/vite.config.ts": [
       "../games/starcraft/build/platform-delivery.mjs"
+    ],
+    "web/src/legacy/cover-fallback.tsx": [
+      "../../../games/sanguosha/web/Cover",
+      "../../../games/splendor/web/colors"
     ]
   },
   "platformAudioSources": [
@@ -279,7 +288,7 @@
   "rules": [
     "camelCase/PascalCase bindings; kebab-case web filenames/classes and snake_case Go filenames with package matching the registered directory",
     "No code comments, TypeScript any or dynamic execution",
-    "games/registry.go may import games/<id>/server modules as the composition root. Vite may import only its explicitly registered build composition helpers. Other platform sources cannot import games or escape the workspace",
+    "games/registry.go may import games/<id>/server modules as the composition root. Vite and the legacy cover fallback may import only their explicitly registered composition dependencies. Other platform sources cannot import games or escape the workspace",
     "Integer or fixed-point numeric comparison operands in businessSources; pure floating storage and calculation are allowed, while tolerance/extrema/sorting cannot hide floating comparison",
     "AudioContext physical destination cannot receive output; platformAudioSources use a native MediaStream destination",
     "Only declared platform audio may create native audio players or AudioContext",

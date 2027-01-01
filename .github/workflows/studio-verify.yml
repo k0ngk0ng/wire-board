@@ -132,4 +132,6 @@ jobs:
           retention-days: 7
       - name: Remove disposable files
         if: always() && (inputs.exercise || steps.gate.outputs.ready == 'true')
-        run: rm -rf -- .local/_common/studio/tmp .local/_common/studio/runner .local/_common/studio/cache .local/_common/studio/catalog
+        env:
+          GOMODCACHE: ${{ github.workspace }}/.local/_common/studio/cache/go-mod
+        run: node sdk/studio/cleanup.mjs

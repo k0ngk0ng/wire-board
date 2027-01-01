@@ -1,10 +1,33 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const selected = "inputs.exercise || steps.gate.outputs.ready == 'true'";
 const generation = "v${{ github.run_id }}${{ github.run_attempt }}";
 const fixture = ".local/kakutou/latency/tmp/fluency-fixtures/" + generation;
 const evidence = ".local/kakutou/latency/evidence/ci-" + generation;
+const cleanupCommand = "node sdk/studio/cleanup.mjs";
+const cleanupStep = [
+  "name: Remove disposable files",
+  "        if: always() && (" + selected + ")",
+  "        env:",
+  "          GOMODCACHE: ${{ github.workspace }}/.local/_common/studio/cache/go-mod",
+  "        run: " + cleanupCommand,
+].join("\n");
 const studioCommand =
   'go test -json -p=1 -count=1 -timeout=15m -run "^(TestStudioFluencyCompileFixtures|TestStudioFluencyRunnerE2E|TestFluencyE2E.*)$" ./internal/studio';
 const pipelineCommand =
@@ -159,13 +182,7 @@ const policy = (text) => {
     steps.indexOf(artifact) >= steps.indexOf(cleanup)
   )
     return false;
-  if (
-    !cleanup.includes("if: always() && (" + selected + ")") ||
-    !cleanup.includes(
-      ".local/_common/studio/tmp .local/_common/studio/runner .local/_common/studio/cache",
-    )
-  )
-    return false;
+  if (cleanup.trimEnd() !== cleanupStep) return false;
   return true;
 };
 
@@ -228,6 +245,15 @@ const replacements = [
   ["include-hidden-files: true", "include-hidden-files: false"],
   [fixture + "/", ".local/_common/studio/"],
   ["retention-days: 7", "retention-days: 1"],
+  [cleanupCommand, "rm -rf -- .local/_common/studio/cache"],
+  [cleanupCommand, cleanupCommand + " || true"],
+  [cleanupCommand, "sudo " + cleanupCommand],
+  [cleanupCommand, cleanupCommand + "\n          rm -rf -- ../outside"],
+  [
+    "GOMODCACHE: ${{ github.workspace }}/.local/_common/studio/cache/go-mod",
+    "GOMODCACHE: .local/_common/studio/cache/other",
+  ],
+  ["if: always() && (" + selected + ")", "if: success()"],
   [
     "if: steps.gate.outputs.ready == 'true' && !inputs.exercise",
     "if: inputs.exercise",
@@ -243,9 +269,146 @@ for (const injected of [
   "      - name: Consume production queue\n        run: worker --queue\n",
 ])
   assert.ok(!policy(source + injected));
+const { cleanupStudio } = await import("../cleanup.mjs");
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const task = process.env.KAKUTOU_LATENCY_ROOT ?? join(root, ".local/kakutou/latency");
+assert.ok(resolve(task).endsWith("/.local/kakutou/latency"));
+mkdirSync(join(task, "tmp"), { recursive: true });
+const area = mkdtempSync(join(task, "tmp/studio-cleanup-"));
+const targets = ["tmp", "runner", "cache", "catalog"];
+const writableTree = (target) => {
+  const stat = lstatSync(target, { throwIfNoEntry: false });
+  if (!stat || stat.isSymbolicLink()) return;
+  if (stat.isDirectory()) {
+    chmodSync(target, 0o755);
+    for (const entry of readdirSync(target)) writableTree(join(target, entry));
+  } else chmodSync(target, 0o644);
+};
+const cleanupFixture = (name) => {
+  const workspace = join(area, name, "workspace");
+  const studio = join(workspace, ".local/_common/studio");
+  const cache = join(studio, "cache/go-mod");
+  const module = join(cache, "example.invalid/module@v1.0.0");
+  const outside = join(area, name, "outside");
+  const evidenceFile = join(workspace, ".local/kakutou/latency/evidence/keep.json");
+  const fixtureFile = join(workspace, ".local/kakutou/latency/tmp/fluency-fixtures/keep.json");
+  for (const target of targets) mkdirSync(join(studio, target), { recursive: true });
+  for (const file of [evidenceFile, fixtureFile, join(outside, "keep.txt")]) {
+    mkdirSync(resolve(file, ".."), { recursive: true });
+    writeFileSync(file, "preserved\n");
+  }
+  mkdirSync(join(module, "sub"), { recursive: true });
+  writeFileSync(join(module, "sub/file.go"), "package fixture\n");
+  chmodSync(join(module, "sub/file.go"), 0o444);
+  chmodSync(join(module, "sub"), 0o555);
+  chmodSync(module, 0o555);
+  writeFileSync(join(studio, "keep.txt"), "preserved\n");
+  for (const target of ["tmp", "runner", "catalog"]) writeFileSync(join(studio, target, "keep.txt"), "temporary\n");
+  return { workspace, studio, cache, module, outside, evidenceFile, fixtureFile };
+};
+const cleaner = (item, calls) => (command, args, options) => {
+  calls.push({ command, args });
+  assert.equal(command, "go");
+  assert.deepEqual(args, ["clean", "-modcache"]);
+  assert.equal(options.cwd, item.workspace);
+  assert.equal(options.env.GOMODCACHE, item.cache);
+  writableTree(item.cache);
+  rmSync(item.cache, { recursive: true, force: true });
+  return { status: 0 };
+};
+const preserved = (item) => {
+  for (const file of [item.evidenceFile, item.fixtureFile, join(item.outside, "keep.txt"), join(item.studio, "keep.txt")])
+    assert.equal(readFileSync(file, "utf8"), "preserved\n");
+};
+let cleanupCases = 0;
+try {
+  const item = cleanupFixture("readonly");
+  const calls = [];
+  assert.equal(statSync(item.module).mode & 0o777, 0o555);
+  assert.equal(statSync(join(item.module, "sub/file.go")).mode & 0o777, 0o444);
+  const run = cleaner(item, calls);
+  const first = cleanupStudio(item.workspace, item.cache, run);
+  assert.equal(calls.length, 1);
+  for (const target of targets) assert.equal(existsSync(join(item.studio, target)), false);
+  preserved(item);
+  cleanupCases++;
+  first.removed.push("../../../../outside");
+  const second = cleanupStudio(item.workspace, item.cache, run);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(second.removed, targets);
+  preserved(item);
+  cleanupCases++;
+  cleanupStudio(item.workspace, item.cache, run);
+  assert.equal(calls.length, 3);
+  preserved(item);
+  cleanupCases++;
+  for (const [name, input] of [
+    ["unset", () => undefined],
+    ["empty", () => ""],
+    ["relative", () => ".local/_common/studio/cache/go-mod"],
+    ["outside", (item) => item.outside],
+    ["adjacent", (item) => item.workspace + "-sibling/.local/_common/studio/cache/go-mod"],
+    ["wrong-inside", (item) => join(item.studio, "cache/other")],
+  ]) {
+    const item = cleanupFixture(name);
+    const calls = [];
+    assert.throws(() => cleanupStudio(item.workspace, input(item), cleaner(item, calls)), /studio cleanup/);
+    assert.equal(calls.length, 0);
+    for (const target of targets) assert.ok(existsSync(join(item.studio, target)));
+    preserved(item);
+    cleanupCases++;
+  }
+  for (const relative of [".local", join(".local", "_common"), ".local/_common/studio", ".local/_common/studio/cache", ".local/_common/studio/tmp", ".local/_common/studio/runner", ".local/_common/studio/catalog", ".local/_common/studio/cache/go-mod"]) {
+    const item = cleanupFixture("symlink-" + cleanupCases);
+    const target = join(item.workspace, relative);
+    writableTree(target);
+    rmSync(target, { recursive: true });
+    symlinkSync(item.outside, target, "dir");
+    const calls = [];
+    assert.throws(() => cleanupStudio(item.workspace, item.cache, cleaner(item, calls)), /studio cleanup/);
+    assert.equal(calls.length, 0);
+    assert.equal(readFileSync(join(item.outside, "keep.txt"), "utf8"), "preserved\n");
+    assert.ok(lstatSync(target).isSymbolicLink());
+    cleanupCases++;
+  }
+  for (const relative of ["cache/go-mod", "runner"]) {
+    const item = cleanupFixture("file-" + cleanupCases);
+    const target = join(item.studio, relative);
+    writableTree(target);
+    rmSync(target, { recursive: true });
+    writeFileSync(target, "not a directory\n");
+    const calls = [];
+    assert.throws(() => cleanupStudio(item.workspace, item.cache, cleaner(item, calls)), /studio cleanup/);
+    assert.equal(calls.length, 0);
+    assert.equal(readFileSync(target, "utf8"), "not a directory\n");
+    preserved(item);
+    cleanupCases++;
+  }
+  for (const failure of [{ status: 2 }, { error: new Error("missing Go executable") }]) {
+    const item = cleanupFixture("go-failure-" + cleanupCases);
+    let calls = 0;
+    assert.throws(() => cleanupStudio(item.workspace, item.cache, () => { calls++; return failure; }));
+    assert.equal(calls, 1);
+    for (const target of targets) assert.ok(existsSync(join(item.studio, target)));
+    preserved(item);
+    cleanupCases++;
+  }
+  const denied = cleanupFixture("remove-failure");
+  chmodSync(join(denied.studio, "runner"), 0o555);
+  const deniedCalls = [];
+  assert.throws(() => cleanupStudio(denied.workspace, denied.cache, cleaner(denied, deniedCalls)));
+  assert.equal(deniedCalls.length, 1);
+  assert.ok(existsSync(join(denied.studio, "catalog")));
+  preserved(denied);
+  cleanupCases++;
+} finally {
+  writableTree(area);
+  rmSync(area, { recursive: true, force: true });
+}
 console.log(
   JSON.stringify({
     passed: true,
     checks: 1 + forbidden.length + replacements.length + 3,
+    cleanupCases,
   }),
 );

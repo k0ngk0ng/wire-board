@@ -23,6 +23,13 @@ const startedNS = process.hrtime.bigint();
 const nowUS = () => Number((process.hrtime.bigint() - startedNS) / 1000n);
 const digest = value => createHash("sha256").update(value).digest("hex");
 const nonce = () => randomBytes(16).toString("hex");
+const diagnosticNonce = process.env.STUDIO_FLUENCY_DIAGNOSTIC_NONCE;
+const diagnosticsEnabled = typeof diagnosticNonce === "string" && /^[a-f0-9]{32}$/.test(diagnosticNonce);
+const diagnosticFailures = new WeakMap();
+const diagnosticKind = error => String(error).match(/\bfluency\.(browser|ready|capture|clone|platform|canvas|causal|input|readiness|samples)\b/)?.[0] ?? "unknown";
+function emitDiagnostic(value) {
+  if (diagnosticsEnabled) console.error("studio.fluency.diagnostic " + JSON.stringify({ ...value, revision: 1, nonce: diagnosticNonce }));
+}
 const pointerValue = (object, pointer) => {
   let current = object;
   for (const part of pointer.slice(1).split("/")) current = current?.[part.replaceAll("~1", "/").replaceAll("~0", "~")];
@@ -36,6 +43,7 @@ const launched = await Promise.allSettled(Array.from({ length: 2 }, () => chromi
 const browsers = launched.filter(value => value.status === "fulfilled").map(value => value.value);
 if (launched.some(value => value.status === "rejected")) {
   await Promise.allSettled(browsers.map(browser => browser.close()));
+  emitDiagnostic({ stage: "failure", scenario: "normal", source: manifest.source, identity: manifest.identity, kind: "fluency.browser" });
   throw Error("fluency.browser independent browser processes could not initialize: " + String(launched.find(value => value.status === "rejected").reason).slice(0, 1024));
 }
 const allPeers = new Set();
@@ -49,6 +57,49 @@ const writeReport = async () => {
   if (Buffer.byteLength(encoded) > 8 << 20) throw Error("fluency.samples report exceeds8MiB");
   await writeFile(outputPath, encoded);
 };
+
+async function diagnosticSnapshot(item, supplied) {
+  if (!diagnosticsEnabled || !item) return undefined;
+  const [child, top] = await Promise.allSettled([
+    supplied ? Promise.resolve(supplied) : inspect(item, "globalThis.__studioFluencyCapture.diagnostic()"),
+    item.page.evaluate(epoch => {
+      const value = window.studioFluency;
+      const out = { atUS: Math.round((performance.timeOrigin + performance.now() - epoch) * 1000) };
+      if (value) {
+        for (const key of ["ready", "busy", "paused", "connected", "loading"]) if (typeof value[key] === "boolean") out[key] = value[key];
+        if (Number.isSafeInteger(value.inputWindow)) out.inputWindow = value.inputWindow;
+      }
+      return out;
+    }, epochMS),
+  ]);
+  const state = child.status === "fulfilled" && child.value ? child.value : {};
+  if (top.status === "fulfilled") { state.top = top.value; item.diagnosticTops ??= []; item.diagnosticTops.push(top.value); if (item.diagnosticTops.length > 8) item.diagnosticTops.shift(); }
+  state.role = { seat: item.seat, counter: item.counter, mobile: item.mobile };
+  state.browser = item.seat % browsers.length;
+  state.world = item.world;
+  state.transportTouchActive = item.touchActive;
+  state.proxy = item.proxy;
+  state.sampledAtUS = nowUS();
+  state.host = { ...state.host, queueAtUS: state.sampledAtUS, pendingSync: item.syncPending.size, syncStarted: item.syncStarted, syncCompleted: item.syncCompleted, syncFailed: item.syncFailed, inFlight: item.sent.size };
+  return state;
+}
+function recordDiagnostic(stage, trail, actual, control) {
+  const row = { stage, scenario: trail.scenario, seat: trail.seat, trial: trail.trial, index: trail.index, negative: trail.negative, source: manifest.source, identity: manifest.identity };
+  if (actual) row.actual = actual;
+  if (control) row.control = control;
+  trail.rows.push(row);
+  return row;
+}
+function stageDiagnostic(stage, trail, actual, counter, supplied) {
+  if (!diagnosticsEnabled) return;
+  const row = recordDiagnostic(stage, trail);
+  trail.pending.push(Promise.allSettled([
+    stage === "ready" ? actual?.readyDiagnostic : diagnosticSnapshot(actual, supplied?.[0]),
+    stage === "ready" ? counter?.readyDiagnostic : diagnosticSnapshot(counter, supplied?.[1]),
+  ]).then(values => {
+    for (const [index, side] of ["actual", "control"].entries()) if (values[index].status === "fulfilled" && values[index].value) row[side] = values[index].value;
+  }));
+}
 
 async function proxy(seed) {
   let delay = 0, jitter = 0, serial = Number(seed) >>> 0;
@@ -84,9 +135,27 @@ async function proxy(seed) {
 
 function observer(config) {
   const clock = () => Math.round((performance.timeOrigin + performance.now() - config.epochMS) * 1000);
-  const rows = { frames: [], world: [], events: [], alerts: [], messages: [], error: "", active: false, trial: false, armed: false, swallow: false, worldFrame: -1, pending: [], bytes: new Map() };
+  const rows = { frames: [], world: [], events: [], alerts: [], messages: [], error: "", active: false, trial: false, armed: false, swallow: false, worldFrame: -1, pending: [], bytes: new Map(), host: {}, keys: new Set(), pointers: new Map(), observations: [], nativeDiagnostic: undefined };
   const region = (canvas, value) => [Math.floor(canvas.width * value.x / 10000), Math.floor(canvas.height * value.y / 10000), Math.max(1, Math.floor(canvas.width * value.width / 10000)), Math.max(1, Math.floor(canvas.height * value.height / 10000))];
   const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+  const diagnostic = () => ({
+    atUS: clock(), visibility: document.visibilityState, hidden: document.hidden, focused: document.hasFocus(), active: document.activeElement?.tagName,
+    controls: config.inputSelectors.map(selector => {
+      const node = document.querySelector(selector);
+      if (!node) return { present: false };
+      const value = { present: true, disabled: node.matches(":disabled") };
+      const aria = node.getAttribute("aria-disabled");
+      if (aria === "true" || aria === "false") value.ariaDisabled = aria === "true";
+      return value;
+    }),
+    host: { ...rows.host }, pointers: [...rows.pointers.values()].map(value => ({ ...value })), keys: [...rows.keys],
+  });
+  const pointer = event => {
+    if (!config.diagnostics || !event.isTrusted) return;
+    if (event.type === "pointerup" || event.type === "pointercancel") rows.pointers.delete(event.pointerId);
+    else rows.pointers.set(event.pointerId, { id: event.pointerId, type: event.pointerType, buttons: event.buttons, primary: event.isPrimary });
+  };
+  for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) addEventListener(type, pointer, true);
   new MutationObserver(() => {
     for (const node of document.querySelectorAll('[role="alert"]')) {
       const text = node.textContent?.slice(0, 512);
@@ -96,16 +165,26 @@ function observer(config) {
   addEventListener("message", event => {
     if (event.source !== parent || event.data?.type !== "room") return;
     const packet = event.data, room = packet.room, view = room?.game?.data;
+    if (config.diagnostics) {
+      const host = { atUS: clock() }, projected = view?.view ?? view, seat = room?.seats?.[room.you];
+      if (Number.isSafeInteger(packet.inputWindow)) host.inputWindow = packet.inputWindow;
+      if (Number.isSafeInteger(room?.you)) host.you = room.you;
+      for (const [key, value] of [["clockPaused", packet.clock?.paused], ["gamePaused", room?.game?.paused], ["canInput", projected?.canInput], ["autoPlay", seat?.autoPlay], ["spectating", room?.spectating], ["bot", seat?.bot], ["left", seat?.left]]) if (typeof value === "boolean") host[key] = value;
+      if (typeof room?.status === "string") host.status = room.status;
+      if (room && Object.hasOwn(room, "loading")) host.loading = !!room.loading;
+      rows.host = host;
+    }
     rows.messages.push({ atUS: clock(), frame: view?.frame, canInput: view?.canInput, inputWindow: packet.inputWindow, paused: packet.clock?.paused, loading: !!room?.loading });
     if (rows.messages.length > 32) rows.messages.shift();
   }, true);
   const native = event => {
     if (!event.isTrusted || event.type === "pointerdown" && event.pointerType !== "touch") return;
-    if (rows.armed) { const row = { atUS: clock(), kind: event.type === "keydown" ? "keyboard" : "touch", trusted: event.isTrusted, code: event.code, key: event.key, repeat: event.repeat, composing: event.isComposing, target: event.target?.tagName, active: document.activeElement?.tagName, visibility: document.visibilityState, focused: document.hasFocus(), disabled: config.inputSelectors.map(selector => document.querySelector(selector)?.matches(":disabled")), prevented: event.defaultPrevented }; rows.events.push(row); setTimeout(() => { row.preventedAfter = event.defaultPrevented; }, 0); rows.armed = false; }
+    if (config.diagnostics && event.type === "keydown" && config.inputKeys.includes(event.code)) rows.keys.add(event.code);
+    if (rows.armed) { const row = { atUS: clock(), kind: event.type === "keydown" ? "keyboard" : "touch", trusted: event.isTrusted, code: event.code, key: event.key, repeat: event.repeat, composing: event.isComposing, target: event.target?.tagName, active: document.activeElement?.tagName, visibility: document.visibilityState, focused: document.hasFocus(), disabled: config.inputSelectors.map(selector => document.querySelector(selector)?.matches(":disabled")), prevented: event.defaultPrevented }; rows.events.push(row); if (config.diagnostics) rows.nativeDiagnostic = { ...diagnostic(), native: { atUS: row.atUS, kind: row.kind, trusted: row.trusted, code: row.code, target: row.target, repeat: row.repeat, composing: row.composing, prevented: row.prevented } }; setTimeout(() => { row.preventedAfter = event.defaultPrevented; }, 0); rows.armed = false; }
     if (rows.swallow) { event.preventDefault(); event.stopImmediatePropagation(); }
   };
   addEventListener("keydown", native, true);
-  addEventListener("keyup", event => { if (rows.swallow) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
+  addEventListener("keyup", event => { if (config.diagnostics && event.isTrusted) rows.keys.delete(event.code); if (rows.swallow) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
   addEventListener("pointerdown", native, true);
   for (const kind of ["pointermove", "pointerup", "pointercancel", "touchstart", "touchmove", "touchend"]) addEventListener(kind, event => { if (rows.swallow) { event.preventDefault(); event.stopImmediatePropagation(); } }, { capture: true, passive: false });
   const tick = () => {
@@ -118,6 +197,7 @@ function observer(config) {
           const pixels = canvas.getContext("2d").getImageData(...roi);
           const atUS = clock();
           const enabled = config.inputSelectors.every(selector => { const node=document.querySelector(selector);return !!node&&!node.matches(":disabled")&&node.getAttribute("aria-disabled")!=="true"; });
+          if (config.diagnostics && rows.trial) { rows.observations.push(diagnostic()); if (rows.observations.length > 40) rows.observations.shift(); }
           const task = crypto.subtle.digest("SHA-256", pixels.data).then(hash => {
             const pixel = hex(new Uint8Array(hash).slice(0, 8));
             rows.frames.push({ atUS, pixel, enabled });
@@ -132,12 +212,13 @@ function observer(config) {
   };
   requestAnimationFrame(tick);
   globalThis.__studioFluencyCapture = {
-    start(trial) { rows.frames = []; rows.world = []; rows.events = []; rows.pending = []; rows.bytes.clear(); rows.error = ""; rows.alerts = []; rows.trial = trial; rows.active = true; },
+    start(trial) { rows.frames = []; rows.world = []; rows.events = []; rows.pending = []; rows.bytes.clear(); rows.error = ""; rows.alerts = []; rows.trial = trial; rows.active = true; rows.observations = []; rows.nativeDiagnostic = undefined; return config.diagnostics ? diagnostic() : undefined; },
+    diagnostic,
     world(frame) { rows.worldFrame = frame; },
     peek() { return { frame: rows.world.at(-1)?.frame, pixel: rows.frames.at(-1)?.pixel }; },
-    arm(swallow) { rows.armed = true; rows.swallow = swallow; },
+    arm(swallow) { rows.armed = true; rows.swallow = swallow; return config.diagnostics ? diagnostic() : undefined; },
     release() { rows.swallow = false; rows.armed = false; },
-    async stop() { rows.active = false; await Promise.all(rows.pending); rows.frames.sort((a, b) => a.atUS - b.atUS); if (rows.error) throw Error(rows.error); return { frames: rows.frames, world: rows.world, events: rows.events, alerts: rows.alerts, messages: rows.messages }; },
+    async stop() { rows.active = false; const state = config.diagnostics ? diagnostic() : undefined; await Promise.all(rows.pending); rows.frames.sort((a, b) => a.atUS - b.atUS); if (rows.error) throw Error(rows.error); return { frames: rows.frames, world: rows.world, events: rows.events, alerts: rows.alerts, messages: rows.messages, diagnostic: state, nativeDiagnostic: rows.nativeDiagnostic, observations: rows.observations }; },
     png(atUS) { const raw = rows.bytes.get(atUS); if (!raw) throw Error("fluency.causal missing original ROI pixels"); const canvas = document.createElement("canvas"); canvas.width = raw.width; canvas.height = raw.height; canvas.getContext("2d").putImageData(new ImageData(raw.data, raw.width, raw.height), 0, 0); return canvas.toDataURL("image/png").slice("data:image/png;base64,".length); },
   };
 }
@@ -173,8 +254,8 @@ async function peer(seat, seed, counter = false) {
   const cdp = await context.newCDPSession(page);
   const worldName = "studio-fluency-" + nonce();
   await cdp.send("Page.enable");
-  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observer.toString() + ")(" + JSON.stringify({ canvas: spec.canvas, region: spec.region, responseRegion: spec.responseRegions?.length ? spec.responseRegions[seat] : spec.responseRegion, epochMS, inputSelectors: spec.inputs.map(input=>input.touch) }) + ")", worldName });
-  const item = { seat, mobile, transport, context, page, cdp, worldName, errors: [], syncPending: new Set(), syncStarted: 0, syncTimes: [], syncCompleted: 0, syncFailed: 0, syncBaseline: 0, contextID: undefined, frame: undefined, world: -1, sent: new Map(), ack: [], wireBytes: 0, network: [], touchActive: false, disposed: false };
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observer.toString() + ")(" + JSON.stringify({ canvas: spec.canvas, region: spec.region, responseRegion: spec.responseRegions?.length ? spec.responseRegions[seat] : spec.responseRegion, epochMS, inputSelectors: spec.inputs.map(input=>input.touch), inputKeys: spec.inputs.map(input=>input.key), diagnostics: diagnosticsEnabled }) + ")", worldName });
+  const item = { seat, mobile, counter, transport, context, page, cdp, worldName, errors: [], syncPending: new Set(), syncStarted: 0, syncTimes: [], syncCompleted: 0, syncFailed: 0, syncBaseline: 0, contextID: undefined, frame: undefined, world: -1, sent: new Map(), ack: [], wireBytes: 0, network: [], touchActive: false, disposed: false };
   page.on("request", request => { const path = new URL(request.url()).pathname; if (path.startsWith("/api/rooms/") && path.endsWith("/sync")) { item.syncPending.add(request); item.syncStarted++; item.syncTimes.push(nowUS()); } });
   page.on("requestfinished", request => { if (item.syncPending.delete(request)) item.syncCompleted++; });
   page.on("requestfailed", request => { if (item.syncPending.delete(request)) item.syncFailed++; });
@@ -224,7 +305,7 @@ async function open(item, held = false) {
   item.contextID = world.executionContextId;
   await inspect(item, "globalThis.__studioFluencyCapture.world(" + item.world + ")");
 }
-async function mode(item, name, seat) { const value = conditions(name, seat); item.transport.set(value.rttMS, value.jitterMS); await item.cdp.send("Emulation.setCPUThrottlingRate", { rate: value.cpuRate }); }
+async function mode(item, name, seat) { const value = conditions(name, seat); item.transport.set(value.rttMS, value.jitterMS); await item.cdp.send("Emulation.setCPUThrottlingRate", { rate: value.cpuRate }); item.proxy = value; }
 async function gesture(item, input, down) {
   if (down) await item.page.bringToFront();
   if (item.mobile) {
@@ -254,6 +335,7 @@ async function inputReady(item, input, initialFrame) {
         if (item.syncPending.size && item.syncStarted === item.syncBaseline + 1) continue;
         throw Error("fluency.ready control became unavailable during initialization");
       }
+      if (diagnosticsEnabled) item.readyDiagnostic = diagnosticSnapshot(item);
       return;
     }
     await sleep(10);
@@ -274,6 +356,7 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
   assert.equal(receipt.state, receipt.controlState);
   assert.deepEqual(receipt.automated, Array.from({ length: spec.players }, (_, actor) => actor !== seat));
   let actual, counter;
+  const trail = { scenario: name, seat, trial: receipt.trial, index, negative, rows: [], pending: [] };
   try {
     [actual, counter] = await Promise.all([clonePeer(seat, receipt.sessions, spec.seed + index), clonePeer(seat, receipt.controlSessions, spec.seed + index, true)]);
     await Promise.all([mode(actual, name, seat), mode(counter, name, seat)]);
@@ -281,7 +364,9 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
     await control(manifest.cloneURL + "/" + receipt.trial + "/release");
     const input = spec.inputs[index % spec.inputs.length];
     await Promise.all([inputReady(actual,input,receipt.frame),inputReady(counter,input,receipt.frame)]);
-    await Promise.all([inspect(actual, "globalThis.__studioFluencyCapture.start(true)"), inspect(counter, "globalThis.__studioFluencyCapture.start(true)")]);
+    stageDiagnostic("ready", trail, actual, counter);
+    const started = await Promise.all([inspect(actual, "globalThis.__studioFluencyCapture.start(true)"), inspect(counter, "globalThis.__studioFluencyCapture.start(true)")]);
+    stageDiagnostic("capture-start", trail, actual, counter, started);
     await sleep(35);
     let aligned = false;
     for (let attempt = 0; attempt < 40; attempt++) {
@@ -291,12 +376,22 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
     }
     if (!aligned) throw Error("fluency.causal cloned before ROI pixels differ");
     if (phaseUS) await sleep(Math.ceil(phaseUS / 1000));
-    await inspect(actual, "globalThis.__studioFluencyCapture.arm(" + negative + ")");
+    const alignedState = await inspect(actual, "globalThis.__studioFluencyCapture.arm(" + negative + ")");
+    stageDiagnostic("aligned-before-native", trail, actual, counter, [alignedState]);
     await gesture(actual, input, true);
     await sleep(120);
     await gesture(actual, input, false);
     await sleep(230);
     const [a, b] = await Promise.all([inspect(actual, "globalThis.__studioFluencyCapture.stop()"), inspect(counter, "globalThis.__studioFluencyCapture.stop()")]);
+    if (diagnosticsEnabled) {
+      const at = a.nativeDiagnostic?.native?.atUS;
+      const controlState = Number.isSafeInteger(at) ? b.observations?.filter(state => state.atUS <= at).at(-1) : undefined;
+      const priorTop = item => item.diagnosticTops?.filter(value => value.atUS <= at).sort((left, right) => left.atUS - right.atUS).at(-1);
+      recordDiagnostic("native", trail,
+        a.nativeDiagnostic ? { ...a.nativeDiagnostic, top: priorTop(actual), role: { seat, mobile: actual.mobile, counter: false }, browser: seat % browsers.length, proxy: actual.proxy } : undefined,
+        controlState ? { ...controlState, top: priorTop(counter), role: { seat, mobile: counter.mobile, counter: true }, browser: seat % browsers.length, proxy: counter.proxy } : undefined);
+    }
+    stageDiagnostic("stop", trail, actual, counter, [a.diagnostic, b.diagnostic]);
     const event = a.events[0];
     if (!event?.trusted) throw Error("fluency.input native gesture not observed");
     const at = event.atUS;
@@ -341,6 +436,12 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
       throw error;
     }
     return result;
+  } catch (error) {
+    stageDiagnostic("failure", trail, actual, counter);
+    await Promise.race([Promise.allSettled(trail.pending), sleep(100)]);
+    for (const row of trail.rows) row.kind = diagnosticKind(error);
+    if (error && typeof error === "object") diagnosticFailures.set(error, trail.rows);
+    throw error;
   } finally {
     await Promise.allSettled([actual && dispose(actual), counter && dispose(counter)]);
     await control(manifest.cloneURL + "/" + receipt.trial, undefined, "DELETE");
@@ -467,6 +568,7 @@ try {
   }
   await writeReport();
 } catch (error) {
+  for (const row of diagnosticFailures.get(error) ?? [{ stage: "failure", scenario: activeCase, source: manifest.source, identity: manifest.identity, kind: diagnosticKind(error) }]) emitDiagnostic(row);
   if (error.partialCase) cases.push(error.partialCase);
   await writeReport();
   console.error(JSON.stringify({ scenario: activeCase, failure: String(error), completedRows: cases.length }));
