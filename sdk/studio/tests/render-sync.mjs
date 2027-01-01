@@ -6,14 +6,16 @@ import {
   mkdirSync,
   rmSync,
   existsSync,
+  realpathSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "../../../web/node_modules/esbuild/lib/main.js";
 
 const root = resolve(fileURLToPath(new URL("../../../", import.meta.url)));
-const task =
-  process.env.KAKUTOU_LATENCY_ROOT ?? join(root, ".local/kakutou/latency");
+const task = resolve(
+  process.env.KAKUTOU_LATENCY_ROOT ?? join(root, ".local/kakutou/latency"),
+);
 assert.ok(resolve(task).endsWith("/.local/kakutou/latency"));
 const area = join(task, "tmp/render-sync");
 const evidence = join(task, "evidence/render-sync/result.json");
@@ -30,6 +32,16 @@ const env = {
   GOTMPDIR: area,
   GOFLAGS: "-mod=readonly",
 };
+function browserWorkspace(directory, workspace) {
+  const owner = realpathSync(workspace);
+  const cwd = realpathSync(directory);
+  const destination = relative(owner, cwd);
+  assert.ok(
+    destination && destination !== ".." && !destination.startsWith(".." + sep) && !isAbsolute(destination),
+    "render-sync browser workspace must remain inside its physical workspace",
+  );
+  return { cwd };
+}
 const run = (command, args, options = {}) =>
   execFileSync(command, args, {
     cwd: root,
@@ -100,9 +112,10 @@ func main(){var q struct{Output;Body []byte};if json.NewDecoder(os.Stdin).Decode
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     ].find((file) => existsSync(file));
   assert.ok(
-    chrome && existsSync(chrome),
+    chrome && isAbsolute(chrome) && existsSync(chrome),
     "render-sync requires an installed browser",
   );
+  const browserRun = browserWorkspace(area, resolve(task, "../../.."));
   const checker = readFileSync(join(root, "sdk/studio/build/check.mjs"), "utf8")
     .replace(
       'from "playwright-core"',
@@ -112,7 +125,7 @@ func main(){var q struct{Output;Body []byte};if json.NewDecoder(os.Stdin).Decode
     .replaceAll('"/input/frame.html"', JSON.stringify(join(area, "frame.html")))
     .replace(
       "headless: true,",
-      "headless: true, executablePath: " + JSON.stringify(chrome) + ",",
+      "headless: true, executablePath: " + JSON.stringify(chrome) + ', env: { ...process.env, TMPDIR: "." },',
     );
   writeFileSync(join(area, "check.mjs"), checker);
   for (const preparation of [false, true]) {
@@ -219,7 +232,7 @@ func main(){var q struct{Output;Body []byte};if json.NewDecoder(os.Stdin).Decode
         JSON.stringify({ ...probe, ...change }),
       );
       const run = spawnSync(process.execPath, [join(area, "check.mjs")], {
-        cwd: root,
+        cwd: browserRun.cwd,
         env,
         encoding: "utf8",
         timeout: 45000,

@@ -69,7 +69,37 @@ function execute(stderr, succeeded = false) {
 }
 
 function messages(stderr) {
-  return stderr.split("\n").filter(line => line.startsWith(prefix)).map(line => JSON.parse(line.slice(prefix.length)));
+  const aliases = { t: "atUS", s: "sampledAtUS", q: "queueAtUS", w: "inputWindow", u: "transportTouchActive", ss: "syncStarted", sc: "syncCompleted", sf: "syncFailed", sp: "pendingSync", i: "inFlight", c: "controls", d: "disabled", p: "present", cp: "clockPaused", ci: "canInput", f: "focused", v: "visibility", cr: "counter", cn: "connected", l: "loading", m: "mobile", b: "browser", a: "active", ne: "native", st: "spectating", re: "repeat", co: "composing", pr: "prevented", r: "ready", z: "status", ks: "keys", ps: "pointers" };
+  const expand = value => {
+    if (Array.isArray(value)) return value.map(expand);
+    if (!value || typeof value !== "object") return value;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [aliases[key] ?? key, key === "unset" && Array.isArray(item) ? item.map(field => aliases[field] ?? field) : expand(item)]));
+  };
+  const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  const restore = (before, patch) => {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) return clone(patch);
+    const value = before && typeof before === "object" && !Array.isArray(before) ? clone(before) : {};
+    for (const key of patch.unset ?? []) delete value[key];
+    for (const [key, item] of Object.entries(patch)) {
+      if (key === "unset" || key === "delta" || key === "base" || key === "controlBase" || key === "compact") continue;
+      value[key] = item && typeof item === "object" && !Array.isArray(item) ? restore(value[key], item) : clone(item);
+    }
+    return value;
+  };
+  const history = new Map();
+  let previous;
+  return stderr.split("\n").filter(line => line.startsWith(prefix)).map(line => {
+    const row = JSON.parse(line.slice(prefix.length));
+    if (row.compact === true) for (const side of ["actual", "control"]) if (Object.hasOwn(row, side)) row[side] = expand(row[side]);
+    const temporal = { ...row };
+    if (row.controlBase === "actual") delete temporal.control;
+    const baseline = row.base === undefined ? previous : history.get(row.base);
+    const current = restore(row.delta === true ? baseline : undefined, temporal);
+    if (row.controlBase === "actual") current.control = restore(current.actual, row.control ?? {});
+    history.set(current.stage, current);
+    previous = current;
+    return current;
+  });
 }
 
 function safeOutput(state) {
@@ -265,4 +295,68 @@ test("DOM and native target tags use a small allowlist and reject arbitrary uppe
   assert.equal(row.control.active, "BUTTON");
   assert.equal(row.control.native.target, "CANVAS");
   assert.equal(row.control.native.code, "ArrowRight");
+});
+
+test("actual Node and observer stage shapes retain both native snapshots within the budget", () => {
+  const stages = ["ready", "capture-start", "aligned-before-native", "native", "stop", "failure"];
+  const expected = [];
+  const state = execute(nonce => stages.map((stage, index) => {
+    const snapshot = counter => {
+      const atUS = 470000000 + index * 20000 + (counter ? 413 : 0);
+      const value = {
+        atUS,
+        sampledAtUS: atUS + 34,
+        visibility: "visible",
+        hidden: false,
+        focused: true,
+        active: "CANVAS",
+        controls: [{ present: true, disabled: false }, { present: true, disabled: counter && stage === "capture-start" }],
+        host: { atUS: atUS - 1200, queueAtUS: atUS + 33, inputWindow: 8, clockPaused: false, gamePaused: false, canInput: true, you: 0, autoPlay: false, spectating: false, status: "playing", pendingSync: 0, syncStarted: 1, syncCompleted: 1, syncFailed: 0, inFlight: 0 },
+        top: { atUS: atUS - 50, ready: true, connected: true, inputWindow: 8, loading: false },
+        role: { seat: 0, counter, mobile: false },
+        proxy: { rttMS: 0, jitterMS: 0, cpuRate: 1 },
+        world: 900 + index,
+        browser: counter ? 1 : 0,
+        transportTouchActive: false,
+        pointers: [],
+        keys: [],
+      };
+      if (stage === "native") {
+        for (const field of ["sampledAtUS", "world", "transportTouchActive"]) delete value[field];
+        for (const field of ["queueAtUS", "pendingSync", "syncStarted", "syncCompleted", "syncFailed", "inFlight"]) delete value.host[field];
+        if (!counter) {
+          value.keys = ["ArrowRight"];
+          value.native = { atUS, kind: "keyboard", trusted: true, repeat: false, composing: false, prevented: false, code: "ArrowRight", target: "CANVAS" };
+        }
+      }
+      return value;
+    };
+    const row = { nonce, revision: 1, stage, scenario: "normal", seat: 0, index: 0, negative: false, kind: "fluency.readiness", trial: "a".repeat(64), source: "b".repeat(64), identity: "c".repeat(64), actual: snapshot(false), control: snapshot(true) };
+    expected.push(row);
+    return diagnostic(row);
+  }).join(""));
+  safeOutput(state);
+  const rows = messages(state.stderr);
+  assert.deepEqual(rows.map(row => row.stage), stages);
+  assert.equal(rows.length, 6);
+  assert.ok(rows.every(row => row.truncated !== true));
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index];
+    for (const field of ["trial", "source", "identity", "index", "negative", "kind"]) assert.equal(row[field], expected[index][field]);
+    assert.deepEqual(row.actual, expected[index].actual);
+    assert.deepEqual(row.control, expected[index].control);
+    assert.ok(!Object.hasOwn(row, "controlBase"));
+  }
+  assert.notEqual(rows[0].actual.host.atUS, rows[0].control.host.atUS);
+  assert.equal(rows[1].control.controls[1].disabled, true);
+  const native = rows[3];
+  assert.deepEqual(native.actual.keys, ["ArrowRight"]);
+  assert.equal(native.actual.native.code, "ArrowRight");
+  assert.deepEqual(native.control.keys, []);
+  for (const side of ["actual", "control"]) {
+    for (const field of ["sampledAtUS", "world", "transportTouchActive"]) assert.ok(!Object.hasOwn(native[side], field));
+    for (const field of ["queueAtUS", "pendingSync", "syncStarted", "syncCompleted", "syncFailed", "inFlight"]) assert.ok(!Object.hasOwn(native[side].host, field));
+    assert.ok(Object.hasOwn(rows[4][side], "sampledAtUS"));
+    assert.ok(Object.hasOwn(rows[4][side].host, "queueAtUS"));
+  }
 });

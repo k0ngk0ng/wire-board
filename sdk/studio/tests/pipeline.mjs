@@ -7,14 +7,16 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   readdirSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { runInNewContext } from "node:vm";
 
 const selected = "inputs.exercise || steps.gate.outputs.ready == 'true'";
 const generation = "v${{ github.run_id }}${{ github.run_attempt }}";
@@ -405,10 +407,71 @@ try {
   writableTree(area);
   rmSync(area, { recursive: true, force: true });
 }
+const renderSource = readFileSync(join(root, "sdk/studio/tests/render-sync.mjs"), "utf8");
+const workspaceStart = renderSource.indexOf("function browserWorkspace(");
+assert.notEqual(workspaceStart, -1, "render-sync requires a controlled browser workspace");
+const workspaceSource = renderSource.slice(workspaceStart, renderSource.indexOf("\nconst run =", workspaceStart));
+const browserWorkspace = runInNewContext(workspaceSource + ";browserWorkspace;", { assert, realpathSync, relative, isAbsolute, sep });
+const browserArea = mkdtempSync(join(task, "tmp/render-sync-path-"));
+let browserCases = 0;
+try {
+  const workspace = join(browserArea, ...Array.from({ length: 5 }, (_, index) => "physical-long-workspace-" + index));
+  const directory = join(workspace, ".local/kakutou/latency/tmp/render-sync");
+  const outside = join(browserArea, "outside");
+  const adjacent = workspace + "-other";
+  for (const folder of [directory, outside, adjacent]) mkdirSync(folder, { recursive: true });
+  const temporaryBefore = process.env.TMPDIR;
+  const actual = browserWorkspace(directory, workspace);
+  assert.equal(actual.cwd, realpathSync(directory));
+  assert.ok(Buffer.byteLength(actual.cwd) > 200);
+  assert.equal(process.env.TMPDIR, temporaryBefore);
+  browserCases++;
+  const alias = join(browserArea, "alias");
+  symlinkSync(workspace, alias, "dir");
+  const aliased = browserWorkspace(join(alias, ".local/kakutou/latency/tmp/render-sync"), alias);
+  assert.equal(aliased.cwd, actual.cwd);
+  browserCases++;
+  for (const escaped of [outside, adjacent]) {
+    assert.throws(() => browserWorkspace(escaped, workspace), /render-sync browser workspace/);
+    browserCases++;
+  }
+  const escapedAlias = join(workspace, "escape");
+  symlinkSync(outside, escapedAlias, "dir");
+  assert.throws(() => browserWorkspace(escapedAlias, workspace), /render-sync browser workspace/);
+  browserCases++;
+  const originalChecker = readFileSync(join(root, "sdk/studio/build/check.mjs"), "utf8");
+  const checkerStart = renderSource.indexOf("  const checker = readFileSync(");
+  const checkerEnd = renderSource.indexOf('  writeFileSync(join(area, "check.mjs"), checker);', checkerStart);
+  assert.ok(checkerStart > 0 && checkerEnd > checkerStart);
+  const chrome = join(workspace, "bin/chrome");
+  const playwright = join(workspace, "node_modules/playwright-core/index.mjs");
+  const checker = runInNewContext(renderSource.slice(checkerStart, checkerEnd) + ";checker;", {
+    readFileSync(file) { assert.equal(file, join(workspace, "sdk/studio/build/check.mjs")); return originalChecker; },
+    join, root: workspace, pathToFileURL, playwright, chrome, area: directory,
+  });
+  const launch = /chromium\.launch\((\{[\s\S]*?\n\})\);/;
+  const parent = { TMPDIR: directory, GOTMPDIR: join(directory, "go"), SAFE_VALUE: "unchanged" };
+  const options = runInNewContext("(" + checker.match(launch)[1] + ")", { process: { env: parent } });
+  const originalOptions = runInNewContext("(" + originalChecker.match(launch)[1] + ")", {});
+  assert.deepEqual(Array.from(options.args), Array.from(originalOptions.args));
+  assert.equal(options.headless, originalOptions.headless);
+  assert.equal(options.executablePath, chrome);
+  assert.equal(options.env.TMPDIR, ".");
+  assert.equal(options.env.GOTMPDIR, parent.GOTMPDIR);
+  assert.equal(options.env.SAFE_VALUE, "unchanged");
+  assert.equal(parent.TMPDIR, directory);
+  assert.ok(checker.includes(pathToFileURL(playwright).href));
+  for (const file of ["probe.json", "frame.html"]) assert.ok(checker.includes(join(directory, file)));
+  assert.match(renderSource, /cwd:\s*browserRun\.cwd/);
+  browserCases++;
+} finally {
+  rmSync(browserArea, { recursive: true, force: true });
+}
 console.log(
   JSON.stringify({
     passed: true,
     checks: 1 + forbidden.length + replacements.length + 3,
     cleanupCases,
+    browserCases,
   }),
 );

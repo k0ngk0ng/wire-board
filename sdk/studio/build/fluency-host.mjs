@@ -51,6 +51,18 @@ function difference(value, before) {
   if (unset.length) out.unset = unset;
   return out;
 }
+const diagnosticKeys = { atUS: "t", sampledAtUS: "s", queueAtUS: "q", inputWindow: "w", transportTouchActive: "u", syncStarted: "ss", syncCompleted: "sc", syncFailed: "sf", pendingSync: "sp", inFlight: "i", controls: "c", disabled: "d", present: "p", clockPaused: "cp", canInput: "ci", focused: "f", visibility: "v", counter: "cr", connected: "cn", loading: "l", mobile: "m", browser: "b", active: "a", native: "ne", spectating: "st", repeat: "re", composing: "co", prevented: "pr", ready: "r", status: "z", keys: "ks", pointers: "ps" };
+function compactValue(value) {
+  if (Array.isArray(value)) return value.map(compactValue);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [diagnosticKeys[key] ?? key, key === "unset" ? item.map(name => diagnosticKeys[name] ?? name) : compactValue(item)]));
+}
+function wireDiagnostic(value) {
+  if (!value.actual && !value.control) return value;
+  const out = { ...value, compact: true };
+  for (const side of ["actual", "control"]) if (value[side]) out[side] = compactValue(value[side]);
+  return out;
+}
 function diagnostics(stderr) {
   const rows = new Map();
   for (const line of String(stderr ?? "").slice(-65536).split("\n")) {
@@ -73,17 +85,25 @@ function diagnostics(stderr) {
     } catch {}
   }
   let previous;
+  const history = new Map();
   let total = 0;
   let truncated = false;
   for (const stage of stages) {
     const row = rows.get(stage);
     if (!row) continue;
-    const out = previous ? { ...difference(row, previous), revision: 1, stage, delta: true } : row;
-    const line = diagnosticPrefix + JSON.stringify(out) + "\n";
+    let out = previous ? { ...difference(row, previous), revision: 1, stage, delta: true } : row;
+    const candidates = [out];
+    for (const [base, prior] of history) candidates.push({ ...difference(row, prior), revision: 1, stage, delta: true, base });
+    for (const candidate of [...candidates]) {
+      if (row.actual && row.control) candidates.push({ ...candidate, control: difference(row.control, row.actual), controlBase: "actual" });
+    }
+    for (const candidate of candidates) if (Buffer.byteLength(JSON.stringify(wireDiagnostic(candidate))) < Buffer.byteLength(JSON.stringify(wireDiagnostic(out)))) out = candidate;
+    const line = diagnosticPrefix + JSON.stringify(wireDiagnostic(out)) + "\n";
     if (total + Buffer.byteLength(line) > 2950) { truncated = true; continue; }
     total += Buffer.byteLength(line);
     process.stderr.write(line);
     previous = row;
+    history.set(stage, row);
   }
   if (truncated) process.stderr.write(diagnosticPrefix + '{"revision":1,"stage":"failure","truncated":true}\n');
 }
