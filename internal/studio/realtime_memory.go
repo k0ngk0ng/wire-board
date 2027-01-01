@@ -4,6 +4,8 @@ import "github.com/tetratelabs/wazero/experimental"
 
 const reusableHeapBytes = 10 << 20
 const reusableHeapBlocks = 16
+const reusableHeapBlockBytes = 64 << 20
+const reusableHeapTotalBytes = 160 << 20
 
 type guestMemory struct {
 	data  []byte
@@ -17,21 +19,24 @@ func (r *Runtime) takeMemory() *guestMemory {
 		block := r.memory[n-1]
 		r.memory[n-1] = nil
 		r.memory = r.memory[:n-1]
+		r.memoryBytes -= uint64(cap(block.data))
 		return block
 	}
 	return &guestMemory{}
 }
 
 func (r *Runtime) returnMemory(block *guestMemory) {
-	if cap(block.data) > reusableHeapBytes {
-		return
-	}
 	clear(block.data[:cap(block.data)])
 	block.data = block.data[:0]
 	block.limit = 0
+	size := uint64(cap(block.data))
+	if size > reusableHeapBlockBytes {
+		return
+	}
 	r.memoryMu.Lock()
-	if !r.memoryClosed && len(r.memory) < reusableHeapBlocks {
+	if !r.memoryClosed && len(r.memory) < reusableHeapBlocks && r.memoryBytes+size <= reusableHeapTotalBytes {
 		r.memory = append(r.memory, block)
+		r.memoryBytes += size
 	}
 	r.memoryMu.Unlock()
 }

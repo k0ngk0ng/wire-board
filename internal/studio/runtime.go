@@ -28,6 +28,7 @@ type Runtime struct {
 	atomicInputVersion int
 	memoryMu           sync.Mutex
 	memory             []*guestMemory
+	memoryBytes        uint64
 	memoryClosed       bool
 	fluency            atomic.Pointer[runtimeFluencyStats]
 	box                wazero.Runtime
@@ -62,6 +63,7 @@ func (r *Runtime) Close() {
 	r.memoryMu.Lock()
 	r.memoryClosed = true
 	r.memory = nil
+	r.memoryBytes = 0
 	r.memoryMu.Unlock()
 	_ = r.box.Close(context.Background())
 }

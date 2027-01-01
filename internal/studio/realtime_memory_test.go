@@ -42,6 +42,9 @@ func TestRealtimeReusableMemoryHasAFixedRetentionBound(t *testing.T) {
 	for _, block := range active {
 		r.returnMemory(block)
 	}
+	if retainedMemoryBytes(r) != 16*16384 {
+		t.Fatal("small guest memory retained an incorrect capacity", retainedMemoryBytes(r))
+	}
 	reused := 0
 	for range 24 {
 		block := r.takeMemory()
@@ -53,6 +56,141 @@ func TestRealtimeReusableMemoryHasAFixedRetentionBound(t *testing.T) {
 	if reused != 16 {
 		t.Fatal("guest memory retention must remain bounded to sixteen reusable blocks", reused)
 	}
+	if retainedMemoryBytes(r) != 0 {
+		t.Fatal("borrowed guest memory remained in the retained capacity")
+	}
+}
+
+func retainedMemoryBytes(r *Runtime) uint64 {
+	var size uint64
+	for _, block := range r.memory {
+		size += uint64(cap(block.data))
+	}
+	return size
+}
+
+func TestRealtimeReusableMemoryRetainsObservedGuestCapacity(t *testing.T) {
+	const size = 38273024
+	r := &Runtime{}
+	a := r.takeMemory()
+	data := a.Allocate(1, 64<<20).Reallocate(size)
+	for i := range data {
+		data[i] = 0x5a
+	}
+	address := &data[0]
+	r.returnMemory(a)
+	if a.limit != 0 || len(a.data) != 0 || retainedMemoryBytes(r) != size || !bytes.Equal(data, make([]byte, size)) {
+		t.Fatal("observed guest capacity was discarded or retained private data")
+	}
+	b := r.takeMemory()
+	next := b.Allocate(1, 64<<20).Reallocate(size)
+	if &next[0] != address || retainedMemoryBytes(r) != 0 || !bytes.Equal(next, make([]byte, size)) {
+		t.Fatal("observed guest capacity was not exclusively reused and erased")
+	}
+}
+
+func TestRealtimeReusableMemoryFiveObservedGuestsRetainFour(t *testing.T) {
+	const size = 38273024
+	r := &Runtime{}
+	active := make([]*guestMemory, 5)
+	for i := range active {
+		active[i] = r.takeMemory()
+		data := active[i].Allocate(1, 64<<20).Reallocate(size)
+		data[0], data[size-1] = 17, 29
+	}
+	for _, block := range active {
+		r.returnMemory(block)
+		data := block.data[:cap(block.data)]
+		if data[0] != 0 || data[size-1] != 0 {
+			t.Fatal("rejected or retained guest memory was not erased")
+		}
+	}
+	if len(r.memory) != 4 || retainedMemoryBytes(r) != 4*size || retainedMemoryBytes(r) > 160<<20 {
+		t.Fatal("observed guest retention exceeded the fixed total budget", len(r.memory), retainedMemoryBytes(r))
+	}
+}
+
+func TestRealtimeReusableMemoryInitialReservationStaysTenMiB(t *testing.T) {
+	block := &guestMemory{}
+	data := block.Allocate(1, 64<<20).Reallocate(1)
+	if cap(block.data) != 10<<20 || len(data) != 1 {
+		t.Fatal("initial reservation changed", cap(block.data))
+	}
+	block.Reallocate(38273024)
+	if cap(block.data) != 38273024 {
+		t.Fatal("large guest growth reserved more than requested", cap(block.data))
+	}
+}
+
+func TestRealtimeReusableMemorySingleBlockBoundary(t *testing.T) {
+	for _, size := range []int{64<<20 - 1, 64 << 20, 64<<20 + 1} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			r := &Runtime{}
+			block := &guestMemory{data: make([]byte, size), limit: uint64(size)}
+			block.data[0], block.data[size-1] = 17, 29
+			r.returnMemory(block)
+			data := block.data[:cap(block.data)]
+			if data[0] != 0 || data[size-1] != 0 || block.limit != 0 || len(block.data) != 0 {
+				t.Fatal("block boundary retained private bytes or allocator state")
+			}
+			want := 1
+			if size > 64<<20 {
+				want = 0
+			}
+			if len(r.memory) != want || retainedMemoryBytes(r) > 64<<20 {
+				t.Fatal("single block retention boundary changed", len(r.memory), retainedMemoryBytes(r))
+			}
+		})
+	}
+}
+
+func TestRealtimeReusableMemoryTotalBudgetAndBorrowAccounting(t *testing.T) {
+	r := &Runtime{}
+	for _, size := range []int{64 << 20, 64 << 20, 32<<20 - 1, 1} {
+		r.returnMemory(&guestMemory{data: make([]byte, size)})
+	}
+	if len(r.memory) != 4 || retainedMemoryBytes(r) != 160<<20 {
+		t.Fatal("exact aggregate retention budget was not available", len(r.memory), retainedMemoryBytes(r))
+	}
+	rejected := &guestMemory{data: []byte{17}}
+	r.returnMemory(rejected)
+	if len(r.memory) != 4 || retainedMemoryBytes(r) != 160<<20 || rejected.data[:1][0] != 0 {
+		t.Fatal("aggregate budget accepted an extra byte or retained rejected data")
+	}
+	borrowed := r.takeMemory()
+	if retainedMemoryBytes(r) != 160<<20-1 {
+		t.Fatal("borrow did not release retained capacity")
+	}
+	r.returnMemory(&guestMemory{data: []byte{29}})
+	if len(r.memory) != 4 || retainedMemoryBytes(r) != 160<<20 {
+		t.Fatal("borrowed capacity was not available to another guest")
+	}
+	r.returnMemory(borrowed)
+	if len(r.memory) != 4 || retainedMemoryBytes(r) != 160<<20 {
+		t.Fatal("returning a borrowed block exceeded aggregate retention")
+	}
+}
+
+func TestRealtimeReusableMemoryConcurrentAccounting(t *testing.T) {
+	r := &Runtime{}
+	var wg sync.WaitGroup
+	for range 24 {
+		wg.Go(func() {
+			for range 10 {
+				block := r.takeMemory()
+				data := block.Allocate(1, 8192).Reallocate(8192)
+				if data[0] != 0 || data[8191] != 0 {
+					t.Error("concurrent guest retained another guest's bytes")
+				}
+				data[0], data[8191] = 17, 29
+				r.returnMemory(block)
+			}
+		})
+	}
+	wg.Wait()
+	if len(r.memory) > 16 || retainedMemoryBytes(r) != uint64(len(r.memory))*8192 {
+		t.Fatal("concurrent capacity accounting is inconsistent", len(r.memory), retainedMemoryBytes(r))
+	}
 }
 
 func TestRealtimeReusableMemoryCannotReturnAfterRuntimeClose(t *testing.T) {
@@ -60,7 +198,11 @@ func TestRealtimeReusableMemoryCannotReturnAfterRuntimeClose(t *testing.T) {
 	active := r.takeMemory()
 	data := active.Allocate(1, 16384).Reallocate(16384)
 	data[0] = 31
+	r.returnMemory(&guestMemory{data: make([]byte, 16384)})
 	r.Close()
+	if len(r.memory) != 0 || retainedMemoryBytes(r) != 0 {
+		t.Fatal("runtime close retained cached guest capacity")
+	}
 	r.returnMemory(active)
 	fresh := r.takeMemory().Allocate(1, 16384).Reallocate(16384)
 	if &fresh[0] == &data[0] || data[0] != 0 {
