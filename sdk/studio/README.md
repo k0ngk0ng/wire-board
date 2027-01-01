@@ -79,6 +79,12 @@
 
 复跑验收时，在 GitHub Actions 选择 Studio isolated verification，手动运行时选中 exercise。该模式使用临时数据库和内置示例。桌面端测试构建可把 `STUDIO_TEST_ORIGIN` 指向指定的 IPv4 回环测试端口。使用 `node sdk/studio/tests/submission.mjs <核心> <记录目录> <隔离平台地址>` 验证直连及故障处理。测试构建的 `STUDIO_WELCOME_CASE=review` 使用专用测试目录、隔离测试作者和密码。两端分别运行 `review-ui.mjs <记录目录> macos|windows queued`。退出工作室后使用隔离运行器处理队列，按两个摘要记录 `closed-studio.json`，再用 `approval.mjs <记录目录>` 验证审核工作台和商店。
 
+`exercise=true` 保留完整六个 Fluency fixture：`normal`、`broken-input`、`idle-phase`、`unstable-response`、`trial-disabled`、`trial-recovery`，以及原契约和隔离队列 Pipeline。五个负例必须留下各自精确因果拒绝的实际凭据；泛化的 ready 错误、超时、空报告或单纯 job 成功不能替代。
+
+定位正常样本错误时，可选择 `normal_diagnostic=true` 并保持 `exercise=false`。两者默认都是 false，同时选中会在队列轮询、安装和构建前失败。诊断只执行原 `normal` fixture 的编译与测量，内部仍完整覆盖 normal/delayed/mixed 三条件、六行、每行30次原生输入与3个相位 guard，不执行其余五个 fixture 或 Pipeline，也不领取生产队列。诊断与完整 exercise 共用 test 并发组、同一个30分钟 job和15分钟命令总预算；不接受自定义 Go 正则或单网络条件筛选。
+
+诊断 artifact 名为 `studio-sdk-normal-diagnostic-v<runID><attempt>`，其中 `verification-mode.json` 的 `mode` 为 `normal-diagnostic`、`eligible=false`、`expectedFixtures=["normal"]`，并绑定 `source`、`runID` 和 `attempt`。它只用于诊断，不能作为审核或原生完整验收依据。完整 exercise 的 artifact 名继续使用 `studio-sdk-acceptance-v<runID><attempt>`，metadata 的 `mode=exercise`、`eligible=true` 只表示可以继续核验完整六门，不代表通过。审核驱动须同时核对工作流入口、实际完整六门与五个因果负例、原始报告及构建绑定，不能只信 metadata 自报；必须拒绝诊断入口及 `eligible=false` 材料。
+
 ## 网页工程与审核
 
 「我的游戏」管理本机草稿和已登录账号的线上记录。网页「版本管理」可保存本机快照，恢复时生成独立草稿。网页快照不代表通过检查。「发布清单」区分本机配置、平台验证、原包复验与人工审核。

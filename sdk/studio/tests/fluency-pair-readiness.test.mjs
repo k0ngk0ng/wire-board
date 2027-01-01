@@ -251,6 +251,7 @@ test("actual gesture and trial path never retry a lying pre-native marker after 
     spec: { players: 2, seed: 1, canvas: "canvas", inputs: [{ key: "ArrowRight", touch: "#right" }] },
     diagnosticsEnabled: true,
     diagnosticFailures: new WeakMap(),
+    inputReadyFailures: new WeakMap(),
     diagnosticKind: () => "fluency.input",
     recordDiagnostic,
     stageDiagnostic(stage, trail, actual, control) { recordDiagnostic(stage, trail, actual, control); },
@@ -285,4 +286,302 @@ test("actual gesture and trial path never retry a lying pre-native marker after 
   const order = ["front", "iframe-focus", "canvas-focus", "aligned-before-native", "down"].map(stage => trace.indexOf(stage));
   assert.ok(order.every(index => index >= 0));
   for (let index = 1; index < order.length; index++) assert.ok(order[index] > order[index - 1]);
+});
+
+function readyEnvironment() {
+  const start = source.indexOf("async function inputReady(");
+  const end = source.indexOf("async function clonePeer(", start);
+  const producer = source.indexOf("function inputReadyFailure(");
+  assert.ok(start >= 0 && end > start);
+  const metadata = new WeakMap();
+  const counts = { raf: 0, sleeps: [] };
+  const realm = {
+    inputReadyFailures: metadata,
+    diagnosticsEnabled: true,
+    diagnosticSnapshot: () => ({}),
+    document: { visibilityState: "visible" },
+    requestAnimationFrame(callback) { counts.raf++; callback(); },
+    async sleep(milliseconds) { counts.sleeps.push(milliseconds); },
+  };
+  const declaration = producer >= 0 && producer < start ? source.slice(producer, start) : "";
+  const inputReady = runInNewContext(declaration + source.slice(start, end) + ";inputReady;", realm);
+  return { inputReady, producer: realm.inputReadyFailure, metadata, counts };
+}
+
+function readyItem(code, side, raised) {
+  const counts = { front: 0, scroll: 0, evaluate: 0, down: 0 };
+  const node = { matches: () => code === "disabled-after-two-RAF" && counts.evaluate > 1, getAttribute: () => null };
+  const item = {
+    counter: side === "actual",
+    fixtureSide: side,
+    mobile: false,
+    syncStarted: 1,
+    syncBaseline: 0,
+    syncFailed: 0,
+    syncPending: new Set(),
+    world: code === "timeout" ? 47 : 48,
+    page: {
+      async bringToFront() {
+        counts.front++;
+        if (raised) throw raised;
+        if (code === "sync-failed") item.syncFailed = 1;
+        if (code === "sync-failed" || code === "sync-repeated") item.syncStarted = item.syncBaseline + 2;
+      },
+      locator() { return { async focus() {} }; },
+      keyboard: { async down() { counts.down++; throw Error("unexpected native dispatch after readiness failure"); }, async up() {} },
+    },
+    frame: {
+      locator() {
+        return {
+          async scrollIntoViewIfNeeded() { counts.scroll++; },
+          async evaluate(callback) { counts.evaluate++; return callback(node); },
+          async focus() {},
+        };
+      },
+      async evaluate(callback) { return callback(); },
+    },
+  };
+  return { item, counts };
+}
+
+const readyMessages = {
+  "sync-failed": "fluency.ready repeated or failed initial recovery",
+  "sync-repeated": "fluency.ready repeated or failed initial recovery",
+  "disabled-after-two-RAF": "fluency.ready control became unavailable during initialization",
+  timeout: "fluency.ready actual declared control did not finish recovery",
+};
+
+for (const code of Object.keys(readyMessages)) {
+  for (const side of ["actual", "control"]) {
+    test("A8 input readiness real branch " + code + "/" + side, async () => {
+      const environment = readyEnvironment();
+      const runtime = readyItem(code, side);
+      let thrown;
+      await assert.rejects(() => environment.inputReady(runtime.item, { touch: "#right" }, 42, side), error => { thrown = error; return true; });
+      assert.equal(thrown.message, readyMessages[code]);
+      assert.equal(runtime.counts.front, 1);
+      assert.equal(runtime.counts.scroll, 1);
+      if (code === "timeout") {
+        assert.equal(runtime.counts.evaluate, 120);
+        assert.deepEqual(environment.counts.sleeps, Array(120).fill(10));
+        assert.equal(environment.counts.raf, 0);
+      } else if (code === "disabled-after-two-RAF") {
+        assert.equal(runtime.counts.evaluate, 2);
+        assert.equal(environment.counts.raf, 2);
+        assert.deepEqual(environment.counts.sleeps, [0]);
+      } else {
+        assert.equal(runtime.counts.evaluate, 1);
+        assert.equal(environment.counts.raf, 0);
+        assert.deepEqual(environment.counts.sleeps, []);
+      }
+      assert.deepEqual(JSON.parse(JSON.stringify(environment.metadata.get(thrown) ?? null)), { code, side });
+    });
+  }
+}
+
+test("A8 input readiness never guesses an unknown side from the item role", async () => {
+  for (const side of [undefined, "unknown"]) {
+    const environment = readyEnvironment();
+    const runtime = readyItem("sync-failed", "actual");
+    let thrown;
+    await assert.rejects(() => environment.inputReady(runtime.item, { touch: "#right" }, 42, side), error => { thrown = error; return true; });
+    assert.equal(thrown.message, readyMessages["sync-failed"]);
+    assert.equal(environment.metadata.get(thrown), undefined);
+  }
+});
+
+function readyTrialReplay(code, side, raised, environment = readyEnvironment(), cleanupError) {
+  const gestureStart = source.indexOf("async function gesture(");
+  const gestureEnd = source.indexOf("function pairPermit(", gestureStart);
+  const onceStart = source.indexOf("async function trialOnce(");
+  const trialStart = source.indexOf("async function trial(", onceStart);
+  const end = source.indexOf("async function setup(", trialStart);
+  const rows = [], created = [], disposed = [], retries = [];
+  let deleted = 0;
+  const recordDiagnostic = (stage, trail, actual, control) => {
+    const row = { stage, actual, control };
+    rows.push(row);
+    trail.rows.push(row);
+    return row;
+  };
+  const realm = {
+    Array,
+    assert,
+    manifest: { cloneURL: "/pair-fixture" },
+    spec: { players: 2, seed: 1, canvas: "canvas", inputs: [{ key: "ArrowRight", touch: "#right" }] },
+    diagnosticsEnabled: true,
+    diagnosticFailures: new WeakMap(),
+    inputReadyFailures: environment.metadata,
+    diagnosticKind: () => "fluency.ready",
+    recordDiagnostic,
+    stageDiagnostic(stage, trail, actual, control) { return recordDiagnostic(stage, trail, actual, control); },
+    async control(path, value, method) {
+      if (method === "DELETE") { deleted++; if (cleanupError) throw cleanupError; return; }
+      if (path.endsWith("/release")) return;
+      return { trial: "a".repeat(64), state: "b".repeat(64), controlState: "b".repeat(64), automated: [false, true], frame: 42, room: "actual-room", controlRoom: "control-room", sessions: [], controlSessions: [] };
+    },
+    async clonePeer(seat, sessions, seed, counter = false) {
+      const currentSide = counter ? "control" : "actual";
+      const runtime = readyItem(currentSide === side ? code : "ready", currentSide, currentSide === side ? raised : undefined);
+      created.push(runtime);
+      return runtime.item;
+    },
+    async mode() {},
+    inputReady: environment.inputReady,
+    async inspect() { return {}; },
+    async pairState(item) { return states()[item.fixtureSide === "control" ? 1 : 0]; },
+    pairPermit,
+    pairClock: () => nowUS,
+    pairInitialization: reason => initializationFailure(reason),
+    async pairProbe() {},
+    async dispose(item) { disposed.push(item.fixtureSide); },
+    async sleep() {},
+    console: { log(value) { retries.push(value); } },
+  };
+  const trial = runInNewContext(source.slice(gestureStart, gestureEnd) + source.slice(onceStart, trialStart) + source.slice(trialStart, end) + ";trial;", realm);
+  return { invoke: () => trial("fixture-room", "normal", 0, 0), rows, created, disposed, retries, deleted: () => deleted, environment, diagnosticFailures: realm.diagnosticFailures };
+}
+
+for (const code of Object.keys(readyMessages)) {
+  for (const side of ["actual", "control"]) {
+    test("A8 input readiness real trial provenance " + code + "/" + side, async () => {
+      const replay = readyTrialReplay(code, side);
+      let thrown;
+      await assert.rejects(replay.invoke, error => { thrown = error; return true; });
+      assert.equal(thrown.message, readyMessages[code]);
+      assert.equal(thrown.nativeAttempted, false);
+      assert.equal(replay.created.length, 2);
+      assert.deepEqual(replay.disposed.sort(), ["actual", "control"]);
+      assert.equal(replay.deleted(), 1);
+      assert.deepEqual(replay.retries, []);
+      assert.ok(replay.created.every(runtime => runtime.counts.down === 0));
+      const failures = replay.rows.filter(row => row.stage === "failure");
+      assert.equal(failures.length, 1);
+      assert.equal(failures[0].readyCode, code);
+      assert.equal(failures[0].readySide, side);
+      assert.ok(replay.rows.filter(row => row.stage !== "failure").every(row => !Object.hasOwn(row, "readyCode") && !Object.hasOwn(row, "readySide")));
+    });
+  }
+}
+
+test("A8 input readiness ignores ordinary and forged error properties in the real trial catch", async () => {
+  for (const forged of [false, true]) {
+    const error = new Error(readyMessages.timeout);
+    if (forged) Object.assign(error, { readyCode: "timeout", readySide: "control", code: "timeout", side: "control" });
+    const replay = readyTrialReplay("ready", "actual", error);
+    await assert.rejects(replay.invoke);
+    const failure = replay.rows.find(row => row.stage === "failure");
+    assert.ok(failure);
+    assert.ok(!Object.hasOwn(failure, "readyCode"));
+    assert.ok(!Object.hasOwn(failure, "readySide"));
+    assert.deepEqual(replay.retries, []);
+  }
+});
+
+test("A8 input readiness continuous peers explicitly use actual provenance", () => {
+  const start = source.indexOf("async function continuous(");
+  assert.match(source.slice(start), /inputReady\(\s*item\s*,\s*spec\.inputs\[0\]\s*,\s*receipt\.frame\s*,\s*["']actual["']\s*\)/);
+});
+
+test("A8 input readiness producer leaves invalid code and side pairs unassociated without changing messages", () => {
+  const environment = readyEnvironment();
+  assert.equal(typeof environment.producer, "function");
+  for (const [code, side] of [["unknown", "actual"], ["timeout", "unknown"], [undefined, "control"], ["sync-failed", undefined], ["timeout", null]]) {
+    const error = environment.producer(code, side, "unchanged readiness message");
+    assert.equal(error.message, "unchanged readiness message");
+    assert.equal(environment.metadata.get(error), undefined);
+  }
+});
+
+async function readyGlobalFallback(error, environment, diagnosticFailures = new WeakMap()) {
+  const start = source.lastIndexOf("} catch (error) {");
+  const bodyStart = start + "} catch (error) {".length;
+  const end = source.indexOf("} finally {", bodyStart);
+  assert.ok(start >= 0 && end > bodyStart);
+  const rows = [];
+  const process = { exitCode: 0 };
+  let reports = 0;
+  await runInNewContext("(async () => { try { throw injectedError; } catch (error) {" + source.slice(bodyStart, end) + "} })()", {
+    injectedError: error,
+    inputReadyFailures: environment.metadata,
+    diagnosticFailures,
+    manifest: { source: "a".repeat(64), identity: "b".repeat(64) },
+    activeCase: "normal",
+    diagnosticKind: () => "fluency.ready",
+    emitDiagnostic(row) { rows.push(row); },
+    cases: [],
+    async writeReport() { reports++; },
+    console: { error() {} },
+    process,
+  });
+  assert.equal(process.exitCode, 1);
+  assert.equal(reports, 1);
+  return rows;
+}
+
+test("A8 input readiness actual global fallback emits only its own trusted registry association", async () => {
+  const environment = readyEnvironment();
+  assert.equal(typeof environment.producer, "function");
+  const error = environment.producer("sync-failed", "control", readyMessages["sync-failed"]);
+  const rows = await readyGlobalFallback(error, environment);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].stage, "failure");
+  assert.equal(rows[0].readyCode, "sync-failed");
+  assert.equal(rows[0].readySide, "control");
+});
+
+test("A8 input readiness global fallback rejects forged properties, unknown codes and trusted causes", async () => {
+  const environment = readyEnvironment();
+  assert.equal(typeof environment.producer, "function");
+  const trusted = environment.producer("timeout", "actual", readyMessages.timeout);
+  const forged = Object.assign(new Error(readyMessages.timeout), { readyCode: "timeout", readySide: "actual", code: "timeout", side: "actual" });
+  const causeOnly = new Error("unrelated error with a trusted cause", { cause: trusted });
+  const unknown = environment.producer("unknown", "control", "unchanged unknown error");
+  const ordinary = new Error(readyMessages.timeout);
+  for (const error of [forged, causeOnly, unknown, ordinary]) {
+    const rows = await readyGlobalFallback(error, environment);
+    assert.equal(rows.length, 1);
+    assert.ok(!Object.hasOwn(rows[0], "readyCode"));
+    assert.ok(!Object.hasOwn(rows[0], "readySide"));
+  }
+});
+
+test("A8 input readiness frozen trusted errors preserve provenance through the real trial wrapper", async () => {
+  const environment = readyEnvironment();
+  assert.equal(typeof environment.producer, "function");
+  const original = environment.producer("timeout", "control", readyMessages.timeout);
+  Object.freeze(original);
+  const replay = readyTrialReplay("ready", "control", original, environment);
+  let thrown;
+  await assert.rejects(replay.invoke, error => { thrown = error; return true; });
+  assert.notEqual(thrown, original);
+  assert.equal(thrown.cause, original);
+  assert.equal(thrown.nativeAttempted, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(environment.metadata.get(thrown) ?? null)), { code: "timeout", side: "control" });
+  const failure = replay.rows.find(row => row.stage === "failure");
+  assert.ok(failure);
+  assert.equal(failure.readyCode, "timeout");
+  assert.equal(failure.readySide, "control");
+  assert.equal(replay.created.length, 2);
+  assert.deepEqual(replay.retries, []);
+  assert.ok(replay.created.every(runtime => runtime.counts.down === 0));
+  const fallback = await readyGlobalFallback(thrown, environment);
+  assert.equal(fallback[0].readyCode, "timeout");
+  assert.equal(fallback[0].readySide, "control");
+});
+
+test("A8 input readiness cleanup replacement does not inherit the original trusted reason", async () => {
+  const cleanup = new Error("cleanup delete replaced the readiness failure");
+  const replay = readyTrialReplay("timeout", "actual", undefined, readyEnvironment(), cleanup);
+  await assert.rejects(replay.invoke, error => error === cleanup);
+  const failure = replay.rows.find(row => row.stage === "failure");
+  assert.ok(failure);
+  assert.equal(failure.readyCode, "timeout");
+  assert.equal(failure.readySide, "actual");
+  assert.equal(replay.environment.metadata.get(cleanup), undefined);
+  const fallback = await readyGlobalFallback(cleanup, replay.environment, replay.diagnosticFailures);
+  assert.equal(fallback.length, 1);
+  assert.ok(!Object.hasOwn(fallback[0], "readyCode"));
+  assert.ok(!Object.hasOwn(fallback[0], "readySide"));
+  assert.deepEqual(replay.retries, []);
 });

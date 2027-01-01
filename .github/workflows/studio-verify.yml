@@ -8,11 +8,15 @@ on:
         description: Run isolated SDK Fluency and queue acceptance tests
         type: boolean
         default: false
+      normal_diagnostic:
+        description: Diagnose only the complete normal fixture without review eligibility
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: studio-verify-${{ inputs.exercise && 'test' || 'production' }}
+  group: studio-verify-${{ (inputs.exercise || inputs.normal_diagnostic) && 'test' || 'production' }}
   cancel-in-progress: false
 jobs:
   verify:
@@ -20,8 +24,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Validate verification mode
+        id: mode
+        env:
+          STUDIO_EXERCISE: ${{ toJSON(inputs.exercise || false) }}
+          STUDIO_NORMAL_DIAGNOSTIC: ${{ toJSON(inputs.normal_diagnostic || false) }}
+        run: |
+          python3 -B - <<'PY'
+          import os
+          values = [os.environ['STUDIO_EXERCISE'], os.environ['STUDIO_NORMAL_DIAGNOSTIC']]
+          if any(value not in ('true', 'false') for value in values):
+              raise SystemExit('invalid verification mode')
+          if values == ['true', 'true']:
+              raise SystemExit('exercise and normal_diagnostic are mutually exclusive')
+          PY
       - name: Check for queued work
-        if: ${{ !inputs.exercise }}
+        if: ${{ !inputs.exercise && !inputs.normal_diagnostic }}
         id: gate
         env:
           PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
@@ -48,29 +66,29 @@ jobs:
               print('ready='+str(ready).lower(),file=output)
           PY
       - uses: actions/checkout@v4
-        if: inputs.exercise || steps.gate.outputs.ready == 'true'
+        if: inputs.exercise || inputs.normal_diagnostic || steps.gate.outputs.ready == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
-        if: inputs.exercise || steps.gate.outputs.ready == 'true'
+        if: inputs.exercise || inputs.normal_diagnostic || steps.gate.outputs.ready == 'true'
         with:
           node-version: '22'
       - uses: actions/setup-go@v5
-        if: inputs.exercise || steps.gate.outputs.ready == 'true'
+        if: inputs.exercise || inputs.normal_diagnostic || steps.gate.outputs.ready == 'true'
         with:
           go-version-file: go.mod
           cache: false
       - uses: ./.github/actions/restore-resources
-        if: inputs.exercise || steps.gate.outputs.ready == 'true'
+        if: inputs.exercise || inputs.normal_diagnostic || steps.gate.outputs.ready == 'true'
         with:
           scope: shared
       - name: Install verifier web dependencies
-        if: inputs.exercise || steps.gate.outputs.ready == 'true'
+        if: inputs.exercise || inputs.normal_diagnostic || steps.gate.outputs.ready == 'true'
         run: |
           mkdir -p .local/_common/studio/cache/npm
           npm --prefix web ci --cache .local/_common/studio/cache/npm --no-audit --no-fund
       - name: Prepare trusted verifier before handling any submission
-        if: inputs.exercise || steps.gate.outputs.ready == 'true'
+        if: inputs.exercise || inputs.normal_diagnostic || steps.gate.outputs.ready == 'true'
         run: |
           set -o pipefail
           mkdir -p .local/_common/studio/tmp/go .local/_common/studio/runner .local/_common/studio/cache/go .local/_common/studio/cache/go-mod .local/_common/studio/catalog
@@ -78,17 +96,20 @@ jobs:
           export GOTMPDIR="$TMPDIR/go"
           export GOCACHE="$PWD/.local/_common/studio/cache/go"
           export GOMODCACHE="$PWD/.local/_common/studio/cache/go-mod"
-          echo "TMPDIR=$TMPDIR" >> "$GITHUB_ENV"
-          echo "GOTMPDIR=$GOTMPDIR" >> "$GITHUB_ENV"
-          echo "GOCACHE=$GOCACHE" >> "$GITHUB_ENV"
-          echo "GOMODCACHE=$GOMODCACHE" >> "$GITHUB_ENV"
+          {
+            echo "TMPDIR=$TMPDIR"
+            echo "GOTMPDIR=$GOTMPDIR"
+            echo "GOCACHE=$GOCACHE"
+            echo "GOMODCACHE=$GOMODCACHE"
+          } >> "$GITHUB_ENV"
           node sdk/studio/tests/pipeline.mjs
           python3 -B sdk/studio/image.py 2>&1 | tee .local/_common/studio/runner/image-build.log
           go build -mod=readonly -trimpath -o .local/_common/studio/runner/worker ./cmd/studio-builder
           echo "STUDIO_IMAGE=$(docker image inspect --format '{{.Id}}' joyverse-studio-compiler:1)" >> "$GITHUB_ENV"
       - name: Exercise the queue with an isolated platform
-        if: inputs.exercise
+        if: inputs.exercise || inputs.normal_diagnostic
         env:
+          STUDIO_NORMAL_DIAGNOSTIC: ${{ toJSON(inputs.normal_diagnostic || false) }}
           KAKUTOU_LATENCY_ROOT: ${{ github.workspace }}/.local/kakutou/latency
           STUDIO_FLUENCY_GENERATION: v${{ github.run_id }}${{ github.run_attempt }}
           STUDIO_FLUENCY_FIXTURE: ${{ github.workspace }}/.local/kakutou/latency/tmp/fluency-fixtures/v${{ github.run_id }}${{ github.run_attempt }}
@@ -103,14 +124,35 @@ jobs:
           git rev-parse HEAD > "$evidence/source.txt"
           echo "$STUDIO_TEST_IMAGE" > "$evidence/image.txt"
           go env -json GOOS GOARCH GOVERSION > "$evidence/go.json"
+          python3 -B - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+          value = os.environ['STUDIO_NORMAL_DIAGNOSTIC']
+          if value not in ('true', 'false'):
+              raise SystemExit('invalid diagnostic mode')
+          diagnostic = value == 'true'
+          directory = Path(os.environ['KAKUTOU_LATENCY_ROOT']) / 'evidence' / ('ci-' + os.environ['STUDIO_FLUENCY_GENERATION'])
+          source = (directory / 'source.txt').read_text().strip()
+          run_id, attempt = os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT']
+          if not re.fullmatch('[a-f0-9]{40}', source) or not re.fullmatch('[1-9][0-9]*', run_id) or not re.fullmatch('[1-9][0-9]*', attempt):
+              raise SystemExit('invalid verification binding')
+          metadata = {'version': 1, 'mode': 'normal-diagnostic' if diagnostic else 'exercise', 'eligible': not diagnostic, 'source': source, 'runID': int(run_id), 'attempt': int(attempt), 'expectedFixtures': ['normal'] if diagnostic else ['normal', 'broken-input', 'idle-phase', 'unstable-response', 'trial-disabled', 'trial-recovery'], 'expectedConditions': ['normal', 'delayed', 'mixed'], 'expectedRows': 6, 'positivePerRow': 30, 'guardsPerRow': 3}
+          (directory / 'verification-mode.json').write_text(json.dumps(metadata, sort_keys=True) + '\n')
+          PY
           python3 -B sdk/studio/catalog.py --starters
           node sdk/studio/tests/fluency-fixtures.mjs "$STUDIO_FLUENCY_GENERATION" | tee "$evidence/fixtures.json"
           timeout --signal=TERM --kill-after=10s 15m bash -e -o pipefail -c '
-            go test -json -p=1 -count=1 -timeout=15m -run "^(TestStudioFluencyCompileFixtures|TestStudioFluencyRunnerE2E|TestFluencyE2E.*)$" ./internal/studio
-            go test -json -p=1 -count=1 -timeout=15m -run "^TestStudioPipeline$" ./internal/server
+            if printenv STUDIO_NORMAL_DIAGNOSTIC | grep -qx true; then
+              go test -json -p=1 -count=1 -timeout=15m -run "^(TestStudioFluencyCompileFixtures|TestStudioFluencyRunnerE2E)$/^normal$" ./internal/studio
+            else
+              go test -json -p=1 -count=1 -timeout=15m -run "^(TestStudioFluencyCompileFixtures|TestStudioFluencyRunnerE2E|TestFluencyE2E.*)$" ./internal/studio
+              go test -json -p=1 -count=1 -timeout=15m -run "^TestStudioPipeline$" ./internal/server
+            fi
           ' 2>&1 | tee "$evidence/go-test.jsonl"
       - name: Verify sealed submissions
-        if: steps.gate.outputs.ready == 'true' && !inputs.exercise
+        if: steps.gate.outputs.ready == 'true' && !inputs.exercise && !inputs.normal_diagnostic
         env:
           PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
           STUDIO_ACTIONS_TOKEN: ${{ secrets.STUDIO_ACTIONS_TOKEN }}
@@ -118,10 +160,10 @@ jobs:
           export STUDIO_WORK="$PWD/.local/_common/studio/tmp"
           .local/_common/studio/runner/worker --queue >/dev/null 2>&1
       - name: Preserve isolated acceptance evidence
-        if: always() && inputs.exercise
+        if: always() && steps.mode.outcome == 'success' && (inputs.exercise || inputs.normal_diagnostic)
         uses: actions/upload-artifact@v4
         with:
-          name: studio-sdk-acceptance-v${{ github.run_id }}${{ github.run_attempt }}
+          name: studio-sdk-${{ inputs.normal_diagnostic && 'normal-diagnostic' || 'acceptance' }}-v${{ github.run_id }}${{ github.run_attempt }}
           path: |
             .local/kakutou/latency/tmp/fluency-fixtures/v${{ github.run_id }}${{ github.run_attempt }}/
             .local/kakutou/latency/evidence/ci-v${{ github.run_id }}${{ github.run_attempt }}/
@@ -131,7 +173,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Remove disposable files
-        if: always() && (inputs.exercise || steps.gate.outputs.ready == 'true')
+        if: always() && steps.mode.outcome == 'success' && (inputs.exercise || inputs.normal_diagnostic || steps.gate.outputs.ready == 'true')
         env:
           GOMODCACHE: ${{ github.workspace }}/.local/_common/studio/cache/go-mod
         run: node sdk/studio/cleanup.mjs

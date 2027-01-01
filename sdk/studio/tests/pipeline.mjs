@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -18,14 +19,64 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
 
-const selected = "inputs.exercise || steps.gate.outputs.ready == 'true'";
+const selected = "inputs.exercise || inputs.normal_diagnostic || steps.gate.outputs.ready == 'true'";
+const isolated = "inputs.exercise || inputs.normal_diagnostic";
+const guarded = "steps.mode.outcome == 'success'";
+const queueCondition = "steps.gate.outputs.ready == 'true' && !inputs.exercise && !inputs.normal_diagnostic";
+const inputSchema = [
+  "    inputs:",
+  "      exercise:",
+  "        description: Run isolated SDK Fluency and queue acceptance tests",
+  "        type: boolean",
+  "        default: false",
+  "      normal_diagnostic:",
+  "        description: Diagnose only the complete normal fixture without review eligibility",
+  "        type: boolean",
+  "        default: false",
+].join("\n");
+const guardScript = [
+  "import os",
+  "values = [os.environ['STUDIO_EXERCISE'], os.environ['STUDIO_NORMAL_DIAGNOSTIC']]",
+  "if any(value not in ('true', 'false') for value in values):",
+  "    raise SystemExit('invalid verification mode')",
+  "if values == ['true', 'true']:",
+  "    raise SystemExit('exercise and normal_diagnostic are mutually exclusive')",
+].join("\n");
+const guardStep = [
+  "name: Validate verification mode",
+  "        id: mode",
+  "        env:",
+  "          STUDIO_EXERCISE: ${{ toJSON(inputs.exercise || false) }}",
+  "          STUDIO_NORMAL_DIAGNOSTIC: ${{ toJSON(inputs.normal_diagnostic || false) }}",
+  "        run: |",
+  "          python3 -B - <<'PY'",
+  ...guardScript.split("\n").map(line => "          " + line),
+  "          PY",
+].join("\n");
+const metadataScript = [
+  "import json",
+  "import os",
+  "import re",
+  "from pathlib import Path",
+  "value = os.environ['STUDIO_NORMAL_DIAGNOSTIC']",
+  "if value not in ('true', 'false'):",
+  "    raise SystemExit('invalid diagnostic mode')",
+  "diagnostic = value == 'true'",
+  "directory = Path(os.environ['KAKUTOU_LATENCY_ROOT']) / 'evidence' / ('ci-' + os.environ['STUDIO_FLUENCY_GENERATION'])",
+  "source = (directory / 'source.txt').read_text().strip()",
+  "run_id, attempt = os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT']",
+  "if not re.fullmatch('[a-f0-9]{40}', source) or not re.fullmatch('[1-9][0-9]*', run_id) or not re.fullmatch('[1-9][0-9]*', attempt):",
+  "    raise SystemExit('invalid verification binding')",
+  "metadata = {'version': 1, 'mode': 'normal-diagnostic' if diagnostic else 'exercise', 'eligible': not diagnostic, 'source': source, 'runID': int(run_id), 'attempt': int(attempt), 'expectedFixtures': ['normal'] if diagnostic else ['normal', 'broken-input', 'idle-phase', 'unstable-response', 'trial-disabled', 'trial-recovery'], 'expectedConditions': ['normal', 'delayed', 'mixed'], 'expectedRows': 6, 'positivePerRow': 30, 'guardsPerRow': 3}",
+  "(directory / 'verification-mode.json').write_text(json.dumps(metadata, sort_keys=True) + '\\n')",
+].join("\n");
 const generation = "v${{ github.run_id }}${{ github.run_attempt }}";
 const fixture = ".local/kakutou/latency/tmp/fluency-fixtures/" + generation;
 const evidence = ".local/kakutou/latency/evidence/ci-" + generation;
 const cleanupCommand = "node sdk/studio/cleanup.mjs";
 const cleanupStep = [
   "name: Remove disposable files",
-  "        if: always() && (" + selected + ")",
+  "        if: always() && " + guarded + " && (" + selected + ")",
   "        env:",
   "          GOMODCACHE: ${{ github.workspace }}/.local/_common/studio/cache/go-mod",
   "        run: " + cleanupCommand,
@@ -34,15 +85,13 @@ const studioCommand =
   'go test -json -p=1 -count=1 -timeout=15m -run "^(TestStudioFluencyCompileFixtures|TestStudioFluencyRunnerE2E|TestFluencyE2E.*)$" ./internal/studio';
 const pipelineCommand =
   'go test -json -p=1 -count=1 -timeout=15m -run "^TestStudioPipeline$" ./internal/server';
+const diagnosticCommand =
+  'go test -json -p=1 -count=1 -timeout=15m -run "^(TestStudioFluencyCompileFixtures|TestStudioFluencyRunnerE2E)$/^normal$" ./internal/studio';
 const deadline =
   "timeout --signal=TERM --kill-after=10s 15m bash -e -o pipefail -c '";
-const sequence =
-  deadline +
-  "\n            " +
-  studioCommand +
-  "\n            " +
-  pipelineCommand +
-  '\n          \' 2>&1 | tee "$evidence/go-test.jsonl"';
+const formalPair = studioCommand + "\n              " + pipelineCommand;
+const branches = 'if printenv STUDIO_NORMAL_DIAGNOSTIC | grep -qx true; then\n              ' + diagnosticCommand + "\n            else\n              " + formalPair + "\n            fi";
+const sequence = deadline + "\n            " + branches + '\n          \' 2>&1 | tee "$evidence/go-test.jsonl"';
 
 const policy = (text) => {
   for (const key of [
@@ -62,6 +111,10 @@ const policy = (text) => {
     )
   )
     return false;
+  if (!text.includes(inputSchema + "\npermissions:")) return false;
+  if (!text.includes("group: studio-verify-${{ (inputs.exercise || inputs.normal_diagnostic) && 'test' || 'production' }}")) return false;
+  if (/STUDIO_FLUENCY_CASE|inputs\.(?:selector|filter|regex)|strategy:|matrix:/.test(text)) return false;
+  if (JSON.stringify(text.slice(text.indexOf("\njobs:\n")).match(/^  [^ \n][^:\n]*:/gm)) !== JSON.stringify(["  verify:"])) return false;
   const steps = text.split(/^      - /m).slice(1);
   const step = (name) => steps.find((value) => value.startsWith(name + "\n"));
   const gate = step("name: Check for queued work");
@@ -74,8 +127,9 @@ const policy = (text) => {
   const cleanup = step("name: Remove disposable files");
   if (!gate || !prepare || !exercise || !queue || !artifact || !cleanup)
     return false;
+  if (steps[0]?.trimEnd() !== guardStep) return false;
   if (
-    !gate.includes("if: ${{ !inputs.exercise }}") ||
+    !gate.includes("if: ${{ !inputs.exercise && !inputs.normal_diagnostic }}") ||
     gate.includes("EXERCISE")
   )
     return false;
@@ -87,7 +141,7 @@ const policy = (text) => {
     return false;
   if (
     !queue.includes(
-      "if: steps.gate.outputs.ready == 'true' && !inputs.exercise",
+      "if: " + queueCondition,
     ) ||
     !queue.includes("worker --queue >/dev/null 2>&1")
   )
@@ -147,7 +201,8 @@ const policy = (text) => {
   ])
     if (!prepare.includes(key)) return false;
   for (const key of [
-    "if: inputs.exercise",
+    "if: " + isolated,
+    "STUDIO_NORMAL_DIAGNOSTIC: ${{ toJSON(inputs.normal_diagnostic || false) }}",
     "KAKUTOU_LATENCY_ROOT: ${{ github.workspace }}/.local/kakutou/latency",
     "STUDIO_FLUENCY_GENERATION: " + generation,
     "STUDIO_FLUENCY_FIXTURE: ${{ github.workspace }}/" + fixture,
@@ -162,12 +217,14 @@ const policy = (text) => {
     'test "$(uname -m)" = x86_64',
     'git rev-parse HEAD > "$evidence/source.txt"',
     'echo "$STUDIO_TEST_IMAGE" > "$evidence/image.txt"',
+    "python3 -B - <<'PY'\n" + metadataScript.split("\n").map(line => "          " + line).join("\n") + "\n          PY",
     sequence,
   ])
     if (!exercise.includes(key)) return false;
-  if ((exercise.match(/\bgo test\b/g) ?? []).length !== 2) return false;
+  if ((exercise.match(/\bgo test\b/g) ?? []).length !== 3) return false;
   for (const key of [
-    "if: always() && inputs.exercise",
+    "if: always() && " + guarded + " && (" + isolated + ")",
+    "name: studio-sdk-${{ inputs.normal_diagnostic && 'normal-diagnostic' || 'acceptance' }}-" + generation,
     "uses: actions/upload-artifact@v4",
     "include-hidden-files: true",
     "if-no-files-found: warn",
@@ -208,7 +265,7 @@ const replacements = [
   ["persist-credentials: false", ""],
   ["runs-on: ubuntu-24.04", "runs-on: ubuntu-latest"],
   ["timeout-minutes: 30", "timeout-minutes: 31"],
-  ["if: ${{ !inputs.exercise }}", "if: always()"],
+  ["if: ${{ !inputs.exercise && !inputs.normal_diagnostic }}", "if: always()"],
   ["ready = False", "ready = True"],
   ["if: " + selected, "if: steps.gate.outputs.ready == 'true'"],
   ["scope: shared", "scope: frontend"],
@@ -230,20 +287,20 @@ const replacements = [
   [deadline, "bash -e -o pipefail -c '"],
   ["--signal=TERM --kill-after=10s 15m", "--signal=TERM --kill-after=10s 30m"],
   [
-    studioCommand + "\n            " + pipelineCommand,
-    pipelineCommand + "\n            " + studioCommand,
+    formalPair,
+    pipelineCommand + "\n              " + studioCommand,
   ],
   [
-    studioCommand + "\n            " + pipelineCommand,
+    formalPair,
     studioCommand.replace(
       " ./internal/studio",
       " ./internal/studio ./internal/server",
     ),
   ],
-  [pipelineCommand, pipelineCommand + "\n            " + pipelineCommand],
+  [pipelineCommand, pipelineCommand + "\n              " + pipelineCommand],
   ["set -o pipefail", ""],
   ['2>&1 | tee "$evidence/go-test.jsonl"', ">/dev/null 2>&1"],
-  ["if: always() && inputs.exercise", "if: success() && inputs.exercise"],
+  ["if: always() && " + guarded + " && (" + isolated + ")", "if: success() && inputs.exercise"],
   ["include-hidden-files: true", "include-hidden-files: false"],
   [fixture + "/", ".local/_common/studio/"],
   ["retention-days: 7", "retention-days: 1"],
@@ -255,11 +312,27 @@ const replacements = [
     "GOMODCACHE: ${{ github.workspace }}/.local/_common/studio/cache/go-mod",
     "GOMODCACHE: .local/_common/studio/cache/other",
   ],
-  ["if: always() && (" + selected + ")", "if: success()"],
+  ["if: always() && " + guarded + " && (" + selected + ")", "if: success()"],
   [
-    "if: steps.gate.outputs.ready == 'true' && !inputs.exercise",
+    "if: " + queueCondition,
     "if: inputs.exercise",
   ],
+  [inputSchema, inputSchema.replace("      normal_diagnostic:\n", "      selector:\n")],
+  [inputSchema, inputSchema.replace("without review eligibility\n        type: boolean", "without review eligibility\n        type: string")],
+  [inputSchema, inputSchema.replace("without review eligibility\n        type: boolean\n        default: false", "without review eligibility\n        type: boolean\n        default: true")],
+  [guardStep, guardStep.replace("values == ['true', 'true']", "values == ['false', 'false']")],
+  [guardStep + "\n      - name: Check for queued work", "name: Check for queued work\n      - " + guardStep],
+  ["(inputs.exercise || inputs.normal_diagnostic) && 'test'", "inputs.exercise && 'test'"],
+  [diagnosticCommand, diagnosticCommand.replace("/^normal$", "")],
+  [diagnosticCommand, diagnosticCommand.replace("^normal$", "^normal|delayed$")],
+  [diagnosticCommand, diagnosticCommand.replace('"^(TestStudioFluencyCompileFixtures|TestStudioFluencyRunnerE2E)$/^normal$"', '"${{ inputs.selector }}"')],
+  ["'eligible': not diagnostic", "'eligible': True"],
+  ["'expectedFixtures': ['normal'] if diagnostic", "'expectedFixtures': ['normal', 'broken-input'] if diagnostic"],
+  ["'expectedRows': 6", "'expectedRows': 2"],
+  ["'positivePerRow': 30", "'positivePerRow': 1"],
+  ["'guardsPerRow': 3", "'guardsPerRow': 0"],
+  ["'source': source", "'source': 'unbound'"],
+  ["name: studio-sdk-${{ inputs.normal_diagnostic && 'normal-diagnostic' || 'acceptance' }}-", "name: studio-sdk-acceptance-"],
 ];
 for (const [before, after] of replacements) {
   assert.ok(source.includes(before), before);
@@ -269,8 +342,12 @@ for (const injected of [
   "      - name: Export production token\n        env:\n          STUDIO_ACTIONS_TOKEN: ${{ secrets.STUDIO_ACTIONS_TOKEN }}\n",
   "      - name: Extra upload\n        uses: actions/upload-artifact@v4\n",
   "      - name: Consume production queue\n        run: worker --queue\n",
+  "      - name: Filter diagnostic network\n        env:\n          STUDIO_FLUENCY_CASE: normal\n",
+  "  extra:\n    runs-on: ubuntu-24.04\n    steps: []\n",
 ])
   assert.ok(!policy(source + injected));
+for (const name of ["EXTRA", "_extra", "extra-job", "'EXTRA'", '"extra-job"'])
+  assert.ok(!policy(source.replace("jobs:\n", "jobs:\n  " + name + ":\n    runs-on: ubuntu-24.04\n    steps: []\n")), name + " job must be rejected");
 const { cleanupStudio } = await import("../cleanup.mjs");
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const task = process.env.KAKUTOU_LATENCY_ROOT ?? join(root, ".local/kakutou/latency");
@@ -323,7 +400,75 @@ const preserved = (item) => {
     assert.equal(readFileSync(file, "utf8"), "preserved\n");
 };
 let cleanupCases = 0;
+let modeCases = 0;
 try {
+  const steps = source.split(/^      - /m).slice(1);
+  const inlinePython = value => {
+    const body = value.match(/python3 -B - <<'PY'\n([\s\S]*?)\n          PY/);
+    assert.ok(body, "actual inline Python must be present");
+    return body[1].replace(/^          /gm, "");
+  };
+  const actualGuard = inlinePython(steps[0]);
+  const actualExercise = steps.find(value => value.startsWith("name: Exercise the queue with an isolated platform\n"));
+  const actualMetadata = inlinePython(actualExercise);
+  const python = (body, values) => spawnSync("python3", ["-B", "-c", body], { cwd: area, env: { PATH: process.env.PATH, ...values }, encoding: "utf8" });
+  const condition = (expression, exercise, diagnostic, ready, outcome) => {
+    if (expression === "${{ !inputs.exercise && !inputs.normal_diagnostic }}") return !exercise && !diagnostic;
+    if (expression === selected) return exercise || diagnostic || ready;
+    if (expression === isolated) return exercise || diagnostic;
+    if (expression === queueCondition) return ready && !exercise && !diagnostic;
+    if (expression === "always() && " + guarded + " && (" + isolated + ")") return outcome === "success" && (exercise || diagnostic);
+    if (expression === "always() && " + guarded + " && (" + selected + ")") return outcome === "success" && (exercise || diagnostic || ready);
+    throw Error("unknown verification condition");
+  };
+  const ifValue = name => steps.find(value => value.startsWith(name + "\n")).match(/^        if: (.*)$/m)[1];
+  for (const exercise of [false, true]) for (const diagnostic of [false, true]) {
+    const result = python(actualGuard, { STUDIO_EXERCISE: String(exercise), STUDIO_NORMAL_DIAGNOSTIC: String(diagnostic) });
+    const valid = !(exercise && diagnostic);
+    assert.equal(result.status === 0, valid);
+    for (const ready of [false, true]) {
+      const outcome = valid ? "success" : "failure";
+      assert.equal(valid && condition(ifValue("name: Check for queued work"), exercise, diagnostic, ready, outcome), valid && !exercise && !diagnostic);
+      assert.equal(valid && condition(ifValue("uses: actions/checkout@v4"), exercise, diagnostic, ready, outcome), valid && (exercise || diagnostic || ready));
+      assert.equal(valid && condition(ifValue("name: Exercise the queue with an isolated platform"), exercise, diagnostic, ready, outcome), valid && (exercise || diagnostic));
+      assert.equal(valid && condition(ifValue("name: Verify sealed submissions"), exercise, diagnostic, ready, outcome), valid && ready && !exercise && !diagnostic);
+      assert.equal(condition(ifValue("name: Preserve isolated acceptance evidence"), exercise, diagnostic, ready, outcome), valid && (exercise || diagnostic));
+      assert.equal(condition(ifValue("name: Remove disposable files"), exercise, diagnostic, ready, outcome), valid && (exercise || diagnostic || ready));
+    }
+    modeCases++;
+  }
+  assert.throws(() => condition("inputs.normal_diagnostic || true", false, true, false, "success"), /unknown verification condition/);
+  modeCases++;
+  for (const invalid of ["", "True", "0", '"true"', "null", "normal", ".*"]) for (const field of ["STUDIO_EXERCISE", "STUDIO_NORMAL_DIAGNOSTIC"]) {
+    const values = { STUDIO_EXERCISE: "false", STUDIO_NORMAL_DIAGNOSTIC: "false", [field]: invalid };
+    assert.notEqual(python(actualGuard, values).status, 0);
+    modeCases++;
+  }
+  const actualBranches = actualExercise.match(/timeout --signal=TERM --kill-after=10s 15m bash -e -o pipefail -c '\n([\s\S]*?)\n          ' 2>&1/)[1];
+  for (const diagnostic of [false, true]) {
+    const run = spawnSync("bash", ["-e", "-o", "pipefail", "-c", "go() { printf '%s\\n' \"$*\"; }\n" + actualBranches], { cwd: area, env: { PATH: process.env.PATH, STUDIO_NORMAL_DIAGNOSTIC: String(diagnostic) }, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    const expectedCommands = (diagnostic ? [diagnosticCommand] : [studioCommand, pipelineCommand]).map(value => value.slice(3).replaceAll('"', ""));
+    assert.deepEqual(run.stdout.trim().split("\n"), expectedCommands);
+    const latency = join(area, "modes", String(diagnostic), ".local/kakutou/latency");
+    const directory = join(latency, "evidence/ci-v1232");
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "source.txt"), "a".repeat(40) + "\n");
+    const values = { STUDIO_NORMAL_DIAGNOSTIC: String(diagnostic), KAKUTOU_LATENCY_ROOT: latency, STUDIO_FLUENCY_GENERATION: "v1232", GITHUB_RUN_ID: "123", GITHUB_RUN_ATTEMPT: "2" };
+    const written = python(actualMetadata, values);
+    assert.equal(written.status, 0, written.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(join(directory, "verification-mode.json"), "utf8")), { version: 1, mode: diagnostic ? "normal-diagnostic" : "exercise", eligible: !diagnostic, source: "a".repeat(40), runID: 123, attempt: 2, expectedFixtures: diagnostic ? ["normal"] : ["normal", "broken-input", "idle-phase", "unstable-response", "trial-disabled", "trial-recovery"], expectedConditions: ["normal", "delayed", "mixed"], expectedRows: 6, positivePerRow: 30, guardsPerRow: 3 });
+    rmSync(join(directory, "verification-mode.json"));
+    for (const change of [{ STUDIO_NORMAL_DIAGNOSTIC: "normal" }, { GITHUB_RUN_ID: "0" }, { GITHUB_RUN_ATTEMPT: "two" }]) {
+      assert.notEqual(python(actualMetadata, { ...values, ...change }).status, 0);
+      assert.equal(existsSync(join(directory, "verification-mode.json")), false);
+      modeCases++;
+    }
+    writeFileSync(join(directory, "source.txt"), "unknown\n");
+    assert.notEqual(python(actualMetadata, values).status, 0);
+    assert.equal(existsSync(join(directory, "verification-mode.json")), false);
+    modeCases += 2;
+  }
   const item = cleanupFixture("readonly");
   const calls = [];
   assert.equal(statSync(item.module).mode & 0o777, 0o555);
@@ -470,8 +615,9 @@ try {
 console.log(
   JSON.stringify({
     passed: true,
-    checks: 1 + forbidden.length + replacements.length + 3,
+    checks: 1 + forbidden.length + replacements.length + 10,
     cleanupCases,
     browserCases,
+    modeCases,
   }),
 );

@@ -26,6 +26,7 @@ const nonce = () => randomBytes(16).toString("hex");
 const diagnosticNonce = process.env.STUDIO_FLUENCY_DIAGNOSTIC_NONCE;
 const diagnosticsEnabled = typeof diagnosticNonce === "string" && /^[a-f0-9]{32}$/.test(diagnosticNonce);
 const diagnosticFailures = new WeakMap();
+const inputReadyFailures = new WeakMap();
 const diagnosticKind = error => String(error).match(/\bfluency\.(browser|ready|capture|clone|platform|canvas|causal|input|readiness|samples)\b/)?.[0] ?? "unknown";
 function emitDiagnostic(value) {
   if (diagnosticsEnabled) console.error("studio.fluency.diagnostic " + JSON.stringify({ ...value, revision: 1, nonce: diagnosticNonce }));
@@ -392,26 +393,32 @@ async function pairProbe(item) {
   }).catch(() => ({ failed: true }));
   item.pairProbe = await Promise.race([pending, sleep(500).then(() => ({ timedOut: true }))]);
 }
-async function inputReady(item, input, initialFrame) {
+function inputReadyFailure(code, side, message) {
+  const error = Error(message);
+  if (["sync-failed", "sync-repeated", "disabled-after-two-RAF", "timeout"].includes(code) && ["actual", "control"].includes(side)) inputReadyFailures.set(error, { code, side });
+  return error;
+}
+async function inputReady(item, input, initialFrame, side) {
   await item.page.bringToFront();
   await item.frame.locator(input.touch).scrollIntoViewIfNeeded();
   for (let attempt=0;attempt<120;attempt++) {
     const ready = await item.frame.locator(input.touch).evaluate(node => !node.matches(":disabled") && node.getAttribute("aria-disabled") !== "true" && document.visibilityState === "visible");
-    if (item.syncFailed || item.syncStarted > item.syncBaseline + 1) throw Error("fluency.ready repeated or failed initial recovery");
+    if (item.syncFailed) throw inputReadyFailure("sync-failed", side, "fluency.ready repeated or failed initial recovery");
+    if (item.syncStarted > item.syncBaseline + 1) throw inputReadyFailure("sync-repeated", side, "fluency.ready repeated or failed initial recovery");
     if (ready && item.world >= initialFrame + 6 && item.syncPending.size === 0) {
       await item.frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       if (item.syncPending.size) { await sleep(10); continue; }
       if (!(await item.frame.locator(input.touch).evaluate(node=>!node.matches(":disabled")&&node.getAttribute("aria-disabled")!=="true"))) {
         await sleep(0);
         if (item.syncPending.size && item.syncStarted === item.syncBaseline + 1) continue;
-        throw Error("fluency.ready control became unavailable during initialization");
+        throw inputReadyFailure("disabled-after-two-RAF", side, "fluency.ready control became unavailable during initialization");
       }
       if (diagnosticsEnabled) item.readyDiagnostic = diagnosticSnapshot(item);
       return;
     }
     await sleep(10);
   }
-  throw Error("fluency.ready actual declared control did not finish recovery");
+  throw inputReadyFailure("timeout", side, "fluency.ready actual declared control did not finish recovery");
 }
 async function clonePeer(seat, sessions, seed, counter = false) {
   const item = await peer(seat, seed, counter);
@@ -437,7 +444,7 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
     actual.syncBaseline=actual.syncStarted;counter.syncBaseline=counter.syncStarted;
     await control(manifest.cloneURL + "/" + receipt.trial + "/release");
     const input = spec.inputs[index % spec.inputs.length];
-    await Promise.all([inputReady(actual,input,receipt.frame),inputReady(counter,input,receipt.frame)]);
+    await Promise.all([inputReady(actual,input,receipt.frame,"actual"),inputReady(counter,input,receipt.frame,"control")]);
     stageDiagnostic("ready", trail, actual, counter);
     const started = await Promise.all([inspect(actual, "globalThis.__studioFluencyCapture.start(true)"), inspect(counter, "globalThis.__studioFluencyCapture.start(true)")]);
     stageDiagnostic("capture-start", trail, actual, counter, started);
@@ -525,6 +532,7 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
     }
     return result;
   } catch (error) {
+    const readiness = inputReadyFailures.get(error);
     if (error && typeof error === "object") {
       try { error.nativeAttempted = nativeAttempted; } catch {}
       if (error.nativeAttempted !== nativeAttempted) {
@@ -532,6 +540,7 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
         error = Error(typeof original.message === "string" ? original.message : String(original), { cause: original });
         for (const key of ["pairInitialization", "pairReason", "pairStates", "partialCase"]) if (Object.hasOwn(original, key)) error[key] = original[key];
         error.nativeAttempted = nativeAttempted;
+        if (readiness) inputReadyFailures.set(error, readiness);
       }
     }
     if (error?.pairInitialization === true && !nativeAttempted) {
@@ -545,6 +554,11 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
         row.reason = error.pairReason;
       }
     } else stageDiagnostic("failure", trail, actual, counter);
+    if (diagnosticsEnabled && readiness) {
+      const row = trail.rows.at(-1);
+      row.readyCode = readiness.code;
+      row.readySide = readiness.side;
+    }
     await Promise.race([Promise.allSettled(trail.pending), sleep(100)]);
     for (const row of trail.rows) row.kind = diagnosticKind(error);
     if (error && typeof error === "object") diagnosticFailures.set(error, trail.rows);
@@ -601,7 +615,7 @@ async function continuous(sourceRoom, name, positive, negative) {
     await Promise.all(measured.map(item=>mode(item,name,item.seat)));
     for(const item of measured)item.syncBaseline=item.syncStarted;
     await control(manifest.cloneURL+"/"+receipt.trial+"/release",{control:false});
-    await Promise.all(measured.map(item=>inputReady(item,spec.inputs[0],receipt.frame)));
+    await Promise.all(measured.map(item=>inputReady(item,spec.inputs[0],receipt.frame,"actual")));
     for(const item of measured){item.network=[];item.ack=[];item.wireBytes=0;await inspect(item,"globalThis.__studioFluencyCapture.start(false)")}
     polling=true;
     probes=measured.map(async item=>{
@@ -675,7 +689,8 @@ try {
   }
   await writeReport();
 } catch (error) {
-  for (const row of diagnosticFailures.get(error) ?? [{ stage: "failure", scenario: activeCase, source: manifest.source, identity: manifest.identity, kind: diagnosticKind(error) }]) emitDiagnostic(row);
+  const readiness = inputReadyFailures.get(error);
+  for (const row of diagnosticFailures.get(error) ?? [{ stage: "failure", scenario: activeCase, source: manifest.source, identity: manifest.identity, kind: diagnosticKind(error), ...(readiness ? { readyCode: readiness.code, readySide: readiness.side } : {}) }]) emitDiagnostic(row);
   if (error.partialCase) cases.push(error.partialCase);
   await writeReport();
   console.error(JSON.stringify({ scenario: activeCase, failure: String(error), completedRows: cases.length }));

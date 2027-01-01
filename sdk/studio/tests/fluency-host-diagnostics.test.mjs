@@ -364,7 +364,7 @@ test("DOM and native target tags use a small allowlist and reject arbitrary uppe
   assert.equal(row.control.native.code, "ArrowRight");
 });
 
-test("actual Node and observer stage shapes retain both native snapshots within the budget", () => {
+test("actual Node and observer stage shapes retain both native snapshots within the budget", context => {
   const stages = ["ready", "capture-start", "aligned-before-native", "native", "stop", "failure"];
   const expected = [];
   const state = execute(nonce => stages.map((stage, index) => {
@@ -399,6 +399,11 @@ test("actual Node and observer stage shapes retain both native snapshots within 
       return value;
     };
     const row = { nonce, revision: 1, stage, scenario: "normal", seat: 0, index: 0, negative: false, kind: "fluency.readiness", trial: "a".repeat(64), source: "b".repeat(64), identity: "c".repeat(64), actual: snapshot(false), control: snapshot(true) };
+    if (stage === "failure") {
+      row.kind = "fluency.ready";
+      row.readyCode = "disabled-after-two-RAF";
+      row.readySide = "control";
+    }
     expected.push(row);
     return diagnostic(row);
   }).join(""));
@@ -409,7 +414,7 @@ test("actual Node and observer stage shapes retain both native snapshots within 
   assert.ok(rows.every(row => row.truncated !== true));
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index];
-    for (const field of ["trial", "source", "identity", "index", "negative", "kind"]) assert.equal(row[field], expected[index][field]);
+    for (const field of ["trial", "source", "identity", "index", "negative", "kind", "readyCode", "readySide"]) assert.equal(row[field], expected[index][field]);
     assert.deepEqual(row.actual, expected[index].actual);
     assert.deepEqual(row.control, expected[index].control);
     assert.ok(!Object.hasOwn(row, "controlBase"));
@@ -420,10 +425,90 @@ test("actual Node and observer stage shapes retain both native snapshots within 
   assert.deepEqual(native.actual.keys, ["ArrowRight"]);
   assert.equal(native.actual.native.code, "ArrowRight");
   assert.deepEqual(native.control.keys, []);
+  const diagnosticBytes = Buffer.byteLength(state.stderr.split("\n").filter(line => line.startsWith(prefix)).map(line => line + "\n").join(""));
+  assert.ok(diagnosticBytes <= 2950);
+  context.diagnostic(JSON.stringify({ fixture: "six-complete-stages-nine-digit-with-longest-ready-failure", diagnosticBytes, stderrBytes: Buffer.byteLength(state.stderr) }));
   for (const side of ["actual", "control"]) {
     for (const field of ["sampledAtUS", "world", "transportTouchActive"]) assert.ok(!Object.hasOwn(native[side], field));
     for (const field of ["queueAtUS", "pendingSync", "syncStarted", "syncCompleted", "syncFailed", "inFlight"]) assert.ok(!Object.hasOwn(native[side].host, field));
     assert.ok(Object.hasOwn(rows[4][side], "sampledAtUS"));
     assert.ok(Object.hasOwn(rows[4][side].host, "queueAtUS"));
   }
+});
+
+
+for (const code of ["sync-failed", "sync-repeated", "disabled-after-two-RAF", "timeout"]) {
+  for (const side of ["actual", "control"]) {
+    test("ready failure code and side survive: " + code + "/" + side, () => {
+      const state = execute(nonce => diagnostic({ ...sample(nonce, "failure"), kind: "fluency.ready", readyCode: code, readySide: side, rawError: "credential-bait" }));
+      safeOutput(state);
+      const rows = messages(state.stderr);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].readyCode, code);
+      assert.equal(rows[0].readySide, side);
+      assert.ok(!Object.hasOwn(rows[0], "rawError"));
+    });
+  }
+}
+
+for (const [name, patch] of [
+  ["missing-code", { readyCode: undefined }],
+  ["missing-side", { readySide: undefined }],
+  ["unknown-code", { readyCode: "credential-bait" }],
+  ["unknown-side", { readySide: "credential-bait" }],
+  ["uppercase-code", { readyCode: "SYNC-FAILED" }],
+  ["uppercase-side", { readySide: "ACTUAL" }],
+  ["numeric-code", { readyCode: 1 }],
+  ["numeric-side", { readySide: 0 }],
+  ["null-code", { readyCode: null }],
+  ["null-side", { readySide: null }],
+  ["array-code", { readyCode: ["sync-failed"] }],
+  ["array-side", { readySide: ["actual"] }],
+  ["object-code", { readyCode: { code: "sync-failed" } }],
+  ["object-side", { readySide: { side: "actual" } }],
+  ...["ready", "capture-start", "aligned-before-native", "native", "stop"].map(stage => ["stage-" + stage, { stage }]),
+  ...[undefined, "unknown", "fluency.readiness", "fluency.browser"].map(kind => ["kind-" + kind, { kind }]),
+]) {
+  test("invalid ready failure metadata is omitted as a pair: " + name, () => {
+    const state = execute(nonce => diagnostic({ ...sample(nonce, "failure"), kind: "fluency.ready", readyCode: "sync-failed", readySide: "actual", ...patch }));
+    safeOutput(state);
+    const row = messages(state.stderr)[0];
+    assert.ok(row);
+    assert.ok(!Object.hasOwn(row, "readyCode"));
+    assert.ok(!Object.hasOwn(row, "readySide"));
+  });
+}
+
+test("longest ready failure metadata preserves both nine-digit snapshots within fixed budgets", context => {
+  const snapshot = counter => {
+    const atUS = 470000000 + (counter ? 413 : 0);
+    return {
+      atUS,
+      sampledAtUS: atUS + 34,
+      visibility: "visible",
+      hidden: false,
+      focused: true,
+      active: "CANVAS",
+      controls: [{ present: true, disabled: true }, { present: true, disabled: true }],
+      host: { atUS: atUS - 1200, queueAtUS: atUS + 33, inputWindow: 8, clockPaused: false, gamePaused: false, canInput: true, you: 0, autoPlay: false, spectating: false, status: "playing", pendingSync: 0, syncStarted: 1, syncCompleted: 1, syncFailed: 0, inFlight: 0 },
+      top: { atUS: atUS - 50, ready: true, connected: true, inputWindow: 8, loading: false },
+      role: { seat: 0, counter, mobile: false },
+      proxy: { rttMS: 0, jitterMS: 0, cpuRate: 1 },
+      world: 900,
+      browser: counter ? 1 : 0,
+      transportTouchActive: false,
+      pointers: [],
+      keys: [],
+    };
+  };
+  const expected = { revision: 1, stage: "failure", scenario: "normal", seat: 0, index: 0, negative: false, kind: "fluency.ready", trial: "a".repeat(64), source: "b".repeat(64), identity: "c".repeat(64), readyCode: "disabled-after-two-RAF", readySide: "control", actual: snapshot(false), control: snapshot(true) };
+  const state = execute(nonce => diagnostic({ ...expected, nonce, rawError: "credential-bait" }));
+  safeOutput(state);
+  const rows = messages(state.stderr);
+  assert.equal(rows.length, 1);
+  assert.ok(rows.every(row => row.truncated !== true));
+  assert.deepEqual(rows[0], expected);
+  const diagnosticBytes = Buffer.byteLength(state.stderr.split("\n").filter(line => line.startsWith(prefix)).map(line => line + "\n").join(""));
+  assert.ok(diagnosticBytes <= 2950);
+  context.diagnostic(JSON.stringify({ fixture: "single-ready-failure-nine-digit", diagnosticBytes, stderrBytes: Buffer.byteLength(state.stderr) }));
 });

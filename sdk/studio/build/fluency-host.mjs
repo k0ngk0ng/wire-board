@@ -81,6 +81,10 @@ function diagnostics(stderr) {
       if (["unknown", "dom", "top", "host", "recovery", "source", "frame", "pixel"].includes(value.reason)) out.reason = value.reason;
       if (Array.isArray(value.pair) && value.pair.length === 6 && value.pair.every(item => integer(item))) out.pair = value.pair;
       if (["fluency.browser", "fluency.ready", "fluency.capture", "fluency.clone", "fluency.platform", "fluency.canvas", "fluency.causal", "fluency.input", "fluency.readiness", "fluency.samples", "unknown"].includes(value.kind)) out.kind = value.kind;
+      if (value.stage === "failure" && value.kind === "fluency.ready" && ["sync-failed", "sync-repeated", "disabled-after-two-RAF", "timeout"].includes(value.readyCode) && ["actual", "control"].includes(value.readySide)) {
+        out.readyCode = value.readyCode;
+        out.readySide = value.readySide;
+      }
       for (const side of ["actual", "control"]) {
         const state = snapshot(value[side]);
         if (state) out[side] = state;
