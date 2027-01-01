@@ -5,6 +5,70 @@ import catalog from "./games/SOURCE_ID/web/catalog";
 import "./web/src/ui/theme.css";
 import { GameAudio } from "./web/src/audio";
 import type { TransientOptions } from "./web/src/audio-spatial";
+import type { GameClientRules } from "./web/src/game-api/module";
+
+type BrowserRuntime = {
+  Go?: new () => {
+    importObject: WebAssembly.Imports;
+    run: (instance: WebAssembly.Instance) => Promise<void>;
+  };
+  studioClientRules?: (request: string) => string;
+};
+
+let rules: GameClientRules | undefined;
+let ruleFailure: unknown;
+const ruleReady = (async () => {
+  const runtime = JSON.parse(
+    document.getElementById("runtime")?.textContent || "null",
+  ) as { program: string } | null;
+  if (!runtime) return;
+  if (
+    typeof runtime.program !== "string" ||
+    runtime.program.length > 22369624 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(runtime.program)
+  )
+    throw Error("浏览器规则内容无效");
+  const browser = globalThis as unknown as BrowserRuntime;
+  if (!browser.Go) throw Error("浏览器规则支持程序缺失");
+  const binary = atob(runtime.program);
+  const program = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) program[i] = binary.charCodeAt(i);
+  const go = new browser.Go();
+  const module = await WebAssembly.instantiate(program, go.importObject);
+  void go.run(module.instance).then(
+    () => {
+      ruleFailure = Error("浏览器规则程序已停止");
+    },
+    (error: unknown) => {
+      ruleFailure = error;
+    },
+  );
+  const call = browser.studioClientRules;
+  if (ruleFailure || typeof call !== "function")
+    throw Error("浏览器规则未能初始化");
+  const registered: GameClientRules = {
+    request<T>(command: Readonly<Record<string, unknown>>): T {
+      if (ruleFailure) throw Error("浏览器规则程序已停止");
+      const request = JSON.stringify(command);
+      if (!request || request.length > 2 << 20)
+        throw Error("浏览器规则请求过大");
+      const result = call(request);
+      if (typeof result !== "string" || result.length > 2 << 20)
+        throw Error("浏览器规则响应无效");
+      const reply = JSON.parse(result) as { data: T; error: string };
+      if (!reply || typeof reply.error !== "string")
+        throw Error("浏览器规则响应无效");
+      if (reply.error) throw Error(reply.error);
+      return reply.data;
+    },
+  };
+  const handshake = registered.request<{ protocol?: unknown } | null>({
+    op: "__studio_handshake__",
+  });
+  if (!handshake || handshake.protocol !== 1)
+    throw Error("浏览器规则协议不兼容");
+  rules = registered;
+})();
 
 const root = createRoot(document.getElementById("board")!);
 const files = JSON.parse(document.getElementById("files")!.textContent!);
@@ -340,6 +404,39 @@ let reports = false;
 let serial = 0;
 let inputWindow = 0;
 const pending = new Map<number, (accepted: boolean) => void>();
+const synchronizing = new Map<
+  number,
+  (accepted: boolean, value?: unknown) => void
+>();
+function command(
+  type: "sync",
+  extra?: Record<string, unknown>,
+): Promise<unknown>;
+function command(type: string, extra?: Record<string, unknown>): Promise<void>;
+function command(type: string, extra: Record<string, unknown> = {}) {
+  if (
+    type !== "sync" ||
+    !rules ||
+    !reports ||
+    phase !== "board" ||
+    !extra ||
+    Array.isArray(extra) ||
+    Object.keys(extra).length
+  )
+    return Promise.reject(Error("不支持此操作"));
+  if (synchronizing.size) return Promise.reject(Error("同步请求尚未完成"));
+  const request = ++serial;
+  return new Promise<unknown>((resolve, reject) => {
+    const timer = setTimeout(() => synchronizing.get(request)?.(false), 5000);
+    synchronizing.set(request, (accepted, value) => {
+      clearTimeout(timer);
+      synchronizing.delete(request);
+      if (accepted) resolve(value);
+      else reject(Error("无法恢复同步状态"));
+    });
+    pass({ type: "sync", request, version: current });
+  });
+}
 function act(action: unknown): Promise<void> {
   if (!reports) {
     pass({ type: "action", version: current, action });
@@ -371,6 +468,7 @@ const renderSeat = (seat: number, choices: React.ReactNode) => (
 const board = document.getElementById("board")!;
 let phase = "";
 let reported = false;
+let capabilityNotified = false;
 function ready() {
   if (reported) return;
   reported = true;
@@ -418,20 +516,33 @@ function Mounted({ mode }: { mode: string }) {
   });
   return null;
 }
-if (window !== parent) {
+function connect() {
+  if (window === parent) return;
   window.addEventListener("message", ({ source, data }) => {
     if (source !== parent) return;
     if (data?.type === "ack") {
       pending.get(data.request)?.(data.ok === true);
       return;
     }
+    if (data?.type === "synced") {
+      synchronizing.get(data.request)?.(data.ok === true, data.value);
+      return;
+    }
     if (data?.type !== "room" || !data.room) return;
     const mode =
       data.rules && Rules ? "rules" : data.preparation ? "prepare" : "board";
+    if (mode === "board" && rules && data.clientRules !== true) {
+      if (!capabilityNotified) {
+        capabilityNotified = true;
+        notify("当前页面版本过旧，请刷新页面后重新进入");
+      }
+      return;
+    }
     if (phase !== mode) {
       phase = mode;
       reported = false;
       for (const finish of pending.values()) finish(false);
+      for (const finish of synchronizing.values()) finish(false);
     }
     current = data.room.version;
     syncSound(
@@ -468,9 +579,8 @@ if (window !== parent) {
       inputWindow,
       controllerBindings: data.controllerBindings,
       busy: !!data.busy,
-      command: async () => {
-        throw Error("不支持此操作");
-      },
+      command,
+      rules,
       assets: "",
       sound: !muted,
       audioEnabled: !muted,
@@ -499,6 +609,8 @@ if (window !== parent) {
       bots: !!game.supportsBots,
       realtime: !!game.realtime,
       preparation: !!Preparation,
+      prediction: !!rules,
     },
   });
 }
+void ruleReady.then(connect, notify);

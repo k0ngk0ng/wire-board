@@ -16,6 +16,7 @@ func TestStudioRealtimeCatalog(t *testing.T) {
 	for _, enabled := range []bool{true, false} {
 		r := &studio.Runtime{Meta: studio.Spec{ID: "arena", Source: "realtime", Brief: "author only"}, Code: strings.Repeat("a", 64), FrameHash: strings.Repeat("b", 64), FrameSize: 1337}
 		if enabled {
+			r.Meta.Prediction = true
 			r.Module.Realtime = true
 			r.Module.Prepare = func(gameapi.PreparationContext, json.RawMessage, json.RawMessage) (json.RawMessage, error) {
 				return nil, nil
@@ -29,6 +30,9 @@ func TestStudioRealtimeCatalog(t *testing.T) {
 		item := entries[0]
 		if item["realtime"] != enabled || item["preparation"] != enabled || item["frameHash"] != r.FrameHash || item["frameSize"] != r.FrameSize || item["digest"] != r.Code {
 			t.Fatalf("untrusted or missing session capabilities: %v", item)
+		}
+		if item["prediction"] != enabled {
+			t.Fatal("trusted local rules capability missing", item)
 		}
 		if item["meta"].(studio.Spec).Brief != "" || r.Meta.Brief == "" {
 			t.Fatal("public registration must redact private author brief without changing the project")

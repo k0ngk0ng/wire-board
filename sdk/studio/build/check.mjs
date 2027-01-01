@@ -38,10 +38,17 @@ try {
     );
     await page.goto(host);
     await page.evaluate(
-      ({ html, room, preparation, realtime }) => {
+      ({ html, room, preparation, realtime, prediction, sync }) => {
         const frame = document.querySelector("iframe");
         if (realtime) frame.allow = "gamepad *";
-        window.probe = { drawn: false, error: "", ready: false, actions: [] };
+        window.probe = {
+          drawn: false,
+          error: "",
+          ready: false,
+          actions: [],
+          playing: !preparation,
+          sync: 0,
+        };
         addEventListener("message", (e) => {
           if (e.source !== frame.contentWindow || e.origin !== "null") return;
           if (e.data?.type === "ready") {
@@ -54,7 +61,48 @@ try {
                   : room,
                 preparation,
                 host: preparation,
+                feedback: !!realtime && !preparation,
+                clientRules: prediction === true,
+                inputWindow: realtime && !preparation ? 8 : 0,
                 clock: { serverNow: Date.now() },
+              },
+              "*",
+            );
+          }
+          if (e.data?.type === "sync") {
+            const data = e.data;
+            if (
+              Array.isArray(data) ||
+              Object.keys(data).length !== 3 ||
+              !Number.isSafeInteger(data.request) ||
+              data.request <= 0
+            )
+              return;
+            const ok =
+              !!prediction &&
+              !!realtime &&
+              !!window.probe.ready &&
+              window.probe.playing &&
+              window.probe.sync === 0 &&
+              data.version === room.version &&
+              sync !== null &&
+              typeof sync === "object" &&
+              !Array.isArray(sync);
+            if (ok) window.probe.sync++;
+            frame.contentWindow.postMessage(
+              {
+                type: "synced",
+                request: data.request,
+                ok,
+                ...(ok
+                  ? {
+                      value: {
+                        version: room.version,
+                        serverNow: Date.now(),
+                        data: sync,
+                      },
+                    }
+                  : {}),
               },
               "*",
             );
@@ -72,6 +120,8 @@ try {
         room: request.room,
         preparation: !!request.preparation,
         realtime: !!request.realtime,
+        prediction: !!request.prediction,
+        sync: request.sync,
       },
     );
     await page.waitForFunction(
@@ -100,15 +150,28 @@ try {
         await board.locator("button,input,select,canvas,[role=button]").count(),
         "room.prepare 缺少准备操作界面",
       );
-      await page.evaluate((room) => {
-        window.probe.drawn = false;
-        document
-          .querySelector("iframe")
-          .contentWindow.postMessage(
-            { type: "room", room, clock: { serverNow: Date.now() } },
+      await page.evaluate(
+        ({ room, realtime, prediction }) => {
+          window.probe.drawn = false;
+          window.probe.playing = true;
+          document.querySelector("iframe").contentWindow.postMessage(
+            {
+              type: "room",
+              room,
+              feedback: !!realtime,
+              clientRules: prediction === true,
+              inputWindow: realtime ? 8 : 0,
+              clock: { serverNow: Date.now() },
+            },
             "*",
           );
-      }, request.room);
+        },
+        {
+          room: request.room,
+          realtime: !!request.realtime,
+          prediction: !!request.prediction,
+        },
+      );
       await page.waitForFunction(
         () => window.probe.drawn || window.probe.error,
         null,
@@ -178,10 +241,22 @@ try {
     await page.waitForTimeout(80);
     assert.equal(await page.evaluate(() => window.probe.error), "");
     assert.equal(attempts.length, 0, "bundle.seal 游戏仍在请求外部资源");
-    checks.push({ width, height, touch, metrics });
+    checks.push({
+      width,
+      height,
+      touch,
+      metrics,
+      sync: await page.evaluate(() => window.probe.sync),
+    });
     await page.close();
   }
-  console.log(JSON.stringify({ passed: true, checks }));
+  console.log(
+    JSON.stringify({
+      passed: true,
+      verification: "sealed-initial-render",
+      checks,
+    }),
+  );
 } finally {
   await browser.close();
 }

@@ -25,12 +25,19 @@ type pipelineResult struct {
 	Moves                          int
 	Room                           bool
 	Output                         studio.Output
+	Realtime                       bool
+	Fluency                        *studio.FluencyReport
 }
 type pipelineRecord struct {
-	Digest  string `json:"digest"`
-	Version string `json:"version"`
-	Status  string `json:"status"`
-	Reason  string `json:"reason"`
+	Project     string                  `json:"project"`
+	Title       string                  `json:"title"`
+	Author      string                  `json:"author"`
+	Digest      string                  `json:"digest"`
+	Version     string                  `json:"version"`
+	Status      string                  `json:"status"`
+	Reason      string                  `json:"reason"`
+	Evidence    bool                    `json:"evidence,omitempty"`
+	Performance []studio.FluencyMetrics `json:"performance,omitempty"`
 }
 
 func (s *Server) initPipeline() error {
@@ -65,12 +72,16 @@ func (s *Server) initPipeline() error {
 	if err != nil {
 		return err
 	}
-	var found bool
-	if err = s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('studio_jobs') WHERE name='title')").Scan(&found); err != nil {
-		return err
-	}
-	if !found {
-		_, err = s.db.Exec("ALTER TABLE studio_jobs ADD COLUMN title TEXT NOT NULL DEFAULT ''")
+	for _, field := range []struct{ name, definition string }{{"title", "TEXT NOT NULL DEFAULT ''"}, {"evidence", "BLOB"}, {"evidence_hash", "TEXT NOT NULL DEFAULT ''"}, {"metrics", "BLOB"}} {
+		var found bool
+		if err = s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('studio_jobs') WHERE name=?)", field.name).Scan(&found); err != nil {
+			return err
+		}
+		if !found {
+			if _, err = s.db.Exec("ALTER TABLE studio_jobs ADD COLUMN " + field.name + " " + field.definition); err != nil {
+				return err
+			}
+		}
 	}
 	return err
 }
@@ -92,6 +103,7 @@ func (s *Server) pipelineRoutes(mux *http.ServeMux) {
 		return
 	}
 	mux.HandleFunc("POST /api/studio/queue/{hash}", s.queueStudio)
+	mux.HandleFunc("GET /api/studio/evidence/{hash}", s.studioEvidence)
 	for path, handle := range map[string]http.HandlerFunc{
 		"GET /api/studio/ci/ready":        s.pipelineReady,
 		"POST /api/studio/ci/claim":       s.pipelineClaim,
@@ -107,20 +119,24 @@ func (s *Server) pipelineRoutes(mux *http.ServeMux) {
 	}
 }
 
-func (s *Server) pipelineHistory(owner, project string) ([]pipelineRecord, error) {
+func (s *Server) pipelineHistory(owner, project string, reviewer bool) ([]pipelineRecord, error) {
 	jobs := []pipelineRecord{}
-	if len(s.workshop.templates) == 0 || project == "" {
+	if len(s.workshop.templates) == 0 {
 		return jobs, nil
 	}
-	rows, err := s.db.Query("SELECT hash,version,state,reason FROM studio_jobs WHERE owner=? AND project=? ORDER BY created DESC,rowid DESC LIMIT 15", owner, project)
+	rows, err := s.db.Query("SELECT j.hash,j.version,j.state,j.reason,j.evidence_hash<>'',j.metrics,j.project,coalesce(nullif(j.title,''),j.project),u.name FROM studio_jobs j JOIN users u ON u.id=j.owner WHERE (j.owner=? OR ?) AND (?='' OR j.project=?) ORDER BY j.created DESC,j.rowid DESC LIMIT 15", owner, reviewer, project, project)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var row pipelineRecord
-		if err = rows.Scan(&row.Digest, &row.Version, &row.Status, &row.Reason); err != nil {
+		var metrics []byte
+		if err = rows.Scan(&row.Digest, &row.Version, &row.Status, &row.Reason, &row.Evidence, &metrics, &row.Project, &row.Title, &row.Author); err != nil {
 			return nil, err
+		}
+		if len(metrics) > 8192 || len(metrics) > 0 && json.Unmarshal(metrics, &row.Performance) != nil {
+			return nil, errors.New("流畅度指标损坏")
 		}
 		jobs = append(jobs, row)
 	}
@@ -167,6 +183,12 @@ func (s *Server) queueStudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	meta := p.Meta
+	if meta.Source == "realtime" {
+		if err = meta.Fluency.Validate(meta); err != nil {
+			fail(w, 400, err.Error())
+			return
+		}
+	}
 	if !s.pipelineAllowed(meta.Source) {
 		fail(w, 403, "工程来源暂未开放")
 		return
@@ -247,7 +269,7 @@ func (s *Server) queueStudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := randomID(16)
-	created, err := s.db.Exec("INSERT INTO studio_jobs(id,hash,owner,project,version,state,source,created,title) VALUES(?,?,?,?,?,'queued',?,?,?) ON CONFLICT(hash) DO UPDATE SET id=excluded.id,title=excluded.title,state='queued',created=excluded.created,attempts=0,reason='',source=excluded.source WHERE state='failed' AND owner=excluded.owner", id, hash, u.ID, meta.ID, meta.Version, body, now, meta.Title)
+	created, err := s.db.Exec("INSERT INTO studio_jobs(id,hash,owner,project,version,state,source,created,title) VALUES(?,?,?,?,?,'queued',?,?,?) ON CONFLICT(hash) DO UPDATE SET id=excluded.id,title=excluded.title,state='queued',created=excluded.created,attempts=0,reason='',source=excluded.source,evidence=NULL,evidence_hash='',metrics=NULL WHERE state='failed' AND owner=excluded.owner", id, hash, u.ID, meta.ID, meta.Version, body, now, meta.Title)
 	if err != nil {
 		fail(w, 409, "无法封存提交")
 		return
@@ -339,6 +361,7 @@ func (s *Server) pipelineClaim(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) pipelineFinish(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, studio.MaxOutput+(8<<20))
 	var result pipelineResult
 	if !decode(w, r, &result) {
 		return
@@ -369,8 +392,17 @@ func (s *Server) pipelineFinish(w http.ResponseWriter, r *http.Request) {
 		result.Reason = conflict.Error()
 	}
 	if result.Reason != "" {
+		evidence, metrics, err := studioFailureEvidence(p, result.Output, result.Fluency)
+		if err != nil {
+			fail(w, 409, err.Error())
+			return
+		}
+		evidenceHash := ""
+		if len(evidence) > 0 {
+			evidenceHash = studio.Digest(evidence)
+		}
 		reason := []rune(result.Reason)
-		_, err = s.db.Exec("UPDATE studio_jobs SET state='failed',source=NULL,lease='',reason=? WHERE id=?", string(reason[:min(len(reason), 3000)]), id)
+		_, err = s.db.Exec("UPDATE studio_jobs SET state='failed',source=NULL,lease='',reason=?,evidence=?,evidence_hash=?,metrics=? WHERE id=?", string(reason[:min(len(reason), 3000)]), evidence, evidenceHash, metrics, id)
 		if err != nil {
 			fail(w, 500, "无法记录验证结果")
 			return
@@ -383,8 +415,14 @@ func (s *Server) pipelineFinish(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "复验结果不完整")
 		return
 	}
-	proof := s.studioProof(p, out, result.Moves, owner, true)
-	if !s.validStudioProof(p, out, proof, owner, true) {
+	if result.Realtime || p.Meta.Source == "realtime" || result.Fluency != nil {
+		if err = studio.ValidateFluency(p, out, result.Fluency); err != nil {
+			fail(w, 409, err.Error())
+			return
+		}
+	}
+	proof := s.studioMeasuredProof(p, out, result.Moves, owner, true, result.Fluency)
+	if !s.validStudioAdmission(p, out, proof, owner, true) {
 		fail(w, 409, "产物凭据无效")
 		return
 	}

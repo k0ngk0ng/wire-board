@@ -1,0 +1,20 @@
+.st-fluency {
+  margin: 1rem 0;
+  overflow-x: auto;
+}
+.st-fluency figcaption {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+.st-fluency table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.st-fluency th,
+.st-fluency td {
+  padding: 0.6rem;
+  border-bottom: 1px solid var(--jv-border, #454545);
+  text-align: left;
+  white-space: nowrap;
+}

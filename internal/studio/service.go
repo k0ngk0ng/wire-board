@@ -45,8 +45,9 @@ func (r Remote) Download(ctx context.Context, kit Kit) ([]byte, error) {
 }
 
 type Build struct {
-	Output Output      `json:"output"`
-	Probe  ProbeResult `json:"probe"`
+	Output  Output         `json:"output"`
+	Probe   ProbeResult    `json:"probe"`
+	Fluency *FluencyReport `json:"fluency,omitempty"`
 }
 type Remote struct {
 	URL   string
@@ -115,12 +116,27 @@ func (r Remote) Source(ctx context.Context, t Template) ([]byte, error) {
 }
 func (r Remote) Verify(ctx context.Context, raw []byte) (Build, error) {
 	var result Build
+	p, err := ReadProject(raw)
+	if err != nil {
+		return result, err
+	}
+	if err = CheckRealtimeAdmission(p.Meta, false, nil); err != nil {
+		return result, err
+	}
 	body, err := r.request(ctx, "/build", raw, MaxOutput)
 	if err != nil {
 		return result, err
 	}
 	if json.Unmarshal(body, &result) != nil || result.Output.Digest != Digest(raw) || result.Probe.Moves == 0 || !PinnedImage(result.Output.Toolchain) || len(result.Output.Board) == 0 {
 		return Build{}, errors.New("bundle.integrity 验收结果与提交工程不匹配")
+	}
+	if err = CheckRealtimeAdmission(p.Meta, result.Probe.Realtime, &result.Output); err != nil {
+		return Build{}, err
+	}
+	if p.Meta.Source == "realtime" || p.Meta.Fluency != nil || result.Probe.Realtime || result.Fluency != nil {
+		if err = ValidateFluency(p, result.Output, result.Fluency); err != nil {
+			return Build{}, err
+		}
 	}
 	return result, nil
 }
@@ -239,6 +255,9 @@ func CheckProject(original, p *Project) error {
 	if err := p.Meta.CheckDistribution(); err != nil {
 		return err
 	}
+	if err := CheckRealtimeAdmission(p.Meta, false, nil); err != nil {
+		return err
+	}
 	return CheckWorkspace(original, p)
 }
 func CheckWorkspace(original, p *Project) error {
@@ -261,18 +280,29 @@ func compareProject(original, p *Project) error {
 	}
 	_, hasStorageAPI := p.Files["internal/gameapi/player_data.go"]
 	legacyAPI := !hasStorageAPI && Digest(p.Files["internal/gameapi/module.go"]) == "35cc6a3cd1106cdb92f08eb7f1b2540f81240258307a71e5ae7877aedbd8faee"
+	previousClientAPI := Digest(p.Files["internal/gameapi/module.go"]) == "adf04a6ad689e52eb5f41b459c38bb14963b69e6d8ae4313e5eaaac7ba6338d5"
+	previousWebAPI := Digest(p.Files["web/src/game-api/module.ts"]) == "c1de945af155a843b79ac786e5eb4094dd0ac8c47c1d9234c8c4603de6df8580"
 	for name, base := range original.Files {
 		if legacyAPI && (name == "internal/gameapi/module.go" || name == "internal/gameapi/player_data.go") {
 			continue
 		}
-		if _, ok := p.Files[name]; !ok {
-			return fmt.Errorf("bundle.contents 缺少原工程文件 %s", name)
+		if previousClientAPI && name == "internal/gameapi/module.go" || previousWebAPI && name == "web/src/game-api/module.ts" {
+			continue
 		}
-		if strings.HasSuffix(name, "/assets/studio-assets.json") || strings.Contains(name, "/shared/poker/") || Guidance(p.Meta.Source, name) || strings.HasPrefix(name, "internal/") || strings.HasPrefix(name, "web/") || strings.HasSuffix(name, "/web/Cover.tsx") || strings.HasSuffix(name, "/assets/art.ts") || name == "LICENSE" || name == "docs/THIRD_PARTY.md" || strings.Contains(name, "/licenses/") || strings.Contains(name, "/tests/") || strings.HasSuffix(name, "_test.go") || strings.Contains(name, "/assets/public/") {
+		if _, ok := p.Files[name]; !ok {
+			if requiredWorkspaceFile(p.Meta.Source, name) {
+				return fmt.Errorf("bundle.contents 缺少固定契约或游戏入口 %s", name)
+			}
+			continue
+		}
+		if protectedWorkspaceFile(p.Meta.Source, name) {
 			if !bytes.Equal(base, p.Files[name]) {
 				return fmt.Errorf("bundle.license 原始许可、验收夹具或登记素材已改变 %s", name)
 			}
 		}
+	}
+	if changedWorkspaceRuleTest(original, p) && !hasAuthorRuleTest(original, p) {
+		return fmt.Errorf("project.tests 修改或拆分示范测试后须提供可执行的作者规则测试")
 	}
 	for name := range p.Files {
 		if _, exists := original.Files[name]; exists {
@@ -297,6 +327,9 @@ func compareProject(original, p *Project) error {
 }
 func (d Docker) Verify(ctx context.Context, p *Project, raw []byte) (Build, error) {
 	var result Build
+	if err := CheckRealtimeAdmission(p.Meta, false, nil); err != nil {
+		return result, err
+	}
 	out, err := d.Compile(ctx, raw)
 	if err != nil {
 		return result, err
@@ -306,6 +339,9 @@ func (d Docker) Verify(ctx context.Context, p *Project, raw []byte) (Build, erro
 		return result, err
 	}
 	defer runtime.Close()
+	if err = CheckRealtimeAdmission(p.Meta, runtime.Module.Realtime, &out); err != nil {
+		return result, err
+	}
 	proof, err := Probe(ctx, runtime)
 	if err != nil {
 		return result, err
@@ -313,5 +349,18 @@ func (d Docker) Verify(ctx context.Context, p *Project, raw []byte) (Build, erro
 	if err = d.Render(ctx, raw, out, proof); err != nil {
 		return result, err
 	}
-	return Build{Output: out, Probe: proof}, nil
+	result = Build{Output: out, Probe: proof}
+	if runtime.Module.Realtime {
+		if p.Meta.Fluency == nil || d.Fluency == nil {
+			return Build{}, errors.New("fluency.missing 即时游戏缺少场景声明或可信真实房间实测")
+		}
+		result.Fluency, err = d.Fluency(ctx, p, out)
+		if err != nil {
+			return result, err
+		}
+		if err = ValidateFluency(p, out, result.Fluency); err != nil {
+			return result, err
+		}
+	}
+	return result, nil
 }

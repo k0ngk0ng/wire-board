@@ -224,7 +224,7 @@ func (s *Server) studioCatalog() []map[string]any {
 			items = append(items, map[string]any{
 				"kind": id, "original": slot.Original != nil, "meta": meta, "digest": current.Code,
 				"coverDigest": s.workshop.coverRefs[current.Code], "frameHash": current.FrameHash, "frameSize": current.FrameSize,
-				"realtime": current.Module.Realtime, "preparation": current.Module.Prepare != nil,
+				"realtime": current.Module.Realtime, "preparation": current.Module.Prepare != nil, "prediction": current.Meta.Prediction,
 			})
 		}
 	}
@@ -333,7 +333,7 @@ func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
 	role := s.role(u.ID)
 	review := role == "admin" || role == "superadmin"
 	project := r.URL.Query().Get("project")
-	rows, e := s.db.Query(`SELECT hash,project,title,version,users.name,owner,status,report,reason,identity,hash IN (SELECT hash FROM studio_active) FROM studio_builds JOIN users ON owner=users.id WHERE (?='' OR project=?) AND (owner=? OR (? AND status='pending')) ORDER BY studio_builds.rowid DESC LIMIT 100`, project, project, u.ID, review && project == "")
+	rows, e := s.db.Query(`SELECT hash,project,title,version,users.name,owner,status,reason,identity,hash IN (SELECT hash FROM studio_active) FROM studio_builds JOIN users ON owner=users.id WHERE (?='' OR project=?) AND (owner=? OR (? AND status='pending')) ORDER BY studio_builds.rowid DESC LIMIT 100`, project, project, u.ID, review && project == "")
 	if e != nil {
 		fail(w, 500, "无法读取作品")
 		return
@@ -342,25 +342,39 @@ func (s *Server) studioEntries(w http.ResponseWriter, r *http.Request) {
 	items := []submission{}
 	for rows.Next() {
 		var row submission
-		var report []byte
-		if rows.Scan(&row.Digest, &row.Project, &row.Title, &row.Version, &row.Author, &row.Owner, &row.Status, &report, &row.Reason, &row.Identity, &row.Active) != nil {
+		if rows.Scan(&row.Digest, &row.Project, &row.Title, &row.Version, &row.Author, &row.Owner, &row.Status, &row.Reason, &row.Identity, &row.Active) != nil {
 			fail(w, 500, "作品记录不完整")
 			return
 		}
 		row.CanReview = row.Status == "pending" && canReviewStudio(role, u.ID, row.Owner)
-		row.Report = report
 		items = append(items, row)
 	}
 	if rows.Err() != nil {
 		fail(w, 500, "读取作品失败")
 		return
 	}
+	if e = rows.Close(); e != nil {
+		fail(w, 500, "关闭作品游标失败")
+		return
+	}
+	for i := range items {
+		var raw []byte
+		if s.db.QueryRow("SELECT report FROM studio_builds WHERE hash=? AND identity=?", items[i].Digest, items[i].Identity).Scan(&raw) != nil {
+			fail(w, 500, "读取审核摘要失败")
+			return
+		}
+		items[i].Report, e = studioListingProof(raw)
+		if e != nil {
+			fail(w, 500, e.Error())
+			return
+		}
+	}
 	relation, err := s.studioRelationship(u.ID, project)
 	if err != nil {
 		fail(w, 500, "无法核对作品归属")
 		return
 	}
-	jobs, err := s.pipelineHistory(u.ID, project)
+	jobs, err := s.pipelineHistory(u.ID, project, review && project == "")
 	if err != nil {
 		fail(w, 500, "读取队列失败")
 		return
@@ -551,7 +565,7 @@ func (s *Server) studioBuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	identity := build.Output.Identity()
-	if submit && (identity != bind || !s.validStudioProof(p, build.Output, previousProof, u.ID, false)) {
+	if submit && (identity != bind || !s.validStudioAdmission(p, build.Output, previousProof, u.ID, false)) {
 		fail(w, 409, "bundle.rebuild 相同源码的构建结果已变化，请重新验证")
 		return
 	}
@@ -561,6 +575,12 @@ func (s *Server) studioBuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer runtime.Close()
+	if runtime.Module.Realtime {
+		if e = studio.ValidateFluency(p, build.Output, build.Fluency); e != nil {
+			fail(w, 422, e.Error())
+			return
+		}
+	}
 	s.mu.Lock()
 	e = s.acceptRuntime(runtime)
 	s.mu.Unlock()
@@ -572,8 +592,8 @@ func (s *Server) studioBuild(w http.ResponseWriter, r *http.Request) {
 		fail(w, 422, "room.lifecycle "+e.Error())
 		return
 	}
-	reportBytes := s.studioProof(p, build.Output, build.Probe.Moves, u.ID, submit)
-	if !s.validStudioProof(p, build.Output, reportBytes, u.ID, submit) {
+	reportBytes := s.studioMeasuredProof(p, build.Output, build.Probe.Moves, u.ID, submit, build.Fluency)
+	if !s.validStudioAdmission(p, build.Output, reportBytes, u.ID, submit) {
 		fail(w, 422, "publish.identity 验收未完成")
 		return
 	}
@@ -644,6 +664,10 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "publish.identity 验证结果失效")
 		return
 	}
+	if req.Approve && !s.validStudioAdmission(p, out, proof, owner, true) {
+		fail(w, 409, "fluency.missing 即时游戏缺少有效的真实房间流畅度实测")
+		return
+	}
 	var runtime *studio.Runtime
 	target := "rejected"
 	if req.Approve {
@@ -656,6 +680,14 @@ func (s *Server) studioReview(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			fail(w, 422, err.Error())
 			return
+		}
+		if runtime.Module.Realtime {
+			var measured studioResult
+			if json.Unmarshal(proof, &measured) != nil || studio.ValidateFluency(p, out, measured.Fluency) != nil {
+				runtime.Close()
+				fail(w, 409, "fluency.missing 即时游戏缺少有效的真实房间流畅度实测")
+				return
+			}
 		}
 		target = "published"
 	}

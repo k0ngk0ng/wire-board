@@ -1,0 +1,230 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"sync"
+
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+)
+
+const sessionLimit = 8
+const pendingLimit = 32
+
+type ruleSession struct {
+	Confirmed world
+	Predicted world
+	Seat      int
+	Sequence  int
+	Pending   []queuedInput
+	Stamp     queuedInput
+	NeedSync  bool
+}
+type clientRequest struct {
+	Op         string       `json:"op"`
+	Session    int          `json:"session"`
+	Seat       int          `json:"seat"`
+	Buttons    int          `json:"buttons"`
+	Sequence   int          `json:"sequence"`
+	Frame      int          `json:"frame"`
+	Checkpoint *world       `json:"checkpoint"`
+	View       *networkView `json:"view"`
+}
+type displayView struct {
+	Epoch    string `json:"epoch"`
+	Position [2]int `json:"position"`
+	Buttons  [2]int `json:"buttons"`
+	Applied  [2]int `json:"applied"`
+	Frame    int    `json:"frame"`
+	CanInput bool   `json:"canInput"`
+	Finished bool   `json:"finished"`
+	Winners  []int  `json:"winners"`
+}
+type clientReply struct {
+	Session  int         `json:"session"`
+	View     displayView `json:"view"`
+	Frame    int         `json:"frame"`
+	Revision int         `json:"revision"`
+	NeedSync bool        `json:"needSync"`
+}
+
+var sessions = struct {
+	sync.Mutex
+	Next   int
+	Values map[int]*ruleSession
+}{Values: map[int]*ruleSession{}}
+
+func syncSnapshot(m gameapi.Match, seat int) (any, error) {
+	s, err := read(m)
+	if err != nil || seat < 0 || seat > 1 {
+		return nil, errors.New("仅本局玩家可读取完整规则检查点")
+	}
+	return map[string]any{"checkpoint": s.World, "view": projection(s, seat, s.World.Frame, false)}, nil
+}
+func (s *ruleSession) reply(id int) clientReply {
+	w := s.Predicted
+	winners := []int{}
+	if w.Winner >= 0 {
+		winners = []int{w.Winner}
+	}
+	return clientReply{Session: id, View: displayView{Epoch: w.Epoch, Position: w.Position, Buttons: w.Buttons, Applied: w.Applied, Frame: w.Frame, CanInput: !s.NeedSync && w.Winner == -1, Finished: w.Winner != -1, Winners: winners}, Frame: w.Frame, Revision: s.Confirmed.Frame, NeedSync: s.NeedSync}
+}
+func (s *ruleSession) advance(target int) error {
+	target = min(target, s.Confirmed.Frame+12)
+	for s.Predicted.Frame < target && s.Predicted.Winner == -1 {
+		w := s.Predicted
+		event := frameInput{Frame: w.Frame + 1, Buttons: w.Buttons, Applied: w.Applied, Automated: w.Automated}
+		for _, sample := range s.Pending {
+			if sample.Frame <= event.Frame {
+				event.Buttons[s.Seat] = sample.Buttons
+				event.Applied[s.Seat] = sample.Sequence
+			}
+		}
+		var err error
+		s.Predicted, err = stepWorld(w, event)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (s *ruleSession) confirm(v networkView) {
+	if v.Epoch != s.Confirmed.Epoch {
+		s.NeedSync = true
+		return
+	}
+	if v.Frame < s.Confirmed.Frame {
+		return
+	}
+	if s.NeedSync {
+		return
+	}
+	w := s.Confirmed
+	if v.Frame > w.Frame {
+		if v.Sync.Gap || v.Sync.From > w.Frame+1 || len(v.Sync.Events) > historyLimit {
+			s.NeedSync = true
+			return
+		}
+		for _, event := range v.Sync.Events {
+			if event.Frame <= w.Frame {
+				continue
+			}
+			var err error
+			w, err = stepWorld(w, event)
+			if err != nil {
+				s.NeedSync = true
+				return
+			}
+		}
+	}
+	if w.Frame != v.Frame || v.Sync.Frame != v.Frame || v.Revision != v.Frame || digest(w) != v.Sync.Digest || v.Applied != w.Applied[s.Seat] || v.Finished != (w.Winner != -1) {
+		s.NeedSync = true
+		return
+	}
+	target := max(s.Predicted.Frame, w.Frame)
+	s.Confirmed = w
+	s.Sequence = max(s.Sequence, v.Sequence)
+	pending := make([]queuedInput, 0, len(s.Pending))
+	for _, sample := range s.Pending {
+		if sample.Sequence > w.Applied[s.Seat] {
+			pending = append(pending, sample)
+		}
+	}
+	if len(pending) > 0 && pending[0].Frame <= w.Frame {
+		shift := w.Frame + 1 - pending[0].Frame
+		for i := range pending {
+			pending[i].Frame += shift
+		}
+		if s.Stamp.Sequence == pending[len(pending)-1].Sequence {
+			s.Stamp.Frame = pending[len(pending)-1].Frame
+		}
+	}
+	s.Pending = pending
+	s.Predicted = w
+	if err := s.advance(target); err != nil {
+		s.NeedSync = true
+	}
+}
+func clientRules(raw json.RawMessage) (any, error) {
+	var q clientRequest
+	if len(raw) > 65536 || json.Unmarshal(raw, &q) != nil {
+		return nil, errors.New("客户端规则请求无效")
+	}
+	sessions.Lock()
+	defer sessions.Unlock()
+	if q.Op == "restore" {
+		if q.Checkpoint == nil || q.Seat < 0 || q.Seat > 1 || !validWorld(*q.Checkpoint) {
+			return nil, errors.New("规则检查点无效")
+		}
+		id := q.Session
+		if id <= 0 {
+			if len(sessions.Values) >= sessionLimit || sessions.Next+1 >= frameLimit {
+				return nil, errors.New("客户端规则会话已满")
+			}
+			sessions.Next++
+			id = sessions.Next
+		} else if sessions.Values[id] == nil {
+			return nil, errors.New("客户端规则会话不存在")
+		}
+		w := *q.Checkpoint
+		s := &ruleSession{Confirmed: w, Predicted: w, Seat: q.Seat, Sequence: w.Applied[q.Seat]}
+		sessions.Values[id] = s
+		return s.reply(id), nil
+	}
+	s := sessions.Values[q.Session]
+	if s == nil {
+		return nil, errors.New("客户端规则会话不存在")
+	}
+	switch q.Op {
+	case "dispose":
+		delete(sessions.Values, q.Session)
+		return map[string]bool{"disposed": true}, nil
+	case "inspect":
+		return s.reply(q.Session), nil
+	case "fork":
+		if len(sessions.Values) >= sessionLimit || sessions.Next+1 >= frameLimit {
+			return nil, errors.New("客户端规则会话已满")
+		}
+		sessions.Next++
+		copy := *s
+		copy.Pending = append([]queuedInput(nil), s.Pending...)
+		sessions.Values[sessions.Next] = &copy
+		return copy.reply(sessions.Next), nil
+	case "sample":
+		if s.NeedSync || q.Sequence != s.Sequence+1 || q.Sequence >= frameLimit || q.Buttons < 0 || q.Buttons > 3 || q.Frame < s.Confirmed.Frame+1 || q.Frame > s.Confirmed.Frame+120 || len(s.Pending) >= pendingLimit && q.Buttons != 0 {
+			return nil, errors.New("预测输入无效或等待确认已满")
+		}
+		if q.Buttons == 0 && len(s.Pending) >= pendingLimit {
+			s.Pending = nil
+			s.Stamp = queuedInput{}
+		}
+		sample := queuedInput{Sequence: q.Sequence, Buttons: q.Buttons, Frame: q.Frame, Origin: q.Frame}
+		if s.Stamp.Sequence > 0 {
+			sample.Frame = max(sample.Frame, s.Stamp.Frame+max(1, q.Frame-s.Stamp.Origin))
+		}
+		if sample.Frame > s.Confirmed.Frame+120 {
+			return nil, errors.New("预测输入时间线超过上限")
+		}
+		s.Sequence = q.Sequence
+		s.Pending = append(s.Pending, sample)
+		s.Stamp = sample
+		return s.reply(q.Session), nil
+	case "advance":
+		if q.Frame < 0 || q.Frame >= frameLimit {
+			return nil, errors.New("预测帧无效")
+		}
+		if !s.NeedSync {
+			if err := s.advance(q.Frame); err != nil {
+				return nil, err
+			}
+		}
+		return s.reply(q.Session), nil
+	case "confirm", "replay":
+		if q.View == nil {
+			return nil, errors.New("确认视图无效")
+		}
+		s.confirm(*q.View)
+		return s.reply(q.Session), nil
+	}
+	return nil, errors.New("不支持的客户端规则操作")
+}

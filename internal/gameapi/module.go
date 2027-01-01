@@ -160,6 +160,7 @@ type Module struct {
 	Start          func(Context, json.RawMessage) (Match, error)                                       `json:"-"`
 	Apply          func(Context, Match, json.RawMessage) (Match, error)                                `json:"-"`
 	View           func(Match, int) (any, error)                                                       `json:"-"`
+	ClientRules    func(json.RawMessage) (any, error)                                                  `json:"-"`
 	// StreamView receives a detached match outside the host lock. It must be
 	// pure and safe concurrently with other callbacks. The opaque cursor is
 	// private to this authenticated connection; gaps must use SyncSnapshot.
@@ -253,6 +254,9 @@ func (m Module) Validate() error {
 	}
 	if m.Realtime && (m.OnTimer == nil || m.BotSearch != nil) {
 		return fmt.Errorf("invalid realtime registration: %s", m.ID)
+	}
+	if m.ClientRules != nil && !m.Realtime {
+		return fmt.Errorf("client rules require realtime registration: %s", m.ID)
 	}
 	if m.RealtimeDeadlineFrames && (!m.Realtime || m.StreamView == nil) {
 		return fmt.Errorf("deadline frames require realtime stream projection: %s", m.ID)

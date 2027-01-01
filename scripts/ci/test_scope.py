@@ -32,6 +32,38 @@ scope = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scope)
 
 class ScopeTests(unittest.TestCase):
+    def test_studio_chrome_contract_is_required_without_browser_execution(self):
+        commands = scope.quick_commands(ROOT, ['studio'])
+        self.assertIn(['node', '--test', 'sdk/studio/tests/chrome-release.test.mjs'], commands)
+        self.assertNotIn(['node', 'sdk/studio/tests/chrome-release.mjs'], commands)
+        for path in ['sdk/studio/tests/chrome-release.mjs', 'sdk/studio/tests/chrome-release.test.mjs']:
+            result = self.plan(path)
+            self.assertEqual(result['games'], [], path)
+            self.assertIn('studio', result['quick_components'], path)
+
+    def test_studio_source_policy_and_realtime_examples_are_required(self):
+        commands = scope.quick_commands(ROOT, ['studio'])
+        for file in ['source-policy.test.mjs', 'preview-source-policy.mjs', 'realtime-guidance.mjs', 'browser-build.mjs', 'starter-prediction.mjs', 'image-runtime.test.mjs', 'render-sync.mjs', 'native-release-contract.test.mjs', 'fluency-trial-audit.test.mjs']:
+            self.assertIn(['node', 'sdk/studio/tests/' + file], commands)
+
+    def test_studio_isolated_acceptance_contracts_run_without_real_browser_or_queue(self):
+        commands = scope.quick_commands(ROOT, ['studio'])
+        for file in ['fluency-fixtures.test.mjs', 'fluency-peer-lifecycle.test.mjs']:
+            self.assertIn(['node', '--test', 'sdk/studio/tests/' + file], commands)
+        self.assertNotIn(['node', 'sdk/studio/tests/fluency-fixtures.mjs'], commands)
+        self.assertFalse(any('TestStudioFluencyRunnerE2E' in ' '.join(command) for command in commands))
+        for path in ['sdk/studio/tests/fluency-fixtures.mjs', 'sdk/studio/tests/fluency-fixtures.test.mjs', 'sdk/studio/tests/fluency-peer-lifecycle.test.mjs']:
+            result = self.plan(path)
+            self.assertEqual(result['games'], [], path)
+            self.assertIn('studio', result['quick_components'], path)
+        commands = scope.quick_commands(ROOT, ['ci'])
+        self.assertIn(['node', 'sdk/studio/tests/pipeline.mjs'], commands)
+        result = self.plan('.github/workflows/studio-verify.yml')
+        self.assertEqual(result['games'], [])
+        self.assertFalse(result['has_shared'])
+        self.assertFalse(result['build_required'])
+        self.assertEqual(result['quick_components'], ['ci'])
+
     def shared_processes(self, root, failed=None):
         program = 'import sys,time; print(sys.argv[-1],flush=True); time.sleep(int(sys.argv[1])/1000); sys.exit(int(sys.argv[2]))'
         packages = ['.', './games', './internal/gameapi', './internal/nettest', './internal/production', './internal/server', './internal/studio']

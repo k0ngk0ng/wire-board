@@ -6,6 +6,7 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -82,6 +83,16 @@ func pin(r *Runtime, m gameapi.Match, err error) (gameapi.Match, error) {
 	m.Data, err = json.Marshal(pinned{r.Code, m.Data})
 	return m, err
 }
+func publishedView(r *Runtime, view any) any {
+	if r.Code == "" {
+		return view
+	}
+	value := map[string]any{"digest": r.Code, "version": r.Meta.Version, "view": view, "frameHash": r.FrameHash, "frameSize": r.FrameSize}
+	if r.Meta.Prediction {
+		value["prediction"] = true
+	}
+	return value
+}
 func (s *Slot) Module() gameapi.Module {
 	m := s.Current().Module
 	if s.Original != nil {
@@ -121,14 +132,42 @@ func (s *Slot) Module() gameapi.Module {
 			return nil, err
 		}
 		view, err := r.Module.View(v, seat)
-		if r.Code == "" {
-			return view, err
-		}
-		return map[string]any{"digest": r.Code, "version": r.Meta.Version, "view": view, "frameHash": r.FrameHash, "frameSize": r.FrameSize}, err
+		return publishedView(r, view), err
 	}
 	if m.Realtime {
-		m.SyncSnapshot = m.View
+		m.SyncSnapshot = func(last gameapi.Match, seat int) (any, error) {
+			r, v, err := s.resolve(last)
+			if err != nil {
+				return nil, err
+			}
+			if r.Meta.Prediction && r.Module.SyncSnapshot != nil || r.Code == "" && r.Module.SyncSnapshot != nil {
+				view, err := r.Module.SyncSnapshot(v, seat)
+				return publishedView(r, view), err
+			}
+			return m.View(last, seat)
+		}
 		m.StreamView = func(last gameapi.Match, seat int, previous string) (gameapi.StreamViewResult, error) {
+			r, v, err := s.resolve(last)
+			if err != nil {
+				return gameapi.StreamViewResult{}, err
+			}
+			if r.Meta.Prediction && r.Module.StreamView != nil || r.Code == "" && r.Module.StreamView != nil {
+				prefix := strconv.Itoa(seat) + ":" + r.Code + ":"
+				cursor := ""
+				if strings.HasPrefix(previous, prefix) {
+					cursor = strings.TrimPrefix(previous, prefix)
+				}
+				value, err := r.Module.StreamView(v, seat, cursor)
+				if err != nil || value.Unchanged {
+					return value, err
+				}
+				if len(value.Cursor) == 0 || len(value.Cursor) > 1024 {
+					return gameapi.StreamViewResult{}, errors.New("增量视图缺少有效游标")
+				}
+				value.Data = publishedView(r, value.Data)
+				value.Cursor = prefix + value.Cursor
+				return value, nil
+			}
 			raw, err := json.Marshal(last)
 			if err != nil {
 				return gameapi.StreamViewResult{}, err

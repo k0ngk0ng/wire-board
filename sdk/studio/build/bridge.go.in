@@ -20,7 +20,10 @@ type request struct {
 	Prepare gameapi.PreparationContext
 	Seats   gameapi.SeatChange
 	Options json.RawMessage
+	Cursor  string
 }
+
+const clientPrediction = "PREDICTION_ENABLED" == "true"
 
 func run(q request) (any, error) {
 	m := game.Module()
@@ -29,7 +32,10 @@ func run(q request) (any, error) {
 	}
 	switch q.Op {
 	case "meta":
-		if m.RatingPolicy != "" || m.SupportsSave || m.SupportsCheckpoint || m.StreamView != nil || m.SyncSnapshot != nil || m.IsHostControl != nil || m.IsInputRelease != nil || m.OnPausedTimer != nil || m.BotAction == nil || m.Reclaim == nil {
+		if clientPrediction != (m.ClientRules != nil) || clientPrediction && !m.Realtime {
+			return nil, fmt.Errorf("project.prediction 客户端规则与工程声明不一致")
+		}
+		if m.RatingPolicy != "" || m.SupportsSave || m.SupportsCheckpoint || !clientPrediction && (m.StreamView != nil || m.SyncSnapshot != nil) || m.IsHostControl != nil || m.IsInputRelease != nil || m.OnPausedTimer != nil || m.BotAction == nil || m.Reclaim == nil {
 			return nil, fmt.Errorf("当前宿主要求电脑和接管能力，不接受自定义流、主机中继、托管输入、暂停计时、整局保存、手动读档或计分接口")
 		}
 		if !m.Realtime && (m.Prepare != nil || m.ReconcileSeats != nil || m.OnAutomationChange != nil) {
@@ -45,6 +51,7 @@ func run(q request) (any, error) {
 			}
 		}
 		return map[string]any{
+			"clientRules": m.ClientRules != nil, "stream": m.StreamView != nil, "sync": m.SyncSnapshot != nil, "streamOnState": m.StreamViewOnState,
 			"controllerLayout": layout, "comboAB": comboAB,
 			"applyInput": m.Realtime && m.IsPlayerInput != nil, "module": m, "timer": m.OnTimer != nil, "precise": m.PreciseTimers, "restore": m.Restore != nil,
 			"reclaim": m.ReclaimOnCancel, "stale": m.AcceptStale != nil, "realtime": m.Realtime,
@@ -65,6 +72,16 @@ func run(q request) (any, error) {
 		return m.Start(q.Context, q.Action)
 	case "view":
 		return m.View(q.Match, q.Actor)
+	case "stream":
+		if !clientPrediction || m.StreamView == nil {
+			return nil, fmt.Errorf("project.prediction 未提供客户端规则状态流")
+		}
+		return m.StreamView(q.Match, q.Actor, q.Cursor)
+	case "sync":
+		if !clientPrediction || m.SyncSnapshot == nil {
+			return nil, fmt.Errorf("project.prediction 未提供客户端规则恢复")
+		}
+		return m.SyncSnapshot(q.Match, q.Actor)
 	case "applyInput":
 		if q.Match.Result != nil || len(q.Match.PlayerWrites) > 0 || len(q.Context.PlayerData) > 0 {
 			return nil, fmt.Errorf("unexpected terminal or storage payload")

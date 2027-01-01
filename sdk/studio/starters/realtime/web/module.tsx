@@ -1,68 +1,204 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BoardProps } from "../../../web/src/game-api/module";
 import catalog from "./catalog";
+import { paintRace } from "./paint";
+import { RealtimeScene, type NetworkView, type RaceView } from "./scene";
+
 function Rules() {
-  return <p>{catalog.description}</p>;
+  return <p>按住左右方向移动，先到 100 的玩家获胜。</p>;
 }
-function Board({
-  room,
-  data,
-  act,
-  busy,
-}: BoardProps<{ step: number; position: number[] }>) {
-  const ready =
-    !busy && room.status === "playing" && room.game?.actors?.includes(room.you);
-  const [offset, setOffset] = useState(0);
-  useEffect(() => setOffset(0), [data.step]);
-  function move(count: number) {
-    if (ready) {
-      setOffset(count);
-      void act({ type: "move", count, step: data.step });
-    }
-  }
+
+function Board(props: BoardProps<NetworkView>) {
+  const latest = useRef(props);
+  latest.current = props;
+  const sceneRef = useRef<RealtimeScene | undefined>(undefined);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [picture, setPicture] = useState<RaceView>();
+  const [enabled, setEnabled] = useState(false);
+  const [error, setError] = useState("");
+  const keys = useRef(new Set<string>());
+  const pointers = useRef(new Map<number, number>());
+  const epoch = props.data?.epoch;
+  const seat = props.room.spectating ? -1 : props.room.you;
+  const reported = useRef("");
+  const now = () => Math.round(performance.now());
+  const active = () => {
+    const { room, inputWindow } = latest.current;
+    return room.status === "playing" && !room.loading && !room.game?.paused && !room.spectating && room.you >= 0 && !room.seats[room.you]?.autoPlay && inputWindow !== 0;
+  };
+  const buttons = () => {
+    let value = 0;
+    if (keys.current.has("ArrowRight") || keys.current.has("right")) value |= 1;
+    if (keys.current.has("ArrowLeft") || keys.current.has("left")) value |= 2;
+    for (const pointer of pointers.current.values()) value |= pointer;
+    return value;
+  };
+  const sample = () => {
+    if (!active()) return;
+    const scene = sceneRef.current;
+    scene?.input(buttons(), now());
+    if (scene?.view) setPicture(scene.view);
+  };
+  const cancel = () => {
+    keys.current.clear();
+    pointers.current.clear();
+    sceneRef.current?.release(now());
+  };
+
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") move(1);
-      if (e.key === "ArrowLeft") move(-1);
+    sceneRef.current?.update(props.data, props.room.version, now());
+  }, [props.data, props.room.version]);
+
+  useEffect(() => {
+    if (!epoch || !props.rules) return;
+    let alive = true;
+    let frame = 0;
+    reported.current = "";
+    setError("");
+    setEnabled(false);
+    keys.current.clear();
+    pointers.current.clear();
+    const scene = new RealtimeScene({
+      epoch,
+      seat,
+      rules: props.rules,
+      now,
+      loadSnapshot: () => latest.current.command("sync", {}),
+      send: (input) => latest.current.act(input),
+      inputWindow: () => latest.current.inputWindow ?? 0,
+      onError: (reason) => {
+        if (alive) setError(reason instanceof Error ? reason.message : "比赛同步失败");
+      },
+      onReset: () => {
+        if (!alive) return;
+        keys.current.clear();
+        pointers.current.clear();
+        setError("");
+      },
+    });
+    sceneRef.current = scene;
+    scene.update(latest.current.data, latest.current.room.version, now());
+    const draw = () => {
+      if (!alive) return;
+      const current = latest.current;
+      const time = now();
+      scene.update(current.data, current.room.version, time);
+      const running = !document.hidden && !current.room.loading && !current.room.game?.paused && !current.clock.paused;
+      const view = scene.tick(time, running);
+      if (view && scene.ready && canvas.current) {
+        paintRace(canvas.current, view, seat);
+        setPicture(view);
+      }
+      setEnabled(running && active() && scene.predicting && !view?.finished);
+      frame = requestAnimationFrame(draw);
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
+    draw();
+    void scene.initialize(now());
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.isComposing || !active()) return;
+      if (event.code !== "ArrowLeft" && event.code !== "ArrowRight") return;
+      if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"]')) return;
+      event.preventDefault();
+      keys.current.add(event.code);
+      sample();
+    };
+    const keyUp = (event: KeyboardEvent) => {
+      if (!keys.current.delete(event.code)) return;
+      event.preventDefault();
+      sample();
+    };
+    const hidden = () => {
+      if (document.hidden) cancel();
+    };
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("keyup", keyUp);
+    window.addEventListener("blur", cancel);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", cancel);
+      document.removeEventListener("visibilitychange", hidden);
+      cancel();
+      scene.dispose();
+      if (sceneRef.current === scene) sceneRef.current = undefined;
+    };
+  }, [epoch, seat, props.rules]);
+
+  useEffect(() => {
+    if (!picture || !epoch || picture.epoch !== epoch || reported.current === epoch) return;
+    let active = true;
+    let next = 0;
+    const first = requestAnimationFrame(() => {
+      next = requestAnimationFrame(() => {
+        if (!active) return;
+        reported.current = epoch;
+        latest.current.onReady?.();
+      });
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(next);
+    };
+  }, [picture?.epoch, epoch]);
+
   return (
-    <main
-      style={{
-        maxWidth: 560,
-        margin: "auto",
-        padding: 24,
-        textAlign: "center",
-      }}
-    >
+    <main style={{ maxWidth: 560, margin: "auto", padding: 24, textAlign: "center", touchAction: "none" }}>
       <h2>{catalog.name}</h2>
       <Rules />
-      {data.position.map((n, i) => (
-        <p key={i}>
-          玩家 {i + 1}{" "}
-          <progress value={n + (i === room.you ? offset : 0)} max={100} />
-        </p>
-      ))}
-      <p>
-        {room.status === "finished"
-          ? "对局结束"
-          : ready
-            ? "比赛中"
-            : "等待其他玩家"}
-      </p>
-      {[-1, 1].map((n) => (
+      <canvas
+        ref={canvas}
+        width={512}
+        height={200}
+        tabIndex={0}
+        aria-label={picture ? picture.position.map((position, index) => "玩家 " + (index + 1) + " 位置 " + Math.floor(position / 1000)).join("，") : "正在准备比赛"}
+        style={{ display: "block", width: "100%", height: "auto" }}
+      />
+      {error && <p role="alert">{error}</p>}
+      <p>{picture?.finished ? "比赛结束" : seat < 0 ? "观战中" : enabled ? "比赛中" : "等待同步"}</p>
+      {seat >= 0 && [2, 1].map((direction) => (
         <button
-          style={{ minHeight: 48, margin: 6 }}
-          key={n}
-          disabled={!ready}
-          onClick={() => move(n)}
+          key={direction}
+          data-direction={direction === 1 ? "right" : "left"}
+          disabled={!enabled}
+          style={{ minHeight: 48, minWidth: 100, margin: 6, touchAction: "none" }}
+          onPointerDown={(event) => {
+            if (!enabled) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            pointers.current.set(event.pointerId, direction);
+            sample();
+          }}
+          onPointerUp={(event) => {
+            if (pointers.current.delete(event.pointerId)) sample();
+          }}
+          onPointerCancel={(event) => {
+            if (pointers.current.delete(event.pointerId)) sample();
+          }}
+          onLostPointerCapture={(event) => {
+            if (pointers.current.delete(event.pointerId)) sample();
+          }}
+          onKeyDown={(event) => {
+            if (event.code !== "Space" && event.code !== "Enter") return;
+            event.preventDefault();
+            keys.current.add(direction === 1 ? "right" : "left");
+            sample();
+          }}
+          onKeyUp={(event) => {
+            if (event.code !== "Space" && event.code !== "Enter") return;
+            event.preventDefault();
+            keys.current.delete(direction === 1 ? "right" : "left");
+            sample();
+          }}
         >
-          {n === 1 ? "向右" : "向左"}
+          {direction === 1 ? "向右" : "向左"}
         </button>
       ))}
     </main>
   );
 }
-export default { ...catalog, Board, Rules };
+
+export default { ...catalog, asyncBoard: true, Board, Rules };

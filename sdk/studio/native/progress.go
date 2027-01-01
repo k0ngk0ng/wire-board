@@ -189,7 +189,7 @@ func (s *platformSession) progress(project string) (response, error) {
 }
 func reviewGate(q request) (response, bool) {
 	switch q.Op {
-	case "check", "startCheck", "play", "save", "configure", "snapshot", "restore", "add", "image", "prompt", "open", "export", "fork", "submit", "verifyOnline", "waitState":
+	case "check", "startCheck", "play", "save", "configure", "snapshot", "restore", "add", "image", "prompt", "open", "export", "fork", "submit", "verifyOnline", "waitState", "migration_apply", "migration_undo":
 		if hold, ok := submissionIn(q.Dir); ok {
 			info := response{"ok": q.Op == "waitState", "waiting": true, "root": q.Dir}
 			if q.Op != "waitState" {

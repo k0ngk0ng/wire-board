@@ -24,9 +24,12 @@
     scheduled,
     deadline,
     pending,
+    synchronization,
+    syncSerial = 0,
     lastTimer = false,
     preparing = false,
     realtime = false,
+    prediction = false,
     sound = false,
     ready = false;
   const draw = () => {
@@ -42,6 +45,7 @@
         host: true,
         preparation: room.status === "waiting",
         feedback: realtime,
+        clientRules: prediction,
         sound,
         clock: { serverNow: Date.now() },
       },
@@ -55,9 +59,50 @@
         "*",
       );
   };
+  const finishSync = (ok, value) => {
+    const item = synchronization;
+    if (!item) return;
+    synchronization = null;
+    clearTimeout(item.timeout);
+    view.contentWindow.postMessage(
+      { type: "synced", request: item.request, ok, value },
+      "*",
+    );
+  };
+  window.previewSynced = (next) => {
+    const item = synchronization;
+    if (!item?.sent || next?.request !== item.serial) return;
+    const value = next.value;
+    const valid =
+      next.ok === true &&
+      item.identity === context(room) &&
+      value?.version === item.version &&
+      Number.isSafeInteger(value.serverNow) &&
+      value.data !== undefined;
+    finishSync(
+      valid,
+      valid
+        ? {
+            version: value.version,
+            serverNow: value.serverNow,
+            data: value.data,
+          }
+        : undefined,
+    );
+  };
   const pump = () => {
     clearTimeout(scheduled);
-    if (!ready || !realtime || pending || room.status === "finished") return;
+    if (!ready || !realtime || pending) return;
+    if (synchronization && !synchronization.sent) {
+      synchronization.sent = true;
+      synchronization.version = room.version;
+      send({
+        type: "sync",
+        version: room.version,
+        request: synchronization.serial,
+      });
+    }
+    if (room.status === "finished") return;
     if (
       deadline != null &&
       performance.now() >= deadline &&
@@ -105,12 +150,14 @@
     if (!next.frame) acknowledge(pending, true);
     pending = null;
     if (reset) {
+      finishSync(false);
       lastTimer = false;
       rendered.clear();
       for (const item of queue) acknowledge(item, false);
       queue.length = 0;
     }
     realtime = next.realtime === true;
+    prediction = next.prediction === true;
     deadline = Number.isSafeInteger(next.timerMs)
       ? performance.now() + Math.max(0, next.timerMs)
       : null;
@@ -141,6 +188,7 @@
         m.id !== source ||
         m.catalog !== source ||
         !!m.realtime !== realtime ||
+        !!m.prediction !== prediction ||
         !!m.preparation !== preparing
       ) {
         send({ type: "error", message: "游戏入口和工程声明不一致" });
@@ -152,6 +200,37 @@
     }
     if (data.type === "drawn" && ready)
       send({ type: "drawn", version: room.version });
+    if (data.type === "sync") {
+      const at = rendered.get(data.version);
+      if (
+        !ready ||
+        !realtime ||
+        !prediction ||
+        !["playing", "finished"].includes(room.status) ||
+        !Number.isSafeInteger(data.request) ||
+        data.request <= 0 ||
+        Object.keys(data).length !== 3 ||
+        synchronization ||
+        (data.version !== room.version &&
+          (at === undefined || Math.round(performance.now()) - at >= 200))
+      ) {
+        if (Number.isSafeInteger(data.request) && data.request > 0)
+          view.contentWindow.postMessage(
+            { type: "synced", request: data.request, ok: false },
+            "*",
+          );
+        return;
+      }
+      synchronization = {
+        request: data.request,
+        serial: ++syncSerial,
+        identity: context(room),
+        sent: false,
+        timeout: setTimeout(() => finishSync(false), 4500),
+      };
+      pump();
+      return;
+    }
     const type = room.status === "waiting" ? "prepare" : "action";
     if (data.type === type && ready) {
       const at = rendered.get(data.version);
@@ -195,5 +274,6 @@
     if (data.type === "error")
       send({ type: "error", message: String(data.message).slice(0, 320) });
   });
+  window.addEventListener("pagehide", () => finishSync(false));
   send({ type: "ready" });
 })();

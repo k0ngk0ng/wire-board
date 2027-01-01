@@ -47,7 +47,7 @@ func RunStudioJob(ctx context.Context, origin, token string, docker studio.Docke
 	}
 	result := pipelineResult{Lease: ticket.Lease, Digest: ticket.Digest}
 	if problem := verifyStudioJob(ctx, docker, ticket, &result); problem != nil {
-		result = pipelineResult{Lease: ticket.Lease, Digest: ticket.Digest, Reason: problem.Error()}
+		result.Reason = problem.Error()
 	}
 	receipt, err := post("result/"+ticket.ID, result)
 	if err != nil {
@@ -79,6 +79,7 @@ func verifyStudioJob(ctx context.Context, docker studio.Docker, ticket pipelineT
 	defer cancel()
 	for i := 0; i < 2; i++ {
 		build, err := docker.Verify(ctx, p, ticket.Source)
+		result.Output, result.Fluency = build.Output, build.Fluency
 		if err != nil {
 			return err
 		}
@@ -93,6 +94,7 @@ func verifyStudioJob(ctx context.Context, docker studio.Docker, ticket pipelineT
 			return err
 		}
 		host := Server{cfg: Config{DataDir: docker.Work}}
+		result.Realtime = runtime.Module.Realtime
 		err = host.checkStudioRoom(ctx, runtime)
 		runtime.Close()
 		if err != nil {
@@ -100,6 +102,7 @@ func verifyStudioJob(ctx context.Context, docker studio.Docker, ticket pipelineT
 		}
 		result.Output = build.Output
 		result.Moves = build.Probe.Moves
+		result.Fluency = build.Fluency
 	}
 	result.Room = true
 	return nil

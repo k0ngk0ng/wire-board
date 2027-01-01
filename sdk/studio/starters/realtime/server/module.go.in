@@ -1,25 +1,91 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strconv"
+	"strings"
 
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
 
-type state struct {
-	Position [2]int `json:"position"`
-	Step     [2]int `json:"step"`
+const historyLimit = 120
+const frameLimit = 1 << 30
+const progressScale = 1000
+const finishPosition = 100 * progressScale
+const frameSpeed = 100
+
+type world struct {
+	Epoch     string  `json:"epoch"`
+	Frame     int     `json:"frame"`
+	Position  [2]int  `json:"position"`
+	Buttons   [2]int  `json:"buttons"`
+	Applied   [2]int  `json:"applied"`
+	Automated [2]bool `json:"automated"`
+	Winner    int     `json:"winner"`
 }
 
 type input struct {
-	Type  string `json:"type"`
-	Step  int    `json:"step"`
-	Count int    `json:"count"`
+	Type     string `json:"type"`
+	Epoch    string `json:"epoch"`
+	Sequence int    `json:"sequence"`
+	Buttons  int    `json:"buttons"`
+	Frame    int    `json:"frame"`
+}
+
+type queuedInput struct {
+	Sequence int `json:"sequence"`
+	Buttons  int `json:"buttons"`
+	Frame    int `json:"frame"`
+	Origin   int `json:"origin"`
+}
+
+type frameInput struct {
+	Frame     int     `json:"frame"`
+	Buttons   [2]int  `json:"buttons"`
+	Applied   [2]int  `json:"applied"`
+	Automated [2]bool `json:"automated"`
+}
+
+type state struct {
+	World    world            `json:"world"`
+	Sequence [2]int           `json:"sequence"`
+	Last     [2]int           `json:"last"`
+	Queue    [2][]queuedInput `json:"queue"`
+	Stamp    [2]queuedInput   `json:"stamp"`
+	History  []frameInput     `json:"history"`
+}
+
+type inputWindow struct {
+	From   int          `json:"from"`
+	Frame  int          `json:"frame"`
+	Digest string       `json:"digest"`
+	Events []frameInput `json:"events"`
+	Gap    bool         `json:"gap,omitempty"`
+}
+
+type networkView struct {
+	Epoch    string      `json:"epoch"`
+	Frame    int         `json:"frame"`
+	Revision int         `json:"revision"`
+	Sequence int         `json:"sequence"`
+	Applied  int         `json:"applied"`
+	CanInput bool        `json:"canInput"`
+	Finished bool        `json:"finished"`
+	Winners  []int       `json:"winners"`
+	Position *[2]int     `json:"position,omitempty"`
+	Sync     inputWindow `json:"sync"`
 }
 
 func Module() gameapi.Module {
-	return gameapi.Module{ID: "realtime", Name: "即时移动", MinPlayers: 2, MaxPlayers: 2, Realtime: true, Configure: configure, Start: start, Apply: apply, View: view, BotAction: bot, Reclaim: reclaim, OnTimer: timer}
+	return gameapi.Module{
+		ID: "realtime", Name: "即时移动", MinPlayers: 2, MaxPlayers: 2, Realtime: true,
+		Configure: configure, Start: start, Apply: apply, View: view, BotAction: bot, Reclaim: reclaim, OnTimer: timer,
+		ClientRules: clientRules, SyncSnapshot: syncSnapshot, StreamView: streamView, StreamViewOnState: true,
+		IsPlayerInput: playerInput, AcceptStale: acceptStale, OnAutomationChange: reclaim,
+	}
 }
 
 func configure(n int, _ json.RawMessage) (json.RawMessage, error) {
@@ -30,68 +96,294 @@ func configure(n int, _ json.RawMessage) (json.RawMessage, error) {
 }
 
 func start(c gameapi.Context, _ json.RawMessage) (gameapi.Match, error) {
-	data, _ := json.Marshal(state{})
-	return gameapi.Match{Schema: 1, Data: data, Actors: []int{0, 1}, SystemDeadline: c.Now.UnixMilli() + 180}, nil
+	s := state{World: world{Epoch: strconv.FormatInt(c.Now.UnixMilli(), 36) + "-" + strconv.Itoa(c.Version), Position: [2]int{10000, 10000}, Winner: -1}, History: []frameInput{}}
+	return s.match(gameapi.Match{Schema: 3, Actors: []int{0, 1}, SystemDeadline: c.Now.UnixMilli() + 50, PrivateSystemDeadline: true})
+}
+
+func validWorld(w world) bool {
+	if w.Epoch == "" || len(w.Epoch) > 80 || strings.Contains(w.Epoch, ":") || w.Frame < 0 || w.Frame >= frameLimit || w.Winner < -2 || w.Winner > 1 {
+		return false
+	}
+	winners := 0
+	for i, p := range w.Position {
+		if p < 0 || p > finishPosition || w.Buttons[i] < 0 || w.Buttons[i] > 3 || w.Applied[i] < 0 || w.Applied[i] >= frameLimit {
+			return false
+		}
+		if p == finishPosition {
+			winners++
+			if w.Winner >= 0 && w.Winner != i {
+				return false
+			}
+		}
+	}
+	return w.Winner == -1 && winners == 0 || w.Winner == -2 && winners == 2 || w.Winner >= 0 && winners == 1
+}
+
+func read(m gameapi.Match) (state, error) {
+	var s state
+	if m.Schema != 3 || len(m.Data) > 65536 || json.Unmarshal(m.Data, &s) != nil || !validWorld(s.World) || len(s.History) > historyLimit {
+		return s, errors.New("对局状态无效")
+	}
+	for i, queue := range s.Queue {
+		if s.Sequence[i] < s.World.Applied[i] || s.Sequence[i] >= frameLimit || s.Last[i] < 0 || len(queue) > 64 {
+			return s, errors.New("输入状态无效")
+		}
+		sequence := s.World.Applied[i]
+		for _, q := range queue {
+			if q.Sequence <= sequence || q.Sequence > s.Sequence[i] || q.Buttons < 0 || q.Buttons > 3 || q.Frame < 0 {
+				return s, errors.New("输入队列无效")
+			}
+			sequence = q.Sequence
+		}
+	}
+	return s, nil
+}
+
+func (s state) match(m gameapi.Match) (gameapi.Match, error) {
+	var err error
+	m.Data, err = json.Marshal(s)
+	if err != nil {
+		return m, err
+	}
+	if s.World.Winner != -1 {
+		m.Actors = nil
+		m.SystemDeadline = 0
+		if s.World.Winner == -2 {
+			m.Result = &gameapi.Result{Ranks: []int{1, 1}, Draw: true}
+		} else {
+			ranks := []int{2, 2}
+			ranks[s.World.Winner] = 1
+			m.Result = &gameapi.Result{Ranks: ranks, Winners: []int{s.World.Winner}}
+		}
+	}
+	return m, nil
+}
+
+func stepWorld(w world, event frameInput) (world, error) {
+	if !validWorld(w) || w.Winner != -1 || event.Frame != w.Frame+1 || event.Frame >= frameLimit {
+		return w, errors.New("规则帧无效")
+	}
+	for i, pad := range event.Buttons {
+		if pad < 0 || pad > 3 || event.Applied[i] < w.Applied[i] || event.Applied[i] >= frameLimit {
+			return w, errors.New("规则输入无效")
+		}
+		if event.Automated[i] {
+			pad = 1
+		}
+		direction := 0
+		if pad == 1 {
+			direction = 1
+		} else if pad == 2 {
+			direction = -1
+		}
+		w.Position[i] = min(finishPosition, max(0, w.Position[i]+direction*frameSpeed))
+		w.Buttons[i] = pad
+		w.Applied[i] = event.Applied[i]
+		w.Automated[i] = event.Automated[i]
+	}
+	w.Frame = event.Frame
+	if w.Position[0] == finishPosition && w.Position[1] == finishPosition {
+		w.Winner = -2
+	} else if w.Position[0] == finishPosition {
+		w.Winner = 0
+	} else if w.Position[1] == finishPosition {
+		w.Winner = 1
+	}
+	return w, nil
+}
+
+func decode(c gameapi.Context, m gameapi.Match, raw json.RawMessage) (state, input, error) {
+	var a input
+	s, err := read(m)
+	if err != nil || m.Result != nil || c.Actor < 0 || c.Actor > 1 || json.Unmarshal(raw, &a) != nil || a.Type != "input" || a.Epoch != s.World.Epoch || a.Buttons < 0 || a.Buttons > 3 || a.Sequence <= s.Sequence[c.Actor] || a.Sequence-s.Sequence[c.Actor] > 1024 || a.Sequence >= frameLimit || a.Frame < 0 || a.Frame > s.World.Frame+120 || len(s.Queue[c.Actor]) >= 64 && a.Buttons != 0 {
+		return s, a, errors.New("操作无效")
+	}
+	if !c.InputReceivedAt.IsZero() && c.Now.UnixMilli()-c.InputReceivedAt.UnixMilli() > 1500 {
+		return s, a, errors.New("输入已过期")
+	}
+	return s, a, nil
 }
 
 func apply(c gameapi.Context, m gameapi.Match, raw json.RawMessage) (gameapi.Match, error) {
-	var s state
-	var a input
-	if m.Result != nil || c.Actor < 0 || c.Actor > 1 || json.Unmarshal(m.Data, &s) != nil || json.Unmarshal(raw, &a) != nil || a.Type != "move" || a.Step != s.Step[c.Actor] || (a.Count != 1 && a.Count != -1) {
-		return m, errors.New("操作无效")
+	s, a, err := decode(c, m, raw)
+	if err != nil {
+		return m, err
 	}
-	s.Step[c.Actor]++
-	s.Position[c.Actor] = min(100, max(0, s.Position[c.Actor]+a.Count))
-	m.Data, _ = json.Marshal(s)
-	if s.Position[c.Actor] >= 100 {
-		m.Actors = nil
-		m.SystemDeadline = 0
-		ranks := []int{2, 2}
-		ranks[c.Actor] = 1
-		m.Result = &gameapi.Result{Ranks: ranks, Winners: []int{c.Actor}}
+	if a.Buttons == 0 && len(s.Queue[c.Actor]) >= 64 {
+		s.Queue[c.Actor] = nil
+		s.Stamp[c.Actor] = queuedInput{}
 	}
-	return m, nil
+	queued := queuedInput{Sequence: a.Sequence, Buttons: a.Buttons, Origin: a.Frame, Frame: min(s.World.Frame+12, max(s.World.Frame+1, a.Frame))}
+	if previous := s.Stamp[c.Actor]; previous.Sequence > 0 {
+		queued.Frame = max(queued.Frame, previous.Frame+max(1, a.Frame-previous.Origin))
+	}
+	if queued.Frame > s.World.Frame+120 {
+		return m, errors.New("输入时间线超过上限")
+	}
+	s.Queue[c.Actor] = append(s.Queue[c.Actor], queued)
+	s.Stamp[c.Actor] = queued
+	s.Sequence[c.Actor] = a.Sequence
+	s.Last[c.Actor] = s.World.Frame
+	return s.match(m)
+}
+
+func acceptStale(c gameapi.Context, m gameapi.Match, raw json.RawMessage) bool {
+	_, _, err := decode(c, m, raw)
+	return err == nil
+}
+func playerInput(c gameapi.Context, m gameapi.Match, raw json.RawMessage) bool {
+	s, a, err := decode(c, m, raw)
+	if err != nil {
+		return false
+	}
+	prior := s.World.Buttons[c.Actor]
+	if n := len(s.Queue[c.Actor]); n > 0 {
+		prior = s.Queue[c.Actor][n-1].Buttons
+	}
+	return a.Buttons != prior
 }
 
 func timer(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) {
 	if m.Result != nil || c.Actor != -1 || c.Now.UnixMilli() < m.SystemDeadline {
 		return m, errors.New("尚未到计时时间")
 	}
-	m.SystemDeadline = c.Now.UnixMilli() + 180
-	for seat, auto := range c.Automated {
-		if !auto {
-			continue
+	s, err := read(m)
+	if err != nil {
+		return m, err
+	}
+	steps := (c.Now.UnixMilli()-m.SystemDeadline)/50 + 1
+	if steps > 5 {
+		steps = 5
+		m.SystemDeadline = c.Now.UnixMilli() + 50
+	} else {
+		m.SystemDeadline += steps * 50
+	}
+	for tick := int64(0); tick < steps*3; tick++ {
+		event := frameInput{Frame: s.World.Frame + 1, Buttons: s.World.Buttons, Applied: s.World.Applied}
+		for seat := 0; seat < 2; seat++ {
+			auto := seat < len(c.Automated) && c.Automated[seat]
+			event.Automated[seat] = auto
+			if auto {
+				event.Buttons[seat] = 1
+				s.Queue[seat] = nil
+				event.Applied[seat] = s.Sequence[seat]
+				continue
+			}
+			if s.World.Automated[seat] {
+				event.Buttons[seat] = 0
+			}
+			for len(s.Queue[seat]) > 0 && s.Queue[seat][0].Frame <= event.Frame {
+				q := s.Queue[seat][0]
+				s.Queue[seat] = s.Queue[seat][1:]
+				event.Buttons[seat] = q.Buttons
+				event.Applied[seat] = q.Sequence
+			}
+			if event.Frame-s.Last[seat] >= 120 {
+				event.Buttons[seat] = 0
+			}
 		}
-		c.Actor = seat
-		action, err := bot(c, m)
+		s.World, err = stepWorld(s.World, event)
 		if err != nil {
 			return m, err
 		}
-		m, err = apply(c, m, action)
-		if err != nil || m.Result != nil {
-			return m, err
+		s.History = append(s.History, event)
+		if len(s.History) > historyLimit {
+			s.History = s.History[len(s.History)-historyLimit:]
+		}
+		if s.World.Winner != -1 {
+			break
 		}
 	}
-	return m, nil
+	return s.match(m)
+}
+
+func digest(w world) string {
+	raw, _ := json.Marshal(w)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+func projection(s state, seat, after int, gap bool) networkView {
+	w := s.World
+	v := networkView{Epoch: w.Epoch, Frame: w.Frame, Revision: w.Frame, CanInput: seat >= 0 && seat < 2 && w.Winner == -1, Finished: w.Winner != -1, Winners: []int{}, Sync: inputWindow{From: after + 1, Frame: w.Frame, Digest: digest(w), Events: []frameInput{}, Gap: gap}}
+	if seat >= 0 && seat < 2 {
+		v.Sequence = s.Sequence[seat]
+		v.Applied = w.Applied[seat]
+	} else {
+		p := w.Position
+		v.Position = &p
+	}
+	if w.Winner >= 0 {
+		v.Winners = []int{w.Winner}
+	}
+	for _, event := range s.History {
+		if event.Frame > after {
+			v.Sync.Events = append(v.Sync.Events, event)
+		}
+	}
+	if len(v.Sync.Events) > 0 {
+		v.Sync.From = v.Sync.Events[0].Frame
+	}
+	if after < w.Frame-len(s.History) {
+		v.Sync.Gap = true
+	}
+	return v
 }
 
 func view(m gameapi.Match, seat int) (any, error) {
-	var s state
-	if err := json.Unmarshal(m.Data, &s); err != nil {
+	s, err := read(m)
+	if err != nil {
 		return nil, err
 	}
-	step := 0
-	if seat >= 0 && seat < len(s.Step) {
-		step = s.Step[seat]
+	return projection(s, seat, 0, false), nil
+}
+func streamView(m gameapi.Match, seat int, previous string) (gameapi.StreamViewResult, error) {
+	s, err := read(m)
+	if err != nil {
+		return gameapi.StreamViewResult{}, err
 	}
-	return map[string]any{"position": s.Position, "step": step}, nil
+	sequence := 0
+	if seat >= 0 && seat < 2 {
+		sequence = s.Sequence[seat]
+	}
+	cursor := s.World.Epoch + ":" + strconv.Itoa(seat) + ":" + strconv.Itoa(s.World.Frame) + ":" + strconv.Itoa(sequence)
+	if previous == cursor {
+		return gameapi.StreamViewResult{Unchanged: true}, nil
+	}
+	after, gap := 0, false
+	if previous != "" {
+		parts := strings.Split(previous, ":")
+		if len(parts) != 4 || parts[0] != s.World.Epoch || parts[1] != strconv.Itoa(seat) {
+			gap = true
+		} else {
+			after, err = strconv.Atoi(parts[2])
+			if err != nil || after < 0 || after > s.World.Frame {
+				gap = true
+				after = 0
+			}
+		}
+	}
+	return gameapi.StreamViewResult{Data: projection(s, seat, after, gap), Cursor: cursor}, nil
 }
 
 func bot(c gameapi.Context, m gameapi.Match) (json.RawMessage, error) {
-	var s state
-	if c.Actor < 0 || c.Actor >= len(s.Step) || json.Unmarshal(m.Data, &s) != nil {
+	s, err := read(m)
+	if err != nil || c.Actor < 0 || c.Actor > 1 {
 		return nil, errors.New("席位无效")
 	}
-	return json.Marshal(input{Type: "move", Step: s.Step[c.Actor], Count: 1})
+	if c.Actor < len(c.Automated) && c.Automated[c.Actor] {
+		return nil, nil
+	}
+	return json.Marshal(input{Type: "input", Epoch: s.World.Epoch, Sequence: s.Sequence[c.Actor] + 1, Buttons: 1, Frame: s.World.Frame + 1})
 }
-func reclaim(_ gameapi.Context, m gameapi.Match) (gameapi.Match, error) { return m, nil }
+func reclaim(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) {
+	s, err := read(m)
+	if err != nil {
+		return m, err
+	}
+	if c.Actor >= 0 && c.Actor < 2 {
+		s.Queue[c.Actor] = nil
+		s.Stamp[c.Actor] = queuedInput{}
+		s.Last[c.Actor] = max(0, s.World.Frame-120)
+	}
+	return s.match(m)
+}

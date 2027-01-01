@@ -29,11 +29,21 @@ STARTERS = {
 }
 
 
+def workspace_skill(source):
+    base = ROOT / 'sdk/studio/starters'
+    general = (base/'SKILL.md').read_text()
+    if source != 'realtime':
+        return general.encode()
+    specific = (base/'realtime/SKILL.md').read_text().split('\n---\n', 1)[1].lstrip()
+    return (general.rstrip() + '\n\n' + specific).encode()
+
+
 def starter_files(source):
     base = ROOT / 'sdk/studio/starters'
     folder = base / source
     prefix = 'games/' + source + '/'
-    return {
+    files = {
+        'SKILL.md': workspace_skill(source),
         'AGENTS.md': (base/'AGENTS.md').read_bytes(),
         'CLAUDE.md': (base/'CLAUDE.md').read_bytes(),
         'rules/'+source+'.md': (folder/'rules.md').read_bytes(),
@@ -42,6 +52,13 @@ def starter_files(source):
         prefix+'web/catalog.tsx': (folder/'web/catalog.tsx').read_bytes(),
         prefix+'web/module.tsx': (folder/'web/module.tsx').read_bytes(),
     }
+    if source == 'realtime':
+        for file in sorted((folder/'server').glob('*.go.in')):
+            files[prefix+'server/'+file.name.removesuffix('.in')] = file.read_bytes()
+        for file in sorted((folder/'web').iterdir()):
+            if file.is_file() and file.suffix in {'.ts', '.tsx', '.css'}:
+                files[prefix+'web/'+file.name] = file.read_bytes()
+    return files
 
 
 LIMITATIONS = {
@@ -127,8 +144,12 @@ def build(destination,starters=False):
         if reference:
             paths,inventory=source_files(source,paths,index)
         spec = {'id': source, 'source':source, 'title': title, 'version':'1.0.0', 'api':1, 'protocol':1, 'players':players, 'options':{}, 'description':guide,'guide':guide,'license':'MITNC-1.0'}
+        if source == 'realtime':
+            spec['prediction'] = True
+            spec['fluency'] = json.loads((ROOT/'sdk/studio/starters/realtime/fluency.json').read_text())
         if reference:spec['sourceOnly']=True
         files = {'studio.json':(json.dumps(spec,ensure_ascii=False,indent=2)+'\n').encode()}
+        files['SKILL.md'] = workspace_skill(source)
         if source in STARTERS:
             files.update(starter_files(source))
         if reference:

@@ -1,0 +1,477 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { createServer, connect } from "node:net";
+import { resolve, sep } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const manifestPath = process.env.STUDIO_FLUENCY_MANIFEST;
+const outputPath = resolve(process.env.STUDIO_FLUENCY_OUTPUT ?? "");
+const scratch = resolve(process.env.TMPDIR ?? "");
+assert.ok(manifestPath && outputPath.startsWith(scratch + sep));
+const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+const target = new URL(process.env.STUDIO_FLUENCY_ORIGIN);
+assert.equal(target.protocol, "http:");
+assert.equal(target.hostname, "127.0.0.1");
+assert.equal(target.pathname, "/");
+assert.ok(!target.username && !target.password && !target.search && !target.hash);
+const spec = manifest.scenario;
+assert.ok(spec && spec.players >= 2 && spec.players <= 4);
+const { chromium } = await import(process.env.STUDIO_FLUENCY_PLAYWRIGHT ?? "/kit/node_modules/playwright-core/index.mjs");
+const epochMS = Date.now();
+const startedNS = process.hrtime.bigint();
+const nowUS = () => Number((process.hrtime.bigint() - startedNS) / 1000n);
+const digest = value => createHash("sha256").update(value).digest("hex");
+const nonce = () => randomBytes(16).toString("hex");
+const pointerValue = (object, pointer) => {
+  let current = object;
+  for (const part of pointer.slice(1).split("/")) current = current?.[part.replaceAll("~1", "/").replaceAll("~0", "~")];
+  return current;
+};
+const worldValue = object => {
+  const current = pointerValue(object, spec.progress);
+  return Number.isSafeInteger(current) && current >= 0 ? current : undefined;
+};
+const launched = await Promise.allSettled(Array.from({ length: 2 }, () => chromium.launch({ headless: true, executablePath: process.env.STUDIO_FLUENCY_CHROME, args: ["--disable-background-networking", "--disable-crash-reporter", "--mute-audio"] })));
+const browsers = launched.filter(value => value.status === "fulfilled").map(value => value.value);
+if (launched.some(value => value.status === "rejected")) {
+  await Promise.allSettled(browsers.map(browser => browser.close()));
+  throw Error("fluency.browser independent browser processes could not initialize: " + String(launched.find(value => value.status === "rejected").reason).slice(0, 1024));
+}
+const allPeers = new Set();
+const cases = [];
+const selectedCase=process.env.STUDIO_FLUENCY_CASE;
+if(selectedCase&&!(["normal","delayed","mixed"].includes(selectedCase)))throw Error("fluency.coverage unknown requested fixed case");
+let activeCase = "normal";
+const writeReport = async () => {
+  const report = { revision: 1, source: manifest.source, identity: manifest.identity, toolchain: manifest.toolchain, scenario: manifest.scenarioDigest, seed: spec.seed, samples: digest(JSON.stringify(cases)), cases };
+  const encoded = JSON.stringify(report);
+  if (Buffer.byteLength(encoded) > 8 << 20) throw Error("fluency.samples report exceeds8MiB");
+  await writeFile(outputPath, encoded);
+};
+
+async function proxy(seed) {
+  let delay = 0, jitter = 0, serial = Number(seed) >>> 0;
+  const sockets = new Set();
+  const server = createServer(client => {
+    const remote = connect({ host: target.hostname, port: Number(target.port) });
+    sockets.add(client); sockets.add(remote);
+    client.setNoDelay(true); remote.setNoDelay(true);
+    const channel = (from, to) => {
+      let last = 0, queued = 0;
+      from.on("data", data => {
+        if (!delay) { if (!to.destroyed) to.write(data); return; }
+        serial = (Math.imul(serial, 1664525) + 1013904223) >>> 0;
+        const extra = jitter ? serial % (2 * jitter + 1) - jitter : 0;
+        const at = Math.max(nowUS() + (delay + extra) * 1000, last + 1);
+        last = at; queued += data.length;
+        if (queued > 4 << 20) { client.destroy(); remote.destroy(); return; }
+        setTimeout(() => { queued -= data.length; if (!to.destroyed) to.write(data); }, Math.max(0, Math.ceil((at - nowUS()) / 1000)));
+      });
+      from.on("end", () => setTimeout(() => { if (!to.destroyed) to.end(); }, delay + jitter));
+      from.on("error", () => to.destroy());
+      from.on("close", () => sockets.delete(from));
+    };
+    channel(client, remote); channel(remote, client);
+  });
+  await new Promise((accept, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", accept); });
+  return {
+    origin: "http://127.0.0.1:" + server.address().port,
+    set(rtt, spread) { delay = Math.floor(rtt / 2); jitter = Math.floor(spread / 2); },
+    close() { for (const socket of sockets) socket.destroy(); return new Promise(accept => server.close(accept)); },
+  };
+}
+
+function observer(config) {
+  const clock = () => Math.round((performance.timeOrigin + performance.now() - config.epochMS) * 1000);
+  const rows = { frames: [], world: [], events: [], alerts: [], messages: [], error: "", active: false, trial: false, armed: false, swallow: false, worldFrame: -1, pending: [], bytes: new Map() };
+  const region = (canvas, value) => [Math.floor(canvas.width * value.x / 10000), Math.floor(canvas.height * value.y / 10000), Math.max(1, Math.floor(canvas.width * value.width / 10000)), Math.max(1, Math.floor(canvas.height * value.height / 10000))];
+  const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+  new MutationObserver(() => {
+    for (const node of document.querySelectorAll('[role="alert"]')) {
+      const text = node.textContent?.slice(0, 512);
+      if (text && rows.alerts.at(-1)?.text !== text) rows.alerts.push({ atUS: clock(), text });
+    }
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+  addEventListener("message", event => {
+    if (event.source !== parent || event.data?.type !== "room") return;
+    const packet = event.data, room = packet.room, view = room?.game?.data;
+    rows.messages.push({ atUS: clock(), frame: view?.frame, canInput: view?.canInput, inputWindow: packet.inputWindow, paused: packet.clock?.paused, loading: !!room?.loading });
+    if (rows.messages.length > 32) rows.messages.shift();
+  }, true);
+  const native = event => {
+    if (!event.isTrusted || event.type === "pointerdown" && event.pointerType !== "touch") return;
+    if (rows.armed) { const row = { atUS: clock(), kind: event.type === "keydown" ? "keyboard" : "touch", trusted: event.isTrusted, code: event.code, key: event.key, repeat: event.repeat, composing: event.isComposing, target: event.target?.tagName, active: document.activeElement?.tagName, visibility: document.visibilityState, focused: document.hasFocus(), disabled: config.inputSelectors.map(selector => document.querySelector(selector)?.matches(":disabled")), prevented: event.defaultPrevented }; rows.events.push(row); setTimeout(() => { row.preventedAfter = event.defaultPrevented; }, 0); rows.armed = false; }
+    if (rows.swallow) { event.preventDefault(); event.stopImmediatePropagation(); }
+  };
+  addEventListener("keydown", native, true);
+  addEventListener("keyup", event => { if (rows.swallow) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
+  addEventListener("pointerdown", native, true);
+  for (const kind of ["pointermove", "pointerup", "pointercancel", "touchstart", "touchmove", "touchend"]) addEventListener(kind, event => { if (rows.swallow) { event.preventDefault(); event.stopImmediatePropagation(); } }, { capture: true, passive: false });
+  const tick = () => {
+    if (rows.active) {
+      try {
+        const canvas = document.querySelector(config.canvas);
+        if (canvas instanceof HTMLCanvasElement) {
+          const roi = region(canvas, rows.trial ? config.responseRegion : config.region);
+          if (rows.trial && (roi[2] > 256 || roi[3] > 256)) throw Error("fluency.causal response ROI exceeds 256 pixels");
+          const pixels = canvas.getContext("2d").getImageData(...roi);
+          const atUS = clock();
+          const enabled = config.inputSelectors.every(selector => { const node=document.querySelector(selector);return !!node&&!node.matches(":disabled")&&node.getAttribute("aria-disabled")!=="true"; });
+          const task = crypto.subtle.digest("SHA-256", pixels.data).then(hash => {
+            const pixel = hex(new Uint8Array(hash).slice(0, 8));
+            rows.frames.push({ atUS, pixel, enabled });
+            if (rows.trial) rows.bytes.set(atUS, { width: roi[2], height: roi[3], data: pixels.data });
+          });
+          rows.pending.push(task);
+          if (Number.isSafeInteger(rows.worldFrame) && rows.worldFrame >= 0) rows.world.push({ atUS, frame: rows.worldFrame });
+        }
+      } catch (error) { rows.error = String(error); }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  globalThis.__studioFluencyCapture = {
+    start(trial) { rows.frames = []; rows.world = []; rows.events = []; rows.pending = []; rows.bytes.clear(); rows.error = ""; rows.alerts = []; rows.trial = trial; rows.active = true; },
+    world(frame) { rows.worldFrame = frame; },
+    peek() { return { frame: rows.world.at(-1)?.frame, pixel: rows.frames.at(-1)?.pixel }; },
+    arm(swallow) { rows.armed = true; rows.swallow = swallow; },
+    release() { rows.swallow = false; rows.armed = false; },
+    async stop() { rows.active = false; await Promise.all(rows.pending); rows.frames.sort((a, b) => a.atUS - b.atUS); if (rows.error) throw Error(rows.error); return { frames: rows.frames, world: rows.world, events: rows.events, alerts: rows.alerts, messages: rows.messages }; },
+    png(atUS) { const raw = rows.bytes.get(atUS); if (!raw) throw Error("fluency.causal missing original ROI pixels"); const canvas = document.createElement("canvas"); canvas.width = raw.width; canvas.height = raw.height; canvas.getContext("2d").putImageData(new ImageData(raw.data, raw.width, raw.height), 0, 0); return canvas.toDataURL("image/png").slice("data:image/png;base64,".length); },
+  };
+}
+
+async function api(peer, path, data, expected = 200) {
+  const headers = { Origin: peer.transport.origin };
+  if (peer.revision) headers["X-Game-Revision"] = peer.revision;
+  const response = await peer.context.request.fetch(peer.transport.origin + "/api/" + path, { method: data === undefined ? "GET" : "POST", headers, data, maxRedirects: 0 });
+  if (response.status() !== expected) throw Error("fluency.platform " + path + " HTTP " + response.status());
+  return response.status() === 204 ? undefined : response.json();
+}
+async function control(path, data, method = "POST") {
+  const url = new URL(path, target.origin);
+  assert.equal(url.origin, target.origin);
+  const response = await fetch(url, { method, headers: { Authorization: "Bearer " + manifest.controlToken, "Content-Type": "application/json" }, body: data === undefined ? undefined : JSON.stringify(data) });
+  if (!response.ok) throw Error("fluency.clone HTTP " + response.status());
+  return response.status === 204 ? undefined : response.json();
+}
+async function command(peers, seat, room, type, extra = {}) {
+  const current = (await api(peers[0], "state")).room;
+  return api(peers[seat], "rooms/" + room, { type, version: current.version, nonce: nonce(), ...extra });
+}
+function conditions(name, seat) {
+  const slow = name === "delayed" || name === "mixed" && seat === 1;
+  return { rttMS: slow ? 150 : 0, jitterMS: slow ? 40 : 0, cpuRate: name === "mixed" && seat === 1 ? 3 : 1 };
+}
+async function peer(seat, seed, counter = false) {
+  const mobile = seat === 1;
+  const transport = await proxy(seed);
+  const context = await browsers[seat % browsers.length].newContext({ viewport: mobile ? { width: 844, height: 390 } : { width: 1280, height: 830 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  await page.addInitScript(() => { if (window !== window.top) return; window.__studioFluencyMessages = []; addEventListener("message", event => { if (event.source !== document.querySelector("iframe[data-studio-frame]")?.contentWindow) return; window.__studioFluencyMessages.push({ type: event.data?.type, sequence: event.data?.action?.sequence, request: event.data?.request }); }); });
+  const cdp = await context.newCDPSession(page);
+  const worldName = "studio-fluency-" + nonce();
+  await cdp.send("Page.enable");
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observer.toString() + ")(" + JSON.stringify({ canvas: spec.canvas, region: spec.region, responseRegion: spec.responseRegions?.length ? spec.responseRegions[seat] : spec.responseRegion, epochMS, inputSelectors: spec.inputs.map(input=>input.touch) }) + ")", worldName });
+  const item = { seat, mobile, transport, context, page, cdp, worldName, errors: [], syncPending: new Set(), syncStarted: 0, syncTimes: [], syncCompleted: 0, syncFailed: 0, syncBaseline: 0, contextID: undefined, frame: undefined, world: -1, sent: new Map(), ack: [], wireBytes: 0, network: [], touchActive: false, disposed: false };
+  page.on("request", request => { const path = new URL(request.url()).pathname; if (path.startsWith("/api/rooms/") && path.endsWith("/sync")) { item.syncPending.add(request); item.syncStarted++; item.syncTimes.push(nowUS()); } });
+  page.on("requestfinished", request => { if (item.syncPending.delete(request)) item.syncCompleted++; });
+  page.on("requestfailed", request => { if (item.syncPending.delete(request)) item.syncFailed++; });
+  page.on("pageerror", error => item.errors.push(error.message.slice(0, 240)));
+  page.on("websocket", socket => {
+    if (new URL(socket.url()).pathname !== "/api/ws") return;
+    socket.on("framesent", ({ payload }) => { const raw = String(payload); item.wireBytes += Buffer.byteLength(raw); let message; try { message = JSON.parse(raw); } catch { return; } if (message.type === "input") item.sent.set(message.nonce, nowUS()); });
+    socket.on("framereceived", ({ payload }) => {
+      const raw = String(payload); item.wireBytes += Buffer.byteLength(raw);
+      let message; try { message = JSON.parse(raw); } catch { return; }
+      if (message.type === "ack" && item.sent.has(message.nonce)) { item.ack.push({ atUS: nowUS(), ackUS: nowUS() - item.sent.get(message.nonce) }); item.sent.delete(message.nonce); }
+      const room = message.type === "state" ? message.state?.room : message.type === "game" ? { game: message.game } : undefined;
+      if (!room) return;
+      const value = worldValue(room);
+      if (value === undefined) return;
+      item.world = value;
+      if (item.contextID) item.cdp.send("Runtime.evaluate", { contextId: item.contextID, expression: "globalThis.__studioFluencyCapture?.world(" + value + ")" }).catch(() => {});
+    });
+  });
+  context.on("request", request => { const url = new URL(request.url()); if (url.protocol === "http:" || url.protocol === "https:") assert.equal(url.origin, transport.origin, "fluency.network external game request"); });
+  allPeers.add(item);
+  return item;
+}
+async function dispose(item) { if (item.disposed) return; item.disposed = true; allPeers.delete(item); await item.context.close(); await item.transport.close(); }
+async function inspect(item, expression) {
+  const result = await item.cdp.send("Runtime.evaluate", { contextId: item.contextID, expression, returnByValue: true, awaitPromise: true });
+  if (result.exceptionDetails) throw Error("fluency.capture isolated observer failed");
+  return result.result.value;
+}
+async function open(item, held = false) {
+  await item.page.goto(item.transport.origin, { waitUntil: "domcontentloaded" });
+  await item.page.locator("iframe[data-studio-frame]").waitFor({ state: "visible", timeout: 15000 });
+  for (let n = 0; n < 150; n++) {
+    const frames = item.page.frames().slice(1);
+    item.frame = undefined;
+    for (const frame of frames) if (await frame.locator(spec.canvas).isVisible().catch(() => false)) { item.frame = frame; break; }
+    if (item.frame) break;
+    await sleep(20);
+  }
+  if (!item.frame) throw Error("fluency.canvas actual StudioFrame canvas not ready");
+  await item.page.waitForFunction(held => window.studioFluency?.ready && (held || window.studioFluency?.inputWindow > 0), held, { timeout: 15000 }).catch(() => { throw Error("fluency.ready actual StudioFrame never enabled input: " + item.errors.slice(0, 2).join(" | ")); });
+  const tree = await item.cdp.send("Page.getFrameTree");
+  const select = node => node.frame.url === item.frame.url() && node.frame.parentId ? node.frame.id : node.childFrames?.map(select).find(Boolean);
+  const frameId = select(tree.frameTree);
+  if (!frameId) throw Error("fluency.capture actual game frame missing from isolated world");
+  const world = await item.cdp.send("Page.createIsolatedWorld", { frameId, worldName: item.worldName });
+  item.contextID = world.executionContextId;
+  await inspect(item, "globalThis.__studioFluencyCapture.world(" + item.world + ")");
+}
+async function mode(item, name, seat) { const value = conditions(name, seat); item.transport.set(value.rttMS, value.jitterMS); await item.cdp.send("Emulation.setCPUThrottlingRate", { rate: value.cpuRate }); }
+async function gesture(item, input, down) {
+  if (down) await item.page.bringToFront();
+  if (item.mobile) {
+    if (!down && !item.touchActive) return;
+    if (down && item.touchActive) throw Error("fluency.input overlapping native touch gesture");
+    const points = [];
+    if (down) { await item.frame.locator(input.touch).scrollIntoViewIfNeeded(); const rect = await item.frame.locator(input.touch).boundingBox(); if (!rect) throw Error("fluency.input native touch target missing"); points.push({ id: 1, x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }); }
+    await item.cdp.send("Input.dispatchTouchEvent", { type: down ? "touchStart" : "touchEnd", touchPoints: points });
+    item.touchActive=down;
+  } else {
+    if (down) { await item.page.locator("iframe[data-studio-frame]").focus(); await item.frame.locator(spec.canvas).focus(); }
+    const key = /^Key[A-Z]$/.test(input.key) ? input.key.slice(3).toLowerCase() : input.key;
+    if (down) await item.page.keyboard.down(key); else await item.page.keyboard.up(key);
+  }
+}
+async function inputReady(item, input, initialFrame) {
+  await item.page.bringToFront();
+  await item.frame.locator(input.touch).scrollIntoViewIfNeeded();
+  for (let attempt=0;attempt<120;attempt++) {
+    const ready = await item.frame.locator(input.touch).evaluate(node => !node.matches(":disabled") && node.getAttribute("aria-disabled") !== "true" && document.visibilityState === "visible");
+    if (item.syncFailed || item.syncStarted > item.syncBaseline + 1) throw Error("fluency.ready repeated or failed initial recovery");
+    if (ready && item.world >= initialFrame + 6 && item.syncPending.size === 0) {
+      await item.frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      if (item.syncPending.size) { await sleep(10); continue; }
+      if (!(await item.frame.locator(input.touch).evaluate(node=>!node.matches(":disabled")&&node.getAttribute("aria-disabled")!=="true"))) {
+        await sleep(0);
+        if (item.syncPending.size && item.syncStarted === item.syncBaseline + 1) continue;
+        throw Error("fluency.ready control became unavailable during initialization");
+      }
+      return;
+    }
+    await sleep(10);
+  }
+  throw Error("fluency.ready actual declared control did not finish recovery");
+}
+async function clonePeer(seat, sessions, seed, counter = false) {
+  const item = await peer(seat, seed, counter);
+  const session = sessions.find(value => value.seat === seat);
+  if (!session?.token) throw Error("fluency.clone independent seat session missing");
+  await item.context.addCookies([{ name: "wb_session", value: session.token, url: item.transport.origin, httpOnly: true, sameSite: "Lax" }]);
+  await open(item, true);
+  return item;
+}
+async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseUS = 0) {
+  const receipt = await control(manifest.cloneURL, { room: sourceRoom, seat, otherAutomated: true });
+  assert.match(receipt.trial, /^[a-f0-9]{64}$/);
+  assert.equal(receipt.state, receipt.controlState);
+  assert.deepEqual(receipt.automated, Array.from({ length: spec.players }, (_, actor) => actor !== seat));
+  let actual, counter;
+  try {
+    [actual, counter] = await Promise.all([clonePeer(seat, receipt.sessions, spec.seed + index), clonePeer(seat, receipt.controlSessions, spec.seed + index, true)]);
+    await Promise.all([mode(actual, name, seat), mode(counter, name, seat)]);
+    actual.syncBaseline=actual.syncStarted;counter.syncBaseline=counter.syncStarted;
+    await control(manifest.cloneURL + "/" + receipt.trial + "/release");
+    const input = spec.inputs[index % spec.inputs.length];
+    await Promise.all([inputReady(actual,input,receipt.frame),inputReady(counter,input,receipt.frame)]);
+    await Promise.all([inspect(actual, "globalThis.__studioFluencyCapture.start(true)"), inspect(counter, "globalThis.__studioFluencyCapture.start(true)")]);
+    await sleep(35);
+    let aligned = false;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const states = await Promise.all([inspect(actual, "globalThis.__studioFluencyCapture.peek()"), inspect(counter, "globalThis.__studioFluencyCapture.peek()")]);
+      if (states[0].pixel && states[0].pixel === states[1].pixel && states[0].frame >= 0 && states[0].frame === states[1].frame) { aligned = true; break; }
+      await sleep(5);
+    }
+    if (!aligned) throw Error("fluency.causal cloned before ROI pixels differ");
+    if (phaseUS) await sleep(Math.ceil(phaseUS / 1000));
+    await inspect(actual, "globalThis.__studioFluencyCapture.arm(" + negative + ")");
+    await gesture(actual, input, true);
+    await sleep(120);
+    await gesture(actual, input, false);
+    await sleep(230);
+    const [a, b] = await Promise.all([inspect(actual, "globalThis.__studioFluencyCapture.stop()"), inspect(counter, "globalThis.__studioFluencyCapture.stop()")]);
+    const event = a.events[0];
+    if (!event?.trusted) throw Error("fluency.input native gesture not observed");
+    const at = event.atUS;
+    const before = a.frames.filter(frame => frame.atUS <= at).at(-1);
+    const controlBefore = b.frames.filter(frame => frame.atUS <= at).at(-1);
+    if (!before || !controlBefore || before.pixel !== controlBefore.pixel) throw Error("fluency.causal cloned before ROI pixels differ");
+    const crop = rows => { const first = rows.filter(row => row.atUS <= at).at(-1); const after = rows.filter(row => row.atUS > at && row.atUS < at + 300000); const end = rows.find(row => row.atUS >= at + 300000); if (!first || !end) throw Error("fluency.causal missing complete300ms window"); return [first, ...after, end]; };
+    const frames = crop(a.frames), controls = crop(b.frames);
+    const changed = frames.find(row => row.atUS >= at && row.pixel !== before.pixel);
+    const invalidResponse = negative && changed || !negative && !changed;
+    if (invalidResponse) {
+      const top = await actual.page.evaluate(() => { const d = window.studioFluency; return { connected: d?.connected, inputWindow: d?.inputWindow, ready: d?.ready, loading: d?.loading, error: d?.error, messages: window.__studioFluencyMessages?.slice(-12) }; });
+      const child = await actual.frame.evaluate(selector => ({ visibility: document.visibilityState, focused: document.hasFocus(), active: document.activeElement?.tagName, text: document.body.innerText.slice(0, 300), canvas: document.querySelector(selector)?.getAttribute("aria-label"), disabled: Array.from(document.querySelectorAll("button"), node => node.disabled) }), spec.canvas);
+      const current = await api(actual, "state");
+      const view = current.room?.game?.data?.view ?? current.room?.game?.data;
+      console.log(JSON.stringify({ scenario: name, seat, index, negative, phaseUS, native: event, alerts: a.alerts, authorityMessages: a.messages, top, child, world: [a.world[0], a.world.at(-1)], controlWorld: [b.world[0], b.world.at(-1)], actualPixels: [...new Set(frames.map(row => row.pixel))], controlPixels: [...new Set(controls.map(row => row.pixel))], ack: actual.ack.slice(-3), visibleState: { frame: view?.frame, sequence: view?.sequence, applied: view?.applied, canInput: view?.canInput, finished: view?.finished } }));
+
+    }
+    const worlds = [crop(a.world), crop(b.world)];
+    const png = async (item, frame) => inspect(item, "globalThis.__studioFluencyCapture.png(" + frame.atUS + ")");
+    const [beforePNG, controlPNG, afterPNG, controlAfterPNG] = await Promise.all([png(actual, before), png(counter, controlBefore), png(actual, changed ?? before), png(counter, controls.at(-1))]);
+    const trialFrames = rows => rows.map(row => ({ atUS: row.atUS, pixel: row.pixel, enabled: row.enabled }));
+    const trialWorld = rows => rows.map(row => ({ atUS: row.atUS, frame: row.frame }));
+    const recoveryAudit = (item, raw, cropped) => {
+      const times = item.syncTimes.slice(item.syncBaseline);
+      return { initial: times.filter(time => time < raw[0].atUS), active: times.filter(time => time >= raw[0].atUS && time <= cropped.at(-1).atUS) };
+    };
+    const actualAudit = recoveryAudit(actual, a.frames, frames), controlAudit = recoveryAudit(counter, b.frames, controls);
+    const result = {
+      atUS: at, pixelUS: changed ? changed.atUS : -1, before: before.pixel, kind: event.kind, trusted: event.trusted, phaseUS,
+      trial: { id: receipt.trial, state: receipt.state, controlState: receipt.controlState, automated: receipt.automated, watchUS: 300000, before: beforePNG, controlBefore: controlPNG, after: afterPNG, controlAfter: controlAfterPNG, frames: trialFrames(frames), control: trialFrames(controls), world: trialWorld(worlds[0]), controlWorld: trialWorld(worlds[1]), initialRecoveries: actualAudit.initial, recoveries: actualAudit.active, controlInitialRecoveries: controlAudit.initial, controlRecoveries: controlAudit.active },
+    };
+    let failure;
+    if (frames.some(row => row.enabled !== true) || controls.some(row => row.enabled !== true)) failure = "fluency.readiness native trial control became unavailable";
+    else if (actualAudit.active.length || controlAudit.active.length) failure = "fluency.readiness native trial recovered during observation";
+    else if (controls.some(row => row.pixel !== before.pixel)) failure = "fluency.causal control ROI changed without local input";
+    else if (invalidResponse) failure = negative ? "fluency.causal swallowed gesture falsely appeared responsive" : "fluency.input local input produced no attributable response";
+    else if (worlds[0][0].frame !== worlds[1][0].frame) failure = "fluency.causal cloned initial logical frames differ";
+    if (failure) {
+      const error = Error(failure), condition = conditions(name, seat);
+      error.partialCase = { name, seat, touch: actual.mobile, rttMS: condition.rttMS, jitterMS: condition.jitterMS, cpuRate: condition.cpuRate, width: actual.mobile ? 844 : 1280, height: actual.mobile ? 390 : 830, startUS: result.trial.frames[0].atUS, endUS: result.trial.frames.at(-1).atUS, frames: result.trial.frames, events: negative ? [] : [result], negative: negative ? [result] : [], world: result.trial.world, network: [], initialRecoveries: [], recoveries: [] };
+      throw error;
+    }
+    return result;
+  } finally {
+    await Promise.allSettled([actual && dispose(actual), counter && dispose(counter)]);
+    await control(manifest.cloneURL + "/" + receipt.trial, undefined, "DELETE");
+  }
+}
+async function trial(...args) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { return await trialOnce(...args); } catch (error) {
+      const retryable = error.message === "fluency.causal cloned before ROI pixels differ" || error.message === "fluency.causal cloned initial logical frames differ";
+      if (!retryable || attempt === 2) throw error;
+      console.log(JSON.stringify({ trialRetry: attempt + 1, reason: "paired observation alignment" }));
+    }
+  }
+}
+async function setup(name) {
+  const peers = [];
+  let room;
+  for (let seat = 0; seat < spec.players; seat++) {
+    const item = await peer(seat, spec.seed + seat);
+    peers.push(item);
+    await api(item, "register", { name: "Fluency" + nonce().slice(0, 10), password: nonce(), invite: manifest.invite });
+    await api(item, "library/purchase", { games: [manifest.gameId] });
+    const content = await api(item, "games/" + manifest.gameId + "/content");
+    assert.equal(content.build, manifest.source);
+    item.revision = content.revision;
+    if (seat === 0) room = (await api(item, "rooms", { name: "可信流畅度", kind: manifest.gameId, capacity: spec.players, options: spec.options ?? {} }, 201)).id;
+    else await command(peers, seat, room, "join");
+  }
+  for (const step of spec.setup ?? []) await command(peers, step.seat, room, step.type, { action: step.value });
+  for (const item of peers) await command(peers, item.seat, room, "ready");
+  await command(peers, 0, room, "start");
+  await Promise.all(peers.map(open));
+  await Promise.all(peers.map(item => mode(item, name, item.seat)));
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const state = await api(peers[0], "state");
+    const view = state.room?.game?.data?.view ?? state.room?.game?.data;
+    if (spec.readyPath ? pointerValue(state.room, spec.readyPath) === true : view?.canInput !== false) break;
+    if (attempt === 59) throw Error("fluency.setup game never enabled real input");
+    await sleep(50);
+  }
+  await control(manifest.baseURL, { room });
+  await Promise.all(peers.map(item => item.page.close()));
+  return { peers, room };
+}
+async function continuous(sourceRoom, name, positive, negative) {
+  const receipt = await control(manifest.cloneURL, { room: sourceRoom });
+  const measured = await Promise.all([clonePeer(0, receipt.sessions, spec.seed + 1000), clonePeer(1, receipt.sessions, spec.seed + 1001)]);
+  let polling=false,probes=[],failure,logs;
+  try {
+    await Promise.all(measured.map(item=>mode(item,name,item.seat)));
+    for(const item of measured)item.syncBaseline=item.syncStarted;
+    await control(manifest.cloneURL+"/"+receipt.trial+"/release",{control:false});
+    await Promise.all(measured.map(item=>inputReady(item,spec.inputs[0],receipt.frame)));
+    for(const item of measured){item.network=[];item.ack=[];item.wireBytes=0;await inspect(item,"globalThis.__studioFluencyCapture.start(false)")}
+    polling=true;
+    probes=measured.map(async item=>{
+      while(polling){
+        const at=nowUS();
+        const response=await item.context.request.get(item.transport.origin+"/healthz?fluency="+nonce());
+        if(!response.ok())throw Error("fluency.network independent roundtrip probe failed");
+        const end=nowUS();
+        item.network.push({atUS:end,rttUS:end-at,ackUS:item.ack.at(-1)?.ackUS??0,bytes:Math.max(1,item.wireBytes)});item.wireBytes=0;
+        await sleep(600);
+      }
+    }).map(promise=>promise.catch(error=>{failure??=error;polling=false}));
+    const began=nowUS();let index=0;
+    try {
+      while(nowUS()-began<10300000){
+        if(failure)throw failure;
+        const input=spec.inputs[index++%spec.inputs.length];
+        await Promise.all(measured.map(item=>gesture(item,input,true)));
+        await sleep(310);
+        await Promise.all(measured.map(item=>gesture(item,input,false)));
+        await sleep(15);
+      }
+    }catch(error){failure??=error}
+    finally{
+      polling=false;await Promise.allSettled(probes);
+      await Promise.allSettled(measured.map(item=>gesture(item,spec.inputs[0],false)));
+      logs=await Promise.all(measured.map(item=>inspect(item,"globalThis.__studioFluencyCapture.stop()")));
+    }
+    for(let seat=0;seat<2;seat++){
+      const item=measured[seat],log=logs[seat],condition=conditions(name,seat);
+      const startUS=log.frames[0]?.atUS??0,endUS=log.frames.at(-1)?.atUS??0;
+      const inside=row=>row.atUS>=startUS&&row.atUS<=endUS;
+      cases.push({name,seat,touch:item.mobile,rttMS:condition.rttMS,jitterMS:condition.jitterMS,cpuRate:condition.cpuRate,width:item.mobile?844:1280,height:item.mobile?390:830,startUS,endUS,frames:log.frames,events:positive[seat],negative:negative[seat],world:log.world.filter(inside),network:item.network.filter(inside),initialRecoveries:item.syncTimes.slice(item.syncBaseline).filter(at=>at<startUS),recoveries:item.syncTimes.filter(at=>at>=startUS&&at<=endUS)});
+    }
+    if(failure)throw failure;
+  }finally{
+    polling=false;await Promise.allSettled(probes);
+    await Promise.allSettled(measured.map(dispose));
+    await control(manifest.cloneURL+"/"+receipt.trial,undefined,"DELETE");
+  }
+}
+
+try {
+  for (const name of selectedCase?[selectedCase]:["normal", "delayed", "mixed"]) {
+    activeCase = name;
+    const { peers, room } = await setup(name);
+    console.log(JSON.stringify({ scenario: name, stage: "held-base-ready" }));
+    try {
+      const positive = [[], []], negative = [[], []];
+      for (let index = 0; index < 30; index++) {
+        const outcomes = await Promise.allSettled([trial(room, name, 0, index), trial(room, name, 1, index)]);
+        const failures = outcomes.filter(value => value.status === "rejected");
+        if (failures.length) throw (failures.find(value => value.reason.partialCase) ?? failures[0]).reason;
+        const results = outcomes.map(value => value.value);
+        for (let seat = 0; seat < 2; seat++) positive[seat].push(results[seat]);
+        if ((index + 1) % 5 === 0) console.log(JSON.stringify({ scenario: name, completedPairs: index + 1 }));
+      }
+      for (const phase of [0, 5000, 10000]) {
+        const outcomes = await Promise.allSettled([trial(room, name, 0, phase / 5000, true, phase), trial(room, name, 1, phase / 5000, true, phase)]);
+        const failures = outcomes.filter(value => value.status === "rejected");
+        if (failures.length) throw (failures.find(value => value.reason.partialCase) ?? failures[0]).reason;
+        const results = outcomes.map(value => value.value);
+        for (let seat = 0; seat < 2; seat++) negative[seat].push(results[seat]);
+      }
+      await continuous(room, name, positive, negative);
+      console.log(JSON.stringify({ scenario: name, trials: positive[0].length + positive[1].length, guardTrials: negative[0].length + negative[1].length, complete: true }));
+    } finally {
+      await command(peers, 0, room, "close").catch(() => {});
+      await Promise.allSettled(peers.map(dispose));
+    }
+  }
+  await writeReport();
+} catch (error) {
+  if (error.partialCase) cases.push(error.partialCase);
+  await writeReport();
+  console.error(JSON.stringify({ scenario: activeCase, failure: String(error), completedRows: cases.length }));
+  process.exitCode = 1;
+} finally {
+  await Promise.allSettled([...allPeers].map(dispose));
+  await Promise.allSettled(browsers.map(browser => browser.close()));
+}

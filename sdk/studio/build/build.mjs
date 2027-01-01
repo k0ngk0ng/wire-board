@@ -7,7 +7,10 @@ import {
   cpSync,
 } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { buildSync } from "/kit/web/node_modules/esbuild/lib/main.js";
+import {
+  buildSync,
+  transformSync,
+} from "/kit/web/node_modules/esbuild/lib/main.js";
 import { join } from "node:path";
 
 import { lintProject } from "./lint.mjs";
@@ -17,6 +20,10 @@ const base = "/kit",
 const spec = JSON.parse(readFileSync("/input/studio.json"));
 const source = spec.source;
 if (!/^[a-z][a-z0-9_]{1,30}$/.test(source)) throw Error("project.layout");
+if (spec.prediction !== undefined && typeof spec.prediction !== "boolean")
+  throw Error("project.prediction 客户端规则声明无效");
+if (spec.prediction && source !== "realtime")
+  throw Error("project.prediction 只有即时工程可使用客户端规则");
 const game = "games/" + source;
 const run = (command, args, env = {}, cwd = dir) =>
   execFileSync(command, args, {
@@ -46,7 +53,9 @@ try {
   const file = dir + "/main.go";
   writeFileSync(
     file,
-    readFileSync("/kit/tool/bridge.go.in", "utf8").replace("SOURCE_ID", source),
+    readFileSync("/kit/tool/bridge.go.in", "utf8")
+      .replace("SOURCE_ID", source)
+      .replace("PREDICTION_ENABLED", String(!!spec.prediction)),
   );
   run(
     "go",
@@ -61,6 +70,41 @@ try {
     ],
     { GOOS: "wasip1", GOARCH: "wasm" },
   );
+  let browser = "";
+  let support = "";
+  if (spec.prediction) {
+    writeFileSync(
+      dir + "/browser.go",
+      readFileSync("/kit/tool/browser-bridge.go.in", "utf8").replace(
+        "SOURCE_ID",
+        source,
+      ),
+    );
+    run(
+      "go",
+      [
+        "build",
+        "-buildvcs=false",
+        "-trimpath",
+        "-ldflags=-s -w",
+        "-o",
+        "/tmp/browser.wasm",
+        "browser.go",
+      ],
+      { GOOS: "js", GOARCH: "wasm" },
+    );
+    browser = readFileSync("/tmp/browser.wasm").toString("base64");
+    const goroot = run("go", ["env", "GOROOT"]).trim();
+    support = transformSync(
+      readFileSync(join(goroot, "lib/wasm/wasm_exec.js"), "utf8"),
+      {
+        loader: "js",
+        target: "es2022",
+        minify: true,
+        legalComments: "none",
+      },
+    ).code;
+  }
   const settings = JSON.parse(readFileSync("/kit/web/tsconfig.json"));
   const tsconfig = {
     include: [
@@ -168,7 +212,9 @@ try {
   if (!js || /@import|url\(\s*["']?(?:https?:|\/\/)/i.test(css))
     throw Error("sandbox.access 检测到外部资源");
   const program = readFileSync("/tmp/rules.wasm").toString("base64");
-  const board = Buffer.from(js).toString("base64");
+  const board = Buffer.from(support ? support + "\n" + js : js).toString(
+    "base64",
+  );
   const style = Buffer.from(css).toString("base64");
   unlinkSync(dir + "/games");
   cpSync("/input/games", dir + "/games", { recursive: true });
@@ -212,7 +258,9 @@ try {
       dir + "/.local",
     );
   }
-  process.stdout.write(JSON.stringify({ program, board, style }));
+  process.stdout.write(
+    JSON.stringify({ program, board, style, ...(browser ? { browser } : {}) }),
+  );
 } catch (e) {
   const reason = [e.stdout, e.stderr, e.message]
     .filter(Boolean)

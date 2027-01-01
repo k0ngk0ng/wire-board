@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import type { ControllerProfile } from "./input";
 
 export type ControllerSink = {
@@ -249,7 +249,7 @@ export function useControllerPointers({
     touches.current.clear();
     setActive(new Set());
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     cancelAll();
   }, [signature, disabled, mode]);
   useEffect(() => {

@@ -641,6 +641,7 @@ def quick_commands(root, components):
                 ['python3', '-B', 'scripts/test_cdn_delivery.py'],
                 ['python3', '-B', 'scripts/test_cdn_manual_gzip.py'],
                 ['python3', '-B', 'scripts/ci/cdn_concurrency_e2e_test.py'],
+                ['node', 'sdk/studio/tests/pipeline.mjs'],
             ]
         elif component == 'studio':
             commands += [
@@ -648,6 +649,18 @@ def quick_commands(root, components):
                 ['go', '-C', 'sdk/studio/native', 'vet', '-mod=readonly', '.'],
                 ['node', 'desktop/scripts/lint.mjs'],
                 ['node', 'sdk/studio/tests/pipeline.mjs'],
+                ['node', 'sdk/studio/tests/source-policy.test.mjs'],
+                ['node', 'sdk/studio/tests/preview-source-policy.mjs'],
+                ['node', 'sdk/studio/tests/realtime-guidance.mjs'],
+                ['node', 'sdk/studio/tests/browser-build.mjs'],
+                ['node', 'sdk/studio/tests/starter-prediction.mjs'],
+                ['node', 'sdk/studio/tests/image-runtime.test.mjs'],
+                ['node', 'sdk/studio/tests/render-sync.mjs'],
+                ['node', 'sdk/studio/tests/native-release-contract.test.mjs'],
+                ['node', 'sdk/studio/tests/fluency-trial-audit.test.mjs'],
+                ['node', '--test', 'sdk/studio/tests/fluency-fixtures.test.mjs'],
+                ['node', '--test', 'sdk/studio/tests/fluency-peer-lifecycle.test.mjs'],
+                ['node', '--test', 'sdk/studio/tests/chrome-release.test.mjs'],
             ]
             if 'ci' not in components:
                 commands.append(['python3', '-B', 'scripts/ci/native_candidates_e2e_test.py'])

@@ -1,0 +1,246 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+const source = readFileSync(new URL("../build/fluency.mjs", import.meta.url), "utf8");
+const extract = (start, end) => {
+  const first = source.indexOf(start);
+  const last = source.indexOf(end, first);
+  assert.ok(first >= 0 && last > first);
+  return source.slice(first, last);
+};
+const launch = extract("const launched =", "const allPeers =");
+const api = extract("async function api(", "async function control(");
+const command = extract("async function command(", "function conditions(");
+const peers = extract("function conditions(", "async function inspect(");
+const modes = extract("async function mode(", "async function gesture(");
+const clones = extract("async function clonePeer(", "async function trialOnce(");
+const setup = extract("async function setup(", "async function continuous(");
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+async function bootstrap(rejectAt = -1) {
+  const calls = [];
+  const closed = [];
+  let result, failure;
+  try {
+    result = await runInNewContext("(async () => {" + launch + ";return browsers;})()", {
+      process: { env: {} },
+      chromium: {
+        async launch(options) {
+          const id = calls.length;
+          calls.push(plain(options));
+          if (id === rejectAt) throw Error("controlled-browser-start-failure:" + "x".repeat(1600));
+          return { id, async close() { closed.push(id); } };
+        },
+      },
+    });
+  } catch (error) { failure = error; }
+  return { calls, closed, result, failure };
+}
+
+function environment(players = 2) {
+  let serial = 0;
+  const next = () => ++serial;
+  const trace = { contexts: [], proxies: [], cdp: [], events: [], api: [] };
+  const allPeers = new Set();
+  const manifest = { gameId: "fixture", source: "fixture-source", invite: "fixture-invite", baseURL: "http://127.0.0.1/base" };
+  const browsers = [0, 1].map((browserID) => ({
+    browserID,
+    async newContext(options) {
+      const context = {
+        id: next(), browserID, options: plain(options), closed: false,
+        cookieJar: new Map(), permissions: new Set(options.permissions ?? []), pages: [], listeners: new Map(),
+        async newPage() {
+          const page = {
+            id: next(), context, closed: false, listeners: new Map(), scripts: [],
+            async addInitScript(script) { page.scripts.push(String(script)); },
+            on(name, callback) { page.listeners.set(name, callback); },
+            async close() {
+              if (page.closed) return;
+              page.closed = true;
+              context.pages = context.pages.filter((current) => current !== page);
+              trace.events.push({ type: "page-close", context: context.id, page: page.id });
+            },
+          };
+          context.pages.push(page);
+          trace.events.push({ type: "page-create", context: context.id, page: page.id });
+          return page;
+        },
+        async newCDPSession(page) {
+          const session = {
+            id: next(), contextID: context.id, browserID, page,
+            async send(method, params) {
+              assert.equal(context.closed, false);
+              assert.equal(page.closed, false);
+              trace.cdp.push({ browserID, contextID: context.id, sessionID: session.id, method, params: params === undefined ? undefined : plain(params) });
+              return {};
+            },
+          };
+          return session;
+        },
+        on(name, callback) { context.listeners.set(name, callback); },
+        async addCookies(values) { for (const cookie of values) context.cookieJar.set(cookie.name, plain(cookie)); },
+        async cookies() { return Array.from(context.cookieJar.values()); },
+        async grantPermissions(values) { for (const permission of values) context.permissions.add(permission); },
+        async close() {
+          if (context.closed) return;
+          for (const page of [...context.pages]) await page.close();
+          context.closed = true;
+          trace.events.push({ type: "context-close", context: context.id });
+        },
+        request: {
+          async fetch(url, options) {
+            assert.equal(context.closed, false);
+            const path = new URL(url).pathname.replace(/^\/api\//, "");
+            trace.api.push({ context: context.id, path, options: plain(options) });
+            let value = {};
+            let status = 200;
+            if (path === "state") value = { room: { id: "source-room", version: 8, game: { data: { canInput: true, frame: 10 } } } };
+            if (path === "games/fixture/content") value = { build: manifest.source, revision: "fixture-revision" };
+            if (path === "rooms") { status = 201; value = { id: "source-room" }; }
+            return { status: () => status, async json() { return value; } };
+          },
+        },
+      };
+      trace.contexts.push(context);
+      return context;
+    },
+  }));
+  const realm = {
+    assert, URL, Buffer, manifest, browsers, allPeers, epochMS: 0,
+    spec: { players, seed: 42, canvas: "canvas", region: {}, responseRegion: {}, inputs: [{ key: "ArrowRight", touch: "button" }] },
+    nonce: () => String(next()).padStart(32, "0"), nowUS: () => next(),
+    observer() {}, worldValue: () => 0, pointerValue: () => true,
+    async sleep() {},
+    async proxy(seed) {
+      const transport = {
+        id: next(), seed, origin: "http://127.0.0.1:" + (40000 + next()), closed: false, modes: [],
+        set(rttMS, jitterMS) { transport.modes.push({ rttMS, jitterMS }); },
+        async close() { transport.closed = true; trace.events.push({ type: "proxy-close", proxy: transport.id }); },
+      };
+      trace.proxies.push(transport);
+      return transport;
+    },
+    async open(item, held) { assert.equal(item.page.closed, false); trace.events.push({ type: "open", context: item.context.id, held: !!held }); },
+    async control(path, data) { trace.events.push({ type: "freeze", path, data: plain(data), openPages: trace.contexts.reduce((count, context) => count + context.pages.length, 0) }); },
+  };
+  const runtime = runInNewContext(api + command + peers + modes + clones + setup + ";({peer,clonePeer,conditions,mode,dispose,setup,api,command})", realm);
+  return { runtime, trace, allPeers };
+}
+
+test("the two human seats launch exactly two independent Chrome processes", async () => {
+  const measured = await bootstrap();
+  assert.equal(measured.failure, undefined);
+  assert.equal(measured.calls.length, 2);
+  assert.equal(measured.result.length, 2);
+  assert.notEqual(measured.result[0], measured.result[1]);
+  for (const options of measured.calls) assert.deepEqual(options.args, ["--disable-background-networking", "--disable-crash-reporter", "--mute-audio"]);
+});
+
+test("a partial Chrome launch retains its bounded controlled cause and closes successful launches", async () => {
+  const measured = await bootstrap(1);
+  assert.ok(measured.failure);
+  assert.match(measured.failure.message, /controlled-browser-start-failure/);
+  assert.ok(measured.failure.message.length <= 1200);
+  assert.deepEqual(measured.closed.sort(), measured.calls.map((_, index) => index).filter((index) => index !== 1));
+});
+
+test("actual and control use fresh isolated contexts on the Chrome fixed to their seat", async () => {
+  const state = environment();
+  const items = [];
+  try {
+    for (const seat of [0, 1]) {
+      const actual = await state.runtime.peer(seat, 42 + seat);
+      const counter = await state.runtime.peer(seat, 42 + seat, true);
+      items.push(actual, counter);
+      assert.equal(actual.context.browserID, seat);
+      assert.equal(counter.context.browserID, seat);
+      assert.notEqual(actual.context, counter.context);
+      assert.notEqual(actual.page, counter.page);
+      assert.notEqual(actual.transport, counter.transport);
+      assert.notEqual(actual.transport.origin, counter.transport.origin);
+      assert.notEqual(actual.cdp, counter.cdp);
+      assert.notEqual(actual.worldName, counter.worldName);
+      await actual.context.addCookies([{ name: "wb_session", value: "actual-seat-" + seat }]);
+      await actual.context.grantPermissions(["geolocation"]);
+      assert.deepEqual(await counter.context.cookies(), []);
+      assert.equal(counter.context.permissions.has("geolocation"), false);
+      assert.equal(actual.context.options.isMobile, seat === 1);
+      assert.equal(counter.context.options.hasTouch, seat === 1);
+      assert.equal(actual.context.pages.length, 1);
+      assert.equal(counter.context.pages.length, 1);
+    }
+    assert.notEqual(items[0].context.browserID, items[2].context.browserID);
+  } finally { await Promise.all(items.map((item) => state.runtime.dispose(item))); }
+  assert.equal(state.allPeers.size, 0);
+});
+
+for (const name of ["normal", "delayed", "mixed"]) {
+  test(name + " assigns matching actual/control CPU and network modes without crossing seat Chrome processes", async () => {
+    const state = environment();
+    const items = [];
+    try {
+      for (const seat of [0, 1]) {
+        const actual = await state.runtime.peer(seat, 42 + seat);
+        const counter = await state.runtime.peer(seat, 42 + seat, true);
+        items.push(actual, counter);
+        await Promise.all([state.runtime.mode(actual, name, seat), state.runtime.mode(counter, name, seat)]);
+        const slow = name === "delayed" || name === "mixed" && seat === 1;
+        const network = { rttMS: slow ? 150 : 0, jitterMS: slow ? 40 : 0 };
+        assert.deepEqual(actual.transport.modes, [network]);
+        assert.deepEqual(counter.transport.modes, [network]);
+        const requests = state.trace.cdp.filter((entry) => entry.method === "Emulation.setCPUThrottlingRate" && [actual.context.id, counter.context.id].includes(entry.contextID));
+        assert.equal(requests.length, 2);
+        assert.ok(requests.every((entry) => entry.browserID === seat && entry.params.rate === (name === "mixed" && seat === 1 ? 3 : 1)));
+      }
+    } finally { await Promise.all(items.map((item) => state.runtime.dispose(item))); }
+  });
+}
+
+test("every clone trial creates fresh contexts with distinct actual/control session cookies", async () => {
+  const state = environment();
+  const contexts = [];
+  for (const trial of [1, 2]) {
+    const actual = await state.runtime.clonePeer(1, [{ seat: 1, token: "actual-" + trial }], 42);
+    const counter = await state.runtime.clonePeer(1, [{ seat: 1, token: "control-" + trial }], 42, true);
+    contexts.push(actual.context, counter.context);
+    assert.equal((await actual.context.cookies())[0].value, "actual-" + trial);
+    assert.equal((await counter.context.cookies())[0].value, "control-" + trial);
+    assert.equal(actual.context.browserID, 1);
+    assert.equal(counter.context.browserID, 1);
+    await Promise.all([state.runtime.dispose(actual), state.runtime.dispose(counter)]);
+  }
+  assert.equal(new Set(contexts).size, 4);
+  assert.ok(contexts.every((context) => context.closed));
+  assert.ok(state.trace.proxies.every((transport) => transport.closed));
+  assert.equal(state.allPeers.size, 0);
+});
+
+for (const players of [2, 3, 4]) {
+  test("setup retains all " + players + " seats and closes source pages only after freezing the base", async () => {
+    const state = environment(players);
+    const result = await state.runtime.setup("normal");
+    assert.equal(result.peers.length, players);
+    assert.deepEqual(Array.from(result.peers, (item) => item.seat), Array.from({ length: players }, (_, seat) => seat));
+    assert.deepEqual(Array.from(result.peers, (item) => item.context.browserID), Array.from({ length: players }, (_, seat) => seat % 2));
+    assert.equal(state.trace.api.find((entry) => entry.path === "rooms").options.data.capacity, players);
+    const frozen = state.trace.events.findIndex((entry) => entry.type === "freeze");
+    assert.ok(frozen >= 0);
+    assert.equal(state.trace.events[frozen].openPages, players);
+    assert.ok(state.trace.events.every((entry, index) => entry.type !== "page-close" || index > frozen));
+    for (const item of result.peers) {
+      assert.equal(item.page.closed, true);
+      assert.equal(item.context.closed, false);
+      assert.equal(item.context.pages.length, 0);
+      assert.equal(item.transport.closed, false);
+    }
+    const pagesBefore = state.trace.events.filter((entry) => entry.type === "page-create").length;
+    assert.equal((await state.runtime.api(result.peers[0], "state")).room.id, result.room);
+    await state.runtime.command(result.peers, 0, result.room, "close");
+    assert.equal(state.trace.events.filter((entry) => entry.type === "page-create").length, pagesBefore);
+    await Promise.all(result.peers.map((item) => state.runtime.dispose(item)));
+    assert.ok(result.peers.every((item) => item.context.closed && item.transport.closed));
+    assert.equal(state.allPeers.size, 0);
+  });
+}

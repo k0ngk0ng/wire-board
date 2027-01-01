@@ -46,6 +46,9 @@ func TestReadProject(t *testing.T) {
 	if err != nil || p.Meta.ID != "demo" || p.Meta.Kind() != "ugc_demo" || p.Digest != Digest(data) {
 		t.Fatal(p, err)
 	}
+	if !bytes.Equal(p.Archive, data) || Digest(p.Archive) != p.Digest {
+		t.Fatal("original archive bytes lost before isolated browser verification")
+	}
 	for _, name := range []string{"../x", "games/demo/../x", "C:/tmp", "games/demo/TEST.txt", "games/demo/link", "games/demo/server/module.go", "games/demo/.env", "games/demo/loader.exe", "games/demo/CON.txt", "games/demo/settings.json.", "games/alien/web/secret.ts", "games/demo/web/a\\b.js", "games/demo/server/../../s.go", "games/demo/web/module.TSX", "games/demo/assets/public/x.html", "games/demo/private.pem"} {
 		if _, err := ReadProject(fixture(t, map[string]string{"games/demo/test.txt": "x"}, name)); err == nil {
 			t.Errorf("accepted %q", name)

@@ -1,0 +1,339 @@
+package server
+
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+)
+
+type starterProbe struct {
+	Session  int  `json:"session"`
+	Frame    int  `json:"frame"`
+	Revision int  `json:"revision"`
+	NeedSync bool `json:"needSync"`
+	View     struct {
+		Epoch    string `json:"epoch"`
+		Position [2]int `json:"position"`
+		Finished bool   `json:"finished"`
+	} `json:"view"`
+}
+
+func starterHost(t *testing.T) (gameapi.Module, gameapi.Context, gameapi.Match) {
+	t.Helper()
+	m := Module()
+	if m.ClientRules == nil || m.SyncSnapshot == nil || m.StreamView == nil {
+		t.Fatal("模板缺少完整规则预测与恢复")
+	}
+	if err := m.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	c := gameapi.Context{Actor: -1, Players: 2, Automated: []bool{false, false}, Version: 1, Now: time.UnixMilli(1800000000000)}
+	match, err := m.Start(c, json.RawMessage("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m, c, match
+}
+
+func starterCall(t *testing.T, m gameapi.Module, q map[string]any) starterProbe {
+	t.Helper()
+	raw, err := json.Marshal(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := m.ClientRules(raw)
+	if err != nil {
+		t.Fatal(q["op"], err)
+	}
+	raw, err = json.Marshal(v)
+	var got starterProbe
+	if err != nil || json.Unmarshal(raw, &got) != nil {
+		t.Fatal("客户端响应无效", err)
+	}
+	return got
+}
+
+func starterRestore(t *testing.T, m gameapi.Module, match gameapi.Match, seat int) starterProbe {
+	t.Helper()
+	v, err := m.SyncSnapshot(match, seat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(v)
+	var body map[string]json.RawMessage
+	if json.Unmarshal(raw, &body) != nil || len(body["checkpoint"]) == 0 {
+		t.Fatal("恢复缺少检查点")
+	}
+	got := starterCall(t, m, map[string]any{"op": "restore", "checkpoint": body["checkpoint"], "seat": seat})
+	t.Cleanup(func() {
+		raw, _ := json.Marshal(map[string]any{"op": "dispose", "session": got.Session})
+		_, _ = m.ClientRules(raw)
+	})
+	return got
+}
+
+func starterInput(t *testing.T, m gameapi.Module, c gameapi.Context, match gameapi.Match, seat, sequence, buttons, frame int) gameapi.Match {
+	t.Helper()
+	v, err := m.View(match, seat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(v)
+	var data struct {
+		Epoch string `json:"epoch"`
+	}
+	_ = json.Unmarshal(raw, &data)
+	action, _ := json.Marshal(map[string]any{"type": "input", "epoch": data.Epoch, "sequence": sequence, "buttons": buttons, "frame": frame})
+	c.Actor = seat
+	next, err := m.Apply(c, match, action)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return next
+}
+
+func starterTick(t *testing.T, m gameapi.Module, c *gameapi.Context, match gameapi.Match) gameapi.Match {
+	t.Helper()
+	c.Actor = -1
+	c.Now = time.UnixMilli(match.SystemDeadline)
+	next, err := m.OnTimer(*c, match)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return next
+}
+
+func TestStarterCompleteRulesReplay(t *testing.T) {
+	m, c, match := starterHost(t)
+	first := starterRestore(t, m, match, 0)
+	starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 1, "buttons": 1, "frame": 1})
+	match = starterInput(t, m, c, match, 0, 1, 1, 1)
+	cursor := ""
+	for tick := 1; tick <= 90; tick++ {
+		if tick%10 == 0 {
+			sequence := 1 + tick/10
+			frame := (tick-1)*3 + 1
+			starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": sequence, "buttons": 1, "frame": frame})
+			match = starterInput(t, m, c, match, 0, sequence, 1, frame)
+		}
+		predicted := starterCall(t, m, map[string]any{"op": "advance", "session": first.Session, "frame": tick * 3})
+		if predicted.View.Position[0] != 10000+tick*300 {
+			t.Fatal("共享60Hz规则未连续推进", tick, predicted)
+		}
+		match = starterTick(t, m, &c, match)
+		stream, err := m.StreamView(match, 0, cursor)
+		if err != nil || stream.Unchanged {
+			t.Fatal(stream, err)
+		}
+		cursor = stream.Cursor
+		confirmed := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": stream.Data})
+		if confirmed.NeedSync || confirmed.View.Position != predicted.View.Position {
+			t.Fatal("同规则确认不一致", confirmed, predicted)
+		}
+		duplicate := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": stream.Data})
+		if !reflect.DeepEqual(duplicate, confirmed) {
+			t.Fatal("重复确认重置预测", duplicate, confirmed)
+		}
+	}
+}
+
+func TestStarterPendingInputAndRecovery(t *testing.T) {
+	m, c, match := starterHost(t)
+	first := starterRestore(t, m, match, 0)
+	starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 1, "buttons": 1, "frame": 1})
+	starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 2, "buttons": 2, "frame": 6})
+	predicted := starterCall(t, m, map[string]any{"op": "advance", "session": first.Session, "frame": 12})
+	if predicted.Frame != 12 || predicted.View.Position[0] != 9800 {
+		t.Fatal("完整方向规则未预测", predicted)
+	}
+	match = starterInput(t, m, c, match, 0, 1, 1, 1)
+	match = starterTick(t, m, &c, match)
+	stream, _ := m.StreamView(match, 0, "")
+	confirmed := starterCall(t, m, map[string]any{"op": "replay", "session": first.Session, "view": stream.Data})
+	if confirmed.NeedSync || confirmed.Frame != 12 || confirmed.View.Position[0] != 9800 {
+		t.Fatal("确认丢失未来本地输入", confirmed)
+	}
+	raw, _ := json.Marshal(stream.Data)
+	var corrupt map[string]any
+	_ = json.Unmarshal(raw, &corrupt)
+	corrupt["sync"].(map[string]any)["digest"] = "invalid"
+	if got := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": corrupt}); !got.NeedSync {
+		t.Fatal("摘要损坏未触发恢复", got)
+	}
+	if _, err := m.SyncSnapshot(match, -1); err == nil {
+		t.Fatal("旁观者获得完整规则检查点")
+	}
+	v, _ := m.View(match, 0)
+	raw, _ = json.Marshal(v)
+	var body map[string]any
+	_ = json.Unmarshal(raw, &body)
+	if body["checkpoint"] != nil || body["position"] != nil {
+		t.Fatal("玩家常规流包含完整投影", body)
+	}
+	v, _ = m.View(match, -1)
+	raw, _ = json.Marshal(v)
+	_ = json.Unmarshal(raw, &body)
+	if body["position"] == nil || body["checkpoint"] != nil {
+		t.Fatal("观战缺少紧凑位置或暴露检查点", body)
+	}
+}
+
+func TestStarterBoundedSessionsAndPrediction(t *testing.T) {
+	m, c, match := starterHost(t)
+	first := starterRestore(t, m, match, 0)
+	starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 1, "buttons": 1, "frame": 1})
+	fork := starterCall(t, m, map[string]any{"op": "fork", "session": first.Session})
+	t.Cleanup(func() {
+		raw, _ := json.Marshal(map[string]any{"op": "dispose", "session": fork.Session})
+		_, _ = m.ClientRules(raw)
+	})
+	changed := starterCall(t, m, map[string]any{"op": "advance", "session": fork.Session, "frame": 100})
+	original := starterCall(t, m, map[string]any{"op": "inspect", "session": first.Session})
+	if changed.Frame != 12 || changed.View.Position[0] != 11200 || original.Frame != 0 {
+		t.Fatal("分叉或12帧上限失效", changed, original)
+	}
+	for _, q := range []map[string]any{{"op": "sample", "session": first.Session, "sequence": 2, "buttons": 4, "frame": 2}, {"op": "sample", "session": first.Session, "sequence": 3, "buttons": 1, "frame": 2}, {"op": "advance", "session": first.Session, "frame": -1}, {"op": "restore", "seat": -1}} {
+		raw, _ := json.Marshal(q)
+		if _, err := m.ClientRules(raw); err == nil {
+			t.Fatal("非法客户端请求被接受", q)
+		}
+	}
+	c.Actor = 0
+	for _, raw := range []string{`{"type":"input","sequence":1,"buttons":1,"frame":1}`, `{"type":"input","epoch":"old","sequence":1,"buttons":1,"frame":1}`} {
+		if _, err := m.Apply(c, match, json.RawMessage(raw)); err == nil {
+			t.Fatal("旧epoch输入被接受", raw)
+		}
+	}
+	for i := 0; i < 6; i++ {
+		starterRestore(t, m, match, 0)
+	}
+	v, _ := m.SyncSnapshot(match, 0)
+	raw, _ := json.Marshal(v)
+	var body map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &body)
+	raw, _ = json.Marshal(map[string]any{"op": "restore", "seat": 0, "checkpoint": body["checkpoint"]})
+	if _, err := m.ClientRules(raw); err == nil {
+		t.Fatal("会话无限增长")
+	}
+}
+
+func TestStarterLeaseHistoryAndNormalFinish(t *testing.T) {
+	m, c, match := starterHost(t)
+	first := starterRestore(t, m, match, 0)
+	cursor, _ := m.StreamView(match, 0, "")
+	match = starterInput(t, m, c, match, 0, 1, 1, 1)
+	for tick := 0; tick < 50; tick++ {
+		match = starterTick(t, m, &c, match)
+	}
+	stream, err := m.StreamView(match, 0, cursor.Cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": stream.Data}); !got.NeedSync {
+		t.Fatal("缺失历史被猜测", got)
+	}
+	fresh := starterRestore(t, m, match, 0)
+	if fresh.View.Position[0] > 22000 {
+		t.Fatal("失联方向未按120帧释放", fresh)
+	}
+	m, c, match = starterHost(t)
+	c.Automated = []bool{true, true}
+	for tick := 0; tick < 299; tick++ {
+		match = starterTick(t, m, &c, match)
+	}
+	if match.Result != nil {
+		t.Fatal("正常比赛在15秒前被缩短")
+	}
+	match = starterTick(t, m, &c, match)
+	if match.Result == nil || !match.Result.Draw || match.SystemDeadline != 0 {
+		t.Fatal("同规则电脑竞速未在100正常结束", match.Result)
+	}
+}
+
+func TestStarterLateEdgesPreserveSamplingIntervals(t *testing.T) {
+	m, c, match := starterHost(t)
+	for tick := 0; tick < 3; tick++ {
+		match = starterTick(t, m, &c, match)
+	}
+	match = starterInput(t, m, c, match, 0, 1, 1, 1)
+	match = starterInput(t, m, c, match, 0, 2, 0, 6)
+	match = starterTick(t, m, &c, match)
+	first := starterRestore(t, m, match, 0)
+	if first.View.Position[0] != 10300 {
+		t.Fatal("late采样间隔被压成同一帧", first)
+	}
+	match = starterTick(t, m, &c, match)
+	second := starterRestore(t, m, match, 0)
+	if second.View.Position[0] != 10500 {
+		t.Fatal("late方向没有保留原五帧持续时间", second)
+	}
+	m, c, match = starterHost(t)
+	for tick := 0; tick < 3; tick++ {
+		match = starterTick(t, m, &c, match)
+	}
+	match = starterInput(t, m, c, match, 0, 1, 1, 1)
+	match = starterInput(t, m, c, match, 0, 2, 0, 1)
+	match = starterTick(t, m, &c, match)
+	quick := starterRestore(t, m, match, 0)
+	if quick.View.Position[0] != 10100 {
+		t.Fatal("快速按下松开没有保留一个规则帧", quick)
+	}
+}
+
+func TestStarterRecoveryKeepsPendingTimelineAndAcceptedSequence(t *testing.T) {
+	m, c, match := starterHost(t)
+	first := starterRestore(t, m, match, 0)
+	starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 1, "buttons": 1, "frame": 1})
+	starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 2, "buttons": 2, "frame": 6})
+	starterCall(t, m, map[string]any{"op": "advance", "session": first.Session, "frame": 12})
+	for tick := 0; tick < 3; tick++ {
+		match = starterTick(t, m, &c, match)
+	}
+	stream, _ := m.StreamView(match, 0, "")
+	confirmed := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": stream.Data})
+	if confirmed.Frame != 12 || confirmed.View.Position[0] != 10300 {
+		t.Fatal("确认把待发输入五帧间隔压成同一帧", confirmed)
+	}
+	m, c, match = starterHost(t)
+	match = starterInput(t, m, c, match, 0, 1, 1, 1)
+	restored := starterRestore(t, m, match, 0)
+	stream, _ = m.StreamView(match, 0, "")
+	starterCall(t, m, map[string]any{"op": "confirm", "session": restored.Session, "view": stream.Data})
+	starterCall(t, m, map[string]any{"op": "sample", "session": restored.Session, "sequence": 2, "buttons": 0, "frame": 2})
+	m, c, match = starterHost(t)
+	match = starterInput(t, m, c, match, 0, 1, 1, 50)
+	c.Actor = 0
+	var err error
+	match, err = m.Reclaim(c, match)
+	if err != nil {
+		t.Fatal(err)
+	}
+	match = starterInput(t, m, c, match, 0, 2, 1, 1)
+	match = starterTick(t, m, &c, match)
+	manual := starterRestore(t, m, match, 0)
+	if manual.View.Position[0] != 10300 {
+		t.Fatal("手动接回沿用旧输入时间锚", manual)
+	}
+}
+
+func TestStarterInitialBothDirectionsArePlayable(t *testing.T) {
+	for _, buttons := range []int{1, 2} {
+		m, _, match := starterHost(t)
+		first := starterRestore(t, m, match, 0)
+		if first.View.Position != [2]int{10000, 10000} {
+			t.Fatal("默认起点不在可双向移动的进度10", first)
+		}
+		starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 1, "buttons": buttons, "frame": 1})
+		moved := starterCall(t, m, map[string]any{"op": "advance", "session": first.Session, "frame": 1})
+		expected := 10100
+		if buttons == 2 {
+			expected = 9900
+		}
+		if moved.View.Position[0] != expected {
+			t.Fatal("默认初始状态方向操作未真实移动", buttons, moved)
+		}
+	}
+}

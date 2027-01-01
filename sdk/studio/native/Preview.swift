@@ -149,6 +149,15 @@ final class Preview: NSObject, NSWindowDelegate, WKScriptMessageHandler, WKNavig
       update(initial)
       initial = [:]
 
+    case "sync":
+      guard let serial = obj["request"] as? Int, serial > 0,
+        let requestedVersion = obj["version"] as? Int
+      else { return }
+      app.engine.call(["dir": app.dir, "op": "sync", "version": requestedVersion]) { [weak self] answer in
+        guard let self = self, self.app.preview === self else { return }
+        let reply: Record = ["request": serial, "ok": answer["ok"] as? Bool == true, "value": answer]
+        self.view.evaluateJavaScript("window.previewSynced(" + json(reply) + ")")
+      }
     case "action", "prepare", "timer", "begin":
       guard let op = obj["type"] as? String, obj["version"] as? Int == version else { return }
       var request: Record = ["dir": app.dir, "op": op, "version": version]

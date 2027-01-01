@@ -172,7 +172,11 @@ final class Workspace {
       self.showConsole(!self.consoleVisible)
     }
     monitor.layer?.backgroundColor = NSColor.clear.cgColor
-    notice = status.label("", 91, 9, 190, 12, dim)
+    let upgrade = status.button(" SDK升级", "arrow.triangle.2.circlepath", 84, 1, 108) { [weak app] in app?.upgradeFixedSDK() }
+    upgrade.toolTip = "升级固定 SDK 文件，审阅差异或撤销上次升级"
+    upgrade.setAccessibilityLabel("升级固定SDK文件")
+    upgrade.layer?.backgroundColor = NSColor.clear.cgColor
+    notice = status.label("", 202, 9, 190, 12, dim)
     status.add(progress, 298, 10, 118, 13)
     progress.isIndeterminate = false
     progress.minValue = 0
@@ -248,7 +252,8 @@ final class Workspace {
     lang.isHidden = running
     progress.frame = NSRect(x: middle - 190, y: 11, width: 113, height: 13)
     cancel.frame.origin.x = middle - 68
-    notice.frame.size.width = max(80, middle - (running ? 288 : 350))
+    notice.isHidden = middle < 640
+    notice.frame.size.width = max(0, middle - (running ? 398 : 460))
   }
   func update(_ data: Record) {
     groups = data["groups"] as? [Record] ?? []

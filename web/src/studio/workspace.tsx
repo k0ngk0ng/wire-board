@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { strToU8, strFromU8 } from "fflate";
 import { StudioFrame } from "../game-api/studio-frame";
+import { workspaceFileEditable } from "./file-policy";
 import type { GameRoom } from "../game-api/module";
 import type { ComponentType } from "react";
 import {
@@ -60,6 +61,11 @@ import {
 import "./workspace.css";
 import { Center, StarterMark, starters, type Panel } from "./center";
 import { Playtest, type Trial } from "./playtest";
+import {
+  FluencyReport,
+  FailureEvidence,
+  type FluencyMetrics,
+} from "./fluency-report";
 
 type Page =
   | "library"
@@ -94,20 +100,6 @@ const size = (n: number) =>
 const fmt = (s: string) => s.split("/").at(-1);
 const media = /\.(?:png|webp|jpeg|jpg|wav|ogg|mp3|svg|gz)$/i;
 const audio = /\.(?:wav|mp3|ogg)$/i;
-const editable = (n: string) =>
-  !media.test(n) &&
-  !n.startsWith("internal/") &&
-  !n.startsWith("web/") &&
-  !n.endsWith("/web/Cover.tsx") &&
-  !n.endsWith("/assets/art.ts") &&
-  !n.includes("/assets/public/") &&
-  !n.endsWith("/assets/studio-assets.json") &&
-  !n.includes("/shared/poker/") &&
-  n !== "LICENSE" &&
-  !n.startsWith("docs/") &&
-  !n.includes("/licenses/") &&
-  !n.includes("/tests/") &&
-  !n.endsWith("_test.go");
 function Asset({ data, name }: { data: Uint8Array; name: string }) {
   const [url, setURL] = useState("");
   useEffect(() => {
@@ -323,12 +315,36 @@ export default function Studio({
         login();
         return;
       }
-      const rows = await response<{ items: Entry[]; reviewer: boolean }>(
-        "entries",
-      );
+      const rows = await response<{
+        items: Entry[];
+        reviewer: boolean;
+        jobs?: {
+          project: string;
+          title: string;
+          author: string;
+          digest: string;
+          version: string;
+          status: string;
+          reason: string;
+          evidence?: boolean;
+          performance?: FluencyMetrics[];
+        }[];
+      }>("entries");
       setRecordID(id);
       admin(rows.reviewer);
-      setRecords(rows.items);
+      setRecords(
+        rows.items.concat(
+          (rows.jobs ?? [])
+            .filter((row) => row.status === "failed")
+            .map((row) => ({
+              ...row,
+              status: "failed" as const,
+              identity: "",
+              canReview: false,
+              failurePerformance: row.performance,
+            })),
+        ),
+      );
       go("records");
     });
   const showRecords = () => viewHistory("");
@@ -1222,17 +1238,7 @@ export default function Studio({
                     aria-label="源码编辑"
                     wrap="off"
                     readOnly={
-                      (!editable(selected) &&
-                        !(
-                          selected.endsWith("_test.go") &&
-                          project.changed?.includes(selected)
-                        )) ||
-                      ([
-                        "AGENTS.md",
-                        "CLAUDE.md",
-                        "rules/" + project.spec.source + ".md",
-                      ].includes(selected) &&
-                        starters.has(project.spec.source)) ||
+                      !workspaceFileEditable(selected, project.spec.source) ||
                       busy
                     }
                     spellCheck={false}
@@ -1373,6 +1379,7 @@ export default function Studio({
             <details className="st-proof">
               <summary>验收明细</summary>
               <code>SHA-256 {proof.digest}</code>
+              <FluencyReport {...proof.report} />
               <div>
                 {proof.report.checks.map((key) => (
                   <span key={key}>
@@ -1563,7 +1570,7 @@ export default function Studio({
                       切换为正式版
                     </button>
                   )}
-                {item.author === user && (
+                {item.author === user && item.status !== "failed" && (
                   <button
                     className="jv-secondary"
                     disabled={busy}
@@ -1580,38 +1587,49 @@ export default function Studio({
                     打开副本
                   </button>
                 )}
-                <button
-                  className="jv-secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    void perform("读取原包", async () =>
-                      download(
-                        item.project + "-" + item.version + ".zip",
-                        await binary("source/" + item.digest, item.digest),
-                      ),
-                    )
-                  }
-                >
-                  <Download />
-                  原包
-                </button>
-                {item.report?.realtime ? (
-                  <span>请在桌面工作室试运行</span>
-                ) : (
+                {item.status !== "failed" && (
                   <button
                     className="jv-secondary"
                     disabled={busy}
-                    onClick={() => {
-                      openEntry(item);
-                      void start(item.digest);
-                    }}
+                    onClick={() =>
+                      void perform("读取原包", async () =>
+                        download(
+                          item.project + "-" + item.version + ".zip",
+                          await binary("source/" + item.digest, item.digest),
+                        ),
+                      )
+                    }
                   >
-                    <Play />
-                    试运行
+                    <Download />
+                    原包
                   </button>
                 )}
+                {item.status !== "failed" &&
+                  (item.report?.realtime ? (
+                    <span>请在桌面工作室试运行</span>
+                  ) : (
+                    <button
+                      className="jv-secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        openEntry(item);
+                        void start(item.digest);
+                      }}
+                    >
+                      <Play />
+                      试运行
+                    </button>
+                  ))}
               </div>
               {item.reason && <p>{item.reason}</p>}
+              {item.status === "failed" &&
+                Boolean(item.evidence || item.failurePerformance?.length) && (
+                  <FailureEvidence
+                    digest={item.digest}
+                    evidence={item.evidence}
+                    performance={item.failurePerformance}
+                  />
+                )}
               {item.report && (
                 <details className="st-proof">
                   <summary>
@@ -1619,6 +1637,7 @@ export default function Studio({
                   </summary>
                   <code>SHA-256 {item.digest}</code>
                   <code>构建摘要 {item.report.identity}</code>
+                  <FluencyReport {...item.report} />
                   <div>
                     {item.report.checks.map((check) => (
                       <span key={check}>

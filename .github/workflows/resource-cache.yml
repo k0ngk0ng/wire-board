@@ -12,7 +12,7 @@ on:
         default: ''
         type: string
       reuse_platform_cache:
-        description: Seed a game from verified frontend and shared caches at zero OSS budget
+        description: Seed a game or shared scope from verified platform caches at zero OSS budget
         type: boolean
         default: false
       max_download_bytes:
@@ -53,17 +53,18 @@ jobs:
           path: ${{ steps.plan.outputs.path }}
           key: ${{ steps.plan.outputs.key }}
           restore-keys: ${{ steps.plan.outputs.prefix }}
-      - name: Select the frontend cache for a zero-budget manual game request
+      - name: Select the frontend cache for a zero-budget manual request
         if: inputs.reuse_platform_cache
         id: frontend
         env:
           RESOURCE_SCOPE: ${{ inputs.scope }}
           MAX_DOWNLOAD_BYTES: ${{ inputs.max_download_bytes }}
         run: |
-          test "$RESOURCE_SCOPE" = game && test "$MAX_DOWNLOAD_BYTES" = 0 || exit 1
+          case "$RESOURCE_SCOPE" in game|shared) ;; *) exit 1 ;; esac
+          test "$MAX_DOWNLOAD_BYTES" = 0 || exit 1
           python3 -B scripts/ci/resources.py plan --scope frontend --github-output "$GITHUB_OUTPUT"
       - name: Select the shared cache
-        if: inputs.reuse_platform_cache
+        if: inputs.reuse_platform_cache && inputs.scope == 'game'
         id: shared
         run: python3 -B scripts/ci/resources.py plan --scope shared --github-output "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
@@ -73,7 +74,7 @@ jobs:
           key: ${{ steps.frontend.outputs.key }}
           fail-on-cache-miss: true
       - uses: actions/cache/restore@v4
-        if: inputs.reuse_platform_cache
+        if: inputs.reuse_platform_cache && inputs.scope == 'game'
         with:
           path: ${{ steps.shared.outputs.path }}
           key: ${{ steps.shared.outputs.key }}

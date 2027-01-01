@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io"
@@ -44,6 +45,8 @@ func (a Artwork) validLicense(local bool) bool {
 }
 
 type Spec struct {
+	Fluency     *FluencyScenario   `json:"fluency,omitempty"`
+	Prediction  bool               `json:"prediction,omitempty"`
 	SourceOnly  bool               `json:"sourceOnly,omitempty"`
 	Brief       string             `json:"brief,omitempty"`
 	Cover       string             `json:"cover,omitempty"`
@@ -69,9 +72,10 @@ type Template struct {
 	Bytes      int    `json:"bytes"`
 }
 type Project struct {
-	Meta   Spec
-	Digest string
-	Files  map[string][]byte
+	Meta    Spec
+	Digest  string
+	Files   map[string][]byte
+	Archive []byte `json:"-"`
 }
 
 func (m Spec) Kind() string { return "ugc_" + m.ID }
@@ -158,7 +162,7 @@ func strict(raw []byte, dst any) error {
 }
 func Starter(id string) bool { return id == "blank" || id == "turnbased" || id == "realtime" }
 func Guidance(source, name string) bool {
-	return Starter(source) && (name == "AGENTS.md" || name == "CLAUDE.md" || name == "rules/"+source+".md")
+	return name == "SKILL.md" && idPattern.MatchString(source) || Starter(source) && (name == "AGENTS.md" || name == "CLAUDE.md" || name == "rules/"+source+".md")
 }
 func CheckSpec(m Spec) error {
 	if !validSpec(m) {
@@ -167,6 +171,12 @@ func CheckSpec(m Spec) error {
 	return nil
 }
 func validSpec(m Spec) bool {
+	if m.Fluency != nil && m.Fluency.Validate(m) != nil {
+		return false
+	}
+	if m.Prediction && (m.Source != "realtime" || m.SourceOnly) {
+		return false
+	}
 	if utf8.RuneCountInString(m.Brief) > 4000 {
 		return false
 	}
@@ -216,14 +226,41 @@ func readSource(name string, raw []byte, id string) error {
 	if !strings.Contains(name, "/server/") && !strings.Contains(name, "/engine/") && !strings.Contains(name, "/maps/") {
 		return nil
 	}
+	runtimeName := ""
 	for _, im := range f.Imports {
 		key, e := strconv.Unquote(im.Path.Value)
+		if key == "runtime" {
+			runtimeName = "runtime"
+			if im.Name != nil {
+				runtimeName = im.Name.Name
+			}
+			if runtimeName == "." || runtimeName == "_" {
+				return fmt.Errorf("project.dependencies %s 只能通过命名导入读取 runtime.GOOS", name)
+			}
+		}
 		if key == "github.com/k0ngk0ng/wire-board/internal/gameapi" || strings.HasPrefix(key, "github.com/k0ngk0ng/wire-board/games/"+id+"/") || key == "github.com/corentings/chess/v2" || strings.HasPrefix(key, "golang.org/x/text/") {
 			continue
 		}
 		top, _, _ := strings.Cut(key, "/")
 		if e != nil || strings.ContainsAny(key, ".\\:") || strings.Contains(key, "//") || top == "net" || top == "syscall" || top == "plugin" || top == "unsafe" || top == "os" && (key != "os" || !strings.HasSuffix(name, "_test.go")) || top == "runtime" && key != "runtime" || top == "C" {
 			return fmt.Errorf("project.dependencies %s 未授权导入 %s", name, key)
+		}
+	}
+	if runtimeName != "" {
+		invalid := false
+		ast.Inspect(f, func(node ast.Node) bool {
+			selector, ok := node.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			owner, ok := selector.X.(*ast.Ident)
+			if ok && owner.Name == runtimeName && selector.Sel.Name != "GOOS" {
+				invalid = true
+			}
+			return true
+		})
+		if invalid {
+			return fmt.Errorf("project.dependencies %s 只允许读取 runtime.GOOS", name)
 		}
 	}
 	return nil
@@ -329,5 +366,5 @@ func readArchive(raw []byte, editing bool) (*Project, error) {
 			}
 		}
 	}
-	return &Project{spec, Digest(raw), files}, nil
+	return &Project{Meta: spec, Digest: Digest(raw), Files: files, Archive: raw}, nil
 }

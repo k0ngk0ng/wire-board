@@ -141,6 +141,15 @@ sealed class Preview : Form
             case "error":
                 Problem((string)data["message"]);
                 break;
+            case "sync":
+                if (!data.ContainsKey("request") || !data.ContainsKey("version")) return;
+                int serial = Convert.ToInt32(data["request"]);
+                if (serial <= 0) return;
+                var sync = await studio.PreviewRequest(this, new Data { { "op", "sync" }, { "version", data["version"] } });
+                if (IsDisposed || sync == null) return;
+                var synced = new Data { { "request", serial }, { "ok", sync["ok"] }, { "value", sync } };
+                await board.CoreWebView2.ExecuteScriptAsync("window.previewSynced(" + Engine.Json.Serialize(synced) + ")");
+                break;
             case "action":
             case "prepare":
             case "timer":

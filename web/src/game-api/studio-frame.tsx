@@ -65,6 +65,7 @@ async function readPublication(
 export type PublishedGame = {
   original?: boolean;
   realtime?: boolean;
+  prediction?: boolean;
   preparation?: boolean;
   frameHash?: string;
   frameSize?: number;
@@ -95,6 +96,7 @@ type FrameProps = {
   act?: BoardProps["act"];
   preparation?: Pick<PreparationProps, "host" | "options" | "prepare">;
   realtime?: boolean;
+  prediction?: boolean;
   inputWindow?: number;
   controllerBindings?: BoardProps["controllerBindings"];
   onReady?: BoardProps["onReady"];
@@ -233,6 +235,7 @@ export function StudioFrame(props: FrameProps) {
         preparation: !!preparation,
         host: !!preparation?.host && host === you && you >= 0 && !spectating,
         feedback: !!current.realtime && !preparation,
+        clientRules: current.prediction === true,
         controllerBindings:
           !preparation &&
           !spectating &&
@@ -252,6 +255,7 @@ export function StudioFrame(props: FrameProps) {
     let pending = 0;
     let drawn = false;
     let connecting = false;
+    let synchronizing = false;
     const controller = new AbortController();
     const fail = (reason: string) => {
       show(reason);
@@ -307,6 +311,105 @@ export function StudioFrame(props: FrameProps) {
       if (!ready.current) return;
       const current = latest.current;
       const { room, preparation, realtime } = current;
+      if (data.type === "sync") {
+        const reply = (ok: boolean, value?: unknown) => {
+          if (
+            !controller.signal.aborted &&
+            Number.isSafeInteger(data.request) &&
+            data.request > 0
+          )
+            frame.contentWindow?.postMessage(
+              { type: "synced", request: data.request, ok, value },
+              "*",
+            );
+        };
+        if (
+          !current.prediction ||
+          !realtime ||
+          preparation ||
+          !room.game ||
+          (room.status !== "playing" && room.status !== "finished") ||
+          !Number.isSafeInteger(data.request) ||
+          data.request <= 0 ||
+          !Number.isSafeInteger(data.version) ||
+          Object.keys(data).length !== 3 ||
+          data.version < 0 ||
+          data.version > room.version ||
+          synchronizing
+        ) {
+          reply(false);
+          return;
+        }
+        synchronizing = true;
+        const actor = identity(room);
+        const packageIdentity = [
+          current.digest,
+          current.frameHash,
+          current.frameSize,
+        ];
+        const signal = AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(4500),
+        ]);
+        void (async () => {
+          try {
+            const response = await fetch(
+              "/api/rooms/" + encodeURIComponent(room.id) + "/sync",
+              {
+                signal,
+                cache: "no-store",
+                redirect: "error",
+                credentials: "same-origin",
+              },
+            );
+            if (!response.ok) throw Error("无法读取同步状态");
+            const raw = await response.text();
+            if (raw.length > 2 << 20) throw Error("同步状态过大");
+            const checkpoint = JSON.parse(raw) as {
+              roomId: string;
+              version: number;
+              serverNow: number;
+              data: {
+                digest: string;
+                frameHash: string;
+                frameSize: number;
+                view: unknown;
+              };
+            };
+            const updated = latest.current;
+            if (
+              identity(updated.room) !== actor ||
+              updated.preparation ||
+              !updated.prediction ||
+              !packageIdentity.every(
+                (value, i) =>
+                  value ===
+                  [updated.digest, updated.frameHash, updated.frameSize][i],
+              ) ||
+              checkpoint.roomId !== room.id ||
+              !Number.isSafeInteger(checkpoint.version) ||
+              checkpoint.version < room.version ||
+              !Number.isSafeInteger(checkpoint.serverNow) ||
+              !checkpoint.data ||
+              checkpoint.data.digest !== current.digest ||
+              checkpoint.data.frameHash !== current.frameHash ||
+              checkpoint.data.frameSize !== current.frameSize ||
+              checkpoint.data.view === undefined
+            )
+              throw Error("同步状态不属于当前对局");
+            reply(true, {
+              version: checkpoint.version,
+              serverNow: checkpoint.serverNow,
+              data: checkpoint.data.view,
+            });
+          } catch {
+            reply(false);
+          } finally {
+            synchronizing = false;
+          }
+        })();
+        return;
+      }
       if (data.type === "drawn") {
         if (!drawn) {
           drawn = true;
@@ -487,7 +590,13 @@ export function StudioRealtimeBoard(props: BoardProps) {
 
 export function StudioBoard(props: BoardProps & { realtime?: boolean }) {
   const data = props.room.game?.data as
-    | { digest: string; view: unknown; frameHash: string; frameSize: number }
+    | {
+        digest: string;
+        view: unknown;
+        frameHash: string;
+        frameSize: number;
+        prediction?: boolean;
+      }
     | undefined;
   if (!data) return null;
   const room = {
@@ -501,6 +610,7 @@ export function StudioBoard(props: BoardProps & { realtime?: boolean }) {
       digest={data.digest}
       frameSize={data.frameSize}
       frameHash={data.frameHash}
+      prediction={data.prediction}
       room={room}
     />
   );

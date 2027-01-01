@@ -86,10 +86,17 @@ func (e *engine) inspectionStatus(q request) response {
 }
 
 func editableModule(name, source string) bool {
-	if !strings.HasPrefix(name, "games/"+source+"/") || strings.HasSuffix(name, "_test.go") || strings.HasSuffix(name, "/web/Cover.tsx") || strings.Contains(name, "/tests/") || strings.Contains(name, "/shared/poker/") || strings.Contains(name, "/assets/") {
+	if name == "rules/"+source+".md" {
+		return true
+	}
+	if !strings.HasPrefix(name, "games/"+source+"/") || name == "games/"+source+"/server/module_test.go" || strings.HasSuffix(name, "/web/Cover.tsx") || strings.Contains(name, "/tests/") || strings.Contains(name, "/shared/poker/") || strings.Contains(name, "/assets/") {
 		return false
 	}
 	return slices.Contains([]string{".go", ".ts", ".tsx", ".css", ".js", ".mjs", ".c", ".h", ".cpp"}, path.Ext(name))
+}
+
+func editableWorkspaceFile(name, source string) bool {
+	return name == "studio.json" || editableModule(name, source)
 }
 
 type fileSection struct {

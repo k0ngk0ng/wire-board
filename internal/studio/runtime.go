@@ -37,6 +37,7 @@ type call struct {
 	Prepare *gameapi.PreparationContext `json:",omitempty"`
 	Seats   *gameapi.SeatChange         `json:",omitempty"`
 	Options json.RawMessage             `json:",omitempty"`
+	Cursor  string                      `json:",omitempty"`
 }
 type ProbeResult struct {
 	Realtime    bool            `json:"realtime"`
@@ -48,6 +49,8 @@ type ProbeResult struct {
 	Min         int             `json:"min"`
 	Max         int             `json:"max"`
 	FirstAction json.RawMessage `json:"firstAction"`
+	Prediction  bool            `json:"prediction,omitempty"`
+	Sync        any             `json:"sync,omitempty"`
 }
 
 func (r *Runtime) Close() { _ = r.box.Close(context.Background()) }
@@ -105,7 +108,7 @@ func (r *Runtime) invoke(q call, target any) error {
 	return nil
 }
 func Load(ctx context.Context, m Spec, o Output) (*Runtime, error) {
-	if len(o.Program) == 0 || len(o.Program) > 16<<20 || !ValidDigest(o.Digest) || !validSpec(m) {
+	if len(o.Program) == 0 || len(o.Program) > 16<<20 || !ValidDigest(o.Digest) || !validSpec(m) || !validBrowser(m, o.Browser) {
 		return nil, fmt.Errorf("bundle.contents 运行包不完整")
 	}
 	cfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(1024)
@@ -160,6 +163,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 		Module                                                  gameapi.Module
 		Timer, Precise, Restore, Reclaim, Stale                 bool
 		Realtime, Prepare, Seats, Automation, Input, ApplyInput bool
+		ClientRules, Stream, Sync, StreamOnState                bool
 	}
 	if err := r.invoke(call{Op: "meta"}, &info); err != nil {
 		return fail(err)
@@ -170,6 +174,9 @@ func bindModule(r *Runtime) (*Runtime, error) {
 	}
 	if info.Realtime != (m.Source == "realtime") || info.Realtime && !info.Timer || !info.Realtime && (info.Prepare || info.Seats || info.Automation || info.Input) {
 		return fail(fmt.Errorf("project.metadata 即时工程必须声明 Realtime 并通过 OnTimer 推进"))
+	}
+	if info.ClientRules != m.Prediction || !m.Prediction && (info.Stream || info.Sync) || m.Prediction && (!info.Realtime || !info.Stream || !info.Sync) {
+		return fail(fmt.Errorf("project.prediction 浏览器规则、增量流与恢复能力必须和工程声明一致"))
 	}
 	if layout := info.ControllerLayout; layout != "" {
 		if !info.Realtime || layout != "classic-2" && layout != "md-6" {
@@ -224,6 +231,21 @@ func bindModule(r *Runtime) (*Runtime, error) {
 		var v json.RawMessage
 		err := r.invoke(call{Op: "view", Match: last, Actor: seat}, &v)
 		return v, err
+	}
+	if info.Sync {
+		module.SyncSnapshot = func(last gameapi.Match, seat int) (any, error) {
+			var v json.RawMessage
+			err := r.invoke(call{Op: "sync", Match: last, Actor: seat}, &v)
+			return v, err
+		}
+	}
+	if info.Stream {
+		module.StreamViewOnState = info.StreamOnState
+		module.StreamView = func(last gameapi.Match, seat int, previous string) (gameapi.StreamViewResult, error) {
+			var v gameapi.StreamViewResult
+			err := r.invoke(call{Op: "stream", Match: last, Actor: seat, Cursor: previous}, &v)
+			return v, err
+		}
 	}
 	module.BotAction = func(c gameapi.Context, last gameapi.Match) (json.RawMessage, error) {
 		if module.Realtime && c.Actor >= 0 && c.Actor < len(c.Automated) && c.Automated[c.Actor] {
@@ -299,7 +321,7 @@ func ProbeTurnLimit(realtime bool) int {
 func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (ProbeResult, error) {
 	m := r.Module
 	limit := ProbeTurnLimit(m.Realtime)
-	result := ProbeResult{Source: r.Meta.Source, Min: m.MinPlayers, Max: m.MaxPlayers, Realtime: m.Realtime, Preparation: m.Prepare != nil}
+	result := ProbeResult{Source: r.Meta.Source, Min: m.MinPlayers, Max: m.MaxPlayers, Realtime: m.Realtime, Preparation: m.Prepare != nil, Prediction: r.Meta.Prediction}
 	for _, n := range r.Meta.Players {
 		opts, err := m.Configure(n, r.Meta.Options)
 		if err != nil {
@@ -325,6 +347,12 @@ func ProbeProgress(ctx context.Context, r *Runtime, progress func(int, int)) (Pr
 			if i == c.Actor && result.Room == nil {
 				result.Players = n
 				result.Room = map[string]any{"id": "sample", "name": "测试房间", "host": "1", "capacity": n, "kind": r.Meta.Kind(), "options": opts, "you": i, "seats": seats, "version": 1, "status": "playing", "game": map[string]any{"data": view, "actors": last.Actors, "finished": false, "winners": []int{}, "log": last.Log}}
+				if r.Meta.Prediction {
+					result.Sync, err = m.SyncSnapshot(last, i)
+					if err != nil {
+						return result, fmt.Errorf("room.sync 初始恢复状态错误 %w", err)
+					}
+				}
 			}
 		}
 		if _, err = m.Apply(c, last, json.RawMessage(`{"type":"invalid-studio-action"}`)); err == nil {

@@ -152,7 +152,7 @@ import UniformTypeIdentifiers
         ("试运行", "p", #selector(play)), ("提交审核…", "", #selector(openReview)),
         ("审核进度", "", #selector(showTransfer)),
       ])
-    menu("工程", [("返回创作向导", "", #selector(showGuide)), ("我的游戏与工程文件…", "", #selector(openFiles))])
+    menu("工程", [("返回创作向导", "", #selector(showGuide)), ("我的游戏与工程文件…", "", #selector(openFiles)), ("升级固定SDK文件…", "", #selector(upgradeFixedSDK))])
     NSApp.mainMenu = bar
   }
   @objc func about() { NSApp.orderFrontStandardAboutPanel(nil) }

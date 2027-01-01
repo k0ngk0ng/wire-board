@@ -6,13 +6,14 @@ import (
 )
 
 type studioProgressItem struct {
-	Project string `json:"project"`
-	Title   string `json:"title"`
-	Version string `json:"version"`
-	Digest  string `json:"digest"`
-	Status  string `json:"status"`
-	Reason  string `json:"reason"`
-	Active  bool   `json:"active"`
+	Project  string `json:"project"`
+	Title    string `json:"title"`
+	Version  string `json:"version"`
+	Digest   string `json:"digest"`
+	Status   string `json:"status"`
+	Reason   string `json:"reason"`
+	Active   bool   `json:"active"`
+	Evidence bool   `json:"evidence,omitempty"`
 }
 
 func (s *Server) studioProgress(w http.ResponseWriter, r *http.Request) {
@@ -21,14 +22,14 @@ func (s *Server) studioProgress(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := `SELECT b.project,b.title,b.version,b.hash,b.status,b.reason,b.created,b.rowid AS seq,EXISTS(SELECT 1 FROM studio_active a WHERE a.hash=b.hash) AS active
+	query := `SELECT b.project,b.title,b.version,b.hash,b.status,b.reason,b.created,b.rowid AS seq,EXISTS(SELECT 1 FROM studio_active a WHERE a.hash=b.hash) AS active,0 AS evidence
  FROM studio_builds b WHERE b.owner=?1 AND b.status IN ('pending','published','rejected')`
 	if len(s.workshop.templates) > 0 {
-		query += ` UNION ALL SELECT project,coalesce(nullif(title,''),project),version,hash,state,reason,created,rowid AS seq,0 AS active FROM studio_jobs WHERE owner=?1`
+		query += ` UNION ALL SELECT project,coalesce(nullif(title,''),project),version,hash,state,reason,created,rowid AS seq,0 AS active,evidence_hash<>'' AS evidence FROM studio_jobs WHERE owner=?1`
 	}
 	rows, err := s.db.Query(`WITH all_records AS (`+query+`), ordered AS (
  SELECT *,status IN ('queued','running','pending') AS waiting FROM all_records
- ) SELECT project,title,version,hash,status,reason,active FROM ordered
+	 ) SELECT project,title,version,hash,status,reason,active,evidence FROM ordered
  ORDER BY waiting DESC,created DESC,seq DESC LIMIT 100`, user.ID)
 	if err != nil {
 		fail(w, 500, "无法读取审核进度")
@@ -38,7 +39,7 @@ func (s *Server) studioProgress(w http.ResponseWriter, r *http.Request) {
 	items := []studioProgressItem{}
 	for rows.Next() {
 		var row studioProgressItem
-		if rows.Scan(&row.Project, &row.Title, &row.Version, &row.Digest, &row.Status, &row.Reason, &row.Active) != nil {
+		if rows.Scan(&row.Project, &row.Title, &row.Version, &row.Digest, &row.Status, &row.Reason, &row.Active, &row.Evidence) != nil {
 			fail(w, 500, "无法读取审核记录")
 			return
 		}

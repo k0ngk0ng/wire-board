@@ -21,16 +21,19 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/studio"
 )
 
-func (e *engine) tool(ctx context.Context, dir, name string, args ...string) error {
+func (e *engine) tool(ctx context.Context, dir, target, name string, args ...string) error {
 	if name != "compile" && name != "link" {
 		return fmt.Errorf("build.go 非法工具")
+	}
+	if target != "wasip1" && target != "js" {
+		return fmt.Errorf("build.go 非法规则目标")
 	}
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
 	cmd := exec.CommandContext(ctx, filepath.Join(e.root, name), args...)
 	cmd.Dir = dir
-	cmd.Env = []string{"GOOS=wasip1", "GOARCH=wasm", "GOROOT=" + e.root, "GOMAXPROCS=2", "TMPDIR=" + dir, "TMP=" + dir, "TEMP=" + dir, "SystemRoot=" + os.Getenv("SystemRoot")}
+	cmd.Env = []string{"GOOS=" + target, "GOARCH=wasm", "GOROOT=" + e.root, "GOMAXPROCS=2", "TMPDIR=" + dir, "TMP=" + dir, "TEMP=" + dir, "SystemRoot=" + os.Getenv("SystemRoot")}
 	hidden(cmd)
 	log, err := cmd.CombinedOutput()
 	if err != nil {
@@ -43,13 +46,44 @@ func (e *engine) tool(ctx context.Context, dir, name string, args ...string) err
 	return nil
 }
 func (e *engine) rules(ctx context.Context, p *studio.Project) ([]byte, error) {
-	dir, err := os.MkdirTemp("", "joyverse-wasi-")
+	return e.rulesTarget(ctx, p, false)
+}
+func (e *engine) rulesTarget(ctx context.Context, p *studio.Project, browser bool) ([]byte, error) {
+	target, library, bridgeName := "wasip1", "lib.json", "bridge.go.in"
+	if browser {
+		if !p.Meta.Prediction || p.Meta.Source != "realtime" {
+			return nil, fmt.Errorf("project.prediction 只有声明客户端规则的即时工程可构建")
+		}
+		target, library, bridgeName = "js", "lib-browser.json", "browser-bridge.go.in"
+	}
+	if e.owner == "" || !filepath.IsAbs(e.owner) || !regexp.MustCompile(`^[a-z][a-z0-9_]{1,30}$`).MatchString(p.Meta.ID) {
+		return nil, fmt.Errorf("build.go 请先选择有效的工程目录")
+	}
+	workspace, err := os.OpenRoot(e.owner)
+	if err != nil {
+		return nil, err
+	}
+	defer workspace.Close()
+	for _, parent := range []string{".local", filepath.Join(".local", p.Meta.ID), filepath.Join(".local", p.Meta.ID, "studio-build")} {
+		info, failure := workspace.Lstat(parent)
+		if failure == nil && info.Mode()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("build.go 工程缓存目录不能使用链接")
+		}
+		if failure != nil && !os.IsNotExist(failure) {
+			return nil, failure
+		}
+	}
+	base := filepath.Join(e.owner, ".local", p.Meta.ID, "studio-build")
+	if err := os.MkdirAll(base, 0700); err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp(base, "rules-")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
 	libs := map[string]string{}
-	raw, err := os.ReadFile(filepath.Join(e.root, "lib.json"))
+	raw, err := os.ReadFile(filepath.Join(e.root, library))
 	if err != nil {
 		return nil, err
 	}
@@ -101,11 +135,12 @@ func (e *engine) rules(ctx context.Context, p *studio.Project) ([]byte, error) {
 		}
 		sources[pkg] = append(sources[pkg], filepath.FromSlash(name))
 	}
-	bridge, err := os.ReadFile(filepath.Join(e.root, "bridge.go.in"))
+	bridge, err := os.ReadFile(filepath.Join(e.root, bridgeName))
 	if err != nil {
 		return nil, err
 	}
 	bridge = bytes.ReplaceAll(bridge, []byte("SOURCE_ID"), []byte(p.Meta.Source))
+	bridge = bytes.ReplaceAll(bridge, []byte("PREDICTION_ENABLED"), []byte(strconv.FormatBool(p.Meta.Prediction)))
 	if err = os.WriteFile(filepath.Join(dir, "main.go"), bridge, 0600); err != nil {
 		return nil, err
 	}
@@ -136,12 +171,12 @@ func (e *engine) rules(ctx context.Context, p *studio.Project) ([]byte, error) {
 		}
 		object := fmt.Sprintf("module-%s.a", studio.Digest([]byte(pkg))[:16])
 		args := []string{"-pack", "-complete", "-p", pkg, "-trimpath", dir + "=>.", "-importcfg", "packages", "-o", object}
-		if err := e.tool(ctx, dir, "compile", append(args, files...)...); err != nil {
+		if err := e.tool(ctx, dir, target, "compile", append(args, files...)...); err != nil {
 			return err
 		}
 		seen[pkg] = true
 		if pkg == "main" {
-			return e.tool(ctx, dir, "link", "-s", "-w", "-buildid=", "-importcfg", "packages", "-o", "rules.wasm", object)
+			return e.tool(ctx, dir, target, "link", "-s", "-w", "-buildid=", "-importcfg", "packages", "-o", "rules.wasm", object)
 		}
 		fmt.Fprintf(&cfg, "packagefile %s=%s\n", pkg, object)
 		return nil
@@ -154,6 +189,7 @@ func (e *engine) rules(ctx context.Context, p *studio.Project) ([]byte, error) {
 
 var nodeImport = regexp.MustCompile(`["'](node:[^"']+)["']`)
 var blocked = regexp.MustCompile(`\b(fetch|WebSocket|XMLHttpRequest|localStorage|sessionStorage|indexedDB|importScripts|eval|SharedWorker|EventSource|postMessage|sendBeacon|serviceWorker|Worker)\s*[.(\[]`)
+var privilegedRuntime = regexp.MustCompile(`\b(WebAssembly|Go|studioClientRules)\b`)
 var externalCSS = regexp.MustCompile(`(?i)@import|url\(\s*["']?(https?:|//)`)
 
 func (e *engine) board(p *studio.Project) ([]byte, []byte, error) {
@@ -168,6 +204,13 @@ func (e *engine) board(p *studio.Project) ([]byte, []byte, error) {
 	runtimeJS, err := os.ReadFile(filepath.Join(e.root, "platform.js"))
 	if err != nil {
 		return nil, nil, err
+	}
+	if p.Meta.Prediction {
+		support, failure := os.ReadFile(filepath.Join(e.root, "wasm_exec.js"))
+		if failure != nil {
+			return nil, nil, failure
+		}
+		runtimeJS = append(append(support, '\n'), runtimeJS...)
 	}
 	css, err := os.ReadFile(filepath.Join(e.root, "platform.css"))
 	if err != nil {
@@ -197,6 +240,9 @@ func (e *engine) board(p *studio.Project) ([]byte, []byte, error) {
 		}
 		switch path.Ext(file) {
 		case ".ts", ".tsx":
+			if match := privilegedRuntime.Find(data); match != nil {
+				return nil, nil, fmt.Errorf("project.lint %s 必须通过平台客户端规则接口调用 %s", file, match)
+			}
 			if match := blocked.Find(data); match != nil {
 				return nil, nil, fmt.Errorf("project.lint %s 禁止使用 %s", file, match)
 			}
@@ -271,5 +317,8 @@ func (e *engine) compile(ctx context.Context, p *studio.Project) (studio.Output,
 	}
 	e.step(2, "正在编译 Go 规则")
 	out.Program, err = e.rules(ctx, p)
+	if err == nil && p.Meta.Prediction {
+		out.Browser, err = e.rulesTarget(ctx, p, true)
+	}
 	return out, err
 }

@@ -11,11 +11,13 @@ COPY go.mod go.sum LICENSE ./
 RUN go mod download github.com/corentings/chess/v2 golang.org/x/text && chmod -R a+rX /root/go && mv /root/go /kit/gopath
 ENV GOPROXY=off GOSUMDB=off GOPATH=/kit/gopath GOCACHE=/kit/cache
 COPY internal/gameapi internal/gameapi
-RUN GOOS=wasip1 GOARCH=wasm go build ./internal/gameapi encoding/json crypto/sha256 context fmt io os github.com/corentings/chess/v2 && go build ./internal/gameapi testing fmt encoding/json crypto/sha256 context os && chmod -R a+rX /kit/cache
+RUN GOOS=wasip1 GOARCH=wasm go build ./internal/gameapi encoding/json crypto/sha256 context fmt io os github.com/corentings/chess/v2 && GOOS=js GOARCH=wasm go build ./internal/gameapi encoding/json syscall/js && go build ./internal/gameapi testing fmt encoding/json crypto/sha256 context os && chmod -R a+rX /kit/cache
 COPY web/src web/src
 COPY sdk/game-version.ts sdk/game-version.ts
 COPY web/tsconfig.json web/
 COPY sdk/studio/build/ tool/
+COPY artifacts/studio-fluency-host /kit/fluency-host
+COPY artifacts/studio-fluency-web /kit/fluency-web
 RUN (test -f tool/node-types.tgz || node -e "fetch('https://registry.npmjs.org/@types/node/-/node-24.10.1.tgz').then(r=>r.arrayBuffer()).then(data=>require('fs').writeFileSync('tool/node-types.tgz',Buffer.from(data)))") && echo '554c7b285be7d92f5c7ed325f51333ebee131c4b0dc2aba22d8ad71a01f4c3e6  tool/node-types.tgz' | sha256sum -c - && mkdir -p /kit/test/node_modules/@types && tar -xzf tool/node-types.tgz -C /kit/test/node_modules/@types && rm tool/node-types.tgz
 RUN chmod -R a+rX /kit/tool /kit/internal /kit/sdk /kit/web/src && chmod a+r /kit/go.* /kit/web/*.json
 ENV HOME=/tmp GOCACHE=/tmp/go-cache TMPDIR=/tmp

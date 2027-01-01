@@ -191,6 +191,7 @@ sealed partial class Studio : Form
         var guideMenu=MenuGroup(menu,"工程文件");
         Item(guideMenu,"返回创作向导",Keys.None,delegate{ShowGuide();});
         Item(guideMenu,"我的游戏与工程文件…",Keys.None,async delegate{await OpenFiles();});
+        Item(guideMenu,"升级固定SDK文件…",Keys.None,async delegate{await UpgradeFixedSDK();});
         Item(guideMenu,"审核进度",Keys.None,delegate{ShowTransfer();});
         var help=MenuGroup(menu,"帮助");
         updateItem=new ToolStripMenuItem("检查更新…",null,delegate{ShowUpdates();});

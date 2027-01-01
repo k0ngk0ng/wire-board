@@ -230,7 +230,7 @@ class ResourceTrafficE2E(unittest.TestCase):
             if scope == 'shared':
                 self.assertIn('internal/server/testdata/input.bin', names)
 
-    def test_shared_studio_compiler_restores_only_its_fc_controller_asset(self):
+    def test_shared_studio_compiler_restores_only_its_controller_assets(self):
         fc = 'web/src/controllers/assets/fc-controller.svg'
         md = 'web/src/controllers/assets/md-controller.svg'
         self.add_resource(fc, b'<svg width="240" height="120"></svg>')
@@ -239,13 +239,44 @@ class ResourceTrafficE2E(unittest.TestCase):
         result, shared = self.invoke('plan', scope='shared')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(fc, shared['files'])
-        self.assertNotIn(md, shared['files'])
+        self.assertIn(md, shared['files'])
         self.assertNotIn('games/splendor/assets/public/splendor/card.webp', shared['files'])
-        self.assertEqual({name for name in shared['files'] if name.startswith('web/')}, {fc})
+        self.assertEqual({name for name in shared['files'] if name.startswith('web/')}, {fc, md})
         result, server = self.invoke('plan', scope='server')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn(fc, server['files'])
         self.assertNotIn(md, server['files'])
+        self.assertEqual(self.requests, [])
+
+    def test_manual_shared_cache_reuses_verified_frontend_controllers_without_downloads(self):
+        fc = 'web/src/controllers/assets/fc-controller.svg'
+        md = 'web/src/controllers/assets/md-controller.svg'
+        self.add_resource(fc, b'<svg width="240" height="120"></svg>')
+        self.add_resource(md, b'<svg width="300" height="150"></svg>')
+        (self.root / 'assets/resources.json').write_text(json.dumps({'version': 1, 'files': self.files}))
+        result, plan = self.invoke('plan', scope='shared')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name, record in plan['files'].items():
+            owner = self.root / '.local/ci-resource-cache/frontend-platform' if name.startswith('web/') else self.cache
+            cached = owner / 'objects' / record['key']
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            cached.write_bytes(self.objects['/' + record['key']][0])
+        result, report = self.invoke('prime', scope='shared', budget=0, reuse=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(report['platformCacheHits'], 2)
+        self.assertEqual(report['downloadedBytes'], 0)
+        self.assertEqual(report['getRequests'], 0)
+        self.assertEqual(self.requests, [])
+        result, restored = self.invoke('restore', scope='shared')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(restored['downloadedBytes'], 0)
+        (self.cache / 'objects' / self.files[md]['key']).unlink()
+        donor = self.root / '.local/ci-resource-cache/frontend-platform/objects' / self.files[md]['key']
+        donor.write_bytes(b'corrupt')
+        (self.root / md).unlink()
+        result, refused = self.invoke('prime', scope='shared', budget=0, reuse=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(refused['downloadedBytes'], 0)
         self.assertEqual(self.requests, [])
 
     def test_starcraft_frontend_restores_runtime_without_game_test_inputs(self):

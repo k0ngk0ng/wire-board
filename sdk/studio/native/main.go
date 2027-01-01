@@ -56,6 +56,7 @@ type engine struct {
 	verified, problem, owner string
 	game                     *session
 	preview                  previewRecords
+	migration                *nativeMigrationPreview
 }
 
 var trust string
@@ -167,6 +168,7 @@ func (e *engine) process(q request) (out response) {
 	return msg
 }
 func (e *engine) clear() {
+	e.migration = nil
 	e.platform.resetProof()
 	e.verified = ""
 	e.stop()
@@ -294,11 +296,11 @@ func random() []byte { b := make([]byte, 4); rand.Read(b); return b }
 var codeFile = regexp.MustCompile(`^games/[a-z][a-z0-9_]*/(web/([A-Za-z0-9_-]+/)*[A-Za-z][\w-]*\.((test|spec)\.tsx?|tsx?|css)|server/([A-Za-z0-9_-]+/)*[A-Za-z][\w]*\.go)$`)
 
 func editable(name string) bool {
-	return name == "studio.json" || codeFile.MatchString(name) && !strings.HasSuffix(name, "/web/Cover.tsx")
+	return name == "studio.json" || codeFile.MatchString(name) && !strings.HasSuffix(name, "/web/Cover.tsx") && !strings.HasSuffix(name, "/server/module_test.go")
 }
 func ignored(name string) bool {
 	switch strings.Split(name, "/")[0] {
-	case ".git", ".idea", ".vscode", ".cursor", ".claude", ".studio-versions", "AI_TASK.md":
+	case ".git", ".idea", ".vscode", ".cursor", ".claude", ".studio-versions", ".local", "AI_TASK.md":
 		return true
 	}
 	return filepath.Base(name) == ".DS_Store"
@@ -354,7 +356,7 @@ func scan(root *os.Root) (*snapshot, error) {
 		}
 		s.files[name] = raw
 		s.names = append(s.names, name)
-		if editable(name) && !strings.HasSuffix(name, "_test.go") {
+		if editableWorkspaceFile(name, s.meta.Source) {
 			s.edits = append(s.edits, name)
 		}
 		return nil
@@ -434,7 +436,7 @@ func (e *engine) handle(q request) (response, error) {
 	case "stop":
 		e.stop()
 		return response{}, nil
-	case "action", "bot", "prepare", "begin", "timer":
+	case "action", "bot", "prepare", "begin", "timer", "sync":
 		if e.game == nil {
 			return nil, fmt.Errorf("请重新试运行")
 		}
@@ -469,7 +471,7 @@ func (e *engine) handle(q request) (response, error) {
 	base, baseErr := e.original(s.meta.Source)
 	if base != nil {
 		for _, name := range s.names {
-			if _, fixed := base.Files[name]; !fixed && editable(name) && strings.HasSuffix(name, "_test.go") || fixed && editableModule(name, s.meta.Source) && !slices.Contains(s.edits, name) {
+			if editableWorkspaceFile(name, s.meta.Source) && !slices.Contains(s.edits, name) {
 				s.edits = append(s.edits, name)
 			}
 		}
@@ -525,6 +527,9 @@ func (e *engine) handle(q request) (response, error) {
 	p, err := studio.ReadWorkspace(data)
 	if err != nil {
 		return nil, err
+	}
+	if q.Op == "migration_preview" || q.Op == "migration_apply" || q.Op == "migration_undo" {
+		return e.workspaceMigration(r, p, base, q)
 	}
 	if err = studio.CheckWorkspace(base, p); err != nil {
 		return nil, err

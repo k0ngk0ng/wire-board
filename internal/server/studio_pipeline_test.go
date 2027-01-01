@@ -120,6 +120,33 @@ func TestStudioRealtimeQueue(t *testing.T) {
 	}
 	post(buf.Bytes(), 400)
 	packageData := pipelineFixture(t, buf.Bytes(), "1.0.0", "7", "realtime_sample", "测试实时工程")
+	post(packageData, 400)
+	project, err := studio.ReadProject(packageData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	measured, _, _ := measuredStudioFixture()
+	project.Meta.Prediction = true
+	project.Meta.Fluency = measured.Meta.Fluency
+	project.Files["studio.json"], err = json.Marshal(project.Meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var declared bytes.Buffer
+	archive := zip.NewWriter(&declared)
+	for name, content := range project.Files {
+		file, err := archive.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = file.Write(content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	packageData = declared.Bytes()
 	post(packageData, 202)
 	post(packageData, 202)
 	var count int

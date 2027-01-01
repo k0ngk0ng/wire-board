@@ -124,23 +124,104 @@ try {
       const checked = await send("check");
       const play = await send("play");
       assert.ok(checked.moves > 0 && play.realtime);
+      assert.equal(play.prediction, true);
       assert.equal(play.room.status, "playing");
       assert.equal(play.room.you, 0);
       assert.equal(play.room.seats[1].bot, true);
+      assert.equal(Object.hasOwn(play.room.game.data, "position"), false);
+      const initial = await send("sync", { version: play.room.version });
+      assert.equal(initial.version, play.room.version);
+      assert.equal(initial.data.view.epoch, play.room.game.data.epoch);
+      assert.deepEqual(initial.data.checkpoint.position, [10000, 10000]);
+      assert.equal(initial.data.checkpoint.frame, 0);
       await send("timer", { version: 0 }, true);
+      await send("sync", { version: 0 }, true);
+      await send(
+        "action",
+        {
+          version: play.room.version,
+          action: { type: "move", count: 1, step: 0 },
+        },
+        true,
+      );
       const advanced = await send("action", {
         version: play.room.version,
-        action: { type: "move", count: 1, step: play.room.game.data.step },
+        action: {
+          type: "input",
+          epoch: play.room.game.data.epoch,
+          sequence: 1,
+          buttons: 1,
+          frame: initial.data.checkpoint.frame + 1,
+        },
       });
       await send("action", { version: play.room.version, action: {} }, true);
-      assert.equal(advanced.room.game.data.position[0], 1);
+      await send(
+        "action",
+        { version: advanced.room.version, action: {} },
+        true,
+      );
+      assert.equal(advanced.room.game.data.sequence, 1);
+      assert.equal(advanced.room.game.data.applied, 0);
+      assert.equal(Object.hasOwn(advanced.room.game.data, "position"), false);
+      const accepted = await send("sync", { version: advanced.room.version });
+      assert.equal(accepted.version, advanced.room.version);
+      assert.deepEqual(
+        accepted.data.checkpoint.position,
+        initial.data.checkpoint.position,
+      );
       await new Promise((resolve) => setTimeout(resolve, 260));
       const timer = await send("timer", { version: advanced.room.version });
-      assert.ok(timer.room.game.data.position[1] > 0);
+      const moved = await send("sync", { version: timer.room.version });
+      assert.ok(moved.data.checkpoint.frame > initial.data.checkpoint.frame);
+      assert.ok(
+        moved.data.checkpoint.position[0] > initial.data.checkpoint.position[0],
+      );
+      assert.ok(
+        moved.data.checkpoint.position[1] > initial.data.checkpoint.position[1],
+      );
+      assert.equal(moved.data.checkpoint.applied[0], 1);
+      assert.deepEqual(moved.data.checkpoint.automated, [false, true]);
+      assert.ok(
+        timer.room.game.data.sync.events.length > 0 &&
+          timer.room.game.data.sync.events.length <= 120,
+      );
+      const release = await send("action", {
+        version: timer.room.version,
+        action: {
+          type: "input",
+          epoch: play.room.game.data.epoch,
+          sequence: 2,
+          buttons: 0,
+          frame: moved.data.checkpoint.frame + 1,
+        },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const released = await send("timer", { version: release.room.version });
+      const stopped = await send("sync", { version: released.room.version });
+      assert.equal(stopped.data.checkpoint.applied[0], 2);
+      assert.equal(stopped.data.checkpoint.buttons[0], 0);
+      assert.equal(
+        stopped.data.checkpoint.position[0],
+        moved.data.checkpoint.position[0],
+      );
       assert.equal(timer.room.you, 0);
-      await send("prepare", { version: timer.room.version, action: {} }, true);
+      await send(
+        "prepare",
+        { version: released.room.version, action: {} },
+        true,
+      );
       await send("stop");
-      await send("timer", { version: timer.room.version }, true);
+      await send("timer", { version: released.room.version }, true);
+      report.realtime = {
+        protocol: "continuous-60hz",
+        initial: initial.data.checkpoint.position,
+        moved: moved.data.checkpoint.position,
+        released: stopped.data.checkpoint.position,
+        frames: stopped.data.checkpoint.frame,
+        acceptedSequence: 2,
+        releasedSequence: stopped.data.checkpoint.applied[0],
+        publicInputOnly: true,
+      };
       expect(
         "realtime checks, actions, timer, controlled seats and stop",
         true,

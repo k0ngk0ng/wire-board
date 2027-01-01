@@ -1,21 +1,36 @@
 import { readFile, readdir, mkdir, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import ts from "../../web/node_modules/typescript/lib/typescript.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const report = join(root, ".local/_common/desktop-client/reports");
-await mkdir(report, { recursive: true });
 const allowed =
   /^(?:desktop\/(?:src\/[a-z][a-z0-9_]*\.rs|src\/[a-z][a-z0-9-]*\.(?:js|html)|tests\/[a-z][a-z0-9_]*\.(?:go|rs)|(?:tests|scripts)\/[a-z][a-z0-9-]*\.(?:mjs|js))|web\/src\/(?:main\.tsx|ui\/(?:(?:desktop-[a-z-]+|client-distribution|web-links)\.(?:tsx|css)|launcher(?:-catalog)?\.tsx|guest-store\.tsx)|game-api\/(?:desktop-[a-z-]+|library-(?:session|transfers)|registry|load-assets|resident-assets|resident-worker)\.ts)|sdk\/(?:example\/)?[a-z][a-z0-9-]*\.(?:mjs|ts)|internal\/server\/(?:game_content|desktop_release|library(?:_test)?)\.go|web\/scripts\/game-load-manifest\.mjs)$/;
 
 const studioFiles =
-  /^(?:sdk\/studio\/(?:starters\/(?:harness_test\.go\.in|(?:blank|turnbased|realtime)\/(?:server\/module\.go\.in|web\/(?:module|catalog)\.tsx))|native\/(?:[A-Z][a-zA-Z0-9]*\.(?:cs|swift)|[a-z][a-z0-9_]*\.(?:go|py)|[a-z][a-z0-9-]*\.m?js)|Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*\.mjs|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:gameapi\/player_data(?:_test)?|studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z]+)*|server\/studio_player_data_e2e_test)\.go|cmd\/studio-builder\/main\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
+  /^(?:sdk\/studio\/(?:starters\/(?:harness_test\.go\.in|(?:blank|turnbased)\/(?:server\/module\.go\.in|web\/(?:module|catalog)\.tsx)|realtime\/(?:server\/[a-z][a-z0-9_]*\.go\.in|web\/[A-Za-z][A-Za-z0-9_-]*(?:\.(?:test|spec))?\.(?:tsx?|css)))|native\/(?:[A-Z][a-zA-Z0-9]*\.(?:cs|swift)|[a-z][a-z0-9_]*\.(?:go|py)|[a-z][a-z0-9-]*\.m?js)|Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:(?:browser-)?bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*(?:\.test)?\.(?:mjs|tsx)|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:gameapi\/player_data(?:_test)?|studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z0-9]+)*|server\/studio_player_data_e2e_test)\.go|cmd\/studio-builder\/[a-z][a-z0-9_]*\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
 
 const realtimeGuest = "internal/studio/testdata/realtime.go";
 const realtimeFlowGuest = "internal/server/testdata/studio_realtime.go";
 const fixtureCommands = new Map([
+  ["sdk/studio/native/migration_ui_test.go", [
+    'exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-trimpath", "-ldflags", "-s -w -X main.trust="+studio.Digest(raw), "-o", binary, ".")',
+    'exec.CommandContext(t.Context(), "node", filepath.Join(root, "sdk/studio/tests/migration-ui.mjs"), binary, dir)',
+  ]],
+  ["internal/server/studio_fluency_runner.go", [
+    'exec.CommandContext(ctx, "node", cfg.Runner)',
+  ]],
+  ["internal/server/studio_startup_test.go", [
+    'exec.CommandContext(t.Context(), "go", "build", "-overlay", overlay, "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", program, "./sdk/studio/starters/turnbased")',
+    'exec.CommandContext(t.Context(), "python3", "-B", "-c", program, executable, "-test.run=^TestStudioStartupFileLimitChild$", "-test.timeout=30s")',
+  ]],
+  ["sdk/studio/native/browser_compile_test.go", [
+    'exec.CommandContext(t.Context(), "go", args...)',
+  ]],
+  ["internal/server/studio_fluency_entry_e2e_test.go", [
+    'exec.CommandContext(t.Context(), "node", filepath.Join(root, "sdk/studio/tests/fluency-entry.mjs"))',
+  ]],
   ["internal/server/studio_player_data_e2e_test.go", [
     'exec.Command("go", "build", "-overlay", filepath.Join(dir, "overlay.json"), "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", path, "./sdk/studio/starters/turnbased")',
   ]],
@@ -34,10 +49,39 @@ const fixtureCommands = new Map([
   ]],
 ]);
 
-function check(file, source) {
+function policyPaths(file, source) {
+  const chromeFixtures = file === "sdk/studio/tests/chrome-release.test.mjs";
+  const names = file === "sdk/studio/tests/source-policy.mjs"
+    ? new Set(["containerPaths", "localRoots"])
+    : file === "sdk/studio/tests/source-policy.test.mjs"
+      ? new Set(["cases"])
+      : chromeFixtures ? new Set(["chromeWorkspaceFixtures"]) : new Set();
+  if (!names.size) return source;
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const ranges = [];
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && names.has(node.name.text) && node.initializer) {
+      if (chromeFixtures && ts.isArrayLiteralExpression(node.initializer)) {
+        for (const fixture of node.initializer.elements)
+          if (ts.isArrayLiteralExpression(fixture) && fixture.elements.length === 2 && ts.isStringLiteral(fixture.elements[0]) &&
+            [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword].includes(fixture.elements[1].kind))
+            ranges.push([fixture.elements[0].getStart(tree), fixture.elements[0].end]);
+      } else if (!chromeFixtures && (ts.isArrayLiteralExpression(node.initializer) || ts.isNewExpression(node.initializer) && ["Set", "Map"].includes(node.initializer.expression.getText(tree))))
+        ranges.push([node.initializer.getStart(tree), node.initializer.end]);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  let result = source;
+  for (const [start, end] of ranges.sort((a, b) => b[0] - a[0]))
+    result = result.slice(0, start) + " ".repeat(end - start) + result.slice(end);
+  return result;
+}
+
+export function check(file, source) {
   const issues = new Set();
   const add = (key) => issues.add(key);
-  const studio = studioFiles.test(file) || file === realtimeGuest || file === realtimeFlowGuest;
+  const studio = studioFiles.test(file) || fixtureCommands.has(file) || file === realtimeGuest || file === realtimeFlowGuest;
   if (
     /^sdk\/studio\/native\/(?:Handoff|Simple)\.(?:swift|cs)$/.test(file) &&
     /SendKeys|SendInput|keybd_event|CGEvent|\.post\(tap:|AXUIElementPerformAction|AXIsProcessTrustedWithOptions/.test(
@@ -91,8 +135,10 @@ function check(file, source) {
   )
     add("permanent-delete");
   let paths = studio
-    ? source.replace(/\.local\/_common\/studio\b/g, "studio")
+    ? policyPaths(file, source).replace(/\.local\/_common\/studio\b/g, "studio")
     : source;
+  if (/^sdk\/studio\/tests\/[a-z][a-z0-9.-]*\.mjs$/.test(file))
+    paths = paths.replace(/\.local\/kakutou\/latency\b/g, "studio-task");
   if (file === "sdk/studio/native/OpenWith.swift")
     paths = paths.replace(/"\.local\/bin"/g, '"tool-bin"');
   if (file === "desktop/tests/library.mjs")
@@ -104,7 +150,7 @@ function check(file, source) {
     );
   if (file === "sdk/studio/build/build.mjs") {
     paths = paths.replace(
-      /\/tmp\/(?:source|board\.js|rules\.wasm|go-cache)(?=["'\/])/g,
+      /\/tmp\/(?:source|board\.js|rules\.wasm|browser\.wasm|go-cache)(?=["'\/])/g,
       "",
     );
   }
@@ -287,7 +333,9 @@ function check(file, source) {
         (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
         ["eval", "Function", "execSync", "require"].includes(
           node.expression.getText(),
-        )
+        ) &&
+        !(ts.isCallExpression(node) && node.expression.getText() === "require" && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0]) &&
+          (file === "sdk/studio/materialize-fluency.mjs" && node.arguments[0].text === "esbuild" || file === "sdk/studio/tests/source-policy.mjs" && node.arguments[0].text === "typescript"))
       )
         add("dynamic-execution");
       if (
@@ -304,6 +352,9 @@ function check(file, source) {
   return [...issues];
 }
 
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+const report = join(root, ".local/_common/desktop-client/reports");
+await mkdir(report, { recursive: true });
 const inputs = (await readdir(join(root, "desktop"), { recursive: true }))
   .map((v) => "desktop/" + v.replaceAll("\\", "/"))
   .filter(
@@ -405,3 +456,4 @@ console.log(
   }),
 );
 if (!passed) process.exitCode = 1;
+}

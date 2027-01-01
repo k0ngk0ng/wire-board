@@ -141,7 +141,10 @@ sealed partial class Studio
         fold.Left=outputPane.Width-52;
         output.Width=Math.Max(1,outputPane.Width-32);
         Button(foot,"输出",0,0,72,false,delegate{ShowConsole(!outputPane.Visible);});
-        indicator=Label(foot,"",84,8,162,9,false);
+        var upgrade=Button(foot,"SDK升级",80,0,108,false,async delegate{await UpgradeFixedSDK();});
+        upgrade.AccessibleName="升级固定SDK文件";
+        help.SetToolTip(upgrade,"升级固定 SDK 文件，审阅差异或撤销上次升级");
+        indicator=Label(foot,"",198,8,162,9,false);
         indicator.ForeColor=Gray(205);
         details=Label(foot,"",0,8,145,9,false);
         details.TextAlign=ContentAlignment.TopRight;
@@ -209,7 +212,8 @@ sealed partial class Studio
     void ArrangeFooter(){
         if(indicator==null||indicator.IsDisposed||indicator.Parent==null)return;
         int width=indicator.Parent.Width;
-        indicator.Width=Math.Max(74,width-(checkId==""?337:270));
+        indicator.Visible=width>=640;
+        indicator.Width=Math.Max(0,width-(checkId==""?451:384));
         checkProgress.Left=width-181;
         cancelCheck.Left=width-68;
         language.Left=width-98;

@@ -173,6 +173,10 @@ export type GameControllerBindings = {
   keyboardAlt?: Readonly<Record<string, readonly string[]>>;
 };
 
+export type GameClientRules = {
+  request: <T>(command: Readonly<Record<string, unknown>>) => T;
+};
+
 export type BoardProps<Data = unknown> = {
   onReady?: () => void;
   onLoadProgress?: (
@@ -186,7 +190,11 @@ export type BoardProps<Data = unknown> = {
   data: Data;
   act: (action: Record<string, unknown>) => Promise<void>;
   inputWindow?: number;
-  command: (type: string, extra?: Record<string, unknown>) => Promise<void>;
+  command: {
+    (type: "sync", extra?: Record<string, unknown>): Promise<unknown>;
+    (type: string, extra?: Record<string, unknown>): Promise<void>;
+  };
+  rules?: GameClientRules;
   busy: boolean;
   assets: string;
   sound: boolean;

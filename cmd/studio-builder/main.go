@@ -12,6 +12,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--fluency-host" {
+		if err := runStudioFluencyHost(context.Background(), os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	addr := os.Getenv("STUDIO_BUILD_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8809"
@@ -20,6 +26,7 @@ func main() {
 	if !studio.PinnedImage(docker.Image) || docker.Work == "" {
 		log.Fatal("工作室未配置隔离镜像或输出目录")
 	}
+	docker.Fluency = server.StudioFluencyVerifier(docker)
 	if len(os.Args) == 2 && os.Args[1] == "--queue" {
 		token := os.Getenv("STUDIO_ACTIONS_TOKEN")
 		os.Unsetenv("STUDIO_ACTIONS_TOKEN")

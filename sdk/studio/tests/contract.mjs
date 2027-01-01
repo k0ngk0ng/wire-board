@@ -90,17 +90,29 @@ for (const row of catalog) {
       if (name === "AGENTS.md" || name === "CLAUDE.md")
         path = "sdk/studio/starters/" + name;
     }
+    if (name === "SKILL.md") {
+      const general = readFileSync("sdk/studio/starters/SKILL.md", "utf8");
+      const specific = row.source === "realtime" ? readFileSync("sdk/studio/starters/realtime/SKILL.md", "utf8").replace(/^---\n[\s\S]*?\n---\n+/, "").trimStart() : "";
+      assert.equal(hash(files[name]), hash(Buffer.from(specific ? general.trimEnd() + "\n\n" + specific : general)), name);
+      continue;
+    }
     assert.equal(hash(files[name]), hash(readFileSync(path)), name);
   }
   if (starters.has(row.source)) {
     for (const key of [
       "AGENTS.md",
+      "SKILL.md",
       "CLAUDE.md",
       "rules/" + row.source + ".md",
       prefix + "server/module_test.go",
     ])
       assert.ok(files[key]);
     assert.match(strFromU8(files["AGENTS.md"]), /先写测试/);
+    if (row.source === "realtime") {
+      assert.ok(files["SKILL.md"]);
+      assert.match(strFromU8(files["SKILL.md"]), /本地完整规则/);
+      assert.match(strFromU8(files["SKILL.md"]), /流畅度是正式审核/);
+    }
     assert.equal(
       Object.keys(files).some(
         (name) => name.startsWith("games/") && !name.startsWith(prefix),

@@ -301,12 +301,9 @@ try {
     (await json(join(stable, "desktop.json"))).coreSha256,
     digest(await readFile(app.core)),
   );
+  await test("desktop-stage", app.core, stable);
   await test("workbench", app.core, stable);
   await test("desktop-matrix", app.core, stable);
-  await mkdir(archiveProof, { recursive: true });
-  for (const item of ["desktop.json", "workbench.json", "matrix.json"]) {
-    await copyFile(join(stable, item), join(archiveProof, item));
-  }
   const ui = await scenario(trial, "new");
   await scenario(trial, "afterCreate", "new");
   const skipped = await scenario(trial, "skip");
@@ -345,6 +342,23 @@ try {
   await proof(updateArea, "updates.json");
   report.passed = true;
 } finally {
+  await mkdir(archiveProof, { recursive: true });
+  for (const item of [
+    "desktop.json",
+    "workbench.json",
+    "matrix.json",
+    "stage.json",
+    "realtime.json",
+    "turn.png",
+    "realtime.png",
+    "stage-failure.json",
+  ]) {
+    const saved = await stat(join(stable, item)).catch(() => null);
+    if (report.passed && item !== "stage-failure.json")
+      assert.ok(saved?.isFile(), "missing native artifact " + item);
+    if (saved?.isFile())
+      await copyFile(join(stable, item), join(archiveProof, item));
+  }
   const status = JSON.stringify(report, null, 2);
   await writeFile(join(output, "report.json"), status);
   await writeFile(join(result, "report.json"), status);

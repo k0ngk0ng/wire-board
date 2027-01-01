@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       exercise:
-        description: Run the isolated queue acceptance test
+        description: Run isolated SDK Fluency and queue acceptance tests
         type: boolean
         default: false
 permissions:
@@ -21,9 +21,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check for queued work
+        if: ${{ !inputs.exercise }}
         id: gate
         env:
-          EXERCISE: ${{ inputs.exercise }}
           PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
           STUDIO_ACTIONS_TOKEN: ${{ secrets.STUDIO_ACTIONS_TOKEN }}
         run: |
@@ -31,9 +31,9 @@ jobs:
           import http.client
           import os
           import urllib.parse
-          ready = os.environ['EXERCISE'] == 'true'
+          ready = False
           token = os.environ['STUDIO_ACTIONS_TOKEN']
-          if not ready and token:
+          if token:
               origin = urllib.parse.urlsplit(os.environ['PUBLIC_ORIGIN'])
               if origin.scheme != 'https' or not origin.hostname or origin.username or origin.password or origin.path not in ('','/') or origin.query or origin.fragment:
                   raise SystemExit('invalid verification origin')
@@ -48,34 +48,67 @@ jobs:
               print('ready='+str(ready).lower(),file=output)
           PY
       - uses: actions/checkout@v4
-        if: steps.gate.outputs.ready == 'true'
+        if: inputs.exercise || steps.gate.outputs.ready == 'true'
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: inputs.exercise || steps.gate.outputs.ready == 'true'
+        with:
+          node-version: '22'
       - uses: actions/setup-go@v5
-        if: steps.gate.outputs.ready == 'true'
+        if: inputs.exercise || steps.gate.outputs.ready == 'true'
         with:
           go-version-file: go.mod
           cache: false
       - uses: ./.github/actions/restore-resources
-        if: steps.gate.outputs.ready == 'true'
+        if: inputs.exercise || steps.gate.outputs.ready == 'true'
         with:
           scope: shared
-      - name: Prepare trusted verifier before handling any submission
-        if: steps.gate.outputs.ready == 'true'
+      - name: Install verifier web dependencies
+        if: inputs.exercise || steps.gate.outputs.ready == 'true'
         run: |
-          mkdir -p .local/_common/studio/tmp .local/_common/studio/runner
+          mkdir -p .local/_common/studio/cache/npm
+          npm --prefix web ci --cache .local/_common/studio/cache/npm --no-audit --no-fund
+      - name: Prepare trusted verifier before handling any submission
+        if: inputs.exercise || steps.gate.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          mkdir -p .local/_common/studio/tmp/go .local/_common/studio/runner .local/_common/studio/cache/go .local/_common/studio/cache/go-mod .local/_common/studio/catalog
+          export TMPDIR="$PWD/.local/_common/studio/tmp"
+          export GOTMPDIR="$TMPDIR/go"
+          export GOCACHE="$PWD/.local/_common/studio/cache/go"
+          export GOMODCACHE="$PWD/.local/_common/studio/cache/go-mod"
+          echo "TMPDIR=$TMPDIR" >> "$GITHUB_ENV"
+          echo "GOTMPDIR=$GOTMPDIR" >> "$GITHUB_ENV"
+          echo "GOCACHE=$GOCACHE" >> "$GITHUB_ENV"
+          echo "GOMODCACHE=$GOMODCACHE" >> "$GITHUB_ENV"
           node sdk/studio/tests/pipeline.mjs
-          python3 -B sdk/studio/image.py
+          python3 -B sdk/studio/image.py 2>&1 | tee .local/_common/studio/runner/image-build.log
           go build -mod=readonly -trimpath -o .local/_common/studio/runner/worker ./cmd/studio-builder
           echo "STUDIO_IMAGE=$(docker image inspect --format '{{.Id}}' joyverse-studio-compiler:1)" >> "$GITHUB_ENV"
       - name: Exercise the queue with an isolated platform
         if: inputs.exercise
+        env:
+          KAKUTOU_LATENCY_ROOT: ${{ github.workspace }}/.local/kakutou/latency
+          STUDIO_FLUENCY_GENERATION: v${{ github.run_id }}${{ github.run_attempt }}
+          STUDIO_FLUENCY_FIXTURE: ${{ github.workspace }}/.local/kakutou/latency/tmp/fluency-fixtures/v${{ github.run_id }}${{ github.run_attempt }}
         run: |
+          set -o pipefail
           export STUDIO_TEST_IMAGE="$STUDIO_IMAGE"
           export STUDIO_CATALOG="$PWD/.local/_common/studio/catalog"
-          export TMPDIR="$PWD/.local/_common/studio/tmp"
+          evidence="$KAKUTOU_LATENCY_ROOT/evidence/ci-$STUDIO_FLUENCY_GENERATION"
+          mkdir -p "$STUDIO_FLUENCY_FIXTURE" "$evidence" "$TMPDIR" "$GOTMPDIR" "$STUDIO_CATALOG"
+          uname -m > "$evidence/architecture.txt"
+          test "$(uname -m)" = x86_64
+          git rev-parse HEAD > "$evidence/source.txt"
+          echo "$STUDIO_TEST_IMAGE" > "$evidence/image.txt"
+          go env -json GOOS GOARCH GOVERSION > "$evidence/go.json"
           python3 -B sdk/studio/catalog.py --starters
-          go test -count=1 -timeout=15m -run '^TestStudioPipeline$' ./internal/server
+          node sdk/studio/tests/fluency-fixtures.mjs "$STUDIO_FLUENCY_GENERATION" | tee "$evidence/fixtures.json"
+          timeout --signal=TERM --kill-after=10s 15m bash -e -o pipefail -c '
+            go test -json -p=1 -count=1 -timeout=15m -run "^(TestStudioFluencyCompileFixtures|TestStudioFluencyRunnerE2E|TestFluencyE2E.*)$" ./internal/studio
+            go test -json -p=1 -count=1 -timeout=15m -run "^TestStudioPipeline$" ./internal/server
+          ' 2>&1 | tee "$evidence/go-test.jsonl"
       - name: Verify sealed submissions
         if: steps.gate.outputs.ready == 'true' && !inputs.exercise
         env:
@@ -84,6 +117,19 @@ jobs:
         run: |
           export STUDIO_WORK="$PWD/.local/_common/studio/tmp"
           .local/_common/studio/runner/worker --queue >/dev/null 2>&1
+      - name: Preserve isolated acceptance evidence
+        if: always() && inputs.exercise
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-sdk-acceptance-v${{ github.run_id }}${{ github.run_attempt }}
+          path: |
+            .local/kakutou/latency/tmp/fluency-fixtures/v${{ github.run_id }}${{ github.run_attempt }}/
+            .local/kakutou/latency/evidence/ci-v${{ github.run_id }}${{ github.run_attempt }}/
+            .local/kakutou/latency/evidence/fluency-fixtures-v${{ github.run_id }}${{ github.run_attempt }}.json
+            .local/_common/studio/runner/image-build.log
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
       - name: Remove disposable files
-        if: always() && steps.gate.outputs.ready == 'true'
-        run: rm -rf -- .local/_common/studio/tmp .local/_common/studio/runner
+        if: always() && (inputs.exercise || steps.gate.outputs.ready == 'true')
+        run: rm -rf -- .local/_common/studio/tmp .local/_common/studio/runner .local/_common/studio/cache .local/_common/studio/catalog

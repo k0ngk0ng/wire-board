@@ -1,0 +1,64 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	game "github.com/k0ngk0ng/wire-board/games/SOURCE_ID/server"
+	"syscall/js"
+)
+
+const clientMessageLimit = 2 << 20
+
+func reply(data any, err error) string {
+	message := ""
+	if err != nil {
+		message = err.Error()
+	}
+	if len(message) > 512 {
+		message = "客户端规则返回异常"
+	}
+	raw, failure := json.Marshal(struct {
+		Data  any    `json:"data"`
+		Error string `json:"error"`
+	}{data, message})
+	if failure != nil || len(raw) > clientMessageLimit {
+		return `{"data":null,"error":"客户端规则响应超过上限或无法编码"}`
+	}
+	return string(raw)
+}
+
+func request(rules func(json.RawMessage) (any, error), args []js.Value) (result any) {
+	defer func() {
+		if recover() != nil {
+			result = reply(nil, errors.New("客户端规则执行异常"))
+		}
+	}()
+	if rules == nil || len(args) != 1 || args[0].Type() != js.TypeString {
+		return reply(nil, errors.New("客户端规则请求无效"))
+	}
+	raw := args[0].String()
+	if len(raw) > clientMessageLimit || !json.Valid([]byte(raw)) {
+		return reply(nil, errors.New("客户端规则请求超过上限或JSON无效"))
+	}
+	var command struct {
+		Op string `json:"op"`
+	}
+	if json.Unmarshal([]byte(raw), &command) == nil && command.Op == "__studio_handshake__" {
+		return reply(struct {
+			Protocol int `json:"protocol"`
+		}{1}, nil)
+	}
+	data, err := rules(json.RawMessage(raw))
+	return reply(data, err)
+}
+
+func main() {
+	m := game.Module()
+	rules := m.ClientRules
+	if !m.Realtime {
+		rules = nil
+	}
+	call := js.FuncOf(func(_ js.Value, args []js.Value) any { return request(rules, args) })
+	js.Global().Set("studioClientRules", call)
+	select {}
+}

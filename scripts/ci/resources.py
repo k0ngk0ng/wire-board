@@ -154,11 +154,11 @@ def workspace_path(root, path):
 
 
 def restore(plan, root, cache, action, budget, report, reuse_platform_cache=False):
-    if reuse_platform_cache and (action != 'prime' or plan['scope'] != 'game' or budget != 0):
-        raise ValueError('Platform cache reuse requires an explicit zero-budget game prime')
+    if reuse_platform_cache and (action != 'prime' or plan['scope'] not in ('game', 'shared') or budget != 0):
+        raise ValueError('Platform cache reuse requires an explicit zero-budget game or shared prime')
     donors = []
     if reuse_platform_cache:
-        donors = [workspace_path(root, root / '.local/ci-resource-cache' / (name + '-platform')) for name in ('frontend', 'shared')]
+        donors = [workspace_path(root, root / '.local/ci-resource-cache' / (name + '-platform')) for name in (('frontend', 'shared') if plan['scope'] == 'game' else ('frontend',))]
     cache.mkdir(parents=True, exist_ok=True)
     records = {record['key']: record for record in plan['files'].values()}
     origins = {}
@@ -269,8 +269,8 @@ def main():
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report = {'passed': False, 'action': args.action, 'scope': args.scope, 'game': args.game, 'downloadedBytes': 0, 'getRequests': 0, 'budgetBytes': args.max_download_bytes, 'missingObjects': 0}
     try:
-        if args.reuse_platform_cache and (args.action != 'prime' or args.scope != 'game' or args.max_download_bytes != 0):
-            raise ValueError('Platform cache reuse requires an explicit zero-budget game prime')
+        if args.reuse_platform_cache and (args.action != 'prime' or args.scope not in ('game', 'shared') or args.max_download_bytes != 0):
+            raise ValueError('Platform cache reuse requires an explicit zero-budget game or shared prime')
         if not 0 <= args.max_download_bytes <= min(POLICY['maintenanceMaxDownloadBytes'], 2147483648) or args.action != 'prime' and args.max_download_bytes != POLICY['normalDownloadBytes']:
             raise ValueError('Invalid paid download budget; normal CI requires zero bytes')
         manual_cache = os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch' and '/.github/workflows/resource-cache.yml@' in os.environ.get('GITHUB_WORKFLOW_REF', '')

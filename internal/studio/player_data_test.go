@@ -14,7 +14,8 @@ func TestPlayerDataLegacyTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	var legacy []byte
-	apiBeforeSlots := bytes.Replace(api, []byte("\tif err := ValidatePlayerSlots(m.PlayerSlots); err != nil {\n\t\treturn err\n\t}\n"), nil, 1)
+	apiBeforeClient := previousClientInterface(api)
+	apiBeforeSlots := bytes.Replace(apiBeforeClient, []byte("\tif err := ValidatePlayerSlots(m.PlayerSlots); err != nil {\n\t\treturn err\n\t}\n"), nil, 1)
 	for line := range bytes.SplitAfterSeq(apiBeforeSlots, []byte("\n")) {
 		if !bytes.Contains(line, []byte("PlayerSlots")) && !bytes.Contains(line, []byte("PlayerData")) && !bytes.Contains(line, []byte("PlayerWrites")) {
 			legacy = append(legacy, line...)

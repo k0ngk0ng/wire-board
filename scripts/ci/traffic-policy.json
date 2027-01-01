@@ -19,7 +19,8 @@
     "games/pal/native/upstream/ascii.h"
   ],
   "sharedInputs": [
-    "web/src/controllers/assets/fc-controller.svg"
+    "web/src/controllers/assets/fc-controller.svg",
+    "web/src/controllers/assets/md-controller.svg"
   ],
   "pythonFiles": [
     "scripts/ci/resources.py",

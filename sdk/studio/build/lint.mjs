@@ -21,6 +21,9 @@ const blocked = new Set([
   "serviceWorker",
   "importScripts",
   "dangerouslySetInnerHTML",
+  "WebAssembly",
+  "Go",
+  "studioClientRules",
 ]);
 export function lintProject(folder) {
   const tests = [];

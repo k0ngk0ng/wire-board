@@ -2078,38 +2078,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if next.Module != nil {
-			module := s.controlModule(&next)
-			if slices.Contains(next.Module.Eliminated, idx) {
-				err = errors.New("已出局的玩家无需托管")
-				break
-			}
-			if module.BotAction == nil {
-				err = errors.New("此游戏不支持托管")
-				break
-			}
-			if !*req.Enabled && next.Seats[idx].AutoPlay && (module.Realtime || module.ReclaimOnCancel || (next.Module.Deadline > 0 && next.Module.Deadline <= next.gameNow(now).UnixMilli() && slices.Contains(next.Module.TimeoutActors, idx))) {
-				var match gameapi.Match
-				match, err = module.Reclaim(moduleContext(&next, idx, req.Version, now), *next.Module)
-				if err == nil {
-					err = module.ValidateMatch(match, len(next.Seats))
-				}
-				if err == nil {
-					err = s.setModule(&next, match)
-				}
-				if err != nil {
-					break
-				}
-			}
-			next.Seats[idx].TimeoutAutoPlay = false
-			changed := next.Seats[idx].AutoPlay != *req.Enabled
-			next.Seats[idx].AutoPlay = *req.Enabled
-			if changed && module.OnAutomationChange != nil {
-				var match gameapi.Match
-				match, err = module.OnAutomationChange(moduleContext(&next, idx, req.Version, now), *next.Module)
-				if err == nil {
-					err = s.setModule(&next, match)
-				}
-			}
+			err = s.applyModuleAutomation(&next, idx, *req.Enabled, req.Version, now)
 			break
 		}
 		if g := next.Game.Sanguosha; g != nil && g.Players[idx].Dead {

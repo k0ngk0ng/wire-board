@@ -11,6 +11,13 @@ const output = path.join(root, ".local/_common/platform-source-lint");
 mkdirSync(output, { recursive: true });
 
 const cases = [
+  { file: "internal/studio/prediction_test.go", source: "package studio\nvar predictionReady = true\n", language: "go", passed: true },
+  { file: "internal/studio/prediction_test.go", source: "package studio\nvar prediction_ready = true\n", language: "go", passed: false },
+  { file: "internal/studio/prediction_test.go", source: "package wrong\nvar predictionReady = true\n", language: "go", passed: false },
+  { file: "sdk/studio/build/frame.tsx", source: "const runtimeReady = true;", changedLines: [1], passed: true },
+  { file: "sdk/studio/build/frame.tsx", source: "const runtime_ready = true;", changedLines: [1], passed: false },
+  { file: "web/tests/studio-prediction-browser.mjs", source: 'const output = ".local/kakutou/latency/evidence/browser-frame";', passed: true },
+  { file: "web/tests/studio-prediction-browser.mjs", source: 'const output = "' + [".local", "kakutou-latency", "evidence"].join("/") + '";', passed: false },
   { file: "internal/server/admin_invites.go", source: "package server\nvar inviteCount = 2\n", language: "go", passed: true },
   { file: "internal/server/admin_invites.go", source: "package server\nvar invite_count = 2\n", language: "go", passed: false },
   { file: "internal/server/admin_invites.go", source: "package server\n// forbidden\nvar inviteCount = 2\n", language: "go", passed: false },
@@ -79,7 +86,7 @@ test("new platform sources pass without importing or executing a game check", ()
   assert(sources.some(row => row.file === "web/src/audio-spatial.ts"));
   assert(sources.some(row => row.file === "web/src/game-api/default-players.ts"));
   assert(sources.some(row => row.file === "web/tests/computer-support.test.mjs"));
-  assert(sources.every(row => ["web/", "internal/server/", "internal/gameapi/", "assets/", "games/", "scripts/platform-admin/"].some(prefix => row.file.startsWith(prefix)) || ["scripts/cdn_delivery.py", "scripts/ci/check-release-image.py", "scripts/ci/native_candidates.py", "scripts/ci/native_candidates_e2e_test.py", "scripts/ci/release-image-e2e.py", "scripts/ci/scope.py", "scripts/ci/test_scope.py"].includes(row.file)));
+  assert(sources.every(row => ["web/", "internal/server/", "internal/gameapi/", "internal/studio/", "sdk/studio/", "cmd/studio-builder/", "assets/", "games/", "scripts/platform-admin/"].some(prefix => row.file.startsWith(prefix)) || ["scripts/cdn_delivery.py", "scripts/ci/check-release-image.py", "scripts/ci/native_candidates.py", "scripts/ci/native_candidates_e2e_test.py", "scripts/ci/release-image-e2e.py", "scripts/ci/scope.py", "scripts/ci/test_scope.py"].includes(row.file)));
   const rows = inspectSources(sources);
   const report = { passed: rows.every(row => row.passed), files: rows, examples: cases.length };
   writeFileSync(path.join(output, "platform-source.json"), JSON.stringify(report, null, 2) + "\n");

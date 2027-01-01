@@ -23,15 +23,25 @@ type Output struct {
 	Program   []byte `json:"program"`
 	Board     []byte `json:"board"`
 	Style     []byte `json:"style"`
+	Browser   []byte `json:"browser,omitempty"`
 }
 
 func (o Output) Identity() string {
-	return Digest([]byte(Format + "|" + o.Digest + "|" + o.Toolchain + "|" + Digest(o.Program) + "|" + Digest(o.Board) + "|" + Digest(o.Style)))
+	value := Format + "|" + o.Digest + "|" + o.Toolchain + "|" + Digest(o.Program) + "|" + Digest(o.Board) + "|" + Digest(o.Style)
+	if len(o.Browser) > 0 {
+		value += "|browser|" + Digest(o.Browser)
+	}
+	return Digest([]byte(value))
+}
+
+func validBrowser(spec Spec, program []byte) bool {
+	return !spec.Prediction && len(program) == 0 || spec.Prediction && len(program) >= 8 && len(program) <= 16<<20 && bytes.Equal(program[:8], []byte{0, 97, 115, 109, 1, 0, 0, 0})
 }
 
 type Docker struct {
-	Image string
-	Work  string
+	Image   string
+	Work    string
+	Fluency func(context.Context, *Project, Output) (*FluencyReport, error)
 }
 type limitedBuffer struct {
 	bytes.Buffer
@@ -109,7 +119,11 @@ func (d Docker) run(ctx context.Context, files map[string][]byte, command string
 		if len(diagnostic) > 3200 {
 			diagnostic = diagnostic[:3200]
 		}
-		return nil, fmt.Errorf("build.%s %v %s", map[string]string{"build": "compile", "check": "render"}[command], err, diagnostic)
+		problem := fmt.Errorf("build.%s %v %s", map[string]string{"build": "compile", "check": "render", "fluency-host": "fluency"}[command], err, diagnostic)
+		if command == "fluency-host" {
+			return out.Bytes(), problem
+		}
+		return nil, problem
 	}
 	return out.Bytes(), nil
 }
@@ -124,12 +138,23 @@ func (d Docker) Compile(ctx context.Context, raw []byte) (Output, error) {
 	if err != nil {
 		return o, err
 	}
-	if err = json.Unmarshal(data, &o); err != nil || len(o.Program) == 0 || len(o.Board) == 0 {
+	if err = json.Unmarshal(data, &o); err != nil || len(o.Program) == 0 || len(o.Board) == 0 || !validBrowser(p.Meta, o.Browser) {
 		return o, fmt.Errorf("bundle.rebuild 构建产物无效")
 	}
 	o.Digest = p.Digest
 	o.Toolchain = d.Image
 	return o, nil
+}
+
+func (d Docker) RunFluency(ctx context.Context, raw []byte, out Output) ([]byte, error) {
+	if out.Digest != Digest(raw) || out.Toolchain != d.Image {
+		return nil, fmt.Errorf("fluency.binding 实测原包或产物不属于固定工具链")
+	}
+	compiled, err := json.Marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	return d.run(ctx, map[string][]byte{"source.zip": raw, "compiled.json": compiled}, "fluency-host")
 }
 func (d Docker) Render(ctx context.Context, raw []byte, out Output, probe ProbeResult) error {
 	p, err := ReadProject(raw)
@@ -162,6 +187,9 @@ func Payload(project *Project, o Output) ([]byte, error) {
 	if project.Digest != o.Digest {
 		return nil, fmt.Errorf("bundle.integrity 产物属于其他工程")
 	}
+	if !validBrowser(project.Meta, o.Browser) {
+		return nil, fmt.Errorf("bundle.integrity 浏览器规则程序与工程声明不匹配")
+	}
 	assets := map[string]string{}
 	root := "games/" + project.Meta.Source + "/assets/public"
 	formats := map[string]string{".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac", ".json": "application/json"}
@@ -181,7 +209,11 @@ func Payload(project *Project, o Output) ([]byte, error) {
 		}
 		assets[strings.TrimPrefix(name, root)] = "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
 	}
-	return json.Marshal(map[string]any{"assets": assets, "style": string(o.Style), "board": string(o.Board)})
+	payload := map[string]any{"assets": assets, "style": string(o.Style), "board": string(o.Board)}
+	if project.Meta.Prediction {
+		payload["runtime"] = map[string]any{"program": base64.StdEncoding.EncodeToString(o.Browser)}
+	}
+	return json.Marshal(payload)
 }
 func Frame(project *Project, o Output) ([]byte, string, error) {
 	body, err := Payload(project, o)
@@ -191,12 +223,15 @@ func Frame(project *Project, o Output) ([]byte, string, error) {
 	return Shell(body, o)
 }
 func Shell(body []byte, o Output) ([]byte, string, error) {
-	boot := `(()=>{let started=false;function load(data){if(started)return;started=true;document.getElementById("files").textContent=JSON.stringify(data.assets);const css=document.createElement("style");css.textContent=data.style;document.head.append(css);const script=document.createElement("script");script.textContent=data.board;document.body.append(script)}const content=document.getElementById("content");if(content.textContent){load(JSON.parse(content.textContent));return}addEventListener("message",e=>{if(e.source===parent&&e.data?.type==="project")load(e.data.content)});parent.postMessage({type:"receive-project"},"*")})()`
+	boot := `(()=>{let started=false;function load(data){if(started)return;started=true;document.getElementById("files").textContent=JSON.stringify(data.assets);document.getElementById("runtime").textContent=JSON.stringify(data.runtime??null);const css=document.createElement("style");css.textContent=data.style;document.head.append(css);const script=document.createElement("script");script.textContent=data.board;document.body.append(script)}const content=document.getElementById("content");if(content.textContent){load(JSON.parse(content.textContent));return}addEventListener("message",e=>{if(e.source===parent&&e.data?.type==="project")load(e.data.content)});parent.postMessage({type:"receive-project"},"*")})()`
 	hash := func(data []byte) string {
 		sum := sha256.Sum256(data)
 		return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 	}
 	policy := "default-src 'none'; script-src " + hash([]byte(boot)) + " " + hash(o.Board) + "; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
-	page := `<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="` + policy + `"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{background:#121212;color:white;margin:0;font:15px system-ui}button{font:inherit;color:inherit;background:#262626;padding:8px;border-radius:10px;border:0;cursor:pointer}button:disabled{opacity:.55}#board{width:100%;min-height:100vh}</style><div id="board"></div><script id="files" type="application/json"></script><script id="content" type="application/json">` + string(body) + `</script><script>` + boot + `</script></html>`
+	if len(o.Browser) > 0 {
+		policy = strings.Replace(policy, "; style-src", " 'wasm-unsafe-eval'; style-src", 1)
+	}
+	page := `<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="` + policy + `"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{background:#121212;color:white;margin:0;font:15px system-ui}button{font:inherit;color:inherit;background:#262626;padding:8px;border-radius:10px;border:0;cursor:pointer}button:disabled{opacity:.55}#board{width:100%;min-height:100vh}</style><div id="board"></div><script id="files" type="application/json"></script><script id="runtime" type="application/json"></script><script id="content" type="application/json">` + string(body) + `</script><script>` + boot + `</script></html>`
 	return []byte(page), policy + "; frame-ancestors 'self'; sandbox allow-scripts", nil
 }
