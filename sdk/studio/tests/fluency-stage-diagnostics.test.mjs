@@ -236,7 +236,7 @@ test("pixel source keeps its original parent receipt while hashing and host stat
   });
   const initial = packet();
   initial.room.version = 7;
-  initial.room.game.data = { view: { frame: 48, canInput: true } };
+  initial.room.game.data = { frame: 48, canInput: true };
   runtime.state.now = 30;
   runtime.message(initial);
   runtime.capture.world(999);
@@ -245,7 +245,7 @@ test("pixel source keeps its original parent receipt while hashing and host stat
   assert.equal(hashing, true);
   const current = packet();
   current.room.version = 8;
-  current.room.game.data = { view: { frame: 51, canInput: true } };
+  current.room.game.data = { frame: 51, canInput: true };
   runtime.state.now = 32;
   runtime.message(current);
   const stopped = runtime.capture.stop();
@@ -273,4 +273,83 @@ test("guard peek compares absent aria-disabled as false while diagnostics omit t
   assert.deepEqual(diagnostic.controls, [{ present: true, disabled: false }, { present: false }]);
   assert.ok(!Object.hasOwn(diagnostic.controls[0], "ariaDisabled"));
   assert.ok(!Object.hasOwn(diagnostic.controls[1], "disabled"));
+});
+
+test("flattened StudioBoard author view stamps the declared API progress frame", async () => {
+  const runtime = setup({ progress: "/game/data/view/frame", pairing: true });
+  const room = packet();
+  room.room.version = 7;
+  room.room.game.data = { frame: 48, canInput: true };
+  runtime.state.now = 30;
+  runtime.message(room);
+  runtime.capture.start(true);
+  runtime.step(31);
+  await runtime.capture.stop();
+  const peek = plain(runtime.capture.peek());
+  assert.equal(peek.host.frame, 48);
+  assert.equal(peek.host.version, 7);
+  assert.equal(peek.host.canInput, true);
+  assert.equal(peek.source.frame, 48);
+  assert.equal(peek.source.version, 7);
+  assert.equal(peek.source.packetAtUS, 30000);
+});
+
+test("an author field named view is data and never a second platform wrapper", async () => {
+  const runtime = setup({ progress: "/game/data/view/frame", pairing: true });
+  const room = packet();
+  room.room.version = 7;
+  room.room.game.data = { frame: 48, canInput: true, view: { frame: 99, canInput: false } };
+  runtime.state.now = 30;
+  runtime.message(room);
+  runtime.capture.start(true);
+  runtime.step(31);
+  await runtime.capture.stop();
+  const peek = plain(runtime.capture.peek());
+  assert.equal(peek.host.frame, 48);
+  assert.equal(peek.host.version, 7);
+  assert.equal(peek.host.canInput, true);
+  assert.equal(peek.source.frame, 48);
+  assert.equal(peek.source.version, 7);
+  assert.equal(peek.source.packetAtUS, 30000);
+});
+
+for (const [label, canInput] of [["false", false], ["missing", undefined], ["null", null], ["string", "true"]]) {
+  test("raw author canInput " + label + " is never replaced by nested true", () => {
+    const runtime = setup({ progress: "/game/data/view/frame", pairing: true });
+    const room = packet();
+    room.room.version = 7;
+    room.room.game.data = { frame: 48, view: { frame: 48, canInput: true } };
+    if (canInput !== undefined) room.room.game.data.canInput = canInput;
+    runtime.state.now = 30;
+    runtime.message(room);
+    const host = plain(runtime.capture.diagnostic()).host;
+    assert.equal(host.frame, 48);
+    assert.equal(host.version, 7);
+    if (canInput === false) assert.equal(host.canInput, false);
+    else assert.ok(!Object.hasOwn(host, "canInput"));
+  });
+}
+
+test("missing or noninteger author progress remains unknown without nested or cached fallbacks", async () => {
+  for (const frame of [undefined, null, "48", 48.5]) {
+    const runtime = setup({ progress: "/game/data/view/frame", pairing: true });
+    const room = packet();
+    room.room.version = 7;
+    room.room.game.data = { canInput: true, view: { frame: 99, canInput: false } };
+    if (frame !== undefined) room.room.game.data.frame = frame;
+    runtime.state.now = 30;
+    runtime.message(room);
+    runtime.capture.world(999);
+    runtime.capture.start(true);
+    runtime.step(31);
+    await runtime.capture.stop();
+    const peek = plain(runtime.capture.peek());
+    assert.ok(!Object.hasOwn(peek.host, "frame"));
+    assert.ok(!Object.hasOwn(peek.source, "frame"));
+    assert.ok(!Object.hasOwn(peek, "frame"));
+    assert.equal(peek.host.version, 7);
+    assert.equal(peek.source.version, 7);
+    assert.equal(peek.source.packetAtUS, 30000);
+    assert.equal(peek.host.canInput, true);
+  }
 });

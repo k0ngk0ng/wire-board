@@ -167,8 +167,8 @@ function observer(config) {
     if (event.source !== parent || event.data?.type !== "room") return;
     const packet = event.data, room = packet.room, view = room?.game?.data;
     if (config.diagnostics || config.pairing) {
-      const host = { atUS: clock() }, projected = view?.view ?? view, seat = room?.seats?.[room.you];
-      let frame = room;
+      const host = { atUS: clock() }, projected = view, seat = room?.seats?.[room.you];
+      let frame = { ...room, game: { ...room?.game, data: { view } } };
       if (typeof config.progress === "string") {
         for (const part of config.progress.slice(1).split("/")) frame = frame?.[part.replaceAll("~1", "/").replaceAll("~0", "~")];
         if (Number.isSafeInteger(frame) && frame >= 0) host.frame = frame;
