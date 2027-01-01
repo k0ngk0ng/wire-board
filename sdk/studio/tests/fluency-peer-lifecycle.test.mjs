@@ -92,6 +92,7 @@ function environment(players = 2, diagnosticNonce, settings = {}) {
           for (const page of [...context.pages]) await page.close();
           context.closed = true;
           trace.events.push({ type: "context-close", context: context.id });
+          if (settings.contextCloseError) throw settings.contextCloseError;
         },
         request: {
           async fetch(url, options) {
@@ -293,12 +294,13 @@ async function scheduleReplay(failures = new Map(), selectedCase) {
   assert.ok(loopStart >= 0 && loopEnd > loopStart);
   const helperStart = source.indexOf("async function trialPair(");
   const helper = helperStart >= 0 ? source.slice(helperStart, loopStart) : "";
-  const events = [], calls = [], continuous = [], closed = [];
+  const events = [], calls = [], continuous = [], closed = [], preparation = [], checkpoints = [];
   let active = 0, maximum = 0, failure;
   const invoke = async (...args) => {
     const [, name, seat, index, negative = false, phase = 0] = args;
     const call = { name, seat, index, negative, phase };
     calls.push(call);
+    if (args[6]) args[6].claimed = true;
     events.push({ type: "begin", ...call });
     active++;
     maximum = Math.max(maximum, active);
@@ -314,17 +316,19 @@ async function scheduleReplay(failures = new Map(), selectedCase) {
   };
   const realm = {
     selectedCase, activeCase: "normal", trial: invoke,
+    async prepareTrial(room, name, seat, index, negative, phaseUS) { preparation.push({ room, name, seat, index, negative, phaseUS }); return { room, name, seat, index, negative, phaseUS, claimed: false }; },
+    async discardPrepared() {},
     async setup(name) { return { peers: [{ name, seat: 0 }, { name, seat: 1 }], room: name + "-room" }; },
     async command(peers, seat, room, type) { closed.push({ room, type }); },
     async dispose() {},
     async continuous(room, name, positive, negative) { continuous.push(plain({ room, name, positive, negative })); },
     console: { log() {} },
-    async writeReport() {},
+    async writeReport() { checkpoints.push(realm.activeCase); },
   };
   try {
     await runInNewContext("(async () => {" + helper + source.slice(loopStart + "\ntry {".length, loopEnd) + "})()", realm);
   } catch (error) { failure = error; }
-  return { events, calls, continuous, closed, maximum, failure, invoke, helper };
+  return { events, calls, continuous, closed, preparation, checkpoints, maximum, failure, invoke, helper };
 }
 
 test("causal seat trials use one active pair and preserve all fixed positive and guard inputs", async () => {
@@ -333,6 +337,8 @@ test("causal seat trials use one active pair and preserve all fixed positive and
   assert.equal(replay.maximum, 1);
   assert.equal(replay.calls.length, 3 * (30 + 3) * 2);
   assert.equal(replay.continuous.length, 3);
+  assert.equal(replay.preparation.length, replay.calls.length);
+  assert.deepEqual(replay.checkpoints, ["normal", "delayed", "mixed", "mixed"]);
   let offset = 0;
   for (const name of ["normal", "delayed", "mixed"]) {
     const expected = [];
@@ -374,13 +380,13 @@ test("one serialized pair returns both original rejection objects without added 
   const replay = await scheduleReplay();
   assert.ok(replay.helper, "serialized pair helper is required");
   const calls = [];
-  const pair = runInNewContext(replay.helper + ";trialPair;", { async trial(...args) { calls.push(args); throw args[2] ? second : first; } });
+  const pair = runInNewContext(replay.helper + ";trialPair;", { async prepareTrial() { return { claimed: false }; }, async discardPrepared() {}, async trial(...args) { args[6].claimed = true; calls.push(args); throw args[2] ? second : first; } });
   const outcomes = await pair("room", "mixed", 2, true, 10000);
   assert.equal(outcomes.length, 2);
   assert.deepEqual(Array.from(outcomes, row => row.status), ["rejected", "rejected"]);
   assert.equal(outcomes[0].reason, first);
   assert.equal(outcomes[1].reason, second);
-  assert.deepEqual(calls.map(args => args.slice(1)), [["mixed", 0, 2, true, 10000], ["mixed", 1, 2, true, 10000]]);
+  assert.deepEqual(calls.map(args => args.slice(1, 6)), [["mixed", 0, 2, true, 10000], ["mixed", 1, 2, true, 10000]]);
 });
 
 
@@ -422,4 +428,68 @@ test("source close failure is preserved and cannot proceed into trials", async (
   assert.equal(state.trace.events.filter(row => row.type === "source-close").length, 1);
   assert.ok(!state.trace.events.some(row => row.type === "page-close"));
   await Promise.all([...state.allPeers].map(item => state.runtime.dispose(item)));
+});
+
+function pausedPreparation(failure) {
+  const start = source.indexOf("async function discardPrepared(");
+  const end = source.indexOf("async function trialPair(", start);
+  assert.ok(start >= 0 && end > start);
+  const trace = [], leases = [];
+  let next = 0;
+  const error = Error("controlled-paused-preparation");
+  const realm = {
+    manifest: { cloneURL: "/clone" }, spec: { seed: 42 },
+    async control(path, body, method) { trace.push({ type: "control", path, method }); return { trial: "trial-" + ++next, sessions: [{ seat: 0 }], controlSessions: [{ seat: 0 }] }; },
+    async clonePeer(seat, sessions, seed, counter = false) {
+      trace.push({ type: "clone", counter, seed });
+      if (failure === "peer" && counter) throw error;
+      const peer = { id: ++next, counter, disposed: false }; leases.push(peer); return peer;
+    },
+    async mode(peer) { trace.push({ type: "mode", id: peer.id }); if (failure === "mode" && peer.counter) throw error; },
+    async dispose(peer) { peer.disposed = true; trace.push({ type: "dispose", id: peer.id }); },
+  };
+  const runtime = runInNewContext(source.slice(start, end) + ";({prepareTrial,discardPrepared});", realm);
+  return { runtime, trace, leases, error };
+}
+
+test("paired preparation keeps fresh sessions and never releases or advances the held worlds", async () => {
+  const state = pausedPreparation();
+  const first = await state.runtime.prepareTrial("room", "mixed", 0, 2, true, 5000);
+  const second = await state.runtime.prepareTrial("room", "mixed", 0, 3, false, 0);
+  assert.notEqual(first.actual, second.actual);
+  assert.notEqual(first.counter, second.counter);
+  assert.notEqual(first.receipt.trial, second.receipt.trial);
+  assert.deepEqual(plain([first.room, first.name, first.seat, first.index, first.negative, first.phaseUS, first.claimed]), ["room", "mixed", 0, 2, true, 5000, false]);
+  assert.ok(state.trace.every(row => row.type !== "control" || !row.path.endsWith("/release")));
+  await state.runtime.discardPrepared(first);
+  await state.runtime.discardPrepared(first);
+  await state.runtime.discardPrepared(second);
+  assert.ok(state.leases.every(peer => peer.disposed));
+  assert.equal(state.trace.filter(row => row.type === "dispose").length, 4);
+  assert.equal(state.trace.filter(row => row.method === "DELETE").length, 2);
+});
+
+for (const failure of ["peer", "mode"]) {
+  test("failed paused preparation retains the original error and closes all created peers: " + failure, async () => {
+    const state = pausedPreparation(failure);
+    await assert.rejects(state.runtime.prepareTrial("room", "normal", 0, 0, false, 0), error => error === state.error);
+    assert.ok(state.leases.every(peer => peer.disposed));
+    assert.equal(state.trace.filter(row => row.method === "DELETE").length, 1);
+    assert.ok(state.trace.every(row => !row.path?.endsWith("/release")));
+  });
+}
+
+test("missing clone authentication cannot leak its fresh context or proxy", async () => {
+  const state = environment();
+  await assert.rejects(state.runtime.clonePeer(0, [], 42));
+  assert.equal(state.allPeers.size, 0);
+  assert.ok(state.trace.contexts.every(context => context.closed));
+  assert.ok(state.trace.proxies.every(transport => transport.closed));
+});
+
+test("context shutdown failure still closes its private transport", async () => {
+  const error=Error("controlled-context-close");const state=environment(2,undefined,{contextCloseError:error});
+  const item=await state.runtime.peer(0,42);
+  await assert.rejects(state.runtime.dispose(item),reason=>reason===error);
+  assert.equal(state.allPeers.size,0);assert.equal(item.transport.closed,true);
 });

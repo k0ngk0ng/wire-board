@@ -312,7 +312,7 @@ async function peer(seat, seed, counter = false) {
   allPeers.add(item);
   return item;
 }
-async function dispose(item) { if (item.disposed) return; item.disposed = true; allPeers.delete(item); await item.context.close(); await item.transport.close(); }
+async function dispose(item) { if (item.disposed) return; item.disposed = true; allPeers.delete(item); try { await item.context.close(); } finally { await item.transport.close(); } }
 async function inspect(item, expression) {
   const result = await item.cdp.send("Runtime.evaluate", { contextId: item.contextID, expression, returnByValue: true, awaitPromise: true });
   if (result.exceptionDetails) throw Error("fluency.capture isolated observer failed");
@@ -441,14 +441,21 @@ async function inputReady(item, input, initialFrame, side) {
 }
 async function clonePeer(seat, sessions, seed, counter = false) {
   const item = await peer(seat, seed, counter);
-  const session = sessions.find(value => value.seat === seat);
-  if (!session?.token) throw Error("fluency.clone independent seat session missing");
-  await item.context.addCookies([{ name: "wb_session", value: session.token, url: item.transport.origin, httpOnly: true, sameSite: "Lax" }]);
-  await open(item, true);
-  return item;
+  try {
+    const session = sessions.find(value => value.seat === seat);
+    if (!session?.token) throw Error("fluency.clone independent seat session missing");
+    await item.context.addCookies([{ name: "wb_session", value: session.token, url: item.transport.origin, httpOnly: true, sameSite: "Lax" }]);
+    await open(item, true);
+    return item;
+  } catch (error) {
+    await Promise.allSettled([dispose(item)]);
+    throw error;
+  }
 }
-async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseUS = 0) {
-  const receipt = await control(manifest.cloneURL, { room: sourceRoom, seat, otherAutomated: true });
+async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseUS = 0, prepared) {
+  const staged = prepared && !prepared.claimed ? prepared : undefined;
+  if (staged && (staged.room !== sourceRoom || staged.name !== name || staged.seat !== seat || staged.index !== index || staged.negative !== negative || staged.phaseUS !== phaseUS)) throw Error("fluency.clone prepared scope mismatch");
+  const receipt = staged ? staged.receipt : await control(manifest.cloneURL, { room: sourceRoom, seat, otherAutomated: true });
   assert.match(receipt.trial, /^[a-f0-9]{64}$/);
   assert.equal(receipt.state, receipt.controlState);
   assert.ok(Number.isSafeInteger(receipt.frame) && receipt.frame >= 0);
@@ -458,11 +465,12 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
   let actual, counter;
   let nativeAttempted = false;
   const trail = { scenario: name, seat, trial: receipt.trial, index, negative, rows: [], pending: [] };
+  if (staged) staged.claimed = true;
   try {
-    [actual, counter] = await Promise.all([clonePeer(seat, receipt.sessions, spec.seed + index), clonePeer(seat, receipt.controlSessions, spec.seed + index, true)]);
+    [actual, counter] = staged ? [staged.actual, staged.counter] : await Promise.all([clonePeer(seat, receipt.sessions, spec.seed + index), clonePeer(seat, receipt.controlSessions, spec.seed + index, true)]);
     actual.expectedRoom = receipt.room;
     counter.expectedRoom = receipt.controlRoom;
-    await Promise.all([mode(actual, name, seat), mode(counter, name, seat)]);
+    if (!staged) await Promise.all([mode(actual, name, seat), mode(counter, name, seat)]);
     actual.syncBaseline=actual.syncStarted;counter.syncBaseline=counter.syncStarted;
     await control(manifest.cloneURL + "/" + receipt.trial + "/release");
     const input = spec.inputs[index % spec.inputs.length];
@@ -683,18 +691,44 @@ async function continuous(sourceRoom, name, positive, negative) {
   }
 }
 
-async function trialPair(room, name, index, negative = false, phaseUS = 0) {
-  const outcomes = [];
-  for (const seat of [0, 1]) {
-    try {
-      outcomes.push({ status: "fulfilled", value: await trial(room, name, seat, index, negative, phaseUS) });
-    } catch (reason) {
-      outcomes.push({ status: "rejected", reason });
-    }
-  }
-  return outcomes;
+async function discardPrepared(item) {
+  if (!item || item.claimed || item.finished) return;
+  item.finished = true;
+  await Promise.allSettled([item.actual && dispose(item.actual), item.counter && dispose(item.counter)]);
+  if (item.receipt) await control(manifest.cloneURL + "/" + item.receipt.trial, undefined, "DELETE");
 }
-
+async function prepareTrial(room, name, seat, index, negative = false, phaseUS = 0) {
+  const item = { room, name, seat, index, negative, phaseUS, claimed: false };
+  try {
+    item.receipt = await control(manifest.cloneURL, { room, seat, otherAutomated: true });
+    const peers = await Promise.allSettled([clonePeer(seat, item.receipt.sessions, spec.seed + index), clonePeer(seat, item.receipt.controlSessions, spec.seed + index, true)]);
+    [item.actual, item.counter] = peers.map(value => value.status === "fulfilled" ? value.value : undefined);
+    const failure = peers.find(value => value.status === "rejected");
+    if (failure) throw failure.reason;
+    await Promise.all([mode(item.actual, name, seat), mode(item.counter, name, seat)]);
+    return item;
+  } catch (error) {
+    await Promise.allSettled([discardPrepared(item)]);
+    throw error;
+  }
+}
+async function trialPair(room, name, index, negative = false, phaseUS = 0) {
+  const prepared = await Promise.allSettled([0, 1].map(seat => prepareTrial(room, name, seat, index, negative, phaseUS)));
+  const outcomes = [];
+  try {
+    for (const seat of [0, 1]) {
+      if (prepared[seat].status === "rejected") { outcomes.push(prepared[seat]); continue; }
+      try {
+        outcomes.push({ status: "fulfilled", value: await trial(room, name, seat, index, negative, phaseUS, prepared[seat].value) });
+      } catch (reason) {
+        outcomes.push({ status: "rejected", reason });
+      }
+    }
+    return outcomes;
+  } finally {
+    await Promise.allSettled(prepared.map(value => value.status === "fulfilled" ? discardPrepared(value.value) : undefined));
+  }
+}
 try {
   for (const name of selectedCase?[selectedCase]:["normal", "delayed", "mixed"]) {
     activeCase = name;
@@ -719,6 +753,7 @@ try {
       }
       await continuous(room, name, positive, negative);
       console.log(JSON.stringify({ scenario: name, trials: positive[0].length + positive[1].length, guardTrials: negative[0].length + negative[1].length, complete: true }));
+      await writeReport();
     } finally {
       await command(peers, 0, room, "close").catch(() => {});
       await Promise.allSettled(peers.map(dispose));

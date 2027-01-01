@@ -62,6 +62,8 @@ if (process.argv.includes("--git-history-only")) {
   process.exit(0);
 }
 const cases = [
+  ["sdk/studio/tests/fluency-peer-lifecycle.test.mjs", "const peerReady = true;\n", true],
+  ["sdk/studio/tests/fluency-peer-lifecycle.test.mjs", "const wrong_name = true;\n", false, "camel-case-binding"],
   [
     "sdk/studio/tests/browser-build.mjs",
     'writeFileSync("/kit/web/node_modules/typescript/lib/typescript.js", "x");\n',

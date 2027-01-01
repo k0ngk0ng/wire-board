@@ -75,6 +75,7 @@ const scope = new Map([
   ["sdk/studio/tests/fluency-stage-diagnostics.test.mjs", { language: "javascript" }],
   ["sdk/studio/tests/fluency-host-diagnostics.test.mjs", { language: "javascript" }],
   ["sdk/studio/tests/fluency-pair-readiness.test.mjs", { language: "javascript" }],
+  ["sdk/studio/tests/fluency-peer-lifecycle.test.mjs", { language: "javascript" }],
   [
     "sdk/studio/starters/realtime/server/module.go.in",
     { language: "go", package: "server" },

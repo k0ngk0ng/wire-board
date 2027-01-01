@@ -83,6 +83,8 @@
 
 每次输入使用服务端建立的独立克隆对照，回执分别读取并绑定两路实际初始规则帧与完整规则正文摘要，报告保留 `initialFrame` 和 `controlInitialFrame`。克隆初帧必须相等；两条连接稍后收到的投影帧分别保留真实值，不能要求独立网络的接收相位相同。画面与因果规则帧在同次 RAF 采集，各自须覆盖原生输入前25毫秒内至后300毫秒，并通过原有推进、可用性和恢复检查。正常网络、延迟抖动与快慢端的六行、每行30次输入和3个guard、所有响应、画面、时钟和执行预算保持不变。原生输入后的失败不得回填或重试。
 
+两席各自的暂停克隆和全新 actual/control 浏览器 context 在原生观察前并行准备，随后依次释放、完整就绪并观测；一次只推进一组对照世界。准备项绑定房间、席位、网络条件、输入索引和相位，不能跨范围使用，准备失败和未使用项均清理。每个完整网络条件结束保存一次原始报告检查点；超时或只有部分行的报告仍然失败，不能用于审核。
+
 定位正常样本错误时，可选择 `normal_diagnostic=true` 并保持 `exercise=false`。两者默认都是 false，同时选中会在队列轮询、安装和构建前失败。诊断只执行原 `normal` fixture 的编译与测量，内部仍完整覆盖 normal/delayed/mixed 三条件、六行、每行30次原生输入与3个相位 guard，不执行其余五个 fixture 或 Pipeline，也不领取生产队列。诊断与完整 exercise 共用 test 并发组、同一个30分钟 job和15分钟命令总预算；不接受自定义 Go 正则或单网络条件筛选。
 
 诊断 artifact 名为 `studio-sdk-normal-diagnostic-v<runID><attempt>`，其中 `verification-mode.json` 的 `mode` 为 `normal-diagnostic`、`eligible=false`、`expectedFixtures=["normal"]`，并绑定 `source`、`runID` 和 `attempt`。它只用于诊断，不能作为审核或原生完整验收依据。完整 exercise 的 artifact 名继续使用 `studio-sdk-acceptance-v<runID><attempt>`，metadata 的 `mode=exercise`、`eligible=true` 只表示可以继续核验完整六门，不代表通过。审核驱动须同时核对工作流入口、实际完整六门与五个因果负例、原始报告及构建绑定，不能只信 metadata 自报；必须拒绝诊断入口及 `eligible=false` 材料。

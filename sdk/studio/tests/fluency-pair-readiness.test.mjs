@@ -632,14 +632,15 @@ function sourceWorldTrialReplay(variant="matched") {
   const realm={Array,assert,conditions:()=>({rttMS:0,jitterMS:0,cpuRate:1}),diagnosticsEnabled:false,diagnosticFailures:new WeakMap(),inputReadyFailures:new WeakMap(),manifest:{cloneURL:"/pair-fixture"},spec:{players:2,seed:1,inputs:[{key:"ArrowRight",touch:"#right"}]},
     async control(path,value,method){if(method==="DELETE"){trace.deleted++;return;}if(path.endsWith("/release"))return;return{trial:"a".repeat(64),state:"b".repeat(64),controlState:"b".repeat(64),automated:[false,true],frame:variant==="negative-origin"?-1:variant==="fractional-origin"?6.5:6,controlFrame:variant==="missing-origin"?undefined:variant==="mismatched-origin"?7:variant==="negative-origin"?-1:variant==="fractional-origin"?6.5:6,sessions:[],controlSessions:[]};},
     async clonePeer(seat,sessions,seed,counter=false){trace.created++;return{counter,syncStarted:1,syncTimes:[],syncPending:new Set()};},
-    async mode(){},async inputReady(){},stageDiagnostic(){},async sleep(){},async dispose(){},
+    async mode(){},async inputReady(){if(variant==="prepared-retry"&&!trace.preparationRetried){trace.preparationRetried=true;const error=Error("controlled-pre-native");error.pairInitialization=true;error.nativeAttempted=false;throw error;}},stageDiagnostic(){},async sleep(){},async dispose(){},
     async inspect(item,expression){if(expression.includes(".stop()"))return log(item.counter);if(expression.includes(".png("))return"original-png";return{};},
-    async pairState(){return{source:{frame:12}};},pairPermit(){},pairClock(){return 1000;},
+    async pairState(){return{source:{frame:12}};},async pairProbe(){},pairPermit(){},pairClock(){return 1000;},
     async gesture(item,input,down,before){if(before)await before();if(down)trace.native++;},
     console:{log(){trace.retries++;}},
   };
   const trial=runInNewContext(source.slice(onceStart,trialStart)+source.slice(trialStart,end)+";trial;",realm);
-  return{trace,invoke:()=>trial("fixture-room","normal",0,0)};
+  const prepared={room:variant==="prepared-wrong-scope"?"wrong-room":"fixture-room",name:"normal",seat:0,index:0,negative:false,phaseUS:0,claimed:false,receipt:{trial:"a".repeat(64),state:"b".repeat(64),controlState:"b".repeat(64),automated:[false,true],frame:6,controlFrame:6},actual:{counter:false,syncStarted:1,syncTimes:[],syncPending:new Set()},counter:{counter:true,syncStarted:1,syncTimes:[],syncPending:new Set()}};
+  return{trace,prepared,invoke:()=>variant.startsWith("prepared")?trial("fixture-room","normal",0,0,false,0,prepared):trial("fixture-room","normal",0,0)};
 }
 
 test("real trial selects same-RAF source worlds while preserving unequal raw network telemetry",async()=>{
@@ -674,4 +675,20 @@ test("missing same-RAF source series cannot fall back to raw worlds or trigger a
   const replay=sourceWorldTrialReplay("missing");
   await assert.rejects(replay.invoke,error=>error.message==="fluency.causal missing complete300ms window"&&error.nativeAttempted===true);
   assert.equal(replay.trace.native,1);assert.equal(replay.trace.created,2);assert.equal(replay.trace.retries,0);
+});
+
+test("prepared peers are consumed once without recreating contexts or changing native observation",async()=>{
+  const state=sourceWorldTrialReplay("prepared");const result=plain(await state.invoke());
+  assert.equal(state.prepared.claimed,true);assert.equal(state.trace.created,0);assert.equal(state.trace.native,1);assert.equal(state.trace.deleted,1);
+  assert.equal(result.trial.initialFrame,6);assert.equal(result.trial.watchUS,300000);
+});
+
+test("prepared resources cannot cross the source room or be silently substituted",async()=>{
+  const state=sourceWorldTrialReplay("prepared-wrong-scope");await assert.rejects(state.invoke,/fluency.clone prepared scope mismatch/);
+  assert.equal(state.prepared.claimed,false);assert.equal(state.trace.native,0);assert.equal(state.trace.created,0);assert.equal(state.trace.retries,0);
+});
+
+test("bounded pre-native retries create fresh peers after the prepared attempt is consumed",async()=>{
+  const state=sourceWorldTrialReplay("prepared-retry");await state.invoke();
+  assert.equal(state.prepared.claimed,true);assert.equal(state.trace.created,2);assert.equal(state.trace.native,1);assert.equal(state.trace.deleted,2);assert.equal(state.trace.retries,1);
 });
