@@ -33,7 +33,7 @@ func TestRealtimeReusableMemoryHasAFixedRetentionBound(t *testing.T) {
 	r := &Runtime{}
 	var active []*guestMemory
 	addresses := map[*byte]bool{}
-	for range 8 {
+	for range 24 {
 		block := r.takeMemory()
 		data := block.Allocate(1, 16384).Reallocate(16384)
 		addresses[&data[0]] = true
@@ -43,15 +43,15 @@ func TestRealtimeReusableMemoryHasAFixedRetentionBound(t *testing.T) {
 		r.returnMemory(block)
 	}
 	reused := 0
-	for range 8 {
+	for range 24 {
 		block := r.takeMemory()
 		data := block.Allocate(1, 16384).Reallocate(16384)
 		if addresses[&data[0]] {
 			reused++
 		}
 	}
-	if reused != 4 {
-		t.Fatal("guest memory retention must remain bounded to four reusable blocks", reused)
+	if reused != 16 {
+		t.Fatal("guest memory retention must remain bounded to sixteen reusable blocks", reused)
 	}
 }
 

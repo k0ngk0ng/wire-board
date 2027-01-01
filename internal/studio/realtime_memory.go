@@ -3,7 +3,7 @@ package studio
 import "github.com/tetratelabs/wazero/experimental"
 
 const reusableHeapBytes = 10 << 20
-const reusableHeapBlocks = 4
+const reusableHeapBlocks = 16
 
 type guestMemory struct {
 	data  []byte
