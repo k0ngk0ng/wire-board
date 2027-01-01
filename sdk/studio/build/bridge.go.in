@@ -25,6 +25,66 @@ type request struct {
 
 const clientPrediction = "PREDICTION_ENABLED" == "true"
 
+type classifiedInputResult struct {
+	Match json.RawMessage
+	Input bool
+}
+
+func detachedInput(q request) request {
+	q.Match.Data = slices.Clone(q.Match.Data)
+	q.Match.Actors = slices.Clone(q.Match.Actors)
+	q.Match.TimeoutActors = slices.Clone(q.Match.TimeoutActors)
+	q.Match.Attention = slices.Clone(q.Match.Attention)
+	q.Match.Eliminated = slices.Clone(q.Match.Eliminated)
+	q.Match.Log = slices.Clone(q.Match.Log)
+	q.Match.PlayerWrites = slices.Clone(q.Match.PlayerWrites)
+	for index := range q.Match.PlayerWrites {
+		q.Match.PlayerWrites[index].Data = slices.Clone(q.Match.PlayerWrites[index].Data)
+	}
+	if q.Match.Result != nil {
+		result := *q.Match.Result
+		result.Ranks = slices.Clone(result.Ranks)
+		result.Winners = slices.Clone(result.Winners)
+		result.Scores = slices.Clone(result.Scores)
+		result.Details = slices.Clone(result.Details)
+		q.Match.Result = &result
+	}
+	q.Context.Automated = slices.Clone(q.Context.Automated)
+	if q.Context.PlayerData != nil {
+		data := make(gameapi.PlayerData, len(q.Context.PlayerData))
+		for index, values := range q.Context.PlayerData {
+			if values == nil {
+				continue
+			}
+			data[index] = make(map[string]gameapi.PlayerRecord, len(values))
+			for key, value := range values {
+				value.Data = slices.Clone(value.Data)
+				data[index][key] = value
+			}
+		}
+		q.Context.PlayerData = data
+	}
+	q.Action = slices.Clone(q.Action)
+	q.Options = slices.Clone(q.Options)
+	q.Prepare.Bots = slices.Clone(q.Prepare.Bots)
+	q.Seats.Previous = slices.Clone(q.Seats.Previous)
+	q.Seats.Bots = slices.Clone(q.Seats.Bots)
+	return q
+}
+
+func applyClassifiedInput(m gameapi.Module, q request) (classifiedInputResult, error) {
+	before := detachedInput(q)
+	next, err := m.Apply(q.Context, q.Match, q.Action)
+	if err != nil {
+		return classifiedInputResult{}, err
+	}
+	state, err := json.Marshal(next)
+	if err != nil {
+		return classifiedInputResult{}, err
+	}
+	return classifiedInputResult{state, m.IsPlayerInput(before.Context, before.Match, before.Action)}, nil
+}
+
 func run(q request) (any, error) {
 	m := game.Module()
 	if err := m.Validate(); err != nil {
@@ -50,6 +110,10 @@ func run(q request) (any, error) {
 				return nil, fmt.Errorf("project.controller 即时游戏只支持 FC 或 MD 预设，仅 FC 可声明 A+B，不能引用旧配置或附加其他动作")
 			}
 		}
+		atomicInputVersion := 0
+		if m.Realtime && m.IsPlayerInput != nil && m.AcceptStale != nil {
+			atomicInputVersion = 1
+		}
 		return map[string]any{
 			"clientRules": m.ClientRules != nil, "stream": m.StreamView != nil, "sync": m.SyncSnapshot != nil, "streamOnState": m.StreamViewOnState,
 			"controllerLayout": layout, "comboAB": comboAB,
@@ -57,6 +121,7 @@ func run(q request) (any, error) {
 			"reclaim": m.ReclaimOnCancel, "stale": m.AcceptStale != nil, "realtime": m.Realtime,
 			"prepare": m.Prepare != nil, "seats": m.ReconcileSeats != nil,
 			"automation": m.OnAutomationChange != nil, "input": m.IsPlayerInput != nil,
+			"atomicInputVersion": atomicInputVersion,
 		}, nil
 	case "configure":
 		return m.Configure(q.Context.Players, q.Action)
@@ -86,27 +151,29 @@ func run(q request) (any, error) {
 		if q.Match.Result != nil || len(q.Match.PlayerWrites) > 0 || len(q.Context.PlayerData) > 0 {
 			return nil, fmt.Errorf("unexpected terminal or storage payload")
 		}
-		before := q
-		before.Match.Data = slices.Clone(q.Match.Data)
-		before.Match.Actors = slices.Clone(q.Match.Actors)
-		before.Match.TimeoutActors = slices.Clone(q.Match.TimeoutActors)
-		before.Match.Attention = slices.Clone(q.Match.Attention)
-		before.Match.Eliminated = slices.Clone(q.Match.Eliminated)
-		before.Match.Log = slices.Clone(q.Match.Log)
-		before.Context.Automated = slices.Clone(q.Context.Automated)
-		before.Action = slices.Clone(q.Action)
-		next, err := m.Apply(q.Context, q.Match, q.Action)
-		if err != nil {
-			return nil, err
+		return applyClassifiedInput(m, q)
+	case "applyInputAtomicV1":
+		if !m.Realtime || m.IsPlayerInput == nil || m.AcceptStale == nil || q.Match.Result != nil || len(q.Match.PlayerWrites) > 0 || len(q.Context.PlayerData) > 0 {
+			return nil, fmt.Errorf("unsupported atomic input or storage payload")
 		}
-		state, err := json.Marshal(next)
+		if q.Context.RequestedVersion < 0 || q.Context.RequestedVersion > q.Context.Version {
+			return nil, fmt.Errorf("invalid requested version")
+		}
+		if q.Context.RequestedVersion != q.Context.Version {
+			predicate := detachedInput(q)
+			if !m.AcceptStale(predicate.Context, predicate.Match, predicate.Action) {
+				return struct{ Accepted bool }{false}, nil
+			}
+		}
+		result, err := applyClassifiedInput(m, q)
 		if err != nil {
 			return nil, err
 		}
 		return struct {
-			Match json.RawMessage
-			Input bool
-		}{state, m.IsPlayerInput(before.Context, before.Match, before.Action)}, nil
+			Accepted bool
+			Match    json.RawMessage
+			Input    bool
+		}{true, result.Match, result.Input}, nil
 	case "apply":
 		return m.Apply(q.Context, q.Match, q.Action)
 	case "bot":

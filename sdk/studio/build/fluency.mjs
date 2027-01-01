@@ -79,6 +79,7 @@ async function diagnosticSnapshot(item, supplied) {
   state.world = item.world;
   state.transportTouchActive = item.touchActive;
   state.proxy = item.proxy;
+  if (item.pairProbe) state.probe = item.pairProbe;
   state.sampledAtUS = nowUS();
   state.host = { ...state.host, queueAtUS: state.sampledAtUS, pendingSync: item.syncPending.size, syncStarted: item.syncStarted, syncCompleted: item.syncCompleted, syncFailed: item.syncFailed, inFlight: item.sent.size };
   return state;
@@ -135,7 +136,7 @@ async function proxy(seed) {
 
 function observer(config) {
   const clock = () => Math.round((performance.timeOrigin + performance.now() - config.epochMS) * 1000);
-  const rows = { frames: [], world: [], events: [], alerts: [], messages: [], error: "", active: false, trial: false, armed: false, swallow: false, worldFrame: -1, pending: [], bytes: new Map(), host: {}, keys: new Set(), pointers: new Map(), observations: [], nativeDiagnostic: undefined };
+  const rows = { frames: [], world: [], events: [], alerts: [], messages: [], error: "", active: false, trial: false, armed: false, swallow: false, worldFrame: -1, pending: [], bytes: new Map(), sources: new Map(), host: {}, keys: new Set(), pointers: new Map(), observations: [], nativeDiagnostic: undefined };
   const region = (canvas, value) => [Math.floor(canvas.width * value.x / 10000), Math.floor(canvas.height * value.y / 10000), Math.max(1, Math.floor(canvas.width * value.width / 10000)), Math.max(1, Math.floor(canvas.height * value.height / 10000))];
   const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
   const diagnostic = () => ({
@@ -165,8 +166,14 @@ function observer(config) {
   addEventListener("message", event => {
     if (event.source !== parent || event.data?.type !== "room") return;
     const packet = event.data, room = packet.room, view = room?.game?.data;
-    if (config.diagnostics) {
+    if (config.diagnostics || config.pairing) {
       const host = { atUS: clock() }, projected = view?.view ?? view, seat = room?.seats?.[room.you];
+      let frame = room;
+      if (typeof config.progress === "string") {
+        for (const part of config.progress.slice(1).split("/")) frame = frame?.[part.replaceAll("~1", "/").replaceAll("~0", "~")];
+        if (Number.isSafeInteger(frame) && frame >= 0) host.frame = frame;
+      }
+      if (Number.isSafeInteger(room?.version)) host.version = room.version;
       if (Number.isSafeInteger(packet.inputWindow)) host.inputWindow = packet.inputWindow;
       if (Number.isSafeInteger(room?.you)) host.you = room.you;
       for (const [key, value] of [["clockPaused", packet.clock?.paused], ["gamePaused", room?.game?.paused], ["canInput", projected?.canInput], ["autoPlay", seat?.autoPlay], ["spectating", room?.spectating], ["bot", seat?.bot], ["left", seat?.left]]) if (typeof value === "boolean") host[key] = value;
@@ -197,10 +204,12 @@ function observer(config) {
           const pixels = canvas.getContext("2d").getImageData(...roi);
           const atUS = clock();
           const enabled = config.inputSelectors.every(selector => { const node=document.querySelector(selector);return !!node&&!node.matches(":disabled")&&node.getAttribute("aria-disabled")!=="true"; });
+          const source = { atUS, frame: rows.host.frame, version: rows.host.version, packetAtUS: rows.host.atUS };
           if (config.diagnostics && rows.trial) { rows.observations.push(diagnostic()); if (rows.observations.length > 40) rows.observations.shift(); }
           const task = crypto.subtle.digest("SHA-256", pixels.data).then(hash => {
             const pixel = hex(new Uint8Array(hash).slice(0, 8));
             rows.frames.push({ atUS, pixel, enabled });
+            if (rows.trial) rows.sources.set(atUS, { ...source, pixel });
             if (rows.trial) rows.bytes.set(atUS, { width: roi[2], height: roi[3], data: pixels.data });
           });
           rows.pending.push(task);
@@ -212,10 +221,17 @@ function observer(config) {
   };
   requestAnimationFrame(tick);
   globalThis.__studioFluencyCapture = {
-    start(trial) { rows.frames = []; rows.world = []; rows.events = []; rows.pending = []; rows.bytes.clear(); rows.error = ""; rows.alerts = []; rows.trial = trial; rows.active = true; rows.observations = []; rows.nativeDiagnostic = undefined; return config.diagnostics ? diagnostic() : undefined; },
+    start(trial) { rows.frames = []; rows.world = []; rows.events = []; rows.pending = []; rows.bytes.clear(); rows.sources.clear(); rows.error = ""; rows.alerts = []; rows.trial = trial; rows.active = true; rows.observations = []; rows.nativeDiagnostic = undefined; return config.diagnostics ? diagnostic() : undefined; },
     diagnostic,
     world(frame) { rows.worldFrame = frame; },
-    peek() { return { frame: rows.world.at(-1)?.frame, pixel: rows.frames.at(-1)?.pixel }; },
+    peek() {
+      const frame = rows.frames.reduce((latest, value) => !latest || value.atUS > latest.atUS ? value : latest, undefined);
+      const source = frame ? rows.sources.get(frame.atUS) : undefined;
+      return { ...diagnostic(), frame: source?.frame, pixel: frame?.pixel, source, controls: config.inputSelectors.map(selector => {
+        const node = document.querySelector(selector);
+        return node ? { present: true, disabled: node.matches(":disabled"), ariaDisabled: node.getAttribute("aria-disabled") === "true" } : { present: false };
+      }) };
+    },
     arm(swallow) { rows.armed = true; rows.swallow = swallow; return config.diagnostics ? diagnostic() : undefined; },
     release() { rows.swallow = false; rows.armed = false; },
     async stop() { rows.active = false; const state = config.diagnostics ? diagnostic() : undefined; await Promise.all(rows.pending); rows.frames.sort((a, b) => a.atUS - b.atUS); if (rows.error) throw Error(rows.error); return { frames: rows.frames, world: rows.world, events: rows.events, alerts: rows.alerts, messages: rows.messages, diagnostic: state, nativeDiagnostic: rows.nativeDiagnostic, observations: rows.observations }; },
@@ -254,7 +270,7 @@ async function peer(seat, seed, counter = false) {
   const cdp = await context.newCDPSession(page);
   const worldName = "studio-fluency-" + nonce();
   await cdp.send("Page.enable");
-  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observer.toString() + ")(" + JSON.stringify({ canvas: spec.canvas, region: spec.region, responseRegion: spec.responseRegions?.length ? spec.responseRegions[seat] : spec.responseRegion, epochMS, inputSelectors: spec.inputs.map(input=>input.touch), inputKeys: spec.inputs.map(input=>input.key), diagnostics: diagnosticsEnabled }) + ")", worldName });
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observer.toString() + ")(" + JSON.stringify({ canvas: spec.canvas, region: spec.region, responseRegion: spec.responseRegions?.length ? spec.responseRegions[seat] : spec.responseRegion, epochMS, inputSelectors: spec.inputs.map(input=>input.touch), inputKeys: spec.inputs.map(input=>input.key), diagnostics: diagnosticsEnabled, pairing: true, progress: spec.progress }) + ")", worldName });
   const item = { seat, mobile, counter, transport, context, page, cdp, worldName, errors: [], syncPending: new Set(), syncStarted: 0, syncTimes: [], syncCompleted: 0, syncFailed: 0, syncBaseline: 0, contextID: undefined, frame: undefined, world: -1, sent: new Map(), ack: [], wireBytes: 0, network: [], touchActive: false, disposed: false };
   page.on("request", request => { const path = new URL(request.url()).pathname; if (path.startsWith("/api/rooms/") && path.endsWith("/sync")) { item.syncPending.add(request); item.syncStarted++; item.syncTimes.push(nowUS()); } });
   page.on("requestfinished", request => { if (item.syncPending.delete(request)) item.syncCompleted++; });
@@ -306,20 +322,75 @@ async function open(item, held = false) {
   await inspect(item, "globalThis.__studioFluencyCapture.world(" + item.world + ")");
 }
 async function mode(item, name, seat) { const value = conditions(name, seat); item.transport.set(value.rttMS, value.jitterMS); await item.cdp.send("Emulation.setCPUThrottlingRate", { rate: value.cpuRate }); item.proxy = value; }
-async function gesture(item, input, down) {
+async function gesture(item, input, down, beforeDispatch) {
   if (down) await item.page.bringToFront();
   if (item.mobile) {
     if (!down && !item.touchActive) return;
     if (down && item.touchActive) throw Error("fluency.input overlapping native touch gesture");
     const points = [];
     if (down) { await item.frame.locator(input.touch).scrollIntoViewIfNeeded(); const rect = await item.frame.locator(input.touch).boundingBox(); if (!rect) throw Error("fluency.input native touch target missing"); points.push({ id: 1, x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }); }
+    if (down && beforeDispatch) await beforeDispatch();
     await item.cdp.send("Input.dispatchTouchEvent", { type: down ? "touchStart" : "touchEnd", touchPoints: points });
     item.touchActive=down;
   } else {
     if (down) { await item.page.locator("iframe[data-studio-frame]").focus(); await item.frame.locator(spec.canvas).focus(); }
     const key = /^Key[A-Z]$/.test(input.key) ? input.key.slice(3).toLowerCase() : input.key;
-    if (down) await item.page.keyboard.down(key); else await item.page.keyboard.up(key);
+    if (down) { if (beforeDispatch) await beforeDispatch(); await item.page.keyboard.down(key); } else await item.page.keyboard.up(key);
   }
+}
+function pairPermit(actual, control, nowUS) {
+  const integer = value => Number.isSafeInteger(value) && value >= 0;
+  const fresh = value => integer(value) && value <= nowUS && nowUS - value <= 250000;
+  if (!integer(nowUS)) return "unknown";
+  for (const state of [actual, control]) {
+    if (!state) return "unknown";
+    if (!fresh(state.atUS) || state.visibility !== "visible" || state.hidden !== false || state.focused !== true) return "dom";
+    if (!Array.isArray(state.controls) || !state.controls.length || state.controls.some(value => value.present !== true || value.disabled !== false || value.ariaDisabled !== false)) return "dom";
+    if (!state.top || !fresh(state.top.atUS) || state.top.ready !== true || state.top.connected !== true || state.top.loading !== false || !integer(state.top.inputWindow) || state.top.inputWindow === 0) return "top";
+    if (!state.host || !fresh(state.host.atUS) || state.host.clockPaused !== false || !integer(state.host.inputWindow) || state.host.inputWindow === 0 || !integer(state.host.frame) || !integer(state.host.version)) return "host";
+    if (!integer(state.pendingSync) || state.pendingSync !== 0 || !integer(state.syncFailed) || state.syncFailed !== 0 || !integer(state.recoveryCount) || !integer(state.allowedRecoveries) || state.recoveryCount > state.allowedRecoveries) return "recovery";
+    if (!state.source || !fresh(state.source.atUS) || !fresh(state.source.packetAtUS) || !integer(state.source.frame) || !integer(state.source.version) || typeof state.source.pixel !== "string" || !/^[a-f0-9]{16}$/.test(state.source.pixel)) return "source";
+    if (state.source.packetAtUS !== state.host.atUS || state.source.frame !== state.host.frame || state.source.version !== state.host.version) return "source";
+  }
+  if (actual.source.frame !== control.source.frame) return "frame";
+  if (actual.source.pixel !== control.source.pixel) return "pixel";
+}
+function pairClock() {
+  return Math.round((performance.timeOrigin + performance.now() - epochMS) * 1000);
+}
+function pairInitialization(reason, states) {
+  const error = Error("fluency.ready pair initialization failed: " + reason);
+  error.pairInitialization = true;
+  error.nativeAttempted = false;
+  error.pairReason = reason;
+  error.pairStates = states;
+  return error;
+}
+async function pairState(item) {
+  const [child, top] = await Promise.allSettled([
+    inspect(item, "globalThis.__studioFluencyCapture.peek()"),
+    item.page.evaluate(({ epoch, room }) => {
+      const value = window.studioFluency;
+      if (!value || typeof value.roomID !== "string" || value.roomID !== room) return undefined;
+      return { atUS: Math.round((performance.timeOrigin + performance.now() - epoch) * 1000), ready: value.ready, connected: value.connected, loading: value.loading, inputWindow: value.inputWindow };
+    }, { epoch: epochMS, room: item.expectedRoom }),
+  ]);
+  if (child.status !== "fulfilled" || top.status !== "fulfilled" || !child.value || !top.value) return undefined;
+  return { ...child.value, top: top.value, pendingSync: item.syncPending.size, syncFailed: item.syncFailed, recoveryCount: item.syncStarted, allowedRecoveries: item.syncBaseline + 1 };
+}
+async function pairProbe(item) {
+  if (!item) return;
+  const began = nowUS();
+  const pending = api(item, "state").then(state => {
+    const room = state.room, probe = { atUS: pairClock(), roundTripUS: nowUS() - began };
+    if (!room) return probe;
+    if (typeof room.id === "string") probe.roomMatches = room.id === item.expectedRoom;
+    for (const [key, value] of [["serverNowMS", state.serverNow], ["clockOffsetMS", room.clockOffsetMs], ["version", room.version], ["frame", worldValue(room)]]) if (Number.isSafeInteger(value)) probe[key] = value;
+    if (Object.hasOwn(room, "loading")) probe.loading = room.loading !== null && room.loading !== undefined;
+    if (typeof room.game?.paused === "boolean") probe.paused = room.game.paused;
+    return probe;
+  }).catch(() => ({ failed: true }));
+  item.pairProbe = await Promise.race([pending, sleep(500).then(() => ({ timedOut: true }))]);
 }
 async function inputReady(item, input, initialFrame) {
   await item.page.bringToFront();
@@ -356,9 +427,12 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
   assert.equal(receipt.state, receipt.controlState);
   assert.deepEqual(receipt.automated, Array.from({ length: spec.players }, (_, actor) => actor !== seat));
   let actual, counter;
+  let nativeAttempted = false;
   const trail = { scenario: name, seat, trial: receipt.trial, index, negative, rows: [], pending: [] };
   try {
     [actual, counter] = await Promise.all([clonePeer(seat, receipt.sessions, spec.seed + index), clonePeer(seat, receipt.controlSessions, spec.seed + index, true)]);
+    actual.expectedRoom = receipt.room;
+    counter.expectedRoom = receipt.controlRoom;
     await Promise.all([mode(actual, name, seat), mode(counter, name, seat)]);
     actual.syncBaseline=actual.syncStarted;counter.syncBaseline=counter.syncStarted;
     await control(manifest.cloneURL + "/" + receipt.trial + "/release");
@@ -369,16 +443,30 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
     stageDiagnostic("capture-start", trail, actual, counter, started);
     await sleep(35);
     let aligned = false;
+    let pairStates;
+    let pairReason = "unknown";
+    const alignmentStarted = pairClock();
     for (let attempt = 0; attempt < 40; attempt++) {
-      const states = await Promise.all([inspect(actual, "globalThis.__studioFluencyCapture.peek()"), inspect(counter, "globalThis.__studioFluencyCapture.peek()")]);
-      if (states[0].pixel && states[0].pixel === states[1].pixel && states[0].frame >= 0 && states[0].frame === states[1].frame) { aligned = true; break; }
+      pairStates = await Promise.all([pairState(actual), pairState(counter)]);
+      pairReason = pairPermit(pairStates[0], pairStates[1], pairClock());
+      if (!pairReason && pairStates.every(state => state.source.frame >= receipt.frame + 6) && pairClock() - alignmentStarted <= 200000) { aligned = true; break; }
+      if (!pairReason) pairReason = "source";
+      if (pairClock() - alignmentStarted > 200000) break;
       await sleep(5);
     }
-    if (!aligned) throw Error("fluency.causal cloned before ROI pixels differ");
+    if (!aligned) throw pairInitialization(pairReason, pairStates);
     if (phaseUS) await sleep(Math.ceil(phaseUS / 1000));
-    const alignedState = await inspect(actual, "globalThis.__studioFluencyCapture.arm(" + negative + ")");
-    stageDiagnostic("aligned-before-native", trail, actual, counter, [alignedState]);
-    await gesture(actual, input, true);
+    await inspect(actual, "globalThis.__studioFluencyCapture.arm(" + negative + ")");
+    await gesture(actual, input, true, async () => {
+      const states = await Promise.all([pairState(actual), pairState(counter)]);
+      const reason = pairPermit(states[0], states[1], pairClock());
+      if (reason || states.some(state => state.source.frame < receipt.frame + 6)) throw pairInitialization(reason ?? "source", states);
+      if (diagnosticsEnabled) {
+        const row = recordDiagnostic("aligned-before-native", trail, states[0], states[1]);
+        row.pair = [states[0].source.frame, states[1].source.frame, states[0].source.version, states[1].source.version, states[0].source.packetAtUS, states[1].source.packetAtUS];
+      }
+      nativeAttempted = true;
+    });
     await sleep(120);
     await gesture(actual, input, false);
     await sleep(230);
@@ -437,7 +525,26 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
     }
     return result;
   } catch (error) {
-    stageDiagnostic("failure", trail, actual, counter);
+    if (error && typeof error === "object") {
+      try { error.nativeAttempted = nativeAttempted; } catch {}
+      if (error.nativeAttempted !== nativeAttempted) {
+        const original = error;
+        error = Error(typeof original.message === "string" ? original.message : String(original), { cause: original });
+        for (const key of ["pairInitialization", "pairReason", "pairStates", "partialCase"]) if (Object.hasOwn(original, key)) error[key] = original[key];
+        error.nativeAttempted = nativeAttempted;
+      }
+    }
+    if (error?.pairInitialization === true && !nativeAttempted) {
+      await Promise.allSettled([actual && inspect(actual, "globalThis.__studioFluencyCapture.stop()"), counter && inspect(counter, "globalThis.__studioFluencyCapture.stop()")]);
+      await Promise.allSettled([pairProbe(actual), pairProbe(counter)]);
+      if (diagnosticsEnabled) {
+        const row = recordDiagnostic("failure", trail,
+          { ...error.pairStates?.[0], probe: actual?.pairProbe },
+          { ...error.pairStates?.[1], probe: counter?.pairProbe });
+        row.initialization = true;
+        row.reason = error.pairReason;
+      }
+    } else stageDiagnostic("failure", trail, actual, counter);
     await Promise.race([Promise.allSettled(trail.pending), sleep(100)]);
     for (const row of trail.rows) row.kind = diagnosticKind(error);
     if (error && typeof error === "object") diagnosticFailures.set(error, trail.rows);
@@ -450,7 +557,7 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
 async function trial(...args) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try { return await trialOnce(...args); } catch (error) {
-      const retryable = error.message === "fluency.causal cloned before ROI pixels differ" || error.message === "fluency.causal cloned initial logical frames differ";
+      const retryable = error && typeof error === "object" && error.pairInitialization === true && error.nativeAttempted === false && !error.partialCase;
       if (!retryable || attempt === 2) throw error;
       console.log(JSON.stringify({ trialRetry: attempt + 1, reason: "paired observation alignment" }));
     }

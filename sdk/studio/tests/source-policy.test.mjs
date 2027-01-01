@@ -251,6 +251,11 @@ const cases = [
     false,
     "host-output-directory",
   ],
+  [
+    "sdk/studio/tests/fluency-pair-readiness.test.mjs",
+    "const permitReady = true;\n",
+    true,
+  ],
 ];
 const rows = inspectSources(cases.map(([file, source]) => ({ file, source })));
 for (const [index, row] of rows.entries()) {

@@ -117,6 +117,7 @@
     "sdk/studio/tests/fluency-peer-lifecycle.test.mjs",
     "sdk/studio/tests/fluency-stage-diagnostics.test.mjs",
     "sdk/studio/tests/fluency-host-diagnostics.test.mjs",
+    "sdk/studio/tests/fluency-pair-readiness.test.mjs",
     "cmd/studio-builder/fluency.go",
     "cmd/studio-builder/fluency_test.go",
     "sdk/studio/build/fluency-host.mjs",

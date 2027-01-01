@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -180,11 +181,17 @@ func (s *Server) prepareRealtimeInput(room *Room, slot *studio.Slot, user User, 
 	if room.Seats[actor].AutoPlay && !s.moduleInputReleaseAllowed(room, actor, input.Version, input.Action, now) {
 		return nil, nil, 400, fmt.Errorf("当前由电脑托管，请先取消托管再手动操作")
 	}
+	manual := !room.Seats[actor].computerControlled()
+	combined := manual && slot != nil && module.IsPlayerInput != nil
+	atomic := combined && slot.SupportsAtomicInput(*room.Module)
 	if input.Version != room.Version {
-		allowed := false
-		if input.Version >= room.SetupVersion && input.Version < room.Version && module.AcceptStale != nil {
-			match := cloneModuleMatch(*room.Module)
-			allowed = module.AcceptStale(moduleContext(room, actor, input.Version, now), match, input.Action)
+		allowed := input.Version >= room.SetupVersion && input.Version < room.Version
+		if allowed && !atomic {
+			allowed = module.AcceptStale != nil
+			if allowed {
+				match := cloneModuleMatch(*room.Module)
+				allowed = module.AcceptStale(moduleContext(room, actor, input.Version, now), match, input.Action)
+			}
 		}
 		if !allowed {
 			return nil, nil, 409, fmt.Errorf("局面已更新，请根据最新画面重试")
@@ -200,17 +207,22 @@ func (s *Server) prepareRealtimeInput(room *Room, slot *studio.Slot, user User, 
 	}
 	ctx := moduleContext(next, actor, input.Version, now)
 	ctx.InputReceivedAt = next.gameNow(receivedAt)
-	manual := !room.Seats[actor].computerControlled()
-	combined := manual && slot != nil && module.IsPlayerInput != nil
 	var active bool
 	if combined {
 		module.Apply = func(c gameapi.Context, v gameapi.Match, a json.RawMessage) (gameapi.Match, error) {
-			result, classified, e := slot.ApplyInput(c, v, a)
+			apply := slot.ApplyInput
+			if atomic {
+				apply = slot.ApplyInputAtomic
+			}
+			result, classified, e := apply(c, v, a)
 			active = classified
 			return result, e
 		}
 	}
 	if err = applyModuleRules(next, module, ctx, input.Action); err != nil {
+		if errors.Is(err, studio.ErrStaleInput) {
+			return nil, nil, 409, fmt.Errorf("局面已更新，请根据最新画面重试")
+		}
 		return nil, nil, 400, err
 	}
 	next.Version++

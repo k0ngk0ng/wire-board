@@ -19,7 +19,7 @@ class EventTarget {
   }
 }
 
-function setup() {
+function setup(config = {}, cryptoProvider = webcrypto) {
   const events = new EventTarget();
   const callbacks = [], timers = [];
   const parent = {};
@@ -36,11 +36,11 @@ function setup() {
     addEventListener: events.addEventListener.bind(events),
   };
   const realm = {
-    config: { diagnostics: true, epochMS: 1000, canvas: "canvas", region: { x: 0, y: 0, width: 10000, height: 10000 }, responseRegion: { x: 0, y: 0, width: 10000, height: 10000 }, inputSelectors: ["#right", "#left"], inputKeys: ["ArrowRight", "ArrowLeft"] },
+    config: { diagnostics: true, epochMS: 1000, canvas: "canvas", region: { x: 0, y: 0, width: 10000, height: 10000 }, responseRegion: { x: 0, y: 0, width: 10000, height: 10000 }, inputSelectors: ["#right", "#left"], inputKeys: ["ArrowRight", "ArrowLeft"], ...config },
     performance: { timeOrigin: 1000, now: () => state.now },
     parent,
     document,
-    crypto: webcrypto,
+    crypto: cryptoProvider,
     EventTarget,
     HTMLCanvasElement: class { static [Symbol.hasInstance](value) { return value === canvas; } },
     MutationObserver: class { observe() {} },
@@ -225,4 +225,52 @@ test("diagnostics do not change passing report fields, readiness, gestures or br
   assert.ok(reportSource.includes("Buffer.byteLength(encoded) > 8 << 20"));
   assert.ok(observer.includes("roi[2] > 256 || roi[3] > 256"));
   assert.ok(source.includes("watchUS: 300000"));
+});
+
+test("pixel source keeps its original parent receipt while hashing and host state advances", async () => {
+  let release;
+  let hashing = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const runtime = setup({ progress: "/game/data/view/frame", pairing: true }, {
+    subtle: { digest(...args) { hashing = true; return gate.then(() => webcrypto.subtle.digest(...args)); } },
+  });
+  const initial = packet();
+  initial.room.version = 7;
+  initial.room.game.data = { view: { frame: 48, canInput: true } };
+  runtime.state.now = 30;
+  runtime.message(initial);
+  runtime.capture.world(999);
+  runtime.capture.start(true);
+  runtime.step(31);
+  assert.equal(hashing, true);
+  const current = packet();
+  current.room.version = 8;
+  current.room.game.data = { view: { frame: 51, canInput: true } };
+  runtime.state.now = 32;
+  runtime.message(current);
+  const stopped = runtime.capture.stop();
+  release();
+  const result = plain(await stopped);
+  const peek = plain(runtime.capture.peek());
+  assert.equal(peek.source.frame, 48);
+  assert.equal(peek.source.version, 7);
+  assert.equal(peek.source.packetAtUS, 30000);
+  assert.equal(peek.source.atUS, 31000);
+  assert.match(peek.source.pixel, /^[a-f0-9]{16}$/);
+  assert.equal(peek.frame, 48);
+  assert.equal(peek.host.frame, 51);
+  assert.equal(peek.host.version, 8);
+  assert.equal(peek.host.atUS, 32000);
+  assert.equal(result.world[0].frame, 999);
+  assert.deepEqual(Object.keys(result.frames[0]).sort(), ["atUS", "enabled", "pixel"]);
+});
+
+test("guard peek compares absent aria-disabled as false while diagnostics omit the unknown attribute", () => {
+  const runtime = setup({ progress: "/game/data/view/frame", pairing: true });
+  const peek = plain(runtime.capture.peek());
+  const diagnostic = plain(runtime.capture.diagnostic());
+  assert.deepEqual(peek.controls, [{ present: true, disabled: false, ariaDisabled: false }, { present: false }]);
+  assert.deepEqual(diagnostic.controls, [{ present: true, disabled: false }, { present: false }]);
+  assert.ok(!Object.hasOwn(diagnostic.controls[0], "ariaDisabled"));
+  assert.ok(!Object.hasOwn(diagnostic.controls[1], "disabled"));
 });

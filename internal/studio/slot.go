@@ -21,6 +21,8 @@ type pinned struct {
 	State  json.RawMessage `json:"state"`
 }
 
+var ErrStaleInput = errors.New("stale input rejected")
+
 func (s *Slot) Current() *Runtime { return s.active.Load() }
 func (s *Slot) Accepts(r *Runtime) bool {
 	old := s.Current()
@@ -278,4 +280,51 @@ func (s *Slot) ApplyInput(c gameapi.Context, last gameapi.Match, raw json.RawMes
 		return last, false, err
 	}
 	return next, active, nil
+}
+
+func (s *Slot) SupportsAtomicInput(last gameapi.Match) bool {
+	r, _, err := s.resolve(last)
+	return err == nil && r.atomicInputVersion == 1 && r.applyInput && r.Module.AcceptStale != nil
+}
+
+func (s *Slot) ApplyInputAtomic(c gameapi.Context, last gameapi.Match, raw json.RawMessage) (gameapi.Match, bool, error) {
+	r, value, err := s.resolve(last)
+	if err != nil {
+		return last, false, err
+	}
+	if r.atomicInputVersion != 1 || !r.applyInput || r.Module.AcceptStale == nil {
+		return last, false, errors.New("锁定版本不支持原子输入")
+	}
+	if c.Actor < 0 || c.Actor >= c.Players || len(c.Automated) != c.Players || c.Automated[c.Actor] || !slices.Contains(value.Actors, c.Actor) || value.Result != nil {
+		return last, false, errors.New("当前席位不能操作")
+	}
+	if c.RequestedVersion < 0 || c.RequestedVersion > c.Version {
+		return last, false, ErrStaleInput
+	}
+	var reply struct {
+		Accepted *bool
+		Match    *gameapi.Match
+		Input    *bool
+	}
+	if err := r.invoke(call{Op: "applyInputAtomicV1", Context: c, Match: value, Action: raw}, &reply); err != nil {
+		return last, false, err
+	}
+	if reply.Accepted == nil || !*reply.Accepted && (reply.Match != nil || reply.Input != nil) {
+		return last, false, errors.New("原子输入缺少有效接受结果")
+	}
+	if !*reply.Accepted {
+		return last, false, ErrStaleInput
+	}
+	if reply.Match == nil || reply.Input == nil {
+		return last, false, errors.New("原子输入缺少状态或分类")
+	}
+	next, err := acceptedTransition(r.Module, "apply", c, value, *reply.Match)
+	if err != nil {
+		return last, false, err
+	}
+	next, err = pin(r, next, nil)
+	if err != nil {
+		return last, false, err
+	}
+	return next, *reply.Input, nil
 }

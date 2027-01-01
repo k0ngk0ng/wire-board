@@ -18,15 +18,16 @@ import (
 )
 
 type Runtime struct {
-	Module     gameapi.Module
-	Meta       Spec
-	Code       string
-	FrameHash  string
-	FrameSize  int
-	applyInput bool
-	memory     sync.Pool
-	box        wazero.Runtime
-	compiled   wazero.CompiledModule
+	Module             gameapi.Module
+	Meta               Spec
+	Code               string
+	FrameHash          string
+	FrameSize          int
+	applyInput         bool
+	atomicInputVersion int
+	memory             sync.Pool
+	box                wazero.Runtime
+	compiled           wazero.CompiledModule
 }
 type call struct {
 	Op      string
@@ -164,6 +165,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 		Timer, Precise, Restore, Reclaim, Stale                 bool
 		Realtime, Prepare, Seats, Automation, Input, ApplyInput bool
 		ClientRules, Stream, Sync, StreamOnState                bool
+		AtomicInputVersion                                      int
 	}
 	if err := r.invoke(call{Op: "meta"}, &info); err != nil {
 		return fail(err)
@@ -177,6 +179,9 @@ func bindModule(r *Runtime) (*Runtime, error) {
 	}
 	if info.ClientRules != m.Prediction || !m.Prediction && (info.Stream || info.Sync) || m.Prediction && (!info.Realtime || !info.Stream || !info.Sync) {
 		return fail(fmt.Errorf("project.prediction 浏览器规则、增量流与恢复能力必须和工程声明一致"))
+	}
+	if info.AtomicInputVersion < 0 || info.AtomicInputVersion > 1 || info.AtomicInputVersion == 1 && (!info.Realtime || !info.Input || !info.ApplyInput || !info.Stale) {
+		return fail(fmt.Errorf("project.api 不支持该原子输入能力版本"))
 	}
 	if layout := info.ControllerLayout; layout != "" {
 		if !info.Realtime || layout != "classic-2" && layout != "md-6" {
@@ -194,6 +199,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 	module.Name = m.Title
 	module.Realtime = info.Realtime
 	r.applyInput = info.Realtime && info.Input && info.ApplyInput
+	r.atomicInputVersion = info.AtomicInputVersion
 	module.PreciseTimers = info.Precise
 	module.ReclaimOnCancel = info.Reclaim
 	module.Configure = func(players int, raw json.RawMessage) (json.RawMessage, error) {

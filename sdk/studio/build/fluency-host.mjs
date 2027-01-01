@@ -27,6 +27,7 @@ function snapshot(value) {
   if (value.top && typeof value.top === "object") out.top = fields(value.top, ["ready", "busy", "paused", "connected", "loading"], ["atUS", "inputWindow"]);
   if (value.role && typeof value.role === "object") out.role = fields(value.role, ["counter", "mobile"], ["seat"]);
   if (value.proxy && typeof value.proxy === "object") out.proxy = fields(value.proxy, [], ["rttMS", "jitterMS", "cpuRate"]);
+  if (value.probe && typeof value.probe === "object") out.probe = fields(value.probe, ["failed", "timedOut", "loading", "paused", "roomMatches"], ["atUS", "roundTripUS", "serverNowMS", "clockOffsetMS", "version", "frame"]);
   if (Array.isArray(value.keys)) out.keys = value.keys.filter(keyCode).slice(0, 8);
   if (Array.isArray(value.pointers)) out.pointers = value.pointers.slice(0, 4).map(pointer => {
     const point = fields(pointer, ["primary"], ["id", "buttons"]);
@@ -76,6 +77,9 @@ function diagnostics(stderr) {
       for (const key of ["trial", "source", "identity"]) if (typeof value[key] === "string" && /^[a-f0-9]{64}$/.test(value[key])) out[key] = value[key];
       if (integer(value.index, 128)) out.index = value.index;
       if (typeof value.negative === "boolean") out.negative = value.negative;
+      if (typeof value.initialization === "boolean") out.initialization = value.initialization;
+      if (["unknown", "dom", "top", "host", "recovery", "source", "frame", "pixel"].includes(value.reason)) out.reason = value.reason;
+      if (Array.isArray(value.pair) && value.pair.length === 6 && value.pair.every(item => integer(item))) out.pair = value.pair;
       if (["fluency.browser", "fluency.ready", "fluency.capture", "fluency.clone", "fluency.platform", "fluency.canvas", "fluency.causal", "fluency.input", "fluency.readiness", "fluency.samples", "unknown"].includes(value.kind)) out.kind = value.kind;
       for (const side of ["actual", "control"]) {
         const state = snapshot(value[side]);
