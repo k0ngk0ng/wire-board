@@ -376,3 +376,30 @@ func TestStudioFluencyHeldRejectsPrePausedBaseline(t *testing.T) {
 		t.Fatal("pre-paused world became an active baseline")
 	}
 }
+
+func TestStudioFluencyRuntimeLineUsesOnlyTrustedNonceAndSixIntegers(t *testing.T) {
+	kernel := [6]uint64{1, 2, 3, 4, 5, 10485760}
+	for _, nonce := range []string{"", "short", strings.Repeat("A", 32), strings.Repeat("g", 32)} {
+		if len(studioFluencyRuntimeLine(nonce, kernel)) != 0 {
+			t.Fatal("untrusted runtime nonce emitted a diagnostic")
+		}
+	}
+	nonce := strings.Repeat("a", 32)
+	raw := studioFluencyRuntimeLine(nonce, kernel)
+	prefix := "studio.fluency.runtime "
+	if !bytes.HasPrefix(raw, []byte(prefix)) || !bytes.HasSuffix(raw, []byte("\n")) {
+		t.Fatal("runtime diagnostic is not an independent bounded line", string(raw))
+	}
+	var value struct {
+		Revision int       `json:"revision"`
+		Nonce    string    `json:"nonce"`
+		Kernel   [6]uint64 `json:"kernel"`
+	}
+	if json.Unmarshal(raw[len(prefix):], &value) != nil || value.Revision != 1 || value.Nonce != nonce || value.Kernel != kernel {
+		t.Fatal("runtime diagnostic identity or integer array changed", string(raw))
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw[len(prefix):], &fields) != nil || len(fields) != 3 {
+		t.Fatal("runtime line contains unapproved state or strings")
+	}
+}

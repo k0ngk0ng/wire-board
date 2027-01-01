@@ -98,7 +98,7 @@ func readStudioFluencyFile(name string, maximum int64) ([]byte, error) {
 	return raw, nil
 }
 
-func RunStudioFluencyHost(ctx context.Context, cfg StudioFluencyHostConfig) (*studio.FluencyReport, error) {
+func RunStudioFluencyHost(ctx context.Context, cfg StudioFluencyHostConfig) (report *studio.FluencyReport, failure error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -137,6 +137,14 @@ func RunStudioFluencyHost(ctx context.Context, cfg StudioFluencyHostConfig) (*st
 	runtime, err := loadPublication(ctx, p, out)
 	if err != nil {
 		return nil, err
+	}
+	nonce := os.Getenv("STUDIO_FLUENCY_DIAGNOSTIC_NONCE")
+	if runtime.EnableFluencyStats(nonce) {
+		defer func() {
+			if failure != nil {
+				_, _ = os.Stderr.Write(studioFluencyRuntimeLine(nonce, runtime.FluencyKernel()))
+			}
+		}()
 	}
 	if !runtime.Module.Realtime {
 		runtime.Close()
@@ -201,4 +209,17 @@ func RunStudioFluencyHost(ctx context.Context, cfg StudioFluencyHostConfig) (*st
 		return nil, readErr
 	}
 	return decodeStudioFluencyReport(p, out, raw)
+}
+
+func studioFluencyRuntimeLine(nonce string, kernel [6]uint64) []byte {
+	if len(nonce) != 32 || strings.Trim(nonce, "0123456789abcdef") != "" {
+		return nil
+	}
+	value := struct {
+		Revision int       `json:"revision"`
+		Nonce    string    `json:"nonce"`
+		Kernel   [6]uint64 `json:"kernel"`
+	}{1, nonce, kernel}
+	raw, _ := json.Marshal(value)
+	return append(append([]byte("studio.fluency.runtime "), raw...), '\n')
 }

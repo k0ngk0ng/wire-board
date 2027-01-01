@@ -14,6 +14,7 @@ import (
 	exit "github.com/tetratelabs/wazero/sys"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -28,6 +29,7 @@ type Runtime struct {
 	memoryMu           sync.Mutex
 	memory             []*guestMemory
 	memoryClosed       bool
+	fluency            atomic.Pointer[runtimeFluencyStats]
 	box                wazero.Runtime
 	compiled           wazero.CompiledModule
 }
@@ -64,6 +66,11 @@ func (r *Runtime) Close() {
 	_ = r.box.Close(context.Background())
 }
 func (r *Runtime) invoke(q call, target any) error {
+	finish := r.beginFluency(q.Op)
+	var guestCapacity uint64
+	if finish != nil {
+		defer func() { finish(guestCapacity) }()
+	}
 	q.Match.PlayerWrites = nil
 	if q.Op != "start" {
 		q.Context.PlayerData = nil
@@ -78,6 +85,9 @@ func (r *Runtime) invoke(q call, target any) error {
 		memory := r.takeMemory()
 		ctx = experimental.WithMemoryAllocator(ctx, memory)
 		defer func() {
+			if finish != nil {
+				guestCapacity = uint64(cap(memory.data))
+			}
 			if ctx.Err() == nil {
 				r.returnMemory(memory)
 			}

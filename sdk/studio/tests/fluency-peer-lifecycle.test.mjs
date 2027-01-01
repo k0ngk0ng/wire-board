@@ -43,7 +43,7 @@ async function bootstrap(rejectAt = -1, diagnosticNonce) {
   return { calls, closed, result, failure, diagnostics };
 }
 
-function environment(players = 2, diagnosticNonce) {
+function environment(players = 2, diagnosticNonce, settings = {}) {
   let serial = 0;
   const next = () => ++serial;
   const trace = { contexts: [], proxies: [], cdp: [], events: [], api: [], diagnostics: [] };
@@ -98,6 +98,11 @@ function environment(players = 2, diagnosticNonce) {
             assert.equal(context.closed, false);
             const path = new URL(url).pathname.replace(/^\/api\//, "");
             trace.api.push({ context: context.id, path, options: plain(options) });
+            if (path.startsWith("rooms/") && options.data?.type === "close") {
+              trace.events.push({ type: "source-close", openPages: trace.contexts.reduce((count, item) => count + item.pages.length, 0) });
+              if (settings.closeGate) await settings.closeGate;
+              if (settings.closeError) throw settings.closeError;
+            }
             let value = {};
             let status = 200;
             if (path === "state") value = { room: { id: "source-room", version: 8, game: { data: { canInput: true, frame: 10 } } } };
@@ -129,7 +134,11 @@ function environment(players = 2, diagnosticNonce) {
       return transport;
     },
     async open(item, held) { assert.equal(item.page.closed, false); trace.events.push({ type: "open", context: item.context.id, held: !!held }); },
-    async control(path, data) { trace.events.push({ type: "freeze", path, data: plain(data), openPages: trace.contexts.reduce((count, context) => count + context.pages.length, 0) }); },
+    async control(path, data) {
+      trace.events.push({ type: "freeze", path, data: plain(data), openPages: trace.contexts.reduce((count, context) => count + context.pages.length, 0) });
+      if (settings.baseGate) await settings.baseGate;
+      if (settings.baseError) throw settings.baseError;
+    },
   };
   const runtime = runInNewContext(diagnostic + api + command + peers + modes + clones + setup + ";({peer,clonePeer,conditions,mode,dispose,setup,api,command})", realm);
   return { runtime, trace, allPeers };
@@ -257,6 +266,10 @@ for (const players of [2, 3, 4]) {
     const frozen = state.trace.events.findIndex((entry) => entry.type === "freeze");
     assert.ok(frozen >= 0);
     assert.equal(state.trace.events[frozen].openPages, players);
+    const closed = state.trace.events.findIndex(entry => entry.type === "source-close");
+    assert.ok(closed > frozen);
+    assert.equal(state.trace.events[closed].openPages, players);
+    assert.ok(state.trace.events.every((entry, index) => entry.type !== "page-close" || index > closed));
     assert.ok(state.trace.events.every((entry, index) => entry.type !== "page-close" || index > frozen));
     for (const item of result.peers) {
       assert.equal(item.page.closed, true);
@@ -368,4 +381,45 @@ test("one serialized pair returns both original rejection objects without added 
   assert.equal(outcomes[0].reason, first);
   assert.equal(outcomes[1].reason, second);
   assert.deepEqual(calls.map(args => args.slice(1)), [["mixed", 0, 2, true, 10000], ["mixed", 1, 2, true, 10000]]);
+});
+
+
+test("source cleanup waits for successful base capture and close acknowledgement before closing pages", async () => {
+  let releaseBase, releaseClose;
+  const baseGate = new Promise(resolve => { releaseBase = resolve; });
+  const closeGate = new Promise(resolve => { releaseClose = resolve; });
+  const state = environment(2, undefined, { baseGate, closeGate });
+  const setup = state.runtime.setup("normal");
+  for (let turn = 0; turn < 250 && !state.trace.events.some(row => row.type === "freeze"); turn++) await Promise.resolve();
+  assert.ok(state.trace.events.some(row => row.type === "freeze"));
+  assert.ok(!state.trace.events.some(row => ["source-close", "page-close"].includes(row.type)));
+  releaseBase();
+  for (let turn = 0; turn < 250 && !state.trace.events.some(row => row.type === "source-close"); turn++) await Promise.resolve();
+  assert.ok(state.trace.events.some(row => row.type === "source-close"));
+  assert.ok(!state.trace.events.some(row => row.type === "page-close"));
+  releaseClose();
+  const result = await setup;
+  const kinds = state.trace.events.map(row => row.type);
+  assert.ok(kinds.indexOf("freeze") < kinds.indexOf("source-close"));
+  assert.ok(kinds.indexOf("source-close") < kinds.indexOf("page-close"));
+  await Promise.all(result.peers.map(item => state.runtime.dispose(item)));
+});
+
+test("failed base capture preserves the source and does not prematurely close pages", async () => {
+  const failure = Error("controlled-base-capture-failure");
+  const state = environment(2, undefined, { baseError: failure });
+  await assert.rejects(() => state.runtime.setup("normal"), error => error === failure);
+  assert.ok(!state.trace.events.some(row => ["source-close", "page-close"].includes(row.type)));
+  assert.equal(state.trace.api.filter(row => row.path.startsWith("rooms/") && row.options.data?.type === "close").length, 0);
+  await Promise.all([...state.allPeers].map(item => state.runtime.dispose(item)));
+});
+
+test("source close failure is preserved and cannot proceed into trials", async () => {
+  const failure = Error("controlled-source-close-failure");
+  const state = environment(2, undefined, { closeError: failure });
+  await assert.rejects(() => state.runtime.setup("normal"), error => error === failure);
+  assert.ok(state.trace.events.some(row => row.type === "freeze"));
+  assert.equal(state.trace.events.filter(row => row.type === "source-close").length, 1);
+  assert.ok(!state.trace.events.some(row => row.type === "page-close"));
+  await Promise.all([...state.allPeers].map(item => state.runtime.dispose(item)));
 });

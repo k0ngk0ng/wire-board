@@ -70,7 +70,7 @@ function execute(stderr, succeeded = false, inherited = {}) {
 }
 
 function messages(stderr) {
-  const aliases = { h: "host", tp: "top", k: "kind", tr: "trusted", tg: "target", gp: "gamePaused", ap: "autoPlay", rl: "role", px: "proxy", rt: "rttMS", jt: "jitterMS", ct: "cpuRate", yo: "you", wd: "world", se: "seat", rs: "reason", sk: "socket", op: "opened", cl: "closed", cd: "code", pk: "packet", t: "atUS", s: "sampledAtUS", q: "queueAtUS", w: "inputWindow", u: "transportTouchActive", ss: "syncStarted", sc: "syncCompleted", sf: "syncFailed", sp: "pendingSync", i: "inFlight", c: "controls", d: "disabled", p: "present", cp: "clockPaused", ci: "canInput", f: "focused", v: "visibility", cr: "counter", cn: "connected", l: "loading", m: "mobile", b: "browser", a: "active", ne: "native", st: "spectating", re: "repeat", co: "composing", pr: "prevented", r: "ready", z: "status", ks: "keys", ps: "pointers" };
+  const aliases = { hd: "hidden", lf: "left", h: "host", tp: "top", k: "kind", tr: "trusted", tg: "target", gp: "gamePaused", ap: "autoPlay", rl: "role", px: "proxy", rt: "rttMS", jt: "jitterMS", ct: "cpuRate", yo: "you", wd: "world", se: "seat", rs: "reason", sk: "socket", op: "opened", cl: "closed", cd: "code", pk: "packet", t: "atUS", s: "sampledAtUS", q: "queueAtUS", w: "inputWindow", u: "transportTouchActive", ss: "syncStarted", sc: "syncCompleted", sf: "syncFailed", sp: "pendingSync", i: "inFlight", c: "controls", d: "disabled", p: "present", cp: "clockPaused", ci: "canInput", f: "focused", v: "visibility", cr: "counter", cn: "connected", l: "loading", m: "mobile", b: "browser", a: "active", ne: "native", st: "spectating", re: "repeat", co: "composing", pr: "prevented", r: "ready", z: "status", ks: "keys", ps: "pointers" };
   const expand = value => {
     if (Array.isArray(value)) return value.map(expand);
     if (!value || typeof value !== "object") return value;
@@ -91,6 +91,9 @@ function messages(stderr) {
   let previous;
   return stderr.split("\n").filter(line => line.startsWith(prefix)).map(line => {
     const row = JSON.parse(line.slice(prefix.length));
+    if (row.cb === 1) { row.controlBase = "actual"; delete row.cb; }
+    if (row.cm === 1) { row.compact = true; delete row.cm; }
+    if (row.dt === 1) { row.delta = true; delete row.dt; }
     if (row.compact === true) for (const side of ["actual", "control"]) if (Object.hasOwn(row, side)) row[side] = expand(row[side]);
     const temporal = { ...row };
     if (row.controlBase === "actual") delete temporal.control;
@@ -408,11 +411,12 @@ test("actual Node and observer stage shapes retain both native snapshots within 
     }
     expected.push(row);
     return diagnostic(row);
-  }).join(""));
+  }).join("") + runtimeLine(nonce, [1000000000000000,1000000000000000,1000000000000000,1000000000000000,1000000000000000,67108864]));
   safeOutput(state);
   const rows = messages(state.stderr);
   assert.deepEqual(rows.map(row => row.stage), stages);
   assert.equal(rows.length, 6);
+  assert.deepEqual(rows.at(-1).kernel, [1000000000000000,1000000000000000,1000000000000000,1000000000000000,1000000000000000,67108864]);
   assert.ok(rows.every(row => row.truncated !== true));
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index];
@@ -589,4 +593,47 @@ test("host refuses readiness frames outside the trusted failure code and side", 
     assert.ok(!Object.hasOwn(row, "readyInitialFrame"));
     assert.ok(!Object.hasOwn(row, "readyObservedFrame"));
   }
+});
+
+function runtimeLine(nonce, kernel, patch = {}) {
+  return "studio.fluency.runtime " + JSON.stringify({ revision: 1, nonce, kernel, ...patch }) + "\n";
+}
+
+test("separate authenticated runtime kernel attaches only to the existing failure row", () => {
+  const kernel = [800001, 12, 23, 34, 45, 10485760];
+  const state = execute(nonce => diagnostic(sample(nonce, "ready")) + diagnostic(sample(nonce, "failure")) + runtimeLine(nonce, kernel, { error: "credential-bait", path: "https://credential-bait.invalid" }));
+  safeOutput(state);
+  const rows = messages(state.stderr);
+  assert.ok(!Object.hasOwn(rows[0], "kernel"));
+  assert.deepEqual(rows[1].kernel, kernel);
+  assert.ok(!state.stderr.includes("studio.fluency.runtime "));
+});
+
+for (const variant of ["wrong-nonce", "wrong-version", "short", "long", "negative", "fraction", "string", "capacity", "object"]) {
+  test("runtime kernel rejects unauthenticated or invalid six integers: " + variant, () => {
+    const state = execute(nonce => {
+      let kernel = [1, 2, 3, 4, 5, 10485760], patch = {};
+      if (variant === "wrong-nonce") patch.nonce = "a".repeat(32);
+      if (variant === "wrong-version") patch.revision = 2;
+      if (variant === "short") kernel.pop();
+      if (variant === "long") kernel.push(1);
+      if (variant === "negative") kernel[0] = -1;
+      if (variant === "fraction") kernel[0] = 1.5;
+      if (variant === "string") kernel[0] = "1";
+      if (variant === "capacity") kernel[5] = (64 << 20) + 1;
+      if (variant === "object") kernel = {};
+      return diagnostic({ ...sample(nonce, "failure"), kernel: [123] }) + runtimeLine(nonce, kernel, patch);
+    });
+    safeOutput(state);
+    assert.ok(!Object.hasOwn(messages(state.stderr)[0], "kernel"));
+  });
+}
+
+test("runtime kernel alone cannot invent a failure or change a successful report", () => {
+  const failed = execute(nonce => runtimeLine(nonce, [1, 2, 3, 4, 5, 0]));
+  safeOutput(failed);
+  assert.deepEqual(messages(failed.stderr), []);
+  const succeeded = execute(nonce => diagnostic(sample(nonce, "failure")) + runtimeLine(nonce, [1, 2, 3, 4, 5, 0]), true);
+  assert.equal(succeeded.stdout, report);
+  assert.equal(succeeded.stderr, "");
 });

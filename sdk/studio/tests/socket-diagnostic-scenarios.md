@@ -34,3 +34,20 @@ readiness 失败确定后，trial 使用现有 pairProbe 分别读取 actual／c
 ## 两席因果试验的有界调度
 
 在实现前新增行为验证：每个index按席位0→1串行执行独立因果pair，活跃pair最大值必须为1；pair内部actual/control保持并行。三个条件仍各有两席、每席30个正例与0/5000/10000三个guard，原negative/index/phase完整透传。首席失败仍等待并保留次席outcome，partialCase优先规则及原异常对象保留；成功与原生输入后失败均不新增重试。continuous双真人快慢共存仍维持原并行代码。此项仅为资源调度优化，不宣称解释或解决已有失败。
+
+## 冻结源房清理
+
+先核服务端：base使用cloneBotRoom深复制Room与Module/Checkpoint的可变数据，c.bases保存独立snapshot，clone仅依赖此冻结snapshot，不依赖app.rooms源房存在。base还把原源房置为合法Paused状态并清期限，因此后续关闭是未使用源房清理，不能声称消除一个仍在推进的规则时钟或解释已有停顿。
+
+实现前行为用例：base成功之前不能close源房或pages；成功后严格await base→房主原command close→pages；base失败保留原错误且不提前清理；close失败保留原错误并停止setup；2/3/4席上下文、原case数量、pair内部并行、continuous和所有预算保持。
+
+## 可信运行时最大值诊断
+
+先写统计关闭／nonce／分类／最大值／guest容量及defer清理的功能测试，再实现。仅可信32hex nonce启用独立Runtime统计，常规生产关闭。五类timer/stream/applyInputAtomicV1/sync/other最大wall整数微秒及最大guest容量Bytes组成固定六整数；只在host失败输出独立nonce绑定runtime行，host再次过滤后仅附加已有failure.kernel。伪nonce、版本、长度、负数、小数、字符串、超64MiB容量、作者kernel字段必须拒绝；成功报告不变。最大六阶段携全部六值仍须保持2950/3200，不能删任何阶段或用户状态字段。
+
+
+该kernel顺序固定为[timerWallUS,streamWallUS,atomicInputWallUS,syncWallUS,otherWallUS,maxGuestCapacityBytes]，wall向上取整微秒，从invoke入口至其最后统计defer，包含module关闭、内存归还和上下文cancel；容量在本次所有权归还之前读取，不能归还后读取重用中的slice。它是整次可信host的最大值，不是某席位／某trial、RSS或累计allocatedBytes，也不覆盖外层平台队列。
+
+失败诊断无损编码将嵌套hidden/left记为hd/lf，既有controlBase、compact、delta编码标志记为cb:1、cm:1、dt:1；逻辑快照逐字段回放保持一致。六阶段最大材料含五个1e15整数与64MiB容量为2935B诊断／2979B stderr，原2950／3200预算不变。
+
+实际先记录4项Runtime接口行为红和2项Node功能红；目标Go5项通过，Node166项通过，7个相关源码文件lint和diff检查通过。Go独占窗9.841秒，finally已释放并清理临时目录。未运行Chrome、CI或完整WASI套，不宣称已解释原生0.8秒停顿。

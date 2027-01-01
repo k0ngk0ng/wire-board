@@ -619,6 +619,7 @@ async function setup(name) {
     await sleep(50);
   }
   await control(manifest.baseURL, { room });
+  await command(peers, 0, room, "close");
   await Promise.all(peers.map(item => item.page.close()));
   return { peers, room };
 }

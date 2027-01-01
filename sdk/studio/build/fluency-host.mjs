@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 
 const diagnosticNonce = randomBytes(16).toString("hex");
 const diagnosticPrefix = "studio.fluency.diagnostic ";
+const runtimePrefix = "studio.fluency.runtime ";
 const stages = ["ready", "capture-start", "aligned-before-native", "native", "stop", "failure"];
 const tags = ["HTML", "BODY", "CANVAS", "BUTTON", "IFRAME", "INPUT", "TEXTAREA", "SELECT", "DIV", "SPAN", "A", "FORM", "LABEL", "SVG", "PATH"];
 const integer = (value, maximum = 1000000000000000) => Number.isSafeInteger(value) && value >= 0 && value <= maximum;
@@ -62,7 +63,7 @@ function difference(value, before) {
   if (unset.length) out.unset = unset;
   return out;
 }
-const diagnosticKeys = { host: "h", top: "tp", kind: "k", trusted: "tr", target: "tg", gamePaused: "gp", autoPlay: "ap", role: "rl", proxy: "px", rttMS: "rt", jitterMS: "jt", cpuRate: "ct", you: "yo", world: "wd", seat: "se", reason: "rs", socket: "sk", opened: "op", closed: "cl", code: "cd", packet: "pk", atUS: "t", sampledAtUS: "s", queueAtUS: "q", inputWindow: "w", transportTouchActive: "u", syncStarted: "ss", syncCompleted: "sc", syncFailed: "sf", pendingSync: "sp", inFlight: "i", controls: "c", disabled: "d", present: "p", clockPaused: "cp", canInput: "ci", focused: "f", visibility: "v", counter: "cr", connected: "cn", loading: "l", mobile: "m", browser: "b", active: "a", native: "ne", spectating: "st", repeat: "re", composing: "co", prevented: "pr", ready: "r", status: "z", keys: "ks", pointers: "ps" };
+const diagnosticKeys = { hidden: "hd", left: "lf", host: "h", top: "tp", kind: "k", trusted: "tr", target: "tg", gamePaused: "gp", autoPlay: "ap", role: "rl", proxy: "px", rttMS: "rt", jitterMS: "jt", cpuRate: "ct", you: "yo", world: "wd", seat: "se", reason: "rs", socket: "sk", opened: "op", closed: "cl", code: "cd", packet: "pk", atUS: "t", sampledAtUS: "s", queueAtUS: "q", inputWindow: "w", transportTouchActive: "u", syncStarted: "ss", syncCompleted: "sc", syncFailed: "sf", pendingSync: "sp", inFlight: "i", controls: "c", disabled: "d", present: "p", clockPaused: "cp", canInput: "ci", focused: "f", visibility: "v", counter: "cr", connected: "cn", loading: "l", mobile: "m", browser: "b", active: "a", native: "ne", spectating: "st", repeat: "re", composing: "co", prevented: "pr", ready: "r", status: "z", keys: "ks", pointers: "ps" };
 function compactValue(value) {
   if (Array.isArray(value)) return value.map(compactValue);
   if (!value || typeof value !== "object") return value;
@@ -70,13 +71,24 @@ function compactValue(value) {
 }
 function wireDiagnostic(value) {
   if (!value.actual && !value.control) return value;
-  const out = { ...value, compact: true };
+  const out = { ...value, cm: 1 };
+  if (out.controlBase === "actual") { out.cb = 1; delete out.controlBase; }
+  if (out.delta === true) { out.dt = 1; delete out.delta; }
   for (const side of ["actual", "control"]) if (value[side]) out[side] = compactValue(value[side]);
   return out;
 }
 function diagnostics(stderr) {
   const rows = new Map();
-  for (const line of String(stderr ?? "").slice(-65536).split("\n")) {
+  const lines = String(stderr ?? "").slice(-65536).split("\n");
+  let kernel;
+  for (const line of lines) {
+    if (!line.startsWith(runtimePrefix) || line.length > 512) continue;
+    try {
+      const value = JSON.parse(line.slice(runtimePrefix.length));
+      if (value.nonce === diagnosticNonce && value.revision === 1 && Array.isArray(value.kernel) && value.kernel.length === 6 && value.kernel.every(item => integer(item)) && integer(value.kernel[5], 64 << 20)) kernel = [...value.kernel];
+    } catch {}
+  }
+  for (const line of lines) {
     const offset = line.indexOf(diagnosticPrefix);
     if (offset < 0 || line.length - offset > 8192) continue;
     try {
@@ -103,6 +115,7 @@ function diagnostics(stderr) {
       rows.set(value.stage, out);
     } catch {}
   }
+  if (kernel && rows.has("failure")) rows.get("failure").kernel = kernel;
   let previous;
   const history = new Map();
   let total = 0;
