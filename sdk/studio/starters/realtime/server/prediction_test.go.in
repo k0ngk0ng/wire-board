@@ -528,3 +528,183 @@ func TestStarterRecoveryReasonCodes(t *testing.T) {
 		})
 	}
 }
+
+func starterFrameMatch(t *testing.T, match gameapi.Match, target int) gameapi.Match {
+	t.Helper()
+	s, err := read(match)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for s.World.Frame < target {
+		event := frameInput{Frame: s.World.Frame + 1, Buttons: s.World.Buttons, Applied: s.World.Applied, Automated: s.World.Automated}
+		s.World, err = stepWorld(s.World, event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.History = append(s.History, event)
+		if len(s.History) > 120 {
+			s.History = s.History[len(s.History)-120:]
+		}
+	}
+	next, err := s.match(match)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return next
+}
+
+func TestStarterStreamCursorCanAdvanceBeforeMergedUIConsumesProjection(t *testing.T) {
+	m, c, match := starterHost(t)
+	first := starterRestore(t, m, match, 0)
+	prior, err := m.StreamView(match, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for sequence, buttons := range []int{1, 0, 2} {
+		match = starterInput(t, m, c, match, 0, sequence+1, buttons, sequence*3+1)
+		match = starterTick(t, m, &c, match)
+		stream, err := m.StreamView(match, 0, prior.Cursor)
+		if err != nil || stream.Unchanged {
+			t.Fatal(stream, err)
+		}
+		prior = stream
+	}
+	got := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": prior.Data})
+	actual, err := read(match)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.NeedSync || got.Frame != 9 || sessions.Values[first.Session].Confirmed != actual.World || actual.World.Applied[0] != 3 {
+		t.Fatal("server cursor advanced while intermediate UI projections were unconsumed", got, prior.Data)
+	}
+	duplicate := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": prior.Data})
+	if !reflect.DeepEqual(got, duplicate) {
+		t.Fatal("overlap confirmation was not idempotent")
+	}
+}
+
+func TestStarterStreamOverlapCoversExactlyFifteenUnconsumedFrames(t *testing.T) {
+	for _, missed := range []int{14, 15, 16} {
+		t.Run(strconv.Itoa(missed), func(t *testing.T) {
+			m, _, initial := starterHost(t)
+			initial = starterFrameMatch(t, initial, 30)
+			first := starterRestore(t, m, initial, 0)
+			previous := starterFrameMatch(t, initial, 30+missed)
+			cursor, err := m.StreamView(previous, 0, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			latest := starterFrameMatch(t, previous, 31+missed)
+			stream, err := m.StreamView(latest, 0, cursor.Cursor)
+			if err != nil || stream.Unchanged {
+				t.Fatal(stream, err)
+			}
+			view := stream.Data.(networkView)
+			if view.Sync.Gap || len(view.Sync.Events) != 16 || view.Sync.From != 16+missed {
+				t.Fatal("stream did not carry the new delta plus exactly fifteen redundant frames", view.Sync)
+			}
+			for index, event := range view.Sync.Events {
+				if event.Frame != view.Sync.From+index || event.Buttons != [2]int{} || event.Applied != [2]int{} {
+					t.Fatal("no-input logical step was omitted", event)
+				}
+			}
+			got := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": view})
+			if got.NeedSync != (missed > 15) {
+				t.Fatal("overlap boundary guessed or lost confirmed history", missed, got)
+			}
+			if !got.NeedSync {
+				actual, _ := read(latest)
+				if sessions.Values[first.Session].Confirmed != actual.World {
+					t.Fatal("overlap replay skipped actual rules")
+				}
+				duplicate := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": view})
+				if !reflect.DeepEqual(got, duplicate) {
+					t.Fatal("overlap replay changed duplicate confirmation")
+				}
+			}
+		})
+	}
+}
+
+func TestStarterStreamOverlapDoesNotDisableDigestOrAppliedChecks(t *testing.T) {
+	for _, field := range []string{"digest", "applied"} {
+		t.Run(field, func(t *testing.T) {
+			m, _, match := starterHost(t)
+			match = starterFrameMatch(t, match, 30)
+			first := starterRestore(t, m, match, 0)
+			previous := starterFrameMatch(t, match, 45)
+			cursor, _ := m.StreamView(previous, 0, "")
+			latest := starterFrameMatch(t, previous, 46)
+			stream, _ := m.StreamView(latest, 0, cursor.Cursor)
+			view := stream.Data.(networkView)
+			if field == "digest" {
+				view.Sync.Digest = "invalid"
+			} else {
+				view.Applied++
+			}
+			if got := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": view}); !got.NeedSync {
+				t.Fatal("overlap bypassed", field, got)
+			}
+		})
+	}
+}
+
+func TestStarterStreamRejectsMalformedOrWrongScopeCursorWithoutFullHistory(t *testing.T) {
+	m, _, match := starterHost(t)
+	match = starterFrameMatch(t, match, 30)
+	s, _ := read(match)
+	prefix := s.World.Epoch + ":0:"
+	cursors := []string{"malformed", "old:0:30:0", s.World.Epoch + ":1:30:0", prefix + "-1:0", prefix + "32:0", prefix + "bad:0", prefix + "30:bad", prefix + "30:-1", prefix + "30:1", prefix + "30:0:extra"}
+	latest := starterFrameMatch(t, match, 31)
+	for _, cursor := range cursors {
+		t.Run(cursor, func(t *testing.T) {
+			first := starterRestore(t, m, match, 0)
+			stream, err := m.StreamView(latest, 0, cursor)
+			if err != nil {
+				t.Fatal(err)
+			}
+			view := stream.Data.(networkView)
+			if !view.Sync.Gap || len(view.Sync.Events) != 0 {
+				t.Fatal("invalid cursor exposed the history ring or hid recovery", cursor, view.Sync)
+			}
+			if got := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": view}); !got.NeedSync {
+				t.Fatal("invalid cursor did not recover", cursor, got)
+			}
+		})
+	}
+}
+
+func TestStarterStreamRealHistoryGapAndFreshInitialPayloadStayBounded(t *testing.T) {
+	m, _, match := starterHost(t)
+	match = starterFrameMatch(t, match, 30)
+	first := starterRestore(t, m, match, 0)
+	cursor, _ := m.StreamView(match, 0, "")
+	latest := starterFrameMatch(t, match, 151)
+	stream, err := m.StreamView(latest, 0, cursor.Cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := stream.Data.(networkView)
+	if !view.Sync.Gap || len(view.Sync.Events) != 0 {
+		t.Fatal("genuine expired history sent a full ring instead of recovery", view.Sync)
+	}
+	if got := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": view}); !got.NeedSync {
+		t.Fatal("genuine history gap was guessed", got)
+	}
+	fresh, err := m.StreamView(latest, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := fresh.Data.(networkView)
+	if len(current.Sync.Events) > 15 || current.Sync.Gap {
+		t.Fatal("initial cursor sent the whole history ring", current.Sync)
+	}
+	state, _ := read(latest)
+	if len(state.History) != 120 {
+		t.Fatal("history retention limit changed", len(state.History))
+	}
+	repeated, err := m.StreamView(latest, 0, fresh.Cursor)
+	if err != nil || !repeated.Unchanged {
+		t.Fatal("unchanged stream repeated payload", repeated, err)
+	}
+}

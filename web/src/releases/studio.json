@@ -1,11 +1,11 @@
 {
   "kit": {
     "version": "0.5.3",
-    "sha256": "960d23514aad128b18a85652ce2f796cbc1e643b97a26e8da3847d5ca877fce2",
-    "bytes": 67677955,
-    "catalog": "524c026ba004891475e250c67e4cbe6aedd5390712bc30e515f15ef27f80ab58",
+    "sha256": "1ee10ecb89ea3146587298a9294e524012a9a1df24b593213bf266a3b89cd4ab",
+    "bytes": 67679636,
+    "catalog": "877d9e0960b57040ae96f3683374c1730cbd19318f8490b47d013a31071f6e7f",
     "packageKey": "MCowBQYDK2VwAyEAQgmYZuN0JogZUQqZdOzgDZKvYfYDPIGNZYq5GQG8Nd8=",
-    "signature": "q3eiCi4/7Q7D3cSge7NN9c/7gJCdgn+n434YnWK+gYVZ7Xk8xWJr3oMMpQknKttMNOa5MQgwwaUM1yGN6p/JDw=="
+    "signature": "wOR9q0AOKc2JoYqcOuIQc2HZuKhkVXIW/C4o2KLI1pgMpHeuN2uhgzrr+Y78ygjOLowZu+pP/ICNO70odhZPCg=="
   },
   "templates": [
     {
@@ -1064,9 +1064,9 @@
       "limitation": "",
       "assets": 0,
       "files": 23,
-      "bytes": 58150,
-      "digest": "428db0ada6993c3091e7ffd65746348405048c8e3df2d4cf7370cbf104f59138",
-      "signature": "6Z0AfHXsJLXwsHC6pU6VIwNk/AyQdSOkV2kbA+hO74nqfQzlP12rNSjyjXDfrwiBCsakIfVs5g6MVXX2v5GVDA=="
+      "bytes": 59581,
+      "digest": "b5ba65c4c7721a3bd222da9868e15a7738ae4026ec5d9d1c1f402c9511149b79",
+      "signature": "tNMSp2rm5Xt6oolz7oNTwMMK8FE/370pbIvSxP1Heusvb2kgrejXUgieyJbqYi21DFEzaSTfBtQAOJn78kuDAQ=="
     }
   ]
 }

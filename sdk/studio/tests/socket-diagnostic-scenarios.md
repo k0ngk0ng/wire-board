@@ -65,3 +65,9 @@ A16 原始失败保留：最终配对读取为 frame 12/12，约 31ms 后原生�
 observer 每次 RAF 保留两条独立原始序列：world 继续记录原 WebSocket→CDP 遥测；sourceWorld 只记录该次像素采样已捕获的 source.frame，与像素共享 atUS，不回退到 worldFrame、不使用 pre-gate 值。stop 返回两条序列；因果 trial 的 world/controlWorld 改为裁剪 sourceWorld，continuous 仍使用原 network world 与 ≥98% 时钟检查。缺失／伪 parent／非法 progress 不得补值，异步 hash 不能重写采样帧。
 
 原生前 25ms 首样本、300ms 尾覆盖、单调时间／帧、双端初始帧相等、失能、恢复、响应预算与原生后禁止重试全部保留。此改动只修复两通道错位；若最终 pre-gate 后的 31ms 窗口确有真实 source 分歧，仍必须失败并保留 partialCase，禁止回填、追认或重试。
+
+## 界面合并投影与有界操作冗余
+
+A17 首次真实失败保留：history gap 原因码为 2，响应 31.1ms 后约 117ms 开始恢复；这与 sourceWorld 初始 15/18 分歧是两个独立问题。服务端发送游标前进不代表 React 界面已经消费每份投影。模板 StreamView 因此附带游标之前最多 15 个 60Hz 规则帧的操作冗余，覆盖 250ms 新鲜度窗口；新增 delta 不删帧，无输入帧也保留。冗余在 120 帧保留历史底部夹紧，不把仅冗余不足误判为真实历史缺口。
+
+初始空游标只给最近最多 15 帧；坏 epoch／seat／frame／sequence 游标及真实过期历史只给 Gap 元数据与空 Events，通过现有鉴权检查点恢复，不发送整环兜底或快照。已有游标正常传必要的新 delta，加最多 15 条旧帧，而不是固定发送完整 120 帧历史。客户端仍跳过已确认旧帧、逐帧重演、校验 digest／applied／finished；遗漏 14/15 帧可重演，16 帧仍须恢复。默认 12 预测、队列、历史总量和审核门槛均不变。Go 复现保留 server cursor 连续推进但只交付最后一次 UI 投影的完整输入闭环；这不证明 React 合并就是 A17 唯一原因，也不修 source 配对时序问题。

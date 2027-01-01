@@ -12,6 +12,7 @@ import (
 )
 
 const historyLimit = 120
+const streamOverlap = 15
 const frameLimit = 1 << 30
 const progressScale = 1000
 const finishPosition = 100 * progressScale
@@ -349,18 +350,23 @@ func streamView(m gameapi.Match, seat int, previous string) (gameapi.StreamViewR
 	if previous == cursor {
 		return gameapi.StreamViewResult{Unchanged: true}, nil
 	}
-	after, gap := 0, false
+	after, gap := max(0, s.World.Frame-streamOverlap), false
 	if previous != "" {
 		parts := strings.Split(previous, ":")
 		if len(parts) != 4 || parts[0] != s.World.Epoch || parts[1] != strconv.Itoa(seat) {
 			gap = true
 		} else {
-			after, err = strconv.Atoi(parts[2])
-			if err != nil || after < 0 || after > s.World.Frame {
+			frame, frameErr := strconv.Atoi(parts[2])
+			priorSequence, sequenceErr := strconv.Atoi(parts[3])
+			if frameErr != nil || sequenceErr != nil || frame < 0 || frame > s.World.Frame || priorSequence < 0 || priorSequence > sequence || frame < s.World.Frame-len(s.History) {
 				gap = true
-				after = 0
+			} else {
+				after = max(0, frame-streamOverlap, s.World.Frame-len(s.History))
 			}
 		}
+	}
+	if gap {
+		after = s.World.Frame
 	}
 	return gameapi.StreamViewResult{Data: projection(s, seat, after, gap), Cursor: cursor}, nil
 }
