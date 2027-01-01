@@ -30,3 +30,7 @@ readiness 失败确定后，trial 使用现有 pairProbe 分别读取 actual／c
 ## readiness 帧边界补充
 
 新增实现之前登记：WeakMap 只保留可信失败发生时 initialFrame 与 item.world 的非负整数快照；其后 HTTP probe 或世界推进不能改写它。原生失败码、两席来源和原120次／10ms／两RAF过程不变。真实0须保留；缺失、负数、小数、字符串和布尔值不得猜测。失败诊断与 host 仅在可信 failure/fluency.ready/code/side 上透传 readyInitialFrame、readyObservedFrame。六完整阶段最大材料含两个九位帧值，仍须保留全部阶段及2950／3200硬预算。
+
+## 两席因果试验的有界调度
+
+在实现前新增行为验证：每个index按席位0→1串行执行独立因果pair，活跃pair最大值必须为1；pair内部actual/control保持并行。三个条件仍各有两席、每席30个正例与0/5000/10000三个guard，原negative/index/phase完整透传。首席失败仍等待并保留次席outcome，partialCase优先规则及原异常对象保留；成功与原生输入后失败均不新增重试。continuous双真人快慢共存仍维持原并行代码。此项仅为资源调度优化，不宣称解释或解决已有失败。

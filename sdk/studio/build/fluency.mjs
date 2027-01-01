@@ -673,6 +673,18 @@ async function continuous(sourceRoom, name, positive, negative) {
   }
 }
 
+async function trialPair(room, name, index, negative = false, phaseUS = 0) {
+  const outcomes = [];
+  for (const seat of [0, 1]) {
+    try {
+      outcomes.push({ status: "fulfilled", value: await trial(room, name, seat, index, negative, phaseUS) });
+    } catch (reason) {
+      outcomes.push({ status: "rejected", reason });
+    }
+  }
+  return outcomes;
+}
+
 try {
   for (const name of selectedCase?[selectedCase]:["normal", "delayed", "mixed"]) {
     activeCase = name;
@@ -681,7 +693,7 @@ try {
     try {
       const positive = [[], []], negative = [[], []];
       for (let index = 0; index < 30; index++) {
-        const outcomes = await Promise.allSettled([trial(room, name, 0, index), trial(room, name, 1, index)]);
+        const outcomes = await trialPair(room, name, index);
         const failures = outcomes.filter(value => value.status === "rejected");
         if (failures.length) throw (failures.find(value => value.reason.partialCase) ?? failures[0]).reason;
         const results = outcomes.map(value => value.value);
@@ -689,7 +701,7 @@ try {
         if ((index + 1) % 5 === 0) console.log(JSON.stringify({ scenario: name, completedPairs: index + 1 }));
       }
       for (const phase of [0, 5000, 10000]) {
-        const outcomes = await Promise.allSettled([trial(room, name, 0, phase / 5000, true, phase), trial(room, name, 1, phase / 5000, true, phase)]);
+        const outcomes = await trialPair(room, name, phase / 5000, true, phase);
         const failures = outcomes.filter(value => value.status === "rejected");
         if (failures.length) throw (failures.find(value => value.reason.partialCase) ?? failures[0]).reason;
         const results = outcomes.map(value => value.value);
