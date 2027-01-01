@@ -57,3 +57,11 @@ readiness 失败确定后，trial 使用现有 pairProbe 分别读取 actual／c
 `authorSyncCode` 只读自画布的隐藏 `data-studio-sync-code` 非零整数属性，是作者规则自报的辅助原因，不是可信宿主 kernel、平台判断或通过证明。范围为 1–15；缺失、零、字符串伪值、超界和原始错误文本均不透传。1/2/3/4/5/6/7/8 分别表示 epoch、历史 gap、重放 step、frame/revision、digest、applied、finished、确认后 advance；9/10/11/12/13/14 分别表示发送拒绝、输入规则异常、RAF gap、输入队列满、确认规则异常、逐帧规则异常，15 保留。原因在恢复开始前保存，成功恢复不抹除；正常新会话为零且不生成属性。原有规则判据、默认 12 帧、队列、重试、采样、超时和 45/35 门槛不变。
 
 离线回归须保留完整六阶段、双端状态与可信 kernel 的最大 fixture，逻辑字段解码后逐项相等；内部 nested wire 别名仅压缩长度，2950 字节诊断和 3200 字节 stderr 硬预算不变。
+
+## 同次 RAF 的因果权威帧
+
+A16 原始失败保留：最终配对读取为 frame 12/12，约 31ms 后原生输入，试验记录的独立 WebSocket→CDP world 为 12/15。配对与像素使用 iframe 实际收到的 parent room 消息，旧 world 使用另一条异步采样通道；现有失败材料不能区分仅通道错位与原生输入前实际推进分歧。
+
+observer 每次 RAF 保留两条独立原始序列：world 继续记录原 WebSocket→CDP 遥测；sourceWorld 只记录该次像素采样已捕获的 source.frame，与像素共享 atUS，不回退到 worldFrame、不使用 pre-gate 值。stop 返回两条序列；因果 trial 的 world/controlWorld 改为裁剪 sourceWorld，continuous 仍使用原 network world 与 ≥98% 时钟检查。缺失／伪 parent／非法 progress 不得补值，异步 hash 不能重写采样帧。
+
+原生前 25ms 首样本、300ms 尾覆盖、单调时间／帧、双端初始帧相等、失能、恢复、响应预算与原生后禁止重试全部保留。此改动只修复两通道错位；若最终 pre-gate 后的 31ms 窗口确有真实 source 分歧，仍必须失败并保留 partialCase，禁止回填、追认或重试。

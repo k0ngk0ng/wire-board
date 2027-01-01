@@ -146,7 +146,7 @@ async function proxy(seed) {
 
 function observer(config) {
   const clock = () => Math.round((performance.timeOrigin + performance.now() - config.epochMS) * 1000);
-  const rows = { frames: [], world: [], events: [], alerts: [], messages: [], error: "", active: false, trial: false, armed: false, swallow: false, worldFrame: -1, pending: [], bytes: new Map(), sources: new Map(), host: {}, keys: new Set(), pointers: new Map(), observations: [], nativeDiagnostic: undefined };
+  const rows = { frames: [], world: [], sourceWorld: [], events: [], alerts: [], messages: [], error: "", active: false, trial: false, armed: false, swallow: false, worldFrame: -1, pending: [], bytes: new Map(), sources: new Map(), host: {}, keys: new Set(), pointers: new Map(), observations: [], nativeDiagnostic: undefined };
   const region = (canvas, value) => [Math.floor(canvas.width * value.x / 10000), Math.floor(canvas.height * value.y / 10000), Math.max(1, Math.floor(canvas.width * value.width / 10000)), Math.max(1, Math.floor(canvas.height * value.height / 10000))];
   const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
   const authorSync = () => {
@@ -230,6 +230,7 @@ function observer(config) {
           });
           rows.pending.push(task);
           if (Number.isSafeInteger(rows.worldFrame) && rows.worldFrame >= 0) rows.world.push({ atUS, frame: rows.worldFrame });
+          if (Number.isSafeInteger(source.frame) && source.frame >= 0) rows.sourceWorld.push({ atUS, frame: source.frame });
         }
       } catch (error) { rows.error = String(error); }
     }
@@ -237,7 +238,7 @@ function observer(config) {
   };
   requestAnimationFrame(tick);
   globalThis.__studioFluencyCapture = {
-    start(trial) { rows.frames = []; rows.world = []; rows.events = []; rows.pending = []; rows.bytes.clear(); rows.sources.clear(); rows.error = ""; rows.alerts = []; rows.trial = trial; rows.active = true; rows.observations = []; rows.nativeDiagnostic = undefined; return config.diagnostics ? diagnostic() : undefined; },
+    start(trial) { rows.frames = []; rows.world = []; rows.sourceWorld = []; rows.events = []; rows.pending = []; rows.bytes.clear(); rows.sources.clear(); rows.error = ""; rows.alerts = []; rows.trial = trial; rows.active = true; rows.observations = []; rows.nativeDiagnostic = undefined; return config.diagnostics ? diagnostic() : undefined; },
     diagnostic,
     world(frame) { rows.worldFrame = frame; },
     peek() {
@@ -250,7 +251,7 @@ function observer(config) {
     },
     arm(swallow) { rows.armed = true; rows.swallow = swallow; return config.diagnostics ? diagnostic() : undefined; },
     release() { rows.swallow = false; rows.armed = false; },
-    async stop() { rows.active = false; const state = config.diagnostics ? diagnostic() : undefined; await Promise.all(rows.pending); rows.frames.sort((a, b) => a.atUS - b.atUS); if (rows.error) throw Error(rows.error); return { frames: rows.frames, world: rows.world, events: rows.events, alerts: rows.alerts, messages: rows.messages, diagnostic: state, nativeDiagnostic: rows.nativeDiagnostic, observations: rows.observations }; },
+    async stop() { rows.active = false; const state = config.diagnostics ? diagnostic() : undefined; await Promise.all(rows.pending); rows.frames.sort((a, b) => a.atUS - b.atUS); if (rows.error) throw Error(rows.error); return { frames: rows.frames, world: rows.world, sourceWorld: rows.sourceWorld, events: rows.events, alerts: rows.alerts, messages: rows.messages, diagnostic: state, nativeDiagnostic: rows.nativeDiagnostic, observations: rows.observations }; },
     png(atUS) { const raw = rows.bytes.get(atUS); if (!raw) throw Error("fluency.causal missing original ROI pixels"); const canvas = document.createElement("canvas"); canvas.width = raw.width; canvas.height = raw.height; canvas.getContext("2d").putImageData(new ImageData(raw.data, raw.width, raw.height), 0, 0); return canvas.toDataURL("image/png").slice("data:image/png;base64,".length); },
   };
 }
@@ -524,7 +525,7 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
       console.log(JSON.stringify({ scenario: name, seat, index, negative, phaseUS, native: event, alerts: a.alerts, authorityMessages: a.messages, top, child, world: [a.world[0], a.world.at(-1)], controlWorld: [b.world[0], b.world.at(-1)], actualPixels: [...new Set(frames.map(row => row.pixel))], controlPixels: [...new Set(controls.map(row => row.pixel))], ack: actual.ack.slice(-3), visibleState: { frame: view?.frame, sequence: view?.sequence, applied: view?.applied, canInput: view?.canInput, finished: view?.finished } }));
 
     }
-    const worlds = [crop(a.world), crop(b.world)];
+    const worlds = [crop(a.sourceWorld), crop(b.sourceWorld)];
     const png = async (item, frame) => inspect(item, "globalThis.__studioFluencyCapture.png(" + frame.atUS + ")");
     const [beforePNG, controlPNG, afterPNG, controlAfterPNG] = await Promise.all([png(actual, before), png(counter, controlBefore), png(actual, changed ?? before), png(counter, controls.at(-1))]);
     const trialFrames = rows => rows.map(row => ({ atUS: row.atUS, pixel: row.pixel, enabled: row.enabled }));

@@ -262,6 +262,7 @@ test("pixel source keeps its original parent receipt while hashing and host stat
   assert.equal(peek.host.version, 8);
   assert.equal(peek.host.atUS, 32000);
   assert.equal(result.world[0].frame, 999);
+  assert.deepEqual(result.sourceWorld, [{ atUS: 31000, frame: 48 }]);
   assert.deepEqual(Object.keys(result.frames[0]).sort(), ["atUS", "enabled", "pixel"]);
 });
 
@@ -376,4 +377,45 @@ test("starter exposes author recovery code only as a nonvisible canvas attribute
   const module=readFileSync(new URL("../starters/realtime/web/module.tsx",import.meta.url),"utf8");
   assert.match(module,/data-studio-sync-code=\{sceneRef\.current\?\.syncCode \|\| undefined\}/);
   assert.equal((module.match(/data-studio-sync-code/g)??[]).length,1);
+});
+
+for (const variant of ["missing-host", "forged-parent", "invalid-frame"]) {
+  test("source world never falls back to raw network telemetry: " + variant, async () => {
+    const runtime=setup({progress:"/game/data/view/frame",pairing:true});
+    const room=packet();room.room.version=7;room.room.game.data={frame:48,canInput:true};
+    if(variant==="forged-parent") runtime.message(room,{});
+    if(variant==="invalid-frame") {room.room.game.data.frame="48";runtime.message(room);}
+    runtime.capture.world(999);
+    runtime.capture.start(true);
+    runtime.step(31);
+    const result=plain(await runtime.capture.stop());
+    assert.deepEqual(result.sourceWorld,[]);
+    assert.deepEqual(result.world,[{atUS:31000,frame:999}]);
+  });
+}
+
+test("same RAF source and raw world remain separate while asynchronous pixel hashing completes",async()=>{
+  let release;const gate=new Promise(resolve=>{release=resolve;});
+  const runtime=setup({progress:"/game/data/view/frame",pairing:true},{subtle:{digest(...args){return gate.then(()=>webcrypto.subtle.digest(...args));}}});
+  const room=packet();room.room.version=7;room.room.game.data={frame:48,canInput:true};
+  runtime.state.now=30;runtime.message(room);runtime.capture.world(999);runtime.capture.start(true);runtime.step(31);
+  room.room.version=8;room.room.game.data={frame:51,canInput:true};runtime.state.now=32;runtime.message(room);runtime.capture.world(1001);runtime.step(33);
+  const stopped=runtime.capture.stop();release();const result=plain(await stopped);
+  assert.deepEqual(result.sourceWorld,[{atUS:31000,frame:48},{atUS:33000,frame:51}]);
+  assert.deepEqual(result.world,[{atUS:31000,frame:999},{atUS:33000,frame:1001}]);
+  assert.deepEqual(result.frames.map(row=>row.atUS),result.sourceWorld.map(row=>row.atUS));
+  runtime.capture.start(true);const empty=plain(await runtime.capture.stop());
+  assert.deepEqual(empty.sourceWorld,[]);assert.deepEqual(empty.world,[]);
+});
+
+test("continuous capture retains the independent raw network world channel",async()=>{
+  const runtime=setup({progress:"/game/data/view/frame",pairing:true});
+  const room=packet();room.room.version=7;room.room.game.data={frame:48,canInput:true};runtime.message(room);
+  runtime.capture.world(999);runtime.capture.start(false);runtime.step(31);
+  const result=plain(await runtime.capture.stop());
+  assert.deepEqual(result.world,[{atUS:31000,frame:999}]);
+  assert.deepEqual(result.sourceWorld,[{atUS:31000,frame:48}]);
+  const start=source.indexOf("async function continuous(");const end=source.indexOf("async function trialPair(",start);
+  assert.doesNotMatch(source.slice(start,end),/sourceWorld/);
+  assert.match(source.slice(start,end),/\.world/);
 });
