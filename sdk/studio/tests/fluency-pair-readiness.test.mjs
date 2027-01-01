@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 
+const plain = value => JSON.parse(JSON.stringify(value));
+
 const source = readFileSync(new URL("../build/fluency.mjs", import.meta.url), "utf8");
 const start = source.indexOf("function pairPermit(");
 assert.ok(start >= 0, "runner requires the joint pairPermit helper");
@@ -374,7 +376,7 @@ for (const code of Object.keys(readyMessages)) {
         assert.equal(environment.counts.raf, 0);
         assert.deepEqual(environment.counts.sleeps, []);
       }
-      assert.deepEqual(JSON.parse(JSON.stringify(environment.metadata.get(thrown) ?? null)), { code, side });
+      assert.deepEqual(JSON.parse(JSON.stringify(environment.metadata.get(thrown) ?? null)), { code, side, initialFrame: 42, observedFrame: code === "timeout" ? 47 : 48 });
     });
   }
 }
@@ -461,6 +463,8 @@ for (const code of Object.keys(readyMessages)) {
       assert.equal(failures.length, 1);
       assert.equal(failures[0].readyCode, code);
       assert.equal(failures[0].readySide, side);
+      assert.equal(failures[0].readyInitialFrame, 42);
+      assert.equal(failures[0].readyObservedFrame, code === "timeout" ? 47 : 48);
       assert.ok(replay.rows.filter(row => row.stage !== "failure").every(row => !Object.hasOwn(row, "readyCode") && !Object.hasOwn(row, "readySide")));
     });
   }
@@ -586,4 +590,36 @@ test("A8 input readiness cleanup replacement does not inherit the original trust
   assert.ok(!Object.hasOwn(fallback[0], "readyCode"));
   assert.ok(!Object.hasOwn(fallback[0], "readySide"));
   assert.deepEqual(replay.retries, []);
+});
+
+
+test("trusted readiness frames freeze the failure-time values rather than later world progress", async () => {
+  const environment = readyEnvironment(), runtime = readyItem("timeout", "actual");
+  let error;
+  await assert.rejects(() => environment.inputReady(runtime.item, { touch: "#right" }, 42, "actual"), value => { error = value; return true; });
+  const before = plain(environment.metadata.get(error));
+  runtime.item.world = 999;
+  assert.deepEqual(plain(environment.metadata.get(error)), before);
+  assert.equal(before.initialFrame, 42);
+  assert.equal(before.observedFrame, 47);
+  const rows = await readyGlobalFallback(error, environment);
+  assert.equal(rows[0].readyInitialFrame, 42);
+  assert.equal(rows[0].readyObservedFrame, 47);
+});
+
+for (const value of [undefined, -1, 1.5, Infinity, "42", true]) {
+  test("trusted readiness registry omits invalid frames without guessing: " + String(value), () => {
+    const environment = readyEnvironment();
+    const error = environment.producer("timeout", "actual", "unchanged", value, value);
+    assert.deepEqual(plain(environment.metadata.get(error)), { code: "timeout", side: "actual" });
+  });
+}
+
+test("trusted readiness registry and global fallback retain real zero frames", async () => {
+  const environment = readyEnvironment();
+  const error = environment.producer("timeout", "actual", "unchanged", 0, 0);
+  Object.assign(error, { readyInitialFrame: 123, readyObservedFrame: 456 });
+  const rows = await readyGlobalFallback(error, environment);
+  assert.equal(rows[0].readyInitialFrame, 0);
+  assert.equal(rows[0].readyObservedFrame, 0);
 });

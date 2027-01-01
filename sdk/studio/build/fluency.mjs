@@ -402,9 +402,13 @@ async function pairProbe(item) {
   }).catch(() => ({ failed: true }));
   item.pairProbe = await Promise.race([pending, sleep(500).then(() => ({ timedOut: true }))]);
 }
-function inputReadyFailure(code, side, message) {
+function inputReadyFailure(code, side, message, initialFrame, observedFrame) {
   const error = Error(message);
-  if (["sync-failed", "sync-repeated", "disabled-after-two-RAF", "timeout"].includes(code) && ["actual", "control"].includes(side)) inputReadyFailures.set(error, { code, side });
+  if (["sync-failed", "sync-repeated", "disabled-after-two-RAF", "timeout"].includes(code) && ["actual", "control"].includes(side)) {
+    const metadata = { code, side };
+    for (const [key, value] of [["initialFrame", initialFrame], ["observedFrame", observedFrame]]) if (Number.isSafeInteger(value) && value >= 0) metadata[key] = value;
+    inputReadyFailures.set(error, metadata);
+  }
   return error;
 }
 async function inputReady(item, input, initialFrame, side) {
@@ -412,22 +416,22 @@ async function inputReady(item, input, initialFrame, side) {
   await item.frame.locator(input.touch).scrollIntoViewIfNeeded();
   for (let attempt=0;attempt<120;attempt++) {
     const ready = await item.frame.locator(input.touch).evaluate(node => !node.matches(":disabled") && node.getAttribute("aria-disabled") !== "true" && document.visibilityState === "visible");
-    if (item.syncFailed) throw inputReadyFailure("sync-failed", side, "fluency.ready repeated or failed initial recovery");
-    if (item.syncStarted > item.syncBaseline + 1) throw inputReadyFailure("sync-repeated", side, "fluency.ready repeated or failed initial recovery");
+    if (item.syncFailed) throw inputReadyFailure("sync-failed", side, "fluency.ready repeated or failed initial recovery", initialFrame, item.world);
+    if (item.syncStarted > item.syncBaseline + 1) throw inputReadyFailure("sync-repeated", side, "fluency.ready repeated or failed initial recovery", initialFrame, item.world);
     if (ready && item.world >= initialFrame + 6 && item.syncPending.size === 0) {
       await item.frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       if (item.syncPending.size) { await sleep(10); continue; }
       if (!(await item.frame.locator(input.touch).evaluate(node=>!node.matches(":disabled")&&node.getAttribute("aria-disabled")!=="true"))) {
         await sleep(0);
         if (item.syncPending.size && item.syncStarted === item.syncBaseline + 1) continue;
-        throw inputReadyFailure("disabled-after-two-RAF", side, "fluency.ready control became unavailable during initialization");
+        throw inputReadyFailure("disabled-after-two-RAF", side, "fluency.ready control became unavailable during initialization", initialFrame, item.world);
       }
       if (diagnosticsEnabled) item.readyDiagnostic = diagnosticSnapshot(item);
       return;
     }
     await sleep(10);
   }
-  throw inputReadyFailure("timeout", side, "fluency.ready actual declared control did not finish recovery");
+  throw inputReadyFailure("timeout", side, "fluency.ready actual declared control did not finish recovery", initialFrame, item.world);
 }
 async function clonePeer(seat, sessions, seed, counter = false) {
   const item = await peer(seat, seed, counter);
@@ -568,6 +572,7 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
       const row = trail.rows.at(-1);
       row.readyCode = readiness.code;
       row.readySide = readiness.side;
+      for (const [key, field] of [["initialFrame", "readyInitialFrame"], ["observedFrame", "readyObservedFrame"]]) if (Object.hasOwn(readiness, key)) row[field] = readiness[key];
     }
     await Promise.race([Promise.allSettled(trail.pending), sleep(100)]);
     for (const row of trail.rows) row.kind = diagnosticKind(error);
@@ -700,7 +705,7 @@ try {
   await writeReport();
 } catch (error) {
   const readiness = inputReadyFailures.get(error);
-  for (const row of diagnosticFailures.get(error) ?? [{ stage: "failure", scenario: activeCase, source: manifest.source, identity: manifest.identity, kind: diagnosticKind(error), ...(readiness ? { readyCode: readiness.code, readySide: readiness.side } : {}) }]) emitDiagnostic(row);
+  for (const row of diagnosticFailures.get(error) ?? [{ stage: "failure", scenario: activeCase, source: manifest.source, identity: manifest.identity, kind: diagnosticKind(error), ...(readiness ? { readyCode: readiness.code, readySide: readiness.side, ...(Number.isSafeInteger(readiness.initialFrame) && readiness.initialFrame >= 0 ? { readyInitialFrame: readiness.initialFrame } : {}), ...(Number.isSafeInteger(readiness.observedFrame) && readiness.observedFrame >= 0 ? { readyObservedFrame: readiness.observedFrame } : {}) } : {}) }]) emitDiagnostic(row);
   if (error.partialCase) cases.push(error.partialCase);
   await writeReport();
   console.error(JSON.stringify({ scenario: activeCase, failure: String(error), completedRows: cases.length }));

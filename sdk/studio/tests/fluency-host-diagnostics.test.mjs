@@ -70,7 +70,7 @@ function execute(stderr, succeeded = false, inherited = {}) {
 }
 
 function messages(stderr) {
-  const aliases = { gp: "gamePaused", ap: "autoPlay", rl: "role", px: "proxy", rt: "rttMS", jt: "jitterMS", ct: "cpuRate", yo: "you", wd: "world", se: "seat", rs: "reason", sk: "socket", op: "opened", cl: "closed", cd: "code", pk: "packet", t: "atUS", s: "sampledAtUS", q: "queueAtUS", w: "inputWindow", u: "transportTouchActive", ss: "syncStarted", sc: "syncCompleted", sf: "syncFailed", sp: "pendingSync", i: "inFlight", c: "controls", d: "disabled", p: "present", cp: "clockPaused", ci: "canInput", f: "focused", v: "visibility", cr: "counter", cn: "connected", l: "loading", m: "mobile", b: "browser", a: "active", ne: "native", st: "spectating", re: "repeat", co: "composing", pr: "prevented", r: "ready", z: "status", ks: "keys", ps: "pointers" };
+  const aliases = { h: "host", tp: "top", k: "kind", tr: "trusted", tg: "target", gp: "gamePaused", ap: "autoPlay", rl: "role", px: "proxy", rt: "rttMS", jt: "jitterMS", ct: "cpuRate", yo: "you", wd: "world", se: "seat", rs: "reason", sk: "socket", op: "opened", cl: "closed", cd: "code", pk: "packet", t: "atUS", s: "sampledAtUS", q: "queueAtUS", w: "inputWindow", u: "transportTouchActive", ss: "syncStarted", sc: "syncCompleted", sf: "syncFailed", sp: "pendingSync", i: "inFlight", c: "controls", d: "disabled", p: "present", cp: "clockPaused", ci: "canInput", f: "focused", v: "visibility", cr: "counter", cn: "connected", l: "loading", m: "mobile", b: "browser", a: "active", ne: "native", st: "spectating", re: "repeat", co: "composing", pr: "prevented", r: "ready", z: "status", ks: "keys", ps: "pointers" };
   const expand = value => {
     if (Array.isArray(value)) return value.map(expand);
     if (!value || typeof value !== "object") return value;
@@ -403,6 +403,8 @@ test("actual Node and observer stage shapes retain both native snapshots within 
       row.kind = "fluency.ready";
       row.readyCode = "disabled-after-two-RAF";
       row.readySide = "control";
+      row.readyInitialFrame = 123456789;
+      row.readyObservedFrame = 123456790;
     }
     expected.push(row);
     return diagnostic(row);
@@ -414,7 +416,7 @@ test("actual Node and observer stage shapes retain both native snapshots within 
   assert.ok(rows.every(row => row.truncated !== true));
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index];
-    for (const field of ["trial", "source", "identity", "index", "negative", "kind", "readyCode", "readySide"]) assert.equal(row[field], expected[index][field]);
+    for (const field of ["trial", "source", "identity", "index", "negative", "kind", "readyCode", "readySide", "readyInitialFrame", "readyObservedFrame"]) assert.equal(row[field], expected[index][field]);
     assert.deepEqual(row.actual, expected[index].actual);
     assert.deepEqual(row.control, expected[index].control);
     assert.ok(!Object.hasOwn(row, "controlBase"));
@@ -556,4 +558,35 @@ test("readiness socket causes and both HTTP probes fit the unchanged hard diagno
   const diagnosticBytes = Buffer.byteLength(state.stderr.split("\n").filter(line => line.startsWith(prefix)).map(line => line + "\n").join(""));
   assert.ok(diagnosticBytes <= 2950);
   context.diagnostic(JSON.stringify({ fixture: "readiness-disconnect-with-paired-probes", diagnosticBytes, stderrBytes: Buffer.byteLength(state.stderr) }));
+});
+
+
+test("host carries exact trusted readiness frame integers and preserves zero", () => {
+  for (const [initial, observed] of [[0, 0], [12, 17], [123456789, 123456790]]) {
+    const state = execute(nonce => diagnostic({ ...sample(nonce, "failure"), kind: "fluency.ready", readyCode: "timeout", readySide: "actual", readyInitialFrame: initial, readyObservedFrame: observed }));
+    safeOutput(state);
+    const row = messages(state.stderr)[0];
+    assert.equal(row.readyInitialFrame, initial);
+    assert.equal(row.readyObservedFrame, observed);
+  }
+});
+
+for (const value of [undefined, -1, 1.5, "12", true, null]) {
+  test("host does not convert invalid readiness frame values: " + String(value), () => {
+    const state = execute(nonce => diagnostic({ ...sample(nonce, "failure"), kind: "fluency.ready", readyCode: "timeout", readySide: "actual", readyInitialFrame: value, readyObservedFrame: value }));
+    safeOutput(state);
+    const row = messages(state.stderr)[0];
+    assert.ok(!Object.hasOwn(row, "readyInitialFrame"));
+    assert.ok(!Object.hasOwn(row, "readyObservedFrame"));
+  });
+}
+
+test("host refuses readiness frames outside the trusted failure code and side", () => {
+  for (const patch of [{ stage: "ready" }, { kind: "unknown" }, { readyCode: "unknown" }, { readySide: "unknown" }]) {
+    const state = execute(nonce => diagnostic({ ...sample(nonce, "failure"), kind: "fluency.ready", readyCode: "timeout", readySide: "actual", readyInitialFrame: 12, readyObservedFrame: 17, ...patch }));
+    safeOutput(state);
+    const row = messages(state.stderr)[0];
+    assert.ok(!Object.hasOwn(row, "readyInitialFrame"));
+    assert.ok(!Object.hasOwn(row, "readyObservedFrame"));
+  }
 });

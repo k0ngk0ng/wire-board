@@ -62,7 +62,7 @@ function difference(value, before) {
   if (unset.length) out.unset = unset;
   return out;
 }
-const diagnosticKeys = { gamePaused: "gp", autoPlay: "ap", role: "rl", proxy: "px", rttMS: "rt", jitterMS: "jt", cpuRate: "ct", you: "yo", world: "wd", seat: "se", reason: "rs", socket: "sk", opened: "op", closed: "cl", code: "cd", packet: "pk", atUS: "t", sampledAtUS: "s", queueAtUS: "q", inputWindow: "w", transportTouchActive: "u", syncStarted: "ss", syncCompleted: "sc", syncFailed: "sf", pendingSync: "sp", inFlight: "i", controls: "c", disabled: "d", present: "p", clockPaused: "cp", canInput: "ci", focused: "f", visibility: "v", counter: "cr", connected: "cn", loading: "l", mobile: "m", browser: "b", active: "a", native: "ne", spectating: "st", repeat: "re", composing: "co", prevented: "pr", ready: "r", status: "z", keys: "ks", pointers: "ps" };
+const diagnosticKeys = { host: "h", top: "tp", kind: "k", trusted: "tr", target: "tg", gamePaused: "gp", autoPlay: "ap", role: "rl", proxy: "px", rttMS: "rt", jitterMS: "jt", cpuRate: "ct", you: "yo", world: "wd", seat: "se", reason: "rs", socket: "sk", opened: "op", closed: "cl", code: "cd", packet: "pk", atUS: "t", sampledAtUS: "s", queueAtUS: "q", inputWindow: "w", transportTouchActive: "u", syncStarted: "ss", syncCompleted: "sc", syncFailed: "sf", pendingSync: "sp", inFlight: "i", controls: "c", disabled: "d", present: "p", clockPaused: "cp", canInput: "ci", focused: "f", visibility: "v", counter: "cr", connected: "cn", loading: "l", mobile: "m", browser: "b", active: "a", native: "ne", spectating: "st", repeat: "re", composing: "co", prevented: "pr", ready: "r", status: "z", keys: "ks", pointers: "ps" };
 function compactValue(value) {
   if (Array.isArray(value)) return value.map(compactValue);
   if (!value || typeof value !== "object") return value;
@@ -94,6 +94,7 @@ function diagnostics(stderr) {
       if (value.stage === "failure" && value.kind === "fluency.ready" && ["sync-failed", "sync-repeated", "disabled-after-two-RAF", "timeout"].includes(value.readyCode) && ["actual", "control"].includes(value.readySide)) {
         out.readyCode = value.readyCode;
         out.readySide = value.readySide;
+        for (const key of ["readyInitialFrame", "readyObservedFrame"]) if (integer(value[key])) out[key] = value[key];
       }
       for (const side of ["actual", "control"]) {
         const state = snapshot(value[side]);

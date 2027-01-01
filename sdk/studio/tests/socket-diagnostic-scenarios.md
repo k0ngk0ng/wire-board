@@ -26,3 +26,7 @@ remote-close 仅表示入口没有为这次关闭记录主动 close 原因，不
 readiness 失败确定后，trial 使用现有 pairProbe 分别读取 actual／control 的当前 HTTP 状态，再生成失败快照；不重新执行输入，不增加准备重试。probe 未知、失败或超时仍沿用原结构。
 
 本轮先记录旧实现的 17 项真实断言失败，再实现；另对新增 socket 叠加六阶段最大材料先记录预算截断失败，再压缩既有键名。最终 129 项 Node 行为测试通过，入口 TypeScript 语义检查和六个源码文件的 SDK lint 通过。最大六阶段含关闭原因材料为 2935 字节诊断／2979 字节 stderr；现有 2950／3200 限额保留。只做轻量 Node 验证，没有执行 Go、Chrome、Docker 或 CI。结果位于仓库任务证据目录 sdk-socket-diagnostics。
+
+## readiness 帧边界补充
+
+新增实现之前登记：WeakMap 只保留可信失败发生时 initialFrame 与 item.world 的非负整数快照；其后 HTTP probe 或世界推进不能改写它。原生失败码、两席来源和原120次／10ms／两RAF过程不变。真实0须保留；缺失、负数、小数、字符串和布尔值不得猜测。失败诊断与 host 仅在可信 failure/fluency.ready/code/side 上透传 readyInitialFrame、readyObservedFrame。六完整阶段最大材料含两个九位帧值，仍须保留全部阶段及2950／3200硬预算。
