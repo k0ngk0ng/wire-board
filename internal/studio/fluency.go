@@ -126,6 +126,8 @@ type FluencyTrial struct {
 	ID                       string         `json:"id"`
 	State                    string         `json:"state"`
 	ControlState             string         `json:"controlState"`
+	InitialFrame             *int64         `json:"initialFrame"`
+	ControlInitialFrame      *int64         `json:"controlInitialFrame"`
 	Automated                []bool         `json:"automated"`
 	WatchUS                  int64          `json:"watchUS"`
 	Before                   []byte         `json:"before"`
@@ -467,6 +469,9 @@ func (event FluencyEvent) validateTrial(negative bool) error {
 	if t == nil || !ValidDigest(t.ID) || !ValidDigest(t.State) || t.State != t.ControlState || t.WatchUS != 300000 || event.AtUS < 0 || event.AtUS > 1000000000000000 {
 		return fmt.Errorf("fluency.causal 缺少每次输入独立的同状态克隆对照")
 	}
+	if t.InitialFrame == nil || t.ControlInitialFrame == nil || *t.InitialFrame < 0 || *t.InitialFrame != *t.ControlInitialFrame {
+		return fmt.Errorf("fluency.causal 缺少两路实际克隆初始规则帧或初态不一致")
+	}
 	before, err := readFluencyImage(t.Before)
 	if err != nil {
 		return err
@@ -544,8 +549,8 @@ func (event FluencyEvent) validateTrial(negative bool) error {
 		}
 	}
 	for side, world := range [][]FluencyWorld{t.World, t.ControlWorld} {
-		if len(world) < 2 || len(world) > 128 || world[0].AtUS > event.AtUS || world[0].AtUS < event.AtUS-25000 || world[len(world)-1].AtUS < event.AtUS+t.WatchUS || world[0].Frame < 0 || world[0].Frame != t.World[0].Frame || world[len(world)-1].Frame <= world[0].Frame {
-			return fmt.Errorf("fluency.causal 克隆初始规则帧不一致或对照世界没有推进 (%d)", side)
+		if len(world) < 2 || len(world) > 128 || world[0].AtUS > event.AtUS || world[0].AtUS < event.AtUS-25000 || world[len(world)-1].AtUS < event.AtUS+t.WatchUS || world[0].Frame < *t.InitialFrame || world[len(world)-1].Frame <= world[0].Frame {
+			return fmt.Errorf("fluency.causal 对照规则帧早于绑定初态或世界没有推进 (%d)", side)
 		}
 		for i := 1; i < len(world); i++ {
 			if world[i].AtUS <= world[i-1].AtUS || world[i].Frame < world[i-1].Frame || world[i].AtUS > event.AtUS+t.WatchUS+25000 {

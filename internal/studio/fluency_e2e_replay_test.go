@@ -40,7 +40,8 @@ func fluencyE2EReplayEvent(t *testing.T, name, variant string) FluencyEvent {
 			event.Trial.Recoveries = []int64{event.AtUS + 1, event.AtUS + 200000}
 		}
 	case "world-initial-mismatch":
-		event.Trial.ControlWorld[0].Frame = 1
+		origin := int64(1)
+		event.Trial.ControlInitialFrame = &origin
 	case "world-missing-end":
 		event.Trial.ControlWorld = event.Trial.ControlWorld[:13]
 	case "world-missing-start":

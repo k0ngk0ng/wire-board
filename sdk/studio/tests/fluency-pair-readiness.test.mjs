@@ -83,7 +83,7 @@ test("old source packets and missing required DOM, frame or receipt fields are r
   }
 });
 
-test("source evidence must match its own current host and the paired logical frame", () => {
+test("source evidence matches its own current host while independent arrival phases are allowed", () => {
   for (const side of [0, 1]) {
     for (const path of ["source.frame", "source.version"]) {
       const pair = states();
@@ -94,7 +94,7 @@ test("source evidence must match its own current host and the paired logical fra
   const [actual, control] = states();
   control.host.frame = 49;
   control.source.frame = 49;
-  rejected(actual, control);
+  assert.equal(pairPermit(actual, control, nowUS), undefined);
   const pixelPair = states();
   pixelPair[1].source.pixel = "b".repeat(16);
   rejected(...pixelPair);
@@ -260,7 +260,7 @@ test("actual gesture and trial path never retry a lying pre-native marker after 
     async control(path, value, method) {
       if (method === "DELETE") { deleted++; return; }
       if (path.endsWith("/release")) return;
-      return { trial: "a".repeat(64), state: "b".repeat(64), controlState: "b".repeat(64), automated: [false, true], frame: 42, room: "actual-room", controlRoom: "control-room", sessions: [], controlSessions: [] };
+      return { trial: "a".repeat(64), state: "b".repeat(64), controlState: "b".repeat(64), automated: [false, true], frame: 42, controlFrame: 42, room: "actual-room", controlRoom: "control-room", sessions: [], controlSessions: [] };
     },
     async clonePeer(seat, sessions, seed, counter = false) { return createPeer(counter); },
     async mode() {},
@@ -420,7 +420,7 @@ function readyTrialReplay(code, side, raised, environment = readyEnvironment(), 
     async control(path, value, method) {
       if (method === "DELETE") { deleted++; if (cleanupError) throw cleanupError; return; }
       if (path.endsWith("/release")) return;
-      return { trial: "a".repeat(64), state: "b".repeat(64), controlState: "b".repeat(64), automated: [false, true], frame: 42, room: "actual-room", controlRoom: "control-room", sessions: [], controlSessions: [] };
+      return { trial: "a".repeat(64), state: "b".repeat(64), controlState: "b".repeat(64), automated: [false, true], frame: 42, controlFrame: 42, room: "actual-room", controlRoom: "control-room", sessions: [], controlSessions: [] };
     },
     async clonePeer(seat, sessions, seed, counter = false) {
       const currentSide = counter ? "control" : "actual";
@@ -628,9 +628,9 @@ function sourceWorldTrialReplay(variant="matched") {
   const onceStart=source.indexOf("async function trialOnce(");const trialStart=source.indexOf("async function trial(",onceStart);const end=source.indexOf("async function setup(",trialStart);
   const trace={native:0,retries:0,created:0,deleted:0};
   const times=[999000,1010000,1300000];
-  const log=counter=>({frames:times.map((atUS,index)=>({atUS,pixel:counter||index===0?"a".repeat(16):"b".repeat(16),enabled:true})),events:counter?[]:[{atUS:1000000,trusted:true,kind:"keyboard"}],world:times.map(atUS=>({atUS,frame:counter?999:777})),sourceWorld:variant==="missing"?[]:times.map((atUS,index)=>({atUS,frame:index===0?counter&&variant==="diverged"?15:12:30})),messages:[],alerts:[],diagnostic:{}});
+  const log=counter=>({frames:times.map((atUS,index)=>({atUS,pixel:counter||index===0?"a".repeat(16):"b".repeat(16),enabled:true})),events:counter?[]:[{atUS:1000000,trusted:true,kind:"keyboard"}],world:times.map(atUS=>({atUS,frame:counter?999:777})),sourceWorld:variant==="missing"?[]:times.map((atUS,index)=>({atUS,frame:variant==="stopped"?12:index===0?variant==="before-origin"?5:counter&&variant==="diverged"?15:12:30})),messages:[],alerts:[],diagnostic:{}});
   const realm={Array,assert,conditions:()=>({rttMS:0,jitterMS:0,cpuRate:1}),diagnosticsEnabled:false,diagnosticFailures:new WeakMap(),inputReadyFailures:new WeakMap(),manifest:{cloneURL:"/pair-fixture"},spec:{players:2,seed:1,inputs:[{key:"ArrowRight",touch:"#right"}]},
-    async control(path,value,method){if(method==="DELETE"){trace.deleted++;return;}if(path.endsWith("/release"))return;return{trial:"a".repeat(64),state:"b".repeat(64),controlState:"b".repeat(64),automated:[false,true],frame:6,sessions:[],controlSessions:[]};},
+    async control(path,value,method){if(method==="DELETE"){trace.deleted++;return;}if(path.endsWith("/release"))return;return{trial:"a".repeat(64),state:"b".repeat(64),controlState:"b".repeat(64),automated:[false,true],frame:variant==="negative-origin"?-1:variant==="fractional-origin"?6.5:6,controlFrame:variant==="missing-origin"?undefined:variant==="mismatched-origin"?7:variant==="negative-origin"?-1:variant==="fractional-origin"?6.5:6,sessions:[],controlSessions:[]};},
     async clonePeer(seat,sessions,seed,counter=false){trace.created++;return{counter,syncStarted:1,syncTimes:[],syncPending:new Set()};},
     async mode(){},async inputReady(){},stageDiagnostic(){},async sleep(){},async dispose(){},
     async inspect(item,expression){if(expression.includes(".stop()"))return log(item.counter);if(expression.includes(".png("))return"original-png";return{};},
@@ -649,11 +649,26 @@ test("real trial selects same-RAF source worlds while preserving unequal raw net
   assert.equal(replay.trace.native,1);assert.equal(replay.trace.retries,0);assert.equal(replay.trace.created,2);
 });
 
-test("actual source divergence after the pre-native gate still fails once without backfill or retry",async()=>{
-  const replay=sourceWorldTrialReplay("diverged");
-  await assert.rejects(replay.invoke,error=>error.message==="fluency.causal cloned initial logical frames differ"&&error.nativeAttempted===true&&error.partialCase.events[0].trial.world[0].frame===12&&error.partialCase.events[0].trial.controlWorld[0].frame===15);
+test("independent source arrival phases retain their raw samples and bind equal actual clone origins",async()=>{
+  const replay=sourceWorldTrialReplay("diverged");const result=plain(await replay.invoke());
+  assert.equal(result.trial.initialFrame,6);assert.equal(result.trial.controlInitialFrame,6);
+  assert.equal(result.trial.world[0].frame,12);assert.equal(result.trial.controlWorld[0].frame,15);
   assert.equal(replay.trace.native,1);assert.equal(replay.trace.created,2);assert.equal(replay.trace.retries,0);assert.equal(replay.trace.deleted,1);
 });
+
+for(const variant of ["missing-origin","mismatched-origin","negative-origin","fractional-origin"]){
+  test("invalid trusted clone origin stops before native input: "+variant,async()=>{
+    const replay=sourceWorldTrialReplay(variant);await assert.rejects(replay.invoke);
+    assert.equal(replay.trace.native,0);assert.equal(replay.trace.created,0);assert.equal(replay.trace.retries,0);
+  });
+}
+
+for(const variant of ["stopped","before-origin"]){
+  test("source world must advance from its bound clone origin without a post-native retry: "+variant,async()=>{
+    const replay=sourceWorldTrialReplay(variant);await assert.rejects(replay.invoke,error=>error.message==="fluency.causal cloned world did not advance from its bound origin"&&error.nativeAttempted===true&&!!error.partialCase);
+    assert.equal(replay.trace.native,1);assert.equal(replay.trace.created,2);assert.equal(replay.trace.retries,0);assert.equal(replay.trace.deleted,1);
+  });
+}
 
 test("missing same-RAF source series cannot fall back to raw worlds or trigger a post-native retry",async()=>{
   const replay=sourceWorldTrialReplay("missing");

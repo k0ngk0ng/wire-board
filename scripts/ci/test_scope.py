@@ -32,6 +32,39 @@ scope = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scope)
 
 class ScopeTests(unittest.TestCase):
+    def test_shared_server_partitions_keep_every_test_once_and_file_groups_together(self):
+        parent = ROOT / '.local/ci-scope/shared-partitions'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as folder:
+            root = Path(folder)
+            (root / 'games/fixture/server').mkdir(parents=True)
+            (root / 'internal/server').mkdir(parents=True)
+            groups = []
+            for index in range(16):
+                names = ['TestSharedPack' + str(index) + 'Case' + str(case) for case in range(3)]
+                groups.append(names)
+                (root / 'internal/server' / ('pack_' + str(index) + '_test.go')).write_text('package server\n' + '\n'.join('func ' + name + '(t *testing.T) {}' for name in names))
+            (root / 'games/fixture/server/module_test.go').write_text('package server\nfunc TestFixtureGameOnly(t *testing.T) {}')
+            commands = scope.go_commands(root, 'shared', race=True)
+            selected = [command for command in commands if command[-1] == './internal/server']
+            self.assertEqual(len(selected), 4)
+            buckets = [command[command.index('-run') + 1][4:-2].split('|') for command in selected]
+            actual = [name for bucket in buckets for name in bucket]
+            self.assertCountEqual(actual, [name for group in groups for name in group])
+            self.assertEqual(len(actual), len(set(actual)))
+            for group in groups:
+                self.assertEqual(sum(set(group).issubset(bucket) for bucket in buckets), 1)
+            self.assertTrue(all('-race' in command and '-timeout=45m' in command for command in selected))
+            self.assertNotIn('TestFixtureGameOnly', actual)
+            self.assertEqual(commands, scope.go_commands(root, 'shared', race=True))
+
+    def test_shared_order_starts_long_studio_work_and_keeps_all_commands(self):
+        commands = [['go', 'test', './internal/server'], ['go', 'test', '.'], ['go', 'test', './internal/studio'], ['go', 'test', './internal/server'], ['go', 'test', './internal/gameapi']]
+        order = scope.shared_command_order(commands)
+        self.assertEqual(order, [2, 0, 3, 1, 4])
+        self.assertCountEqual(order, range(len(commands)))
+        self.assertEqual(scope.shared_command_order([]), [])
+
     def test_studio_chrome_contract_is_required_without_browser_execution(self):
         commands = scope.quick_commands(ROOT, ['studio'])
         self.assertIn(['node', '--test', 'sdk/studio/tests/chrome-release.test.mjs'], commands)

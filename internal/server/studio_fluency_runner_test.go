@@ -258,7 +258,9 @@ func requestStudioFluencyPause(t *testing.T, control *studioFluencyControl, path
 		t.Fatalf("%s status=%d want=%d body=%s", path, response.Code, want, response.Body.String())
 	}
 	var result map[string]any
-	if response.Body.Len() > 0 && json.Unmarshal(response.Body.Bytes(), &result) != nil {
+	decoder := json.NewDecoder(bytes.NewReader(response.Body.Bytes()))
+	decoder.UseNumber()
+	if response.Body.Len() > 0 && decoder.Decode(&result) != nil {
 		t.Fatal("invalid lifecycle response", response.Body.String())
 	}
 	return result
@@ -297,6 +299,9 @@ func TestStudioFluencyHeldLifecycleRestoresCompleteControl(t *testing.T) {
 			if result["state"] != result["controlState"] {
 				t.Fatal("held branches differ", result)
 			}
+			if result["frame"] != json.Number("123") || result["controlFrame"] != json.Number("123") {
+				t.Fatal("clone origin frames must come from both actual projected states", result)
+			}
 			for _, id := range trial.Rooms {
 				assertStudioFluencyHeld(t, app, app.rooms[id], original)
 			}
@@ -323,6 +328,29 @@ func TestStudioFluencyHeldLifecycleRestoresCompleteControl(t *testing.T) {
 				t.Fatal("branches resumed at different logical times")
 			}
 		})
+	}
+}
+
+func TestStudioFluencyCloneRejectsDifferentProjectedOrigins(t *testing.T) {
+	app, control, source := studioFluencyPauseFixture(t, nil)
+	requestStudioFluencyPause(t, control, "/_fluency/base", map[string]any{"room": source.ID}, http.StatusOK)
+	module := app.modules[source.Kind]
+	view := module.View
+	calls := 0
+	module.View = func(match gameapi.Match, seat int) (any, error) {
+		projected, err := view(match, seat)
+		calls++
+		if calls == 2 {
+			projected.(map[string]any)["frame"] = int64(124)
+		}
+		return projected, err
+	}
+	app.mu.Lock()
+	app.modules[source.Kind] = module
+	app.mu.Unlock()
+	requestStudioFluencyPause(t, control, "/_fluency/clone", map[string]any{"room": source.ID}, http.StatusConflict)
+	if calls != 2 || len(control.clones) != 0 {
+		t.Fatal("mismatched origins reached a live clone", calls, len(control.clones))
 	}
 }
 

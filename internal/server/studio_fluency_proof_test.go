@@ -30,7 +30,8 @@ func measuredStudioFixture() (*studio.Project, studio.Output, *studio.FluencyRep
 		if negative {
 			event.PixelUS, afterPNG, afterHash = -1, before.Bytes(), event.Before
 		}
-		event.Trial = &studio.FluencyTrial{ID: studio.Digest([]byte(id)), State: studio.Digest([]byte(id + "/state")), ControlState: studio.Digest([]byte(id + "/state")), WatchUS: 300000, Before: before.Bytes(), ControlBefore: before.Bytes(), After: afterPNG, ControlAfter: before.Bytes(), InitialRecoveries: []int64{}, Recoveries: []int64{}, ControlInitialRecoveries: []int64{}, ControlRecoveries: []int64{}}
+		origin := int64(0)
+		event.Trial = &studio.FluencyTrial{ID: studio.Digest([]byte(id)), State: studio.Digest([]byte(id + "/state")), ControlState: studio.Digest([]byte(id + "/state")), InitialFrame: &origin, ControlInitialFrame: &origin, WatchUS: 300000, Before: before.Bytes(), ControlBefore: before.Bytes(), After: afterPNG, ControlAfter: before.Bytes(), InitialRecoveries: []int64{}, Recoveries: []int64{}, ControlInitialRecoveries: []int64{}, ControlRecoveries: []int64{}}
 		for i := int64(0); i <= 18; i++ {
 			at := event.AtUS + i*300000/18
 			pixel := afterHash

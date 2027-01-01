@@ -369,7 +369,6 @@ function pairPermit(actual, control, nowUS) {
     if (!state.source || !fresh(state.source.atUS) || !fresh(state.source.packetAtUS) || !integer(state.source.frame) || !integer(state.source.version) || typeof state.source.pixel !== "string" || !/^[a-f0-9]{16}$/.test(state.source.pixel)) return "source";
     if (state.source.packetAtUS !== state.host.atUS || state.source.frame !== state.host.frame || state.source.version !== state.host.version) return "source";
   }
-  if (actual.source.frame !== control.source.frame) return "frame";
   if (actual.source.pixel !== control.source.pixel) return "pixel";
 }
 function pairClock() {
@@ -452,6 +451,9 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
   const receipt = await control(manifest.cloneURL, { room: sourceRoom, seat, otherAutomated: true });
   assert.match(receipt.trial, /^[a-f0-9]{64}$/);
   assert.equal(receipt.state, receipt.controlState);
+  assert.ok(Number.isSafeInteger(receipt.frame) && receipt.frame >= 0);
+  assert.ok(Number.isSafeInteger(receipt.controlFrame) && receipt.controlFrame >= 0);
+  assert.equal(receipt.frame, receipt.controlFrame);
   assert.deepEqual(receipt.automated, Array.from({ length: spec.players }, (_, actor) => actor !== seat));
   let actual, counter;
   let nativeAttempted = false;
@@ -537,14 +539,14 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
     const actualAudit = recoveryAudit(actual, a.frames, frames), controlAudit = recoveryAudit(counter, b.frames, controls);
     const result = {
       atUS: at, pixelUS: changed ? changed.atUS : -1, before: before.pixel, kind: event.kind, trusted: event.trusted, phaseUS,
-      trial: { id: receipt.trial, state: receipt.state, controlState: receipt.controlState, automated: receipt.automated, watchUS: 300000, before: beforePNG, controlBefore: controlPNG, after: afterPNG, controlAfter: controlAfterPNG, frames: trialFrames(frames), control: trialFrames(controls), world: trialWorld(worlds[0]), controlWorld: trialWorld(worlds[1]), initialRecoveries: actualAudit.initial, recoveries: actualAudit.active, controlInitialRecoveries: controlAudit.initial, controlRecoveries: controlAudit.active },
+      trial: { id: receipt.trial, state: receipt.state, controlState: receipt.controlState, initialFrame: receipt.frame, controlInitialFrame: receipt.controlFrame, automated: receipt.automated, watchUS: 300000, before: beforePNG, controlBefore: controlPNG, after: afterPNG, controlAfter: controlAfterPNG, frames: trialFrames(frames), control: trialFrames(controls), world: trialWorld(worlds[0]), controlWorld: trialWorld(worlds[1]), initialRecoveries: actualAudit.initial, recoveries: actualAudit.active, controlInitialRecoveries: controlAudit.initial, controlRecoveries: controlAudit.active },
     };
     let failure;
     if (frames.some(row => row.enabled !== true) || controls.some(row => row.enabled !== true)) failure = "fluency.readiness native trial control became unavailable";
     else if (actualAudit.active.length || controlAudit.active.length) failure = "fluency.readiness native trial recovered during observation";
     else if (controls.some(row => row.pixel !== before.pixel)) failure = "fluency.causal control ROI changed without local input";
     else if (invalidResponse) failure = negative ? "fluency.causal swallowed gesture falsely appeared responsive" : "fluency.input local input produced no attributable response";
-    else if (worlds[0][0].frame !== worlds[1][0].frame) failure = "fluency.causal cloned initial logical frames differ";
+    else if (worlds.some(rows => rows[0].frame < receipt.frame || rows.at(-1).frame <= rows[0].frame)) failure = "fluency.causal cloned world did not advance from its bound origin";
     if (failure) {
       const error = Error(failure), condition = conditions(name, seat);
       error.partialCase = { name, seat, touch: actual.mobile, rttMS: condition.rttMS, jitterMS: condition.jitterMS, cpuRate: condition.cpuRate, width: actual.mobile ? 844 : 1280, height: actual.mobile ? 390 : 830, startUS: result.trial.frames[0].atUS, endUS: result.trial.frames.at(-1).atUS, frames: result.trial.frames, events: negative ? [] : [result], negative: negative ? [result] : [], world: result.trial.world, network: [], initialRecoveries: [], recoveries: [] };

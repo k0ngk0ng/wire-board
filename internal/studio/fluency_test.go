@@ -26,7 +26,8 @@ func fluencyTrialFixture(id string, event *FluencyEvent, negative bool) {
 	if negative {
 		event.PixelUS = -1
 	}
-	event.Trial = &FluencyTrial{ID: Digest([]byte(id)), State: Digest([]byte(id + "/state")), ControlState: Digest([]byte(id + "/state")), WatchUS: 300000, Before: before.Bytes(), ControlBefore: before.Bytes(), After: after.Bytes(), ControlAfter: before.Bytes(), InitialRecoveries: []int64{}, Recoveries: []int64{}, ControlInitialRecoveries: []int64{}, ControlRecoveries: []int64{}}
+	origin := int64(0)
+	event.Trial = &FluencyTrial{ID: Digest([]byte(id)), State: Digest([]byte(id + "/state")), ControlState: Digest([]byte(id + "/state")), InitialFrame: &origin, ControlInitialFrame: &origin, WatchUS: 300000, Before: before.Bytes(), ControlBefore: before.Bytes(), After: after.Bytes(), ControlAfter: before.Bytes(), InitialRecoveries: []int64{}, Recoveries: []int64{}, ControlInitialRecoveries: []int64{}, ControlRecoveries: []int64{}}
 	for i := int64(0); i <= 18; i++ {
 		at := event.AtUS + i*300000/18
 		pixel := Digest(afterImage.Pix)[:16]
@@ -38,6 +39,110 @@ func fluencyTrialFixture(id string, event *FluencyEvent, negative bool) {
 		event.Trial.Control = append(event.Trial.Control, FluencyFrame{AtUS: at, Pixel: event.Before, Enabled: &ready})
 		event.Trial.World = append(event.Trial.World, FluencyWorld{AtUS: at, Frame: i})
 		event.Trial.ControlWorld = append(event.Trial.ControlWorld, FluencyWorld{AtUS: at, Frame: i})
+	}
+}
+
+func fluencyOriginFixture(t *testing.T, event *FluencyEvent, initial any, control any) {
+	t.Helper()
+	raw, err := json.Marshal(event.Trial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body map[string]json.RawMessage
+	if err = json.Unmarshal(raw, &body); err != nil {
+		t.Fatal(err)
+	}
+	for key, value := range map[string]any{"initialFrame": initial, "controlInitialFrame": control} {
+		if value == "missing" {
+			delete(body, key)
+		} else {
+			body[key], _ = json.Marshal(value)
+		}
+	}
+	raw, _ = json.Marshal(body)
+	var trial FluencyTrial
+	if err = json.Unmarshal(raw, &trial); err != nil {
+		t.Fatal(err)
+	}
+	event.Trial = &trial
+}
+
+func TestFluencyTrialBindsCloneOriginInsteadOfArrivalPhase(t *testing.T) {
+	for _, initial := range []int64{0, 12} {
+		event := FluencyEvent{AtUS: 200000}
+		fluencyTrialFixture("origin-phase", &event, false)
+		fluencyOriginFixture(t, &event, initial, initial)
+		for i := range event.Trial.World {
+			event.Trial.World[i].Frame += initial + 15
+			event.Trial.ControlWorld[i].Frame += initial + 18
+		}
+		if err := event.validateTrial(false); err != nil {
+			t.Fatal("independent valid snapshot arrival phases rejected", err)
+		}
+	}
+}
+
+func TestFluencyTrialRejectsMissingOrDifferentCloneOrigin(t *testing.T) {
+	for _, values := range [][2]any{{"missing", "missing"}, {nil, 0}, {0, nil}, {-1, -1}, {0, 1}, {1, 0}, {1, 1}} {
+		t.Run(fmt.Sprint(values), func(t *testing.T) {
+			event := FluencyEvent{AtUS: 200000}
+			fluencyTrialFixture("origin-invalid", &event, false)
+			fluencyOriginFixture(t, &event, values[0], values[1])
+			if err := event.validateTrial(false); err == nil {
+				t.Fatal("unbound or future clone origin accepted", values)
+			}
+		})
+	}
+}
+
+func TestFluencyTrialOriginRejectsNonintegerEncoding(t *testing.T) {
+	for _, value := range []any{0.5, "0", true, []int{0}} {
+		event := FluencyEvent{AtUS: 200000}
+		fluencyTrialFixture("origin-encoding", &event, false)
+		raw, _ := json.Marshal(event.Trial)
+		var body map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &body)
+		body["initialFrame"], _ = json.Marshal(value)
+		body["controlInitialFrame"], _ = json.Marshal(value)
+		raw, _ = json.Marshal(body)
+		var trial FluencyTrial
+		if json.Unmarshal(raw, &trial) == nil {
+			t.Fatal("noninteger origin encoding accepted", value)
+		}
+	}
+}
+
+func TestFluencyOriginKeepsWorldAndPixelFailures(t *testing.T) {
+	for _, variant := range []string{"stopped", "backward", "time", "tail", "disabled", "recovery", "state", "control-pixels"} {
+		t.Run(variant, func(t *testing.T) {
+			event := FluencyEvent{AtUS: 200000}
+			fluencyTrialFixture("origin-failure", &event, false)
+			fluencyOriginFixture(t, &event, 0, 0)
+			switch variant {
+			case "stopped":
+				for i := range event.Trial.ControlWorld {
+					event.Trial.ControlWorld[i].Frame = 0
+				}
+			case "backward":
+				event.Trial.World[3].Frame = 0
+			case "time":
+				event.Trial.ControlWorld[0].AtUS = event.AtUS - 25001
+			case "tail":
+				event.Trial.World = event.Trial.World[:len(event.Trial.World)-1]
+			case "disabled":
+				value := false
+				event.Trial.Frames[2].Enabled = &value
+			case "recovery":
+				event.Trial.Recoveries = []int64{event.AtUS + 50000}
+			case "state":
+				event.Trial.ControlState = Digest([]byte("other"))
+			case "control-pixels":
+				event.Trial.Control[2].Pixel = "0000000000000001"
+			}
+			if err := event.validateTrial(false); err == nil {
+				t.Fatal("original failure was bypassed", variant)
+			}
+		})
 	}
 }
 

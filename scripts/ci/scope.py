@@ -544,6 +544,7 @@ def go_commands(root, game, index=0, count=1, race=False, extended=False):
     games = game_names(root)
     if game not in (*games, 'shared'): raise ValueError(f'Unknown game: {game}')
     grouped, special, trajectories = {}, [], []
+    server_sources = {}
     trajectory_prefixes = {'TestRenderFrozenBridgeTrajectories': 'RENDERSTATE',
                            'TestSchema2FrozenWholeTrajectories': 'CLIENT_BRIDGE'}
     files = sorted([*root.glob('*_test.go'), *root.glob('internal/**/*_test.go'),
@@ -587,13 +588,21 @@ def go_commands(root, game, index=0, count=1, race=False, extended=False):
                 special.append((package, '^' + name + '$/^' + game + suffix))
             else:
                 grouped.setdefault(package, []).append(name)
+                if game == 'shared' and package == './internal/server':
+                    server_sources[name] = relative.as_posix()
 
 
     timeout = '20m' if game in GAME_EXTENDED_TESTS and not extended else '150m' if game in ('catan', 'yuyuhakusho') and count == 1 else '90m' if game == 'starfort' and count == 1 else '45m'
     base = ['go', 'test', '-json', '-count=1', '-timeout=' + timeout]
     if race: base.append('-race')
-    commands = [base + ['-run', '^(?:' + '|'.join(re.escape(n) for n in sorted(set(names))) + ')$', package]
-                for package, names in sorted(grouped.items())]
+    commands = []
+    for package, names in sorted(grouped.items()):
+        buckets = [sorted(set(names))]
+        if game == 'shared' and package == './internal/server' and count == 1:
+            buckets = [sorted(name for name in set(names) if int.from_bytes(hashlib.sha256(server_sources[name].encode()).digest()[:8], 'big') % 4 == part) for part in range(4)]
+        for bucket in buckets:
+            if bucket:
+                commands.append(base + ['-run', '^(?:' + '|'.join(re.escape(name) for name in bucket) + ')$', package])
     commands += [base + ['-run', pattern, package] for package, pattern in special]
 
 
@@ -818,9 +827,14 @@ def collect_cs16_artifacts(output):
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, destination)
 
+def shared_command_order(commands):
+    priority = {'./internal/studio': 0, './internal/server': 1}
+    return sorted(range(len(commands)), key=lambda index: (priority.get(commands[index][-1], 2), index))
+
 def run_shared_commands(commands, output, env, shard, manifest, destination):
     checks = [{'index': index, 'status': 'pending', 'log': f'{shard}-{index}.log'} for index in range(len(commands))]
-    manifest.update(workers=2, checks=checks)
+    ordered = shared_command_order(commands)
+    manifest.update(workers=2, checks=checks, order=ordered)
     lock = Lock()
     def save():
         temporary = destination.with_suffix('.json.tmp')
@@ -847,7 +861,6 @@ def run_shared_commands(commands, output, env, shard, manifest, destination):
             save()
         return code
     save()
-    ordered = sorted(range(len(commands)), key=lambda index: commands[index][-1] != './internal/server')
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(execute, index) for index in ordered]
         for future in as_completed(futures):

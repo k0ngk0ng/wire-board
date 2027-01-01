@@ -191,6 +191,16 @@ func (c *studioFluencyControl) clone(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, err.Error())
 		return
 	}
+	controlProjection, err := c.app.modules[c.kind].View(*control.Module, 0)
+	if err != nil {
+		fail(w, http.StatusConflict, "fluency.clone 无法读取对照初态投影")
+		return
+	}
+	controlFrame, err := studioFluencyProgress(controlProjection, c.progress)
+	if err != nil || controlFrame != frame {
+		fail(w, http.StatusConflict, "fluency.clone 两路初始规则帧不同或无效")
+		return
+	}
 	pause, err := holdStudioFluencyRoom(actual, c.app.modules[c.kind])
 	if err != nil {
 		fail(w, http.StatusConflict, err.Error())
@@ -266,7 +276,7 @@ func (c *studioFluencyControl) clone(w http.ResponseWriter, r *http.Request) {
 	id := randomID(32)
 	c.clones[id] = trial
 	c.app.broadcast()
-	respond(w, http.StatusOK, map[string]any{"trial": id, "room": actual.ID, "controlRoom": control.ID, "state": studio.Digest(state), "controlState": studio.Digest(comparison), "frame": frame, "sessions": sessions[0], "controlSessions": sessions[1], "automated": roles})
+	respond(w, http.StatusOK, map[string]any{"trial": id, "room": actual.ID, "controlRoom": control.ID, "state": studio.Digest(state), "controlState": studio.Digest(comparison), "frame": frame, "controlFrame": controlFrame, "sessions": sessions[0], "controlSessions": sessions[1], "automated": roles})
 }
 
 func (c *studioFluencyControl) release(w http.ResponseWriter, r *http.Request) {
