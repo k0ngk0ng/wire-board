@@ -11,6 +11,7 @@ const extract = (start, end) => {
   return source.slice(first, last);
 };
 const launch = extract("const launched =", "const allPeers =");
+const diagnostic = extract("const diagnosticNonce =", "const pointerValue =");
 const api = extract("async function api(", "async function control(");
 const command = extract("async function command(", "function conditions(");
 const peers = extract("function conditions(", "async function inspect(");
@@ -19,13 +20,16 @@ const clones = extract("async function clonePeer(", "async function trialOnce(")
 const setup = extract("async function setup(", "async function continuous(");
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-async function bootstrap(rejectAt = -1) {
+async function bootstrap(rejectAt = -1, diagnosticNonce) {
   const calls = [];
   const closed = [];
+  const diagnostics = [];
   let result, failure;
   try {
-    result = await runInNewContext("(async () => {" + launch + ";return browsers;})()", {
-      process: { env: {} },
+    result = await runInNewContext("(async () => {" + diagnostic + launch + ";return browsers;})()", {
+      process: { env: { STUDIO_FLUENCY_DIAGNOSTIC_NONCE: diagnosticNonce } },
+      manifest: { source: "fixture-source", identity: "fixture-identity" },
+      console: { error(value) { diagnostics.push(String(value)); } },
       chromium: {
         async launch(options) {
           const id = calls.length;
@@ -36,13 +40,13 @@ async function bootstrap(rejectAt = -1) {
       },
     });
   } catch (error) { failure = error; }
-  return { calls, closed, result, failure };
+  return { calls, closed, result, failure, diagnostics };
 }
 
-function environment(players = 2) {
+function environment(players = 2, diagnosticNonce) {
   let serial = 0;
   const next = () => ++serial;
-  const trace = { contexts: [], proxies: [], cdp: [], events: [], api: [] };
+  const trace = { contexts: [], proxies: [], cdp: [], events: [], api: [], diagnostics: [] };
   const allPeers = new Set();
   const manifest = { gameId: "fixture", source: "fixture-source", invite: "fixture-invite", baseURL: "http://127.0.0.1/base" };
   const browsers = [0, 1].map((browserID) => ({
@@ -109,6 +113,8 @@ function environment(players = 2) {
   }));
   const realm = {
     assert, URL, Buffer, manifest, browsers, allPeers, epochMS: 0,
+    process: { env: { STUDIO_FLUENCY_DIAGNOSTIC_NONCE: diagnosticNonce } },
+    console: { error(value) { trace.diagnostics.push(String(value)); } },
     spec: { players, seed: 42, canvas: "canvas", region: {}, responseRegion: {}, inputs: [{ key: "ArrowRight", touch: "button" }] },
     nonce: () => String(next()).padStart(32, "0"), nowUS: () => next(),
     observer() {}, worldValue: () => 0, pointerValue: () => true,
@@ -125,7 +131,7 @@ function environment(players = 2) {
     async open(item, held) { assert.equal(item.page.closed, false); trace.events.push({ type: "open", context: item.context.id, held: !!held }); },
     async control(path, data) { trace.events.push({ type: "freeze", path, data: plain(data), openPages: trace.contexts.reduce((count, context) => count + context.pages.length, 0) }); },
   };
-  const runtime = runInNewContext(api + command + peers + modes + clones + setup + ";({peer,clonePeer,conditions,mode,dispose,setup,api,command})", realm);
+  const runtime = runInNewContext(diagnostic + api + command + peers + modes + clones + setup + ";({peer,clonePeer,conditions,mode,dispose,setup,api,command})", realm);
   return { runtime, trace, allPeers };
 }
 
@@ -144,6 +150,29 @@ test("a partial Chrome launch retains its bounded controlled cause and closes su
   assert.match(measured.failure.message, /controlled-browser-start-failure/);
   assert.ok(measured.failure.message.length <= 1200);
   assert.deepEqual(measured.closed.sort(), measured.calls.map((_, index) => index).filter((index) => index !== 1));
+});
+
+test("authenticated bootstrap diagnostics preserve the real controlled failure record", async () => {
+  const diagnosticNonce = "a".repeat(32);
+  const measured = await bootstrap(1, diagnosticNonce);
+  assert.match(measured.failure.message, /controlled-browser-start-failure/);
+  assert.equal(measured.diagnostics.length, 1);
+  const prefix = "studio.fluency.diagnostic ";
+  assert.ok(measured.diagnostics[0].startsWith(prefix));
+  const record = JSON.parse(measured.diagnostics[0].slice(prefix.length));
+  assert.deepEqual(record, { stage: "failure", scenario: "normal", source: "fixture-source", identity: "fixture-identity", kind: "fluency.browser", revision: 1, nonce: diagnosticNonce });
+});
+
+test("peer observer diagnostics use real authenticated environment values", async () => {
+  for (const diagnosticNonce of [undefined, "author-chosen-nonce", "b".repeat(32)]) {
+    const state = environment(2, diagnosticNonce);
+    const item = await state.runtime.peer(0, 42);
+    try {
+      const script = state.trace.cdp.find(row => row.method === "Page.addScriptToEvaluateOnNewDocument").params.source;
+      assert.ok(script.includes('"diagnostics":' + (diagnosticNonce === "b".repeat(32))));
+    } finally { await state.runtime.dispose(item); }
+    assert.equal(state.allPeers.size, 0);
+  }
 });
 
 test("actual and control use fresh isolated contexts on the Chrome fixed to their seat", async () => {
