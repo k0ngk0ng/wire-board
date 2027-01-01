@@ -114,7 +114,7 @@ function diagnostics(stderr) {
 
 try {
   const result = execFileSync("/kit/fluency-host", ["--fluency-host"], {
-    env: { ...process.env, STUDIO_FLUENCY_WORK: "/tmp", STUDIO_FLUENCY_DIAGNOSTIC_NONCE: diagnosticNonce },
+    env: { ...process.env, GOMEMLIMIT: "512MiB", STUDIO_FLUENCY_WORK: "/tmp", STUDIO_FLUENCY_DIAGNOSTIC_NONCE: diagnosticNonce },
     encoding: "utf8",
     maxBuffer: 8 << 20,
     stdio: ["ignore", "pipe", "pipe"],

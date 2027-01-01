@@ -153,10 +153,24 @@ func clientRules(raw json.RawMessage) (any, error) {
 	sessions.Lock()
 	defer sessions.Unlock()
 	if q.Op == "restore" {
-		if q.Checkpoint == nil || q.Seat < 0 || q.Seat > 1 || !validWorld(*q.Checkpoint) {
+		if q.Checkpoint == nil || q.Seat < 0 || q.Seat > 1 || !validWorld(*q.Checkpoint) || q.Sequence < 0 || q.Sequence >= frameLimit {
 			return nil, errors.New("规则检查点无效")
 		}
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(raw, &fields) != nil || string(fields["sequence"]) == "null" {
+			return nil, errors.New("恢复输入序号无效")
+		}
+		w := *q.Checkpoint
 		id := q.Session
+		prior := sessions.Values[id]
+		sameScope := prior != nil && prior.Seat == q.Seat && prior.Confirmed.Epoch == w.Epoch
+		if q.Sequence > 0 && !sameScope {
+			return nil, errors.New("恢复输入序号不属于当前比赛席位")
+		}
+		sequence := w.Applied[q.Seat]
+		if sameScope {
+			sequence = max(sequence, prior.Sequence, q.Sequence)
+		}
 		if id <= 0 {
 			if len(sessions.Values) >= sessionLimit || sessions.Next+1 >= frameLimit {
 				return nil, errors.New("客户端规则会话已满")
@@ -166,8 +180,7 @@ func clientRules(raw json.RawMessage) (any, error) {
 		} else if sessions.Values[id] == nil {
 			return nil, errors.New("客户端规则会话不存在")
 		}
-		w := *q.Checkpoint
-		s := &ruleSession{Confirmed: w, Predicted: w, Seat: q.Seat, Sequence: w.Applied[q.Seat]}
+		s := &ruleSession{Confirmed: w, Predicted: w, Seat: q.Seat, Sequence: sequence}
 		sessions.Values[id] = s
 		return s.reply(id), nil
 	}

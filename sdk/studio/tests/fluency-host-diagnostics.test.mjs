@@ -39,10 +39,11 @@ function diagnostic(value) {
   return prefix + JSON.stringify(value) + "\n";
 }
 
-function execute(stderr, succeeded = false) {
+function execute(stderr, succeeded = false, inherited = {}) {
   const state = { stdout: "", stderr: "", exitCode: 0, calls: [], entropy: [] };
+  const parentEnvironment = { STUDIO_FLUENCY_DIAGNOSTIC_NONCE: "author-chosen-nonce", KEEP_VALUE: "unchanged", ...inherited };
   const process = {
-    env: { STUDIO_FLUENCY_DIAGNOSTIC_NONCE: "author-chosen-nonce", KEEP_VALUE: "unchanged" },
+    env: parentEnvironment,
     stdout: { write(value) { state.stdout += Buffer.isBuffer(value) ? value.toString("utf8") : String(value); } },
     stderr: { write(value) { state.stderr += Buffer.isBuffer(value) ? value.toString("utf8") : String(value); } },
     get exitCode() { return state.exitCode; },
@@ -65,7 +66,7 @@ function execute(stderr, succeeded = false) {
       throw error;
     },
   });
-  return state;
+  return { ...state, parentEnvironment };
 }
 
 function messages(stderr) {
@@ -150,6 +151,72 @@ test("host subprocess parameters, pipes, encoding and output limits remain fixed
   assert.notEqual(call.options.shell, true);
   assert.equal(call.options.env.KEEP_VALUE, "unchanged");
   assert.match(call.nonce, /^[a-f0-9]{32}$/);
+});
+
+for (const [name, inherited] of [
+  ["absent", {}],
+  ["equal", { GOMEMLIMIT: "512MiB" }],
+  ["larger", { GOMEMLIMIT: "8GiB" }],
+  ["smaller", { GOMEMLIMIT: "128MiB" }],
+  ["off", { GOMEMLIMIT: "off" }],
+  ["zero", { GOMEMLIMIT: "0" }],
+  ["invalid", { GOMEMLIMIT: "author-chosen-limit" }],
+]) {
+  test("trusted GoHost soft memory share overrides " + name + " parent setting", () => {
+    for (const succeeded of [false, true]) {
+      const state = execute("", succeeded, inherited);
+      const call = state.calls[0];
+      assert.equal(call.options.env.GOMEMLIMIT, "512MiB");
+      assert.notEqual(call.options.env, state.parentEnvironment);
+      assert.deepEqual(state.parentEnvironment, { STUDIO_FLUENCY_DIAGNOSTIC_NONCE: "author-chosen-nonce", KEEP_VALUE: "unchanged", ...inherited });
+      assert.equal(call.options.env.KEEP_VALUE, "unchanged");
+      assert.match(call.nonce, /^[a-f0-9]{32}$/);
+      assert.equal(state.stdout, report);
+      assert.equal(state.exitCode, succeeded ? 0 : 1);
+      if (succeeded) assert.equal(state.stderr, "");
+      else safeOutput(state);
+    }
+  });
+}
+
+test("Go soft memory sharing preserves hard sandbox, timeout and sampling contracts", () => {
+  const inputs = {
+    sandbox: readFileSync(new URL("../../../internal/studio/builder.go", import.meta.url), "utf8"),
+    host: readFileSync(new URL("../../../internal/server/studio_fluency_runner.go", import.meta.url), "utf8"),
+    fixture: readFileSync(new URL("../../../internal/studio/fluency_e2e_test.go", import.meta.url), "utf8"),
+    runner: readFileSync(new URL("../build/fluency.mjs", import.meta.url), "utf8"),
+  };
+  const unchanged = value => {
+    const argumentsLine = value.sandbox.match(/args := \[\]string\{([^\n]+)\}/)?.[1];
+    const literals = Array.from(argumentsLine?.matchAll(/"(?:[^"\\]|\\.)*"/g) ?? [], item => JSON.parse(item[0]));
+    for (const expected of ["--cpus=2", "--memory=2048m", "--memory-swap=2048m", "--pids-limit=192"]) {
+      const flag = expected.slice(0, expected.indexOf("=") + 1);
+      if (literals.filter(item => item.startsWith(flag)).join() !== expected) return false;
+    }
+    return literals.includes("--read-only") && literals.includes("--network=none") &&
+      /context\.WithTimeout\(ctx,\s*150\s*\*\s*time\.Second\)/.test(value.sandbox) &&
+      /context\.WithTimeout\(ctx,\s*135\s*\*\s*time\.Second\)/.test(value.host) &&
+      /case "normal":\s*return 150 \* time\.Second/.test(value.fixture) &&
+      /for \(let index = 0; index < 30; index\+\+\)/.test(value.runner) &&
+      /for \(const phase of \[0, 5000, 10000\]\)/.test(value.runner) &&
+      value.runner.includes("watchUS: 300000");
+  };
+  assert.equal(unchanged(inputs), true);
+  for (const [key, before, after] of [
+    ["sandbox", "--cpus=2", "--cpus=3"],
+    ["sandbox", "--memory=2048m", "--memory=3072m"],
+    ["sandbox", "--memory-swap=2048m", "--memory-swap=4096m"],
+    ["sandbox", "--pids-limit=192", "--pids-limit=256"],
+    ["sandbox", "150*time.Second", "180*time.Second"],
+    ["host", "135*time.Second", "180*time.Second"],
+    ["fixture", "return 150 * time.Second", "return 180 * time.Second"],
+    ["runner", "index < 30", "index < 10"],
+    ["runner", "[0, 5000, 10000]", "[0]"],
+    ["runner", "watchUS: 300000", "watchUS: 100000"],
+  ]) {
+    assert.ok(inputs[key].includes(before));
+    assert.equal(unchanged({ ...inputs, [key]: inputs[key].replace(before, after) }), false, key + ": " + before);
+  }
 });
 
 test("successful host preserves stdout and emits no diagnostics", () => {

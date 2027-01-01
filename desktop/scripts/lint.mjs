@@ -40,6 +40,12 @@ const fixtureCommands = new Map([
   ["internal/studio/runtime_realtime_test.go", [
     'exec.Command("go", "build", "-overlay", file, "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", path, "./sdk/studio/starters/realtime")',
   ]],
+  ["internal/studio/runtime_atomic_input_test.go", [
+    'exec.Command("go", "build", "-overlay", file, "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", path, "./sdk/studio/starters/realtime")',
+  ]],
+  ["internal/server/studio_atomic_input_e2e_test.go", [
+    'exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", program, "main.go")',
+  ]],
   ["internal/server/studio_realtime_flow_test.go", [
     '*exec.Cmd',
     'exec.CommandContext(t.Context(), "go", "test", "-count=1", "./games/realtime/server")',

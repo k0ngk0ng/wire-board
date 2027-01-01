@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -316,6 +317,146 @@ func TestStarterRecoveryKeepsPendingTimelineAndAcceptedSequence(t *testing.T) {
 	manual := starterRestore(t, m, match, 0)
 	if manual.View.Position[0] != 10300 {
 		t.Fatal("手动接回沿用旧输入时间锚", manual)
+	}
+}
+
+func starterCheckpointWorld(t *testing.T, m gameapi.Module, match gameapi.Match, seat int) world {
+	t.Helper()
+	value, err := m.SyncSnapshot(match, seat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(value)
+	var body struct{ Checkpoint world }
+	if err != nil || json.Unmarshal(raw, &body) != nil || !validWorld(body.Checkpoint) {
+		t.Fatal("真实检查点无效", err)
+	}
+	return body.Checkpoint
+}
+
+func TestStarterSameScopeRestoreKeepsIssuedFloorWithoutChangingRules(t *testing.T) {
+	for _, floor := range []int{0, 1, 2, 3} {
+		t.Run(strconv.Itoa(floor), func(t *testing.T) {
+			m, c, match := starterHost(t)
+			first := starterRestore(t, m, match, 0)
+			checkpoint := starterCheckpointWorld(t, m, match, 0)
+			starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 1, "buttons": 1, "frame": 1})
+			starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 2, "buttons": 2, "frame": 2})
+			if floor == 3 {
+				raw, _ := json.Marshal(map[string]any{"op": "sample", "session": first.Session, "sequence": 3, "buttons": 4, "frame": 3})
+				if _, err := m.ClientRules(raw); err == nil {
+					t.Fatal("非法本地sample被接受")
+				}
+			}
+			starterCall(t, m, map[string]any{"op": "advance", "session": first.Session, "frame": 6})
+			before := append(json.RawMessage(nil), match.Data...)
+			starterCall(t, m, map[string]any{"op": "restore", "session": first.Session, "seat": 0, "sequence": floor, "checkpoint": checkpoint})
+			private := sessions.Values[first.Session]
+			want := max(2, floor)
+			if private.Sequence != want || private.Confirmed != checkpoint || private.Predicted != checkpoint || len(private.Pending) != 0 || private.Stamp != (queuedInput{}) || !reflect.DeepEqual(before, match.Data) {
+				t.Fatal("恢复退回已签发前沿或修改真实世界", private, want, checkpoint)
+			}
+			stream, err := m.StreamView(match, 0, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": stream.Data})
+			next := want + 1
+			starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": next, "buttons": 1, "frame": 1})
+			predicted := starterCall(t, m, map[string]any{"op": "advance", "session": first.Session, "frame": 3})
+			match = starterInput(t, m, c, match, 0, next, 1, 1)
+			match = starterTick(t, m, &c, match)
+			stream, err = m.StreamView(match, 0, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			confirmed := starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": stream.Data})
+			actual, err := read(match)
+			if err != nil || confirmed.NeedSync || predicted.View.Position != actual.World.Position || sessions.Values[first.Session].Confirmed != actual.World || actual.World.Applied[0] != next {
+				t.Fatal("恢复高水位未通过真实Apply/OnTimer/confirm闭环", predicted, confirmed, actual, err)
+			}
+		})
+	}
+}
+
+func TestStarterRestoreFloorDoesNotUseAppliedPlusWireGapAsItsLimit(t *testing.T) {
+	m, c, match := starterHost(t)
+	match = starterInput(t, m, c, match, 0, 1024, 1, 50)
+	match = starterInput(t, m, c, match, 0, 2048, 0, 51)
+	first := starterRestore(t, m, match, 0)
+	stream, _ := m.StreamView(match, 0, "")
+	starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": stream.Data})
+	starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 2049, "buttons": 1, "frame": 1})
+	checkpoint := starterCheckpointWorld(t, m, match, 0)
+	if checkpoint.Applied[0] != 0 {
+		t.Fatal("夹具没有保留合法已接收未来队列")
+	}
+	starterCall(t, m, map[string]any{"op": "restore", "session": first.Session, "seat": 0, "sequence": 2049, "checkpoint": checkpoint})
+	private := sessions.Values[first.Session]
+	if private.Sequence != 2049 || private.Confirmed != checkpoint || private.Predicted != checkpoint || len(private.Pending) != 0 {
+		t.Fatal("本地高水位被错误套用Applied+1024或写入Applied", private)
+	}
+	starterCall(t, m, map[string]any{"op": "confirm", "session": first.Session, "view": stream.Data})
+	starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 2050, "buttons": 2, "frame": 52})
+}
+
+func TestStarterRestoreFloorRejectsInvalidValuesAndDoesNotCrossScope(t *testing.T) {
+	for index, value := range []any{-1, frameLimit, 1.5, nil, true, "2"} {
+		t.Run("invalid-"+strconv.Itoa(index), func(t *testing.T) {
+			m, _, match := starterHost(t)
+			first := starterRestore(t, m, match, 0)
+			checkpoint := starterCheckpointWorld(t, m, match, 0)
+			starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 1, "buttons": 1, "frame": 1})
+			before := *sessions.Values[first.Session]
+			before.Pending = append([]queuedInput(nil), before.Pending...)
+			raw, _ := json.Marshal(map[string]any{"op": "restore", "session": first.Session, "seat": 0, "sequence": value, "checkpoint": checkpoint})
+			if _, err := m.ClientRules(raw); err == nil || !reflect.DeepEqual(before, *sessions.Values[first.Session]) {
+				t.Fatal("非法恢复高水位被接受或改写旧会话", value, err)
+			}
+		})
+	}
+	for _, scope := range []string{"new", "epoch", "seat"} {
+		t.Run(scope, func(t *testing.T) {
+			m, _, match := starterHost(t)
+			first := starterRestore(t, m, match, 0)
+			checkpoint := starterCheckpointWorld(t, m, match, 0)
+			starterCall(t, m, map[string]any{"op": "sample", "session": first.Session, "sequence": 1, "buttons": 1, "frame": 1})
+			before := *sessions.Values[first.Session]
+			before.Pending = append([]queuedInput(nil), before.Pending...)
+			id, seat := first.Session, 0
+			if scope == "new" {
+				id = 0
+			} else if scope == "epoch" {
+				checkpoint.Epoch += "-new"
+			} else {
+				seat = 1
+			}
+			raw, _ := json.Marshal(map[string]any{"op": "restore", "session": id, "seat": seat, "sequence": 1, "checkpoint": checkpoint})
+			value, err := m.ClientRules(raw)
+			if err == nil {
+				encoded, _ := json.Marshal(value)
+				var reply starterProbe
+				_ = json.Unmarshal(encoded, &reply)
+				if reply.Session != first.Session {
+					t.Cleanup(func() {
+						_, _ = m.ClientRules(json.RawMessage(`{"op":"dispose","session":` + strconv.Itoa(reply.Session) + `}`))
+					})
+				}
+			}
+			if err == nil || !reflect.DeepEqual(before, *sessions.Values[first.Session]) {
+				t.Fatal("恢复高水位跨越比赛/席位或修改旧会话", scope, err)
+			}
+			fresh := starterCall(t, m, map[string]any{"op": "restore", "session": id, "seat": seat, "sequence": 0, "checkpoint": checkpoint})
+			if fresh.Session != first.Session {
+				t.Cleanup(func() {
+					_, _ = m.ClientRules(json.RawMessage(`{"op":"dispose","session":` + strconv.Itoa(fresh.Session) + `}`))
+				})
+			}
+			if sessions.Values[fresh.Session].Sequence != checkpoint.Applied[seat] {
+				t.Fatal("新scope继承上一局/席位的高水位")
+			}
+			starterCall(t, m, map[string]any{"op": "sample", "session": fresh.Session, "sequence": 1, "buttons": 1, "frame": 1})
+		})
 	}
 }
 

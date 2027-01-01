@@ -41,6 +41,124 @@ function setup(seat = 0) {
   return { scene, rules, sent, get loads() { return loads; }, get resets() { return resets; } };
 }
 
+class RestoredRules extends Rules {
+  private restored?: { epoch: string; seat: number };
+  request<T>(command: Readonly<Record<string, unknown>>): T {
+    if (command.op === "restore") {
+      const checkpoint = command.checkpoint as { frame: number; epoch: string; applied: [number, number] };
+      const seat = Number(command.seat);
+      const floor = command.sequence === undefined ? 0 : Number(command.sequence);
+      const sameScope = this.restored?.epoch === checkpoint.epoch && this.restored.seat === seat;
+      assert.ok(Number.isSafeInteger(floor) && floor >= 0 && floor < 1 << 30);
+      assert.ok(floor === 0 || sameScope);
+      this.sequence = Math.max(checkpoint.applied[seat], sameScope ? Math.max(this.sequence, floor) : 0);
+      this.restored = { epoch: checkpoint.epoch, seat };
+      this.frame = { ...this.frame, frame: checkpoint.frame, revision: checkpoint.frame, needSync: false, view: { ...this.frame.view, epoch: checkpoint.epoch, frame: checkpoint.frame, buttons: [0, 0], applied: [...checkpoint.applied] } };
+    }
+    if (command.op === "sample") assert.equal(command.sequence, this.sequence + 1);
+    return super.request<T>(command);
+  }
+}
+
+function recoveringScene(options: { epoch?: string; seat?: number; window?: number; sequence?: number; applied?: number; recoveredSequence?: number; recoveredApplied?: number } = {}) {
+  const epoch = options.epoch ?? "race";
+  const seat = options.seat ?? 0;
+  const rules = new RestoredRules();
+  const sent: Record<string, unknown>[] = [];
+  const pending: { resolve: () => void; reject: (reason: unknown) => void }[] = [];
+  const errors: unknown[] = [];
+  let loads = 0;
+  let clock = 1000;
+  const scene = new RealtimeScene({
+    epoch, seat, rules,
+    now: () => clock,
+    loadSnapshot: async () => {
+      loads++;
+      const applied: [number, number] = [0, 0];
+      applied[seat] = loads > 1 ? options.recoveredApplied ?? options.applied ?? 0 : options.applied ?? 0;
+      const sequence = loads > 1 ? options.recoveredSequence ?? options.sequence ?? 0 : options.sequence ?? 0;
+      return { version: 1, data: { checkpoint: { frame: 0, epoch, applied }, view: { ...network(), epoch, sequence, applied: applied[seat] } } };
+    },
+    send: (input) => {
+      sent.push(input);
+      return new Promise<void>((resolve, reject) => pending.push({ resolve, reject }));
+    },
+    inputWindow: () => options.window ?? 8,
+    onError: (error) => errors.push(error),
+  });
+  return { scene, rules, sent, pending, errors, get loads() { return loads; }, time(value: number) { clock = value; } };
+}
+
+test("same-epoch recovery never reuses an already issued input with a different payload", async () => {
+  const state = recoveringScene();
+  await state.scene.initialize(1000);
+  state.scene.input(1, 1001);
+  state.scene.input(0, 1002);
+  const original = structuredClone(state.sent);
+  assert.deepEqual(original.map(input => input.sequence), [1, 2]);
+  state.time(2000);
+  await state.scene.initialize(2000);
+  state.scene.input(2, 2001);
+  assert.deepEqual(state.sent.slice(0, 2), original);
+  assert.equal(state.sent.at(-1)?.sequence, 3);
+  assert.equal(state.sent.at(-1)?.buttons, 2);
+  assert.equal(state.errors.length, 0);
+  state.scene.dispose();
+});
+
+for (const outcome of ["resolve", "reject"] as const) {
+  test(`a previous generation's ${outcome} cannot release the new in-flight window or trigger another recovery`, async () => {
+    const state = recoveringScene({ window: 1, sequence: 1, applied: 1, recoveredSequence: 2, recoveredApplied: 2 });
+    await state.scene.initialize(1000);
+    state.scene.input(1, 1001);
+    assert.equal(state.sent.length, 1);
+    state.time(2000);
+    await state.scene.initialize(2000);
+    state.scene.input(2, 2001);
+    assert.equal(state.sent.length, 2);
+    const currentSamples = state.rules.calls.filter(call => call.op === "sample").length;
+    if (outcome === "resolve") state.pending[0].resolve();
+    else state.pending[0].reject(Error("old transport failed after recovery"));
+    await settle();
+    state.scene.input(2, 2002);
+    assert.equal(state.rules.calls.filter(call => call.op === "sample").length, currentSamples);
+    assert.equal(state.loads, 2);
+    state.scene.input(0, 2003);
+    state.scene.tick(2017, true);
+    assert.equal(state.sent.length, 2);
+    state.pending[1].resolve();
+    await settle();
+    state.scene.tick(2034, true);
+    assert.equal(state.sent.length, 3);
+    assert.equal(state.sent[2].buttons, 0);
+    assert.equal(state.loads, 2);
+    state.scene.dispose();
+  });
+}
+
+test("new epoch and seat scenes initialize only from their new authoritative scope", async () => {
+  const previous = recoveringScene();
+  await previous.scene.initialize(1000);
+  previous.scene.input(1, 1001);
+  previous.scene.input(0, 1002);
+  previous.scene.dispose();
+  const nextEpoch = recoveringScene({ epoch: "another-race" });
+  await nextEpoch.scene.initialize(1000);
+  nextEpoch.scene.input(1, 1001);
+  assert.equal(nextEpoch.sent[0]?.sequence, 1);
+  assert.equal(nextEpoch.sent[0]?.epoch, "another-race");
+  const nextSeat = recoveringScene({ seat: 1, sequence: 4, applied: 4 });
+  await nextSeat.scene.initialize(1000);
+  nextSeat.scene.input(2, 1001);
+  assert.equal(nextSeat.sent[0]?.sequence, 5);
+  previous.pending[0].reject(Error("disposed scene transport"));
+  await settle();
+  assert.equal(nextEpoch.loads, 1);
+  assert.equal(nextSeat.loads, 1);
+  nextEpoch.scene.dispose();
+  nextSeat.scene.dispose();
+});
+
 test("pressing a direction runs shared complete rules before sending and never adds a visual offset", async () => {
   const { scene, rules, sent } = setup();
   await scene.initialize(1000);

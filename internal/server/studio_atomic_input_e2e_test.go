@@ -5,14 +5,20 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
+	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 	"github.com/k0ngk0ng/wire-board/internal/studio"
 )
 
@@ -74,6 +80,522 @@ func Module() gameapi.Module {
     }
 }
 `
+
+func TestStudioAtomicFixtureCleanupWaitsForBlockedView(t *testing.T) {
+	entered, release, exited := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	events := make(chan string, 3)
+	cleanupDone := make(chan error, 1)
+	go func() {
+		close(entered)
+		<-release
+		close(exited)
+	}()
+	<-entered
+	closedBeforeView := false
+	go func() {
+		cleanupDone <- atomicFixtureCleanup(func() error {
+			events <- "drain"
+			<-exited
+			return nil
+		}, func() {
+			select {
+			case <-exited:
+			default:
+				closedBeforeView = true
+			}
+			events <- "delete-slot"
+			events <- "close-runtime"
+		})
+	}()
+	first := <-events
+	close(release)
+	if err := <-cleanupDone; err != nil {
+		t.Fatal(err)
+	}
+	<-exited
+	if first != "drain" || closedBeforeView {
+		t.Fatal("fixture cleanup deleted or closed runtime before in-flight View completed", first, closedBeforeView)
+	}
+}
+
+func TestStudioAtomicFixtureCleanupStopsOnDrainFailure(t *testing.T) {
+	removed := false
+	failure := fmt.Errorf("handler did not complete")
+	err := atomicFixtureCleanup(func() error { return failure }, func() { removed = true })
+	if err != failure || removed {
+		t.Fatal("failed handler drain continued destructive cleanup", err, removed)
+	}
+}
+
+func TestStudioAtomicFixtureHandlerDrainWaitsForBlockedView(t *testing.T) {
+	handlers := newAtomicFixtureHandlers()
+	entered, release, exited := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	server := httptest.NewServer(handlers.wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		connection, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer connection.CloseNow()
+		close(entered)
+		<-release
+		close(exited)
+	})))
+	t.Cleanup(server.Close)
+	t.Cleanup(unblock)
+	connection, _, err := websocket.Dial(context.Background(), "ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.CloseNow()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("View did not start")
+	}
+	connection.CloseNow()
+	server.Close()
+	drained := handlers.drain()
+	select {
+	case <-drained:
+		unblock()
+		<-exited
+		t.Fatal("hijacked handler reported drained while View remained in flight")
+	default:
+	}
+	called := false
+	response := httptest.NewRecorder()
+	handlers.wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true })).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/late", nil))
+	if response.Code != http.StatusServiceUnavailable || called {
+		t.Error("draining fixture admitted another handler")
+	}
+	unblock()
+	<-exited
+	select {
+	case <-drained:
+	case <-time.After(2 * time.Second):
+		t.Fatal("completed View did not release fixture drain")
+	}
+}
+
+func TestStudioAtomicFixtureRuntimeOwnership(t *testing.T) {
+	closed := 0
+	t.Run("unclaimed-construction", func(t *testing.T) {
+		owner := newAtomicFixtureRuntimeLease(nil, func() { closed++ })
+		t.Cleanup(owner.closeIfUnclaimed)
+	})
+	if closed != 1 {
+		t.Fatal("unclaimed constructor runtime was not released", closed)
+	}
+	ownedClosed := 0
+	owner := newAtomicFixtureRuntimeLease(nil, func() { ownedClosed++ })
+	owner.transfer()
+	owner.closeIfUnclaimed()
+	failure := fmt.Errorf("View remains in flight")
+	if err := atomicFixtureCleanup(func() error { return failure }, owner.closeOwned); err != failure {
+		t.Fatal(err)
+	}
+	owner.closeIfUnclaimed()
+	if ownedClosed != 0 {
+		t.Fatal("failed drain closed a transferred runtime", ownedClosed)
+	}
+	if err := atomicFixtureCleanup(func() error { return nil }, owner.closeOwned); err != nil {
+		t.Fatal(err)
+	}
+	owner.closeOwned()
+	if ownedClosed != 1 {
+		t.Fatal("runtime ownership did not close exactly once", ownedClosed)
+	}
+}
+
+func TestStudioAtomicRuntimeReuseExactProgramAndMeta(t *testing.T) {
+	builds := 0
+	closed := 0
+	builder := func(program []byte, meta studio.Spec) (*studio.Runtime, func(), error) {
+		builds++
+		return &studio.Runtime{Meta: meta, Code: studio.Digest(program), Module: gameapi.Module{ID: "atomic_mock", Name: "baseline"}}, func() { closed++ }, nil
+	}
+	pool := newAtomicServerRuntimePool(builder)
+	meta := studio.Spec{ID: "atomic_contract", Source: "realtime", Title: "Atomic pool", Version: "1.0.0", API: 1, Protocol: 1, License: "MITNC-1.0", Description: "Pool identity", Guide: "Checked input", Players: []int{4}, Options: json.RawMessage(`{"arena":7}`)}
+	program := []byte("exact-program-a")
+	first, releaseFirst, err := pool.borrow(program, meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := releaseFirst(); err != nil {
+		t.Fatal(err)
+	}
+	repeat, releaseRepeat, err := pool.borrow(bytes.Clone(program), meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repeat != first || builds != 1 || closed != 0 {
+		t.Fatal("exact program and meta did not reuse the live parent runtime", repeat == first, builds, closed)
+	}
+	if err := releaseRepeat(); err != nil {
+		t.Fatal(err)
+	}
+	variants := []struct {
+		name    string
+		program []byte
+		meta    studio.Spec
+	}{
+		{"program", []byte("exact-program-b"), meta},
+		{"version", program, meta},
+		{"options", program, meta},
+		{"guide", program, meta},
+	}
+	variants[1].meta.Version = "1.0.1"
+	variants[2].meta.Options = json.RawMessage(`{"arena":8}`)
+	variants[3].meta.Guide = "Different checked input"
+	seen := map[*studio.Runtime]bool{first: true}
+	for _, variant := range variants {
+		runtime, release, err := pool.borrow(variant.program, variant.meta)
+		if err != nil {
+			t.Fatal(variant.name, err)
+		}
+		if seen[runtime] {
+			t.Fatal("different program or full meta shared a compiled runtime", variant.name)
+		}
+		seen[runtime] = true
+		if err := release(); err != nil {
+			t.Fatal(variant.name, err)
+		}
+	}
+	if builds != 5 || closed != 0 {
+		t.Fatal("identity-separated runtimes were rebuilt or closed by a case", builds, closed)
+	}
+	if err := pool.close(); err != nil {
+		t.Fatal(err)
+	}
+	if closed != 5 {
+		t.Fatal("parent did not close each exact runtime once", closed)
+	}
+}
+
+func TestStudioAtomicRuntimeReuseBorrowedOwnership(t *testing.T) {
+	closed := map[string]int{}
+	builder := func(program []byte, meta studio.Spec) (*studio.Runtime, func(), error) {
+		key := string(program)
+		return &studio.Runtime{Meta: meta, Code: studio.Digest(program)}, func() { closed[key]++ }, nil
+	}
+	pool := newAtomicServerRuntimePool(builder)
+	meta := studio.Spec{ID: "atomic_contract", Version: "1.0.0", Players: []int{4}, Options: json.RawMessage(`{}`)}
+	_, releaseIdle, err := pool.borrow([]byte("idle"), meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := releaseIdle(); err != nil {
+		t.Fatal(err)
+	}
+	borrowed, releaseBorrowed, err := pool.borrow([]byte("borrowed"), meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease := newAtomicFixtureRuntimeLease(borrowed, func() {
+		if err := releaseBorrowed(); err != nil {
+			t.Error(err)
+		}
+	})
+	lease.transfer()
+	failure := fmt.Errorf("View remains in flight")
+	if err := atomicFixtureCleanup(func() error { return failure }, lease.closeOwned); err != failure {
+		t.Fatal(err)
+	}
+	lease.closeIfUnclaimed()
+	if err := pool.close(); err == nil || closed["idle"] != 0 || closed["borrowed"] != 0 {
+		t.Fatal("parent closed before every borrowed fixture drained", err, closed)
+	}
+	if err := atomicFixtureCleanup(func() error { return nil }, lease.closeOwned); err != nil {
+		t.Fatal(err)
+	}
+	lease.closeOwned()
+	if closed["idle"] != 0 || closed["borrowed"] != 0 {
+		t.Fatal("borrowed fixture closed a parent-owned runtime", closed)
+	}
+	if err := pool.close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.close(); err != nil {
+		t.Fatal(err)
+	}
+	if closed["idle"] != 1 || closed["borrowed"] != 1 {
+		t.Fatal("parent runtime closure was missing or repeated", closed)
+	}
+	if _, _, err := pool.borrow([]byte("borrowed"), meta); err == nil {
+		t.Fatal("closed parent pool admitted another fixture")
+	}
+}
+
+func TestStudioAtomicRuntimeReuseRejectsCrossCaseMutation(t *testing.T) {
+	for _, mode := range []string{"meta", "nested-meta", "hook", "property"} {
+		t.Run(mode, func(t *testing.T) {
+			builds := 0
+			closed := 0
+			freshMeta := func() studio.Spec {
+				return studio.Spec{ID: "atomic_contract", Version: "1.0.0", Players: []int{4}, Options: json.RawMessage(`{"arena":7}`)}
+			}
+			builder := func(program []byte, meta studio.Spec) (*studio.Runtime, func(), error) {
+				builds++
+				return &studio.Runtime{Meta: meta, Code: studio.Digest(program), Module: gameapi.Module{ID: "atomic_mock", Name: "baseline", View: func(gameapi.Match, int) (any, error) { return "baseline", nil }}}, func() { closed++ }, nil
+			}
+			pool := newAtomicServerRuntimePool(builder)
+			program := []byte("mutation-program")
+			runtime, release, err := pool.borrow(program, freshMeta())
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch mode {
+			case "meta":
+				runtime.Meta.Version = "2.0.0"
+			case "nested-meta":
+				runtime.Meta.Players[0] = 2
+			case "hook":
+				runtime.Module.View = func(gameapi.Match, int) (any, error) { return "mutated", nil }
+			case "property":
+				runtime.Module.Name = "mutated"
+			}
+			if err := release(); err == nil {
+				t.Fatal("changed host meta or module hook was not detected", mode)
+			}
+			next, releaseNext, err := pool.borrow(program, freshMeta())
+			if err == nil {
+				if next == runtime {
+					t.Fatal("next case reused a contaminated runtime", mode)
+				}
+				if next.Meta.Version != "1.0.0" || next.Meta.Players[0] != 4 || next.Module.Name != "baseline" {
+					t.Fatal("rebuilt runtime preserved previous-case host state", mode)
+				}
+				value, viewErr := next.Module.View(gameapi.Match{}, 0)
+				if viewErr != nil || value != "baseline" {
+					t.Fatal("rebuilt runtime preserved a changed hook", mode, value, viewErr)
+				}
+				if err := releaseNext(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := pool.close(); err != nil {
+				t.Fatal(err)
+			}
+			if closed != builds {
+				t.Fatal("contamination handling leaked or repeated a parent close", closed, builds)
+			}
+		})
+	}
+}
+
+type atomicServerRuntimePoolEntry struct {
+	runtime     *studio.Runtime
+	close       func()
+	fingerprint string
+	borrowed    int
+}
+
+type atomicServerRuntimePool struct {
+	mu      sync.Mutex
+	build   func([]byte, studio.Spec) (*studio.Runtime, func(), error)
+	entries map[string]*atomicServerRuntimePoolEntry
+	closed  bool
+	loads   int
+}
+
+func newAtomicServerRuntimePool(build func([]byte, studio.Spec) (*studio.Runtime, func(), error)) *atomicServerRuntimePool {
+	return &atomicServerRuntimePool{build: build, entries: make(map[string]*atomicServerRuntimePoolEntry)}
+}
+
+func atomicServerRuntimeMeta(meta studio.Spec) (string, error) {
+	raw, err := json.Marshal(meta)
+	if err != nil {
+		return "", err
+	}
+	return string(raw) + "|" + fmt.Sprintf("%#v", meta), nil
+}
+
+func atomicServerRuntimeFingerprint(runtime *studio.Runtime) (string, error) {
+	meta, err := atomicServerRuntimeMeta(runtime.Meta)
+	if err != nil {
+		return "", err
+	}
+	value := reflect.ValueOf(runtime.Module)
+	fields := make(map[string]any, value.NumField())
+	for index := 0; index < value.NumField(); index++ {
+		field := value.Field(index)
+		name := value.Type().Field(index).Name
+		if field.Kind() == reflect.Func {
+			fields[name] = field.Pointer()
+			continue
+		}
+		raw, err := json.Marshal(field.Interface())
+		if err != nil {
+			return "", err
+		}
+		fields[name] = string(raw) + "|" + fmt.Sprintf("%#v", field.Interface())
+	}
+	raw, err := json.Marshal(struct {
+		Meta      string
+		Code      string
+		FrameHash string
+		FrameSize int
+		Module    map[string]any
+	}{meta, runtime.Code, runtime.FrameHash, runtime.FrameSize, fields})
+	return string(raw), err
+}
+
+func (pool *atomicServerRuntimePool) borrow(program []byte, meta studio.Spec) (*studio.Runtime, func() error, error) {
+	metadata, err := atomicServerRuntimeMeta(meta)
+	if err != nil {
+		return nil, nil, err
+	}
+	key := studio.Digest(program) + "|" + metadata
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+	if pool.closed {
+		return nil, nil, fmt.Errorf("atomic fixture pool is closed")
+	}
+	entry := pool.entries[key]
+	if entry == nil {
+		runtime, closeRuntime, err := pool.build(program, meta)
+		if err != nil {
+			if closeRuntime != nil {
+				closeRuntime()
+			}
+			return nil, nil, err
+		}
+		if runtime == nil || closeRuntime == nil {
+			if closeRuntime != nil {
+				closeRuntime()
+			}
+			return nil, nil, fmt.Errorf("invalid atomic fixture runtime builder")
+		}
+		fingerprint, err := atomicServerRuntimeFingerprint(runtime)
+		if err != nil {
+			closeRuntime()
+			return nil, nil, err
+		}
+		entry = &atomicServerRuntimePoolEntry{runtime: runtime, close: closeRuntime, fingerprint: fingerprint}
+		pool.entries[key] = entry
+		pool.loads++
+	} else {
+		fingerprint, err := atomicServerRuntimeFingerprint(entry.runtime)
+		if err != nil {
+			return nil, nil, err
+		}
+		if fingerprint != entry.fingerprint {
+			return nil, nil, fmt.Errorf("atomic fixture host meta or hooks changed between cases")
+		}
+	}
+	entry.borrowed++
+	returned := false
+	release := func() error {
+		pool.mu.Lock()
+		defer pool.mu.Unlock()
+		if returned {
+			return fmt.Errorf("atomic fixture borrow returned twice")
+		}
+		returned = true
+		entry.borrowed--
+		fingerprint, err := atomicServerRuntimeFingerprint(entry.runtime)
+		if err != nil {
+			return err
+		}
+		if fingerprint != entry.fingerprint {
+			return fmt.Errorf("atomic fixture host meta or hooks changed during case")
+		}
+		return nil
+	}
+	return entry.runtime, release, nil
+}
+
+func (pool *atomicServerRuntimePool) close() error {
+	pool.mu.Lock()
+	if pool.closed {
+		pool.mu.Unlock()
+		return nil
+	}
+	for _, entry := range pool.entries {
+		if entry.borrowed != 0 {
+			pool.mu.Unlock()
+			return fmt.Errorf("atomic fixture runtime still borrowed; parent cannot close")
+		}
+	}
+	pool.closed = true
+	closeFunctions := make([]func(), 0, len(pool.entries))
+	for _, entry := range pool.entries {
+		closeFunctions = append(closeFunctions, entry.close)
+	}
+	pool.mu.Unlock()
+	for _, closeRuntime := range closeFunctions {
+		closeRuntime()
+	}
+	return nil
+}
+
+func atomicServerRuntimes(t *testing.T, expectedLoads int) *atomicServerRuntimePool {
+	t.Helper()
+	pool := newAtomicServerRuntimePool(func(program []byte, meta studio.Spec) (*studio.Runtime, func(), error) {
+		runtime, err := studio.Load(context.Background(), meta, studio.Output{Digest: studio.Digest(program), Program: program})
+		if err != nil {
+			return nil, nil, err
+		}
+		return runtime, runtime.Close, nil
+	})
+	t.Cleanup(func() {
+		if err := pool.close(); err != nil {
+			t.Error(err)
+		}
+		if len(pool.entries) != expectedLoads || pool.loads != expectedLoads {
+			t.Errorf("unexpected exact Runtime.Load count: entries=%d loads=%d want=%d", len(pool.entries), pool.loads, expectedLoads)
+		}
+		t.Logf("atomic fixture exact program/meta runtimes=%d loads=%d", len(pool.entries), pool.loads)
+	})
+	return pool
+}
+
+type atomicFixtureHandlers struct {
+	mu      sync.Mutex
+	active  sync.WaitGroup
+	closing bool
+	done    chan struct{}
+}
+
+func newAtomicFixtureHandlers() *atomicFixtureHandlers {
+	return &atomicFixtureHandlers{done: make(chan struct{})}
+}
+
+func (handlers *atomicFixtureHandlers) wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handlers.mu.Lock()
+		if handlers.closing {
+			handlers.mu.Unlock()
+			http.Error(w, "fixture is draining", http.StatusServiceUnavailable)
+			return
+		}
+		handlers.active.Add(1)
+		handlers.mu.Unlock()
+		defer handlers.active.Done()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (handlers *atomicFixtureHandlers) drain() <-chan struct{} {
+	handlers.mu.Lock()
+	defer handlers.mu.Unlock()
+	if !handlers.closing {
+		handlers.closing = true
+		go func() { handlers.active.Wait(); close(handlers.done) }()
+	}
+	return handlers.done
+}
+
+func atomicFixtureCleanup(drain func() error, finish func()) error {
+	if err := drain(); err != nil {
+		return err
+	}
+	finish()
+	return nil
+}
 
 func atomicServerProgram(t *testing.T, legacy, blockStandalone bool) []byte {
 	t.Helper()
@@ -143,33 +665,112 @@ type atomicServerState struct {
 	Checked bool
 }
 
-func atomicServerRuntime(t *testing.T, program []byte, label string) *studio.Runtime {
+type atomicFixtureRuntimeLease struct {
+	runtime     *studio.Runtime
+	transferred bool
+	release     func()
+	once        sync.Once
+}
+
+func newAtomicFixtureRuntimeLease(runtime *studio.Runtime, release func()) *atomicFixtureRuntimeLease {
+	return &atomicFixtureRuntimeLease{runtime: runtime, release: release}
+}
+
+func (owner *atomicFixtureRuntimeLease) transfer() { owner.transferred = true }
+
+func (owner *atomicFixtureRuntimeLease) closeIfUnclaimed() {
+	if !owner.transferred {
+		owner.once.Do(owner.release)
+	}
+}
+
+func (owner *atomicFixtureRuntimeLease) closeOwned() { owner.once.Do(owner.release) }
+
+func atomicServerRuntime(t *testing.T, pool *atomicServerRuntimePool, program []byte, label string) *atomicFixtureRuntimeLease {
 	t.Helper()
 	spec := studio.Spec{ID: "atomic_contract", Source: "realtime", Title: "Atomic server contract", Version: label, API: 1, Protocol: 1, License: "MITNC-1.0", Description: "Isolated server contract", Guide: "Submit a checked step", Players: []int{4}, Options: json.RawMessage("{}")}
-	runtime, err := studio.Load(context.Background(), spec, studio.Output{Digest: studio.Digest(program), Program: program})
+	runtime, release, err := pool.borrow(program, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(runtime.Close)
-	return runtime
+	owner := newAtomicFixtureRuntimeLease(runtime, func() {
+		if err := release(); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Cleanup(owner.closeIfUnclaimed)
+	return owner
 }
 
-func atomicServerTable(t *testing.T, pinned, active *studio.Runtime) (*realtimeTable, *studio.Slot) {
+func atomicServerTable(t *testing.T, pinned, active *atomicFixtureRuntimeLease) (*realtimeTable, *studio.Slot) {
 	t.Helper()
 	slot := &studio.Slot{}
-	slot.Activate(pinned)
-	f := newRealtimeTable(t, slot.Module(), false)
+	slot.Activate(pinned.runtime)
+	handlers := newAtomicFixtureHandlers()
+	closeRuntimes := func() {
+		pinned.closeOwned()
+		if active != nil && active != pinned {
+			active.closeOwned()
+		}
+	}
+	f := &realtimeTable{cfg: Config{DataDir: t.TempDir(), InviteCode: "test-invite", AdminUsername: "ModuleRoot", AdminPassword: "module-root-test-123", Modules: []gameapi.Module{slot.Module()}}}
+	var err error
+	f.s, err = New(f.cfg, fstest.MapFS{"index.html": {Data: []byte("atomic realtime host E2E")}})
+	if err != nil {
+		closeRuntimes()
+		t.Fatal(err)
+	}
+	f.s.cancel()
+	<-f.s.done
+	f.ts = httptest.NewServer(handlers.wrap(f.s.Handler()))
+	t.Cleanup(func() {
+		f.ts.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		err := atomicFixtureCleanup(func() error {
+			select {
+			case <-handlers.drain():
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}, func() {
+			f.s.mu.Lock()
+			delete(f.s.workshop.slots, pinned.runtime.Meta.Kind())
+			f.s.mu.Unlock()
+			if err := f.s.Close(); err != nil {
+				t.Error(err)
+			}
+			closeRuntimes()
+		})
+		if err != nil {
+			t.Error("fixture handlers did not drain; runtime left open", err)
+		}
+	})
+	pinned.transfer()
+	if active != nil && active != pinned {
+		active.transfer()
+	}
+	publishModuleForTest(t, f.ts.URL, slot.Module().ID)
+	f.a = newClient(t, f.ts.URL)
+	f.a.register("实时帧验收玩家")
+	room := f.a.post("/api/rooms", map[string]any{"kind": slot.Module().ID, "name": "实时帧验收", "capacity": 4}, http.StatusCreated)
+	f.id = room["id"].(string)
+	for range 3 {
+		f.a.command(current(f.a), "add_bot", nil, http.StatusOK)
+	}
+	f.a.command(current(f.a), "ready", nil, http.StatusOK)
+	f.a.command(current(f.a), "start", nil, http.StatusOK)
 	if active != nil {
-		slot.Activate(active)
+		slot.Activate(active.runtime)
 	}
 	f.s.mu.Lock()
-	f.s.workshop.slots[pinned.Meta.Kind()] = slot
-	room := f.s.rooms[f.id]
-	room.Version += 2
+	f.s.workshop.slots[pinned.runtime.Meta.Kind()] = slot
+	playing := f.s.rooms[f.id]
+	playing.Version += 2
 	activity := time.Now().Add(-time.Minute)
-	room.LastActive, room.LastActiveMS = activity.Unix(), activity.UnixMilli()
+	playing.LastActive, playing.LastActiveMS = activity.Unix(), activity.UnixMilli()
 	f.s.mu.Unlock()
-	t.Cleanup(func() { f.s.mu.Lock(); delete(f.s.workshop.slots, pinned.Meta.Kind()); f.s.mu.Unlock() })
 	return f, slot
 }
 
@@ -213,6 +814,7 @@ func TestStudioAtomicInputWASIServerDispatch(t *testing.T) {
 	atomic := atomicServerProgram(t, false, true)
 	legacyBlocked := atomicServerProgram(t, true, true)
 	legacyAllowed := atomicServerProgram(t, true, false)
+	pool := atomicServerRuntimes(t, 5)
 	for _, test := range []struct {
 		name           string
 		pinned, active []byte
@@ -225,10 +827,10 @@ func TestStudioAtomicInputWASIServerDispatch(t *testing.T) {
 		{"legacy-fallback", legacyAllowed, nil, 200, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			pinned := atomicServerRuntime(t, test.pinned, "1.0.0")
-			var active *studio.Runtime
+			pinned := atomicServerRuntime(t, pool, test.pinned, "1.0.0")
+			var active *atomicFixtureRuntimeLease
 			if test.active != nil {
-				active = atomicServerRuntime(t, test.active, "1.0.1")
+				active = atomicServerRuntime(t, pool, test.active, "1.0.1")
 			}
 			f, slot := atomicServerTable(t, pinned, active)
 			connection := streamDial(t, f.a, true)
@@ -259,7 +861,8 @@ func TestStudioAtomicInputWASIServerDispatch(t *testing.T) {
 
 func TestStudioAtomicInputWASIServerRejection(t *testing.T) {
 	program := atomicServerProgram(t, false, false)
-	runtime := atomicServerRuntime(t, program, "1.0.0")
+	pool := atomicServerRuntimes(t, 1)
+	runtime := atomicServerRuntime(t, pool, program, "1.0.0")
 	f, slot := atomicServerTable(t, runtime, nil)
 	connection := streamDial(t, f.a, true)
 	streamUntil(t, connection, "state")
@@ -288,9 +891,10 @@ func TestStudioAtomicInputWASIServerRejection(t *testing.T) {
 
 func TestStudioAtomicInputWASIServerGuards(t *testing.T) {
 	program := atomicServerProgram(t, false, true)
+	pool := atomicServerRuntimes(t, 1)
 	for _, mode := range []string{"latest", "autoplay", "spectator", "server-instance"} {
 		t.Run(mode, func(t *testing.T) {
-			runtime := atomicServerRuntime(t, program, "1.0.0")
+			runtime := atomicServerRuntime(t, pool, program, "1.0.0")
 			f, slot := atomicServerTable(t, runtime, nil)
 			client := f.a
 			if mode == "spectator" {

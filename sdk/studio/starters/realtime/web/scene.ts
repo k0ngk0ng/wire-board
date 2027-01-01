@@ -129,7 +129,7 @@ export class RealtimeScene {
       const view = snapshot?.data?.view;
       if (!view || view.epoch !== this.options.epoch || !snapshot.data.checkpoint || !Number.isSafeInteger(snapshot.version))
         throw Error("同步检查点与当前比赛不一致");
-      const reply = this.options.rules.request<ClientFrame>({ op: "restore", checkpoint: snapshot.data.checkpoint, seat: this.options.seat, ...(this.current ? { session: this.current.session } : {}) });
+      const reply = this.options.rules.request<ClientFrame>({ op: "restore", checkpoint: snapshot.data.checkpoint, seat: this.options.seat, sequence: this.allocated, ...(this.current ? { session: this.current.session } : {}) });
       if (reply.needSync) throw Error("无法安装同步检查点");
       this.install(reply);
       const confirmed = this.options.rules.request<ClientFrame>({ op: "confirm", session: reply.session, view });
@@ -152,7 +152,7 @@ export class RealtimeScene {
       if (this.options.now) this.time(this.options.now());
       this.anchorFrame = this.current!.frame;
       this.anchorMS = this.tickMS = this.receivedMS = this.latestMS;
-      this.allocated = this.authority!.sequence;
+      this.allocated = Math.max(this.allocated, this.authority!.sequence);
       this.renewedMS = this.latestMS;
       this.loaded = true;
       this.waiting = false;
