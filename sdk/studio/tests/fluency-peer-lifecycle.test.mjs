@@ -54,20 +54,25 @@ function environment(players = 2, diagnosticNonce, settings = {}) {
     async newContext(options) {
       const context = {
         id: next(), browserID, options: plain(options), closed: false,
-        cookieJar: new Map(), permissions: new Set(options.permissions ?? []), pages: [], listeners: new Map(),
+        cookieJar: new Map(), permissions: new Set(options.permissions ?? []), pageList: [], listeners: new Map(),
+        pages() { return [...context.pageList]; },
+        serviceWorkers() { return []; },
+        async clearCookies() { context.cookieJar.clear(); },
+        async clearPermissions() { context.permissions.clear(); },
         async newPage() {
+          if (settings.pageCreateError) throw settings.pageCreateError;
           const page = {
             id: next(), context, closed: false, listeners: new Map(), scripts: [],
-            async addInitScript(script) { page.scripts.push(String(script)); },
+            async addInitScript(script) { if (settings.pageScriptError) throw settings.pageScriptError; page.scripts.push(String(script)); },
             on(name, callback) { page.listeners.set(name, callback); },
             async close() {
               if (page.closed) return;
               page.closed = true;
-              context.pages = context.pages.filter((current) => current !== page);
+              context.pageList = context.pageList.filter((current) => current !== page);
               trace.events.push({ type: "page-close", context: context.id, page: page.id });
             },
           };
-          context.pages.push(page);
+          context.pageList.push(page);
           trace.events.push({ type: "page-create", context: context.id, page: page.id });
           return page;
         },
@@ -81,6 +86,7 @@ function environment(players = 2, diagnosticNonce, settings = {}) {
               return {};
             },
           };
+          session.detach = async () => {};
           return session;
         },
         on(name, callback) { context.listeners.set(name, callback); },
@@ -89,7 +95,7 @@ function environment(players = 2, diagnosticNonce, settings = {}) {
         async grantPermissions(values) { for (const permission of values) context.permissions.add(permission); },
         async close() {
           if (context.closed) return;
-          for (const page of [...context.pages]) await page.close();
+          for (const page of [...context.pageList]) await page.close();
           context.closed = true;
           trace.events.push({ type: "context-close", context: context.id });
           if (settings.contextCloseError) throw settings.contextCloseError;
@@ -100,7 +106,7 @@ function environment(players = 2, diagnosticNonce, settings = {}) {
             const path = new URL(url).pathname.replace(/^\/api\//, "");
             trace.api.push({ context: context.id, path, options: plain(options) });
             if (path.startsWith("rooms/") && options.data?.type === "close") {
-              trace.events.push({ type: "source-close", openPages: trace.contexts.reduce((count, item) => count + item.pages.length, 0) });
+              trace.events.push({ type: "source-close", openPages: trace.contexts.reduce((count, item) => count + item.pageList.length, 0) });
               if (settings.closeGate) await settings.closeGate;
               if (settings.closeError) throw settings.closeError;
             }
@@ -136,12 +142,12 @@ function environment(players = 2, diagnosticNonce, settings = {}) {
     },
     async open(item, held) { assert.equal(item.page.closed, false); trace.events.push({ type: "open", context: item.context.id, held: !!held }); },
     async control(path, data) {
-      trace.events.push({ type: "freeze", path, data: plain(data), openPages: trace.contexts.reduce((count, context) => count + context.pages.length, 0) });
+      trace.events.push({ type: "freeze", path, data: plain(data), openPages: trace.contexts.reduce((count, context) => count + context.pageList.length, 0) });
       if (settings.baseGate) await settings.baseGate;
       if (settings.baseError) throw settings.baseError;
     },
   };
-  const runtime = runInNewContext(diagnostic + api + command + peers + modes + clones + setup + ";({peer,clonePeer,conditions,mode,dispose,setup,api,command})", realm);
+  const runtime = runInNewContext(diagnostic + api + command + peers + modes + clones + setup + ";({peer,clonePeer,conditions,mode,dispose,setup,api,command,closeContexts:()=>peerContexts.close()})", realm);
   return { runtime, trace, allPeers };
 }
 
@@ -207,8 +213,8 @@ test("actual and control use fresh isolated contexts on the Chrome fixed to thei
       assert.equal(counter.context.permissions.has("geolocation"), false);
       assert.equal(actual.context.options.isMobile, seat === 1);
       assert.equal(counter.context.options.hasTouch, seat === 1);
-      assert.equal(actual.context.pages.length, 1);
-      assert.equal(counter.context.pages.length, 1);
+      assert.equal(actual.context.pageList.length, 1);
+      assert.equal(counter.context.pageList.length, 1);
     }
     assert.notEqual(items[0].context.browserID, items[2].context.browserID);
   } finally { await Promise.all(items.map((item) => state.runtime.dispose(item))); }
@@ -237,27 +243,32 @@ for (const name of ["normal", "delayed", "mixed"]) {
   });
 }
 
-test("every clone trial creates fresh contexts with distinct actual/control session cookies", async () => {
+test("clone trials reuse only their role context while pages, observer worlds and session cookies stay fresh", async () => {
   const state = environment();
-  const contexts = [];
+  const contexts = [], pages = [], worlds = [];
   for (const trial of [1, 2]) {
     const actual = await state.runtime.clonePeer(1, [{ seat: 1, token: "actual-" + trial }], 42);
     const counter = await state.runtime.clonePeer(1, [{ seat: 1, token: "control-" + trial }], 42, true);
-    contexts.push(actual.context, counter.context);
+    contexts.push(actual.context, counter.context); pages.push(actual.page, counter.page); worlds.push(actual.worldName, counter.worldName);
     assert.equal((await actual.context.cookies())[0].value, "actual-" + trial);
     assert.equal((await counter.context.cookies())[0].value, "control-" + trial);
     assert.equal(actual.context.browserID, 1);
     assert.equal(counter.context.browserID, 1);
     await Promise.all([state.runtime.dispose(actual), state.runtime.dispose(counter)]);
   }
-  assert.equal(new Set(contexts).size, 4);
+  assert.equal(new Set(contexts).size, 2);
+  assert.equal(new Set(pages).size, 4);
+  assert.equal(new Set(worlds).size, 4);
+  assert.ok(pages.every(page => page.closed));
+  assert.ok(contexts.every(context => context.cookieJar.size === 0 && context.pageList.length === 0));
+  await state.runtime.closeContexts();
   assert.ok(contexts.every((context) => context.closed));
   assert.ok(state.trace.proxies.every((transport) => transport.closed));
   assert.equal(state.allPeers.size, 0);
 });
 
 for (const players of [2, 3, 4]) {
-  test("setup retains all " + players + " seats and closes source pages only after freezing the base", async () => {
+  test("setup retains all " + players + " seats and closes source contexts after freezing the base", async () => {
     const state = environment(players);
     const result = await state.runtime.setup("normal");
     assert.equal(result.peers.length, players);
@@ -274,13 +285,12 @@ for (const players of [2, 3, 4]) {
     assert.ok(state.trace.events.every((entry, index) => entry.type !== "page-close" || index > frozen));
     for (const item of result.peers) {
       assert.equal(item.page.closed, true);
-      assert.equal(item.context.closed, false);
-      assert.equal(item.context.pages.length, 0);
-      assert.equal(item.transport.closed, false);
+      assert.equal(item.context.closed, true);
+      assert.equal(item.context.pageList.length, 0);
+      assert.equal(item.transport.closed, true);
     }
     const pagesBefore = state.trace.events.filter((entry) => entry.type === "page-create").length;
-    assert.equal((await state.runtime.api(result.peers[0], "state")).room.id, result.room);
-    await state.runtime.command(result.peers, 0, result.room, "close");
+    await assert.rejects(state.runtime.api(result.peers[0], "state"));
     assert.equal(state.trace.events.filter((entry) => entry.type === "page-create").length, pagesBefore);
     await Promise.all(result.peers.map((item) => state.runtime.dispose(item)));
     assert.ok(result.peers.every((item) => item.context.closed && item.transport.closed));
@@ -315,7 +325,7 @@ async function scheduleReplay(failures = new Map(), selectedCase) {
     }
   };
   const realm = {
-    selectedCase, activeCase: "normal", trial: invoke,
+    selectedCase, activeCase: "normal", trial: invoke, peerContexts: { assertHealthy() {} },
     async prepareTrial(room, name, seat, index, negative, phaseUS) { preparation.push({ room, name, seat, index, negative, phaseUS }); return { room, name, seat, index, negative, phaseUS, claimed: false }; },
     async discardPrepared() {},
     async setup(name) { return { peers: [{ name, seat: 0 }, { name, seat: 1 }], room: name + "-room" }; },
@@ -493,4 +503,42 @@ test("context shutdown failure still closes its private transport", async () => 
   const item=await state.runtime.peer(0,42);
   await assert.rejects(state.runtime.dispose(item),reason=>reason===error);
   assert.equal(state.allPeers.size,0);assert.equal(item.transport.closed,true);
+});
+
+
+test("a concurrent duplicate lease closes only its new proxy and preserves the active role", async () => {
+ const state=environment();
+ const first=await state.runtime.clonePeer(0,[{seat:0,token:"first"}],42);
+ await assert.rejects(state.runtime.clonePeer(0,[{seat:0,token:"second"}],43));
+ assert.equal(first.page.closed,false);
+ assert.ok(state.trace.proxies.filter(value=>value!==first.transport).every(value=>value.closed));
+ await state.runtime.dispose(first);await state.runtime.closeContexts();
+});
+
+for(const phase of ["pageCreateError","pageScriptError"]) {
+ test("construction failure closes context and transport before a peer can escape: "+phase,async()=>{
+  const error=Error("controlled-"+phase);const state=environment(2,undefined,{[phase]:error});
+  await assert.rejects(state.runtime.clonePeer(0,[{seat:0,token:"first"}],42),value=>value===error);
+  assert.equal(state.allPeers.size,0);
+  assert.ok(state.trace.contexts.every(value=>value.closed));
+  assert.ok(state.trace.proxies.every(value=>value.closed));
+  await state.runtime.closeContexts();
+ });
+}
+
+test("retired page and socket callbacks cannot alter the reused role or retired telemetry",async()=>{
+ const state=environment();const first=await state.runtime.clonePeer(0,[{seat:0,token:"first"}],42);
+ const handlers=new Map();const socket={url:()=>first.transport.origin+"/api/ws",on:(name,callback)=>handlers.set(name,callback)};
+ first.page.listeners.get("websocket")(socket);
+ const lateError=first.page.listeners.get("pageerror"),lateRequest=first.page.listeners.get("request");
+ await state.runtime.dispose(first);
+ const second=await state.runtime.clonePeer(0,[{seat:0,token:"second"}],43);
+ const before=JSON.stringify({errors:first.errors,world:first.world,bytes:first.wireBytes,sync:first.syncStarted});
+ lateError({message:"retired error"});
+ lateRequest({url:()=>first.transport.origin+"/api/rooms/old/sync"});
+ handlers.get("framesent")({payload:JSON.stringify({type:"input",nonce:"old"})});
+ handlers.get("framereceived")({payload:JSON.stringify({type:"state",state:{room:{game:{data:{frame:9}}}}})});
+ assert.equal(JSON.stringify({errors:first.errors,world:first.world,bytes:first.wireBytes,sync:first.syncStarted}),before);
+ assert.equal(second.world,-1);assert.equal(second.sent.size,0);assert.equal(second.syncStarted,0);assert.equal(second.errors.length,0);
+ await state.runtime.dispose(second);await state.runtime.closeContexts();
 });

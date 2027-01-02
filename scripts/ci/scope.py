@@ -660,6 +660,7 @@ def quick_commands(root, components):
                 ['node', 'sdk/studio/tests/pipeline.mjs'],
                 ['node', 'sdk/studio/tests/source-policy.test.mjs'],
                 ['python3', '-B', 'sdk/studio/tests/test_fluency_resources.py'],
+                ['node', '--test', 'sdk/studio/tests/fluency-context-isolation.test.mjs'],
                 ['node', 'sdk/studio/tests/preview-source-policy.mjs'],
                 ['node', 'sdk/studio/tests/realtime-guidance.mjs'],
                 ['node', 'sdk/studio/tests/browser-build.mjs'],

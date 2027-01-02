@@ -278,25 +278,98 @@ function conditions(name, seat) {
   const slow = name === "delayed" || name === "mixed" && seat === 1;
   return { rttMS: slow ? 150 : 0, jitterMS: slow ? 40 : 0, cpuRate: name === "mixed" && seat === 1 ? 3 : 1 };
 }
-async function peer(seat, seed, counter = false) {
+class PeerContextPool {
+  constructor(browsers) { this.browsers = browsers; this.entries = new Map(); this.closed = false; this.failure = undefined; }
+  assertHealthy() { if (this.failure) throw this.failure; if (this.closed) throw Error("fluency.browser context pool closed"); }
+  async acquire(seat, counter) {
+    this.assertHealthy();
+    if ((seat !== 0 && seat !== 1) || typeof counter !== "boolean") throw Error("fluency.browser invalid context role");
+    const key = seat + ":" + Number(counter);
+    let entry = this.entries.get(key);
+    if (entry && entry.state !== "idle") throw Error("fluency.browser context role already leased");
+    if (!entry) {
+      entry = { key, state: "opening", context: undefined, lease: undefined };
+      this.entries.set(key, entry);
+      try {
+        entry.context = await this.browsers[seat].newContext({ viewport: seat === 1 ? { width: 844, height: 390 } : { width: 1280, height: 830 }, isMobile: seat === 1, hasTouch: seat === 1, deviceScaleFactor: 1, serviceWorkers: "block" });
+      } catch (error) { this.failure ??= error; this.entries.delete(key); throw error; }
+    }
+    const lease = { context: entry.context, entry, origins: new Set() };
+    entry.state = "leased"; entry.lease = lease;
+    return lease;
+  }
+  async discard(lease, error) {
+    const entry = lease.entry;
+    if (this.entries.get(entry.key) !== entry || entry.lease !== lease) throw Error("fluency.browser retired context lease");
+    this.failure ??= error ?? Error("fluency.browser context discarded");
+    entry.state = "broken";
+    await entry.context.close();
+    this.entries.delete(entry.key);
+  }
+  async release(lease) {
+    const entry = lease.entry;
+    if (this.closed || this.entries.get(entry.key) !== entry || entry.lease !== lease || entry.state !== "leased") throw Error("fluency.browser retired context lease");
+    entry.state = "cleaning";
+    try {
+      if (entry.context.pages().length !== 0) throw Error("fluency.browser old author page is still active");
+      if (lease.origins.size) {
+        const cleanup = await entry.context.newPage();
+        try {
+          const session = await entry.context.newCDPSession(cleanup);
+          try {
+            for (const origin of lease.origins) {
+              const url = new URL(origin);
+              if (url.origin !== origin || url.protocol !== "http:" || url.hostname !== "127.0.0.1") throw Error("fluency.browser invalid cleanup origin");
+              await session.send("Storage.clearDataForOrigin", { origin, storageTypes: "appcache,file_systems,indexeddb,local_storage,websql,service_workers,cache_storage,interest_groups,shared_storage,storage_buckets" });
+            }
+          } finally { await session.detach(); }
+        } finally { await cleanup.close(); }
+      }
+      await entry.context.clearCookies();
+      await entry.context.clearPermissions();
+      if (entry.context.pages().length || entry.context.serviceWorkers().length) throw Error("fluency.browser retired browser state remains active");
+      lease.origins.clear(); entry.lease = undefined; entry.state = "idle";
+    } catch (error) { await this.discard(lease, error).catch(() => {}); throw error; }
+  }
+  async drain() {
+    const results = await Promise.allSettled([...this.entries.values()].map(async entry => { await entry.context.close(); this.entries.delete(entry.key); }));
+    const failed = results.find(value => value.status === "rejected");
+    if (failed) { this.failure ??= failed.reason; throw failed.reason; }
+  }
+  async reset() {
+    this.assertHealthy();
+    if ([...this.entries.values()].some(entry => entry.state !== "idle")) throw Error("fluency.browser context reset while leased");
+    await this.drain();
+  }
+  async close() { this.closed = true; await this.drain(); }
+}
+const peerContexts = new PeerContextPool(browsers);
+
+async function peer(seat, seed, counter = false, reusable = false) {
   const mobile = seat === 1;
   const transport = await proxy(seed);
-  const context = await browsers[seat % browsers.length].newContext({ viewport: mobile ? { width: 844, height: 390 } : { width: 1280, height: 830 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
+  let lease, context;
+  try {
+  lease = reusable ? await peerContexts.acquire(seat, counter) : undefined;
+  context = lease ? lease.context : await browsers[seat % browsers.length].newContext({ viewport: mobile ? { width: 844, height: 390 } : { width: 1280, height: 830 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
+  lease?.origins.add(transport.origin);
   const page = await context.newPage();
   await page.addInitScript(() => { if (window !== window.top) return; window.__studioFluencyMessages = []; addEventListener("message", event => { if (event.source !== document.querySelector("iframe[data-studio-frame]")?.contentWindow) return; window.__studioFluencyMessages.push({ type: event.data?.type, sequence: event.data?.action?.sequence, request: event.data?.request }); }); });
   const cdp = await context.newCDPSession(page);
   const worldName = "studio-fluency-" + nonce();
   await cdp.send("Page.enable");
   await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observer.toString() + ")(" + JSON.stringify({ canvas: spec.canvas, region: spec.region, responseRegion: spec.responseRegions?.length ? spec.responseRegions[seat] : spec.responseRegion, epochMS, inputSelectors: spec.inputs.map(input=>input.touch), inputKeys: spec.inputs.map(input=>input.key), diagnostics: diagnosticsEnabled, pairing: true, progress: spec.progress }) + ")", worldName });
-  const item = { seat, mobile, counter, transport, context, page, cdp, worldName, errors: [], syncPending: new Set(), syncStarted: 0, syncTimes: [], syncCompleted: 0, syncFailed: 0, syncBaseline: 0, contextID: undefined, frame: undefined, world: -1, sent: new Map(), ack: [], wireBytes: 0, network: [], touchActive: false, disposed: false };
-  page.on("request", request => { const path = new URL(request.url()).pathname; if (path.startsWith("/api/rooms/") && path.endsWith("/sync")) { item.syncPending.add(request); item.syncStarted++; item.syncTimes.push(nowUS()); } });
-  page.on("requestfinished", request => { if (item.syncPending.delete(request)) item.syncCompleted++; });
-  page.on("requestfailed", request => { if (item.syncPending.delete(request)) item.syncFailed++; });
-  page.on("pageerror", error => item.errors.push(error.message.slice(0, 240)));
+  const item = { seat, mobile, counter, transport, context, page, cdp, lease, worldName, errors: [], syncPending: new Set(), syncStarted: 0, syncTimes: [], syncCompleted: 0, syncFailed: 0, syncBaseline: 0, contextID: undefined, frame: undefined, world: -1, sent: new Map(), ack: [], wireBytes: 0, network: [], touchActive: false, disposed: false };
+  page.on("request", request => { if (item.disposed) return; const url = new URL(request.url()); if (url.protocol === "http:" || url.protocol === "https:") assert.equal(url.origin, transport.origin, "fluency.network external game request"); const path = url.pathname; if (path.startsWith("/api/rooms/") && path.endsWith("/sync")) { item.syncPending.add(request); item.syncStarted++; item.syncTimes.push(nowUS()); } });
+  page.on("requestfinished", request => { if (item.disposed) return; if (item.syncPending.delete(request)) item.syncCompleted++; });
+  page.on("requestfailed", request => { if (item.disposed) return; if (item.syncPending.delete(request)) item.syncFailed++; });
+  page.on("pageerror", error => { if (!item.disposed) item.errors.push(error.message.slice(0, 240)); });
   page.on("websocket", socket => {
+    if (item.disposed) return;
     if (new URL(socket.url()).pathname !== "/api/ws") return;
-    socket.on("framesent", ({ payload }) => { const raw = String(payload); item.wireBytes += Buffer.byteLength(raw); let message; try { message = JSON.parse(raw); } catch { return; } if (message.type === "input") item.sent.set(message.nonce, nowUS()); });
+    socket.on("framesent", ({ payload }) => { if (item.disposed) return; const raw = String(payload); item.wireBytes += Buffer.byteLength(raw); let message; try { message = JSON.parse(raw); } catch { return; } if (message.type === "input") item.sent.set(message.nonce, nowUS()); });
     socket.on("framereceived", ({ payload }) => {
+      if (item.disposed) return;
       const raw = String(payload); item.wireBytes += Buffer.byteLength(raw);
       let message; try { message = JSON.parse(raw); } catch { return; }
       if (message.type === "ack" && item.sent.has(message.nonce)) { item.ack.push({ atUS: nowUS(), ackUS: nowUS() - item.sent.get(message.nonce) }); item.sent.delete(message.nonce); }
@@ -308,11 +381,26 @@ async function peer(seat, seed, counter = false) {
       if (item.contextID) item.cdp.send("Runtime.evaluate", { contextId: item.contextID, expression: "globalThis.__studioFluencyCapture?.world(" + value + ")" }).catch(() => {});
     });
   });
-  context.on("request", request => { const url = new URL(request.url()); if (url.protocol === "http:" || url.protocol === "https:") assert.equal(url.origin, transport.origin, "fluency.network external game request"); });
   allPeers.add(item);
   return item;
+  } catch (error) {
+    if (lease) await peerContexts.discard(lease, error).catch(() => {});
+    else if (context) await context.close().catch(() => {});
+    await transport.close().catch(() => {});
+    throw error;
+  }
 }
-async function dispose(item) { if (item.disposed) return; item.disposed = true; allPeers.delete(item); try { await item.context.close(); } finally { await item.transport.close(); } }
+async function dispose(item) {
+  if (item.disposed) return;
+  item.disposed = true; allPeers.delete(item);
+  try {
+    if (item.lease) {
+      try { await item.page.close(); } catch (error) { await peerContexts.discard(item.lease, error).catch(() => {}); throw error; }
+      if (item.failure) await peerContexts.discard(item.lease, item.failure);
+      else await peerContexts.release(item.lease);
+    } else await item.context.close();
+  } finally { await item.transport.close(); }
+}
 async function inspect(item, expression) {
   const result = await item.cdp.send("Runtime.evaluate", { contextId: item.contextID, expression, returnByValue: true, awaitPromise: true });
   if (result.exceptionDetails) throw Error("fluency.capture isolated observer failed");
@@ -440,14 +528,15 @@ async function inputReady(item, input, initialFrame, side) {
   throw inputReadyFailure("timeout", side, "fluency.ready actual declared control did not finish recovery", initialFrame, item.world);
 }
 async function clonePeer(seat, sessions, seed, counter = false) {
-  const item = await peer(seat, seed, counter);
+  const session = sessions.find(value => value.seat === seat);
+  if (!session?.token) throw Error("fluency.clone independent seat session missing");
+  const item = await peer(seat, seed, counter, true);
   try {
-    const session = sessions.find(value => value.seat === seat);
-    if (!session?.token) throw Error("fluency.clone independent seat session missing");
     await item.context.addCookies([{ name: "wb_session", value: session.token, url: item.transport.origin, httpOnly: true, sameSite: "Lax" }]);
     await open(item, true);
     return item;
   } catch (error) {
+    item.failure = error;
     await Promise.allSettled([dispose(item)]);
     throw error;
   }
@@ -610,6 +699,7 @@ async function trial(...args) {
   }
 }
 async function setup(name) {
+  await peerContexts.reset();
   const peers = [];
   let room;
   for (let seat = 0; seat < spec.players; seat++) {
@@ -637,7 +727,7 @@ async function setup(name) {
   }
   await control(manifest.baseURL, { room });
   await command(peers, 0, room, "close");
-  await Promise.all(peers.map(item => item.page.close()));
+  await Promise.all(peers.map(item => dispose(item)));
   return { peers, room };
 }
 async function continuous(sourceRoom, name, positive, negative) {
@@ -750,10 +840,11 @@ try {
         for (let seat = 0; seat < 2; seat++) negative[seat].push(results[seat]);
       }
       await continuous(room, name, positive, negative);
+      peerContexts.assertHealthy();
       console.log(JSON.stringify({ scenario: name, trials: positive[0].length + positive[1].length, guardTrials: negative[0].length + negative[1].length, complete: true }));
       await writeReport();
     } finally {
-      await command(peers, 0, room, "close").catch(() => {});
+      if (!peers[0]?.disposed) await command(peers, 0, room, "close").catch(() => {});
       await Promise.allSettled(peers.map(dispose));
     }
   }
@@ -766,6 +857,10 @@ try {
   console.error(JSON.stringify({ scenario: activeCase, failure: String(error), completedRows: cases.length }));
   process.exitCode = 1;
 } finally {
-  await Promise.allSettled([...allPeers].map(dispose));
+  await Promise.allSettled([...allPeers].map(item => dispose(item)));
+  try { await peerContexts.close(); } catch {
+    console.error(JSON.stringify({ scenario: activeCase, failure: "fluency.browser context shutdown failed", completedRows: cases.length }));
+    process.exitCode = 1;
+  }
   await Promise.allSettled(browsers.map(browser => browser.close()));
 }

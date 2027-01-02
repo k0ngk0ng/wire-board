@@ -62,6 +62,8 @@ if (process.argv.includes("--git-history-only")) {
   process.exit(0);
 }
 const cases = [
+  ["sdk/studio/tests/fluency-context-isolation.test.mjs", "const contextReady = true;\n", true],
+  ["sdk/studio/tests/fluency-context-isolation.test.mjs", "const context_ready = true;\n", false, "camel-case-binding"],
   ["sdk/studio/tests/fluency_resources.py", "from pathlib import Path\nvalue = Path('/proc').read_text()\n", true],
   ["sdk/studio/tests/fluency_resources.py", "from pathlib import Path\nvalue = Path('/etc/passwd').read_text()\n", false, "host-output-directory"],
   ["sdk/studio/tests/fluency_resources.py", "from pathlib import Path\nvalue = Path('/proc/1/environ').read_text()\n", false, "host-output-directory"],

@@ -76,6 +76,7 @@ const scope = new Map([
   ["sdk/studio/tests/fluency-host-diagnostics.test.mjs", { language: "javascript" }],
   ["sdk/studio/tests/fluency-pair-readiness.test.mjs", { language: "javascript" }],
   ["sdk/studio/tests/fluency-peer-lifecycle.test.mjs", { language: "javascript" }],
+  ["sdk/studio/tests/fluency-context-isolation.test.mjs", { language: "javascript" }],
   ["sdk/studio/tests/fluency_resources.py", { language: "python" }],
   ["sdk/studio/tests/test_fluency_resources.py", { language: "python" }],
   [
