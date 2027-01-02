@@ -3,8 +3,7 @@ import { createRoot } from "react-dom/client";
 import game from "./games/SOURCE_ID/web/module";
 import catalog from "./games/SOURCE_ID/web/catalog";
 import "./web/src/ui/theme.css";
-import { GameAudio } from "./web/src/audio";
-import type { TransientOptions } from "./web/src/audio-spatial";
+import { StudioAudio, type TransientOptions } from "./web/src/studio/audio";
 import type { GameClientRules } from "./web/src/game-api/module";
 
 type BrowserRuntime = {
@@ -13,6 +12,8 @@ type BrowserRuntime = {
     run: (instance: WebAssembly.Instance) => Promise<void>;
   };
   studioClientRules?: (request: string) => string;
+  studioClientRulesBuf?: (written: number) => number;
+  studioClientBuf?: Uint8Array;
 };
 
 let rules: GameClientRules | undefined;
@@ -90,15 +91,30 @@ const ruleReady = (async () => {
     },
   );
   const call = browser.studioClientRules;
+  const callBuf = browser.studioClientRulesBuf;
+  const ioBuf = browser.studioClientBuf;
+  delete browser.studioClientRulesBuf;
+  delete browser.studioClientBuf;
   if (ruleFailure || typeof call !== "function")
     throw Error("浏览器规则未能初始化");
+  const encoder = typeof callBuf === "function" && ioBuf instanceof Uint8Array ? new TextEncoder() : undefined;
+  const decoder = encoder ? new TextDecoder() : undefined;
   const registered: GameClientRules = {
     request<T>(command: Readonly<Record<string, unknown>>): T {
       if (ruleFailure) throw Error("浏览器规则程序已停止");
       const request = JSON.stringify(command);
       if (!request || request.length > 2 << 20)
         throw Error("浏览器规则请求过大");
-      const result = call(request);
+      let result: string | undefined;
+      if (encoder && decoder && callBuf && ioBuf && request.length <= ioBuf.byteLength) {
+        const encoded = encoder.encodeInto(request, ioBuf);
+        if (encoded.read === request.length && encoded.written > 0 && encoded.written <= ioBuf.byteLength) {
+          const outLen = callBuf(encoded.written);
+          if (outLen > 0 && outLen <= ioBuf.byteLength)
+            result = decoder.decode(ioBuf.subarray(0, outLen));
+        }
+      }
+      if (result === undefined) result = call(request);
       if (typeof result !== "string" || result.length > 2 << 20)
         throw Error("浏览器规则响应无效");
       const reply = JSON.parse(result) as { data: T; error: string };
@@ -176,17 +192,17 @@ let disposed = false;
 const assets = new Map<string, string>();
 const played = new Set<string>();
 const active = new Map<string, string>();
-type Channel = ReturnType<GameAudio["channel"]>;
+type Channel = ReturnType<StudioAudio["channel"]>;
 type Music = NonNullable<Parameters<Channel["music"]>[1]>;
 type Track = NonNullable<Parameters<Channel["track"]>[2]>;
 let currentMusic:
   | { signature: string; finite: boolean; starting?: Promise<boolean> }
   | undefined;
-let engine: GameAudio | undefined;
+let engine: StudioAudio | undefined;
 let channel: Channel | undefined;
 function ensureChannel(): Channel {
   if (!channel) {
-    engine = new GameAudio(() => {
+    engine = new StudioAudio(() => {
       const media = new Audio();
       media.addEventListener("ended", () => {
         if (
@@ -592,7 +608,7 @@ function Mounted({ mode }: { mode: string }) {
     return () => {
       active = false;
     };
-  });
+  }, [mode, reported]);
   return null;
 }
 function connect() {

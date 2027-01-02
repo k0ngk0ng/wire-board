@@ -77,6 +77,89 @@ type encodedState struct {
 	Runs     []historyRun     `json:"runs,omitempty"`
 }
 
+type inputWindow struct {
+	From   int          `json:"from"`
+	Frame  int          `json:"frame"`
+	Digest string       `json:"digest"`
+	Events []frameInput `json:"events"`
+	Gap    bool         `json:"gap,omitempty"`
+}
+
+type networkView struct {
+	Epoch    string      `json:"epoch"`
+	Frame    int         `json:"frame"`
+	Revision int         `json:"revision"`
+	Sequence int         `json:"sequence"`
+	Applied  int         `json:"applied"`
+	CanInput bool        `json:"canInput"`
+	Finished bool        `json:"finished"`
+	Winners  []int       `json:"winners"`
+	Position *[2]int     `json:"position,omitempty"`
+	Sync     inputWindow `json:"sync"`
+}
+
+func appendIntPair(buf []byte, p [2]int) []byte {
+	buf = append(buf, '[')
+	buf = appendInt(buf, p[0])
+	buf = append(buf, ',')
+	buf = appendInt(buf, p[1])
+	return append(buf, ']')
+}
+
+func appendBoolPair(buf []byte, p [2]bool) []byte {
+	buf = append(buf, '[')
+	buf = appendBool(buf, p[0])
+	buf = append(buf, ',')
+	buf = appendBool(buf, p[1])
+	return append(buf, ']')
+}
+
+func appendWorldJSON(buf []byte, w world) ([]byte, bool) {
+	buf = append(buf, `{"epoch":`...)
+	var ok bool
+	if buf, ok = appendSafeJSONString(buf, w.Epoch); !ok {
+		return nil, false
+	}
+	buf = append(buf, `,"frame":`...)
+	buf = appendInt(buf, w.Frame)
+	buf = append(buf, `,"position":`...)
+	buf = appendIntPair(buf, w.Position)
+	buf = append(buf, `,"buttons":`...)
+	buf = appendIntPair(buf, w.Buttons)
+	buf = append(buf, `,"applied":`...)
+	buf = appendIntPair(buf, w.Applied)
+	buf = append(buf, `,"automated":`...)
+	buf = appendBoolPair(buf, w.Automated)
+	buf = append(buf, `,"winner":`...)
+	buf = appendInt(buf, w.Winner)
+	buf = append(buf, '}')
+	return buf, true
+}
+
+func appendQueuedInputJSON(buf []byte, q queuedInput) []byte {
+	buf = append(buf, `{"sequence":`...)
+	buf = appendInt(buf, q.Sequence)
+	buf = append(buf, `,"buttons":`...)
+	buf = appendInt(buf, q.Buttons)
+	buf = append(buf, `,"frame":`...)
+	buf = appendInt(buf, q.Frame)
+	buf = append(buf, `,"origin":`...)
+	buf = appendInt(buf, q.Origin)
+	return append(buf, '}')
+}
+
+func appendFrameInputJSON(buf []byte, ev frameInput) []byte {
+	buf = append(buf, `{"frame":`...)
+	buf = appendInt(buf, ev.Frame)
+	buf = append(buf, `,"buttons":`...)
+	buf = appendIntPair(buf, ev.Buttons)
+	buf = append(buf, `,"applied":`...)
+	buf = appendIntPair(buf, ev.Applied)
+	buf = append(buf, `,"automated":`...)
+	buf = appendBoolPair(buf, ev.Automated)
+	return append(buf, '}')
+}
+
 func (s state) MarshalJSON() ([]byte, error) {
 	var runs []historyRun
 	for _, event := range s.History {
@@ -89,20 +172,355 @@ func (s state) MarshalJSON() ([]byte, error) {
 		}
 		runs = append(runs, historyRun{From: event.Frame, Count: 1, Buttons: event.Buttons, Applied: event.Applied, Automated: event.Automated})
 	}
-	return json.Marshal(encodedState{
-		World:    s.World,
-		Sequence: s.Sequence,
-		Last:     s.Last,
-		Queue:    s.Queue,
-		Stamp:    s.Stamp,
-		Runs:     runs,
-	})
+	buf := make([]byte, 0, 384+len(runs)*64+(len(s.Queue[0])+len(s.Queue[1]))*48)
+	buf = append(buf, `{"world":`...)
+	var ok bool
+	if buf, ok = appendWorldJSON(buf, s.World); !ok {
+		return json.Marshal(encodedState{
+			World:    s.World,
+			Sequence: s.Sequence,
+			Last:     s.Last,
+			Queue:    s.Queue,
+			Stamp:    s.Stamp,
+			Runs:     runs,
+		})
+	}
+	buf = append(buf, `,"sequence":`...)
+	buf = appendIntPair(buf, s.Sequence)
+	buf = append(buf, `,"last":`...)
+	buf = appendIntPair(buf, s.Last)
+	buf = append(buf, `,"queue":[`...)
+	for seat := 0; seat < 2; seat++ {
+		if seat > 0 {
+			buf = append(buf, ',')
+		}
+		q := s.Queue[seat]
+		if q == nil {
+			buf = append(buf, "null"...)
+			continue
+		}
+		buf = append(buf, '[')
+		for i, item := range q {
+			if i > 0 {
+				buf = append(buf, ',')
+			}
+			buf = appendQueuedInputJSON(buf, item)
+		}
+		buf = append(buf, ']')
+	}
+	buf = append(buf, `],"stamp":[`...)
+	buf = appendQueuedInputJSON(buf, s.Stamp[0])
+	buf = append(buf, ',')
+	buf = appendQueuedInputJSON(buf, s.Stamp[1])
+	buf = append(buf, ']')
+	if len(runs) > 0 {
+		buf = append(buf, `,"runs":[`...)
+		for i, run := range runs {
+			if i > 0 {
+				buf = append(buf, ',')
+			}
+			buf = append(buf, `{"f":`...)
+			buf = appendInt(buf, run.From)
+			buf = append(buf, `,"n":`...)
+			buf = appendInt(buf, run.Count)
+			buf = append(buf, `,"b":`...)
+			buf = appendIntPair(buf, run.Buttons)
+			buf = append(buf, `,"a":`...)
+			buf = appendIntPair(buf, run.Applied)
+			buf = append(buf, `,"u":`...)
+			buf = appendBoolPair(buf, run.Automated)
+			buf = append(buf, '}')
+		}
+		buf = append(buf, ']')
+	}
+	buf = append(buf, '}')
+	return buf, nil
+}
+
+func (p *fastJSON) readNull() bool {
+	p.skipWS()
+	if p.pos+4 <= len(p.data) && string(p.data[p.pos:p.pos+4]) == "null" {
+		p.pos += 4
+		return true
+	}
+	return false
+}
+
+func (p *fastJSON) readQueuedInput() (queuedInput, bool) {
+	var q queuedInput
+	if !p.consume('{') {
+		return q, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		return q, true
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return q, false
+		}
+		switch key {
+		case "sequence":
+			q.Sequence, ok = p.readInt()
+		case "buttons":
+			q.Buttons, ok = p.readInt()
+		case "frame":
+			q.Frame, ok = p.readInt()
+		case "origin":
+			q.Origin, ok = p.readInt()
+		default:
+			return q, false
+		}
+		if !ok {
+			return q, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return q, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			return q, true
+		}
+		if p.data[p.pos] != ',' {
+			return q, false
+		}
+		p.pos++
+	}
+}
+
+func (p *fastJSON) readQueuedSlice() ([]queuedInput, bool) {
+	if p.readNull() {
+		return nil, true
+	}
+	if !p.consume('[') {
+		return nil, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == ']' {
+		p.pos++
+		return []queuedInput{}, true
+	}
+	out := make([]queuedInput, 0, 4)
+	for {
+		item, ok := p.readQueuedInput()
+		if !ok {
+			return nil, false
+		}
+		out = append(out, item)
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return nil, false
+		}
+		if p.data[p.pos] == ']' {
+			p.pos++
+			return out, true
+		}
+		if p.data[p.pos] != ',' {
+			return nil, false
+		}
+		p.pos++
+	}
+}
+
+func (p *fastJSON) readHistoryRun() (historyRun, bool) {
+	var run historyRun
+	if !p.consume('{') {
+		return run, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		return run, true
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return run, false
+		}
+		switch key {
+		case "f":
+			run.From, ok = p.readInt()
+		case "n":
+			run.Count, ok = p.readInt()
+		case "b":
+			run.Buttons, ok = p.readIntPair()
+		case "a":
+			run.Applied, ok = p.readIntPair()
+		case "u":
+			run.Automated, ok = p.readBoolPair()
+		default:
+			return run, false
+		}
+		if !ok {
+			return run, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return run, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			return run, true
+		}
+		if p.data[p.pos] != ',' {
+			return run, false
+		}
+		p.pos++
+	}
+}
+
+func parseFastEncodedState(data []byte) (encodedState, bool) {
+	p := fastJSON{data: data}
+	var raw encodedState
+	if !p.consume('{') {
+		return raw, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		p.skipWS()
+		return raw, p.pos == len(p.data)
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return raw, false
+		}
+		switch key {
+		case "world":
+			var w *world
+			w, ok = p.readWorld()
+			if ok && w != nil {
+				raw.World = *w
+			}
+		case "sequence":
+			raw.Sequence, ok = p.readIntPair()
+		case "last":
+			raw.Last, ok = p.readIntPair()
+		case "queue":
+			if !p.consume('[') {
+				return raw, false
+			}
+			var q0, q1 []queuedInput
+			if q0, ok = p.readQueuedSlice(); !ok || !p.consume(',') {
+				return raw, false
+			}
+			if q1, ok = p.readQueuedSlice(); !ok || !p.consume(']') {
+				return raw, false
+			}
+			raw.Queue[0], raw.Queue[1] = q0, q1
+		case "stamp":
+			if !p.consume('[') {
+				return raw, false
+			}
+			var st0, st1 queuedInput
+			if st0, ok = p.readQueuedInput(); !ok || !p.consume(',') {
+				return raw, false
+			}
+			if st1, ok = p.readQueuedInput(); !ok || !p.consume(']') {
+				return raw, false
+			}
+			raw.Stamp[0], raw.Stamp[1] = st0, st1
+		case "runs":
+			if p.readNull() {
+				ok = true
+			} else if !p.consume('[') {
+				return raw, false
+			} else {
+				p.skipWS()
+				if p.pos < len(p.data) && p.data[p.pos] == ']' {
+					p.pos++
+					ok = true
+				} else {
+					raw.Runs = make([]historyRun, 0, 8)
+					for {
+						run, rok := p.readHistoryRun()
+						if !rok {
+							return raw, false
+						}
+						raw.Runs = append(raw.Runs, run)
+						p.skipWS()
+						if p.pos >= len(p.data) {
+							return raw, false
+						}
+						if p.data[p.pos] == ']' {
+							p.pos++
+							ok = true
+							break
+						}
+						if p.data[p.pos] != ',' {
+							return raw, false
+						}
+						p.pos++
+					}
+				}
+			}
+		case "history":
+			if p.readNull() {
+				ok = true
+			} else if !p.consume('[') {
+				return raw, false
+			} else {
+				p.skipWS()
+				if p.pos < len(p.data) && p.data[p.pos] == ']' {
+					p.pos++
+					raw.History = []frameInput{}
+					ok = true
+				} else {
+					raw.History = make([]frameInput, 0, 16)
+					for {
+						ev, evok := p.readFrameInput()
+						if !evok {
+							return raw, false
+						}
+						raw.History = append(raw.History, ev)
+						p.skipWS()
+						if p.pos >= len(p.data) {
+							return raw, false
+						}
+						if p.data[p.pos] == ']' {
+							p.pos++
+							ok = true
+							break
+						}
+						if p.data[p.pos] != ',' {
+							return raw, false
+						}
+						p.pos++
+					}
+				}
+			}
+		default:
+			return raw, false
+		}
+		if !ok {
+			return raw, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return raw, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			p.skipWS()
+			return raw, p.pos == len(p.data)
+		}
+		if p.data[p.pos] != ',' {
+			return raw, false
+		}
+		p.pos++
+	}
 }
 
 func (s *state) UnmarshalJSON(data []byte) error {
-	var raw encodedState
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
+	raw, ok := parseFastEncodedState(data)
+	if !ok {
+		if err := json.Unmarshal(data, &raw); err != nil {
+			return err
+		}
 	}
 	if len(raw.History) > 0 && len(raw.Runs) > 0 {
 		return errors.New("历史编码冲突")
@@ -144,25 +562,70 @@ func (s *state) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-type inputWindow struct {
-	From   int          `json:"from"`
-	Frame  int          `json:"frame"`
-	Digest string       `json:"digest"`
-	Events []frameInput `json:"events"`
-	Gap    bool         `json:"gap,omitempty"`
-}
-
-type networkView struct {
-	Epoch    string      `json:"epoch"`
-	Frame    int         `json:"frame"`
-	Revision int         `json:"revision"`
-	Sequence int         `json:"sequence"`
-	Applied  int         `json:"applied"`
-	CanInput bool        `json:"canInput"`
-	Finished bool        `json:"finished"`
-	Winners  []int       `json:"winners"`
-	Position *[2]int     `json:"position,omitempty"`
-	Sync     inputWindow `json:"sync"`
+func (v networkView) MarshalJSON() ([]byte, error) {
+	buf := make([]byte, 0, 256+len(v.Sync.Events)*72)
+	buf = append(buf, `{"epoch":`...)
+	var ok bool
+	if buf, ok = appendSafeJSONString(buf, v.Epoch); !ok {
+		type plainNetworkView networkView
+		return json.Marshal(plainNetworkView(v))
+	}
+	buf = append(buf, `,"frame":`...)
+	buf = appendInt(buf, v.Frame)
+	buf = append(buf, `,"revision":`...)
+	buf = appendInt(buf, v.Revision)
+	buf = append(buf, `,"sequence":`...)
+	buf = appendInt(buf, v.Sequence)
+	buf = append(buf, `,"applied":`...)
+	buf = appendInt(buf, v.Applied)
+	buf = append(buf, `,"canInput":`...)
+	buf = appendBool(buf, v.CanInput)
+	buf = append(buf, `,"finished":`...)
+	buf = appendBool(buf, v.Finished)
+	buf = append(buf, `,"winners":`...)
+	if v.Winners == nil {
+		buf = append(buf, "null"...)
+	} else {
+		buf = append(buf, '[')
+		for i, winner := range v.Winners {
+			if i > 0 {
+				buf = append(buf, ',')
+			}
+			buf = appendInt(buf, winner)
+		}
+		buf = append(buf, ']')
+	}
+	if v.Position != nil {
+		buf = append(buf, `,"position":`...)
+		buf = appendIntPair(buf, *v.Position)
+	}
+	buf = append(buf, `,"sync":{"from":`...)
+	buf = appendInt(buf, v.Sync.From)
+	buf = append(buf, `,"frame":`...)
+	buf = appendInt(buf, v.Sync.Frame)
+	buf = append(buf, `,"digest":`...)
+	if buf, ok = appendSafeJSONString(buf, v.Sync.Digest); !ok {
+		type plainNetworkView networkView
+		return json.Marshal(plainNetworkView(v))
+	}
+	buf = append(buf, `,"events":`...)
+	if v.Sync.Events == nil {
+		buf = append(buf, "null"...)
+	} else {
+		buf = append(buf, '[')
+		for i, ev := range v.Sync.Events {
+			if i > 0 {
+				buf = append(buf, ',')
+			}
+			buf = appendFrameInputJSON(buf, ev)
+		}
+		buf = append(buf, ']')
+	}
+	if v.Sync.Gap {
+		buf = append(buf, `,"gap":true`...)
+	}
+	buf = append(buf, `}}`...)
+	return buf, nil
 }
 
 func Module() gameapi.Module {
@@ -207,7 +670,7 @@ func validWorld(w world) bool {
 
 func read(m gameapi.Match) (state, error) {
 	var s state
-	if m.Schema != 3 || len(m.Data) > 65536 || json.Unmarshal(m.Data, &s) != nil || !validWorld(s.World) || len(s.History) > historyLimit {
+	if m.Schema != 3 || len(m.Data) > 65536 || s.UnmarshalJSON(m.Data) != nil || !validWorld(s.World) || len(s.History) > historyLimit {
 		return s, errors.New("对局状态无效")
 	}
 	for i, queue := range s.Queue {
@@ -227,7 +690,7 @@ func read(m gameapi.Match) (state, error) {
 
 func (s state) match(m gameapi.Match) (gameapi.Match, error) {
 	var err error
-	m.Data, err = json.Marshal(s)
+	m.Data, err = s.MarshalJSON()
 	if err != nil {
 		return m, err
 	}
@@ -278,10 +741,69 @@ func stepWorld(w world, event frameInput) (world, error) {
 	return w, nil
 }
 
+func parseFastInput(raw []byte) (input, bool) {
+	p := fastJSON{data: raw}
+	var a input
+	if !p.consume('{') {
+		return a, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		p.skipWS()
+		return a, p.pos == len(p.data)
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return a, false
+		}
+		switch key {
+		case "type":
+			a.Type, ok = p.readSimpleString()
+		case "epoch":
+			a.Epoch, ok = p.readSimpleString()
+		case "sequence":
+			a.Sequence, ok = p.readInt()
+		case "buttons":
+			a.Buttons, ok = p.readInt()
+		case "frame":
+			a.Frame, ok = p.readInt()
+		default:
+			return a, false
+		}
+		if !ok {
+			return a, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return a, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			p.skipWS()
+			return a, p.pos == len(p.data)
+		}
+		if p.data[p.pos] != ',' {
+			return a, false
+		}
+		p.pos++
+	}
+}
+
 func decode(c gameapi.Context, m gameapi.Match, raw json.RawMessage) (state, input, error) {
 	var a input
 	s, err := read(m)
-	if err != nil || m.Result != nil || c.Actor < 0 || c.Actor > 1 || json.Unmarshal(raw, &a) != nil || a.Type != "input" || a.Epoch != s.World.Epoch || a.Buttons < 0 || a.Buttons > 3 || a.Sequence <= s.Sequence[c.Actor] || a.Sequence-s.Sequence[c.Actor] > 1024 || a.Sequence >= frameLimit || a.Frame < 0 || a.Frame > s.World.Frame+120 || len(s.Queue[c.Actor]) >= 64 && a.Buttons != 0 {
+	if err != nil || m.Result != nil || c.Actor < 0 || c.Actor > 1 {
+		return s, a, errors.New("操作无效")
+	}
+	parsed, ok := parseFastInput(raw)
+	if ok {
+		a = parsed
+	} else if json.Unmarshal(raw, &a) != nil {
+		return s, a, errors.New("操作无效")
+	}
+	if a.Type != "input" || a.Epoch != s.World.Epoch || a.Buttons < 0 || a.Buttons > 3 || a.Sequence <= s.Sequence[c.Actor] || a.Sequence-s.Sequence[c.Actor] > 1024 || a.Sequence >= frameLimit || a.Frame < 0 || a.Frame > s.World.Frame+120 || len(s.Queue[c.Actor]) >= 64 && a.Buttons != 0 {
 		return s, a, errors.New("操作无效")
 	}
 	if !c.InputReceivedAt.IsZero() && c.Now.UnixMilli()-c.InputReceivedAt.UnixMilli() > 1500 {
@@ -384,10 +906,15 @@ func timer(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) {
 }
 
 func digest(w world) string {
-	raw, _ := json.Marshal(w)
+	var stack [256]byte
+	raw, ok := appendWorldJSON(stack[:0], w)
+	if !ok {
+		raw, _ = json.Marshal(w)
+	}
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
+
 func projection(s state, seat, after int, gap bool) networkView {
 	w := s.World
 	v := networkView{Epoch: w.Epoch, Frame: w.Frame, Revision: w.Frame, CanInput: seat >= 0 && seat < 2 && w.Winner == -1, Finished: w.Winner != -1, Winners: []int{}, Sync: inputWindow{From: after + 1, Frame: w.Frame, Digest: digest(w), Events: []frameInput{}, Gap: gap}}
@@ -422,6 +949,7 @@ func view(m gameapi.Match, seat int) (any, error) {
 	}
 	return projection(s, seat, 0, false), nil
 }
+
 func streamView(m gameapi.Match, seat int, previous string) (gameapi.StreamViewResult, error) {
 	s, err := read(m)
 	if err != nil {
@@ -464,8 +992,20 @@ func bot(c gameapi.Context, m gameapi.Match) (json.RawMessage, error) {
 	if c.Actor < len(c.Automated) && c.Automated[c.Actor] {
 		return nil, nil
 	}
-	return json.Marshal(input{Type: "input", Epoch: s.World.Epoch, Sequence: s.Sequence[c.Actor] + 1, Buttons: 1, Frame: s.World.Frame + 1})
+	buf := make([]byte, 0, 128)
+	buf = append(buf, `{"type":"input","epoch":`...)
+	var ok bool
+	if buf, ok = appendSafeJSONString(buf, s.World.Epoch); !ok {
+		return json.Marshal(input{Type: "input", Epoch: s.World.Epoch, Sequence: s.Sequence[c.Actor] + 1, Buttons: 1, Frame: s.World.Frame + 1})
+	}
+	buf = append(buf, `,"sequence":`...)
+	buf = appendInt(buf, s.Sequence[c.Actor]+1)
+	buf = append(buf, `,"buttons":1,"frame":`...)
+	buf = appendInt(buf, s.World.Frame+1)
+	buf = append(buf, '}')
+	return json.RawMessage(buf), nil
 }
+
 func reclaim(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) {
 	s, err := read(m)
 	if err != nil {

@@ -56,6 +56,8 @@ function Board(props: BoardProps<NetworkView>) {
     let painted: RaceView | undefined;
     let shown: RaceView | undefined;
     let shownSync = 0;
+    let lastVersion = -1;
+    let lastData: NetworkView | undefined;
     reported.current = "";
     setError("");
     setEnabled(false);
@@ -80,12 +82,18 @@ function Board(props: BoardProps<NetworkView>) {
       },
     });
     sceneRef.current = scene;
+    lastVersion = latest.current.room.version;
+    lastData = latest.current.data;
     scene.update(latest.current.data, latest.current.room.version, now());
     const paintNow = () => {
       if (!alive) return;
       const current = latest.current;
       const time = now();
-      scene.update(current.data, current.room.version, time);
+      if (current.room.version !== lastVersion || current.data !== lastData) {
+        lastVersion = current.room.version;
+        lastData = current.data;
+        scene.update(current.data, current.room.version, time);
+      }
       const running = !document.hidden && !current.room.loading && !current.room.game?.paused && !current.clock.paused;
       const view = scene.tick(time, running);
       const syncCode = scene.syncCode || 0;

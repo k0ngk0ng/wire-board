@@ -126,3 +126,49 @@ test("paint requests readback-friendly canvas context and caches static text acr
     else (globalThis as { document?: unknown }).document = priorDocument;
   }
 });
+
+test("paint uses narrow dirty-rect drawImage when only actor positions change", () => {
+  const calls: number[][] = [];
+  const makeContext = () => ({
+    fillStyle: "",
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+    fillText() {},
+    fillRect() {},
+    drawImage(...args: unknown[]) {
+      calls.push(args.slice(1).map(Number));
+    },
+  });
+  const layerContext = makeContext();
+  const mainContext = makeContext();
+  const mainCanvas = {
+    width: 512,
+    height: 200,
+    getContext: () => mainContext,
+  } as unknown as HTMLCanvasElement;
+  const priorDocument = (globalThis as { document?: unknown }).document;
+  (globalThis as { document?: unknown }).document = {
+    createElement: () => ({ width: 0, height: 0, getContext: () => layerContext }),
+  };
+  try {
+    const first = world(0);
+    paintRace(mainCanvas, first, 0);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0], [0, 0]);
+    const moved = world(1);
+    moved.position[0] = 10100;
+    paintRace(mainCanvas, moved, 0);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].length, 8);
+    assert.ok(calls[1][2] <= 32 && calls[1][3] <= 32, "expected narrow single-actor dirty rect, got " + JSON.stringify(calls[1]));
+    const scored = world(10);
+    scored.position[0] = 11000;
+    paintRace(mainCanvas, scored, 0);
+    assert.equal(calls.length, 3);
+    assert.deepEqual(calls[2], [0, 0]);
+  } finally {
+    if (priorDocument === undefined) delete (globalThis as { document?: unknown }).document;
+    else (globalThis as { document?: unknown }).document = priorDocument;
+  }
+});

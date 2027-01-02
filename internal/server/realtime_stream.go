@@ -200,18 +200,9 @@ func (s *Server) streamGameCursor(r *http.Request, previous streamConnectionCurs
 	}
 	next := streamConnectionCursor{RoomID: room.ID, Viewer: viewer}
 	cursor := previous.forViewer(room, viewer)
-	// Both the match (including Data) and public envelope are deep snapshots
-	// from one room version. No room-owned pointers escape the platform lock.
 	match := cloneModuleMatch(*room.Module)
-	rawEnvelope, err := json.Marshal(envelope(streamModuleViewData(room, match)))
+	packet := envelope(streamModuleViewData(room, match))
 	s.mu.Unlock()
-	if err != nil {
-		return nil, next, false
-	}
-	var packet map[string]any
-	if json.Unmarshal(rawEnvelope, &packet) != nil {
-		return nil, next, false
-	}
 	next.Envelope, err = streamEnvelopeFingerprint(packet)
 	if err != nil {
 		return nil, next, false
@@ -461,7 +452,7 @@ func streamModuleViewData(r *Room, match gameapi.Match) map[string]any {
 		attention = []int{}
 		deadline = 0
 	}
-	view := map[string]any{"kind": r.Kind, "data": nil, "actors": actors, "attention": attention, "eliminated": match.Eliminated, "systemDeadline": deadline, "finished": match.Result != nil, "winners": r.Game.Winners, "log": r.Game.Log, "phase": "module", "turn": r.Game.Turn, "round": 1}
+	view := map[string]any{"kind": r.Kind, "data": nil, "actors": actors, "attention": attention, "eliminated": match.Eliminated, "systemDeadline": deadline, "finished": match.Result != nil, "winners": slices.Clone(r.Game.Winners), "log": slices.Clone(r.Game.Log), "phase": "module", "turn": r.Game.Turn, "round": 1}
 	if match.Restartable {
 		view["restartable"] = true
 	}

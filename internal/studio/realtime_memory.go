@@ -108,6 +108,32 @@ func pageAllZero(chunk []byte) bool {
 	return true
 }
 
+func residentZeroRuns(vec []byte, spanStart, spanEnd, pageSize uint64) []zeroSpan {
+	if len(vec) == 0 || pageSize == 0 || spanEnd <= spanStart || pageAllZero(vec) {
+		return nil
+	}
+	var runs []zeroSpan
+	i := 0
+	for i < len(vec) {
+		for i < len(vec) && vec[i]&1 == 0 {
+			i++
+		}
+		if i >= len(vec) {
+			break
+		}
+		runStart := i
+		for i < len(vec) && vec[i]&1 != 0 {
+			i++
+		}
+		lo := spanStart + uint64(runStart)*pageSize
+		hi := min(spanEnd, spanStart+uint64(i)*pageSize)
+		if lo < hi {
+			runs = append(runs, zeroSpan{start: lo, end: hi})
+		}
+	}
+	return runs
+}
+
 func partitionSnapshotSpans(data []byte) ([]activeSpan, []zeroSpan) {
 	total := uint64(len(data))
 	if total == 0 {

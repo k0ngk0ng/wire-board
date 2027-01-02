@@ -12,6 +12,8 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
+	"strconv"
+	"time"
 )
 
 type request struct {
@@ -31,6 +33,21 @@ const clientPrediction = "PREDICTION_ENABLED" == "true"
 type classifiedInputResult struct {
 	Match json.RawMessage
 	Input bool
+}
+
+type atomicInputRejected struct {
+	Accepted bool
+}
+
+type atomicInputAccepted struct {
+	Accepted bool
+	Match    json.RawMessage
+	Input    bool
+}
+
+type replyEnvelope struct {
+	Data  any    `json:"data"`
+	Error string `json:"error"`
 }
 
 func detachedInput(q request) request {
@@ -81,9 +98,12 @@ func applyClassifiedInput(m gameapi.Module, q request) (classifiedInputResult, e
 	if err != nil {
 		return classifiedInputResult{}, err
 	}
-	state, err := json.Marshal(next)
-	if err != nil {
-		return classifiedInputResult{}, err
+	state, ok := encodeMatchFast(next)
+	if !ok {
+		state, err = json.Marshal(next)
+		if err != nil {
+			return classifiedInputResult{}, err
+		}
 	}
 	return classifiedInputResult{state, m.IsPlayerInput(before.Context, before.Match, before.Action)}, nil
 }
@@ -166,18 +186,14 @@ func run(q request) (any, error) {
 		if q.Context.RequestedVersion != q.Context.Version {
 			predicate := detachedInput(q)
 			if !m.AcceptStale(predicate.Context, predicate.Match, predicate.Action) {
-				return struct{ Accepted bool }{false}, nil
+				return atomicInputRejected{false}, nil
 			}
 		}
 		result, err := applyClassifiedInput(m, q)
 		if err != nil {
 			return nil, err
 		}
-		return struct {
-			Accepted bool
-			Match    json.RawMessage
-			Input    bool
-		}{true, result.Match, result.Input}, nil
+		return atomicInputAccepted{true, result.Match, result.Input}, nil
 	case "apply":
 		return m.Apply(q.Context, q.Match, q.Action)
 	case "bot":
@@ -193,11 +209,677 @@ func run(q request) (any, error) {
 	}
 	return nil, fmt.Errorf("未登记的操作")
 }
+
+type bridgeJSON struct {
+	data []byte
+	pos  int
+}
+
+func (p *bridgeJSON) skipWS() {
+	for p.pos < len(p.data) {
+		switch p.data[p.pos] {
+		case ' ', '\t', '\n', '\r':
+			p.pos++
+		default:
+			return
+		}
+	}
+}
+
+func (p *bridgeJSON) consume(b byte) bool {
+	p.skipWS()
+	if p.pos >= len(p.data) || p.data[p.pos] != b {
+		return false
+	}
+	p.pos++
+	return true
+}
+
+func (p *bridgeJSON) readSimpleString() (string, bool) {
+	p.skipWS()
+	if p.pos >= len(p.data) || p.data[p.pos] != '"' {
+		return "", false
+	}
+	p.pos++
+	start := p.pos
+	for p.pos < len(p.data) {
+		c := p.data[p.pos]
+		if c == '"' {
+			s := string(p.data[start:p.pos])
+			p.pos++
+			return s, true
+		}
+		if c == '\\' || c < 0x20 {
+			return "", false
+		}
+		p.pos++
+	}
+	return "", false
+}
+
+func (p *bridgeJSON) readInt64() (int64, bool) {
+	p.skipWS()
+	if p.pos >= len(p.data) {
+		return 0, false
+	}
+	neg := false
+	if p.data[p.pos] == '-' {
+		neg = true
+		p.pos++
+	}
+	start := p.pos
+	for p.pos < len(p.data) && p.data[p.pos] >= '0' && p.data[p.pos] <= '9' {
+		p.pos++
+	}
+	if p.pos == start || p.pos-start > 18 {
+		return 0, false
+	}
+	if p.pos < len(p.data) && (p.data[p.pos] == '.' || p.data[p.pos] == 'e' || p.data[p.pos] == 'E') {
+		return 0, false
+	}
+	var n int64
+	for i := start; i < p.pos; i++ {
+		n = n*10 + int64(p.data[i]-'0')
+	}
+	if neg {
+		return -n, true
+	}
+	return n, true
+}
+
+func (p *bridgeJSON) readInt() (int, bool) {
+	n, ok := p.readInt64()
+	return int(n), ok
+}
+
+func (p *bridgeJSON) readBool() (bool, bool) {
+	p.skipWS()
+	if p.pos+4 <= len(p.data) && string(p.data[p.pos:p.pos+4]) == "true" {
+		p.pos += 4
+		return true, true
+	}
+	if p.pos+5 <= len(p.data) && string(p.data[p.pos:p.pos+5]) == "false" {
+		p.pos += 5
+		return false, true
+	}
+	return false, false
+}
+
+func (p *bridgeJSON) readNull() bool {
+	p.skipWS()
+	if p.pos+4 <= len(p.data) && string(p.data[p.pos:p.pos+4]) == "null" {
+		p.pos += 4
+		return true
+	}
+	return false
+}
+
+func (p *bridgeJSON) readBoolSlice() ([]bool, bool) {
+	if p.readNull() {
+		return nil, true
+	}
+	if !p.consume('[') {
+		return nil, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == ']' {
+		p.pos++
+		return []bool{}, true
+	}
+	out := make([]bool, 0, 4)
+	for {
+		v, ok := p.readBool()
+		if !ok {
+			return nil, false
+		}
+		out = append(out, v)
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return nil, false
+		}
+		if p.data[p.pos] == ']' {
+			p.pos++
+			return out, true
+		}
+		if p.data[p.pos] != ',' {
+			return nil, false
+		}
+		p.pos++
+	}
+}
+
+func (p *bridgeJSON) readIntSlice() ([]int, bool) {
+	if p.readNull() {
+		return nil, true
+	}
+	if !p.consume('[') {
+		return nil, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == ']' {
+		p.pos++
+		return []int{}, true
+	}
+	out := make([]int, 0, 4)
+	for {
+		v, ok := p.readInt()
+		if !ok {
+			return nil, false
+		}
+		out = append(out, v)
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return nil, false
+		}
+		if p.data[p.pos] == ']' {
+			p.pos++
+			return out, true
+		}
+		if p.data[p.pos] != ',' {
+			return nil, false
+		}
+		p.pos++
+	}
+}
+
+func (p *bridgeJSON) readTime() (time.Time, bool) {
+	s, ok := p.readSimpleString()
+	if !ok {
+		return time.Time{}, false
+	}
+	if s == "0001-01-01T00:00:00Z" {
+		return time.Time{}, true
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return parsed, true
+}
+
+func (p *bridgeJSON) skipRawValue(depth int) bool {
+	if depth > 64 {
+		return false
+	}
+	p.skipWS()
+	if p.pos >= len(p.data) {
+		return false
+	}
+	switch p.data[p.pos] {
+	case '{':
+		p.pos++
+		p.skipWS()
+		if p.pos < len(p.data) && p.data[p.pos] == '}' {
+			p.pos++
+			return true
+		}
+		for {
+			if !p.skipString() || !p.consume(':') || !p.skipRawValue(depth+1) {
+				return false
+			}
+			p.skipWS()
+			if p.pos >= len(p.data) {
+				return false
+			}
+			if p.data[p.pos] == '}' {
+				p.pos++
+				return true
+			}
+			if p.data[p.pos] != ',' {
+				return false
+			}
+			p.pos++
+		}
+	case '[':
+		p.pos++
+		p.skipWS()
+		if p.pos < len(p.data) && p.data[p.pos] == ']' {
+			p.pos++
+			return true
+		}
+		for {
+			if !p.skipRawValue(depth + 1) {
+				return false
+			}
+			p.skipWS()
+			if p.pos >= len(p.data) {
+				return false
+			}
+			if p.data[p.pos] == ']' {
+				p.pos++
+				return true
+			}
+			if p.data[p.pos] != ',' {
+				return false
+			}
+			p.pos++
+		}
+	case '"':
+		return p.skipString()
+	case 't':
+		if p.pos+4 <= len(p.data) && string(p.data[p.pos:p.pos+4]) == "true" {
+			p.pos += 4
+			return true
+		}
+		return false
+	case 'f':
+		if p.pos+5 <= len(p.data) && string(p.data[p.pos:p.pos+5]) == "false" {
+			p.pos += 5
+			return true
+		}
+		return false
+	case 'n':
+		if p.pos+4 <= len(p.data) && string(p.data[p.pos:p.pos+4]) == "null" {
+			p.pos += 4
+			return true
+		}
+		return false
+	default:
+		if p.data[p.pos] == '-' {
+			p.pos++
+		}
+		if p.pos >= len(p.data) {
+			return false
+		}
+		if p.data[p.pos] == '0' {
+			p.pos++
+		} else if p.data[p.pos] >= '1' && p.data[p.pos] <= '9' {
+			p.pos++
+			for p.pos < len(p.data) && p.data[p.pos] >= '0' && p.data[p.pos] <= '9' {
+				p.pos++
+			}
+		} else {
+			return false
+		}
+		if p.pos < len(p.data) && p.data[p.pos] == '.' {
+			p.pos++
+			if p.pos >= len(p.data) || p.data[p.pos] < '0' || p.data[p.pos] > '9' {
+				return false
+			}
+			for p.pos < len(p.data) && p.data[p.pos] >= '0' && p.data[p.pos] <= '9' {
+				p.pos++
+			}
+		}
+		if p.pos < len(p.data) && (p.data[p.pos] == 'e' || p.data[p.pos] == 'E') {
+			p.pos++
+			if p.pos < len(p.data) && (p.data[p.pos] == '+' || p.data[p.pos] == '-') {
+				p.pos++
+			}
+			if p.pos >= len(p.data) || p.data[p.pos] < '0' || p.data[p.pos] > '9' {
+				return false
+			}
+			for p.pos < len(p.data) && p.data[p.pos] >= '0' && p.data[p.pos] <= '9' {
+				p.pos++
+			}
+		}
+		return true
+	}
+}
+
+func (p *bridgeJSON) skipString() bool {
+	p.skipWS()
+	if p.pos >= len(p.data) || p.data[p.pos] != '"' {
+		return false
+	}
+	p.pos++
+	for p.pos < len(p.data) {
+		c := p.data[p.pos]
+		if c == '"' {
+			p.pos++
+			return true
+		}
+		if c < 0x20 {
+			return false
+		}
+		if c == '\\' {
+			p.pos++
+			if p.pos >= len(p.data) {
+				return false
+			}
+			switch p.data[p.pos] {
+			case '"', '\\', '/', 'b', 'f', 'n', 'r', 't':
+				p.pos++
+			case 'u':
+				if p.pos+4 >= len(p.data) {
+					return false
+				}
+				for i := 1; i <= 4; i++ {
+					h := p.data[p.pos+i]
+					if !((h >= '0' && h <= '9') || (h >= 'a' && h <= 'f') || (h >= 'A' && h <= 'F')) {
+						return false
+					}
+				}
+				p.pos += 5
+			default:
+				return false
+			}
+			continue
+		}
+		p.pos++
+	}
+	return false
+}
+
+func (p *bridgeJSON) readRawMessage() (json.RawMessage, bool) {
+	p.skipWS()
+	start := p.pos
+	if !p.skipRawValue(0) {
+		return nil, false
+	}
+	return json.RawMessage(p.data[start:p.pos]), true
+}
+
+func (p *bridgeJSON) readContext() (gameapi.Context, bool) {
+	var c gameapi.Context
+	if !p.consume('{') {
+		return c, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		return c, true
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return c, false
+		}
+		switch key {
+		case "Automated":
+			c.Automated, ok = p.readBoolSlice()
+		case "Actor":
+			c.Actor, ok = p.readInt()
+		case "Players":
+			c.Players, ok = p.readInt()
+		case "Version":
+			c.Version, ok = p.readInt()
+		case "RequestedVersion":
+			c.RequestedVersion, ok = p.readInt()
+		case "Now":
+			c.Now, ok = p.readTime()
+		case "InputReceivedAt":
+			c.InputReceivedAt, ok = p.readTime()
+		default:
+			return c, false
+		}
+		if !ok {
+			return c, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return c, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			return c, true
+		}
+		if p.data[p.pos] != ',' {
+			return c, false
+		}
+		p.pos++
+	}
+}
+
+func (p *bridgeJSON) readMatch() (gameapi.Match, bool) {
+	var m gameapi.Match
+	if !p.consume('{') {
+		return m, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		return m, true
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return m, false
+		}
+		switch key {
+		case "preserveSavedCheckpoint":
+			m.PreserveSavedCheckpoint, ok = p.readBool()
+		case "restartable":
+			m.Restartable, ok = p.readBool()
+		case "unrated":
+			m.Unrated, ok = p.readBool()
+		case "paused":
+			m.Paused, ok = p.readBool()
+		case "hasComputerPlayers":
+			m.HasComputerPlayers, ok = p.readBool()
+		case "checkpointKey":
+			m.CheckpointKey, ok = p.readSimpleString()
+		case "schema":
+			m.Schema, ok = p.readInt()
+		case "data":
+			m.Data, ok = p.readRawMessage()
+		case "actors":
+			m.Actors, ok = p.readIntSlice()
+		case "timeoutActors":
+			m.TimeoutActors, ok = p.readIntSlice()
+		case "deadline":
+			m.Deadline, ok = p.readInt64()
+		case "attention":
+			m.Attention, ok = p.readIntSlice()
+		case "eliminated":
+			m.Eliminated, ok = p.readIntSlice()
+		case "systemDeadline":
+			m.SystemDeadline, ok = p.readInt64()
+		case "privateSystemDeadline":
+			m.PrivateSystemDeadline, ok = p.readBool()
+		case "result":
+			ok = p.readNull()
+		default:
+			return m, false
+		}
+		if !ok {
+			return m, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return m, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			return m, true
+		}
+		if p.data[p.pos] != ',' {
+			return m, false
+		}
+		p.pos++
+	}
+}
+
+func decodeRequestFast(raw []byte) (request, bool) {
+	p := bridgeJSON{data: raw}
+	var q request
+	if !p.consume('{') {
+		return q, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		p.skipWS()
+		return q, p.pos == len(p.data)
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return q, false
+		}
+		switch key {
+		case "Op":
+			q.Op, ok = p.readSimpleString()
+		case "Context":
+			q.Context, ok = p.readContext()
+		case "Match":
+			q.Match, ok = p.readMatch()
+		case "Action":
+			q.Action, ok = p.readRawMessage()
+		case "Actor":
+			q.Actor, ok = p.readInt()
+		case "Cursor":
+			q.Cursor, ok = p.readSimpleString()
+		default:
+			return q, false
+		}
+		if !ok {
+			return q, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return q, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			p.skipWS()
+			return q, p.pos == len(p.data)
+		}
+		if p.data[p.pos] != ',' {
+			return q, false
+		}
+		p.pos++
+	}
+}
+
+func validRawJSON(raw []byte) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	p := bridgeJSON{data: raw}
+	if !p.skipRawValue(0) {
+		return false
+	}
+	p.skipWS()
+	return p.pos == len(p.data)
+}
+
+func isSafeBridgeString(s string) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c < 0x20 || c >= 0x7f || c == '"' || c == '\\' || c == '<' || c == '>' || c == '&' {
+			return false
+		}
+	}
+	return true
+}
+
+func appendBridgeIntSlice(buf []byte, values []int) []byte {
+	if values == nil {
+		return append(buf, "null"...)
+	}
+	buf = append(buf, '[')
+	for i, v := range values {
+		if i > 0 {
+			buf = append(buf, ',')
+		}
+		buf = strconv.AppendInt(buf, int64(v), 10)
+	}
+	return append(buf, ']')
+}
+
+func appendMatchFast(buf []byte, m gameapi.Match) ([]byte, bool) {
+	if m.CheckpointKey != "" || len(m.PlayerWrites) > 0 || len(m.Log) > 0 || m.Result != nil {
+		return nil, false
+	}
+	data := m.Data
+	if len(data) == 0 {
+		data = []byte("null")
+	} else if !validRawJSON(data) {
+		return nil, false
+	}
+	buf = append(buf, '{')
+	first := true
+	addField := func(name string) {
+		if !first {
+			buf = append(buf, ',')
+		}
+		first = false
+		buf = append(buf, name...)
+	}
+	if m.PreserveSavedCheckpoint {
+		addField(`"preserveSavedCheckpoint":true`)
+	}
+	if m.Restartable {
+		addField(`"restartable":true`)
+	}
+	if m.Unrated {
+		addField(`"unrated":true`)
+	}
+	if m.Paused {
+		addField(`"paused":true`)
+	}
+	if m.HasComputerPlayers {
+		addField(`"hasComputerPlayers":true`)
+	}
+	addField(`"schema":`)
+	buf = strconv.AppendInt(buf, int64(m.Schema), 10)
+	addField(`"data":`)
+	buf = append(buf, data...)
+	addField(`"actors":`)
+	buf = appendBridgeIntSlice(buf, m.Actors)
+	addField(`"timeoutActors":`)
+	buf = appendBridgeIntSlice(buf, m.TimeoutActors)
+	addField(`"deadline":`)
+	buf = strconv.AppendInt(buf, m.Deadline, 10)
+	addField(`"attention":`)
+	buf = appendBridgeIntSlice(buf, m.Attention)
+	if len(m.Eliminated) > 0 {
+		addField(`"eliminated":`)
+		buf = appendBridgeIntSlice(buf, m.Eliminated)
+	}
+	if m.SystemDeadline != 0 {
+		addField(`"systemDeadline":`)
+		buf = strconv.AppendInt(buf, m.SystemDeadline, 10)
+	}
+	if m.PrivateSystemDeadline {
+		addField(`"privateSystemDeadline":true`)
+	}
+	buf = append(buf, '}')
+	return buf, true
+}
+
+func encodeMatchFast(m gameapi.Match) (json.RawMessage, bool) {
+	buf := make([]byte, 0, len(m.Data)+192)
+	out, ok := appendMatchFast(buf, m)
+	if !ok {
+		return nil, false
+	}
+	return json.RawMessage(out), true
+}
+
 func warmup() any {
 	_ = game.Module()
-	raw, _ := json.Marshal(request{Op: "warmup", Context: gameapi.Context{Players: 2, Automated: []bool{false, true}}, Match: gameapi.Match{Data: json.RawMessage(`{}`), Actors: []int{0, 1}}})
+	sample := request{
+		Op: "warmup",
+		Context: gameapi.Context{
+			Players:   2,
+			Automated: []bool{false, true},
+			Now:       time.UnixMilli(1800000000000).UTC(),
+		},
+		Match: gameapi.Match{
+			Schema:                3,
+			Data:                  json.RawMessage(`{}`),
+			Actors:                []int{0, 1},
+			TimeoutActors:         []int{},
+			Attention:             []int{},
+			Eliminated:            []int{},
+			SystemDeadline:        1800000000050,
+			PrivateSystemDeadline: true,
+			Log:                   []string{"w"},
+			Result:                &gameapi.Result{Ranks: []int{1, 2}, Winners: []int{0}, Scores: []int{1, 0}, Details: json.RawMessage(`{}`)},
+		},
+		Action:  json.RawMessage(`{}`),
+		Options: json.RawMessage(`{}`),
+		Cursor:  "c",
+	}
+	raw, _ := json.Marshal(sample)
 	var parsed request
 	_ = json.Unmarshal(raw, &parsed)
+	_, _ = json.Marshal(replyEnvelope{Data: sample.Match, Error: ""})
+	_, _ = json.Marshal(replyEnvelope{Data: gameapi.StreamViewResult{Data: json.RawMessage(`{}`), Cursor: "c"}, Error: ""})
+	_, _ = json.Marshal(replyEnvelope{Data: classifiedInputResult{Match: json.RawMessage(`{}`), Input: true}, Error: ""})
+	_, _ = json.Marshal(replyEnvelope{Data: atomicInputAccepted{Accepted: true, Match: json.RawMessage(`{}`), Input: true}, Error: ""})
+	_, _ = json.Marshal(replyEnvelope{Data: atomicInputRejected{Accepted: false}, Error: ""})
 	reserve := make([]byte, 3<<20)
 	reserve[0] = 1
 	reserve[len(reserve)-1] = 1
@@ -209,11 +891,87 @@ func warmup() any {
 }
 
 func encodeReply(data any, err error) []byte {
+	if err == nil {
+		switch v := data.(type) {
+		case nil:
+			return []byte(`{"data":null,"error":""}`)
+		case json.RawMessage:
+			if len(v) == 0 {
+				return []byte(`{"data":null,"error":""}`)
+			}
+			if validRawJSON(v) {
+				out := make([]byte, 0, len(v)+24)
+				out = append(out, `{"data":`...)
+				out = append(out, v...)
+				out = append(out, `,"error":""}`...)
+				return out
+			}
+		case gameapi.Match:
+			buf := make([]byte, 0, len(v.Data)+224)
+			buf = append(buf, `{"data":`...)
+			if out, ok := appendMatchFast(buf, v); ok {
+				out = append(out, `,"error":""}`...)
+				return out
+			}
+		case gameapi.StreamViewResult:
+			if v.Unchanged && v.Cursor == "" && v.Data == nil {
+				return []byte(`{"data":{"Data":null,"Cursor":"","Unchanged":true},"error":""}`)
+			}
+			if isSafeBridgeString(v.Cursor) {
+				var payload []byte
+				ok := false
+				if v.Data == nil {
+					payload = []byte("null")
+					ok = true
+				} else if raw, isRaw := v.Data.(json.RawMessage); isRaw {
+					if len(raw) == 0 {
+						payload = []byte("null")
+						ok = true
+					} else if validRawJSON(raw) {
+						payload = raw
+						ok = true
+					}
+				} else if marshaler, isMarshaler := v.Data.(json.Marshaler); isMarshaler {
+					if raw, merr := marshaler.MarshalJSON(); merr == nil && len(raw) > 0 {
+						payload = raw
+						ok = true
+					}
+				}
+				if ok {
+					out := make([]byte, 0, len(payload)+len(v.Cursor)+64)
+					out = append(out, `{"data":{"Data":`...)
+					out = append(out, payload...)
+					out = append(out, `,"Cursor":"`...)
+					out = append(out, v.Cursor...)
+					out = append(out, `","Unchanged":`...)
+					out = strconv.AppendBool(out, v.Unchanged)
+					out = append(out, `},"error":""}`...)
+					return out
+				}
+			}
+		case atomicInputRejected:
+			if !v.Accepted {
+				return []byte(`{"data":{"Accepted":false},"error":""}`)
+			}
+		case atomicInputAccepted:
+			if validRawJSON(v.Match) {
+				out := make([]byte, 0, len(v.Match)+64)
+				out = append(out, `{"data":{"Accepted":`...)
+				out = strconv.AppendBool(out, v.Accepted)
+				out = append(out, `,"Match":`...)
+				out = append(out, v.Match...)
+				out = append(out, `,"Input":`...)
+				out = strconv.AppendBool(out, v.Input)
+				out = append(out, `},"error":""}`...)
+				return out
+			}
+		}
+	}
 	message := ""
 	if err != nil {
 		message = err.Error()
 	}
-	encoded, marshalErr := json.Marshal(map[string]any{"data": data, "error": message})
+	encoded, marshalErr := json.Marshal(replyEnvelope{Data: data, Error: message})
 	if marshalErr != nil {
 		panic(marshalErr)
 	}
@@ -247,6 +1005,40 @@ func dispatch(q request) (any, error) {
 	return data, err
 }
 
+func streamLoop() {
+	var stackGuard [32768]byte
+	stackGuard[0] = 1
+	stackGuard[len(stackGuard)-1] = 1
+	var header [4]byte
+	for {
+		_, err := io.ReadFull(os.Stdin, header[:])
+		if err == io.EOF {
+			if stackGuard[0] != stackGuard[len(stackGuard)-1] {
+				panic("invalid stack guard")
+			}
+			return
+		}
+		if err != nil {
+			panic("invalid request")
+		}
+		size := binary.BigEndian.Uint32(header[:])
+		if size == 0 || size > 2<<20 {
+			panic("invalid request")
+		}
+		packet := make([]byte, size)
+		if _, err := io.ReadFull(os.Stdin, packet); err != nil {
+			panic("invalid request")
+		}
+		q, ok := decodeRequestFast(packet)
+		if !ok {
+			if json.Unmarshal(packet, &q) != nil {
+				panic("invalid request")
+			}
+		}
+		writeFramedReply(dispatch(q))
+	}
+}
+
 func main() {
 	var first [1]byte
 	if _, err := io.ReadFull(os.Stdin, first[:]); err != nil {
@@ -264,32 +1056,5 @@ func main() {
 		}
 		return
 	}
-	var header [4]byte
-	for {
-		_, err := io.ReadFull(os.Stdin, header[:])
-		if err == io.EOF {
-			return
-		}
-		if err != nil {
-			panic("invalid request")
-		}
-		size := binary.BigEndian.Uint32(header[:])
-		if size == 0 || size > 2<<20 {
-			panic("invalid request")
-		}
-		packet := make([]byte, size)
-		if _, err := io.ReadFull(os.Stdin, packet); err != nil {
-			panic("invalid request")
-		}
-		done := make(chan struct{})
-		go func(raw []byte) {
-			defer close(done)
-			var q request
-			if json.Unmarshal(raw, &q) != nil {
-				panic("invalid request")
-			}
-			writeFramedReply(dispatch(q))
-		}(packet)
-		<-done
-	}
+	streamLoop()
 }

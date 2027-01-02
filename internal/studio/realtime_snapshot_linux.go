@@ -2,29 +2,38 @@ package studio
 
 import (
 	"bytes"
-	"golang.org/x/sys/unix"
+	"os"
+	"reflect"
+	"runtime"
+	"syscall"
 )
 
 type platformSnapshot struct {
-	mapped    []byte
-	snapLen   uint64
-	activeLen uint64
-	limit     uint64
-	active    []activeSpan
-	zeros     []zeroSpan
-	grewFlag  bool
-	closed    bool
+	mapped     []byte
+	snapLen    uint64
+	activeLen  uint64
+	limit      uint64
+	pageSize   uint64
+	mincoreBuf []byte
+	active     []activeSpan
+	zeros      []zeroSpan
+	grewFlag   bool
+	closed     bool
 }
 
 func newPlatformSnapshot(limit uint64) *platformSnapshot {
 	if limit == 0 || limit > 64<<20 {
 		return nil
 	}
-	mapped, err := unix.Mmap(-1, 0, int(limit), unix.PROT_READ|unix.PROT_WRITE, unix.MAP_PRIVATE|unix.MAP_ANONYMOUS)
+	mapped, err := syscall.Mmap(-1, 0, int(limit), syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_PRIVATE|syscall.MAP_ANON)
 	if err != nil {
 		return nil
 	}
-	return &platformSnapshot{mapped: mapped, limit: limit}
+	ps := uint64(os.Getpagesize())
+	if ps == 0 {
+		ps = 4096
+	}
+	return &platformSnapshot{mapped: mapped, limit: limit, pageSize: ps}
 }
 
 func (p *platformSnapshot) reallocate(size uint64) []byte {
@@ -44,14 +53,50 @@ func (p *platformSnapshot) capture() error {
 		return nil
 	}
 	p.active, p.zeros = partitionSnapshotSpans(p.mapped[:p.snapLen])
+	var maxPages uint64
 	for _, span := range p.zeros {
 		if span.end-span.start >= madviseZeroMinBytes {
-			if err := unix.Madvise(p.mapped[span.start:span.end], unix.MADV_DONTNEED); err != nil {
+			if err := syscall.Madvise(p.mapped[span.start:span.end], syscall.MADV_DONTNEED); err != nil {
 				return err
+			}
+			pages := (span.end - span.start + p.pageSize - 1) / p.pageSize
+			if pages > maxPages {
+				maxPages = pages
 			}
 		}
 	}
+	if maxPages > 0 {
+		p.mincoreBuf = make([]byte, maxPages)
+	}
 	return nil
+}
+
+func (p *platformSnapshot) resetLargeZeroSpan(span zeroSpan) error {
+	length := span.end - span.start
+	if length == 0 {
+		return nil
+	}
+	if span.start%p.pageSize == 0 && length%p.pageSize == 0 {
+		pages := length / p.pageSize
+		if uint64(len(p.mincoreBuf)) < pages {
+			p.mincoreBuf = make([]byte, pages)
+		}
+		vec := p.mincoreBuf[:pages]
+		addr := reflect.ValueOf(p.mapped[span.start:span.end]).Pointer()
+		vecAddr := reflect.ValueOf(vec).Pointer()
+		_, _, errno := syscall.Syscall(syscall.SYS_MINCORE, addr, uintptr(length), vecAddr)
+		runtime.KeepAlive(p.mapped)
+		runtime.KeepAlive(vec)
+		if errno == 0 {
+			for _, run := range residentZeroRuns(vec, span.start, span.end, p.pageSize) {
+				if err := syscall.Madvise(p.mapped[run.start:run.end], syscall.MADV_DONTNEED); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}
+	return syscall.Madvise(p.mapped[span.start:span.end], syscall.MADV_DONTNEED)
 }
 
 func (p *platformSnapshot) reset() error {
@@ -71,7 +116,7 @@ func (p *platformSnapshot) reset() error {
 	}
 	for _, span := range p.zeros {
 		if span.end-span.start >= madviseZeroMinBytes {
-			if err := unix.Madvise(p.mapped[span.start:span.end], unix.MADV_DONTNEED); err != nil {
+			if err := p.resetLargeZeroSpan(span); err != nil {
 				return err
 			}
 			continue
@@ -101,10 +146,10 @@ func (p *platformSnapshot) close() {
 	}
 	p.closed = true
 	if p.mapped != nil {
-		_ = unix.Munmap(p.mapped)
+		_ = syscall.Munmap(p.mapped)
 		p.mapped = nil
 	}
+	p.mincoreBuf = nil
 	p.active = nil
 	p.zeros = nil
 }
-

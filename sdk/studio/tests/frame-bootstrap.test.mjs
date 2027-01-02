@@ -273,3 +273,10 @@ test("fluency-entry omits GameAudio bundle bloat and frame.tsx lazily instantiat
   }
   assert.ok(!frameSource.includes("const engine = new GameAudio("), "frame.tsx must lazily construct GameAudio only when sound is enabled");
 });
+
+test("frame.tsx uses slim studio audio without unused streaming engines and clears bridge globals", () => {
+  assert.ok(frameSource.includes("./web/src/studio/audio"), "frame.tsx should import slim studio audio");
+  assert.ok(!frameSource.includes("./web/src/audio\""), "frame.tsx must not bundle full web/src/audio");
+  assert.ok(frameSource.includes("delete hostGlobal.studioClientBuf") || frameSource.includes("delete browser.studioClientBuf"), "frame.tsx must remove fast buffer global after capture");
+  assert.ok(!frameSource.includes("const engine = new StudioAudio("), "frame.tsx must lazily construct StudioAudio");
+});

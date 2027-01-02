@@ -509,3 +509,151 @@ func TestStreamWorkerReusesWarmedWorkerForRealtimeStarter(t *testing.T) {
 		t.Fatalf("workers remained after Close: %d", rt.workerCount())
 	}
 }
+
+func TestResidentZeroRunsAndStdlibSyscallContract(t *testing.T) {
+	const page = uint64(4096)
+	const start = uint64(64 << 10)
+	const end = start + 10*page
+	if runs := residentZeroRuns(make([]byte, 10), start, end, page); len(runs) != 0 {
+		t.Fatalf("expected zero runs for non-resident vector, got %+v", runs)
+	}
+	highBitsOnly := []byte{0xfe, 0x02, 0x80, 0x00, 0xfc, 0x04, 0x08, 0x10, 0x20, 0x40}
+	if runs := residentZeroRuns(highBitsOnly, start, end, page); len(runs) != 0 {
+		t.Fatalf("expected zero runs when residency bit 0 is unset, got %+v", runs)
+	}
+	mixed := []byte{0x01, 0x00, 0x03, 0x01, 0xff, 0x00, 0x00, 0x01, 0xfe, 0x05}
+	got := residentZeroRuns(mixed, start, end, page)
+	want := []zeroSpan{
+		{start: start, end: start + page},
+		{start: start + 2*page, end: start + 5*page},
+		{start: start + 7*page, end: start + 8*page},
+		{start: start + 9*page, end: end},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("unexpected resident run count: got %+v want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("run %d mismatch: got %+v want %+v", i, got[i], want[i])
+		}
+	}
+	clamped := residentZeroRuns([]byte{0x01, 0x01}, start, start+page+512, page)
+	if len(clamped) != 1 || clamped[0].start != start || clamped[0].end != start+page+512 {
+		t.Fatalf("clamped run mismatch: %+v", clamped)
+	}
+	linuxSrc, err := os.ReadFile("realtime_snapshot_linux.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(linuxSrc, []byte("golang.org/x/sys/unix")) {
+		t.Fatal("realtime_snapshot_linux.go must use stdlib syscall instead of golang.org/x/sys/unix")
+	}
+	goMod, err := os.ReadFile("../../go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(goMod, []byte("\tgolang.org/x/sys v0.41.0\n")) {
+		t.Fatal("go.mod must not promote golang.org/x/sys to a direct dependency")
+	}
+}
+
+func TestStreamBridgePregrownStackAndFastOpsReuseSingleWorker(t *testing.T) {
+	bridgeSrc, err := os.ReadFile("../../sdk/studio/build/bridge.go.in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(bridgeSrc, []byte("go func(raw []byte)")) {
+		t.Fatal("bridge.go.in should not spawn a goroutine per streaming request")
+	}
+	starterModule, err := os.ReadFile("../../sdk/studio/starters/realtime/server/module.go.in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	starterClient, err := os.ReadFile("../../sdk/studio/starters/realtime/server/client.go.in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	modulePath := filepath.Join(dir, "module.go")
+	clientPath := filepath.Join(dir, "client.go")
+	if err := os.WriteFile(modulePath, starterModule, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(clientPath, starterClient, 0600); err != nil {
+		t.Fatal(err)
+	}
+	code := compileRealtimeGuestFiles(t, map[string]string{
+		"games/realtime/server/module.go": modulePath,
+		"games/realtime/server/client.go": clientPath,
+	}, func(bridge []byte) []byte {
+		return bytes.ReplaceAll(bridge, []byte("PREDICTION_ENABLED"), []byte("true"))
+	})
+	spec := Spec{ID: "fastbridge", Source: "realtime", Title: "高速桥接", Version: "1.0.0", API: 1, Protocol: 1, License: "MITNC-1.0", Description: "高速", Guide: "测试", Players: []int{2}, Options: json.RawMessage("{}"), Prediction: true}
+	rt, err := Load(t.Context(), spec, Output{Program: code, Browser: []byte{0, 97, 115, 109, 1, 0, 0, 0}, Digest: Digest(code)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	slot := &Slot{}
+	slot.Activate(rt)
+	now := time.UnixMilli(1800000000000)
+	ctx := gameapi.Context{Actor: 0, Players: 2, Automated: []bool{false, true}, Version: 1, RequestedVersion: 1, Now: now}
+	match, err := slot.Module().Start(ctx, json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := slot.Module().SyncSnapshot(match, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapRaw, _ := json.Marshal(snap)
+	var snapBody struct {
+		View struct {
+			View struct {
+				Epoch string `json:"epoch"`
+			} `json:"view"`
+		} `json:"view"`
+	}
+	if err := json.Unmarshal(snapRaw, &snapBody); err != nil || snapBody.View.View.Epoch == "" {
+		t.Fatalf("invalid snapshot: %s %v", snapRaw, err)
+	}
+	cursor := ""
+	for step := range 30 {
+		if step%6 == 0 {
+			seq := step/6 + 1
+			act := json.RawMessage(fmt.Sprintf(`{"type":"input","epoch":%q,"sequence":%d,"buttons":%d,"frame":%d}`, snapBody.View.View.Epoch, seq, seq%2+1, step*3+1))
+			ctx.Actor = 0
+			ctx.Version = step + 2
+			ctx.RequestedVersion = ctx.Version
+			ctx.InputReceivedAt = ctx.Now
+			next, isInput, err := slot.ApplyInputAtomic(ctx, match, act)
+			if err != nil || !isInput {
+				t.Fatalf("atomic input failed at step %d: isInput=%v err=%v", step, isInput, err)
+			}
+			match = next
+		}
+		ctx.Actor = 1
+		botAct, err := slot.Module().BotAction(ctx, match)
+		if err != nil || botAct != nil {
+			t.Fatalf("automated bot returned unexpected action at step %d: %s %v", step, botAct, err)
+		}
+		ctx.Actor = -1
+		ctx.Now = time.UnixMilli(match.SystemDeadline)
+		match, err = slot.Module().OnTimer(ctx, match)
+		if err != nil {
+			t.Fatalf("OnTimer failed at step %d: %v", step, err)
+		}
+		s1, err := slot.Module().StreamView(match, 0, cursor)
+		if err != nil || s1.Unchanged || s1.Cursor == "" {
+			t.Fatalf("StreamView changed failed at step %d: %+v %v", step, s1, err)
+		}
+		cursor = s1.Cursor
+		s2, err := slot.Module().StreamView(match, 0, cursor)
+		if err != nil || !s2.Unchanged {
+			t.Fatalf("StreamView unchanged failed at step %d: %+v %v", step, s2, err)
+		}
+		if rt.workerCount() != 1 {
+			t.Fatalf("worker was evicted at step %d: live=%d", step, rt.workerCount())
+		}
+	}
+}

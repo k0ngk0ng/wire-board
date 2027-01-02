@@ -9,6 +9,7 @@ import (
 )
 
 const clientMessageLimit = 2 << 20
+const clientBufferLimit = 65536
 
 func reply(data any, err error) string {
 	if err == nil {
@@ -42,20 +43,22 @@ func reply(data any, err error) string {
 	return string(raw)
 }
 
-func request(rules func(json.RawMessage) (any, error), args []js.Value) (result any) {
+func executeRaw(rules func(json.RawMessage) (any, error), rawBytes []byte) (result string) {
 	defer func() {
 		if recover() != nil {
 			result = reply(nil, errors.New("客户端规则执行异常"))
 		}
 	}()
-	if rules == nil || len(args) != 1 || args[0].Type() != js.TypeString {
+	if rules == nil {
 		return reply(nil, errors.New("客户端规则请求无效"))
 	}
-	raw := args[0].String()
-	rawBytes := []byte(raw)
+	if string(rawBytes) == `{"op":"__studio_handshake__"}` {
+		return `{"data":{"protocol":1},"error":""}`
+	}
 	if len(rawBytes) > clientMessageLimit || !json.Valid(rawBytes) {
 		return reply(nil, errors.New("客户端规则请求超过上限或JSON无效"))
 	}
+	raw := string(rawBytes)
 	if strings.Contains(raw, "__studio_handshake__") || strings.Contains(raw, `\u`) {
 		var command struct {
 			Op string `json:"op"`
@@ -68,13 +71,40 @@ func request(rules func(json.RawMessage) (any, error), args []js.Value) (result 
 	return reply(data, err)
 }
 
+func request(rules func(json.RawMessage) (any, error), args []js.Value) any {
+	if rules == nil || len(args) != 1 || args[0].Type() != js.TypeString {
+		return reply(nil, errors.New("客户端规则请求无效"))
+	}
+	return executeRaw(rules, []byte(args[0].String()))
+}
+
 func main() {
 	m := game.Module()
 	rules := m.ClientRules
 	if !m.Realtime {
 		rules = nil
 	}
+	jsBuf := js.Global().Get("Uint8Array").New(clientBufferLimit)
+	goBuf := make([]byte, clientBufferLimit)
 	call := js.FuncOf(func(_ js.Value, args []js.Value) any { return request(rules, args) })
+	callBuf := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if len(args) != 1 || args[0].Type() != js.TypeNumber {
+			return -1
+		}
+		n := args[0].Int()
+		if n <= 0 || n > clientBufferLimit || float64(n) != args[0].Float() {
+			return -1
+		}
+		js.CopyBytesToGo(goBuf[:n], jsBuf)
+		res := executeRaw(rules, goBuf[:n])
+		if len(res) > clientBufferLimit {
+			return -1
+		}
+		js.CopyBytesToJS(jsBuf, []byte(res))
+		return len(res)
+	})
+	js.Global().Set("studioClientBuf", jsBuf)
+	js.Global().Set("studioClientRulesBuf", callBuf)
 	js.Global().Set("studioClientRules", call)
 	select {}
 }

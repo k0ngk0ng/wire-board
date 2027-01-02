@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"reflect"
 	"strconv"
@@ -832,4 +834,160 @@ func TestStarterClientRulesFastPathMatchesStructJSONAndFallback(t *testing.T) {
 			t.Fatalf("expected error for invalid payload %s", invalid)
 		}
 	}
+}
+
+func TestStarterFastCodecsAndClientOpsMatchStdlibJSON(t *testing.T) {
+	worlds := []world{
+		{Epoch: "abc-1", Frame: 0, Position: [2]int{10000, 10000}, Buttons: [2]int{0, 0}, Applied: [2]int{0, 0}, Automated: [2]bool{false, false}, Winner: -1},
+		{Epoch: "z9-42", Frame: 123, Position: [2]int{100000, 45200}, Buttons: [2]int{1, 2}, Applied: [2]int{7, 3}, Automated: [2]bool{false, true}, Winner: 0},
+		{Epoch: "draw-9", Frame: 900, Position: [2]int{100000, 100000}, Buttons: [2]int{1, 1}, Applied: [2]int{9, 9}, Automated: [2]bool{true, true}, Winner: -2},
+		{Epoch: `edge"<>&\中文`, Frame: 5, Position: [2]int{10000, 10500}, Buttons: [2]int{0, 1}, Applied: [2]int{0, 1}, Automated: [2]bool{false, false}, Winner: -1},
+	}
+	for _, w := range worlds {
+		refRaw, err := json.Marshal(w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stack [256]byte
+		fastRaw, ok := appendWorldJSON(stack[:0], w)
+		if ok && string(fastRaw) != string(refRaw) {
+			t.Fatalf("appendWorldJSON mismatch for %+v:\n got=%s\nwant=%s", w, string(fastRaw), string(refRaw))
+		}
+		wantSum := digestReferenceForTest(w)
+		if gotSum := digest(w); gotSum != wantSum {
+			t.Fatalf("digest mismatch for %+v: got %s want %s", w, gotSum, wantSum)
+		}
+	}
+	states := []state{
+		{
+			World:    worlds[0],
+			Sequence: [2]int{0, 0},
+			Last:     [2]int{0, 0},
+			History:  []frameInput{},
+		},
+		{
+			World:    worlds[1],
+			Sequence: [2]int{9, 5},
+			Last:     [2]int{120, 118},
+			Queue: [2][]queuedInput{
+				{{Sequence: 8, Buttons: 1, Frame: 124, Origin: 124}, {Sequence: 9, Buttons: 0, Frame: 125, Origin: 125}},
+				{},
+			},
+			Stamp: [2]queuedInput{{Sequence: 9, Buttons: 0, Frame: 125, Origin: 125}, {}},
+			History: []frameInput{
+				{Frame: 120, Buttons: [2]int{1, 0}, Applied: [2]int{6, 3}, Automated: [2]bool{false, true}},
+				{Frame: 121, Buttons: [2]int{1, 0}, Applied: [2]int{6, 3}, Automated: [2]bool{false, true}},
+				{Frame: 122, Buttons: [2]int{2, 1}, Applied: [2]int{7, 3}, Automated: [2]bool{false, true}},
+				{Frame: 123, Buttons: [2]int{1, 2}, Applied: [2]int{7, 3}, Automated: [2]bool{false, true}},
+			},
+		},
+		{
+			World:   worlds[3],
+			History: []frameInput{{Frame: 5, Buttons: [2]int{0, 1}, Applied: [2]int{0, 1}, Automated: [2]bool{false, false}}},
+		},
+	}
+	for idx, s := range states {
+		raw, err := json.Marshal(s)
+		if err != nil {
+			t.Fatalf("state %d marshal failed: %v", idx, err)
+		}
+		var round encodedState
+		if err := json.Unmarshal(raw, &round); err != nil {
+			t.Fatalf("state %d produced invalid json %s: %v", idx, string(raw), err)
+		}
+		ref, err := json.Marshal(round)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(raw) != string(ref) {
+			t.Fatalf("state %d marshal mismatch:\n got=%s\nwant=%s", idx, string(raw), string(ref))
+		}
+		var decoded state
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatalf("state %d unmarshal failed: %v", idx, err)
+		}
+		if !reflect.DeepEqual(decoded.World, s.World) || decoded.Sequence != s.Sequence || decoded.Last != s.Last || decoded.Stamp != s.Stamp || !reflect.DeepEqual(decoded.History, s.History) {
+			t.Fatalf("state %d roundtrip mismatch:\n got=%+v\nwant=%+v", idx, decoded, s)
+		}
+		for seat := 0; seat < 2; seat++ {
+			if len(decoded.Queue[seat]) != len(s.Queue[seat]) {
+				t.Fatalf("state %d queue[%d] mismatch: got %+v want %+v", idx, seat, decoded.Queue[seat], s.Queue[seat])
+			}
+			for qi := range s.Queue[seat] {
+				if decoded.Queue[seat][qi] != s.Queue[seat][qi] {
+					t.Fatalf("state %d queue[%d][%d] mismatch", idx, seat, qi)
+				}
+			}
+		}
+	}
+	for _, seat := range []int{-1, 0, 1} {
+		for _, gap := range []bool{false, true} {
+			for _, s := range states {
+				v := projection(s, seat, max(0, s.World.Frame-2), gap)
+				type plainNetworkView networkView
+				ref, err := json.Marshal(plainNetworkView(v))
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := json.Marshal(v)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(got) != string(ref) {
+					t.Fatalf("networkView marshal mismatch (seat=%d gap=%v):\n got=%s\nwant=%s", seat, gap, string(got), string(ref))
+				}
+			}
+		}
+	}
+	m, _, match := starterHost(t)
+	snapVal, err := m.SyncSnapshot(match, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapRaw, _ := json.Marshal(snapVal)
+	var snapObj struct {
+		Checkpoint json.RawMessage `json:"checkpoint"`
+		View       json.RawMessage `json:"view"`
+	}
+	if err := json.Unmarshal(snapRaw, &snapObj); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.ClientRules(json.RawMessage(`{"op":"restore","seat":0,"sequence":null,"checkpoint":` + string(snapObj.Checkpoint) + `}`)); err == nil {
+		t.Fatal("restore with null sequence must be rejected")
+	}
+	resVal, err := m.ClientRules(json.RawMessage(`{"op":"restore","seat":0,"sequence":0,"checkpoint":` + string(snapObj.Checkpoint) + `}`))
+	if err != nil {
+		t.Fatalf("fast restore failed: %v", err)
+	}
+	resRaw, ok := resVal.(json.RawMessage)
+	if !ok {
+		t.Fatalf("fast restore returned %T instead of json.RawMessage", resVal)
+	}
+	var restored clientReply
+	if err := json.Unmarshal(resRaw, &restored); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.ClientRules(json.RawMessage(`{"op":"inspect","session":` + strconv.Itoa(restored.Session) + `}`)); err != nil {
+		t.Fatalf("fast inspect failed: %v", err)
+	}
+	forkVal, err := m.ClientRules(json.RawMessage(`{"op":"fork","session":` + strconv.Itoa(restored.Session) + `}`))
+	if err != nil {
+		t.Fatalf("fast fork failed: %v", err)
+	}
+	var forked clientReply
+	if err := json.Unmarshal(forkVal.(json.RawMessage), &forked); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.ClientRules(json.RawMessage(`{"op":"dispose","session":` + strconv.Itoa(forked.Session) + `}`)); err != nil {
+		t.Fatalf("fast dispose forked failed: %v", err)
+	}
+	if _, err := m.ClientRules(json.RawMessage(`{"op":"dispose","session":` + strconv.Itoa(restored.Session) + `}`)); err != nil {
+		t.Fatalf("fast dispose restored failed: %v", err)
+	}
+}
+
+func digestReferenceForTest(w world) string {
+	raw, _ := json.Marshal(w)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
