@@ -1,7 +1,6 @@
 package studio
 
 import (
-	"bytes"
 	"os"
 	"testing"
 
@@ -13,14 +12,8 @@ func TestPlayerDataLegacyTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var legacy []byte
-	apiBeforeClient := previousClientInterface(api)
-	apiBeforeSlots := bytes.Replace(apiBeforeClient, []byte("\tif err := ValidatePlayerSlots(m.PlayerSlots); err != nil {\n\t\treturn err\n\t}\n"), nil, 1)
-	for line := range bytes.SplitAfterSeq(apiBeforeSlots, []byte("\n")) {
-		if !bytes.Contains(line, []byte("PlayerSlots")) && !bytes.Contains(line, []byte("PlayerData")) && !bytes.Contains(line, []byte("PlayerWrites")) {
-			legacy = append(legacy, line...)
-		}
-	}
+	_, _, history := migrationFixture(t)
+	legacy := []byte(history["legacy-no-storage"].Text)
 	if Digest(legacy) != "35cc6a3cd1106cdb92f08eb7f1b2540f81240258307a71e5ae7877aedbd8faee" {
 		t.Fatal("expected authentic previous API")
 	}

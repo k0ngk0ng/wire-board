@@ -19,7 +19,7 @@ const files = JSON.parse(
 for (const source of ["blank", "turnbased"]) {
   const shared = JSON.parse(execFileSync("python3", ["-c", "import json; from sdk.studio.catalog import starter_files; print(json.dumps({key:value.decode() for key,value in starter_files('" + source + "').items()}))"], { cwd: root, env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } }));
   assert.ok(shared["SKILL.md"], source + " 缺少通用开发 skill");
-  for (const phrase of ["先写测试", "定点", "托管", "静音", "当前工程", "审核", "可重复"])
+  for (const phrase of ["先写测试", "定点", "托管", "静音", "当前工程", "审核", "可重复", "最多一个子代理"])
     assert.ok(shared["SKILL.md"].includes(phrase), source + ":" + phrase);
   assert.ok(shared["AGENTS.md"].includes("SKILL.md"));
 }

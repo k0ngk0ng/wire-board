@@ -1,7 +1,6 @@
 package studio
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -12,17 +11,6 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
 
-func previousClientInterface(api []byte) []byte {
-	prior := bytes.Replace(api, []byte("\tif m.ClientRules != nil && !m.Realtime {\n\t\treturn fmt.Errorf(\"client rules require realtime registration: %s\", m.ID)\n\t}\n"), nil, 1)
-	var result []byte
-	for line := range bytes.SplitAfterSeq(prior, []byte("\n")) {
-		if !bytes.Contains(line, []byte("ClientRules")) {
-			result = append(result, line...)
-		}
-	}
-	return result
-}
-
 func TestStudioPredictionPreviousInterface(t *testing.T) {
 	api, err := os.ReadFile("../gameapi/module.go")
 	if err != nil {
@@ -32,7 +20,8 @@ func TestStudioPredictionPreviousInterface(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prior := previousClientInterface(api)
+	_, _, history := migrationFixture(t)
+	prior := []byte(history["internal/gameapi/module.go"].Text)
 	if Digest(prior) != "adf04a6ad689e52eb5f41b459c38bb14963b69e6d8ae4313e5eaaac7ba6338d5" {
 		t.Fatal("expected authentic API before client rules")
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/tetratelabs/wazero/experimental"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 	exit "github.com/tetratelabs/wazero/sys"
+	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -32,6 +33,8 @@ type Runtime struct {
 	memoryClosed       bool
 	fluency            atomic.Pointer[runtimeFluencyStats]
 	stream             streamProjectionCache
+	invocationOnce     sync.Once
+	invocationSlots    chan struct{}
 	box                wazero.Runtime
 	compiled           wazero.CompiledModule
 }
@@ -69,6 +72,24 @@ func (r *Runtime) Close() {
 	r.memoryMu.Unlock()
 	_ = r.box.Close(context.Background())
 }
+
+func invocationCapacity(cpus int) int {
+	return max(1, min(4, cpus))
+}
+
+func (r *Runtime) acquireInvocation(ctx context.Context) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	r.invocationOnce.Do(func() { r.invocationSlots = make(chan struct{}, invocationCapacity(runtime.GOMAXPROCS(0))) })
+	select {
+	case r.invocationSlots <- struct{}{}:
+		return func() { <-r.invocationSlots }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 func (r *Runtime) invoke(q call, target any) error {
 	finish := r.beginFluency(q.Op)
 	var guestCapacity uint64
@@ -86,6 +107,11 @@ func (r *Runtime) invoke(q call, target any) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
 	if r.Meta.Source == "realtime" {
+		release, err := r.acquireInvocation(ctx)
+		if err != nil {
+			return fmt.Errorf("sandbox.limits %s 规则执行失败或超时", q.Op)
+		}
+		defer release()
 		memory := r.takeMemory()
 		ctx = experimental.WithMemoryAllocator(ctx, memory)
 		defer func() {
