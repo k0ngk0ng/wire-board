@@ -83,10 +83,91 @@ func (b *guestMemory) Reallocate(size uint64) []byte {
 
 func (b *guestMemory) Free() {}
 
+type activeSpan struct {
+	start uint64
+	end   uint64
+	snap  []byte
+}
+
+type zeroSpan struct {
+	start uint64
+	end   uint64
+}
+
+func pageAllZero(chunk []byte) bool {
+	index := 0
+	for ; index+8 <= len(chunk); index += 8 {
+		if binary.LittleEndian.Uint64(chunk[index:index+8]) != 0 {
+			return false
+		}
+	}
+	for ; index < len(chunk); index++ {
+		if chunk[index] != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func partitionSnapshotSpans(data []byte) ([]activeSpan, []zeroSpan) {
+	total := uint64(len(data))
+	if total == 0 {
+		return nil, nil
+	}
+	const pageSize = uint64(4096)
+	const cushion = uint64(512 << 10)
+	const minGap = uint64(256 << 10)
+	var raw [][2]uint64
+	for offset := uint64(0); offset < total; offset += pageSize {
+		end := min(offset+pageSize, total)
+		if pageAllZero(data[offset:end]) {
+			continue
+		}
+		lo := uint64(0)
+		if offset > cushion {
+			lo = offset - cushion
+		}
+		hi := min(total, end+cushion)
+		if n := len(raw); n > 0 && lo <= raw[n-1][1]+minGap {
+			if hi > raw[n-1][1] {
+				raw[n-1][1] = hi
+			}
+		} else {
+			raw = append(raw, [2]uint64{lo, hi})
+		}
+	}
+	if len(raw) == 0 {
+		return nil, []zeroSpan{{start: 0, end: total}}
+	}
+	if raw[0][0] < minGap {
+		raw[0][0] = 0
+	}
+	if total-raw[len(raw)-1][1] < minGap {
+		raw[len(raw)-1][1] = total
+	}
+	var active []activeSpan
+	var zeros []zeroSpan
+	cursor := uint64(0)
+	for _, interval := range raw {
+		if interval[0] > cursor {
+			zeros = append(zeros, zeroSpan{start: cursor, end: interval[0]})
+		}
+		snap := make([]byte, interval[1]-interval[0])
+		copy(snap, data[interval[0]:interval[1]])
+		active = append(active, activeSpan{start: interval[0], end: interval[1], snap: snap})
+		cursor = interval[1]
+	}
+	if cursor < total {
+		zeros = append(zeros, zeroSpan{start: cursor, end: total})
+	}
+	return active, zeros
+}
+
 type snapshotMemory struct {
 	platform  *platformSnapshot
 	data      []byte
-	snap      []byte
+	active    []activeSpan
+	zeros     []zeroSpan
 	snapLen   uint64
 	limit     uint64
 	grewFlag  bool
@@ -134,8 +215,7 @@ func (m *snapshotMemory) captureSnapshot() error {
 		return m.platform.capture()
 	}
 	m.snapLen = uint64(len(m.data))
-	m.snap = make([]byte, len(m.data))
-	copy(m.snap, m.data)
+	m.active, m.zeros = partitionSnapshotSpans(m.data)
 	return nil
 }
 
@@ -146,11 +226,24 @@ func (m *snapshotMemory) reset() error {
 	if m.snapLen == 0 {
 		return nil
 	}
-	const step = 4096
-	for offset := 0; offset < len(m.snap); offset += step {
-		end := min(offset+step, len(m.snap))
-		if !bytes.Equal(m.data[offset:end], m.snap[offset:end]) {
-			copy(m.data[offset:end], m.snap[offset:end])
+	const step = uint64(4096)
+	for _, span := range m.active {
+		for rel := uint64(0); rel < uint64(len(span.snap)); rel += step {
+			end := min(rel+step, uint64(len(span.snap)))
+			dst := m.data[span.start+rel : span.start+end]
+			ref := span.snap[rel:end]
+			if !bytes.Equal(dst, ref) {
+				copy(dst, ref)
+			}
+		}
+	}
+	for _, span := range m.zeros {
+		for offset := span.start; offset < span.end; offset += step {
+			end := min(offset+step, span.end)
+			chunk := m.data[offset:end]
+			if !pageAllZero(chunk) {
+				clear(chunk)
+			}
 		}
 	}
 	return nil
@@ -176,7 +269,8 @@ func (m *snapshotMemory) close() {
 			m.platform.close()
 		}
 		m.data = nil
-		m.snap = nil
+		m.active = nil
+		m.zeros = nil
 	})
 }
 

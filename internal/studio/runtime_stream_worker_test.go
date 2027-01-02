@@ -124,8 +124,8 @@ func loadAdversarialRuntime(t *testing.T, legacy bool) *Runtime {
 }
 
 func TestSnapshotMemoryResetAndClose(t *testing.T) {
-	const limit = 4 << 20
-	const active = 256 << 10
+	const limit = 40 << 20
+	const active = 36 << 20
 	mem := newSnapshotMemory(limit)
 	defer mem.close()
 	lin := mem.Allocate(active, limit)
@@ -135,24 +135,29 @@ func TestSnapshotMemoryResetAndClose(t *testing.T) {
 	}
 	buf[0] = 0x11
 	buf[4096] = 0x22
-	buf[65536] = 0x33
-	buf[active-1] = 0x44
+	buf[1<<20] = 0x33
+	buf[active-4096] = 0x44
+	buf[active-1] = 0x55
 	if err := mem.captureSnapshot(); err != nil {
 		t.Fatal(err)
 	}
 	if mem.snapSize() != active || mem.grew() {
 		t.Fatalf("unexpected snapshot state size=%d grew=%v", mem.snapSize(), mem.grew())
 	}
-	buf[0] = 0xaa
-	buf[4096] = 0xbb
-	buf[65536] = 0xcc
-	buf[131072] = 0xdd
-	buf[active-1] = 0xee
-	if err := mem.reset(); err != nil {
-		t.Fatal(err)
-	}
-	if buf[0] != 0x11 || buf[4096] != 0x22 || buf[65536] != 0x33 || buf[131072] != 0 || buf[active-1] != 0x44 {
-		t.Fatalf("snapshot reset failed: %x %x %x %x %x", buf[0], buf[4096], buf[65536], buf[131072], buf[active-1])
+	for range 3 {
+		buf[0] = 0xaa
+		buf[4096] = 0xbb
+		buf[1<<20] = 0xcc
+		buf[16<<20] = 0xdd
+		buf[(16<<20)+4095] = 0xde
+		buf[active-4096] = 0xee
+		buf[active-1] = 0xff
+		if err := mem.reset(); err != nil {
+			t.Fatal(err)
+		}
+		if buf[0] != 0x11 || buf[4096] != 0x22 || buf[1<<20] != 0x33 || buf[16<<20] != 0 || buf[(16<<20)+4095] != 0 || buf[active-4096] != 0x44 || buf[active-1] != 0x55 {
+			t.Fatalf("snapshot reset failed: %x %x %x %x %x %x %x", buf[0], buf[4096], buf[1<<20], buf[16<<20], buf[(16<<20)+4095], buf[active-4096], buf[active-1])
+		}
 	}
 	grown := lin.Reallocate(active + 65536)
 	if len(grown) != active+65536 || !mem.grew() {
@@ -163,6 +168,50 @@ func TestSnapshotMemoryResetAndClose(t *testing.T) {
 	}
 	mem.close()
 	mem.close()
+}
+
+func TestSnapshotMemoryEdgeLayouts(t *testing.T) {
+	t.Run("all-zero", func(t *testing.T) {
+		const size = 2 << 20
+		mem := newSnapshotMemory(4 << 20)
+		defer mem.close()
+		buf := mem.Allocate(size, 4<<20).Reallocate(size)
+		if err := mem.captureSnapshot(); err != nil {
+			t.Fatal(err)
+		}
+		buf[0] = 0x77
+		buf[1<<20] = 0x88
+		buf[size-1] = 0x99
+		if err := mem.reset(); err != nil {
+			t.Fatal(err)
+		}
+		if buf[0] != 0 || buf[1<<20] != 0 || buf[size-1] != 0 {
+			t.Fatal("all-zero layout retained dirty bytes")
+		}
+	})
+	t.Run("all-nonzero", func(t *testing.T) {
+		const size = 256 << 10
+		mem := newSnapshotMemory(1 << 20)
+		defer mem.close()
+		buf := mem.Allocate(size, 1<<20).Reallocate(size)
+		for offset := 0; offset < size; offset += 4096 {
+			buf[offset] = byte(offset/4096 + 1)
+		}
+		if err := mem.captureSnapshot(); err != nil {
+			t.Fatal(err)
+		}
+		for offset := 0; offset < size; offset += 4096 {
+			buf[offset] = 0xee
+		}
+		if err := mem.reset(); err != nil {
+			t.Fatal(err)
+		}
+		for offset := 0; offset < size; offset += 4096 {
+			if buf[offset] != byte(offset/4096+1) {
+				t.Fatalf("all-nonzero restore mismatch at %d", offset)
+			}
+		}
+	})
 }
 
 func TestStreamWorkerIsolationAndRecovery(t *testing.T) {
