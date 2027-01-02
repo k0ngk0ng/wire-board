@@ -74,6 +74,11 @@ class ScopeTests(unittest.TestCase):
             self.assertEqual(result['games'], [], path)
             self.assertIn('studio', result['quick_components'], path)
 
+    def test_studio_resource_diagnostic_has_a_required_local_contract(self):
+        commands = scope.quick_commands(ROOT, ['studio'])
+        self.assertIn(['python3', '-B', 'sdk/studio/tests/test_fluency_resources.py'], commands)
+        self.assertNotIn(['python3', '-B', 'sdk/studio/tests/fluency_resources.py'], commands)
+
     def test_studio_source_policy_and_realtime_examples_are_required(self):
         commands = scope.quick_commands(ROOT, ['studio'])
         for file in ['source-policy.test.mjs', 'preview-source-policy.mjs', 'realtime-guidance.mjs', 'browser-build.mjs', 'starter-prediction.mjs', 'image-runtime.test.mjs', 'render-sync.mjs', 'native-release-contract.test.mjs', 'fluency-trial-audit.test.mjs']:

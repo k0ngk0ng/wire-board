@@ -76,6 +76,8 @@ const scope = new Map([
   ["sdk/studio/tests/fluency-host-diagnostics.test.mjs", { language: "javascript" }],
   ["sdk/studio/tests/fluency-pair-readiness.test.mjs", { language: "javascript" }],
   ["sdk/studio/tests/fluency-peer-lifecycle.test.mjs", { language: "javascript" }],
+  ["sdk/studio/tests/fluency_resources.py", { language: "python" }],
+  ["sdk/studio/tests/test_fluency_resources.py", { language: "python" }],
   [
     "sdk/studio/starters/realtime/server/module.go.in",
     { language: "go", package: "server" },
@@ -200,6 +202,8 @@ function validate(item) {
 function pathIssues(item, value, configuration = false, output = false) {
   const issues = [];
   const descriptor = scope.get(item.file);
+  const resourcePaths = item.file === "sdk/studio/tests/fluency_resources.py" ? ["/", "/proc", "/sys/fs/cgroup", "/kit/tool/fluency-host.mjs"] : item.file === "sdk/studio/tests/test_fluency_resources.py" ? ["/kit/tool/fluency-host.mjs", "/kit/tool/build.mjs"] : undefined;
+  if (resourcePaths && value.startsWith("/")) return resourcePaths.includes(value) ? [] : ["host-output-directory"];
   if (
     !output &&
     ((item.file === "sdk/studio/tests/browser-build.mjs" &&

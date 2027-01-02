@@ -62,6 +62,12 @@ if (process.argv.includes("--git-history-only")) {
   process.exit(0);
 }
 const cases = [
+  ["sdk/studio/tests/fluency_resources.py", "from pathlib import Path\nvalue = Path('/proc').read_text()\n", true],
+  ["sdk/studio/tests/fluency_resources.py", "from pathlib import Path\nvalue = Path('/etc/passwd').read_text()\n", false, "host-output-directory"],
+  ["sdk/studio/tests/fluency_resources.py", "from pathlib import Path\nvalue = Path('/proc/1/environ').read_text()\n", false, "host-output-directory"],
+  ["sdk/studio/tests/fluency_resources.py", "def cpu_snapshot():\n    return 0\n", true],
+  ["sdk/studio/tests/fluency_resources.py", "def WrongName():\n    return 0\n", false, "python-name"],
+  ["sdk/studio/tests/test_fluency_resources.py", "def test_cpu_snapshot():\n    return 0\n", true],
   ["sdk/studio/tests/fluency-peer-lifecycle.test.mjs", "const peerReady = true;\n", true],
   ["sdk/studio/tests/fluency-peer-lifecycle.test.mjs", "const wrong_name = true;\n", false, "camel-case-binding"],
   [

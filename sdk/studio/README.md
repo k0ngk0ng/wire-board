@@ -89,6 +89,8 @@
 
 诊断 artifact 名为 `studio-sdk-normal-diagnostic-v<runID><attempt>`，其中 `verification-mode.json` 的 `mode` 为 `normal-diagnostic`、`eligible=false`、`expectedFixtures=["normal"]`，并绑定 `source`、`runID` 和 `attempt`。它只用于诊断，不能作为审核或原生完整验收依据。完整 exercise 的 artifact 名继续使用 `studio-sdk-acceptance-v<runID><attempt>`，metadata 的 `mode=exercise`、`eligible=true` 只表示可以继续核验完整六门，不代表通过。审核驱动须同时核对工作流入口、实际完整六门与五个因果负例、原始报告及构建绑定，不能只信 metadata 自报；必须拒绝诊断入口及 `eligible=false` 材料。
 
+规则服务器、浏览器与克隆合计保持2核，仍使用原内存、进程和时限。normal-only诊断另保存只读的 `cpu.jsonl`，记录同一受限容器的cgroup CPU限流、内存及按进程角色分类的CPU ticks/RSS；不读取环境或请求正文，不向容器注入进程，不在外部执行规则或渲染。缺失指标记为不可用，不能补零；该文件只辅助定位，不能作为通过证明。
+
 ## 网页工程与审核
 
 即时工程规划预测余量时，需要区分最后确认帧在消息到达时的年龄，以及新输入到权威端仍需的时间；最后确认帧尚未外推到当前权威时间时，不能只用半个RTT覆盖这两段。规则预测与显示缓冲分别设定上限，以真实规则回包核对支持范围和已经执行的帧。修改同步算法或协商范围后，保留旧失败证据并按原设备、网络和流畅度预算重新验收。

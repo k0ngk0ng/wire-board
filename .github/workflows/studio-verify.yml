@@ -143,6 +143,18 @@ jobs:
           PY
           python3 -B sdk/studio/catalog.py --starters
           node sdk/studio/tests/fluency-fixtures.mjs "$STUDIO_FLUENCY_GENERATION" | tee "$evidence/fixtures.json"
+          fluency_cpu_pid=""
+          stop_fluency_cpu() {
+            if [ -n "$fluency_cpu_pid" ]; then
+              kill "$fluency_cpu_pid" 2>/dev/null || true
+              wait "$fluency_cpu_pid" 2>/dev/null || true
+            fi
+          }
+          trap stop_fluency_cpu EXIT
+          if printenv STUDIO_NORMAL_DIAGNOSTIC | grep -qx true; then
+            python3 -B sdk/studio/tests/fluency_resources.py "$evidence/cpu.jsonl" &
+            fluency_cpu_pid=$!
+          fi
           timeout --signal=TERM --kill-after=10s 15m bash -e -o pipefail -c '
             if printenv STUDIO_NORMAL_DIAGNOSTIC | grep -qx true; then
               go test -json -p=1 -count=1 -timeout=15m -run "^(TestStudioFluencyCompileFixtures|TestStudioFluencyRunnerE2E)$/^normal$" ./internal/studio
