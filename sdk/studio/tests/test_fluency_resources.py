@@ -39,22 +39,38 @@ class ResourceTests(unittest.TestCase):
             (proc / '17/cgroup').write_text('0::/owned\n')
             (proc / '17/comm').write_text('fluency-host\n')
             (proc / '17/stat').write_text('17 (fluency-host) S ' + ' '.join(str(n) for n in range(1, 31)))
-            (proc / '17/status').write_text('VmRSS:\t125 kB\n')
+            (proc / '17/status').write_text('VmRSS:\t125 kB\nThreads:\t7\n')
             (groups / 'owned').mkdir(parents=True)
             (groups / 'owned/cpu.stat').write_text('usage_usec 1\nuser_usec 1\nsystem_usec 0\nnr_periods 2\nnr_throttled 1\nthrottled_usec 50\n')
             (groups / 'owned/cgroup.procs').write_text('17\n')
             (groups / 'owned/memory.current').write_text('456\n')
             (groups / 'owned/memory.peak').write_text('789\n')
+            (groups / 'owned/pids.current').write_text('192\n')
+            (groups / 'owned/pids.peak').write_text('192\n')
+            (groups / 'owned/pids.max').write_text('192\n')
+            (groups / 'owned/pids.events').write_text('max 5\n')
             result = RESOURCE.snapshot(17, proc, groups)
             self.assertEqual(result['cpu']['throttled_usec'], 50)
             self.assertEqual(result['memoryCurrentBytes'], 456)
             self.assertEqual(result['memoryPeakBytes'], 789)
-            self.assertEqual(result['processes'], [{'pid': 17, 'role': 'rules', 'startTicks': 19, 'cpuTicks': 23, 'rssKiB': 125}])
+            self.assertEqual(result['pidsCurrent'], 192)
+            self.assertEqual(result['pidsPeak'], 192)
+            self.assertEqual(result['pidsLimit'], 192)
+            self.assertEqual(result['pidsRejected'], 5)
+            self.assertEqual(result['processes'], [{'pid': 17, 'role': 'rules', 'startTicks': 19, 'cpuTicks': 23, 'rssKiB': 125, 'threads': 7}])
             self.assertNotIn('cmdline', json.dumps(result))
             self.assertNotIn('environ', json.dumps(result))
             (groups / 'owned/cpu.stat').unlink()
             with self.assertRaises((OSError, ValueError)):
                 RESOURCE.snapshot(17, proc, groups)
+
+    def test_missing_or_invalid_pid_evidence_is_unknown_and_never_zero(self):
+        with tempfile.TemporaryDirectory(dir=PARENT) as folder:
+            path = Path(folder) / 'pids.events'
+            self.assertIsNone(RESOURCE.pids_rejections(path))
+            for text, expected in [('max 0\n', 0), ('max 19\n', 19), ('max -1\n', None), ('max 1.5\n', None), ('max 1\nmax 2\n', None), ('', None)]:
+                path.write_text(text)
+                self.assertEqual(RESOURCE.pids_rejections(path), expected)
 
     def test_cgroup_traversal_never_reads_outside_the_declared_root(self):
         with tempfile.TemporaryDirectory(dir=PARENT) as folder:

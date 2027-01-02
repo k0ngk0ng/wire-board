@@ -31,6 +31,15 @@ def optional_integer(path):
         return None
 
 
+def pids_rejections(path):
+    try:
+        value = path.read_text().strip()
+        match = re.fullmatch(r'max\s+([0-9]+)', value)
+        return int(match[1]) if match else None
+    except OSError:
+        return None
+
+
 def cpu_affinity(path):
     try:
         raw = path.read_text().strip()
@@ -83,10 +92,11 @@ def snapshot(pid, proc_root=Path('/proc'), cgroup_root=Path('/sys/fs/cgroup')):
             stat = (child / 'stat').read_text().rpartition(') ')[2].split()
             status = (child / 'status').read_text()
             rss = re.search(r'^VmRSS:\s+([0-9]+) kB$', status, re.M)
-            processes.append({'pid': int(text), 'role': role, 'startTicks': int(stat[19]), 'cpuTicks': int(stat[11]) + int(stat[12]), 'rssKiB': int(rss[1]) if rss else None})
+            threads = re.search(r'^Threads:\s+([0-9]+)$', status, re.M)
+            processes.append({'pid': int(text), 'role': role, 'startTicks': int(stat[19]), 'cpuTicks': int(stat[11]) + int(stat[12]), 'rssKiB': int(rss[1]) if rss else None, 'threads': int(threads[1]) if threads else None})
         except (OSError, ValueError, IndexError):
             continue
-    return {'cpu': cpu, 'effectiveCPUs': cpu_affinity(group / 'cpuset.cpus.effective'), 'memoryCurrentBytes': optional_integer(group / 'memory.current'), 'memoryPeakBytes': optional_integer(group / 'memory.peak'), 'processes': processes}
+    return {'cpu': cpu, 'effectiveCPUs': cpu_affinity(group / 'cpuset.cpus.effective'), 'memoryCurrentBytes': optional_integer(group / 'memory.current'), 'memoryPeakBytes': optional_integer(group / 'memory.peak'), 'pidsCurrent': optional_integer(group / 'pids.current'), 'pidsPeak': optional_integer(group / 'pids.peak'), 'pidsLimit': optional_integer(group / 'pids.max'), 'pidsRejected': pids_rejections(group / 'pids.events'), 'processes': processes}
 
 
 def container_metadata(raw):
