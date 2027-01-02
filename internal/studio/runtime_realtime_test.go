@@ -42,6 +42,11 @@ func buildRealtimeGuestSource(t *testing.T, controls string) []byte {
 
 func compileRealtimeGuest(t *testing.T, guest string, transformBridge func([]byte) []byte) []byte {
 	t.Helper()
+	return compileRealtimeGuestFiles(t, map[string]string{"games/realtime/server/module.go": guest}, transformBridge)
+}
+
+func compileRealtimeGuestFiles(t *testing.T, files map[string]string, transformBridge func([]byte) []byte) []byte {
+	t.Helper()
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -59,10 +64,13 @@ func compileRealtimeGuest(t *testing.T, guest string, transformBridge func([]byt
 	if err = os.WriteFile(main, bridge, 0600); err != nil {
 		t.Fatal(err)
 	}
-	overlay, err := json.Marshal(map[string]any{"Replace": map[string]string{
-		filepath.Join(root, "games/realtime/server/module.go"):      guest,
+	replace := map[string]string{
 		filepath.Join(root, "sdk/studio/starters/realtime/main.go"): main,
-	}})
+	}
+	for rel, src := range files {
+		replace[filepath.Join(root, rel)] = src
+	}
+	overlay, err := json.Marshal(map[string]any{"Replace": replace})
 	if err != nil {
 		t.Fatal(err)
 	}

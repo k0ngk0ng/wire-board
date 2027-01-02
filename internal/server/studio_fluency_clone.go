@@ -275,8 +275,28 @@ func (c *studioFluencyControl) clone(w http.ResponseWriter, r *http.Request) {
 	}
 	id := randomID(32)
 	c.clones[id] = trial
-	c.app.broadcast()
+	c.notifyUsers(trial.Users)
 	respond(w, http.StatusOK, map[string]any{"trial": id, "room": actual.ID, "controlRoom": control.ID, "state": studio.Digest(state), "controlState": studio.Digest(comparison), "frame": frame, "controlFrame": controlFrame, "sessions": sessions[0], "controlSessions": sessions[1], "automated": roles})
+}
+
+func (c *studioFluencyControl) notifyUsers(users []string) {
+	c.app.cancelStaleBotSearches()
+	if len(users) == 0 {
+		return
+	}
+	targets := make(map[string]struct{}, len(users))
+	for _, id := range users {
+		targets[id] = struct{}{}
+	}
+	for ch, userID := range c.app.connections {
+		if _, ok := targets[userID]; !ok {
+			continue
+		}
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
 }
 
 func (c *studioFluencyControl) release(w http.ResponseWriter, r *http.Request) {
@@ -349,7 +369,7 @@ func (c *studioFluencyControl) release(w http.ResponseWriter, r *http.Request) {
 		c.app.realtimeSaved(room)
 	}
 	trial.Released = true
-	c.app.broadcast()
+	c.notifyUsers(trial.Users)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -399,8 +419,7 @@ func (c *studioFluencyControl) remove(w http.ResponseWriter, r *http.Request) {
 		delete(c.app.realtimeCheckpoints, roomID)
 	}
 	delete(c.clones, id)
-	c.app.cancelStaleBotSearches()
-	c.app.broadcast()
+	c.notifyUsers(trial.Users)
 	w.WriteHeader(http.StatusNoContent)
 }
 

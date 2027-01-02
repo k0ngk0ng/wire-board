@@ -431,3 +431,57 @@ func TestStudioFluencyRuntimeLineUsesOnlyTrustedNonceAndSixIntegers(t *testing.T
 		t.Fatal("runtime line contains unapproved state or strings")
 	}
 }
+
+func TestStudioFluencyCloneNotificationsStayScopedToTrialUsers(t *testing.T) {
+	app, control, source := studioFluencyPauseFixture(t, nil)
+	requestStudioFluencyPause(t, control, "/_fluency/base", map[string]any{"room": source.ID}, http.StatusOK)
+	trialA := requestStudioFluencyPause(t, control, "/_fluency/clone", map[string]any{"room": source.ID}, http.StatusOK)
+	trialB := requestStudioFluencyPause(t, control, "/_fluency/clone", map[string]any{"room": source.ID}, http.StatusOK)
+	idA := trialA["trial"].(string)
+	idB := trialB["trial"].(string)
+	watchA := make(chan struct{}, 4)
+	watchB := make(chan struct{}, 4)
+	watchOther := make(chan struct{}, 4)
+	app.mu.Lock()
+	userA := control.clones[idA].Users[0]
+	userB := control.clones[idB].Users[0]
+	app.watchers[watchA] = true
+	app.connections[watchA] = userA
+	app.watchers[watchB] = true
+	app.connections[watchB] = userB
+	app.watchers[watchOther] = true
+	app.connections[watchOther] = "unrelated-lobby-user"
+	app.mu.Unlock()
+	drain := func(ch chan struct{}) int {
+		count := 0
+		for {
+			select {
+			case <-ch:
+				count++
+			default:
+				return count
+			}
+		}
+	}
+	trialC := requestStudioFluencyPause(t, control, "/_fluency/clone", map[string]any{"room": source.ID}, http.StatusOK)
+	if drain(watchA) != 0 || drain(watchB) != 0 || drain(watchOther) != 0 {
+		t.Fatal("cloning a new trial woke unrelated connections")
+	}
+	requestStudioFluencyPause(t, control, "/_fluency/clone/"+idA+"/release", map[string]any{}, http.StatusNoContent)
+	if drain(watchA) == 0 {
+		t.Fatal("releasing a trial did not wake its own connected seat")
+	}
+	if drain(watchB) != 0 || drain(watchOther) != 0 {
+		t.Fatal("releasing trial A woke unrelated trial B or lobby watchers")
+	}
+	req := httptest.NewRequest(http.MethodDelete, "/_fluency/clone/"+trialC["trial"].(string), nil)
+	req.Header.Set("Authorization", "Bearer "+control.token)
+	res := httptest.NewRecorder()
+	control.ServeHTTP(res, req)
+	if res.Code != http.StatusNoContent {
+		t.Fatalf("delete status=%d body=%s", res.Code, res.Body.String())
+	}
+	if drain(watchA) != 0 || drain(watchB) != 0 || drain(watchOther) != 0 {
+		t.Fatal("removing trial C woke unrelated active connections")
+	}
+}

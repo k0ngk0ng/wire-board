@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"sync"
 
@@ -9,6 +11,7 @@ import (
 
 type studioFrameDocument struct {
 	body   []byte
+	gzip   []byte
 	policy string
 	digest string
 }
@@ -60,18 +63,23 @@ func (c *studioFrameCache) load(key string, build func() (studioFrameDocument, e
 	}()
 	document, err := build()
 	c.mu.Lock()
-	if err == nil && len(document.body) > 0 && len(document.body) <= 32<<20 && len(document.policy) <= 16384 && len(document.digest) <= 64 && len(key) <= 1024 {
-		weight := len(document.body) + len(document.policy) + len(document.digest) + len(key)
+	if err == nil && len(document.body) > 0 && len(document.body) <= 32<<20 && len(document.gzip) <= 32<<20 && len(document.policy) <= 16384 && len(document.digest) <= 64 && len(key) <= 1024 {
+		weight := len(document.body) + len(document.gzip) + len(document.policy) + len(document.digest) + len(key)
 		for len(c.entries) >= 8 || c.bytes+weight > 64<<20 {
 			old := c.order[0]
 			value := c.entries[old]
-			c.bytes -= len(value.body) + len(value.policy) + len(value.digest) + len(old)
+			c.bytes -= len(value.body) + len(value.gzip) + len(value.policy) + len(value.digest) + len(old)
 			delete(c.entries, old)
 			c.order = c.order[1:]
 		}
 		body := make([]byte, len(document.body))
 		copy(body, document.body)
 		document.body = body
+		if len(document.gzip) > 0 {
+			compressed := make([]byte, len(document.gzip))
+			copy(compressed, document.gzip)
+			document.gzip = compressed
+		}
 		if c.entries == nil {
 			c.entries = map[string]studioFrameDocument{}
 		}
@@ -104,7 +112,16 @@ func studioFrameMaterial(source, compiled []byte, hash, identity, mode string) (
 		if err != nil {
 			return studioFrameDocument{}, studioFrameError{404, ""}
 		}
-		return studioFrameDocument{body: body, digest: studio.Digest(body)}, nil
+		var compressed []byte
+		if len(body) >= 1024 {
+			var buf bytes.Buffer
+			if writer, zipErr := gzip.NewWriterLevel(&buf, gzip.BestSpeed); zipErr == nil {
+				if _, writeErr := writer.Write(body); writeErr == nil && writer.Close() == nil && buf.Len() < len(body) {
+					compressed = buf.Bytes()
+				}
+			}
+		}
+		return studioFrameDocument{body: body, gzip: compressed, digest: studio.Digest(body)}, nil
 	}
 	var body []byte
 	var policy string

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"reflect"
+	"runtime"
 	"slices"
 )
 
@@ -193,13 +194,18 @@ func run(q request) (any, error) {
 	return nil, fmt.Errorf("未登记的操作")
 }
 func warmup() any {
-	scratch := make([]byte, 512<<10)
-	scratch[0] = 1
-	scratch[len(scratch)-1] = 1
-	raw, _ := json.Marshal(map[string]any{"ready": scratch[0] == scratch[len(scratch)-1]})
-	var parsed map[string]bool
+	_ = game.Module()
+	raw, _ := json.Marshal(request{Op: "warmup", Context: gameapi.Context{Players: 2, Automated: []bool{false, true}}, Match: gameapi.Match{Data: json.RawMessage(`{}`), Actors: []int{0, 1}}})
+	var parsed request
 	_ = json.Unmarshal(raw, &parsed)
-	return parsed["ready"]
+	reserve := make([]byte, 6<<20)
+	reserve[0] = 1
+	reserve[len(reserve)-1] = 1
+	ok := parsed.Op == "warmup" && reserve[0] == reserve[len(reserve)-1]
+	clear(reserve)
+	reserve = nil
+	runtime.GC()
+	return ok
 }
 
 func encodeReply(data any, err error) []byte {
@@ -275,10 +281,15 @@ func main() {
 		if _, err := io.ReadFull(os.Stdin, packet); err != nil {
 			panic("invalid request")
 		}
-		var q request
-		if json.Unmarshal(packet, &q) != nil {
-			panic("invalid request")
-		}
-		writeFramedReply(dispatch(q))
+		done := make(chan struct{})
+		go func(raw []byte) {
+			defer close(done)
+			var q request
+			if json.Unmarshal(raw, &q) != nil {
+				panic("invalid request")
+			}
+			writeFramedReply(dispatch(q))
+		}(packet)
+		<-done
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/k0ngk0ng/wire-board/internal/studio"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -462,6 +463,12 @@ func (s *Server) studioFrame(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("Vary", "Accept-Encoding")
+		if len(document.gzip) > 0 && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			w.Header().Set("Content-Encoding", "gzip")
+			w.Write(document.gzip)
+			return
+		}
 		w.Write(document.body)
 		return
 	}

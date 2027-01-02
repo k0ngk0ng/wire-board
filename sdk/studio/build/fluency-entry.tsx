@@ -134,7 +134,7 @@ function FluencyEntry() {
     };
   }, [accept, fail]);
   useEffect(() => {
-    if (!state?.user.id) return;
+    if (new URLSearchParams(location.search).has("room")) return;
     let stopped = false;
     let socket: WebSocket | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -249,7 +249,7 @@ function FluencyEntry() {
       inputs.close();
       socket?.close();
     };
-  }, [state?.user.id, accept, fail]);
+  }, [accept, fail]);
   const room = state?.room;
   const base = roomIdentity(state);
   if (loadGeneration.current.base !== base)

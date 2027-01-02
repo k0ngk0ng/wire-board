@@ -62,7 +62,15 @@ export function installedGames(): Promise<GameContent[]> {
   return access("games", "readonly", (store) => store.getAll());
 }
 
-export function readObject(key: string): Promise<Blob | undefined> {
+async function hasDatabase() {
+  if (database) return true;
+  if (typeof indexedDB.databases !== "function") return true;
+  const list = await indexedDB.databases().catch(() => undefined);
+  return !list || list.some((entry) => entry.name === "joyverse-game-library");
+}
+
+export async function readObject(key: string): Promise<Blob | undefined> {
+  if (!(await hasDatabase())) return undefined;
   return access("objects", "readonly", (store) => store.get(key));
 }
 

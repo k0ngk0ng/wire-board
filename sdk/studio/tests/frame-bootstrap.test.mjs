@@ -88,3 +88,123 @@ test("materialize-fluency emits hashed immutable js/css assets with gzip sibling
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("desktop-store readObject skips creating an empty IndexedDB when the library database does not exist", async () => {
+  const storeSource = readFileSync(new URL("../../../web/src/game-api/desktop-store.ts", import.meta.url), "utf8");
+  const start = storeSource.indexOf("let database:");
+  const end = storeSource.indexOf("export function storeObject(", start);
+  assert.ok(start >= 0 && end > start);
+  const compiled = ts.transpileModule(
+    storeSource.slice(start, end).replaceAll("export ", ""),
+    { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } },
+  ).outputText;
+  let openCalls = 0;
+  let present = false;
+  const mockDB = {
+    transaction() {
+      const tx = {
+        oncomplete: null,
+        onabort: null,
+        objectStore() {
+          return {
+            get(key) {
+              const req = { result: "stored:" + key };
+              queueMicrotask(() => tx.oncomplete?.());
+              return req;
+            },
+          };
+        },
+      };
+      return tx;
+    },
+  };
+  const indexedDB = {
+    async databases() {
+      return present ? [{ name: "joyverse-game-library" }] : [];
+    },
+    open() {
+      openCalls++;
+      const req = { result: mockDB, onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null };
+      queueMicrotask(() => req.onsuccess?.());
+      return req;
+    },
+  };
+  const readObject = runInNewContext(compiled + ";readObject;", { indexedDB, Promise, Error, queueMicrotask });
+  assert.equal(await readObject("missing"), undefined);
+  assert.equal(openCalls, 0);
+  present = true;
+  assert.equal(await readObject("found"), "stored:found");
+  assert.equal(openCalls, 1);
+});
+
+test("readPublication defers background caching and cancels it on abort without blocking load", async () => {
+  const start = studioFrameSource.indexOf("async function readPublication(");
+  const end = studioFrameSource.indexOf("export type PublishedGame =", start);
+  assert.ok(start >= 0 && end > start);
+  const compiled = ts.transpileModule(studioFrameSource.slice(start, end), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+  }).outputText;
+  const payload = JSON.stringify({ assets: {}, style: "", board: "ok" });
+  const bytes = Buffer.from(payload, "utf8");
+  const digest = "a".repeat(64);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", bytes);
+  const sha256 = Array.from(new Uint8Array(hashBuffer), (b) => b.toString(16).padStart(2, "0")).join("");
+  let stored = 0;
+  const timers = [];
+  const readPublication = runInNewContext(compiled + ";readPublication;", {
+    Error,
+    Number,
+    Array,
+    Uint8Array,
+    JSON,
+    TextDecoder,
+    Blob,
+    crypto,
+    requiresLibrary: () => false,
+    objectKey: (file) => file.path,
+    readObject: async () => undefined,
+    storeObject: async () => { stored++; },
+    setTimeout(fn, delay) {
+      const entry = { fn, delay, cleared: false };
+      timers.push(entry);
+      return entry;
+    },
+    clearTimeout(entry) {
+      if (entry) entry.cleared = true;
+    },
+    fetch: async () => ({
+      ok: true,
+      headers: { get: (name) => (name === "Content-Type" ? "application/json" : null) },
+      arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    }),
+  });
+  const firstController = new AbortController();
+  const parsed = await readPublication(digest, sha256, bytes.byteLength, firstController.signal);
+  assert.equal(parsed.board, "ok");
+  assert.equal(stored, 0);
+  assert.equal(timers.length, 1);
+  assert.ok(timers[0].delay >= 1000);
+  firstController.abort();
+  assert.equal(timers[0].cleared, true);
+  if (!timers[0].cleared) timers[0].fn();
+  assert.equal(stored, 0);
+  const secondController = new AbortController();
+  await readPublication(digest, sha256, bytes.byteLength, secondController.signal);
+  assert.equal(timers.length, 2);
+  assert.equal(timers[1].cleared, false);
+  timers[1].fn();
+  assert.equal(stored, 1);
+});
+
+test("StudioFrame starts readPublication in parallel with iframe shell load and FluencyEntry opens WebSocket in parallel with /state", () => {
+  const effectStart = studioFrameSource.indexOf("useEffect(() => {\n    const frame = node.current;");
+  const effectEnd = studioFrameSource.indexOf("}, [props.digest, props.frameHash, props.frameSize]);", effectStart);
+  assert.ok(effectStart >= 0 && effectEnd > effectStart);
+  const effectBody = studioFrameSource.slice(effectStart, effectEnd);
+  const prefetchAt = effectBody.indexOf("readPublication(");
+  const receiveAt = effectBody.indexOf('data.type === "receive-project"');
+  assert.ok(prefetchAt >= 0 && receiveAt > prefetchAt, "readPublication must begin in useEffect before receive-project");
+  const entrySource = readFileSync(new URL("../build/fluency-entry.tsx", import.meta.url), "utf8");
+  assert.ok(!entrySource.includes("if (!state?.user.id) return;"), "WebSocket should connect in parallel with /state");
+  assert.ok(entrySource.includes('new URLSearchParams(location.search).has("room")'));
+});

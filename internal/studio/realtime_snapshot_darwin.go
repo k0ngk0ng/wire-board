@@ -14,4 +14,8 @@ func (*platformSnapshot) grew() bool { return false }
 
 func (*platformSnapshot) snapSize() uint64 { return 0 }
 
+func (*platformSnapshot) memoryBytes() []byte { return nil }
+
+func (*platformSnapshot) activeSpans() []activeSpan { return nil }
+
 func (*platformSnapshot) close() {}

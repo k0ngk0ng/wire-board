@@ -90,9 +90,15 @@ async function readPublication(
     const candidate = await res.arrayBuffer();
     if (!(await valid(candidate))) throw Error("游戏文件校验失败");
     buffer = candidate;
-    await storeObject(file, new Blob([buffer], { type: file.mime })).catch(
-      () => {},
-    );
+    if (!signal.aborted) {
+      const cachedBody = new Blob([buffer], { type: file.mime });
+      const cacheTimer = setTimeout(() => {
+        if (!signal.aborted) void storeObject(file, cachedBody).catch(() => {});
+      }, 1500);
+      signal.addEventListener("abort", () => clearTimeout(cacheTimer), {
+        once: true,
+      });
+    }
   }
   return JSON.parse(new TextDecoder().decode(buffer));
 }
@@ -300,6 +306,16 @@ export function StudioFrame(props: FrameProps) {
       () => fail("游戏窗口未就绪，请重试"),
       20000,
     );
+    const publication =
+      props.frameHash && props.frameSize
+        ? readPublication(
+            props.digest,
+            props.frameHash,
+            props.frameSize,
+            controller.signal,
+          )
+        : undefined;
+    void publication?.catch(() => {});
     const receive = (event: MessageEvent) => {
       if (
         event.source !== frame.contentWindow ||
@@ -310,18 +326,12 @@ export function StudioFrame(props: FrameProps) {
       const data = event.data;
       if (
         data.type === "receive-project" &&
-        props.frameHash &&
-        props.frameSize &&
+        publication &&
         !connecting
       ) {
         connecting = true;
         const binary = data.binary === true;
-        void readPublication(
-          props.digest,
-          props.frameHash,
-          props.frameSize,
-          controller.signal,
-        )
+        void publication
           .then((content) => {
             if (controller.signal.aborted) return;
             const transfer: Transferable[] = [];

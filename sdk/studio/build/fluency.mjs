@@ -366,6 +366,12 @@ class PeerContextPool {
   async close() { this.closed = true; await this.drain(); }
 }
 const peerContexts = new PeerContextPool(browsers, proxy);
+let prepareGate = Promise.resolve();
+function serializePrepare(task) {
+  const next = prepareGate.then(task, task);
+  prepareGate = next.catch(() => {});
+  return next;
+}
 
 async function peer(seat, seed, counter = false, reusable = false) {
   const mobile = seat === 1;
@@ -381,11 +387,13 @@ async function peer(seat, seed, counter = false, reusable = false) {
   }
   lease?.origins.add(transport.origin);
   const page = lease ? lease.page : await context.newPage();
-  await page.addInitScript(() => { if (window !== window.top) return; window.__studioFluencyMessages = []; addEventListener("message", event => { if (event.source !== document.querySelector("iframe[data-studio-frame]")?.contentWindow) return; window.__studioFluencyMessages.push({ type: event.data?.type, sequence: event.data?.action?.sequence, request: event.data?.request }); }); });
   const cdp = lease?.cdp ?? await context.newCDPSession(page);
   const worldName = "studio-fluency-" + nonce();
-  await cdp.send("Page.enable");
-  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observer.toString() + ")(" + JSON.stringify({ canvas: spec.canvas, region: spec.region, responseRegion: spec.responseRegions?.length ? spec.responseRegions[seat] : spec.responseRegion, epochMS, inputSelectors: spec.inputs.map(input=>input.touch), inputKeys: spec.inputs.map(input=>input.key), diagnostics: diagnosticsEnabled, pairing: true, progress: spec.progress }) + ")", worldName });
+  await Promise.all([
+    page.addInitScript(() => { if (window !== window.top) return; window.__studioFluencyMessages = []; addEventListener("message", event => { if (event.source !== document.querySelector("iframe[data-studio-frame]")?.contentWindow) return; window.__studioFluencyMessages.push({ type: event.data?.type, sequence: event.data?.action?.sequence, request: event.data?.request }); }); }),
+    cdp.send("Page.enable"),
+    cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observer.toString() + ")(" + JSON.stringify({ canvas: spec.canvas, region: spec.region, responseRegion: spec.responseRegions?.length ? spec.responseRegions[seat] : spec.responseRegion, epochMS, inputSelectors: spec.inputs.map(input=>input.touch), inputKeys: spec.inputs.map(input=>input.key), diagnostics: diagnosticsEnabled, pairing: true, progress: spec.progress }) + ")", worldName }),
+  ]);
   const item = { seat, mobile, counter, transport, context, page, cdp, lease, worldName, errors: [], syncPending: new Set(), syncStarted: 0, syncTimes: [], syncCompleted: 0, syncFailed: 0, syncBaseline: 0, contextID: undefined, frame: undefined, world: -1, trackWorld: false, sent: new Map(), ack: [], wireBytes: 0, network: [], touchActive: false, disposed: false };
   page.on("request", request => { if (item.disposed) return; const url = new URL(request.url()); if (url.protocol === "http:" || url.protocol === "https:") assert.equal(url.origin, transport.origin, "fluency.network external game request"); const path = url.pathname; if (path.startsWith("/api/rooms/") && path.endsWith("/sync")) { item.syncPending.add(request); item.syncStarted++; item.syncTimes.push(nowUS()); } });
   page.on("requestfinished", request => { if (item.disposed) return; if (item.syncPending.delete(request)) item.syncCompleted++; });
@@ -438,15 +446,15 @@ async function inspect(item, expression) {
 async function open(item, held = false) {
   await item.page.goto(item.transport.origin, { waitUntil: "domcontentloaded" });
   await item.page.locator("iframe[data-studio-frame]").waitFor({ state: "visible", timeout: 15000 });
-  for (let n = 0; n < 150; n++) {
+  for (let n = 0; n < 300; n++) {
     const frames = item.page.frames().slice(1);
     item.frame = undefined;
     for (const frame of frames) if (await frame.locator(spec.canvas).isVisible().catch(() => false)) { item.frame = frame; break; }
     if (item.frame) break;
-    await sleep(20);
+    await sleep(10);
   }
   if (!item.frame) throw Error("fluency.canvas actual StudioFrame canvas not ready");
-  await item.page.waitForFunction(held => window.studioFluency?.ready && (held || window.studioFluency?.inputWindow > 0), held, { timeout: 15000 }).catch(() => { throw Error("fluency.ready actual StudioFrame never enabled input: " + item.errors.slice(0, 2).join(" | ")); });
+  await item.page.waitForFunction(held => window.studioFluency?.ready && (held || window.studioFluency?.inputWindow > 0), held, { timeout: 15000, polling: 10 }).catch(() => { throw Error("fluency.ready actual StudioFrame never enabled input: " + item.errors.slice(0, 2).join(" | ")); });
   const tree = await item.cdp.send("Page.getFrameTree");
   const select = node => node.frame.url === item.frame.url() && node.frame.parentId ? node.frame.id : node.childFrames?.map(select).find(Boolean);
   const frameId = select(tree.frameTree);
@@ -489,7 +497,10 @@ function pairPermit(actual, control, nowUS) {
   if (actual.source.pixel !== control.source.pixel) return "pixel";
 }
 function pairClock() {
-  return Math.round((performance.timeOrigin + performance.now() - epochMS) * 1000);
+  return Math.max(
+    Math.round((performance.timeOrigin + performance.now() - epochMS) * 1000),
+    (Date.now() - epochMS + 1) * 1000,
+  );
 }
 function pairInitialization(reason, states) {
   const error = Error("fluency.ready pair initialization failed: " + reason);
@@ -585,10 +596,20 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
   const trail = { scenario: name, seat, trial: receipt.trial, index, negative, rows: [], pending: [] };
   if (staged) staged.claimed = true;
   try {
-    [actual, counter] = staged ? [staged.actual, staged.counter] : await Promise.all([clonePeer(seat, receipt.sessions, spec.seed + index), clonePeer(seat, receipt.controlSessions, spec.seed + index, true)]);
+    const runPrepare = typeof serializePrepare === "function" ? serializePrepare : task => task();
+    [actual, counter] = staged ? [staged.actual, staged.counter] : await runPrepare(async () => {
+      const peers = await Promise.allSettled([clonePeer(seat, receipt.sessions, spec.seed + index), clonePeer(seat, receipt.controlSessions, spec.seed + index, true)]);
+      const opened = peers.map(value => value.status === "fulfilled" ? value.value : undefined);
+      const failure = peers.find(value => value.status === "rejected");
+      if (failure) {
+        await Promise.allSettled(opened.map(value => value && dispose(value)));
+        throw failure.reason;
+      }
+      await Promise.all([mode(opened[0], name, seat), mode(opened[1], name, seat)]);
+      return opened;
+    });
     actual.expectedRoom = receipt.room;
     counter.expectedRoom = receipt.controlRoom;
-    if (!staged) await Promise.all([mode(actual, name, seat), mode(counter, name, seat)]);
     actual.syncBaseline=actual.syncStarted;counter.syncBaseline=counter.syncStarted;
     await control(manifest.cloneURL + "/" + receipt.trial + "/release");
     const input = spec.inputs[index % spec.inputs.length];
@@ -838,16 +859,38 @@ async function prepareTrial(room, name, seat, index, negative = false, phaseUS =
     throw error;
   }
 }
-async function trialPair(room, name, index, negative = false, phaseUS = 0) {
-  const prepared = await Promise.allSettled([0, 1].map(seat => prepareTrial(room, name, seat, index, negative, phaseUS)));
-  try {
-    return await Promise.allSettled(prepared.map((value, seat) => {
-      if (value.status === "rejected") return Promise.reject(value.reason);
-      return trial(room, name, seat, index, negative, phaseUS, value.value);
-    }));
-  } finally {
-    await Promise.allSettled(prepared.map(value => value.status === "fulfilled" ? discardPrepared(value.value) : undefined));
-  }
+async function trialPair(room, name, positive, negative) {
+  let failed = false;
+  const completed = Array(30).fill(0);
+  const execute = async (seat, index, isNegative, phaseUS) => {
+    if (failed) return;
+    let prepared;
+    try {
+      prepared = await serializePrepare(() => failed ? undefined : prepareTrial(room, name, seat, index, isNegative, phaseUS));
+      if (!prepared || failed) return;
+      return await trial(room, name, seat, index, isNegative, phaseUS, prepared);
+    } catch (error) {
+      failed = true;
+      throw error;
+    } finally {
+      if (prepared) await discardPrepared(prepared);
+    }
+  };
+  const runSeat = async (seat) => {
+    for (let index = 0; index < 30; index++) {
+      const result = await execute(seat, index, false, 0);
+      if (failed) return;
+      positive[seat].push(result);
+      completed[index]++;
+      if (completed[index] === 2 && (index + 1) % 5 === 0) console.log(JSON.stringify({ scenario: name, completedPairs: index + 1 }));
+    }
+    for (const phase of [0, 5000, 10000]) {
+      const result = await execute(seat, phase / 5000, true, phase);
+      if (failed) return;
+      negative[seat].push(result);
+    }
+  };
+  return await Promise.allSettled([0, 1].map(runSeat));
 }
 try {
   for (const name of selectedCase?[selectedCase]:["normal", "delayed", "mixed"]) {
@@ -856,21 +899,9 @@ try {
     console.log(JSON.stringify({ scenario: name, stage: "held-base-ready" }));
     try {
       const positive = [[], []], negative = [[], []];
-      for (let index = 0; index < 30; index++) {
-        const outcomes = await trialPair(room, name, index);
-        const failures = outcomes.filter(value => value.status === "rejected");
-        if (failures.length) throw (failures.find(value => value.reason.partialCase) ?? failures[0]).reason;
-        const results = outcomes.map(value => value.value);
-        for (let seat = 0; seat < 2; seat++) positive[seat].push(results[seat]);
-        if ((index + 1) % 5 === 0) console.log(JSON.stringify({ scenario: name, completedPairs: index + 1 }));
-      }
-      for (const phase of [0, 5000, 10000]) {
-        const outcomes = await trialPair(room, name, phase / 5000, true, phase);
-        const failures = outcomes.filter(value => value.status === "rejected");
-        if (failures.length) throw (failures.find(value => value.reason.partialCase) ?? failures[0]).reason;
-        const results = outcomes.map(value => value.value);
-        for (let seat = 0; seat < 2; seat++) negative[seat].push(results[seat]);
-      }
+      const outcomes = await trialPair(room, name, positive, negative);
+      const failures = outcomes.filter(value => value.status === "rejected");
+      if (failures.length) throw (failures.find(value => value.reason.partialCase) ?? failures[0]).reason;
       await continuous(room, name, positive, negative);
       peerContexts.assertHealthy();
       console.log(JSON.stringify({ scenario: name, trials: positive[0].length + positive[1].length, guardTrials: negative[0].length + negative[1].length, complete: true }));

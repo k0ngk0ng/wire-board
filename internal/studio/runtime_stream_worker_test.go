@@ -369,3 +369,90 @@ func TestLegacyBridgeWithoutStreamSupportFallsBackCleanly(t *testing.T) {
 		t.Fatalf("legacy fallback mismatch: %+v %v", out, err)
 	}
 }
+
+func TestStreamWorkerReusesWarmedWorkerForRealtimeStarter(t *testing.T) {
+	starterModule, err := os.ReadFile("../../sdk/studio/starters/realtime/server/module.go.in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	starterClient, err := os.ReadFile("../../sdk/studio/starters/realtime/server/client.go.in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	modulePath := filepath.Join(dir, "module.go")
+	clientPath := filepath.Join(dir, "client.go")
+	if err := os.WriteFile(modulePath, starterModule, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(clientPath, starterClient, 0600); err != nil {
+		t.Fatal(err)
+	}
+	code := compileRealtimeGuestFiles(t, map[string]string{
+		"games/realtime/server/module.go": modulePath,
+		"games/realtime/server/client.go": clientPath,
+	}, func(bridge []byte) []byte {
+		return bytes.ReplaceAll(bridge, []byte("PREDICTION_ENABLED"), []byte("true"))
+	})
+	spec := Spec{ID: "starterreuse", Source: "realtime", Title: "复用验收", Version: "1.0.0", API: 1, Protocol: 1, License: "MITNC-1.0", Description: "复用", Guide: "测试", Players: []int{2}, Options: json.RawMessage("{}"), Prediction: true}
+	rt, err := Load(t.Context(), spec, Output{Program: code, Browser: []byte{0, 97, 115, 109, 1, 0, 0, 0}, Digest: Digest(code)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	if !rt.streamBridge {
+		t.Fatal("realtime starter should enable streaming bridge")
+	}
+	now := time.UnixMilli(1800000000000)
+	ctx := gameapi.Context{Actor: 0, Players: 2, Automated: []bool{false, true}, Version: 1, Now: now}
+	match, err := rt.Module.Start(ctx, json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rt.workerCount() != 1 {
+		t.Fatalf("expected warmed worker reuse after Start, got live workers=%d", rt.workerCount())
+	}
+	if _, err := rt.Module.SyncSnapshot(match, 0); err != nil {
+		t.Fatal(err)
+	}
+	if rt.workerCount() != 1 {
+		t.Fatalf("expected warmed worker reuse after SyncSnapshot, got live workers=%d", rt.workerCount())
+	}
+	cursor := ""
+	for step := range 10 {
+		if _, err := rt.Module.View(match, 0); err != nil {
+			t.Fatal(err)
+		}
+		if rt.workerCount() != 1 {
+			t.Fatalf("worker discarded after View step %d: live=%d", step, rt.workerCount())
+		}
+		streamed, err := rt.Module.StreamView(match, 0, cursor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cursor = streamed.Cursor
+		if rt.workerCount() != 1 {
+			t.Fatalf("worker discarded after StreamView step %d: live=%d", step, rt.workerCount())
+		}
+		ctx.Actor = -1
+		ctx.Now = time.UnixMilli(match.SystemDeadline)
+		match, err = rt.Module.OnTimer(ctx, match)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rt.workerCount() != 1 {
+			t.Fatalf("worker discarded after OnTimer step %d: live=%d", step, rt.workerCount())
+		}
+	}
+	ctx.Actor = 1
+	if _, err := rt.Module.BotAction(ctx, match); err != nil {
+		t.Fatal(err)
+	}
+	if rt.workerCount() != 1 {
+		t.Fatalf("worker discarded after BotAction: live=%d", rt.workerCount())
+	}
+	rt.Close()
+	if rt.workerCount() != 0 {
+		t.Fatalf("workers remained after Close: %d", rt.workerCount())
+	}
+}

@@ -174,6 +174,47 @@ type snapshotMemory struct {
 	closeOnce sync.Once
 }
 
+func (m *snapshotMemory) memoryBytes() []byte {
+	if m.platform != nil {
+		return m.platform.memoryBytes()
+	}
+	return m.data
+}
+
+func (m *snapshotMemory) findOffset(dst []byte) (uint64, bool) {
+	if len(dst) == 0 {
+		return 0, false
+	}
+	raw := m.memoryBytes()
+	spans := m.active
+	if m.platform != nil {
+		spans = m.platform.activeSpans()
+	}
+	dst[0] ^= 0x55
+	defer func() { dst[0] ^= 0x55 }()
+	for _, span := range spans {
+		for rel := uint64(0); rel < uint64(len(span.snap)); rel++ {
+			off := span.start + rel
+			if off < uint64(len(raw)) && raw[off] != span.snap[rel] {
+				return off, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func (m *snapshotMemory) matchesOffset(dst []byte, offset uint64) bool {
+	raw := m.memoryBytes()
+	if len(dst) == 0 || offset >= uint64(len(raw)) {
+		return false
+	}
+	before := raw[offset]
+	dst[0] ^= 0x55
+	changed := raw[offset] == before^0x55
+	dst[0] ^= 0x55
+	return changed
+}
+
 func newSnapshotMemory(limit uint64) *snapshotMemory {
 	return &snapshotMemory{platform: newPlatformSnapshot(limit), limit: limit}
 }
@@ -339,10 +380,12 @@ func (w *streamPipeWriter) take() ([]byte, bool) {
 }
 
 type streamPipeReader struct {
-	worker   *streamWorker
-	buf      []byte
-	warming  bool
-	inFlight bool
+	worker     *streamWorker
+	buf        []byte
+	warming    bool
+	inFlight   bool
+	hasSnapDst bool
+	snapDstOff uint64
 }
 
 func (p *streamPipeReader) Read(dst []byte) (int, error) {
@@ -361,12 +404,18 @@ func (p *streamPipeReader) Read(dst []byte) (int, error) {
 		if p.warming {
 			err := p.worker.mem.captureSnapshot()
 			p.warming = false
+			if err == nil {
+				p.snapDstOff, p.hasSnapDst = p.worker.mem.findOffset(dst)
+				if !p.hasSnapDst {
+					err = errors.New("stream snapshot frame anchor missing")
+				}
+			}
 			p.worker.respCh <- streamReply{data: replyData, err: err}
 			if err != nil {
 				return 0, io.EOF
 			}
 		} else {
-			grew := p.worker.mem.grew()
+			grew := p.worker.mem.grew() || !p.hasSnapDst || !p.worker.mem.matchesOffset(dst, p.snapDstOff)
 			var resetErr error
 			if !grew {
 				resetErr = p.worker.mem.reset()

@@ -3,6 +3,7 @@ package server
 import (
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -246,7 +247,7 @@ func TestStudioFrameCacheActualHTTPPreservesBindingStatusAndPermissions(t *testi
 	}
 	retained := 0
 	for key, value := range app.workshop.frames.entries {
-		retained += len(key) + len(value.body) + len(value.policy) + len(value.digest)
+		retained += len(key) + len(value.body) + len(value.gzip) + len(value.policy) + len(value.digest)
 	}
 	if app.workshop.frames.bytes != retained {
 		t.Fatal("response cache omitted retained metadata bytes")
@@ -275,4 +276,76 @@ func TestStudioFrameCacheActualHTTPPreservesBindingStatusAndPermissions(t *testi
 	request(author.client, content, 404)
 	request(author.client, "/api/studio/shell/"+output.Digest, 404)
 	t.Logf("verified source=%s response=%s rows=%d", output.Digest, studio.Digest(payload), len(app.workshop.frames.entries))
+}
+
+func TestStudioFrameCacheServesGzipContentWithExactBytes(t *testing.T) {
+	app, host := setupServer(t)
+	author := newClient(t, host.URL)
+	author.register("压缩作者")
+	var owner string
+	if err := app.db.QueryRow("SELECT id FROM users WHERE name=?", "压缩作者").Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	raw, output := studioFrameCacheFixture(t)
+	output.Board = []byte("window.cacheFixture=" + strings.Repeat("a", 8192))
+	compiled, err := json.Marshal(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = app.db.Exec(`INSERT INTO studio_builds(hash,project,version,title,owner,status,identity,report,source,compiled,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, output.Digest, "demo", "1.0.0", "缓存测试", owner, "published", output.Identity(), []byte("{}"), raw, compiled, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	project, err := studio.ReadProject(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := studio.Payload(project, output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := fmt.Sprintf("/studio-games/%s/%s/%d/game.json", output.Digest, studio.Digest(payload), len(payload))
+	client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+	gzipReq, err := http.NewRequest(http.MethodGet, host.URL+content, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gzipReq.Header.Set("Accept-Encoding", "gzip")
+	gzipRes, err := client.Do(gzipReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compressed, err := io.ReadAll(gzipRes.Body)
+	gzipRes.Body.Close()
+	if err != nil || gzipRes.StatusCode != 200 {
+		t.Fatalf("gzip request failed status=%d err=%v", gzipRes.StatusCode, err)
+	}
+	if gzipRes.Header.Get("Content-Encoding") != "gzip" || gzipRes.Header.Get("Vary") != "Accept-Encoding" || gzipRes.Header.Get("Cache-Control") != "private, no-store" || gzipRes.Header.Get("Content-Type") != "application/json" {
+		t.Fatalf("unexpected gzip headers: %v", gzipRes.Header)
+	}
+	if len(compressed) >= len(payload) {
+		t.Fatalf("expected compressed payload smaller than %d, got %d", len(payload), len(compressed))
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := io.ReadAll(reader)
+	reader.Close()
+	if err != nil || !bytes.Equal(decoded, payload) {
+		t.Fatalf("gzip payload mismatch err=%v len=%d want=%d", err, len(decoded), len(payload))
+	}
+	plainReq, err := http.NewRequest(http.MethodGet, host.URL+content, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plainRes, err := client.Do(plainReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(plainRes.Body)
+	plainRes.Body.Close()
+	if err != nil || plainRes.StatusCode != 200 || plainRes.Header.Get("Content-Encoding") != "" || !bytes.Equal(plain, payload) {
+		t.Fatalf("plain fallback mismatch status=%d encoding=%q len=%d", plainRes.StatusCode, plainRes.Header.Get("Content-Encoding"), len(plain))
+	}
 }

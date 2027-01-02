@@ -81,7 +81,7 @@ function Board(props: BoardProps<NetworkView>) {
     });
     sceneRef.current = scene;
     scene.update(latest.current.data, latest.current.room.version, now());
-    const draw = () => {
+    const paintNow = () => {
       if (!alive) return;
       const current = latest.current;
       const time = now();
@@ -109,10 +109,16 @@ function Board(props: BoardProps<NetworkView>) {
         setPicture({ ...shown });
       }
       setEnabled(running && active() && scene.predicting && !view?.finished);
+    };
+    const draw = () => {
+      if (!alive) return;
+      paintNow();
       frame = requestAnimationFrame(draw);
     };
     draw();
-    void scene.initialize(now());
+    void scene.initialize(now()).then((ready) => {
+      if (ready && alive) paintNow();
+    });
     const keyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.isComposing || !active()) return;
       if (event.code !== "ArrowLeft" && event.code !== "ArrowRight") return;
@@ -149,18 +155,14 @@ function Board(props: BoardProps<NetworkView>) {
   useEffect(() => {
     if (!picture || !epoch || picture.epoch !== epoch || reported.current === epoch) return;
     let active = true;
-    let next = 0;
     const first = requestAnimationFrame(() => {
-      next = requestAnimationFrame(() => {
-        if (!active) return;
-        reported.current = epoch;
-        latest.current.onReady?.();
-      });
+      if (!active) return;
+      reported.current = epoch;
+      latest.current.onReady?.();
     });
     return () => {
       active = false;
       cancelAnimationFrame(first);
-      cancelAnimationFrame(next);
     };
   }, [picture?.epoch, epoch]);
 

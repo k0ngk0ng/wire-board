@@ -79,6 +79,10 @@ func (p *platformSnapshot) grew() bool { return p.grewFlag }
 
 func (p *platformSnapshot) snapSize() uint64 { return p.snapLen }
 
+func (p *platformSnapshot) memoryBytes() []byte { return p.mapped[:p.activeLen] }
+
+func (p *platformSnapshot) activeSpans() []activeSpan { return p.active }
+
 func (p *platformSnapshot) close() {
 	if p.closed {
 		return

@@ -354,6 +354,22 @@ test("persistent painted source mismatch never permits a native input or extends
   assert.equal(state.trace.created, 6); assert.equal(state.trace.disposed, 6);
 });
 
+test("pairClock stays aligned when wall-clock time slews ahead of initial process timeOrigin", () => {
+  const clockStart = source.indexOf("function pairClock(");
+  const clockEnd = source.indexOf("function pairInitialization(", clockStart);
+  assert.ok(clockStart >= 0 && clockEnd > clockStart);
+  const clockFn = runInNewContext(source.slice(clockStart, clockEnd) + ";pairClock;", {
+    Math,
+    epochMS: 1000000,
+    performance: { timeOrigin: 1000000, now: () => 5000.2 },
+    Date: { now: () => 1005002 },
+  });
+  const browserAtUS = Math.round((1000002 + 5000.2 - 1000000) * 1000);
+  const now = clockFn();
+  assert.ok(now >= browserAtUS, "pairClock must not lag behind newly opened document timeOrigin after wall-clock slew");
+  assert.ok(now - browserAtUS <= 2000);
+});
+
 function readyEnvironment() {
   const start = source.indexOf("async function inputReady(");
   const end = source.indexOf("async function clonePeer(", start);
