@@ -31,6 +31,8 @@ for (const phrase of [
   "快慢",
   "审核",
   "摘要",
+  "规则服务器、浏览器及验收克隆合计使用同一个 2 核上限",
+  "不得给浏览器另加 CPU 预算",
 ])
   assert.ok(files["SKILL.md"].includes(phrase), phrase);
 assert.ok(files["AGENTS.md"].includes("SKILL.md"));

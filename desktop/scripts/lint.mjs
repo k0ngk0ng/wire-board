@@ -13,6 +13,10 @@ const studioFiles =
 
 const realtimeGuest = "internal/studio/testdata/realtime.go";
 const realtimeFlowGuest = "internal/server/testdata/studio_realtime.go";
+const resourceObserverFiles = new Set([
+  "sdk/studio/tests/fluency_resources.py",
+  "sdk/studio/tests/test_fluency_resources.py",
+]);
 const fixtureCommands = new Map([
   ["sdk/studio/native/migration_ui_test.go", [
     'exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-trimpath", "-ldflags", "-s -w -X main.trust="+studio.Digest(raw), "-o", binary, ".")',
@@ -87,7 +91,7 @@ function policyPaths(file, source) {
 export function check(file, source) {
   const issues = new Set();
   const add = (key) => issues.add(key);
-  const studio = studioFiles.test(file) || fixtureCommands.has(file) || file === realtimeGuest || file === realtimeFlowGuest;
+  const studio = studioFiles.test(file) || resourceObserverFiles.has(file) || fixtureCommands.has(file) || file === realtimeGuest || file === realtimeFlowGuest;
   if (
     /^sdk\/studio\/native\/(?:Handoff|Simple)\.(?:swift|cs)$/.test(file) &&
     /SendKeys|SendInput|keybd_event|CGEvent|\.post\(tap:|AXUIElementPerformAction|AXIsProcessTrustedWithOptions/.test(
@@ -143,7 +147,7 @@ export function check(file, source) {
   let paths = studio
     ? policyPaths(file, source).replace(/\.local\/_common\/studio\b/g, "studio")
     : source;
-  if (/^sdk\/studio\/tests\/[a-z][a-z0-9.-]*\.mjs$/.test(file))
+  if (/^sdk\/studio\/tests\/[a-z][a-z0-9.-]*\.mjs$/.test(file) || resourceObserverFiles.has(file))
     paths = paths.replace(/\.local\/kakutou\/latency\b/g, "studio-task");
   if (file === "sdk/studio/native/OpenWith.swift")
     paths = paths.replace(/"\.local\/bin"/g, '"tool-bin"');

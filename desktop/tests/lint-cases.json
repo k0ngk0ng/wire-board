@@ -211,5 +211,11 @@
   ["internal/server/library.go", "package server\nfunc purchaseGame() {}", true],
   ["internal/server/library.go", "package server\nfunc purchase_game() {}", false],
   ["internal/server/library_test.go", "package server\nimport \"os/exec\"", false],
-  ["web/src/ui/launcher-catalog.tsx", "new Function()", false]
+  ["web/src/ui/launcher-catalog.tsx", "new Function()", false],
+  ["sdk/studio/tests/fluency_resources.py", "def cpu_snapshot():\n    return '.local/kakutou/latency/evidence'\n", true],
+  ["sdk/studio/tests/test_fluency_resources.py", "def test_cpu_snapshot():\n    return '.local/kakutou/latency/tmp'\n", true],
+  ["sdk/studio/tests/fluency_resources.py", "value = '.local/unrelated/evidence'\n", false],
+  ["sdk/studio/tests/fluency_resources.py", "def WrongName():\n    return 0\n", false],
+  ["sdk/studio/tests/fluency_resources.py", "# forbidden\nvalue = 0\n", false],
+  ["sdk/studio/tests/unregistered.py", "value = 0\n", false]
 ]
