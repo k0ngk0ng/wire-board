@@ -288,15 +288,27 @@ class PeerContextPool {
     let entry = this.entries.get(key);
     if (entry && entry.state !== "idle") throw Error("fluency.browser context role already leased");
     if (!entry) {
-      entry = { key, state: "opening", context: undefined, lease: undefined };
+      entry = { key, state: "opening", context: undefined, lease: undefined, origins: new Set() };
       this.entries.set(key, entry);
       try {
         entry.context = await this.browsers[seat].newContext({ viewport: seat === 1 ? { width: 844, height: 390 } : { width: 1280, height: 830 }, isMobile: seat === 1, hasTouch: seat === 1, deviceScaleFactor: 1, serviceWorkers: "block" });
       } catch (error) { this.failure ??= error; this.entries.delete(key); throw error; }
     }
-    const lease = { context: entry.context, entry, origins: new Set() };
-    entry.state = "leased"; entry.lease = lease;
-    return lease;
+    const lease = { context: entry.context, entry, origins: new Set(), page: undefined };
+    entry.state = "preparing"; entry.lease = lease;
+    try {
+      if (entry.context.pages().length || entry.context.serviceWorkers().length) throw Error("fluency.browser old author world remains active");
+      lease.page = await entry.context.newPage();
+      if (entry.origins.size) {
+        const session = await entry.context.newCDPSession(lease.page);
+        try {
+          for (const origin of entry.origins) await session.send("Storage.clearDataForOrigin", { origin, storageTypes: "appcache,file_systems,indexeddb,local_storage,websql,service_workers,cache_storage,interest_groups,shared_storage,storage_buckets" });
+        } finally { await session.detach(); }
+      }
+      if (entry.context.pages().length !== 1 || entry.context.serviceWorkers().length) throw Error("fluency.browser unexpected author world during preparation");
+      entry.origins.clear(); entry.state = "leased";
+      return lease;
+    } catch (error) { await this.discard(lease, error).catch(() => {}); throw error; }
   }
   async discard(lease, error) {
     const entry = lease.entry;
@@ -312,23 +324,14 @@ class PeerContextPool {
     entry.state = "cleaning";
     try {
       if (entry.context.pages().length !== 0) throw Error("fluency.browser old author page is still active");
-      if (lease.origins.size) {
-        const cleanup = await entry.context.newPage();
-        try {
-          const session = await entry.context.newCDPSession(cleanup);
-          try {
-            for (const origin of lease.origins) {
-              const url = new URL(origin);
-              if (url.origin !== origin || url.protocol !== "http:" || url.hostname !== "127.0.0.1") throw Error("fluency.browser invalid cleanup origin");
-              await session.send("Storage.clearDataForOrigin", { origin, storageTypes: "appcache,file_systems,indexeddb,local_storage,websql,service_workers,cache_storage,interest_groups,shared_storage,storage_buckets" });
-            }
-          } finally { await session.detach(); }
-        } finally { await cleanup.close(); }
+      for (const origin of lease.origins) {
+        const url = new URL(origin);
+        if (url.origin !== origin || url.protocol !== "http:" || url.hostname !== "127.0.0.1") throw Error("fluency.browser invalid cleanup origin");
       }
       await entry.context.clearCookies();
       await entry.context.clearPermissions();
       if (entry.context.pages().length || entry.context.serviceWorkers().length) throw Error("fluency.browser retired browser state remains active");
-      lease.origins.clear(); entry.lease = undefined; entry.state = "idle";
+      entry.origins = new Set(lease.origins); lease.origins.clear(); entry.lease = undefined; entry.state = "idle";
     } catch (error) { await this.discard(lease, error).catch(() => {}); throw error; }
   }
   async drain() {
@@ -353,7 +356,7 @@ async function peer(seat, seed, counter = false, reusable = false) {
   lease = reusable ? await peerContexts.acquire(seat, counter) : undefined;
   context = lease ? lease.context : await browsers[seat % browsers.length].newContext({ viewport: mobile ? { width: 844, height: 390 } : { width: 1280, height: 830 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
   lease?.origins.add(transport.origin);
-  const page = await context.newPage();
+  const page = lease ? lease.page : await context.newPage();
   await page.addInitScript(() => { if (window !== window.top) return; window.__studioFluencyMessages = []; addEventListener("message", event => { if (event.source !== document.querySelector("iframe[data-studio-frame]")?.contentWindow) return; window.__studioFluencyMessages.push({ type: event.data?.type, sequence: event.data?.action?.sequence, request: event.data?.request }); }); });
   const cdp = await context.newCDPSession(page);
   const worldName = "studio-fluency-" + nonce();

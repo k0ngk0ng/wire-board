@@ -22,6 +22,7 @@ function environment(failure) {
       async clearCookies() { if (failure === "cookies") throw Error("controlled-cookie-cleanup"); context.cookieJar = []; trace.push(["cookies", context.id]); },
       async clearPermissions() { context.permissions = []; trace.push(["permissions", context.id]); },
       async newPage() {
+        if (failure === "page-create") throw Error("controlled-page-create");
         const page = { id: ++serial, closed: false, async close() {
           if (failure === "page-close") throw Error("controlled-page-close");
           page.closed = true; context.pageList = context.pageList.filter(value => value !== page); trace.push(["page-close", context.id, page.id]);
@@ -54,7 +55,7 @@ test("four roles own distinct bounded contexts and preserve fixed device and Chr
   }
   assert.equal(new Set(leases.map(value => value.context)).size, 4);
   await assert.rejects(state.pool.acquire(2, false));
-  await Promise.all(leases.map(lease => state.pool.release(lease)));
+  await Promise.all(leases.map(async lease => { await lease.page.close(); await state.pool.release(lease); }));
   await state.pool.close();
   assert.ok(state.contexts.every(value => value.closed));
 });
@@ -63,7 +64,7 @@ test("a reused role has fresh lease and pages with no cookie, permission or orig
   const state = environment();
   const first = await state.pool.acquire(1, false);
   first.origins.add("http://127.0.0.1:41001");
-  const oldPage = await first.context.newPage();
+  const oldPage = first.page;
   first.context.cookieJar.push("old-session"); first.context.origins.set("http://127.0.0.1:41001", "private-old-state");
   await oldPage.close();
   await state.pool.release(first);
@@ -73,8 +74,8 @@ test("a reused role has fresh lease and pages with no cookie, permission or orig
   assert.deepEqual(second.context.cookieJar, []);
   assert.deepEqual(second.context.permissions, []);
   assert.equal(second.context.origins.size, 0);
-  assert.equal(second.context.pages().length, 0);
-  const page = await second.context.newPage();
+  assert.equal(second.context.pages().length, 1);
+  const page = second.page;
   assert.notEqual(page, oldPage);
   await assert.rejects(state.pool.release(first));
   assert.equal(page.closed, false);
@@ -83,7 +84,6 @@ test("a reused role has fresh lease and pages with no cookie, permission or orig
 
 test("a context cannot become idle while an old author page remains alive", async () => {
   const state = environment(); const lease = await state.pool.acquire(0, true);
-  await lease.context.newPage();
   await assert.rejects(state.pool.release(lease));
   assert.throws(() => state.pool.assertHealthy());
   await assert.rejects(state.pool.acquire(0, true));
@@ -94,8 +94,10 @@ for (const failure of ["cookies", "storage", "page-close", "context-close"]) {
   test("cleanup failure remains a failure and never lends the contaminated role again: " + failure, async () => {
     const state = environment(failure); const lease = await state.pool.acquire(0, false);
     lease.origins.add("http://127.0.0.1:41001");
-    if (failure === "context-close") await lease.context.newPage();
-    await assert.rejects(state.pool.release(lease));
+    if (failure === "page-close") await assert.rejects(lease.page.close());
+    else if (failure !== "context-close") await lease.page.close();
+    if (failure === "storage") { await state.pool.release(lease); await assert.rejects(state.pool.acquire(0, false)); }
+    else await assert.rejects(state.pool.release(lease));
     assert.throws(() => state.pool.assertHealthy());
     await assert.rejects(state.pool.acquire(0, false));
     await state.pool.close().catch(() => {});
@@ -105,10 +107,34 @@ for (const failure of ["cookies", "storage", "page-close", "context-close"]) {
 
 test("closing the pool rejects later work and does not silently reuse active pages", async () => {
   const state = environment(); const lease = await state.pool.acquire(0, false);
-  const page = await lease.context.newPage();
+  const page = lease.page;
   await state.pool.close();
   assert.equal(page.closed, true);
   await assert.rejects(state.pool.acquire(0, false));
+});
+
+test("cleanup runs in the next fresh author page before lending and never opens an extra helper page", async () => {
+  const state = environment();
+  for (let index = 0; index < 6; index++) {
+    const lease = await state.pool.acquire(0, false);
+    assert.ok(lease.page && !lease.page.closed);
+    assert.equal(lease.context.pages().length, 1);
+    assert.equal(lease.context.origins.size, 0);
+    assert.equal(state.trace.filter(row => row[0] === "page-open").length, index + 1);
+    lease.origins.add("http://127.0.0.1:41001");
+    lease.context.origins.set("http://127.0.0.1:41001", "old");
+    await lease.page.close(); await state.pool.release(lease);
+    assert.equal(lease.context.pages().length, 0);
+    assert.equal(state.trace.filter(row => row[0] === "page-open").length, index + 1);
+  }
+  await state.pool.close();
+});
+
+test("a failed fresh page construction poisons the context before it can be lent", async () => {
+  const state = environment("page-create");
+  await assert.rejects(state.pool.acquire(0, false));
+  assert.throws(() => state.pool.assertHealthy());
+  assert.ok(state.contexts.every(value => value.closed));
 });
 
 test("actual Chrome reuse preserves fresh iframe and WASM memory while clearing browser state", { skip: !process.env.STUDIO_CONTEXT_PLAYWRIGHT }, async () => {
@@ -121,7 +147,7 @@ test("actual Chrome reuse preserves fresh iframe and WASM memory while clearing 
   const task = resolve(root, "../../latency");
   assert.ok(task.endsWith("/.local/kakutou/latency"));
   const scratch = join(task, "tmp/context-isolation-" + process.pid);
-  const output = join(task, "evidence/fluency-context-reuse/browser");
+  const output = join(task, "evidence/fluency-context-reuse/browser-acquire-cleanup");
   await mkdir(scratch, { recursive: true }); await mkdir(output, { recursive: true });
   const priorTemporary = process.env.TMPDIR;
   process.env.TMPDIR = scratch;
@@ -146,7 +172,7 @@ test("actual Chrome reuse preserves fresh iframe and WASM memory while clearing 
     for (const [index, role] of [[0,false],[0,true],[1,false],[1,true],[0,false],[1,true]].entries()) {
       const lease = await pool.acquire(...role); contexts.add(lease.context);
       assert.deepEqual(await lease.context.cookies(), []);
-      const page = await lease.context.newPage(); lease.origins.add(origin);
+      const page = lease.page; lease.origins.add(origin);
       await page.goto(origin);
       await page.waitForFunction(() => window.samples.length >= 2);
       const clean = await page.evaluate(async () => ({ privateValue: localStorage.getItem("private"), databases: (await indexedDB.databases()).map(value => value.name), caches: await caches.keys(), ids: [...new Set(window.samples.map(value => value.id))], initial: [...new Set(window.samples.map(value => value.initial))] }));
