@@ -63,3 +63,66 @@ test("display palette changes preserve the exact rule-driven actor geometry", ()
   assert.equal(Math.round(actor.x * 1000), 62400);
   assert.deepEqual([actor.y, actor.width, actor.height], [44, 16, 20]);
 });
+
+test("paint requests readback-friendly canvas context and caches static text across frames", () => {
+  let contextOptions: unknown;
+  const layerTexts: string[] = [];
+  const mainTexts: string[] = [];
+  let drawImages = 0;
+  const makeContext = (texts: string[]) => ({
+    fillStyle: "",
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+    fillText(text: string) {
+      texts.push(text);
+    },
+    fillRect() {},
+    drawImage() {
+      drawImages++;
+    },
+  });
+  const layerContext = makeContext(layerTexts);
+  const mainContext = makeContext(mainTexts);
+  const mainCanvas = {
+    width: 512,
+    height: 200,
+    getContext(kind: string, options?: unknown) {
+      assert.equal(kind, "2d");
+      contextOptions = options;
+      return mainContext;
+    },
+  } as unknown as HTMLCanvasElement;
+  const priorDocument = (globalThis as { document?: unknown }).document;
+  (globalThis as { document?: unknown }).document = {
+    createElement(tag: string) {
+      assert.equal(tag, "canvas");
+      return { width: 0, height: 0, getContext: () => layerContext };
+    },
+  };
+  try {
+    const first = world(0);
+    paintRace(mainCanvas, first, 0);
+    assert.deepEqual(contextOptions, { alpha: false, willReadFrequently: true });
+    assert.equal(drawImages, 1);
+    assert.equal(mainTexts.length, 0);
+    assert.equal(layerTexts.length, 4);
+    const second = world(1);
+    second.position[0] = 10100;
+    paintRace(mainCanvas, second, 0);
+    assert.equal(drawImages, 2);
+    assert.equal(layerTexts.length, 4);
+    const scored = world(10);
+    scored.position[0] = 11000;
+    paintRace(mainCanvas, scored, 0);
+    assert.equal(drawImages, 3);
+    assert.equal(layerTexts.length, 5);
+    assert.equal(layerTexts.at(-1), "11 / 100");
+    paintRace(mainCanvas, scored, 1);
+    assert.equal(drawImages, 4);
+    assert.equal(layerTexts.length, 9);
+  } finally {
+    if (priorDocument === undefined) delete (globalThis as { document?: unknown }).document;
+    else (globalThis as { document?: unknown }).document = priorDocument;
+  }
+});

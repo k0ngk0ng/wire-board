@@ -11,6 +11,33 @@ import type {
 import { objectKey } from "../../../sdk/game-version";
 import { readObject, storeObject } from "./desktop-store";
 
+function decodeBase64Program(raw: string): Uint8Array | undefined {
+  if (
+    raw.length === 0 ||
+    raw.length > 22369624 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)
+  )
+    return undefined;
+  const fast = (
+    Uint8Array as unknown as { fromBase64?: (value: string) => Uint8Array }
+  ).fromBase64;
+  try {
+    let program: Uint8Array;
+    if (typeof fast === "function") {
+      program = fast(raw);
+    } else {
+      const binary = atob(raw);
+      program = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) program[i] = binary.charCodeAt(i);
+    }
+    return program.byteLength > 0 && program.byteLength <= 16 << 20
+      ? program
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function readPublication(
   digest: string,
   sha256: string,
@@ -35,17 +62,22 @@ async function readPublication(
     mime: "application/json",
     owned: true,
   };
-  const valid = async (blob?: Blob) => {
-    if (!blob || blob.type !== file.mime || blob.size !== bytes) return false;
-    const sum = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  const valid = async (buffer?: ArrayBuffer) => {
+    if (!buffer || buffer.byteLength !== bytes) return false;
+    const sum = await crypto.subtle.digest("SHA-256", buffer);
     return (
       Array.from(new Uint8Array(sum), (b) =>
         b.toString(16).padStart(2, "0"),
       ).join("") === sha256
     );
   };
-  let blob = await readObject(objectKey(file)).catch(() => undefined);
-  if (!blob || !(await valid(blob))) {
+  let buffer: ArrayBuffer | undefined;
+  const cached = await readObject(objectKey(file)).catch(() => undefined);
+  if (cached && cached.type === file.mime && cached.size === bytes) {
+    const candidate = await cached.arrayBuffer().catch(() => undefined);
+    if (await valid(candidate)) buffer = candidate;
+  }
+  if (!buffer) {
     if (requiresLibrary()) throw Error("请在游戏库修复或更新游戏");
     const res = await fetch(path, {
       signal,
@@ -55,11 +87,14 @@ async function readPublication(
     });
     if (!res.ok || res.headers.get("Content-Type") !== file.mime)
       throw Error("未收到对局指定的版本");
-    blob = await res.blob();
-    if (!(await valid(blob))) throw Error("游戏文件校验失败");
-    await storeObject(file, blob).catch(() => {});
+    const candidate = await res.arrayBuffer();
+    if (!(await valid(candidate))) throw Error("游戏文件校验失败");
+    buffer = candidate;
+    await storeObject(file, new Blob([buffer], { type: file.mime })).catch(
+      () => {},
+    );
   }
-  return JSON.parse(await blob.text());
+  return JSON.parse(new TextDecoder().decode(buffer));
 }
 
 export type PublishedGame = {
@@ -280,6 +315,7 @@ export function StudioFrame(props: FrameProps) {
         !connecting
       ) {
         connecting = true;
+        const binary = data.binary === true;
         void readPublication(
           props.digest,
           props.frameHash,
@@ -287,11 +323,29 @@ export function StudioFrame(props: FrameProps) {
           controller.signal,
         )
           .then((content) => {
-            if (!controller.signal.aborted)
-              frame.contentWindow?.postMessage(
-                { type: "project", content },
-                "*",
-              );
+            if (controller.signal.aborted) return;
+            const transfer: Transferable[] = [];
+            if (
+              binary &&
+              content?.runtime &&
+              typeof content.runtime.program === "string"
+            ) {
+              const program = decodeBase64Program(content.runtime.program);
+              if (program) {
+                content.runtime.program = program;
+                if (
+                  program.buffer instanceof ArrayBuffer &&
+                  program.byteOffset === 0 &&
+                  program.byteLength === program.buffer.byteLength
+                )
+                  transfer.push(program.buffer);
+              }
+            }
+            frame.contentWindow?.postMessage(
+              { type: "project", content },
+              "*",
+              transfer,
+            );
           })
           .catch((e) => {
             if (!controller.signal.aborted) fail(String(e.message));

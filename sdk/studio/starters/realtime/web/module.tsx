@@ -54,6 +54,8 @@ function Board(props: BoardProps<NetworkView>) {
     let alive = true;
     let frame = 0;
     let painted: RaceView | undefined;
+    let shown: RaceView | undefined;
+    let shownSync = 0;
     reported.current = "";
     setError("");
     setEnabled(false);
@@ -86,10 +88,25 @@ function Board(props: BoardProps<NetworkView>) {
       scene.update(current.data, current.room.version, time);
       const running = !document.hidden && !current.room.loading && !current.room.game?.paused && !current.clock.paused;
       const view = scene.tick(time, running);
+      const syncCode = scene.syncCode || 0;
       if (view && scene.ready && canvas.current && view !== painted) {
         paintRace(canvas.current, view, seat);
         painted = view;
-        setPicture(view);
+        if (
+          !shown ||
+          shown.epoch !== view.epoch ||
+          shown.finished !== view.finished ||
+          Math.floor(shown.position[0] / 1000) !== Math.floor(view.position[0] / 1000) ||
+          Math.floor(shown.position[1] / 1000) !== Math.floor(view.position[1] / 1000) ||
+          shownSync !== syncCode
+        ) {
+          shown = view;
+          shownSync = syncCode;
+          setPicture(view);
+        }
+      } else if (shown && shownSync !== syncCode) {
+        shownSync = syncCode;
+        setPicture({ ...shown });
       }
       setEnabled(running && active() && scene.predicting && !view?.finished);
       frame = requestAnimationFrame(draw);

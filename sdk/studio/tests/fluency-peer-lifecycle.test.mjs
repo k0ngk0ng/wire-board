@@ -133,8 +133,9 @@ function environment(players = 2, diagnosticNonce, settings = {}) {
     async sleep() {},
     async proxy(seed) {
       const transport = {
-        id: next(), seed, origin: "http://127.0.0.1:" + (40000 + next()), closed: false, modes: [],
+        id: next(), seed, origin: "http://127.0.0.1:" + (40000 + next()), closed: false, modes: [], resets: [],
         set(rttMS, jitterMS) { transport.modes.push({ rttMS, jitterMS }); },
+        reset(nextSeed) { transport.resets.push(nextSeed); },
         async close() { transport.closed = true; trace.events.push({ type: "proxy-close", proxy: transport.id }); },
       };
       trace.proxies.push(transport);
@@ -243,13 +244,15 @@ for (const name of ["normal", "delayed", "mixed"]) {
   });
 }
 
-test("clone trials reuse only their role context while pages, observer worlds and session cookies stay fresh", async () => {
+test("clone trials reuse only their role context and fixed proxy while pages, observer worlds and session cookies stay fresh", async () => {
   const state = environment();
-  const contexts = [], pages = [], worlds = [];
+  const contexts = [], pages = [], worlds = [], transports = [];
   for (const trial of [1, 2]) {
-    const actual = await state.runtime.clonePeer(1, [{ seat: 1, token: "actual-" + trial }], 42);
-    const counter = await state.runtime.clonePeer(1, [{ seat: 1, token: "control-" + trial }], 42, true);
-    contexts.push(actual.context, counter.context); pages.push(actual.page, counter.page); worlds.push(actual.worldName, counter.worldName);
+    const actual = await state.runtime.clonePeer(1, [{ seat: 1, token: "actual-" + trial }], 42 + trial);
+    const counter = await state.runtime.clonePeer(1, [{ seat: 1, token: "control-" + trial }], 42 + trial, true);
+    contexts.push(actual.context, counter.context); pages.push(actual.page, counter.page); worlds.push(actual.worldName, counter.worldName); transports.push(actual.transport, counter.transport);
+    assert.notEqual(actual.transport, counter.transport);
+    assert.notEqual(actual.transport.origin, counter.transport.origin);
     assert.equal((await actual.context.cookies())[0].value, "actual-" + trial);
     assert.equal((await counter.context.cookies())[0].value, "control-" + trial);
     assert.equal(actual.context.browserID, 1);
@@ -257,10 +260,12 @@ test("clone trials reuse only their role context while pages, observer worlds an
     await Promise.all([state.runtime.dispose(actual), state.runtime.dispose(counter)]);
   }
   assert.equal(new Set(contexts).size, 2);
+  assert.equal(new Set(transports).size, 2);
   assert.equal(new Set(pages).size, 4);
   assert.equal(new Set(worlds).size, 4);
   assert.ok(pages.every(page => page.closed));
   assert.ok(contexts.every(context => context.cookieJar.size === 0 && context.pageList.length === 0));
+  assert.ok(transports.every(transport => transport.closed === false && transport.resets.length >= 2));
   await state.runtime.closeContexts();
   assert.ok(contexts.every((context) => context.closed));
   assert.ok(state.trace.proxies.every((transport) => transport.closed));
@@ -341,10 +346,10 @@ async function scheduleReplay(failures = new Map(), selectedCase) {
   return { events, calls, continuous, closed, preparation, checkpoints, maximum, failure, invoke, helper };
 }
 
-test("causal seat trials prepare both pairs and measure one pair at a time with all fixed inputs", async () => {
+test("causal seat trials prepare and measure both independent seat pairs concurrently with all fixed inputs", async () => {
   const replay = await scheduleReplay(new Map(), undefined);
   assert.equal(replay.failure, undefined);
-  assert.equal(replay.maximum, 1);
+  assert.equal(replay.maximum, 2);
   assert.equal(replay.calls.length, 3 * (30 + 3) * 2);
   assert.equal(replay.continuous.length, 3);
   assert.equal(replay.preparation.length, replay.calls.length);
@@ -362,7 +367,8 @@ test("causal seat trials prepare both pairs and measure one pair at a time with 
   }
   for (let index = 0; index < replay.events.length; index += 4) {
     const window = replay.events.slice(index, index + 4);
-    assert.deepEqual(window.map(row => [row.type, row.seat]), [["begin", 0], ["end", 0], ["begin", 1], ["end", 1]]);
+    assert.deepEqual(window.slice(0, 2).map(row => [row.type, row.seat]), [["begin", 0], ["begin", 1]]);
+    assert.deepEqual(window.slice(2, 4).map(row => row.type), ["end", "end"]);
     for (const seat of [0, 1]) assert.deepEqual(window.filter(row => row.seat === seat).map(row => row.type), ["begin", "end"]);
   }
 });
@@ -376,7 +382,7 @@ for (const mode of ["first", "second", "both", "second-partial", "first-partial"
     if (mode !== "second") failures.set("normal:0:0:false:0", first);
     if (mode !== "first") failures.set("normal:1:0:false:0", second);
     const replay = await scheduleReplay(failures, "normal");
-    assert.equal(replay.maximum, 1);
+    assert.equal(replay.maximum, 2);
     assert.deepEqual(replay.calls.map(row => row.seat), [0, 1]);
     for (const seat of [0, 1]) assert.deepEqual(replay.events.filter(row => row.seat === seat).map(row => row.type), ["begin", "end"]);
     assert.equal(replay.failure, mode === "second" || mode === "second-partial" ? second : first);
@@ -385,7 +391,7 @@ for (const mode of ["first", "second", "both", "second-partial", "first-partial"
   });
 }
 
-test("sequential measured pairs return both original rejection objects without added retries", async () => {
+test("parallel measured pairs return both original rejection objects without added retries", async () => {
   const first = Error("first-native-failure"), second = Error("second-native-failure");
   first.nativeAttempted = true;
   second.partialCase = { original: true };
@@ -542,4 +548,20 @@ test("retired page and socket callbacks cannot alter the reused role or retired 
  assert.equal(JSON.stringify({errors:first.errors,world:first.world,bytes:first.wireBytes,sync:first.syncStarted}),before);
  assert.equal(second.world,-1);assert.equal(second.sent.size,0);assert.equal(second.syncStarted,0);assert.equal(second.errors.length,0);
  await state.runtime.dispose(second);await state.runtime.closeContexts();
+});
+
+test("websocket world updates push via CDP only when world tracking is enabled", async () => {
+ const state = environment();
+ const item = await state.runtime.peer(0, 42);
+ try {
+  item.contextID = 77;
+  const handlers = new Map();
+  item.page.listeners.get("websocket")({ url: () => item.transport.origin + "/api/ws", on: (name, callback) => handlers.set(name, callback) });
+  handlers.get("framereceived")({ payload: JSON.stringify({ type: "game", game: { data: { frame: 10 } } }) });
+  assert.equal(item.world, 0);
+  assert.equal(state.trace.cdp.filter(row => row.method === "Runtime.evaluate").length, 0);
+  item.trackWorld = true;
+  handlers.get("framereceived")({ payload: JSON.stringify({ type: "game", game: { data: { frame: 11 } } }) });
+  assert.equal(state.trace.cdp.filter(row => row.method === "Runtime.evaluate").length, 1);
+ } finally { await state.runtime.dispose(item); }
 });

@@ -1,0 +1,322 @@
+package studio
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+)
+
+func buildAdversarialStreamGuest(t *testing.T, legacy bool) []byte {
+	t.Helper()
+	guestSource := `package server
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/k0ngk0ng/wire-board/internal/gameapi"
+)
+
+var leakedSecret string
+var leakedMap = map[string]int{"seed": 1}
+var retainedGrowth []byte
+
+func Module() gameapi.Module {
+	noop := func(_ gameapi.Context, m gameapi.Match) (gameapi.Match, error) { return m, nil }
+	return gameapi.Module{
+		ID: "realtime", Name: "隔离测试", MinPlayers: 2, MaxPlayers: 2, Realtime: true,
+		Configure: func(_ int, o json.RawMessage) (json.RawMessage, error) { return o, nil },
+		Start: func(c gameapi.Context, o json.RawMessage) (gameapi.Match, error) {
+			return gameapi.Match{Data: o, Actors: []int{0, 1}, SystemDeadline: c.Now.UnixMilli() + 50}, nil
+		},
+		Apply: func(_ gameapi.Context, m gameapi.Match, a json.RawMessage) (gameapi.Match, error) {
+			var cmd struct {
+				Mode   string ` + "`json:\"mode\"`" + `
+				Secret string ` + "`json:\"secret\"`" + `
+				Bytes  int    ` + "`json:\"bytes\"`" + `
+			}
+			if json.Unmarshal(a, &cmd) != nil {
+				return m, errors.New("bad")
+			}
+			switch cmd.Mode {
+			case "leak":
+				prev := leakedSecret
+				prevCount := len(leakedMap)
+				leakedSecret = cmd.Secret
+				leakedMap[cmd.Secret] = prevCount + 1
+				raw, _ := json.Marshal(map[string]any{"prev": prev, "mapLen": prevCount, "written": cmd.Secret})
+				m.Data = raw
+				return m, nil
+			case "stdin":
+				extra, err := io.ReadAll(os.Stdin)
+				raw, _ := json.Marshal(map[string]any{"extraLen": len(extra), "eof": err == nil})
+				m.Data = raw
+				return m, nil
+			case "stdout":
+				fmt.Print("corrupted-stdout")
+				return m, nil
+			case "loop":
+				for {
+				}
+			case "panic":
+				panic("controlled-guest-panic")
+			case "grow":
+				size := cmd.Bytes
+				if size <= 0 {
+					size = 16 << 20
+				}
+				retainedGrowth = make([]byte, size)
+				retainedGrowth[0] = 0x42
+				retainedGrowth[size-1] = 0x99
+				raw, _ := json.Marshal(map[string]any{"grew": size, "tail": int(retainedGrowth[size-1])})
+				m.Data = raw
+				return m, nil
+			}
+			return m, errors.New("unknown")
+		},
+		View: func(m gameapi.Match, _ int) (any, error) {
+			return map[string]any{"data": m.Data, "leaked": leakedSecret, "mapLen": len(leakedMap)}, nil
+		},
+		OnTimer: func(c gameapi.Context, m gameapi.Match) (gameapi.Match, error) {
+			m.SystemDeadline = c.Now.UnixMilli() + 50
+			return m, nil
+		},
+		BotAction: func(gameapi.Context, gameapi.Match) (json.RawMessage, error) {
+			return json.RawMessage(` + "`{\"mode\":\"leak\",\"secret\":\"bot\"}`" + `), nil
+		},
+		Reclaim: noop,
+	}
+}
+`
+	guestPath := filepath.Join(t.TempDir(), "module.go")
+	if err := os.WriteFile(guestPath, []byte(guestSource), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var transform func([]byte) []byte
+	if legacy {
+		transform = func(bridge []byte) []byte {
+			return bytes.ReplaceAll(bridge, []byte(`"streamBridge": true,`), []byte(``))
+		}
+	}
+	return compileRealtimeGuest(t, guestPath, transform)
+}
+
+func loadAdversarialRuntime(t *testing.T, legacy bool) *Runtime {
+	t.Helper()
+	code := buildAdversarialStreamGuest(t, legacy)
+	spec := Spec{ID: "streamtest", Source: "realtime", Title: "流式隔离", Version: "1.0.0", API: 1, Protocol: 1, License: "MITNC-1.0", Description: "隔离", Guide: "测试", Players: []int{2}, Options: json.RawMessage("{}")}
+	rt, err := Load(t.Context(), spec, Output{Program: code, Digest: Digest(code)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(rt.Close)
+	return rt
+}
+
+func TestSnapshotMemoryResetAndClose(t *testing.T) {
+	const limit = 4 << 20
+	const active = 256 << 10
+	mem := newSnapshotMemory(limit)
+	defer mem.close()
+	lin := mem.Allocate(active, limit)
+	buf := lin.Reallocate(active)
+	if len(buf) != active {
+		t.Fatalf("unexpected initial size %d", len(buf))
+	}
+	buf[0] = 0x11
+	buf[4096] = 0x22
+	buf[65536] = 0x33
+	buf[active-1] = 0x44
+	if err := mem.captureSnapshot(); err != nil {
+		t.Fatal(err)
+	}
+	if mem.snapSize() != active || mem.grew() {
+		t.Fatalf("unexpected snapshot state size=%d grew=%v", mem.snapSize(), mem.grew())
+	}
+	buf[0] = 0xaa
+	buf[4096] = 0xbb
+	buf[65536] = 0xcc
+	buf[131072] = 0xdd
+	buf[active-1] = 0xee
+	if err := mem.reset(); err != nil {
+		t.Fatal(err)
+	}
+	if buf[0] != 0x11 || buf[4096] != 0x22 || buf[65536] != 0x33 || buf[131072] != 0 || buf[active-1] != 0x44 {
+		t.Fatalf("snapshot reset failed: %x %x %x %x %x", buf[0], buf[4096], buf[65536], buf[131072], buf[active-1])
+	}
+	grown := lin.Reallocate(active + 65536)
+	if len(grown) != active+65536 || !mem.grew() {
+		t.Fatalf("growth not tracked: len=%d grew=%v", len(grown), mem.grew())
+	}
+	if lin.Reallocate(limit+1) != nil {
+		t.Fatal("reallocate exceeded limit")
+	}
+	mem.close()
+	mem.close()
+}
+
+func TestStreamWorkerIsolationAndRecovery(t *testing.T) {
+	rt := loadAdversarialRuntime(t, false)
+	if !rt.streamBridge {
+		t.Fatal("expected streaming bridge to be enabled")
+	}
+	rt.callTimeout = 250 * time.Millisecond
+	ctx := gameapi.Context{Actor: 0, Players: 2, Automated: []bool{false, false}, Version: 1, Now: time.UnixMilli(1800000000000)}
+	match, err := rt.Module.Start(ctx, json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for round := range 6 {
+		action := json.RawMessage(fmt.Sprintf(`{"mode":"leak","secret":"room-%d"}`, round))
+		next, err := rt.Module.Apply(ctx, match, action)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out struct {
+			Prev    string `json:"prev"`
+			MapLen  int    `json:"mapLen"`
+			Written string `json:"written"`
+		}
+		if err := json.Unmarshal(next.Data, &out); err != nil {
+			t.Fatal(err)
+		}
+		if out.Prev != "" || out.MapLen != 1 || out.Written != fmt.Sprintf("room-%d", round) {
+			t.Fatalf("global or heap state leaked at round %d: %+v", round, out)
+		}
+		viewRaw, err := rt.Module.View(next, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var view struct {
+			Leaked string `json:"leaked"`
+			MapLen int    `json:"mapLen"`
+		}
+		if err := json.Unmarshal(viewRaw.(json.RawMessage), &view); err != nil || view.Leaked != "" || view.MapLen != 1 {
+			t.Fatalf("view saw leaked state: %+v %v", view, err)
+		}
+	}
+	stdinRes, err := rt.Module.Apply(ctx, match, json.RawMessage(`{"mode":"stdin"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stdinOut struct {
+		ExtraLen int  `json:"extraLen"`
+		EOF      bool `json:"eof"`
+	}
+	if err := json.Unmarshal(stdinRes.Data, &stdinOut); err != nil || stdinOut.ExtraLen != 0 || !stdinOut.EOF {
+		t.Fatalf("stdin read leaked next frame: %+v %v", stdinOut, err)
+	}
+	if _, err := rt.Module.Apply(ctx, match, json.RawMessage(`{"mode":"stdout"}`)); err == nil {
+		t.Fatal("stray stdout output was accepted")
+	}
+	if _, err := rt.Module.Apply(ctx, match, json.RawMessage(`{"mode":"panic"}`)); err == nil {
+		t.Fatal("guest panic succeeded")
+	}
+	started := time.Now()
+	if _, err := rt.Module.Apply(ctx, match, json.RawMessage(`{"mode":"loop"}`)); err == nil {
+		t.Fatal("infinite loop succeeded")
+	}
+	if elapsed := time.Since(started); elapsed > 1200*time.Millisecond {
+		t.Fatalf("infinite loop took too long to terminate: %v", elapsed)
+	}
+	grown, err := rt.Module.Apply(ctx, match, json.RawMessage(`{"mode":"grow","bytes":20971520}`))
+	if err != nil {
+		t.Fatalf("memory growth call failed: %v", err)
+	}
+	var growOut struct {
+		Grew int `json:"grew"`
+		Tail int `json:"tail"`
+	}
+	if err := json.Unmarshal(grown.Data, &growOut); err != nil || growOut.Grew != 20971520 || growOut.Tail != 0x99 {
+		t.Fatalf("unexpected growth output: %+v %v", growOut, err)
+	}
+	after, err := rt.Module.Apply(ctx, match, json.RawMessage(`{"mode":"leak","secret":"post-recovery"}`))
+	if err != nil {
+		t.Fatalf("runtime failed to recover after errors and growth: %v", err)
+	}
+	var post struct {
+		Prev    string `json:"prev"`
+		MapLen  int    `json:"mapLen"`
+		Written string `json:"written"`
+	}
+	if err := json.Unmarshal(after.Data, &post); err != nil || post.Prev != "" || post.MapLen != 1 || post.Written != "post-recovery" {
+		t.Fatalf("unexpected post-recovery state: %+v %v", post, err)
+	}
+}
+
+func TestStreamWorkerConcurrencyAndClose(t *testing.T) {
+	rt := loadAdversarialRuntime(t, false)
+	ctx := gameapi.Context{Actor: 0, Players: 2, Automated: []bool{false, false}, Version: 1, Now: time.UnixMilli(1800000000000)}
+	match, err := rt.Module.Start(ctx, json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for worker := range 8 {
+		wg.Go(func() {
+			for step := range 20 {
+				secret := fmt.Sprintf("w%d-s%d", worker, step)
+				action := json.RawMessage(fmt.Sprintf(`{"mode":"leak","secret":%q}`, secret))
+				if step == 10 && worker == 0 {
+					_, _ = rt.Module.Apply(ctx, match, json.RawMessage(`{"mode":"panic"}`))
+					continue
+				}
+				next, err := rt.Module.Apply(ctx, match, action)
+				if err != nil {
+					t.Errorf("concurrent apply failed: %v", err)
+					return
+				}
+				var out struct {
+					Prev    string `json:"prev"`
+					MapLen  int    `json:"mapLen"`
+					Written string `json:"written"`
+				}
+				if err := json.Unmarshal(next.Data, &out); err != nil || out.Prev != "" || out.MapLen != 1 || out.Written != secret {
+					t.Errorf("concurrent isolation mismatch: %+v want %s", out, secret)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	rt.Close()
+	if _, err := rt.Module.Apply(ctx, match, json.RawMessage(`{"mode":"leak","secret":"after-close"}`)); err == nil {
+		t.Fatal("call succeeded after runtime close")
+	}
+	if rt.workerCount() != 0 {
+		t.Fatalf("workers remained live after close: %d", rt.workerCount())
+	}
+}
+
+func TestLegacyBridgeWithoutStreamSupportFallsBackCleanly(t *testing.T) {
+	rt := loadAdversarialRuntime(t, true)
+	if rt.streamBridge {
+		t.Fatal("legacy guest should not enable streaming bridge")
+	}
+	ctx := gameapi.Context{Actor: 0, Players: 2, Automated: []bool{false, false}, Version: 1, Now: time.UnixMilli(1800000000000)}
+	match, err := rt.Module.Start(ctx, json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := rt.Module.Apply(ctx, match, json.RawMessage(`{"mode":"leak","secret":"legacy-ok"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		Prev    string `json:"prev"`
+		Written string `json:"written"`
+	}
+	if err := json.Unmarshal(next.Data, &out); err != nil || out.Prev != "" || out.Written != "legacy-ok" {
+		t.Fatalf("legacy fallback mismatch: %+v %v", out, err)
+	}
+}

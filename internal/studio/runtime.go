@@ -27,10 +27,16 @@ type Runtime struct {
 	FrameSize          int
 	applyInput         bool
 	atomicInputVersion int
+	streamBridge       bool
+	callTimeout        time.Duration
 	memoryMu           sync.Mutex
 	memory             []*guestMemory
 	memoryBytes        uint64
 	memoryClosed       bool
+	workersMu          sync.Mutex
+	workersClosed      bool
+	workers            []*streamWorker
+	liveWorkers        map[*streamWorker]struct{}
 	fluency            atomic.Pointer[runtimeFluencyStats]
 	stream             streamProjectionCache
 	invocationOnce     sync.Once
@@ -65,6 +71,7 @@ type ProbeResult struct {
 
 func (r *Runtime) Close() {
 	r.stream.close()
+	r.closeWorkers()
 	r.memoryMu.Lock()
 	r.memoryClosed = true
 	r.memory = nil
@@ -104,42 +111,60 @@ func (r *Runtime) invoke(q call, target any) error {
 	if err != nil || len(data) > 2<<20 {
 		return fmt.Errorf("sandbox.limits 规则输入不合法")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	timeout := r.callTimeout
+	if timeout <= 0 {
+		timeout = 1500 * time.Millisecond
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	if r.Meta.Source == "realtime" {
+	var response []byte
+	if r.Meta.Source == "realtime" && r.streamBridge {
 		release, err := r.acquireInvocation(ctx)
 		if err != nil {
 			return fmt.Errorf("sandbox.limits %s 规则执行失败或超时", q.Op)
 		}
 		defer release()
-		memory := r.takeMemory()
-		ctx = experimental.WithMemoryAllocator(ctx, memory)
-		defer func() {
-			if finish != nil {
-				guestCapacity = uint64(cap(memory.data))
-			}
-			if ctx.Err() == nil {
-				r.returnMemory(memory)
-			}
-		}()
-	}
-	out := &limitedBuffer{max: 2 << 20}
-	cfg := wazero.NewModuleConfig().WithName("").WithRandSource(rand.Reader).WithStdin(bytes.NewReader(data)).WithStdout(out)
-	mod, err := r.box.InstantiateModule(ctx, r.compiled, cfg)
-	if mod != nil {
-		defer mod.Close(ctx)
-	}
-	if err != nil {
-		var status *exit.ExitError
-		if !errors.As(err, &status) || status.ExitCode() != 0 {
-			return fmt.Errorf("sandbox.limits %s 规则执行失败或超时", q.Op)
+		response, guestCapacity, err = r.invokeStream(ctx, q.Op, data)
+		if err != nil {
+			return err
 		}
+	} else {
+		if r.Meta.Source == "realtime" {
+			release, err := r.acquireInvocation(ctx)
+			if err != nil {
+				return fmt.Errorf("sandbox.limits %s 规则执行失败或超时", q.Op)
+			}
+			defer release()
+			memory := r.takeMemory()
+			ctx = experimental.WithMemoryAllocator(ctx, memory)
+			defer func() {
+				if finish != nil {
+					guestCapacity = uint64(cap(memory.data))
+				}
+				if ctx.Err() == nil {
+					r.returnMemory(memory)
+				}
+			}()
+		}
+		out := &limitedBuffer{max: 2 << 20}
+		cfg := wazero.NewModuleConfig().WithName("").WithRandSource(rand.Reader).WithStdin(bytes.NewReader(data)).WithStdout(out)
+		mod, err := r.box.InstantiateModule(ctx, r.compiled, cfg)
+		if mod != nil {
+			defer mod.Close(ctx)
+		}
+		if err != nil {
+			var status *exit.ExitError
+			if !errors.As(err, &status) || status.ExitCode() != 0 {
+				return fmt.Errorf("sandbox.limits %s 规则执行失败或超时", q.Op)
+			}
+		}
+		response = out.Bytes()
 	}
 	var reply struct {
 		Data  json.RawMessage
 		Error string
 	}
-	if out.Len() > 2<<20 || json.Unmarshal(out.Bytes(), &reply) != nil {
+	if len(response) > 2<<20 || json.Unmarshal(response, &reply) != nil {
 		return fmt.Errorf("project.api %s 未返回合法结果", q.Op)
 	}
 	if reply.Error != "" {
@@ -215,6 +240,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 		DeadlineFrames                                          bool
 		ClientRules, Stream, Sync, StreamOnState                bool
 		AtomicInputVersion                                      int
+		StreamBridge                                            bool
 	}
 	if err := r.invoke(call{Op: "meta"}, &info); err != nil {
 		return fail(err)
@@ -250,6 +276,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 	module.RealtimeDeadlineFrames = info.DeadlineFrames
 	r.applyInput = info.Realtime && info.Input && info.ApplyInput
 	r.atomicInputVersion = info.AtomicInputVersion
+	r.streamBridge = info.Realtime && info.StreamBridge
 	module.PreciseTimers = info.Precise
 	module.ReclaimOnCancel = info.Reclaim
 	module.Configure = func(players int, raw json.RawMessage) (json.RawMessage, error) {

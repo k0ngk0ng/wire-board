@@ -25,26 +25,39 @@ func buildRealtimeGuestSource(t *testing.T, controls string) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	bridge, err := os.ReadFile("../../sdk/studio/build/bridge.go.in")
-	if err != nil {
-		t.Fatal(err)
-	}
-	main := filepath.Join(dir, "main.go")
-	if err = os.WriteFile(main, bytes.ReplaceAll(bridge, []byte("SOURCE_ID"), []byte("realtime")), 0600); err != nil {
-		t.Fatal(err)
-	}
 	guest := filepath.Join(root, "internal/studio/testdata/realtime.go")
 	if controls != "" {
 		source, err := os.ReadFile(guest)
 		if err != nil {
 			t.Fatal(err)
 		}
-		guest = filepath.Join(dir, "controller.go")
+		guest = filepath.Join(t.TempDir(), "controller.go")
 		source = bytes.Replace(source, []byte("Realtime: true,"), []byte("Realtime: true, Controls: "+controls+","), 1)
 		if err = os.WriteFile(guest, source, 0600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	return compileRealtimeGuest(t, guest, nil)
+}
+
+func compileRealtimeGuest(t *testing.T, guest string, transformBridge func([]byte) []byte) []byte {
+	t.Helper()
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	bridge, err := os.ReadFile("../../sdk/studio/build/bridge.go.in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bridge = bytes.ReplaceAll(bridge, []byte("SOURCE_ID"), []byte("realtime"))
+	if transformBridge != nil {
+		bridge = transformBridge(bridge)
+	}
+	main := filepath.Join(dir, "main.go")
+	if err = os.WriteFile(main, bridge, 0600); err != nil {
+		t.Fatal(err)
 	}
 	overlay, err := json.Marshal(map[string]any{"Replace": map[string]string{
 		filepath.Join(root, "games/realtime/server/module.go"):      guest,

@@ -17,22 +17,58 @@ type BrowserRuntime = {
 
 let rules: GameClientRules | undefined;
 let ruleFailure: unknown;
-const ruleReady = (async () => {
-  const runtime = JSON.parse(
-    document.getElementById("runtime")?.textContent || "null",
-  ) as { program: string } | null;
-  if (!runtime) return;
+
+function decodeRuntimeProgram(runtime: unknown): Uint8Array | null {
+  if (runtime === null || runtime === undefined) return null;
+  if (typeof runtime !== "object" || Array.isArray(runtime))
+    throw Error("浏览器规则内容无效");
+  const raw = (runtime as { program?: unknown }).program;
+  if (raw instanceof Uint8Array) {
+    if (raw.byteLength === 0 || raw.byteLength > 16 << 20)
+      throw Error("浏览器规则内容无效");
+    return raw;
+  }
   if (
-    typeof runtime.program !== "string" ||
-    runtime.program.length > 22369624 ||
-    !/^[A-Za-z0-9+/]+={0,2}$/.test(runtime.program)
+    typeof raw !== "string" ||
+    raw.length === 0 ||
+    raw.length > 22369624 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)
   )
     throw Error("浏览器规则内容无效");
+  const fast = (
+    Uint8Array as unknown as { fromBase64?: (value: string) => Uint8Array }
+  ).fromBase64;
+  let program: Uint8Array;
+  try {
+    if (typeof fast === "function") {
+      program = fast(raw);
+    } else {
+      const binary = atob(raw);
+      program = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) program[i] = binary.charCodeAt(i);
+    }
+  } catch {
+    throw Error("浏览器规则内容无效");
+  }
+  if (program.byteLength === 0 || program.byteLength > 16 << 20)
+    throw Error("浏览器规则内容无效");
+  return program;
+}
+
+const hostGlobal = globalThis as unknown as BrowserRuntime & {
+  __studioRuntime?: unknown;
+};
+const hasRuntime = Object.hasOwn(hostGlobal, "__studioRuntime");
+const initialRuntime = hasRuntime ? hostGlobal.__studioRuntime : undefined;
+if (hasRuntime) delete hostGlobal.__studioRuntime;
+const ruleReady = (async () => {
+  const runtime = hasRuntime
+    ? initialRuntime
+    : JSON.parse(document.getElementById("runtime")?.textContent || "null");
+  const program = decodeRuntimeProgram(runtime);
+  if (!program) return;
   const browser = globalThis as unknown as BrowserRuntime;
   if (!browser.Go) throw Error("浏览器规则支持程序缺失");
-  const binary = atob(runtime.program);
-  const program = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) program[i] = binary.charCodeAt(i);
   const go = new browser.Go();
   const module = await WebAssembly.instantiate(program, go.importObject);
   void go.run(module.instance).then(

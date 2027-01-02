@@ -50,6 +50,14 @@ type frameInput struct {
 	Automated [2]bool `json:"automated"`
 }
 
+type historyRun struct {
+	From      int     `json:"f"`
+	Count     int     `json:"n"`
+	Buttons   [2]int  `json:"b"`
+	Applied   [2]int  `json:"a"`
+	Automated [2]bool `json:"u"`
+}
+
 type state struct {
 	World    world            `json:"world"`
 	Sequence [2]int           `json:"sequence"`
@@ -57,6 +65,83 @@ type state struct {
 	Queue    [2][]queuedInput `json:"queue"`
 	Stamp    [2]queuedInput   `json:"stamp"`
 	History  []frameInput     `json:"history"`
+}
+
+type encodedState struct {
+	World    world            `json:"world"`
+	Sequence [2]int           `json:"sequence"`
+	Last     [2]int           `json:"last"`
+	Queue    [2][]queuedInput `json:"queue"`
+	Stamp    [2]queuedInput   `json:"stamp"`
+	History  []frameInput     `json:"history,omitempty"`
+	Runs     []historyRun     `json:"runs,omitempty"`
+}
+
+func (s state) MarshalJSON() ([]byte, error) {
+	var runs []historyRun
+	for _, event := range s.History {
+		if n := len(runs); n > 0 {
+			last := &runs[n-1]
+			if event.Frame == last.From+last.Count && event.Buttons == last.Buttons && event.Applied == last.Applied && event.Automated == last.Automated {
+				last.Count++
+				continue
+			}
+		}
+		runs = append(runs, historyRun{From: event.Frame, Count: 1, Buttons: event.Buttons, Applied: event.Applied, Automated: event.Automated})
+	}
+	return json.Marshal(encodedState{
+		World:    s.World,
+		Sequence: s.Sequence,
+		Last:     s.Last,
+		Queue:    s.Queue,
+		Stamp:    s.Stamp,
+		Runs:     runs,
+	})
+}
+
+func (s *state) UnmarshalJSON(data []byte) error {
+	var raw encodedState
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.History) > 0 && len(raw.Runs) > 0 {
+		return errors.New("历史编码冲突")
+	}
+	history := raw.History
+	if len(raw.Runs) > 0 {
+		if len(raw.Runs) > historyLimit {
+			return errors.New("历史段数量无效")
+		}
+		total := 0
+		for _, run := range raw.Runs {
+			if run.From <= 0 || run.From >= frameLimit || run.Count <= 0 || run.Count > historyLimit || total+run.Count > historyLimit || run.From+run.Count-1 >= frameLimit {
+				return errors.New("历史段范围无效")
+			}
+			for seat := 0; seat < 2; seat++ {
+				if run.Buttons[seat] < 0 || run.Buttons[seat] > 3 || run.Applied[seat] < 0 || run.Applied[seat] >= frameLimit {
+					return errors.New("历史段输入无效")
+				}
+			}
+			total += run.Count
+		}
+		history = make([]frameInput, 0, total)
+		for _, run := range raw.Runs {
+			for offset := 0; offset < run.Count; offset++ {
+				history = append(history, frameInput{Frame: run.From + offset, Buttons: run.Buttons, Applied: run.Applied, Automated: run.Automated})
+			}
+		}
+	} else if history == nil {
+		history = []frameInput{}
+	}
+	*s = state{
+		World:    raw.World,
+		Sequence: raw.Sequence,
+		Last:     raw.Last,
+		Queue:    raw.Queue,
+		Stamp:    raw.Stamp,
+		History:  history,
+	}
+	return nil
 }
 
 type inputWindow struct {

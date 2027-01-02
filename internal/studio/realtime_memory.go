@@ -1,11 +1,29 @@
 package studio
 
-import "github.com/tetratelabs/wazero/experimental"
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"runtime"
+	"slices"
+	"sync"
+
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/experimental"
+)
 
 const reusableHeapBytes = 10 << 20
 const reusableHeapBlocks = 16
 const reusableHeapBlockBytes = 64 << 20
 const reusableHeapTotalBytes = 160 << 20
+const streamReplyMagic0 = 0
+const streamReplyMagic1 = 'S'
+const streamReplyMagic2 = 'R'
+const streamReplyMagic3 = 1
 
 type guestMemory struct {
 	data  []byte
@@ -64,3 +82,415 @@ func (b *guestMemory) Reallocate(size uint64) []byte {
 }
 
 func (b *guestMemory) Free() {}
+
+type snapshotMemory struct {
+	platform  *platformSnapshot
+	data      []byte
+	snap      []byte
+	snapLen   uint64
+	limit     uint64
+	grewFlag  bool
+	closeOnce sync.Once
+}
+
+func newSnapshotMemory(limit uint64) *snapshotMemory {
+	return &snapshotMemory{platform: newPlatformSnapshot(limit), limit: limit}
+}
+
+func (m *snapshotMemory) Allocate(_ uint64, limit uint64) experimental.LinearMemory {
+	if m.limit == 0 || limit < m.limit {
+		m.limit = limit
+	}
+	return m
+}
+
+func (m *snapshotMemory) Reallocate(size uint64) []byte {
+	if size > m.limit {
+		return nil
+	}
+	if m.platform != nil {
+		return m.platform.reallocate(size)
+	}
+	if m.snapLen > 0 && size > m.snapLen {
+		m.grewFlag = true
+	}
+	if size > uint64(cap(m.data)) {
+		next := make([]byte, size, max(size, min(m.limit, reusableHeapBytes)))
+		copy(next, m.data)
+		m.data = next
+	} else {
+		if size < uint64(len(m.data)) {
+			clear(m.data[size:])
+		}
+		m.data = m.data[:size]
+	}
+	return m.data[:size:size]
+}
+
+func (m *snapshotMemory) Free() {}
+
+func (m *snapshotMemory) captureSnapshot() error {
+	if m.platform != nil {
+		return m.platform.capture()
+	}
+	m.snapLen = uint64(len(m.data))
+	m.snap = make([]byte, len(m.data))
+	copy(m.snap, m.data)
+	return nil
+}
+
+func (m *snapshotMemory) reset() error {
+	if m.platform != nil {
+		return m.platform.reset()
+	}
+	if m.snapLen == 0 {
+		return nil
+	}
+	const step = 4096
+	for offset := 0; offset < len(m.snap); offset += step {
+		end := min(offset+step, len(m.snap))
+		if !bytes.Equal(m.data[offset:end], m.snap[offset:end]) {
+			copy(m.data[offset:end], m.snap[offset:end])
+		}
+	}
+	return nil
+}
+
+func (m *snapshotMemory) grew() bool {
+	if m.platform != nil {
+		return m.platform.grew()
+	}
+	return m.grewFlag
+}
+
+func (m *snapshotMemory) snapSize() uint64 {
+	if m.platform != nil {
+		return m.platform.snapSize()
+	}
+	return m.snapLen
+}
+
+func (m *snapshotMemory) close() {
+	m.closeOnce.Do(func() {
+		if m.platform != nil {
+			m.platform.close()
+		}
+		m.data = nil
+		m.snap = nil
+	})
+}
+
+type streamReply struct {
+	data []byte
+	grew bool
+	err  error
+}
+
+type streamPipeWriter struct {
+	header    [8]byte
+	headerPos int
+	expected  uint32
+	body      []byte
+	ready     bool
+	failed    bool
+}
+
+func (w *streamPipeWriter) resetForCall() {
+	w.headerPos = 0
+	w.expected = 0
+	w.body = w.body[:0]
+	w.ready = false
+	w.failed = false
+}
+
+func (w *streamPipeWriter) Write(p []byte) (int, error) {
+	if w.failed {
+		return 0, errors.New("broken stream output")
+	}
+	total := len(p)
+	if w.headerPos < len(w.header) {
+		n := copy(w.header[w.headerPos:], p)
+		w.headerPos += n
+		p = p[n:]
+		if w.headerPos == len(w.header) {
+			if w.header[0] != streamReplyMagic0 || w.header[1] != streamReplyMagic1 || w.header[2] != streamReplyMagic2 || w.header[3] != streamReplyMagic3 {
+				w.failed = true
+				return 0, errors.New("invalid stream magic")
+			}
+			w.expected = binary.BigEndian.Uint32(w.header[4:8])
+			if w.expected == 0 || w.expected > 2<<20 {
+				w.failed = true
+				return 0, errors.New("invalid stream size")
+			}
+		}
+	}
+	if len(p) > 0 {
+		if uint64(len(w.body))+uint64(len(p)) > uint64(w.expected) {
+			w.failed = true
+			return 0, errors.New("excess stream output")
+		}
+		w.body = append(w.body, p...)
+	}
+	if w.headerPos == len(w.header) && uint32(len(w.body)) == w.expected {
+		w.ready = true
+	}
+	return total, nil
+}
+
+func (w *streamPipeWriter) take() ([]byte, bool) {
+	if !w.ready || w.failed {
+		return nil, false
+	}
+	return slices.Clone(w.body), true
+}
+
+type streamPipeReader struct {
+	worker   *streamWorker
+	buf      []byte
+	warming  bool
+	inFlight bool
+}
+
+func (p *streamPipeReader) Read(dst []byte) (int, error) {
+	if len(p.buf) > 0 {
+		n := copy(dst, p.buf)
+		p.buf = p.buf[n:]
+		return n, nil
+	}
+	if p.inFlight {
+		replyData, ok := p.worker.writer.take()
+		if !ok {
+			return 0, io.EOF
+		}
+		p.inFlight = false
+		p.worker.writer.resetForCall()
+		if p.warming {
+			err := p.worker.mem.captureSnapshot()
+			p.warming = false
+			p.worker.respCh <- streamReply{data: replyData, err: err}
+			if err != nil {
+				return 0, io.EOF
+			}
+		} else {
+			grew := p.worker.mem.grew()
+			var resetErr error
+			if !grew {
+				resetErr = p.worker.mem.reset()
+			}
+			p.worker.respCh <- streamReply{data: replyData, grew: grew, err: resetErr}
+			if grew || resetErr != nil {
+				return 0, io.EOF
+			}
+		}
+	}
+	select {
+	case next, open := <-p.worker.reqCh:
+		if !open {
+			return 0, io.EOF
+		}
+		p.buf = next
+		p.inFlight = true
+		n := copy(dst, p.buf)
+		p.buf = p.buf[n:]
+		return n, nil
+	case <-p.worker.ctx.Done():
+		return 0, io.EOF
+	}
+}
+
+type streamWorker struct {
+	ctx      context.Context
+	cancel   context.CancelFunc
+	mem      *snapshotMemory
+	reader   *streamPipeReader
+	writer   *streamPipeWriter
+	reqCh    chan []byte
+	respCh   chan streamReply
+	done     chan struct{}
+	stopOnce sync.Once
+}
+
+func (w *streamWorker) stop() {
+	w.stopOnce.Do(func() {
+		w.cancel()
+		<-w.done
+		w.mem.close()
+	})
+}
+
+func encodeStreamFrame(payload []byte, preamble bool) []byte {
+	prefix := 4
+	if preamble {
+		prefix = 5
+	}
+	frame := make([]byte, prefix+len(payload))
+	offset := 0
+	if preamble {
+		frame[0] = 0
+		offset = 1
+	}
+	binary.BigEndian.PutUint32(frame[offset:offset+4], uint32(len(payload)))
+	copy(frame[offset+4:], payload)
+	return frame
+}
+
+func (r *Runtime) startWorker(ctx context.Context) (*streamWorker, error) {
+	wCtx, wCancel := context.WithCancel(context.Background())
+	w := &streamWorker{
+		ctx:    wCtx,
+		cancel: wCancel,
+		mem:    newSnapshotMemory(reusableHeapBlockBytes),
+		writer: &streamPipeWriter{},
+		reqCh:  make(chan []byte, 1),
+		respCh: make(chan streamReply, 1),
+		done:   make(chan struct{}),
+	}
+	warmupPayload := []byte(`{"Op":"__studio_warmup__"}`)
+	w.reader = &streamPipeReader{
+		worker:   w,
+		buf:      encodeStreamFrame(warmupPayload, true),
+		warming:  true,
+		inFlight: true,
+	}
+	r.workersMu.Lock()
+	if r.workersClosed {
+		r.workersMu.Unlock()
+		w.mem.close()
+		wCancel()
+		close(w.done)
+		return nil, errors.New("runtime closed")
+	}
+	if r.liveWorkers == nil {
+		r.liveWorkers = make(map[*streamWorker]struct{})
+	}
+	r.liveWorkers[w] = struct{}{}
+	r.workersMu.Unlock()
+	go func() {
+		defer close(w.done)
+		modCtx := experimental.WithMemoryAllocator(w.ctx, w.mem)
+		cfg := wazero.NewModuleConfig().WithName("").WithRandSource(rand.Reader).WithStdin(w.reader).WithStdout(w.writer)
+		mod, _ := r.box.InstantiateModule(modCtx, r.compiled, cfg)
+		if mod != nil {
+			_ = mod.Close(context.Background())
+		}
+	}()
+	select {
+	case reply := <-w.respCh:
+		if reply.err != nil {
+			r.discardWorker(w)
+			return nil, reply.err
+		}
+		return w, nil
+	case <-w.done:
+		r.discardWorker(w)
+		return nil, errors.New("worker exited during warmup")
+	case <-ctx.Done():
+		r.discardWorker(w)
+		return nil, ctx.Err()
+	}
+}
+
+func (r *Runtime) takeWorker(ctx context.Context) (*streamWorker, error) {
+	r.workersMu.Lock()
+	if r.workersClosed {
+		r.workersMu.Unlock()
+		return nil, errors.New("runtime closed")
+	}
+	if n := len(r.workers); n > 0 {
+		w := r.workers[n-1]
+		r.workers[n-1] = nil
+		r.workers = r.workers[:n-1]
+		r.workersMu.Unlock()
+		return w, nil
+	}
+	r.workersMu.Unlock()
+	return r.startWorker(ctx)
+}
+
+func (r *Runtime) returnWorker(w *streamWorker) {
+	limit := invocationCapacity(runtime.GOMAXPROCS(0))
+	r.workersMu.Lock()
+	if !r.workersClosed && len(r.workers) < limit {
+		r.workers = append(r.workers, w)
+		r.workersMu.Unlock()
+		return
+	}
+	delete(r.liveWorkers, w)
+	r.workersMu.Unlock()
+	w.stop()
+}
+
+func (r *Runtime) discardWorker(w *streamWorker) {
+	r.workersMu.Lock()
+	delete(r.liveWorkers, w)
+	r.workersMu.Unlock()
+	w.stop()
+}
+
+func (r *Runtime) closeWorkers() {
+	r.workersMu.Lock()
+	r.workersClosed = true
+	live := make([]*streamWorker, 0, len(r.liveWorkers))
+	for w := range r.liveWorkers {
+		live = append(live, w)
+	}
+	r.workers = nil
+	r.liveWorkers = nil
+	r.workersMu.Unlock()
+	for _, w := range live {
+		w.stop()
+	}
+}
+
+func (r *Runtime) workerCount() int {
+	r.workersMu.Lock()
+	defer r.workersMu.Unlock()
+	return len(r.liveWorkers)
+}
+
+func (r *Runtime) invokeStream(ctx context.Context, op string, payload []byte) ([]byte, uint64, error) {
+	w, err := r.takeWorker(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("sandbox.limits %s 规则执行失败或超时", op)
+	}
+	capBytes := w.mem.snapSize()
+	frame := encodeStreamFrame(payload, false)
+	select {
+	case w.reqCh <- frame:
+	case <-w.done:
+		r.discardWorker(w)
+		return nil, capBytes, fmt.Errorf("sandbox.limits %s 规则执行失败或超时", op)
+	case <-ctx.Done():
+		r.discardWorker(w)
+		return nil, capBytes, fmt.Errorf("sandbox.limits %s 规则执行失败或超时", op)
+	}
+	select {
+	case reply := <-w.respCh:
+		if reply.err != nil {
+			r.discardWorker(w)
+			return nil, capBytes, fmt.Errorf("sandbox.limits %s 规则执行失败或超时", op)
+		}
+		if reply.grew {
+			r.discardWorker(w)
+		} else {
+			r.returnWorker(w)
+		}
+		return reply.data, capBytes, nil
+	case <-w.done:
+		select {
+		case reply := <-w.respCh:
+			r.discardWorker(w)
+			if reply.err != nil {
+				return nil, capBytes, fmt.Errorf("sandbox.limits %s 规则执行失败或超时", op)
+			}
+			return reply.data, capBytes, nil
+		default:
+			r.discardWorker(w)
+			return nil, capBytes, fmt.Errorf("sandbox.limits %s 规则执行失败或超时", op)
+		}
+	case <-ctx.Done():
+		r.discardWorker(w)
+		return nil, capBytes, fmt.Errorf("sandbox.limits %s 规则执行失败或超时", op)
+	}
+}
+

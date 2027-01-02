@@ -140,7 +140,8 @@ async function proxy(seed) {
   return {
     origin: "http://127.0.0.1:" + server.address().port,
     set(rtt, spread) { delay = Math.floor(rtt / 2); jitter = Math.floor(spread / 2); },
-    close() { for (const socket of sockets) socket.destroy(); return new Promise(accept => server.close(accept)); },
+    reset(nextSeed) { delay = 0; jitter = 0; if (nextSeed !== undefined) serial = Number(nextSeed) >>> 0; for (const socket of sockets) socket.destroy(); sockets.clear(); },
+    close() { for (const socket of sockets) socket.destroy(); sockets.clear(); return new Promise(accept => server.close(accept)); },
   };
 }
 
@@ -279,31 +280,37 @@ function conditions(name, seat) {
   return { rttMS: slow ? 150 : 0, jitterMS: slow ? 40 : 0, cpuRate: name === "mixed" && seat === 1 ? 3 : 1 };
 }
 class PeerContextPool {
-  constructor(browsers) { this.browsers = browsers; this.entries = new Map(); this.closed = false; this.failure = undefined; }
+  constructor(browsers, createProxy) { this.browsers = browsers; this.createProxy = createProxy; this.entries = new Map(); this.closed = false; this.failure = undefined; }
   assertHealthy() { if (this.failure) throw this.failure; if (this.closed) throw Error("fluency.browser context pool closed"); }
-  async acquire(seat, counter) {
+  async acquire(seat, counter, seed = 0) {
     this.assertHealthy();
     if ((seat !== 0 && seat !== 1) || typeof counter !== "boolean") throw Error("fluency.browser invalid context role");
     const key = seat + ":" + Number(counter);
     let entry = this.entries.get(key);
     if (entry && entry.state !== "idle") throw Error("fluency.browser context role already leased");
     if (!entry) {
-      entry = { key, state: "opening", context: undefined, lease: undefined, origins: new Set() };
+      entry = { key, state: "opening", context: undefined, transport: undefined, lease: undefined, origins: new Set() };
       this.entries.set(key, entry);
       try {
         entry.context = await this.browsers[seat].newContext({ viewport: seat === 1 ? { width: 844, height: 390 } : { width: 1280, height: 830 }, isMobile: seat === 1, hasTouch: seat === 1, deviceScaleFactor: 1, serviceWorkers: "block" });
-      } catch (error) { this.failure ??= error; this.entries.delete(key); throw error; }
+        if (this.createProxy) entry.transport = await this.createProxy(seed);
+      } catch (error) {
+        this.failure ??= error;
+        await Promise.allSettled([entry.context?.close(), entry.transport?.close()]);
+        this.entries.delete(key);
+        throw error;
+      }
+    } else if (entry.transport) {
+      entry.transport.reset(seed);
     }
-    const lease = { context: entry.context, entry, origins: new Set(), page: undefined };
+    const lease = { context: entry.context, transport: entry.transport, entry, origins: new Set(), page: undefined, cdp: undefined };
     entry.state = "preparing"; entry.lease = lease;
     try {
       if (entry.context.pages().length || entry.context.serviceWorkers().length) throw Error("fluency.browser old author world remains active");
       lease.page = await entry.context.newPage();
       if (entry.origins.size) {
-        const session = await entry.context.newCDPSession(lease.page);
-        try {
-          for (const origin of entry.origins) await session.send("Storage.clearDataForOrigin", { origin, storageTypes: "appcache,file_systems,indexeddb,local_storage,websql,service_workers,cache_storage,interest_groups,shared_storage,storage_buckets" });
-        } finally { await session.detach(); }
+        lease.cdp = await entry.context.newCDPSession(lease.page);
+        for (const origin of entry.origins) await lease.cdp.send("Storage.clearDataForOrigin", { origin, storageTypes: "appcache,file_systems,indexeddb,local_storage,websql,service_workers,cache_storage,interest_groups,shared_storage,storage_buckets" });
       }
       if (entry.context.pages().length !== 1 || entry.context.serviceWorkers().length) throw Error("fluency.browser unexpected author world during preparation");
       entry.origins.clear(); entry.state = "leased";
@@ -315,14 +322,19 @@ class PeerContextPool {
     if (this.entries.get(entry.key) !== entry || entry.lease !== lease) throw Error("fluency.browser retired context lease");
     this.failure ??= error ?? Error("fluency.browser context discarded");
     entry.state = "broken";
-    await entry.context.close();
-    this.entries.delete(entry.key);
+    try {
+      await entry.context.close();
+    } finally {
+      await entry.transport?.close().catch(() => {});
+      this.entries.delete(entry.key);
+    }
   }
   async release(lease) {
     const entry = lease.entry;
     if (this.closed || this.entries.get(entry.key) !== entry || entry.lease !== lease || entry.state !== "leased") throw Error("fluency.browser retired context lease");
     entry.state = "cleaning";
     try {
+      entry.transport?.reset();
       if (entry.context.pages().length !== 0) throw Error("fluency.browser old author page is still active");
       for (const origin of lease.origins) {
         const url = new URL(origin);
@@ -335,7 +347,14 @@ class PeerContextPool {
     } catch (error) { await this.discard(lease, error).catch(() => {}); throw error; }
   }
   async drain() {
-    const results = await Promise.allSettled([...this.entries.values()].map(async entry => { await entry.context.close(); this.entries.delete(entry.key); }));
+    const results = await Promise.allSettled([...this.entries.values()].map(async entry => {
+      try {
+        await entry.context.close();
+      } finally {
+        await entry.transport?.close().catch(() => {});
+        this.entries.delete(entry.key);
+      }
+    }));
     const failed = results.find(value => value.status === "rejected");
     if (failed) { this.failure ??= failed.reason; throw failed.reason; }
   }
@@ -346,23 +365,28 @@ class PeerContextPool {
   }
   async close() { this.closed = true; await this.drain(); }
 }
-const peerContexts = new PeerContextPool(browsers);
+const peerContexts = new PeerContextPool(browsers, proxy);
 
 async function peer(seat, seed, counter = false, reusable = false) {
   const mobile = seat === 1;
-  const transport = await proxy(seed);
-  let lease, context;
+  let lease, context, transport;
   try {
-  lease = reusable ? await peerContexts.acquire(seat, counter) : undefined;
-  context = lease ? lease.context : await browsers[seat % browsers.length].newContext({ viewport: mobile ? { width: 844, height: 390 } : { width: 1280, height: 830 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
+  if (reusable) {
+    lease = await peerContexts.acquire(seat, counter, seed);
+    context = lease.context;
+    transport = lease.transport;
+  } else {
+    transport = await proxy(seed);
+    context = await browsers[seat % browsers.length].newContext({ viewport: mobile ? { width: 844, height: 390 } : { width: 1280, height: 830 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
+  }
   lease?.origins.add(transport.origin);
   const page = lease ? lease.page : await context.newPage();
   await page.addInitScript(() => { if (window !== window.top) return; window.__studioFluencyMessages = []; addEventListener("message", event => { if (event.source !== document.querySelector("iframe[data-studio-frame]")?.contentWindow) return; window.__studioFluencyMessages.push({ type: event.data?.type, sequence: event.data?.action?.sequence, request: event.data?.request }); }); });
-  const cdp = await context.newCDPSession(page);
+  const cdp = lease?.cdp ?? await context.newCDPSession(page);
   const worldName = "studio-fluency-" + nonce();
   await cdp.send("Page.enable");
   await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observer.toString() + ")(" + JSON.stringify({ canvas: spec.canvas, region: spec.region, responseRegion: spec.responseRegions?.length ? spec.responseRegions[seat] : spec.responseRegion, epochMS, inputSelectors: spec.inputs.map(input=>input.touch), inputKeys: spec.inputs.map(input=>input.key), diagnostics: diagnosticsEnabled, pairing: true, progress: spec.progress }) + ")", worldName });
-  const item = { seat, mobile, counter, transport, context, page, cdp, lease, worldName, errors: [], syncPending: new Set(), syncStarted: 0, syncTimes: [], syncCompleted: 0, syncFailed: 0, syncBaseline: 0, contextID: undefined, frame: undefined, world: -1, sent: new Map(), ack: [], wireBytes: 0, network: [], touchActive: false, disposed: false };
+  const item = { seat, mobile, counter, transport, context, page, cdp, lease, worldName, errors: [], syncPending: new Set(), syncStarted: 0, syncTimes: [], syncCompleted: 0, syncFailed: 0, syncBaseline: 0, contextID: undefined, frame: undefined, world: -1, trackWorld: false, sent: new Map(), ack: [], wireBytes: 0, network: [], touchActive: false, disposed: false };
   page.on("request", request => { if (item.disposed) return; const url = new URL(request.url()); if (url.protocol === "http:" || url.protocol === "https:") assert.equal(url.origin, transport.origin, "fluency.network external game request"); const path = url.pathname; if (path.startsWith("/api/rooms/") && path.endsWith("/sync")) { item.syncPending.add(request); item.syncStarted++; item.syncTimes.push(nowUS()); } });
   page.on("requestfinished", request => { if (item.disposed) return; if (item.syncPending.delete(request)) item.syncCompleted++; });
   page.on("requestfailed", request => { if (item.disposed) return; if (item.syncPending.delete(request)) item.syncFailed++; });
@@ -381,28 +405,30 @@ async function peer(seat, seed, counter = false, reusable = false) {
       const value = worldValue(room);
       if (value === undefined) return;
       item.world = value;
-      if (item.contextID) item.cdp.send("Runtime.evaluate", { contextId: item.contextID, expression: "globalThis.__studioFluencyCapture?.world(" + value + ")" }).catch(() => {});
+      if (item.trackWorld && item.contextID) item.cdp.send("Runtime.evaluate", { contextId: item.contextID, expression: "globalThis.__studioFluencyCapture?.world(" + value + ")" }).catch(() => {});
     });
   });
   allPeers.add(item);
   return item;
   } catch (error) {
     if (lease) await peerContexts.discard(lease, error).catch(() => {});
-    else if (context) await context.close().catch(() => {});
-    await transport.close().catch(() => {});
+    else {
+      if (context) await context.close().catch(() => {});
+      if (transport) await transport.close().catch(() => {});
+    }
     throw error;
   }
 }
 async function dispose(item) {
   if (item.disposed) return;
   item.disposed = true; allPeers.delete(item);
-  try {
-    if (item.lease) {
-      try { await item.page.close(); } catch (error) { await peerContexts.discard(item.lease, error).catch(() => {}); throw error; }
-      if (item.failure) await peerContexts.discard(item.lease, item.failure);
-      else await peerContexts.release(item.lease);
-    } else await item.context.close();
-  } finally { await item.transport.close(); }
+  if (item.lease) {
+    try { await item.page.close(); } catch (error) { await peerContexts.discard(item.lease, error).catch(() => {}); throw error; }
+    if (item.failure) await peerContexts.discard(item.lease, item.failure);
+    else await peerContexts.release(item.lease);
+    return;
+  }
+  try { await item.context.close(); } finally { await item.transport.close(); }
 }
 async function inspect(item, expression) {
   const result = await item.cdp.send("Runtime.evaluate", { contextId: item.contextID, expression, returnByValue: true, awaitPromise: true });
@@ -570,7 +596,7 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
     stageDiagnostic("ready", trail, actual, counter);
     const started = await Promise.all([inspect(actual, "globalThis.__studioFluencyCapture.start(true)"), inspect(counter, "globalThis.__studioFluencyCapture.start(true)")]);
     stageDiagnostic("capture-start", trail, actual, counter, started);
-    await sleep(35);
+    await sleep(20);
     let aligned = false;
     let pairStates;
     let pairReason = "unknown";
@@ -749,7 +775,7 @@ async function continuous(sourceRoom, name, positive, negative) {
     for(const item of measured)item.syncBaseline=item.syncStarted;
     await control(manifest.cloneURL+"/"+receipt.trial+"/release",{control:false});
     await Promise.all(measured.map(item=>inputReady(item,spec.inputs[0],receipt.frame,"actual")));
-    for(const item of measured){item.network=[];item.ack=[];item.wireBytes=0;await inspect(item,"globalThis.__studioFluencyCapture.start(false)")}
+    for(const item of measured){item.network=[];item.ack=[];item.wireBytes=0;item.trackWorld=true;await inspect(item,"globalThis.__studioFluencyCapture.world("+item.world+")");await inspect(item,"globalThis.__studioFluencyCapture.start(false)")}
     polling=true;
     probes=measured.map(async item=>{
       while(polling){
@@ -815,16 +841,10 @@ async function prepareTrial(room, name, seat, index, negative = false, phaseUS =
 async function trialPair(room, name, index, negative = false, phaseUS = 0) {
   const prepared = await Promise.allSettled([0, 1].map(seat => prepareTrial(room, name, seat, index, negative, phaseUS)));
   try {
-    const outcomes = [];
-    for (const [seat, value] of prepared.entries()) {
-      if (value.status === "rejected") { outcomes.push(value); continue; }
-      try {
-        outcomes.push({ status: "fulfilled", value: await trial(room, name, seat, index, negative, phaseUS, value.value) });
-      } catch (reason) {
-        outcomes.push({ status: "rejected", reason });
-      }
-    }
-    return outcomes;
+    return await Promise.allSettled(prepared.map((value, seat) => {
+      if (value.status === "rejected") return Promise.reject(value.reason);
+      return trial(room, name, seat, index, negative, phaseUS, value.value);
+    }));
   } finally {
     await Promise.allSettled(prepared.map(value => value.status === "fulfilled" ? discardPrepared(value.value) : undefined));
   }

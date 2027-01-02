@@ -231,7 +231,7 @@ func Frame(project *Project, o Output) ([]byte, string, error) {
 	return Shell(body, o)
 }
 func Shell(body []byte, o Output) ([]byte, string, error) {
-	boot := `(()=>{let started=false;function load(data){if(started)return;started=true;document.getElementById("files").textContent=JSON.stringify(data.assets);document.getElementById("runtime").textContent=JSON.stringify(data.runtime??null);const css=document.createElement("style");css.textContent=data.style;document.head.append(css);const script=document.createElement("script");script.textContent=data.board;document.body.append(script)}const content=document.getElementById("content");if(content.textContent){load(JSON.parse(content.textContent));return}addEventListener("message",e=>{if(e.source===parent&&e.data?.type==="project")load(e.data.content)});parent.postMessage({type:"receive-project"},"*")})()`
+	boot := `(()=>{let started=false;function load(data){if(started)return;started=true;document.getElementById("files").textContent=JSON.stringify(data.assets);globalThis.__studioRuntime=data.runtime??null;const css=document.createElement("style");css.textContent=data.style;document.head.append(css);const script=document.createElement("script");script.textContent=data.board;document.body.append(script)}const content=document.getElementById("content");if(content.textContent){load(JSON.parse(content.textContent));return}addEventListener("message",e=>{if(e.source===parent&&e.data?.type==="project")load(e.data.content)});parent.postMessage({type:"receive-project",binary:true},"*")})()`
 	hash := func(data []byte) string {
 		sum := sha256.Sum256(data)
 		return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"

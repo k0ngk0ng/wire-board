@@ -39,7 +39,15 @@ function environment(failure) {
     };
     contexts.push(context); return context;
   } }));
-  return { pool: new Pool(browsers), trace, contexts };
+    const proxy = async (seed) => {
+      const transport = {
+        id: ++serial, seed, origin: "http://127.0.0.1:" + (41000 + serial), closed: false, resets: [],
+        reset(nextSeed) { transport.resets.push(nextSeed); },
+        async close() { transport.closed = true; trace.push(["proxy-close", transport.id]); },
+      };
+      return transport;
+    };
+  return { pool: new Pool(browsers, proxy), trace, contexts };
 }
 
 test("four roles own distinct bounded contexts and preserve fixed device and Chrome binding", async () => {
@@ -54,22 +62,32 @@ test("four roles own distinct bounded contexts and preserve fixed device and Chr
     await assert.rejects(state.pool.acquire(seat, counter));
   }
   assert.equal(new Set(leases.map(value => value.context)).size, 4);
+  assert.equal(new Set(leases.map(value => value.transport)).size, 4);
+  assert.equal(new Set(leases.map(value => value.transport.origin)).size, 4);
   await assert.rejects(state.pool.acquire(2, false));
   await Promise.all(leases.map(async lease => { await lease.page.close(); await state.pool.release(lease); }));
+  assert.ok(leases.every(lease => lease.transport.closed === false && lease.transport.resets.length === 1));
   await state.pool.close();
   assert.ok(state.contexts.every(value => value.closed));
+  assert.ok(leases.every(lease => lease.transport.closed === true));
 });
 
-test("a reused role has fresh lease and pages with no cookie, permission or origin storage carryover", async () => {
+test("a reused role keeps its fixed proxy origin while resetting sockets and clearing storage", async () => {
   const state = environment();
-  const first = await state.pool.acquire(1, false);
-  first.origins.add("http://127.0.0.1:41001");
+  const first = await state.pool.acquire(1, false, 101);
+  const origin = first.transport.origin;
+  first.origins.add(origin);
   const oldPage = first.page;
-  first.context.cookieJar.push("old-session"); first.context.origins.set("http://127.0.0.1:41001", "private-old-state");
+  first.context.cookieJar.push("old-session"); first.context.origins.set(origin, "private-old-state");
   await oldPage.close();
   await state.pool.release(first);
-  const second = await state.pool.acquire(1, false);
+  assert.equal(first.transport.closed, false);
+  assert.equal(first.transport.resets.length, 1);
+  const second = await state.pool.acquire(1, false, 102);
   assert.equal(second.context, first.context);
+  assert.equal(second.transport, first.transport);
+  assert.equal(second.transport.origin, origin);
+  assert.equal(second.transport.resets.at(-1), 102);
   assert.notEqual(second, first);
   assert.deepEqual(second.context.cookieJar, []);
   assert.deepEqual(second.context.permissions, []);
@@ -79,7 +97,9 @@ test("a reused role has fresh lease and pages with no cookie, permission or orig
   assert.notEqual(page, oldPage);
   await assert.rejects(state.pool.release(first));
   assert.equal(page.closed, false);
-  await page.close(); await state.pool.release(second); await state.pool.close();
+  await page.close(); await state.pool.release(second); await state.pool.reset();
+  assert.equal(first.transport.closed, true);
+  await state.pool.close();
 });
 
 test("a context cannot become idle while an old author page remains alive", async () => {

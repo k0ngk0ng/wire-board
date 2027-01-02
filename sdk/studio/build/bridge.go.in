@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	game "github.com/k0ngk0ng/wire-board/games/SOURCE_ID/server"
@@ -122,7 +124,7 @@ func run(q request) (any, error) {
 			"deadlineFrames": m.RealtimeDeadlineFrames,
 			"prepare": m.Prepare != nil, "seats": m.ReconcileSeats != nil,
 			"automation": m.OnAutomationChange != nil, "input": m.IsPlayerInput != nil,
-			"atomicInputVersion": atomicInputVersion,
+			"atomicInputVersion": atomicInputVersion, "streamBridge": true,
 		}, nil
 	case "configure":
 		return m.Configure(q.Context.Players, q.Action)
@@ -190,18 +192,93 @@ func run(q request) (any, error) {
 	}
 	return nil, fmt.Errorf("未登记的操作")
 }
-func main() {
-	var q request
-	packet, err := io.ReadAll(io.LimitReader(os.Stdin, (2<<20)+1))
-	if err != nil || len(packet) > 2<<20 || json.Unmarshal(packet, &q) != nil {
-		panic("invalid request")
-	}
-	data, err := run(q)
+func warmup() any {
+	scratch := make([]byte, 512<<10)
+	scratch[0] = 1
+	scratch[len(scratch)-1] = 1
+	raw, _ := json.Marshal(map[string]any{"ready": scratch[0] == scratch[len(scratch)-1]})
+	var parsed map[string]bool
+	_ = json.Unmarshal(raw, &parsed)
+	return parsed["ready"]
+}
+
+func encodeReply(data any, err error) []byte {
 	message := ""
 	if err != nil {
 		message = err.Error()
 	}
-	if err = json.NewEncoder(os.Stdout).Encode(map[string]any{"data": data, "error": message}); err != nil {
-		panic(err)
+	encoded, marshalErr := json.Marshal(map[string]any{"data": data, "error": message})
+	if marshalErr != nil {
+		panic(marshalErr)
+	}
+	return encoded
+}
+
+func writeFramedReply(data any, err error) {
+	encoded := encodeReply(data, err)
+	if len(encoded) == 0 || len(encoded) > 2<<20 {
+		panic("invalid reply")
+	}
+	var header [8]byte
+	header[0] = 0
+	header[1] = 'S'
+	header[2] = 'R'
+	header[3] = 1
+	binary.BigEndian.PutUint32(header[4:8], uint32(len(encoded)))
+	if _, writeErr := os.Stdout.Write(header[:]); writeErr != nil {
+		panic(writeErr)
+	}
+	if _, writeErr := os.Stdout.Write(encoded); writeErr != nil {
+		panic(writeErr)
+	}
+}
+
+func dispatch(q request) (any, error) {
+	if q.Op == "__studio_warmup__" {
+		return warmup(), nil
+	}
+	data, err := run(q)
+	return data, err
+}
+
+func main() {
+	var first [1]byte
+	if _, err := io.ReadFull(os.Stdin, first[:]); err != nil {
+		panic("invalid request")
+	}
+	if first[0] != 0 {
+		var q request
+		packet, err := io.ReadAll(io.LimitReader(io.MultiReader(bytes.NewReader(first[:]), os.Stdin), (2<<20)+1))
+		if err != nil || len(packet) > 2<<20 || json.Unmarshal(packet, &q) != nil {
+			panic("invalid request")
+		}
+		encoded := encodeReply(dispatch(q))
+		if _, writeErr := os.Stdout.Write(encoded); writeErr != nil {
+			panic(writeErr)
+		}
+		return
+	}
+	var header [4]byte
+	for {
+		_, err := io.ReadFull(os.Stdin, header[:])
+		if err == io.EOF {
+			return
+		}
+		if err != nil {
+			panic("invalid request")
+		}
+		size := binary.BigEndian.Uint32(header[:])
+		if size == 0 || size > 2<<20 {
+			panic("invalid request")
+		}
+		packet := make([]byte, size)
+		if _, err := io.ReadFull(os.Stdin, packet); err != nil {
+			panic("invalid request")
+		}
+		var q request
+		if json.Unmarshal(packet, &q) != nil {
+			panic("invalid request")
+		}
+		writeFramedReply(dispatch(q))
 	}
 }
