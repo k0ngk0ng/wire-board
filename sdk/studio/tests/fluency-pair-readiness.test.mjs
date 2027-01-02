@@ -290,6 +290,70 @@ test("actual gesture and trial path never retry a lying pre-native marker after 
   for (let index = 1; index < order.length; index++) assert.ok(order[index] > order[index - 1]);
 });
 
+function focusedPairReplay(stalePolls, focusUS = 0) {
+  const onceStart = source.indexOf("async function trialOnce(");
+  const trialStart = source.indexOf("async function trial(", onceStart);
+  const trialEnd = source.indexOf("async function setup(", trialStart);
+  const trace = { created: 0, disposed: 0, native: 0, attempts: 0, focusedPolls: 0 };
+  const sent = Error("controlled-native-stop");
+  let clock = nowUS, focused = false;
+  const realm = {
+    assert, Array, manifest: { cloneURL: "/clone" }, spec: { players: 2, seed: 1, inputs: [{ key: "ArrowRight", touch: "#right" }] },
+    diagnosticsEnabled: false, diagnosticFailures: new WeakMap(), inputReadyFailures: new WeakMap(), diagnosticKind: () => "fluency.ready",
+    async control(path, body, method) {
+      if (method === "DELETE" || path.endsWith("/release")) return;
+      focused = false; trace.focusedPolls = 0; trace.attempts++;
+      return { trial: "a".repeat(64), state: "b".repeat(64), controlState: "b".repeat(64), automated: [false,true], frame: 42, controlFrame: 42, sessions: [], controlSessions: [] };
+    },
+    async clonePeer(seat, sessions, seed, counter = false) { trace.created++; return { counter, syncStarted: 1, syncPending: new Set(), syncTimes: [] }; },
+    async mode() {}, async inputReady() {}, async inspect() { return {}; }, stageDiagnostic() {},
+    async pairState(item) {
+      const state = states()[Number(item.counter)];
+      const shift = clock - nowUS;
+      state.atUS += shift; state.top.atUS += shift; state.host.atUS += shift; state.source.atUS += shift; state.source.packetAtUS += shift;
+      if (focused && !item.counter && trace.focusedPolls++ < stalePolls) state.source.frame--;
+      return state;
+    },
+    pairPermit, pairClock: () => clock, pairInitialization: reason => initializationFailure(reason),
+    async gesture(item, input, down, beforeDispatch) {
+      if (!down) return;
+      focused = true; clock += focusUS;
+      await beforeDispatch();
+      trace.native++; throw sent;
+    },
+    async sleep(ms) { clock += ms * 1000; }, async pairProbe() {}, async dispose() { trace.disposed++; }, console: { log() {} },
+  };
+  const trial = runInNewContext(source.slice(onceStart, trialEnd) + ";trial;", realm);
+  return { trace, sent, invoke: () => trial("room", "normal", 0, 0) };
+}
+
+for (const polls of [1, 3, 10]) {
+  test("focus waits for matching painted source within the original alignment deadline: " + polls, async () => {
+    const state = focusedPairReplay(polls);
+    await assert.rejects(state.invoke, error => error === state.sent);
+    assert.equal(state.trace.native, 1); assert.equal(state.trace.attempts, 1);
+    assert.equal(state.trace.created, 2); assert.equal(state.trace.disposed, 2);
+    assert.equal(state.trace.focusedPolls, polls + 1);
+  });
+}
+
+test("focus keeps the original 200000 microsecond total deadline and rejects its adjacent overrun", async () => {
+  for (const elapsed of [200000, 200001]) {
+    const state = focusedPairReplay(0, elapsed);
+    if (elapsed === 200000) await assert.rejects(state.invoke, error => error === state.sent);
+    else await assert.rejects(state.invoke, error => error.pairInitialization === true && error.nativeAttempted === false);
+    assert.equal(state.trace.native, Number(elapsed === 200000));
+    assert.equal(state.trace.attempts, elapsed === 200000 ? 1 : 3);
+  }
+});
+
+test("persistent painted source mismatch never permits a native input or extends initialization retries", async () => {
+  const state = focusedPairReplay(1000);
+  await assert.rejects(state.invoke, error => error.pairInitialization === true && error.nativeAttempted === false);
+  assert.equal(state.trace.native, 0); assert.equal(state.trace.attempts, 3);
+  assert.equal(state.trace.created, 6); assert.equal(state.trace.disposed, 6);
+});
+
 function readyEnvironment() {
   const start = source.indexOf("async function inputReady(");
   const end = source.indexOf("async function clonePeer(", start);

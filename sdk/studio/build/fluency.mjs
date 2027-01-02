@@ -584,9 +584,16 @@ async function trialOnce(sourceRoom, name, seat, index, negative = false, phaseU
     if (phaseUS) await sleep(Math.ceil(phaseUS / 1000));
     await inspect(actual, "globalThis.__studioFluencyCapture.arm(" + negative + ")");
     await gesture(actual, input, true, async () => {
-      const states = await Promise.all([pairState(actual), pairState(counter)]);
-      const reason = pairPermit(states[0], states[1], pairClock());
-      if (reason || states.some(state => state.source.frame < receipt.frame + 6)) throw pairInitialization(reason ?? "source", states);
+      let states, reason = "unknown", permitted = false;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        states = await Promise.all([pairState(actual), pairState(counter)]);
+        reason = pairPermit(states[0], states[1], pairClock());
+        if (!reason && states.every(state => state.source.frame >= receipt.frame + 6) && pairClock() - alignmentStarted <= 200000) { permitted = true; break; }
+        if (!reason) reason = "source";
+        if (pairClock() - alignmentStarted > 200000) break;
+        await sleep(5);
+      }
+      if (!permitted) throw pairInitialization(reason, states);
       if (diagnosticsEnabled) {
         const row = recordDiagnostic("aligned-before-native", trail, states[0], states[1]);
         row.pair = [states[0].source.frame, states[1].source.frame, states[0].source.version, states[1].source.version, states[0].source.packetAtUS, states[1].source.packetAtUS];
