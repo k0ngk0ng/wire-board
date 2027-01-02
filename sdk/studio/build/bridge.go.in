@@ -119,6 +119,7 @@ func run(q request) (any, error) {
 			"controllerLayout": layout, "comboAB": comboAB,
 			"applyInput": m.Realtime && m.IsPlayerInput != nil, "module": m, "timer": m.OnTimer != nil, "precise": m.PreciseTimers, "restore": m.Restore != nil,
 			"reclaim": m.ReclaimOnCancel, "stale": m.AcceptStale != nil, "realtime": m.Realtime,
+			"deadlineFrames": m.RealtimeDeadlineFrames,
 			"prepare": m.Prepare != nil, "seats": m.ReconcileSeats != nil,
 			"automation": m.OnAutomationChange != nil, "input": m.IsPlayerInput != nil,
 			"atomicInputVersion": atomicInputVersion,

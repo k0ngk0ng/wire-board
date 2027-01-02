@@ -212,6 +212,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 		Module                                                  gameapi.Module
 		Timer, Precise, Restore, Reclaim, Stale                 bool
 		Realtime, Prepare, Seats, Automation, Input, ApplyInput bool
+		DeadlineFrames                                          bool
 		ClientRules, Stream, Sync, StreamOnState                bool
 		AtomicInputVersion                                      int
 	}
@@ -246,6 +247,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 	module.ID = m.Kind()
 	module.Name = m.Title
 	module.Realtime = info.Realtime
+	module.RealtimeDeadlineFrames = info.DeadlineFrames
 	r.applyInput = info.Realtime && info.Input && info.ApplyInput
 	r.atomicInputVersion = info.AtomicInputVersion
 	module.PreciseTimers = info.Precise

@@ -112,6 +112,17 @@ func buildAtomicInputGuest(t *testing.T, mode string) []byte {
 	source := atomicInputGuestSource
 	patch := ""
 	switch mode {
+	case "deadline-enabled", "deadline-disabled", "deadline-legacy":
+		bridge = bytes.Replace(bridge, []byte("PREDICTION_ENABLED"), []byte("true"), 1)
+		flag := "true"
+		if mode == "deadline-disabled" {
+			flag = "false"
+		}
+		source = strings.Replace(source, "Realtime: true,", "Realtime: true, RealtimeDeadlineFrames: "+flag+",", 1)
+		source = strings.Replace(source, "        Configure:", "        ClientRules: func(json.RawMessage) (any,error) { return map[string]bool{\"ok\":true},nil },\n        StreamView: func(gameapi.Match,int,string) (gameapi.StreamViewResult,error) { return gameapi.StreamViewResult{Cursor:\"frame\",Data:map[string]bool{\"ok\":true}},nil },\n        SyncSnapshot: func(gameapi.Match,int) (any,error) { return map[string]bool{\"ok\":true},nil },\n        Configure:", 1)
+		if mode == "deadline-legacy" {
+			patch = `if q.Op == "meta" { delete(data.(map[string]any), "deadlineFrames") }`
+		}
 	case "legacy":
 		source = strings.Replace(source, "const expectAtomic = true", "const expectAtomic = false", 1)
 		patch = `if q.Op == "meta" { delete(data.(map[string]any), "atomicInputVersion") }`

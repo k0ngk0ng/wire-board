@@ -82,7 +82,7 @@ type networkView struct {
 
 func Module() gameapi.Module {
 	return gameapi.Module{
-		ID: "realtime", Name: "即时移动", MinPlayers: 2, MaxPlayers: 2, Realtime: true,
+		ID: "realtime", Name: "即时移动", MinPlayers: 2, MaxPlayers: 2, Realtime: true, RealtimeDeadlineFrames: true,
 		Configure: configure, Start: start, Apply: apply, View: view, BotAction: bot, Reclaim: reclaim, OnTimer: timer,
 		ClientRules: clientRules, SyncSnapshot: syncSnapshot, StreamView: streamView, StreamViewOnState: true,
 		IsPlayerInput: playerInput, AcceptStale: acceptStale, OnAutomationChange: reclaim,
