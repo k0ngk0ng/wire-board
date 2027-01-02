@@ -20,6 +20,17 @@ class ResourceTests(unittest.TestCase):
             with self.subTest(raw=bad), self.assertRaises(ValueError):
                 RESOURCE.cpu_counters(bad)
 
+    def test_cpu_affinity_records_the_effective_set_and_never_substitutes_zero(self):
+        with tempfile.TemporaryDirectory(dir=PARENT) as folder:
+            path = Path(folder) / 'cpuset.cpus.effective'
+            self.assertIsNone(RESOURCE.cpu_affinity(path))
+            for text, expected in [('0-1\n', [0, 1]), ('2,4\n', [2, 4]), ('0-1,4\n', [0, 1, 4]), ('3\n', [3])]:
+                path.write_text(text)
+                self.assertEqual(RESOURCE.cpu_affinity(path), expected)
+            for text in ['', '0,0', '2-1', '-1', '0-65535', '1.5', 'max']:
+                path.write_text(text)
+                self.assertIsNone(RESOURCE.cpu_affinity(path), text)
+
     def test_live_snapshot_binds_cgroup_and_process_identity_without_command_or_environment(self):
         with tempfile.TemporaryDirectory(dir=PARENT) as folder:
             root = Path(folder)

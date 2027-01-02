@@ -31,6 +31,26 @@ def optional_integer(path):
         return None
 
 
+def cpu_affinity(path):
+    try:
+        raw = path.read_text().strip()
+    except OSError:
+        return None
+    if len(raw) > 4096 or not re.fullmatch(r'[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*', raw):
+        return None
+    values = set()
+    for part in raw.split(','):
+        limits = [int(value) for value in part.split('-')]
+        first, last = limits[0], limits[-1]
+        if first > last or last > 65535 or last - first >= 1024:
+            return None
+        current = set(range(first, last + 1))
+        if values & current or len(values) + len(current) > 1024:
+            return None
+        values.update(current)
+    return sorted(values)
+
+
 def process_role(process):
     name = (process / 'comm').read_text().strip()
     try:
@@ -66,7 +86,7 @@ def snapshot(pid, proc_root=Path('/proc'), cgroup_root=Path('/sys/fs/cgroup')):
             processes.append({'pid': int(text), 'role': role, 'startTicks': int(stat[19]), 'cpuTicks': int(stat[11]) + int(stat[12]), 'rssKiB': int(rss[1]) if rss else None})
         except (OSError, ValueError, IndexError):
             continue
-    return {'cpu': cpu, 'memoryCurrentBytes': optional_integer(group / 'memory.current'), 'memoryPeakBytes': optional_integer(group / 'memory.peak'), 'processes': processes}
+    return {'cpu': cpu, 'effectiveCPUs': cpu_affinity(group / 'cpuset.cpus.effective'), 'memoryCurrentBytes': optional_integer(group / 'memory.current'), 'memoryPeakBytes': optional_integer(group / 'memory.peak'), 'processes': processes}
 
 
 def container_metadata(raw):
@@ -110,7 +130,7 @@ def main():
                 containers = {}
                 try:
                     identifiers = docker(['ps', '--no-trunc', '--filter', 'name=joyverse-verify-', '--format', '{{.ID}}']).splitlines()
-                    pattern = '{"pid":{{.State.Pid}},"nanoCPUs":{{.HostConfig.NanoCpus}},"memoryBytes":{{.HostConfig.Memory}},"args":{{json .Args}}}'
+                    pattern = '{"pid":{{.State.Pid}},"nanoCPUs":{{.HostConfig.NanoCpus}},"memoryBytes":{{.HostConfig.Memory}},"cpusetCPUs":{{json .HostConfig.CpusetCpus}},"args":{{json .Args}}}'
                     for identifier in identifiers:
                         if not re.fullmatch(r'[0-9a-f]{64}', identifier):
                             continue
@@ -123,7 +143,7 @@ def main():
                 except (OSError, subprocess.SubprocessError):
                     stream.write(json.dumps({'atUnixNS': time.time_ns(), 'unavailable': 'docker'}) + '\n')
             for identifier, metadata in containers.items():
-                row = {'atUnixNS': time.time_ns(), 'container': identifier[:16], 'nanoCPUs': metadata['nanoCPUs'], 'memoryLimitBytes': metadata['memoryBytes']}
+                row = {'atUnixNS': time.time_ns(), 'container': identifier[:16], 'nanoCPUs': metadata['nanoCPUs'], 'requestedCPUs': metadata.get('cpusetCPUs'), 'memoryLimitBytes': metadata['memoryBytes']}
                 try:
                     row.update(snapshot(metadata['pid']))
                 except (OSError, ValueError):

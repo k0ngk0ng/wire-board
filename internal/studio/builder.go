@@ -60,6 +60,14 @@ func (b *limitedBuffer) Write(data []byte) (int, error) {
 	}
 	return b.Buffer.Write(data)
 }
+func sandboxArguments(name, abs, image, command string) []string {
+	args := []string{"run", "--pull=never", "--rm", "--init", "--name", name, "--network=none", "--read-only", "--user", "10001:10001", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=192", "--cpus=2", "--memory=2048m", "--memory-swap=2048m", "--ulimit", "nofile=1024:1024", "--tmpfs", "/tmp:rw,nosuid,nodev,exec,size=1024m,mode=1777", "--mount", "type=bind,source=" + abs + ",target=/input,readonly"}
+	if command == "fluency-host" {
+		args = append(args, "--cpuset-cpus=0-1")
+	}
+	return append(args, "--entrypoint", "node", image, "/kit/tool/"+command+".mjs")
+}
+
 func (d Docker) run(ctx context.Context, files map[string][]byte, command string) ([]byte, error) {
 	if !PinnedImage(d.Image) || d.Work == "" {
 		return nil, fmt.Errorf("未配置隔离编译环境")
@@ -102,7 +110,7 @@ func (d Docker) run(ctx context.Context, files map[string][]byte, command string
 	name := "joyverse-verify-" + filepath.Base(dir)
 	ctx, cancel := context.WithTimeout(ctx, 150*time.Second)
 	defer cancel()
-	args := []string{"run", "--pull=never", "--rm", "--init", "--name", name, "--network=none", "--read-only", "--user", "10001:10001", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=192", "--cpus=2", "--memory=2048m", "--memory-swap=2048m", "--ulimit", "nofile=1024:1024", "--tmpfs", "/tmp:rw,nosuid,nodev,exec,size=1024m,mode=1777", "--mount", "type=bind,source=" + abs + ",target=/input,readonly", "--entrypoint", "node", d.Image, "/kit/tool/" + command + ".mjs"}
+	args := sandboxArguments(name, abs, d.Image, command)
 	child := exec.CommandContext(ctx, "docker", args...)
 	out := &limitedBuffer{max: MaxOutput}
 	errors := &limitedBuffer{max: 16384}
