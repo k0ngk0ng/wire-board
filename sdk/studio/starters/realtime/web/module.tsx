@@ -53,6 +53,7 @@ function Board(props: BoardProps<NetworkView>) {
     if (!epoch || !props.rules) return;
     let alive = true;
     let frame = 0;
+    let painted: RaceView | undefined;
     reported.current = "";
     setError("");
     setEnabled(false);
@@ -85,8 +86,9 @@ function Board(props: BoardProps<NetworkView>) {
       scene.update(current.data, current.room.version, time);
       const running = !document.hidden && !current.room.loading && !current.room.game?.paused && !current.clock.paused;
       const view = scene.tick(time, running);
-      if (view && scene.ready && canvas.current) {
+      if (view && scene.ready && canvas.current && view !== painted) {
         paintRace(canvas.current, view, seat);
+        painted = view;
         setPicture(view);
       }
       setEnabled(running && active() && scene.predicting && !view?.finished);

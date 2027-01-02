@@ -89,6 +89,30 @@ try {
   }
   const ready = (page, count) => page.waitForFunction((value) => window.lifecycle.trace.ready.length === value, count, { timeout: 1800 });
   const retry = async (page, frame) => { await page.waitForTimeout(1100); await page.evaluate((value) => window.lifecycle.push(value), frame); };
+  await check("paused-picture-reuse", "valid", async (page) => {
+    await ready(page, 1);
+    await page.evaluate(() => window.lifecycle.pause(true));
+    await page.waitForFunction(() => window.lifecycle.status().enabled.every(value => !value));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const before = await page.evaluate(() => window.lifecycle.status());
+    await page.waitForTimeout(140);
+    const held = await page.evaluate(() => window.lifecycle.status());
+    assert.equal(held.paints.length, before.paints.length, "paused frames must reuse the existing actual canvas");
+    assert.equal(held.pixel, before.pixel);
+    assert.equal(held.ready.length, 1);
+    assert.equal(held.rules.filter(entry => entry.op === "advance").length, before.rules.filter(entry => entry.op === "advance").length);
+    await page.evaluate(() => { window.lifecycle.pause(false); window.lifecycle.startUpdates(); });
+    await page.waitForFunction(() => window.lifecycle.status().enabled.every(Boolean));
+    await page.locator("canvas").focus();
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(80);
+    await page.keyboard.up("ArrowRight");
+    const resumed = await page.evaluate(() => window.lifecycle.status());
+    assert.ok(resumed.paints.length > held.paints.length);
+    assert.ok(resumed.paints.slice(held.paints.length).some(paint => paint.pixel !== held.pixel));
+    assert.equal(resumed.ready.length, 1);
+    assert.equal(resumed.maximumPaintsPerRAF, 1);
+  });
   await check("first-failure-recovery", "transient", async (page) => {
     await page.waitForFunction(() => window.lifecycle.trace.requests.length === 1);
     await retry(page, 6);

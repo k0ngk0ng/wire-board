@@ -27,6 +27,7 @@ let authorityFrame = 0;
 let latest: Reply | undefined;
 let activeRAF: number | null = null;
 let mounted = true;
+let paused = false;
 let timer: ReturnType<typeof setInterval> | undefined;
 let pending: Pending[] = [];
 let data: NetworkView;
@@ -93,8 +94,8 @@ async function command(name: string) {
 function render() {
   if (!mounted) return;
   root.render(<template.Board {...{
-    room: { you: 0, status: "playing", version, spectating: false, seats: [{}, {}], game: { paused: false } },
-    data, rules, command, inputWindow: 8, clock: { paused: false }, sound: false, audioEnabled: false,
+    room: { you: 0, status: "playing", version, spectating: false, seats: [{}, {}], game: { paused } },
+    data, rules, command, inputWindow: 8, clock: { paused }, sound: false, audioEnabled: false,
     act: async (input: Record<string, unknown>) => { trace.inputs.push(structuredClone(input)); },
     onReady() { trace.ready.push({ epoch: epoch(), paint: trace.paints.at(-1), atMS: now() }); },
     onLoadError(message: string) { trace.failures.push(message); },
@@ -118,6 +119,7 @@ Object.assign(window, {
     push,
     startUpdates() { clearInterval(timer); timer = setInterval(() => { void push(); }, 50); },
     stopUpdates() { clearInterval(timer); },
+    pause(value: boolean) { paused = value; render(); },
     async switchEpoch() { generation++; authorityFrame = 0; version++; data = await view(); render(); },
     unmount,
     finishPending(reject = false) { const waiting = pending; pending = []; for (const item of waiting) { if (reject) item.reject(Error("late snapshot failure")); else item.resolve(item.value); } },
