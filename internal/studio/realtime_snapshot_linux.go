@@ -45,8 +45,10 @@ func (p *platformSnapshot) capture() error {
 	}
 	p.active, p.zeros = partitionSnapshotSpans(p.mapped[:p.snapLen])
 	for _, span := range p.zeros {
-		if err := unix.Madvise(p.mapped[span.start:span.end], unix.MADV_DONTNEED); err != nil {
-			return err
+		if span.end-span.start >= madviseZeroMinBytes {
+			if err := unix.Madvise(p.mapped[span.start:span.end], unix.MADV_DONTNEED); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -68,8 +70,18 @@ func (p *platformSnapshot) reset() error {
 		}
 	}
 	for _, span := range p.zeros {
-		if err := unix.Madvise(p.mapped[span.start:span.end], unix.MADV_DONTNEED); err != nil {
-			return err
+		if span.end-span.start >= madviseZeroMinBytes {
+			if err := unix.Madvise(p.mapped[span.start:span.end], unix.MADV_DONTNEED); err != nil {
+				return err
+			}
+			continue
+		}
+		for offset := span.start; offset < span.end; offset += step {
+			end := min(offset+step, span.end)
+			chunk := p.mapped[offset:end]
+			if !pageAllZero(chunk) {
+				clear(chunk)
+			}
 		}
 	}
 	return nil

@@ -372,6 +372,20 @@ function serializePrepare(task) {
   prepareGate = next.catch(() => {});
   return next;
 }
+let bootGate = Promise.resolve();
+function acquireBoot() {
+  let release;
+  const current = new Promise(resolve => { release = resolve; });
+  const prior = bootGate;
+  bootGate = prior.then(() => current, () => current);
+  let released = false;
+  return prior.then(() => () => {
+    if (!released) {
+      released = true;
+      release();
+    }
+  });
+}
 
 async function peer(seat, seed, counter = false, reusable = false) {
   const mobile = seat === 1;
@@ -446,15 +460,26 @@ async function inspect(item, expression) {
 async function open(item, held = false) {
   await item.page.goto(item.transport.origin, { waitUntil: "domcontentloaded" });
   await item.page.locator("iframe[data-studio-frame]").waitFor({ state: "visible", timeout: 15000 });
-  for (let n = 0; n < 300; n++) {
-    const frames = item.page.frames().slice(1);
-    item.frame = undefined;
-    for (const frame of frames) if (await frame.locator(spec.canvas).isVisible().catch(() => false)) { item.frame = frame; break; }
-    if (item.frame) break;
+  item.frame = undefined;
+  const deadline = Date.now() + 8000;
+  let frames = item.page.frames().slice(1);
+  while (!frames.length && Date.now() < deadline) {
     await sleep(10);
+    frames = item.page.frames().slice(1);
+  }
+  if (frames.length === 1) {
+    const visible = await frames[0].locator(spec.canvas).waitFor({ state: "visible", timeout: Math.max(50, deadline - Date.now()) }).then(() => true, () => false);
+    if (visible) item.frame = frames[0];
+  }
+  if (!item.frame) {
+    while (Date.now() < deadline) {
+      for (const frame of item.page.frames().slice(1)) if (await frame.locator(spec.canvas).isVisible().catch(() => false)) { item.frame = frame; break; }
+      if (item.frame) break;
+      await sleep(10);
+    }
   }
   if (!item.frame) throw Error("fluency.canvas actual StudioFrame canvas not ready");
-  await item.page.waitForFunction(held => window.studioFluency?.ready && (held || window.studioFluency?.inputWindow > 0), held, { timeout: 15000, polling: 10 }).catch(() => { throw Error("fluency.ready actual StudioFrame never enabled input: " + item.errors.slice(0, 2).join(" | ")); });
+  await item.page.waitForFunction(held => window.studioFluency?.ready && (held || window.studioFluency?.inputWindow > 0), held, { timeout: 15000, polling: "raf" }).catch(() => { throw Error("fluency.ready actual StudioFrame never enabled input: " + item.errors.slice(0, 2).join(" | ")); });
   const tree = await item.cdp.send("Page.getFrameTree");
   const select = node => node.frame.url === item.frame.url() && node.frame.parentId ? node.frame.id : node.childFrames?.map(select).find(Boolean);
   const frameId = select(tree.frameTree);
@@ -570,14 +595,22 @@ async function inputReady(item, input, initialFrame, side) {
 async function clonePeer(seat, sessions, seed, counter = false) {
   const session = sessions.find(value => value.seat === seat);
   if (!session?.token) throw Error("fluency.clone independent seat session missing");
-  const item = await peer(seat, seed, counter, true);
+  const releaseBoot = await acquireBoot();
+  let item;
   try {
-    await item.context.addCookies([{ name: "wb_session", value: session.token, url: item.transport.origin, httpOnly: true, sameSite: "Lax" }]);
+    try {
+      item = await peer(seat, seed, counter, true);
+      await item.context.addCookies([{ name: "wb_session", value: session.token, url: item.transport.origin, httpOnly: true, sameSite: "Lax" }]);
+    } finally {
+      releaseBoot();
+    }
     await open(item, true);
     return item;
   } catch (error) {
-    item.failure = error;
-    await Promise.allSettled([dispose(item)]);
+    if (item) {
+      item.failure = error;
+      await Promise.allSettled([dispose(item)]);
+    }
     throw error;
   }
 }

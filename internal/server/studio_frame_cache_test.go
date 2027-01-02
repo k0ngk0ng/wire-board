@@ -349,3 +349,105 @@ func TestStudioFrameCacheServesGzipContentWithExactBytes(t *testing.T) {
 		t.Fatalf("plain fallback mismatch status=%d encoding=%q len=%d", plainRes.StatusCode, plainRes.Header.Get("Content-Encoding"), len(plain))
 	}
 }
+
+func TestStudioFrameRevisionCacheAndSynchronousNormal(t *testing.T) {
+	app, host := setupServer(t)
+	var syncMode int
+	if err := app.db.QueryRow("PRAGMA synchronous").Scan(&syncMode); err != nil {
+		t.Fatal(err)
+	}
+	if syncMode != 1 {
+		t.Fatalf("expected PRAGMA synchronous=NORMAL (1), got %d", syncMode)
+	}
+	author := newClient(t, host.URL)
+	author.register("版本缓存作者")
+	var owner string
+	if err := app.db.QueryRow("SELECT id FROM users WHERE name=?", "版本缓存作者").Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	raw, output := studioFrameCacheFixture(t)
+	compiled, err := json.Marshal(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var revBefore int64
+	if err := app.db.QueryRow("SELECT rev FROM studio_builds_rev WHERE id=1").Scan(&revBefore); err != nil {
+		t.Fatal(err)
+	}
+	_, err = app.db.Exec(`INSERT INTO studio_builds(hash,project,version,title,owner,status,identity,report,source,compiled,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, output.Digest, "demo", "1.0.0", "缓存测试", owner, "published", output.Identity(), []byte("{}"), raw, compiled, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var revAfterInsert int64
+	if err := app.db.QueryRow("SELECT rev FROM studio_builds_rev WHERE id=1").Scan(&revAfterInsert); err != nil {
+		t.Fatal(err)
+	}
+	if revAfterInsert <= revBefore {
+		t.Fatalf("expected insert trigger to advance rev: before=%d after=%d", revBefore, revAfterInsert)
+	}
+	project, err := studio.ReadProject(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := studio.Payload(project, output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shellPath := "/api/studio/shell/" + output.Digest
+	contentPath := fmt.Sprintf("/studio-games/%s/%s/%d/game.json", output.Digest, studio.Digest(payload), len(payload))
+	get := func(path string, want int) []byte {
+		t.Helper()
+		res, reqErr := http.Get(host.URL + path)
+		if reqErr != nil {
+			t.Fatal(reqErr)
+		}
+		defer res.Body.Close()
+		body, readErr := io.ReadAll(res.Body)
+		if readErr != nil || res.StatusCode != want {
+			t.Fatalf("GET %s status=%d want=%d err=%v", path, res.StatusCode, want, readErr)
+		}
+		return body
+	}
+	firstShell := get(shellPath, 200)
+	firstContent := get(contentPath, 200)
+	if !bytes.Equal(firstContent, payload) {
+		t.Fatal("content mismatch")
+	}
+	if _, ok := app.workshop.frames.lookupMeta(output.Digest, output.Identity(), revAfterInsert); !ok {
+		t.Fatal("expected metadata cache entry after verified load")
+	}
+	if !bytes.Equal(get(shellPath, 200), firstShell) || !bytes.Equal(get(contentPath, 200), payload) {
+		t.Fatal("cached fast path changed response bytes")
+	}
+	if _, err := app.db.Exec("UPDATE studio_builds SET compiled=? WHERE hash=?", []byte("{}"), output.Digest); err != nil {
+		t.Fatal(err)
+	}
+	var revAfterTamper int64
+	if err := app.db.QueryRow("SELECT rev FROM studio_builds_rev WHERE id=1").Scan(&revAfterTamper); err != nil {
+		t.Fatal(err)
+	}
+	if revAfterTamper <= revAfterInsert {
+		t.Fatalf("expected update trigger to advance rev: before=%d after=%d", revAfterInsert, revAfterTamper)
+	}
+	get(shellPath, 500)
+	if _, ok := app.workshop.frames.lookupMeta(output.Digest, output.Identity(), revAfterTamper); ok {
+		t.Fatal("failed tamper check populated metadata cache")
+	}
+	if _, err := app.db.Exec("UPDATE studio_builds SET compiled=? WHERE hash=?", compiled, output.Digest); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(get(shellPath, 200), firstShell) {
+		t.Fatal("recovered shell mismatch")
+	}
+	var cache studioFrameCache
+	for i := range 12 {
+		cache.rememberMeta(fmt.Sprintf("h%d", i), "id", 1, "s", "c")
+	}
+	if len(cache.meta) > 8 {
+		t.Fatalf("metadata cache exceeded bound: %d", len(cache.meta))
+	}
+	cache.rememberMeta("fresh", "id", 2, "s", "c")
+	if len(cache.meta) != 1 {
+		t.Fatalf("metadata cache did not reset on revision change: %d", len(cache.meta))
+	}
+}

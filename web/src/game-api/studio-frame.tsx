@@ -12,20 +12,29 @@ import { objectKey } from "../../../sdk/game-version";
 import { readObject, storeObject } from "./desktop-store";
 
 function decodeBase64Program(raw: string): Uint8Array | undefined {
-  if (
-    raw.length === 0 ||
-    raw.length > 22369624 ||
-    !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)
-  )
-    return undefined;
+  if (raw.length === 0 || raw.length > 22369624) return undefined;
   const fast = (
-    Uint8Array as unknown as { fromBase64?: (value: string) => Uint8Array }
+    Uint8Array as unknown as {
+      fromBase64?: (
+        value: string,
+        options?: { alphabet?: string; lastChunkHandling?: string },
+      ) => Uint8Array;
+    }
   ).fromBase64;
   try {
     let program: Uint8Array;
     if (typeof fast === "function") {
-      program = fast(raw);
+      if (
+        raw.includes(" ") ||
+        raw.includes("\n") ||
+        raw.includes("\r") ||
+        raw.includes("\t") ||
+        raw.includes("\f")
+      )
+        return undefined;
+      program = fast(raw, { alphabet: "base64", lastChunkHandling: "strict" });
     } else {
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) return undefined;
       const binary = atob(raw);
       program = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) program[i] = binary.charCodeAt(i);

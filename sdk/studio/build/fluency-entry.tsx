@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { StudioRealtimeBoard } from "../../../web/src/game-api/studio-frame";
 import { loadingClientID } from "../../../web/src/game-api/loading-session";
 import { api } from "../../../web/src/ui/board-host";
-import { GameAudio } from "../../../web/src/audio";
+import type { GameAudioPort } from "../../../web/src/game-api/module";
 import {
   decodeStreamGamePacket,
   mergeNetworkState,
@@ -27,9 +27,36 @@ type Packet =
 const received: Receipt[] = [];
 const acknowledgements: Acknowledgement[] = [];
 const inputs = new StreamInputs();
-const audio = new GameAudio();
-audio.setEnabled(false);
-const channel = audio.channel("studio-fluency");
+const silentFalse = () => Promise.resolve(false);
+const silentVoid = () => {};
+const channel: GameAudioPort = {
+  prepare: silentFalse,
+  play: silentFalse,
+  playWithFallback: silentFalse,
+  effect: silentFalse,
+  stopEffect: silentVoid,
+  transient: silentFalse,
+  spatial: silentFalse,
+  spatialListener: silentVoid,
+  volumeGroup: () => false,
+  stopSpatial: silentVoid,
+  openStream: () => undefined,
+  openPCMStream: () => undefined,
+  stop: silentVoid,
+  pause: silentVoid,
+  resume: silentFalse,
+  music: silentFalse,
+  stopMusic: silentVoid,
+  loop: silentFalse,
+  stopLoop: silentVoid,
+  track: silentFalse,
+  stopTrack: silentVoid,
+  muteTrack: silentVoid,
+  pauseTrack: silentVoid,
+  resumeTrack: silentFalse,
+  seekTrack: () => false,
+  restoreTrack: silentFalse,
+};
 type SocketPacket = "state" | "game" | "network" | "ack" | "unknown";
 let socketDiagnostic: {
   opened: number;

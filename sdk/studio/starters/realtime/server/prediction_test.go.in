@@ -778,3 +778,58 @@ func TestStarterCompactHistoryCodecBoundsAndRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestStarterClientRulesFastPathMatchesStructJSONAndFallback(t *testing.T) {
+	m, c, match := starterHost(t)
+	first := starterRestore(t, m, match, 0)
+	checkRawMatchesStruct := func(label string, payload string) {
+		t.Helper()
+		val, err := m.ClientRules(json.RawMessage(payload))
+		if err != nil {
+			t.Fatalf("%s failed: %v", label, err)
+		}
+		raw, ok := val.(json.RawMessage)
+		if !ok {
+			t.Fatalf("%s did not return json.RawMessage fast reply, got %T", label, val)
+		}
+		var decoded clientReply
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatalf("%s invalid json %q: %v", label, string(raw), err)
+		}
+		expected, err := json.Marshal(decoded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(raw) != string(expected) {
+			t.Fatalf("%s json mismatch:\n got=%s\nwant=%s", label, string(raw), string(expected))
+		}
+	}
+	checkRawMatchesStruct("advance-canonical", `{"op":"advance","session":`+strconv.Itoa(first.Session)+`,"frame":1}`)
+	checkRawMatchesStruct("advance-whitespace-reordered", ` { "frame" : 2 , "op" : "advance" , "session" : `+strconv.Itoa(first.Session)+` } `)
+	checkRawMatchesStruct("sample-canonical", `{"op":"sample","session":`+strconv.Itoa(first.Session)+`,"sequence":1,"buttons":1,"frame":3}`)
+	checkRawMatchesStruct("advance-after-sample", `{"op":"advance","session":`+strconv.Itoa(first.Session)+`,"frame":3}`)
+	match = starterInput(t, m, c, match, 0, 1, 1, 3)
+	match = starterTick(t, m, &c, match)
+	streamed, err := m.StreamView(match, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	viewJSON, err := json.Marshal(streamed.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkRawMatchesStruct("confirm-canonical", `{"op":"confirm","session":`+strconv.Itoa(first.Session)+`,"view":`+string(viewJSON)+`}`)
+	checkRawMatchesStruct("confirm-mismatch-synccode", `{"op":"confirm","session":`+strconv.Itoa(first.Session)+`,"view":{"epoch":"wrong","frame":9,"revision":9,"sequence":0,"applied":0,"canInput":true,"finished":false,"winners":[],"sync":{"from":1,"frame":9,"digest":"bad","events":[]}}}`)
+	for _, invalid := range []string{
+		`{"op":"advance","session":` + strconv.Itoa(first.Session) + `,"frame":-1}`,
+		`{"op":"advance","session":` + strconv.Itoa(first.Session) + `,"frame":1073741824}`,
+		`{"op":"advance","session":999999,"frame":1}`,
+		`{"op":"advance","session":` + strconv.Itoa(first.Session) + `,"frame":"bad"}`,
+		`{"op":"sample","session":` + strconv.Itoa(first.Session) + `,"sequence":99,"buttons":1,"frame":5}`,
+		`{"op":"confirm","session":` + strconv.Itoa(first.Session) + `}`,
+	} {
+		if _, err := m.ClientRules(json.RawMessage(invalid)); err == nil {
+			t.Fatalf("expected error for invalid payload %s", invalid)
+		}
+	}
+}

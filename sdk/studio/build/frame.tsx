@@ -28,21 +28,31 @@ function decodeRuntimeProgram(runtime: unknown): Uint8Array | null {
       throw Error("浏览器规则内容无效");
     return raw;
   }
-  if (
-    typeof raw !== "string" ||
-    raw.length === 0 ||
-    raw.length > 22369624 ||
-    !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)
-  )
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 22369624)
     throw Error("浏览器规则内容无效");
   const fast = (
-    Uint8Array as unknown as { fromBase64?: (value: string) => Uint8Array }
+    Uint8Array as unknown as {
+      fromBase64?: (
+        value: string,
+        options?: { alphabet?: string; lastChunkHandling?: string },
+      ) => Uint8Array;
+    }
   ).fromBase64;
   let program: Uint8Array;
   try {
     if (typeof fast === "function") {
-      program = fast(raw);
+      if (
+        raw.includes(" ") ||
+        raw.includes("\n") ||
+        raw.includes("\r") ||
+        raw.includes("\t") ||
+        raw.includes("\f")
+      )
+        throw Error("浏览器规则内容无效");
+      program = fast(raw, { alphabet: "base64", lastChunkHandling: "strict" });
     } else {
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw))
+        throw Error("浏览器规则内容无效");
       const binary = atob(raw);
       program = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) program[i] = binary.charCodeAt(i);
@@ -166,27 +176,35 @@ let disposed = false;
 const assets = new Map<string, string>();
 const played = new Set<string>();
 const active = new Map<string, string>();
-type Music = NonNullable<Parameters<typeof channel.music>[1]>;
-type Track = NonNullable<Parameters<typeof channel.track>[2]>;
+type Channel = ReturnType<GameAudio["channel"]>;
+type Music = NonNullable<Parameters<Channel["music"]>[1]>;
+type Track = NonNullable<Parameters<Channel["track"]>[2]>;
 let currentMusic:
   | { signature: string; finite: boolean; starting?: Promise<boolean> }
   | undefined;
-const engine = new GameAudio(() => {
-  const media = new Audio();
-  media.addEventListener("ended", () => {
-    if (
-      media.hasAttribute("data-platform-music") &&
-      media.ended &&
-      currentMusic?.finite
-    ) {
-      currentMusic = undefined;
-      active.delete("music");
-    }
-  });
-  return media;
-});
-const channel = engine.channel("studio");
-engine.setEnabled(false);
+let engine: GameAudio | undefined;
+let channel: Channel | undefined;
+function ensureChannel(): Channel {
+  if (!channel) {
+    engine = new GameAudio(() => {
+      const media = new Audio();
+      media.addEventListener("ended", () => {
+        if (
+          media.hasAttribute("data-platform-music") &&
+          media.ended &&
+          currentMusic?.finite
+        ) {
+          currentMusic = undefined;
+          active.delete("music");
+        }
+      });
+      return media;
+    });
+    channel = engine.channel("studio");
+    engine.setEnabled(!muted);
+  }
+  return channel;
+}
 function validWave(bytes: Uint8Array, short: boolean) {
   if (bytes.length <= 44) return false;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -344,7 +362,7 @@ async function music(names: readonly string[], options: Music = {}) {
   const song = {
     signature,
     finite: options.loop === false,
-    starting: channel.music(clips, options),
+    starting: ensureChannel().music(clips, options),
   };
   currentMusic = song;
   const ok = await song.starting;
@@ -362,44 +380,64 @@ function track(key: string, names: readonly string[], options: Track = {}) {
   const clips = sources(names);
   if (!clips.length || !admit("track:" + key, options.playbackID))
     return Promise.resolve(false);
-  return channel.track(key, clips, options);
+  return ensureChannel().track(key, clips, options);
 }
 function stop() {
   active.clear();
   currentMusic = undefined;
-  channel.stop();
+  channel?.stop();
 }
 const audio = new Proxy(
   {
     music,
     track,
-    play: (paths: readonly string[], options?: { volume?: number }) =>
-      channel.play(sources(paths), options),
+    play: (paths: readonly string[], options?: { volume?: number }) => {
+      if (muted) return Promise.resolve(false);
+      return ensureChannel().play(sources(paths), options);
+    },
     transient: (
       key: string,
       paths: readonly string[],
       options: TransientOptions,
-    ) => channel.transient(key, sources(paths, true), options),
-    playWithFallback: (paths: readonly string[]) =>
-      channel.playWithFallback(sources(paths)),
-    prepare: (paths: readonly string[], options?: { signal?: AbortSignal }) =>
-      channel.prepare(sources(paths), options),
+    ) => {
+      if (muted) return Promise.resolve(false);
+      return ensureChannel().transient(key, sources(paths, true), options);
+    },
+    playWithFallback: (paths: readonly string[]) => {
+      if (muted) return Promise.resolve(false);
+      return ensureChannel().playWithFallback(sources(paths));
+    },
+    prepare: (paths: readonly string[], options?: { signal?: AbortSignal }) => {
+      const clips = sources(paths);
+      if (!clips.length) return Promise.resolve(false);
+      return ensureChannel().prepare(clips, options);
+    },
     stopMusic: () => {
       active.delete("music");
       currentMusic = undefined;
-      channel.stopMusic();
+      channel?.stopMusic();
     },
     stopTrack: (key: string) => {
       active.delete("track:" + key);
-      channel.stopTrack(key);
+      channel?.stopTrack(key);
     },
-    muteTrack: channel.muteTrack,
-    pauseTrack: channel.pauseTrack,
-    resumeTrack: channel.resumeTrack,
-    seekTrack: channel.seekTrack,
-    restoreTrack: channel.restoreTrack,
-    pause: channel.pause,
-    resume: () => (paused ? Promise.resolve(false) : channel.resume()),
+    muteTrack: (key: string, value: boolean) => channel?.muteTrack(key, value),
+    pauseTrack: (key: string) => channel?.pauseTrack(key),
+    resumeTrack: (key: string) =>
+      channel ? channel.resumeTrack(key) : Promise.resolve(false),
+    seekTrack: (key: string, offsetSeconds: number) =>
+      channel ? channel.seekTrack(key, offsetSeconds) : false,
+    restoreTrack: (
+      key: string,
+      playbackID: string,
+      options: { startOffset: number; muted?: boolean; paused?: boolean },
+    ) =>
+      channel
+        ? channel.restoreTrack(key, playbackID, options)
+        : Promise.resolve(false),
+    pause: () => channel?.pause(),
+    resume: () =>
+      paused || !channel ? Promise.resolve(false) : channel.resume(),
     stop,
   },
   {
@@ -411,21 +449,26 @@ const audio = new Proxy(
 function syncSound(enabled: boolean, freeze: boolean) {
   if (muted === enabled) {
     muted = !enabled;
-    if (muted) stop();
-    engine.setEnabled(enabled);
+    if (muted) {
+      stop();
+      engine?.setEnabled(false);
+    } else {
+      ensureChannel();
+      engine?.setEnabled(true);
+    }
     paused = false;
   }
   if (muted || paused === freeze) return;
   paused = freeze;
-  if (paused) channel.pause();
-  else void channel.resume();
+  if (paused) channel?.pause();
+  else void channel?.resume();
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stop();
 });
 window.addEventListener("pagehide", () => {
   stop();
-  engine.dispose();
+  engine?.dispose();
   for (const value of assets.values()) URL.revokeObjectURL(value);
   assets.clear();
   disposed = true;

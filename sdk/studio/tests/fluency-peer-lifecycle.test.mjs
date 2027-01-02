@@ -615,3 +615,71 @@ test("websocket world updates push via CDP only when world tracking is enabled",
   assert.equal(state.trace.cdp.filter(row => row.method === "Runtime.evaluate").length, 1);
  } finally { await state.runtime.dispose(item); }
 });
+
+test("concurrent clonePeer calls serialize initial page creation and release gate on failure", async () => {
+  let activeCreates = 0, maxCreates = 0;
+  const createOrder = [];
+  const state = environment();
+  const baseOpen = state.trace;
+  let releaseFirst;
+  const firstGate = new Promise(resolve => { releaseFirst = resolve; });
+  const orig = extract("function conditions(", "async function inspect(") + extract("async function mode(", "async function gesture(") + extract("async function clonePeer(", "async function trialOnce(");
+  let serial = 0;
+  const next = () => ++serial;
+  const allPeers = new Set();
+  let shouldFail = false;
+  const browsers = [0, 1].map(browserID => ({
+    browserID,
+    async newContext() {
+      const pages = [];
+      return {
+        browserID, pages: () => [...pages], serviceWorkers: () => [],
+        async clearCookies() {}, async clearPermissions() {},
+        async addCookies(cookies) {
+          activeCreates++;
+          maxCreates = Math.max(maxCreates, activeCreates);
+          createOrder.push({ token: cookies[0].value, event: "start", activeCreates });
+          try {
+            if (shouldFail) throw Error("controlled-boot-failure");
+            if (cookies[0].value === "a") await firstGate;
+          } finally {
+            activeCreates--;
+            createOrder.push({ token: cookies[0].value, event: "end", activeCreates });
+          }
+        },
+        async newPage() {
+          const page = { id: next(), closed: false, async addInitScript() {}, on() {}, async close() { page.closed = true; const i = pages.indexOf(page); if (i >= 0) pages.splice(i, 1); } };
+          pages.push(page);
+          return page;
+        },
+        async newCDPSession() { return { async send() { return {}; } }; },
+        async close() {},
+      };
+    },
+  }));
+  const realm = {
+    assert, URL, Buffer, manifest: { source: "s", identity: "i" }, browsers, allPeers, epochMS: 0,
+    process: { env: {} }, console: { error() {} },
+    spec: { players: 2, seed: 42, canvas: "canvas", region: {}, responseRegion: {}, inputs: [{ key: "ArrowRight", touch: "button" }] },
+    nonce: () => String(next()).padStart(32, "0"), nowUS: () => next(), observer() {}, worldValue: () => 0,
+    async proxy() { return { origin: "http://127.0.0.1:" + (41000 + next()), set() {}, reset() {}, async close() {} }; },
+    async open() {},
+  };
+  const runtime = runInNewContext(diagnostic + orig + ";({clonePeer,dispose,acquireBoot,closeContexts:()=>peerContexts.close()})", realm);
+  const p1 = runtime.clonePeer(0, [{ seat: 0, token: "a" }], 1, false);
+  const p2 = runtime.clonePeer(0, [{ seat: 0, token: "b" }], 1, true);
+  for (let i = 0; i < 40 && createOrder.length === 0; i++) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(createOrder.length, 1);
+  assert.equal(maxCreates, 1);
+  releaseFirst();
+  const [a, b] = await Promise.all([p1, p2]);
+  assert.equal(maxCreates, 1);
+  assert.equal(createOrder.length, 4);
+  await Promise.all([runtime.dispose(a), runtime.dispose(b)]);
+  shouldFail = true;
+  await assert.rejects(() => runtime.clonePeer(0, [{ seat: 0, token: "c" }], 2, false), /controlled-boot-failure/);
+  const releaseAfterError = await runtime.acquireBoot();
+  releaseAfterError();
+  await runtime.closeContexts();
+  assert.ok(baseOpen);
+});

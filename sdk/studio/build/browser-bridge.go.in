@@ -4,12 +4,27 @@ import (
 	"encoding/json"
 	"errors"
 	game "github.com/k0ngk0ng/wire-board/games/SOURCE_ID/server"
+	"strings"
 	"syscall/js"
 )
 
 const clientMessageLimit = 2 << 20
 
 func reply(data any, err error) string {
+	if err == nil {
+		if rawJSON, ok := data.(json.RawMessage); ok && len(rawJSON) > 0 && json.Valid(rawJSON) {
+			const prefix = `{"data":`
+			const suffix = `,"error":""}`
+			if len(rawJSON)+len(prefix)+len(suffix) > clientMessageLimit {
+				return `{"data":null,"error":"客户端规则响应超过上限或无法编码"}`
+			}
+			out := make([]byte, 0, len(rawJSON)+len(prefix)+len(suffix))
+			out = append(out, prefix...)
+			out = append(out, rawJSON...)
+			out = append(out, suffix...)
+			return string(out)
+		}
+	}
 	message := ""
 	if err != nil {
 		message = err.Error()
@@ -37,18 +52,19 @@ func request(rules func(json.RawMessage) (any, error), args []js.Value) (result 
 		return reply(nil, errors.New("客户端规则请求无效"))
 	}
 	raw := args[0].String()
-	if len(raw) > clientMessageLimit || !json.Valid([]byte(raw)) {
+	rawBytes := []byte(raw)
+	if len(rawBytes) > clientMessageLimit || !json.Valid(rawBytes) {
 		return reply(nil, errors.New("客户端规则请求超过上限或JSON无效"))
 	}
-	var command struct {
-		Op string `json:"op"`
+	if strings.Contains(raw, "__studio_handshake__") || strings.Contains(raw, `\u`) {
+		var command struct {
+			Op string `json:"op"`
+		}
+		if json.Unmarshal(rawBytes, &command) == nil && command.Op == "__studio_handshake__" {
+			return `{"data":{"protocol":1},"error":""}`
+		}
 	}
-	if json.Unmarshal([]byte(raw), &command) == nil && command.Op == "__studio_handshake__" {
-		return reply(struct {
-			Protocol int `json:"protocol"`
-		}{1}, nil)
-	}
-	data, err := rules(json.RawMessage(raw))
+	data, err := rules(json.RawMessage(rawBytes))
 	return reply(data, err)
 }
 

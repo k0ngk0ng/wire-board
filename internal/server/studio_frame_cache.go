@@ -22,12 +22,66 @@ type studioFramePending struct {
 	err      error
 }
 
+type studioFrameMeta struct {
+	identity       string
+	sourceDigest   string
+	compiledDigest string
+}
+
 type studioFrameCache struct {
-	mu      sync.Mutex
-	entries map[string]studioFrameDocument
-	order   []string
-	pending map[string]*studioFramePending
-	bytes   int
+	mu        sync.Mutex
+	entries   map[string]studioFrameDocument
+	order     []string
+	pending   map[string]*studioFramePending
+	bytes     int
+	metaRev   int64
+	meta      map[string]studioFrameMeta
+	metaOrder []string
+}
+
+func (c *studioFrameCache) get(key string) (studioFrameDocument, bool) {
+	c.mu.Lock()
+	document, ok := c.entries[key]
+	c.mu.Unlock()
+	return document, ok
+}
+
+func (c *studioFrameCache) lookupMeta(hash, identity string, rev int64) (studioFrameMeta, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if rev <= 0 || rev != c.metaRev || c.meta == nil {
+		return studioFrameMeta{}, false
+	}
+	entry, ok := c.meta[hash]
+	if !ok || entry.identity != identity {
+		return studioFrameMeta{}, false
+	}
+	return entry, true
+}
+
+func (c *studioFrameCache) rememberMeta(hash, identity string, rev int64, sourceDigest, compiledDigest string) {
+	if rev <= 0 || len(hash) > 128 || len(identity) > 128 || len(sourceDigest) > 128 || len(compiledDigest) > 128 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.metaRev != rev {
+		c.metaRev = rev
+		c.meta = map[string]studioFrameMeta{}
+		c.metaOrder = nil
+	}
+	if c.meta == nil {
+		c.meta = map[string]studioFrameMeta{}
+	}
+	if _, exists := c.meta[hash]; !exists {
+		for len(c.meta) >= 8 && len(c.metaOrder) > 0 {
+			old := c.metaOrder[0]
+			c.metaOrder = c.metaOrder[1:]
+			delete(c.meta, old)
+		}
+		c.metaOrder = append(c.metaOrder, hash)
+	}
+	c.meta[hash] = studioFrameMeta{identity: identity, sourceDigest: sourceDigest, compiledDigest: compiledDigest}
 }
 
 func (c *studioFrameCache) load(key string, build func() (studioFrameDocument, error)) (studioFrameDocument, error) {

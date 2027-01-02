@@ -214,6 +214,59 @@ func TestSnapshotMemoryEdgeLayouts(t *testing.T) {
 	})
 }
 
+func TestSnapshotMemoryCompactCushionAndMixedZeroSpans(t *testing.T) {
+	const limit = 42 << 20
+	const total = 38 << 20
+	mem := newSnapshotMemory(limit)
+	defer mem.close()
+	buf := mem.Allocate(total, limit).Reallocate(total)
+	if len(buf) != total {
+		t.Fatalf("unexpected allocation size %d", len(buf))
+	}
+	buf[0] = 0x11
+	buf[1<<20] = 0x22
+	buf[34<<20] = 0x33
+	buf[(34<<20)+(256<<10)] = 0x44
+	active, zeros := partitionSnapshotSpans(buf)
+	var activeBytes uint64
+	for _, span := range active {
+		activeBytes += span.end - span.start
+	}
+	if activeBytes >= 2<<20 {
+		t.Fatalf("active snapshot spans too wide: %d bytes", activeBytes)
+	}
+	var largeZeros, smallZeros int
+	for _, span := range zeros {
+		if span.end-span.start >= madviseZeroMinBytes {
+			largeZeros++
+		} else {
+			smallZeros++
+		}
+	}
+	if largeZeros != 1 || smallZeros < 1 {
+		t.Fatalf("expected 1 large and >=1 small zero span, got large=%d small=%d zeros=%+v", largeZeros, smallZeros, zeros)
+	}
+	if err := mem.captureSnapshot(); err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		buf[0] = 0xaa
+		buf[1<<20] = 0xbb
+		buf[16<<20] = 0xcc
+		buf[34<<20] = 0xdd
+		buf[(34<<20)+(256<<10)] = 0xee
+		buf[36<<20] = 0x77
+		buf[total-4096] = 0x88
+		buf[total-1] = 0x99
+		if err := mem.reset(); err != nil {
+			t.Fatal(err)
+		}
+		if buf[0] != 0x11 || buf[1<<20] != 0x22 || buf[16<<20] != 0 || buf[34<<20] != 0x33 || buf[(34<<20)+(256<<10)] != 0x44 || buf[36<<20] != 0 || buf[total-4096] != 0 || buf[total-1] != 0 {
+			t.Fatalf("mixed zero span reset failed: %x %x %x %x %x %x %x %x", buf[0], buf[1<<20], buf[16<<20], buf[34<<20], buf[(34<<20)+(256<<10)], buf[36<<20], buf[total-4096], buf[total-1])
+		}
+	}
+}
+
 func TestStreamWorkerIsolationAndRecovery(t *testing.T) {
 	rt := loadAdversarialRuntime(t, false)
 	if !rt.streamBridge {

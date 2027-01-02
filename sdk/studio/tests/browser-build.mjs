@@ -89,6 +89,7 @@ try {
 import (
 "encoding/json"
 "errors"
+"strconv"
 "strings"
 "github.com/k0ngk0ng/wire-board/internal/gameapi"
 )
@@ -104,6 +105,8 @@ if json.Unmarshal(raw,&q)!=nil{return nil,errors.New("fixture json")}
 switch q.Op {
 case "__studio_handshake__":counter+=1000;return map[string]int{"protocol":777},nil
 case "step":counter++;return map[string]int{"counter":counter},nil
+case "raw":counter++;return json.RawMessage(\`{"counter":\`+strconv.Itoa(counter)+\`,"fast":true}\`),nil
+case "raw-large":return json.RawMessage(\`"\`+strings.Repeat("x",2<<20)+\`"\`),nil
 case "panic":panic("fixture panic")
 case "error":return nil,errors.New("fixture error")
 case "large":return strings.Repeat("x",3<<20),nil
@@ -132,13 +135,13 @@ return m
   const support = join(goroot, "lib/wasm/wasm_exec.js");
   writeFileSync(
     join(fixture, "run.cjs"),
-    `const assert=require("node:assert/strict");const fs=require("node:fs");require(${JSON.stringify(support)});(async()=>{const go=new Go();const wasm=await WebAssembly.instantiate(fs.readFileSync("browser.wasm"),go.importObject);void go.run(wasm.instance);const request=globalThis.studioClientRules;assert.equal(typeof request,"function");const call=q=>JSON.parse(request(JSON.stringify(q)));assert.deepEqual(call({Op:"step"}),{data:{counter:1},error:""});assert.deepEqual(call({Op:"step"}),{data:{counter:2},error:""});assert.equal(call({Op:"error"}).error,"fixture error");assert.ok(call({Op:"panic"}).error);assert.deepEqual(call({Op:"step"}),{data:{counter:3},error:""});assert.ok(JSON.parse(request("{" )).error);assert.ok(JSON.parse(request(1)).error);assert.ok(JSON.parse(request(" ".repeat((2<<20)+1))).error);assert.ok(call({Op:"large"}).error);assert.deepEqual(call({Op:"step"}),{data:{counter:4},error:""});process.stdout.write(JSON.stringify({checks:10,pass:true,bytes:fs.statSync("browser.wasm").size}));process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});`,
+    `const assert=require("node:assert/strict");const fs=require("node:fs");require(${JSON.stringify(support)});(async()=>{const go=new Go();const wasm=await WebAssembly.instantiate(fs.readFileSync("browser.wasm"),go.importObject);void go.run(wasm.instance);const request=globalThis.studioClientRules;assert.equal(typeof request,"function");const call=q=>JSON.parse(request(JSON.stringify(q)));assert.deepEqual(call({Op:"step"}),{data:{counter:1},error:""});assert.deepEqual(call({Op:"step"}),{data:{counter:2},error:""});assert.deepEqual(call({Op:"raw"}),{data:{counter:3,fast:true},error:""});assert.ok(call({Op:"raw-large"}).error);assert.equal(call({Op:"error"}).error,"fixture error");assert.ok(call({Op:"panic"}).error);assert.deepEqual(call({Op:"step"}),{data:{counter:4},error:""});assert.ok(JSON.parse(request("{" )).error);assert.ok(JSON.parse(request(1)).error);assert.ok(JSON.parse(request(" ".repeat((2<<20)+1))).error);assert.ok(call({Op:"large"}).error);assert.deepEqual(call({Op:"step"}),{data:{counter:5},error:""});process.stdout.write(JSON.stringify({checks:12,pass:true,bytes:fs.statSync("browser.wasm").size}));process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});`,
   );
   const result = JSON.parse(run(process.execPath, ["run.cjs"]));
   checks.push({ id: "browser.native-rules", ...result });
   writeFileSync(
     join(fixture, "handshake.cjs"),
-    `const assert=require("node:assert/strict");const fs=require("node:fs");require(${JSON.stringify(support)});(async()=>{const go=new Go();const wasm=await WebAssembly.instantiate(fs.readFileSync(process.argv[2]),go.importObject);void go.run(wasm.instance);const request=globalThis.studioClientRules;assert.equal(typeof request,"function");const call=q=>JSON.parse(request(JSON.stringify(q)));const hello=call({op:"__studio_handshake__"});if(process.argv[3]==="registered"){assert.deepEqual(hello,{data:{protocol:1},error:""});assert.deepEqual(call({op:"step"}),{data:{counter:1},error:""})}else{assert.ok(hello.error);assert.notDeepEqual(hello.data,{protocol:1})}process.stdout.write(JSON.stringify({pass:true,mode:process.argv[3]}));process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});`,
+    `const assert=require("node:assert/strict");const fs=require("node:fs");require(${JSON.stringify(support)});(async()=>{const go=new Go();const wasm=await WebAssembly.instantiate(fs.readFileSync(process.argv[2]),go.importObject);void go.run(wasm.instance);const request=globalThis.studioClientRules;assert.equal(typeof request,"function");const call=q=>JSON.parse(request(JSON.stringify(q)));const hello=call({op:"__studio_handshake__"});const escaped=JSON.parse(request('{"op":"\\u005f_studio_handshake__"}'));if(process.argv[3]==="registered"){assert.deepEqual(hello,{data:{protocol:1},error:""});assert.deepEqual(escaped,{data:{protocol:1},error:""});assert.deepEqual(call({op:"step"}),{data:{counter:1},error:""})}else{assert.ok(hello.error);assert.notDeepEqual(hello.data,{protocol:1});assert.ok(escaped.error)}process.stdout.write(JSON.stringify({pass:true,mode:process.argv[3]}));process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});`,
   );
   for (const [mode, linker] of [
     ["registered", ""],

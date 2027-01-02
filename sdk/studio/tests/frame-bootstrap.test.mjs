@@ -208,3 +208,68 @@ test("StudioFrame starts readPublication in parallel with iframe shell load and 
   assert.ok(!entrySource.includes("if (!state?.user.id) return;"), "WebSocket should connect in parallel with /state");
   assert.ok(entrySource.includes('new URLSearchParams(location.search).has("room")'));
 });
+
+test("decodeRuntimeProgram and decodeBase64Program use fast Uint8Array.fromBase64 without regex and reject whitespace", () => {
+  const fromBase64 = (value, opts) => {
+    assert.equal(opts?.alphabet, "base64");
+    assert.equal(opts?.lastChunkHandling, "strict");
+    const cleaned = value.replace(/[ \t\n\r\f]/g, "");
+    if (!cleaned || cleaned.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(cleaned) || /=[^=]/.test(cleaned)) {
+      throw new SyntaxError("invalid base64");
+    }
+    return new Uint8Array(Buffer.from(cleaned, "base64"));
+  };
+  const MockUint8Array = class extends Uint8Array {
+    static fromBase64 = fromBase64;
+  };
+  const loadFast = (src, startTok, endTok, fnName) => {
+    const start = src.indexOf(startTok);
+    const end = src.indexOf(endTok, start);
+    assert.ok(start >= 0 && end > start);
+    const compiled = ts.transpileModule(src.slice(start, end), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+    }).outputText;
+    return runInNewContext(compiled + ";" + fnName + ";", {
+      Uint8Array: MockUint8Array,
+      Error,
+      atob() { throw Error("atob should not run when fromBase64 is available"); },
+    });
+  };
+  const decodeFrame = loadFast(frameSource, "function decodeRuntimeProgram(", "const ruleReady =", "decodeRuntimeProgram");
+  const decodeHost = loadFast(studioFrameSource, "function decodeBase64Program(", "async function readPublication(", "decodeBase64Program");
+  const sample = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]).toString("base64");
+  assert.deepEqual([...decodeFrame({ program: sample })], [0, 97, 115, 109, 1, 0, 0, 0]);
+  assert.deepEqual([...decodeHost(sample)], [0, 97, 115, 109, 1, 0, 0, 0]);
+  for (const bad of ["", "AA ==\n", "AA\t==", "AA\r==", "AA\f==", "AA ==", "A===", "AQ!D", "A".repeat(22369625)]) {
+    assert.throws(() => decodeFrame({ program: bad }), /浏览器规则内容无效/);
+    assert.equal(decodeHost(bad), undefined);
+  }
+  const hostBody = studioFrameSource.slice(studioFrameSource.indexOf("function decodeBase64Program("), studioFrameSource.indexOf("async function readPublication("));
+  const frameBody = frameSource.slice(frameSource.indexOf("function decodeRuntimeProgram("), frameSource.indexOf("const ruleReady ="));
+  assert.ok(hostBody.indexOf("fromBase64") < hostBody.indexOf("/^[A-Za-z0-9+/]+={0,2}$/"));
+  assert.ok(frameBody.indexOf("fromBase64") < frameBody.indexOf("/^[A-Za-z0-9+/]+={0,2}$/"));
+});
+
+test("fluency-entry omits GameAudio bundle bloat and frame.tsx lazily instantiates GameAudio", () => {
+  const entrySource = readFileSync(new URL("../build/fluency-entry.tsx", import.meta.url), "utf8");
+  assert.ok(!entrySource.includes("web/src/audio"), "fluency-entry must not import GameAudio");
+  const parent = join(root, ".local/kakutou/latency/tmp");
+  mkdirSync(parent, { recursive: true });
+  const dir = mkdtempSync(join(parent, "materialize-size-"));
+  try {
+    const run = spawnSync("node", [join(root, "sdk/studio/materialize-fluency.mjs"), dir], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 30000,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    const assetDir = join(dir, "assets");
+    const js = readdirSync(assetDir).find((name) => /^fluency-entry-[A-Za-z0-9_-]{8,}\.js$/.test(name));
+    const code = readFileSync(join(assetDir, js), "utf8");
+    assert.ok(Buffer.byteLength(code) < 260000, "fluency-entry bundle too large: " + Buffer.byteLength(code));
+    assert.ok(!code.includes("createMediaStreamDestination"), "audio engine leaked into fluency-entry bundle");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.ok(!frameSource.includes("const engine = new GameAudio("), "frame.tsx must lazily construct GameAudio only when sound is enabled");
+});

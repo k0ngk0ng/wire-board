@@ -154,16 +154,8 @@ function Board(props: BoardProps<NetworkView>) {
 
   useEffect(() => {
     if (!picture || !epoch || picture.epoch !== epoch || reported.current === epoch) return;
-    let active = true;
-    const first = requestAnimationFrame(() => {
-      if (!active) return;
-      reported.current = epoch;
-      latest.current.onReady?.();
-    });
-    return () => {
-      active = false;
-      cancelAnimationFrame(first);
-    };
+    reported.current = epoch;
+    latest.current.onReady?.();
   }, [picture?.epoch, epoch]);
 
   return (

@@ -58,6 +58,11 @@ func (s *Server) initStudio() error {
 		return err
 	}
 	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS studio_builds(hash TEXT PRIMARY KEY, project TEXT NOT NULL, version TEXT NOT NULL, title TEXT NOT NULL, owner TEXT NOT NULL, status TEXT NOT NULL, identity TEXT NOT NULL, report BLOB NOT NULL, reason TEXT NOT NULL DEFAULT '',source BLOB NOT NULL, compiled BLOB NOT NULL, created INTEGER NOT NULL, UNIQUE(project,version)); CREATE INDEX IF NOT EXISTS studio_history ON studio_builds(owner,status);
+CREATE TABLE IF NOT EXISTS studio_builds_rev(id INTEGER PRIMARY KEY CHECK(id=1), rev INTEGER NOT NULL);
+INSERT OR IGNORE INTO studio_builds_rev(id,rev) VALUES(1,0);
+CREATE TRIGGER IF NOT EXISTS studio_builds_rev_ins AFTER INSERT ON studio_builds BEGIN UPDATE studio_builds_rev SET rev=rev+1 WHERE id=1; END;
+CREATE TRIGGER IF NOT EXISTS studio_builds_rev_upd AFTER UPDATE ON studio_builds BEGIN UPDATE studio_builds_rev SET rev=rev+1 WHERE id=1; END;
+CREATE TRIGGER IF NOT EXISTS studio_builds_rev_del AFTER DELETE ON studio_builds BEGIN UPDATE studio_builds_rev SET rev=rev+1 WHERE id=1; END;
 CREATE TABLE IF NOT EXISTS studio_active(project TEXT PRIMARY KEY, hash TEXT NOT NULL REFERENCES studio_builds(hash));
 CREATE TABLE IF NOT EXISTS studio_cover_refs(hash TEXT PRIMARY KEY REFERENCES studio_builds(hash), original TEXT NOT NULL REFERENCES studio_builds(hash));
 INSERT OR IGNORE INTO studio_active(project,hash) SELECT project,hash FROM studio_builds WHERE status='published' ORDER BY rowid DESC;`)
@@ -415,8 +420,8 @@ func (s *Server) studioFrame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var status, author, identity string
-	var raw, compiled []byte
-	if s.db.QueryRow("SELECT owner,status,identity,source,compiled FROM studio_builds WHERE hash=?", hash).Scan(&author, &status, &identity, &raw, &compiled) != nil {
+	var rev int64
+	if s.db.QueryRow("SELECT owner,status,identity,COALESCE((SELECT rev FROM studio_builds_rev WHERE id=1),0) FROM studio_builds WHERE hash=?", hash).Scan(&author, &status, &identity, &rev) != nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -437,24 +442,58 @@ func (s *Server) studioFrame(w http.ResponseWriter, r *http.Request) {
 	} else if r.Pattern == "GET /api/studio/shell/{hash}" {
 		mode = "shell"
 	}
-	if mode == "shell" && status != "published" {
-		if _, _, err := studioArtifact(raw, compiled, hash, identity); err != nil {
-			fail(w, 500, err.Error())
+	var document studioFrameDocument
+	var loaded bool
+	if !(mode == "shell" && status != "published") {
+		if meta, ok := s.workshop.frames.lookupMeta(hash, identity, rev); ok {
+			key := hash + "|" + identity + "|" + meta.sourceDigest + "|" + meta.compiledDigest + "|" + mode
+			if cached, hit := s.workshop.frames.get(key); hit {
+				document = cached
+				loaded = true
+			}
+		}
+	}
+	if !loaded {
+		var raw, compiled []byte
+		var blobRev int64
+		if s.db.QueryRow("SELECT owner,status,identity,source,compiled,COALESCE((SELECT rev FROM studio_builds_rev WHERE id=1),0) FROM studio_builds WHERE hash=?", hash).Scan(&author, &status, &identity, &raw, &compiled, &blobRev) != nil {
+			http.NotFound(w, r)
 			return
 		}
-		http.NotFound(w, r)
-		return
-	}
-	key := hash + "|" + identity + "|" + studio.Digest(raw) + "|" + studio.Digest(compiled) + "|" + mode
-	document, err := s.workshop.frames.load(key, func() (studioFrameDocument, error) { return studioFrameMaterial(raw, compiled, hash, identity, mode) })
-	if err != nil {
-		var failure studioFrameError
-		if errors.As(err, &failure) && failure.status == 404 {
+		if status != "published" && r.PathValue("content") != "" {
 			http.NotFound(w, r)
-		} else {
-			fail(w, 500, err.Error())
+			return
 		}
-		return
+		if status != "published" {
+			u, e := s.user(r)
+			if e != nil || u.ID != author && s.role(u.ID) != "admin" && s.role(u.ID) != "superadmin" && !s.testMember(hash, u.ID) {
+				http.NotFound(w, r)
+				return
+			}
+		}
+		if mode == "shell" && status != "published" {
+			if _, _, err := studioArtifact(raw, compiled, hash, identity); err != nil {
+				fail(w, 500, err.Error())
+				return
+			}
+			http.NotFound(w, r)
+			return
+		}
+		sourceDigest := studio.Digest(raw)
+		compiledDigest := studio.Digest(compiled)
+		key := hash + "|" + identity + "|" + sourceDigest + "|" + compiledDigest + "|" + mode
+		var err error
+		document, err = s.workshop.frames.load(key, func() (studioFrameDocument, error) { return studioFrameMaterial(raw, compiled, hash, identity, mode) })
+		if err != nil {
+			var failure studioFrameError
+			if errors.As(err, &failure) && failure.status == 404 {
+				http.NotFound(w, r)
+			} else {
+				fail(w, 500, err.Error())
+			}
+			return
+		}
+		s.workshop.frames.rememberMeta(hash, identity, blobRev, sourceDigest, compiledDigest)
 	}
 	if mode == "content" {
 		if r.PathValue("content") != document.digest || r.PathValue("size") != fmt.Sprint(len(document.body)) {

@@ -24,6 +24,7 @@ const streamReplyMagic0 = 0
 const streamReplyMagic1 = 'S'
 const streamReplyMagic2 = 'R'
 const streamReplyMagic3 = 1
+const madviseZeroMinBytes = uint64(8 << 20)
 
 type guestMemory struct {
 	data  []byte
@@ -94,17 +95,15 @@ type zeroSpan struct {
 	end   uint64
 }
 
+var zeroPage [4096]byte
+
 func pageAllZero(chunk []byte) bool {
-	index := 0
-	for ; index+8 <= len(chunk); index += 8 {
-		if binary.LittleEndian.Uint64(chunk[index:index+8]) != 0 {
+	for len(chunk) > 0 {
+		n := min(len(chunk), len(zeroPage))
+		if !bytes.Equal(chunk[:n], zeroPage[:n]) {
 			return false
 		}
-	}
-	for ; index < len(chunk); index++ {
-		if chunk[index] != 0 {
-			return false
-		}
+		chunk = chunk[n:]
 	}
 	return true
 }
@@ -115,8 +114,8 @@ func partitionSnapshotSpans(data []byte) ([]activeSpan, []zeroSpan) {
 		return nil, nil
 	}
 	const pageSize = uint64(4096)
-	const cushion = uint64(512 << 10)
-	const minGap = uint64(256 << 10)
+	const cushion = uint64(64 << 10)
+	const minGap = uint64(128 << 10)
 	var raw [][2]uint64
 	for offset := uint64(0); offset < total; offset += pageSize {
 		end := min(offset+pageSize, total)

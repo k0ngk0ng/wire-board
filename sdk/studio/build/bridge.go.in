@@ -198,7 +198,7 @@ func warmup() any {
 	raw, _ := json.Marshal(request{Op: "warmup", Context: gameapi.Context{Players: 2, Automated: []bool{false, true}}, Match: gameapi.Match{Data: json.RawMessage(`{}`), Actors: []int{0, 1}}})
 	var parsed request
 	_ = json.Unmarshal(raw, &parsed)
-	reserve := make([]byte, 6<<20)
+	reserve := make([]byte, 3<<20)
 	reserve[0] = 1
 	reserve[len(reserve)-1] = 1
 	ok := parsed.Op == "warmup" && reserve[0] == reserve[len(reserve)-1]

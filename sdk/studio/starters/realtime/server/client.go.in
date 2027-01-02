@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"sync"
 
 	"github.com/k0ngk0ng/wire-board/internal/gameapi"
@@ -56,6 +57,410 @@ var sessions = struct {
 	Values map[int]*ruleSession
 }{Values: map[int]*ruleSession{}}
 
+type fastJSON struct {
+	data []byte
+	pos  int
+}
+
+func (p *fastJSON) skipWS() {
+	for p.pos < len(p.data) {
+		c := p.data[p.pos]
+		if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
+			p.pos++
+			continue
+		}
+		break
+	}
+}
+
+func (p *fastJSON) consume(b byte) bool {
+	p.skipWS()
+	if p.pos >= len(p.data) || p.data[p.pos] != b {
+		return false
+	}
+	p.pos++
+	return true
+}
+
+func (p *fastJSON) readSimpleString() (string, bool) {
+	p.skipWS()
+	if p.pos >= len(p.data) || p.data[p.pos] != '"' {
+		return "", false
+	}
+	p.pos++
+	start := p.pos
+	for p.pos < len(p.data) {
+		c := p.data[p.pos]
+		if c == '"' {
+			out := string(p.data[start:p.pos])
+			p.pos++
+			return out, true
+		}
+		if c == '\\' || c < 0x20 {
+			return "", false
+		}
+		p.pos++
+	}
+	return "", false
+}
+
+func (p *fastJSON) readInt() (int, bool) {
+	p.skipWS()
+	if p.pos >= len(p.data) {
+		return 0, false
+	}
+	neg := false
+	if p.data[p.pos] == '-' {
+		neg = true
+		p.pos++
+	}
+	start := p.pos
+	for p.pos < len(p.data) && p.data[p.pos] >= '0' && p.data[p.pos] <= '9' {
+		p.pos++
+	}
+	if p.pos == start {
+		return 0, false
+	}
+	if p.pos < len(p.data) && (p.data[p.pos] == '.' || p.data[p.pos] == 'e' || p.data[p.pos] == 'E') {
+		return 0, false
+	}
+	n, err := strconv.Atoi(string(p.data[start:p.pos]))
+	if err != nil {
+		return 0, false
+	}
+	if neg {
+		return -n, true
+	}
+	return n, true
+}
+
+func (p *fastJSON) readBool() (bool, bool) {
+	p.skipWS()
+	if p.pos+4 <= len(p.data) && string(p.data[p.pos:p.pos+4]) == "true" {
+		p.pos += 4
+		return true, true
+	}
+	if p.pos+5 <= len(p.data) && string(p.data[p.pos:p.pos+5]) == "false" {
+		p.pos += 5
+		return false, true
+	}
+	return false, false
+}
+
+func (p *fastJSON) readIntPair() ([2]int, bool) {
+	var out [2]int
+	if !p.consume('[') {
+		return out, false
+	}
+	a, ok := p.readInt()
+	if !ok || !p.consume(',') {
+		return out, false
+	}
+	b, ok := p.readInt()
+	if !ok || !p.consume(']') {
+		return out, false
+	}
+	out[0], out[1] = a, b
+	return out, true
+}
+
+func (p *fastJSON) readBoolPair() ([2]bool, bool) {
+	var out [2]bool
+	if !p.consume('[') {
+		return out, false
+	}
+	a, ok := p.readBool()
+	if !ok || !p.consume(',') {
+		return out, false
+	}
+	b, ok := p.readBool()
+	if !ok || !p.consume(']') {
+		return out, false
+	}
+	out[0], out[1] = a, b
+	return out, true
+}
+
+func (p *fastJSON) readIntSlice() ([]int, bool) {
+	if !p.consume('[') {
+		return nil, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == ']' {
+		p.pos++
+		return []int{}, true
+	}
+	var out []int
+	for {
+		v, ok := p.readInt()
+		if !ok {
+			return nil, false
+		}
+		out = append(out, v)
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return nil, false
+		}
+		if p.data[p.pos] == ']' {
+			p.pos++
+			return out, true
+		}
+		if p.data[p.pos] != ',' {
+			return nil, false
+		}
+		p.pos++
+	}
+}
+
+func (p *fastJSON) readFrameInput() (frameInput, bool) {
+	var ev frameInput
+	if !p.consume('{') {
+		return ev, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		return ev, true
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return ev, false
+		}
+		switch key {
+		case "frame":
+			ev.Frame, ok = p.readInt()
+		case "buttons":
+			ev.Buttons, ok = p.readIntPair()
+		case "applied":
+			ev.Applied, ok = p.readIntPair()
+		case "automated":
+			ev.Automated, ok = p.readBoolPair()
+		default:
+			return ev, false
+		}
+		if !ok {
+			return ev, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return ev, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			return ev, true
+		}
+		if p.data[p.pos] != ',' {
+			return ev, false
+		}
+		p.pos++
+	}
+}
+
+func (p *fastJSON) readInputWindow() (inputWindow, bool) {
+	var w inputWindow
+	if !p.consume('{') {
+		return w, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		return w, true
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return w, false
+		}
+		switch key {
+		case "from":
+			w.From, ok = p.readInt()
+		case "frame":
+			w.Frame, ok = p.readInt()
+		case "digest":
+			w.Digest, ok = p.readSimpleString()
+		case "gap":
+			w.Gap, ok = p.readBool()
+		case "events":
+			if !p.consume('[') {
+				return w, false
+			}
+			p.skipWS()
+			if p.pos < len(p.data) && p.data[p.pos] == ']' {
+				p.pos++
+				w.Events = []frameInput{}
+				ok = true
+			} else {
+				w.Events = make([]frameInput, 0, 8)
+				for {
+					ev, evOK := p.readFrameInput()
+					if !evOK {
+						return w, false
+					}
+					w.Events = append(w.Events, ev)
+					p.skipWS()
+					if p.pos >= len(p.data) {
+						return w, false
+					}
+					if p.data[p.pos] == ']' {
+						p.pos++
+						ok = true
+						break
+					}
+					if p.data[p.pos] != ',' {
+						return w, false
+					}
+					p.pos++
+				}
+			}
+		default:
+			return w, false
+		}
+		if !ok {
+			return w, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return w, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			return w, true
+		}
+		if p.data[p.pos] != ',' {
+			return w, false
+		}
+		p.pos++
+	}
+}
+
+func (p *fastJSON) readNetworkView() (*networkView, bool) {
+	if !p.consume('{') {
+		return nil, false
+	}
+	v := &networkView{}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		p.pos++
+		return v, true
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return nil, false
+		}
+		switch key {
+		case "epoch":
+			v.Epoch, ok = p.readSimpleString()
+		case "frame":
+			v.Frame, ok = p.readInt()
+		case "revision":
+			v.Revision, ok = p.readInt()
+		case "sequence":
+			v.Sequence, ok = p.readInt()
+		case "applied":
+			v.Applied, ok = p.readInt()
+		case "canInput":
+			v.CanInput, ok = p.readBool()
+		case "finished":
+			v.Finished, ok = p.readBool()
+		case "winners":
+			v.Winners, ok = p.readIntSlice()
+		case "position":
+			var pos [2]int
+			pos, ok = p.readIntPair()
+			if ok {
+				v.Position = &pos
+			}
+		case "sync":
+			v.Sync, ok = p.readInputWindow()
+		default:
+			return nil, false
+		}
+		if !ok {
+			return nil, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return nil, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			return v, true
+		}
+		if p.data[p.pos] != ',' {
+			return nil, false
+		}
+		p.pos++
+	}
+}
+
+func parseFastClientRequest(raw []byte) (clientRequest, bool) {
+	p := fastJSON{data: raw}
+	var q clientRequest
+	if !p.consume('{') {
+		return q, false
+	}
+	p.skipWS()
+	if p.pos < len(p.data) && p.data[p.pos] == '}' {
+		return q, false
+	}
+	for {
+		key, ok := p.readSimpleString()
+		if !ok || !p.consume(':') {
+			return q, false
+		}
+		switch key {
+		case "op":
+			q.Op, ok = p.readSimpleString()
+			if !ok || (q.Op != "advance" && q.Op != "sample" && q.Op != "confirm") {
+				return q, false
+			}
+		case "session":
+			q.Session, ok = p.readInt()
+		case "sequence":
+			q.Sequence, ok = p.readInt()
+		case "buttons":
+			q.Buttons, ok = p.readInt()
+		case "frame":
+			q.Frame, ok = p.readInt()
+		case "view":
+			q.View, ok = p.readNetworkView()
+		default:
+			return q, false
+		}
+		if !ok {
+			return q, false
+		}
+		p.skipWS()
+		if p.pos >= len(p.data) {
+			return q, false
+		}
+		if p.data[p.pos] == '}' {
+			p.pos++
+			p.skipWS()
+			return q, p.pos == len(p.data) && (q.Op == "advance" || q.Op == "sample" || q.Op == "confirm")
+		}
+		if p.data[p.pos] != ',' {
+			return q, false
+		}
+		p.pos++
+	}
+}
+
+func appendSafeJSONString(buf []byte, value string) ([]byte, bool) {
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if c < 0x20 || c >= 0x7f || c == '"' || c == '\\' || c == '<' || c == '>' || c == '&' {
+			return nil, false
+		}
+	}
+	buf = append(buf, '"')
+	buf = append(buf, value...)
+	buf = append(buf, '"')
+	return buf, true
+}
+
 func syncSnapshot(m gameapi.Match, seat int) (any, error) {
 	s, err := read(m)
 	if err != nil || seat < 0 || seat > 1 {
@@ -70,6 +475,55 @@ func (s *ruleSession) reply(id int) clientReply {
 		winners = []int{w.Winner}
 	}
 	return clientReply{Session: id, View: displayView{Epoch: w.Epoch, Position: w.Position, Buttons: w.Buttons, Applied: w.Applied, Frame: w.Frame, CanInput: !s.NeedSync && w.Winner == -1, Finished: w.Winner != -1, Winners: winners}, Frame: w.Frame, Revision: s.Confirmed.Frame, NeedSync: s.NeedSync, SyncCode: s.SyncCode}
+}
+func (s *ruleSession) replyJSON(id int) any {
+	r := s.reply(id)
+	v := r.View
+	buf := make([]byte, 0, 224)
+	buf = append(buf, `{"session":`...)
+	buf = strconv.AppendInt(buf, int64(r.Session), 10)
+	buf = append(buf, `,"view":{"epoch":`...)
+	var ok bool
+	if buf, ok = appendSafeJSONString(buf, v.Epoch); !ok {
+		return r
+	}
+	buf = append(buf, `,"position":[`...)
+	buf = strconv.AppendInt(buf, int64(v.Position[0]), 10)
+	buf = append(buf, ',')
+	buf = strconv.AppendInt(buf, int64(v.Position[1]), 10)
+	buf = append(buf, `],"buttons":[`...)
+	buf = strconv.AppendInt(buf, int64(v.Buttons[0]), 10)
+	buf = append(buf, ',')
+	buf = strconv.AppendInt(buf, int64(v.Buttons[1]), 10)
+	buf = append(buf, `],"applied":[`...)
+	buf = strconv.AppendInt(buf, int64(v.Applied[0]), 10)
+	buf = append(buf, ',')
+	buf = strconv.AppendInt(buf, int64(v.Applied[1]), 10)
+	buf = append(buf, `],"frame":`...)
+	buf = strconv.AppendInt(buf, int64(v.Frame), 10)
+	buf = append(buf, `,"canInput":`...)
+	buf = strconv.AppendBool(buf, v.CanInput)
+	buf = append(buf, `,"finished":`...)
+	buf = strconv.AppendBool(buf, v.Finished)
+	buf = append(buf, `,"winners":[`...)
+	for i, winner := range v.Winners {
+		if i > 0 {
+			buf = append(buf, ',')
+		}
+		buf = strconv.AppendInt(buf, int64(winner), 10)
+	}
+	buf = append(buf, `]},"frame":`...)
+	buf = strconv.AppendInt(buf, int64(r.Frame), 10)
+	buf = append(buf, `,"revision":`...)
+	buf = strconv.AppendInt(buf, int64(r.Revision), 10)
+	buf = append(buf, `,"needSync":`...)
+	buf = strconv.AppendBool(buf, r.NeedSync)
+	if r.SyncCode != 0 {
+		buf = append(buf, `,"syncCode":`...)
+		buf = strconv.AppendInt(buf, int64(r.SyncCode), 10)
+	}
+	buf = append(buf, '}')
+	return json.RawMessage(buf)
 }
 func (s *ruleSession) advance(target int) error {
 	target = min(target, s.Confirmed.Frame+12)
@@ -168,9 +622,14 @@ func (s *ruleSession) confirm(v networkView) {
 	}
 }
 func clientRules(raw json.RawMessage) (any, error) {
-	var q clientRequest
-	if len(raw) > 65536 || json.Unmarshal(raw, &q) != nil {
+	if len(raw) > 65536 {
 		return nil, errors.New("客户端规则请求无效")
+	}
+	q, ok := parseFastClientRequest(raw)
+	if !ok {
+		if json.Unmarshal(raw, &q) != nil {
+			return nil, errors.New("客户端规则请求无效")
+		}
 	}
 	sessions.Lock()
 	defer sessions.Unlock()
@@ -204,7 +663,7 @@ func clientRules(raw json.RawMessage) (any, error) {
 		}
 		s := &ruleSession{Confirmed: w, Predicted: w, Seat: q.Seat, Sequence: sequence}
 		sessions.Values[id] = s
-		return s.reply(id), nil
+		return s.replyJSON(id), nil
 	}
 	s := sessions.Values[q.Session]
 	if s == nil {
@@ -213,9 +672,9 @@ func clientRules(raw json.RawMessage) (any, error) {
 	switch q.Op {
 	case "dispose":
 		delete(sessions.Values, q.Session)
-		return map[string]bool{"disposed": true}, nil
+		return json.RawMessage(`{"disposed":true}`), nil
 	case "inspect":
-		return s.reply(q.Session), nil
+		return s.replyJSON(q.Session), nil
 	case "fork":
 		if len(sessions.Values) >= sessionLimit || sessions.Next+1 >= frameLimit {
 			return nil, errors.New("客户端规则会话已满")
@@ -224,7 +683,7 @@ func clientRules(raw json.RawMessage) (any, error) {
 		copy := *s
 		copy.Pending = append([]queuedInput(nil), s.Pending...)
 		sessions.Values[sessions.Next] = &copy
-		return copy.reply(sessions.Next), nil
+		return copy.replyJSON(sessions.Next), nil
 	case "sample":
 		if s.NeedSync || q.Sequence != s.Sequence+1 || q.Sequence >= frameLimit || q.Buttons < 0 || q.Buttons > 3 || q.Frame < s.Confirmed.Frame+1 || q.Frame > s.Confirmed.Frame+120 || len(s.Pending) >= pendingLimit && q.Buttons != 0 {
 			return nil, errors.New("预测输入无效或等待确认已满")
@@ -243,7 +702,7 @@ func clientRules(raw json.RawMessage) (any, error) {
 		s.Sequence = q.Sequence
 		s.Pending = append(s.Pending, sample)
 		s.Stamp = sample
-		return s.reply(q.Session), nil
+		return s.replyJSON(q.Session), nil
 	case "advance":
 		if q.Frame < 0 || q.Frame >= frameLimit {
 			return nil, errors.New("预测帧无效")
@@ -253,13 +712,13 @@ func clientRules(raw json.RawMessage) (any, error) {
 				return nil, err
 			}
 		}
-		return s.reply(q.Session), nil
+		return s.replyJSON(q.Session), nil
 	case "confirm", "replay":
 		if q.View == nil {
 			return nil, errors.New("确认视图无效")
 		}
 		s.confirm(*q.View)
-		return s.reply(q.Session), nil
+		return s.replyJSON(q.Session), nil
 	}
 	return nil, errors.New("不支持的客户端规则操作")
 }
