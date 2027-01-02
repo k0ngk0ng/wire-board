@@ -217,5 +217,9 @@
   ["sdk/studio/tests/fluency_resources.py", "value = '.local/unrelated/evidence'\n", false],
   ["sdk/studio/tests/fluency_resources.py", "def WrongName():\n    return 0\n", false],
   ["sdk/studio/tests/fluency_resources.py", "# forbidden\nvalue = 0\n", false],
-  ["sdk/studio/tests/unregistered.py", "value = 0\n", false]
+  ["sdk/studio/tests/unregistered.py", "value = 0\n", false],
+  ["internal/gameapi/identifier.go", "package gameapi\nfunc validIdentifier() {}", true],
+  ["internal/gameapi/identifier_test.go", "package gameapi\nfunc TestIdentifier() {}", true],
+  ["internal/gameapi/identifier.go", "package gameapi\nfunc invalid_identifier() {}", false],
+  ["internal/gameapi/identifier.go", "package gameapi\n// forbidden\nfunc validIdentifier() {}", false]
 ]

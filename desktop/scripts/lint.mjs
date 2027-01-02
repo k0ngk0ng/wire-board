@@ -9,7 +9,7 @@ const allowed =
   /^(?:desktop\/(?:src\/[a-z][a-z0-9_]*\.rs|src\/[a-z][a-z0-9-]*\.(?:js|html)|tests\/[a-z][a-z0-9_]*\.(?:go|rs)|(?:tests|scripts)\/[a-z][a-z0-9-]*\.(?:mjs|js))|web\/src\/(?:main\.tsx|ui\/(?:(?:desktop-[a-z-]+|client-distribution|web-links)\.(?:tsx|css)|launcher(?:-catalog)?\.tsx|guest-store\.tsx)|game-api\/(?:desktop-[a-z-]+|library-(?:session|transfers)|registry|load-assets|resident-assets|resident-worker)\.ts)|sdk\/(?:example\/)?[a-z][a-z0-9-]*\.(?:mjs|ts)|internal\/server\/(?:game_content|desktop_release|library(?:_test)?)\.go|web\/scripts\/game-load-manifest\.mjs)$/;
 
 const studioFiles =
-  /^(?:sdk\/studio\/(?:starters\/(?:harness_test\.go\.in|(?:blank|turnbased)\/(?:server\/module\.go\.in|web\/(?:module|catalog)\.tsx)|realtime\/(?:server\/[a-z][a-z0-9_]*\.go\.in|web\/[A-Za-z][A-Za-z0-9_-]*(?:\.(?:test|spec))?\.(?:tsx?|css)))|native\/(?:[A-Z][a-zA-Z0-9]*\.(?:cs|swift)|[a-z][a-z0-9_]*\.(?:go|py)|[a-z][a-z0-9-]*\.m?js)|Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:(?:browser-)?bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*(?:\.test)?\.(?:mjs|tsx)|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:gameapi\/player_data(?:_test)?|studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z0-9]+)*|server\/studio_player_data_e2e_test)\.go|cmd\/studio-builder\/[a-z][a-z0-9_]*\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
+  /^(?:sdk\/studio\/(?:starters\/(?:harness_test\.go\.in|(?:blank|turnbased)\/(?:server\/module\.go\.in|web\/(?:module|catalog)\.tsx)|realtime\/(?:server\/[a-z][a-z0-9_]*\.go\.in|web\/[A-Za-z][A-Za-z0-9_-]*(?:\.(?:test|spec))?\.(?:tsx?|css)))|native\/(?:[A-Z][a-zA-Z0-9]*\.(?:cs|swift)|[a-z][a-z0-9_]*\.(?:go|py)|[a-z][a-z0-9-]*\.m?js)|Dockerfile|[a-z][a-z0-9_]*\.py|[a-z][a-z0-9-]*\.mjs|build\/(?:(?:browser-)?bridge\.go\.in|[a-z][a-z0-9-]*\.(?:mjs|tsx))|tests\/(?:[a-z][a-z0-9-]*(?:\.test)?\.(?:mjs|tsx)|[a-z][a-z0-9_]*\.go)|demo\/(?:(?:main|local)\.go|portal\.html))|internal\/(?:gameapi\/(?:player_data|identifier)(?:_test)?|studio\/[a-z][a-z0-9_]*|server\/studio(?:_[a-z0-9]+)*|server\/studio_player_data_e2e_test)\.go|cmd\/studio-builder\/[a-z][a-z0-9_]*\.go|web\/src\/(?:game-api\/studio-frame\.tsx|studio\/[a-z][a-z0-9-]*\.(?:tsx?|css)))$/;
 
 const realtimeGuest = "internal/studio/testdata/realtime.go";
 const realtimeFlowGuest = "internal/server/testdata/studio_realtime.go";
@@ -387,6 +387,8 @@ inputs.push(
   "web/src/game-api/library-transfers.ts",
   "internal/gameapi/player_data.go",
   "internal/gameapi/player_data_test.go",
+  "internal/gameapi/identifier.go",
+  "internal/gameapi/identifier_test.go",
   realtimeFlowGuest,
   "internal/server/library.go",
   "internal/server/library_test.go",

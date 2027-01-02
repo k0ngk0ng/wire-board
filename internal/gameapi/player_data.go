@@ -5,14 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"regexp"
 	"unicode/utf8"
 )
 
 const MaxPlayerSlots = 8
 const MaxPlayerSlotBytes = 16 << 10
-
-var playerSlotName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
 type PlayerRecord struct {
 	Schema int             `json:"schema"`
@@ -33,7 +30,7 @@ func ValidatePlayerSlots(slots map[string]int) error {
 		return errors.New("每款游戏最多声明 8 个玩家存档槽")
 	}
 	for name, schema := range slots {
-		if !playerSlotName.MatchString(name) || schema < 1 || schema > 65535 {
+		if !validPlayerSlotName(name) || schema < 1 || schema > 65535 {
 			return errors.New("存档槽名须以小写字母开头，仅含小写字母、数字或下划线，最长 32 位，格式版本须为 1 至 65535")
 		}
 	}
@@ -74,7 +71,7 @@ func ValidatePlayerWrites(slots map[string]int, writes []PlayerWrite, players in
 }
 
 func (p PlayerData) Load(seat int, slot string, dst any) (int, error) {
-	if seat < 0 || len(p) > 0 && seat >= len(p) || !playerSlotName.MatchString(slot) {
+	if seat < 0 || len(p) > 0 && seat >= len(p) || !validPlayerSlotName(slot) {
 		return 0, errors.New("玩家席位或槽名无效")
 	}
 	if len(p) == 0 {

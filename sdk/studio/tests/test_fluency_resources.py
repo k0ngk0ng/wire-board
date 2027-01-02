@@ -54,6 +54,18 @@ class ResourceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 RESOURCE.snapshot(1, root / 'proc', root / 'cgroup')
 
+    def test_process_roles_use_only_known_executable_names_and_never_expose_paths(self):
+        with tempfile.TemporaryDirectory(dir=PARENT) as folder:
+            root = Path(folder)
+            for executable, expected in [('node', 'node'), ('headless_shell', 'chrome'), ('chrome', 'chrome'), ('fluency-host', 'rules'), ('unknown', 'other')]:
+                process = root / executable
+                process.mkdir()
+                (process / 'comm').write_text('MainThread\n')
+                (process / 'exe').symlink_to(root / 'bin' / executable)
+                self.assertEqual(RESOURCE.process_role(process), expected)
+            (root / 'node/exe').unlink()
+            self.assertEqual(RESOURCE.process_role(root / 'node'), 'other')
+
     def test_container_filter_rejects_other_commands_or_invalid_limits(self):
         value = {'pid': 17, 'nanoCPUs': 2000000000, 'memoryBytes': 2147483648, 'args': ['/kit/tool/fluency-host.mjs']}
         self.assertEqual(RESOURCE.container_metadata(json.dumps(value)), value)

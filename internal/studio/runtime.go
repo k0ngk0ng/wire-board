@@ -31,6 +31,7 @@ type Runtime struct {
 	memoryBytes        uint64
 	memoryClosed       bool
 	fluency            atomic.Pointer[runtimeFluencyStats]
+	stream             streamProjectionCache
 	box                wazero.Runtime
 	compiled           wazero.CompiledModule
 }
@@ -60,6 +61,7 @@ type ProbeResult struct {
 }
 
 func (r *Runtime) Close() {
+	r.stream.close()
 	r.memoryMu.Lock()
 	r.memoryClosed = true
 	r.memory = nil
@@ -267,11 +269,7 @@ func bindModule(r *Runtime) (*Runtime, error) {
 	}
 	if info.Stream {
 		module.StreamViewOnState = info.StreamOnState
-		module.StreamView = func(last gameapi.Match, seat int, previous string) (gameapi.StreamViewResult, error) {
-			var v gameapi.StreamViewResult
-			err := r.invoke(call{Op: "stream", Match: last, Actor: seat, Cursor: previous}, &v)
-			return v, err
-		}
+		module.StreamView = r.streamProjection
 	}
 	module.BotAction = func(c gameapi.Context, last gameapi.Match) (json.RawMessage, error) {
 		if module.Realtime && c.Actor >= 0 && c.Actor < len(c.Automated) && c.Automated[c.Actor] {

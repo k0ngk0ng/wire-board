@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"time"
 )
@@ -240,7 +239,7 @@ func (m Module) Validate() error {
 	if m.RatingPolicy != "" && m.RatingPolicy != RatingCoopCampaignV1 {
 		return errors.New("unknown module rating policy")
 	}
-	if !regexp.MustCompile(`^[a-z][a-z0-9_-]*$`).MatchString(m.ID) || m.Name == "" || m.MinPlayers < 1 || m.MaxPlayers < m.MinPlayers || m.MaxPlayers > 32 {
+	if !validIdentifier(m.ID, true) || m.Name == "" || m.MinPlayers < 1 || m.MaxPlayers < m.MinPlayers || m.MaxPlayers > 32 {
 		return fmt.Errorf("invalid game registration: %q", m.ID)
 	}
 	if m.Configure == nil || m.Start == nil || m.Apply == nil || m.View == nil || (m.BotAction == nil) != (m.Reclaim == nil) {

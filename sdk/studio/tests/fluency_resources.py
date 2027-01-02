@@ -31,6 +31,19 @@ def optional_integer(path):
         return None
 
 
+def process_role(process):
+    name = (process / 'comm').read_text().strip()
+    try:
+        executable = (process / 'exe').readlink().name
+    except OSError:
+        executable = name
+    if executable == 'fluency-host':
+        return 'rules'
+    if executable.startswith(('chrome', 'chromium', 'headless_shell')):
+        return 'chrome'
+    return 'node' if executable == 'node' else 'other'
+
+
 def snapshot(pid, proc_root=Path('/proc'), cgroup_root=Path('/sys/fs/cgroup')):
     lines = (proc_root / str(pid) / 'cgroup').read_text().splitlines()
     groups = [line[3:] for line in lines if line.startswith('0::')]
@@ -46,8 +59,7 @@ def snapshot(pid, proc_root=Path('/proc'), cgroup_root=Path('/sys/fs/cgroup')):
             continue
         child = proc_root / text
         try:
-            name = (child / 'comm').read_text().strip()
-            role = 'rules' if name == 'fluency-host' else 'chrome' if name.startswith(('chrome', 'chromium')) else 'node' if name == 'node' else 'other'
+            role = process_role(child)
             stat = (child / 'stat').read_text().rpartition(') ')[2].split()
             status = (child / 'status').read_text()
             rss = re.search(r'^VmRSS:\s+([0-9]+) kB$', status, re.M)
