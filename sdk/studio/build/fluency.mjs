@@ -805,14 +805,16 @@ async function prepareTrial(room, name, seat, index, negative = false, phaseUS =
 async function trialPair(room, name, index, negative = false, phaseUS = 0) {
   const prepared = await Promise.allSettled([0, 1].map(seat => prepareTrial(room, name, seat, index, negative, phaseUS)));
   try {
-    return await Promise.all(prepared.map(async (value, seat) => {
-      if (value.status === "rejected") return value;
+    const outcomes = [];
+    for (const [seat, value] of prepared.entries()) {
+      if (value.status === "rejected") { outcomes.push(value); continue; }
       try {
-        return { status: "fulfilled", value: await trial(room, name, seat, index, negative, phaseUS, value.value) };
+        outcomes.push({ status: "fulfilled", value: await trial(room, name, seat, index, negative, phaseUS, value.value) });
       } catch (reason) {
-        return { status: "rejected", reason };
+        outcomes.push({ status: "rejected", reason });
       }
-    }));
+    }
+    return outcomes;
   } finally {
     await Promise.allSettled(prepared.map(value => value.status === "fulfilled" ? discardPrepared(value.value) : undefined));
   }
