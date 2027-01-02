@@ -62,6 +62,9 @@ if (process.argv.includes("--git-history-only")) {
   process.exit(0);
 }
 const cases = [
+  ["internal/server/studio_frame_cache.go", "package server\nfunc cachedBodySize() int { return 1 }\n", true],
+  ["internal/server/studio_frame_cache.go", "package server\nfunc cached_body_size() int { return 1 }\n", false, "camel-case-binding"],
+  ["internal/server/studio_frame_cache_test.go", "package server\n// forbidden\nfunc TestBodySize() {}\n", false, "no-comments"],
   ["sdk/studio/tests/fluency-context-isolation.test.mjs", "const contextReady = true;\n", true],
   ["sdk/studio/tests/fluency-context-isolation.test.mjs", "const context_ready = true;\n", false, "camel-case-binding"],
   ["sdk/studio/tests/fluency_resources.py", "from pathlib import Path\nvalue = Path('/proc').read_text()\n", true],

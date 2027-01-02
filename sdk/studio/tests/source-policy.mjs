@@ -17,6 +17,9 @@ const require = createRequire(
 );
 const ts = require("typescript");
 const scope = new Map([
+  ["internal/server/studio.go", { language: "go", package: "server", patch: true }],
+  ["internal/server/studio_frame_cache.go", { language: "go", package: "server" }],
+  ["internal/server/studio_frame_cache_test.go", { language: "go", package: "server" }],
   [
     "sdk/studio/build/bridge.go.in",
     { language: "go", package: "main", template: true },

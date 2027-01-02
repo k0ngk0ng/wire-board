@@ -1,0 +1,278 @@
+package server
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+
+	"github.com/k0ngk0ng/wire-board/internal/studio"
+)
+
+func TestStudioFrameCacheCoalescesSuccessAndRetainsOriginalFailures(t *testing.T) {
+	var cache studioFrameCache
+	gate, started := make(chan struct{}), make(chan struct{})
+	var calls atomic.Int32
+	build := func() (studioFrameDocument, error) {
+		if calls.Add(1) == 1 {
+			close(started)
+		}
+		<-gate
+		return studioFrameDocument{body: []byte("verified"), policy: "policy"}, nil
+	}
+	var wait sync.WaitGroup
+	for range 12 {
+		wait.Go(func() {
+			value, err := cache.load("same", build)
+			if err != nil || string(value.body) != "verified" || value.policy != "policy" {
+				t.Error("changed cached response", err)
+			}
+		})
+	}
+	<-started
+	close(gate)
+	wait.Wait()
+	if calls.Load() != 1 {
+		t.Fatal("same immutable response was rebuilt", calls.Load())
+	}
+	failure := errors.New("controlled-invalid-package")
+	for range 2 {
+		_, err := cache.load("bad", func() (studioFrameDocument, error) { calls.Add(1); return studioFrameDocument{}, failure })
+		if err != failure {
+			t.Fatal("original failure replaced", err)
+		}
+	}
+	if calls.Load() != 3 {
+		t.Fatal("failed validation was cached")
+	}
+}
+
+func TestStudioFrameCacheBoundsAndServerIsolation(t *testing.T) {
+	var cache, independent studioFrameCache
+	builds := 0
+	build := func() (studioFrameDocument, error) {
+		builds++
+		return studioFrameDocument{body: make([]byte, 9<<20)}, nil
+	}
+	for i := range 12 {
+		if _, err := cache.load(fmt.Sprint(i), build); err != nil {
+			t.Fatal(err)
+		}
+		if len(cache.entries) > 8 || cache.bytes > 64<<20 {
+			t.Fatal("unbounded immutable response retention")
+		}
+	}
+	if _, err := cache.load("0", build); err != nil || builds != 13 {
+		t.Fatal("old response was not evicted", err, builds)
+	}
+	if _, err := independent.load("0", build); err != nil || builds != 14 {
+		t.Fatal("response crossed server ownership", err, builds)
+	}
+	for range 2 {
+		_, err := cache.load("large", func() (studioFrameDocument, error) {
+			builds++
+			return studioFrameDocument{body: make([]byte, 32<<20+1)}, nil
+		})
+		if err != nil {
+			t.Fatal("cache limit changed original request behavior", err)
+		}
+	}
+	if builds != 16 || cache.bytes > 64<<20 {
+		t.Fatal("oversized response was retained")
+	}
+}
+
+func TestStudioFrameCacheHasEightEntriesAndFourPendingKeys(t *testing.T) {
+	var cache studioFrameCache
+	for i := range 9 {
+		if _, err := cache.load(fmt.Sprint(i), func() (studioFrameDocument, error) { return studioFrameDocument{body: []byte("small")}, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(cache.entries) != 8 {
+		t.Fatal("incorrect entry limit")
+	}
+	gate, started := make(chan struct{}), make(chan struct{}, 4)
+	var wait sync.WaitGroup
+	for i := range 4 {
+		wait.Go(func() {
+			_, err := cache.load("pending"+fmt.Sprint(i), func() (studioFrameDocument, error) {
+				started <- struct{}{}
+				<-gate
+				return studioFrameDocument{body: []byte("pending")}, nil
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	for range 4 {
+		<-started
+	}
+	cache.mu.Lock()
+	count := len(cache.pending)
+	cache.mu.Unlock()
+	if count != 4 {
+		t.Fatal("pending requests were not registered")
+	}
+	if _, err := cache.load("overflow", func() (studioFrameDocument, error) { return studioFrameDocument{body: []byte("uncached")}, nil }); err != nil {
+		t.Fatal(err)
+	}
+	cache.mu.Lock()
+	count = len(cache.pending)
+	cache.mu.Unlock()
+	if count != 4 {
+		t.Fatal("pending cache bound changed original fallback")
+	}
+	close(gate)
+	wait.Wait()
+}
+
+func TestStudioFrameCacheRejectsAliasedBuildMemoryAndReleasesPanics(t *testing.T) {
+	var cache studioFrameCache
+	body := []byte("original")
+	if _, err := cache.load("alias", func() (studioFrameDocument, error) { return studioFrameDocument{body: body}, nil }); err != nil {
+		t.Fatal(err)
+	}
+	body[0] = 'x'
+	value, err := cache.load("alias", func() (studioFrameDocument, error) {
+		t.Fatal("immutable response was rebuilt")
+		return studioFrameDocument{}, nil
+	})
+	if err != nil || string(value.body) != "original" {
+		t.Fatal("builder retained mutable cache memory", err)
+	}
+	func() {
+		defer func() {
+			if recover() != "controlled-builder-panic" {
+				t.Error("builder panic was changed")
+			}
+		}()
+		_, _ = cache.load("panic", func() (studioFrameDocument, error) { panic("controlled-builder-panic") })
+	}()
+	if _, err := cache.load("panic", func() (studioFrameDocument, error) { return studioFrameDocument{body: []byte("recovered")}, nil }); err != nil {
+		t.Fatal("builder panic left a pending key", err)
+	}
+}
+
+func studioFrameCacheFixture(t *testing.T) ([]byte, studio.Output) {
+	t.Helper()
+	files := map[string]string{
+		"studio.json": `{"id":"demo","source":"demo","title":"缓存测试","version":"1.0.0","api":1,"protocol":1,"license":"MITNC-1.0","description":"验证画面","players":[2],"options":{},"guide":"测试画面"}`,
+		"LICENSE":     "license", "games/demo/server/module.go": "package demo", "games/demo/web/module.tsx": "export default {}", "games/demo/web/catalog.tsx": "export default {}",
+	}
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	keys := make([]string, 0, len(files))
+	for name := range files {
+		keys = append(keys, name)
+	}
+	slices.Sort(keys)
+	for _, name := range keys {
+		value := files[name]
+		file, err := writer.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = io.WriteString(file, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw := archive.Bytes()
+	return raw, studio.Output{Digest: studio.Digest(raw), Toolchain: "sha256:" + strings.Repeat("a", 64), Program: []byte("rules"), Board: []byte("window.cacheFixture=true"), Style: []byte("body{color:white}")}
+}
+
+func TestStudioFrameCacheActualHTTPPreservesBindingStatusAndPermissions(t *testing.T) {
+	app, host := setupServer(t)
+	author, other := newClient(t, host.URL), newClient(t, host.URL)
+	author.register("缓存作者")
+	other.register("缓存访客")
+	var owner string
+	if err := app.db.QueryRow("SELECT id FROM users WHERE name=?", "缓存作者").Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	raw, output := studioFrameCacheFixture(t)
+	compiled, err := json.Marshal(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = app.db.Exec(`INSERT INTO studio_builds(hash,project,version,title,owner,status,identity,report,source,compiled,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, output.Digest, "demo", "1.0.0", "缓存测试", owner, "published", output.Identity(), []byte("{}"), raw, compiled, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	project, err := studio.ReadProject(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := studio.Payload(project, output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := func(client *http.Client, path string, status int) ([]byte, http.Header) {
+		t.Helper()
+		response, err := client.Get(host.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil || response.StatusCode != status {
+			t.Fatalf("GET %s status=%d err=%v body=%s", path, response.StatusCode, err, body)
+		}
+		return body, response.Header
+	}
+	frame := "/api/studio/frame/" + output.Digest
+	content := fmt.Sprintf("/studio-games/%s/%s/%d/game.json", output.Digest, studio.Digest(payload), len(payload))
+	for _, path := range []string{frame, "/api/studio/shell/" + output.Digest, content} {
+		before, header := request(http.DefaultClient, path, 200)
+		after, next := request(http.DefaultClient, path, 200)
+		if !bytes.Equal(before, after) || header.Get("Content-Security-Policy") != next.Get("Content-Security-Policy") || next.Get("Cache-Control") != "private, no-store" {
+			t.Fatal("cache changed response bytes or security headers")
+		}
+	}
+	if len(app.workshop.frames.entries) != 3 {
+		t.Fatal("HTTP responses did not use the bounded server cache")
+	}
+	retained := 0
+	for key, value := range app.workshop.frames.entries {
+		retained += len(key) + len(value.body) + len(value.policy) + len(value.digest)
+	}
+	if app.workshop.frames.bytes != retained {
+		t.Fatal("response cache omitted retained metadata bytes")
+	}
+	request(http.DefaultClient, strings.Replace(content, studio.Digest(payload), strings.Repeat("b", 64), 1), 404)
+	request(http.DefaultClient, strings.Replace(content, fmt.Sprint(len(payload)), fmt.Sprint(len(payload)+1), 1), 404)
+	for _, patch := range []struct {
+		field string
+		value any
+	}{{"source", []byte("tampered")}, {"compiled", []byte("{}")}, {"identity", strings.Repeat("b", 64)}} {
+		_, err = app.db.Exec("UPDATE studio_builds SET "+patch.field+"=? WHERE hash=?", patch.value, output.Digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request(http.DefaultClient, frame, 500)
+		if _, err = app.db.Exec("UPDATE studio_builds SET source=?,compiled=?,identity=? WHERE hash=?", raw, compiled, output.Identity(), output.Digest); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = app.db.Exec("UPDATE studio_builds SET status='pending' WHERE hash=?", output.Digest); err != nil {
+		t.Fatal(err)
+	}
+	request(http.DefaultClient, frame, 404)
+	request(other.client, frame, 404)
+	request(author.client, frame, 200)
+	request(author.client, content, 404)
+	request(author.client, "/api/studio/shell/"+output.Digest, 404)
+	t.Logf("verified source=%s response=%s rows=%d", output.Digest, studio.Digest(payload), len(app.workshop.frames.entries))
+}

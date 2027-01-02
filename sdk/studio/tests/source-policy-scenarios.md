@@ -24,3 +24,5 @@ node sdk/studio/tests/preview-source-policy.mjs
 Studio CI 的必测命令已接入上述两条，同时包括 `realtime-guidance.mjs`、`browser-build.mjs`、`starter-prediction.mjs`、`image-runtime.test.mjs`、`render-sync.mjs` 和 `native-release-contract.test.mjs`。`scripts/ci/test_scope.py` 的新增测试验证这些入口不能遗漏。原生候选复验还必须用同一原包核心执行 `desktop-stage.mjs`，归档画面、输入、恢复及失败诊断。
 
 这些源码检查不代替真实规则编译、鉴权、CSP、输入响应或设备验收。
+
+发布画面缓存与对应真实HTTP测试登记在同一SDK检查范围，`studio.go` 按提交新增行检查，新增缓存和测试文件整份检查。三条额外正负例验证服务端包名、命名与禁用注释；当前合计49条正负例、4条历史行定位用例和41份实际源码。缓存上限、权限与正文绑定另由 `TestStudioFrameCache*` 的真实HTTP及并发测试验证。

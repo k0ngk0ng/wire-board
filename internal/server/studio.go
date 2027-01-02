@@ -27,6 +27,7 @@ type workshop struct {
 	client    studio.Remote
 	slots     map[string]*studio.Slot
 	gate      sync.Mutex
+	frames    studioFrameCache
 }
 type submission struct {
 	CanReview bool            `json:"canReview"`
@@ -429,44 +430,48 @@ func (s *Server) studioFrame(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	p, output, err := studioArtifact(raw, compiled, hash, identity)
-	if err != nil {
-		fail(w, 500, err.Error())
+	mode := "frame"
+	if r.PathValue("content") != "" {
+		mode = "content"
+	} else if r.Pattern == "GET /api/studio/shell/{hash}" {
+		mode = "shell"
+	}
+	if mode == "shell" && status != "published" {
+		if _, _, err := studioArtifact(raw, compiled, hash, identity); err != nil {
+			fail(w, 500, err.Error())
+			return
+		}
+		http.NotFound(w, r)
 		return
 	}
-	if content := r.PathValue("content"); content != "" {
-		payload, e := studio.Payload(p, output)
-		if e != nil || content != studio.Digest(payload) || r.PathValue("size") != fmt.Sprint(len(payload)) {
+	key := hash + "|" + identity + "|" + studio.Digest(raw) + "|" + studio.Digest(compiled) + "|" + mode
+	document, err := s.workshop.frames.load(key, func() (studioFrameDocument, error) { return studioFrameMaterial(raw, compiled, hash, identity, mode) })
+	if err != nil {
+		var failure studioFrameError
+		if errors.As(err, &failure) && failure.status == 404 {
+			http.NotFound(w, r)
+		} else {
+			fail(w, 500, err.Error())
+		}
+		return
+	}
+	if mode == "content" {
+		if r.PathValue("content") != document.digest || r.PathValue("size") != fmt.Sprint(len(document.body)) {
 			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "private, no-store")
-		w.Write(payload)
-		return
-	}
-	var html []byte
-	var policy string
-	if r.Pattern == "GET /api/studio/shell/{hash}" {
-		if status != "published" {
-			http.NotFound(w, r)
-			return
-		}
-		html, policy, err = studio.Shell(nil, output)
-	} else {
-		html, policy, err = studio.Frame(p, output)
-	}
-	if err != nil {
-		fail(w, 500, "画面加载失败")
+		w.Write(document.body)
 		return
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	w.Header().Set("Content-Security-Policy", policy)
+	w.Header().Set("Content-Security-Policy", document.policy)
 	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(html)
+	w.Write(document.body)
 }
 func (s *Server) studioHistory(id string) (string, string, error) {
 	var author, version string
