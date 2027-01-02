@@ -56,8 +56,12 @@ function Board(props: BoardProps<NetworkView>) {
     let painted: RaceView | undefined;
     let shown: RaceView | undefined;
     let shownSync = 0;
+    let shownPos0 = -1;
+    let shownPos1 = -1;
     let lastVersion = -1;
     let lastData: NetworkView | undefined;
+    const labelFor = (view: RaceView) =>
+      view.position.map((position, index) => "玩家 " + (index + 1) + " 位置 " + Math.floor(position / 1000)).join("，");
     reported.current = "";
     setError("");
     setEnabled(false);
@@ -85,6 +89,13 @@ function Board(props: BoardProps<NetworkView>) {
     lastVersion = latest.current.room.version;
     lastData = latest.current.data;
     scene.update(latest.current.data, latest.current.room.version, now());
+    const unsubLive = latest.current.onLiveRoom?.((next) => {
+      if (!alive) return;
+      latest.current = { ...latest.current, ...next };
+      lastVersion = next.room.version;
+      lastData = next.data;
+      scene.update(next.data, next.room.version, now());
+    });
     const paintNow = () => {
       if (!alive) return;
       const current = latest.current;
@@ -100,17 +111,24 @@ function Board(props: BoardProps<NetworkView>) {
       if (view && scene.ready && canvas.current && view !== painted) {
         paintRace(canvas.current, view, seat);
         painted = view;
+        const pos0 = Math.floor(view.position[0] / 1000);
+        const pos1 = Math.floor(view.position[1] / 1000);
         if (
           !shown ||
           shown.epoch !== view.epoch ||
           shown.finished !== view.finished ||
-          Math.floor(shown.position[0] / 1000) !== Math.floor(view.position[0] / 1000) ||
-          Math.floor(shown.position[1] / 1000) !== Math.floor(view.position[1] / 1000) ||
           shownSync !== syncCode
         ) {
           shown = view;
           shownSync = syncCode;
+          shownPos0 = pos0;
+          shownPos1 = pos1;
           setPicture(view);
+        } else if (shownPos0 !== pos0 || shownPos1 !== pos1) {
+          shown = view;
+          shownPos0 = pos0;
+          shownPos1 = pos1;
+          canvas.current.setAttribute("aria-label", labelFor(view));
         }
       } else if (shown && shownSync !== syncCode) {
         shownSync = syncCode;
@@ -149,6 +167,7 @@ function Board(props: BoardProps<NetworkView>) {
     document.addEventListener("visibilitychange", hidden);
     return () => {
       alive = false;
+      unsubLive?.();
       cancelAnimationFrame(frame);
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);

@@ -564,6 +564,22 @@ const board = document.getElementById("board")!;
 let phase = "";
 let reported = false;
 let capabilityNotified = false;
+let lastStructure = "";
+let lastBindings: unknown;
+type LiveRoomUpdate = {
+  room: unknown;
+  data: unknown;
+  clock: { paused?: boolean; serverNow: number; receivedAt: number; epoch?: number };
+  inputWindow: number;
+  busy: boolean;
+};
+const liveListeners = new Set<(next: LiveRoomUpdate) => void>();
+const onLiveRoom = (listener: (next: LiveRoomUpdate) => void) => {
+  liveListeners.add(listener);
+  return () => {
+    liveListeners.delete(listener);
+  };
+};
 function ready() {
   if (reported) return;
   reported = true;
@@ -636,6 +652,8 @@ function connect() {
     if (phase !== mode) {
       phase = mode;
       reported = false;
+      lastStructure = "";
+      lastBindings = undefined;
       for (const finish of pending.values()) finish(false);
       for (const finish of synchronizing.values()) finish(false);
     }
@@ -647,6 +665,8 @@ function connect() {
     reports = !!data.feedback;
     inputWindow = data.inputWindow ?? (data.busy ? 0 : 8);
     if (mode === "prepare") {
+      lastStructure = "";
+      lastBindings = undefined;
       if (!Preparation) {
         notify("游戏缺少准备界面");
         return;
@@ -667,9 +687,63 @@ function connect() {
       );
       return;
     }
+    const clock = { ...data.clock, receivedAt: performance.now() };
+    const seatState = data.room.seats?.[data.room.you];
+    const gameData = data.room.game?.data;
+    const epoch =
+      gameData && typeof gameData === "object" && "epoch" in gameData
+        ? String((gameData as { epoch?: unknown }).epoch ?? "")
+        : "";
+    const structure =
+      mode +
+      "\0" +
+      (data.rules ? "1" : "0") +
+      "\0" +
+      (data.room.id ?? "") +
+      "\0" +
+      (data.room.matchId ?? "") +
+      "\0" +
+      (data.room.status ?? "") +
+      "\0" +
+      data.room.you +
+      "\0" +
+      (data.room.spectating ? "1" : "0") +
+      (data.room.loading ? "1" : "0") +
+      (data.room.game?.paused ? "1" : "0") +
+      (data.room.game?.finished ? "1" : "0") +
+      (seatState?.autoPlay ? "1" : "0") +
+      (seatState?.bot ? "1" : "0") +
+      (seatState?.left ? "1" : "0") +
+      (data.busy ? "1" : "0") +
+      (!muted ? "1" : "0") +
+      "\0" +
+      (data.room.seats?.length ?? 0) +
+      "\0" +
+      inputWindow +
+      "\0" +
+      epoch;
+    if (
+      mode === "board" &&
+      !data.rules &&
+      liveListeners.size > 0 &&
+      structure === lastStructure &&
+      data.controllerBindings === lastBindings
+    ) {
+      const update: LiveRoomUpdate = {
+        room: data.room,
+        data: gameData,
+        clock,
+        inputWindow,
+        busy: !!data.busy,
+      };
+      for (const listener of liveListeners) listener(update);
+      return;
+    }
+    lastStructure = structure;
+    lastBindings = data.controllerBindings;
     const props = {
       room: data.room,
-      data: data.room.game?.data,
+      data: gameData,
       act,
       inputWindow,
       controllerBindings: data.controllerBindings,
@@ -680,9 +754,10 @@ function connect() {
       sound: !muted,
       audioEnabled: !muted,
       audio,
-      clock: { ...data.clock, receivedAt: performance.now() },
+      clock,
       onReady: ready,
       onLoadError: notify,
+      onLiveRoom,
     };
     root.render(
       <>

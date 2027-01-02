@@ -548,6 +548,9 @@ func TestResidentZeroRunsAndStdlibSyscallContract(t *testing.T) {
 	if bytes.Contains(linuxSrc, []byte("golang.org/x/sys/unix")) {
 		t.Fatal("realtime_snapshot_linux.go must use stdlib syscall instead of golang.org/x/sys/unix")
 	}
+	if !bytes.Contains(linuxSrc, []byte("mincoreZeroMinBytes")) {
+		t.Fatal("realtime_snapshot_linux.go must guard sub-8MiB zero spans with mincoreZeroMinBytes")
+	}
 	goMod, err := os.ReadFile("../../go.mod")
 	if err != nil {
 		t.Fatal(err)

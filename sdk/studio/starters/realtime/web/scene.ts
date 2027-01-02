@@ -238,7 +238,7 @@ export class RealtimeScene {
   }
 
   private target(now: number) {
-    return this.anchorFrame + Math.floor((Math.max(0, now - this.anchorMS) * 60) / 1000);
+    return this.anchorFrame + Math.floor((Math.max(0, now - this.anchorMS) * 60 + 200) / 1000);
   }
 
   private flush(now: number) {

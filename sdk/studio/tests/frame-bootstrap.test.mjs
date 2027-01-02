@@ -11,6 +11,7 @@ import ts from "../../../web/node_modules/typescript/lib/typescript.js";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const frameSource = readFileSync(new URL("../build/frame.tsx", import.meta.url), "utf8");
 const studioFrameSource = readFileSync(new URL("../../../web/src/game-api/studio-frame.tsx", import.meta.url), "utf8");
+const frameHostSource = readFileSync(new URL("../../../web/src/studio/frame-host.ts", import.meta.url), "utf8");
 const builderSource = readFileSync(new URL("../../../internal/studio/builder.go", import.meta.url), "utf8");
 
 function loadDecoder() {
@@ -55,7 +56,8 @@ test("Shell passes runtime via one-shot global without DOM JSON serialization an
   assert.ok(!boot.includes('getElementById("runtime").textContent=JSON.stringify'));
   assert.ok(frameSource.includes("__studioRuntime"));
   assert.ok(frameSource.includes("delete "));
-  assert.ok(studioFrameSource.includes("data.binary === true"));
+  assert.ok(frameHostSource.includes("data.binary === true"));
+  assert.ok(studioFrameSource.includes("attachStudioFrame"));
 });
 
 test("materialize-fluency emits hashed immutable js/css assets with gzip siblings", () => {
@@ -138,10 +140,10 @@ test("desktop-store readObject skips creating an empty IndexedDB when the librar
 });
 
 test("readPublication defers background caching and cancels it on abort without blocking load", async () => {
-  const start = studioFrameSource.indexOf("async function readPublication(");
-  const end = studioFrameSource.indexOf("export type PublishedGame =", start);
+  const start = frameHostSource.indexOf("export async function readPublication(");
+  const end = frameHostSource.indexOf("export function canPlayFrame(", start);
   assert.ok(start >= 0 && end > start);
-  const compiled = ts.transpileModule(studioFrameSource.slice(start, end), {
+  const compiled = ts.transpileModule(frameHostSource.slice(start, end).replace("export ", ""), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
   }).outputText;
   const payload = JSON.stringify({ assets: {}, style: "", board: "ok" });
@@ -197,13 +199,13 @@ test("readPublication defers background caching and cancels it on abort without 
 });
 
 test("StudioFrame starts readPublication in parallel with iframe shell load and FluencyEntry opens WebSocket in parallel with /state", () => {
-  const effectStart = studioFrameSource.indexOf("useEffect(() => {\n    const frame = node.current;");
-  const effectEnd = studioFrameSource.indexOf("}, [props.digest, props.frameHash, props.frameSize]);", effectStart);
-  assert.ok(effectStart >= 0 && effectEnd > effectStart);
-  const effectBody = studioFrameSource.slice(effectStart, effectEnd);
-  const prefetchAt = effectBody.indexOf("readPublication(");
-  const receiveAt = effectBody.indexOf('data.type === "receive-project"');
-  assert.ok(prefetchAt >= 0 && receiveAt > prefetchAt, "readPublication must begin in useEffect before receive-project");
+  const attachStart = frameHostSource.indexOf("export function attachStudioFrame(");
+  assert.ok(attachStart >= 0);
+  const attachBody = frameHostSource.slice(attachStart);
+  const prefetchAt = attachBody.indexOf("readPublication(");
+  const receiveAt = attachBody.indexOf('data.type === "receive-project"');
+  assert.ok(prefetchAt >= 0 && receiveAt > prefetchAt, "readPublication must begin in attachStudioFrame before receive-project");
+  assert.ok(studioFrameSource.includes("attachStudioFrame(frame, latest.current)"));
   const entrySource = readFileSync(new URL("../build/fluency-entry.tsx", import.meta.url), "utf8");
   assert.ok(!entrySource.includes("if (!state?.user.id) return;"), "WebSocket should connect in parallel with /state");
   assert.ok(entrySource.includes('new URLSearchParams(location.search).has("room")'));
@@ -236,7 +238,7 @@ test("decodeRuntimeProgram and decodeBase64Program use fast Uint8Array.fromBase6
     });
   };
   const decodeFrame = loadFast(frameSource, "function decodeRuntimeProgram(", "const ruleReady =", "decodeRuntimeProgram");
-  const decodeHost = loadFast(studioFrameSource, "function decodeBase64Program(", "async function readPublication(", "decodeBase64Program");
+  const decodeHost = loadFast(frameHostSource.replace("export function decodeBase64Program(", "function decodeBase64Program("), "function decodeBase64Program(", "export async function readPublication(", "decodeBase64Program");
   const sample = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]).toString("base64");
   assert.deepEqual([...decodeFrame({ program: sample })], [0, 97, 115, 109, 1, 0, 0, 0]);
   assert.deepEqual([...decodeHost(sample)], [0, 97, 115, 109, 1, 0, 0, 0]);
@@ -244,7 +246,7 @@ test("decodeRuntimeProgram and decodeBase64Program use fast Uint8Array.fromBase6
     assert.throws(() => decodeFrame({ program: bad }), /浏览器规则内容无效/);
     assert.equal(decodeHost(bad), undefined);
   }
-  const hostBody = studioFrameSource.slice(studioFrameSource.indexOf("function decodeBase64Program("), studioFrameSource.indexOf("async function readPublication("));
+  const hostBody = frameHostSource.slice(frameHostSource.indexOf("export function decodeBase64Program("), frameHostSource.indexOf("export async function readPublication("));
   const frameBody = frameSource.slice(frameSource.indexOf("function decodeRuntimeProgram("), frameSource.indexOf("const ruleReady ="));
   assert.ok(hostBody.indexOf("fromBase64") < hostBody.indexOf("/^[A-Za-z0-9+/]+={0,2}$/"));
   assert.ok(frameBody.indexOf("fromBase64") < frameBody.indexOf("/^[A-Za-z0-9+/]+={0,2}$/"));
@@ -279,4 +281,34 @@ test("frame.tsx uses slim studio audio without unused streaming engines and clea
   assert.ok(!frameSource.includes("./web/src/audio\""), "frame.tsx must not bundle full web/src/audio");
   assert.ok(frameSource.includes("delete hostGlobal.studioClientBuf") || frameSource.includes("delete browser.studioClientBuf"), "frame.tsx must remove fast buffer global after capture");
   assert.ok(!frameSource.includes("const engine = new StudioAudio("), "frame.tsx must lazily construct StudioAudio");
+});
+
+test("fluency-entry uses shared frame host without bundling React and Shell supports binary board transfer", () => {
+  const entrySource = readFileSync(new URL("../build/fluency-entry.tsx", import.meta.url), "utf8");
+  assert.ok(!entrySource.includes('from "react"'), "fluency-entry must not bundle React");
+  assert.ok(!entrySource.includes('from "react-dom/client"'), "fluency-entry must not bundle react-dom");
+  const parent = join(root, ".local/kakutou/latency/tmp");
+  mkdirSync(parent, { recursive: true });
+  const dir = mkdtempSync(join(parent, "materialize-slim-"));
+  try {
+    const run = spawnSync("node", [join(root, "sdk/studio/materialize-fluency.mjs"), dir], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 30000,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    const assetDir = join(dir, "assets");
+    const js = readdirSync(assetDir).find((name) => /^fluency-entry-[A-Za-z0-9_-]{8,}\.js$/.test(name));
+    const code = readFileSync(join(assetDir, js), "utf8");
+    assert.ok(Buffer.byteLength(code) < 60000, "fluency-entry bundle should stay under 60KB without React, got " + Buffer.byteLength(code));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const match = builderSource.match(/boot := `([^`]+)`/);
+  assert.ok(match);
+  const boot = match[1];
+  assert.ok(boot.includes("Uint8Array") && boot.includes("TextDecoder"), "Shell boot script must decode transferred Uint8Array board bytes");
+  const hostSource = readFileSync(new URL("../../../web/src/studio/frame-host.ts", import.meta.url), "utf8");
+  assert.ok(hostSource.includes("TextEncoder") && hostSource.includes("data.binary === true"), "frame-host must transfer encoded board bytes when shell advertises binary");
+  assert.ok(frameSource.includes("onLiveRoom"), "frame.tsx must expose onLiveRoom fast path to avoid 20Hz root.render reconciliation");
 });

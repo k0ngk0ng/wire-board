@@ -8,6 +8,8 @@ import (
 	"syscall"
 )
 
+const mincoreZeroMinBytes = uint64(256 << 10)
+
 type platformSnapshot struct {
 	mapped     []byte
 	snapLen    uint64
@@ -55,7 +57,7 @@ func (p *platformSnapshot) capture() error {
 	p.active, p.zeros = partitionSnapshotSpans(p.mapped[:p.snapLen])
 	var maxPages uint64
 	for _, span := range p.zeros {
-		if span.end-span.start >= madviseZeroMinBytes {
+		if span.end-span.start >= mincoreZeroMinBytes {
 			if err := syscall.Madvise(p.mapped[span.start:span.end], syscall.MADV_DONTNEED); err != nil {
 				return err
 			}
@@ -115,7 +117,7 @@ func (p *platformSnapshot) reset() error {
 		}
 	}
 	for _, span := range p.zeros {
-		if span.end-span.start >= madviseZeroMinBytes {
+		if span.end-span.start >= mincoreZeroMinBytes {
 			if err := p.resetLargeZeroSpan(span); err != nil {
 				return err
 			}

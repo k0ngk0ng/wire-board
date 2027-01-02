@@ -132,6 +132,24 @@ func TestStudioPredictionPayloadAndCSP(t *testing.T) {
 	}
 }
 
+func TestShellPreservesLegacyRuntimeElementForOlderBoards(t *testing.T) {
+	wasm := []byte{0, 97, 115, 109, 1, 0, 0, 0}
+	modernPage, _, err := Shell(nil, Output{Board: []byte("const r = globalThis.__studioRuntime;"), Browser: wasm})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(modernPage), "binary:true") || strings.Contains(string(modernPage), `getElementById("runtime").textContent=JSON.stringify`) {
+		t.Fatal("modern board should use binary handoff without #runtime JSON serialization")
+	}
+	legacyPage, _, err := Shell(nil, Output{Board: []byte(`JSON.parse(document.getElementById("runtime").textContent)`), Browser: wasm})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(legacyPage), "binary:true") || !strings.Contains(string(legacyPage), `getElementById("runtime").textContent=JSON.stringify`) {
+		t.Fatal("legacy board without __studioRuntime must populate #runtime without binary transfer")
+	}
+}
+
 func TestStudioPredictionPinnedStreams(t *testing.T) {
 	seen := []string{}
 	r := &Runtime{Code: Digest([]byte("first")), Meta: predictionSpec()}

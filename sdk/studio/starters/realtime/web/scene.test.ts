@@ -474,3 +474,19 @@ test("input rule exceptions and long RAF gaps retain distinct author codes", asy
   state.scene.dispose();
   gap.scene.dispose();
 });
+
+test("60Hz rounded display timestamps advance one logical frame per tick without third-frame stalls", async () => {
+  for (const sequence of [
+    [17, 33, 50, 67, 83, 100],
+    [16, 33, 50, 66, 83, 100],
+    [17, 34, 50, 67, 84, 100],
+  ]) {
+    const state = setup();
+    await state.scene.initialize(1000);
+    assert.equal(state.scene.tick(1000, true)?.frame, 0);
+    assert.equal(state.scene.tick(1013, true)?.frame, 0);
+    const frames = sequence.map((offset) => state.scene.tick(1000 + offset, true)?.frame);
+    assert.deepEqual(frames, [1, 2, 3, 4, 5, 6]);
+    state.scene.dispose();
+  }
+});

@@ -201,7 +201,19 @@ func (s *Server) streamGameCursor(r *http.Request, previous streamConnectionCurs
 	next := streamConnectionCursor{RoomID: room.ID, Viewer: viewer}
 	cursor := previous.forViewer(room, viewer)
 	match := cloneModuleMatch(*room.Module)
-	packet := envelope(streamModuleViewData(room, match))
+	packet := map[string]any{
+		"serverInstance": s.instance,
+		"type":           "game",
+		"roomId":         room.ID,
+		"setupVersion":   float64(room.SetupVersion),
+		"version":        float64(room.Version),
+		"status":         room.Status,
+		"turnDeadline":   float64(room.TurnDeadline),
+		"loading":        room.loadingView(),
+		"clockOffsetMs":  float64(room.ClockOffsetMS),
+		"serverNow":      float64(time.Now().UnixMilli()),
+		"game":           streamModuleViewData(room, match),
+	}
 	s.mu.Unlock()
 	next.Envelope, err = streamEnvelopeFingerprint(packet)
 	if err != nil {
@@ -452,13 +464,13 @@ func streamModuleViewData(r *Room, match gameapi.Match) map[string]any {
 		attention = []int{}
 		deadline = 0
 	}
-	view := map[string]any{"kind": r.Kind, "data": nil, "actors": actors, "attention": attention, "eliminated": match.Eliminated, "systemDeadline": deadline, "finished": match.Result != nil, "winners": slices.Clone(r.Game.Winners), "log": slices.Clone(r.Game.Log), "phase": "module", "turn": r.Game.Turn, "round": 1}
+	view := map[string]any{"kind": r.Kind, "data": nil, "actors": slices.Clone(actors), "attention": slices.Clone(attention), "eliminated": slices.Clone(match.Eliminated), "systemDeadline": float64(deadline), "finished": match.Result != nil, "winners": slices.Clone(r.Game.Winners), "log": slices.Clone(r.Game.Log), "phase": "module", "turn": float64(r.Game.Turn), "round": float64(1)}
 	if match.Restartable {
 		view["restartable"] = true
 	}
 	if match.Paused {
 		view["paused"] = true
-		view["pauseExpiresAt"] = r.idleDeadline().UnixMilli()
+		view["pauseExpiresAt"] = float64(r.idleDeadline().UnixMilli())
 	}
 	if r.OfflineAtMS > 0 {
 		view["paused"] = true

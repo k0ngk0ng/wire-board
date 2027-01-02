@@ -1,6 +1,7 @@
 import type { RaceView } from "./scene";
 
 type LayerCache = {
+  target: CanvasRenderingContext2D;
   layer: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   self: number;
@@ -51,7 +52,8 @@ function drawMarker(context: CanvasRenderingContext2D, x: number, y: number, col
 }
 
 export function paintRace(canvas: HTMLCanvasElement, view: RaceView, self: number, localColor = "#f5bf4f") {
-  const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
+  let cache = layerCaches.get(canvas);
+  const context = cache?.target ?? canvas.getContext("2d", { alpha: false, willReadFrequently: true });
   if (!context) throw Error("无法初始化比赛画布");
   const order = self === 1 ? [1, 0] : [0, 1];
   const scores: [number, number] = [
@@ -59,14 +61,13 @@ export function paintRace(canvas: HTMLCanvasElement, view: RaceView, self: numbe
     Math.floor(view.position[order[1]] / 1000),
   ];
   if (typeof document !== "undefined" && typeof context.drawImage === "function") {
-    let cache = layerCaches.get(canvas);
     if (!cache) {
       const layer = document.createElement("canvas");
       layer.width = 512;
       layer.height = 200;
       const layerCtx = layer.getContext("2d", { alpha: false });
       if (layerCtx) {
-        cache = { layer, ctx: layerCtx, self: -999, scores: [-1, -1], painted: false, lastX: [0, 0], lastColor: "" };
+        cache = { target: context, layer, ctx: layerCtx, self: -999, scores: [-1, -1], painted: false, lastX: [0, 0], lastColor: "" };
         layerCaches.set(canvas, cache);
       }
     }

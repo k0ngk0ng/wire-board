@@ -9,8 +9,8 @@ const runner = readFileSync(new URL("../build/fluency.mjs", import.meta.url), "u
 const plain = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 
 function mount() {
-  const effects = [], sockets = [], timers = [];
-  let hook = 0, now = 20;
+  const sockets = [], timers = [];
+  let now = 20;
   class Socket {
     constructor() { this.closeCalls = 0; sockets.push(this); }
     close() { this.closeCalls++; }
@@ -20,25 +20,18 @@ function mount() {
     attach() { this.connected = true; }
     close() { this.connected = false; }
   }
-  const react = {
-    useCallback: value => value,
-    useEffect: value => effects.push(value),
-    useRef: current => ({ current }),
-    useState: value => [hook++ === 0 ? { user: { id: "fixture-user" } } : value, () => {}],
-  };
   const streams = {
     StreamInputs: Inputs,
     prepareStreamState: (before, next) => next,
     mergeStreamState: (before, next) => next,
     decodeStreamGamePacket() { throw Error("credential-bait https://private.invalid"); },
   };
+  const node = () => ({ style: {}, setAttribute() {}, appendChild() {}, remove() {}, textContent: "" });
   const realm = {
     exports: {},
     require(name) {
-      if (name === "react") return react;
-      if (name === "react/jsx-runtime") return { jsx() {} };
-      if (name === "react-dom/client") return { createRoot: () => ({ render() {} }) };
-      if (name.endsWith("/audio")) return { GameAudio: class { setEnabled() {} channel() { return {}; } } };
+      if (name.endsWith("/frame-host")) return { attachStudioFrame: () => ({ update() {}, destroy() {} }) };
+      if (name.endsWith("/loading-session")) return { loadingClientID: () => "fixture-client" };
       if (name.endsWith("/board-host")) return { api: () => new Promise(() => {}) };
       if (name.endsWith("/realtime-stream")) return streams;
       return {};
@@ -49,12 +42,11 @@ function mount() {
     WebSocket: Socket,
     setTimeout(callback, delay) { timers.push({ callback, delay }); return timers.length; },
     clearTimeout() {},
-    document: { getElementById: () => ({}), documentElement: { style: { setProperty() {} } }, body: { style: {} } },
+    document: { getElementById: () => node(), createElement: () => node(), documentElement: { style: { setProperty() {} } }, body: { style: {} } },
   };
   realm.window = realm;
   const compiled = ts.transpileModule(entry, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  runInNewContext(compiled + ";FluencyEntry();", realm);
-  const cleanup = effects[1]();
+  const cleanup = runInNewContext(compiled + ";stopFluencyEntry;", realm);
   return { sockets, timers, cleanup, setNow(value) { now = value; }, snapshot: () => realm.studioFluency.socket };
 }
 

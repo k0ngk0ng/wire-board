@@ -202,6 +202,15 @@ export type BoardProps<Data = unknown> = {
   audio: GameAudioPort;
   clock: GameClock;
   controllerBindings?: GameControllerBindings;
+  onLiveRoom?: (
+    listener: (next: {
+      room: GameRoom;
+      data: Data;
+      clock: GameClock;
+      inputWindow: number;
+      busy: boolean;
+    }) => void,
+  ) => () => void;
 };
 export type SeatRenderer = (seat: number, choices?: ReactNode) => ReactNode;
 export type OptionsProps<Options = unknown> = {

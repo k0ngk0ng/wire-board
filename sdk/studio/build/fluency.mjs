@@ -146,6 +146,7 @@ async function proxy(seed) {
 }
 
 function observer(config) {
+  if (typeof window !== "undefined" && window === window.top) return;
   const clock = () => Math.round((performance.timeOrigin + performance.now() - config.epochMS) * 1000);
   const rows = { frames: [], world: [], sourceWorld: [], events: [], alerts: [], messages: [], error: "", active: false, trial: false, armed: false, swallow: false, worldFrame: -1, pending: [], bytes: new Map(), sources: new Map(), host: {}, keys: new Set(), pointers: new Map(), observations: [], nativeDiagnostic: undefined };
   const region = (canvas, value) => [Math.floor(canvas.width * value.x / 10000), Math.floor(canvas.height * value.y / 10000), Math.max(1, Math.floor(canvas.width * value.width / 10000)), Math.max(1, Math.floor(canvas.height * value.height / 10000))];
@@ -211,25 +212,65 @@ function observer(config) {
   addEventListener("keyup", event => { if (config.diagnostics && event.isTrusted) rows.keys.delete(event.code); if (rows.swallow) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
   addEventListener("pointerdown", native, true);
   for (const kind of ["pointermove", "pointerup", "pointercancel", "touchstart", "touchmove", "touchend"]) addEventListener(kind, event => { if (rows.swallow) { event.preventDefault(); event.stopImmediatePropagation(); } }, { capture: true, passive: false });
+  let captureEpoch = 0, prevHash = "", prevBytes, prevWidth = 0, prevHeight = 0, cachedCanvas, cachedCtx;
+  const cachedInputs = [];
+  const samePixels = (a, b) => {
+    if (!b || a.byteLength !== b.byteLength) return false;
+    const len = a.byteLength;
+    const words = len >>> 2;
+    if (words > 0 && (a.byteOffset & 3) === 0 && (b.byteOffset & 3) === 0) {
+      const ua = new Uint32Array(a.buffer, a.byteOffset, words);
+      const ub = new Uint32Array(b.buffer, b.byteOffset, words);
+      for (let i = 0; i < words; i++) if (ua[i] !== ub[i]) return false;
+      for (let i = words << 2; i < len; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+    for (let i = 0; i < len; i++) if (a[i] !== b[i]) return false;
+    return true;
+  };
   const tick = () => {
     if (rows.active) {
       try {
-        const canvas = document.querySelector(config.canvas);
+        let canvas = cachedCanvas;
+        if (!canvas || canvas.isConnected !== true) {
+          canvas = document.querySelector(config.canvas);
+          cachedCanvas = canvas && canvas.isConnected === true ? canvas : undefined;
+          cachedCtx = undefined;
+        }
         if (canvas instanceof HTMLCanvasElement) {
           const roi = region(canvas, rows.trial ? config.responseRegion : config.region);
           if (rows.trial && (roi[2] > 256 || roi[3] > 256)) throw Error("fluency.causal response ROI exceeds 256 pixels");
-          const pixels = canvas.getContext("2d").getImageData(...roi);
+          const ctx = cachedCtx ?? canvas.getContext("2d");
+          if (cachedCanvas) cachedCtx = ctx;
+          const pixels = ctx.getImageData(...roi);
           const atUS = clock();
-          const enabled = config.inputSelectors.every(selector => { const node=document.querySelector(selector);return !!node&&!node.matches(":disabled")&&node.getAttribute("aria-disabled")!=="true"; });
+          let enabled = true;
+          for (let i = 0; i < config.inputSelectors.length; i++) {
+            let node = cachedInputs[i];
+            if (!node || node.isConnected !== true) {
+              node = document.querySelector(config.inputSelectors[i]);
+              cachedInputs[i] = node && node.isConnected === true ? node : undefined;
+            }
+            if (!node || node.matches(":disabled") || node.getAttribute("aria-disabled") === "true") { enabled = false; break; }
+          }
           const source = { atUS, frame: rows.host.frame, version: rows.host.version, packetAtUS: rows.host.atUS };
           if (config.diagnostics && rows.trial) { rows.observations.push(diagnostic()); if (rows.observations.length > 40) rows.observations.shift(); }
-          const task = crypto.subtle.digest("SHA-256", pixels.data).then(hash => {
-            const pixel = hex(new Uint8Array(hash).slice(0, 8));
-            rows.frames.push({ atUS, pixel, enabled });
-            if (rows.trial) rows.sources.set(atUS, { ...source, pixel });
-            if (rows.trial) rows.bytes.set(atUS, { width: roi[2], height: roi[3], data: pixels.data });
-          });
-          rows.pending.push(task);
+          if (prevHash && prevBytes && roi[2] === prevWidth && roi[3] === prevHeight && samePixels(pixels.data, prevBytes)) {
+            rows.frames.push({ atUS, pixel: prevHash, enabled });
+            if (rows.trial) rows.sources.set(atUS, { ...source, pixel: prevHash });
+            if (rows.trial) rows.bytes.set(atUS, { width: roi[2], height: roi[3], data: prevBytes });
+          } else {
+            const epoch = captureEpoch;
+            const width = roi[2], height = roi[3], data = pixels.data;
+            const task = crypto.subtle.digest("SHA-256", data).then(hash => {
+              const pixel = hex(new Uint8Array(hash).slice(0, 8));
+              if (epoch === captureEpoch) { prevHash = pixel; prevBytes = data; prevWidth = width; prevHeight = height; }
+              rows.frames.push({ atUS, pixel, enabled });
+              if (rows.trial) rows.sources.set(atUS, { ...source, pixel });
+              if (rows.trial) rows.bytes.set(atUS, { width, height, data });
+            });
+            rows.pending.push(task);
+          }
           if (Number.isSafeInteger(rows.worldFrame) && rows.worldFrame >= 0) rows.world.push({ atUS, frame: rows.worldFrame });
           if (Number.isSafeInteger(source.frame) && source.frame >= 0) rows.sourceWorld.push({ atUS, frame: source.frame });
         }
@@ -239,7 +280,7 @@ function observer(config) {
   };
   requestAnimationFrame(tick);
   globalThis.__studioFluencyCapture = {
-    start(trial) { rows.frames = []; rows.world = []; rows.sourceWorld = []; rows.events = []; rows.pending = []; rows.bytes.clear(); rows.sources.clear(); rows.error = ""; rows.alerts = []; rows.trial = trial; rows.active = true; rows.observations = []; rows.nativeDiagnostic = undefined; return config.diagnostics ? diagnostic() : undefined; },
+    start(trial) { captureEpoch++; prevHash = ""; prevBytes = undefined; prevWidth = 0; prevHeight = 0; rows.frames = []; rows.world = []; rows.sourceWorld = []; rows.events = []; rows.pending = []; rows.bytes.clear(); rows.sources.clear(); rows.error = ""; rows.alerts = []; rows.trial = trial; rows.active = true; rows.observations = []; rows.nativeDiagnostic = undefined; return config.diagnostics ? diagnostic() : undefined; },
     diagnostic,
     world(frame) { rows.worldFrame = frame; },
     peek() {
@@ -459,7 +500,11 @@ async function inspect(item, expression) {
 }
 async function open(item, held = false) {
   await item.page.goto(item.transport.origin, { waitUntil: "domcontentloaded" });
-  await item.page.locator("iframe[data-studio-frame]").waitFor({ state: "visible", timeout: 15000 });
+  await item.page.waitForFunction(() => {
+    const frame = document.querySelector("iframe[data-studio-frame]");
+    const rect = frame?.getBoundingClientRect();
+    return !!rect && rect.width > 0 && rect.height > 0;
+  }, undefined, { timeout: 15000, polling: "raf" });
   item.frame = undefined;
   const deadline = Date.now() + 8000;
   let frames = item.page.frames().slice(1);

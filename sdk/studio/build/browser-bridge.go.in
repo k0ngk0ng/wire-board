@@ -1,29 +1,190 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	game "github.com/k0ngk0ng/wire-board/games/SOURCE_ID/server"
-	"strings"
 	"syscall/js"
 )
 
 const clientMessageLimit = 2 << 20
 const clientBufferLimit = 65536
 
-func reply(data any, err error) string {
-	if err == nil {
-		if rawJSON, ok := data.(json.RawMessage); ok && len(rawJSON) > 0 && json.Valid(rawJSON) {
-			const prefix = `{"data":`
-			const suffix = `,"error":""}`
-			if len(rawJSON)+len(prefix)+len(suffix) > clientMessageLimit {
-				return `{"data":null,"error":"客户端规则响应超过上限或无法编码"}`
+var (
+	handshakeExact   = []byte(`{"op":"__studio_handshake__"}`)
+	handshakeNeedle  = []byte("__studio_handshake__")
+	unicodeEscape    = []byte(`\u`)
+	handshakeReply   = []byte(`{"data":{"protocol":1},"error":""}`)
+	replyPrefix      = []byte(`{"data":`)
+	replySuffix      = []byte(`,"error":""}`)
+	oversizeErrReply = []byte(`{"data":null,"error":"客户端规则响应超过上限或无法编码"}`)
+)
+
+func skipJSONWS(b []byte, pos int) int {
+	for pos < len(b) {
+		c := b[pos]
+		if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
+			pos++
+			continue
+		}
+		break
+	}
+	return pos
+}
+
+func scanJSONString(b []byte, pos int) (int, int) {
+	pos++
+	for pos < len(b) {
+		c := b[pos]
+		if c == '"' {
+			return pos + 1, 1
+		}
+		if c == '\\' {
+			return pos, -1
+		}
+		if c < 0x20 {
+			return pos, 0
+		}
+		pos++
+	}
+	return pos, 0
+}
+
+func fastValidJSONValue(b []byte, pos int, depth int) (int, int) {
+	if depth > 64 {
+		return pos, -1
+	}
+	pos = skipJSONWS(b, pos)
+	n := len(b)
+	if pos >= n {
+		return pos, 0
+	}
+	switch b[pos] {
+	case '{':
+		pos = skipJSONWS(b, pos+1)
+		if pos < n && b[pos] == '}' {
+			return pos + 1, 1
+		}
+		for {
+			pos = skipJSONWS(b, pos)
+			if pos >= n || b[pos] != '"' {
+				return pos, 0
 			}
-			out := make([]byte, 0, len(rawJSON)+len(prefix)+len(suffix))
-			out = append(out, prefix...)
+			var status int
+			if pos, status = scanJSONString(b, pos); status != 1 {
+				return pos, status
+			}
+			pos = skipJSONWS(b, pos)
+			if pos >= n || b[pos] != ':' {
+				return pos, 0
+			}
+			if pos, status = fastValidJSONValue(b, pos+1, depth+1); status != 1 {
+				return pos, status
+			}
+			pos = skipJSONWS(b, pos)
+			if pos >= n {
+				return pos, 0
+			}
+			if b[pos] == '}' {
+				return pos + 1, 1
+			}
+			if b[pos] != ',' {
+				return pos, 0
+			}
+			pos++
+		}
+	case '[':
+		pos = skipJSONWS(b, pos+1)
+		if pos < n && b[pos] == ']' {
+			return pos + 1, 1
+		}
+		for {
+			var status int
+			if pos, status = fastValidJSONValue(b, pos, depth+1); status != 1 {
+				return pos, status
+			}
+			pos = skipJSONWS(b, pos)
+			if pos >= n {
+				return pos, 0
+			}
+			if b[pos] == ']' {
+				return pos + 1, 1
+			}
+			if b[pos] != ',' {
+				return pos, 0
+			}
+			pos++
+		}
+	case '"':
+		return scanJSONString(b, pos)
+	case 't':
+		if pos+4 <= n && string(b[pos:pos+4]) == "true" {
+			return pos + 4, 1
+		}
+		return pos, 0
+	case 'f':
+		if pos+5 <= n && string(b[pos:pos+5]) == "false" {
+			return pos + 5, 1
+		}
+		return pos, 0
+	case 'n':
+		if pos+4 <= n && string(b[pos:pos+4]) == "null" {
+			return pos + 4, 1
+		}
+		return pos, 0
+	default:
+		if b[pos] == '-' {
+			pos++
+			if pos >= n {
+				return pos, 0
+			}
+		}
+		if b[pos] == '0' {
+			pos++
+			if pos < n && b[pos] >= '0' && b[pos] <= '9' {
+				return pos, 0
+			}
+		} else if b[pos] >= '1' && b[pos] <= '9' {
+			pos++
+			for pos < n && b[pos] >= '0' && b[pos] <= '9' {
+				pos++
+			}
+		} else {
+			return pos, 0
+		}
+		if pos < n && (b[pos] == '.' || b[pos] == 'e' || b[pos] == 'E') {
+			return pos, -1
+		}
+		return pos, 1
+	}
+}
+
+func fastValidJSON(b []byte) bool {
+	if len(b) == 0 {
+		return false
+	}
+	pos, status := fastValidJSONValue(b, 0, 0)
+	if status < 0 {
+		return json.Valid(b)
+	}
+	if status == 0 {
+		return false
+	}
+	return skipJSONWS(b, pos) == len(b)
+}
+
+func replyBytes(dst []byte, data any, err error) []byte {
+	if err == nil {
+		if rawJSON, ok := data.(json.RawMessage); ok && len(rawJSON) > 0 && fastValidJSON(rawJSON) {
+			if len(rawJSON)+len(replyPrefix)+len(replySuffix) > clientMessageLimit {
+				return append(dst[:0], oversizeErrReply...)
+			}
+			out := dst[:0]
+			out = append(out, replyPrefix...)
 			out = append(out, rawJSON...)
-			out = append(out, suffix...)
-			return string(out)
+			out = append(out, replySuffix...)
+			return out
 		}
 	}
 	message := ""
@@ -38,44 +199,43 @@ func reply(data any, err error) string {
 		Error string `json:"error"`
 	}{data, message})
 	if failure != nil || len(raw) > clientMessageLimit {
-		return `{"data":null,"error":"客户端规则响应超过上限或无法编码"}`
+		return append(dst[:0], oversizeErrReply...)
 	}
-	return string(raw)
+	return append(dst[:0], raw...)
 }
 
-func executeRaw(rules func(json.RawMessage) (any, error), rawBytes []byte) (result string) {
+func executeRaw(dst []byte, rules func(json.RawMessage) (any, error), rawBytes []byte) (result []byte) {
 	defer func() {
 		if recover() != nil {
-			result = reply(nil, errors.New("客户端规则执行异常"))
+			result = replyBytes(dst, nil, errors.New("客户端规则执行异常"))
 		}
 	}()
 	if rules == nil {
-		return reply(nil, errors.New("客户端规则请求无效"))
+		return replyBytes(dst, nil, errors.New("客户端规则请求无效"))
 	}
-	if string(rawBytes) == `{"op":"__studio_handshake__"}` {
-		return `{"data":{"protocol":1},"error":""}`
+	if bytes.Equal(rawBytes, handshakeExact) {
+		return append(dst[:0], handshakeReply...)
 	}
-	if len(rawBytes) > clientMessageLimit || !json.Valid(rawBytes) {
-		return reply(nil, errors.New("客户端规则请求超过上限或JSON无效"))
+	if len(rawBytes) > clientMessageLimit || !fastValidJSON(rawBytes) {
+		return replyBytes(dst, nil, errors.New("客户端规则请求超过上限或JSON无效"))
 	}
-	raw := string(rawBytes)
-	if strings.Contains(raw, "__studio_handshake__") || strings.Contains(raw, `\u`) {
+	if bytes.Contains(rawBytes, handshakeNeedle) || bytes.Contains(rawBytes, unicodeEscape) {
 		var command struct {
 			Op string `json:"op"`
 		}
 		if json.Unmarshal(rawBytes, &command) == nil && command.Op == "__studio_handshake__" {
-			return `{"data":{"protocol":1},"error":""}`
+			return append(dst[:0], handshakeReply...)
 		}
 	}
 	data, err := rules(json.RawMessage(rawBytes))
-	return reply(data, err)
+	return replyBytes(dst, data, err)
 }
 
 func request(rules func(json.RawMessage) (any, error), args []js.Value) any {
 	if rules == nil || len(args) != 1 || args[0].Type() != js.TypeString {
-		return reply(nil, errors.New("客户端规则请求无效"))
+		return string(replyBytes(nil, nil, errors.New("客户端规则请求无效")))
 	}
-	return executeRaw(rules, []byte(args[0].String()))
+	return string(executeRaw(nil, rules, []byte(args[0].String())))
 }
 
 func main() {
@@ -86,6 +246,7 @@ func main() {
 	}
 	jsBuf := js.Global().Get("Uint8Array").New(clientBufferLimit)
 	goBuf := make([]byte, clientBufferLimit)
+	outBuf := make([]byte, 0, clientBufferLimit)
 	call := js.FuncOf(func(_ js.Value, args []js.Value) any { return request(rules, args) })
 	callBuf := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if len(args) != 1 || args[0].Type() != js.TypeNumber {
@@ -96,11 +257,11 @@ func main() {
 			return -1
 		}
 		js.CopyBytesToGo(goBuf[:n], jsBuf)
-		res := executeRaw(rules, goBuf[:n])
+		res := executeRaw(outBuf, rules, goBuf[:n])
 		if len(res) > clientBufferLimit {
 			return -1
 		}
-		js.CopyBytesToJS(jsBuf, []byte(res))
+		js.CopyBytesToJS(jsBuf, res)
 		return len(res)
 	})
 	js.Global().Set("studioClientBuf", jsBuf)
