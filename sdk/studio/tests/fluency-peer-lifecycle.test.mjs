@@ -331,10 +331,10 @@ async function scheduleReplay(failures = new Map(), selectedCase) {
   return { events, calls, continuous, closed, preparation, checkpoints, maximum, failure, invoke, helper };
 }
 
-test("causal seat trials use one active pair and preserve all fixed positive and guard inputs", async () => {
+test("causal seat trials use two bounded parallel pairs and preserve all fixed positive and guard inputs", async () => {
   const replay = await scheduleReplay(new Map(), undefined);
   assert.equal(replay.failure, undefined);
-  assert.equal(replay.maximum, 1);
+  assert.equal(replay.maximum, 2);
   assert.equal(replay.calls.length, 3 * (30 + 3) * 2);
   assert.equal(replay.continuous.length, 3);
   assert.equal(replay.preparation.length, replay.calls.length);
@@ -351,7 +351,8 @@ test("causal seat trials use one active pair and preserve all fixed positive and
     assert.deepEqual(continuous.negative.map(row => row.length), [3, 3]);
   }
   for (let index = 0; index < replay.events.length; index += 4) {
-    assert.deepEqual(replay.events.slice(index, index + 4).map(row => [row.type, row.seat]), [["begin", 0], ["end", 0], ["begin", 1], ["end", 1]]);
+    const window = replay.events.slice(index, index + 4);
+    for (const seat of [0, 1]) assert.deepEqual(window.filter(row => row.seat === seat).map(row => row.type), ["begin", "end"]);
   }
 });
 
@@ -364,21 +365,21 @@ for (const mode of ["first", "second", "both", "second-partial", "first-partial"
     if (mode !== "second") failures.set("normal:0:0:false:0", first);
     if (mode !== "first") failures.set("normal:1:0:false:0", second);
     const replay = await scheduleReplay(failures, "normal");
-    assert.equal(replay.maximum, 1);
+    assert.equal(replay.maximum, 2);
     assert.deepEqual(replay.calls.map(row => row.seat), [0, 1]);
-    assert.deepEqual(replay.events.map(row => [row.type, row.seat]), [["begin", 0], ["end", 0], ["begin", 1], ["end", 1]]);
+    for (const seat of [0, 1]) assert.deepEqual(replay.events.filter(row => row.seat === seat).map(row => row.type), ["begin", "end"]);
     assert.equal(replay.failure, mode === "second" || mode === "second-partial" ? second : first);
     assert.equal(replay.continuous.length, 0);
     assert.deepEqual(replay.closed, [{ room: "normal-room", type: "close" }]);
   });
 }
 
-test("one serialized pair returns both original rejection objects without added retries", async () => {
+test("bounded parallel pairs return both original rejection objects without added retries", async () => {
   const first = Error("first-native-failure"), second = Error("second-native-failure");
   first.nativeAttempted = true;
   second.partialCase = { original: true };
   const replay = await scheduleReplay();
-  assert.ok(replay.helper, "serialized pair helper is required");
+  assert.ok(replay.helper, "bounded pair helper is required");
   const calls = [];
   const pair = runInNewContext(replay.helper + ";trialPair;", { async prepareTrial() { return { claimed: false }; }, async discardPrepared() {}, async trial(...args) { args[6].claimed = true; calls.push(args); throw args[2] ? second : first; } });
   const outcomes = await pair("room", "mixed", 2, true, 10000);

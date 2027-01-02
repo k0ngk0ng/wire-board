@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 const diagnosticNonce = randomBytes(16).toString("hex");
 const diagnosticPrefix = "studio.fluency.diagnostic ";
 const runtimePrefix = "studio.fluency.runtime ";
+const progressPrefix = "studio.fluency.progress ";
 const stages = ["ready", "capture-start", "aligned-before-native", "native", "stop", "failure"];
 const tags = ["HTML", "BODY", "CANVAS", "BUTTON", "IFRAME", "INPUT", "TEXTAREA", "SELECT", "DIV", "SPAN", "A", "FORM", "LABEL", "SVG", "PATH"];
 const integer = (value, maximum = 1000000000000000) => Number.isSafeInteger(value) && value >= 0 && value <= maximum;
@@ -82,7 +83,15 @@ function diagnostics(stderr) {
   const rows = new Map();
   const lines = String(stderr ?? "").slice(-65536).split("\n");
   let kernel;
+  let progress;
   for (const line of lines) {
+    if (line.startsWith(progressPrefix) && line.length <= 512) {
+      try {
+        const value = JSON.parse(line.slice(progressPrefix.length));
+        const pair = value.progress;
+        if (value.nonce === diagnosticNonce && value.revision === 1 && Array.isArray(pair) && pair.length === 2 && integer(pair[0], 2) && integer(pair[1], 30) && pair[1] % 5 === 0) progress = [...pair];
+      } catch {}
+    }
     if (!line.startsWith(runtimePrefix) || line.length > 512) continue;
     try {
       const value = JSON.parse(line.slice(runtimePrefix.length));
@@ -117,6 +126,7 @@ function diagnostics(stderr) {
     } catch {}
   }
   if (kernel && rows.has("failure")) rows.get("failure").kernel = kernel;
+  if (progress) process.stderr.write(progressPrefix + JSON.stringify({ revision: 1, progress }) + "\n");
   let previous;
   const history = new Map();
   let total = 0;

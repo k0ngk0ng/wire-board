@@ -654,3 +654,20 @@ for(const code of [0,-1,16,1.5,"1",{},null]) {
   assert.ok(!Object.hasOwn(messages(state.stderr)[0].actual,"authorSyncCode"));
  });
 }
+
+test("timeout progress is a separate authenticated counter and never invents a browser failure row", () => {
+  const state = execute(nonce => "studio.fluency.progress " + JSON.stringify({ revision: 1, nonce, progress: [1, 15], secret: "credential-bait" }) + "\n");
+  safeOutput(state);
+  assert.deepEqual(messages(state.stderr), []);
+  const line = state.stderr.split("\n").find(value => value.startsWith("studio.fluency.progress "));
+  assert.ok(line);
+  assert.deepEqual(JSON.parse(line.slice("studio.fluency.progress ".length)), { revision: 1, progress: [1, 15] });
+});
+
+for (const progress of [[-1, 5], [3, 5], [1, -1], [1, 31], [1, 7], [1, 1.5], [1, "5"], [1], [1, 5, 0], {}]) {
+  test("timeout progress rejects invalid bounded counters " + JSON.stringify(progress), () => {
+    const state = execute(nonce => "studio.fluency.progress " + JSON.stringify({ revision: 1, nonce, progress }) + "\n");
+    safeOutput(state);
+    assert.ok(!state.stderr.includes("studio.fluency.progress "));
+  });
+}

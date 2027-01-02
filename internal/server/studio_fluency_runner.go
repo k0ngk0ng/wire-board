@@ -139,10 +139,14 @@ func RunStudioFluencyHost(ctx context.Context, cfg StudioFluencyHostConfig) (rep
 		return nil, err
 	}
 	nonce := os.Getenv("STUDIO_FLUENCY_DIAGNOSTIC_NONCE")
+	var progressLog *studioFluencyLog
 	if runtime.EnableFluencyStats(nonce) {
 		defer func() {
 			if failure != nil {
 				_, _ = os.Stderr.Write(studioFluencyRuntimeLine(nonce, runtime.FluencyKernel()))
+				if progressLog != nil {
+					_, _ = os.Stderr.Write(studioFluencyProgressLine(nonce, progressLog.String()))
+				}
 			}
 		}()
 	}
@@ -190,6 +194,7 @@ func RunStudioFluencyHost(ctx context.Context, cfg StudioFluencyHostConfig) (rep
 	child.Env = append(os.Environ(), "STUDIO_FLUENCY_ORIGIN="+host.URL, "STUDIO_FLUENCY_MANIFEST="+manifestPath, "STUDIO_FLUENCY_OUTPUT="+output, "TMPDIR="+work)
 	child.WaitDelay = 2 * time.Second
 	log := &studioFluencyLog{}
+	progressLog = log
 	child.Stdout, child.Stderr = log, log
 	runErr := child.Run()
 	raw, readErr := readStudioFluencyFile(output, 8<<20)
@@ -222,4 +227,54 @@ func studioFluencyRuntimeLine(nonce string, kernel [6]uint64) []byte {
 	}{1, nonce, kernel}
 	raw, _ := json.Marshal(value)
 	return append(append([]byte("studio.fluency.runtime "), raw...), '\n')
+}
+
+func studioFluencyProgressLine(nonce, log string) []byte {
+	if len(nonce) != 32 || strings.Trim(nonce, "0123456789abcdef") != "" {
+		return nil
+	}
+	current, pairs := -1, 0
+	for _, line := range strings.Split(log, "\n") {
+		if len(line) > 512 {
+			continue
+		}
+		var row struct {
+			Scenario       string `json:"scenario"`
+			Stage          string `json:"stage"`
+			CompletedPairs *int   `json:"completedPairs"`
+		}
+		if json.Unmarshal([]byte(line), &row) != nil {
+			continue
+		}
+		index := -1
+		switch row.Scenario {
+		case "normal":
+			index = 0
+		case "delayed":
+			index = 1
+		case "mixed":
+			index = 2
+		}
+		if index < 0 || index < current {
+			continue
+		}
+		if row.Stage == "held-base-ready" {
+			current, pairs = index, 0
+		}
+		if row.CompletedPairs != nil && *row.CompletedPairs > 0 && *row.CompletedPairs <= 30 && *row.CompletedPairs%5 == 0 {
+			if index > current || *row.CompletedPairs >= pairs {
+				current, pairs = index, *row.CompletedPairs
+			}
+		}
+	}
+	if current < 0 {
+		return nil
+	}
+	value := struct {
+		Revision int    `json:"revision"`
+		Nonce    string `json:"nonce"`
+		Progress [2]int `json:"progress"`
+	}{1, nonce, [2]int{current, pairs}}
+	raw, _ := json.Marshal(value)
+	return append(append([]byte("studio.fluency.progress "), raw...), '\n')
 }
